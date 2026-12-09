@@ -174,15 +174,23 @@ trait Lowered_Sequences
 		$this->sequence_op($action, $type, $base, $item, $index);
 	}
 
+	/** Result storage is a typed sequence initialized by the caller before a direct call. */
+	public static function sequence_result_element(type_definition $element, bool $include_scalar_record): bool
+	{
+		return Lowered_Declarations::shared_slot($element) || Lowered_Declarations::vector_value_record($element)
+			|| ($include_scalar_record && Lowered_Declarations::scalar_sequence_record($element));
+	}
+
 	/** Select or materialize sequence storage for a prepared expression. */
 	private function sequence_source(ast_expression $e): scalar_place
 	{
+		$awaited = $e instanceof ast_await_expression;
 		$e = $this->awaited_operand($e);
 		if ($e instanceof ast_call_expression && $e->runtime_binding()?->name() === 'vector_filled' && $e->type_def() instanceof vector_type_definition) {
 			return $this->sequence_snapshot($e->type_def(), $e);
 		}
 		if ($e instanceof ast_call_expression && $e->reference_origin() === null
-			&& $e->type_def() instanceof vector_type_definition && (Lowered_Declarations::shared_slot($e->type_def()->element_type) || Lowered_Declarations::vector_value_record($e->type_def()->element_type))) {
+			&& $e->type_def() instanceof vector_type_definition && self::sequence_result_element($e->type_def()->element_type, !$awaited && $e->runtime_binding() === null)) {
 			$slot = $this->function->place('sequence');
 			$this->sequence_op(sequence_action::initialize, $e->type_def(), $slot);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
@@ -514,8 +522,9 @@ trait Lowered_Sequences
 	{
 		$type = $local->type_def();
 		$src = $local->initializer;
-		if ((Lowered_Declarations::shared_slot($type->element_type) || Lowered_Declarations::vector_value_record($type->element_type))
-			&& ($src instanceof ast_await_expression || $src instanceof ast_call_expression && $src->has_direct_signature() && $src->reference_origin() === null)) {
+		$direct = $src instanceof ast_call_expression && $src->has_direct_signature() && $src->reference_origin() === null;
+		if (($direct || $src instanceof ast_await_expression)
+			&& self::sequence_result_element($type->element_type, $direct && $src->runtime_binding() === null)) {
 			$this->locals[spl_object_id($local)] = $this->sequence_source($src);
 			return;
 		}

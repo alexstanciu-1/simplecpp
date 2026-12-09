@@ -27,7 +27,7 @@ final class Scalar_Lowering
 			|| ($result instanceof carrier_type_definition && $result->family === 'result' && Scalar_Function_Lowering::boxed_carrier($result)));
 		$vector_result = !$fn->returns_reference && in_array($result, [type_vector_int64::instance(), type_vector_string::instance()], true);
 		$sequence_result = !$fn->returns_reference && $result instanceof vector_type_definition
-			&& (Lowered_Declarations::shared_slot($result->element_type) || Lowered_Declarations::vector_value_record($result->element_type));
+			&& Scalar_Function_Lowering::sequence_result_element($result->element_type, !$fn->is_async);
 		$scalar_result = (!$fn->returns_reference && Scalar_Function_Lowering::word_scalar($result)) || $result === type_null::instance();
 		if ($fn->is_async) {
 			$native_result_type = $void || $scalar_result || $record_table !== null || ($sequence_result && !Lowered_Declarations::shared_slot($result->element_type)) || Lowered_Declarations::integer($result)
@@ -73,6 +73,7 @@ final class Scalar_Lowering
 			if (!$p->type_reference instanceof ast_variadic_type_reference) {
 				$collection = $input instanceof vector_type_definition && (Scalar_Function_Lowering::nested_integer_vector($input) || Lowered_Declarations::shared_slot($input->element_type) || Lowered_Declarations::vector_value_record($input->element_type)
 					|| Scalar_Function_Lowering::owner_hash_kind($input->element_type) === builtin_drop::hash_callable
+					|| Lowered_Declarations::scalar_sequence_record($input->element_type)
 					|| ($p->mode !== passing_mode::value && $input->element_type instanceof record_type_definition && $input->element_type->declaration->kind === record_kind::structure && Lowered_Declarations::word_and_string_fields($input->element_type)))
 				? 'sequence' : (Scalar_Function_Lowering::application_hash_field($input) ?? lowered_record_table::from($input)?->name ?? Scalar_Function_Lowering::record_hash($input)?->value);
 				if ($collection !== null) {

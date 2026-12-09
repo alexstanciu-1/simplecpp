@@ -282,6 +282,7 @@ extern "C" void scpp_hash_vector_read(const vector_hash* table, int64_t key, scp
 
 static_assert(sizeof(record_hash) == sizeof(void*) && alignof(record_hash) == alignof(void*));
 extern "C" void scpp_hash_record_init(void* dst) noexcept { new (dst) record_hash(); }
+extern "C" void scpp_hash_record_assign(record_hash* dst, const record_hash* src) { *dst = *src; }
 extern "C" void scpp_hash_record_copy(void* dst, const record_hash* src) { new (dst) record_hash(*src); }
 extern "C" void scpp_hash_record_drop(record_hash* table) noexcept { table->~record_hash(); }
 extern "C" void scpp_hash_record_append(record_hash* table, const void* src, int64_t width) { table->append(record_bytes(src, width)); }
@@ -419,6 +420,7 @@ extern "C" void scpp_hash_record_insert(record_hash* table, int64_t key, const v
 
 static_assert(sizeof(string_record_hash) == sizeof(void*) && alignof(string_record_hash) == alignof(void*));
 extern "C" void scpp_hash_record_string_init(void* dst) noexcept { new (dst) string_record_hash(); }
+extern "C" void scpp_hash_record_string_assign(string_record_hash* dst, const string_record_hash* src) { *dst = *src; }
 extern "C" void scpp_hash_record_string_copy(void* dst, const string_record_hash* src) { new (dst) string_record_hash(*src); }
 extern "C" void scpp_hash_record_string_drop(string_record_hash* table) noexcept { table->~string_record_hash(); }
 extern "C" void scpp_hash_record_string_set(string_record_hash* table, const scpp::string* key, const void* src, int64_t width, record_bytes::destructor drop) {

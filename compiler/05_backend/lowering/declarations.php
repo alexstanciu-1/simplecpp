@@ -212,7 +212,7 @@ final class Lowered_Declarations
 				continue;
 			}
 			if (($hash = Scalar_Function_Lowering::record_hash($t)) !== null) {
-				if ($record->kind !== record_kind::class_type || $field->initializer !== null || $parent !== null || $slots
+				if ($field->initializer !== null || ($record->kind !== record_kind::class_type && $type->constructor() !== null) || $parent !== null || $slots
 					|| self::managed_record($t->value_type) || $t->value_type->declaration->method('__destruct') !== null
 					|| !$this->collect_layout($t->value_type, $layouts)->scalar_fields_only($layouts)) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $hash->value;
@@ -363,6 +363,21 @@ final class Lowered_Declarations
 		return true;
 	}
 
+	/** A scalar record uses the plain inline sequence layout at a call boundary. */
+	public static function scalar_sequence_record(type_definition $type): bool
+	{
+		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure
+			|| $type->declaration->method('__destruct') !== null) return false;
+		$base = $type->base();
+		if ($base !== null && !self::scalar_sequence_record($base)) return false;
+		foreach ($type->declaration->fields as $field) {
+			$member = $field->type_def();
+			if (!self::integer($member) && !Scalar_Function_Lowering::word_scalar($member)
+				&& !self::scalar_sequence_record($member)) return false;
+		}
+		return true;
+	}
+
 	/** Vector slots can retain direct owner fields alongside plain scalar fields. */
 	public static function vector_value_record(type_definition $type): bool
 	{
@@ -396,7 +411,7 @@ final class Lowered_Declarations
 		if (($base = $type->base()) !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base))) return true;
 		foreach ($type->declaration->fields as $field) {
 			$field_type = $field->type_def();
-			if (($field_type instanceof vector_type_definition && $field_type->element_type instanceof record_type_definition) || $field_type instanceof shared_record_type_definition || Scalar_Function_Lowering::application_hash_field($field_type) !== null || Scalar_Function_Lowering::box_kind($field_type) !== null || Scalar_Function_Lowering::native_integer_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)
+			if (($field_type instanceof vector_type_definition && $field_type->element_type instanceof record_type_definition) || $field_type instanceof shared_record_type_definition || Scalar_Function_Lowering::application_hash_field($field_type) !== null || Scalar_Function_Lowering::box_kind($field_type) !== null || Scalar_Function_Lowering::native_integer_hash($field_type) !== null || Scalar_Function_Lowering::record_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)
 				|| ($field_type instanceof record_type_definition && (self::managed_record($field_type) || $field_type->declaration->method('__destruct') !== null))) return true;
 		}
 		return false;

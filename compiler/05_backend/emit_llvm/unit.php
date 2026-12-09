@@ -116,7 +116,6 @@ final class Scalar_Llvm
 			if ($table->authored_drop) $this->definitions .= $adapter->destructor();
 		}
 		foreach ([$fn->signature, ...$fn->signatures] as $contract) {
-			if ($contract->sequence_element !== null && $contract->sequence_element !== 'shared') throw new \LogicException("LLVM record vector return transport is unavailable");
 			if ($contract->owned_task_result()) throw new \LogicException("LLVM task result transport does not support $contract->output");
 		}
 		foreach ($fn->closures as $closure) $this->function($closure);
