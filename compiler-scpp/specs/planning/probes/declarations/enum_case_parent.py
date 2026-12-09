@@ -45,6 +45,17 @@ model += 'final class ast_while_else_statement' + section(loops, 'final class as
 output = (structures / 'output.phs').read_text()
 model += 'final class ast_echo_statement extends ast_statement {public private(set) vector<ast_expression> $values;\n'
 model += 'private function __construct' + output.split('private function __construct', 1)[1]
+# Exercise the concrete comparison vector and attach only the nullsafe operand.
+expr = (structures / 'expressions.phs').read_text()
+model += 'class ast_binary_expression extends ast_expression {}\n'
+model += 'final class ast_comparison_chain' + section(expr, 'final class ast_comparison_chain',
+    '###:migration_stub:class:ast_comparison_chain:method:settle_chain') + '}\n'
+model += 'interface ast_chain_site {} interface ast_member_site extends ast_chain_site {}\n'
+model += 'class member_operand extends ast_expression implements ast_member_site {}\n'
+record = (structures / 'structs.phs').read_text().split('final class ast_nullsafe_member extends', 1)[1]
+model += ('final class ast_nullsafe_member extends ast_expression { public ast_chain_site $operand; '
+          'private weak<ast_member_site> $guarded_member;\nprivate function __construct'
+          + section(record, 'private function __construct', '/** METHODS */') + '}\n')
 main = '''
 function reject(ast_node $child, ast_node $candidate, string $reason):bool {
     try { $child->attach($candidate); }
@@ -115,6 +126,15 @@ if ($body->parent_node() !== null || $condition->parent_node() !== null || $occu
 $otherwise = new ast_block(4, 6);
 $loop = ast_while_else_statement::create(0, $condition, $body, $otherwise);
 if ($body->parent_node() !== $loop || $condition->parent_node() !== $loop || $otherwise->parent_node() !== $loop) { return 16; }
+$link = new ast_binary_expression(0, 1);
+try { ast_comparison_chain::create(0, 2, [$link, $link]); return 25; }
+catch (Exception $error) { if ($link->parent_node() !== null) { return 26; } }
+$chain = ast_comparison_chain::create(0, 2, [$link]);
+if ($link->parent_node() !== $chain) { return 27; }
+$member = new member_operand(0, 1);
+$guard = new member_operand(0, 1);
+$wrapper = ast_nullsafe_member::create($member, $guard);
+if ($member->parent_node() !== $wrapper || $guard->parent_node() !== null) { return 28; }
 return 8;
 '''
 with TemporaryDirectory() as work:

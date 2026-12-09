@@ -465,14 +465,20 @@ final class ast_nullsafe_member extends ast_discardable_expression
 	private weak<ast_member_site> $guarded_member;
 
 	/** CONSTRUCTOR */
-	###:migration_issue:child_attachment:class:ast_nullsafe_member:method:__construct Attach after construction: $operand.
-	public function __construct(ast_chain_site $operand,
+	private function __construct(ast_chain_site $operand,
 		/** Non-owning first member of the run owned by $operand. */
 		ast_member_site $guarded_member)
 	{
 		parent::__construct(object_cast($operand, ast_node::class)->start, object_cast($operand, ast_node::class)->end);
 		$this->operand = $operand;
 		$this->guarded_member = weak($guarded_member);
+	}
+
+	public static function create(ast_chain_site $operand, ast_member_site $guarded_member): ast_nullsafe_member
+	{
+		$node = new ast_nullsafe_member($operand, $guarded_member);
+		object_cast($operand, ast_node::class)->attach($node);
+		return $node;
 	}
 
 	/** METHODS */

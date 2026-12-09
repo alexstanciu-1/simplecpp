@@ -78,11 +78,28 @@ final class ast_comparison_chain extends ast_expression
 	public private(set) vector<ast_binary_expression> $links;
 
 	/** @param list<ast_binary_expression> $links */
-	###:migration_issue:child_attachment:class:ast_comparison_chain:method:__construct Attach after construction: $links.
 	###:migration_map:class:ast_comparison_chain:method:__construct:parameter:links:from:array:to:vector<ast_binary_expression> Preserve occurrence order.
-	public function __construct(int $start, int $end, set:$links)
+	private function __construct(int $start, int $end, set:$links)
 	{
 		parent::__construct($start, $end);
+	}
+
+	public static function create(int $start, int $end, vector<ast_binary_expression> $links): ast_comparison_chain
+	{
+		$node = new ast_comparison_chain($start, $end, $links);
+		$completed = 0;
+		try {
+			foreach ($node->links as $link) {
+				$link->attach($node);
+				$completed++;
+			}
+		} catch (\Exception $error) {
+			for ($i = 0; $i < $completed; $i++) {
+				ast_node::undo_attachment($node->links[$i]);
+			}
+			throw $error;
+		}
+		return $node;
 	}
 
 	###:migration_stub:class:ast_comparison_chain:method:settle_chain
