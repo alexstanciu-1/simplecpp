@@ -35,10 +35,6 @@ class token_list {
     }
     public function text_at(int $position):string {return $this->text;}
 }
-class diagnostic extends Exception {
-    public uint32 $offset; public string $reason;
-    public function __construct(source_file $source,set:$offset,set:$reason) {}
-}
 abstract class type_definition {
     public string $name;
     protected function __construct(set:$name) {}
@@ -46,6 +42,8 @@ abstract class type_definition {
     public virtual function cpp_headers():vector<string> { return []; }
 }
 '''
+diagnostics = (repo / 'compiler-scpp/compiler/diagnostics.phs').read_text()
+model += diagnostics.split('namespace scpp\\compiler;', 1)[1].split('/** Preserve point diagnostics', 1)[0] + '}'
 checks = []
 for name, row in zip(names, rows, strict=True):
     path = repo / f'compiler-scpp/generated/types/{name}.phs'
@@ -58,6 +56,17 @@ for name, row in zip(names, rows, strict=True):
         || count(${name}->cpp_headers()) !== {len(headers)}
         || ${name}->cpp_headers()[0] !== {json.dumps(headers[0])}) {{ return 1; }}
     ''')
+extents = (repo / 'compiler-scpp/03_parse/structures/types.phs').read_text()
+model += """
+class ast_extent_reference {
+    public uint32 $start; public uint32 $end; public string $text;
+    public function __construct(set:$start,set:$end,set:$text) {}
+}
+""" + 'final class ast_extent_literal' + extents.split('final class ast_extent_literal', 1)[1].split('/** Infix', 1)[0]
+checks.append("""
+    $extent = new ast_extent_literal(new token_list("0X00F",false),(uint32)0);
+    if ($extent->extent !== 15 || (int)$extent->end !== 1 || $extent->text !== "0X00F") {return 5;}
+""")
 for radix, prefix, fmt in [(10, '', 'd'), (8, '0O', 'o'), (16, '0X', 'X')]:
     for negative in [False, True]:
         maximum = 2**63 if negative else 2**63 - 1
@@ -68,7 +77,7 @@ for radix, prefix, fmt in [(10, '', 'd'), (8, '0O', 'o'), (16, '0X', 'X')]:
             if magnitude > maximum:
                 offset = 23 if negative else 25
                 checks.append(setup + f'try {{ {call}; return 2; }} catch (diagnostic $e) {{'
-                              f'if ((int)$e->offset !== {offset} || $e->reason !== "Integer literal is outside int64 range") {{return 3;}} }}')
+                              f'if ((int)$e->offset !== {offset} || $e->message_text !== "Integer literal is outside int64 range") {{return 3;}} }}')
             else:
                 value = (-magnitude if negative else magnitude)
                 if value == -(2**63): value = '(-9223372036854775807 - 1)'

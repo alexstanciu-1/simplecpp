@@ -23,11 +23,12 @@ final class diagnostic extends compiler_diagnostic
 	public private(set) ?int $span_end;
 
 	/** $offset: byte position including EOF. */
-	###:migration_stub:class:diagnostic:method:__construct
 	public function __construct(source_file $source, uint32 $offset /** uint32 */,
 		string $message, set:$span_start = null, set:$span_end = null)
 	{
-		throw new \Exception("Unported class:diagnostic:method:__construct");
+		$this->source = $source;
+		$this->offset = $offset;
+		$this->message_text = $message;
 	}
 
 	###:migration_stub:class:diagnostic:method:diagnostic_text

@@ -32,10 +32,11 @@ class ast_interpolation_text extends ast_string_expression {}
 class ast_property_name_string extends ast_string_expression {}
 class ast_keyword_expression extends ast_expression {public string $word; public function __construct(set:$word) {}}
 enum token_kind:uint8 {case minus=1; case digits=2;}
-class token {public token_kind $kind; public function __construct(set:$kind) {}}
+class token {public uint32 $offset=0; public token_kind $kind; public function __construct(set:$kind) {}}
 class token_list {
-    public vector<token> $tokens=[]; public string $text;
+    public source_file $source; public vector<token> $tokens=[]; public string $text;
     public function __construct(set:$text,bool $negative) {
+         $this->source = new source_file();
         if ($negative) {$this->tokens[]=new token(token_kind::minus);}
         $this->tokens[]=new token(token_kind::digits);
     }
@@ -49,7 +50,10 @@ class ast_integer_expression extends ast_expression {
     }
     public function lexical_root():integer_file {return $this->file;}
 }
-class type_definition {public string $name; public function __construct(set:$name) {}}
+class type_definition {public string $name; public function __construct(set:$name) {}
+    public virtual function cpp_type():string {return "";}
+    public virtual function cpp_headers():vector<string> {return [];}
+}
 class ast_instance_field extends ast_node {
     public bool $is_private=false; public bool $is_protected=false; public string $short_name;
     private type_definition $type;
@@ -78,6 +82,7 @@ class ast_file_node extends ast_node {
     }
 }
 ''' + body('03_parse/structures/source.phs').split('/**\n * File root',1)[0] + body('04_analyze/prepare/strings.phs') + body('04_analyze/prepare/reflection.phs')
+model += (mirror/'generated/types/int64.phs').read_text().split('namespace scpp\\compiler {')[1].rsplit('}',1)[0]
 main = '''
 function schema():ast_file_node {
     $decl=new ast_record_declaration();
