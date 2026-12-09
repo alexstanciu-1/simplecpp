@@ -26,8 +26,8 @@ with tempfile.TemporaryDirectory(prefix='scpp-incremental-') as temporary:
     command = [os.environ.get('PHP_EXECUTABLE', 'php'), str(root/'compiler/main.php'),
                'project', str(app), str(facts), str(output)]
 
-    def run(rebuilt=None, failure=False, force=False):
-        result = subprocess.run(command + (['--force'] if force else []), capture_output=True, text=True,
+    def run(rebuilt=None, failure=False, force=False, models=()):
+        result = subprocess.run(command + (['--force'] if force else []) + [f'--native-model={name}' for name in models], capture_output=True, text=True,
                                 env={**os.environ, 'XDEBUG_MODE': 'off'})
         if failure:
             assert result.returncode != 0, result.stdout
@@ -73,16 +73,15 @@ with tempfile.TemporaryDirectory(prefix='scpp-incremental-') as temporary:
     run(True)
     assert unit.stat().st_mtime_ns == 1
     # Header artifacts participate in cache validation and last-use cleanup too.
-    source.write_text('helper(); return 9;')
-    public = run(True)
+    extra.write_text('class Payload { public int $value; }')
+    public = run(True, models=('Payload',))
     assert len(public['headers']) == 1
     header = output/public['headers'][0]
-    run(False)
+    run(False, models=('Payload',))
     header.unlink()
-    run(True)
+    run(True, models=('Payload',))
     assert header.is_file()
-    run(False)
-    source.write_text('return 9;')
+    run(False, models=('Payload',))
     private = run(True)
     assert private['headers'] == [] and not header.exists()
     extra.unlink()

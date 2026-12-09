@@ -41,11 +41,13 @@ def prove(work, flavor, *, quick=False):
                                   (7, True, False), (8, False, False), (11, True, True)]
     for revision, left, right in demands:
         units = work / f'{flavor}-fresh-{revision}' / 'units'
-        cpp = ''.join(p.read_text() for p in units.rglob('*.cpp'))
-        headers = ''.join(p.read_text() for p in units.rglob('*.hpp'))
-        for name, active in [('Left', left), ('Right', right)]:
-            native = f'called_{name}_m_Base_m_read('
-            assert (native in cpp) == active and (native in headers) == active, (revision, name, active)
+        # Both selected classes invoke the same implementation for this method.
+        declaration = b'int64_t fn_Q_4_Base_member_4_read();'
+        for stem, active in [('caller', left), ('main', right)]:
+            candidates = list(units.rglob(f'{stem}.cpp'))
+            assert any(declaration in path.read_bytes() for path in candidates) == active, (revision, stem)
+        body, = units.rglob('base.cpp')
+        assert body.read_bytes().count(b'int64_t fn_Q_4_Base_member_4_read() {') == int(left or right)
 
     if quick:
         return

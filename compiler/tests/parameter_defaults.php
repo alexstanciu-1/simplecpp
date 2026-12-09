@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
 
 use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Incremental_Project, Module_Loader, Function_Preparation, Preparation, Program_Frontend, Cpp_Program};
+	Incremental_Project, Module_Loader, Function_Preparation, Preparation, Program_Frontend, Cpp_Program, Lowered_Cpp_Program};
 
 function verify(bool $ok, string $message): void
 {
@@ -117,7 +117,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$project = new Incremental_Project($directory, $output, $target);
 		$compare_caller = static function () use ($directory, $output, $target): string {
 			$fresh_session = (new Module_Loader())->load($directory, $output);
-			$fresh = Cpp_Program::emit((new Program_Frontend())->prepare($fresh_session, $target));
+			$fresh = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare($fresh_session, $target));
 			$unit = $fresh->source_units[$fresh->entry_path];
 			$paths = scpp\compiler\Cpp_Bundle::read($output)['artifact_names'];
 			$incremental = file_get_contents($output . '/' . $paths[$unit]);

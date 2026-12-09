@@ -2,36 +2,25 @@ test	observed diagnostic group	diagnostic
 compiler_boxed_containers_native	unsupported IR operation	ast_cast_expression
 compiler_static_access_native	unsupported IR operation	ast_property_compound
 compiler_record_ownership_native	unsupported IR operation	ast_instance_field
-compiler_cpp_partitions	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_cpp_partitions	generated shape or artifact assertion	default bundle does not publish adaptive partitions or their PCH artifacts
 compiler_keyed_initialization_native	unsupported IR operation	ast_index_expression
 compiler_bootstrap_runtime_lookup_native	unsupported IR operation	ast_keyed_entry
-compiler_incremental_member_properties	incremental or bundle contract	fresh equivalence, changed unit or header count
-compiler_incremental_member_construction	incremental or bundle contract	fresh equivalence, changed unit or header count
-compiler_scoped_byte_view_native	generated shape or artifact assertion	expected spelling, partition or artifact
-compiler_last_use_transfer	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_scoped_byte_view_native	generated shape or artifact assertion	provider-renamed indexed read and scoped-view/native declaration proof still targets legacy C++
+compiler_last_use_transfer	generated shape or artifact assertion	legacy automatic string and vector move spelling; default IR has separate transfer rules
 compiler_collection_transfer	unsupported IR operation	ast_index_expression
 compiler_weak_hash	unsupported IR operation	ast_parameter_declaration
-compiler_incremental	incremental or bundle contract	fresh equivalence, changed unit or header count
 compiler_mt_hash_segments	unsupported IR operation	ast_index_expression
-compiler_enum_from_value	generated shape or artifact assertion	expected spelling, partition or artifact
-compiler_enum_from_value_native	generated shape or artifact assertion	expected spelling, partition or artifact
-compiler_enum_name	generated shape or artifact assertion	expected spelling, partition or artifact
-compiler_enum_name_native	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_application_collections_native	unsupported IR operation	ast_function_declaration
-compiler_mixed_predicates_native	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_position_index_incremental	type or callable lowering	Unsupported vector element: uint32
-compiler_stable_hash_native	generated shape or artifact assertion	expected named helpers in generated headers
 compiler_text_helpers_native	unsupported IR operation	ast_function_declaration
 compiler_collection_map	type or callable lowering	Unsupported vector element: string
 compiler_checked_slots	unsupported IR operation	ast_parameter_declaration
 compiler_indexed_entry_reads	unsupported IR operation	ast_call_expression
 compiler_collection_subset	unsupported IR operation	ast_call_expression
-compiler_collection_transforms	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_vector_capacity_family	unsupported IR operation	ast_call_expression
 compiler_data_record_codec_native	unsupported IR operation	ast_instance_field
 compiler_data_records_php	unsupported IR operation	ast_instance_field
 compiler_undefined_key_native	type or callable lowering	Expression type is not settled
-compiler_string_append_scopes	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_collection_append_native	unsupported IR operation	ast_append_statement
 compiler_indexed_descriptor_native	unsupported IR operation	ast_function_declaration
 compiler_collection_bootstrap_native	unsupported IR operation	ast_call_expression
@@ -43,8 +32,6 @@ compiler_count_reader_native	unsupported IR operation	ast_parameter_declaration
 compiler_readonly_parameters_native	unsupported IR operation	ast_local_alias
 compiler_scoped_field_borrow_native	unsupported IR operation	ast_clean_statement
 compiler_reference_parameters_native	unsupported IR operation	ast_local_alias
-compiler_parameter_defaults	incremental or bundle contract	fresh equivalence, changed unit or header count
-compiler_parameter_defaults_native	incremental or bundle contract	fresh equivalence, changed unit or header count
 compiler_project_generator	unsupported IR operation	ast_function_declaration
 compiler_provider_block_reuse_disk	unsupported IR operation	ast_provider_call
 compiler_provider_block_reuse_resident	unsupported IR operation	ast_provider_call
@@ -53,8 +40,6 @@ compiler_inspection_scalars	unsupported IR operation	ast_global_declaration
 compiler_constant_fact_native	unsupported IR operation	ast_function_declaration
 compiler_constant_fact_cast_native	unsupported IR operation	ast_function_declaration
 compiler_php_destructuring	unsupported IR operation	ast_destructure_source
-compiler_inline_adapters_native	generated shape or artifact assertion	expected adapter count
-compiler_called_methods_native	generated shape or artifact assertion	expected native method dependency in both C++ and headers
 compiler_expression_static_native	unsupported IR operation	ast_instance_field
 compiler_readonly_native	unsupported IR operation	ast_instance_field
 compiler_coalesce_field_native	unsupported IR operation	ast_property_compound
@@ -88,10 +73,10 @@ compiler_static_callable_properties_native	unsupported IR operation	ast_global_d
 compiler_callable_collections_native	unsupported IR operation	ast_isset_expression
 compiler_nullable_scalar_fields_native	unsupported IR operation	ast_local_declaration
 compiler_named_callbacks_native	unsupported IR operation	ast_parameter_declaration
-compiler_translated_preparation_recovery	generated shape or artifact assertion	expected spelling, partition or artifact
-compiler_translated_runtime_descriptor	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_translated_preparation_recovery	unsupported IR operation	interface method Call_Operand::operand_name in preparation.phs:43 after legacy text oracle passes
+compiler_translated_runtime_descriptor	unsupported IR operation	interface method Call_Operand::operand_name in preparation.phs:43 after legacy text oracle passes
 compiler_translated_construction	unsupported IR operation	ast_function_declaration
-compiler_translated_blocking_wait	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_translated_blocking_wait	unsupported IR operation	interface method Call_Operand::operand_name in preparation.phs:43 after legacy text oracle passes
 compiler_translated_closure_dependencies	unsupported IR operation	ast_instance_field
 compiler_translated_punctuation	unsupported IR operation	ast_function_declaration
 compiler_translated_token_capacity	unsupported IR operation	ast_function_declaration
@@ -104,12 +89,11 @@ compiler_clean_native	unsupported IR operation	ast_clean_statement
 compiler_unset_native	unsupported IR operation	ast_unset_statement
 compiler_weak_native	unsupported IR operation	ast_instance_field
 compiler_shared_references_native	unsupported IR operation	ast_name_expression
-compiler_app_namespace_native	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_app_namespace_native	generated shape or artifact assertion	default unit runtime headers and namespace spelling differ from the legacy bundle
 compiler_php_source_paths	unsupported IR operation	ast_name_expression
 compiler_global_declaration_native	unsupported IR operation	ast_instance_field
 compiler_escape_selection_native	unsupported IR operation	ast_name_expression
 compiler_string_scanner_native	unsupported IR operation	ast_function_declaration
 compiler_runtime_operand_projection_native	unsupported IR operation	ast_name_expression
-compiler_unit_headers_native	incremental or bundle contract	fresh equivalence, changed unit or header count
 compiler_incremental_executable_native	unsupported IR operation	ast_global_declaration
 compiler_incremental_equivalence	unsupported IR operation	ast_global_declaration

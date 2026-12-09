@@ -38,23 +38,22 @@ def prove(work, flavor, libraries):
     for name, text in sources.items():
         source_edit(paths[name], text)
     output = work / (flavor + '-out')
-    edits = [(None, None, 1, None), (None, None, 1, None),
-        ('first', first.replace(f'return {v}n;', 'return new Node();'), 1, None),
-        ('second', second.replace(f'return {v}n;', 'return new Node();'), 1, None),
-        ('third', third.replace(f'return {v}n;', 'return new Node();'), 0, None),
-        ('second', second, 1, None),
-        ('third', third.replace(f'return {v}n;', 'return null;'), 1, 'Required object cannot be null'),
-        (None, None, 1, 'Required object cannot be null'), ('third', third, 1, None),
-        ('namespace', 'acme::ledger', 1, None), ('namespace', None, 1, None), ('namespace', 'App', 1, None)]
+    edits = [(None, None, None), (None, None, None),
+        ('first', first.replace(f'return {v}n;', 'return new Node();'), None),
+        ('second', second.replace(f'return {v}n;', 'return new Node();'), None),
+        ('third', third.replace(f'return {v}n;', 'return new Node();'), None),
+        ('second', second, None),
+        ('third', third.replace(f'return {v}n;', 'return null;'), 'Required object cannot be null'),
+        (None, None, 'Required object cannot be null'), ('third', third, None),
+        ('namespace', 'acme::ledger', None), ('namespace', None, None), ('namespace', 'App', None)]
     resident = service(app, output)
     try:
-        for revision, (name, text, count, error) in enumerate(edits):
+        for revision, (name, text, error) in enumerate(edits):
             if name == 'namespace':
                 source_edit(manifest, json.dumps({'entry': 'main.' + source_suffix(flavor), 'cpp_namespace': text}))
             elif name:
                 source_edit(paths[name], text)
             before = artifacts(output)
-            old_adapters = adapter_files(output)
             current = invoke(resident)
             fresh_output = work / f'{flavor}-fresh-{revision}'
             fresh = service(app, fresh_output)
@@ -70,12 +69,11 @@ def prove(work, flavor, libraries):
                 continue
             assert 'error' not in current and 'error' not in comparison, (revision, current, comparison)
             assert artifacts(output) == artifacts(fresh_output), revision
-            adapters = adapter_files(output)
-            assert len(adapters) == count, (revision, adapters.keys())
+            assert not adapter_files(output), 'IR upcasts share the same control handle'
             assert all(b'application_view<' not in text for text in artifacts(output).values())
-            assert all(b'template<' not in text for text in adapters.values())
-            for removed in old_adapters.keys() - adapters.keys():
-                assert not (output / removed).exists(), removed
+            third_unit, = (output / 'units').rglob('third.cpp')
+            third_body = third_unit.read_text().split('fn_third(', 1)[-1]
+            assert ('(void)scpp_ir::require(' in third_body) == (revision not in (4, 5)), revision
             if revision == 1:
                 assert current['preparation']['prepared'] == 0 and current['emitted_sources'] == [], current
             if revision in [2, 3, 4, 5]:

@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import tempfile
 
-from translated_preparation_recovery import TRANSLATION, ROOT, artifacts, fresh_build, function_text, invoke, measure, service, source_edit
+from translated_preparation_recovery import TRANSLATION, ROOT, artifacts, fresh_build, function_text, legacy_reference, invoke, measure, service, source_edit
 
 
 def check(work):
@@ -21,17 +21,18 @@ def check(work):
     process = service(app, out)
     try:
         assert 'error' not in invoke(process)
-        builtin = function_text(out, 'probe')
+        builtin = function_text(legacy_reference(app, work/'legacy-initial'), 'probe')
         source_edit(shadow, 'function strlen(string $s):int {return 9;}')
         edit = invoke(process)
         assert 'error' not in edit and all(Path(path).stem != 'quiet' for path in edit['emitted_sources']), edit
-        unit = next((out / path).read_bytes() for src, path in json.loads((out/'manifest.json').read_text())['sources'].items()
+        reference = legacy_reference(app, work/'legacy-shadow')
+        unit = next((reference / path).read_bytes() for src, path in json.loads((reference/'manifest.json').read_text())['sources'].items()
                     if Path(src).stem == 'strlen')
         start = unit.index(b'::scpp::int64 strlen_(')
         definition = unit[start:unit.index(b'\n}\n', start) + 3]
         # A unit may include a forward declaration before its definition.
         definition = definition[definition.rindex(b'::scpp::int64 strlen_('):]
-        source = definition + function_text(out, 'probe')
+        source = definition + function_text(reference, 'probe')
         before = artifacts(out), (out/'manifest.json').read_bytes()
         source_edit(shadow, 'function strlen(string $s, int $extra):int {return 9;}')
         error = invoke(process).get('error', '')
@@ -39,7 +40,7 @@ def check(work):
         assert before == (artifacts(out), (out/'manifest.json').read_bytes())
         shadow.unlink()
         assert 'error' not in invoke(process)
-        restored = function_text(out, 'probe')
+        restored = function_text(legacy_reference(app, work/'legacy-restored'), 'probe')
         fresh = work/'fresh'
         assert 'error' not in fresh_build(app, fresh)
         assert restored == builtin and artifacts(fresh) == artifacts(out)

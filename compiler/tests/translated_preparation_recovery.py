@@ -40,6 +40,13 @@ def parsed_return(path, flavor):
     return path.name, declaration['qualified_name'], integer, callee, expression['span']['start']
 
 
+def legacy_reference(app, output):
+    """The translated renderer reproduces the legacy spelling; its executable uses the default compiler."""
+    report = fresh_build(app, output, '--legacy-cpp')
+    assert 'error' not in report, report
+    return output
+
+
 def function_text(output, name):
     manifest = json.loads((output / 'manifest.json').read_text())
     unit = output / next(path for key, path in manifest['sources'].items()
@@ -85,7 +92,8 @@ def host_oracle(work, flavor):
         fresh = work / 'fresh-host'
         assert 'error' not in fresh_build(app, fresh)
         assert artifacts(output) == artifacts(fresh)
-        expected = b''.join(function_text(fresh, name) for name in FUNCTIONS)
+        reference = legacy_reference(app, work/'legacy-reference')
+        expected = b''.join(function_text(reference, name) for name in FUNCTIONS)
         return (original_changed, original_broken, quiet, changed, broken, missing), expected
     finally:
         process.stdin.close()
@@ -107,9 +115,10 @@ def call_oracle(work):
             f'function {name}(): int {{ {prefix} $g = function ():int {{return 7;}}; return $g(); }}')
     result = fresh_build(app, out)
     assert 'error' not in result, result
-    expected = b''.join(function_text(out, name) for name in ('left_call', 'right_call'))
+    reference = legacy_reference(app, work/'legacy-method-reference')
+    expected = b''.join(function_text(reference, name) for name in ('left_call', 'right_call'))
     for name in ('lex_left', 'lex_right'):
-        body = function_text(out, name)
+        body = function_text(reference, name)
         statement, = [line for line in body.splitlines(keepends=True) if line.startswith(b'\treturn var_g')]
         expected += statement
     return expected

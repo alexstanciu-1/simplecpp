@@ -59,14 +59,18 @@ static_assert(std::is_same_v<decltype(&scpp::str::{operation}), scpp::{result_ty
         proc.wait()
 
     bundle = json.loads((out/'manifest.json').read_text())
-    headers = [out/path for path in bundle['headers']]
-    functions = [next(p for p in headers if name in p.read_text()) for name in ('hex_value_', 'bits_value_')]
+    functions = [out / path for name, path in bundle['sources'].items() if Path(name).stem in ('hex', 'bits')]
+    assert len(functions) == 2, functions
     observer = work/'observer.cpp'
-    observer.write_text(''.join(f'#include "{p}"\n' for p in functions) + r"""
-#include <type_traits>
-static_assert(std::is_same_v<decltype(&App::bits_value_), scpp::uint64(*)(scpp::string)>);
+    observer.write_text(r"""
+#include <scpp/string/type.hpp>
+#include <cstdint>
+namespace scpp_scalar {
+scpp::string fn_hex_value(scpp::string&);
+std::uint64_t fn_bits_value(scpp::string&);
+}
 int main() {
-    struct sample { const char* data; int size; const char* hex; scpp::uint64 bits; };
+    struct sample { const char* data; int size; const char* hex; std::uint64_t bits; };
     const sample cases[] = {
         {"", 0, "cbf29ce484222325", 0xcbf29ce484222325ULL},
         {"abc", 3, "e71fa2190541574b", 0xe71fa2190541574bULL},
@@ -76,11 +80,11 @@ int main() {
     };
     for (const auto& s : cases) {
         scpp::string bytes{s.data, s.size};
-        if (App::hex_value_(bytes) != scpp::string{s.hex} || App::bits_value_(bytes) != s.bits) return 1;
+        if (scpp_scalar::fn_hex_value(bytes) != scpp::string{s.hex} || scpp_scalar::fn_bits_value(bytes) != s.bits) return 1;
     }
 }
 """)
-    subprocess.run([*flags, f'--ld-path={linker}', observer, *(p.with_suffix('.cpp') for p in functions),
+    subprocess.run([*flags, f'--ld-path={linker}', observer, *functions,
                     archive, '-o', work/'probe'], check=True)
     subprocess.run([work/'probe'], check=True)
 

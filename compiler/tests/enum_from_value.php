@@ -157,7 +157,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$caller = $project->session()->entry->entry->ast;
 			$files = artifacts($directory . '/out');
 			verify($files === artifacts($directory . '/fresh'), 'Incremental artifacts differ from fresh');
-			verify(str_contains(implode('', $files), 'scpp_enum_from_value_') === $construct, 'Stale/missing helper');
+			verify(str_contains(implode('', $files), 'Invalid value for enum helper') === $construct, 'Stale/missing helper');
 			foreach ($files as $path => $text) if (str_ends_with($path, '.hpp')) verify(!str_contains($text, 'stdexcept'), 'Helper implementation leaked into header');
 			$fixtures[$flavor->name . '_incremental_' . $index] = ['files' => $files, 'stdout_hex' => bin2hex((string)$value), 'compiler_ms' => $compiler_ms];
 			verify($project->run()['preparation']['prepared'] === 0, 'No-op prepares bodies');

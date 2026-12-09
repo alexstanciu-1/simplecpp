@@ -102,7 +102,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			if ($index===1) verify($caller===$project->session()->entry->entry->ast,'Caller reparsed');
 			$caller=$project->session()->entry->entry->ast;
 			$files=artifacts($directory.'/out');verify($files===artifacts($directory.'/fresh'),'Fresh differs');
-			verify(str_contains(implode('', $files),'scpp_enum_name_')===($name!==false),'Stale helper use');
+			verify(substr_count(implode('', $files), 'Invalid value for enum helper') === ($name === false ? 1 : 2),'Stale helper use');
 			$fixtures[$flavor->name.'_edit_'.$index]=['files'=>$files,'stdout_hex'=>bin2hex($name===false?'300':$name)];
 			verify($project->run()['preparation']['prepared']===0,'No-op prepares');
 		}
