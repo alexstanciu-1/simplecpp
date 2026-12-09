@@ -133,6 +133,26 @@ abstract class ast_node
 		$this->attachment = ast_attachment_state::settled;
 	}
 
+	/** Only links installed by this invocation may be undone, including on a duplicate child. */
+	protected static function attach_children(ast_node $parent, vector<ast_node> $children): void
+	{
+		$completed = 0;
+		try {
+			foreach ($children as $child) {
+				$child->attach($parent);
+				$completed++;
+			}
+		} catch (\Exception $error) {
+			$empty weak<ast_node>;
+			for ($i = 0; $i < $completed; $i++) {
+				$prior = $children[$i];
+				$prior->parent = $empty;
+				$prior->attachment = ast_attachment_state::available;
+			}
+			throw $error;
+		}
+	}
+
 	/** Source queries walk ownership; ordinary semantic work uses named node fields. */
 	###:migration_stub:class:ast_node:method:root
 	public function root(): ast_file_node

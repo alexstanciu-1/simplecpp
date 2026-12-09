@@ -22,7 +22,6 @@ final class ast_yield_statement extends ast_statement
 		parent::__construct($start, $end);
 		$this->value = $value;
 		$this->key = $key;
-		$value->attach($this);
-		$key?->attach($this);
+		$this->attach_children([$value, $key]);
 	}
 }

@@ -13,6 +13,30 @@ function check(bool $condition, string $message): void
 	}
 }
 
+// A failed constructor must release only the links it installed, including duplicate list elements.
+function rejected_attachment(Closure $attempt): void
+{
+	try {
+		$attempt();
+	} catch (LogicException $error) {
+		check($error->getMessage() === 'AST parent is already settled', $error->getMessage());
+		return;
+	}
+	throw new RuntimeException('Expected an attachment failure');
+}
+
+$first = new ast_integer_expression(0, 1);
+$second = new ast_integer_expression(1, 2);
+$original = new scpp\compiler\ast_tuple_expression(0, 2, [$second]);
+rejected_attachment(fn() => new scpp\compiler\ast_interpolation_index($first, $second, 2));
+check($first->parent === null && $second->parent === $original, 'Failed second field disturbed child ownership');
+rejected_attachment(fn() => new scpp\compiler\ast_tuple_expression(0, 2, [$first, $first]));
+$retry = new scpp\compiler\ast_interpolation_index($first, new ast_integer_expression(1, 2), 2);
+check($first->parent === $retry && $retry->index->parent === $retry, 'Retry lost the concrete parent');
+unset($retry);
+check($first->parent === null, 'Retained child kept the successfully constructed parent alive');
+rejected_attachment(fn() => new scpp\compiler\ast_tuple_expression(0, 2, [$first]));
+
 $frontend = new Source_Frontend();
 foreach ([['int count = 3; count = next;', flavor::cpp],
 		['$count int = 3; $count = $next;', flavor::php],

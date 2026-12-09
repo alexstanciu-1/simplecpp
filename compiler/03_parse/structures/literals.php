@@ -35,9 +35,8 @@ abstract class ast_literal_declaration extends ast_node implements ast_record_me
 		$this->short_name = $name;
 		$this->namespace = $namespace;
 		$this->type_reference = $type_reference;
-		$type_reference?->attach($this);
 		$this->initializer = $initializer;
-		$initializer?->attach($this);
+		$this->attach_children([$type_reference, $initializer]);
 	}
 
 	/** METHODS */

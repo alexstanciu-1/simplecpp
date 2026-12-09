@@ -11,14 +11,24 @@ final class ast_match_arm extends ast_node implements ast_dispatch_clause
 	public private(set) ast_expression $result;
 
 	/** @param list<ast_expression> $labels */
-	###:migration_issue:child_attachment:class:ast_match_arm:method:__construct Attach after construction: $labels, $result.
 	###:migration_map:class:ast_match_arm:method:__construct:parameter:labels:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(vector<ast_expression> $labels, ast_expression $result,
+	private function __construct(vector<ast_expression> $labels, ast_expression $result,
 		uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 		$this->labels = $labels;
 		$this->result = $result;
+	}
+
+	public static function create(vector<ast_expression> $labels, ast_expression $result,
+		uint32 $start, uint32 $end): ast_match_arm
+	{
+		$node = new ast_match_arm($labels, $result, $start, $end);
+		$children vector<ast_node> = [];
+		foreach ($node->labels as $child) { $children[] = $child; }
+		$children[] = $node->result;
+		ast_node::attach_children($node, $children);
+		return $node;
 	}
 
 	public override function case_labels(): vector<ast_expression>
@@ -50,11 +60,23 @@ final class ast_ternary_expression extends ast_selection_expression
 	public private(set) ?ast_expression $when_true;
 	public private(set) ast_expression $when_false;
 
-	###:migration_issue:child_attachment:class:ast_ternary_expression:method:__construct Attach after construction: $condition, $when_true, $when_false.
-	public function __construct(set:$condition, set:$when_true,
+	private function __construct(set:$condition, set:$when_true,
 		set:$when_false, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
+	}
+
+	public static function create(ast_expression $condition, ?ast_expression $when_true,
+		ast_expression $when_false, uint32 $start, uint32 $end): ast_ternary_expression
+	{
+		$node = new ast_ternary_expression($condition, $when_true, $when_false, $start, $end);
+		$children vector<ast_node> = [];
+		$children[] = $node->condition;
+		$when_true = $node->when_true;
+		if ($when_true !== null) { $children[] = $when_true; }
+		$children[] = $node->when_false;
+		ast_node::attach_children($node, $children);
+		return $node;
 	}
 }
 
@@ -69,13 +91,22 @@ final class ast_match_expression extends ast_selection_expression
 	public bool $suspends = false;
 
 	/** @param ast_match_arm[] $arms */
-	###:migration_issue:child_attachment:class:ast_match_expression:method:__construct Attach after construction: $subject, $arms.
 	###:migration_map:class:ast_match_expression:method:__construct:parameter:arms:from:array:to:vector<ast_match_arm> Preserve occurrence order.
-	public function __construct(ast_expression $subject, vector<ast_match_arm> $arms, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
+	private function __construct(ast_expression $subject, vector<ast_match_arm> $arms, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 		$this->subject = $subject;
 		$this->arms = $arms;
+	}
+
+	public static function create(ast_expression $subject, vector<ast_match_arm> $arms, uint32 $start, uint32 $end): ast_match_expression
+	{
+		$node = new ast_match_expression($subject, $arms, $start, $end);
+		$children vector<ast_node> = [];
+		$children[] = $node->subject;
+		foreach ($node->arms as $child) { $children[] = $child; }
+		ast_node::attach_children($node, $children);
+		return $node;
 	}
 
 	/** Literal true selects ordered conditions; do not infer this mode from mutable value facts. */

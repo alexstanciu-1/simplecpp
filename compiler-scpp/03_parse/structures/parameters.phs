@@ -41,8 +41,7 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions; $id: body storage ordinal. */
-	###:migration_issue:child_attachment:class:ast_parameter_declaration:method:__construct Attach after construction: $type_reference, $default_value.
-	public function __construct(string $name, ?ast_type_reference $type_reference, uint32 $id /** uint32 */,
+	protected function __construct(string $name, ?ast_type_reference $type_reference, uint32 $id /** uint32 */,
 		uint32 $start /** uint32 */, uint32 $end /** uint32 */, ?ast_expression $default_value = null,
 		passing_mode $mode = passing_mode::value)
 	{
@@ -53,6 +52,25 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 		$this->mode = $mode;
 		$this->id = $id;
 		$this->default_value = $default_value;
+	}
+
+	protected static function attach_parameter_declaration(ast_parameter_declaration $node): void
+	{
+		$children vector<ast_node> = [];
+		$type_reference = $node->type_reference;
+		if ($type_reference !== null) { $children[] = $type_reference; }
+		$default_value = $node->default_value;
+		if ($default_value !== null) { $children[] = $default_value; }
+		ast_node::attach_children($node, $children);
+	}
+
+	public static function create_parameter_declaration(string $name, ?ast_type_reference $type_reference, uint32 $id,
+		uint32 $start, uint32 $end, ?ast_expression $default_value = null,
+		passing_mode $mode = passing_mode::value): ast_parameter_declaration
+	{
+		$node = new ast_parameter_declaration($name, $type_reference, $id, $start, $end, $default_value, $mode);
+		ast_parameter_declaration::attach_parameter_declaration($node);
+		return $node;
 	}
 
 	/** METHODS */
@@ -138,4 +156,13 @@ final class ast_field_parameter extends ast_parameter_declaration
 	public function field(): ?ast_instance_field { return null; }
 	public override function effective_default(): ?ast_expression { return null; }
 	public override function name_position(): uint32 { return 0; }
+
+	public static function create(string $name, ?ast_type_reference $type_reference, uint32 $id,
+		uint32 $start, uint32 $end, ?ast_expression $default_value = null,
+		passing_mode $mode = passing_mode::value): ast_field_parameter
+	{
+		$node = new ast_field_parameter($name, $type_reference, $id, $start, $end, $default_value, $mode);
+		ast_parameter_declaration::attach_parameter_declaration($node);
+		return $node;
+	}
 }

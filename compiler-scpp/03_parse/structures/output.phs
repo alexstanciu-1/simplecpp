@@ -28,12 +28,21 @@ final class ast_echo_statement extends ast_statement
 	 * $start: token position.
 	 * $end: exclusive token position.
 	 */
-	###:migration_issue:child_attachment:class:ast_echo_statement:method:__construct Attach after construction: $values.
 	###:migration_map:class:ast_echo_statement:method:__construct:parameter:values:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		vector<ast_expression> $values)
 	{
 		parent::__construct($start, $end);
 		$this->values = $values;
+	}
+
+	public static function create(uint32 $start, uint32 $end,
+		vector<ast_expression> $values): ast_echo_statement
+	{
+		$node = new ast_echo_statement($start, $end, $values);
+		$children vector<ast_node> = [];
+		foreach ($node->values as $child) { $children[] = $child; }
+		ast_node::attach_children($node, $children);
+		return $node;
 	}
 }

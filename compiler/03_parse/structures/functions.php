@@ -21,7 +21,7 @@ final class ast_call_statement extends ast_statement
 	{
 		parent::__construct($start, $end);
 		$this->value = $value;
-		$value->attach($this);
+		$value->attach($this, observe: true);
 	}
 
 	public function symbol_key(): string
@@ -53,7 +53,7 @@ final class ast_await_expression extends ast_discardable_expression
 	{
 		parent::__construct($start, $operand->end);
 		$this->operand = $operand;
-		$operand->attach($this);
+		$operand->attach($this, observe: true);
 	}
 
 	public function settle(bool $suspends): void
@@ -72,7 +72,7 @@ final class ast_discard_statement extends ast_statement
 	{
 		parent::__construct($value->start, $end);
 		$this->value = $value;
-		$value->attach($this);
+		$value->attach($this, observe: true);
 	}
 }
 
@@ -85,7 +85,7 @@ final class ast_delay_statement extends ast_statement
 	{
 		parent::__construct($start, $end);
 		$this->value = $value;
-		$value->attach($this);
+		$value->attach($this, observe: true);
 	}
 }
 
@@ -212,10 +212,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		public private(set) bool $explicit_receiver = false, public private(set) bool $returns_reference = false)
 	{
 		parent::__construct($start, $body->end);
-		foreach ($parameters as $parameter) $parameter->attach($this);
-		foreach ($captures as $capture) $capture->attach($this);
-		$result?->attach($this);
-		$body->attach($this);
+		$this->attach_children([...$parameters, ...$captures, $result, $body]);
 	}
 
 	/** METHODS */
@@ -1151,8 +1148,8 @@ final class ast_return_statement extends ast_statement
 		?ast_expression $value)
 	{
 		$this->value = $value;
-		$value?->attach($this);
 		parent::__construct($start, $end);
+		$value?->attach($this, observe: true);
 	}
 
 	/** METHODS */

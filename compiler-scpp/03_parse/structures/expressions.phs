@@ -215,13 +215,20 @@ final class ast_unary_expression extends ast_expression
 	public private(set) ast_expression $operand;
 
 	/** $start/$end: token positions spanning the sign and operand, including operand grouping. */
-	###:migration_issue:child_attachment:class:ast_unary_expression:method:__construct Attach after construction: $operand.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, unary_operator $operator,
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, unary_operator $operator,
 		ast_expression $operand)
 	{
 		parent::__construct($start, $end);
 		$this->operator = $operator;
 		$this->operand = $operand;
+	}
+
+	public static function create(uint32 $start, uint32 $end, unary_operator $operator,
+		ast_expression $operand): ast_unary_expression
+	{
+		$node = new ast_unary_expression($start, $end, $operator, $operand);
+		$node->operand->attach($node);
+		return $node;
 	}
 
 	/** Only declaration folding supplies a known integer result. */
@@ -238,11 +245,17 @@ final class ast_not_expression extends ast_expression
 	public private(set) ast_expression $operand;
 
 	/** $start: position of !; $end: exclusive token position including operand grouping. */
-	###:migration_issue:child_attachment:class:ast_not_expression:method:__construct Attach after construction: $operand.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand)
 	{
 		parent::__construct($start, $end);
 		$this->operand = $operand;
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_expression $operand): ast_not_expression
+	{
+		$node = new ast_not_expression($start, $end, $operand);
+		$node->operand->attach($node);
+		return $node;
 	}
 
 	###:migration_stub:class:ast_not_expression:method:settle_not
@@ -268,13 +281,20 @@ final class ast_cast_expression extends ast_expression
 
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions spanning the written target and operand, including operand grouping. */
-	###:migration_issue:child_attachment:class:ast_cast_expression:method:__construct Attach after construction: $type_reference, $operand.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_type_reference $type_reference,
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_type_reference $type_reference,
 		ast_expression $operand)
 	{
 		parent::__construct($start, $end);
 		$this->type_reference = $type_reference;
 		$this->operand = $operand;
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_type_reference $type_reference,
+		ast_expression $operand): ast_cast_expression
+	{
+		$node = new ast_cast_expression($start, $end, $type_reference, $operand);
+		ast_node::attach_children($node, [$node->type_reference, $node->operand]);
+		return $node;
 	}
 
 	/** METHODS */
@@ -309,11 +329,17 @@ final class ast_isset_expression extends ast_expression
 	public ?ast_index_expression $indexed_entry = null;
 
 	/** $start/$end: token positions including the keyword and closing parenthesis. */
-	###:migration_issue:child_attachment:class:ast_isset_expression:method:__construct Attach after construction: $operand.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand)
 	{
 		parent::__construct($start, $end);
 		$this->operand = $operand;
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_expression $operand): ast_isset_expression
+	{
+		$node = new ast_isset_expression($start, $end, $operand);
+		$node->operand->attach($node);
+		return $node;
 	}
 
 	###:migration_stub:class:ast_isset_expression:method:settle_presence
@@ -332,10 +358,16 @@ final class ast_update_expression extends ast_expression
 {
 	public private(set) ast_update_statement $update;
 
-	###:migration_issue:child_attachment:class:ast_update_expression:method:__construct Attach after construction: $update.
-	public function __construct(set:$update)
+	private function __construct(set:$update)
 	{
 		parent::__construct($update->start, $update->end);
+	}
+
+	public static function create(ast_update_statement $update): ast_update_expression
+	{
+		$node = new ast_update_expression($update);
+		$node->update->attach($node);
+		return $node;
 	}
 
 	###:migration_stub:class:ast_update_expression:method:settle_update
@@ -357,11 +389,18 @@ final class ast_condition_assignment extends ast_expression
 	public private(set) ast_name_expression $target;
 	public private(set) ast_expression $value;
 
-	###:migration_issue:child_attachment:class:ast_condition_assignment:method:__construct Attach after construction: $target, $value.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, set:$target,
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, set:$target,
 		set:$value)
 	{
 		parent::__construct($start, $end);
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_name_expression $target,
+		ast_expression $value): ast_condition_assignment
+	{
+		$node = new ast_condition_assignment($start, $end, $target, $value);
+		ast_node::attach_children($node, [$node->target, $node->value]);
+		return $node;
 	}
 
 	/** Follow only predicate operators up to the controlling statement. */

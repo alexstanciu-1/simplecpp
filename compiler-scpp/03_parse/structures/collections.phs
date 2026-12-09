@@ -31,13 +31,26 @@ class ast_collection_expression extends ast_collection_literal
 
 	/** CONSTRUCTOR */
 	/** $start/$end: token boundaries. @param ast_expression[] $elements */
-	###:migration_issue:child_attachment:class:ast_collection_expression:method:__construct Attach after construction: $elements.
 	###:migration_issue:default:class:ast_collection_expression:method:__construct:parameter:elements:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_collection_expression:method:__construct:parameter:elements:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_expression> $elements = [])
+	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_expression> $elements = [])
 	{
 		parent::__construct($start, $end);
 		$this->elements = $elements;
+	}
+
+	protected static function attach_collection_expression(ast_collection_expression $node): void
+	{
+		$children vector<ast_node> = [];
+		foreach ($node->elements as $child) { $children[] = $child; }
+		ast_node::attach_children($node, $children);
+	}
+
+	public static function create_collection_expression(uint32 $start, uint32 $end, vector<ast_expression> $elements = []): ast_collection_expression
+	{
+		$node = new ast_collection_expression($start, $end, $elements);
+		ast_collection_expression::attach_collection_expression($node);
+		return $node;
 	}
 
 	/** METHODS */
@@ -65,6 +78,12 @@ class ast_collection_expression extends ast_collection_literal
 /** Parenthesized Python tuple display. The slots share the ordered initializer model. */
 final class ast_tuple_expression extends ast_collection_expression
 {
+	public static function create(uint32 $start, uint32 $end, vector<ast_expression> $elements = []): ast_tuple_expression
+	{
+		$node = new ast_tuple_expression($start, $end, $elements);
+		ast_collection_expression::attach_collection_expression($node);
+		return $node;
+	}
 }
 
 /** One ordered key/value input occurrence, e.g. key() => value(); owns both expressions. */
@@ -75,12 +94,18 @@ final class ast_keyed_entry extends ast_node
 	/** Null until value conversion is prepared, or after reset. Keys use the strict identity contract. */
 	public ?uint16 $conversion /** uint16 */ = null;
 
-	###:migration_issue:child_attachment:class:ast_keyed_entry:method:__construct Attach after construction: $key, $value.
-	public function __construct(ast_expression $key, ast_expression $value)
+	private function __construct(ast_expression $key, ast_expression $value)
 	{
 		parent::__construct($key->start, $value->end);
 		$this->key = $key;
 		$this->value = $value;
+	}
+
+	public static function create(ast_expression $key, ast_expression $value): ast_keyed_entry
+	{
+		$node = new ast_keyed_entry($key, $value);
+		ast_node::attach_children($node, [$node->key, $node->value]);
+		return $node;
 	}
 }
 
@@ -94,12 +119,20 @@ final class ast_keyed_collection_expression extends ast_collection_literal
 
 
 	/** @param ast_keyed_entry[] $entries */
-	###:migration_issue:child_attachment:class:ast_keyed_collection_expression:method:__construct Attach after construction: $entries.
 	###:migration_map:class:ast_keyed_collection_expression:method:__construct:parameter:entries:from:array:to:vector<ast_keyed_entry> Preserve occurrence order.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_keyed_entry> $entries)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_keyed_entry> $entries)
 	{
 		parent::__construct($start, $end);
 		$this->entries = $entries;
+	}
+
+	public static function create(uint32 $start, uint32 $end, vector<ast_keyed_entry> $entries): ast_keyed_collection_expression
+	{
+		$node = new ast_keyed_collection_expression($start, $end, $entries);
+		$children vector<ast_node> = [];
+		foreach ($node->entries as $child) { $children[] = $child; }
+		ast_node::attach_children($node, $children);
+		return $node;
 	}
 
 	public function settle_collection(type_definition $type): void
@@ -132,12 +165,23 @@ class ast_index_expression extends ast_index_store_receiver implements ast_chain
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after ]. */
-	###:migration_issue:child_attachment:class:ast_index_expression:method:__construct Attach after construction: $receiver, $index.
-	public function __construct(ast_expression $receiver, ast_expression $index, uint32 $end /** uint32 */)
+	protected function __construct(ast_expression $receiver, ast_expression $index, uint32 $end /** uint32 */)
 	{
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
 		$this->index = $index;
+	}
+
+	protected static function attach_index_expression(ast_index_expression $node): void
+	{
+		ast_node::attach_children($node, [$node->receiver, $node->index]);
+	}
+
+	public static function create_index_expression(ast_expression $receiver, ast_expression $index, uint32 $end): ast_index_expression
+	{
+		$node = new ast_index_expression($receiver, $index, $end);
+		ast_index_expression::attach_index_expression($node);
+		return $node;
 	}
 
 	/** METHODS */
@@ -191,15 +235,28 @@ final class ast_destructure_read extends ast_index_expression
 {
 	public private(set) bool $last;
 
-	public function __construct(ast_name_expression $receiver, ast_expression $index, uint32 $end /** uint32 */, set:$last)
+	private function __construct(ast_name_expression $receiver, ast_expression $index, uint32 $end /** uint32 */, set:$last)
 	{
 		parent::__construct($receiver, $index, $end);
+	}
+
+	public static function create(ast_name_expression $receiver, ast_expression $index, uint32 $end, bool $last): ast_destructure_read
+	{
+		$node = new ast_destructure_read($receiver, $index, $end, $last);
+		ast_index_expression::attach_index_expression($node);
+		return $node;
 	}
 }
 
 /** PHP $d->{expr} retains the computed spelling for string-key reads and local read-modify-write targets. */
 final class ast_computed_member_read extends ast_index_expression
 {
+	public static function create(ast_expression $receiver, ast_expression $index, uint32 $end): ast_computed_member_read
+	{
+		$node = new ast_computed_member_read($receiver, $index, $end);
+		ast_index_expression::attach_index_expression($node);
+		return $node;
+	}
 }
 
 /** Append statement, e.g. values[] = 8; owns operands and caches the approved element conversion. */
@@ -219,12 +276,18 @@ final class ast_append_statement extends ast_statement
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
-	###:migration_issue:child_attachment:class:ast_append_statement:method:__construct Attach after construction: $receiver, $value.
-	public function __construct(ast_index_store_receiver $receiver, ast_expression $value, uint32 $end /** uint32 */)
+	private function __construct(ast_index_store_receiver $receiver, ast_expression $value, uint32 $end /** uint32 */)
 	{
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
 		$this->value = $value;
+	}
+
+	public static function create(ast_index_store_receiver $receiver, ast_expression $value, uint32 $end): ast_append_statement
+	{
+		$node = new ast_append_statement($receiver, $value, $end);
+		ast_node::attach_children($node, [$node->receiver, $node->value]);
+		return $node;
 	}
 
 	/** METHODS */
@@ -269,13 +332,24 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
-	###:migration_issue:child_attachment:class:ast_index_assignment:method:__construct Attach after construction: $receiver, $index, $value.
-	public function __construct(ast_index_store_receiver $receiver, ast_expression $index, ast_expression $value, uint32 $end /** uint32 */)
+	protected function __construct(ast_index_store_receiver $receiver, ast_expression $index, ast_expression $value, uint32 $end /** uint32 */)
 	{
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
 		$this->index = $index;
 		$this->value = $value;
+	}
+
+	protected static function attach_index_assignment(ast_index_assignment $node): void
+	{
+		ast_node::attach_children($node, [$node->receiver, $node->index, $node->value]);
+	}
+
+	public static function create_index_assignment(ast_index_store_receiver $receiver, ast_expression $index, ast_expression $value, uint32 $end): ast_index_assignment
+	{
+		$node = new ast_index_assignment($receiver, $index, $value, $end);
+		ast_index_assignment::attach_index_assignment($node);
+		return $node;
 	}
 
 	/** METHODS */
@@ -298,6 +372,12 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 
 /** PHP $d->{name()} = rhs() uses a string name on local dynamic storage and the ordinary ordered indexed store. */
 final class ast_computed_member_assignment extends ast_index_assignment {
+	public static function create(ast_index_store_receiver $receiver, ast_expression $index, ast_expression $value, uint32 $end): ast_computed_member_assignment
+	{
+		$node = new ast_computed_member_assignment($receiver, $index, $value, $end);
+		ast_index_assignment::attach_index_assignment($node);
+		return $node;
+	}
 }
 
 /** Non-owning prepared root shared by indexed compound and update statements. */
@@ -354,11 +434,18 @@ final class ast_index_update extends ast_update_statement
 	public private(set) ast_index_expression $target;
 
 	/** $start/$end: token positions including the update operator and statement delimiter. */
-	###:migration_issue:child_attachment:class:ast_index_update:method:__construct Attach $target after construction.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_index_expression $target,
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_index_expression $target,
 		update_operator $operator, bool $postfix)
 	{
 		parent::__construct($start, $end, '', $operator, $postfix);
 		$this->target = $target;
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_index_expression $target,
+		update_operator $operator, bool $postfix): ast_index_update
+	{
+		$node = new ast_index_update($start, $end, $target, $operator, $postfix);
+		$node->target->attach($node);
+		return $node;
 	}
 }

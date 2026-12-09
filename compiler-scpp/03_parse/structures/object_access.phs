@@ -27,13 +27,19 @@ final class ast_object_access_expression extends ast_expression implements indir
 
 	/** CONSTRUCTOR */
 	/** Own the single evaluated operand and the written target reference. */
-	###:migration_issue:child_attachment:class:ast_object_access_expression:method:__construct Attach after construction: $operand, $target.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand, ast_type_reference $target, bool $test)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand, ast_type_reference $target, bool $test)
 	{
 		parent::__construct($start, $end);
 		$this->operand = $operand;
 		$this->target = $target;
 		$this->test = $test;
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_expression $operand, ast_type_reference $target, bool $test): ast_object_access_expression
+	{
+		$node = new ast_object_access_expression($start, $end, $operand, $target, $test);
+		ast_node::attach_children($node, [$node->operand, $node->target]);
+		return $node;
 	}
 
 	public override function bound_name(): ?name_binding

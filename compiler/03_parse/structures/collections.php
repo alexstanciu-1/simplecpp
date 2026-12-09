@@ -34,7 +34,7 @@ class ast_collection_expression extends ast_collection_literal
 	{
 		parent::__construct($start, $end);
 		$this->elements = $elements;
-		foreach ($elements as $element) $element->attach($this);
+		$this->attach_children($elements);
 	}
 
 	/** METHODS */
@@ -75,8 +75,7 @@ final class ast_keyed_entry extends ast_node
 		parent::__construct($key->start, $value->end);
 		$this->key = $key;
 		$this->value = $value;
-		$key->attach($this);
-		$value->attach($this);
+		$this->attach_children([$key, $value]);
 	}
 }
 
@@ -94,7 +93,7 @@ final class ast_keyed_collection_expression extends ast_collection_literal
 	{
 		parent::__construct($start, $end);
 		$this->entries = $entries;
-		foreach ($entries as $entry) $entry->attach($this);
+		$this->attach_children($entries);
 	}
 
 	public function settle_collection((type_definition&keyed_initializer_type)|boxed_type_definition $type): void
@@ -123,8 +122,7 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
 		$this->index = $index;
-		$receiver->attach($this);
-		$index->attach($this);
+		$this->attach_children([$receiver, $index]);
 	}
 
 	/** METHODS */
@@ -239,8 +237,7 @@ final class ast_append_statement extends ast_statement
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
 		$this->value = $value;
-		$receiver->attach($this);
-		$value->attach($this);
+		$this->attach_children([$receiver, $value]);
 	}
 
 	/** METHODS */
@@ -287,9 +284,7 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 		$this->receiver = $receiver;
 		$this->index = $index;
 		$this->value = $value;
-		$receiver->attach($this);
-		$index->attach($this);
-		$value->attach($this);
+		$this->attach_children([$receiver, $index, $value]);
 	}
 
 	/** METHODS */
@@ -370,6 +365,6 @@ final class ast_index_update extends ast_update_statement
 	{
 		parent::__construct($start, $end, '', $operator, $postfix);
 		$this->target = $target;
-		$target->attach($this);
+		$target->attach($this, observe: true);
 	}
 }

@@ -187,6 +187,13 @@ final class ast_interpolation_index extends ast_index_expression implements ast_
 	{
 		return $this->index->byte_end() + 1;
 	}
+
+	public static function create(ast_expression $receiver, ast_expression $index, uint32 $end): ast_interpolation_index
+	{
+		$node = new ast_interpolation_index($receiver, $index, $end);
+		ast_index_expression::attach_index_expression($node);
+		return $node;
+	}
 }
 
 /** PHP "{$row->name}" formats one declared field using ordinary member access. */
@@ -209,6 +216,13 @@ final class ast_interpolation_field extends ast_field_expression implements ast_
 	{
 		return $this->receiver->byte_end() + 2 + (uint32)strlen($this->field);
 	}
+
+	public static function create(ast_expression $receiver, string $field, uint32 $end): ast_interpolation_field
+	{
+		$node = new ast_interpolation_field($receiver, $field, $end);
+		ast_field_expression::attach_field_expression($node);
+		return $node;
+	}
 }
 
 /** Ordered text and local references that produce one owned string, e.g. "Hello $name". */
@@ -219,12 +233,20 @@ final class ast_interpolated_string extends ast_expression
 	public private(set) vector<ast_interpolation_part> $parts /** list<ast_interpolation_part> */;
 
 	/** @param (ast_interpolation_part)[] $parts */
-	###:migration_issue:child_attachment:class:ast_interpolated_string:method:__construct Attach after construction: $parts.
 	###:migration_issue:union:class:ast_interpolated_string:method:__construct:parameter:parts:type:array Ordered substitutions mix token slices and expression nodes. Verify narrowing without losing the original span.
-	public function __construct(uint32 $token /** uint32 */, vector<ast_interpolation_part> $parts /** list<ast_interpolation_part> */)
+	private function __construct(uint32 $token /** uint32 */, vector<ast_interpolation_part> $parts /** list<ast_interpolation_part> */)
 	{
 		parent::__construct($token, $token + 1);
 		$this->parts = $parts;
+	}
+
+	public static function create(uint32 $token, vector<ast_interpolation_part> $parts): ast_interpolated_string
+	{
+		$node = new ast_interpolated_string($token, $parts);
+		$children vector<ast_node> = [];
+		foreach ($node->parts as $child) { $children[] = object_cast($child, ast_node::class); }
+		ast_node::attach_children($node, $children);
+		return $node;
 	}
 
 	###:migration_stub:class:ast_interpolated_string:method:settle_string

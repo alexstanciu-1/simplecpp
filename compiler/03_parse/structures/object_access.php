@@ -33,8 +33,7 @@ final class ast_object_access_expression extends ast_expression implements narro
 		$this->operand = $operand;
 		$this->target = $target;
 		$this->test = $test;
-		$operand->attach($this);
-		$target->attach($this);
+		$this->attach_children([$operand, $target]);
 	}
 
 	/** METHODS */

@@ -17,11 +17,21 @@ final class ast_yield_statement extends ast_statement
 	public ?uint16 $key_conversion /** uint16 */ = null;
 
 	/** $start/$end are the statement's token boundaries. */
-	###:migration_issue:child_attachment:class:ast_yield_statement:method:__construct Attach after construction: $value, $key.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $value, ?ast_expression $key)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $value, ?ast_expression $key)
 	{
 		parent::__construct($start, $end);
 		$this->value = $value;
 		$this->key = $key;
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_expression $value, ?ast_expression $key): ast_yield_statement
+	{
+		$node = new ast_yield_statement($start, $end, $value, $key);
+		$children vector<ast_node> = [];
+		$children[] = $node->value;
+		$key = $node->key;
+		if ($key !== null) { $children[] = $key; }
+		ast_node::attach_children($node, $children);
+		return $node;
 	}
 }

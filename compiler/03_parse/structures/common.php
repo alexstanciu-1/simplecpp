@@ -226,7 +226,7 @@ final class ast_qualified_data extends ast_name_expression
 	{
 		parent::__construct($name, $receiver->start, $end, constant_only: $constant_only);
 		$this->receiver = $receiver;
-		$receiver->attach($this);
+		$receiver->attach($this, observe: true);
 	}
 }
 
@@ -286,11 +286,9 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 		$this->short_name = $name;
 		$this->namespace = null;
 		$this->type_reference = $type_reference;
-		$type_reference?->attach($this);
 		$this->initializer = $initializer;
-		$initializer->attach($this);
-
 		parent::__construct($start, $end);
+		$this->attach_children([$type_reference, $initializer]);
 	}
 
 	/** METHODS */
@@ -680,6 +678,6 @@ final class ast_property_update extends ast_update_statement
 	{
 		parent::__construct($start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $operator, $postfix);
 		$this->target = $target;
-		$target->attach($this);
+		$target->attach($this, observe: true);
 	}
 }

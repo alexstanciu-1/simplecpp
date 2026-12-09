@@ -37,8 +37,7 @@ abstract class ast_literal_declaration extends ast_node implements ast_record_me
 
 	/** CONSTRUCTOR */
 	/** $start and $end are token boundaries, with exclusive end. */
-	###:migration_issue:child_attachment:class:ast_literal_declaration:method:__construct Attach after construction: $type_reference, $initializer.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
+	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		?string $namespace, ?ast_type_reference $type_reference, ?ast_expression $initializer, member_visibility $visibility = member_visibility::public)
 	{
 		parent::__construct($start, $end);
@@ -48,6 +47,17 @@ abstract class ast_literal_declaration extends ast_node implements ast_record_me
 		$this->type_reference = $type_reference;
 		$this->initializer = $initializer;
 	}
+
+	protected static function attach_literal_declaration(ast_literal_declaration $node): void
+	{
+		$children vector<ast_node> = [];
+		$type_reference = $node->type_reference;
+		if ($type_reference !== null) { $children[] = $type_reference; }
+		$initializer = $node->initializer;
+		if ($initializer !== null) { $children[] = $initializer; }
+		ast_node::attach_children($node, $children);
+	}
+
 
 	/** METHODS */
 	###:migration_stub:class:ast_literal_declaration:method:reset_preparation

@@ -33,8 +33,6 @@ final class ast_echo_statement extends ast_statement
 	{
 		$this->values = $values;
 		parent::__construct($start, $end);
-		foreach ($values as $value) {
-			$value->attach($this);
-		}
+		$this->attach_children($values);
 	}
 }

@@ -180,9 +180,7 @@ final class ast_interpolated_string extends ast_expression
 	{
 		parent::__construct($token, $token + 1);
 		$this->parts = $parts;
-		foreach ($parts as $part) {
-			$part->attach($this);
-		}
+		$this->attach_children($parts);
 	}
 
 	public function settle_string(type_definition $string): void

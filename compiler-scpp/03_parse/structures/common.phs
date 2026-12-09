@@ -233,11 +233,17 @@ final class ast_qualified_data extends ast_name_expression
 	/** Native owning qualifier expression. */
 	public private(set) ast_expression $receiver;
 
-	###:migration_issue:child_attachment:class:ast_qualified_data:method:__construct Attach $receiver after construction.
-	public function __construct(ast_expression $receiver, string $name, uint32 $end /** uint32 */, bool $constant_only)
+	private function __construct(ast_expression $receiver, string $name, uint32 $end /** uint32 */, bool $constant_only)
 	{
 		parent::__construct($name, $receiver->start, $end, constant_only: $constant_only);
 		$this->receiver = $receiver;
+	}
+
+	public static function create(ast_expression $receiver, string $name, uint32 $end, bool $constant_only): ast_qualified_data
+	{
+		$node = new ast_qualified_data($receiver, $name, $end, $constant_only);
+		$node->receiver->attach($node);
+		return $node;
 	}
 }
 
@@ -302,8 +308,7 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	 * $start: token position.
 	 * $end: exclusive token position.
 	 */
-	###:migration_issue:child_attachment:class:ast_local_declaration:method:__construct Attach after construction: $type_reference, $initializer.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
+	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		string $name,
 		?ast_type_reference $type_reference, ast_expression $initializer)
 	{
@@ -312,6 +317,24 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 		$this->namespace = null;
 		$this->type_reference = $type_reference;
 		$this->initializer = $initializer;
+	}
+
+	protected static function attach_local_declaration(ast_local_declaration $node): void
+	{
+		$children vector<ast_node> = [];
+		$type_reference = $node->type_reference;
+		if ($type_reference !== null) { $children[] = $type_reference; }
+		$children[] = $node->initializer;
+		ast_node::attach_children($node, $children);
+	}
+
+	public static function create_local_declaration(uint32 $start, uint32 $end,
+		string $name,
+		?ast_type_reference $type_reference, ast_expression $initializer): ast_local_declaration
+	{
+		$node = new ast_local_declaration($start, $end, $name, $type_reference, $initializer);
+		ast_local_declaration::attach_local_declaration($node);
+		return $node;
 	}
 
 	/** METHODS */
@@ -405,9 +428,16 @@ final class ast_assignment_snapshot extends ast_local_declaration
 {
 	public private(set) string $context_target;
 
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, set:$context_target, ast_expression $value)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, set:$context_target, ast_expression $value)
 	{
 		parent::__construct($start, $end, ':rhs_' . (string)$start, null, $value);
+	}
+
+	public static function create(uint32 $start, uint32 $end, string $context_target, ast_expression $value): ast_assignment_snapshot
+	{
+		$node = new ast_assignment_snapshot($start, $end, $context_target, $value);
+		ast_local_declaration::attach_local_declaration($node);
+		return $node;
 	}
 }
 
@@ -421,11 +451,28 @@ final class ast_destructure_source extends ast_local_declaration
 	public override function reset_preparation(): void
 	{
 	}
+
+	public static function create(uint32 $start, uint32 $end,
+		string $name,
+		?ast_type_reference $type_reference, ast_expression $initializer): ast_destructure_source
+	{
+		$node = new ast_destructure_source($start, $end, $name, $type_reference, $initializer);
+		ast_local_declaration::attach_local_declaration($node);
+		return $node;
+	}
 }
 
 /** Lexical alias declaration. Preparation publishes the original binding under this name. */
 final class ast_local_alias extends ast_local_declaration
 {
+	public static function create(uint32 $start, uint32 $end,
+		string $name,
+		?ast_type_reference $type_reference, ast_expression $initializer): ast_local_alias
+	{
+		$node = new ast_local_alias($start, $end, $name, $type_reference, $initializer);
+		ast_local_declaration::attach_local_declaration($node);
+		return $node;
+	}
 }
 
 /** A single whole-slot write. Both operations assign a prepared type's native default. */
@@ -639,11 +686,18 @@ final class ast_property_update extends ast_update_statement
 {
 	public private(set) ast_storage_root $target;
 
-	###:migration_issue:child_attachment:class:ast_property_update:method:__construct Attach $target after construction.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_storage_root $target,
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_storage_root $target,
 		update_operator $operator, bool $postfix)
 	{
 		parent::__construct($start, $end, ast_storage_root::write_name($target), $operator, $postfix);
 		$this->target = $target;
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_storage_root $target,
+		update_operator $operator, bool $postfix): ast_property_update
+	{
+		$node = new ast_property_update($start, $end, $target, $operator, $postfix);
+		$node->target->attach($node);
+		return $node;
 	}
 }

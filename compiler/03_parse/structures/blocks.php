@@ -53,7 +53,7 @@ final class ast_block_statement extends ast_statement
 	public function __construct(public private(set) ast_block $body)
 	{
 		parent::__construct($body->start, $body->end);
-		$body->attach($this);
+		$body->attach($this, observe: true);
 	}
 }
 
@@ -204,7 +204,7 @@ final class ast_throw_expression extends ast_expression
 	{
 		parent::__construct($start, $operand->end);
 		$this->operand = $operand;
-		$operand->attach($this);
+		$operand->attach($this, observe: true);
 	}
 
 	public function reset_preparation(): void
@@ -223,7 +223,7 @@ final class ast_throw_statement extends ast_statement
 	{
 		parent::__construct($operation->start, $end);
 		$this->operation = $operation;
-		$operation->attach($this);
+		$operation->attach($this, observe: true);
 	}
 }
 
@@ -246,9 +246,7 @@ final class ast_catch_clause extends ast_node
 		$this->type = $type;
 		$this->binding = $binding;
 		$this->body = $body;
-		$type->attach($this);
-		$binding->attach($this);
-		$body->attach($this);
+		$this->attach_children([$type, $binding, $body]);
 	}
 }
 
@@ -280,9 +278,7 @@ final class ast_try_statement extends ast_statement
 		$this->body = $body;
 		$this->handlers = $handlers;
 		$this->finalizer = $finalizer;
-		$body->attach($this);
-		foreach ($handlers as $handler) $handler->attach($this);
-		$finalizer?->attach($this);
+		$this->attach_children([$body, ...$handlers, $finalizer]);
 	}
 }
 
@@ -296,8 +292,7 @@ final class ast_take_expression extends ast_expression
 	public function __construct(int $start, public private(set) ast_expression $input, public private(set) array $outputs /** list<ast_take_output> */)
 	{
 		parent::__construct($start, $input->end);
-		$input->attach($this);
-		foreach ($outputs as $output) $output->attach($this);
+		$this->attach_children([$input, ...$outputs]);
 	}
 
 	public function settle_take(): void
@@ -312,6 +307,6 @@ final class ast_take_statement extends ast_statement
 	public function __construct(public private(set) ast_take_expression $value, int $end)
 	{
 		parent::__construct($value->start, $end);
-		$value->attach($this);
+		$value->attach($this, observe: true);
 	}
 }

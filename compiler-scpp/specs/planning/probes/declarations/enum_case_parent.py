@@ -16,6 +16,21 @@ case = (structures / 'enums.phs').read_text().split('final class ast_enum_case '
 model += ('final class ast_enum_case extends ast_node { public string $short_name; public ?string $namespace;\n'
           + case[case.index('public private(set) ast_expression'):case.index('###:migration_stub:class:ast_enum_case:method:duplicate_category')]
           + '}\n')
+# Exercise the authored fixed-field and list factories, including inherited concrete types.
+collections = (structures / 'collections.phs').read_text()
+strings = (structures / 'strings.phs').read_text()
+def section(text, start, end):
+    return text.split(start, 1)[1].split(end, 1)[0]
+
+model += 'class ast_index_expression extends ast_expression { public virtual function byte_start():uint32 {return $this->start;} public ast_expression $receiver; public ast_expression $index;\n'
+model += 'protected function __construct' + section(collections.split('class ast_index_expression extends', 1)[1],
+    'protected function __construct', '/** METHODS */') + '}\n'
+model += 'final class ast_interpolation_index extends ast_index_expression { public static function create' + section(
+    strings.split('class ast_interpolation_index extends', 1)[1], 'public static function create', '\n}') + '\n}\n'
+model += 'class ast_collection_expression extends ast_expression { public vector<ast_expression> $elements;\n'
+model += 'protected function __construct' + section(collections.split('class ast_collection_expression extends', 1)[1],
+    'protected function __construct', '/** METHODS */') + '}\n'
+model += 'final class ast_tuple_expression' + section(collections, 'final class ast_tuple_expression', '/** One ordered')
 main = '''
 function reject(ast_node $child, ast_node $candidate, string $reason):bool {
     try { $child->attach($candidate); }
@@ -44,6 +59,17 @@ if (!reject($literal, $fresh, "AST parent is already settled")) { return 2; }
 if (!reject($fresh, $fresh, "AST ownership cycle")) { return 3; }
 $case = ast_enum_case::create("Blue", $fresh, 1, 5);
 if ($fresh->parent_node() !== $case) { return 4; }
+$first = new ast_integer_expression(0, 1);
+$second = new ast_integer_expression(1, 2);
+$original = ast_tuple_expression::create(0, 2, [$second]);
+try { ast_interpolation_index::create($first, $second, 2); return 5; }
+catch (Exception $error) { if ($error->get_message() !== "AST parent is already settled") { throw $error; } }
+if ($first->parent_node() !== null || $second->parent_node() !== $original) { return 6; }
+try { ast_tuple_expression::create(0, 2, [$first, $first]); return 7; }
+catch (Exception $error) { if ($error->get_message() !== "AST parent is already settled") { throw $error; } }
+$retry ast_index_expression = ast_interpolation_index::create($first, new ast_integer_expression(1, 2), 2);
+if (!($retry instanceof ast_interpolation_index) || $first->parent_node() !== $retry) { return 9; }
+if ($retry->index->parent_node() !== $retry || $original->elements[0] !== $second) { return 10; }
 return 8;
 '''
 with TemporaryDirectory() as work:

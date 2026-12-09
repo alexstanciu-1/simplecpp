@@ -34,4 +34,12 @@ final class ast_global_declaration extends ast_literal_declaration
 	{
 		return 0;
 	}
+
+	public static function create(uint32 $start, uint32 $end, string $name,
+		?string $namespace, ?ast_type_reference $type_reference, ?ast_expression $initializer, member_visibility $visibility = member_visibility::public): ast_global_declaration
+	{
+		$node = new ast_global_declaration($start, $end, $name, $namespace, $type_reference, $initializer, $visibility);
+		ast_literal_declaration::attach_literal_declaration($node);
+		return $node;
+	}
 }

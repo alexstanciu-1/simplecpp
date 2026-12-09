@@ -17,11 +17,17 @@ final class ast_call_statement extends ast_binding_action
 	public private(set) ast_call_expression $value;
 
 	/** $start/$end: statement token positions including its semicolon. */
-	###:migration_issue:child_attachment:class:ast_call_statement:method:__construct Attach after construction: $value.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_call_expression $value)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_call_expression $value)
 	{
 		parent::__construct($start, $end);
 		$this->value = $value;
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_call_expression $value): ast_call_statement
+	{
+		$node = new ast_call_statement($start, $end, $value);
+		$node->value->attach($node);
+		return $node;
 	}
 
 	###:migration_stub:class:ast_call_statement:method:symbol_key
@@ -46,11 +52,17 @@ final class ast_await_expression extends ast_discardable_expression
 	/** Prepared fact: suspend this coroutine or wait at the synchronous boundary; set during each preparation. */
 	public private(set) bool $suspends = false;
 
-	###:migration_issue:child_attachment:class:ast_await_expression:method:__construct Attach after construction: $operand.
-	public function __construct(uint32 $start /** uint32 */, ast_call_expression $operand)
+	private function __construct(uint32 $start /** uint32 */, ast_call_expression $operand)
 	{
 		parent::__construct($start, $operand->end);
 		$this->operand = $operand;
+	}
+
+	public static function create(uint32 $start, ast_call_expression $operand): ast_await_expression
+	{
+		$node = new ast_await_expression($start, $operand);
+		$node->operand->attach($node);
+		return $node;
 	}
 
 	###:migration_stub:class:ast_await_expression:method:settle
@@ -64,11 +76,17 @@ final class ast_discard_statement extends ast_statement
 {
 	public private(set) ast_discardable_expression $value;
 
-	###:migration_issue:child_attachment:class:ast_discard_statement:method:__construct Attach after construction: $value.
-	public function __construct(ast_discardable_expression $value, uint32 $end /** uint32 */)
+	private function __construct(ast_discardable_expression $value, uint32 $end /** uint32 */)
 	{
 		parent::__construct($value->start, $end);
 		$this->value = $value;
+	}
+
+	public static function create(ast_discardable_expression $value, uint32 $end): ast_discard_statement
+	{
+		$node = new ast_discard_statement($value, $end);
+		$node->value->attach($node);
+		return $node;
 	}
 }
 
@@ -77,11 +95,17 @@ final class ast_delay_statement extends ast_statement
 {
 	public private(set) ast_expression $value;
 
-	###:migration_issue:child_attachment:class:ast_delay_statement:method:__construct Attach after construction: $value.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $value)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $value)
 	{
 		parent::__construct($start, $end);
 		$this->value = $value;
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_expression $value): ast_delay_statement
+	{
+		$node = new ast_delay_statement($start, $end, $value);
+		$node->value->attach($node);
+		return $node;
 	}
 }
 
@@ -166,10 +190,18 @@ final class ast_closure_capture extends ast_local_declaration
 {
 	public private(set) bool $by_reference;
 
-	public function __construct(string $name, uint32 $start /** uint32 */, ?uint32 $string_offset /** uint32|null */ = null,
+	private function __construct(string $name, uint32 $start /** uint32 */, ?uint32 $string_offset /** uint32|null */ = null,
 		set:$by_reference = false)
 	{
 		parent::__construct($start, $start + 1, $name, null, self::capture_read($name, $start, $string_offset));
+	}
+
+	public static function create(string $name, uint32 $start, ?uint32 $string_offset = null,
+		bool $by_reference = false): ast_closure_capture
+	{
+		$node = new ast_closure_capture($name, $start, $string_offset, $by_reference);
+		ast_local_declaration::attach_local_declaration($node);
+		return $node;
 	}
 
 	private static function capture_read(string $name, uint32 $start, ?uint32 $string_offset): ast_name_expression
@@ -224,14 +256,28 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 
 	/** CONSTRUCTOR */
 	/** @param ast_parameter_declaration[] $parameters @param ast_closure_capture[] $captures */
-	###:migration_issue:child_attachment:class:ast_lambda_expression:method:__construct Attach after construction: $parameters, $captures, $result, $body.
 	###:migration_issue:default:class:ast_lambda_expression:method:__construct:parameter:captures:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_lambda_expression:method:__construct:parameter:captures:from:array:to:vector<ast_closure_capture> Preserve occurrence order.
-	public function __construct(uint32 $start /** uint32 */, set:$parameters,
+	private function __construct(uint32 $start /** uint32 */, set:$parameters,
 		set:$result, set:$body, set:$captures = [],
 		set:$explicit_receiver = false, set:$returns_reference = false)
 	{
 		parent::__construct($start, $body->end_position());
+	}
+
+	public static function create(uint32 $start, vector<ast_parameter_declaration> $parameters,
+		?ast_type_reference $result, ast_closure_body $body, vector<ast_closure_capture> $captures = [],
+		bool $explicit_receiver = false, bool $returns_reference = false): ast_lambda_expression
+	{
+		$node = new ast_lambda_expression($start, $parameters, $result, $body, $captures, $explicit_receiver, $returns_reference);
+		$children vector<ast_node> = [];
+		foreach ($node->parameters as $child) { $children[] = $child; }
+		foreach ($node->captures as $child) { $children[] = $child; }
+		$result = $node->result;
+		if ($result !== null) { $children[] = $result; }
+		$children[] = object_cast($node->body, ast_node::class);
+		ast_node::attach_children($node, $children);
+		return $node;
 	}
 
 	/** METHODS */
@@ -1146,12 +1192,19 @@ final class ast_return_statement extends ast_statement
 	 * $start: token position.
 	 * $end: exclusive token position.
 	 */
-	###:migration_issue:child_attachment:class:ast_return_statement:method:__construct Attach after construction: $value.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		?ast_expression $value)
 	{
 		parent::__construct($start, $end);
 		$this->value = $value;
+	}
+
+	public static function create(uint32 $start, uint32 $end,
+		?ast_expression $value): ast_return_statement
+	{
+		$node = new ast_return_statement($start, $end, $value);
+		if ($node->value !== null) { $node->value->attach($node); }
+		return $node;
 	}
 
 	/** METHODS */

@@ -83,6 +83,14 @@ class ast_constant_declaration extends ast_literal_declaration
 	{
 		return false;
 	}
+
+	public static function create_constant_declaration(uint32 $start, uint32 $end, string $name,
+		?string $namespace, ?ast_type_reference $type_reference, ?ast_expression $initializer, member_visibility $visibility = member_visibility::public): ast_constant_declaration
+	{
+		$node = new ast_constant_declaration($start, $end, $name, $namespace, $type_reference, $initializer, $visibility);
+		ast_literal_declaration::attach_literal_declaration($node);
+		return $node;
+	}
 }
 
 /** A folded integer watches its inputs and propagates invalidation through its own published symbol. */
@@ -108,14 +116,29 @@ abstract class ast_dependent_constant extends ast_constant_declaration implement
 	public override function invalidate_dependencies(): void
 	{
 	}
+
 }
 
 /** Integer expression folded during declaration preparation. */
 final class ast_computed_integer_constant extends ast_dependent_constant
 {
+	public static function create(uint32 $start, uint32 $end, string $name,
+		?string $namespace, ?ast_type_reference $type_reference, ?ast_expression $initializer, member_visibility $visibility = member_visibility::public): ast_computed_integer_constant
+	{
+		$node = new ast_computed_integer_constant($start, $end, $name, $namespace, $type_reference, $initializer, $visibility);
+		ast_literal_declaration::attach_literal_declaration($node);
+		return $node;
+	}
 }
 
 /** Ordered enum cases or string literals published as immutable inline storage. */
 final class ast_member_table_constant extends ast_dependent_constant
 {
+	public static function create(uint32 $start, uint32 $end, string $name,
+		?string $namespace, ?ast_type_reference $type_reference, ?ast_expression $initializer, member_visibility $visibility = member_visibility::public): ast_member_table_constant
+	{
+		$node = new ast_member_table_constant($start, $end, $name, $namespace, $type_reference, $initializer, $visibility);
+		ast_literal_declaration::attach_literal_declaration($node);
+		return $node;
+	}
 }

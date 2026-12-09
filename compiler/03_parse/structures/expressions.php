@@ -255,7 +255,7 @@ final class ast_unary_expression extends ast_expression
 		parent::__construct($start, $end);
 		$this->operator = $operator;
 		$this->operand = $operand;
-		$operand->attach($this);
+		$operand->attach($this, observe: true);
 	}
 
 	/** Only declaration folding supplies a known integer result. */
@@ -276,7 +276,7 @@ final class ast_not_expression extends ast_expression
 	{
 		parent::__construct($start, $end);
 		$this->operand = $operand;
-		$operand->attach($this);
+		$operand->attach($this, observe: true);
 	}
 
 	public function settle_not(): void
@@ -307,9 +307,8 @@ final class ast_cast_expression extends ast_expression
 	{
 		parent::__construct($start, $end);
 		$this->type_reference = $type_reference;
-		$type_reference->attach($this);
 		$this->operand = $operand;
-		$operand->attach($this);
+		$this->attach_children([$type_reference, $operand]);
 	}
 
 	/** METHODS */
@@ -347,7 +346,7 @@ final class ast_isset_expression extends ast_expression
 	{
 		parent::__construct($start, $end);
 		$this->operand = $operand;
-		$operand->attach($this);
+		$operand->attach($this, observe: true);
 	}
 
 	public function settle_presence(?ast_index_expression $indexed_entry = null): void
@@ -369,7 +368,7 @@ final class ast_update_expression extends ast_expression
 	public function __construct(public private(set) ast_update_statement $update)
 	{
 		parent::__construct($update->start, $update->end);
-		$update->attach($this);
+		$update->attach($this, observe: true);
 	}
 
 	public function settle_update(): void
@@ -393,8 +392,7 @@ final class ast_condition_assignment extends ast_expression
 		public private(set) ast_expression $value)
 	{
 		parent::__construct($start, $end);
-		$target->attach($this);
-		$value->attach($this);
+		$this->attach_children([$target, $value]);
 	}
 
 	/** Follow only predicate operators up to the controlling statement. */

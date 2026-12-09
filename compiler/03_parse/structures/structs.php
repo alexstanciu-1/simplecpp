@@ -47,9 +47,8 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 		$this->short_name = $name;
 		$this->namespace = null;
 		$this->type_reference = $type;
-		$type->attach($this);
 		$this->initializer = $initializer;
-		$initializer?->attach($this);
+		$this->attach_children([$type, $initializer]);
 	}
 
 	/** METHODS */
@@ -301,7 +300,7 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
 		$this->field = $field;
-		$receiver->attach($this);
+		$receiver->attach($this, observe: true);
 	}
 
 	/** METHODS */
@@ -407,8 +406,7 @@ final class ast_field_assignment extends ast_statement
 		parent::__construct($target->start, $end);
 		$this->target = $target;
 		$this->value = $value;
-		$target->attach($this);
-		$value->attach($this);
+		$this->attach_children([$target, $value]);
 	}
 
 	/** METHODS */
@@ -432,7 +430,7 @@ final class ast_ownership_expression extends ast_expression
 		parent::__construct($start, $end);
 		$this->operand = $operand;
 		$this->lock = $lock;
-		$operand->attach($this);
+		$operand->attach($this, observe: true);
 	}
 
 	/** Read only the operand's settled handle identity; both directions reuse its canonical payload. */
@@ -482,6 +480,6 @@ final class ast_base_statement extends ast_statement
 	{
 		parent::__construct($value->start, $value->end);
 		$this->value = $value;
-		$value->attach($this);
+		$value->attach($this, observe: true);
 	}
 }

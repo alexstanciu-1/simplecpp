@@ -34,12 +34,11 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 		$this->short_name = $name;
 		$this->namespace = null;
 		$this->type_reference = $type_reference;
-		$type_reference?->attach($this);
 		$this->mode = $mode;
 		$this->id = $id;
 		parent::__construct($start, $end);
 		$this->default_value = $default_value;
-		$default_value?->attach($this);
+		$this->attach_children([$type_reference, $default_value]);
 	}
 
 	/** METHODS */

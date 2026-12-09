@@ -49,8 +49,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 
 	/** CONSTRUCTOR */
 	/** Retain the written visibility and attach the field type to its declaration. */
-	###:migration_issue:child_attachment:class:ast_instance_field:method:__construct Attach after construction: $type, $initializer.
-	public function __construct(string $name, ast_type_reference $type, uint32 $start /** uint32 */, uint32 $end /** uint32 */, bool $private,
+	private function __construct(string $name, ast_type_reference $type, uint32 $start /** uint32 */, uint32 $end /** uint32 */, bool $private,
 		?ast_expression $initializer = null, bool $protected = false, bool $readonly = false, bool $private_set = false)
 	{
 		parent::__construct($start, $end);
@@ -62,6 +61,18 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 		$this->namespace = null;
 		$this->type_reference = $type;
 		$this->initializer = $initializer;
+	}
+
+	public static function create(string $name, ast_type_reference $type, uint32 $start, uint32 $end, bool $private,
+		?ast_expression $initializer = null, bool $protected = false, bool $readonly = false, bool $private_set = false): ast_instance_field
+	{
+		$node = new ast_instance_field($name, $type, $start, $end, $private, $initializer, $protected, $readonly, $private_set);
+		$children vector<ast_node> = [];
+		$children[] = $node->type_reference;
+		$initializer = $node->initializer;
+		if ($initializer !== null) { $children[] = $initializer; }
+		ast_node::attach_children($node, $children);
+		return $node;
 	}
 
 	/** METHODS */
@@ -371,12 +382,23 @@ class ast_field_expression extends ast_storage_root implements ast_member_site, 
 	public ?ast_storage_root $key_write_root = null;
 
 	/** CONSTRUCTOR */
-	###:migration_issue:child_attachment:class:ast_field_expression:method:__construct Attach after construction: $receiver.
-	public function __construct(ast_expression $receiver, string $field, uint32 $end /** uint32 */)
+	protected function __construct(ast_expression $receiver, string $field, uint32 $end /** uint32 */)
 	{
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
 		$this->field = $field;
+	}
+
+	protected static function attach_field_expression(ast_field_expression $node): void
+	{
+		$node->receiver->attach($node);
+	}
+
+	public static function create_field_expression(ast_expression $receiver, string $field, uint32 $end): ast_field_expression
+	{
+		$node = new ast_field_expression($receiver, $field, $end);
+		ast_field_expression::attach_field_expression($node);
+		return $node;
 	}
 
 	/** METHODS */
@@ -482,12 +504,18 @@ final class ast_field_assignment extends ast_statement
 	public ?uint16 $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
-	###:migration_issue:child_attachment:class:ast_field_assignment:method:__construct Attach after construction: $target, $value.
-	public function __construct(ast_storage_root $target, ast_expression $value, uint32 $end /** uint32 */)
+	private function __construct(ast_storage_root $target, ast_expression $value, uint32 $end /** uint32 */)
 	{
 		parent::__construct($target->start, $end);
 		$this->target = $target;
 		$this->value = $value;
+	}
+
+	public static function create(ast_storage_root $target, ast_expression $value, uint32 $end): ast_field_assignment
+	{
+		$node = new ast_field_assignment($target, $value, $end);
+		ast_node::attach_children($node, [$node->target, $node->value]);
+		return $node;
 	}
 
 	/** METHODS */
@@ -505,12 +533,18 @@ final class ast_ownership_expression extends ast_expression
 	public private(set) ast_expression $operand;
 	public private(set) bool $lock;
 
-	###:migration_issue:child_attachment:class:ast_ownership_expression:method:__construct Attach after construction: $operand.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand, bool $lock)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand, bool $lock)
 	{
 		parent::__construct($start, $end);
 		$this->operand = $operand;
 		$this->lock = $lock;
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_expression $operand, bool $lock): ast_ownership_expression
+	{
+		$node = new ast_ownership_expression($start, $end, $operand, $lock);
+		$node->operand->attach($node);
+		return $node;
 	}
 
 	/** Read only the operand's settled handle identity; both directions reuse its canonical payload. */
@@ -554,10 +588,16 @@ final class ast_base_statement extends ast_statement
 {
 	public private(set) ast_base_initialization $value;
 
-	###:migration_issue:child_attachment:class:ast_base_statement:method:__construct Attach after construction: $value.
-	public function __construct(ast_base_initialization $value)
+	private function __construct(ast_base_initialization $value)
 	{
 		parent::__construct($value->start, $value->end);
 		$this->value = $value;
+	}
+
+	public static function create(ast_base_initialization $value): ast_base_statement
+	{
+		$node = new ast_base_statement($value);
+		$node->value->attach($node);
+		return $node;
 	}
 }

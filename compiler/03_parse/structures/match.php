@@ -17,8 +17,7 @@ final class ast_match_arm extends ast_node implements ast_dispatch_clause
 		parent::__construct($start, $end);
 		$this->labels = $labels;
 		$this->result = $result;
-		foreach ($labels as $label) $label->attach($this);
-		$result->attach($this);
+		$this->attach_children([...$labels, $result]);
 	}
 
 	/** @return list<ast_expression> */
@@ -51,9 +50,7 @@ final class ast_ternary_expression extends ast_selection_expression
 		public private(set) ast_expression $when_false, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
-		$condition->attach($this);
-		$when_true?->attach($this);
-		$when_false->attach($this);
+		$this->attach_children([$condition, $when_true, $when_false]);
 	}
 }
 
@@ -73,8 +70,7 @@ final class ast_match_expression extends ast_selection_expression
 		parent::__construct($start, $end);
 		$this->subject = $subject;
 		$this->arms = $arms;
-		$subject->attach($this);
-		foreach ($arms as $arm) $arm->attach($this);
+		$this->attach_children([$subject, ...$arms]);
 	}
 
 	/** Literal true selects ordered conditions; do not infer this mode from mutable value facts. */

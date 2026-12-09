@@ -103,6 +103,26 @@ abstract class ast_node
 		}
 	}
 
+	/** Install this constructor's lexical edges together. Null denotes an omitted child.
+	 * @param list<?ast_node> $children
+	 */
+	final protected function attach_children(array $children /** list<?ast_node> */): void
+	{
+		$completed = 0;
+		try {
+			foreach ($children as $child) {
+				$child?->attach($this, observe: true);
+				++$completed;
+			}
+		} catch (\Throwable $error) {
+			foreach ($children as $child) {
+				if ($completed-- === 0) break;
+				if ($child !== null) unset(self::$observed_parents[$child]);
+			}
+			throw $error;
+		}
+	}
+
 	/** Source queries walk ownership; ordinary semantic work uses named node fields. */
 	public function root(): ast_file_node
 	{
