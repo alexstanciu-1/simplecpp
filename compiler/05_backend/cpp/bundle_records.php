@@ -9,9 +9,9 @@ interface cpp_partition extends bundle_record
 }
 
 /** Digest retained until an eligible translation unit changes. */
-final readonly class cpp_unsplit_partition implements cpp_partition
+final class cpp_unsplit_partition implements cpp_partition
 {
-	public string $digest;
+	public private(set) string $digest;
 
 	public function __construct(string $digest)
 	{
@@ -25,15 +25,15 @@ final readonly class cpp_unsplit_partition implements cpp_partition
 }
 
 /** Stable definition groups and output paths for one partitioned source. */
-final readonly class cpp_split_partition implements cpp_partition
+final class cpp_split_partition implements cpp_partition
 {
 	/** PROPERTIES */
-	public string $header;
+	public private(set) string $header;
 	/** @var string[] */
-	public array $files /** list<string> */;
+	public private(set) array $files /** list<string> */;
 	/** @var int[] */
-	public array $groups /** array<string,uint8> */;
-	public ?string $locations;
+	public private(set) array $groups /** array<string,uint8> */;
+	public private(set) ?string $locations;
 
 	/** CONSTRUCTOR */
 	/**
@@ -69,28 +69,28 @@ final readonly class cpp_split_partition implements cpp_partition
 }
 
 /** Published C++ artifact inventory shared by manifest publication and build reuse. */
-final readonly class cpp_published_inventory implements bundle_record
+final class cpp_published_inventory implements bundle_record
 {
 	/** PROPERTIES */
-	public string $format;
-	public string $entry;
+	public private(set) string $format;
+	public private(set) string $entry;
 	/** @var string[] */
-	public array $sources /** array<string,string> */;
+	public private(set) array $sources /** array<string,string> */;
 	/** @var string[] */
-	public array $translation_units /** list<string> */;
+	public private(set) array $translation_units /** list<string> */;
 	/** @var string[] */
-	public array $headers /** list<string> */;
+	public private(set) array $headers /** list<string> */;
 	/** @var string[] */
-	public array $artifact_names /** array<string,string> */;
+	public private(set) array $artifact_names /** array<string,string> */;
 	/** @var string[][] */
-	public array $shared_preambles /** array<string,list<string>> */;
+	public private(set) array $shared_preambles /** array<string,list<string>> */;
 	/** @var cpp_partition[] */
-	public array $partitions /** array<string,cpp_partition> */;
-	public ?string $source_root;
+	public private(set) array $partitions /** array<string,cpp_partition> */;
+	public private(set) ?string $source_root;
 	/** @var string[] */
-	public array $link_inputs /** list<string> */;
+	public private(set) array $link_inputs /** list<string> */;
 	/** @var string[] */
-	public array $native_sources /** list<string> */;
+	public private(set) array $native_sources /** list<string> */;
 
 	/** CONSTRUCTOR */
 	/**
@@ -146,16 +146,16 @@ final readonly class cpp_published_inventory implements bundle_record
 }
 
 /** Successful build inputs, inventory and artifact stamps used to verify reuse. */
-final readonly class cpp_build_reuse_metadata implements bundle_record
+final class cpp_build_reuse_metadata implements bundle_record
 {
 	/** PROPERTIES */
-	public string $lowering;
-	public project_input_snapshot $inputs;
-	public cpp_published_inventory $metadata;
+	public private(set) string $lowering;
+	public private(set) project_input_snapshot $inputs;
+	public private(set) cpp_published_inventory $metadata;
 	/** @var file_stat[] */
-	public array $artifacts /** array<string,file_stat> */;
+	public private(set) array $artifacts /** array<string,file_stat> */;
 	/** @var array<string,array<string,provider_source_cache>> */
-	public array $provider_sites /** array<string,array<string,provider_source_cache>> */;
+	public private(set) array $provider_sites /** array<string,array<string,provider_source_cache>> */;
 
 	/** CONSTRUCTOR */
 	/**

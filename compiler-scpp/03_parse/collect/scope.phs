@@ -7,7 +7,7 @@ final class Scope_Collection
 {
 	/** PROPERTIES */
 	/** Native retained until publication; destination is owned by AST or session. */
-	private readonly scope $scope;
+	private scope $scope;
 	// Pin candidate syntax until publication completes. Repeated identity is
 	// rejected during validation, before any published slot changes.
 	private vector<ast_declaration_interface> $pending;

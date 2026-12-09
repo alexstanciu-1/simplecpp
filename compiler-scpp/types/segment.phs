@@ -25,9 +25,9 @@ interface write_segment_source extends segment_source
 /** Borrowed worker parameter. Only the joined launch can create a view over collection slots. */
 final class segment_type extends type_definition implements python_index_read_type, index_write_type, counted_collection_type
 {
-	public readonly type_definition $element;
-	public readonly bool $read_only;
-	public readonly ?type_definition $key;
+	public private(set) type_definition $element;
+	public private(set) bool $read_only;
+	public private(set) ?type_definition $key;
 
 	public function __construct(set:$element, set:$read_only, set:$key = null)
 	{

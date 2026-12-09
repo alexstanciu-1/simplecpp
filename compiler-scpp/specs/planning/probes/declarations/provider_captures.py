@@ -8,9 +8,9 @@ sys.path.insert(0, str(repo / 'compiler/tests'))
 from collection_goal_native import revisions, guard
 
 mirror = (repo / 'compiler-scpp/01_prepare_inputs/expression_provider.phs').read_text()
-record = mirror[mirror.index('readonly class provider_syntax'):mirror.index('/** Module-local')]
+record = mirror[mirror.index('class provider_syntax'):mirror.index('/** Module-local')]
 pipe = (repo / 'compiler-scpp/01_prepare_inputs/pipe_provider.phs').read_text()
-record += pipe[pipe.index('final readonly class pipe_syntax'):pipe.index('/** Synchronous JSON-lines')]
+record += pipe[pipe.index('final class pipe_syntax'):pipe.index('/** Synchronous JSON-lines')]
 program = record + """
 function collect(int $raw):void {
     $offsets vector<uint32> = [0, 257];

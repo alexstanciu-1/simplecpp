@@ -39,3 +39,12 @@ Reviewed through local `v0.2/develop-php@ed0926e1cccebda5b09462f8eb4aa2969f48b04
 | `ed0926e1c` | PHP patch already replayed as `c1dbcfecf`. Final policy removes the intentional modifier and ordinary weak-valued hash warning. No corresponding native declaration to add. |
 
 After mirroring the three declarations, all 144 files parsed in the staged declaration check. Grouped preparation reported 214 diagnostics, down from 215 after typing the shared concrete recipe argument map. The preparation, parser, resolver, inspection and emitter changes above remain behavioral obligations wherever their native bodies are stubs. The generator work shares upstream inputs and should be integrated and verified together.
+
+## Owner-written property migration on the compatibility branch
+
+Mirror the implementation policy in the root AGENTS.md. When porting the parser
+and preparation bodies, preserve protected reads with private setters and require
+a valid enum case on every normal exit from a PHS constructor that initializes
+an owner-writable enum field without a default. See the regression in
+`compiler/tests/private_set_native.py`. Preserve the PHP file-root repeat-publication
+guard when implementing `ast_file_node::complete()`.

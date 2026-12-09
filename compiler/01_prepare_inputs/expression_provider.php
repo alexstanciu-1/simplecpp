@@ -12,12 +12,12 @@ interface expression_provider
 }
 
 /** One provider-owned parse result. Capture offsets identify simple host locals in source order. */
-readonly class provider_syntax
+class provider_syntax
 {
-	public int $end;
+	public private(set) int $end;
 	/** @var int[] */
-	public array $captures /** list<int> */;
-	public mixed $payload;
+	public private(set) array $captures /** list<int> */;
+	public private(set) mixed $payload;
 
 	/** @param int[] $captures */
 	public function __construct(int $end, array $captures /** list<int> */, mixed $payload)
@@ -29,15 +29,15 @@ readonly class provider_syntax
 }
 
 /** One provider declaration with effective transport options and ordered verified inputs. */
-final readonly class provider_registration
+final class provider_registration
 {
-	public string $resolved;
-	public string $id;
-	public string $script;
-	public bool $pipe;
-	public string $units;
-	public string $cache;
-	public array $dependencies /** array<string,string> */;
+	public private(set) string $resolved;
+	public private(set) string $id;
+	public private(set) string $script;
+	public private(set) bool $pipe;
+	public private(set) string $units;
+	public private(set) string $cache;
+	public private(set) array $dependencies /** array<string,string> */;
 
 	public function __construct(string $resolved,
 		string $id,
@@ -62,10 +62,10 @@ final class Expression_Providers
 {
 	/** PROPERTIES */
 	/** @var array<string,expression_provider> */
-	public readonly array $providers /** array<string,expression_provider> */;
+	public private(set) array $providers /** array<string,expression_provider> */;
 	/** @var array<string,string> */
-	public readonly array $inputs /** array<string,string> */;
-	public readonly string $fingerprint;
+	public private(set) array $inputs /** array<string,string> */;
+	public private(set) string $fingerprint;
 
 	/** Read registrations in authored order. Only the fingerprint consumes the original JSON representation. */
 	public function __construct(mixed $entries, module $module)

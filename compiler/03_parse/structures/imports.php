@@ -11,9 +11,9 @@ namespace scpp\compiler;
 final class ast_import extends ast_node
 {
 	/** Absolute canonical target without a leading root marker. */
-	public readonly string $target;
-	public readonly string $local_name;
-	public readonly import_kind $kind;
+	public private(set) string $target;
+	public private(set) string $local_name;
+	public private(set) import_kind $kind;
 
 	/** $start and $end are token boundaries, with exclusive end. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */,

@@ -14,14 +14,14 @@ abstract class compiler_diagnostic extends \RuntimeException
 final class diagnostic extends compiler_diagnostic
 {
 	/** Native shared-owning; diagnostic retains source bytes. */
-	public readonly source_file $source;
-	public readonly string $message_text;
+	public private(set) source_file $source;
+	public private(set) string $message_text;
 	/** Byte position including EOF. */
-	public readonly int $offset /** uint32 */;
+	public private(set) int $offset /** uint32 */;
 
 	/** $offset: byte position including EOF. */
 	public function __construct(source_file $source, int $offset /** uint32 */,
-		string $message, public readonly ?int $span_start = null, public readonly ?int $span_end = null)
+		string $message, public private(set) ?int $span_start = null, public private(set) ?int $span_end = null)
 	{
 		$this->source = $source;
 		$this->message_text = $message;
@@ -54,7 +54,7 @@ final class diagnostic extends compiler_diagnostic
 final class diagnostic_group extends compiler_diagnostic
 {
 	/** @var diagnostic[] Native owning diagnostic values. */
-	public readonly array $diagnostics /** non-empty-list<diagnostic> */;
+	public private(set) array $diagnostics /** non-empty-list<diagnostic> */;
 
 	/**
 	 * Retain all diagnostics and expose their messages through one exception boundary.

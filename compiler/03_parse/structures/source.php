@@ -6,9 +6,9 @@ namespace scpp\compiler;
 /** Authored attribute offset and named literal arguments attached to one declaration. */
 final class reflection_attribute_use
 {
-	public readonly int $offset /** uint32 */;
+	public private(set) int $offset /** uint32 */;
 	/** @var array<string,ast_expression> */
-	public readonly array $arguments /** array<string,ast_expression> */;
+	public private(set) array $arguments /** array<string,ast_expression> */;
 
 	/** @param array<string,ast_expression> $arguments */
 	public function __construct(int $offset /** uint32 */, array $arguments /** array<string,ast_expression> */)
@@ -23,9 +23,9 @@ final class declaration_attribute_entry
 {
 	/** @var resolved_attribute_binding[] */
 	public array $bindings /** list<resolved_attribute_binding> */ = [];
-	public readonly ast_node $node;
+	public private(set) ast_node $node;
 	/** @var array<string,reflection_attribute_use> */
-	public readonly array $uses /** array<string,reflection_attribute_use> */;
+	public private(set) array $uses /** array<string,reflection_attribute_use> */;
 
 	/** @param array<string,reflection_attribute_use> $uses */
 	public function __construct(ast_node $node, array $uses /** array<string,reflection_attribute_use> */)
@@ -36,13 +36,13 @@ final class declaration_attribute_entry
 }
 
 /** One validated reflection argument. The prepared scalar kind selects the active field. */
-final readonly class reflection_argument_value
+final class reflection_argument_value
 {
 	/** PROPERTIES */
-	public value_kind $kind;
-	public string $text;
-	public int $integer;
-	public bool $boolean;
+	public private(set) value_kind $kind;
+	public private(set) string $text;
+	public private(set) int $integer;
+	public private(set) bool $boolean;
 
 	/** CONSTRUCTOR */
 	private function __construct(value_kind $kind, string $text = '', int $integer = 0, bool $boolean = false)
@@ -73,10 +73,10 @@ final readonly class reflection_argument_value
 /** Validated literal payload of a registered reflection attribute. */
 final class resolved_attribute_binding
 {
-	public readonly ast_record_declaration $declaration;
+	public private(set) ast_record_declaration $declaration;
 	/** @var array<string,reflection_argument_value> */
-	public readonly array $values /** array<string,reflection_argument_value> */;
-	public readonly string $group;
+	public private(set) array $values /** array<string,reflection_argument_value> */;
+	public private(set) string $group;
 
 	/** @param array<string,reflection_argument_value> $values */
 	public function __construct(ast_record_declaration $declaration, array $values /** array<string,reflection_argument_value> */, string $group)
@@ -104,33 +104,33 @@ final class ast_file_node extends ast_node
 	public array $reflection_attributes /** array<int,declaration_attribute_entry> */ = [];
 
 	/** Native shared-owning; retained token generation. */
-	public readonly token_list $tokens;
+	public private(set) token_list $tokens;
 	/** Native shared-owning immutable context; retained roots never point to a mutable session. */
-	public readonly type_availability $type_availability;
+	public private(set) type_availability $type_availability;
 	/** Native owning; file reference scope. */
-	public readonly scope $scope;
+	public private(set) scope $scope;
 	/**
 	 * All duplicate declarations found in this completed source; syntax failures still throw.
 	 * Native owning diagnostics.
 	 *
 	 * @var diagnostic[]
 	 */
-	public readonly array $diagnostics /** list<diagnostic> */;
+	public private(set) array $diagnostics /** list<diagnostic> */;
 	/**
 	 * Source declaration inventory, including methods owned by their struct; independent of live duplicate chains.
 	 *
 	 * @var ast_file_declaration[]
 	 */
-	public readonly array $declaration_nodes /** list<ast_file_declaration> */;
+	public private(set) array $declaration_nodes /** list<ast_file_declaration> */;
 	/** @var ast_file_declaration[] Symbol key -> node; native non-owning first-reference index. */
-	public readonly array $declarations /** array<string,ast_file_declaration> */;
+	public private(set) array $declarations /** array<string,ast_file_declaration> */;
 
 	/** @var ast_import[] Native owning import occurrences; repeats remain inspectable syntax. */
-	public readonly array $imports /** list<ast_import> */;
+	public private(set) array $imports /** list<ast_import> */;
 	/** @var int[] First plain or function import position by local name. */
-	private readonly array $function_imports /** array<string,uint32> */;
+	private array $function_imports /** array<string,uint32> */;
 	/** @var int[] First plain or constant import position by local name. */
-	private readonly array $constant_imports /** array<string,uint32> */;
+	private array $constant_imports /** array<string,uint32> */;
 
 	/** @var array<string,ast_file_call> One representative per resolved path. */
 	public array $file_calls = [];
@@ -151,7 +151,6 @@ final class ast_file_node extends ast_node
 	public function __construct(token_list $tokens, ?string $namespace = null, type_availability $availability = new type_availability())
 	{
 		parent::__construct(0, count($tokens->tokens));
-		$this->parent = null;
 		$this->tokens = $tokens;
 		$this->type_availability = $availability;
 		$this->scope = new scope(null, $namespace);
@@ -209,6 +208,9 @@ final class ast_file_node extends ast_node
 		array $nodes /** list<ast_file_declaration> */, array $diagnostics /** list<diagnostic> */ = [],
 		array $imports /** list<ast_import> */ = []): void
 	{
+		if (isset($this->declaration_nodes)) {
+			throw new \LogicException('File syntax is already complete');
+		}
 		foreach ($nodes as $declaration) {
 			if ($declaration->parent !== $this && !(($declaration instanceof ast_function_declaration || $declaration instanceof ast_literal_declaration)
 				&& $declaration->parent instanceof ast_method_owner && $declaration->parent->parent === $this)) {

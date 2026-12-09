@@ -8,11 +8,11 @@ final class Destination_Plan
 {
 	/** PROPERTIES */
 	/** @var \SplObjectStorage<ast_statement,list<ast_field_assignment>> Empty values suppress the original statement. */
-	private readonly \SplObjectStorage $sites;
-	private readonly int $revision /** uint32 */;
+	private \SplObjectStorage $sites;
+	private int $revision /** uint32 */;
 
 	/** CONSTRUCTOR */
-	private function __construct(private readonly ast_function_body $body)
+	private function __construct(private ast_function_body $body)
 	{
 		$this->revision = $body->root()->prepared_revision();
 		$this->sites = new \SplObjectStorage();

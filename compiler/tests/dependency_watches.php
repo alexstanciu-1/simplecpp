@@ -8,7 +8,7 @@ use scpp\compiler\{Dependency_Watches, dependency_use, dependency_watcher, symbo
 final class Test_Watcher implements dependency_watcher
 {
 	public int $notifications /** uint32 */ = 0;
-	private readonly string $source_key;
+	private string $source_key;
 
 	public function __construct(string $source_key = 'app/a')
 	{

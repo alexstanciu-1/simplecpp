@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** Manifest and submodule aliases queued during graph activation. */
 final class module_activation_request
 {
-	public readonly string $manifest_path;
-	public readonly vector<string> $requested_modules;
+	public private(set) string $manifest_path;
+	public private(set) vector<string> $requested_modules;
 
 	public function __construct(set:$manifest_path, set:$requested_modules)
 	{
@@ -17,9 +17,9 @@ final class module_activation_request
 /** Validated graph fields shared by repeated activations of the same manifest. */
 final class module_manifest
 {
-	public readonly string $name;
-	public readonly vector<string> $defaults;
-	public readonly hash<string,string> $modules;
+	public private(set) string $name;
+	public private(set) vector<string> $defaults;
+	public private(set) hash<string,string> $modules;
 
 	###:migration_map:class:module_manifest:property:pending_dependencies:from:mixed:to:dynamic Pending JSON object, cleared after its first expansion.
 	public dynamic $pending_dependencies;

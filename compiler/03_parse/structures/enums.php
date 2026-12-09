@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Compile-time type operand, e.g. Kind::class; never a runtime string or value. */
 final class ast_type_marker extends ast_expression
 {
-	public readonly string $name;
+	public private(set) string $name;
 
 	public function __construct(string $name, int $start /** uint32 */, int $end /** uint32 */)
 	{
@@ -22,7 +22,7 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 
 	use ast_declaration;
 
-	public readonly ast_expression $initializer;
+	public private(set) ast_expression $initializer;
 
 	public function __construct(string $name, ast_expression $initializer, int $start /** uint32 */, int $end /** uint32 */)
 	{
@@ -51,10 +51,10 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 	use ast_methods;
 
 	/** PROPERTIES */
-	public readonly ?ast_type_reference $backing;
+	public private(set) ?ast_type_reference $backing;
 	/** @var ast_enum_case[] Owning name index in source order; duplicate chains belong to this declaration. */
-	public readonly array $cases /** array<string,ast_enum_case> */;
-	public readonly enum_type_definition $definition;
+	public private(set) array $cases /** array<string,ast_enum_case> */;
+	public private(set) enum_type_definition $definition;
 
 	/** CONSTRUCTOR */
 	/** @param ast_enum_case[] $cases @param ast_record_member[] $members */

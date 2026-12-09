@@ -12,12 +12,12 @@ interface expression_provider
 }
 
 /** One provider-owned parse result. Capture offsets identify simple host locals in source order. */
-readonly class provider_syntax
+class provider_syntax
 {
-	public int $end;
-	public vector<uint32> $captures;
+	public private(set) int $end;
+	public private(set) vector<uint32> $captures;
 	###:migration_issue:invalid_type:class:provider_syntax:property:payload:type:mixed Identify concrete alternatives before choosing storage.
-	public mixed $payload;
+	public private(set) mixed $payload;
 
 	public function __construct(set:$end, set:$captures, set:$payload)
 	{
@@ -25,15 +25,15 @@ readonly class provider_syntax
 }
 
 /** One provider declaration with effective transport options and ordered verified inputs. */
-final readonly class provider_registration
+final class provider_registration
 {
-	public string $resolved;
-	public string $id;
-	public string $script;
-	public bool $pipe;
-	public string $units;
-	public string $cache;
-	public hash<string,string> $dependencies;
+	public private(set) string $resolved;
+	public private(set) string $id;
+	public private(set) string $script;
+	public private(set) bool $pipe;
+	public private(set) string $units;
+	public private(set) string $cache;
+	public private(set) hash<string,string> $dependencies;
 
 	public function __construct(set:$resolved,
 		set:$id,
@@ -50,10 +50,10 @@ final readonly class provider_registration
 final class Expression_Providers
 {
 	/** PROPERTIES */
-	public readonly hash<expression_provider,string> $providers;
+	public private(set) hash<expression_provider,string> $providers;
 	/** @var array<string,string> */
-	public readonly hash<string,string> $inputs;
-	public readonly string $fingerprint;
+	public private(set) hash<string,string> $inputs;
+	public private(set) string $fingerprint;
 
 	/** CONSTRUCTOR */
 	/** Load explicit trusted provider scripts and record all declared build inputs. */

@@ -6,16 +6,16 @@ namespace scpp\compiler;
 /** Input inventory for one module before graph and source validation. */
 final class module_definition
 {
-	public readonly string $root;
+	public private(set) string $root;
 	/** @var array<string,flavor> */
 	public array $sources /** array<string,flavor> */;
 	/** @var list<string> */
 	public array $dependencies /** list<string> */;
 	public ?string $entry;
-	public readonly string $type;
-	public readonly ?string $manifest;
+	public private(set) string $type;
+	public private(set) ?string $manifest;
 	/** @var list<string> */
-	public readonly array $artifacts /** list<string> */;
+	public private(set) array $artifacts /** list<string> */;
 
 	/** Build an inventory before graph validation.
 	 * @param array<string,flavor> $sources

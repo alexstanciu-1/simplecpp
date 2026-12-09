@@ -40,7 +40,7 @@ interface named_callable_target extends reference_call_target, prepared_call_tar
 final class reference_call_targets
 {
 	/** @var \WeakMap<reference_call_target,bool> */
-	public readonly \WeakMap $targets /** weak_key_map<bool,reference_call_target> */;
+	public private(set) \WeakMap $targets /** weak_key_map<bool,reference_call_target> */;
 
 	public function __construct()
 	{
@@ -52,7 +52,7 @@ final class reference_call_targets
 final class reference_call_edges
 {
 	/** @var \WeakMap<reference_call_node,reference_call_targets> */
-	public readonly \WeakMap $callers /** weak_key_map<reference_call_targets,reference_call_node> */;
+	public private(set) \WeakMap $callers /** weak_key_map<reference_call_targets,reference_call_node> */;
 
 	public function __construct()
 	{
@@ -419,7 +419,7 @@ final class Reference_Call_Cycles
 	private array $indirect /** array<int,array<int,reference_call_node>> */ = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(private readonly \SplObjectStorage $targets, private readonly ?reference_call_edges $closure_edges)
+	public function __construct(private \SplObjectStorage $targets, private ?reference_call_edges $closure_edges)
 	{
 	}
 

@@ -11,7 +11,7 @@ final class Scope_Collection
 {
 	/** PROPERTIES */
 	/** Native retained until publication; destination is owned by AST or session. */
-	private readonly scope $scope;
+	private scope $scope;
 	/**
 	 * Object-ID inventory, many distinct declarations are valid; native non-owning references; source
 	 * inventory retains nodes.

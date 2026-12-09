@@ -12,14 +12,14 @@ final class Body_Collection
 	/** @var ast_local_binding[] Prior local heads; native non-owning name index, not another duplicate owner. */
 	private array $local_names /** array<string,ast_local_binding> */ = [];
 	/** Native owning; body-local collection worker. */
-	private readonly Scope_Collection $declarations;
+	private Scope_Collection $declarations;
 	/** Native non-owning parse-time lexical parent; null on function/entry body. */
-	private readonly ?Body_Collection $parent;
+	private ?Body_Collection $parent;
 	/** Native non-owning ID allocator shared by one function's blocks. */
-	private readonly Body_Collection $storage_owner;
+	private Body_Collection $storage_owner;
 	private int $next_id /** uint32 */;
 	/** Native owning scope until attached to the completed block. */
-	private readonly scope $scope;
+	private scope $scope;
 	/** @var ast_name_expression[] Native non-owning expression references. */
 	private array $references /** list<ast_name_expression> */ = [];
 
@@ -269,7 +269,7 @@ final class Arrow_Captures
 	private array $parameters /** array<string,bool> */ = [];
 
 	/** @param ast_parameter_declaration[] $parameters */
-	public function __construct(array $parameters /** list<ast_parameter_declaration> */, private readonly ?self $outer, private readonly ?Body_Collection $lexical)
+	public function __construct(array $parameters /** list<ast_parameter_declaration> */, private ?self $outer, private ?Body_Collection $lexical)
 	{
 		foreach ($parameters as $parameter) $this->parameters[$parameter->declaration_key()] = true;
 	}

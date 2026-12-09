@@ -6,9 +6,9 @@ namespace scpp\compiler;
 /** One authored selector component and its parent occurrence (-1 for a root component). */
 final class selector_occurrence
 {
-	public readonly int $token /** uint32 */;
-	public readonly int $parent /** int64 */;
-	public readonly bool $explicit;
+	public private(set) int $token /** uint32 */;
+	public private(set) int $parent /** int64 */;
+	public private(set) bool $explicit;
 
 	public function __construct(int $token /** uint32 */, int $parent /** int64 */, bool $explicit)
 	{
@@ -21,9 +21,9 @@ final class selector_occurrence
 /** One static selection. Each occurrence records its field token, parent occurrence and explicit leaf bit. */
 final class ast_field_selector extends ast_expression
 {
-	public readonly string $name;
+	public private(set) string $name;
 	/** @var list<selector_occurrence> */
-	public readonly array $fields /** list<selector_occurrence> */;
+	public private(set) array $fields /** list<selector_occurrence> */;
 
 	/** @param list<selector_occurrence> $fields */
 	private function __construct(string $name, array $fields /** list<selector_occurrence> */, int $start /** uint32 */, int $end /** uint32 */)

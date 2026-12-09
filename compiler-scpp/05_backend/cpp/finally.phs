@@ -7,14 +7,14 @@ namespace scpp\compiler;
 final class Cpp_Finally_Exit
 {
 	/** PROPERTIES */
-	private readonly ast_try_statement $region;
-	private readonly string $result;
-	private readonly ?string $type;
-	private readonly string $outcome;
+	private ast_try_statement $region;
+	private string $result;
+	private ?string $type;
+	private string $outcome;
 	/** Nonlocal destinations crossing this protected region, collected during private lowering. @var ast_loop_transfer[] */
 	public hash<ast_loop_transfer,string> $routes = [];
 
-	private readonly bool $coroutine;
+	private bool $coroutine;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Cpp_Finally_Exit:method:__construct

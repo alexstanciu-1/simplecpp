@@ -41,8 +41,8 @@ final class ast_property_name_string extends ast_string_expression {
 /** A subrange of a single quoted token, measured in source bytes. */
 trait ast_string_part_range
 {
-	public readonly uint32 $offset /** uint32 */;
-	public readonly uint32 $length /** uint32 */;
+	public private(set) uint32 $offset /** uint32 */;
+	public private(set) uint32 $length /** uint32 */;
 
 	public function byte_start(): uint32 /** uint32 */
 	{
@@ -216,7 +216,7 @@ final class ast_interpolated_string extends ast_expression
 {
 	/** @var (ast_interpolation_part)[] */
 	###:migration_map:class:ast_interpolated_string:property:parts:from:array:to:vector<ast_interpolation_part>
-	public readonly vector<ast_interpolation_part> $parts /** list<ast_interpolation_part> */;
+	public private(set) vector<ast_interpolation_part> $parts /** list<ast_interpolation_part> */;
 
 	/** @param (ast_interpolation_part)[] $parts */
 	###:migration_issue:child_attachment:class:ast_interpolated_string:method:__construct Attach after construction: $parts.

@@ -14,13 +14,13 @@ abstract class compiler_diagnostic extends Exception
 final class diagnostic extends compiler_diagnostic
 {
 	/** Native shared-owning; diagnostic retains source bytes. */
-	public readonly source_file $source;
-	public readonly string $message_text;
+	public private(set) source_file $source;
+	public private(set) string $message_text;
 	/** Byte position including EOF. */
-	public readonly uint32 $offset /** uint32 */;
+	public private(set) uint32 $offset /** uint32 */;
 
-	public readonly ?int $span_start;
-	public readonly ?int $span_end;
+	public private(set) ?int $span_start;
+	public private(set) ?int $span_end;
 
 	/** $offset: byte position including EOF. */
 	###:migration_stub:class:diagnostic:method:__construct
@@ -54,7 +54,7 @@ final class diagnostic_group extends compiler_diagnostic
 {
 	/** @var diagnostic[] Native owning diagnostic values. */
 	###:migration_map:class:diagnostic_group:property:diagnostics:from:array:to:vector<diagnostic> Validate non-empty before exposing the first diagnostic.
-	public readonly vector<diagnostic> $diagnostics /** non-empty-list<diagnostic> */;
+	public private(set) vector<diagnostic> $diagnostics /** non-empty-list<diagnostic> */;
 
 	/**
 	 * Retain all diagnostics and expose their messages through one exception boundary.

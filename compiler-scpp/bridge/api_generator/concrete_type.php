@@ -6,7 +6,7 @@ namespace scpp\bridge\api_generator;
 use Scpp\Api\{ConcreteType, ConcreteHashKey};
 
 /** Settled facts for one recipe invocation. The native caller owns the compiler type. */
-final readonly class ConcreteTypeArgument implements ConcreteType, ConcreteHashKey
+final class ConcreteTypeArgument implements ConcreteType, ConcreteHashKey
 {
 	/**
 	 * @param list<string> $includes

@@ -97,7 +97,7 @@ final class Tokenizer
 	/** PROPERTIES */
 	/** Native non-owning; source retained by the caller during tokenization. */
 	###:migration_issue:ownership:class:Tokenizer:property:source:type:source_file Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private readonly source_file $source;
+	private source_file $source;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Tokenizer:method:__construct

@@ -14,16 +14,16 @@ final class Body_Collection
 	###:migration_map:class:Body_Collection:property:local_names:from:array:to:hash<weak<ast_local_binding>,string>
 	private hash<weak<ast_local_binding>,string> $local_names /** array<string,ast_local_binding> */ = [];
 	/** Native owning; body-local collection worker. */
-	private readonly Scope_Collection $declarations;
+	private Scope_Collection $declarations;
 	/** Native non-owning parse-time lexical parent; null on function/entry body. */
 	###:migration_issue:ownership:class:Body_Collection:property:parent:type:?Body_Collection Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private readonly ?Body_Collection $parent;
+	private ?Body_Collection $parent;
 	/** Native non-owning ID allocator shared by one function's blocks. */
 	###:migration_issue:ownership:class:Body_Collection:property:storage_owner:type:Body_Collection Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private readonly Body_Collection $storage_owner;
+	private Body_Collection $storage_owner;
 	private uint32 $next_id /** uint32 */;
 	/** Native owning scope until attached to the completed block. */
-	private readonly scope $scope;
+	private scope $scope;
 	/** @var ast_name_expression[] Native non-owning expression references. */
 	###:migration_map:class:Body_Collection:property:references:from:array:to:vector<weak<ast_name_expression>>
 	private vector<weak<ast_name_expression>> $references /** list<ast_name_expression> */ = [];
@@ -118,8 +118,8 @@ final class Arrow_Captures
 	/** @var bool[] */
 	private hash<bool,string> $parameters /** array<string,bool> */ = [];
 
-	private readonly ?Arrow_Captures $outer;
-	private readonly ?Body_Collection $lexical;
+	private ?Arrow_Captures $outer;
+	private ?Body_Collection $lexical;
 
 	/** @param ast_parameter_declaration[] $parameters */
 	###:migration_stub:class:Arrow_Captures:method:__construct

@@ -8,11 +8,11 @@ final class generator_type_definition extends type_definition implements iterabl
 {
 	/** PROPERTIES */
 	/** Native non-owning identity/lifetime owner. */
-	public readonly ast_function_declaration $function;
+	public private(set) ast_function_declaration $function;
 	/** Native shared canonical output identity. */
-	private readonly type_definition $element;
+	private type_definition $element;
 	/** Native shared canonical optional key identity. */
-	private readonly ?type_definition $key;
+	private ?type_definition $key;
 
 	/** CONSTRUCTOR */
 	public function __construct(ast_function_declaration $function, type_definition $element, ?type_definition $key)

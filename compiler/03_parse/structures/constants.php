@@ -18,14 +18,14 @@ enum php_source_path: string implements name_binding
 }
 
 /** Published integer literal from runtime metadata, e.g. PHP STR_PAD_LEFT. */
-final readonly class runtime_integer_constant implements name_binding
+final class runtime_integer_constant implements name_binding
 {
 	use direct_name_target;
 
 	private string $key;
-	public int $value /** int64 */;
+	public private(set) int $value /** int64 */;
 
-	public function __construct(string $key, int $value /** int64 */, public ?string $required_module = null)
+	public function __construct(string $key, int $value /** int64 */, public private(set) ?string $required_module = null)
 	{
 		$this->key = $key;
 		$this->value = $value;

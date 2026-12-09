@@ -41,7 +41,7 @@ final class Constructor_Initialization
 	public hash<uint8,string> $states /** array<string,uint8> */ = [];
 	/** Native non-owning declaring record. */
 	###:migration_issue:ownership:class:Constructor_Initialization:property:record:type:ast_record_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private readonly ast_record_declaration $record;
+	private ast_record_declaration $record;
 
 	/** CONSTRUCTOR */
 	/** Seed the tracked fields from their declaration defaults. */

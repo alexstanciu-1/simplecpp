@@ -5,7 +5,7 @@ namespace scpp\compiler;
 
 final class watch_subscription
 {
-	public readonly weak<dependency_watcher> $watcher;
+	public private(set) weak<dependency_watcher> $watcher;
 	public uint16 $uses;
 
 	public function __construct(set:$watcher, set:$uses)
@@ -21,7 +21,7 @@ struct watched_symbol
 
 final class watch_targets
 {
-	public readonly weak<dependency_watcher> $watcher;
+	public private(set) weak<dependency_watcher> $watcher;
 	public hash<watched_symbol,uint64> $symbols = [];
 
 	public function __construct(set:$watcher)
@@ -300,8 +300,8 @@ final class Reference_Call_Cycles
 	###:migration_map:class:Reference_Call_Cycles:property:indirect:from:array:to:hash<hash<weak<reference_call_node>,int>,int>
 	private hash<hash<weak<reference_call_node>,int>,int> $indirect = [];
 
-	private readonly watch_target_index $targets;
-	private readonly ?reference_call_edges $closure_edges;
+	private watch_target_index $targets;
+	private ?reference_call_edges $closure_edges;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Reference_Call_Cycles:method:__construct

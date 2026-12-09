@@ -6,10 +6,10 @@ namespace scpp\compiler;
 /** An authored attribute awaiting the module registration pass. */
 final class pending_attribute_use
 {
-	public readonly ast_file_node $file;
-	public readonly int $node_id /** uint64 */;
-	public readonly string $name;
-	public readonly reflection_attribute_use $use;
+	public private(set) ast_file_node $file;
+	public private(set) int $node_id /** uint64 */;
+	public private(set) string $name;
+	public private(set) reflection_attribute_use $use;
 
 	public function __construct(ast_file_node $file, int $node_id /** uint64 */, string $name, reflection_attribute_use $use)
 	{
@@ -23,10 +23,10 @@ final class pending_attribute_use
 /** Validated attribute target and named field types from the registering record. */
 final class reflection_attribute_registration
 {
-	public readonly string $target;
-	public readonly ast_record_declaration $declaration;
+	public private(set) string $target;
+	public private(set) ast_record_declaration $declaration;
 	/** @var array<string,type_definition> */
-	public readonly array $fields /** array<string,type_definition> */;
+	public private(set) array $fields /** array<string,type_definition> */;
 
 	/** @param array<string,type_definition> $fields */
 	public function __construct(string $target, ast_record_declaration $declaration, array $fields /** array<string,type_definition> */)
@@ -40,8 +40,8 @@ final class reflection_attribute_registration
 /** A model selected by an attribute and the byte offset for ambiguity diagnostics. */
 final class reflection_model_match
 {
-	public readonly record_type_definition $model;
-	public readonly int $offset /** uint32 */;
+	public private(set) record_type_definition $model;
+	public private(set) int $offset /** uint32 */;
 
 	public function __construct(record_type_definition $model, int $offset /** uint32 */)
 	{

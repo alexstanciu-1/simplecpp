@@ -18,11 +18,11 @@ final class Incremental_Project
 	private array $destination_plans /** array<string,array<string,Destination_Plan>> */ = [];
 	/** @var array<string,array<string,provider_source_cache>> Handle-free provider records from the last successful build. */
 	private array $provider_sites /** array<string,array<string,provider_source_cache>> */ = [];
-	private readonly Project_Compiler $compiler;
-	private readonly string $application;
-	private readonly string $directory;
+	private Project_Compiler $compiler;
+	private string $application;
+	private string $directory;
 	/** Native shared-owning immutable target facts; changing the target requires a new build context. */
-	private readonly entry_target $target;
+	private entry_target $target;
 
 	/** CONSTRUCTOR */
 	public function __construct(string $application, string $directory, entry_target $target, ?string $runtime = null)

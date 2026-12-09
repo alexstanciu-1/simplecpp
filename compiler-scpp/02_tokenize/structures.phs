@@ -99,12 +99,12 @@ enum token_kind: int /** uint8 */
  * leaving the highest bit reserved. PHP retains separate properties; packing
  * belongs to the future native representation, not the logical length value.
  */
-final readonly class token
+final class token
 {
-	public uint32 $offset /** uint32 */;
+	public private(set) uint32 $offset /** uint32 */;
 	/** Range 1..0xFFFFFF. */
-	public uint32 $length /** uint32 */;
-	public token_kind $kind;
+	public private(set) uint32 $length /** uint32 */;
+	public private(set) token_kind $kind;
 
 	/**
 	 * Validate the token span before retaining its source offset, length and kind.
@@ -120,17 +120,17 @@ final readonly class token
 }
 
 /** Published tokens retain their source and its flavor; scanning state stays in the worker. */
-final readonly class token_list
+final class token_list
 {
 	/** PROPERTIES */
 	/** Native shared-owning; token generation retains its source snapshot. */
-	public source_file $source;
+	public private(set) source_file $source;
 	/** @var token[] Native owning token values. */
-	public vector<token> $tokens /** list<token> */;
+	public private(set) vector<token> $tokens /** list<token> */;
 	/** Exclusive byte end of the scanned input. */
-	public uint32 $byte_end /** uint32 */;
+	public private(set) uint32 $byte_end /** uint32 */;
 	/** @var array<int,provider_syntax> Parsed blocks by introducer token. */
-	public hash<provider_syntax,int> $expression_blocks;
+	public private(set) hash<provider_syntax,int> $expression_blocks;
 
 	/** CONSTRUCTOR */
 	/** @param token[] $tokens @param array<int,provider_syntax> $expression_blocks */

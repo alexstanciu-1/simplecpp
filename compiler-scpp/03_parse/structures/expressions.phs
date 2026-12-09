@@ -77,7 +77,7 @@ final class ast_comparison_chain extends ast_expression
 	/** Prepared fact: at least one operand suspends in the enclosing coroutine. */
 	public bool $suspends = false;
 
-	public readonly vector<ast_binary_expression> $links;
+	public private(set) vector<ast_binary_expression> $links;
 
 	/** @param list<ast_binary_expression> $links */
 	###:migration_issue:child_attachment:class:ast_comparison_chain:method:__construct Attach after construction: $links.
@@ -109,14 +109,14 @@ enum result_observation: int
 
 /** Scalar operation to perform only inside the two-payload branch of a carrier comparison.
  * A null execution type denotes unequal scalar kinds under the strict identity policy. */
-final readonly class prepared_peer_equality
+final class prepared_peer_equality
 {
-	public binary_operator $operator;
-	public ?type_definition $execution;
-	public uint16 $left_conversion /** uint16 */;
-	public uint16 $right_conversion /** uint16 */;
+	public private(set) binary_operator $operator;
+	public private(set) ?type_definition $execution;
+	public private(set) uint16 $left_conversion /** uint16 */;
+	public private(set) uint16 $right_conversion /** uint16 */;
 
-	public ?result_observation $observation;
+	public private(set) ?result_observation $observation;
 
 	###:migration_stub:class:prepared_peer_equality:method:__construct
 	public function __construct(binary_operator $operator, ?type_definition $execution,
@@ -132,10 +132,10 @@ class ast_binary_expression extends ast_expression
 {
 	/** PROPERTIES */
 	/** Native owning left operand; lazy operators test its truthiness or presence before deciding whether to evaluate the RHS. */
-	public readonly ast_expression $left;
+	public private(set) ast_expression $left;
 	/** Native owning right operand. */
-	public readonly ast_expression $right;
-	public readonly binary_operator $operator;
+	public private(set) ast_expression $right;
+	public private(set) binary_operator $operator;
 
 	/** PREP FACTS */
 	/** Prepared fact: native non-owning execution type; null before settlement or after reset. */
@@ -210,9 +210,9 @@ enum unary_operator: int
 /** Owns the operand of e.g. -count(); inherited readiness stores only the approved result type. */
 final class ast_unary_expression extends ast_expression
 {
-	public readonly unary_operator $operator;
+	public private(set) unary_operator $operator;
 	/** Native owning operand; the result is a value, never assignable storage. */
-	public readonly ast_expression $operand;
+	public private(set) ast_expression $operand;
 
 	/** $start/$end: token positions spanning the sign and operand, including operand grouping. */
 	###:migration_issue:child_attachment:class:ast_unary_expression:method:__construct Attach after construction: $operand.
@@ -235,7 +235,7 @@ final class ast_unary_expression extends ast_expression
 final class ast_not_expression extends ast_expression
 {
 	/** Native owning operand; interpreted through its generated condition handler. */
-	public readonly ast_expression $operand;
+	public private(set) ast_expression $operand;
 
 	/** $start: position of !; $end: exclusive token position including operand grouping. */
 	###:migration_issue:child_attachment:class:ast_not_expression:method:__construct Attach after construction: $operand.
@@ -256,9 +256,9 @@ final class ast_cast_expression extends ast_expression
 {
 	/** PROPERTIES */
 	/** Native owning written type syntax. */
-	public readonly ast_type_reference $type_reference;
+	public private(set) ast_type_reference $type_reference;
 	/** Native owning operand; a cast produces a value, never mutable-reference storage. */
-	public readonly ast_expression $operand;
+	public private(set) ast_expression $operand;
 
 	/** PREP FACTS */
 	/** Non-owning prepared link to the core interface method or a cached runtime formatter. */
@@ -303,7 +303,7 @@ final class ast_cast_expression extends ast_expression
 final class ast_isset_expression extends ast_expression
 {
 	/** Native owning queried expression. */
-	public readonly ast_expression $operand;
+	public private(set) ast_expression $operand;
 
 	/** Prepared single-key entry probe; the index remains owned by the operand. */
 	public ?ast_index_expression $indexed_entry = null;
@@ -330,7 +330,7 @@ final class ast_isset_expression extends ast_expression
 /** A complete assignment RHS that consumes the value of a local update. */
 final class ast_update_expression extends ast_expression
 {
-	public readonly ast_update_statement $update;
+	public private(set) ast_update_statement $update;
 
 	###:migration_issue:child_attachment:class:ast_update_expression:method:__construct Attach after construction: $update.
 	public function __construct(set:$update)
@@ -354,8 +354,8 @@ final class ast_condition_assignment extends ast_expression
 {
 	public private(set) ?uint16 $conversion /** uint16 */ = null;
 
-	public readonly ast_name_expression $target;
-	public readonly ast_expression $value;
+	public private(set) ast_name_expression $target;
+	public private(set) ast_expression $value;
 
 	###:migration_issue:child_attachment:class:ast_condition_assignment:method:__construct Attach after construction: $target, $value.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, set:$target,

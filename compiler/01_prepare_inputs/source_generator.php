@@ -4,11 +4,11 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Verified input fingerprint and output digests for a published generator directory. */
-final readonly class source_generator_state
+final class source_generator_state
 {
-	public string $key;
+	public private(set) string $key;
 	/** @var string[] */
-	public array $outputs /** array<string,string> */;
+	public private(set) array $outputs /** array<string,string> */;
 
 	/**
 	 * @param string[] $outputs

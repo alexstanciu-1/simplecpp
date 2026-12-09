@@ -4,10 +4,10 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Source spans use bytes; the handle belongs to the provider process which parsed the expression. */
-final readonly class pipe_syntax extends provider_syntax
+final class pipe_syntax extends provider_syntax
 {
 	/** @param int[] $captures */
-	public function __construct(int $end, array $captures /** list<int> */, ?string $handle, public string $root_type, public ?string $property, public int $opening /** uint32 */, public ?string $block_id = null)
+	public function __construct(int $end, array $captures /** list<int> */, ?string $handle, public private(set) string $root_type, public private(set) ?string $property, public private(set) int $opening /** uint32 */, public private(set) ?string $block_id = null)
 	{
 		parent::__construct($end,$captures,$handle);
 	}
@@ -39,7 +39,7 @@ final class Pipe_Provider implements expression_provider
 	private array $block_ranks /** array<string,array<string,array<int,int>>> */ = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(private readonly string $executable, private readonly string $provider_id, private readonly string $module_root, public readonly string $identity, private readonly bool $site_units = false, private readonly bool $block_cache = true, private readonly int $reply_timeout_ms = 60000)
+	public function __construct(private string $executable, private string $provider_id, private string $module_root, public private(set) string $identity, private bool $site_units = false, private bool $block_cache = true, private int $reply_timeout_ms = 60000)
 	{
 	}
 

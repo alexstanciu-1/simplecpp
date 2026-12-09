@@ -71,11 +71,11 @@ final class provider_field_writer
 final class provider_site_destination
 {
 	/** PROPERTIES */
-	public readonly string $site;
-	public readonly string $source;
-	public readonly string $owner;
-	public readonly string $companion;
-	public readonly string $function;
+	public private(set) string $site;
+	public private(set) string $source;
+	public private(set) string $owner;
+	public private(set) string $companion;
+	public private(set) string $function;
 
 	/** CONSTRUCTOR */
 	public function __construct(string $site, string $source, string $owner, string $companion, string $function)
@@ -102,9 +102,9 @@ final class provider_site_destination
 /** One capture in provider protocol parameter order. */
 final class provider_capture_parameter
 {
-	public readonly string $name;
-	public readonly string $type;
-	public readonly string $capture;
+	public private(set) string $name;
+	public private(set) string $type;
+	public private(set) string $capture;
 
 	public function __construct(string $name, string $type, string $capture)
 	{
@@ -126,11 +126,11 @@ final class provider_capture_parameter
 final class provider_generation_payload
 {
 	/** PROPERTIES */
-	public readonly provider_site_destination $destination;
-	public readonly ?string $result_property;
+	public private(set) provider_site_destination $destination;
+	public private(set) ?string $result_property;
 	/** @var provider_capture_parameter[] */
-	public readonly array $parameters /** list<provider_capture_parameter> */;
-	public readonly string $return_type;
+	public private(set) array $parameters /** list<provider_capture_parameter> */;
+	public private(set) string $return_type;
 
 	/** CONSTRUCTOR */
 	/** @param provider_capture_parameter[] $parameters */
@@ -165,9 +165,9 @@ interface provider_operation
 /** Source location paired with the operation for one outgoing frame. */
 final class provider_exchange_request
 {
-	public readonly source_file $source;
-	public readonly int $offset /** uint32 */;
-	public readonly provider_operation $operation;
+	public private(set) source_file $source;
+	public private(set) int $offset /** uint32 */;
+	public private(set) provider_operation $operation;
 
 	public function __construct(source_file $source, int $offset /** uint32 */, provider_operation $operation)
 	{
@@ -239,8 +239,8 @@ final class provider_parse_request implements provider_operation
 /** One queued typed generation request and its validated companion body. */
 final class provider_generate_request implements provider_operation
 {
-	private readonly provider_generation_payload $payload;
-	private readonly string $handle;
+	private provider_generation_payload $payload;
+	private string $handle;
 	public private(set) string $body = "";
 
 	public function __construct(provider_generation_payload $payload, string $handle)
@@ -270,12 +270,12 @@ final class provider_generate_request implements provider_operation
 /** A generation request awaiting an ordered response from the current process. */
 final class provider_pending_generation
 {
-	public readonly source_file $source;
-	public readonly int $offset /** uint32 */;
-	public readonly provider_generate_request $request;
-	public readonly provider_site_destination $destination;
-	public readonly string $signature;
-	public readonly string $digest;
+	public private(set) source_file $source;
+	public private(set) int $offset /** uint32 */;
+	public private(set) provider_generate_request $request;
+	public private(set) provider_site_destination $destination;
+	public private(set) string $signature;
+	public private(set) string $digest;
 
 	public function __construct(source_file $source, int $offset /** uint32 */, provider_generate_request $request, provider_site_destination $destination, string $signature, string $digest)
 	{
@@ -292,11 +292,11 @@ final class provider_pending_generation
 final class provider_saved_syntax implements provider_cache_record
 {
 	/** PROPERTIES */
-	public readonly int $end /** uint32 */;
+	public private(set) int $end /** uint32 */;
 	/** @var int[] */
-	public readonly array $captures /** list<uint32> */;
-	public readonly string $root_type;
-	public readonly ?string $property;
+	public private(set) array $captures /** list<uint32> */;
+	public private(set) string $root_type;
+	public private(set) ?string $property;
 
 	/** CONSTRUCTOR */
 	/** @param int[] $captures */
@@ -322,12 +322,12 @@ final class provider_saved_syntax implements provider_cache_record
 final class provider_saved_block implements provider_cache_record
 {
 	/** PROPERTIES */
-	public readonly int $length /** uint32 */;
-	public readonly string $prefix;
+	public private(set) int $length /** uint32 */;
+	public private(set) string $prefix;
 	/** @var int[] */
-	public readonly array $captures /** list<uint32> */;
-	public readonly string $root_type;
-	public readonly ?string $property;
+	public private(set) array $captures /** list<uint32> */;
+	public private(set) string $root_type;
+	public private(set) ?string $property;
 
 	/** CONSTRUCTOR */
 	/** @param int[] $captures */
@@ -354,8 +354,8 @@ final class provider_saved_block implements provider_cache_record
 /** Handle-free companion text verified by the generation request digest. */
 final class provider_generated_site implements provider_cache_record
 {
-	public readonly string $digest;
-	public readonly string $code;
+	public private(set) string $digest;
+	public private(set) string $code;
 
 	public function __construct(string $digest, string $code)
 	{
@@ -382,7 +382,7 @@ abstract class provider_source_cache implements provider_cache_record
 /** Published file-mode parse and generation records for one source. */
 final class provider_file_cache extends provider_source_cache
 {
-	public readonly string $digest;
+	public private(set) string $digest;
 	/** @var provider_saved_syntax[] */
 	public array $syntax /** array<uint32,provider_saved_syntax> */ = [];
 
@@ -402,7 +402,7 @@ final class provider_file_cache extends provider_source_cache
 /** Published block-mode parse and generation records for one source. */
 final class provider_block_cache extends provider_source_cache
 {
-	public readonly string $flavor;
+	public private(set) string $flavor;
 	/** @var provider_saved_block[] */
 	public array $blocks /** array<string,provider_saved_block> */ = [];
 
@@ -422,7 +422,7 @@ final class provider_block_cache extends provider_source_cache
 /** Decode handle-free bundle data only for a selected source with a matching digest or flavor. */
 final class provider_bundle_reader
 {
-	private readonly array $sources /** array<string,mixed> */;
+	private array $sources /** array<string,mixed> */;
 
 	public function __construct(array $sources /** array<string,mixed> */)
 	{

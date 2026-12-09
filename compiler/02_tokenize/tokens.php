@@ -98,7 +98,7 @@ final class Tokenizer
 
 	/** PROPERTIES */
 	/** Native non-owning; source retained by the caller during tokenization. */
-	private readonly source_file $source;
+	private source_file $source;
 
 	/** CONSTRUCTOR */
 	public function __construct(source_file $source)

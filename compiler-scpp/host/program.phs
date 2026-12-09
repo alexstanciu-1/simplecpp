@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** Project and build flags in command-line order. */
 final class program_options
 {
-	public readonly bool $force;
-	public readonly vector<string> $functions;
+	public private(set) bool $force;
+	public private(set) vector<string> $functions;
 
 	###:migration_stub:class:program_options:method:__construct
 	public function __construct(set:$force, set:$functions)

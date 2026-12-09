@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** Source metadata observed together in one filesystem stat call. */
 final class file_stat
 {
-	public readonly int64 $mtime;
-	public readonly uint64 $size;
+	public private(set) int64 $mtime;
+	public private(set) uint64 $size;
 
 	public function __construct(set:$mtime, set:$size)
 	{

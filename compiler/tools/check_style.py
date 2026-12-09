@@ -42,7 +42,7 @@ foreach (array_slice($argv, 1) as $file) {
 }
 echo json_encode($out, JSON_THROW_ON_ERROR);
 '''
-MODIFIERS = {'T_PUBLIC', 'T_PRIVATE', 'T_PROTECTED', 'T_STATIC', 'T_FINAL', 'T_ABSTRACT', 'T_READONLY'}
+MODIFIERS = {'T_PUBLIC', 'T_PRIVATE', 'T_PROTECTED', 'T_STATIC', 'T_FINAL', 'T_ABSTRACT', 'T_READONLY', 'T_PRIVATE_SET', 'T_PROTECTED_SET'}
 COMMENTS = {'T_DOC_COMMENT', 'T_COMMENT'}
 
 

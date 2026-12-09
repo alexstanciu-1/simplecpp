@@ -7,8 +7,8 @@ namespace scpp\compiler;
 final class ast_match_arm extends ast_node implements ast_dispatch_clause
 {
 	/** @var ast_expression[] Labels in written order. */
-	public readonly vector<ast_expression> $labels /** list<ast_expression> */;
-	public readonly ast_expression $result;
+	public private(set) vector<ast_expression> $labels /** list<ast_expression> */;
+	public private(set) ast_expression $result;
 
 	/** @param list<ast_expression> $labels */
 	###:migration_issue:child_attachment:class:ast_match_arm:method:__construct Attach after construction: $labels, $result.
@@ -46,9 +46,9 @@ final class ast_ternary_expression extends ast_selection_expression
 	public uint16 $true_conversion /** uint16 */ = value_conversion::identity;
 	public uint16 $false_conversion /** uint16 */ = value_conversion::identity;
 
-	public readonly ast_expression $condition;
-	public readonly ?ast_expression $when_true;
-	public readonly ast_expression $when_false;
+	public private(set) ast_expression $condition;
+	public private(set) ?ast_expression $when_true;
+	public private(set) ast_expression $when_false;
 
 	###:migration_issue:child_attachment:class:ast_ternary_expression:method:__construct Attach after construction: $condition, $when_true, $when_false.
 	public function __construct(set:$condition, set:$when_true,
@@ -61,9 +61,9 @@ final class ast_ternary_expression extends ast_selection_expression
 /** One lazy selection; the syntax inventory owns arms, with no retained label index or prepared tree. */
 final class ast_match_expression extends ast_selection_expression
 {
-	public readonly ast_expression $subject;
+	public private(set) ast_expression $subject;
 	/** @var ast_match_arm[] Owning arms in written order, including erroneous duplicate labels/defaults. */
-	public readonly vector<ast_match_arm> $arms /** list<ast_match_arm> */;
+	public private(set) vector<ast_match_arm> $arms /** list<ast_match_arm> */;
 
 	/** Prepared fact: an operand suspends in the enclosing coroutine. */
 	public bool $suspends = false;

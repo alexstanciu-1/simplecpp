@@ -18,14 +18,14 @@ interface cpp_bundle_prior
 
 /** Preserve the decoded wire values for strict comparison and optional cache restoration.
  * The reader validates the artifact inventory before handing it to publication. */
-final readonly class cpp_manifest_contents implements cpp_bundle_prior
+final class cpp_manifest_contents implements cpp_bundle_prior
 {
 	###:migration_map:class:cpp_manifest_contents:property:document:from:array:to:mixed Retain ordered wire fields for strict comparison and versioned restore.
-	public mixed $document;
-	public ?string $format;
-	public ?string $source_root;
-	public vector<string> $translation_units;
-	public vector<string> $headers;
+	public private(set) mixed $document;
+	public private(set) ?string $format;
+	public private(set) ?string $source_root;
+	public private(set) vector<string> $translation_units;
+	public private(set) vector<string> $headers;
 
 	###:migration_map:class:cpp_manifest_contents:method:__construct:parameter:document:from:array:to:mixed Decoded manifest at the persistence boundary.
 	public function __construct(mixed $document)
@@ -45,9 +45,9 @@ final readonly class cpp_manifest_contents implements cpp_bundle_prior
 }
 
 /** Keeps the validated manifest and pins its inode until a candidate writer checks it. */
-final readonly class cpp_bundle_snapshot implements cpp_bundle_prior
+final class cpp_bundle_snapshot implements cpp_bundle_prior
 {
-	public cpp_manifest_contents $manifest;
+	public private(set) cpp_manifest_contents $manifest;
 	/** @var resource|null Owns an open handle to the manifest that provided the inventory. */
 	###:migration_issue:invalid_type:class:cpp_bundle_snapshot:property:handle:type:mixed Identify concrete alternatives before choosing storage.
 	private mixed $handle;

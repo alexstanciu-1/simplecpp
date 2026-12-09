@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** Declaration and complete definition of one grouped native async task. */
 final class cpp_grouped_task
 {
-	public readonly string $declaration;
-	public readonly string $definition;
+	public private(set) string $declaration;
+	public private(set) string $definition;
 
 	public function __construct(string $declaration, string $definition)
 	{
@@ -27,7 +27,7 @@ final class Cpp_Headers
 	private array $declarations /** array<string,string> */ = [];
 	/** @var string[] Relative artifact path to generated header text. */
 	private array $files /** array<string,string> */ = [];
-	public readonly ?string $source_root;
+	public private(set) ?string $source_root;
 	/** @var array<string,bool> Native payload and enum spellings used for foreign type qualification. */
 	private array $nominal_names /** array<string,bool> */ = [];
 

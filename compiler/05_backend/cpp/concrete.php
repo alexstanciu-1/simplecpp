@@ -7,7 +7,7 @@ require_once __DIR__ . '/../../../tools/api_generator/php/input.php';
 require_once __DIR__ . '/../../../tools/api_generator/php/render.php';
 
 /** Transient adapter over a settled type; the recipe sees no AST or symbol table. */
-final readonly class cpp_concrete_type implements \Scpp\Api\ConcreteType, \Scpp\Api\ConcreteHashKey
+final class cpp_concrete_type implements \Scpp\Api\ConcreteType, \Scpp\Api\ConcreteHashKey
 {
 	/** PROPERTIES */
 	/** Native non-owning prepared type; lifetime is bounded by private lowering. */
@@ -69,10 +69,10 @@ final class Cpp_Concrete_Collections
 	private array $types /** array<string,application_collection_type> */ = [];
 	/** @var string[] Private helper headers requested by this source. */
 	private array $operation_headers /** array<string,string> */ = [];
-	private readonly string $root;
+	private string $root;
 
 	/** CONSTRUCTOR */
-	public function __construct(string $root, private readonly bool $project = false)
+	public function __construct(string $root, private bool $project = false)
 	{
 		$this->root = $root;
 	}

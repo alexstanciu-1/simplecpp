@@ -20,7 +20,7 @@ interface ast_dispatch_clause
 /** Both record and trait declarations own their declared instance fields. */
 abstract class ast_field_owner extends ast_node
 {
-	public readonly hash<ast_instance_field,string> $fields;
+	public private(set) hash<ast_instance_field,string> $fields;
 
 	protected function __construct(int $start, int $end, set:$fields)
 	{
@@ -73,7 +73,7 @@ abstract class ast_node
 {
 	/** PROPERTIES */
 	/** Inclusive token position. */
-	public readonly uint32 $start /** uint32 */;
+	public private(set) uint32 $start /** uint32 */;
 	/** Exclusive token position; functions settle at body completion. */
 	public private(set) uint32 $end /** uint32 */;
 	/** Native non-owning; null only on file root. */
@@ -94,6 +94,12 @@ abstract class ast_node
 	}
 
 	/** METHODS */
+	/** Publish the token boundary after a deferred body has been validated. */
+	protected function settle_end(uint32 $end): void
+	{
+		$this->end = $end;
+	}
+
 	/** Attach exactly once; permit bottom-up construction but reject ownership cycles. */
 	###:migration_stub:class:ast_node:method:attach
 	public function attach(ast_node $parent): void
@@ -253,9 +259,9 @@ interface ast_local_binding extends local_scalar_fact, ast_declaration_interface
  */
 trait ast_declaration
 {
-	public readonly string $short_name;
+	public private(set) string $short_name;
 	/** Canonical namespace path without leading/trailing separator; null denotes the source root. */
-	public readonly ?string $namespace;
+	public private(set) ?string $namespace;
 	/** Qualified identity without a root marker; local variables keep a null namespace. */
 	###:migration_stub:class:ast_declaration:method:name
 	public function name(): string
@@ -409,7 +415,7 @@ abstract class ast_invocation_expression extends ast_expression
 {
 	/** @var ast_expression[] Native owning arguments in source order. */
 	###:migration_map:class:ast_invocation_expression:property:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public readonly vector<ast_expression> $arguments;
+	public private(set) vector<ast_expression> $arguments;
 
 	public function __construct(int $start, int $end, set:$arguments)
 	{
@@ -472,7 +478,7 @@ abstract class ast_binding_statement extends ast_binding_action
 abstract class ast_storage_write extends ast_binding_statement
 {
 	/** PROPERTIES */
-	public readonly string $name;
+	public private(set) string $name;
 
 	/** PREP FACTS */
 	/** Prepared fact: native non-owning local/parameter binding; null before settlement or after reset. */
@@ -537,7 +543,7 @@ trait ast_methods
 {
 	/** @var ast_function_declaration[] Native non-owning method index into the source declaration inventory. */
 	###:migration_map:class:ast_methods:property:methods:from:array:to:hash<weak<ast_function_declaration>,string>
-	public readonly hash<weak<ast_function_declaration>,string> $methods /** array<string,ast_function_declaration> */;
+	public private(set) hash<weak<ast_function_declaration>,string> $methods /** array<string,ast_function_declaration> */;
 
 	###:migration_stub:class:ast_methods:method:method
 	public function method(string $name): ?ast_function_declaration

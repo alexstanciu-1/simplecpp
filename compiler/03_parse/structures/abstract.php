@@ -42,11 +42,11 @@ abstract class ast_node
 {
 	/** PROPERTIES */
 	/** Inclusive token position. */
-	public readonly int $start /** uint32 */;
+	public private(set) int $start /** uint32 */;
 	/** Exclusive token position; functions settle at body completion. */
-	public readonly int $end /** uint32 */;
+	public private(set) int $end /** uint32 */;
 	/** Native non-owning; null only on file root. */
-	public readonly ?ast_node $parent;
+	public private(set) ?ast_node $parent = null;
 
 	/** CONSTRUCTOR */
 	/**
@@ -68,6 +68,12 @@ abstract class ast_node
 	}
 
 	/** METHODS */
+	/** Publish the token boundary after a deferred body has been validated. */
+	protected function settle_end(int $end): void
+	{
+		$this->end = $end;
+	}
+
 	/** Attach exactly once; permit bottom-up construction but reject ownership cycles. */
 	public function attach(ast_node $parent): void
 	{
@@ -278,9 +284,9 @@ interface ast_local_binding extends prepared_call_target, local_scalar_fact, ast
  */
 trait ast_declaration
 {
-	public readonly string $short_name;
+	public private(set) string $short_name;
 	/** Canonical namespace path without leading/trailing separator; null denotes the source root. */
-	public readonly ?string $namespace;
+	public private(set) ?string $namespace;
 	/**
 	 * Next erroneous same-key declaration; only the declaring scope publishes this chain.
 	 * Native non-owning; declaring scope maintains the link.
@@ -440,7 +446,14 @@ enum import_kind: int /** uint8 */ {
 abstract class ast_field_owner extends ast_node
 {
 	/** @var ast_instance_field[] */
-	public readonly array $fields /** array<string,ast_instance_field> */;
+	public private(set) array $fields /** array<string,ast_instance_field> */;
+
+	/** @param array<string,ast_instance_field> $fields */
+	protected function __construct(int $start /** uint32 */, int $end /** uint32 */, array $fields /** array<string,ast_instance_field> */)
+	{
+		parent::__construct($start, $end);
+		$this->fields = $fields;
+	}
 }
 
 /** Await and nullsafe expressions admitted by the dedicated discard statement. */
@@ -463,7 +476,14 @@ abstract class ast_key_literal extends ast_expression {
 abstract class ast_invocation_expression extends ast_expression
 {
 	/** @var ast_expression[] */
-	public readonly array $arguments /** list<ast_expression> */;
+	public private(set) array $arguments /** list<ast_expression> */;
+
+	/** @param list<ast_expression> $arguments */
+	protected function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arguments /** list<ast_expression> */)
+	{
+		parent::__construct($start, $end);
+		$this->arguments = $arguments;
+	}
 }
 
 /** Source position identifies the lexical destination of a prepared break or continue. */
@@ -510,7 +530,7 @@ abstract class ast_statement extends ast_node {
 abstract class ast_storage_write extends ast_statement
 {
 	/** PROPERTIES */
-	public readonly string $name;
+	public private(set) string $name;
 
 	/** PREP FACTS */
 	/** Prepared fact: native non-owning local/parameter binding; null before settlement or after reset. */
@@ -575,7 +595,7 @@ interface ast_method_owner extends ast_type_declaration
 trait ast_methods
 {
 	/** @var ast_function_declaration[] Native non-owning method index into the source declaration inventory. */
-	public readonly array $methods /** array<string,ast_function_declaration> */;
+	public private(set) array $methods /** array<string,ast_function_declaration> */;
 
 	public function method(string $name): ?ast_function_declaration
 	{

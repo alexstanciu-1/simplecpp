@@ -28,11 +28,11 @@ final class bundle_field_writer
 }
 
 /** One captured source and its optional timestamp-confirmation digest. */
-final readonly class project_source_stamp implements bundle_record
+final class project_source_stamp implements bundle_record
 {
-	public flavor $flavor;
-	public file_stat $stat;
-	public ?string $sha256;
+	public private(set) flavor $flavor;
+	public private(set) file_stat $stat;
+	public private(set) ?string $sha256;
 
 	public function __construct(flavor $flavor,
 		file_stat $stat,
@@ -53,20 +53,20 @@ final readonly class project_source_stamp implements bundle_record
 }
 
 /** Captured module inputs in the version-5 project snapshot. */
-final readonly class project_module_inputs implements bundle_record
+final class project_module_inputs implements bundle_record
 {
 	/** PROPERTIES */
-	public string $root;
-	public string $type;
-	public ?string $manifest;
+	public private(set) string $root;
+	public private(set) string $type;
+	public private(set) ?string $manifest;
 	/** @var string[] */
-	public array $artifacts /** list<string> */;
+	public private(set) array $artifacts /** list<string> */;
 	/** @var string[] */
-	public array $dependencies /** list<string> */;
+	public private(set) array $dependencies /** list<string> */;
 	/** @var project_source_stamp[] */
-	public array $sources /** array<string,project_source_stamp> */;
-	public ?string $generated_target;
-	public ?string $expression_version;
+	public private(set) array $sources /** array<string,project_source_stamp> */;
+	public private(set) ?string $generated_target;
+	public private(set) ?string $expression_version;
 
 	/** CONSTRUCTOR */
 	/**
@@ -120,21 +120,21 @@ final readonly class project_module_inputs implements bundle_record
 }
 
 /** Project inputs captured for reuse and checked again before publication. */
-final readonly class project_input_snapshot implements bundle_record
+final class project_input_snapshot implements bundle_record
 {
 	/** PROPERTIES */
-	public string $php;
-	public string $entry;
-	public bool $reflection;
-	public bool $general_api;
-	public bool $group_async_methods;
-	public string $cpp_namespace;
+	public private(set) string $php;
+	public private(set) string $entry;
+	public private(set) bool $reflection;
+	public private(set) bool $general_api;
+	public private(set) bool $group_async_methods;
+	public private(set) string $cpp_namespace;
 	/** @var project_module_inputs[] */
-	public array $modules /** array<string,project_module_inputs> */;
+	public private(set) array $modules /** array<string,project_module_inputs> */;
 	/** @var file_stat[] */
-	public array $other_inputs /** array<string,file_stat> */;
+	public private(set) array $other_inputs /** array<string,file_stat> */;
 	/** @var string[] */
-	public array $optimize_functions /** list<string> */;
+	public private(set) array $optimize_functions /** list<string> */;
 
 	/** CONSTRUCTOR */
 	/**
@@ -215,14 +215,14 @@ final readonly class project_input_snapshot implements bundle_record
 }
 
 /** Source identity in the transient absolute-path index used to classify edits and removals. */
-final readonly class project_source_identity
+final class project_source_identity
 {
 	/** PROPERTIES */
-	public string $module;
-	public string $root;
-	public string $type;
-	public string $path;
-	public project_source_stamp $stamp;
+	public private(set) string $module;
+	public private(set) string $root;
+	public private(set) string $type;
+	public private(set) string $path;
+	public private(set) project_source_stamp $stamp;
 
 	/** CONSTRUCTOR */
 	public function __construct(string $module,
@@ -250,14 +250,14 @@ final readonly class project_source_identity
 }
 
 /** Reader decision retaining the pinned snapshot through confirmation or publication. */
-final readonly class project_reuse_decision
+final class project_reuse_decision
 {
-	public cpp_bundle_snapshot $previous;
-	public ?project_input_snapshot $baseline;
-	public ?cpp_published_inventory $cached;
-	public project_input_snapshot $state;
+	public private(set) cpp_bundle_snapshot $previous;
+	public private(set) ?project_input_snapshot $baseline;
+	public private(set) ?cpp_published_inventory $cached;
+	public private(set) project_input_snapshot $state;
 	/** @var string[][] */
-	public array $settled /** array<string,list<string>> */;
+	public private(set) array $settled /** array<string,list<string>> */;
 
 	/**
 	 * @param string[][] $settled

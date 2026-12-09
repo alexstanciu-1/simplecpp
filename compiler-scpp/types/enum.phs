@@ -28,9 +28,9 @@ final class enum_type_definition extends type_definition
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */
 	###:migration_issue:ownership:class:enum_type_definition:property:declaration:type:ast_enum_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public readonly ast_enum_declaration $declaration;
+	public private(set) ast_enum_declaration $declaration;
 	/** Canonical nullable carrier for this nominal enum. */
-	public readonly nullable_enum_type_definition $nullable;
+	public private(set) nullable_enum_type_definition $nullable;
 
 	/** PREP FACTS */
 	/** Prepared fact: null until all cases validate. The source backing can differ from compact native storage. */

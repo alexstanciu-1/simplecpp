@@ -5,8 +5,8 @@ namespace scpp\compiler;
 
 final class reflection_attribute_use
 {
-	public readonly uint32 $offset;
-	public readonly hash<ast_expression,string> $arguments;
+	public private(set) uint32 $offset;
+	public private(set) hash<ast_expression,string> $arguments;
 
 	public function __construct(set:$offset, set:$arguments)
 	{
@@ -16,8 +16,8 @@ final class reflection_attribute_use
 final class declaration_attribute_entry
 {
 	public vector<resolved_attribute_binding> $bindings = [];
-	public readonly weak<ast_node> $node;
-	public readonly hash<reflection_attribute_use,string> $uses;
+	public private(set) weak<ast_node> $node;
+	public private(set) hash<reflection_attribute_use,string> $uses;
 
 	public function __construct(ast_node $node, set:$uses)
 	{
@@ -25,12 +25,12 @@ final class declaration_attribute_entry
 	}
 }
 
-final readonly class reflection_argument_value
+final class reflection_argument_value
 {
-	public value_kind $kind;
-	public string $text;
-	public int $integer;
-	public bool $boolean;
+	public private(set) value_kind $kind;
+	public private(set) string $text;
+	public private(set) int $integer;
+	public private(set) bool $boolean;
 
 	private function __construct(set:$kind, set:$text = '', set:$integer = 0, set:$boolean = false)
 	{
@@ -54,9 +54,9 @@ final readonly class reflection_argument_value
 
 final class resolved_attribute_binding
 {
-	public readonly weak<ast_record_declaration> $declaration;
-	public readonly hash<reflection_argument_value,string> $values;
-	public readonly string $group;
+	public private(set) weak<ast_record_declaration> $declaration;
+	public private(set) hash<reflection_argument_value,string> $values;
+	public private(set) string $group;
 
 	public function __construct(ast_record_declaration $declaration, set:$values, set:$group)
 	{
@@ -84,11 +84,11 @@ final class ast_file_node extends ast_node
 	public hash<declaration_attribute_entry,int> $reflection_attributes = [];
 
 	/** Native shared-owning; retained token generation. */
-	public readonly token_list $tokens;
+	public private(set) token_list $tokens;
 	/** Native shared-owning immutable context; retained roots never point to a mutable session. */
-	public readonly type_availability $type_availability;
+	public private(set) type_availability $type_availability;
 	/** Native owning; file reference scope. */
-	public readonly scope $scope;
+	public private(set) scope $scope;
 	/**
 	 * All duplicate declarations found in this completed source; syntax failures still throw.
 	 * Native owning diagnostics.

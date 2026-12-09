@@ -98,7 +98,7 @@ final class scope {
 	private ?php_source_paths $paths = null;
 
 	// ###:migration_issue:identifier:scope:namespace Member access rejects the reserved word.
-	public readonly ?string $namespace_path;
+	public private(set) ?string $namespace_path;
 	// Published order can differ from the creation order of stable entries.
 	private hash<symbol_entry,string> $declarations;
 	private hash<symbol_entry,string> $entries;

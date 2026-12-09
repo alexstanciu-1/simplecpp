@@ -16,7 +16,7 @@ namespace scpp\compiler;
 final class ast_echo_statement extends ast_statement
 {
 	/** Native owning syntax children, in output order. @var ast_expression[] */
-	public readonly array $values /** list<ast_expression> */;
+	public private(set) array $values /** list<ast_expression> */;
 
 	/** Prepared fact: only operands requiring an implicit formatter have entries, indexed in source order.
 	 * @var array<int,callable_signature>

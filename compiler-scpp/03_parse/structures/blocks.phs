@@ -7,15 +7,15 @@ namespace scpp\compiler;
 abstract class ast_statement_block extends ast_node implements ast_resume_scope
 {
 	/** Native owning; body declaration scope. */
-	public readonly scope $scope;
+	public private(set) scope $scope;
 	/** @var ast_statement[] Native owning syntax children. */
-	public readonly vector<ast_statement> $statements /** list<ast_statement> */;
+	public private(set) vector<ast_statement> $statements /** list<ast_statement> */;
 	/** @var ast_local_declaration[] Keyed by body statement position; native non-owning statement index. */
 	###:migration_map:class:ast_statement_block:property:locals:from:array:to:hash<weak<ast_local_declaration>,uint32>
-	public readonly hash<weak<ast_local_declaration>,uint32> $locals /** array<uint32,ast_local_declaration> */;
+	public private(set) hash<weak<ast_local_declaration>,uint32> $locals /** array<uint32,ast_local_declaration> */;
 	/** @var ast_name_expression[] Native non-owning occurrence index. */
 	###:migration_map:class:ast_statement_block:property:references:from:array:to:vector<weak<ast_name_expression>>
-	public readonly vector<weak<ast_name_expression>> $references /** list<ast_name_expression> */;
+	public private(set) vector<weak<ast_name_expression>> $references /** list<ast_name_expression> */;
 
 	/**
 	 * Initialize syntax identity and attach supplied children to their owning node.
@@ -58,7 +58,7 @@ final class ast_block extends ast_statement_block implements ast_closure_body
 /** A standalone lexical scope in statement position, e.g. { int temporary = compute(); }. */
 final class ast_block_statement extends ast_statement
 {
-	public readonly ast_block $body;
+	public private(set) ast_block $body;
 
 	###:migration_issue:child_attachment:class:ast_block_statement:method:__construct Attach after construction: $body.
 	public function __construct(set:$body)
@@ -70,8 +70,8 @@ final class ast_block_statement extends ast_statement
 /** One lexical clause; its expression is absent for else or default. */
 abstract class ast_branch_arm extends ast_node
 {
-	public readonly ?ast_expression $condition;
-	public readonly ast_block $body;
+	public private(set) ?ast_expression $condition;
+	public private(set) ast_block $body;
 
 	/** $start/$end: token positions. */
 	###:migration_issue:child_attachment:class:ast_branch_arm:method:__construct Attach after construction: $condition, $body.
@@ -87,7 +87,7 @@ abstract class ast_branch_arm extends ast_node
 abstract class ast_branch_statement extends ast_statement
 {
 	/** @var ast_branch_arm[] Native owning syntax; multiple arms are valid. */
-	public readonly vector<ast_branch_arm> $arms /** list<ast_branch_arm> */;
+	public private(set) vector<ast_branch_arm> $arms /** list<ast_branch_arm> */;
 
 	/** $start/$end: token positions. @param ast_branch_arm[] $arms */
 	###:migration_issue:child_attachment:class:ast_branch_statement:method:__construct Attach after construction: $arms.
@@ -129,7 +129,7 @@ final class ast_switch_statement extends ast_branch_statement implements ast_tra
 		return (uint32)$this->start;
 	}
 
-	public readonly ast_expression $subject;
+	public private(set) ast_expression $subject;
 
 	/** @param list<ast_switch_arm> $arms */
 	###:migration_issue:child_attachment:class:ast_switch_statement:method:__construct Attach $subject after construction.
@@ -170,7 +170,7 @@ class ast_produced_binding extends ast_expression implements ast_local_binding, 
 	}
 
 	/** PROPERTIES */
-	public readonly uint32 $id /** uint32 */;
+	public private(set) uint32 $id /** uint32 */;
 
 	/** CONSTRUCTOR */
 	/** $start: name token position; $id: function-local storage ordinal. */
@@ -234,7 +234,7 @@ final class ast_writable_element extends ast_produced_binding
 /** A throw operation exits without a value; only a statement or a fallback owns it. */
 final class ast_throw_expression extends ast_expression
 {
-	public readonly ast_expression $operand;
+	public private(set) ast_expression $operand;
 
 	/** Prepared fact: root view conversion; null until analyzed. No value type is produced. */
 	public ?uint16 $conversion /** uint16 */ = null;
@@ -255,7 +255,7 @@ final class ast_throw_expression extends ast_expression
 /** A standalone throw owns the same operation as a fallback plus the statement terminator. */
 final class ast_throw_statement extends ast_statement
 {
-	public readonly ast_throw_expression $operation;
+	public private(set) ast_throw_expression $operation;
 
 	###:migration_issue:child_attachment:class:ast_throw_statement:method:__construct Attach after construction: $operation.
 	public function __construct(ast_throw_expression $operation, uint32 $end /** uint32 */)
@@ -273,9 +273,9 @@ final class ast_rethrow_statement extends ast_statement
 /** Typed handler owns the binding and its lexical body. */
 final class ast_catch_clause extends ast_node
 {
-	public readonly ast_type_reference $type;
-	public readonly ast_produced_binding $binding;
-	public readonly ast_block $body;
+	public private(set) ast_type_reference $type;
+	public private(set) ast_produced_binding $binding;
+	public private(set) ast_block $body;
 
 	/** Attach the written type, its binding and the sibling handler body. */
 	###:migration_issue:child_attachment:class:ast_catch_clause:method:__construct Attach after construction: $type, $binding, $body.
@@ -292,10 +292,10 @@ final class ast_catch_clause extends ast_node
 final class ast_try_statement extends ast_statement
 {
 	/** PROPERTIES */
-	public readonly ast_block $body;
+	public private(set) ast_block $body;
 	/** @var ast_catch_clause[] Owned sibling handlers in source selection order. */
-	public readonly vector<ast_catch_clause> $handlers /** list<ast_catch_clause> */;
-	public readonly ?ast_block $finalizer;
+	public private(set) vector<ast_catch_clause> $handlers /** list<ast_catch_clause> */;
+	public private(set) ?ast_block $finalizer;
 	/** Prepared non-owning destinations of transfers escaping the protected operation. */
 	public weak<ast_transfer_destination> $break_target;
 	public ?ast_repeating_statement $continue_target = null;
@@ -328,8 +328,8 @@ final class ast_take_expression extends ast_expression
 	###:migration_map:class:ast_take_expression:property:slots:from:array:to:vector<weak<ast_local_binding>>
 	public vector<weak<ast_local_binding>> $slots = [];
 
-	public readonly ast_expression $input;
-	public readonly vector<ast_take_output> $outputs;
+	public private(set) ast_expression $input;
+	public private(set) vector<ast_take_output> $outputs;
 
 	/** @param (ast_name_expression|ast_produced_binding)[] $outputs */
 	###:migration_issue:child_attachment:class:ast_take_expression:method:__construct Attach after construction: $input, $outputs.
@@ -349,7 +349,7 @@ final class ast_take_expression extends ast_expression
 /** Standalone extraction whose status may also be written to a named slot. */
 final class ast_take_statement extends ast_statement
 {
-	public readonly ast_take_expression $value;
+	public private(set) ast_take_expression $value;
 
 	###:migration_issue:child_attachment:class:ast_take_statement:method:__construct Attach after construction: $value.
 	public function __construct(set:$value, int $end)

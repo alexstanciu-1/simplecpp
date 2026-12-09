@@ -1,7 +1,7 @@
 	/** The two bounded input buffers retain evaluated entries until the runtime factory runs. */
-	private readonly initialization_transport $list_input;
-	private readonly initialization_transport $tuple_input;
-	private readonly initialization_transport $keyed_input;
+	private initialization_transport $list_input;
+	private initialization_transport $tuple_input;
+	private initialization_transport $keyed_input;
 
 	protected function __construct(string $name)
 	{

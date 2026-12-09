@@ -15,7 +15,7 @@ final class Python_Layout
 	private bool $pending = false;
 
 	/** CONSTRUCTOR */
-	public function __construct(private readonly source_file $source)
+	public function __construct(private source_file $source)
 	{
 	}
 

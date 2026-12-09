@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** One-based line and byte column in a source snapshot, including EOF. */
 final class source_location
 {
-	public readonly int $line /** uint64 */;
-	public readonly int $column /** uint64 */;
+	public private(set) int $line /** uint64 */;
+	public private(set) int $column /** uint64 */;
 
 	public function __construct(int $line /** uint64 */, int $column /** uint64 */)
 	{
@@ -17,7 +17,7 @@ final class source_location
 }
 
 /** Immutable input snapshot; every downstream span refers to these exact bytes. */
-final readonly class source_file
+final class source_file
 {
 	/** PROPERTIES */
 	/**
@@ -25,14 +25,14 @@ final readonly class source_file
 	 * Element offsets, count can reach 0x100000000.
 	 */
 	private array $line_starts /** list<uint32> */;
-	public string $path;
-	public string $content;
-	public flavor $flavor;
-	public ?Expression_Providers $expressions;
+	public private(set) string $path;
+	public private(set) string $content;
+	public private(set) flavor $flavor;
+	public private(set) ?Expression_Providers $expressions;
 
 	/** CONSTRUCTOR */
 	/** Retain immutable source bytes and build the line-start index for diagnostics. */
-	public function __construct(string $path, string $content, flavor $flavor, public ?string $logical_path = null, ?Expression_Providers $expressions = null)
+	public function __construct(string $path, string $content, flavor $flavor, public private(set) ?string $logical_path = null, ?Expression_Providers $expressions = null)
 	{
 		$this->expressions = $expressions;
 		$this->path = $path;

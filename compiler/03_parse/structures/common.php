@@ -28,7 +28,7 @@ class ast_integer_expression extends ast_key_literal
 /** An implicit integer key in a positional PHP binding. */
 final class ast_destructure_position extends ast_integer_expression
 {
-	public function __construct(int $start /** uint32 */, public readonly int $position /** uint32 */)
+	public function __construct(int $start /** uint32 */, public private(set) int $position /** uint32 */)
 	{
 		parent::__construct($start, $start + 1);
 	}
@@ -58,7 +58,7 @@ final class ast_float_expression extends ast_expression
  */
 final class ast_keyword_expression extends ast_expression
 {
-	public readonly string $word;
+	public private(set) string $word;
 
 	/** $start and $end are token boundaries, with exclusive end. */
 	public function __construct(string $word, int $start /** uint32 */, int $end /** uint32 */)
@@ -91,11 +91,11 @@ final class ast_keyword_expression extends ast_expression
 class ast_name_expression extends ast_storage_root implements ast_take_output
 {
 	/** PROPERTIES */
-	public readonly string $name;
+	public private(set) string $name;
 	/** JS dotted value/member ambiguity; rooted paths bypass local values. */
-	public readonly bool $member_syntax;
+	public private(set) bool $member_syntax;
 	/** PHP bare names select constants; dollar-prefixed syntax selects variable storage. */
-	public readonly bool $constant_only;
+	public private(set) bool $constant_only;
 
 	/** PREP FACTS */
 	/**
@@ -220,7 +220,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 final class ast_qualified_data extends ast_name_expression
 {
 	/** Native owning qualifier expression. */
-	public readonly ast_expression $receiver;
+	public private(set) ast_expression $receiver;
 
 	public function __construct(ast_expression $receiver, string $name, int $end /** uint32 */, bool $constant_only)
 	{
@@ -258,11 +258,11 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 
 	/** PROPERTIES */
 	/** Native owning written type syntax; null when omitted, independently of later resolution. */
-	public readonly ?ast_type_reference $type_reference;
+	public private(set) ?ast_type_reference $type_reference;
 	/** Body-local declaration ordinal, assigned by collection. */
-	public readonly int $id /** uint32 */;
+	public private(set) int $id /** uint32 */;
 	/** Native owning; initializer syntax child. */
-	public readonly ast_expression $initializer;
+	public private(set) ast_expression $initializer;
 
 	/** PREP FACTS */
 	/** Prepared fact: canonical local type; null until successful declaration preparation or after reset. */
@@ -387,7 +387,7 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 /** Statement-scoped original RHS, inaccessible by a source identifier. */
 final class ast_assignment_snapshot extends ast_local_declaration
 {
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public readonly string $context_target, ast_expression $value)
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public private(set) string $context_target, ast_expression $value)
 	{
 		parent::__construct($start, $end, ':rhs_' . $start, null, $value);
 	}
@@ -470,10 +470,10 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 {
 	/** PROPERTIES */
 	/** Native owning; assignment expression child. */
-	public readonly ast_expression $value;
-	public readonly assignment_intent $intent;
+	public private(set) ast_expression $value;
+	public private(set) assignment_intent $intent;
 	/** Null is plain assignment; otherwise retain the underlying operation without a synthetic binary tree. */
-	public readonly ?binary_operator $operator;
+	public private(set) ?binary_operator $operator;
 
 	/** PREP FACTS */
 	/** Prepared fact: approved RHS conversion for assignment or compound; null before settlement or after reset. */
@@ -623,7 +623,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 /** Property compound, e.g. $p->x += 1; the target retains the selected field or static property. */
 final class ast_property_compound extends ast_assignment_statement
 {
-	public readonly ast_storage_root $target;
+	public private(set) ast_storage_root $target;
 
 	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
 	{
@@ -637,8 +637,8 @@ final class ast_property_compound extends ast_assignment_statement
 /** Discarded-value update, e.g. ++i or i--; no operand copy or synthetic literal is retained. */
 class ast_update_statement extends ast_storage_write
 {
-	public readonly update_operator $operator;
-	public readonly bool $postfix;
+	public private(set) update_operator $operator;
+	public private(set) bool $postfix;
 
 	/** $start/$end: token positions, including the statement delimiter where present. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
@@ -673,7 +673,7 @@ class ast_update_statement extends ast_storage_write
 /** A discarded numeric update with a writable property target, e.g. ++$p->x. */
 final class ast_property_update extends ast_update_statement
 {
-	public readonly ast_storage_root $target;
+	public private(set) ast_storage_root $target;
 
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_storage_root $target,
 		update_operator $operator, bool $postfix)

@@ -34,7 +34,11 @@ writes from the declaring record, including writes on another instance.
 Subclasses and external callers cannot replace the field, modify its inline
 storage or collection entries, or bind it to a writable reference. A shared
 handle still allows access to its referenced object's public members.
-An additional `readonly` restriction retains its normal initialization rules.
+`protected private(set)` grants read access to the declaring record and its descendants.
+An enum field with private write access can omit its case default when the
+declaring constructor initializes it on every normal exit; the owner may later
+assign another case. An additional `readonly` restriction retains its normal
+initialization rules.
 
 Both inline and shared receivers select the same method by the record's nominal
 type. Methods can read and assign fields through `this`. A call checks the receiver before evaluating any explicit argument. When the receiver is shared, or is an inline field within a shared allocation, the call retains the selected allocation through argument evaluation and body execution. An inline receiver is updated in place. Defaults follow ordinary function conversion and omission rules. Writable reference parameters use the ordinary function binder. Each requires a named local or parameter of the exact storage type, and writes update that storage directly. Constructors also accept trailing literal defaults. PHP class and struct constructors can also borrow a typed vector or hash using a fixed read-only reference parameter.

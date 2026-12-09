@@ -12,7 +12,7 @@ final class Syntax_Cursor
 	/** Token position including EOF. */
 	private int $index /** uint32 */ = 0;
 	/** Native non-owning; parser input remains alive through parsing. */
-	public readonly token_list $tokens;
+	public private(set) token_list $tokens;
 
 	/** CONSTRUCTOR */
 	public function __construct(token_list $tokens, int $start /** uint32 */ = 0)

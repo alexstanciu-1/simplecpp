@@ -24,11 +24,11 @@ final class callback_type_definition extends type_definition implements referenc
 		return null;
 	}
 
-	public readonly type_definition $result;
-	public readonly vector<type_definition> $inputs /** list<type_definition> */;
-	private readonly hash<passing_mode,uint32> $modes /** array<uint32,passing_mode> */;
-	public readonly ?uint32 $reference_origin /** uint32|null */;
-	public readonly ?int $variadic_slot;
+	public private(set) type_definition $result;
+	public private(set) vector<type_definition> $inputs /** list<type_definition> */;
+	private hash<passing_mode,uint32> $modes /** array<uint32,passing_mode> */;
+	public private(set) ?uint32 $reference_origin /** uint32|null */;
+	public private(set) ?int $variadic_slot;
 
 	/**
 	 * @param type_definition[] $inputs
@@ -120,7 +120,7 @@ final class callback_type_definition extends type_definition implements referenc
 final class callback_view_type extends type_definition
 {
 	/** PROPERTIES */
-	public readonly callback_type_definition $signature;
+	public private(set) callback_type_definition $signature;
 
 	/** CONSTRUCTOR */
 	public function __construct()
@@ -197,7 +197,7 @@ final class owned_callable_type extends type_definition implements presence_test
 		return $this->trait_concrete_storage_support($requirement);
 	}
 
-	public readonly callback_type_definition $signature;
+	public private(set) callback_type_definition $signature;
 
 	###:migration_issue:construction:class:owned_callable_type:method:__construct Format the result suffix and each input spelling before base construction.
 	public function __construct(set:$signature)
@@ -272,12 +272,12 @@ final class owned_callable_type extends type_definition implements presence_test
 final class lambda_type_definition extends type_definition
 {
 	/** PROPERTIES */
-	public readonly bool $has_capture;
+	public private(set) bool $has_capture;
 
-	public readonly callback_type_definition $signature;
-	public readonly bool $borrows_receiver;
-	public readonly bool $has_borrow;
-	public readonly bool $has_defaults;
+	public private(set) callback_type_definition $signature;
+	public private(set) bool $borrows_receiver;
+	public private(set) bool $has_borrow;
+	public private(set) bool $has_defaults;
 
 	/** CONSTRUCTOR */
 	public function __construct(set:$signature, bool $has_local_captures, set:$borrows_receiver = false,

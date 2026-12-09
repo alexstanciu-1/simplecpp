@@ -7,8 +7,8 @@ namespace scpp\compiler;
 final class called_method_instance implements named_callable_target
 {
 	/** PROPERTIES */
-	public readonly symbol_entry $method;
-	public readonly symbol_entry $called;
+	public private(set) symbol_entry $method;
+	public private(set) symbol_entry $called;
 	/** Private working body, created by the defining-unit preparation pass on first reachable demand. */
 	public ?ast_function_declaration $implementation = null;
 	/** Publication fact derived from reachable callers in other source units. */

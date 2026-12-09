@@ -14,7 +14,7 @@ interface callable_signature
 final class ast_call_statement extends ast_statement
 {
 	/** Native owning call expression. */
-	public readonly ast_call_expression $value;
+	public private(set) ast_call_expression $value;
 
 	/** $start/$end: statement token positions including its semicolon. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_call_expression $value)
@@ -44,7 +44,7 @@ final class ast_call_statement extends ast_statement
 /** Direct task consumption, such as return await read_value(). */
 final class ast_await_expression extends ast_discardable_expression
 {
-	public readonly ast_call_expression $operand;
+	public private(set) ast_call_expression $operand;
 
 	/** Prepared fact: suspend this coroutine or wait at the synchronous boundary; set during each preparation. */
 	public private(set) bool $suspends = false;
@@ -66,7 +66,7 @@ final class ast_await_expression extends ast_discardable_expression
 /** Discard an awaited call or a nullsafe invocation at a statement boundary. */
 final class ast_discard_statement extends ast_statement
 {
-	public readonly ast_discardable_expression $value;
+	public private(set) ast_discardable_expression $value;
 
 	public function __construct(ast_discardable_expression $value, int $end /** uint32 */)
 	{
@@ -79,7 +79,7 @@ final class ast_discard_statement extends ast_statement
 /** Await the timer at statement position: await async_sleep_ms(1); */
 final class ast_delay_statement extends ast_statement
 {
-	public readonly ast_expression $value;
+	public private(set) ast_expression $value;
 
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $value)
 	{
@@ -106,7 +106,7 @@ final class ast_callable_reference extends ast_expression
 	/** Native non-owning stable symbol or selected static implementation. */
 	private ?named_callable_target $target = null;
 
-	public function __construct(public readonly string $name, int $start /** uint32 */, int $end /** uint32 */)
+	public function __construct(public private(set) string $name, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 	}
@@ -175,7 +175,7 @@ trait ast_parameter_list
 final class ast_closure_capture extends ast_local_declaration
 {
 	public function __construct(string $name, int $start /** uint32 */, ?int $string_offset /** uint32|null */ = null,
-		public readonly bool $by_reference = false)
+		public private(set) bool $by_reference = false)
 	{
 		$read = $string_offset === null ? new ast_name_expression($name, $start, $start + 1)
 			: new ast_interpolation_name($name, $start, $string_offset);
@@ -207,9 +207,9 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 
 	/** CONSTRUCTOR */
 	/** @param ast_parameter_declaration[] $parameters @param ast_closure_capture[] $captures */
-	public function __construct(int $start /** uint32 */, public readonly array $parameters /** list<ast_parameter_declaration> */,
-		public readonly ?ast_type_reference $result, public readonly ast_closure_body $body, public readonly array $captures /** list<ast_closure_capture> */ = [],
-		public readonly bool $explicit_receiver = false, public readonly bool $returns_reference = false)
+	public function __construct(int $start /** uint32 */, public private(set) array $parameters /** list<ast_parameter_declaration> */,
+		public private(set) ?ast_type_reference $result, public private(set) ast_closure_body $body, public private(set) array $captures /** list<ast_closure_capture> */ = [],
+		public private(set) bool $explicit_receiver = false, public private(set) bool $returns_reference = false)
 	{
 		parent::__construct($start, $body->end);
 		foreach ($parameters as $parameter) $parameter->attach($this);
@@ -265,13 +265,13 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	use indirect_call_target;
 
 	/** PROPERTIES */
-	public readonly string $name;
+	public private(set) string $name;
 	/** Written member separator; JS dotted names may resolve to namespace functions. */
-	public readonly ?token_kind $member_separator;
+	public private(set) ?token_kind $member_separator;
 	/** Native owning receiver; a relative JS dotted path may instead resolve as a namespace call. */
-	public readonly ?ast_expression $receiver;
+	public private(set) ?ast_expression $receiver;
 	/** Written lexical qualifier, retained independently of the name used in lookup. */
-	public readonly call_qualifier $qualifier;
+	public private(set) call_qualifier $qualifier;
 
 	/** PREP FACTS */
 	/** Prepared fact: fixed ancestor implementation on the current instance; false before preparation/reset. */
@@ -300,13 +300,12 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
 		?token_kind $member_separator, array $arguments /** list<ast_expression> */, ?ast_expression $receiver = null, call_qualifier $qualifier = call_qualifier::ordinary)
 	{
-		parent::__construct($start, $end);
+		parent::__construct($start, $end, $arguments);
 		$this->name = $name;
 		$this->member_separator = $member_separator;
 		$this->receiver = $receiver;
 		$this->qualifier = $qualifier;
 		$receiver?->attach($this);
-		$this->arguments = $arguments;
 		foreach ($arguments as $argument) {
 			$argument->attach($this);
 		}
@@ -515,7 +514,7 @@ final class ast_job_repetition extends ast_call_expression
 final class ast_inline_job extends ast_call_expression
 {
 	/** @param ast_expression[] $inputs @param list<string> $binding_kinds Written access mode for each operand. */
-	public function __construct(ast_lambda_expression $worker, array $inputs /** list<ast_expression> */, public readonly array $binding_kinds /** list<string> */, public readonly ?ast_produced_binding $iteration)
+	public function __construct(ast_lambda_expression $worker, array $inputs /** list<ast_expression> */, public private(set) array $binding_kinds /** list<string> */, public private(set) ?ast_produced_binding $iteration)
 	{
 		parent::__construct($worker->start, $worker->end, 'job', null, $inputs, $worker);
 		$iteration?->attach($this);
@@ -541,7 +540,7 @@ final class Named_Arguments
 
 	/** CONSTRUCTOR */
 	/** @param string[] $labels Written labels indexed by source argument position. */
-	public function __construct(public readonly array $labels /** array<uint32,string> */)
+	public function __construct(public private(set) array $labels /** array<uint32,string> */)
 	{
 	}
 
@@ -602,12 +601,12 @@ final class ast_named_call extends ast_call_expression
 {
 	public const string UNSUPPORTED_TARGET = 'Named arguments require a direct source function, method, constructor or local lambda, or a runtime free function with published parameter names';
 
-	public readonly Named_Arguments $named;
+	public private(set) Named_Arguments $named;
 
 	/** @param ast_expression[] $arguments @param string[] $labels */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name, ?token_kind $separator,
 		array $arguments /** list<ast_expression> */, ?ast_expression $receiver, array $labels /** array<uint32,string> */, call_qualifier $qualifier,
-		public readonly bool $unpacked = false)
+		public private(set) bool $unpacked = false)
 	{
 		parent::__construct($start, $end, $name, $separator, $arguments, $receiver, $qualifier);
 		$this->named = new Named_Arguments($labels);
@@ -837,12 +836,12 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** PROPERTIES */
 	/** Native non-owning authored trait; null for an ordinary member. */
 	public ?ast_trait_declaration $trait_origin = null;
-	public readonly bool $is_private;
-	public readonly bool $is_protected;
+	public private(set) bool $is_private;
+	public private(set) bool $is_protected;
 	/** Written free-function modifier; the return type names the eventual value. */
 	public bool $is_async = false;
-	public readonly bool $is_implicit_entry;
-	public readonly bool $is_static;
+	public private(set) bool $is_implicit_entry;
+	public private(set) bool $is_static;
 	/** Written method intent, populated by Record_Syntax before publication. */
 	public bool $is_virtual = false;
 	public bool $is_abstract = false;
@@ -853,11 +852,11 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** First callable modifier token, null for unmarked declarations. */
 	public ?int $modifier_start /** uint32|null */ = null;
 	/** Native owning return type syntax; absence is distinct from an unresolved return type. */
-	public readonly ?ast_type_reference $return_type_reference;
+	public private(set) ?ast_type_reference $return_type_reference;
 	/** @var ast_parameter_declaration[] Native owning signature syntax in positional order. */
-	public readonly array $parameters /** list<ast_parameter_declaration> */;
+	public private(set) array $parameters /** list<ast_parameter_declaration> */;
 	/** Exclusive header token boundary. */
-	public readonly int $header_end /** uint32 */;
+	public private(set) int $header_end /** uint32 */;
 	/** Native owning; function syntax child. */
 	private ?ast_function_body $body = null;
 	/** Native non-owning coordinator for signatures that depend on application payload identities. */
@@ -888,7 +887,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function __construct(string $name, ?ast_type_reference $return_type_reference, int $start /** uint32 */,
 		int $header_end /** uint32 */,
 		bool $is_implicit_entry = false, ?string $namespace = null, array $parameters /** list<ast_parameter_declaration> */ = [], bool $static = false, bool $private = false, bool $protected = false,
-		public readonly bool $returns_reference = false)
+		public private(set) bool $returns_reference = false)
 	{
 		$this->is_static = $static;
 		$this->is_protected = $protected;
@@ -998,7 +997,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 			throw new \LogicException('Invalid function body publication');
 		}
 		$body->attach($this);
-		$this->end = $body->end;
+		$this->settle_end($body->end);
 		$this->body = $body;
 	}
 
@@ -1008,7 +1007,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		if (!$this->is_abstract || isset($this->end) || $end < $this->header_end) {
 			throw new \LogicException('Invalid abstract method completion');
 		}
-		$this->end = $end;
+		$this->settle_end($end);
 	}
 
 	/** Null means no executable body; body() remains the checked concrete-body accessor. */
@@ -1137,7 +1136,7 @@ final class ast_return_statement extends ast_statement
 {
 	/** PROPERTIES */
 	/** Native owning; optional return expression child. */
-	public readonly ?ast_expression $value;
+	public private(set) ?ast_expression $value;
 
 	/** PREP FACTS */
 	/** Prepared fact: entry or function return conversion; null before preparation or for a bare return. */
@@ -1179,7 +1178,7 @@ final class ast_return_statement extends ast_statement
 /** A provider selects the concrete function during preparation. Host expressions own its arguments. */
 final class ast_provider_call extends ast_call_expression
 {
-	public readonly provider_syntax $syntax;
+	public private(set) provider_syntax $syntax;
 
 	/** @param ast_name_expression[] $arguments */
 	public function __construct(int $start, int $end, string $name, array $arguments /** list<ast_name_expression> */, provider_syntax $syntax)
@@ -1208,7 +1207,7 @@ final class ast_file_body extends ast_function_declaration
 final class ast_file_call extends ast_call_expression
 {
 	/** @param ast_expression[] $arguments */
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public readonly string $path, public readonly bool $once, array $arguments /** list<ast_expression> */)
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public private(set) string $path, public private(set) bool $once, array $arguments /** list<ast_expression> */)
 	{
 		parent::__construct($start, $end, $once ? 'require_once' : 'require', null, $arguments);
 	}

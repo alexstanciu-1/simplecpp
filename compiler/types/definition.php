@@ -6,10 +6,10 @@ namespace scpp\compiler;
 /** Published private initialization transport; fixed for a compiler session and shared by literal occurrences. */
 final class initialization_transport
 {
-	public readonly string $element;
-	public readonly string $input;
-	public readonly string $factory;
-	public readonly int $inline_entries /** uint32 */;
+	public private(set) string $element;
+	public private(set) string $input;
+	public private(set) string $factory;
+	public private(set) int $inline_entries /** uint32 */;
 
 	public function __construct(string $element, string $input, string $factory, int $inline_entries /** uint32 */)
 	{
@@ -637,7 +637,7 @@ enum constant_dispatch
 abstract class type_definition
 {
 	/** PROPERTIES */
-	public readonly string $name;
+	public private(set) string $name;
 
 	/** CONSTRUCTOR */
 	protected function __construct(string $name)

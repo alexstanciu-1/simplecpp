@@ -6,7 +6,7 @@ namespace scpp\compiler;
 include as (): void;
 
 // The host loads the generator and ConcreteTypeArgument through the libphp bridge.
-final readonly class cpp_concrete_type
+final class cpp_concrete_type
 {
 	private weak<type_definition> $type;
 	private string $root;
@@ -69,9 +69,9 @@ final class Cpp_Concrete_Collections
 	private hash<weak<application_collection_type>,string> $types /** array<string,application_collection_type> */ = [];
 	/** @var string[] Private helper headers requested by this source. */
 	private hash<string,string> $operation_headers = [];
-	private readonly string $root;
+	private string $root;
 
-	private readonly bool $project;
+	private bool $project;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Cpp_Concrete_Collections:method:__construct

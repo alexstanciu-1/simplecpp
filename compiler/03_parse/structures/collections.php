@@ -20,7 +20,7 @@ class ast_collection_expression extends ast_collection_literal
 {
 	/** PROPERTIES */
 	/** @var ast_expression[] Native owning elements, in source order. */
-	public readonly array $elements /** list<ast_expression> */;
+	public private(set) array $elements /** list<ast_expression> */;
 
 	/** PREP FACTS */
 	/** Prepared fact: an operand suspends in the enclosing coroutine. */
@@ -65,8 +65,8 @@ final class ast_tuple_expression extends ast_collection_expression
 /** One ordered key/value input occurrence, e.g. key() => value(); owns both expressions. */
 final class ast_keyed_entry extends ast_node
 {
-	public readonly ast_expression $key;
-	public readonly ast_expression $value;
+	public private(set) ast_expression $key;
+	public private(set) ast_expression $value;
 	/** Null until value conversion is prepared, or after reset. Keys use the strict identity contract. */
 	public ?int $conversion /** uint16 */ = null;
 
@@ -84,7 +84,7 @@ final class ast_keyed_entry extends ast_node
 final class ast_keyed_collection_expression extends ast_collection_literal
 {
 	/** @var ast_keyed_entry[] Native owning entries. */
-	public readonly array $entries /** list<ast_keyed_entry> */;
+	public private(set) array $entries /** list<ast_keyed_entry> */;
 
 	/** Prepared fact: an operand suspends in the enclosing coroutine. */
 	public bool $suspends = false;
@@ -108,9 +108,9 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 {
 	/** PROPERTIES */
 	/** Native owning receiver expression. */
-	public readonly ast_expression $receiver;
+	public private(set) ast_expression $receiver;
 	/** Native owning index expression. */
-	public readonly ast_expression $index;
+	public private(set) ast_expression $index;
 
 	/** PREP FACTS */
 	/** Prepared fact: provider for the direct indexed operand of PHP ??; selects an owned hit/miss snapshot. */
@@ -206,7 +206,7 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 /** Each destination uses the ordinary checked index provider. The last write ends the receiver lifetime. */
 final class ast_destructure_read extends ast_index_expression
 {
-	public function __construct(ast_name_expression $receiver, ast_expression $index, int $end /** uint32 */, public readonly bool $last)
+	public function __construct(ast_name_expression $receiver, ast_expression $index, int $end /** uint32 */, public private(set) bool $last)
 	{
 		parent::__construct($receiver, $index, $end);
 	}
@@ -222,9 +222,9 @@ final class ast_append_statement extends ast_statement
 {
 	/** PROPERTIES */
 	/** Native owning receiver; preparation requires a writable local, field or indexed local path. */
-	public readonly ast_index_path $receiver;
+	public private(set) ast_index_path $receiver;
 	/** Native owning appended value. */
-	public readonly ast_expression $value;
+	public private(set) ast_expression $value;
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
@@ -267,11 +267,11 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 {
 	/** PROPERTIES */
 	/** Native owning writable storage expression. */
-	public readonly ast_index_path $receiver;
+	public private(set) ast_index_path $receiver;
 	/** Native owning key expression. The receiver binding determines store argument ordering. */
-	public readonly ast_expression $index;
+	public private(set) ast_expression $index;
 	/** Native owning assigned expression. */
-	public readonly ast_expression $value;
+	public private(set) ast_expression $value;
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
@@ -339,7 +339,7 @@ final class ast_index_compound extends ast_assignment_statement
 	use prepared_index_mutation;
 
 	/** Native owning indexed target; its receiver is any prepared collection expression. */
-	public readonly ast_index_expression $target;
+	public private(set) ast_index_expression $target;
 
 	/** $end: exclusive token position after the semicolon. */
 	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
@@ -362,7 +362,7 @@ final class ast_index_update extends ast_update_statement
 	use prepared_index_mutation;
 
 	/** Native owning indexed target; receiver and key are evaluated once. */
-	public readonly ast_index_expression $target;
+	public private(set) ast_index_expression $target;
 
 	/** $start/$end: token positions including the update operator and statement delimiter. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_index_expression $target,

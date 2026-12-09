@@ -10,7 +10,7 @@ interface position_index_source
 }
 
 /** A prepared position lookup can expose its unboxed slot to an immediate coalesce. */
-final readonly class position_lookup_function extends runtime_function
+final class position_lookup_function extends runtime_function
 {
 	public const string SLOT = 'find_position';
 }
@@ -22,7 +22,7 @@ final class position_index_type extends type_definition
 	public const string HEADER = 'scpp/position_index.hpp';
 
 	/** CONSTRUCTOR */
-	public function __construct(private readonly type_definition $key)
+	public function __construct(private type_definition $key)
 	{
 		parent::__construct('position_index<' . $key->name . '>');
 	}

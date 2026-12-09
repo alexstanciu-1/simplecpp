@@ -13,11 +13,11 @@ enum cpp_adapter_mode: int
 }
 
 /** One concrete native parameter; no source semantic decisions are retained here. */
-final readonly class cpp_adapter_parameter
+final class cpp_adapter_parameter
 {
-	public type_definition $type;
-	public string $name;
-	public cpp_adapter_mode $mode;
+	public private(set) type_definition $type;
+	public private(set) string $name;
+	public private(set) cpp_adapter_mode $mode;
 
 	public function __construct(type_definition $type, string $name, cpp_adapter_mode $mode)
 	{
@@ -40,24 +40,24 @@ final readonly class cpp_adapter_parameter
 }
 
 /** Private lowering request supplied by a pattern owner; native signature and body types determine specialization identity. */
-final readonly class cpp_inline_adapter
+final class cpp_inline_adapter
 {
 	/** PROPERTIES */
-	public string $pattern;
+	public private(set) string $pattern;
 	/** @var cpp_adapter_parameter[] */
-	public array $parameters /** list<cpp_adapter_parameter> */;
-	public type_definition $result;
+	public private(set) array $parameters /** list<cpp_adapter_parameter> */;
+	public private(set) type_definition $result;
 	/** @var type_definition[] Native non-owning concrete types used only by the body; also part of specialization identity. */
-	public array $body_types /** list<type_definition> */;
-	public bool $requires_rtti;
+	public private(set) array $body_types /** list<type_definition> */;
+	public private(set) bool $requires_rtti;
 	/** The result borrows an adjusted pointer from the input owner. */
-	public bool $pointer_result;
-	public string $body;
-	public bool $noexcept;
+	public private(set) bool $pointer_result;
+	public private(set) string $body;
+	public private(set) bool $noexcept;
 	/** @var string[] Explicit runtime provider headers needed by the pattern body. */
-	public array $headers /** list<string> */;
+	public private(set) array $headers /** list<string> */;
 	/** Occurrence-specific remaining prepared conversion; excluded from native adapter identity. */
-	public int $continuation /** uint16 */;
+	public private(set) int $continuation /** uint16 */;
 
 	/** CONSTRUCTOR */
 	/** Retain a concrete pattern expansion; this is not a general C++ template parser. @param cpp_adapter_parameter[] $parameters
@@ -114,7 +114,7 @@ final class Cpp_Adapters
 	/** PROPERTIES */
 	/** @var cpp_inline_adapter[] */
 	private array $requests /** array<string,cpp_inline_adapter> */ = [];
-	private readonly string $root;
+	private string $root;
 
 	/** CONSTRUCTOR */
 	public function __construct(string $root)

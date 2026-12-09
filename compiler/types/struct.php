@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** Non-owning links from an inherited method contract to its selected implementation. */
 final class method_adaptation
 {
-	public readonly ast_function_declaration $contract;
-	public readonly ast_function_declaration $implementation;
+	public private(set) ast_function_declaration $contract;
+	public private(set) ast_function_declaration $implementation;
 
 	public function __construct(ast_function_declaration $contract, ast_function_declaration $implementation)
 	{
@@ -33,14 +33,14 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */
-	public readonly ast_record_declaration $declaration;
+	public private(set) ast_record_declaration $declaration;
 	/** Owned canonical result specialization, created on first use. */
 	private ?record_result_type_definition $result = null;
 	/** Canonical shared identity published alongside the value identity before body preparation. */
-	public readonly shared_record_type_definition $shared;
+	public private(set) shared_record_type_definition $shared;
 	/** Required class/interface value; structs reuse their explicit shared identity without another allocation. */
-	public readonly shared_record_type_definition $required;
-	public readonly weak_record_type_definition $weak;
+	public private(set) shared_record_type_definition $required;
+	public private(set) weak_record_type_definition $weak;
 
 	/** Native non-owning publication context for relaying layout changes to embedding types and body readers. */
 	private ?Dependency_Watches $dependencies = null;
@@ -340,8 +340,12 @@ final class record_type_definition extends inheritable_type_definition implement
 				if ($data_input && $type instanceof fixed_array_type) {
 					throw new diagnostic($field->source(), $field->byte_start(), 'An inline fixed array cannot be passed as a data constructor input');
 				}
-				if ($type instanceof enum_type_definition && !($field->initializer instanceof ast_name_expression) && !$field->is_readonly && !(($data_input || isset($field_inputs[$field->short_name])) && $field->initializer === null)) {
-					throw new diagnostic($field->source(), $field->byte_start(), 'Enum field requires an explicit case default');
+				if ($type instanceof enum_type_definition && !($field->initializer instanceof ast_name_expression) && !$field->is_readonly) {
+					$owner_initializes = ($field->is_private_set || $field->is_private) && $field->source()->flavor === flavor::php
+						&& isset($this->declaration->methods['__construct']);
+					if ($field->initializer !== null || !($owner_initializes || $data_input || isset($field_inputs[$field->short_name]))) {
+						throw new diagnostic($field->source(), $field->byte_start(), 'Enum field requires an explicit case default');
+					}
 				}
 				if ($field->initializer !== null) {
 					$field->initializer->reset_preparation();
@@ -783,7 +787,7 @@ abstract class record_handle_definition extends type_definition
 	use concrete_async_task;
 
 	/** Native non-owning payload identity. */
-	public readonly record_type_definition $payload;
+	public private(set) record_type_definition $payload;
 
 	protected function __construct(string $family, record_type_definition $payload, ?string $name = null)
 	{
@@ -836,7 +840,7 @@ final class shared_record_type_definition extends record_handle_definition imple
 
 	/** PROPERTIES */
 	/** Semantic presence contract; both variants use the same native owner. */
-	public readonly bool $required;
+	public private(set) bool $required;
 
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $payload, bool $required = false)
@@ -995,9 +999,9 @@ final class shared_record_type_definition extends record_handle_definition imple
 final class class_union_type_definition extends type_definition
 {
 	/** PROPERTIES */
-	private readonly record_type_definition $first;
-	private readonly record_type_definition $second;
-	public readonly shared_record_type_definition $base;
+	private record_type_definition $first;
+	private record_type_definition $second;
+	public private(set) shared_record_type_definition $base;
 
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $first, record_type_definition $second, shared_record_type_definition $base)
@@ -1059,8 +1063,8 @@ final class class_union_type_definition extends type_definition
 final class intersection_type_definition extends type_definition
 {
 	/** PROPERTIES */
-	public readonly shared_record_type_definition $base;
-	public readonly shared_record_type_definition $capability;
+	public private(set) shared_record_type_definition $base;
+	public private(set) shared_record_type_definition $capability;
 
 	/** CONSTRUCTOR */
 	public function __construct(shared_record_type_definition $base, shared_record_type_definition $capability)

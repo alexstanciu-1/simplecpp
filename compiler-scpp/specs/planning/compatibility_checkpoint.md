@@ -1156,3 +1156,17 @@ a source file with the native executable remains a separate milestone.
 
 See the [declaration mirror ergonomics audit](mirror_ergonomics.md) for the
 source-level issues visible at this checkpoint.
+
+### Owner-written properties in both implementations
+
+The PHP compiler and PHS mirror now use private setters for externally readable
+owner-written fields, including fields previously covered by a readonly class.
+Private storage stays private. AST argument and field inventories initialize
+in their declaring base. PHP file completion explicitly rejects a second
+publication, including an empty one.
+
+The mirror's 152 files parsed and prepared without diagnostics. On dev002 the
+153 translation units compiled, linked and the staged entry exited 0. The final
+regeneration produced byte-identical C++ sources and headers to that native run.
+This change to write access does not yet construct canonical descriptors that
+need a completed owner.

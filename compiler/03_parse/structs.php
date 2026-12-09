@@ -6,9 +6,9 @@ namespace scpp\compiler;
 /** A private method alias requested at a token in the consuming declaration. */
 final class trait_method_alias
 {
-	public readonly string $original_name;
-	public readonly string $alias_name;
-	public readonly int $adaptation_token /** uint32 */;
+	public private(set) string $original_name;
+	public private(set) string $alias_name;
+	public private(set) int $adaptation_token /** uint32 */;
 
 	public function __construct(string $original_name, string $alias_name, int $adaptation_token /** uint32 */)
 	{
@@ -189,7 +189,7 @@ final class Record_Syntax
 			$private_set = false;
 			if ($private || $protected || $public) {
 				$c->take($js_visibility ? token_kind::identifier : token_kind::keyword, 'visibility');
-				if ($flavor === flavor::php && $public && $c->keyword('private')) {
+				if ($flavor === flavor::php && ($public || $protected) && $c->keyword('private')) {
 					$c->take_keyword('private');
 					$c->take(token_kind::lparen, '(set)');
 					$c->take_keyword('set');

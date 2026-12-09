@@ -7,15 +7,15 @@ namespace scpp\compiler;
 final class Cpp_Finally_Exit
 {
 	/** PROPERTIES */
-	private readonly ast_try_statement $region;
-	private readonly string $result;
-	private readonly ?string $type;
-	private readonly string $outcome;
+	private ast_try_statement $region;
+	private string $result;
+	private ?string $type;
+	private string $outcome;
 	/** Nonlocal destinations crossing this protected region, collected during private lowering. @var ast_loop_transfer[] */
 	public array $routes /** array<string,ast_loop_transfer> */ = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(ast_try_statement $region, ?string $type, private readonly bool $coroutine)
+	public function __construct(ast_try_statement $region, ?string $type, private bool $coroutine)
 	{
 		$this->region = $region;
 		$this->type = $type;

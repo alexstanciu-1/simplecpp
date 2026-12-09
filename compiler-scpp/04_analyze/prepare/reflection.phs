@@ -6,10 +6,10 @@ namespace scpp\compiler;
 /** An authored attribute awaiting the module registration pass. */
 final class pending_attribute_use
 {
-	public readonly ast_file_node $file;
-	public readonly uint64 $node_id;
-	public readonly string $name;
-	public readonly reflection_attribute_use $use;
+	public private(set) ast_file_node $file;
+	public private(set) uint64 $node_id;
+	public private(set) string $name;
+	public private(set) reflection_attribute_use $use;
 
 	public function __construct(set:$file, set:$node_id, set:$name, set:$use)
 	{
@@ -19,9 +19,9 @@ final class pending_attribute_use
 /** Validated attribute target and named field types from the registering record. */
 final class reflection_attribute_registration
 {
-	public readonly string $target;
-	public readonly ast_record_declaration $declaration;
-	public readonly hash<type_definition,string> $fields;
+	public private(set) string $target;
+	public private(set) ast_record_declaration $declaration;
+	public private(set) hash<type_definition,string> $fields;
 
 	public function __construct(set:$target, set:$declaration, set:$fields)
 	{
@@ -31,8 +31,8 @@ final class reflection_attribute_registration
 /** A model selected by an attribute and the byte offset for ambiguity diagnostics. */
 final class reflection_model_match
 {
-	public readonly record_type_definition $model;
-	public readonly uint32 $offset;
+	public private(set) record_type_definition $model;
+	public private(set) uint32 $offset;
 
 	public function __construct(set:$model, set:$offset)
 	{

@@ -15,8 +15,8 @@ enum name_path_kind: int /** uint8 */
 /** Canonical spelling and interpretation, consumed together by the expression parser. */
 final class parsed_name_path
 {
-	public readonly string $name;
-	public readonly name_path_kind $kind;
+	public private(set) string $name;
+	public private(set) name_path_kind $kind;
 
 	public function __construct(string $name, name_path_kind $kind)
 	{
@@ -30,9 +30,9 @@ final class Namespace_Syntax
 {
 	/** PROPERTIES */
 	/** Native non-owning; parser owns the cursor. */
-	private readonly Syntax_Cursor $cursor;
-	private readonly token_kind $separator;
-	private readonly token_kind $root_marker;
+	private Syntax_Cursor $cursor;
+	private token_kind $separator;
+	private token_kind $root_marker;
 
 	/** CONSTRUCTOR */
 	/** Select notation once for this cursor; namespace identity itself is flavor-independent. */

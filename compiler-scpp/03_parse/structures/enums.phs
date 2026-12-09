@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Compile-time type operand, e.g. Kind::class; never a runtime string or value. */
 final class ast_type_marker extends ast_expression
 {
-	public readonly string $name;
+	public private(set) string $name;
 
 	public function __construct(string $name, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
@@ -32,7 +32,7 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 		return "";
 	}
 
-	public readonly ast_expression $initializer;
+	public private(set) ast_expression $initializer;
 
 	###:migration_issue:child_attachment:class:ast_enum_case:method:__construct Attach after construction: $initializer.
 	public function __construct(string $name, ast_expression $initializer, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
@@ -81,10 +81,10 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 	}
 
 	/** PROPERTIES */
-	public readonly ?ast_type_reference $backing;
+	public private(set) ?ast_type_reference $backing;
 	/** @var ast_enum_case[] Owning name index in source order; duplicate chains belong to this declaration. */
-	public readonly hash<ast_enum_case,string> $cases /** array<string,ast_enum_case> */;
-	public readonly enum_type_definition $definition;
+	public private(set) hash<ast_enum_case,string> $cases /** array<string,ast_enum_case> */;
+	public private(set) enum_type_definition $definition;
 
 	/** CONSTRUCTOR */
 	/** @param ast_enum_case[] $cases @param (ast_function_declaration|ast_member_table_constant)[] $members */

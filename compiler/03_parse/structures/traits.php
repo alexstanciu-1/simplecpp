@@ -9,20 +9,19 @@ final class ast_trait_declaration extends ast_field_owner
 	use ast_declaration;
 
 	/** @var ast_type_reference[] Direct uses in authored order. */
-	public readonly array $uses /** array<string,ast_type_reference> */;
-	public readonly int $body_start /** uint32 */;
+	public private(set) array $uses /** array<string,ast_type_reference> */;
+	public private(set) int $body_start /** uint32 */;
 	/** @var ast_record_member[] Authored members in lexical order. */
-	public readonly array $members /** list<ast_record_member> */;
+	public private(set) array $members /** list<ast_record_member> */;
 
 	/** @param ast_instance_field[] $fields @param ast_record_member[] $members @param ast_type_reference[] $uses */
 	public function __construct(string $name, ?string $namespace, int $start /** uint32 */, int $end /** uint32 */,
 		int $body_start /** uint32 */, array $fields /** array<string,ast_instance_field> */, array $members /** list<ast_record_member> */, array $uses /** array<string,ast_type_reference> */)
 	{
-		parent::__construct($start, $end);
+		parent::__construct($start, $end, $fields);
 		$this->short_name = $name;
 		$this->namespace = $namespace;
 		$this->body_start = $body_start;
-		$this->fields = $fields;
 		$this->members = $members;
 		$this->uses = $uses;
 		foreach ($uses as $use) $use->attach($this);

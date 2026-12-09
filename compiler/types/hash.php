@@ -13,9 +13,9 @@ abstract class hash_type_definition extends type_definition implements readonly_
 
 	/** PROPERTIES */
 	/** Native non-owning canonical value type. */
-	public readonly type_definition $value_type;
+	public private(set) type_definition $value_type;
 	/** Native non-owning canonical key type. */
-	public readonly type_definition $key_type;
+	public private(set) type_definition $key_type;
 
 	/** CONSTRUCTOR */
 	protected function __construct(string $name, type_definition $value, type_definition $key)
@@ -57,7 +57,7 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	use collection_keyed_store;
 
 	/** PROPERTIES */
-	private readonly hash_type_definition $storage;
+	private hash_type_definition $storage;
 	/** @var array<string,runtime_function|null> */
 	private array $methods /** array<string,runtime_function|null> */ = [];
 
@@ -229,7 +229,7 @@ final class weak_key_map_type extends type_definition implements application_col
 	/** @var array<string,runtime_function|null> */
 	private array $methods /** array<string,runtime_function|null> */ = [];
 
-	public function __construct(private readonly shared_record_type_definition $key, private readonly type_definition $value)
+	public function __construct(private shared_record_type_definition $key, private type_definition $value)
 	{
 		parent::__construct('weak_key_map<' . $value->name . ',' . $key->name . '>');
 	}

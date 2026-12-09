@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Native result storage whose value starts in a selected branch or inside an operand cleanup scope. */
 final class Cpp_Staged_Result
 {
-	public function __construct(private readonly type_definition $type, private readonly string $name)
+	public function __construct(private type_definition $type, private string $name)
 	{
 	}
 

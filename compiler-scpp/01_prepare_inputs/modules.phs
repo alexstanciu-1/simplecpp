@@ -16,15 +16,15 @@ final class compilation_session
 {
 	/** PROPERTIES */
 	/** @var module[] Native owning index. */
-	public readonly hash<module,string> $modules /** array<string,module> */;
+	public private(set) hash<module,string> $modules /** array<string,module> */;
 	/** Native non-owning reference into modules. */
 	###:migration_issue:ownership:class:compilation_session:property:entry:type:module Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public readonly module $entry;
+	public private(set) module $entry;
 	/** Native namespace root selected for this application. Empty selects global emission. */
-	public readonly string $cpp_namespace;
-	public readonly bool $group_async_methods;
+	public private(set) string $cpp_namespace;
+	public private(set) bool $group_async_methods;
 	/** Native shared-owning immutable type export selection for this application. */
-	public readonly type_availability $type_availability;
+	public private(set) type_availability $type_availability;
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
 	 * Native shared-owning; retains prior syntax generations.
@@ -49,7 +49,7 @@ final class compilation_session
 	/** @var source_unit[] Removed records reference old ASTs; native owning records with shared-owning retained ASTs. */
 	public vector<source_unit> $removed_sources /** list<source_unit> */ = [];
 
-	public readonly bool $reflection;
+	public private(set) bool $reflection;
 
 	/** CONSTRUCTOR */
 	/** @param module[] $modules */
@@ -105,14 +105,14 @@ final class compilation_session
 final class module
 {
 	public ?Expression_Providers $expressions = null;
-	public readonly string $name;
-	public readonly string $root;
+	public private(set) string $name;
+	public private(set) string $root;
 	/** @var string[] Manually built link inputs, unchecked. */
-	public readonly vector<string> $artifacts /** list<string> */;
+	public private(set) vector<string> $artifacts /** list<string> */;
 	/** Canonical configuration input; null for explicit in-memory inventories. */
-	public readonly ?string $manifest;
+	public private(set) ?string $manifest;
 	/** default: compiler source; c++: native translation units. */
-	public readonly string $type;
+	public private(set) string $type;
 	/** @var module[] Native non-owning references. */
 	###:migration_map:class:module:property:dependencies:from:array:to:hash<weak<module>,string>
 	public hash<weak<module>,string> $dependencies /** array<string,module> */ = [];
@@ -138,9 +138,9 @@ final class source_unit
 {
 	/** Native non-owning owner backlink. */
 	###:migration_issue:ownership:class:source_unit:property:module:type:module Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public readonly module $module;
-	public readonly string $path;
-	public readonly flavor $flavor;
+	public private(set) module $module;
+	public private(set) string $path;
+	public private(set) flavor $flavor;
 	public change_status $status = change_status::none;
 	/** Filesystem timestamp in seconds. */
 	public int $mtime /** int64 */ = 0;

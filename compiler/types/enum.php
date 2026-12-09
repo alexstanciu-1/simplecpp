@@ -12,9 +12,9 @@ final class enum_type_definition extends type_definition
 
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */
-	public readonly ast_enum_declaration $declaration;
+	public private(set) ast_enum_declaration $declaration;
 	/** Canonical nullable carrier for this nominal enum. */
-	public readonly nullable_enum_type_definition $nullable;
+	public private(set) nullable_enum_type_definition $nullable;
 
 	/** PREP FACTS */
 	/** Prepared fact: null until all cases validate. The source backing can differ from compact native storage. */

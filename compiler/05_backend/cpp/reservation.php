@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** Holds the bundle's shared or exclusive lock until the last reservation leaves scope. */
 final class cpp_bundle_reservation
 {
-	public readonly bool $present;
-	private readonly mixed $handle /** file_lock_handle */;
+	public private(set) bool $present;
+	private mixed $handle /** file_lock_handle */;
 
 	private function __construct(bool $present, mixed $handle /** file_lock_handle */)
 	{

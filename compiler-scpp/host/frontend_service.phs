@@ -4,10 +4,10 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Successful socket reply with ordered host fields. */
-final readonly class frontend_service_reply
+final class frontend_service_reply
 {
 	###:migration_map:class:frontend_service_reply:property:fields:from:array:to:mixed Decoded wire fields.
-	public mixed $fields;
+	public private(set) mixed $fields;
 
 	###:migration_map:class:frontend_service_reply:method:__construct:parameter:fields:from:array:to:mixed Decoded wire fields.
 	public function __construct(set:$fields)

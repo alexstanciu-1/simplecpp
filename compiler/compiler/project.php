@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final class Project_Compiler
 {
 	/** PROPERTIES */
-	private readonly ?string $runtime;
+	private ?string $runtime;
 
 	/** CONSTRUCTOR */
 	public function __construct(?string $runtime = null)

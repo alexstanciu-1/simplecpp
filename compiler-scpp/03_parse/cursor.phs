@@ -13,7 +13,7 @@ final class Syntax_Cursor
 	private uint32 $index /** uint32 */ = 0;
 	/** Native non-owning; parser input remains alive through parsing. */
 	###:migration_issue:ownership:class:Syntax_Cursor:property:tokens:type:token_list Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public readonly token_list $tokens;
+	public private(set) token_list $tokens;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Syntax_Cursor:method:__construct

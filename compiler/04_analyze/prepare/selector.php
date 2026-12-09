@@ -6,12 +6,12 @@ namespace scpp\compiler;
 /** A selected schema field or root, with child indices in its own node list. */
 final class prepared_selector_node
 {
-	public readonly type_definition $type;
-	public readonly ?type_definition $storage_type;
-	public readonly ?ast_instance_field $field;
-	public readonly ?shared_record_type_definition $shared_handle;
-	public readonly ?int $offset /** uint32 */;
-	public readonly string $path;
+	public private(set) type_definition $type;
+	public private(set) ?type_definition $storage_type;
+	public private(set) ?ast_instance_field $field;
+	public private(set) ?shared_record_type_definition $shared_handle;
+	public private(set) ?int $offset /** uint32 */;
+	public private(set) string $path;
 	/** @var array<string,int> */
 	public array $children /** array<string,uint32> */ = [];
 	public bool $explicit = false;

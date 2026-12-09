@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** C++ scalar type and decoder expression for one selected field. */
 final class cpp_decoder_leaf
 {
-	public readonly string $cpp_type;
-	public readonly string $read_expression;
+	public private(set) string $cpp_type;
+	public private(set) string $read_expression;
 
 	public function __construct(string $cpp_type, string $read_expression)
 	{

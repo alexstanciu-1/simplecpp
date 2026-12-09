@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** Relative C++ namespace and unqualified identifier of an application type. */
 final class cpp_name_parts
 {
-	public readonly string $scope;
-	public readonly string $local_name;
+	public private(set) string $scope;
+	public private(set) string $local_name;
 
 	public function __construct(set:$scope, set:$local_name)
 	{

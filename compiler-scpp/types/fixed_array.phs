@@ -36,9 +36,9 @@ final class fixed_array_type extends type_definition implements container_type, 
 	private static weak_hash<fixed_array_type,string> $shapes = [];
 
 	/** PROPERTIES */
-	public readonly type_definition $element;
-	public readonly int $extent /** int64 */;
-	public readonly uint32 $bytes /** uint32 */;
+	public private(set) type_definition $element;
+	public private(set) int $extent /** int64 */;
+	public private(set) uint32 $bytes /** uint32 */;
 
 	/** CONSTRUCTOR */
 	/** Validate native storage before multiplying, including the physical slot of an empty dimension. */
@@ -182,8 +182,8 @@ final class constant_table_type extends type_definition implements indexed_colle
 	{
 	}
 
-	public readonly type_definition $element;
-	public readonly uint32 $extent;
+	public private(set) type_definition $element;
+	public private(set) uint32 $extent;
 
 	public function __construct(set:$element, set:$extent)
 	{

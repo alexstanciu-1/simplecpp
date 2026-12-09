@@ -7,8 +7,8 @@ namespace scpp\compiler;
 final class ast_match_arm extends ast_node implements ast_dispatch_clause
 {
 	/** @var ast_expression[] Labels in written order. */
-	public readonly array $labels /** list<ast_expression> */;
-	public readonly ast_expression $result;
+	public private(set) array $labels /** list<ast_expression> */;
+	public private(set) ast_expression $result;
 
 	/** @param list<ast_expression> $labels */
 	public function __construct(array $labels /** list<ast_expression> */, ast_expression $result,
@@ -47,8 +47,8 @@ final class ast_ternary_expression extends ast_selection_expression
 	public int $true_conversion /** uint16 */ = value_conversion::identity;
 	public int $false_conversion /** uint16 */ = value_conversion::identity;
 
-	public function __construct(public readonly ast_expression $condition, public readonly ?ast_expression $when_true,
-		public readonly ast_expression $when_false, int $start /** uint32 */, int $end /** uint32 */)
+	public function __construct(public private(set) ast_expression $condition, public private(set) ?ast_expression $when_true,
+		public private(set) ast_expression $when_false, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 		$condition->attach($this);
@@ -60,9 +60,9 @@ final class ast_ternary_expression extends ast_selection_expression
 /** One lazy selection; the syntax inventory owns arms, with no retained label index or prepared tree. */
 final class ast_match_expression extends ast_selection_expression
 {
-	public readonly ast_expression $subject;
+	public private(set) ast_expression $subject;
 	/** @var ast_match_arm[] Owning arms in written order, including erroneous duplicate labels/defaults. */
-	public readonly array $arms /** list<ast_match_arm> */;
+	public private(set) array $arms /** list<ast_match_arm> */;
 
 	/** Prepared fact: an operand suspends in the enclosing coroutine. */
 	public bool $suspends = false;

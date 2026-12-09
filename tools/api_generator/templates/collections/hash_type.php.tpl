@@ -11,7 +11,7 @@ final class @class@ extends hash_type_definition@interfaces@@segment_interfaces@
 	/** @var array<string,runtime_function|null> Canonical signatures cached on this type, never on each call. */
 	private array $runtime_methods = [];
 	/** Immutable canonical binding, shared by occurrences; its type references are non-owning. */
-	private readonly runtime_function $presence_binding;
+	private runtime_function $presence_binding;
 @lookup_property@
 @initialization@
 @identity@

@@ -7,13 +7,13 @@ namespace scpp\compiler;
 abstract class ast_statement_block extends ast_node implements ast_resume_scope
 {
 	/** Native owning; body declaration scope. */
-	public readonly scope $scope;
+	public private(set) scope $scope;
 	/** @var ast_statement[] Native owning syntax children. */
-	public readonly array $statements /** list<ast_statement> */;
+	public private(set) array $statements /** list<ast_statement> */;
 	/** @var ast_local_declaration[] Keyed by body statement position; native non-owning statement index. */
-	public readonly array $locals /** array<uint32,ast_local_declaration> */;
+	public private(set) array $locals /** array<uint32,ast_local_declaration> */;
 	/** @var ast_name_expression[] Native non-owning occurrence index. */
-	public readonly array $references /** list<ast_name_expression> */;
+	public private(set) array $references /** list<ast_name_expression> */;
 
 	/**
 	 * Initialize syntax identity and attach supplied children to their owning node.
@@ -50,7 +50,7 @@ final class ast_block extends ast_statement_block implements ast_closure_body
 /** A standalone lexical scope in statement position, e.g. { int temporary = compute(); }. */
 final class ast_block_statement extends ast_statement
 {
-	public function __construct(public readonly ast_block $body)
+	public function __construct(public private(set) ast_block $body)
 	{
 		parent::__construct($body->start, $body->end);
 		$body->attach($this);
@@ -60,8 +60,8 @@ final class ast_block_statement extends ast_statement
 /** One lexical clause; its expression is absent for else or default. */
 abstract class ast_branch_arm extends ast_node
 {
-	public readonly ?ast_expression $condition;
-	public readonly ast_block $body;
+	public private(set) ?ast_expression $condition;
+	public private(set) ast_block $body;
 
 	/** $start/$end: token positions. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ?ast_expression $condition, ast_block $body)
@@ -78,7 +78,7 @@ abstract class ast_branch_arm extends ast_node
 abstract class ast_branch_statement extends ast_statement
 {
 	/** @var ast_branch_arm[] Native owning syntax; multiple arms are valid. */
-	public readonly array $arms /** list<ast_branch_arm> */;
+	public private(set) array $arms /** list<ast_branch_arm> */;
 
 	/** $start/$end: token positions. @param ast_branch_arm[] $arms */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arms /** list<ast_branch_arm> */)
@@ -118,7 +118,7 @@ final class ast_switch_arm extends ast_branch_arm implements ast_dispatch_clause
 final class ast_switch_statement extends ast_branch_statement implements ast_transfer_destination
 {
 	/** @param list<ast_switch_arm> $arms */
-	public function __construct(int $start, int $end, public readonly ast_expression $subject, array $arms /** list<ast_switch_arm> */)
+	public function __construct(int $start, int $end, public private(set) ast_expression $subject, array $arms /** list<ast_switch_arm> */)
 	{
 		parent::__construct($start, $end, $arms);
 		$subject->attach($this);
@@ -134,7 +134,7 @@ class ast_produced_binding extends ast_expression implements ast_local_binding, 
 	use ast_declaration;
 
 	/** PROPERTIES */
-	public readonly int $id /** uint32 */;
+	public private(set) int $id /** uint32 */;
 
 	/** CONSTRUCTOR */
 	/** $start: name token position; $id: function-local storage ordinal. */
@@ -195,7 +195,7 @@ final class ast_writable_element extends ast_produced_binding
 /** A throw operation exits without a value; only a statement or a fallback owns it. */
 final class ast_throw_expression extends ast_expression
 {
-	public readonly ast_expression $operand;
+	public private(set) ast_expression $operand;
 
 	/** Prepared fact: root view conversion; null until analyzed. No value type is produced. */
 	public ?int $conversion /** uint16 */ = null;
@@ -217,7 +217,7 @@ final class ast_throw_expression extends ast_expression
 /** A standalone throw owns the same operation as a fallback plus the statement terminator. */
 final class ast_throw_statement extends ast_statement
 {
-	public readonly ast_throw_expression $operation;
+	public private(set) ast_throw_expression $operation;
 
 	public function __construct(ast_throw_expression $operation, int $end /** uint32 */)
 	{
@@ -235,9 +235,9 @@ final class ast_rethrow_statement extends ast_statement
 /** Typed handler owns the binding and its lexical body. */
 final class ast_catch_clause extends ast_node
 {
-	public readonly ast_type_reference $type;
-	public readonly ast_produced_binding $binding;
-	public readonly ast_block $body;
+	public private(set) ast_type_reference $type;
+	public private(set) ast_produced_binding $binding;
+	public private(set) ast_block $body;
 
 	/** Attach the written type, its binding and the sibling handler body. */
 	public function __construct(int $start /** uint32 */, ast_type_reference $type, ast_produced_binding $binding, ast_block $body)
@@ -256,10 +256,10 @@ final class ast_catch_clause extends ast_node
 final class ast_try_statement extends ast_statement
 {
 	/** PROPERTIES */
-	public readonly ast_block $body;
+	public private(set) ast_block $body;
 	/** @var ast_catch_clause[] Owned sibling handlers in source selection order. */
-	public readonly array $handlers /** list<ast_catch_clause> */;
-	public readonly ?ast_block $finalizer;
+	public private(set) array $handlers /** list<ast_catch_clause> */;
+	public private(set) ?ast_block $finalizer;
 	/** Prepared non-owning destinations of transfers escaping the protected operation. */
 	public ?ast_transfer_destination $break_target = null;
 	public ?ast_repeating_statement $continue_target = null;
@@ -293,7 +293,7 @@ final class ast_take_expression extends ast_expression
 	public array $slots /** list<ast_local_binding> */ = [];
 
 	/** @param ast_take_output[] $outputs */
-	public function __construct(int $start, public readonly ast_expression $input, public readonly array $outputs /** list<ast_take_output> */)
+	public function __construct(int $start, public private(set) ast_expression $input, public private(set) array $outputs /** list<ast_take_output> */)
 	{
 		parent::__construct($start, $input->end);
 		$input->attach($this);
@@ -309,7 +309,7 @@ final class ast_take_expression extends ast_expression
 /** Standalone extraction whose status may also be written to a named slot. */
 final class ast_take_statement extends ast_statement
 {
-	public function __construct(public readonly ast_take_expression $value, int $end)
+	public function __construct(public private(set) ast_take_expression $value, int $end)
 	{
 		parent::__construct($value->start, $end);
 		$value->attach($this);

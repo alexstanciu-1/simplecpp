@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** An existing local and its token position in a chain or parallel assignment. */
 final class assignment_target
 {
-	public readonly int $token /** uint32 */;
-	public readonly string $name;
+	public private(set) int $token /** uint32 */;
+	public private(set) string $name;
 
 	public function __construct(int $token /** uint32 */, string $name)
 	{
@@ -19,9 +19,9 @@ final class assignment_target
 /** One PHP destructuring destination with its written or positional key. */
 final class destructure_binding
 {
-	public readonly int $token /** uint32 */;
-	public readonly string $name;
-	public readonly ast_key_literal $key;
+	public private(set) int $token /** uint32 */;
+	public private(set) string $name;
+	public private(set) ast_key_literal $key;
 
 	public function __construct(int $token /** uint32 */, string $name, ast_key_literal $key)
 	{
@@ -35,10 +35,10 @@ final class destructure_binding
 final class parsed_arguments
 {
 	/** @var ast_expression[] */
-	public readonly array $operands /** list<ast_expression> */;
+	public private(set) array $operands /** list<ast_expression> */;
 	/** @var string[] */
-	public readonly array $labels /** array<uint32,string> */;
-	public readonly bool $unpacked;
+	public private(set) array $labels /** array<uint32,string> */;
+	public private(set) bool $unpacked;
 
 	/** @param ast_expression[] $operands @param string[] $labels */
 	public function __construct(array $operands /** list<ast_expression> */, array $labels /** array<uint32,string> */, bool $unpacked)
@@ -74,9 +74,9 @@ final class Parser
 {
 	/** PROPERTIES */
 	/** Native owning; parser-local cursor. */
-	public readonly Syntax_Cursor $cursor;
+	public private(set) Syntax_Cursor $cursor;
 	/** Native owning; flavor-specific syntax adapter shares the parser cursor. */
-	private readonly Namespace_Syntax $names;
+	private Namespace_Syntax $names;
 	/** Native non-owning lexical collector used to distinguish JS local fields from namespace paths. */
 	private ?Body_Collection $lexical = null;
 	/** Temporary parameter names for JS dotted expressions within a lambda. @var bool[]|null */
@@ -95,7 +95,7 @@ final class Parser
 	/** Native non-owning; coordinator outlives parsing. */
 	private ?declaration_sink $sink;
 	/** Native shared-owning context passed unchanged to the file root. */
-	private readonly type_availability $availability;
+	private type_availability $availability;
 
 	/** CONSTRUCTOR */
 	public function __construct(token_list $tokens, ?declaration_sink $sink = null, type_availability $availability = new type_availability(), int $start /** uint32 */ = 0)

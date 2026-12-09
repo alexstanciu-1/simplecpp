@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** One resolved task ABI, shared by signature admission, dependency collection and C++ lowering. */
-final readonly class async_task_binding
+final class async_task_binding
 {
 	/** PROPERTIES */
 	private string $identity;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Immutable application-wide selected module names; e.g. runtime-numeric enables its generated type exports. */
-final readonly class type_availability
+final class type_availability
 {
 	/** PROPERTIES */
 	/** @var bool[] Native owning membership index; no module or session references. */
@@ -12,7 +12,7 @@ final readonly class type_availability
 
 	/** CONSTRUCTOR */
 	/** @param string[] $modules */
-	public function __construct(array $modules /** list<string> */ = [], public bool $general_api = false)
+	public function __construct(array $modules /** list<string> */ = [], public private(set) bool $general_api = false)
 	{
 		$selected = array_fill_keys($modules, true);
 		ksort($selected);

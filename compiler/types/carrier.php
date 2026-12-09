@@ -8,8 +8,8 @@ abstract class carrier_type_definition extends type_definition implements presen
 {
 	/** PROPERTIES */
 	/** Native non-owning canonical payload definition, shared by all occurrences. */
-	public readonly type_definition $payload_type;
-	public readonly string $family;
+	public private(set) type_definition $payload_type;
+	public private(set) string $family;
 
 	/** CONSTRUCTOR */
 	protected function __construct(string $family, type_definition $payload)
@@ -405,7 +405,7 @@ final class record_result_type_definition extends carrier_type_definition
 /** Compiler-only literal identity for an explicit alternate state; e.g. false_sentinel is not the bool false. */
 abstract class carrier_sentinel_type_definition extends type_definition
 {
-	public readonly string $state;
+	public private(set) string $state;
 
 	protected function __construct(string $name, string $state)
 	{

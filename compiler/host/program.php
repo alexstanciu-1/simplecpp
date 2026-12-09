@@ -6,9 +6,9 @@ namespace scpp\compiler;
 /** Project and build flags in command-line order. */
 final class program_options
 {
-	public readonly bool $force;
+	public private(set) bool $force;
 	/** @var string[] */
-	public readonly array $functions /** list<string> */;
+	public private(set) array $functions /** list<string> */;
 
 	/** @param string[] $functions */
 	public function __construct(bool $force, array $functions /** list<string> */)

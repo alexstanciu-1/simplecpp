@@ -13,11 +13,11 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 
 	/** PROPERTIES */
 	/** Native owning written type syntax; absent for a context-typed lambda input. */
-	public readonly ?ast_type_reference $type_reference;
-	public readonly passing_mode $mode;
-	public readonly int $id /** uint32 */;
+	public private(set) ?ast_type_reference $type_reference;
+	public private(set) passing_mode $mode;
+	public private(set) int $id /** uint32 */;
 	/** Owned literal or enum-case syntax; null means a required parameter. */
-	public readonly ?ast_expression $default_value;
+	public private(set) ?ast_expression $default_value;
 
 	/** PREP FACTS */
 	/** Prepared fact: canonical signature type; null until declaration preparation or after signature reset. */

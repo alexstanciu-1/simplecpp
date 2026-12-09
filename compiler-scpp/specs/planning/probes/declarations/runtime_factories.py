@@ -11,8 +11,8 @@ from collection_goal_native import revisions
 mirror = (repo / 'compiler-scpp/types/runtime.phs').read_text()
 parts = []
 for name in ['interface runtime_export', 'interface inferred_runtime_factory',
-             'enum runtime_factory', 'final readonly class runtime_operation_factory',
-             'final readonly class collection_fill_factory']:
+             'enum runtime_factory', 'final class runtime_operation_factory',
+             'final class collection_fill_factory']:
     parts.append(re.search(r'^' + name + r'\b.*?^}', mirror, re.M | re.S)[0])
 source = '\n'.join(parts) + """
 class type_definition {}

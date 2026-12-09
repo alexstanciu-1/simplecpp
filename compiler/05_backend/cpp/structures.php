@@ -35,8 +35,8 @@ final class cpp_declaration_requirements
 /** Lexical cleanup boundary and optional continue label for a suspended generator loop. */
 final class cpp_resume_loop
 {
-	public readonly int $scope_depth /** uint32 */;
-	public readonly ?string $update_label;
+	public private(set) int $scope_depth /** uint32 */;
+	public private(set) ?string $update_label;
 
 	public function __construct(int $scope_depth /** uint32 */, ?string $update_label)
 	{
@@ -48,8 +48,8 @@ final class cpp_resume_loop
 /** A private C++ layout fragment and the namespace used to assemble its preamble. */
 final class cpp_scoped_declaration
 {
-	public readonly string $scope;
-	public readonly string $declaration;
+	public private(set) string $scope;
+	public private(set) string $declaration;
 
 	public function __construct(string $scope, string $declaration)
 	{
@@ -59,29 +59,29 @@ final class cpp_scoped_declaration
 }
 
 /** Complete candidate bundle; logical source membership is independent of physical output spelling. */
-final readonly class cpp_program_output
+final class cpp_program_output
 {
 	/** PROPERTIES */
-	public string $entry_path;
-	public string $cpp_namespace;
-	public bool $group_async_methods;
+	public private(set) string $entry_path;
+	public private(set) string $cpp_namespace;
+	public private(set) bool $group_async_methods;
 	/** Build-time source root used to calculate the executable-relative installation layout. */
-	public ?string $source_root;
+	public private(set) ?string $source_root;
 	/** @var string[] Sources rendered during this emission pass, excluding reused text. */
-	public array $emitted_sources /** list<string> */;
+	public private(set) array $emitted_sources /** list<string> */;
 	/** @var string[] Prebuilt dependency artifacts, unchecked. */
-	public array $link_inputs /** list<string> */;
+	public private(set) array $link_inputs /** list<string> */;
 	/** @var string[] External native inputs, never generated-output cleanup ownership. */
-	public array $native_sources /** list<string> */;
+	public private(set) array $native_sources /** list<string> */;
 	/** @var string[] Logical source -> relative C++ path. */
-	public array $source_units /** array<string,string> */;
+	public private(set) array $source_units /** array<string,string> */;
 	/** @var string[] Relative artifact path -> complete text. */
-	public array $files /** array<string,string> */;
+	public private(set) array $files /** array<string,string> */;
 
 	/** @var string[][] Native owning source -> requested adapter header paths; retained text lives in files. */
-	public array $source_adapters /** array<string,list<string>> */;
+	public private(set) array $source_adapters /** array<string,list<string>> */;
 	/** @var cpp_partition[] Logical sources eligible for promotion or already assigned to native parts. */
-	public array $partitions /** array<string,cpp_partition> */;
+	public private(set) array $partitions /** array<string,cpp_partition> */;
 
 	/** CONSTRUCTOR */
 	/**
@@ -95,7 +95,7 @@ final readonly class cpp_program_output
 	 * @param string[] $link_inputs
 	 */
 	public function __construct(string $entry_path, array $source_units /** array<string,string> */,
-		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public bool $reflection = false, array $partitions /** array<string,cpp_partition> */ = [], public array $source_namespaces /** array<string,string> */ = [])
+		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public private(set) bool $reflection = false, array $partitions /** array<string,cpp_partition> */ = [], public private(set) array $source_namespaces /** array<string,string> */ = [])
 	{
 		$this->source_root = $source_root;
 		$this->entry_path = $entry_path;
@@ -125,13 +125,13 @@ final readonly class cpp_program_output
 }
 
 /** Source-owned cursor layout published after private lowering; no executable AST retained. */
-final readonly class cpp_generator_layout
+final class cpp_generator_layout
 {
-	public string $text;
+	public private(set) string $text;
 	/** @var bool[] Required public headers. */
-	public array $headers /** array<string,bool> */;
+	public private(set) array $headers /** array<string,bool> */;
 	/** @var type_definition[] Non-owning application type dependencies. */
-	public array $types /** list<type_definition> */;
+	public private(set) array $types /** list<type_definition> */;
 
 	/** @param bool[] $headers @param type_definition[] $types */
 	public function __construct(string $text, array $headers /** array<string,bool> */, array $types /** list<type_definition> */)

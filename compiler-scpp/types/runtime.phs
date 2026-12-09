@@ -21,7 +21,7 @@ interface runtime_call_candidate extends runtime_export, published_runtime_call
 }
 
 /** Immutable published function signature and C++ binding, e.g. strlen(string): int. */
-readonly class runtime_function implements callable_signature, named_argument_target, runtime_call_candidate, invocation_target
+class runtime_function implements callable_signature, named_argument_target, runtime_call_candidate, invocation_target
 {
 	###:migration_stub:class:runtime_function:method:variadic_slot
 	public override function variadic_slot(): ?int
@@ -33,35 +33,35 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	private string $source_name;
 	/** @var type_definition[] Non-owning canonical parameter types in call order. */
 	###:migration_map:class:runtime_function:property:parameters:from:array:to:vector<weak<type_definition>>
-	public vector<weak<type_definition>> $parameters /** list<type_definition> */;
+	public private(set) vector<weak<type_definition>> $parameters /** list<type_definition> */;
 	private type_definition $result;
-	public string $symbol;
-	public string $header;
-	public ?string $adapter_flavor;
+	public private(set) string $symbol;
+	public private(set) string $header;
+	public private(set) ?string $adapter_flavor;
 	/** Emit the exact native first argument type when it selects a C++ overload. */
-	public bool $overloaded_first;
+	public private(set) bool $overloaded_first;
 	/** Native member binding; operand zero is the receiver, with mutability in the reference masks. */
-	public bool $receiver_method;
+	public private(set) bool $receiver_method;
 	/** A written type qualifier selects the binding and is absent from its operands. */
-	public bool $type_qualified;
+	public private(set) bool $type_qualified;
 	/** Unknown bindings may retain receiver storage beyond the call. */
-	public bool $retains_receiver;
-	public uint32 $required_parameters /** uint32 */;
+	public private(set) bool $retains_receiver;
+	public private(set) uint32 $required_parameters /** uint32 */;
 	/** One bit per mutable reference argument in the generated signature. */
 	private uint32 $reference_mask /** uint32 */;
-	protected uint32 $const_reference_mask /** uint32 */;
+	protected private(set) uint32 $const_reference_mask /** uint32 */;
 
-	public ?string $required_module;
-	public ?string $full_arity_argument;
-	public ?vector<string> $parameter_names /** list<string>|null */;
-	public bool $exact_arguments;
-	public bool $free_receiver;
-	public bool $fresh_owner;
-	public hash<bool,string> $retained_slot_types /** array<class-string,bool> */;
-	public vector<string> $php_argument_labels /** list<string> */;
-	public uint32 $php_exact_inputs /** uint32 */;
-	public hash<bool,string> $value_tail_types /** array<class-string,bool> */;
-	public ?uint32 $borrowed_local /** uint32 */;
+	public private(set) ?string $required_module;
+	public private(set) ?string $full_arity_argument;
+	public private(set) ?vector<string> $parameter_names /** list<string>|null */;
+	public private(set) bool $exact_arguments;
+	public private(set) bool $free_receiver;
+	public private(set) bool $fresh_owner;
+	public private(set) hash<bool,string> $retained_slot_types /** array<class-string,bool> */;
+	public private(set) vector<string> $php_argument_labels /** list<string> */;
+	public private(set) uint32 $php_exact_inputs /** uint32 */;
+	public private(set) hash<bool,string> $value_tail_types /** array<class-string,bool> */;
+	public private(set) ?uint32 $borrowed_local /** uint32 */;
 
 	/** CONSTRUCTOR */
 	/**
@@ -163,20 +163,20 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 }
 
 /** Published runtime signatures selected by arity and one exact operand type: number_format or boxed has/remove. */
-readonly class runtime_overloads implements runtime_call_candidate
+class runtime_overloads implements runtime_call_candidate
 {
 	/** @var array<int,array<class-string<type_definition>,runtime_function>> */
 	###:migration_map:class:runtime_overloads:property:by_arity:from:array:to:hash<hash<runtime_function,string>,uint32>
-	public hash<hash<runtime_function,string>,uint32> $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */;
+	public private(set) hash<hash<runtime_function,string>,uint32> $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */;
 	/** Arity-only targets bypass operand-type dispatch. */
-	public hash<runtime_function,uint32> $fixed;
+	public private(set) hash<runtime_function,uint32> $fixed;
 	/** Operand selecting the overload; receiver methods count the receiver as operand zero. */
-	public uint32 $argument_index /** uint32 */;
-	public bool $receiver_method;
+	public private(set) uint32 $argument_index /** uint32 */;
+	public private(set) bool $receiver_method;
 
-	public ?type_definition $list_context;
-	public ?string $required_module;
-	public bool $project_selector;
+	public private(set) ?type_definition $list_context;
+	public private(set) ?string $required_module;
+	public private(set) bool $project_selector;
 
 	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity */
 	###:migration_stub:class:runtime_overloads:method:__construct
@@ -192,10 +192,10 @@ readonly class runtime_overloads implements runtime_call_candidate
 }
 
 /** A subject overload can also take ordered pattern and replacement collections. */
-final readonly class rewrite_rule_overloads extends runtime_overloads
+final class rewrite_rule_overloads extends runtime_overloads
 {
-	public hash<type_definition,string> $rule_types;
-	public string $rule_header;
+	public private(set) hash<type_definition,string> $rule_types;
+	public private(set) string $rule_header;
 
 	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity
 	 * @param array<class-string<type_definition>,type_definition> $rule_types
@@ -208,12 +208,12 @@ final readonly class rewrite_rule_overloads extends runtime_overloads
 }
 
 /** A PHP observation resolved through the operand's structural encoding capability. */
-final readonly class dump_contract extends runtime_overloads
+final class dump_contract extends runtime_overloads
 {
 }
 
 /** One synchronous observation of the prepared operand. */
-final readonly class dump_function extends runtime_function
+final class dump_function extends runtime_function
 {
 	public function __construct(type_definition $input)
 	{
@@ -222,9 +222,9 @@ final readonly class dump_function extends runtime_function
 }
 
 /** Published leaf encoders also define the admissible fields of a data record. */
-final readonly class json_encoder_overloads extends runtime_overloads
+final class json_encoder_overloads extends runtime_overloads
 {
-	public string $record_header;
+	public private(set) string $record_header;
 
 	/** @param array<class-string<type_definition>,runtime_function> $encoders */
 	###:migration_map:class:json_encoder_overloads:method:__construct:parameter:encoders:from:array:to:hash<runtime_function,string> Preserve published type-class keys and overload order.
@@ -235,9 +235,9 @@ final readonly class json_encoder_overloads extends runtime_overloads
 }
 
 /** Keep the borrowed argument and its concrete record declaration available to the calling unit. */
-final readonly class record_encode_function extends runtime_function
+final class record_encode_function extends runtime_function
 {
-	public record_type_definition $target;
+	public private(set) record_type_definition $target;
 
 	public function __construct(set:$target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders)
 	{
@@ -247,11 +247,11 @@ final readonly class record_encode_function extends runtime_function
 }
 
 /** Published scalar and sequence readers for a typed record destination. */
-final readonly class json_decoder_contract extends runtime_overloads
+final class json_decoder_contract extends runtime_overloads
 {
-	public string $header;
+	public private(set) string $header;
 	###:migration_map:class:json_decoder_contract:property:sequences:from:array:to:hash<string,string> Published vector type-class key to bulk reader method.
-	public hash<string,string> $sequences;
+	public private(set) hash<string,string> $sequences;
 
 	/** @param array<class-string<type_definition>,string> $sequences */
 	###:migration_map:class:json_decoder_contract:method:__construct:parameter:sequences:from:array:to:hash<string,string> Use the field mapping for the published or empty reader table.
@@ -262,9 +262,9 @@ final readonly class json_decoder_contract extends runtime_overloads
 }
 
 /** Nominal target used both for source typing and its concrete C++ declaration. */
-final readonly class record_decode_function extends runtime_function
+final class record_decode_function extends runtime_function
 {
-	public record_type_definition $target;
+	public private(set) record_type_definition $target;
 
 	public function __construct(set:$target, json_decoder_contract $contract, bool $cursor)
 	{
@@ -281,9 +281,9 @@ final readonly class record_decode_function extends runtime_function
 }
 
 /** The selected traversal and callback signature for a typed collection transform. */
-final readonly class collection_transform_function extends runtime_function
+final class collection_transform_function extends runtime_function
 {
-	public bool $filter;
+	public private(set) bool $filter;
 
 	public function __construct(runtime_factory $operation, type_definition $input, ?type_definition $callable,
 		type_definition $output, set:$filter)
@@ -301,9 +301,9 @@ final readonly class collection_transform_function extends runtime_function
 }
 
 /** PHP kind observations inspect a box at runtime or use the prepared source type. */
-final readonly class php_kind_predicate extends runtime_overloads
+final class php_kind_predicate extends runtime_overloads
 {
-	public value_kind $kind;
+	public private(set) value_kind $kind;
 
 	public function __construct(set:$kind)
 	{
@@ -312,15 +312,15 @@ final readonly class php_kind_predicate extends runtime_overloads
 }
 
 /** Membership walks native collection values and stops at the first equal element. */
-final readonly class collection_membership_function extends runtime_function
+final class collection_membership_function extends runtime_function
 {
 }
 
 /** The argument still evaluates once when its kind is statically known. */
-final readonly class prepared_kind_predicate extends runtime_function
+final class prepared_kind_predicate extends runtime_function
 {
-	public value_kind $kind;
-	public ?bool $answer;
+	public private(set) value_kind $kind;
+	public private(set) ?bool $answer;
 
 	public function __construct(string $name, type_definition $type, set:$kind, set:$answer)
 	{
@@ -334,9 +334,9 @@ interface inferred_runtime_factory extends runtime_export
 }
 
 /** Publication selects the result family. The resolved provider supplies its count and fill signature. */
-final readonly class collection_fill_factory implements inferred_runtime_factory
+final class collection_fill_factory implements inferred_runtime_factory
 {
-	public string $name;
+	public private(set) string $name;
 	private string $family;
 
 	public function __construct(set:$name, set:$family)
@@ -351,9 +351,9 @@ final readonly class collection_fill_factory implements inferred_runtime_factory
 }
 
 /** Cached catalog entry for an operation selected by its enum identity. */
-final readonly class runtime_operation_factory implements inferred_runtime_factory
+final class runtime_operation_factory implements inferred_runtime_factory
 {
-	public runtime_factory $operation;
+	public private(set) runtime_factory $operation;
 
 	public function __construct(set:$operation)
 	{
@@ -377,10 +377,10 @@ enum runtime_factory: uint8
 /** Published callback input, subject-specific adapters and their capture flags. */
 final class regex_callback_overload_row
 {
-	public readonly type_definition $input;
+	public private(set) type_definition $input;
 	###:migration_map:class:regex_callback_overload_row:property:headers:from:array:to:hash<string,string> Published subject type-class key to adapter header.
-	public readonly hash<string,string> $headers;
-	public readonly int32 $flags;
+	public private(set) hash<string,string> $headers;
+	public private(set) int32 $flags;
 
 	###:migration_map:class:regex_callback_overload_row:method:__construct:parameter:headers:from:array:to:hash<string,string> Use the declared field mapping.
 	###:migration_stub:class:regex_callback_overload_row:method:__construct
@@ -391,14 +391,14 @@ final class regex_callback_overload_row
 }
 
 /** Published PHP callback row types, keyed by canonical source type name. */
-final readonly class regex_callback_overloads extends runtime_overloads
+final class regex_callback_overloads extends runtime_overloads
 {
 	private string $name;
-	public bool $table;
+	public private(set) bool $table;
 	private int $allowed_flags;
 	private hash<regex_callback_overload_row,string> $rows;
 	private hash<type_definition,string> $subjects;
-	public hash<type_definition,string> $pattern_inputs;
+	public private(set) hash<type_definition,string> $pattern_inputs;
 
 	/** @param array<string,regex_callback_overload_row> $rows
 	 * @param array<class-string,type_definition> $subjects Subject class to falseable result.
@@ -431,9 +431,9 @@ final readonly class regex_callback_overloads extends runtime_overloads
 }
 
 /** Regex consumes owned-callable values synchronously. The concrete adapter borrows each callable for one native call. */
-final readonly class regex_callback_function extends runtime_function
+final class regex_callback_function extends runtime_function
 {
-	public owned_callable_type $callback;
+	public private(set) owned_callable_type $callback;
 
 	private bool $table;
 	private ?int $capture_flags;
@@ -472,7 +472,7 @@ final readonly class regex_callback_function extends runtime_function
 
 
 /** The variadic tail consists of exact caller slots whose lifetime preparation has proven. */
-final readonly class borrowed_slot_function extends runtime_function
+final class borrowed_slot_function extends runtime_function
 {
 	private uint32 $tail_start /** uint32 */;
 

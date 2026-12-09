@@ -16,14 +16,14 @@ final class compilation_session
 {
 	/** PROPERTIES */
 	/** @var module[] Native owning index. */
-	public readonly array $modules /** array<string,module> */;
+	public private(set) array $modules /** array<string,module> */;
 	/** Native non-owning reference into modules. */
-	public readonly module $entry;
+	public private(set) module $entry;
 	/** Native namespace root selected for this application. Empty selects global emission. */
-	public readonly string $cpp_namespace;
-	public readonly bool $group_async_methods;
+	public private(set) string $cpp_namespace;
+	public private(set) bool $group_async_methods;
 	/** Native shared-owning immutable type export selection for this application. */
-	public readonly type_availability $type_availability;
+	public private(set) type_availability $type_availability;
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
 	 * Native shared-owning; retains prior syntax generations.
@@ -50,7 +50,7 @@ final class compilation_session
 
 	/** CONSTRUCTOR */
 	/** @param module[] $modules */
-	public function __construct(array $modules /** array<string,module> */, module $entry, string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, public readonly bool $reflection = false)
+	public function __construct(array $modules /** array<string,module> */, module $entry, string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, public private(set) bool $reflection = false)
 	{
 		$this->dependency_watches = new Dependency_Watches();
 		$this->preparation_work = new preparation_work();
@@ -113,14 +113,14 @@ final class compilation_session
 final class module
 {
 	public ?Expression_Providers $expressions = null;
-	public readonly string $name;
-	public readonly string $root;
+	public private(set) string $name;
+	public private(set) string $root;
 	/** @var string[] Manually built link inputs, unchecked. */
-	public readonly array $artifacts /** list<string> */;
+	public private(set) array $artifacts /** list<string> */;
 	/** Canonical configuration input; null for explicit in-memory inventories. */
-	public readonly ?string $manifest;
+	public private(set) ?string $manifest;
 	/** default: compiler source; c++: native translation units. */
-	public readonly string $type;
+	public private(set) string $type;
 	/** @var module[] Native non-owning references. */
 	public array $dependencies /** array<string,module> */ = [];
 	/** @var array<string,source_unit> Native owning index. */
@@ -144,9 +144,9 @@ final class module
 final class source_unit
 {
 	/** Native non-owning owner backlink. */
-	public readonly module $module;
-	public readonly string $path;
-	public readonly flavor $flavor;
+	public private(set) module $module;
+	public private(set) string $path;
+	public private(set) flavor $flavor;
 	public change_status $status = change_status::none;
 	/** Filesystem timestamp in seconds. */
 	public int $mtime /** int64 */ = 0;

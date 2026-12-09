@@ -7,11 +7,11 @@ namespace scpp\compiler;
 final class type_exception extends inheritable_type_definition
 {
 	/** PROPERTIES */
-	public readonly runtime_function $factory;
-	private readonly runtime_function $message;
+	public private(set) runtime_function $factory;
+	private runtime_function $message;
 
-	private readonly string $header;
-	private readonly string $handle;
+	private string $header;
+	private string $handle;
 
 	/** CONSTRUCTOR */
 	private function __construct(string $name, string $header, string $handle, string $factory, string $message)

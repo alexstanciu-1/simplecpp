@@ -12,28 +12,28 @@ interface published_runtime_call
 }
 
 /** Immutable published function signature and C++ binding, e.g. strlen(string): int. */
-readonly class runtime_function implements callable_signature, published_runtime_call, prepared_call_target
+class runtime_function implements callable_signature, published_runtime_call, prepared_call_target
 {
 	/** PROPERTIES */
 	private string $source_name;
 	/** @var type_definition[] Non-owning canonical parameter types in call order. */
-	public array $parameters /** list<type_definition> */;
+	public private(set) array $parameters /** list<type_definition> */;
 	private type_definition $result;
-	public string $symbol;
-	public string $header;
-	public ?string $adapter_flavor;
+	public private(set) string $symbol;
+	public private(set) string $header;
+	public private(set) ?string $adapter_flavor;
 	/** Emit the exact native first argument type when it selects a C++ overload. */
-	public bool $overloaded_first;
+	public private(set) bool $overloaded_first;
 	/** Native member binding; operand zero is the receiver, with mutability in the reference masks. */
-	public bool $receiver_method;
+	public private(set) bool $receiver_method;
 	/** A written type qualifier selects the binding and is absent from its operands. */
-	public bool $type_qualified;
+	public private(set) bool $type_qualified;
 	/** Unknown bindings may retain receiver storage beyond the call. */
-	public bool $retains_receiver;
-	public int $required_parameters /** uint32 */;
+	public private(set) bool $retains_receiver;
+	public private(set) int $required_parameters /** uint32 */;
 	/** One bit per mutable reference argument in the generated signature. */
 	private int $reference_mask /** uint32 */;
-	protected int $const_reference_mask /** uint32 */;
+	protected private(set) int $const_reference_mask /** uint32 */;
 
 	/** CONSTRUCTOR */
 	/**
@@ -43,7 +43,7 @@ readonly class runtime_function implements callable_signature, published_runtime
 	 * @param array<class-string,bool> $value_tail_types Exact scalar types accepted after fixed inputs for a synchronous call.
 	 * @param string[] $php_argument_labels Diagnostic labels for slots with a published PHP admission policy.
 	 */
-	public function __construct(string $name, array $parameters /** list<type_definition> */, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, public ?string $required_module = null, public ?string $full_arity_argument = null, public ?array $parameter_names /** list<string>|null */ = null, public bool $exact_arguments = false, public bool $free_receiver = false, public bool $fresh_owner = false, public array $retained_slot_types /** array<class-string,bool> */ = [], public array $php_argument_labels /** list<string> */ = [], public int $php_exact_inputs /** uint32 */ = 0, public array $value_tail_types /** array<class-string,bool> */ = [], public ?int $borrowed_local /** uint32 */ = null)
+	public function __construct(string $name, array $parameters /** list<type_definition> */, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, public private(set) ?string $required_module = null, public private(set) ?string $full_arity_argument = null, public private(set) ?array $parameter_names /** list<string>|null */ = null, public private(set) bool $exact_arguments = false, public private(set) bool $free_receiver = false, public private(set) bool $fresh_owner = false, public private(set) array $retained_slot_types /** array<class-string,bool> */ = [], public private(set) array $php_argument_labels /** list<string> */ = [], public private(set) int $php_exact_inputs /** uint32 */ = 0, public private(set) array $value_tail_types /** array<class-string,bool> */ = [], public private(set) ?int $borrowed_local /** uint32 */ = null)
 	{
 		$this->retains_receiver = $retains_receiver;
 		$this->type_qualified = $type_qualified;
@@ -100,18 +100,18 @@ readonly class runtime_function implements callable_signature, published_runtime
 }
 
 /** Published runtime signatures selected by arity and one exact operand type: number_format or boxed has/remove. */
-readonly class runtime_overloads implements published_runtime_call
+class runtime_overloads implements published_runtime_call
 {
 	/** @var array<int,array<class-string<type_definition>,runtime_function>> */
-	public array $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */;
+	public private(set) array $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */;
 	/** @var array<int,runtime_function> Arity-only bindings whose selector operand is omitted. */
-	public array $fixed /** array<uint32,runtime_function> */;
+	public private(set) array $fixed /** array<uint32,runtime_function> */;
 	/** Operand selecting the overload; receiver methods count the receiver as operand zero. */
-	public int $argument_index /** uint32 */;
-	public bool $receiver_method;
+	public private(set) int $argument_index /** uint32 */;
+	public private(set) bool $receiver_method;
 
 	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity @param array<int,runtime_function> $fixed */
-	public function __construct(array $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */, int $argument_index /** uint32 */ = 0, bool $receiver_method = false, public ?type_definition $list_context = null, public ?string $required_module = null, public bool $project_selector = false, array $fixed /** array<uint32,runtime_function> */ = [])
+	public function __construct(array $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */, int $argument_index /** uint32 */ = 0, bool $receiver_method = false, public private(set) ?type_definition $list_context = null, public private(set) ?string $required_module = null, public private(set) bool $project_selector = false, array $fixed /** array<uint32,runtime_function> */ = [])
 	{
 		$this->by_arity = $by_arity;
 		$this->fixed = $fixed;
@@ -121,26 +121,26 @@ readonly class runtime_overloads implements published_runtime_call
 }
 
 /** A subject overload can also take ordered pattern and replacement collections. */
-final readonly class rewrite_rule_overloads extends runtime_overloads
+final class rewrite_rule_overloads extends runtime_overloads
 {
 	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity
 	 * @param array<int,runtime_function> $fixed
 	 * @param array<class-string<type_definition>,type_definition> $rule_types
 	 */
 	public function __construct(array $by_arity /** array<int,array<class-string<type_definition>,runtime_function>> */, int $argument_index, type_definition $list_context, bool $project_selector,
-		string $required_module, public array $rule_types /** array<class-string,type_definition> */, public string $rule_header, array $fixed /** array<uint32,runtime_function> */ = [])
+		string $required_module, public private(set) array $rule_types /** array<class-string,type_definition> */, public private(set) string $rule_header, array $fixed /** array<uint32,runtime_function> */ = [])
 	{
 		parent::__construct($by_arity, $argument_index, list_context: $list_context, required_module: $required_module, project_selector: $project_selector, fixed: $fixed);
 	}
 }
 
 /** A PHP observation resolved through the operand's structural encoding capability. */
-final readonly class dump_contract extends runtime_overloads
+final class dump_contract extends runtime_overloads
 {
 }
 
 /** One synchronous observation of the prepared operand. */
-final readonly class dump_function extends runtime_function
+final class dump_function extends runtime_function
 {
 	public function __construct(type_definition $input)
 	{
@@ -149,19 +149,19 @@ final readonly class dump_function extends runtime_function
 }
 
 /** Published leaf encoders also define the admissible fields of a data record. */
-final readonly class json_encoder_overloads extends runtime_overloads
+final class json_encoder_overloads extends runtime_overloads
 {
 	/** @param array<class-string<type_definition>,runtime_function> $encoders */
-	public function __construct(array $encoders /** array<class-string<type_definition>,runtime_function> */, public string $record_header)
+	public function __construct(array $encoders /** array<class-string<type_definition>,runtime_function> */, public private(set) string $record_header)
 	{
 		parent::__construct([1 => $encoders], required_module: 'runtime-json');
 	}
 }
 
 /** Keep the borrowed argument and its concrete record declaration available to the calling unit. */
-final readonly class record_encode_function extends runtime_function
+final class record_encode_function extends runtime_function
 {
-	public function __construct(public record_type_definition $target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders)
+	public function __construct(public private(set) record_type_definition $target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders)
 	{
 		parent::__construct($published->name(), [$input], $published->return_type_def(), $input->cpp_type() . '::scpp_escape_json_encode',
 			$encoders->record_header, const_reference_mask: 1, required_module: $encoders->required_module);
@@ -169,19 +169,19 @@ final readonly class record_encode_function extends runtime_function
 }
 
 /** Published scalar and sequence readers for a typed record destination. */
-final readonly class json_decoder_contract extends runtime_overloads
+final class json_decoder_contract extends runtime_overloads
 {
 	/** @param array<class-string<type_definition>,string> $sequences */
-	public function __construct(public string $header, public array $sequences /** array<class-string<type_definition>,string> */ = [])
+	public function __construct(public private(set) string $header, public private(set) array $sequences /** array<class-string<type_definition>,string> */ = [])
 	{
 		parent::__construct([], required_module: 'runtime-json');
 	}
 }
 
 /** Nominal target used both for source typing and its concrete C++ declaration. */
-final readonly class record_decode_function extends runtime_function
+final class record_decode_function extends runtime_function
 {
-	public function __construct(public record_type_definition $target, json_decoder_contract $contract, bool $cursor)
+	public function __construct(public private(set) record_type_definition $target, json_decoder_contract $contract, bool $cursor)
 	{
 		$result = $target->record_result();
 		parent::__construct($cursor ? 'decode' : 'json_decode_as', [$cursor ? type_json_pull_reader::instance() : type_string::instance()],
@@ -191,10 +191,10 @@ final readonly class record_decode_function extends runtime_function
 }
 
 /** The selected traversal and callback signature for a typed collection transform. */
-final readonly class collection_transform_function extends runtime_function
+final class collection_transform_function extends runtime_function
 {
 	public function __construct(runtime_factory $operation, type_definition $input, ?type_definition $callable,
-		type_definition $output, public bool $filter)
+		type_definition $output, public private(set) bool $filter)
 	{
 		$parameters = $callable === null ? [$input] : ($operation === runtime_factory::array_map ? [$callable, $input] : [$input, $callable]);
 		parent::__construct($operation->name, $parameters, $output, $operation->name,
@@ -203,23 +203,23 @@ final readonly class collection_transform_function extends runtime_function
 }
 
 /** PHP kind observations inspect a box at runtime or use the prepared source type. */
-final readonly class php_kind_predicate extends runtime_overloads
+final class php_kind_predicate extends runtime_overloads
 {
-	public function __construct(public value_kind $kind)
+	public function __construct(public private(set) value_kind $kind)
 	{
 		parent::__construct([]);
 	}
 }
 
 /** Membership walks native collection values and stops at the first equal element. */
-final readonly class collection_membership_function extends runtime_function
+final class collection_membership_function extends runtime_function
 {
 }
 
 /** The argument still evaluates once when its kind is statically known. */
-final readonly class prepared_kind_predicate extends runtime_function
+final class prepared_kind_predicate extends runtime_function
 {
-	public function __construct(string $name, type_definition $type, public value_kind $kind, public ?bool $answer)
+	public function __construct(string $name, type_definition $type, public private(set) value_kind $kind, public private(set) ?bool $answer)
 	{
 		parent::__construct($name, [$type], type_bool::instance(), $name, '', const_reference_mask: 1);
 	}
@@ -231,9 +231,9 @@ interface inferred_runtime_factory
 }
 
 /** Publication selects the result family. The resolved provider supplies its count and fill signature. */
-final readonly class collection_fill_factory implements inferred_runtime_factory
+final class collection_fill_factory implements inferred_runtime_factory
 {
-	public function __construct(public string $name, private string $family)
+	public function __construct(public private(set) string $name, private string $family)
 	{
 	}
 
@@ -261,10 +261,10 @@ enum runtime_factory implements inferred_runtime_factory
 /** Published callback input, subject-specific adapters and their capture flags. */
 final class regex_callback_overload_row
 {
-	public readonly type_definition $input;
+	public private(set) type_definition $input;
 	/** @var array<class-string,string> */
-	public readonly array $headers /** array<class-string,string> */;
-	public readonly int $flags /** int32 */;
+	public private(set) array $headers /** array<class-string,string> */;
+	public private(set) int $flags /** int32 */;
 
 	/** @param array<class-string,string> $headers */
 	public function __construct(type_definition $input, array $headers /** array<class-string,string> */, int $flags /** int32 */)
@@ -276,13 +276,13 @@ final class regex_callback_overload_row
 }
 
 /** Published PHP callback row types, keyed by canonical source type name. */
-final readonly class regex_callback_overloads extends runtime_overloads
+final class regex_callback_overloads extends runtime_overloads
 {
 	/** @param array<string,regex_callback_overload_row> $rows
 	 * @param array<class-string,type_definition> $subjects Subject class to falseable result.
 	 * @param array<class-string,type_definition> $pattern_inputs
 	 */
-	public function __construct(private string $name, public bool $table, private int $allowed_flags, private array $rows /** array<string,regex_callback_overload_row> */, private array $subjects /** array<class-string,type_definition> */, public array $pattern_inputs /** array<class-string,type_definition> */)
+	public function __construct(private string $name, public private(set) bool $table, private int $allowed_flags, private array $rows /** array<string,regex_callback_overload_row> */, private array $subjects /** array<class-string,type_definition> */, public private(set) array $pattern_inputs /** array<class-string,type_definition> */)
 	{
 		parent::__construct([], argument_index: $table ? 0 : 1,
 			list_context: isset($subjects[type_vector_string::class]) ? type_vector_string::instance() : null, required_module: 'runtime-regex');
@@ -300,9 +300,9 @@ final readonly class regex_callback_overloads extends runtime_overloads
 }
 
 /** Regex consumes owned-callable values synchronously. The concrete adapter borrows each callable for one native call. */
-final readonly class regex_callback_function extends runtime_function
+final class regex_callback_function extends runtime_function
 {
-	public owned_callable_type $callback;
+	public private(set) owned_callable_type $callback;
 
 	/** Resolve the canonical capture callback and the ordered hash used by the array form. */
 	public function __construct(string $name, type_definition $input, private bool $table, string $header, bool $count_output = false, private ?int $capture_flags = null, private int $allowed_flags = 0, ?type_definition $subject = null, ?type_definition $result = null, ?type_definition $pattern = null)
@@ -375,7 +375,7 @@ final readonly class regex_callback_function extends runtime_function
 
 
 /** The variadic tail consists of exact caller slots whose lifetime preparation has proven. */
-final readonly class borrowed_slot_function extends runtime_function
+final class borrowed_slot_function extends runtime_function
 {
 	private int $tail_start /** uint32 */;
 

@@ -9,10 +9,10 @@ final class Destination_Plan
 	/** PROPERTIES */
 	/** @var \SplObjectStorage<ast_statement,list<ast_field_assignment>> Empty values suppress the original statement. */
 	###:migration_issue:invalid_type:class:Destination_Plan:property:sites:type:\SplObjectStorage Review the native contract and ownership before translation.
-	private readonly hash<vector<weak<ast_field_assignment>>,uint64> $sites;
-	private readonly int $revision /** uint32 */;
+	private hash<vector<weak<ast_field_assignment>>,uint64> $sites;
+	private int $revision /** uint32 */;
 
-	private readonly ast_function_body $body;
+	private ast_function_body $body;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Destination_Plan:method:__construct

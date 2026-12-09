@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Any repeating statement owns a lexical body and can be the target of a loop transfer. */
 abstract class ast_repeating_statement extends ast_statement implements ast_transfer_destination
 {
-	public readonly ast_block $body;
+	public private(set) ast_block $body;
 
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_block $body)
 	{
@@ -24,7 +24,7 @@ abstract class ast_loop_statement extends ast_repeating_statement
 /** While and do-while each own exactly one required condition. */
 abstract class ast_tested_loop extends ast_loop_statement
 {
-	public readonly ast_expression $condition;
+	public private(set) ast_expression $condition;
 
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $condition, ast_block $body)
 	{
@@ -49,7 +49,7 @@ final class ast_while_statement extends ast_tested_loop
 /** Python pre-test loop with a sibling lexical suite on condition exhaustion. */
 final class ast_while_else_statement extends ast_tested_loop
 {
-	public function __construct(int $start /** uint32 */, ast_expression $condition, ast_block $body, public readonly ast_block $otherwise)
+	public function __construct(int $start /** uint32 */, ast_expression $condition, ast_block $body, public private(set) ast_block $otherwise)
 	{
 		parent::__construct($start, $otherwise->end, $condition, $body);
 		$otherwise->attach($this);
@@ -68,9 +68,9 @@ final class ast_for_statement extends ast_loop_statement
 	 * @param ast_expression[] $conditions
 	 * @param ast_statement[] $updates
 	 */
-	public function __construct(int $start /** uint32 */, public readonly array $initializers /** list<ast_statement> */,
-		public readonly array $conditions /** list<ast_expression> */, public readonly array $updates /** list<ast_statement> */,
-		ast_block $body, public readonly scope $scope)
+	public function __construct(int $start /** uint32 */, public private(set) array $initializers /** list<ast_statement> */,
+		public private(set) array $conditions /** list<ast_expression> */, public private(set) array $updates /** list<ast_statement> */,
+		ast_block $body, public private(set) scope $scope)
 	{
 		parent::__construct($start, $body->end, $body);
 		foreach ($initializers as $item) $item->attach($this);
@@ -82,7 +82,7 @@ final class ast_for_statement extends ast_loop_statement
 /** Transfer with a non-owning prepared destination. Numbered forms retain their literal in the syntax span. */
 abstract class ast_loop_transfer extends ast_statement
 {
-	private readonly int $exit_depth /** int64 */;
+	private int $exit_depth /** int64 */;
 
 	/** Prepared fact: native non-owning target; null until resolved or after invalidation. */
 	public ?ast_transfer_destination $target = null;
@@ -118,12 +118,12 @@ final class ast_continue_statement extends ast_loop_transfer
 final class ast_foreach_statement extends ast_repeating_statement implements ast_resume_scope
 {
 	/** PROPERTIES */
-	public readonly ast_expression $source_value;
-	public readonly ?ast_produced_binding $key;
-	public readonly ast_produced_binding $value;
+	public private(set) ast_expression $source_value;
+	public private(set) ?ast_produced_binding $key;
+	public private(set) ast_produced_binding $value;
 	/** JS for-in requires keys; Python for selects keys or values from its source. */
-	public readonly bool $requires_key;
-	public readonly scope $scope;
+	public private(set) bool $requires_key;
+	public private(set) scope $scope;
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning existing local/parameter or this header's value; null until prepared. */

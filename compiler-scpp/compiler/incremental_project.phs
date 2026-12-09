@@ -19,11 +19,11 @@ final class Incremental_Project
 	/** @var array<string,array<string,provider_source_cache>> Handle-free provider records from the last successful build. */
 	###:migration_issue:record_shape:class:Incremental_Project:property:provider_sites:type:array Persist provider site metadata without carrying process handles.
 	private hash<hash<provider_source_cache,string>,string> $provider_sites = [];
-	private readonly Project_Compiler $compiler;
-	private readonly string $application;
-	private readonly string $directory;
+	private Project_Compiler $compiler;
+	private string $application;
+	private string $directory;
 	/** Native shared-owning immutable target facts; changing the target requires a new build context. */
-	private readonly entry_target $target;
+	private entry_target $target;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Incremental_Project:method:__construct

@@ -6,9 +6,9 @@ namespace scpp\compiler;
 /** Manifest and submodule aliases queued during graph activation. */
 final class module_activation_request
 {
-	public readonly string $manifest_path;
+	public private(set) string $manifest_path;
 	/** @var string[] */
-	public readonly array $requested_modules /** list<string> */;
+	public private(set) array $requested_modules /** list<string> */;
 
 	/** @param string[] $requested_modules */
 	public function __construct(string $manifest_path, array $requested_modules /** list<string> */)
@@ -21,9 +21,9 @@ final class module_activation_request
 /** Validated graph fields shared by repeated activations of the same manifest. */
 final class module_manifest
 {
-	public readonly string $name;
-	public readonly array $defaults /** list<string> */;
-	public readonly array $modules /** array<string,string> */;
+	public private(set) string $name;
+	public private(set) array $defaults /** list<string> */;
+	public private(set) array $modules /** array<string,string> */;
 
 	/** Decoded dependency options are consumed once, in graph order, to preserve diagnostic precedence. */
 	public mixed $pending_dependencies;

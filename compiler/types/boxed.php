@@ -6,9 +6,9 @@ namespace scpp\compiler;
 /** Checked C++ path to a boxed leaf and statements to publish modified children. */
 final class cpp_boxed_path_lookup
 {
-	public readonly string $lookup_statements;
-	public readonly string $leaf_container;
-	public readonly string $publish_statements;
+	public private(set) string $lookup_statements;
+	public private(set) string $leaf_container;
+	public private(set) string $publish_statements;
 
 	public function __construct(string $lookup_statements, string $leaf_container, string $publish_statements)
 	{

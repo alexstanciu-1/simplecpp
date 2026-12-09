@@ -52,6 +52,13 @@ foreach ([
 }
 $empty = $frontend->collect(new source_file('empty', '', flavor::cpp));
 verify($empty->declarations === [], 'Empty source acquired an entry');
+try {
+	$empty->complete([], []);
+	throw new RuntimeException('Completed file accepted a second publication');
+}
+catch (LogicException $expected) {
+	verify($expected->getMessage() === 'File syntax is already complete', 'Wrong publication failure');
+}
 $library = $frontend->collect(new source_file('library', 'void ping() {}', flavor::cpp));
 verify($library->main() === null, 'Declaration-only source acquired an entry');
 foreach (['void ping() {} void ping() {}', 'void main() {}', 'main(); return 8;'] as $text)

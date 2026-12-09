@@ -27,7 +27,9 @@ host/test harnesses retain Python syntax and four-space indentation.
   does not change the source language's covariance contract.
 - Declare properties explicitly in the class body. Constructors take ordinary
   parameters and assign fields explicitly: **no constructor property promotion**.
-  Preserve explicit types, visibility and `readonly` where applicable.
+  Preserve explicit types and read visibility. Use `public private(set)` or
+  `protected private(set)` for owner-written properties and `private` for private
+  storage. Apply the same rule to the fields of record-like classes.
 - Use explicit parameter, return and property types. Keep required state nonnullable;
   model real absence explicitly. Check host failure/union results before using a
   narrower form. Prefer strict comparisons and keep null, false and empty distinct.
@@ -75,7 +77,7 @@ host/test harnesses retain Python syntax and four-space indentation.
 
 ```php
 /** @var ast_statement[] Native owning syntax children. */
-public readonly array $statements /** list<ast_statement> */;
+public private(set) array $statements /** list<ast_statement> */;
 
 /** @param ast_statement[] $statements Syntax children to attach. */
 public function attach_statements(array $statements /** list<ast_statement> */): void
@@ -117,7 +119,7 @@ public function offset(): int /** uint32 */
 
   ```php
   /** Keyed by body statement position; native non-owning statement index. */
-  public readonly array $locals /** array<uint32,ast_local_declaration> */;
+  public private(set) array $locals /** array<uint32,ast_local_declaration> */;
   ```
 
 - Put parameter and return explanations in the function/method's doc comment,
@@ -201,8 +203,8 @@ the container. Enum-valued properties are values and do not need reference owner
 
 For example, a function body owns its scope and statement nodes; scope parents,
 declaration indexes and resolved declaration links are non-owning. Retained source
-generations may be shared. `readonly` prevents reassignment and does not define
-ownership. These comments describe native intent; PHP still uses ordinary object
+generations may be shared. Setter visibility controls who can replace a field.
+Document its ownership separately. These comments describe native intent; PHP still uses ordinary object
 references, and this convention does not introduce PHP `WeakReference` objects.
 
 ## Layout

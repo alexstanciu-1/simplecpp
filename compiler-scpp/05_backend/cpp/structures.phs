@@ -31,8 +31,8 @@ final class cpp_declaration_requirements
 
 final class cpp_resume_loop
 {
-	public readonly uint32 $scope_depth;
-	public readonly ?string $update_label;
+	public private(set) uint32 $scope_depth;
+	public private(set) ?string $update_label;
 
 	public function __construct(set:$scope_depth, set:$update_label)
 	{
@@ -42,8 +42,8 @@ final class cpp_resume_loop
 /** A private C++ layout fragment and the namespace used to assemble its preamble. */
 final class cpp_scoped_declaration
 {
-	public readonly string $scope;
-	public readonly string $declaration;
+	public private(set) string $scope;
+	public private(set) string $declaration;
 
 	public function __construct(set:$scope, set:$declaration)
 	{
@@ -51,32 +51,32 @@ final class cpp_scoped_declaration
 }
 
 /** Complete candidate bundle; logical source membership is independent of physical output spelling. */
-final readonly class cpp_program_output
+final class cpp_program_output
 {
 	/** PROPERTIES */
-	public string $entry_path;
-	public string $cpp_namespace;
-	public bool $group_async_methods;
+	public private(set) string $entry_path;
+	public private(set) string $cpp_namespace;
+	public private(set) bool $group_async_methods;
 	/** Build-time source root used to calculate the executable-relative installation layout. */
-	public ?string $source_root;
+	public private(set) ?string $source_root;
 	/** @var string[] Sources rendered during this emission pass, excluding reused text. */
-	public vector<string> $emitted_sources /** list<string> */;
+	public private(set) vector<string> $emitted_sources /** list<string> */;
 	/** @var string[] Prebuilt dependency artifacts, unchecked. */
-	public vector<string> $link_inputs /** list<string> */;
+	public private(set) vector<string> $link_inputs /** list<string> */;
 	/** @var string[] External native inputs, never generated-output cleanup ownership. */
-	public vector<string> $native_sources /** list<string> */;
+	public private(set) vector<string> $native_sources /** list<string> */;
 	/** @var string[] Logical source -> relative C++ path. */
-	public hash<string,string> $source_units /** array<string,string> */;
+	public private(set) hash<string,string> $source_units /** array<string,string> */;
 	/** @var string[] Relative artifact path -> complete text. */
-	public hash<string,string> $files /** array<string,string> */;
+	public private(set) hash<string,string> $files /** array<string,string> */;
 
 	/** @var string[][] Native owning source -> requested adapter header paths; retained text lives in files. */
-	public hash<vector<string>,string> $source_adapters /** array<string,list<string>> */;
+	public private(set) hash<vector<string>,string> $source_adapters /** array<string,list<string>> */;
 	/** @var array[] Logical sources eligible for promotion or already assigned to native parts. */
-	public hash<cpp_partition,string> $partitions;
+	public private(set) hash<cpp_partition,string> $partitions;
 
-	public bool $reflection;
-	public hash<string,string> $source_namespaces /** array<string,string> */;
+	public private(set) bool $reflection;
+	public private(set) hash<string,string> $source_namespaces /** array<string,string> */;
 
 	/** CONSTRUCTOR */
 	/**
@@ -129,14 +129,14 @@ final readonly class cpp_program_output
 }
 
 /** Source-owned cursor layout published after private lowering; no executable AST retained. */
-final readonly class cpp_generator_layout
+final class cpp_generator_layout
 {
-	public string $text;
+	public private(set) string $text;
 	/** @var bool[] Required public headers. */
-	public hash<bool,string> $headers /** array<string,bool> */;
+	public private(set) hash<bool,string> $headers /** array<string,bool> */;
 	/** @var type_definition[] Non-owning application type dependencies. */
 	###:migration_map:class:cpp_generator_layout:property:types:from:array:to:vector<weak<type_definition>>
-	public vector<weak<type_definition>> $types /** list<type_definition> */;
+	public private(set) vector<weak<type_definition>> $types /** list<type_definition> */;
 
 	/** @param bool[] $headers @param type_definition[] $types */
 	###:migration_stub:class:cpp_generator_layout:method:__construct

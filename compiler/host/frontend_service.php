@@ -4,9 +4,9 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Successful socket reply. Keep the decoded field order, numeric types and extension fields for PHP callers. */
-final readonly class frontend_service_reply
+final class frontend_service_reply
 {
-	public array $fields /** array<string,mixed> */;
+	public private(set) array $fields /** array<string,mixed> */;
 
 	public function __construct(array $fields /** array<string,mixed> */)
 	{

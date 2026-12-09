@@ -13,9 +13,9 @@ interface narrowed_record_view
 final class ast_object_access_expression extends ast_expression implements narrowed_record_view, prepared_name_target
 {
 	/** PROPERTIES */
-	public readonly ast_expression $operand;
-	public readonly ast_type_reference $target;
-	public readonly bool $test;
+	public private(set) ast_expression $operand;
+	public private(set) ast_type_reference $target;
+	public private(set) bool $test;
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning canonical target; null before successful preparation or after invalidation. */

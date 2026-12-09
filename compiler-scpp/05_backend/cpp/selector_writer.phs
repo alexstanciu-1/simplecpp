@@ -13,7 +13,7 @@ require_once __DIR__ . '/selector_reflection.phs';
 /** Fields reached across every selection of this record in a catalog. */
 final class selector_model
 {
-	public readonly record_type_definition $type;
+	public private(set) record_type_definition $type;
 	public hash<prepared_selector_node,string> $fields = [];
 
 	###:migration_stub:class:selector_model:method:__construct
@@ -25,8 +25,8 @@ final class selector_model
 /** One interned selection plan with child plan indices (-1 for scalar leaves). */
 final class selector_plan_entry
 {
-	public readonly string $model_name;
-	public readonly hash<int,string> $members;
+	public private(set) string $model_name;
+	public private(set) hash<int,string> $members;
 
 	###:migration_stub:class:selector_plan_entry:method:__construct
 	public function __construct(set:$model_name, set:$members)

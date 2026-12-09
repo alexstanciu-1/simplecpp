@@ -4,17 +4,17 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Validated toolchain options. Relative cache and flag paths are interpreted in the native build directory. */
-final readonly class native_toolchain_configuration
+final class native_toolchain_configuration
 {
-	public string $cxx;
+	public private(set) string $cxx;
 	/** @var string[] */
-	public array $flags /** list<string> */;
+	public private(set) array $flags /** list<string> */;
 	/** @var string[] */
-	public array $link_flags /** list<string> */;
-	public ?string $cache;
-	public string $ninja;
-	public string $python;
-	public int $jobs /** uint32 */;
+	public private(set) array $link_flags /** list<string> */;
+	public private(set) ?string $cache;
+	public private(set) string $ninja;
+	public private(set) string $python;
+	public private(set) int $jobs /** uint32 */;
 
 	/**
 	 * @param string[] $flags
@@ -84,11 +84,11 @@ final readonly class native_toolchain_configuration
 }
 
 /** Exit status and captured streams from a completed Ninja invocation. */
-final readonly class native_process_result
+final class native_process_result
 {
-	public int $exit_code /** int32 */;
-	public string $stdout;
-	public string $stderr;
+	public private(set) int $exit_code /** int32 */;
+	public private(set) string $stdout;
+	public private(set) string $stderr;
 
 	public function __construct(int $exit_code /** int32 */,
 		string $stdout,
@@ -101,16 +101,16 @@ final readonly class native_process_result
 }
 
 /** Graph publication or completed native build with qualification timings. */
-final readonly class native_build_report
+final class native_build_report
 {
 	/** PROPERTIES */
-	public ?string $graph;
-	public ?native_process_result $process;
-	public ?string $qualification;
-	public ?string $qualification_key;
-	public float $qualification_ms;
-	public float $native_ms;
-	public ?string $executable;
+	public private(set) ?string $graph;
+	public private(set) ?native_process_result $process;
+	public private(set) ?string $qualification;
+	public private(set) ?string $qualification_key;
+	public private(set) float $qualification_ms;
+	public private(set) float $native_ms;
+	public private(set) ?string $executable;
 
 	/** CONSTRUCTOR */
 	/** Retain the graph path or the completed process and its qualification measurements. */
@@ -159,16 +159,16 @@ final readonly class native_build_report
 }
 
 /** Project publication result. A rebuild carries a change map even when empty. */
-final readonly class project_build_report
+final class project_build_report
 {
 	/** PROPERTIES */
-	public string $manifest;
-	public int $sources /** uint32 */;
-	public int $translation_units /** uint32 */;
-	public bool $rebuilt;
+	public private(set) string $manifest;
+	public private(set) int $sources /** uint32 */;
+	public private(set) int $translation_units /** uint32 */;
+	public private(set) bool $rebuilt;
 	/** @var string[]|null */
-	public ?array $changes /** array<string,string>|null */;
-	public ?native_build_report $native;
+	public private(set) ?array $changes /** array<string,string>|null */;
+	public private(set) ?native_build_report $native;
 
 	/** CONSTRUCTOR */
 	/**
@@ -208,13 +208,13 @@ final readonly class project_build_report
 }
 
 /** Result of one successfully published resident compilation. */
-final readonly class incremental_build_report
+final class incremental_build_report
 {
 	/** PROPERTIES */
-	public preparation_counts $preparation;
+	public private(set) preparation_counts $preparation;
 	/** @var string[] */
-	public array $emitted_sources /** list<string> */;
-	public string $manifest;
+	public private(set) array $emitted_sources /** list<string> */;
+	public private(set) string $manifest;
 
 	/** CONSTRUCTOR */
 	/** @param string[] $emitted_sources */
@@ -257,19 +257,19 @@ final class frontend_change_counts
 }
 
 /** Status reply for an absent or live service, optionally carrying one frontend publication. */
-final readonly class frontend_service_status
+final class frontend_service_status
 {
 	/** PROPERTIES */
-	public bool $running;
-	public ?int $pid /** int32 */;
-	public ?string $application;
-	public ?int $idle_seconds /** uint32 */;
-	public ?int $generation /** uint32 */;
-	public ?string $mode;
-	public ?float $frontend_ms;
-	public ?int $sources /** uint32 */;
-	public ?int $symbols /** uint32 */;
-	public ?frontend_change_counts $counts;
+	public private(set) bool $running;
+	public private(set) ?int $pid /** int32 */;
+	public private(set) ?string $application;
+	public private(set) ?int $idle_seconds /** uint32 */;
+	public private(set) ?int $generation /** uint32 */;
+	public private(set) ?string $mode;
+	public private(set) ?float $frontend_ms;
+	public private(set) ?int $sources /** uint32 */;
+	public private(set) ?int $symbols /** uint32 */;
+	public private(set) ?frontend_change_counts $counts;
 
 	/** CONSTRUCTOR */
 	/** Keep daemon identity and update statistics only when the corresponding operation supplied them. */

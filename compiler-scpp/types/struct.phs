@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** Non-owning links from an inherited method contract to its selected implementation. */
 final class method_adaptation
 {
-	public readonly weak<ast_function_declaration> $contract;
-	public readonly weak<ast_function_declaration> $implementation;
+	public private(set) weak<ast_function_declaration> $contract;
+	public private(set) weak<ast_function_declaration> $implementation;
 
 	public function __construct(ast_function_declaration $contract, ast_function_declaration $implementation)
 	{
@@ -63,14 +63,14 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */
 	###:migration_issue:ownership:class:record_type_definition:property:declaration:type:ast_record_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public readonly ast_record_declaration $declaration;
+	public private(set) ast_record_declaration $declaration;
 	/** Owned canonical result specialization, created on first use. */
 	private ?record_result_type_definition $result = null;
 	/** Canonical shared identity published alongside the value identity before body preparation. */
-	public readonly shared_record_type_definition $shared;
+	public private(set) shared_record_type_definition $shared;
 	/** Required class/interface value; structs reuse their explicit shared identity without another allocation. */
-	public readonly shared_record_type_definition $required;
-	public readonly weak_record_type_definition $weak;
+	public private(set) shared_record_type_definition $required;
+	public private(set) weak_record_type_definition $weak;
 
 	/** Native non-owning publication context for relaying layout changes to embedding types and body readers. */
 	###:migration_issue:ownership:class:record_type_definition:property:dependencies:type:?Dependency_Watches Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
@@ -479,7 +479,7 @@ abstract class record_handle_definition extends type_definition
 
 	/** Native non-owning payload identity. */
 	###:migration_issue:ownership:class:record_handle_definition:property:payload:type:record_type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public readonly record_type_definition $payload;
+	public private(set) record_type_definition $payload;
 
 	protected function __construct(string $family, record_type_definition $payload, ?string $name = null)
 	{
@@ -557,7 +557,7 @@ final class shared_record_type_definition extends record_handle_definition imple
 
 	/** PROPERTIES */
 	/** Semantic presence contract; both variants use the same native owner. */
-	public readonly bool $required;
+	public private(set) bool $required;
 
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $payload, bool $required = false)
@@ -695,9 +695,9 @@ final class shared_record_type_definition extends record_handle_definition imple
 final class class_union_type_definition extends type_definition
 {
 	/** PROPERTIES */
-	private readonly record_type_definition $first;
-	private readonly record_type_definition $second;
-	public readonly shared_record_type_definition $base;
+	private record_type_definition $first;
+	private record_type_definition $second;
+	public private(set) shared_record_type_definition $base;
 
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $first, record_type_definition $second, shared_record_type_definition $base)
@@ -759,8 +759,8 @@ final class class_union_type_definition extends type_definition
 final class intersection_type_definition extends type_definition
 {
 	/** PROPERTIES */
-	public readonly shared_record_type_definition $base;
-	public readonly shared_record_type_definition $capability;
+	public private(set) shared_record_type_definition $base;
+	public private(set) shared_record_type_definition $capability;
 
 	/** CONSTRUCTOR */
 	public function __construct(shared_record_type_definition $base, shared_record_type_definition $capability)

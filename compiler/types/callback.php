@@ -10,9 +10,9 @@ final class callback_type_definition extends type_definition implements referenc
 	 * @param type_definition[] $inputs
 	 * @param passing_mode[] $modes Reference positions in ascending input order.
 	 */
-	public function __construct(public readonly type_definition $result, public readonly array $inputs /** list<type_definition> */,
-		private readonly array $modes /** array<uint32,passing_mode> */ = [], public readonly ?int $reference_origin /** uint32|null */ = null,
-		public readonly ?int $variadic_slot = null)
+	public function __construct(public private(set) type_definition $result, public private(set) array $inputs /** list<type_definition> */,
+		private array $modes /** array<uint32,passing_mode> */ = [], public private(set) ?int $reference_origin /** uint32|null */ = null,
+		public private(set) ?int $variadic_slot = null)
 	{
 		$name = $result->name . ($reference_origin === null ? '' : '&');
 		foreach ($inputs as $i => $input) $name .= ',' . $this->input_spelling($i);
@@ -113,7 +113,7 @@ final class callback_type_definition extends type_definition implements referenc
 final class callback_view_type extends type_definition
 {
 	/** PROPERTIES */
-	public readonly callback_type_definition $signature;
+	public private(set) callback_type_definition $signature;
 
 	/** CONSTRUCTOR */
 	public function __construct()
@@ -189,7 +189,7 @@ final class owned_callable_type extends type_definition implements presence_test
 	use collection_specializations;
 	use concrete_value_storage;
 
-	public function __construct(public readonly callback_type_definition $signature)
+	public function __construct(public private(set) callback_type_definition $signature)
 	{
 		$inputs = [];
 		foreach ($signature->inputs as $i => $input) $inputs[] = $signature->input_spelling($i);
@@ -262,11 +262,11 @@ final class owned_callable_type extends type_definition implements presence_test
 final class lambda_type_definition extends type_definition
 {
 	/** PROPERTIES */
-	public readonly bool $has_capture;
+	public private(set) bool $has_capture;
 
 	/** CONSTRUCTOR */
-	public function __construct(public readonly callback_type_definition $signature, bool $has_local_captures, public readonly bool $borrows_receiver = false,
-		public readonly bool $has_borrow = false, public readonly bool $has_defaults = false)
+	public function __construct(public private(set) callback_type_definition $signature, bool $has_local_captures, public private(set) bool $borrows_receiver = false,
+		public private(set) bool $has_borrow = false, public private(set) bool $has_defaults = false)
 	{
 		$this->has_capture = $has_local_captures || $borrows_receiver;
 		parent::__construct('lambda ' . $signature->name);

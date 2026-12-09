@@ -13,9 +13,9 @@ final class cpp_statement_setup
 /** C++ operand text and its ordered prerequisite statements at one evaluation point. */
 final class cpp_staged_operand
 {
-	public readonly string $expression;
+	public private(set) string $expression;
 	/** @var string[] */
-	public readonly array $prerequisites /** list<string> */;
+	public private(set) array $prerequisites /** list<string> */;
 
 	/** @param string[] $prerequisites */
 	public function __construct(string $expression, array $prerequisites /** list<string> */)
@@ -28,8 +28,8 @@ final class cpp_staged_operand
 /** C++ expressions for reading an indexed target and storing its updated value. */
 final class cpp_indexed_mutation
 {
-	public readonly string $read_expression;
-	public readonly string $write_back_statement;
+	public private(set) string $read_expression;
+	public private(set) string $write_back_statement;
 
 	public function __construct(string $read_expression, string $write_back_statement)
 	{
@@ -41,16 +41,16 @@ final class cpp_indexed_mutation
 /** Outer emission context restored after a synchronous closure body. */
 final class cpp_closure_emission_state
 {
-	public readonly ?Cpp_Finally_Exit $finally_exit;
-	public readonly ?Destination_Plan $destination;
-	public readonly ?ast_field_expression $byte_view;
+	public private(set) ?Cpp_Finally_Exit $finally_exit;
+	public private(set) ?Destination_Plan $destination;
+	public private(set) ?ast_field_expression $byte_view;
 	/** @var array<string,bool> */
-	public readonly array $transfer_labels /** array<string,bool> */;
-	public readonly bool $async_body;
+	public private(set) array $transfer_labels /** array<string,bool> */;
+	public private(set) bool $async_body;
 	/** @var list<string> */
-	public readonly array $async_steps /** list<string> */;
-	public readonly int $async_owned_steps /** uint32 */;
-	public readonly int $suspensions /** uint32 */;
+	public private(set) array $async_steps /** list<string> */;
+	public private(set) int $async_owned_steps /** uint32 */;
+	public private(set) int $suspensions /** uint32 */;
 
 	/** Retain the enclosing function state while emitting a synchronous body.
 	 * @param bool[] $transfer_labels
@@ -134,8 +134,8 @@ final class Cpp_Emitter
 	/** Collect symbolic line operands only while lowering a potentially partitioned function. */
 	private bool $partition_origins = false;
 	/** Native non-owning; null keeps standalone single-file emission self-contained. */
-	private readonly ?Cpp_Headers $headers;
-	private readonly string $root;
+	private ?Cpp_Headers $headers;
+	private string $root;
 	/** Origin for call temporaries. Earlier edits in a file must not rename a sibling's call operands. */
 	private int $call_origin /** uint32 */ = 0;
 	/** Set while lowering a function that calls a generated flavor adapter. */
@@ -193,7 +193,7 @@ final class Cpp_Emitter
 	 * @param Destination_Plan[] $destination_plans
 	 */
 	public function __construct(?Cpp_Headers $headers = null, string $root = 'App', array $generator_layouts /** array<string,cpp_generator_layout> */ = [],
-		private readonly array $destination_plans /** array<string,Destination_Plan> */ = [], private readonly bool $reflection = false)
+		private array $destination_plans /** array<string,Destination_Plan> */ = [], private bool $reflection = false)
 	{
 		$this->headers = $headers;
 		$this->root = $root;

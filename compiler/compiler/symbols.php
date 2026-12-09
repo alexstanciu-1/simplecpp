@@ -8,7 +8,7 @@ final class Symbol_Publication implements declaration_sink
 {
 	/** PROPERTIES */
 	/** Native owning; pending compilation collection. */
-	private readonly Scope_Collection $collection;
+	private Scope_Collection $collection;
 	private bool $published = false;
 
 	/** CONSTRUCTOR */

@@ -88,7 +88,7 @@ final class Constructor_Initialization
 	/** Field states: 0 uninitialized, 1 initialized, 2 path-dependent. @var array<string,int> */
 	public array $states /** array<string,uint8> */ = [];
 	/** Native non-owning declaring record. */
-	private readonly ast_record_declaration $record;
+	private ast_record_declaration $record;
 
 	/** CONSTRUCTOR */
 	/** Seed the tracked fields from their declaration defaults. */
@@ -97,7 +97,9 @@ final class Constructor_Initialization
 		$this->record = $record;
 		foreach ($record->fields as $field) {
 			$type = $field->type_def();
-			if ($field->is_readonly || ($type instanceof shared_record_type_definition && $type->required)) {
+			if ($field->is_readonly || ($type instanceof shared_record_type_definition && $type->required)
+				|| ($type instanceof enum_type_definition && $field->initializer === null && ($field->is_private || $field->is_private_set)
+					&& $field->source()->flavor === flavor::php)) {
 				$this->states[$field->short_name] = $field->initializer === null ? 0 : 1;
 			}
 		}

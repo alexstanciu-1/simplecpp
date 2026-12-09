@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** Prepared and reused body counts for one successful preparation pass. */
 final class preparation_counts
 {
-	public readonly uint32 $prepared;
-	public readonly uint32 $reused;
+	public private(set) uint32 $prepared;
+	public private(set) uint32 $reused;
 
 	###:migration_stub:class:preparation_counts:method:__construct
 	public function __construct(set:$prepared, set:$reused)

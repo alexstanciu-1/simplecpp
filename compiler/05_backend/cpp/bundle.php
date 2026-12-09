@@ -15,13 +15,13 @@ interface cpp_bundle_prior
 
 /** Preserve the decoded wire values for strict comparison and optional cache restoration.
  * The reader validates the artifact inventory before handing it to publication. */
-final readonly class cpp_manifest_contents implements cpp_bundle_prior
+final class cpp_manifest_contents implements cpp_bundle_prior
 {
-	public array $document /** array<string,mixed> */;
-	public ?string $format;
-	public ?string $source_root;
-	public array $translation_units /** list<string> */;
-	public array $headers /** list<string> */;
+	public private(set) array $document /** array<string,mixed> */;
+	public private(set) ?string $format;
+	public private(set) ?string $source_root;
+	public private(set) array $translation_units /** list<string> */;
+	public private(set) array $headers /** list<string> */;
 
 	public function __construct(array $document /** array<string,mixed> */)
 	{
@@ -46,10 +46,10 @@ final readonly class cpp_manifest_contents implements cpp_bundle_prior
 }
 
 /** Keeps the validated manifest and pins its inode until a candidate writer checks it. */
-final readonly class cpp_bundle_snapshot implements cpp_bundle_prior
+final class cpp_bundle_snapshot implements cpp_bundle_prior
 {
 	/** PROPERTIES */
-	public cpp_manifest_contents $manifest;
+	public private(set) cpp_manifest_contents $manifest;
 	/** @var resource|null Owns an open handle to the manifest that provided the inventory. */
 	private mixed $handle;
 

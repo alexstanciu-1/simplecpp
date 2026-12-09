@@ -12,14 +12,14 @@ final class cpp_statement_setup
 /** Saved enclosing state during synchronous closure emission. */
 final class cpp_closure_emission_state
 {
-	public readonly ?Cpp_Finally_Exit $finally_exit;
-	public readonly ?Destination_Plan $destination;
-	public readonly ?ast_field_expression $byte_view;
-	public readonly hash<bool,string> $transfer_labels;
-	public readonly bool $async_body;
-	public readonly vector<string> $async_steps;
-	public readonly uint32 $async_owned_steps;
-	public readonly uint32 $suspensions;
+	public private(set) ?Cpp_Finally_Exit $finally_exit;
+	public private(set) ?Destination_Plan $destination;
+	public private(set) ?ast_field_expression $byte_view;
+	public private(set) hash<bool,string> $transfer_labels;
+	public private(set) bool $async_body;
+	public private(set) vector<string> $async_steps;
+	public private(set) uint32 $async_owned_steps;
+	public private(set) uint32 $suspensions;
 
 	public function __construct(set:$finally_exit, set:$destination, set:$byte_view,
 		set:$transfer_labels, set:$async_body, set:$async_steps, set:$async_owned_steps, set:$suspensions)
@@ -47,8 +47,8 @@ final class Cpp_Signature_Forwards implements cpp_type_visitor
 /** C++ operand text and its ordered prerequisite statements at one evaluation point. */
 final class cpp_staged_operand
 {
-	public readonly string $expression;
-	public readonly vector<string> $prerequisites;
+	public private(set) string $expression;
+	public private(set) vector<string> $prerequisites;
 
 	public function __construct(set:$expression, set:$prerequisites)
 	{
@@ -58,8 +58,8 @@ final class cpp_staged_operand
 /** C++ expressions for reading an indexed target and storing its updated value. */
 final class cpp_indexed_mutation
 {
-	public readonly string $read_expression;
-	public readonly string $write_back_statement;
+	public private(set) string $read_expression;
+	public private(set) string $write_back_statement;
 
 	public function __construct(set:$read_expression, set:$write_back_statement)
 	{
@@ -104,8 +104,8 @@ final class Cpp_Emitter
 	private bool $partition_origins = false;
 	/** Native non-owning; null keeps standalone single-file emission self-contained. */
 	###:migration_issue:ownership:class:Cpp_Emitter:property:headers:type:?Cpp_Headers Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private readonly ?Cpp_Headers $headers;
-	private readonly string $root;
+	private ?Cpp_Headers $headers;
+	private string $root;
 	/** Origin for call temporaries. Earlier edits in a file must not rename a sibling's call operands. */
 	private uint32 $call_origin /** uint32 */ = 0;
 	/** Set while lowering a function that calls a generated flavor adapter. */
@@ -168,8 +168,8 @@ final class Cpp_Emitter
 	###:migration_map:class:Cpp_Emitter:property:used_binding_names:from:array:to:hash<hash<bool,string>,int>
 	private hash<hash<bool,string>,int> $used_binding_names = [];
 
-	private readonly hash<hash<Destination_Plan,string>,string> $destination_plans /** array<string,Destination_Plan> */;
-	private readonly bool $reflection;
+	private hash<hash<Destination_Plan,string>,string> $destination_plans /** array<string,Destination_Plan> */;
+	private bool $reflection;
 
 	/** CONSTRUCTOR */
 	/** @param cpp_generator_layout[] $generator_layouts

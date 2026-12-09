@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Fields reached across every selection of this record in a catalog. */
 final class selector_model
 {
-	public readonly record_type_definition $type;
+	public private(set) record_type_definition $type;
 	/** @var array<string,prepared_selector_node> */
 	public array $fields /** array<string,prepared_selector_node> */ = [];
 
@@ -19,9 +19,9 @@ final class selector_model
 /** One interned selection plan with child plan indices (-1 for scalar leaves). */
 final class selector_plan_entry
 {
-	public readonly string $model_name;
+	public private(set) string $model_name;
 	/** @var array<string,int> */
-	public readonly array $members /** array<string,int> */;
+	public private(set) array $members /** array<string,int> */;
 
 	/** @param array<string,int> $members */
 	public function __construct(string $model_name, array $members /** array<string,int> */)

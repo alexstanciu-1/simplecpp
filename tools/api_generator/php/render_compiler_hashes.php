@@ -59,7 +59,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             $entry = var_export($prefix . $init['entry'], true);
             $input = var_export($prefix . $init['input'], true);
             $factory = var_export($prefix . ($init['consume'] ?? $init['read_only']), true);
-            $initialization = "\tprivate readonly initialization_transport \$initialization;\n\tpublic function keyed_initialization(): initialization_transport { return \$this->initialization; }\n";
+            $initialization = "\tprivate initialization_transport \$initialization;\n\tpublic function keyed_initialization(): initialization_transport { return \$this->initialization; }\n";
             $initializationSetup = "\t\t\$this->initialization = new initialization_transport($entry, $input, $factory, {$init['inline_entries']});\n";
         }
         $writable = compilerWritableIteration(hashConcreteRecipe($hash), $hash['traversal'], $traits, $code);
@@ -94,7 +94,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             '@methods@' => compilerCollectionMethods($sourceMethods, $hash, $definitions),
             '@cardinality@' => compilerCardinalityMethods($provider->cardinality, $hash['methods'], $runtime['hashes']['count_type'], $definitions),
             '@class@' => $class,
-            '@lookup_property@' => $lookup === '' ? '' : "\tprivate readonly runtime_function \$lookup_binding;",
+            '@lookup_property@' => $lookup === '' ? '' : "\tprivate runtime_function \$lookup_binding;",
             '@lookup@' => $lookup === '' ? '' : "\tpublic function lookup_function(): runtime_function\n\t{\n\t\treturn \$this->lookup_binding;\n\t}\n",
 
             '@cpp@' => var_export($export['symbol'], true),
@@ -128,7 +128,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             $applicationProbe = $probes->source_index ? compilerApplicationEntryProbe($probes->ordinary->payloads, $definitions) : '';
             $code .= strtr($template, array_replace($bindings, [
                 '@indexed_probe@' => $applicationProbe,
-                '@lookup_property@' => "\tprivate readonly ?runtime_function \$shared_lookup;",
+                '@lookup_property@' => "\tprivate ?runtime_function \$shared_lookup;",
                 '@lookup@' => "\tpublic function shared_lookup_function(): ?runtime_function { return \$this->shared_lookup; }\n", '@initialization@' => $appInitialization,
                 '@append_method@' => $append ? $appendMethod : '',
                 '@methods@' => compilerCollectionMethods($sourceMethods, $hash, $definitions, '$this->key_type'),

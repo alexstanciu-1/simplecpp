@@ -73,7 +73,7 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
             $init = $vector['initialization']['bulk'];
             $input = var_export($export['symbol'] . '::' . $init['input'], true);
             $factory = var_export($export['symbol'] . '::' . ($init['consume'] ?? $init['read_only']), true);
-            $initialization = "\tprivate readonly initialization_transport \$initialization;\n"
+            $initialization = "\tprivate initialization_transport \$initialization;\n"
                 . "\tpublic function list_initialization(): ?initialization_transport\n\t{\n"
                 . "\t\treturn \$this->initialization;\n\t}\n";
             $initializationSetup = "\t\t\$this->initialization = new initialization_transport($elementClass::instance()->cpp_type(), $input, $factory, {$init['inline_limit']});\n";
@@ -118,7 +118,7 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
         $code .= strtr($template, $bindings);
         if (!$application) {
             $application = true;
-            $identity = "\tuse concrete_async_task;\n\n\tprivate readonly string \$native_name;\n\n\tpublic function __construct(type_definition \$element)\n\t{\n\t\tparent::__construct('vector<' . \$element->name . '>', \$element);\n\t\t\$this->native_name = Cpp_Identifier::collection_name('vector', \$element);\n\t}\n";
+            $identity = "\tuse concrete_async_task;\n\n\tprivate string \$native_name;\n\n\tpublic function __construct(type_definition \$element)\n\t{\n\t\tparent::__construct('vector<' . \$element->name . '>', \$element);\n\t\t\$this->native_name = Cpp_Identifier::collection_name('vector', \$element);\n\t}\n";
             $destination = concreteRecipe(vectorConcreteRecipe($vector))->destination_append ?? null;
             $destinationInterface = $destination === null ? '' : ', destination_append_type';
             $destinationMethod = '';

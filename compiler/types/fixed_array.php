@@ -19,9 +19,9 @@ final class fixed_array_type extends type_definition implements container_type, 
 	private static array $shapes /** array<string,\WeakReference> */ = [];
 
 	/** PROPERTIES */
-	public readonly type_definition $element;
-	public readonly int $extent /** int64 */;
-	public readonly int $bytes /** uint32 */;
+	public private(set) type_definition $element;
+	public private(set) int $extent /** int64 */;
+	public private(set) int $bytes /** uint32 */;
 
 	/** CONSTRUCTOR */
 	/** Validate native storage before multiplying, including the physical slot of an empty dimension. */
@@ -172,7 +172,7 @@ final class constant_table_type extends type_definition implements indexed_colle
 {
 	use indexed_entry_read;
 
-	public function __construct(public readonly type_definition $element, public readonly int $extent /** uint32 */)
+	public function __construct(public private(set) type_definition $element, public private(set) int $extent /** uint32 */)
 	{
 		parent::__construct('fixed_array<' . $element->name . ',' . $extent . '>');
 	}

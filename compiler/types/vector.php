@@ -16,7 +16,7 @@ abstract class vector_type_definition extends type_definition implements readonl
 
 	/** PROPERTIES */
 	/** Native non-owning canonical element definition, shared by all occurrences. */
-	public readonly type_definition $element_type;
+	public private(set) type_definition $element_type;
 
 	/** CONSTRUCTOR */
 	protected function __construct(string $name, type_definition $element)

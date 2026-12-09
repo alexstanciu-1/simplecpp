@@ -5,8 +5,8 @@ namespace scpp\compiler;
 /** The private handle owns the lock through lexical return or exception unwinding. */
 final class cpp_bundle_reservation
 {
-	public readonly bool $present;
-	private readonly file_lock_handle $handle;
+	public private(set) bool $present;
+	private file_lock_handle $handle;
 
 	private function __construct(set:$present, set:$handle)
 	{

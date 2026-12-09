@@ -63,12 +63,12 @@ enum exit_conversion: int /** uint8 */ {
  * ```
  * This describes a signed native int with 31 value bits, regardless of the PHP host integer width.
  */
-final readonly class entry_target
+final class entry_target
 {
 	/** Signed value bits, 15..63. */
-	public int $digits /** uint8 */;
-	public int $minimum /** int64 */;
-	public int $maximum /** int64 */;
+	public private(set) int $digits /** uint8 */;
+	public private(set) int $minimum /** int64 */;
+	public private(set) int $maximum /** int64 */;
 
 	/**
 	 * Bound the target to integer widths representable by this compiler's int64 model.
@@ -96,13 +96,13 @@ final readonly class entry_target
  * Example: return 8; selects this file's private main and the supplied native exit target.
  * The revision check prevents an old handle from observing a later preparation run.
  */
-final readonly class prepared_entry
+final class prepared_entry
 {
 	/** PROPERTIES */
 	/** Native shared-owning; retain source syntax for emission. */
-	public ast_file_node $file;
+	public private(set) ast_file_node $file;
 	/** Native shared-owning; immutable target facts. */
-	public entry_target $target;
+	public private(set) entry_target $target;
 	private int $revision /** uint32 */;
 
 	/** CONSTRUCTOR */
@@ -132,21 +132,21 @@ final readonly class prepared_entry
  * Completed compilation inventory and selected entry; facts remain exclusively on its AST nodes.
  * Example: main calls ping from support; files retains both roots, entry selects main.
  */
-final readonly class prepared_program
+final class prepared_program
 {
 	/** PROPERTIES */
 	/**
 	 * Retains the graph lifetime for module compilations; null for standalone AST preparation.
 	 * Native shared-owning; retain module/source generation when present.
 	 */
-	public ?compilation_session $session;
-	public string $entry_path;
+	public private(set) ?compilation_session $session;
+	public private(set) string $entry_path;
 	/** @var array<string,ast_file_node> Native shared-owning source retention. */
-	public array $files /** array<string,ast_file_node> */;
+	public private(set) array $files /** array<string,ast_file_node> */;
 	/** Native owning; prepared entry handle. */
-	public prepared_entry $entry;
+	public private(set) prepared_entry $entry;
 	/** Native shared-owning; complete usage relations used to plan cross-unit declarations. */
-	public Dependency_Watches $dependencies;
+	public private(set) Dependency_Watches $dependencies;
 	/** @var int[] Completion identities, not semantic facts. */
 	private array $revisions /** array<string,uint32> */;
 

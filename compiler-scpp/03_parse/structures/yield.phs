@@ -7,9 +7,9 @@ namespace scpp\compiler;
 final class ast_yield_statement extends ast_statement
 {
 	/** Native owning yielded expression. */
-	public readonly ast_expression $value;
+	public private(set) ast_expression $value;
 	/** Native owning optional key expression. */
-	public readonly ?ast_expression $key;
+	public private(set) ?ast_expression $key;
 
 	/** Prepared output conversion; null until preparation or after reset. */
 	public ?uint16 $conversion /** uint16 */ = null;

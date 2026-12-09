@@ -9,11 +9,11 @@ namespace scpp\compiler;
  */
 class ast_type_reference extends ast_node
 {
-	public readonly string $name;
+	public private(set) string $name;
 	/** Native owning first argument or compound operand; null for a simple type. */
-	public readonly ?ast_type_reference $first_child;
+	public private(set) ?ast_type_reference $first_child;
 	/** Native owning next type in written order; all siblings attach to the containing type. */
-	public readonly ?ast_type_reference $next_sibling;
+	public private(set) ?ast_type_reference $next_sibling;
 
 	/** $start/$end: token boundaries; an empty range anchors an implicit type. Build sibling chains from the end. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
@@ -58,7 +58,7 @@ class ast_type_reference extends ast_node
 final class ast_joined_type_reference extends ast_type_reference
 {
 	public function __construct(int $start, int $end, string $name, ?ast_type_reference $child,
-		?ast_type_reference $next, private readonly int $closing_end /** uint32 */)
+		?ast_type_reference $next, private int $closing_end /** uint32 */)
 	{
 		parent::__construct($start, $end, $name, $child, $next);
 	}
@@ -78,7 +78,7 @@ final class ast_joined_type_reference extends ast_type_reference
 /** A trailing T... parameter owns the same storage as vector<T>. */
 final class ast_variadic_type_reference extends ast_type_reference
 {
-	public function __construct(?ast_type_reference $element, int $end, public readonly bool $read_only = false)
+	public function __construct(?ast_type_reference $element, int $end, public private(set) bool $read_only = false)
 	{
 		parent::__construct($element?->start ?? $end - 1, $end, '...', $element);
 	}
@@ -93,7 +93,7 @@ final class ast_variadic_type_reference extends ast_type_reference
 final class ast_callable_reference_component extends ast_type_reference
 {
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
-		?ast_type_reference $child, ?ast_type_reference $next, public readonly passing_mode $mode)
+		?ast_type_reference $child, ?ast_type_reference $next, public private(set) passing_mode $mode)
 	{
 		parent::__construct($start, $end, $name, $child, $next);
 	}
@@ -112,7 +112,7 @@ class ast_extent_reference extends ast_type_reference
 /** Written integer argument, e.g. 0x4 in fixed_array<byte, 0x4>. Its token range preserves the authored radix. */
 final class ast_extent_literal extends ast_extent_reference
 {
-	public readonly int $extent /** int64 */;
+	public private(set) int $extent /** int64 */;
 
 	public function __construct(token_list $tokens, int $position /** uint32 */)
 	{
