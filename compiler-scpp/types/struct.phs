@@ -51,16 +51,14 @@ final class record_type_definition extends inheritable_type_definition implement
 	use concrete_value_storage { override concrete_storage_support; }
 
 	/** PROPERTIES */
-	/** Native non-owning defining AST. */
-	###:migration_issue:ownership:class:record_type_definition:property:declaration:type:ast_record_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public private(set) ast_record_declaration $declaration;
-	/** Owned canonical result specialization, created on first use. */
+	private weak<ast_record_declaration> $declaration;
+	public private(set) record_kind $kind;
+	private string $short_name;
+	private ?string $namespace;
+	private weak<shared_record_type_definition> $shared;
+	private weak<shared_record_type_definition> $required;
+	private weak<weak_record_type_definition> $weak;
 	private ?record_result_type_definition $result = null;
-	/** Canonical shared identity published alongside the value identity before body preparation. */
-	public private(set) shared_record_type_definition $shared;
-	/** Required class/interface value; structs reuse their explicit shared identity without another allocation. */
-	public private(set) shared_record_type_definition $required;
-	public private(set) weak_record_type_definition $weak;
 
 	/** Native non-owning publication context for relaying layout changes to embedding types and body readers. */
 	###:migration_issue:ownership:class:record_type_definition:property:dependencies:type:?Dependency_Watches Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
@@ -102,12 +100,45 @@ final class record_type_definition extends inheritable_type_definition implement
 	public vector<method_adaptation> $interface_adaptations = [];
 
 	/** CONSTRUCTOR */
-	###:migration_issue:construction:class:record_type_definition:method:__construct Build shared, required and weak handles from the completed record type owner.
-	public function __construct(ast_record_declaration $declaration)
+	public function __construct(weak<ast_record_declaration> $declaration, string $short_name, ?string $namespace, record_kind $kind)
 	{
-		parent::__construct($declaration->name());
+		parent::__construct(Source_Names::resolve($short_name, $namespace));
 		$this->declaration = $declaration;
-		throw new \Exception("Record handles require the completed record type owner");
+		$this->short_name = $short_name;
+		$this->namespace = $namespace;
+		$this->kind = $kind;
+	}
+
+	public function defining_declaration(): ast_record_declaration
+	{
+		$source = lock($this->declaration);
+		if ($source === null) { throw new \Exception("Record declaration has expired"); }
+		return $source;
+	}
+
+	public static function shared_type(record_type_definition $owner, bool $required = false): shared_record_type_definition
+	{
+		if ($required && $owner->kind !== record_kind::structure) {
+			$present = lock($owner->required);
+			if ($present !== null) { return $present; }
+			$type = new shared_record_type_definition($owner, true);
+			$owner->required = weak($type);
+			return $type;
+		}
+		$present = lock($owner->shared);
+		if ($present !== null) { return $present; }
+		$type = new shared_record_type_definition($owner);
+		$owner->shared = weak($type);
+		return $type;
+	}
+
+	public static function weak_type(record_type_definition $owner): weak_record_type_definition
+	{
+		$present = lock($owner->weak);
+		if ($present !== null) { return $present; }
+		$type = new weak_record_type_definition($owner);
+		$owner->weak = weak($type);
+		return $type;
 	}
 
 	/** METHODS */
@@ -132,10 +163,11 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** Bare classes/interfaces use required shared values; bare structs retain inline values. */
-	###:migration_stub:class:record_type_definition:method:default_type
 	public override function default_type(): type_definition
 	{
-		throw new \Exception("Unported class:record_type_definition:method:default_type");
+		$owner = $this->defining_declaration()->definition;
+		if ($this->kind === record_kind::structure) { return $owner; }
+		return record_type_definition::shared_type($owner, true);
 	}
 
 	/** Bind the declaration to this publication before following any forward field references. */
@@ -273,9 +305,10 @@ final class record_type_definition extends inheritable_type_definition implement
 		return 0;
 	}
 
-	###:migration_stub:class:record_type_definition:method:base
 	public function base(): ?record_type_definition
 	{
+		$base = $this->base_type;
+		if ($base instanceof record_type_definition) { return $base; }
 		return null;
 	}
 
@@ -313,10 +346,11 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** Nearest instance-field declaration; access checks never retry a hidden base field. */
-	###:migration_stub:class:record_type_definition:method:field
 	public function field(string $name): ?ast_instance_field
 	{
-		return null;
+		$source = $this->defining_declaration();
+		if (hash_contains($source->fields, $name)) { return $source->fields[$name]; }
+		return $this->base()?->field($name);
 	}
 
 	/** Each visited record owns its local indexes; return the original declaration for binding. */
@@ -429,22 +463,21 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** Separate source records from synthesized functions, owners and variables in the enclosing app namespace. */
-	###:migration_stub:class:record_type_definition:method:cpp_namespace
 	public function cpp_namespace(): string
 	{
-		return "";
+		return Cpp_Identifier::record_namespace($this->namespace, $this->short_name);
 	}
 
-	###:migration_stub:class:record_type_definition:method:cpp_type
 	public override function cpp_type(): string
 	{
-		return "";
+		return $this->cpp_namespace() . "::" . Cpp_Identifier::source($this->short_name);
 	}
 
-	###:migration_stub:class:record_type_definition:method:handle_name
 	public function handle_name(string $family): string
 	{
-		return "";
+		$ns = $this->namespace;
+		$prefix = $ns === null ? "" : Cpp_Identifier::application_namespace($ns) . "::";
+		return $prefix . $family . "_" . Cpp_Emitter::qualified_path($this->short_name);
 	}
 
 	/** STATIC METHODS */
@@ -468,8 +501,7 @@ abstract class record_handle_definition extends type_definition
 		return $this->resolve_async_task();
 	}
 
-	/** Native non-owning payload identity. */
-	###:migration_issue:ownership:class:record_handle_definition:property:payload:type:record_type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** A retained handle owns the payload identity of its declaration generation. */
 	public private(set) record_type_definition $payload;
 
 	protected function __construct(string $family, record_type_definition $payload, ?string $name = null)
@@ -503,10 +535,9 @@ final class weak_record_type_definition extends record_handle_definition
 		parent::__construct('weak', $payload);
 	}
 
-	###:migration_stub:class:weak_record_type_definition:method:cpp_type
 	public override function cpp_type(): string
 	{
-		return "";
+		return $this->payload->handle_name("weak");
 	}
 
 	/** Observe the handle's control block without attempting to lock the payload. */
@@ -539,7 +570,7 @@ final class shared_record_type_definition extends record_handle_definition imple
 
 	private static function shared_name(record_type_definition $payload, bool $required): ?string
 	{
-		if ($payload->declaration->kind === record_kind::structure) { return null; }
+		if ($payload->kind === record_kind::structure) { return null; }
 		return ($required ? '' : '?') . $payload->name;
 	}
 
@@ -655,10 +686,9 @@ final class shared_record_type_definition extends record_handle_definition imple
 		return $fact;
 	}
 
-	###:migration_stub:class:shared_record_type_definition:method:cpp_type
 	public override function cpp_type(): string
 	{
-		return "";
+		return $this->payload->handle_name("owner");
 	}
 }
 

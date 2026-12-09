@@ -1522,10 +1522,24 @@ final class Cpp_Emitter
 	}
 
 	/** Escape individual bytes as Zhh. Keep C++ reserved underscores and our namespace delimiter out of components. */
-	###:migration_stub:class:Cpp_Emitter:method:name_component
 	private static function name_component(string $name): string
 	{
-		return "";
+		$out = "";
+		$n = strlen($name);
+		for ($i = 0; $i < $n; $i++) {
+			$byte = substr($name, $i, 1);
+			$c = ord($byte);
+			$letter = ($c >= 65 && $c <= 90) || ($c >= 97 && $c <= 122);
+			$digit = $c >= 48 && $c <= 57;
+			$escape = $c === 90 || (!$letter && !$digit && $c !== 95) || ($i === 0 && !$letter);
+			if ($c === 95 && !$escape) {
+				$rest = substr($name, $i + 1, 3);
+				$escape = $rest === "" || str_starts_with($rest, "_") || $rest === "ns" || $rest === "ns_"
+					|| $rest === "by" || $rest === "by_" || $rest === "m" || str_starts_with($rest, "m_");
+			}
+			$out .= $escape ? "Z" . bin2hex($byte) : $byte;
+		}
+		return $out;
 	}
 
 	###:migration_stub:class:Cpp_Emitter:method:qualified_name
@@ -1534,10 +1548,11 @@ final class Cpp_Emitter
 		return "";
 	}
 
-	###:migration_stub:class:Cpp_Emitter:method:qualified_path
 	public static function qualified_path(string $name): string
 	{
-		return "";
+		$parts = explode("\\", $name);
+		for ($i = 0; $i < count($parts); $i++) { $parts[$i] = self::name_component($parts[$i]); }
+		return implode("_ns_", $parts);
 	}
 
 	###:migration_stub:class:Cpp_Emitter:method:property_name

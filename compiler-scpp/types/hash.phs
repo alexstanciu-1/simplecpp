@@ -79,8 +79,8 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $record, type_definition $key)
 	{
-		parent::__construct('weak_hash<' . $record->name . ',' . $key->name . '>', $record->weak, $key);
-		$storage = $key->keyed_collection_type('hash', $record->weak);
+		parent::__construct('weak_hash<' . $record->name . ',' . $key->name . '>', record_type_definition::weak_type($record), $key);
+		$storage = $key->keyed_collection_type('hash', record_type_definition::weak_type($record));
 		if ($storage === null) { throw new \Exception("Weak hash requires keyed hash storage"); }
 		$this->storage = object_cast($storage, hash_type_definition::class);
 	}

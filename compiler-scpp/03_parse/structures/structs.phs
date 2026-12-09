@@ -181,7 +181,7 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 	 * @param (ast_function_declaration|ast_constant_declaration|ast_global_declaration)[] $members All occurrences in source order before duplicate publication.
 	 */
 	###:migration_issue:child_attachment:class:ast_record_declaration:method:__construct Attach hooks, members, instance fields, the optional base and interface references after construction.
-	###:migration_issue:publication:class:ast_record_declaration:method:__construct Build first-member indexes and derive the data constructor and canonical type definition from the completed record owner.
+	###:migration_issue:publication:class:ast_record_declaration:method:__construct Build first-member indexes and derive the data constructor from the completed record owner.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
 	###:migration_issue:default:class:ast_record_declaration:method:__construct:parameter:members:type:array Preserve the collection default when omitted.
 	###:migration_issue:union:class:ast_record_declaration:method:__construct:parameter:members:type:array Ordered members share ast_declaration_interface. Restrict admitted kinds and preserve original identity.
@@ -209,14 +209,13 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 		$this->is_data = $data;
 		$this->name_at = $name_at === null ? (uint32)($start + 1) : (uint32)$name_at;
 		$this->data_constructor = null;
-		throw new \Exception("Record definition requires the completed declaration owner");
+		$this->definition = new record_type_definition(weak($this), $name, $namespace, $kind);
 	}
 
 	/** METHODS */
-	###:migration_stub:class:ast_record_declaration:method:type_definition
 	public override function type_definition(): type_definition
 	{
-		throw new \Exception("Unported class:ast_record_declaration:method:type_definition");
+		return $this->definition->default_type();
 	}
 
 	###:migration_stub:class:ast_record_declaration:method:duplicate_category

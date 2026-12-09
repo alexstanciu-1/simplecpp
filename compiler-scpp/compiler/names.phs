@@ -18,10 +18,10 @@ final class cpp_name_parts
 final class Source_Names
 {
 	/** Canonical paths retain a leading backslash only on rooted references, never on declaration identities. */
-	###:migration_stub:class:Source_Names:method:resolve
 	public static function resolve(string $path, ?string $namespace): string
 	{
-		return "";
+		if (str_starts_with($path, "\\")) { return substr($path, 1); }
+		return $namespace === null ? $path : $namespace . "\\" . $path;
 	}
 }
 
@@ -30,30 +30,48 @@ final class Cpp_Identifier
 {
 	private const string KEYWORDS = ' alignas alignof and and_eq asm auto bitand bitor bool break case catch char char8_t char16_t char32_t class compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do double dynamic_cast else enum explicit export extern false float for friend goto if inline int long mutable namespace new noexcept not not_eq nullptr operator or or_eq private protected public register reinterpret_cast requires return short signed sizeof static static_assert static_cast struct switch template this thread_local throw true try typedef typeid typename union unsigned using virtual void volatile wchar_t while xor xor_eq ';
 
-	###:migration_stub:class:Cpp_Identifier:method:portable
 	public static function portable(string $name, bool $allow_local_underscore = false): bool
 	{
-		return false;
+		$n = strlen($name);
+		if ($n === 0 || str_contains($name, "__") || str_contains(self::KEYWORDS, " " . $name . " ")) { return false; }
+		for ($i = 0; $i < $n; $i++) {
+			$c = ord(substr($name, $i, 1));
+			if (($c >= 65 && $c <= 90) || ($c >= 97 && $c <= 122)) { continue; }
+			if ($i > 0 && ($c === 95 || ($c >= 48 && $c <= 57))) { continue; }
+			if ($i === 0 && $allow_local_underscore && $c === 95) {
+				$next = ord(substr($name, 1, 1));
+				if ($next < 65 || $next > 90) { continue; }
+			}
+			return false;
+		}
+		return true;
 	}
 
 	/** Generated families and C++ runtime namespaces keep distinct names even with unusual source input. */
-	###:migration_stub:class:Cpp_Identifier:method:application_namespace
 	public static function application_namespace(string $path): string
 	{
-		return "";
+		$parts = explode("\\", $path);
+		for ($i = 0; $i < count($parts); $i++) { $parts[$i] = self::application_component($parts[$i]); }
+		return implode("::", $parts);
 	}
 
 	/** A source record can itself be named owner_Product or scpp; isolate that payload from generated names. */
-	###:migration_stub:class:Cpp_Identifier:method:record_namespace
 	public static function record_namespace(?string $path, string $record): string
 	{
-		return "";
+		if ($path === null) { return "scpp_records"; }
+		$scope = self::application_namespace($path);
+		return self::source($record) === self::application_component($record) ? $scope : $scope . "::scpp_records";
 	}
 
-	###:migration_stub:class:Cpp_Identifier:method:application_component
 	public static function application_component(string $name): string
 	{
-		return "";
+		if ($name === "scpp" || $name === "std" || $name === "detail" || $name === "bool_t"
+			|| str_starts_with($name, "owner_") || str_starts_with($name, "weak_") || str_starts_with($name, "vector_")
+			|| str_starts_with($name, "hash_") || str_starts_with($name, "destination_") || str_starts_with($name, "scpp_")
+			|| str_starts_with($name, "var_") || str_starts_with($name, "method_") || str_starts_with($name, "fn_")) {
+			return "scpp_escape_app_" . bin2hex($name);
+		}
+		return self::source($name);
 	}
 
 	/** The family retains distinct source identities for optional, owned and inline slots. */
@@ -85,9 +103,9 @@ final class Cpp_Identifier
 	}
 
 	/** Preserve source spelling unless C++ reserves it or it could collide with an escape or runtime macro. */
-	###:migration_stub:class:Cpp_Identifier:method:source
 	public static function source(string $name): string
 	{
-		return "";
+		if (self::portable($name, true) && !str_starts_with($name, "scpp_escape_") && !str_starts_with($name, "SCPP_") && $name !== "NULL") { return $name; }
+		return "scpp_escape_" . bin2hex($name);
 	}
 }
