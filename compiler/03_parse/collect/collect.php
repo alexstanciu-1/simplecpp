@@ -13,10 +13,10 @@ final class Body_Collection
 	private array $local_names /** array<string,ast_local_binding> */ = [];
 	/** Native owning; body-local collection worker. */
 	private Scope_Collection $declarations;
-	/** Native non-owning parse-time lexical parent; null on function/entry body. */
+	/** Retains the immediately enclosing collector for lexical lookup. */
 	private ?Body_Collection $parent;
-	/** Native non-owning ID allocator shared by one function's blocks. */
-	private Body_Collection $storage_owner;
+	/** Descendants retain the root allocator. The root uses its own counter. */
+	private ?Body_Collection $storage_owner = null;
 	private int $next_id /** uint32 */;
 	/** Native owning scope until attached to the completed block. */
 	private scope $scope;
@@ -33,7 +33,7 @@ final class Body_Collection
 		$this->scope = new scope($parent);
 		$this->declarations = new Scope_Collection($this->scope);
 		$this->parent = $parent_collector;
-		$this->storage_owner = $parent_collector?->storage_owner ?? $this;
+		$this->storage_owner = $parent_collector?->storage_owner ?? $parent_collector;
 		$this->next_id = count($parameters);
 		foreach ($parameters as $parameter) {
 			$this->declarations->declare($parameter);
@@ -42,6 +42,12 @@ final class Body_Collection
 	}
 
 	/** METHODS */
+	private function allocate_id(): int /** uint32 */
+	{
+		$owner = $this->storage_owner;
+		return $owner === null ? $this->next_id++ : $owner->next_id++;
+	}
+
 	/** Classify a PHP bare write using only declarations already collected in this body. */
 	public function has_local(string $name): bool
 	{
@@ -53,7 +59,7 @@ final class Body_Collection
 	{
 		$this->declarations->declare($local);
 		$this->local_names[$local->declaration_key()] ??= $local;
-		$local->identify($this->storage_owner->next_id++);
+		$local->identify($this->allocate_id());
 	}
 
 	/** Record one completed statement during parsing, without lookup, typing or publication outside its source. */
@@ -140,7 +146,7 @@ final class Body_Collection
 	/** Collect a produced header name without inventing an initializer or scanning its body. */
 	public function produced_binding(string $name, int $start /** uint32 */, bool $declare, bool $writable = false): ast_produced_binding
 	{
-		$id = $this->storage_owner->next_id++;
+		$id = $this->allocate_id();
 		$binding = $writable ? new ast_writable_element($name, $start, $id) : new ast_produced_binding($name, $start, $id);
 		if ($declare) {
 			$this->declarations->declare($binding);

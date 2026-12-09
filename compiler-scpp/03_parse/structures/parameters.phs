@@ -19,10 +19,9 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 		return "";
 	}
 
-	###:migration_stub:class:ast_parameter_declaration:method:declaration_key:trait:ast_declaration
 	public override function declaration_key(): string
 	{
-		return "";
+		return $this->short_name;
 	}
 
 	/** PROPERTIES */
@@ -95,10 +94,9 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 		return "";
 	}
 
-	###:migration_stub:class:ast_parameter_declaration:method:storage_id
 	public override function storage_id(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->id;
 	}
 
 	###:migration_stub:class:ast_parameter_declaration:method:type_def

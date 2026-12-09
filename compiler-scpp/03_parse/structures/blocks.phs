@@ -223,10 +223,9 @@ class ast_produced_binding extends ast_expression implements ast_local_binding, 
 		return "";
 	}
 
-	###:migration_stub:class:ast_produced_binding:method:declaration_key:trait:ast_declaration
 	public override function declaration_key(): string
 	{
-		return "";
+		return $this->short_name;
 	}
 
 	/** PROPERTIES */
@@ -249,10 +248,9 @@ class ast_produced_binding extends ast_expression implements ast_local_binding, 
 		return 0;
 	}
 
-	###:migration_stub:class:ast_produced_binding:method:storage_id
 	public override function storage_id(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->id;
 	}
 
 	###:migration_stub:class:ast_produced_binding:method:duplicate_category

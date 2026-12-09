@@ -15,12 +15,12 @@ final class Body_Collection
 	private hash<weak<ast_local_binding>,string> $local_names /** array<string,ast_local_binding> */ = [];
 	/** Native owning; body-local collection worker. */
 	private Scope_Collection $declarations;
-	/** Native non-owning parse-time lexical parent; null on function/entry body. */
-	###:migration_issue:ownership:class:Body_Collection:property:parent:type:?Body_Collection Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Retains the immediately enclosing collector for lexical lookup. */
+
 	private ?Body_Collection $parent;
-	/** Native non-owning ID allocator shared by one function's blocks. */
-	###:migration_issue:ownership:class:Body_Collection:property:storage_owner:type:Body_Collection Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private Body_Collection $storage_owner;
+	/** Descendants retain the root allocator. The root uses its own counter. */
+
+	private ?Body_Collection $storage_owner = null;
 	private uint32 $next_id /** uint32 */;
 	/** Native owning scope until attached to the completed block. */
 	private scope $scope;
@@ -33,26 +33,59 @@ final class Body_Collection
 	 * Seed body scope with signature-owned parameters before local statements.
 	 * @param ast_parameter_declaration[] $parameters
 	 */
-	###:migration_stub:class:Body_Collection:method:__construct
-	###:migration_issue:default:class:Body_Collection:method:__construct:parameter:parameters:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Body_Collection:method:__construct:parameter:parameters:from:array:to:vector<ast_parameter_declaration> Preserve occurrence order.
 	public function __construct(scope $parent, vector<ast_parameter_declaration> $parameters = [], ?Body_Collection $parent_collector = null)
 	{
-		throw new \Exception("Unported class:Body_Collection:method:__construct");
+		$this->scope = new scope($parent);
+		$this->declarations = new Scope_Collection($this->scope);
+		$this->parent = $parent_collector;
+		if ($parent_collector !== null) {
+			$root = $parent_collector->storage_owner;
+			$this->storage_owner = $root === null ? $parent_collector : $root;
+		}
+		$this->next_id = (uint32)count($parameters);
+		foreach ($parameters as $parameter) {
+			$this->declarations->declare($parameter);
+			$key = $parameter->declaration_key();
+			if (!hash_contains($this->local_names, $key)) {
+				$binding ast_local_binding = $parameter;
+				$this->local_names[$key] = weak($binding);
+			}
+		}
 	}
 
 	/** METHODS */
+	private function allocate_id(): uint32
+	{
+		$owner = $this->storage_owner;
+		if ($owner === null) {
+			$id = $this->next_id;
+			$this->next_id++;
+			return $id;
+		}
+		$id = $owner->next_id;
+		$owner->next_id++;
+		return $id;
+	}
+
 	/** Classify a PHP bare write using only declarations already collected in this body. */
-	###:migration_stub:class:Body_Collection:method:has_local
 	public function has_local(string $name): bool
 	{
-		return false;
+		if (hash_contains($this->local_names, $name)) { return true; }
+		$parent = $this->parent;
+		return $parent !== null && $parent->has_local($name);
 	}
 
 	/** Establish a binding in its declaring scope before subsequent header items or statements are parsed. */
-	###:migration_stub:class:Body_Collection:method:declare_local
 	public function declare_local(ast_local_declaration $local): void
 	{
+		$this->declarations->declare($local);
+		$key = $local->declaration_key();
+		if (!hash_contains($this->local_names, $key)) {
+			$binding ast_local_binding = $local;
+			$this->local_names[$key] = weak($binding);
+		}
+		$local->identify($this->allocate_id());
 	}
 
 	/** Record one completed statement during parsing, without lookup, typing or publication outside its source. */
@@ -62,16 +95,24 @@ final class Body_Collection
 	}
 
 	/** Collect a produced header name without inventing an initializer or scanning its body. */
-	###:migration_stub:class:Body_Collection:method:produced_binding
 	public function produced_binding(string $name, uint32 $start /** uint32 */, bool $declare, bool $writable = false): ast_produced_binding
 	{
-		throw new \Exception("Unported class:Body_Collection:method:produced_binding");
+		$id = $this->allocate_id();
+		$binding ?ast_produced_binding = null;
+		if ($writable) { $binding = new ast_writable_element($name, $start, $id); }
+		else { $binding = new ast_produced_binding($name, $start, $id); }
+		if ($declare) {
+			$this->declarations->declare($binding);
+			$local ast_local_binding = $binding;
+			$this->local_names[$name] = weak($local);
+		}
+		return $binding;
 	}
 
-	###:migration_stub:class:Body_Collection:method:child
-	public function child(): Body_Collection
+	/** The caller supplies its existing owner handle for the child to retain. */
+	public static function child(Body_Collection $parent): Body_Collection
 	{
-		throw new \Exception("Unported class:Body_Collection:method:child");
+		return new Body_Collection($parent->scope, [], $parent);
 	}
 
 	/** Publish a header scope whose syntax is owned by a for node rather than a statement block. */
