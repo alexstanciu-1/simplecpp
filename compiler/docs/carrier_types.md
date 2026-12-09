@@ -46,8 +46,9 @@ unavailable. A vector payload must itself be a published, compiler-supported spe
 
 ## Compiler structures
 
-- New `carrier_type_definition`: shared base with one non-owning canonical payload_type link;
+- New `carrier_type_definition`: shared base with one owning canonical payload_type link;
   current transport and payload-operation behavior is documented in [carrier values](carrier_values.md).
+  Generation-local nominal and collection payloads cache their live carriers weakly. Generated runtime singletons remain process-owned.
 - Generated `types/carriers.php`: concrete identities with export-selected C++ types and headers.
 - `type_registry`: generated one-argument family registration and canonical payload dispatch,
   shared with vector registration. It does not allocate a type per use or read runtime metadata.

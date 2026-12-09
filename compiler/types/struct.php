@@ -34,8 +34,6 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */
 	public private(set) ast_record_declaration $declaration;
-	/** Owned canonical result specialization, created on first use. */
-	private ?record_result_type_definition $result = null;
 	/** Canonical shared identity published alongside the value identity before body preparation. */
 	public private(set) shared_record_type_definition $shared;
 	/** Required class/interface value; structs reuse their explicit shared identity without another allocation. */
@@ -763,9 +761,17 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->dependencies?->has_use($this->symbol, $use) ?? false;
 	}
 
+	/** Intern the result while observable without making the payload retain its own carrier. */
 	public function record_result(): record_result_type_definition
 	{
-		return $this->result ??= new record_result_type_definition($this->default_type());
+		/** @var \WeakMap<self,\WeakReference<record_result_type_definition>> $results */
+		static $results = new \WeakMap();
+		$result = ($results[$this] ?? null)?->get();
+		if ($result === null) {
+			$result = new record_result_type_definition($this->default_type());
+			$results[$this] = \WeakReference::create($result);
+		}
+		return $result;
 	}
 
 	/** Separate source records from synthesized functions, owners and variables in the enclosing app namespace. */

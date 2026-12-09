@@ -37,6 +37,12 @@ abstract class vector_type_definition extends type_definition implements readonl
 	}
 
 	/** METHODS */
+	/** The caller already owns the collection whose optional view is requested. */
+	public static function optional_owner_collection(vector_type_definition $owner): ?type_definition
+	{
+		return $owner->cached_optional_collection($owner, $owner->element_type);
+	}
+
 	/** Ordered arguments for the generated application collection recipe. */
 	public function concrete_types(): hash<type_definition,string>
 	{

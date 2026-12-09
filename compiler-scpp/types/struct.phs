@@ -58,7 +58,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	private weak<shared_record_type_definition> $shared;
 	private weak<shared_record_type_definition> $required;
 	private weak<weak_record_type_definition> $weak;
-	private ?record_result_type_definition $result = null;
+	private weak<record_result_type_definition> $result;
 
 	/** Native non-owning publication context for relaying layout changes to embedding types and body readers. */
 	private weak<Dependency_Watches> $dependencies;
@@ -479,10 +479,13 @@ final class record_type_definition extends inheritable_type_definition implement
 		return false;
 	}
 
-	###:migration_stub:class:record_type_definition:method:record_result
 	public function record_result(): record_result_type_definition
 	{
-		throw new \Exception("Unported class:record_type_definition:method:record_result");
+		$existing = lock($this->result);
+		if ($existing !== null) { return $existing; }
+		$result = new record_result_type_definition($this->default_type());
+		$this->result = weak($result);
+		return $result;
 	}
 
 	/** Separate source records from synthesized functions, owners and variables in the enclosing app namespace. */

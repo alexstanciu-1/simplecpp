@@ -45,7 +45,7 @@ final class ast_record_declaration {
 line = next(line for line in syntax.splitlines() if '$this->definition = new record_type_definition(' in line)
 model += line + '\n}\n}\n'
 model += 'class record_type_definition extends type_definition {\n'
-model += records[records.index('private weak<ast_record_declaration>'):records.index('private ?record_result')]
+model += records[records.index('private weak<ast_record_declaration>'):records.index('private weak<record_result')]
 model += 'private ?record_type_definition $base_type = null;\n'
 model += methods(records, ['__construct','defining_declaration','shared_type','weak_type','field','default_type','cpp_type','cpp_namespace','handle_name'], 'final class record_type_definition')
 model += 'public function base():?record_type_definition {return $this->base_type;}\n}\n'
@@ -99,6 +99,7 @@ $fresh = record_type_definition::weak_type($d->definition);
 if ($fresh->cpp_type() !== "Outer::scpp_escape_app_737464::weak_owner_Z5a" || $d->definition->cpp_type() !== "Outer::scpp_escape_app_737464::scpp_records::owner_Z") {return 13;}
 return 8;
 '''
-with TemporaryDirectory() as work:
-    revisions(Path(work), 'php', {'model':model, 'main':main}, [(None,None,b'')],
-              support_sources={'module.json':'{"entry":"main.phs","dependencies":{"runtime":{"modules":["numeric"]}}}'})
+if __name__ == '__main__':
+    with TemporaryDirectory() as work:
+        revisions(Path(work), 'php', {'model':model, 'main':main}, [(None,None,b'')],
+                  support_sources={'module.json':'{"entry":"main.phs","dependencies":{"runtime":{"modules":["numeric"]}}}'})

@@ -37,6 +37,12 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	}
 
 	/** METHODS */
+	/** The caller already owns the collection whose optional view is requested. */
+	public static function optional_owner_collection(hash_type_definition $owner): ?type_definition
+	{
+		return $owner->cached_optional_collection($owner, $owner->value_type);
+	}
+
 	/** Ordered arguments for the generated application collection recipe. */
 	public virtual function concrete_types(): hash<type_definition,string>
 	{

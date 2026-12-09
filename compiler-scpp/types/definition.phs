@@ -92,10 +92,18 @@ trait collection_specializations
 		return null;
 	}
 
-	###:migration_stub:class:collection_specializations:method:optional_owner_collection
-	public function optional_owner_collection(type_definition $element): ?type_definition
+	/** The caller supplies the collection owner used as the optional payload. */
+	protected function cached_optional_collection(type_definition $owner, type_definition $element): ?type_definition
 	{
-		return null;
+		if (!($element instanceof shared_record_type_definition) || !object_cast($element, shared_record_type_definition::class)->required) { return null; }
+		if (hash_contains($this->collections, "nullable")) {
+			$found = lock($this->collections["nullable"]);
+			if ($found !== null) { return $found; }
+		}
+		$type = new nullable_owner_collection_type($owner);
+		$base type_definition = $type;
+		$this->collections["nullable"] = weak($base);
+		return $type;
 	}
 }
 

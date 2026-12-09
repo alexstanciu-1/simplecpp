@@ -97,11 +97,18 @@ trait collection_specializations
 		return $type;
 	}
 
-	/** The canonical collection owns the optional identity for this element generation. */
+	/** A live optional retains the collection. Keep the reverse observer outside serialized type facts. */
 	public function optional_owner_collection(type_definition $element): ?type_definition
 	{
 		if (!($element instanceof shared_record_type_definition) || !$element->required) return null;
-		return $this->collections['nullable'] ??= new nullable_owner_collection_type($this);
+		/** @var \WeakMap<type_definition,\WeakReference<nullable_owner_collection_type>> $optionals */
+		static $optionals = new \WeakMap();
+		$type = ($optionals[$this] ?? null)?->get();
+		if ($type === null) {
+			$type = new nullable_owner_collection_type($this);
+			$optionals[$this] = \WeakReference::create($type);
+		}
+		return $type;
 	}
 }
 
