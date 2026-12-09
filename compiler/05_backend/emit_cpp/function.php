@@ -478,7 +478,7 @@ trait Scalar_Cpp_Function
 			}
 			$args = array_map($this->value(...), $step->arguments);
 			foreach ($step->callee?->parameter_types ?? [] as $i => $type) {
-				if ($step->callee->inputs[$i] === 'snapshot' && self::collection_value_parameter($type))
+				if ($step->callee->inputs[$i] === 'snapshot' && self::collection_value_parameter($type, $step->callee->async))
 					$args[$i] = 'static_cast<' . self::result_type($type) . "&&>($args[$i])";
 			}
 			if ($step->callee?->async && $step->callee->string_result()) array_unshift($args, $step->result);
@@ -704,7 +704,8 @@ trait Scalar_Cpp_Function
 		$name = $signature->name === '@entry' ? 'int entry'
 			: ($signature->async ? ($signature->owned_task_result() ? 'scpp_ir::task_' . $signature->output : 'scpp_ir::task_i64') : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
 		if ($blocking) $name = 'int64_t wait_' . $signature->name;
-		$params = $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...), self::callback_parameter(...));
+		$params = $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ',
+			static fn(string $kind, string $type): string => self::record_parameter($kind, $type, $signature->async), self::callback_parameter(...));
 		if ($signature->record_result && !$signature->async) array_unshift($params, $signature->output . '& result');
 		if ($signature->async && $signature->string_result()) array_unshift($params, 'scpp::string& task_result');
 		if ($definition) foreach ($params as $i => $parameter) $params[$i] = '[[maybe_unused]] ' . $parameter;
@@ -718,15 +719,18 @@ trait Scalar_Cpp_Function
 		return "$output (*$name)(" . implode(', ', $contract->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...))) . ')';
 	}
 
-	private static function collection_value_parameter(string $type): bool
+	private static function collection_value_parameter(string $type, bool $async): bool
 	{
-		return $type === 'sequence' || in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) || str_starts_with($type, 'hash_record_') && $type !== 'hash_record_string';
+		// A synchronous sequence call borrows its private argument snapshot through the caller's full expression.
+		return ($type === 'sequence' && $async) || in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true)
+			|| str_starts_with($type, 'hash_record_') && $type !== 'hash_record_string';
 	}
 
 	/** Choose the native spelling for a concrete parameter and its passing mode. */
-	private static function record_parameter(string $kind, string $type): string
+	private static function record_parameter(string $kind, string $type, bool $async = false): string
 	{
-		if ($kind === 'snapshot' && self::collection_value_parameter($type)) return self::result_type($type) . ' ';
+		if ($kind === 'snapshot' && self::collection_value_parameter($type, $async)) return self::result_type($type) . ' ';
+		if ($type === 'sequence' && $kind === 'snapshot') return 'scpp_ir::sequence& ';
 		if ($type === 'callback_view') return 'const callback_view& ';
 		if (str_starts_with($type, 'bytes_')) return $kind === 'view' ? 'const unsigned char* ' : 'unsigned char* ';
 		if (in_array($type, ['hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string', 'mixed', 'dynamic', 'vector', 'vector_string'], true)) return ($kind === 'view' ? 'const ' : '') . self::result_type($type) . '& ';

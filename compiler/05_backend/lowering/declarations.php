@@ -385,11 +385,11 @@ final class Lowered_Declarations
 		return true;
 	}
 
-	/** A scalar value record can cross a private call boundary without member lifetime operations. */
-	public static function scalar_value_record(type_definition $type): bool
+	/** Scalar fields copy directly. Sequence storage can supply the element's own authored drop. */
+	public static function scalar_value_record(type_definition $type, bool $element_drop = false): bool
 	{
 		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure
-			|| $type->declaration->method('__destruct') !== null) return false;
+			|| (!$element_drop && $type->declaration->method('__destruct') !== null)) return false;
 		$base = $type->base();
 		if ($base !== null && !self::scalar_value_record($base)) return false;
 		foreach ($type->declaration->fields as $field) {
