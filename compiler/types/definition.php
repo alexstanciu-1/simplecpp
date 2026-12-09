@@ -288,7 +288,8 @@ interface writable_iteration_type
 interface key_iterable_type extends iterable_type
 {
 	public function lower_cpp_iteration_next_key(string $receiver, string $output, string $prefix = ''): string;
-	public function lower_cpp_iteration_current_value(string $receiver, string $position = 'iteration_position'): string;
+	/** Null when the selected value cannot be read from a slot by the emitter. */
+	public function lower_cpp_iteration_current_value(string $receiver, string $position = 'iteration_position'): ?string;
 }
 
 /** Unary observations on a published collection. Native uint8. */

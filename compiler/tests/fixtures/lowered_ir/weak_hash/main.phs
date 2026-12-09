@@ -60,6 +60,26 @@ function test():int {
     $ordinary["zero"] = 0;
     if (!hash_contains($ordinary,"zero") || count($ordinary) !== 1 || $ordinary["zero"] !== 0) { return 8; }
     echo $order, ":", count($cache), ":", $copiedPruned, ":", $rawCount, ":", count($ids);
+
+    $raw["last"] = weak($a);
+    show_string_keys($raw, $copy);
+    if ($copy->prune_expired() !== 0) { return 16; }
+    // Put an expired entry between live entries, then check that traversal leaves it available for pruning.
+    $temporary = new Node();
+    $cache["expired"] = weak($temporary);
+    $cache["tail"] = weak($a);
+    $raw["expired"] = weak($temporary);
+    $raw["tail"] = weak($a);
+    show_string_keys($raw, $cache);
+    $temporary = null;
+    show_string_keys($raw, $cache);
+    if ($cache->prune_expired() !== 1) { return 17; }
+
+    $ids[17] = $rawIds[17];
+    $rawIds[23] = weak($a);
+    $ids[23] = weak($a);
+    show_integer_keys($rawIds, $ids);
+    if ($ids->prune_expired() !== 1 || count($rawIds) !== 2) { return 18; }
     return 0;
 }
 return test();

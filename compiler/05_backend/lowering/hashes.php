@@ -632,7 +632,7 @@ trait Lowered_Hashes
 		$application = !in_array($type->value_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true) || $type->key_type instanceof shared_record_type_definition;
 		$weak = lowered_weak_hash::from_type($type);
 		$borrow = $application && $s->value instanceof ast_writable_element;
-		if (($weak !== null && ($borrow || $s->keys_only)) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if (($weak !== null && $borrow) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $this->scalar_collection_operand($s->source_value);
 		$position = $this->function->place();
 		$this->function->store($position, 0);

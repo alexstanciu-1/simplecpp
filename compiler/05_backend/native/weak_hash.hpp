@@ -84,6 +84,20 @@ public:
         return removed;
     }
 
+    bool select(int64_t& position, int64_t limit, Key* key) const {
+        if constexpr (!Live) return base::select(position, limit, key);
+        if (position < 0 || limit < 0) scpp::detail::collection_bounds("iteration_bounds");
+        while (table) {
+            const auto* entry = table->iteration_select(position, limit);
+            if (!entry) break;
+            ++position;
+            if (!entry->value.live()) continue;
+            if (key) publish_hash_key(*key, entry->key);
+            return true;
+        }
+        return false;
+    }
+
     bool advance(int64_t& position, int64_t limit, Key* key, control** out) const {
         if (position < 0 || limit < 0) scpp::detail::collection_bounds("iteration_bounds");
         while (table) {

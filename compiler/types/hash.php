@@ -52,7 +52,7 @@ abstract class hash_type_definition extends type_definition implements readonly_
 
 /** Live-only view. The concrete hash recipe still stores ordinary weak handles. */
 final class weak_hash_type extends hash_type_definition implements application_collection_type,
-	key_presence_type, readonly_collection_slot, iterable_type, container_type, keyed_initializer_type, default_reset_type
+	key_presence_type, readonly_collection_slot, key_iterable_type, container_type, keyed_initializer_type, default_reset_type
 {
 	use collection_keyed_store;
 
@@ -214,6 +214,16 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	{
 		return "($receiver).live_next({$prefix}iteration_position, {$prefix}iteration_limit, $value, "
 			. ($key === null ? 'nullptr' : '&' . $key) . ')';
+	}
+
+	public function lower_cpp_iteration_next_key(string $receiver, string $output, string $prefix = ''): string
+	{
+		return "($receiver).live_next_key({$prefix}iteration_position, {$prefix}iteration_limit, $output)";
+	}
+
+	public function lower_cpp_iteration_current_value(string $receiver, string $position = 'iteration_position'): ?string
+	{
+		return null;
 	}
 
 	/** STATIC METHODS */

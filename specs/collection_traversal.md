@@ -360,6 +360,9 @@ hash storage and key policy. Assign a slot with `$cache[$key] = weak($owner)`.
 `empty` scan physical slots without deleting entries. By-value foreach locks
 each target on arrival, skips expired targets and yields a strong handle in
 insertion order. Later targets can expire during the loop.
+Key-only traversal, such as JavaScript `for (key in cache)` or Python
+`for key in cache`, checks liveness on arrival and yields the key without
+retaining the target or removing the entry.
 
 Use `$cache->lock($key)` for reads. It returns an optional owner and erases
 an expired hit using the same lookup. `$cache->prune_expired()` removes all

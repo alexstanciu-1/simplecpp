@@ -44,3 +44,14 @@
     }
     return false;
 }
+@inline@bool @n@::live_next_key(@count@& position, @count@ limit, @k@& key) const {
+    while (storage_) {
+        const auto* item = storage_->iteration_select(position, limit);
+        if (!item) break;
+        ++position;
+        if (!item->value.ptr || !item->value.ptr->count) continue;
+        key = item->key;
+        return true;
+    }
+    return false;
+}

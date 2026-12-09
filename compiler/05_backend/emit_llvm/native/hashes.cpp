@@ -526,6 +526,7 @@ extern "C" void scpp_cursor_release_hash_result(generator_hash** slot) noexcept 
     extern "C" int64_t scpp_##T##_remove(scpp_ir::T* p, K key) { return p->remove(KEY); } \
     extern "C" int64_t scpp_##T##_size(const scpp_ir::T* p) { return p->size(); } \
     extern "C" int64_t scpp_##T##_iteration_limit(const scpp_ir::T* p) { return p->iteration_limit(); } \
+    extern "C" int64_t scpp_##T##_select(const scpp_ir::T* p, int64_t* pos, int64_t limit, scpp_ir::T::key_type* key) { return p->select(*pos, limit, key); } \
     extern "C" int64_t scpp_##T##_iteration_next(const scpp_ir::T* p, int64_t* pos, int64_t limit, scpp_ir::T::key_type* key, scpp::application_control** out) { return p->advance(*pos, limit, key, out); } \
     extern "C" int64_t scpp_##T##_iteration_value(const scpp_ir::T* p, int64_t* pos, int64_t limit, scpp::application_control** out) { return p->advance(*pos, limit, nullptr, out); }
 

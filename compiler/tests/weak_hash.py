@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory() as tmp:
     app.mkdir()
     (app / "module.json").write_text('{"name":"Probe","dependencies":{"runtime":{"modules":["numeric"]}}}')
     (app / "node.phs").write_text(node)
+    (app / "keys.js").write_bytes((fixture / "keys.js").read_bytes())
 
     def prepare(body, error=None, warnings=0):
         (app / "main.phs").write_text(body)
@@ -37,4 +38,8 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([compiler, "-std=c++23", "-stdlib=libc++", "-Iruntime/generated/public",
                     *out.rglob("*.cpp"), runtime, "-o", root / "run"], cwd=repo, check=True)
     result = subprocess.run([root / "run"], capture_output=True)
-    assert (result.returncode, result.stdout, result.stderr) == (0, b"firstlast:2:3:1:1", b""), result
+    expected = (b"firstlast:2:3:1:1|raw:gone,last,|live:first,last,"
+                b"|raw:gone,last,expired,tail,|live:first,last,expired,tail,"
+                b"|raw:gone,last,expired,tail,|live:first,last,tail,"
+                b"|raw:17,23,|live:1,23,")
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, b""), result

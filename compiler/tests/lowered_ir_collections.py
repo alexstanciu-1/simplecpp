@@ -32,7 +32,7 @@ def run(cmd):
 
 def verify(work, mode):
     out = work / mode
-    run([args.php, 'compiler/tools/lowered_ir.php', mode, fixture / 'module.json' if args.case in ('parallel_numeric', 'record_filter', 'record_map', 'record_transforms', 'boxed_record_casts') else fixture, out])
+    run([args.php, 'compiler/tools/lowered_ir.php', mode, fixture / 'module.json' if args.case in ('parallel_numeric', 'record_filter', 'record_map', 'record_transforms', 'boxed_record_casts', 'weak_hash') else fixture, out])
     units = sorted(out.rglob('*.ll' if mode == 'llvm' else '*.cpp'))
     helpers = []
     if mode == 'llvm':
@@ -139,8 +139,12 @@ def verify(work, mode):
         assert (result.returncode, result.stdout, result.stderr) == (8, b'2:2:468:M6:9', b''), (mode, result)
         return
     if args.case == 'weak_hash':
+        expected = (b'firstlast:2:3:1:1|raw:gone,last,|live:first,last,'
+                    b'|raw:gone,last,expired,tail,|live:first,last,expired,tail,'
+                    b'|raw:gone,last,expired,tail,|live:first,last,tail,'
+                    b'|raw:17,23,|live:1,23,')
         result = subprocess.run([exe], capture_output=True, timeout=5)
-        assert (result.returncode, result.stdout, result.stderr) == (0, b'firstlast:2:3:1:1', b''), (mode, result)
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
         return
     if args.case == 'vector_returns':
         result = subprocess.run([exe], capture_output=True, timeout=5)
