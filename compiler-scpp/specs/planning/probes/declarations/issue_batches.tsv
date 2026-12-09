@@ -103,8 +103,8 @@ host/selector.phs	dependency:file:host/selector.php:type:require_once	declaratio
 host/selector.phs	dependency:file:host/selector.php:type:require_once	declaration verified	Same-project require_once targets resolve to PHS sources with void include bodies in the combined mirror.
 types/async.phs	trait:class:nominal_async_task	declaration verified	async_task_storage supplies shared fields and resolution; concrete_async_task and nominal_async_task each supply one identity policy. Bodies remain tagged.
 types/availability.phs	default:class:type_availability:method:__construct:parameter:modules:type:array	declaration verified	PHP and PHS empty collection defaults; declaration_collection_defaults.py verifies independent omitted storage and edit/recovery.
-types/callback.phs	construction:class:callback_type_definition:method:__construct	pending	Awaiting review.
-types/callback.phs	construction:class:owned_callable_type:method:__construct	pending	Awaiting review.
+types/callback.phs	construction:class:callback_type_definition:method:__construct	native behavior verified	callable_descriptor_names.py executes both authored spelling helpers and constructors: empty, ordinary, reference, readonly reference, variadic and reference-result slots.
+types/callback.phs	construction:class:owned_callable_type:method:__construct	native behavior verified	callable_descriptor_names.py executes both authored spelling helpers and constructors: empty, ordinary, reference, readonly reference, variadic and reference-result slots.
 types/fixed_array.phs	construction:class:fixed_array_type:method:__construct	native behavior verified	fixed_array_width.py executes the mirror constructor at zero, nested width, UINT32_MAX and first overflow, checking the reported location with a diagnostic stand-in.
 types/runtime.phs	default:class:runtime_function:method:__construct:parameter:php_argument_labels:type:array	declaration verified	PHP and PHS empty collection defaults; declaration_collection_defaults.py verifies independent omitted storage and edit/recovery.
 types/runtime.phs	runtime_metadata:class:runtime_function:method:generated_type	pending	Awaiting review.

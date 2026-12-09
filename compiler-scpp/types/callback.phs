@@ -34,7 +34,6 @@ final class callback_type_definition extends type_definition implements referenc
 	 * @param type_definition[] $inputs
 	 * @param passing_mode[] $modes Reference positions in ascending input order.
 	 */
-	###:migration_issue:construction:class:callback_type_definition:method:__construct Compute the canonical name from result, ordered inputs, reference modes and variadic position before base construction.
 	###:migration_map:class:callback_type_definition:method:__construct:parameter:inputs:from:array:to:vector<type_definition> Preserve occurrence order.
 	###:migration_map:class:callback_type_definition:method:__construct:parameter:modes:from:array:to:hash<passing_mode,uint32> Preserve the PHP key and element contract.
 	###:migration_map:class:callback_type_definition:property:modes:from:array:to:hash<passing_mode,uint32> Preserve the PHP key and element contract.
@@ -48,25 +47,39 @@ final class callback_type_definition extends type_definition implements referenc
 	private static function signature_name(type_definition $result, vector<type_definition> $inputs,
 		hash<passing_mode,uint32> $modes, ?uint32 $reference_origin, ?int $variadic_slot): string
 	{
-		throw new \Exception("Unported callable signature spelling");
+		$name = $result->name;
+		if ($reference_origin !== null) { $name .= '&'; }
+		for ($i = 0; $i < count($inputs); $i++) {
+			$name .= ',' . self::spell_input($inputs[$i], $i, $modes, $variadic_slot);
+		}
+		return 'callback<' . $name . '>';
 	}
 
-	###:migration_stub:class:callback_type_definition:method:input_spelling
+	private static function spell_input(type_definition $type, int $index, const hash<passing_mode,uint32> &$modes, ?int $variadic): string
+	{
+		if ($variadic !== null && $index === ($variadic ?? -1)) {
+			if ($type instanceof native_sequence_type) { return $type->write_type()->name . '...'; }
+			throw new \Exception("Variadic input requires a sequence");
+		}
+		$key = (uint32)$index;
+		if (hash_contains($modes, $key)) { return $modes[$key]->qualify($type->name); }
+		return $type->name;
+	}
+
 	public function input_spelling(int $index): string
 	{
-		return "";
+		return self::spell_input($this->inputs[$index], $index, $this->modes, $this->variadic_slot);
 	}
 
-	###:migration_stub:class:callback_type_definition:method:result_suffix
 	public function result_suffix(): string
 	{
-		return "";
+		return $this->reference_origin === null ? '' : '&';
 	}
 
-	###:migration_stub:class:callback_type_definition:method:input_mode
-	public function input_mode(uint32 $index /** uint32 */): passing_mode
+	public function input_mode(uint32 $index): passing_mode
 	{
-		throw new \Exception("Unported class:callback_type_definition:method:input_mode");
+		if (hash_contains($this->modes, $index)) { return $this->modes[$index]; }
+		return passing_mode::value;
 	}
 
 	/** Spell the concrete native function pointer and its parameter types. */
@@ -189,7 +202,6 @@ final class owned_callable_type extends type_definition implements presence_test
 
 	public private(set) callback_type_definition $signature;
 
-	###:migration_issue:construction:class:owned_callable_type:method:__construct Format the result suffix and each input spelling before base construction.
 	public function __construct(set:$signature)
 	{
 		parent::__construct(self::signature_name($signature));
@@ -197,7 +209,12 @@ final class owned_callable_type extends type_definition implements presence_test
 
 	private static function signature_name(callback_type_definition $signature): string
 	{
-		throw new \Exception("Unported callable signature spelling");
+		$name = 'function<' . $signature->result->name . $signature->result_suffix() . '(';
+		for ($i = 0; $i < count($signature->inputs); $i++) {
+			if ($i > 0) { $name .= ','; }
+			$name .= $signature->input_spelling($i);
+		}
+		return $name . ')>';
 	}
 
 	###:migration_stub:class:owned_callable_type:method:matches

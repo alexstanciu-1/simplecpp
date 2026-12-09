@@ -81,10 +81,11 @@ enum passing_mode: int
 	case readonly_reference = 2;
 
 	/** Spell a callable input with its reference qualification in source or native type syntax. */
-	###:migration_stub:class:passing_mode:method:qualify
 	public function qualify(string $type): string
 	{
-		return "";
+		if ($this === passing_mode::reference) { return $type . '&'; }
+		if ($this === passing_mode::readonly_reference) { return 'const ' . $type . '&'; }
+		return $type;
 	}
 }
 
