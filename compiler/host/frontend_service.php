@@ -22,6 +22,56 @@ final class frontend_service_reply
 	}
 }
 
+/** One connected Unix stream. Both client and accepted connections use the same framing. */
+final class frontend_unix_stream
+{
+	/** @param resource $handle Connected PHP stream, owned until close or final release. */
+	private function __construct(private mixed $handle) {}
+
+	private function __clone(): void {}
+
+	public static function connect(string $path): ?self
+	{
+		$handle = @stream_socket_client('unix://' . $path, $errno, $error, 0.2);
+		return $handle === false ? null : new self($handle);
+	}
+
+	/** @param resource $listener Borrowed PHP listener, owned by the service loop. */
+	public static function accept(mixed $listener, float $timeout): ?self
+	{
+		$handle = @stream_socket_accept($listener, $timeout);
+		return $handle === false ? null : new self($handle);
+	}
+
+	public function read_line(int $width): ?string
+	{
+		$line = fgets($this->handle, $width);
+		return $line === false ? null : $line;
+	}
+
+	public function set_timeout(int $seconds): void
+	{
+		stream_set_timeout($this->handle, $seconds);
+	}
+
+	public function write_all(string $wire): void
+	{
+		while ($wire !== '') {
+			$count = @fwrite($this->handle, $wire);
+			if ($count === false || $count === 0) throw new \RuntimeException('Cannot write service message');
+			$wire = substr($wire, $count);
+		}
+	}
+
+	public function close(): void
+	{
+		if ($this->handle !== null) {
+			fclose($this->handle);
+			$this->handle = null;
+		}
+	}
+}
+
 /** App-local, sequential host service; owns one frontend publication, never prepares or emits code. */
 final class Frontend_Service
 {
@@ -57,10 +107,10 @@ final class Frontend_Service
 				self::directory();
 			}
 			$socket = self::connect();
-			if (($socket === false) && ($command !== 'frontend')) {
+			if (($socket === null) && ($command !== 'frontend')) {
 				return new frontend_service_reply((new frontend_service_status(false))->fields());
 			}
-			if ($socket === false)
+			if ($socket === null)
 			{
 				self::directory();
 				$process = proc_open(['/usr/bin/setsid', '-f', \PHP_BINARY, __DIR__ . '/frontend_daemon.php',
@@ -76,23 +126,23 @@ final class Frontend_Service
 					usleep(50000);
 					$socket = self::connect();
 				}
-				while (($socket === false) && (microtime(true) < $deadline));
-				if ($socket === false) {
+				while (($socket === null) && (microtime(true) < $deadline));
+				if ($socket === null) {
 					throw new \RuntimeException('Frontend service did not start; see .scpp/compiler.log');
 				}
 			}
 			try
 			{
-				stream_set_timeout($socket, 3600);
+				$socket->set_timeout(3600);
 				self::write($socket, new inspection_writer(['command' => $command]));
-				$line = fgets($socket, 1048576);
-				if (($line === false) || (!str_ends_with($line, "\n"))) {
+				$line = $socket->read_line(1048576);
+				if (($line === null) || (!str_ends_with($line, "\n"))) {
 					throw new \RuntimeException('Frontend service disconnected or timed out');
 				}
 				return frontend_service_reply::decode($line);
 			}
 			finally {
-				fclose($socket);
+				$socket->close();
 			}
 		}
 		finally {
@@ -148,15 +198,15 @@ final class Frontend_Service
 				if ($remaining <= 0) {
 					break;
 				}
-				$client = @stream_socket_accept($server, $remaining);
-				if ($client === false) {
+				$client = frontend_unix_stream::accept($server, $remaining);
+				if ($client === null) {
 					continue;
 				}
 				try
 				{
-					stream_set_timeout($client, 5);
-					$line = fgets($client, 4096);
-					if (($line === false) || (!str_ends_with($line, "\n"))) {
+					$client->set_timeout(5);
+					$line = $client->read_line(4096);
+					if (($line === null) || (!str_ends_with($line, "\n"))) {
 						throw new \RuntimeException('Incomplete service request');
 					}
 					$request = json_decode($line, true, flags: \JSON_THROW_ON_ERROR);
@@ -211,7 +261,7 @@ final class Frontend_Service
 					}
 				}
 				finally {
-					fclose($client);
+					$client->close();
 					$last_activity = hrtime(true); // Processing time never counts toward idle expiry.
 				}
 			}
@@ -252,33 +302,14 @@ final class Frontend_Service
 		}
 	}
 
-	/**
-	 * Return: Unix client stream.
-	 *
-	 * @return resource|false
-	 */
-	private static function connect(): mixed /** resource|false */
+	private static function connect(): ?frontend_unix_stream
 	{
-		return @stream_socket_client('unix://' . self::SOCKET, $errno, $error, 0.2);
+		return frontend_unix_stream::connect(self::SOCKET);
 	}
 
-	/**
-	 * Write a complete newline-framed message, retrying short writes and rejecting stalled or failed writes.
-	 *
-	 * $stream: stream resource.
-	 * $message: JSON object.
-	 *
-	 * @param resource $stream
-	 */
-	private static function write(mixed $stream /** resource */, inspection_writer $message): void
+	/** Write a newline-framed reply. The caller retains the connection. */
+	private static function write(frontend_unix_stream $stream, inspection_writer $message): void
 	{
-		$wire = json_encode($message->fields, \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
-		while ($wire !== '') {
-			$count = @fwrite($stream, $wire);
-			if (($count === false) || ($count === 0)) {
-				throw new \RuntimeException('Cannot write service message');
-			}
-			$wire = substr($wire, $count);
-		}
+		$stream->write_all(json_encode($message->fields, \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
 	}
 }

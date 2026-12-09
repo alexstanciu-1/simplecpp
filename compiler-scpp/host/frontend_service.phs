@@ -20,6 +20,28 @@ final class frontend_service_reply
 	}
 }
 
+/** Connected Unix stream. Its transport operations require a native host binding. */
+final class frontend_unix_stream
+{
+	private function __construct() {}
+
+	public static function connect(string $path): ?frontend_unix_stream
+	{
+		throw new \Exception("Declaration stub");
+	}
+
+	###:migration_issue:host_handle:class:frontend_unix_stream:method:accept:parameter:listener The service owns the listening socket across accepts.
+	public static function accept(mixed $listener, float $timeout): ?frontend_unix_stream
+	{
+		throw new \Exception("Declaration stub");
+	}
+
+	public function read_line(int $width): ?string { throw new \Exception("Declaration stub"); }
+	public function set_timeout(int $seconds): void {}
+	public function write_all(string $wire): void {}
+	public function close(): void {}
+}
+
 /** App-local, sequential host service; owns one frontend publication, never prepares or emits code. */
 final class Frontend_Service
 {
@@ -69,29 +91,14 @@ final class Frontend_Service
 	{
 	}
 
-	/**
-	 * Return: Unix client stream.
-	 *
-	 * @return resource|false
-	 */
-	###:migration_stub:class:Frontend_Service:method:connect
-	###:migration_issue:false_sentinel:class:Frontend_Service:method:connect:from:resource|false Choose an owning Unix client stream and its false-result carrier; callers retry on connection failure.
-	private static function connect(): mixed /** resource|false */
+	private static function connect(): ?frontend_unix_stream
 	{
-		return null;
+		return frontend_unix_stream::connect(self::SOCKET);
 	}
 
-	/**
-	 * Write a complete newline-framed message, retrying short writes and rejecting stalled or failed writes.
-	 *
-	 * $stream: stream resource.
-	 * $message: JSON object.
-	 *
-	 * @param resource $stream
-	 */
+	/** Write a newline-framed reply. The caller retains the connection. */
 	###:migration_stub:class:Frontend_Service:method:write
-	###:migration_issue:invalid_type:class:Frontend_Service:method:write:parameter:stream:type:mixed Identify concrete alternatives before choosing storage.
-	private static function write(mixed $stream /** resource */, inspection_writer $message): void
+	private static function write(frontend_unix_stream $stream, inspection_writer $message): void
 	{
 	}
 }

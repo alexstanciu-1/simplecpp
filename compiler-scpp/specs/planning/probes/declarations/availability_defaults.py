@@ -29,7 +29,7 @@ class Syntax_Cursor {
 }
 class Namespace_Syntax {public function __construct(Syntax_Cursor $cursor) {}}
 class scope {public function __construct(?scope $parent, ?string $namespace) {}}
-class ast_node {public function __construct(int $start, int $end) {}}
+class ast_node {public function __construct(int $start, int $end, bool $defer_end = false, bool $file_root = false) {}}
 final readonly class type_availability {
     private hash<bool,string> $modules;
     public bool $general_api;
