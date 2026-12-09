@@ -1,4 +1,5 @@
 class ast_function_declaration extends Node implements callable_signature {
+	public function optional_body():?reference_call_node { return null; }
 	public override function return_type_def():type_definition { return new type_definition(); }
 }
 class runtime_function implements callable_signature {
@@ -44,7 +45,7 @@ function callable_targets(scope $root): int {
 	$root->publish($old->nodes);
 	$symbol = $root->entry("f");
 	$ref->settle_target($symbol, $sig);
-	ast_call_expression::settle_function($call, $symbol, []);
+	$call->settle_function($symbol, []);
 	if ($call->function_def() !== $first) { return 42; }
 	if ($ref->implementation() !== $first) { return 31; }
 	$edit = new File();
@@ -69,7 +70,7 @@ function callable_targets(scope $root): int {
 	called_method_instance::replace_implementation($left, $first);
 	called_method_instance::replace_implementation($right, $second);
 	$call->reset_preparation();
-	ast_call_expression::settle_function($call, $symbol, [], false, $right);
+	$call->settle_function($symbol, [], false, $right);
 	if ($call->function_def() !== $first || $call->implementation() !== $second) { return 43; }
 	if ($ref->implementation() !== $first || $right_ref->implementation() !== $second) { return 37; }
 	$left = null;

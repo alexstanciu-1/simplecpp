@@ -112,6 +112,18 @@ final class Dependency_Watches
 	/** @var array<int,list<ast_expression>> Sites owned by each live prepared body. */
 	private array $callable_sites /** array<int,list<ast_expression>> */ = [];
 	private bool $reference_cycles_checked = false;
+	/** Identities of live bodies that directly publish an owning receiver. */
+	private array $owning_receivers /** array<int,bool> */ = [];
+
+	public function owning_receiver(ast_function_body $body): void
+	{
+		$this->owning_receivers[spl_object_id($body)] = true;
+	}
+
+	public function has_owning_receivers(): bool
+	{
+		return $this->owning_receivers !== [];
+	}
 	/** Edges involving a concrete closure, keyed by the actual calling body. */
 	private ?reference_call_edges $closure_edges = null;
 
@@ -279,7 +291,7 @@ final class Dependency_Watches
 				if ($site instanceof ast_lambda_expression) unset($this->closure_edges->callers[$site]);
 			}
 		}
-		unset($this->reference_callers[$id], $this->callable_sites[$id]);
+		unset($this->reference_callers[$id], $this->callable_sites[$id], $this->owning_receivers[$id]);
 		if ($this->worker_batches !== []) {
 			unset($this->worker_batches[$id]);
 			$this->workers_checked = false;

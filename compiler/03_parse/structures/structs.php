@@ -466,6 +466,11 @@ final class ast_ownership_expression extends ast_expression
 /** Instance receiver occurrence: a borrowed struct payload or a copied enum value, e.g. $this. */
 final class ast_this_expression extends ast_expression
 {
+	public function settle_owner(record_type_definition $record): void
+	{
+		$this->settle_value($record->required, null);
+	}
+
 	public function settle_receiver(record_type_definition|enum_type_definition $record): void
 	{
 		$this->settle_value($record, null);

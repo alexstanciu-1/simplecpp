@@ -251,6 +251,10 @@ final class Cpp_Emitter
 			$required_headers[$target->header] = true;
 			return $target->receiver_method ? '(' . $operand . ').' . $target->symbol . '()' : $target->symbol . '(' . $operand . ')';
 		}
+		if ($target->needs_receiver_control) {
+			return '([&]() { auto owner = ' . $site->value_type()->cpp_type() . '(' . $operand . '); return owner->'
+				. self::virtual_name($target) . '(owner.ptr); }())';
+		}
 		return $site->value_type()->cpp_type() . '(' . $operand . ')->' . self::virtual_name($target) . '()';
 	}
 
@@ -3368,7 +3372,14 @@ CPP;
 			$operand = $this->value($value->operand, $global_references, $declarations, $required_headers);
 			return $value->lock ? '(' . $operand . ').lock()' : $type->cpp_type() . '(' . $operand . ')';
 		}
-		if ($value instanceof ast_this_expression) return 'scpp_self';
+		if ($value instanceof ast_this_expression) {
+			$type = $value->type_def();
+			if ($type instanceof shared_record_type_definition) {
+				$declarations->type($type->name, $type);
+				return '([&]() { if (!scpp_receiver_control) ::scpp::throw_empty_owner(); ' . $type->cpp_type() . ' owner; owner.view = &scpp_self; owner.ptr = scpp_receiver_control; owner.ptr->retain_strong(); return owner; }())';
+			}
+			return 'scpp_self';
+		}
 		if ($value instanceof ast_construction_expression || ($value instanceof ast_call_expression && $value->constructed_record() !== null)) {
 			$type = $value->type_def();
 			$shared = $value instanceof ast_new_expression || $value instanceof ast_call_expression;
@@ -4448,7 +4459,19 @@ CPP;
 			$arguments[] = $receiver;
 		} elseif ($method) {
 			$inline_storage = $value->ancestor_dispatch;
-			$direct_borrow = $value->receiver?->member_borrow !== null && !$value->has_nonliteral_arguments();
+			$direct_borrow = !$function->needs_receiver_control && $value->receiver?->member_borrow !== null && !$value->has_nonliteral_arguments();
+			$control = 'nullptr';
+			if ($function->needs_receiver_control && ($value->ancestor_dispatch || $value->receiver instanceof ast_this_expression)) {
+				$control = 'scpp_receiver_control';
+			} elseif ($function->needs_receiver_control && $selected_receiver !== null) {
+				$control = 'owner.ptr';
+			} elseif ($function->needs_receiver_control && $value->receiver->member_type() instanceof shared_record_type_definition) {
+				$owner = 'receiver_owner' . $suffix;
+				$steps[] = 'auto ' . $owner . ' = ' . $this->member_operand($value->receiver, $global_references, $declarations, $required_headers) . ';';
+				$selected_receiver = 'receiver_payload' . $suffix;
+				$steps[] = 'auto&& ' . $selected_receiver . ' = *' . $owner . '.operator->();';
+				$control = $owner . '.ptr';
+			}
 			$place = $selected_receiver ?? ($value->ancestor_dispatch ? 'scpp_self' : $this->retained_place_with_storage($value->receiver,
 				$global_references, $declarations, $required_headers, $steps, $inline_storage, 'receiver_owner' . $suffix, full_expression: $direct_borrow));
 			if ($selected_receiver === null && !$inline_storage && !$direct_borrow) {
@@ -4458,6 +4481,7 @@ CPP;
 			if ($function->has_virtual_dispatch() || $value->interface_dispatch) $name = '(' . $place . ').'
 				. ($value->ancestor_dispatch ? $function->parent->definition->cpp_type() . '::' : '') . self::virtual_name($function);
 			else $arguments[] = $place;
+			if ($function->needs_receiver_control) $arguments[] = $control;
 		} elseif ($variadic === null && $end === 0 && $steps === []) {
 			return $name . '()';
 		}
@@ -4960,6 +4984,7 @@ CPP;
 			$target = $method->parameters[$i]->type_def();
 			$arguments[] = $target === $type ? $value : $this->conversion($target, value_conversion::owner_view, $value, null, $type);
 		}
+		if ($method->needs_receiver_control) array_unshift($arguments, 'scpp_receiver_control');
 		$result = 'this->' . self::virtual_name($method) . '(' . implode(', ', $arguments) . ')';
 		$type = $contract->return_type_def();
 		if ($type !== $method->return_type_def()) $result = $this->conversion($type, value_conversion::owner_view, $result, null, $method->return_type_def());
@@ -4982,6 +5007,7 @@ CPP;
 			$arguments[] = $this->forward_argument($parameter);
 		}
 		$owner = $record->definition->cpp_type();
+		if ($method->needs_receiver_control) array_unshift($arguments, 'scpp_receiver_control');
 		$receiver = 'this';
 		if ($method->is_final && $method->has_virtual_dispatch()) {
 			$receiver = 'static_cast<' . $owner . '*>(this)';
@@ -5075,6 +5101,10 @@ CPP;
 	private function parameters(ast_function_declaration $function, array &$headers /** array<string,bool> */, bool $short_types, bool $member = false, bool $borrowed_inputs = false, bool $prototype = false): array /** list<string> */
 	{
 		$parameters = [];
+		if ($function->needs_receiver_control) {
+			$headers['scpp/owner_access.hpp'] = true;
+			$parameters[] = '[[maybe_unused]] ::scpp::application_control* scpp_receiver_control';
+		}
 		foreach ($function->parameters as $parameter) {
 			$type = $parameter->type_def();
 			if ($type instanceof class_union_type_definition) $type = $type->base;

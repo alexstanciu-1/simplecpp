@@ -638,6 +638,11 @@ final class ast_named_call extends ast_call_expression
  */
 final class ast_function_body extends ast_statement_block implements dependency_watcher, reference_call_node
 {
+	public bool $owns_receiver = false;
+	/** Calls that forward the current payload, separated from calls made without a transferable owner. */
+	public array $receiver_calls /** list<ast_call_expression> */ = [];
+	public array $unavailable_receiver_calls /** list<ast_call_expression> */ = [];
+
 	/** PROPERTIES */
 	/** Native non-owning queue reference; null outside incremental ownership or after retirement. */
 	private ?preparation_work $preparation_work = null;
@@ -723,6 +728,8 @@ final class ast_function_body extends ast_statement_block implements dependency_
 		$this->prepared = false;
 		$this->queue_change();
 		$this->byte_view_length = null;
+		$this->owns_receiver = false;
+		$this->receiver_calls = $this->unavailable_receiver_calls = [];
 		if ($this->parent->is_constructor()) $this->parent->parent->observes_constructing_receiver = false;
 		$this->name_lookups = 0;
 		$this->expression_visits = 0;
@@ -877,6 +884,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public bool $method_contract_ready = false;
 	/** Prepared fact: nearest overridden declaration needing a shared-value bridge; native non-owning. */
 	public ?self $adapted_base = null;
+	/** Prepared calling convention, shared by every implementation of a virtual slot. */
+	public bool $needs_receiver_control = false;
 	/** Prepared fact: this override introduces its own signature alongside the inherited slots. */
 	public bool $introduces_slot = false;
 	/** Prepared fact: canonical return type; settled before any body consumes this declaration. */
@@ -1057,6 +1066,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->return_type_def = null;
 		$this->reference_return_origin = null;
 		$this->method_contract_ready = false;
+		$this->needs_receiver_control = false;
 		$this->set_adapted_base(null);
 		$this->introduces_slot = false;
 		foreach ($this->parameters as $parameter) {
@@ -1106,6 +1116,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->return_type_def = null;
 		$this->reference_return_origin = null;
 		$this->method_contract_ready = false;
+		$this->needs_receiver_control = false;
 		$this->set_adapted_base(null);
 		$this->introduces_slot = false;
 		$this->body?->invalidate_dependencies();

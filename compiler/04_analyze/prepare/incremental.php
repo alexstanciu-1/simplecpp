@@ -91,6 +91,7 @@ final class Incremental_Preparation
 		}
 		$session->dependency_watches->validate_reference_calls();
 		$session->dependency_watches->validate_workers();
+		if ($work->emission_sources() !== []) Receiver_Ownership::settle($files, $session->dependency_watches, $work);
 		foreach ($work->emission_sources() as $key => $_) {
 			if (isset($files[$key])) {
 				$files[$key]->settle_preparation();

@@ -129,6 +129,13 @@ assignment destination retains its previous value. Class constructors still cann
 `$this`. Constructor arguments, field writes and other external effects follow their ordinary rules.
 
 
+In PHP flavor, an instance method of a constructed class can use `$this` as a required shared
+handle, including returning an interface view or passing the receiver as a value argument.
+An owning use preserves both the allocation and the receiver view. Calls on the borrowed
+receiver can forward this capability through ordinary and virtual methods. Construction,
+destruction and receiver-borrowing closures cannot publish the receiver, including indirectly
+through such a forwarding call.
+
 ## Inline values and const pointees
 
 Metadata enables inline values with a separate policy, so handle-empty and weak-lock

@@ -172,6 +172,18 @@ final class pending_body_bucket
  */
 final class preparation_work
 {
+	private hash<bool,string> $receiver_contracts = [];
+
+	public function has_receiver_contracts(): bool
+	{
+		return count($this->receiver_contracts) !== 0;
+	}
+
+	###:migration_stub:class:preparation_work:method:publish_receiver_contracts
+	public function publish_receiver_contracts(hash<bool,string> $contracts, hash<ast_file_node,string> $files): void
+	{
+	}
+
 	/**
 	 * Native non-owning pending bodies grouped by session source key.
 	 * @var \SplObjectStorage<ast_function_body,null>[]

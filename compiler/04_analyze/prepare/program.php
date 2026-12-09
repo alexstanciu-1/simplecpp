@@ -90,6 +90,7 @@ final class Program_Preparation
 		if ($instances !== null) $instances->prepare($symbols, $dependencies);
 		$dependencies->validate_reference_calls();
 		$dependencies->validate_workers();
+		Receiver_Ownership::settle($files, $dependencies);
 		foreach ($files as $file) {
 			$file->settle_preparation();
 		}
@@ -154,5 +155,83 @@ final class Program_Preparation
 			throw new diagnostic($span->source(), $span->byte_start(),
 				'Top-level executable statements are only allowed in the selected entry');
 		}
+	}
+}
+
+/** Propagate owning receiver requirements across borrowed calls and both sides of dispatch slots. */
+final class Receiver_Ownership
+{
+	/** @param array<string,ast_file_node> $files */
+	public static function settle(array $files, Dependency_Watches $dependencies, ?preparation_work $work = null): void
+	{
+		if (!$dependencies->has_owning_receivers() && !($work?->has_receiver_contracts() ?? false)) return;
+		$methods = [];
+		$required = [];
+		$records = [];
+		$pending = [];
+		foreach ($files as $file) {
+			foreach ($file->declaration_nodes as $node) {
+				if ($node instanceof ast_record_declaration) $records[] = $node;
+				if (!($node instanceof ast_function_declaration) || !$node->has_receiver()) continue;
+				$methods[] = $node;
+				if ($node->optional_body()?->owns_receiver) $pending[] = $node;
+			}
+		}
+		if ($pending !== []) {
+			$edges = [];
+			foreach ($methods as $method) {
+				foreach ($method->optional_body()?->receiver_calls ?? [] as $call) {
+					$edges[spl_object_id($call->implementation())][] = $method;
+				}
+			}
+			foreach ($records as $record) {
+				$type = $record->definition;
+				foreach ($type->interface_requirements() as $contract) {
+					for ($ancestor = $type; $ancestor !== null; $ancestor = $ancestor->base()) {
+						$implementation = $ancestor->declaration->methods[$contract->short_name] ?? null;
+						if ($implementation !== null) {
+							self::slot($edges, $implementation, $contract);
+							break;
+						}
+					}
+				}
+				foreach ($record->methods as $method) {
+					if (!$method->is_override) continue;
+					for ($base = $type->base(); $base !== null; $base = $base->base()) {
+						if (isset($base->declaration->methods[$method->short_name])) {
+							self::slot($edges, $method, $base->declaration->methods[$method->short_name]);
+							break;
+						}
+					}
+				}
+			}
+			while ($pending !== []) {
+				$id = spl_object_id(array_pop($pending));
+				if (isset($required[$id])) continue;
+				$required[$id] = true;
+				foreach ($edges[$id] ?? [] as $next) $pending[] = $next;
+			}
+			foreach ($methods as $method) {
+				foreach ($method->optional_body()?->unavailable_receiver_calls ?? [] as $call) {
+					if (isset($required[spl_object_id($call->implementation())])) {
+						throw new diagnostic($call->source(), $call->byte_start(), 'Method requires an established receiver owner');
+					}
+				}
+			}
+		}
+		$signature = [];
+		foreach ($methods as $method) {
+			$method->needs_receiver_control = isset($required[spl_object_id($method)]);
+			if ($method->needs_receiver_control) $signature[$method->symbol_key()] = true;
+		}
+		$work?->publish_receiver_contracts($signature, $files);
+	}
+
+	/** @param array<int,list<ast_function_declaration>> $edges */
+	private static function slot(array &$edges, ast_function_declaration $implementation, ast_function_declaration $contract): void
+	{
+		if ($implementation === $contract || $implementation->is_static) return;
+		$edges[spl_object_id($implementation)][] = $contract;
+		$edges[spl_object_id($contract)][] = $implementation;
 	}
 }

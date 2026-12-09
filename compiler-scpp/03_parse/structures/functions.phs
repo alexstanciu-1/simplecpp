@@ -213,15 +213,14 @@ final class ast_closure_capture extends ast_local_declaration
 /** Owns the signature and body while its enclosing function owns incremental preparation. */
 final class ast_lambda_expression extends ast_expression implements statement_return_target, named_argument_target, reference_callable_site, reference_call_node, reference_call_target, argument_binding_target
 {
-	private weak<ast_lambda_expression> $observer;
 	public override function cycle_return_target(): ?statement_return_target
 	{
-		return lock($this->observer);
+		return $this;
 	}
 
 	public override function cycle_callee(): ?reference_call_node
 	{
-		return lock($this->observer);
+		return $this;
 	}
 
 	use ast_parameter_list;
@@ -260,7 +259,6 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		set:$explicit_receiver = false, set:$returns_reference = false)
 	{
 		parent::__construct($start, $body->end_position());
-		$this->observer = weak($this);
 	}
 
 	public static function create(uint32 $start, vector<ast_parameter_declaration> $parameters,
@@ -511,20 +509,20 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 
 	/** @param int[] $conversions */
 	###:migration_map:class:ast_call_expression:method:settle_function:parameter:conversions:from:array:to:vector<uint16> Preserve occurrence order.
-	public static function settle_function(ast_call_expression $call, symbol_entry $symbol, vector<uint16> $conversions, bool $ancestor_dispatch = false, ?called_method_instance $instance = null): void
+	public function settle_function(symbol_entry $symbol, vector<uint16> $conversions, bool $ancestor_dispatch = false, ?called_method_instance $instance = null): void
 	{
 		$function = $symbol->callable_implementation();
-		if ($function === null || count($conversions) !== count($call->arguments)) { throw new Exception("Invalid settled call"); }
+		if ($function === null || count($conversions) !== count($this->arguments)) { throw new Exception("Invalid settled call"); }
 		$result = $function->return_type_def();
 		if ($result instanceof class_union_type_definition) {
-			$view = object_cast($result, class_union_type_definition::class)->receiver_view($call);
+			$view = object_cast($result, class_union_type_definition::class)->receiver_view($this);
 			if ($view !== null) { $result = $view; }
 		}
 		$unknown constant_fact;
-		$call->settle_value($result, $unknown);
-		if ($instance !== null) { $call->bind_target($instance); } else { $call->bind_target($symbol); }
-		$call->ancestor_dispatch = $ancestor_dispatch;
-		$call->conversions = $conversions;
+		$this->settle_value($result, $unknown);
+		if ($instance !== null) { $this->bind_target($instance); } else { $this->bind_target($symbol); }
+		$this->ancestor_dispatch = $ancestor_dispatch;
+		$this->conversions = $conversions;
 	}
 
 	/** @return ast_expression[] Runtime operands in evaluation order; a type qualifier does not evaluate. */
@@ -794,6 +792,10 @@ final class ast_named_call extends ast_call_expression
  */
 final class ast_function_body extends ast_statement_block implements dependency_watcher, reference_call_node
 {
+	public bool $owns_receiver = false;
+	public vector<ast_call_expression> $receiver_calls = [];
+	public vector<ast_call_expression> $unavailable_receiver_calls = [];
+
 	public override function cycle_return_target(): ?statement_return_target
 	{
 		return $this->declaring_function();
@@ -963,6 +965,8 @@ final class ast_function_body extends ast_statement_block implements dependency_
  */
 class ast_function_declaration extends ast_node implements ast_record_member, dependency_watcher, callable_signature, statement_return_target, named_argument_target, argument_binding_target
 {
+	public bool $needs_receiver_control = false;
+
 	use ast_declaration { name as private namespace_name; }
 
 	###:migration_stub:class:ast_function_declaration:method:declaration_key:trait:ast_declaration

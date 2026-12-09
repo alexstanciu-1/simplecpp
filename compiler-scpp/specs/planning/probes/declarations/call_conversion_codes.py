@@ -84,7 +84,7 @@ $c->arguments = [new expr(),new expr()];
 $target=new symbol_entry();
 $union=new class_union_type_definition();
 $target->implementation->result=$union;
-ast_call_expression::settle_function($c,$target,[$b,$a]);
+$c->settle_function($target,[$b,$a]);
 if (lock($union->seen) !== $c || $c->settled !== $union->view) {return 10;}
 if ($c->conversion(0) !== $b || $c->conversion(1) !== $a || !missing($c,2)) {return 9;}
 $c->reset_preparation();

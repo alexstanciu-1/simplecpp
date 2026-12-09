@@ -113,6 +113,19 @@ enum dependency_use: int
  */
 final class Dependency_Watches
 {
+	private weak_key_map<bool,ast_function_body> $owning_receivers;
+
+	public function owning_receiver(ast_function_body $body): void
+	{
+		$this->owning_receivers->put($body, true);
+	}
+
+	public function has_owning_receivers(): bool
+	{
+		foreach ($this->owning_receivers as $present) { return true; }
+		return false;
+	}
+
 	/** CONSTANTS */
 	/** Subscription mask for source-name binding, separate from enum helper emission uses. */
 	public const int PARAMETER_NAMES = 16;
@@ -298,6 +311,7 @@ final class Dependency_Watches
 		$this->targets->entries->remove($watcher);
 		if (!($watcher instanceof ast_function_body)) { return; }
 		$owner = object_cast($watcher,ast_function_body::class);
+		$this->owning_receivers->remove($owner);
 		$edges = $this->closure_edges;
 		if ($edges !== null) {
 			$edges->callers->remove($owner);

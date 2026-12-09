@@ -61,8 +61,9 @@ Class inheritance and derived-to-base shared views are now covered by the
 overrides are covered by the [virtual-method slice](virtual_methods.md). Borrows,
 new value/unique modes and general object-reference parameter extensions remain deferred. Required class
 locals currently require an initializer: the normative definite-assignment feature
-is not implemented by this slice. `$this` may be a field/method receiver, but obtaining
-an owning `$this` value is deferred until its ownership binding is defined.
+is not implemented by this slice. `$this` may be a field/method receiver, and a PHP-flavor class method can pass or return its constructed receiver as an owning value.
+Preparation propagates the hidden allocation-control parameter through receiver forwarders
+and the implementations of their virtual slots. Ordinary methods keep their existing ABI.
 
 ## Verification
 

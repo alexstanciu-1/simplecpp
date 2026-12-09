@@ -1934,6 +1934,13 @@ final class Preparation
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Copying this during construction is deferred');
 			}
 			if (!$is_receiver && $record instanceof ast_record_declaration) {
+				if ($record->kind === record_kind::class_type && $syntax->source()->flavor === flavor::php && !$this->owner->parent->is_constructor()) {
+					$this->dependencies?->watch($this->symbols->entry($record->symbol_key()), $this->owner);
+					$this->owner->owns_receiver = true;
+					$this->dependencies?->owning_receiver($this->owner);
+					$syntax->settle_owner($record->definition);
+					return;
+				}
 				if ($record->kind !== record_kind::structure) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Owning this values for classes are deferred');
 				$record->definition->require_complete_value($syntax);
 			}
@@ -3724,6 +3731,13 @@ final class Preparation
 			$this->dependencies?->watch($symbol, $this->owner, $async_use->value);
 		}
 		$call->settle_function($symbol, $conversions, $ancestor_dispatch, $instance);
+		if ($function->has_receiver() && ($ancestor_dispatch || $call->receiver instanceof ast_this_expression)) {
+			if ($this->enclosing_lambda !== null || $this->owner->parent->is_constructor() || $this->owner->parent->is_destructor()) {
+				$this->owner->unavailable_receiver_calls[] = $call;
+			} else {
+				$this->owner->receiver_calls[] = $call;
+			}
+		}
 	}
 
 	/** Inline and shared construction use the same published signature and argument checks. */

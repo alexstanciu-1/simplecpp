@@ -35,3 +35,17 @@ final class Program_Preparation
 	{
 	}
 }
+
+/** Prepared owner calling convention across dispatch slots and receiver forwarding. */
+final class Receiver_Ownership
+{
+	###:migration_stub:class:Receiver_Ownership:method:settle
+	public static function settle(hash<ast_file_node,string> $files, Dependency_Watches $dependencies, ?preparation_work $work = null): void
+	{
+	}
+
+	###:migration_stub:class:Receiver_Ownership:method:slot
+	private static function slot(hash<vector<ast_function_declaration>,uint64> &$edges, ast_function_declaration $implementation, ast_function_declaration $contract): void
+	{
+	}
+}

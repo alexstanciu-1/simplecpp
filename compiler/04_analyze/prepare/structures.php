@@ -194,6 +194,21 @@ final class prepared_program
  */
 final class preparation_work
 {
+	private array $receiver_contracts /** array<string,bool> */ = [];
+
+	public function has_receiver_contracts(): bool
+	{
+		return $this->receiver_contracts !== [];
+	}
+
+	/** A changed hidden parameter also changes already emitted callers in other units. */
+	public function publish_receiver_contracts(array $contracts /** array<string,bool> */, array $files /** array<string,ast_file_node> */): void
+	{
+		if ($this->receiver_contracts == $contracts) return;
+		$this->receiver_contracts = $contracts;
+		foreach ($files as $key => $_) $this->change_source($key);
+	}
+
 	/**
 	 * Native non-owning pending bodies grouped by session source key.
 	 * @var \SplObjectStorage<ast_function_body,null>[]
