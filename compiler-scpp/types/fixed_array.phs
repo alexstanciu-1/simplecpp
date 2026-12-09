@@ -42,13 +42,18 @@ final class fixed_array_type extends type_definition implements container_type, 
 
 	/** CONSTRUCTOR */
 	/** Validate native storage before multiplying, including the physical slot of an empty dimension. */
-	###:migration_issue:construction:class:fixed_array_type:method:__construct Compute bytes only after checking nested width, the empty-dimension slot and the uint32 payload bound.
 	private function __construct(type_definition $element, ast_extent_reference $bound, int $extent /** int64 */)
 	{
 		parent::__construct('fixed_array<' . $element->name . ',' . (string)$extent . '>');
 		$this->element = $element;
 		$this->extent = $extent;
-		throw new \Exception("Fixed array physical width requires checked layout");
+		$width int = 1;
+		if ($element instanceof fixed_array_type) { $width = (int)$element->bytes; }
+		$physical = $extent > 0 ? $extent : 1;
+		if ($physical > (int)self::PAYLOAD_LIMIT / $width) {
+			throw new diagnostic($bound->source(), $bound->byte_start(), 'Fixed array exceeds uint32 inline payload capacity');
+		}
+		$this->bytes = (uint32)($physical * $width);
 	}
 
 	/** DESTRUCTOR */

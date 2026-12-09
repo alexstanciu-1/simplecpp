@@ -60,7 +60,6 @@ final class Scope_Collection
 	 * @param bool[] $keys Affected symbol keys from retired and incoming declarations.
 	 */
 	###:migration_stub:class:Scope_Collection:method:publish_changes
-	###:migration_issue:identity_key:class:Scope_Collection:method:publish_changes:parameter:removed:type:array Sparse syntax identities must survive duplicate relinking until publication finishes. Check detached indexes and retirement.
 	###:migration_map:class:Scope_Collection:method:publish_changes:parameter:keys:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	public function publish_changes(hash<bool,uint64> $removed /** array<uint64,bool> */, hash<bool,string> $keys,
 		function<int(ast_node,ast_node)> $compare): scope

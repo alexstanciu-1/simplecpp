@@ -1,16 +1,16 @@
 file	baseline_issue	status	evidence_or_dependency
 01_prepare_inputs/expression_provider.phs	invalid_type:class:provider_syntax:property:payload:type:mixed	pending	Awaiting review.
-01_prepare_inputs/manifest.phs	invalid_type:class:Module_Loader:method:cpp_namespace:parameter:value:type:mixed	pending	Awaiting review.
-01_prepare_inputs/manifest.phs	invalid_type:class:Module_Loader:method:strings:parameter:value:type:mixed	pending	Awaiting review.
+01_prepare_inputs/manifest.phs	invalid_type:class:Module_Loader:method:cpp_namespace:parameter:value:type:mixed	wire boundary reviewed	Raw manifest value is null or a namespace string; validation rejects other JSON values before producing the string. Native validation body unported.
+01_prepare_inputs/manifest.phs	invalid_type:class:Module_Loader:method:strings:parameter:value:type:mixed	wire boundary reviewed	Validate list shape, then verify every item is a nonempty string before returning vector<string>. Native validation body unported.
 01_prepare_inputs/modules.phs	default:class:module:method:__construct:parameter:artifacts:type:array	declaration verified	PHP and PHS empty collection defaults; declaration_collection_defaults.py verifies independent omitted storage and edit/recovery.
 01_prepare_inputs/pipe_provider.phs	record_shape:class:Pipe_Provider:method:destination:return:type:array	declaration verified	Current PHP record or PHP native-type hint and matching typed PHS declaration; body parity tracked separately.
-01_prepare_inputs/source_generator.phs	invalid_type:class:Source_Generator:method:run:parameter:config:type:mixed	pending	Awaiting review.
-01_prepare_inputs/source_generator.phs	invalid_type:class:Source_Generator:method:files:parameter:patterns:type:mixed	pending	Awaiting review.
+01_prepare_inputs/source_generator.phs	invalid_type:class:Source_Generator:method:run:parameter:config:type:mixed	wire boundary reviewed	Validate the raw generator declaration before admitting its executable, input patterns, output directory and outputs. Native validation body unported.
+01_prepare_inputs/source_generator.phs	invalid_type:class:Source_Generator:method:files:parameter:patterns:type:mixed	wire boundary reviewed	Validate list shape and each relative glob before expansion; malformed declarations must still reach this boundary. Native validation body unported.
 02_tokenize/python_layout.phs	runtime_specialization:class:Python_Layout:property:closers:type:vector<token_kind>	declaration verified	Field prepares with its originally requested enum or byte collection, including the nested punctuation map.
 02_tokenize/structures.phs	default:class:token_list:method:__construct:parameter:expression_blocks:type:array	declaration verified	PHP and PHS empty collection defaults; declaration_collection_defaults.py verifies independent omitted storage and edit/recovery.
 02_tokenize/tokens.phs	runtime_specialization:class:Tokenizer:property:punctuation:type:hash<hash<token_kind,string>,string>	declaration verified	Field prepares with its originally requested enum or byte collection, including the nested punctuation map.
 03_parse/collect/scope.phs	invalid_type:class:Scope_Collection:method:order:parameter:compare:type:callable	declaration verified	Comparison takes two ast_node handles and returns an int in both sorting/publication paths. Invocation awaits the publication body port.
-03_parse/collect/scope.phs	identity_key:class:Scope_Collection:method:publish_changes:parameter:removed:type:array	pending	Awaiting review.
+03_parse/collect/scope.phs	identity_key:class:Scope_Collection:method:publish_changes:parameter:removed:type:array	declaration verified	Transient uint64 identity membership; old declarations stay alive through the publication comparison. Native relinking body unported.
 03_parse/collect/scope.phs	invalid_type:class:Scope_Collection:method:publish_changes:parameter:compare:type:callable	declaration verified	Comparison takes two ast_node handles and returns an int in both sorting/publication paths. Invocation awaits the publication body port.
 03_parse/collect/structures.phs	identifier:scope:namespace	declaration verified	scope declares namespace_path and its constructor uses the same spelling; retain the PHP-to-PHS name mapping.
 03_parse/parser.phs	union:class:Parser:method:collection_literal:return:type:ast_collection_expression|ast_keyed_collection_expression	declaration verified	Current signature uses the declared nominal union/intersection, the common role interface or an ordered typed collection. Mirror prepares the slot; operation bodies have separate proof requirements.
@@ -95,9 +95,9 @@ compiler/project.phs	default:class:Project_Compiler:method:compile:parameter:opt
 host/frontend_service.phs	host_handle:class:frontend_unix_stream:method:accept:parameter:listener	pending	Awaiting review.
 host/native_build.phs	dependency:file:host/native_build.php:type:require_once	declaration verified	Same-project require_once targets resolve to PHS sources with void include bodies in the combined mirror.
 host/native_build.phs	record_shape:class:Native_Build:method:execute:return:type:array	declaration verified	Current PHP record or PHP native-type hint and matching typed PHS declaration; body parity tracked separately.
-host/qualification.phs	invalid_type:class:Qualification_Cache:method:matches:parameter:expected:type:mixed	pending	Awaiting review.
-host/qualification.phs	invalid_type:class:Qualification_Cache:method:valid_traces:parameter:value:type:mixed	pending	Awaiting review.
-host/qualification.phs	invalid_type:class:Qualification_Cache:method:canonical:parameter:value:type:mixed	pending	Awaiting review.
+host/qualification.phs	invalid_type:class:Qualification_Cache:method:matches:parameter:expected:type:mixed	wire boundary reviewed	A null fact means a missing file; validate a present decoded stat record before comparing it. Native validation body unported.
+host/qualification.phs	invalid_type:class:Qualification_Cache:method:valid_traces:parameter:value:type:mixed	wire boundary reviewed	Validate decoded object and LR/RL trace values before admitting the cache. Native validation body unported.
+host/qualification.phs	invalid_type:class:Qualification_Cache:method:canonical:parameter:value:type:mixed	wire boundary reviewed	Canonicalization traverses decoded JSON values; preserve sorted object keys, list order and the empty object/list distinction in the eventual decoder. Native validation body unported.
 host/selector.phs	dependency:file:host/selector.php:type:require_once	declaration verified	Same-project require_once targets resolve to PHS sources with void include bodies in the combined mirror.
 host/selector.phs	dependency:file:host/selector.php:type:require_once	declaration verified	Same-project require_once targets resolve to PHS sources with void include bodies in the combined mirror.
 host/selector.phs	dependency:file:host/selector.php:type:require_once	declaration verified	Same-project require_once targets resolve to PHS sources with void include bodies in the combined mirror.
@@ -105,7 +105,7 @@ types/async.phs	trait:class:nominal_async_task	declaration verified	async_task_s
 types/availability.phs	default:class:type_availability:method:__construct:parameter:modules:type:array	declaration verified	PHP and PHS empty collection defaults; declaration_collection_defaults.py verifies independent omitted storage and edit/recovery.
 types/callback.phs	construction:class:callback_type_definition:method:__construct	pending	Awaiting review.
 types/callback.phs	construction:class:owned_callable_type:method:__construct	pending	Awaiting review.
-types/fixed_array.phs	construction:class:fixed_array_type:method:__construct	pending	Awaiting review.
+types/fixed_array.phs	construction:class:fixed_array_type:method:__construct	native behavior verified	fixed_array_width.py executes the mirror constructor at zero, nested width, UINT32_MAX and first overflow, checking the reported location with a diagnostic stand-in.
 types/runtime.phs	default:class:runtime_function:method:__construct:parameter:php_argument_labels:type:array	declaration verified	PHP and PHS empty collection defaults; declaration_collection_defaults.py verifies independent omitted storage and edit/recovery.
 types/runtime.phs	runtime_metadata:class:runtime_function:method:generated_type	pending	Awaiting review.
 types/runtime.phs	runtime_metadata:class:regex_callback_overloads:method:__construct	pending	Awaiting review.

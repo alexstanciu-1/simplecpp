@@ -47,7 +47,6 @@ final class Qualification_Cache
 
 	/** Clear PHP's stat/realpath caches for retained callers; second-resolution timestamps are accepted bootstrap debt. */
 	###:migration_stub:class:Qualification_Cache:method:matches
-	###:migration_issue:invalid_type:class:Qualification_Cache:method:matches:parameter:expected:type:mixed Identify concrete alternatives before choosing storage.
 	private static function matches(string $path, mixed $expected): bool
 	{
 		return false;
@@ -69,7 +68,6 @@ final class Qualification_Cache
 
 	/** Require every current probe case exactly once, accepting either permitted observation. */
 	###:migration_stub:class:Qualification_Cache:method:valid_traces
-	###:migration_issue:invalid_type:class:Qualification_Cache:method:valid_traces:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
 	private static function valid_traces(mixed $value): bool
 	{
 		return false;
@@ -77,7 +75,6 @@ final class Qualification_Cache
 
 	/** Match Python json.dumps(sort_keys=True) for the string/integer/list/object qualification identity schema. */
 	###:migration_stub:class:Qualification_Cache:method:canonical
-	###:migration_issue:invalid_type:class:Qualification_Cache:method:canonical:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
 	private static function canonical(mixed $value): string
 	{
 		return "";

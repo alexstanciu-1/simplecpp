@@ -63,7 +63,6 @@ final class Module_Loader
 
 	/** An explicit JSON null selects global emission. Reserve C++ keywords, implementation and runtime names. */
 	###:migration_stub:class:Module_Loader:method:cpp_namespace
-	###:migration_issue:invalid_type:class:Module_Loader:method:cpp_namespace:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
 	private function cpp_namespace(mixed $value): string
 	{
 		return "";
@@ -97,7 +96,6 @@ final class Module_Loader
 	 */
 	###:migration_stub:class:Module_Loader:method:strings
 	###:migration_map:class:Module_Loader:method:strings:return:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_issue:invalid_type:class:Module_Loader:method:strings:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
 	private function strings(mixed $value, string $where): vector<string>
 	{
 		return [];
