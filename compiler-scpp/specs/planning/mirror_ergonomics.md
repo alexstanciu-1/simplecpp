@@ -32,7 +32,7 @@ Reviewed at `af2e58f84`. The earlier table records how the workarounds arose. Th
 | --- | ---: | --- |
 | ownership, identity_key | 43 + 3 | Audit who keeps the referent alive. A retained enum helper and a weak AST parent have different owners. The completed-owner proposal only addresses obtaining the handle. |
 | child_attachment, publication | 8 + 2 | Three shared syntax sites, one sibling chain, one staged function body and three member inventories remain tagged for attachment. The two publication tags concern record and enum member indexes. Keep tree ownership, indexing order and recovery in compiler code. |
-| construction | 5 | Record and exception descriptors need a completed owner. Two callable names need computation before base construction. A fixed-array constructor needs checked size arithmetic. Only the first pair motivates an owner hook. |
+| construction | 5 | Record and exception descriptors need a completed owner. Two callable names need computation before base construction. A fixed-array constructor needs checked size arithmetic. Review ownership of the first pair when porting their bodies. |
 | default | 33 | Check omitted collection arguments against supported empty defaults. Fresh object defaults are a separate feature candidate. |
 | invalid_type, union, record_shape, false_sentinel | 21 + 15 + 10 + 1 | Verify previously agreed mappings when porting bodies. Examples include typed provider payloads, validated cache input and typed report records. The frontend socket still needs a real host binding. |
 | dependency, runtime_metadata, runtime_specialization | 8 + 4 + 6 | Check module inputs, canonical runtime descriptors and already-published specializations before requesting new language support. |
@@ -42,44 +42,19 @@ Reviewed at `af2e58f84`. The earlier table records how the workarounds arose. Th
 
 | Candidate | Evidence and proposed boundary | Acceptance |
 | --- | --- | --- |
-| Completed-owner hook | 76 public static methods named `create` across 16 files are a search inventory. Only factories equivalent to construction followed by completion qualify. First design for final shared classes and synchronous, concrete hooks. | Compare loop success, failure and retry with the factory. Check hook count, destructor count, constructor failure, assignment preservation and escaped owners. Measure plain `new` with and without a hook. |
+| Completed-owner hook | **Closed.** The language design excludes `__constructed()`. Shared-class constructors can publish a weak identity with `weak($this)`. | Constructor success, throw and cross-file recovery are covered by the [native regression](../../../compiler/tests/constructor_weak_self.py). |
 | Stable local narrowing | Eight immediate `instanceof` and cast returns across three files. Inside a successful guard, accept `return $head;` for a narrower result. | Preserve original identity and interface view. Invalidate on reassignment and aliased mutation. Keep the explicit cast where the proof expires. |
 | Trait implementation of a virtual slot | 17 private trait aliases across five files. Some implement inherited slots and others select custom behavior. Permit an explicit, unambiguous selection on the consuming class. | Call an enum-type implementation and an AST descendant through the base. Reject ambiguous suppliers and signature mismatches. Recheck after a trait edit. |
 | Weak field reset | Eight typed locals named `$empty` of weak type across seven files, including AST rollback. Qualify `unset($node->observer)` with field write access checks. | Live and expired slots, repeat reset, inaccessible setter, unchanged target lifetime and no new allocation. |
 | Nonreturning helpers | The earlier port converted seven helpers to diagnostic factories. Test a `never` result using method signature validation. | Reject a reachable normal return. Preserve true/false paths, catch data, and grouped diagnostics across edits. |
 | Later candidates | Three fresh availability defaults, four named synchronous visitor contracts, parameter_count/parameter_at for borrowed interface access, and narrower override returns. | First demonstrate an executable caller where a feature removes measurable copying, repeated control flow or a lost guarantee. Keep a typed Unix stream in host-binding work. |
 
-### Ordinary new and failure
-
-Today `ast_while_else_statement::create()` constructs the node, passes the strong handle to `attach_tested_body()` and returns it. The proposed spelling below is illustrative. The existing class is final and the factory's private constructor would become public. Its field declarations stay the same.
-
-```php
-public function __construct(uint32 $start, ast_expression $condition,
-    ast_block $body, set:$otherwise)
-{
-    parent::__construct($start, $otherwise->end, $condition, $body);
-}
-
-private static function __constructed(self $node): void
-{
-    ast_tested_loop::attach_tested_body($node, $node->otherwise);
-}
-
-// Caller
-$loop = new ast_while_else_statement($start, $condition, $body, $otherwise);
-```
-
-Preparation resolves the hook for the constructed type. Lowering constructs into a temporary owner, calls the hook with that owner exactly once after the complete constructor chain succeeds, and assigns the destination only on success. A constructor throw skips the hook. A hook throw releases the temporary on unwind and propagates the same exception. Caller argument effects remain observable. The AST helper already undoes links it installed and restores attachment eligibility. If the else block has a parent, it keeps that parent and the same body and condition can be retried. Weak expiry alone cannot restore the attachment-state flag.
-
-Recommended escape policy for review is ordinary strong ownership. If hook code deliberately saves the owner elsewhere before throwing, that reference stays valid and extends lifetime. The constructed object has completed its constructor, but its hook may have performed only some of its work. A hook that promises all-or-nothing publication must defer that publication or explicitly undo it. Test this case directly. If preventing observation of a failed completion is required, keep the explicit factory and revisit escape checking before admitting this feature. Required fields still initialize in the constructor. Trace record/exception descriptor cycles and required fields separately before proposing either migration. Ordinary instance methods such as `settle_function()` that want a receiver handle are a separate question.
-
 ### Proposed execution after agreement
 
-1. Capture compilable factory baselines, diagnostics, generated code and performance fixtures. Confirm the hook scope, escape policy and destruction behavior before changing lowering.
+1. Capture compilable factory baselines, diagnostics, generated code and performance fixtures.
 2. Implement and qualify weak field reset and stable local narrowing. Apply each to verified matching mirror sites in one batch.
-3. Prototype the completed-owner hook on the real loop. Compare lowering, retains, allocations and rollback against the factory. Adopt it for matching final-class factories only after the control cases pass.
-4. Qualify explicit trait slot selection and nonreturning helpers in separate commits within the same goal. Preserve existing explicit dispatch and diagnostic behavior throughout.
-5. For each feature verify fresh versus resident edit/recovery, positive and negative PHS programs and runnable native behavior. On dev002 compare clean and one-file preparation CPU and peak RSS against baseline, including projects with zero feature uses. Finish with mirror preparation, native compile, link and smoke. Report any reproducible regression and remaining factories by reason.
+3. Qualify explicit trait slot selection and nonreturning helpers in separate commits within the same goal. Preserve existing explicit dispatch and diagnostic behavior throughout.
+4. For each feature verify fresh versus resident edit/recovery, positive and negative PHS programs and runnable native behavior. On dev002 compare clean and one-file preparation CPU and peak RSS against baseline, including projects with zero feature uses. Finish with mirror preparation, native compile, link and smoke. Report any reproducible regression and remaining factories by reason.
 
 PHP remains the behavioral reference. Port cleanup, host bindings and the eight outstanding AST relationship decisions can proceed independently. Start the goal only after scope and failure semantics are agreed.
 
@@ -89,4 +64,4 @@ At `af2e58f84` the PHS frontend rejects `weak($this)` during construction. The [
 
 The [runner](probes/declarations/constructor_weak_self.py) checked 128 successes and 128 throws with Clang ASan and UBSan, explicit destruction and disposal counters, and leak scanning disabled under ptrace. It checked the ordinary PHS factory and handle headers byte for byte with and without a separate class hierarchy, and counted one allocation and release for ordinary new in builds with and without the native experiment. This qualifies the mechanism. The [compiler regression](../../../compiler/tests/constructor_weak_self.py) now exercises production PHS lowering, an inherited constructor, named parent forwarding, failure cleanup and edits that add or remove the requirement in a base class.
 
-Proposed revision to the execution order above: qualify constructor-time weak identity first and defer a completion hook. A hook could still serve algorithms that need a live strong owner or immediate parent traversal. For example, AST attach takes a strong parent and walks the ancestor chain; merely replacing its parameter with a pending weak handle would suppress that check. Keep its explicit factory until a replacement preserves cycle detection and rollback across the whole derived construction.
+The loop factory migration remains open as a separate porting task. A constructor-based replacement must preserve single attachment and leave the base children available for retry when a derived attachment fails.
