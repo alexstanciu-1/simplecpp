@@ -470,6 +470,10 @@ CPP;
 		foreach ($file->declaration_nodes as $record) {
 			if (!($record instanceof ast_type_declaration)) continue;
 			$header = $record instanceof ast_enum_declaration ? 'enum_' . Cpp_Emitter::qualified_name($record) . '.hpp' : self::record_header($record);
+			if ($record instanceof ast_record_declaration && $record->kind === record_kind::class_type && $record->definition->constructor()?->parameters) {
+				$handle = 'units/' . Cpp_Emitter::handle_header_name($record->definition);
+				if (($this->files[$handle] ?? null) !== ($previous->files[$handle] ?? null)) return true;
+			}
 			if ($record instanceof ast_record_declaration && ($record->is_data || (!$record->is_final && count($record->methods['__construct']->parameters ?? []) > 1))) {
 				// A foreign caller can add or retire a concrete decoder, result or constructor entry point.
 				$layout = self::layout_header($record);

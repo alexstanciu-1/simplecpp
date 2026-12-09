@@ -75,7 +75,7 @@ $names=null;
 if (lock($cw) !== null || lock($tw) !== null) {return 4;}
 $sink ?Sink=new Sink();
 $seen=weak($sink);
-$p ?Parser=new Parser(new token_list(new source_file(flavor::php)),new type_availability(),$sink);
+$p ?Parser=new Parser(new token_list(new source_file(flavor::php)),$sink,new type_availability());
 $sink=null;
 if (lock($seen) === null || !$p->cursor->at_end()) {return 5;}
 $p=null;

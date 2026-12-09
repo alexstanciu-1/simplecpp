@@ -752,9 +752,12 @@ CPP;
 		$params = $this->constructor_parameters($payload->constructor(), $includes);
 		$default_unavailable = $payload->constructor() === null && $payload->requires_constructor_inputs();
 		$factory_declaration = $payload->declaration->is_abstract || $default_unavailable ? '' : "\tstatic $owner make($params);\n";
+		$default_factory = $params !== '' && $payload->uses_helper(dependency_use::object_default_factory);
+		if ($default_factory) $factory_declaration .= "\tstatic $owner make();\n";
 		if ($payload->exception_descendant() && $factory_declaration !== '') {
 			$includes['scpp/exception.hpp'] = true;
-			$factory_declaration .= "\tstruct at { ::scpp::exception_site site; $owner make($params) const; };\n";
+			$omitted = $default_factory ? "$owner make() const; " : '';
+			$factory_declaration .= "\tstruct at { ::scpp::exception_site site; $owner make($params) const; {$omitted}};\n";
 		}
 		if (!$this->source_owner($payload) && $payload->constructor() === null && ($data = $payload->declaration->data_constructor) !== null && !$payload->declaration->is_abstract) {
 			$data_params = $this->data_parameters($data, $includes);
@@ -805,6 +808,9 @@ CPP;
 		$constructor = $type->payload->constructor();
 		$params = $this->constructor_parameters($constructor, $includes);
 		$allocation_ctor = $constructor === null ? 'allocation() : ::scpp::application_control(ops_table), value{} {}' : "allocation($params);";
+		if ($constructor?->parameters && $type->payload->uses_helper(dependency_use::object_default_factory)) {
+			$allocation_ctor .= "\n\tallocation() : ::scpp::application_control(ops_table), value{} {}";
+		}
 		if ($constructor === null && $type->payload->requires_constructor_inputs()) $allocation_ctor = '';
 		$factory = $constructor === null && $allocation_ctor !== '' && !$type->payload->declaration->is_abstract ? $this->allocation_factory($type, $includes, $linkage) : '';
 		if ($constructor === null && ($data = $type->payload->declaration->data_constructor) !== null && !$type->payload->declaration->is_abstract) {
@@ -861,13 +867,13 @@ CPP;
 	}
 
 	/** Define user-directed allocation in the payload source, where parameter types are complete. @param bool[] $headers */
-	private function allocation_factory(shared_record_type_definition $type, array &$headers /** array<string,bool> */, string $default_linkage = 'inline '): string
+	private function allocation_factory(shared_record_type_definition $type, array &$headers /** array<string,bool> */, string $default_linkage = 'inline ', bool $omit_inputs = false): string
 	{
 		$owner = $type->cpp_type();
 		$constructor = $type->payload->constructor();
-		$params = $this->constructor_parameters($constructor, $headers);
-		$forward = implode(', ', array_map($this->forward_argument(...), $constructor?->parameters ?? []));
-		$payload_args = $constructor !== null && self::self_value_constructor($constructor) ? '0, ' . $forward : $forward;
+		$params = $omit_inputs ? '' : $this->constructor_parameters($constructor, $headers);
+		$forward = $omit_inputs ? '' : implode(', ', array_map($this->forward_argument(...), $constructor?->parameters ?? []));
+		$payload_args = !$omit_inputs && $constructor !== null && self::self_value_constructor($constructor) ? '0, ' . $forward : $forward;
 		if ($type->payload->needs_construction_control()) {
 			$headers['new'] = true;
 			$args = '*storage' . ($payload_args === '' ? '' : ', ' . $payload_args);
@@ -877,6 +883,7 @@ CPP;
 				. "\tresult.ptr = storage;\n\tresult.view = &storage->value;\n\treturn result;\n}\n";
 		} else {
 			$prefix = $constructor === null ? $default_linkage : "{$owner}::allocation::allocation($params) : ::scpp::application_control(ops_table), value($payload_args) {}\n";
+			if ($omit_inputs) $prefix = '';
 			$factory = $this->owner_factory("{$prefix}$owner {$owner}::make($params)", $owner, $forward);
 		}
 		if ($type->payload->exception_descendant()) {
@@ -1019,6 +1026,9 @@ CPP;
 				$declarations->type($owner->name, $owner);
 				$this->collect_signature_types($constructor, $declarations);
 				$definitions[] = $this->allocation_factory($owner, $required_headers);
+				if ($constructor->parameters !== [] && $node->definition->uses_helper(dependency_use::object_default_factory)) {
+					$definitions[] = $this->allocation_factory($owner, $required_headers, omit_inputs: true);
+				}
 			}
 		}
 		$unit_flavor = null;
@@ -1031,16 +1041,25 @@ CPP;
 				// Embedded fields use native {}. Keep the prepared defaults in their defining unit.
 				if ($function->parameters !== [] && $function->accepts_argument_count(0)) {
 					$defaults = [];
+					$ordered = false;
 					foreach ($function->parameters as $parameter) {
-						$defaults[] = $parameter->type_reference instanceof ast_variadic_type_reference
-							? $parameter->type_def()->lower_cpp_empty()
-							: $this->declaration_initialization($parameter->type_def(), $parameter->effective_default(),
-								$parameter->default_conversion(), $required_headers);
+						$type = $parameter->type_def();
+						$default = $parameter->effective_default();
+						if ($default instanceof ast_new_expression) {
+							$ordered = true;
+							$value = $this->value($default, $global_references, $declarations, $required_headers);
+							$defaults[] = $this->conversion($type, $parameter->default_conversion(), $value, $default);
+						} else {
+							$defaults[] = $parameter->type_reference instanceof ast_variadic_type_reference ? $type->lower_cpp_empty()
+								: $this->declaration_initialization($type, $default, $parameter->default_conversion(), $required_headers);
+						}
 					}
 					$name = Cpp_Identifier::source($function->parent->short_name);
 					$control = $owner->payload->needs_construction_control();
 					if ($control) array_unshift($defaults, 'scpp_control');
-					$definitions[] = $owner->payload->cpp_type() . '::' . $name . '(' . ($control ? self::with_control('') : '') . ') : ' . $name . '(' . implode(', ', $defaults) . ") {}\n";
+					$args = implode(', ', $defaults);
+					$delegation = $ordered ? '{' . $args . '}' : '(' . $args . ')';
+					$definitions[] = $owner->payload->cpp_type() . '::' . $name . '(' . ($control ? self::with_control('') : '') . ') : ' . $name . $delegation . " {}\n";
 				}
 			} elseif (!$function->is_destructor()) {
 				$declarations->syntax($name, $function);
@@ -3401,6 +3420,10 @@ CPP;
 			$factory = $type->cpp_type() . ($shared ? '::make' : '');
 			if ($shared && $record->exception_descendant()) {
 				$factory = $type->cpp_type() . '::at{{' . $this->exception_origin($value) . '}}.make';
+			}
+			if ($value instanceof ast_new_expression && $value->parent instanceof ast_parameter_declaration) {
+				// Only the factory call site constructs a default; explicit arguments bypass it.
+				return $factory . '()';
 			}
 			if ($constructor === null) return $factory . '()';
 			$this->collect_signature_types($constructor, $declarations);

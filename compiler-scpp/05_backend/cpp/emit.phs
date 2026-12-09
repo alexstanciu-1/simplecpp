@@ -388,7 +388,7 @@ final class Cpp_Emitter
 	/** Define user-directed allocation in the payload source, where parameter types are complete. @param bool[] $headers */
 	###:migration_stub:class:Cpp_Emitter:method:allocation_factory
 	###:migration_map:class:Cpp_Emitter:method:allocation_factory:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private function allocation_factory(shared_record_type_definition $type, hash<bool,string> &$headers, string $default_linkage = 'inline '): string
+	private function allocation_factory(shared_record_type_definition $type, hash<bool,string> &$headers, string $default_linkage = 'inline ', bool $omit_inputs = false): string
 	{
 		return "";
 	}

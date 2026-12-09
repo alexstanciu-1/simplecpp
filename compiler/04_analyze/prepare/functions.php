@@ -452,6 +452,32 @@ final class Function_Preparation
 		if ($parameter->mode !== passing_mode::value) {
 			throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Reference parameter defaults are deferred');
 		}
+		if ($default instanceof ast_new_expression && $default->source()->flavor === flavor::php) {
+			$record = Type_Resolution::named($default->target, $symbols, $default->lexical_root()->scope->namespace, $watcher, $dependencies);
+			if (!($record instanceof shared_record_type_definition) || !$record->required || $record->payload->declaration->kind !== record_kind::class_type
+				|| $default->target instanceof ast_called_type_reference
+				|| $default->arguments !== [] || $default->unpacked) {
+				throw new diagnostic($default->source(), $default->byte_start(), 'Object parameter default requires new T() for a concrete class');
+			}
+			$payload = $record->payload;
+			$payload->require_complete_value($default, true);
+			$constructor = $payload->constructor();
+			if ($constructor !== null) {
+				$dependencies?->watch($symbols->entry($constructor->symbol_key()), $watcher);
+				$context = $parameter->parent;
+				while ($context->parent !== null && !($context instanceof ast_function_declaration)) $context = $context->parent;
+				$constructor->require_access($context->parent ?? $context, $default, watcher: $watcher);
+			}
+			if ($payload->requires_constructor_inputs()) {
+				throw new diagnostic($default->source(), $default->byte_start(), 'Object parameter default requires a constructor callable without arguments: ' . $payload->name);
+			}
+			if ($constructor !== null && $constructor->parameters !== []) {
+				$dependencies?->watch($symbols->entry($payload->declaration->symbol_key()), $watcher, dependency_use::object_default_factory->value);
+			}
+			$default->settle_construction($record, []);
+			$parameter->settle_default($parameter_type->prepare_conversion($default, conversion_context::typed_destination));
+			return;
+		}
 		if ($default instanceof ast_collection_expression && !($default instanceof ast_tuple_expression) && $default->elements === []
 			&& ($parameter_type instanceof sequence_initializer_type || $parameter_type instanceof keyed_initializer_type)
 			&& $parameter_type instanceof indexed_collection_type && !($parameter_type instanceof boxed_type_definition)) {

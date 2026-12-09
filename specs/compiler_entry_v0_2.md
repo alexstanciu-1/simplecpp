@@ -465,7 +465,7 @@ Container copies own independent entries. Keyed `isset` requires every
 index on the path to exist and the final callable to be present. A missing index
 skips the remaining keys and leaves the container untouched.
 
-### Trailing literal parameter defaults
+### Trailing parameter defaults
 
 A typed value parameter may declare `= literal` in all three flavors:
 
@@ -478,6 +478,8 @@ JS:  function result(value: int = 8): int { return value; }
 Optional parameters must form a trailing suffix. Defaults admit the existing integer,
 float, bool, string and null literal syntax, without widening literal spelling rules.
 A by-value typed vector or hash also accepts the empty literal `[]`. Each omission constructs an independent empty collection of the declared type.
+In PHP flavor, a by-value parameter also accepts `new T()` for a concrete class with an accessible constructor callable without arguments. Each omission constructs a fresh object after the supplied arguments have been evaluated. Supplying the parameter skips this construction. If a default constructor throws, the call propagates the exception before entering the callee.
+
 The written parameter type authorizes the same generated checked conversion as a
 supplied argument; for example, `byte value = 255` is valid and `= 256` rejects.
 Null defaults are admitted only where the existing conversion contract permits null;

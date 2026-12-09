@@ -66,7 +66,7 @@ $a = $f->parse($s);
 $b = $f->parse($s);
 if ($a->type_availability === $b->type_availability || $a->type_availability->general_api) {return 1;}
 $selected = new type_availability(["runtime-filesystem"], true);
-$old = $f->collect($s, $selected);
+$old = $f->collect($s, availability: $selected);
 $p = Parser::for_file($old);
 $new = $p->parse();
 if ($old === $new || $new->tokens !== $old->tokens) {return 2;}
@@ -76,15 +76,16 @@ $c = Parser::fragment($old->tokens);
 $d = Parser::fragment($old->tokens);
 if ($c->type_availability === $d->type_availability || $c->type_availability === $selected) {return 5;}
 return 8;'''
-# Require the selection at each low-level boundary. Only standalone entry points supply one.
-invalid_calls = [
-    '$f->collect($s)', '$f->collect($s, null)',
-    'new Parser($old->tokens)', 'new Parser($old->tokens, null)',
-    'new ast_file_node($old->tokens)', 'new ast_file_node($old->tokens, null)',
-]
-edits = [(None, None, b'')]
-edits.extend(('main', main.replace('return 8;', '$rejected = ' + call + '; return 8;'), None) for call in invalid_calls)
-edits.append(('main', main, b''))
+# Every omitted default is fresh. Explicit null in the availability slot is still invalid.
+main = main.replace('return 8;', """
+$parser = new Parser($old->tokens, null);
+$direct = new ast_file_node($old->tokens, null);
+if ($parser->parse()->type_availability === $direct->type_availability) {return 6;}
+if ($f->collect($s, null, $selected)->type_availability !== $selected) {return 7;}
+return 8;""")
+edits = [(None, None, b''),
+         ('main', main.replace('availability: $selected', 'availability: null'), None),
+         ('main', main, b'')]
 with TemporaryDirectory() as work:
     revisions(Path(work), 'php', {'model':model, 'main':main}, edits,
               support_sources={'module.json': '{"dependencies":{"runtime":{"modules":["numeric"]}}}'})

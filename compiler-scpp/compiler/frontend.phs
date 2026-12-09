@@ -32,12 +32,12 @@ final class Source_Frontend
 
 	public function parse(source_file $source): ast_file_node
 	{
-		return $this->collect($source, new type_availability());
+		return $this->collect($source);
 	}
 
-	public function collect(source_file $source, type_availability $availability, ?declaration_sink $sink = null): ast_file_node
+	public function collect(source_file $source, ?declaration_sink $sink = null, type_availability $availability = new type_availability()): ast_file_node
 	{
-		$parser = new Parser($this->scan($source), $availability, $sink);
+		$parser = new Parser($this->scan($source), $sink, $availability);
 		return $parser->parse();
 	}
 
@@ -48,13 +48,13 @@ final class Source_Frontend
 
 	public function collect_file(string $path, flavor $flavor, ?declaration_sink $sink = null): ast_file_node
 	{
-		return $this->collect(File_Loader::load($path, $flavor), new type_availability(), $sink);
+		return $this->collect(File_Loader::load($path, $flavor), $sink);
 	}
 
 	public function prepare(source_file $source, entry_target $target): prepared_entry
 	{
 		$publication = new Symbol_Publication();
-		$file = $this->collect($source, new type_availability(), $publication);
+		$file = $this->collect($source, $publication);
 		$files hash<ast_file_node,string> = ["entry" => $file];
 		$program = Program_Preparation::prepare("entry", $files, $target, $publication->publish($files));
 		return $program->entry;

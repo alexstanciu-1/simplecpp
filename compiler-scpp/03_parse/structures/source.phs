@@ -145,7 +145,7 @@ final class ast_file_node extends ast_node
 	private hash<hash<ast_function_declaration,uint64>,string> $static_implementations /** array<string,array<uint64,ast_function_declaration>> */ = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(token_list $tokens, type_availability $availability, ?string $namespace = null)
+	public function __construct(token_list $tokens, ?string $namespace = null, type_availability $availability = new type_availability())
 	{
 		parent::__construct(0, count($tokens->tokens), file_root: true);
 		$this->file_self = weak($this);
