@@ -28,10 +28,18 @@ trait Cpp_Generator
 	{
 	}
 
-	###:migration_stub:class:Cpp_Generator:method:generator_plan
 	private function generator_plan(generator_type_definition $type): cpp_generator_layout
 	{
-		throw new \Exception("Unported class:Cpp_Generator:method:generator_plan");
+		$producer = $type->producer();
+		$key = $producer->symbol_key();
+		if (hash_contains($this->generator_layouts, $key)) {
+			$layout = $this->generator_layouts[$key];
+			if ($layout->cursor === $type) { return $layout; }
+		}
+		if ($this->headers !== null) { throw new \Exception("Missing source-owned cursor layout at publication"); }
+		$layout = $this->plan_generator($type, $producer);
+		$this->generator_layouts[$key] = $layout;
+		return $layout;
 	}
 
 	/** @param bool[] $headers */
@@ -44,7 +52,7 @@ trait Cpp_Generator
 
 	/** Private lowering reads only this source-owned body's prepared local index. */
 	###:migration_stub:class:Cpp_Generator:method:plan_generator
-	private function plan_generator(generator_type_definition $type): cpp_generator_layout
+	private function plan_generator(generator_type_definition $type, ast_function_declaration $producer): cpp_generator_layout
 	{
 		throw new \Exception("Unported class:Cpp_Generator:method:plan_generator");
 	}

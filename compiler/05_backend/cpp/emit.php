@@ -1590,7 +1590,10 @@ CPP;
 				$source_type = $statement->source_value->type_def();
 				$type = $source_type->iteration();
 				$python_box = $type instanceof boxed_type_definition && $statement->source()->flavor === flavor::python;
-				if ($source_type instanceof generator_type_definition) $declarations->syntax(self::function_name($source_type->function), $source_type->function);
+				if ($source_type instanceof generator_type_definition) {
+					$producer = $source_type->producer();
+					$declarations->syntax(self::function_name($producer), $producer);
+				}
 				foreach ([$source_type, $statement->value->type_def(), $statement->destination->type_def(), $statement->key?->type_def()] as $used) {
 					if ($used !== null) foreach ($used->cpp_headers() as $header) $required_headers[$header] = true;
 				}

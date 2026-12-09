@@ -12,7 +12,7 @@ trait Cpp_Generator
 		$plans = [];
 		foreach ($file->declaration_nodes as $node) {
 			if ($node instanceof ast_function_declaration && $node->return_type_def() instanceof generator_type_definition) {
-				$plans[$node->symbol_key()] = $this->plan_generator($node->return_type_def());
+				$plans[$node->symbol_key()] = $this->plan_generator($node->return_type_def(), $node);
 			}
 		}
 		return $plans;
@@ -28,11 +28,15 @@ trait Cpp_Generator
 		}
 	}
 
+	/** Accept a published layout only for the cursor that produced it. */
 	private function generator_plan(generator_type_definition $type): cpp_generator_layout
 	{
-		if (isset($this->generator_layouts[$type->function->symbol_key()])) return $this->generator_layouts[$type->function->symbol_key()];
+		$producer = $type->producer();
+		$key = $producer->symbol_key();
+		$layout = $this->generator_layouts[$key] ?? null;
+		if ($layout?->cursor === $type) return $layout;
 		if ($this->headers !== null) throw new \LogicException('Missing source-owned cursor layout at publication');
-		return $this->generator_layouts[$type->function->symbol_key()] = $this->plan_generator($type);
+		return $this->generator_layouts[$key] = $this->plan_generator($type, $producer);
 	}
 
 	/** @param bool[] $headers */
@@ -44,16 +48,16 @@ trait Cpp_Generator
 	}
 
 	/** Private lowering reads only this source-owned body's prepared local index. */
-	private function plan_generator(generator_type_definition $type): cpp_generator_layout
+	private function plan_generator(generator_type_definition $type, ast_function_declaration $producer): cpp_generator_layout
 	{
-		$type->function->body()->require_prepared();
+		$producer->body()->require_prepared();
 		$headers = [];
 		$types = [];
 		$name = $type->cpp_type();
 		$fields = [];
 		$parameters = [];
 		$values = [];
-		foreach ($type->function->parameters as $parameter) {
+		foreach ($producer->parameters as $parameter) {
 			$native = $parameter->type_def()->cpp_type();
 			$local = $this->name($parameter);
 			$fields[] = $native . ' ' . $local . ';';
@@ -71,7 +75,7 @@ trait Cpp_Generator
 		$cleanup = [];
 		$moves = [];
 		$flags = [];
-		self::visit_generator_bindings($type->function->body(), function (ast_local_declaration|ast_foreach_statement $local)
+		self::visit_generator_bindings($producer->body(), function (ast_local_declaration|ast_foreach_statement $local)
 			use (&$headers, &$types, &$slots, &$flags, &$cleanup, &$moves): void {
 			if ($local instanceof ast_foreach_statement) {
 				$id = 'iteration_' . $local->start;
@@ -119,7 +123,7 @@ struct $name {
 };
 
 CPP;
-		return new cpp_generator_layout($text, $headers, $types);
+		return new cpp_generator_layout($type, $text, $headers, $types);
 	}
 
 	private function generator_outputs(generator_type_definition $type): string
@@ -136,7 +140,7 @@ CPP;
 	private function generator_definition(generator_type_definition $type, cpp_declaration_requirements $declarations,
 		array &$globals /** array<string,ast_global_declaration> */, array &$headers /** array<string,bool> */): string
 	{
-		$function = $type->function;
+		$function = $type->producer();
 		$function->body()->require_prepared();
 		$name = $type->cpp_type();
 		$values = [];

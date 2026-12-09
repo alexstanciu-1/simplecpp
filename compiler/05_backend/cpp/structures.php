@@ -127,6 +127,7 @@ final class cpp_program_output
 /** Source-owned cursor layout published after private lowering; no executable AST retained. */
 final class cpp_generator_layout
 {
+	public private(set) generator_type_definition $cursor;
 	public private(set) string $text;
 	/** @var bool[] Required public headers. */
 	public private(set) array $headers /** array<string,bool> */;
@@ -134,8 +135,9 @@ final class cpp_generator_layout
 	public private(set) array $types /** list<type_definition> */;
 
 	/** @param bool[] $headers @param type_definition[] $types */
-	public function __construct(string $text, array $headers /** array<string,bool> */, array $types /** list<type_definition> */)
+	public function __construct(generator_type_definition $cursor, string $text, array $headers /** array<string,bool> */, array $types /** list<type_definition> */)
 	{
+		$this->cursor = $cursor;
 		$this->text = $text;
 		$this->headers = $headers;
 		$this->types = $types;

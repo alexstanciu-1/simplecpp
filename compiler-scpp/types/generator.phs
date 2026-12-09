@@ -7,27 +7,36 @@ namespace scpp\compiler;
 final class generator_type_definition extends type_definition implements iterable_type
 {
 	/** PROPERTIES */
-	/** Native non-owning identity/lifetime owner. */
-	###:migration_issue:ownership:class:generator_type_definition:property:function:type:ast_function_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public private(set) ast_function_declaration $function;
+	private weak<ast_function_declaration> $producer_link;
+	private string $cursor_name;
 	/** Native shared canonical output identity. */
 	private type_definition $element;
 	/** Native shared canonical optional key identity. */
 	private ?type_definition $key;
 
 	/** CONSTRUCTOR */
-	public function __construct(set:$function, type_definition $element, ?type_definition $key)
+	public function __construct(ast_function_declaration $function, type_definition $element, ?type_definition $key)
 	{
-		parent::__construct('cursor:' . $function->symbol_key());
+		parent::__construct('cursor:func:' . Source_Names::resolve($function->short_name, $function->namespace));
+		$name = Source_Names::resolve($function->short_name, $function->namespace);
+		$this->cursor_name = Cpp_Emitter::qualified_path($name) . '_cursor';
+		$this->producer_link = weak($function);
 		$this->element = $element;
 		$this->key = $key;
 	}
 
 	/** METHODS */
-	###:migration_stub:class:generator_type_definition:method:cpp_type
+	/** Return this generation's producer while its syntax is still available for lowering. */
+	public function producer(): ast_function_declaration
+	{
+		$function = lock($this->producer_link);
+		if ($function === null) { throw new \Exception("Generator producer has expired"); }
+		return $function;
+	}
+
 	public override function cpp_type(): string
 	{
-		return "";
+		return $this->cursor_name;
 	}
 
 	###:migration_stub:class:generator_type_definition:method:supports_inferred_local
@@ -49,16 +58,14 @@ final class generator_type_definition extends type_definition implements iterabl
 		return null;
 	}
 
-	###:migration_stub:class:generator_type_definition:method:iteration_value_type
 	public override function iteration_value_type(): type_definition
 	{
-		throw new \Exception("Unported class:generator_type_definition:method:iteration_value_type");
+		return $this->element;
 	}
 
-	###:migration_stub:class:generator_type_definition:method:iteration_key_type
 	public override function iteration_key_type(): ?type_definition
 	{
-		return null;
+		return $this->key;
 	}
 
 	###:migration_stub:class:generator_type_definition:method:lower_cpp_iteration_storage

@@ -131,6 +131,7 @@ final class cpp_program_output
 /** Source-owned cursor layout published after private lowering; no executable AST retained. */
 final class cpp_generator_layout
 {
+	public private(set) generator_type_definition $cursor;
 	public private(set) string $text;
 	/** @var bool[] Required public headers. */
 	public private(set) hash<bool,string> $headers /** array<string,bool> */;
@@ -139,12 +140,11 @@ final class cpp_generator_layout
 	public private(set) vector<weak<type_definition>> $types /** list<type_definition> */;
 
 	/** @param bool[] $headers @param type_definition[] $types */
-	###:migration_stub:class:cpp_generator_layout:method:__construct
 	###:migration_map:class:cpp_generator_layout:method:__construct:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	###:migration_map:class:cpp_generator_layout:method:__construct:parameter:types:from:array:to:vector<type_definition> Preserve occurrence order.
-	public function __construct(string $text, hash<bool,string> $headers, vector<type_definition> $types)
+	public function __construct(set:$cursor, set:$text, set:$headers, vector<type_definition> $types)
 	{
-		throw new \Exception("Unported class:cpp_generator_layout:method:__construct");
+		foreach ($types as $type) { $this->types[] = weak($type); }
 	}
 }
 

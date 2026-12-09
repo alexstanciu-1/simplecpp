@@ -6,27 +6,40 @@ namespace scpp\compiler;
 /** Function-owned concrete cursor identity; Iterator<T,K> describes its outputs, not erased storage. */
 final class generator_type_definition extends type_definition implements iterable_type
 {
+	/** STATIC PROPERTIES */
+	/** Observers live outside serialized preparation facts. @var \WeakMap<self,\WeakReference<ast_function_declaration>>|null */
+	private static ?\WeakMap $functions = null;
+
 	/** PROPERTIES */
-	/** Native non-owning identity/lifetime owner. */
-	public private(set) ast_function_declaration $function;
+	private string $cursor_name;
 	/** Native shared canonical output identity. */
 	private type_definition $element;
 	/** Native shared canonical optional key identity. */
 	private ?type_definition $key;
 
 	/** CONSTRUCTOR */
+	/** Yield producers are free functions; capture their ABI spelling before the signature is published. */
 	public function __construct(ast_function_declaration $function, type_definition $element, ?type_definition $key)
 	{
-		parent::__construct('cursor:' . $function->symbol_key());
-		$this->function = $function;
+		$name = Source_Names::resolve($function->short_name, $function->namespace);
+		parent::__construct('cursor:func:' . $name);
+		$this->cursor_name = Cpp_Emitter::qualified_path($name) . '_cursor';
+		self::$functions ??= new \WeakMap();
+		self::$functions[$this] = \WeakReference::create($function);
 		$this->element = $element;
 		$this->key = $key;
 	}
 
 	/** METHODS */
+	/** Return this generation's producer while its syntax is still available for lowering. */
+	public function producer(): ast_function_declaration
+	{
+		return (self::$functions[$this] ?? null)?->get() ?? throw new \LogicException('Generator producer has expired');
+	}
+
 	public function cpp_type(): string
 	{
-		return Cpp_Emitter::function_name($this->function) . 'cursor';
+		return $this->cursor_name;
 	}
 
 	public function supports_inferred_local(): bool
