@@ -6,10 +6,11 @@ namespace scpp\compiler;
 /** Interned (authored method, called type) pair. Both symbols survive declaration replacement. */
 final class called_method_instance implements named_callable_target
 {
-	###:migration_stub:class:called_method_instance:method:cycle_callee
 	public override function cycle_callee(): ?reference_call_node
 	{
-		return null;
+		$method = $this->implementation;
+		if ($method === null) { return null; }
+		return $method->optional_body();
 	}
 
 	public private(set) symbol_entry $method;

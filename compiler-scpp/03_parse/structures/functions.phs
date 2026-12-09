@@ -213,16 +213,15 @@ final class ast_closure_capture extends ast_local_declaration
 /** Owns the signature and body while its enclosing function owns incremental preparation. */
 final class ast_lambda_expression extends ast_expression implements statement_return_target, named_argument_target, reference_callable_site, reference_call_node, reference_call_target, argument_binding_target
 {
-	###:migration_stub:class:ast_lambda_expression:method:cycle_return_target
+	private weak<ast_lambda_expression> $observer;
 	public override function cycle_return_target(): ?statement_return_target
 	{
-		return null;
+		return lock($this->observer);
 	}
 
-	###:migration_stub:class:ast_lambda_expression:method:cycle_callee
 	public override function cycle_callee(): ?reference_call_node
 	{
-		return null;
+		return lock($this->observer);
 	}
 
 	use ast_parameter_list;
@@ -261,6 +260,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		set:$explicit_receiver = false, set:$returns_reference = false)
 	{
 		parent::__construct($start, $body->end_position());
+		$this->observer = weak($this);
 	}
 
 	public static function create(uint32 $start, vector<ast_parameter_declaration> $parameters,
@@ -794,10 +794,9 @@ final class ast_named_call extends ast_call_expression
  */
 final class ast_function_body extends ast_statement_block implements dependency_watcher, reference_call_node
 {
-	###:migration_stub:class:ast_function_body:method:cycle_return_target
 	public override function cycle_return_target(): ?statement_return_target
 	{
-		return null;
+		return $this->declaring_function();
 	}
 
 	/** PROPERTIES */

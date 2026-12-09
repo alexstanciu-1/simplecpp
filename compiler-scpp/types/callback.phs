@@ -363,10 +363,9 @@ final class lambda_type_definition extends type_definition
 
 	/** METHODS */
 	/** Native function pointers carry neither a capture environment nor defaults on a reference-result contract. */
-	###:migration_stub:class:lambda_type_definition:method:admits_pointer
 	public function admits_pointer(): bool
 	{
-		return false;
+		return !$this->has_capture && (!$this->has_defaults || $this->signature->reference_origin === null);
 	}
 
 	/** The native callable type has no standalone spelling. */

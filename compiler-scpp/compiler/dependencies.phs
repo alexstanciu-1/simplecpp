@@ -13,26 +13,29 @@ final class watch_subscription
 	}
 }
 
-struct watched_symbol
-{
-	public weak<symbol_entry> $symbol;
-	public bool $invoked = false;
-}
-
 final class watch_targets
 {
-	public private(set) weak<dependency_watcher> $watcher;
-	public hash<watched_symbol,uint64> $symbols = [];
-
-	public function __construct(set:$watcher)
-	{
-	}
+	public weak_key_map<bool,symbol_entry> $symbols;
 }
 
-/** Shared reverse index for retirement and cycle validation. */
 final class watch_target_index
 {
-	public hash<watch_targets,uint64> $entries = [];
+	public weak_key_map<watch_targets,dependency_watcher> $entries;
+}
+
+final class callable_body_sites
+{
+	public vector<weak<ast_expression>> $syntax = [];
+}
+
+final class callable_site_index
+{
+	public weak_key_map<callable_body_sites,ast_function_body> $bodies;
+}
+
+final class reference_call_roots
+{
+	public weak_key_map<bool,ast_function_body> $bodies;
 }
 
 /** Invalidation target for prepared bodies and inline struct layouts. */
@@ -138,10 +141,8 @@ final class Dependency_Watches
 	private hash<dependency_watcher,uint64> $pending /** SplObjectStorage<dependency_watcher,null> */;
 
 	/** @var array<int,ast_function_body> Roots containing named or concrete closure reference returns. */
-	###:migration_map:class:Dependency_Watches:property:reference_callers:from:array:to:hash<weak<ast_function_body>,int>
-	private hash<weak<ast_function_body>,int> $reference_callers = [];
-	/** @var array<int,list<reference_callable_site>> Sites owned by each live prepared body. */
-	private hash<vector<weak<ast_expression>>,int> $callable_sites = [];
+	private ?reference_call_roots $reference_callers = null;
+	private ?callable_site_index $callable_sites = null;
 	private bool $reference_cycles_checked = false;
 	/** Edges involving a concrete closure, keyed by the actual calling body. */
 	private ?reference_call_edges $closure_edges = null;
@@ -179,34 +180,89 @@ final class Dependency_Watches
 	{
 	}
 
+	private function register_root(ast_function_body $body): void
+	{
+		$roots = $this->reference_callers;
+		if ($roots === null) {
+			$created = new reference_call_roots();
+			$this->reference_callers = $created;
+			$created->bodies->put($body,true);
+		} else { $roots->bodies->put($body,true); }
+	}
+
+	private function register_declared_root(ast_function_body $body): void
+	{
+		$decl = $body->cycle_return_target();
+		if ($decl !== null && $decl->returns_reference()) { $this->register_root($body); }
+	}
+
 	/** Register the ordinary symbol watch and distinguish an invocation from a name lookup. */
-	###:migration_stub:class:Dependency_Watches:method:watch_call
 	public function watch_call(symbol_entry $symbol, ast_function_body $caller, uint16 $uses /** uint16 */ = 0): void
 	{
+		$this->watch($symbol,$caller,$uses);
+		$row = $this->targets->entries->get($caller);
+		if ($row === null) {
+			$created = new watch_targets();
+			$created->symbols->put($symbol,true);
+			$this->targets->entries->put($caller,$created);
+		} else { $row->symbols->put($symbol,true); }
+		$this->register_declared_root($caller);
+		$this->reference_cycles_checked = false;
 	}
 
 	/** Replace outgoing edges before re-preparing a retained closure. Its enclosing body owns the incremental root. */
-	###:migration_stub:class:Dependency_Watches:method:begin_lambda
 	public function begin_lambda(ast_function_body $owner, ast_lambda_expression $lambda): void
 	{
+		$this->callable_site($owner,$lambda);
+		$edges = $this->closure_edges;
+		if ($edges !== null) { $edges->callers->remove($lambda); }
+		if ($lambda->returns_reference) { $this->register_root($owner); }
 	}
 
 	/** Defer exact-signature grouping until a reference-return root actually needs cycle validation. */
-	###:migration_stub:class:Dependency_Watches:method:callable_site
 	public function callable_site(ast_function_body $owner, reference_callable_site $site): void
 	{
+		$expr = object_cast($site,ast_expression::class);
+		if ($this->callable_sites === null) { $this->callable_sites = new callable_site_index(); }
+		$sites callable_site_index = $this->callable_sites;
+		$row = $sites->bodies->get($owner);
+		if ($row === null) {
+			$created = new callable_body_sites();
+			$created->syntax[] = weak($expr);
+			$sites->bodies->put($owner,$created);
+		} else { $row->syntax[] = weak($expr); }
+		$this->register_declared_root($owner);
+		$this->reference_cycles_checked = false;
 	}
 
 	/** Only an invocation connects the caller to a concrete closure or its body to a named callee. */
-	###:migration_stub:class:Dependency_Watches:method:closure_call
 	public function closure_call(reference_call_node $caller, reference_call_target $target): void
 	{
+		$edges = $this->closure_edges;
+		if ($edges === null) { $this->closure_edges = new reference_call_edges(); }
+		$current reference_call_edges = $this->closure_edges;
+		$row = $current->callers->get($caller);
+		if ($row === null) {
+			$created = new reference_call_targets();
+			$created->targets->put($target,true);
+			$current->callers->put($caller,$created);
+		} else { $row->targets->put($target,true); }
+		if ($caller instanceof ast_function_body) { $this->register_declared_root(object_cast($caller,ast_function_body::class)); }
+		$this->reference_cycles_checked = false;
 	}
 
 	/** Check direct calls reachable from reference-returning functions. Removing edges cannot create a cycle. */
-	###:migration_stub:class:Dependency_Watches:method:validate_reference_calls
 	public function validate_reference_calls(): void
 	{
+		$roots = $this->reference_callers;
+		if ($this->reference_cycles_checked || $roots === null) { return; }
+		$live vector<reference_call_node> = [];
+		foreach ($roots->bodies as $body => $present) { $live[] = $body; }
+		if (!empty($live)) {
+			$cycles = new Reference_Call_Cycles($this->targets,$this->closure_edges);
+			$cycles->validate($live,$this->callable_sites);
+		}
+		$this->reference_cycles_checked = true;
 	}
 
 	public function worker_batch(ast_function_body $caller, ast_call_expression $batch): void
@@ -234,6 +290,31 @@ final class Dependency_Watches
 	###:migration_stub:class:Dependency_Watches:method:forget
 	public function forget(dependency_watcher $watcher): void
 	{
+		$this->forget_calls($watcher);
+	}
+
+	private function forget_calls(dependency_watcher $watcher): void
+	{
+		$this->targets->entries->remove($watcher);
+		if (!($watcher instanceof ast_function_body)) { return; }
+		$owner = object_cast($watcher,ast_function_body::class);
+		$edges = $this->closure_edges;
+		if ($edges !== null) {
+			$edges->callers->remove($owner);
+			$sites = $this->callable_sites;
+			$row ?callable_body_sites = null;
+			if ($sites !== null) { $row = $sites->bodies->get($owner); }
+			if ($row !== null) {
+				foreach ($row->syntax as $link) {
+					$site = lock($link);
+					if ($site instanceof ast_lambda_expression) { $edges->callers->remove(object_cast($site,ast_lambda_expression::class)); }
+				}
+			}
+		}
+		$roots = $this->reference_callers;
+		if ($roots !== null) { $roots->bodies->remove($owner); }
+		$sites = $this->callable_sites;
+		if ($sites !== null) { $sites->bodies->remove($owner); }
 	}
 
 	/** Queue observers; publication decides which semantic changes matter and explicitly ends the batch. */
@@ -252,6 +333,7 @@ final class Dependency_Watches
 	###:migration_stub:class:Dependency_Watches:method:retire
 	public function retire(dependency_watcher $watcher): void
 	{
+		$this->forget_calls($watcher);
 	}
 
 	/**
@@ -279,63 +361,170 @@ final class Dependency_Watches
 	}
 }
 
+/** Both endpoints stay live until this validation completes. The AST has no traversal state. */
+final class reference_adjacency
+{
+	public hash<bool,reference_call_node> $targets = [];
+}
+
 /** Check recursive components over current direct calls, concrete closures and exact indirect signatures. */
 final class Reference_Call_Cycles
 {
-	/** PROPERTIES */
-	/** @var array<int,int> Discovery order by graph node identity. */
-	###:migration_map:class:Reference_Call_Cycles:property:order:from:array:to:hash<int,int> Preserve the PHP key and element contract.
-	private hash<int,int> $order = [];
-	/** @var array<int,bool> Nodes still on the component stack. */
-	###:migration_map:class:Reference_Call_Cycles:property:active:from:array:to:hash<bool,int> Preserve the PHP key and element contract.
-	private hash<bool,int> $active = [];
-	/** @var object[] Nodes awaiting component assignment. */
-	###:migration_map:class:Reference_Call_Cycles:property:stack:from:array:to:vector<reference_call_node>
+	private hash<int,reference_call_node> $order = [];
+	private hash<bool,reference_call_node> $active = [];
 	private vector<reference_call_node> $stack = [];
-	/** @var diagnostic[] Cycle members with reference results. */
 	private vector<diagnostic> $errors = [];
-
-	/** @var array<int,array<int,object>> Caller-to-group and group-to-target adjacency for this validation. */
-	###:migration_map:class:Reference_Call_Cycles:property:indirect:from:array:to:hash<hash<weak<reference_call_node>,int>,int>
-	private hash<hash<weak<reference_call_node>,int>,int> $indirect = [];
-
+	private hash<reference_adjacency,reference_call_node> $indirect = [];
 	private watch_target_index $targets;
 	private ?reference_call_edges $closure_edges;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:Reference_Call_Cycles:method:__construct
-
-
 	public function __construct(set:$targets, set:$closure_edges)
 	{
-		throw new \Exception("Unported class:Reference_Call_Cycles:method:__construct");
 	}
 
 	/** METHODS */
-	###:migration_stub:class:Reference_Call_Cycles:method:edge
 	private function edge(reference_call_node $from, reference_call_node $to): void
 	{
+		if (!hash_contains($this->indirect,$from)) { $this->indirect[$from] = new reference_adjacency(); }
+		$row = $this->indirect[$from];
+		$row->targets[$to] = true;
 	}
 
-	/**
-	 * Build one graph node per exact signature and callable representation before checking recursive components.
-	 * @param ast_function_body[] $roots
-	 * @param array<int,list<ast_expression>> $sites
-	 */
-	###:migration_stub:class:Reference_Call_Cycles:method:validate
-	###:migration_issue:identity_key:class:Reference_Call_Cycles:method:validate:parameter:sites:type:array Sparse object identities. Check key width and retirement of watches before choosing detached storage.
-	public function validate(hash<weak<ast_function_body>,int> $roots, hash<vector<weak<ast_expression>>,int> $sites): void
+	private static function group(type_definition $type): owned_callable_type
 	{
+		if ($type instanceof owned_callable_type) { return callable_signature_index::element($type->signature); }
+		if ($type instanceof callback_type_definition) { return callable_signature_index::element($type); }
+		throw new \Exception("Call site has no callback signature");
 	}
 
-	private function visit_edge(reference_call_node $callee, uint64 $id, int &$low, bool &$self_call): void
+	private static function call_type(ast_call_expression $call): type_definition
 	{
+		if ($call->runtime_binding() instanceof collection_transform_function) { return $call->arguments[1]->type_def(); }
+		if ($call->qualifier === call_qualifier::stored_value) {
+			$receiver = $call->receiver;
+			if ($receiver !== null) { return $receiver->type_def(); }
+		} else {
+			$binding = $call->callable_binding();
+			if ($binding !== null) { return $binding->type_def(); }
+		}
+		throw new \Exception("Unsettled indirect call");
 	}
 
-	/** Pop one complete component at its lowest discovery index and diagnose its reference-return members. */
-	###:migration_stub:class:Reference_Call_Cycles:method:visit
+	private function call_edge(ast_call_expression $call): owned_callable_type
+	{
+		$type = self::call_type($call);
+		$group = self::group($type);
+		$callee reference_call_node = $group->signature;
+		if ($type instanceof owned_callable_type) { $callee = $group; }
+		$parent = $call->parent_node();
+		while ($parent !== null) {
+			if ($parent instanceof reference_call_node) {
+				$this->edge(object_cast($parent,reference_call_node::class),$callee);
+				return $group;
+			}
+			$parent = $parent->parent_node();
+		}
+		throw new \Exception("Call has no enclosing body");
+	}
+
+	public function validate(vector<reference_call_node> $roots, ?callable_site_index $sites): void
+	{
+		$groups hash<bool,owned_callable_type> = [];
+		if ($sites !== null) {
+			foreach ($sites->bodies as $owner => $row) {
+				foreach ($row->syntax as $link) {
+					$site = lock($link);
+					if ($site === null) { continue; }
+					if ($site instanceof ast_call_expression) {
+						$call_group = $this->call_edge(object_cast($site,ast_call_expression::class));
+						$groups[$call_group] = true;
+					} else if ($site instanceof ast_callable_reference) {
+						$ref = object_cast($site,ast_callable_reference::class);
+						$group = self::group($ref->type_def());
+						$target = $ref->implementation()->body();
+						$this->edge($group,$target);
+						$this->edge($group->signature,$target);
+						$groups[$group] = true;
+					} else {
+						$lambda = object_cast($site,ast_lambda_expression::class);
+						$type = object_cast($lambda->type_def(),lambda_type_definition::class);
+						$closure_group = callable_signature_index::element($type->signature);
+						if (!$type->has_borrow && !$type->has_defaults) { $this->edge($closure_group,$lambda); }
+						if ($type->admits_pointer()) { $this->edge($closure_group->signature,$lambda); }
+						if ($lambda->returns_reference) { $roots[] = $lambda; }
+						$groups[$closure_group] = true;
+					}
+				}
+			}
+		}
+		foreach ($roots as $root) { if (!hash_contains($this->order,$root)) { $this->visit($root); } }
+		if (!empty($this->errors)) { throw new diagnostic_group(Declaration_Diagnostics::ordered($this->errors)); }
+	}
+
+	private function visit_edge(reference_call_node $callee, reference_call_node $caller, int &$low, bool &$self_call): void
+	{
+		if ($callee === $caller) { $self_call = true; }
+		if (!hash_contains($this->order,$callee)) {
+			$depth = $this->visit($callee);
+			if ($depth < $low) { $low = $depth; }
+		} else if (hash_contains($this->active,$callee)) {
+			$order = $this->order[$callee];
+			if ($order < $low) { $low = $order; }
+		}
+	}
+
 	private function visit(reference_call_node $body): int
 	{
-		return 0;
+		$low = count($this->order);
+		$this->order[$body] = $low;
+		$this->stack[] = $body;
+		$this->active[$body] = true;
+		$self_call = false;
+		if (hash_contains($this->indirect,$body)) {
+			$row = $this->indirect[$body];
+			foreach ($row->targets as $callee => $present) { $this->visit_edge($callee,$body,$low,$self_call); }
+		}
+		if ($body instanceof ast_function_body) {
+			$direct = $this->targets->entries->get(object_cast($body,ast_function_body::class));
+			if ($direct !== null) {
+				foreach ($direct->symbols as $symbol => $invoked) {
+					$target = $symbol->cycle_callee();
+					if ($invoked && $target !== null) { $this->visit_edge($target,$body,$low,$self_call); }
+				}
+			}
+		}
+		$closure = $this->closure_edges;
+		if ($closure !== null) {
+			$out = $closure->callers->get($body);
+			if ($out !== null) {
+				foreach ($out->targets as $target_link => $used) {
+					$next = $target_link->cycle_callee();
+					if ($next !== null) { $this->visit_edge($next,$body,$low,$self_call); }
+				}
+			}
+		}
+		if ($low === $this->order[$body]) {
+			$cyclic = $self_call || $this->stack[count($this->stack)-1] !== $body;
+			while (true) {
+				$last = count($this->stack)-1;
+				$member = $this->stack[$last];
+				$this->stack->remove($last);
+				$this->active->remove($member);
+				if ($cyclic) { $this->diagnose($member); }
+				if ($member === $body) { break; }
+			}
+		}
+		return $low;
+	}
+
+	private function diagnose(reference_call_node $member): void
+	{
+		$target = $member->cycle_return_target();
+		if ($target === null || !$target->returns_reference()) { return; }
+		$node = object_cast($target,ast_node::class);
+		$name = 'closure';
+		if ($target instanceof ast_function_declaration) { $name = object_cast($target,ast_function_declaration::class)->name(); }
+		$this->errors[] = new diagnostic($node->source(),$node->byte_start(),'Recursive reference return is unsupported: ' . $name);
 	}
 }

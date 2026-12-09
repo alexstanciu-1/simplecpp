@@ -7,10 +7,11 @@ interface declaration_sink {
 /** Stable even when removed. Only the declaring scope publishes this slot. */
 final class symbol_entry implements named_callable_target, indirect_name_target
 {
-	###:migration_stub:class:symbol_entry:method:cycle_callee
 	public override function cycle_callee(): ?reference_call_node
 	{
-		return null;
+		$decl = $this->callable_implementation();
+		if ($decl === null) { return null; }
+		return $decl->optional_body();
 	}
 
 	public change_status $status = change_status::removed;

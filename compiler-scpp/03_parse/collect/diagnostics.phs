@@ -85,10 +85,21 @@ final class Declaration_Diagnostics
 	 * @param diagnostic[] $errors
 	 * @return diagnostic[]
 	 */
-	###:migration_stub:class:Declaration_Diagnostics:method:ordered
 	###:migration_map:class:Declaration_Diagnostics:method:ordered:parameter:errors:from:array:to:vector<diagnostic> Preserve occurrence order.
 	public static function ordered(vector<diagnostic> $errors): vector<diagnostic> /** list<diagnostic> */
 	{
-		return [];
+		// Errors are normally sparse. Keep equal source positions in discovery order.
+		for ($i = 1; $i < count($errors); ++$i) {
+			$item = $errors[$i];
+			$j = $i;
+			while ($j > 0) {
+				$before = $errors[$j - 1];
+				if ($before->source->path < $item->source->path || ($before->source->path === $item->source->path && $before->offset <= $item->offset)) { break; }
+				$errors[$j] = $before;
+				--$j;
+			}
+			$errors[$j] = $item;
+		}
+		return $errors;
 	}
 }

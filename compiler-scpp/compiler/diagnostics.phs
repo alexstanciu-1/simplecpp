@@ -62,11 +62,11 @@ final class diagnostic_group extends compiler_diagnostic
 	 *
 	 * @param diagnostic[] $diagnostics
 	 */
-	###:migration_stub:class:diagnostic_group:method:__construct
 	###:migration_map:class:diagnostic_group:method:__construct:parameter:diagnostics:from:array:to:vector<diagnostic> Validate non-empty before exposing the first diagnostic.
 	public function __construct(vector<diagnostic> $diagnostics /** non-empty-list<diagnostic> */)
 	{
-		throw new \Exception("Unported class:diagnostic_group:method:__construct");
+		if (empty($diagnostics)) { throw new \Exception("Empty diagnostic group"); }
+		$this->diagnostics = $diagnostics;
 	}
 
 	###:migration_stub:class:diagnostic_group:method:diagnostic_text

@@ -212,10 +212,11 @@ abstract class ast_node
 	}
 
 	/** Source queries walk ownership; ordinary semantic work uses named node fields. */
-	###:migration_stub:class:ast_node:method:root
-	public function root(): ast_file_node
+	public virtual function root(): ast_file_node
 	{
-		throw new \Exception("Unported class:ast_node:method:root");
+		$file = $this->enclosing_file();
+		if ($file !== null) { return $file; }
+		throw new \Exception("AST node is not attached to a file");
 	}
 
 	/** Retired syntax can remain observable after its containing file has expired. */

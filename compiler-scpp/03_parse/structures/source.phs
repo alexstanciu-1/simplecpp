@@ -78,6 +78,13 @@ final class ast_file_node extends ast_node
 {
 	private weak<ast_file_node> $file_self;
 
+	public override function root(): ast_file_node
+	{
+		$file = lock($this->file_self);
+		if ($file !== null) { return $file; }
+		throw new \Exception("File root is not published");
+	}
+
 	public override function lexical_anchor(): ?ast_file_node
 	{
 		return lock($this->file_self);
@@ -155,15 +162,15 @@ final class ast_file_node extends ast_node
 	}
 
 	/** Publish file completion only after every body and global storage contract is settled. */
-	###:migration_stub:class:ast_file_node:method:settle_preparation
 	public function settle_preparation(): void
 	{
+		$this->prepared = true;
 	}
 
-	###:migration_stub:class:ast_file_node:method:prepared_revision
 	public function prepared_revision(): int /** uint32 */
 	{
-		return 0;
+		if (!$this->prepared) { throw new \Exception("Source preparation is not complete"); }
+		return $this->preparation_revision;
 	}
 
 	/**
