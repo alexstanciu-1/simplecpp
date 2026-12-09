@@ -16,14 +16,43 @@ class ast_type_reference extends ast_node
 	public private(set) ?ast_type_reference $next_sibling;
 
 	/** $start/$end: token boundaries; an empty range anchors an implicit type. Build sibling chains from the end. */
-	###:migration_issue:child_attachment:class:ast_type_reference:method:__construct Walk from $first_child through next_sibling and attach each child to the completed node.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
+	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		?ast_type_reference $first_child = null, ?ast_type_reference $next_sibling = null)
 	{
 		parent::__construct($start, $end);
 		$this->name = $name;
 		$this->first_child = $first_child;
 		$this->next_sibling = $next_sibling;
+	}
+
+	public static function create(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
+		?ast_type_reference $first_child = null, ?ast_type_reference $next_sibling = null): ast_type_reference
+	{
+		$node = new static($start, $end, $name, $first_child, $next_sibling);
+		self::attach_type_children($node);
+		return $node;
+	}
+
+	protected static function attach_type_children(ast_type_reference $node): void
+	{
+		$child = $node->first_child;
+		if ($child === null) { return; }
+		$completed = 0;
+		try {
+			while ($child !== null) {
+				$child->attach($node);
+				$completed++;
+				$child = $child->next_sibling;
+			}
+		} catch (\Exception $error) {
+			$prior = $node->first_child;
+			while ($completed > 0 && $prior !== null) {
+				ast_node::undo_attachment($prior);
+				$prior = $prior->next_sibling;
+				$completed--;
+			}
+			throw $error;
+		}
 	}
 
 	/** Derive the full written identity for diagnostics, inspection and incremental contracts; no retained copy. */
@@ -40,10 +69,18 @@ final class ast_joined_type_reference extends ast_type_reference
 {
 	private uint32 $closing_end /** uint32 */;
 
-	public function __construct(int $start, int $end, string $name, ?ast_type_reference $child,
+	private function __construct(int $start, int $end, string $name, ?ast_type_reference $child,
 		?ast_type_reference $next, set:$closing_end)
 	{
 		parent::__construct((uint32)$start, (uint32)$end, $name, $child, $next);
+	}
+
+	public static function create_joined(int $start, int $end, string $name, ?ast_type_reference $child,
+		?ast_type_reference $next, uint32 $closing_end): ast_joined_type_reference
+	{
+		$node = new ast_joined_type_reference($start, $end, $name, $child, $next, $closing_end);
+		self::attach_type_children($node);
+		return $node;
 	}
 
 	public override function byte_end(): uint32 /** uint32 */
@@ -63,9 +100,16 @@ final class ast_variadic_type_reference extends ast_type_reference
 {
 	public private(set) bool $read_only;
 
-	public function __construct(?ast_type_reference $element, int $end, set:$read_only = false)
+	private function __construct(?ast_type_reference $element, int $end, set:$read_only = false)
 	{
 		parent::__construct($element === null ? (uint32)($end - 1) : $element->start, (uint32)$end, '...', $element);
+	}
+
+	public static function create_variadic(?ast_type_reference $element, int $end, bool $read_only = false): ast_variadic_type_reference
+	{
+		$node = new ast_variadic_type_reference($element, $end, $read_only);
+		self::attach_type_children($node);
+		return $node;
 	}
 
 	###:migration_stub:class:ast_variadic_type_reference:method:spelling
@@ -80,10 +124,18 @@ final class ast_callable_reference_component extends ast_type_reference
 {
 	public private(set) passing_mode $mode;
 
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		?ast_type_reference $child, ?ast_type_reference $next, set:$mode)
 	{
 		parent::__construct($start, $end, $name, $child, $next);
+	}
+
+	public static function create_component(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
+		?ast_type_reference $child, ?ast_type_reference $next, passing_mode $mode): ast_callable_reference_component
+	{
+		$node = new ast_callable_reference_component($start, $end, $name, $child, $next, $mode);
+		self::attach_type_children($node);
+		return $node;
 	}
 
 	###:migration_stub:class:ast_callable_reference_component:method:spelling

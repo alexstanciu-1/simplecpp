@@ -1037,8 +1037,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	 * $header_end: exclusive token position.
 	 * @param ast_parameter_declaration[] $parameters
 	 */
-	###:migration_issue:child_attachment:class:ast_function_declaration:method:__construct Attach the optional return type and the parameters in order. Complete the deferred end with the function body.
-	public function __construct(string $name, ?ast_type_reference $return_type_reference, uint32 $start /** uint32 */,
+	protected function __construct(string $name, ?ast_type_reference $return_type_reference, uint32 $start /** uint32 */,
 		uint32 $header_end /** uint32 */,
 		bool $is_implicit_entry = false, ?string $namespace = null, vector<ast_parameter_declaration> $parameters = [], bool $static = false, bool $private = false, bool $protected = false,
 		set:$returns_reference = false)
@@ -1053,6 +1052,26 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->return_type_reference = $return_type_reference;
 		$this->header_end = $header_end;
 		$this->parameters = $parameters;
+	}
+
+	public static function create(string $name, ?ast_type_reference $return_type_reference, uint32 $start /** uint32 */,
+		uint32 $header_end /** uint32 */,
+		bool $is_implicit_entry = false, ?string $namespace = null, vector<ast_parameter_declaration> $parameters = [], bool $static = false, bool $private = false, bool $protected = false,
+		bool $returns_reference = false): ast_function_declaration
+	{
+		$node = new ast_function_declaration($name, $return_type_reference, $start, $header_end, $is_implicit_entry, $namespace,
+			$parameters, $static, $private, $protected, $returns_reference);
+		self::attach_signature($node);
+		return $node;
+	}
+
+	protected static function attach_signature(ast_function_declaration $node): void
+	{
+		$children vector<ast_node> = [];
+		$result = $node->return_type_reference;
+		if ($result !== null) { $children[] = $result; }
+		foreach ($node->parameters as $parameter) { $children[] = $parameter; }
+		ast_node::attach_children($node, $children);
 	}
 
 	/** METHODS */
@@ -1192,9 +1211,12 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** Complete a bodyless declaration without inventing executable syntax. */
-	###:migration_stub:class:ast_function_declaration:method:complete_abstract
 	public function complete_abstract(uint32 $end /** uint32 */): void
 	{
+		if (!$this->is_abstract || $this->end !== (uint32)0 || $end < $this->header_end) {
+			throw new \Exception("Invalid abstract method completion");
+		}
+		$this->settle_end($end);
 	}
 
 	/** Null means no executable body; body() remains the checked concrete-body accessor. */
@@ -1399,11 +1421,19 @@ final class ast_provider_call extends ast_call_expression
 
 final class ast_file_body extends ast_function_declaration
 {
-	public function __construct(source_file $source, ast_type_reference $type, uint32 $start, uint32 $end,
+	private function __construct(source_file $source, ast_type_reference $type, uint32 $start, uint32 $end,
 		?string $namespace, vector<ast_parameter_declaration> $parameters)
 	{
 		parent::__construct(':file_' . content_sha256($source->logical_path ?? $source->path), $type, $start, $end,
 			false, $namespace, $parameters);
+	}
+
+	public static function create_file(source_file $source, ast_type_reference $type, uint32 $start, uint32 $end,
+		?string $namespace, vector<ast_parameter_declaration> $parameters): ast_file_body
+	{
+		$node = new ast_file_body($source, $type, $start, $end, $namespace, $parameters);
+		self::attach_signature($node);
+		return $node;
 	}
 
 	public override function symbol_key(): string

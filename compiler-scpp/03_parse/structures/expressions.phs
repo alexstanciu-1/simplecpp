@@ -165,13 +165,25 @@ class ast_binary_expression extends ast_expression
 	/** CONSTRUCTOR */
 
 	/** Attach both source operands once; semantic links remain on their original occurrences. */
-	###:migration_issue:child_attachment:class:ast_binary_expression:method:__construct Attach the left child unless this is a continued comparison; always attach the right child.
-	public function __construct(ast_expression $left, binary_operator $operator, ast_expression $right)
+	protected function __construct(ast_expression $left, binary_operator $operator, ast_expression $right)
 	{
 		parent::__construct($left->start, $right->end);
 		$this->left = $left;
 		$this->right = $right;
 		$this->operator = $operator;
+	}
+
+	public static function create(ast_expression $left, binary_operator $operator, ast_expression $right): ast_binary_expression
+	{
+		$node = new static($left, $operator, $right);
+		self::attach_operands($node);
+		return $node;
+	}
+
+	private static function attach_operands(ast_binary_expression $node): void
+	{
+		if ($node instanceof ast_continued_comparison) { $node->right->attach($node); }
+		else { ast_node::attach_children($node, [$node->left, $node->right]); }
 	}
 
 	/** METHODS */
