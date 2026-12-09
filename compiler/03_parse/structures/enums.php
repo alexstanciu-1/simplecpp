@@ -30,7 +30,7 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 		$this->short_name = $name;
 		$this->namespace = null;
 		$this->initializer = $initializer;
-		$initializer->attach($this);
+		$initializer->attach($this, observe: true);
 	}
 
 	public function duplicate_category(): declaration_duplicate_category

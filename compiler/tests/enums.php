@@ -52,6 +52,58 @@ function remove_tree(string $path): void
 	rmdir($path);
 }
 
+/** A retained case initializer observes the last published generation through a failed reparse. */
+function case_parent_retirement(): void
+{
+	$dir = sys_get_temp_dir() . '/scpp-case-parent-' . bin2hex(random_bytes(8));
+	mkdir($dir);
+	try {
+		$path = $dir . '/main.phs';
+		file_put_contents($dir . '/module.json', '{"entry":"main.phs","sources":["main.phs"]}');
+		$source = static fn(string $literal): string => 'enum Color { case Red = ' . $literal . '; } return 0;';
+		file_put_contents($path, $source('12'));
+		$project = new Incremental_Project($dir, $dir . '/out', new entry_target(31));
+		$project->run();
+		$file = $project->session()->entry->entry->ast;
+		$case_of = static fn($file) => array_find($file->declaration_nodes,
+			static fn($node) => $node instanceof scpp\compiler\ast_enum_declaration)->cases['Red'];
+		$child = $case_of($file)->initializer;
+		$parent = WeakReference::create($case_of($file));
+		$root = WeakReference::create($file);
+		$reject_attachment = static function ($child, $candidate): void {
+			try {
+				$child->attach($candidate);
+			} catch (LogicException $error) {
+				verify($error->getMessage() === 'AST parent is already settled', $error->getMessage());
+				return;
+			}
+			throw new RuntimeException('Child accepted a second attachment');
+		};
+		$reject_attachment($child, $file);
+		file_put_contents($path, $source(''));
+		$stamp = time() + 2;
+		touch($path, $stamp);
+		rejects(fn() => $project->run(), 'Expected');
+		verify($child->parent === $parent->get() && $child->root() === $file && $child->source_text() === '12',
+			'Failed reparse disturbed the held syntax');
+		file_put_contents($path, $source('34'));
+		touch($path, ++$stamp);
+		$project->run();
+		$new = $case_of($project->session()->entry->entry->ast);
+		verify($new !== $parent->get() && $new->initializer->parent === $new && $new->initializer->source_text() === '34',
+			'Recovery failed to attach the new initializer');
+		$reject_attachment($child, $new);
+		unset($file);
+		gc_collect_cycles();
+		verify($parent->get() === null && $root->get() === null && $child->parent === null, 'Initializer retained its old tree');
+		$reject_attachment($child, $new);
+	} finally {
+		remove_tree($dir);
+	}
+}
+
+case_parent_retirement();
+
 $fixtures = [];
 foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$var = static fn(string $name): string => ($flavor === flavor::php ? '$' : '') . $name;

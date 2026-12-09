@@ -133,7 +133,7 @@ final class ast_file_node extends ast_node
 	/** CONSTRUCTOR */
 	public function __construct(token_list $tokens, type_availability $availability, ?string $namespace = null)
 	{
-		parent::__construct(0, count($tokens->tokens));
+		parent::__construct(0, count($tokens->tokens), file_root: true);
 		$this->tokens = $tokens;
 		$this->type_availability = $availability;
 		$this->scope = new scope(null, $namespace);

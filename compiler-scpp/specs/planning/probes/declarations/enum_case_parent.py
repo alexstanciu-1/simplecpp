@@ -1,0 +1,51 @@
+"""Compile the authored attachment and case factory; keep a literal past its parent's lifetime."""
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+repo = Path(__file__).resolve().parents[5]
+sys.path.insert(0, str(repo / 'compiler/tests'))
+from collection_goal_native import revisions
+
+structures = repo / 'compiler-scpp/03_parse/structures'
+abstract = (structures / 'abstract.phs').read_text()
+model = abstract[abstract.index('enum ast_attachment_state:'):abstract.index('/** Source queries walk ownership;')] + '}\n'
+model += 'abstract class ast_expression extends ast_node {}\nclass ast_integer_expression extends ast_expression {}\n'
+case = (structures / 'enums.phs').read_text().split('final class ast_enum_case ', 1)[1]
+# Include the owned slot, constructor and factory verbatim. Omit unrelated declaration interfaces.
+model += ('final class ast_enum_case extends ast_node { public string $short_name; public ?string $namespace;\n'
+          + case[case.index('public private(set) ast_expression'):case.index('###:migration_stub:class:ast_enum_case:method:duplicate_category')]
+          + '}\n')
+main = '''
+function reject(ast_node $child, ast_node $candidate, string $reason):bool {
+    try { $child->attach($candidate); }
+    catch (Exception $error) { return $error->get_message() === $reason; }
+    return false;
+}
+function with_case(ast_integer_expression $literal):void {
+    $case = ast_enum_case::create("Red", $literal, 1, 5);
+    if ($case->initializer !== $literal || $literal->parent_node() !== $case) { throw new Exception("parent identity"); }
+    try { ast_enum_case::create("Failed", $literal, 1, 5); throw new Exception("accepted shared child"); }
+    catch (Exception $error) { if ($error->get_message() !== "AST parent is already settled") { throw $error; } }
+    if ($literal->parent_node() !== $case) { throw new Exception("failed replacement disturbed parent"); }
+    if (!reject($case, $literal, "AST ownership cycle")) { throw new Exception("cycle admitted"); }
+    $root = new ast_integer_expression(0, 6);
+    $case->attach($root);
+    $parent = $literal->parent_node();
+    if ($parent === null || $parent->parent_node() !== $root) { throw new Exception("ancestor traversal"); }
+    if (!reject($literal, $root, "AST parent is already settled")) { throw new Exception("second attachment"); }
+}
+$literal = new ast_integer_expression(3, 4);
+with_case($literal);
+if ($literal->parent_node() !== null) { return 11; }
+if ((int)$literal->start !== 3) { return 12; }
+$fresh = new ast_integer_expression(2, 4);
+if (!reject($literal, $fresh, "AST parent is already settled")) { return 2; }
+if (!reject($fresh, $fresh, "AST ownership cycle")) { return 3; }
+$case = ast_enum_case::create("Blue", $fresh, 1, 5);
+if ($fresh->parent_node() !== $case) { return 4; }
+return 8;
+'''
+with TemporaryDirectory() as work:
+    revisions(Path(work), 'php', {'model': model, 'main': main}, [(None, None, b'')],
+              support_sources={'module.json': '{"entry":"main.phs","dependencies":{"runtime":{"modules":["numeric"]}}}'})

@@ -897,7 +897,7 @@ final class Parser
 		$file = $method->lexical_root();
 		$parser = self::for_file($file, $method->body()->start);
 		$parser->root = $file;
-		$parent = $method->parent;
+		$parent = $method->parent_node();
 		if (!($parent instanceof ast_method_owner)) {throw Exception::make("Expected method owner");}
 		$owner = object_cast($parent, ast_method_owner::class);
 		return $parser->read_body($parser->grammar(), $method, "\\" . $owner->name(), false, signature_shared: true);

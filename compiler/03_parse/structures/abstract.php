@@ -45,8 +45,12 @@ abstract class ast_node
 	public private(set) int $start /** uint32 */;
 	/** Exclusive token position; functions settle at body completion. */
 	public private(set) int $end /** uint32 */;
-	/** Native non-owning; null only on file root. */
-	public private(set) ?ast_node $parent = null;
+	/** Null at the file root, before attachment or after an observed parent expires. */
+	public private(set) ?ast_node $parent = null {
+		get => $this->parent ?? (self::$observed_parents[$this] ?? null)?->get();
+	}
+	/** @var \WeakMap<ast_node,\WeakReference<ast_node>>|null The entry survives parent expiry to enforce single attachment. */
+	private static ?\WeakMap $observed_parents = null;
 
 	/** CONSTRUCTOR */
 	/**
@@ -75,9 +79,9 @@ abstract class ast_node
 	}
 
 	/** Attach exactly once; permit bottom-up construction but reject ownership cycles. */
-	public function attach(ast_node $parent): void
+	public function attach(ast_node $parent, bool $observe = false): void
 	{
-		if (($this instanceof ast_file_node) || isset($this->parent)) {
+		if (($this instanceof ast_file_node) || isset($this->parent) || isset(self::$observed_parents[$this])) {
 			throw new \LogicException('AST parent is already settled');
 		}
 		$ancestor = $parent;
@@ -91,7 +95,12 @@ abstract class ast_node
 			}
 			$ancestor = $ancestor->parent;
 		}
-		$this->parent = $parent;
+		if ($observe) {
+			self::$observed_parents ??= new \WeakMap();
+			self::$observed_parents[$this] = \WeakReference::create($parent);
+		} else {
+			$this->parent = $parent;
+		}
 	}
 
 	/** Source queries walk ownership; ordinary semantic work uses named node fields. */
@@ -112,7 +121,7 @@ abstract class ast_node
 			if (($node instanceof ast_function_declaration || $node instanceof ast_instance_field || $node instanceof ast_literal_declaration) && $node->trait_origin !== null) {
 				return $node->trait_origin->root();
 			}
-			$node = $node->parent;
+			$node = $node->parent ?? throw new \LogicException('AST node is not attached to a file');
 		}
 		return $node;
 	}

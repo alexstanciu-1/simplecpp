@@ -34,13 +34,19 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 
 	public private(set) ast_expression $initializer;
 
-	###:migration_issue:child_attachment:class:ast_enum_case:method:__construct Attach after construction: $initializer.
-	public function __construct(string $name, ast_expression $initializer, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
+	private function __construct(string $name, ast_expression $initializer, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 		$this->short_name = $name;
 		$this->namespace = null;
 		$this->initializer = $initializer;
+	}
+
+	public static function create(string $name, ast_expression $initializer, uint32 $start, uint32 $end): ast_enum_case
+	{
+		$node = new ast_enum_case($name, $initializer, $start, $end);
+		$initializer->attach($node);
+		return $node;
 	}
 
 	###:migration_stub:class:ast_enum_case:method:duplicate_category

@@ -60,6 +60,14 @@ enum passing_mode: int
 	}
 }
 
+/** During bottom-up attachment a walk reaching the checking node would close a cycle. */
+enum ast_attachment_state: uint8
+{
+	case available = 0;
+	case checking = 1;
+	case settled = 2;
+}
+
 /**
  * Syntax ownership only; semantic references never become parent links.
  *
@@ -76,8 +84,14 @@ abstract class ast_node
 	public private(set) uint32 $start /** uint32 */;
 	/** Exclusive token position; functions settle at body completion. */
 	public private(set) uint32 $end /** uint32 */;
-	/** Native non-owning; null only on file root. */
-	public private(set) ?ast_node $parent;
+	/** Empty before attachment, at a file root or after the parent expires. */
+	private weak<ast_node> $parent;
+	private ast_attachment_state $attachment = ast_attachment_state::available;
+
+	public function parent_node(): ?ast_node
+	{
+		return lock($this->parent);
+	}
 
 	/** CONSTRUCTOR */
 	/**
@@ -86,11 +100,13 @@ abstract class ast_node
 	 * $start: token position.
 	 * $end: exclusive token position.
 	 */
-	###:migration_stub:class:ast_node:method:__construct
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
-		bool $defer_end = false)
+		bool $defer_end = false, bool $file_root = false)
 	{
-		throw new \Exception("Unported class:ast_node:method:__construct");
+		if ($start < 0 || $end < $start || $end > 4294967295) { throw new \Exception("Invalid AST token range"); }
+		$this->start = (uint32)$start;
+		if (!$defer_end) { $this->end = (uint32)$end; }
+		if ($file_root) { $this->attachment = ast_attachment_state::settled; }
 	}
 
 	/** METHODS */
@@ -101,9 +117,20 @@ abstract class ast_node
 	}
 
 	/** Attach exactly once; permit bottom-up construction but reject ownership cycles. */
-	###:migration_stub:class:ast_node:method:attach
 	public function attach(ast_node $parent): void
 	{
+		if ($this->attachment !== ast_attachment_state::available) { throw new \Exception("AST parent is already settled"); }
+		$this->attachment = ast_attachment_state::checking;
+		$ancestor ?ast_node = $parent;
+		while ($ancestor !== null) {
+			if ($ancestor->attachment === ast_attachment_state::checking) {
+				$this->attachment = ast_attachment_state::available;
+				throw new \Exception("AST ownership cycle");
+			}
+			$ancestor = $ancestor->parent_node();
+		}
+		$this->parent = weak($parent);
+		$this->attachment = ast_attachment_state::settled;
 	}
 
 	/** Source queries walk ownership; ordinary semantic work uses named node fields. */
