@@ -1,4 +1,3 @@
-#include "model.cpp"
 #include "writer.hpp"
 #include "writer.hpp"
 #include <cassert>
@@ -10,9 +9,22 @@ int main() {
     auto& value = *owner.operator->();
     auto choice = invoice::selection::use_full;
     row_batch batch;
-    invoice::bind_rows(value,choice,317,batch);
+    auto item = value.Items.at(0);
+    assert(item.operator->() == value.Items.at(1).operator->());
+    struct identities { const void* invoice; const void* note; const void* item; };
+    identities addresses{&value, value.DeliveryNote.operator->(), item.operator->()};
+    identity_reader identity{&addresses, [](void* context, std::string_view model, const void* object) -> std::optional<scpp::int64> {
+        const auto& expected = *static_cast<const identities*>(context);
+        if (model == "InvoiceData") { assert(object == expected.invoice); return 71; }
+        if (model == "DeliveryNoteData") { assert(object == expected.note); return 72; }
+        assert(model == "InvoiceItemData" && object == expected.item);
+        return 73;
+    }};
+    invoice::bind_rows(value,choice,317,batch,identity);
     assert(batch.rows.size()==4 && batch.rows[3].relationship=="Items" && batch.rows[3].index==1);
     assert(batch.rows[3].root_id==317 && batch.rows[3].parent==0);
+    assert(batch.rows[0].source_id==71 && batch.rows[1].source_id==72 &&
+           batch.rows[2].source_id==73 && batch.rows[3].source_id==73);
     assert(batch.sequences.size()==1 && batch.sequences[0].size==2);
     auto encoded=invoice::encode_selected(value,choice).value();
     assert((std::string_view{encoded.data(),static_cast<size_t>(encoded.size())}==

@@ -40,8 +40,8 @@ def compile_actors(w):
         path=w/(name+'.phs')
         path.write_text('return InvoiceData::{'+selection+'};')
         selectors.append(path)
-    (w/'catalog.hpp').write_text(run(cli+['selector-writer','project',w,facts,'invoice',*selectors]))
-    run(cli+['project',w,facts,w/'out'])
+    (w/'catalog.hpp').write_text(run(cli+['selector-writer','project',w,facts,'invoice',*selectors,'--legacy-cpp']))
+    run(cli+['project',w,facts,w/'out','--legacy-cpp'])
     units={Path(k).name:w/'out'/v for k,v in json.loads((w/'out/manifest.json').read_text())['sources'].items()}
     (w/'model.cpp').write_text(f'#include "{units["invoice.phs"]}"\n')
     flags=['clang++','-std=c++23','-stdlib=libc++','-O3','-g0','-I',w,'-I',repo/'runtime/generated/public']

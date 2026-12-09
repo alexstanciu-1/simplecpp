@@ -29,7 +29,7 @@ def check(mode, work):
         model, = (file for file in (out / 'units').rglob('*.cpp') if 'make_charges_()' in file.read_text())
         with (out / 'catalog.hpp').open('w') as stream:
             subprocess.run([args.php, 'compiler/main.php', 'selector-writer', 'php', fixture / 'model.phs',
-                            archive.parent / 'native-layout/facts.json', 'charges', selection],
+                            archive.parent / 'native-layout/facts.json', 'charges', selection, '--legacy-cpp'],
                            stdout=stream, cwd=root, check=True)
         setup = f'#include "{model}"\n#include "catalog.hpp"\nnamespace catalog = App::selectors::catalog_charges;\n'
     else:

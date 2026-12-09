@@ -25,7 +25,7 @@ def check(mode, work):
         model, = (p for p in (out / 'units').rglob('*.cpp') if 'make_receipt_()' in p.read_text())
         with (out / 'catalog.hpp').open('w') as stream:
             subprocess.run([args.php, 'compiler/main.php', 'selector-writer', 'php', fixture / 'model.phs',
-                            args.archive.parent / 'native-layout/facts.json', 'receipt', selection],
+                            args.archive.parent / 'native-layout/facts.json', 'receipt', selection, '--legacy-cpp'],
                            cwd=root, stdout=stream, check=True)
         setup = f'#include "{model}"\n#include "catalog.hpp"\nnamespace receipt = App::selectors::catalog_receipt;\n'
     else:

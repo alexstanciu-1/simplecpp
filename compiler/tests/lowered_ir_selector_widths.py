@@ -28,7 +28,7 @@ def check(mode, work):
         model, = (out / 'units').rglob('model.cpp')
         with (out / 'amounts.hpp').open('w') as stream:
             subprocess.run([args.php, 'compiler/main.php', 'selector-writer', 'project', fixture,
-                            archive.parent / 'native-layout/facts.json', 'amounts', selection],
+                            archive.parent / 'native-layout/facts.json', 'amounts', selection, '--legacy-cpp'],
                            stdout=stream, cwd=root, check=True)
         setup = f'#include "{model}"\n#include "amounts.hpp"\nnamespace catalog = App::selectors::catalog_amounts;\n'
     else:

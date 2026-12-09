@@ -27,11 +27,12 @@ with tempfile.TemporaryDirectory() as directory:
     recursive.write_text('return InvoiceData::{**};')
     header=subprocess.check_output(cli+['selector-writer','project',w,facts,'invoice',full,narrow,shallow,recursive])
     (w/'writer.hpp').write_bytes(header)
-    subprocess.run(cli+['project',w,facts,w/'out'],check=True)
+    exports = ['InvoiceData', 'DeliveryNoteData', 'InvoiceItemData', 'sample_invoice()']
+    subprocess.run(cli+['project',w,facts,w/'out',*(f'--native-model={name}' for name in exports)],check=True)
     manifest=json.loads((w/'out/manifest.json').read_text())
-    units={Path(key).name: w/'out'/path for key,path in manifest['sources'].items()}
-    unit=units[model.name]
-    (w/'model.cpp').write_text(f'#include "{unit}"\n')
+    models = w/'out'/manifest['artifact_names']['units/native_models.hpp']
+    units = [w/'out'/path for path in manifest['translation_units'] if path != 'entry.cpp']
     subprocess.run([sys.argv[1],'-std=c++23','-stdlib=libc++','-fuse-ld=mold','-I',root/'runtime/generated/public',
-                    '-I',w,Path(__file__).with_suffix('.cpp'),units['children.phs'],build/'libscpp_json.a',build/'libscpp_runtime.a','-o',w/'test'],check=True)
+                    '-I',w,'-I',models.parent,Path(__file__).with_suffix('.cpp'),*units,
+                    build/'libscpp_json.a',build/'libscpp_runtime.a','-o',w/'test'],check=True)
     subprocess.run([w/'test'],check=True)

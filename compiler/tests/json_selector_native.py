@@ -23,7 +23,7 @@ return 0;''')
         'dependencies':{'runtime':{'modules':['json']}}}))
     selector=work/'picked.phs'
     selector.write_bytes((fixture/'selection.phs').read_bytes())
-    command=cli+['selector-writer','project',work,facts,'customer',selector]
+    command=cli+['selector-writer','project',work,facts,'customer',selector,'--legacy-cpp']
     header=subprocess.check_output(command)
     (work/'selected.hpp').write_bytes(header)
     selector.write_text('return Customer::{Towns.{Name},Codes,Active,Address.City.Name,Id,Address.{City.{Name}},};')
@@ -34,7 +34,7 @@ return 0;''')
         selector.write_text('return Customer::{'+fields+'};')
         failure=subprocess.run(command,capture_output=True)
         assert failure.returncode and msg.encode() in failure.stderr, failure.stderr
-    subprocess.run(cli+['project',work,facts,work/'out'],check=True)
+    subprocess.run(cli+['project',work,facts,work/'out','--legacy-cpp'],check=True)
     units=json.loads((work/'out/manifest.json').read_text())['sources']
     (work/'model.cpp').write_text(f'#include "{work/"out"/next(iter(units.values()))}"\n')
     exe=work/'test'

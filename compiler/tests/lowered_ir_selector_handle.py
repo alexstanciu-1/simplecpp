@@ -129,7 +129,7 @@ def verify(mode, work):
         catalog = out / 'catalog.hpp'
         with catalog.open('w') as stream:
             subprocess.run([args.php, 'compiler/main.php', 'selector-writer', 'php', fixture / 'model.phs',
-                            args.archive.parent / 'native-layout/facts.json', 'invoice', selection],
+                            args.archive.parent / 'native-layout/facts.json', 'invoice', selection, '--legacy-cpp'],
                            stdout=stream, cwd=root, check=True)
         host.write_text(f'#include "{model}"\n#include "catalog.hpp"\n' + row_checks + '''
 int main() {

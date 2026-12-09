@@ -12,7 +12,7 @@ final class Selector_Writer
 	/** Intern canonical subtrees, combine the demanded fields per type and publish a header.
 	 * @param array<string,array<int,array<string,mixed>>> $selections
 	 */
-	public static function emit(array $selections, string $catalog = 'projection', string $namespace = 'App'): string
+	public static function emit(array $selections, string $catalog = 'projection', string $namespace = 'App', bool $exported_models = false): string
 	{
 		$models = $shapes = $roots = $body = $entries = $slots = $writers = $relations = $options = $cases = [];
 		$prefix = $namespace === '' ? '::' : '::' . $namespace . '::';
@@ -88,7 +88,8 @@ final class Selector_Writer
 		$cases = implode(' ', $cases);
 		$definitions = implode("\n", array_merge($initializers, $body));
 		$readers = Selector_Decoder::emit($entries,$models,$roots);
-		$id = hash('sha256', $definitions . $readers . $options . $catalog);
+		$model_header = $exported_models ? '#include "native_models.hpp"' : '';
+		$id = hash('sha256', $definitions . $readers . $options . $catalog . $model_header);
 		$catalog_namespace = $namespace === '' ? 'selectors' : $namespace . '::selectors';
 		$support = Model_Reflection::support() . file_get_contents(__DIR__ . '/../native/selector_batch.hpp')
 			. file_get_contents(__DIR__ . '/../native/selector_json.hpp') . file_get_contents(__DIR__ . '/selector_rows.hpp');
@@ -98,6 +99,7 @@ final class Selector_Writer
 		return <<<CPP
 #ifndef SCPP_SELECTOR_CATALOG_$id
 #define SCPP_SELECTOR_CATALOG_$id
+$model_header
 $support
 $forward
 namespace App::selected::s_$id {
@@ -195,6 +197,7 @@ CPP;
 				encoding_shape::unsigned_integer => "static_cast<std::uint64_t>($value)",
 				default => $value,
 			};
+			if (($optional ? $type->payload_type : $type) === type_bool::instance()) $value = "static_cast<bool>($value)";
 			$action = $shape === encoding_shape::null_value ? "out.absent({&$descriptor,$index});" : "out.scalar({&$descriptor,$index},$value);";
 			if ($optional) $action = 'if (' . $type->lower_cpp_presence('v') . ") $action else out.absent({&$descriptor,$index});";
 		}
