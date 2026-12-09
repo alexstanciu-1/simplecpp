@@ -39,6 +39,21 @@ struct file_lock_handle_state {
     }
 #endif
 };
+
+struct file_pin_handle_state {
+    std::atomic<std::size_t> references{1};
+#if defined(__linux__)
+    int fd = -1;
+    ~file_pin_handle_state() {
+        if (fd >= 0) {
+            const int saved = errno;
+            ::close(fd);
+            errno = saved;
+        }
+    }
+#endif
+};
+
 }
 
 namespace scpp::fs {
@@ -133,5 +148,70 @@ result_bool_t lock_try(file_lock_handle& out, const string& path, bool_t shared)
 result_bool_t lock_try(file_lock_handle& out, const string& path) {
     return lock_try(out, path, false);
 }
+
+// Pins hold file identity across separate reader and writer reservations.
+result_file_pin_handle pin_open(const string& path) {
+#if defined(__linux__)
+    const std::string name(path.data(), path.size());
+    if (name.empty() || name.find('\0') != name.npos) return result_file_pin_handle{failure("invalid pin path")};
+    auto pin = detail::file_pin_handle_access::adopt(new detail::file_pin_handle_state);
+    auto* state = detail::file_pin_handle_access::get(pin);
+    do {
+        state->fd = ::open(name.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    } while (state->fd < 0 && errno == EINTR);
+    if (state->fd < 0) {
+        if (errno == ENOENT) return result_file_pin_handle{file_pin_handle{}};
+        return result_file_pin_handle{system_failure("pin open", errno)};
+    }
+    struct stat info{};
+    if (::fstat(state->fd, &info) < 0) return result_file_pin_handle{system_failure("pin stat", errno)};
+    if (!S_ISREG(info.st_mode)) return result_file_pin_handle{failure("pin requires a regular file")};
+    return result_file_pin_handle{std::move(pin)};
+#else
+    (void)path;
+    return result_file_pin_handle{failure("file pins require Linux")};
+#endif
+}
+
+bool_t pin_present(const file_pin_handle& pin) {
+    return detail::file_pin_handle_access::get(pin) != nullptr;
+}
+
+result_string pin_read(const file_pin_handle& pin) {
+#if defined(__linux__)
+    const auto* state = detail::file_pin_handle_access::get(pin);
+    if (!state) return result_string{failure("no pinned file")};
+    std::string bytes;
+    char chunk[8192];
+    for (;;) {
+        const auto count = ::pread(state->fd, chunk, sizeof(chunk), static_cast<off_t>(bytes.size()));
+        if (count < 0 && errno == EINTR) continue;
+        if (count < 0) return result_string{system_failure("pin read", errno)};
+        if (count == 0) break;
+        bytes.append(chunk, static_cast<std::size_t>(count));
+    }
+    return result_string{string{bytes.data(), static_cast<int64>(bytes.size())}};
+#else
+    (void)pin;
+    return result_string{failure("file pins require Linux")};
+#endif
+}
+
+bool_t pin_matches(const file_pin_handle& pin, const string& path) {
+#if defined(__linux__)
+    const std::string name(path.data(), path.size());
+    if (name.empty() || name.find('\0') != name.npos) return false;
+    const auto* state = detail::file_pin_handle_access::get(pin);
+    struct stat current{}, saved{};
+    if (::lstat(name.c_str(), &current) < 0) return !state && errno == ENOENT;
+    return state && S_ISREG(current.st_mode) && ::fstat(state->fd, &saved) == 0
+        && current.st_dev == saved.st_dev && current.st_ino == saved.st_ino;
+#else
+    (void)pin;
+    (void)path;
+    return false;
+#endif
+}
+
 }
 #include "filesystem_locks_values.hpp"

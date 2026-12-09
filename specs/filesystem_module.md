@@ -30,6 +30,14 @@ These signatures give the supported arities. OS path operations reject embedded 
 
 On Linux a snapshot requires a regular file, a nonnegative representable size and a matching whole-second modification time. The final path component must not be a symlink. The read checks device, inode, size and modification time across the initial path lookup, opened descriptor, and final descriptor and path observations. It reads at most one byte beyond the expected size to detect growth. It closes the descriptor on success and failure. Edits preserving identity, size and whole-second modification time can pass these checks.
 
+## Read-only file pins
+
+On Linux, `fs_pin_open(path): result<file_pin_handle>` opens a regular file read-only and close-on-exec. A missing path yields a successful empty handle. A final symlink, nonregular file or other open failure yields an error. `fs_pin_present(pin)` reports whether the handle owns an open descriptor.
+
+`fs_pin_read(pin): result<string>` reads from byte zero on that descriptor on each call. An empty handle gives an error. `fs_pin_matches(pin, path): bool` compares the device and inode against the directory entry without following a final symlink. An empty pin matches an absent path. A pin identifies a file across renames; in-place writes to that inode can change the bytes.
+
+Copies share one pin. Its final release closes the descriptor, including during exception unwinding. Opening and reading report an unsupported-platform error outside Linux.
+
 ## Advisory file locks
 
 The four general operations use an opaque `file_lock_handle`. Copies alias the same token. Callers serialize operations on a shared token. Linux supports nonblocking advisory locks on regular files. Participants must use a stable file identity and keep the lock file in place. Release leaves the file and its contents intact.

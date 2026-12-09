@@ -1,7 +1,11 @@
 {
   "resources": {
-    "types": {"file_lock_handle": {"carriers": ["result"]}},
+    "types": {"file_lock_handle": {"carriers": ["result"]}, "file_pin_handle": {"carriers": ["result"]}},
     "operations": [
+      {"native":"pin_open","general":["fs_pin_open"],"parameters":["string"],"result":"result_file_pin_handle"},
+      {"native":"pin_present","general":["fs_pin_present"],"parameters":["file_pin_handle"],"result":"bool_t"},
+      {"native":"pin_read","general":["fs_pin_read"],"parameters":["file_pin_handle"],"result":"result_string"},
+      {"native":"pin_matches","general":["fs_pin_matches"],"parameters":["file_pin_handle","string"],"result":"bool_t"},
       {"native":"lock_empty","general":["fs_lock_empty"],"parameters":[],"result":"file_lock_handle"},
       {"native":"lock_try","general":["fs_lock_try"],"parameters":["file_lock_handle","string","bool_t"],"required":2,"mutable_parameters":[0],"result":"result_bool_t"},
       {"native":"lock_wait","general":["fs_lock_wait"],"parameters":["file_lock_handle","string","bool_t"],"mutable_parameters":[0],"result":"result_bool_t"},

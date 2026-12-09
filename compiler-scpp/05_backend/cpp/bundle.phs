@@ -48,22 +48,9 @@ final class cpp_manifest_contents implements cpp_bundle_prior
 final class cpp_bundle_snapshot implements cpp_bundle_prior
 {
 	public private(set) cpp_manifest_contents $manifest;
-	/** @var resource|null Owns an open handle to the manifest that provided the inventory. */
-	###:migration_issue:invalid_type:class:cpp_bundle_snapshot:property:handle:type:mixed Identify concrete alternatives before choosing storage.
-	private mixed $handle;
+	private file_pin_handle $pin;
 
-	/** CONSTRUCTOR */
-	/** @param resource|null $handle */
-	###:migration_stub:class:cpp_bundle_snapshot:method:__construct
-	###:migration_issue:invalid_type:class:cpp_bundle_snapshot:method:__construct:parameter:handle:type:mixed Identify concrete alternatives before choosing storage.
-	public function __construct(cpp_manifest_contents $manifest, mixed $handle)
-	{
-		throw new \Exception("Unported class:cpp_bundle_snapshot:method:__construct");
-	}
-
-	/** DESTRUCTOR */
-	###:migration_stub:class:cpp_bundle_snapshot:method:__destruct
-	public function __destruct()
+	public function __construct(set:$manifest, set:$pin)
 	{
 	}
 
@@ -74,24 +61,17 @@ final class cpp_bundle_snapshot implements cpp_bundle_prior
 	}
 
 	/** Called under the exclusive bundle lock. The pinned inode cannot be reused while this handle is open. */
-	###:migration_stub:class:cpp_bundle_snapshot:method:matches
 	public function matches(string $path): bool
 	{
-		return false;
+		return fs_pin_matches($this->pin, $path);
 	}
 
-	###:migration_stub:class:cpp_bundle_snapshot:method:checked_manifest
 	public override function checked_manifest(string $directory): cpp_manifest_contents
 	{
-		throw new \Exception("Declaration stub");
-	}
-
-	/** The manifest stream has one owner. */
-	###:migration_stub:class:cpp_bundle_snapshot:method:__clone
-	###:migration_issue:ownership:class:cpp_bundle_snapshot:method:__clone Preserve the single owner of the pinned manifest stream when porting its handle.
-	private function __clone(): void
-	{
-		throw new \Exception("Unported class:cpp_bundle_snapshot:method:__clone");
+		if (!$this->matches($directory . "/manifest.json")) {
+			throw Exception::make("Program bundle changed during compilation: retry the build");
+		}
+		return $this->manifest;
 	}
 }
 
@@ -111,23 +91,34 @@ final class Cpp_Bundle
 	}
 
 	/** Nested unit directories must stay inside the reserved output tree. */
-	###:migration_stub:class:Cpp_Bundle:method:check_parents
 	private static function check_parents(string $directory, string $path): void
 	{
+		$part = fs_dirname($path);
+		while ($part !== "" && $part !== ".") {
+			if (fs_is_link($directory . "/" . $part)) { throw Exception::make("Symlink in program output path: " . $path); }
+			$part = fs_dirname($part);
+		}
 	}
 
 	/** Read and pin the same validated manifest while the caller holds its reservation. */
-	###:migration_stub:class:Cpp_Bundle:method:snapshot
 	public static function snapshot(string $directory): cpp_bundle_snapshot
 	{
-		throw new \Exception("Unported class:Cpp_Bundle:method:snapshot");
+		if (fs_is_link($directory) || fs_is_link($directory . "/units")) {
+			throw Exception::make("Expected a dedicated nonsymlink program output directory");
+		}
+		$pin file_pin_handle = fs_pin_open($directory . "/manifest.json");
+		if (!fs_pin_present($pin)) { return new cpp_bundle_snapshot(new cpp_manifest_contents((mixed)[]), $pin); }
+		$text string = fs_pin_read($pin);
+		$data = self::decode_manifest($text);
+		foreach ($data->translation_units as $path) { self::check_parents($directory, $path); }
+		foreach ($data->headers as $path) { self::check_parents($directory, $path); }
+		return new cpp_bundle_snapshot($data, $pin);
 	}
 
 	/** Return the validated inventory without retaining a pin. */
-	###:migration_stub:class:Cpp_Bundle:method:read
 	public static function read(string $directory): cpp_manifest_contents
 	{
-		throw new \Exception("Declaration stub");
+		return self::snapshot($directory)->manifest;
 	}
 
 	/** A corrupt inventory cannot authorize deletion. */
