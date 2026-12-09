@@ -117,22 +117,11 @@ require_once __DIR__ . '/05_backend/cpp_support/record_encoding.php';
 require_once __DIR__ . '/05_backend/cpp_support/concrete_type.php';
 require_once __DIR__ . '/05_backend/cpp_support/structures.php';
 require_once __DIR__ . '/05_backend/cpp_bundle_assembly.php';
-require_once __DIR__ . '/05_backend/cpp/headers.php';
+require_once __DIR__ . '/05_backend/cpp_support/adapters.php';
+require_once __DIR__ . '/05_backend/cpp_support/initialization.php';
 require_once __DIR__ . '/generated/bindings/entry.php';
-require_once __DIR__ . '/05_backend/cpp/generator.php';
-require_once __DIR__ . '/05_backend/cpp/adapters.php';
-require_once __DIR__ . '/05_backend/cpp/concrete.php';
-require_once __DIR__ . '/05_backend/cpp/object_access.php';
-require_once __DIR__ . '/05_backend/cpp/exceptions.php';
-require_once __DIR__ . '/05_backend/cpp/finally.php';
-require_once __DIR__ . '/05_backend/cpp/initialization.php';
-require_once __DIR__ . '/05_backend/cpp/staged_result.php';
 require_once __DIR__ . '/05_backend/cpp_support/record_fields.php';
-require_once __DIR__ . '/05_backend/cpp/record_decoder.php';
-require_once __DIR__ . '/05_backend/cpp/record_encoder.php';
-require_once __DIR__ . '/05_backend/cpp/emit.php';
 require_once __DIR__ . '/05_backend/cpp_support/strings.php';
-require_once __DIR__ . '/05_backend/cpp/output.php';
 require_once __DIR__ . '/05_backend/cpp_support/publication.php';
 require_once __DIR__ . '/06_native/target.php';
 
@@ -143,8 +132,11 @@ require_once __DIR__ . '/04_analyze/prepare/program.php';
 require_once __DIR__ . '/04_analyze/prepare/enums.php';
 require_once __DIR__ . '/compiler/program.php';
 require_once __DIR__ . '/compiler/incremental.php';
-require_once __DIR__ . '/05_backend/cpp/structures.php';
-require_once __DIR__ . '/05_backend/cpp/program.php';
+
+$legacy_cpp_bootstrap = __DIR__ . '/05_backend/cpp/bootstrap.php';
+if (is_file($legacy_cpp_bootstrap)) require_once $legacy_cpp_bootstrap;
+unset($legacy_cpp_bootstrap);
+
 require_once __DIR__ . '/05_backend/cpp_support/bundle.php';
 require_once __DIR__ . '/compiler/project.php';
 
