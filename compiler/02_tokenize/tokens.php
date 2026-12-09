@@ -97,7 +97,7 @@ final class Tokenizer
 	private static array $punctuation /** array<string,array<string,token_kind>> */ = [];
 
 	/** PROPERTIES */
-	/** Native non-owning; source retained by the caller during tokenization. */
+	/** Retain the immutable input throughout tokenization. */
 	private source_file $source;
 
 	/** CONSTRUCTOR */

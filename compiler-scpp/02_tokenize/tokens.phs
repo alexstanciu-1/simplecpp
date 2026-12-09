@@ -95,15 +95,13 @@ final class Tokenizer
 	private static hash<hash<token_kind,string>,string> $punctuation /** array<string,array<string,token_kind>> */ = [];
 
 	/** PROPERTIES */
-	/** Native non-owning; source retained by the caller during tokenization. */
-	###:migration_issue:ownership:class:Tokenizer:property:source:type:source_file Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Retain the immutable input throughout tokenization. */
 	private source_file $source;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:Tokenizer:method:__construct
 	public function __construct(source_file $source)
 	{
-		throw new \Exception("Unported class:Tokenizer:method:__construct");
+		$this->source = $source;
 	}
 
 	/** METHODS */

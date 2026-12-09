@@ -29,7 +29,7 @@ final class parsed_name_path
 final class Namespace_Syntax
 {
 	/** PROPERTIES */
-	/** Native non-owning; parser owns the cursor. */
+	/** Share the parser cursor so namespace reads advance the same position. */
 	private Syntax_Cursor $cursor;
 	private token_kind $separator;
 	private token_kind $root_marker;

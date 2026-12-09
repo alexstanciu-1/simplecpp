@@ -87,7 +87,7 @@ final class Constructor_Initialization
 	/** PROPERTIES */
 	/** Field states: 0 uninitialized, 1 initialized, 2 path-dependent. @var array<string,int> */
 	public array $states /** array<string,uint8> */ = [];
-	/** Native non-owning declaring record. */
+	/** Retain the declaring record while tracking its constructor field states. */
 	private ast_record_declaration $record;
 
 	/** CONSTRUCTOR */

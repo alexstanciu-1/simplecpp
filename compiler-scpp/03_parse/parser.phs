@@ -54,8 +54,7 @@ final class Parser
 	public private(set) Syntax_Cursor $cursor;
 	/** Native owning; flavor-specific syntax adapter shares the parser cursor. */
 	private Namespace_Syntax $names;
-	/** Native non-owning lexical collector used to distinguish JS local fields from namespace paths. */
-	###:migration_issue:ownership:class:Parser:property:lexical:type:?Body_Collection Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Retain the active lexical collector while parsing its scope. */
 	private ?Body_Collection $lexical = null;
 	/** Temporary parameter names for JS dotted expressions within a lambda. @var bool[]|null */
 	private ?hash<bool,string> $lambda_names /** array<string,bool>|null */ = null;
@@ -71,8 +70,7 @@ final class Parser
 	private ?string $declaring_type = null;
 	/** Owning. Absent until the namespace is parsed or a fragment installs its lexical root. */
 	private ?ast_file_node $root = null;
-	/** Native non-owning; coordinator outlives parsing. */
-	###:migration_issue:ownership:class:Parser:property:sink:type:?declaration_sink Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Retain the optional declaration sink for the parser lifetime. */
 	private ?declaration_sink $sink;
 	/** Native shared-owning context passed unchanged to the file root. */
 	private type_availability $availability;
@@ -874,7 +872,6 @@ final class Parser
 		return null;
 	}
 	/** Reuse the consumer tokens and original trait token generations. @param array<string,array<string,ast_trait_declaration>> $bindings */
-	###:migration_issue:ownership:class:Parser:method:composed:parameter:bindings:type:array Two string keys select a trait from another file. Preserve relinking and lifetime.
 	public static function composed(ast_file_node $authored, hash<hash<weak<ast_trait_declaration>,string>,string> $bindings): ast_file_node
 	{
 		$parser = self::for_file($authored);

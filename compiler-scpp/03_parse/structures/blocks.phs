@@ -28,8 +28,6 @@ abstract class ast_statement_block extends ast_node implements ast_resume_scope
 	 * @param ast_name_expression[] $references
 	 */
 	###:migration_map:class:ast_statement_block:method:__construct:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
-	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:locals:type:array Sparse statement positions. Keep references to the original local declarations without owning them.
-	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:references:type:array Ordered occurrences reference nested syntax nodes. Verify detached or weak storage.
 	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		vector<ast_statement> $statements,
 		hash<weak<ast_local_declaration>,uint32> $locals /** array<uint32,ast_local_declaration> */, vector<weak<ast_name_expression>> $references /** list<ast_name_expression> */,

@@ -77,7 +77,7 @@ final class Parser
 	public private(set) Syntax_Cursor $cursor;
 	/** Native owning; flavor-specific syntax adapter shares the parser cursor. */
 	private Namespace_Syntax $names;
-	/** Native non-owning lexical collector used to distinguish JS local fields from namespace paths. */
+	/** Retain the active lexical collector while parsing its scope. */
 	private ?Body_Collection $lexical = null;
 	/** Temporary parameter names for JS dotted expressions within a lambda. @var bool[]|null */
 	private ?array $lambda_names /** array<string,bool>|null */ = null;
@@ -92,7 +92,7 @@ final class Parser
 	private ?string $declaring_type = null;
 	/** Owning. Absent until the namespace is parsed or a fragment installs its lexical root. */
 	private ?ast_file_node $root = null;
-	/** Native non-owning; coordinator outlives parsing. */
+	/** Retain the optional declaration sink for the parser lifetime. */
 	private ?declaration_sink $sink;
 	/** Native shared-owning context passed unchanged to the file root. */
 	private type_availability $availability;

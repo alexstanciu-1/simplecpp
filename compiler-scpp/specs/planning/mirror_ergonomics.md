@@ -65,3 +65,22 @@ At `af2e58f84` the PHS frontend rejects `weak($this)` during construction. The [
 The [runner](probes/declarations/constructor_weak_self.py) checked 128 successes and 128 throws with Clang ASan and UBSan, explicit destruction and disposal counters, and leak scanning disabled under ptrace. It checked the ordinary PHS factory and handle headers byte for byte with and without a separate class hierarchy, and counted one allocation and release for ordinary new in builds with and without the native experiment. This qualifies the mechanism. The [compiler regression](../../../compiler/tests/constructor_weak_self.py) now exercises production PHS lowering, an inherited constructor, named parent forwarding, failure cleanup and edits that add or remove the requirement in a base class.
 
 The loop factory migration remains open as a separate porting task. A constructor-based replacement must preserve single attachment and leave the base children available for retry when a derived attachment fails.
+
+### Ownership review, batches A and B
+
+The four secondary indexes and call-handle sites keep their existing representations.
+The [operation probe](probes/declarations/operation_ownership.py) checks sparse statement
+positions, repeated occurrences in traversal order and weak expiry after releasing the
+owning syntax. The [call probe](probes/declarations/call_conversion_codes.py) checks
+the actual call identity observed by union receiver selection. The
+[composition probe](probes/declarations/trait_origin.py) exercises the binding handoff
+with a substitute parser and old and replacement trait origins. The
+[PHP counterpart](probes/declarations/trait_origin.php) parses the contributions.
+
+All eight operation-scoped fields retain their inputs. The operation probe checks
+the authored tokenizer, cursor, namespace helper and parser constructors, including
+release of the source, token generation, cursor and sink. PHS tokenization, namespace
+parsing and sink callbacks remain unverified. Parser lexical-context switching,
+preparation loop restoration and dependency registration, and constructor field-state
+tracking also await executable bodies. Retain the migration stubs until those paths
+can exercise successful completion and failure cleanup.

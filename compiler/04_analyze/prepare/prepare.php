@@ -62,7 +62,7 @@ final class Preparation
 	private int $statement_visits /** uint32 */ = 0;
 	private int $expression_visits /** uint32 */ = 0;
 	private int $name_lookups /** uint32 */ = 0;
-	/** Native non-owning innermost active loop within this callable. */
+	/** Retain the innermost active loop during preparation of this callable. */
 	private ?ast_repeating_statement $loop = null;
 	/** Active writable collection loops, keyed by canonical local storage ID in this callable. @var array<int,true> */
 	private array $iterated_collections /** array<uint32,bool> */ = [];
@@ -87,7 +87,7 @@ final class Preparation
 	private scope $symbols;
 	/** Native non-owning owner of the facts being prepared. */
 	private ast_function_body $owner;
-	/** Native non-owning; null when the caller does not collect usage relations. */
+	/** Retain the coordinator while recording dependencies for this preparation. */
 	private ?Dependency_Watches $dependencies = null;
 
 	/** METHODS */

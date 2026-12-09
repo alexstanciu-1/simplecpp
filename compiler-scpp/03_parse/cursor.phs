@@ -11,29 +11,26 @@ final class Syntax_Cursor
 	public private(set) ?token_kind $angle_remainder = null;
 	/** Token position including EOF. */
 	private uint32 $index /** uint32 */ = 0;
-	/** Native non-owning; parser input remains alive through parsing. */
-	###:migration_issue:ownership:class:Syntax_Cursor:property:tokens:type:token_list Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Retain the exact token generation while the cursor is usable. */
 	public private(set) token_list $tokens;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:Syntax_Cursor:method:__construct
 	public function __construct(token_list $tokens, uint32 $start /** uint32 */ = 0)
 	{
-		throw new \Exception("Unported class:Syntax_Cursor:method:__construct");
+		$this->tokens = $tokens;
+		$this->index = $start;
 	}
 
 	/** METHODS */
-	###:migration_stub:class:Syntax_Cursor:method:at_end
 	public function at_end(): bool
 	{
-		return false;
+		return (int)$this->index === count($this->tokens->tokens);
 	}
 
 	/** Return: token position including EOF. */
-	###:migration_stub:class:Syntax_Cursor:method:position
 	public function position(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->index;
 	}
 
 	/** Return: byte position including EOF. */

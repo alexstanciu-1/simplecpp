@@ -512,7 +512,6 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 
 	/** @param int[] $conversions */
 	###:migration_map:class:ast_call_expression:method:settle_function:parameter:conversions:from:array:to:vector<uint16> Preserve occurrence order.
-	###:migration_issue:ownership:class:ast_call_expression:method:settle_function Pass the existing call handle to receiver_view; native methods cannot materialize an owning $this.
 	public static function settle_function(ast_call_expression $call, symbol_entry $symbol, vector<uint16> $conversions, bool $ancestor_dispatch = false, ?called_method_instance $instance = null): void
 	{
 		$function = $symbol->callable_implementation();

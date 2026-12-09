@@ -11,7 +11,7 @@ final class Syntax_Cursor
 	public private(set) ?token_kind $angle_remainder = null;
 	/** Token position including EOF. */
 	private int $index /** uint32 */ = 0;
-	/** Native non-owning; parser input remains alive through parsing. */
+	/** Retain the exact token generation while the cursor is usable. */
 	public private(set) token_list $tokens;
 
 	/** CONSTRUCTOR */

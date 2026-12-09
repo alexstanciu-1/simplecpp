@@ -62,8 +62,7 @@ final class Preparation
 	private int $statement_visits /** uint32 */ = 0;
 	private int $expression_visits /** uint32 */ = 0;
 	private int $name_lookups /** uint32 */ = 0;
-	/** Native non-owning innermost active loop within this callable. */
-	###:migration_issue:ownership:class:Preparation:property:loop:type:?ast_repeating_statement Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Retain the innermost active loop during preparation of this callable. */
 	private ?ast_repeating_statement $loop = null;
 	/** Active writable collection loops, keyed by canonical local storage ID in this callable. @var array<int,true> */
 	###:migration_map:class:Preparation:property:iterated_collections:from:array:to:hash<bool,uint32> Preserve the PHP key and element contract.
@@ -93,8 +92,7 @@ final class Preparation
 	/** Native non-owning owner of the facts being prepared. */
 	###:migration_map:class:Preparation:property:owner:from:ast_function_body:to:weak<ast_function_body>
 	private weak<ast_function_body> $owner;
-	/** Native non-owning; null when the caller does not collect usage relations. */
-	###:migration_issue:ownership:class:Preparation:property:dependencies:type:?Dependency_Watches Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Retain the coordinator while recording dependencies for this preparation. */
 	private ?Dependency_Watches $dependencies = null;
 
 	/** METHODS */
