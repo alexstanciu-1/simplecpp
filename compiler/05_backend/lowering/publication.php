@@ -101,6 +101,7 @@ final class Lowering_Publication
 									&& Scalar_Function_Lowering::carrier_name($result) === null
 									&& Scalar_Function_Lowering::native_integer_hash($result) === null && !Scalar_Function_Lowering::string_hash($result)
 									&& !$result instanceof shared_record_type_definition
+										&& !Lowered_Declarations::scalar_value_record($result)
 									&& !in_array($result, [type_vector_int64::instance(), type_vector_string::instance()], true))))) Scalar_Lowering::unsupported($decl);
 					}
 					foreach ($decl->is_static ? $file->static_implementations($decl) : [$decl] as $fn) {

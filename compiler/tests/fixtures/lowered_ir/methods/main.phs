@@ -15,6 +15,10 @@ $meter = new RoomMeter(14);
 $maybe = $meter;
 if (read_meter($maybe) !== 14) { return 94; }
 if ($meter->verified() !== 14 || read_meter($meter) !== 14) { return 93; }
+$first = $meter->snapshot(1);
+$second = $meter->snapshot(2);
+$first->value = 20;
+if ($first->kind !== Reading_Kind::Actual || $first->value !== 20 || $second->value !== 16 || read_meter($meter) !== 14) { return 95; }
 $suite Suite;
 if ($suite->rate !== 6) { return 91; }
 $suite->rate = 4;

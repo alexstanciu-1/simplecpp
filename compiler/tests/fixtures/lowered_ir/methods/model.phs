@@ -22,10 +22,21 @@ struct Suite extends Room {
     public function suite_number(): int { return $this->number; }
 }
 struct Penthouse extends Suite { public int $floor = 8; }
+enum Reading_Kind: int { case Actual = 2; }
+struct Meter_Reading {
+    public Reading_Kind $kind = Reading_Kind::Actual;
+    public int $value = 0;
+}
 class Meter {
     private int $reading = 3;
     public function __construct(int $reading) { $this->reading = $reading; }
     public function reading(): int { return $this->reading; }
+    private function capture(int $offset): Meter_Reading {
+        $snapshot Meter_Reading;
+        $snapshot->value = $this->reading + $offset;
+        return $snapshot;
+    }
+    public function snapshot(int $offset): Meter_Reading { return $this->capture($offset); }
 }
 class RoomMeter extends Meter {
     public function verified(): int { return parent::reading(); }

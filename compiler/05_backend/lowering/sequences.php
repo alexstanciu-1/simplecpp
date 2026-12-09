@@ -178,7 +178,7 @@ trait Lowered_Sequences
 	public static function sequence_result_element(type_definition $element, bool $include_scalar_record): bool
 	{
 		return Lowered_Declarations::shared_slot($element) || Lowered_Declarations::vector_value_record($element)
-			|| ($include_scalar_record && Lowered_Declarations::scalar_sequence_record($element));
+			|| ($include_scalar_record && Lowered_Declarations::scalar_value_record($element));
 	}
 
 	/** Select or materialize sequence storage for a prepared expression. */

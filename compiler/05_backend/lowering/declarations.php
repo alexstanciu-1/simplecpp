@@ -363,17 +363,17 @@ final class Lowered_Declarations
 		return true;
 	}
 
-	/** A scalar record uses the plain inline sequence layout at a call boundary. */
-	public static function scalar_sequence_record(type_definition $type): bool
+	/** A scalar value record can cross a private call boundary without member lifetime operations. */
+	public static function scalar_value_record(type_definition $type): bool
 	{
 		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure
 			|| $type->declaration->method('__destruct') !== null) return false;
 		$base = $type->base();
-		if ($base !== null && !self::scalar_sequence_record($base)) return false;
+		if ($base !== null && !self::scalar_value_record($base)) return false;
 		foreach ($type->declaration->fields as $field) {
 			$member = $field->type_def();
 			if (!self::integer($member) && !Scalar_Function_Lowering::word_scalar($member)
-				&& !self::scalar_sequence_record($member)) return false;
+				&& !self::scalar_value_record($member)) return false;
 		}
 		return true;
 	}
