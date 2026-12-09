@@ -142,7 +142,7 @@ trait Lowered_Returns
 			return;
 		}
 		if ($this->function->signature->string_result()) {
-			$this->function->return_value = $this->string_operand($statement->value);
+			$this->function->return_value = $this->string_operand($statement->value, $statement->conversion());
 			$this->function->return_kind = scalar_return::string;
 			return;
 		}

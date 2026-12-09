@@ -165,6 +165,14 @@ trait Lowered_Native_Values
 	private function write_native_value(scalar_place $slot, type_definition $target, ast_expression $source, int $conversion): void
 	{
 		$source = $this->awaited_operand($source);
+		if ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) {
+			if ($conversion !== value_conversion::identity || $source->type_def() !== $target) Scalar_Lowering::unsupported($source);
+			$this->write_conditional($source, function (ast_expression $arm, int $convert) use ($slot, $target) {
+				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
+				else $this->write_native_value($slot, $target, $arm, $convert);
+			});
+			return;
+		}
 		if ($target instanceof carrier_type_definition && $target->family === 'result' && self::error_type($source->type_def()) === 'exception') {
 			$this->function->define(scalar_opcode::result_failure, [$slot, $this->error_value($source, 'exception')]);
 			return;

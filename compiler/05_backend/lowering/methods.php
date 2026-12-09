@@ -132,7 +132,7 @@ trait Lowered_Methods
 		foreach ($this->function->layouts[$place->type]->fields as $name => $type) {
 			$field = $this->function->field($place, $name);
 			if ($type === 'method') $this->function->instructions[] = new lowered_empty_field($field);
-			elseif ($type === 'i64') $this->function->store($field, 0);
+			elseif (in_array($type, ['i64', 'u64', 'bool', 'f64'], true)) $this->function->store($field, 0);
 			else $this->zero_payload($field);
 		}
 	}

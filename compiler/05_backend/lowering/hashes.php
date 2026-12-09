@@ -585,8 +585,11 @@ trait Lowered_Hashes
 	/** Evaluate the indexed assignment and publish the replacement value. */
 	private function hash_store(ast_index_assignment $s): void
 	{
-		$owner_conversion = self::owner_hash_kind($s->receiver->type_def()) !== null && in_array($s->conversion(), [value_conversion::require_owner, value_conversion::empty_owner], true);
-		if (!$owner_conversion && !in_array($s->receiver->type_def()->value_type, [type_uint8::instance(), type_int64::instance(), type_bool::instance()], true) && $s->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		$type = $s->receiver->type_def();
+		$conversion = $s->conversion();
+		$owner_conversion = self::owner_hash_kind($type) !== null && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner], true);
+		$text_conversion = self::string_hash($type) && $conversion === (value_conversion::EXTRACT | value_conversion::identity);
+		if (!$owner_conversion && !$text_conversion && !in_array($type->value_type, [type_uint8::instance(), type_int64::instance(), type_bool::instance()], true) && $conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$this->scoped(function () use ($s) {
 			$table = $this->collection_place($s->receiver);
 			$key = $this->hash_key($s->index);
@@ -601,7 +604,7 @@ trait Lowered_Hashes
 			if (self::string_hash($s->receiver->type_def())) {
 				$this->function->instructions[] = new lowered_runtime_call('set', $s->receiver->type_def()->cpp_headers()[0],
 					[new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
-						new lowered_runtime_argument('string', $this->string_operand($s->value))], null, native_access::method);
+						new lowered_runtime_argument('string', $this->string_operand($s->value, $s->conversion()))], null, native_access::method);
 				return;
 			}
 			$entry_lifetime = lowered_hash_storage::tryFrom($table->type)?->entry_lifetime();

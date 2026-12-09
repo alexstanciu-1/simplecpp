@@ -65,7 +65,8 @@ with tempfile.TemporaryDirectory() as tmp:
         source = work/f'main.{ext}'
         source.write_text(cases(ext == 'phs'))
         generated = subprocess.check_output([*emit, source, '--numeric'], text=True)
-        assert '.find_position(' in generated and '.find(' in generated
+        assert '::scpp::index_positions(' in generated and '.find(' in generated
+        assert all(f'::scpp::position_index<{kind}_t>(' in generated for kind in ('int32', 'uint32'))
         native = work/'unit.cc'
         native.write_text(generated)
         subprocess.run([cxx, '-std=c++23', '-stdlib=libc++', '-I', root/'runtime/generated/public',

@@ -439,11 +439,11 @@ trait Lowered_String_Output
 	}
 
 	/** Reuse borrowed storage or materialize an owned expression in the active scope. */
-	private function string_operand(ast_expression $expr): scalar_place
+	private function string_operand(ast_expression $expr, int $conversion = value_conversion::identity): scalar_place
 	{
-		if ($this->borrowed_string($expr)) return $this->reference($expr);
+		if ($conversion === value_conversion::identity && $this->borrowed_string($expr)) return $this->reference($expr);
 		$place = $this->function->place('string');
-		$this->initialize_string($place, $expr);
+		$this->initialize_string($place, $expr, $conversion);
 		return $place;
 	}
 
