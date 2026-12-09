@@ -44,7 +44,7 @@ final class Lowering_Publication
 		$this->destination_plans = $destination_plans;
 		$prepared->require_prepared();
 		$entry = $prepared instanceof prepared_entry ? $prepared : $prepared->entry;
-		if ($entry->target->digits !== 31 || !$entry->file->main()?->is_implicit_entry) throw new \RuntimeException('Expected 32-bit entry');
+		if (($main = $entry->file->main()) !== null && !$main->is_implicit_entry) throw new \LogicException('Expected implicit entry');
 		$this->layouts = new Lowered_Declarations($prepared instanceof prepared_program ? $prepared->session?->entry->root : null);
 		foreach ($prepared instanceof prepared_entry ? ['' => $entry->file] : $prepared->files as $path => $file) {
 			$unit = $this->units[$path] = new structured_unit();

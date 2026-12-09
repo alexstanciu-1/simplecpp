@@ -47,6 +47,9 @@ trait Cpp_Hashes
 			if ($step->op === scalar_opcode::hash_set) return "    $args[0].set_value($args[1], $args[2]);\n";
 		}
 		if ($step->op === scalar_opcode::hash_select) {
+			if ($table === null && !str_starts_with($type, 'scpp_ir::')) {
+				return "    const bool $step->result = $args[0].iteration_next_key($args[1], $args[2], $args[3]);\n";
+			}
 			$key_type = $weak?->key_slot() === 'string' ? 'scpp::string' : match ($table?->kind->value ?? $kind) {
 				'hash_owner' => 'scpp::application_control*', 'hash_callable', 'hash_record_string' => 'scpp::string', default => 'int64_t'
 			};

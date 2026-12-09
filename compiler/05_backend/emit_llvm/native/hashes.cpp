@@ -541,3 +541,16 @@ SCPP_LIVE_WEAK_HASH(hash_live_weak_integer, int64_t, key)
 
 #undef SCPP_LIVE_WEAK_HASH
 #undef SCPP_WEAK_HASH
+
+#define SCPP_NATIVE_HASH_SELECT(kind, table, key_type) \
+    extern "C" int64_t scpp_##kind##_select(const scpp::table* hash, int64_t* pos, int64_t limit, key_type* key) { \
+        return hash->iteration_next_key(*pos, limit, *key); \
+    }
+
+SCPP_NATIVE_HASH_SELECT(hash_int64, hash_int64_int64, int64_t)
+SCPP_NATIVE_HASH_SELECT(hash_string, hash_int64_string, scpp::string)
+SCPP_NATIVE_HASH_SELECT(hash_byte, hash_uint8_int64, int64_t)
+SCPP_NATIVE_HASH_SELECT(hash_string_int64, hash_string_int64, int64_t)
+SCPP_NATIVE_HASH_SELECT(hash_string_string, hash_string_string, scpp::string)
+
+#undef SCPP_NATIVE_HASH_SELECT

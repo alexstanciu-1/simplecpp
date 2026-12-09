@@ -23,7 +23,9 @@ trait Cpp_Parallel
 				if (($worker->parameter_types[$i] ?? null) === 'segment') $args[] = 'scpp_segment_nth(views, ' . $view++ . ')';
 				else $args[] = 'values[' . $value++ . ']';
 			}
-			$callback = '[](const void* views, const int64_t* values) { return fn_' . $worker->name . '(' . implode(', ', $args) . '); }';
+			$views_param = $view ? 'const void* views' : 'const void*';
+			$values_param = $value ? 'const int64_t* values' : 'const int64_t*';
+			$callback = "[]($views_param, $values_param) { return fn_" . $worker->name . '(' . implode(', ', $args) . '); }';
 			if ($values) $snapshots .= "      const int64_t values{$id}[]{" . implode(', ', array_map($this->value(...), $values)) . "};\n";
 			$jobs[] = '{' . count($grants) . ", $callback, " . ($values ? "values$id" : 'nullptr') . '}';
 		}

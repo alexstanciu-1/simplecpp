@@ -95,7 +95,6 @@ trait Lowered_Handlers
 			++$this->next_guard;
 			return $slot;
 		}
-		if ($this->native_carrier_result !== null) return $this->opaque_slot($this->native_carrier_result);
 		if ($type === 'string') return $this->string_literal_slot('');
 		if (in_array($type, ['result_int64', 'exception', 'nullable_string'], true)) return $this->native_value_slot($type);
 		$slot = $this->function->place($type);

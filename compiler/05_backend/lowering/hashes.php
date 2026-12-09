@@ -632,7 +632,7 @@ trait Lowered_Hashes
 		$application = !in_array($type->value_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true) || $type->key_type instanceof shared_record_type_definition;
 		$weak = lowered_weak_hash::from_type($type);
 		$borrow = $application && $s->value instanceof ast_writable_element;
-		if (($weak !== null && $borrow) || $s->keys_only || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if (($weak !== null && ($borrow || $s->keys_only)) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $this->scalar_collection_operand($s->source_value);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
@@ -641,7 +641,7 @@ trait Lowered_Hashes
 		$key = $this->function->place($weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_string', 'hash_string_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner' => 'shared', default => 'i64'
 		});
-		if ($key->type === 'shared' && $s->key !== null) {
+		if ($key->type === 'shared' && ($s->key !== null || $s->keys_only)) {
 			$this->function->instructions[] = new lowered_owner_write($key, owner_opcode::empty, null, null, true);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $key);
 			++$this->next_guard;
@@ -650,6 +650,10 @@ trait Lowered_Hashes
 			$this->function->instructions[] = new lowered_string_init($key, '', null);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $key);
 			++$this->next_guard;
+		}
+		if ($s->keys_only) {
+			$this->hash_key_loop($s, $table, $position, $limit, $key);
+			return;
 		}
 		$element_type = $weak?->iteration_slot()->value ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_record', 'hash_record_string' => $this->declarations->layout($type->value_type, $this->function, true)->name,
@@ -730,6 +734,39 @@ trait Lowered_Hashes
 			$this->jump($empty);
 			$this->function->instructions[] = $empty;
 		}
+		unset($this->breaks[$id], $this->continues[$id]);
+	}
+
+	/** Visit only the keys, without reading or copying the associated values. */
+	private function hash_key_loop(ast_foreach_statement $s, scalar_place $table, scalar_place $position, string $limit, scalar_place $key): void
+	{
+		$id = spl_object_id($s);
+		$test = $this->continues[$id] = $this->label('next');
+		$body = $this->label('item');
+		$end = $this->breaks[$id] = $this->label('exhausted');
+		$this->function->instructions[] = $test;
+		$ready = $this->function->define(scalar_opcode::hash_select, [$table, $position, $limit, $key]);
+		$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $body, $end);
+		$this->function->instructions[] = $body;
+		$this->scoped(function () use ($s, $key) {
+			if ($s->destination === $s->value && $key->type === 'string') {
+				$copy = $this->function->place('string');
+				$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $copy, $key);
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $copy);
+				++$this->next_guard;
+				$this->locals[spl_object_id($s->value)] = $copy;
+			} elseif ($s->destination === $s->value && $key->type === 'i64') {
+				$this->initialize($s->value, $this->function->load($key));
+			} elseif ($key->type === 'string' && ($dest = $this->locals[spl_object_id($s->destination)] ?? null) instanceof scalar_place && $dest->type === 'string') {
+				$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $dest, $key);
+			} else {
+				$this->publish_iteration_value($s, $key);
+				$this->locals[spl_object_id($s->value)] = $key;
+			}
+			$this->block_statements($s->body);
+		});
+		$this->jump($test);
+		$this->function->instructions[] = $end;
 		unset($this->breaks[$id], $this->continues[$id]);
 	}
 }

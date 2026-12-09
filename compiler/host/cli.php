@@ -166,7 +166,8 @@ final class Compiler_Cli
 					|| (realpath($output) === realpath($arguments[4]))) {
 					throw new \RuntimeException('Output must not replace an input file');
 				}
-				$text = (new Cpp_Emitter())->emit($program);
+				require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+				$text = Lowered_Cpp_Program::standalone($program);
 				Cpp_Publication::write($output, $text);
 				$data = ['output' => $output];
 			}

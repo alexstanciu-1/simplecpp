@@ -86,11 +86,27 @@ final class Scalar_Cpp
 
 	/** CONSTRUCTOR */
 	public function __construct(private readonly bool $cross_unit = false, private readonly ?Cpp_Native_Models $native_models = null,
-		private readonly string $application_scope = 'scpp_scalar', private readonly bool $partitionable = false)
+		private readonly string $application_scope = 'scpp_scalar', private readonly bool $partitionable = false,
+		private readonly int $entry_digits /** uint8 */ = 31)
 	{
 	}
 
 	/** METHODS */
+	/** Emit the lowered definitions belonging to this source. */
+	public function unit(structured_unit $unit): void
+	{
+		foreach ($unit->symbols as $symbol) {
+			if ($symbol instanceof structured_function_symbol) {
+				if (!$symbol->abstract) $this->function($symbol->body);
+			} elseif ($symbol instanceof lowered_generator) $this->generator($symbol);
+			elseif ($symbol instanceof lowered_destructor) $this->destructor($symbol);
+			elseif ($symbol instanceof lowered_global) $this->storage($symbol);
+			elseif (!$symbol instanceof structured_record_symbol && !$symbol instanceof lowered_constant) {
+				throw new \LogicException('Unknown lowered C++ unit symbol ' . $symbol::class);
+			}
+		}
+	}
+
 	/** Emit the nonthrowing destructor used by this unit. */
 	public function destructor(lowered_destructor $drop): void
 	{
@@ -393,6 +409,21 @@ final class Scalar_Cpp
 			. ($with_main && $this->has_entry ? "int main(int argc, char** argv) { return scpp::run_entry_with_exceptions({$scope}entry, argc, argv); }\n" : '');
 	}
 
+	/** Supply the process adapter and any native support needed in a single-file build. */
+	public function finish_standalone(): string
+	{
+		$text = $this->finish(with_main: false);
+		if (!$this->has_entry) $text .= "namespace {$this->application_scope} { int entry() { return 0; } }\n";
+		if ($this->uses_parallel) {
+			$native = __DIR__ . '/../native/';
+			$text .= file_get_contents($native . 'sequence.hpp') . file_get_contents($native . 'application_hash.hpp');
+			$impl = file_get_contents($native . 'parallel_impl.hpp');
+			// Its generated local includes are already embedded in this translation unit.
+			$text .= str_replace(["#include \"parallel.hpp\"\n", "#include \"sequence.hpp\"\n", "#include \"application_hash.hpp\"\n"], '', $impl);
+		}
+		return $text . Cpp_Bundle_Assembly::main_adapter($this->application_scope, 'entry');
+	}
+
 	/** Make one unsplit rendering and a private preamble that also declares sibling definitions.
 	 * @return array{string,cpp_partition_source|null}
 	 */
@@ -434,7 +465,7 @@ final class Scalar_Cpp
 		return $stored_header . ($this->native_models !== null ? "#include \"native_models.hpp\"\n" : '') . ($this->uses_parallel ? file_get_contents(__DIR__ . '/../native/parallel.hpp') : '') . implode('', $this->module_headers) . ($this->uses_errors ? file_get_contents(__DIR__ . '/../native/errors.hpp') : '') . ($this->uses_carriers ? "#include <scpp/carriers.hpp>\n" : '') . implode('', array_map(static fn($type) => "#include <scpp/$type.hpp>\n", array_keys($this->box_types))) . ($this->uses_box_cursor ? file_get_contents(__DIR__ . '/../native/generator_box.hpp') : '') . ($this->uses_hash_cursor ? file_get_contents(__DIR__ . '/../native/generator_hash.hpp') : '') . ($this->uses_vector_cursor ? file_get_contents(__DIR__ . '/../native/generator_vector.hpp') : '') . ($this->uses_application_hashes ? file_get_contents(__DIR__ . '/../native/application_hash.hpp') : '') . ($this->uses_weak_hashes ? file_get_contents(__DIR__ . '/../native/weak_hash.hpp') : '') . ($this->uses_callback_tables ? file_get_contents(__DIR__ . '/../native/callback_table.hpp') : '') . ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : "") . ($this->uses_sequences ? file_get_contents(__DIR__ . '/../native/sequence.hpp') : '') . ($this->uses_destination_append ? file_get_contents(__DIR__ . '/destination_append.hpp') : '') . ($this->uses_tasks ? file_get_contents(__DIR__ . '/../native/task_i64.hpp') : '') . ($this->uses_owners ? file_get_contents(__DIR__ . '/../native/owner_support.hpp') : '') . ($this->uses_callable_check ? file_get_contents(__DIR__ . '/../native/callable_support.hpp') : '') . "#include <scpp/entry.hpp>\n" . ($this->uses_fixed ? "#include <scpp/fixed_array.hpp>\n" : '') . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
 			. ($this->uses_byte_conversion ? "#include <scpp/conversions.hpp>\n" : '')
 			. $string_headers . ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
-			. "SCPP_REQUIRE_ENTRY_TARGET(31);\nnamespace $scope {\n" . ($this->uses_callback_views ? "struct callback_view { const void* context; void (*invoke)(const void*); };\n" : '') . ($this->uses_cursors ? self::cursor_frame() : '') . $this->declarations()
+			. "SCPP_REQUIRE_ENTRY_TARGET({$this->entry_digits});\nnamespace $scope {\n" . ($this->uses_callback_views ? "struct callback_view { const void* context; void (*invoke)(const void*); };\n" : '') . ($this->uses_cursors ? self::cursor_frame() : '') . $this->declarations()
 			. ($this->record_tasks ? "}\n" . implode('', $this->record_tasks) . "namespace $scope {\n" : '')
 			. implode('', $this->sequence_layouts) . implode('', $this->declarations) . implode('', $this->dump_visitors) . $this->interface_tables();
 	}

@@ -11,6 +11,15 @@ require_once __DIR__ . '/native_models.php';
 /** Emit a prepared application through Lowered IR for the C++ bundle writer and native build. */
 final class Lowered_Cpp_Program
 {
+	/** Render a standalone source and its process adapter in one translation unit. */
+	public static function standalone(prepared_entry $entry): string
+	{
+		$units = (new Lowering_Publication($entry))->finish();
+		$emitter = new Scalar_Cpp(cross_unit: true, entry_digits: $entry->target->digits);
+		$emitter->unit($units['']);
+		return $emitter->finish_standalone();
+	}
+
 	/** Publish source units, private partitions and a separate process entry.
 	 * @param array<string,array<string,Destination_Plan>> $destination_plans
 	 * @param list<string> $native_models Public payloads requested by native C++ consumers.
@@ -48,17 +57,8 @@ final class Lowered_Cpp_Program
 		foreach ($units as $path => $unit) {
 			$partitionable = $path !== $program->entry_path && self::partitionable($unit);
 			$emitter = new Scalar_Cpp(cross_unit: true, native_models: $exports, application_scope: $application_scope,
-				partitionable: $partitionable);
-			foreach ($unit->symbols as $symbol) {
-				if ($symbol instanceof structured_function_symbol) {
-					if (!$symbol->abstract) $emitter->function($symbol->body);
-				} elseif ($symbol instanceof lowered_generator) $emitter->generator($symbol);
-				elseif ($symbol instanceof lowered_destructor) $emitter->destructor($symbol);
-				elseif ($symbol instanceof lowered_global) $emitter->storage($symbol);
-				elseif (!$symbol instanceof structured_record_symbol && !$symbol instanceof lowered_constant) {
-					throw new \LogicException('Unknown lowered C++ unit symbol ' . $symbol::class);
-				}
-			}
+				partitionable: $partitionable, entry_digits: $program->entry->target->digits);
+			$emitter->unit($unit);
 			if (!$partitionable) {
 				$bodies[$path] = $emitter->finish(with_main: false);
 				continue;
