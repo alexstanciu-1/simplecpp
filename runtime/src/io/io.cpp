@@ -164,4 +164,5 @@ bool_t close(const file_stream& stream) { auto& s = state(stream);
     if (s.borrowed) return !s.writable || std::fflush(file) == 0;
     return std::fclose(file) == 0; }
 }
+#include "unix_socket.hpp"
 #include "io_values.hpp"

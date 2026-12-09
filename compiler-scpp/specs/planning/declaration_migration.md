@@ -314,3 +314,24 @@ The data-constructor signature now retains its name and ordered field handles;
 record member-index publication remains part of the body port. The ledger records the producer, dependency or
 acceptance case at each site. E4 and manifest decoder work remain separately
 tracked.
+
+### Completion of the 15-site annotation batch
+
+All 15 sites now have native checks in the [site ledger](probes/declarations/issue_batches.tsv).
+The four E4 emitter backlinks stay deferred until LLVM integration. The remaining
+body stubs still require executable parity checks as they are ported.
+
+The generator now consumes the same qualified metadata, publication and target
+facts as the PHP generator. The regex signature retains its application hash
+descriptor. Extents and reflection share the generated integer reader. The
+identity probes exercise held destination plans and transient call-graph
+endpoints. A focused WSL control ran 10,000 native validation entries per sample.
+The five-run median was 0.173 microseconds per entry with no root and 0.888 with
+one isolated root, including amortized process startup. This measurement covers
+the validation guard and traversal rather than a whole compiler preparation.
+
+The final mirror parsed and prepared 159 files and emitted 160 C++ translation
+units. The native listener test used a real Unix socket, including timeout,
+repeated accept, buffered line reads and release with a client still alive.
+The PHP service regression covered start, edit, reuse, retry, restart and stale
+socket handling. The PHS service loop remains a stub.

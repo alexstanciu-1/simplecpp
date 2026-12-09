@@ -20,26 +20,51 @@ final class frontend_service_reply
 	}
 }
 
-/** Connected Unix stream. Its transport operations require a native host binding. */
+/** The service owns the listener. Each accept creates an independent connection. */
+final class frontend_unix_listener
+{
+	private unix_listener $handle;
+	private function __construct(set:$handle) {}
+
+	public static function bind(string $path): frontend_unix_listener
+	{
+		$listener = io_unix_listen($path);
+		if (!io_unix_listening($listener)) { throw new \Exception("Cannot bind frontend socket"); }
+		return new frontend_unix_listener($listener);
+	}
+
+	public function accept_handle(float $timeout): unix_connection
+	{
+		return io_unix_accept($this->handle, $timeout);
+	}
+
+	public function close(): void { io_unix_close_listener($this->handle); }
+}
+
+/** Client and accepted connections use the same owned stream and framing. */
 final class frontend_unix_stream
 {
-	private function __construct() {}
+	private unix_connection $handle;
+	private function __construct(set:$handle) {}
 
 	public static function connect(string $path): ?frontend_unix_stream
 	{
-		throw new \Exception("Declaration stub");
+		$stream = io_unix_connect($path);
+		if (!io_unix_connected($stream)) { return null; }
+		return new frontend_unix_stream($stream);
 	}
 
-	###:migration_issue:host_handle:class:frontend_unix_stream:method:accept:parameter:listener The service owns the listening socket across accepts.
-	public static function accept(mixed $listener, float $timeout): ?frontend_unix_stream
+	public static function accept(frontend_unix_listener $listener, float $timeout): ?frontend_unix_stream
 	{
-		throw new \Exception("Declaration stub");
+		$stream = $listener->accept_handle($timeout);
+		if (!io_unix_connected($stream)) { return null; }
+		return new frontend_unix_stream($stream);
 	}
 
-	public function read_line(int $width): ?string { throw new \Exception("Declaration stub"); }
-	public function set_timeout(int $seconds): void {}
-	public function write_all(string $wire): void {}
-	public function close(): void {}
+	public function read_line(int $width): ?string { return io_unix_read_line($this->handle, $width); }
+	public function set_timeout(int $seconds): void { io_unix_set_timeout($this->handle, $seconds); }
+	public function write_all(string $wire): void { io_unix_write_all($this->handle, $wire); }
+	public function close(): void { io_unix_close_connection($this->handle); }
 }
 
 /** App-local, sequential host service; owns one frontend publication, never prepares or emits code. */

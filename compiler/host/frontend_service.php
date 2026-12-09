@@ -22,6 +22,34 @@ final class frontend_service_reply
 	}
 }
 
+/** The service owns the listener across multiple independently owned accepted connections. */
+final class frontend_unix_listener
+{
+	/** @param resource $handle */
+	private function __construct(private mixed $handle) {}
+	private function __clone(): void {}
+
+	public static function bind(string $path): self
+	{
+		$server = stream_socket_server('unix://' . $path, $errno, $error);
+		if ($server === false) throw new \RuntimeException('Cannot bind frontend socket: ' . $error);
+		return new self($server);
+	}
+
+	/** @return resource|false unix_connection */
+	public function accept_handle(float $timeout): mixed
+	{
+		return $this->handle === null ? false : @stream_socket_accept($this->handle, $timeout);
+	}
+
+	public function close(): void
+	{
+		if ($this->handle === null) return;
+		fclose($this->handle);
+		$this->handle = null;
+	}
+}
+
 /** One connected Unix stream. Both client and accepted connections use the same framing. */
 final class frontend_unix_stream
 {
@@ -36,10 +64,10 @@ final class frontend_unix_stream
 		return $handle === false ? null : new self($handle);
 	}
 
-	/** @param resource $listener Borrowed PHP listener, owned by the service loop. */
-	public static function accept(mixed $listener, float $timeout): ?self
+	/** The listener stays with the service loop. */
+	public static function accept(frontend_unix_listener $listener, float $timeout): ?self
 	{
-		$handle = @stream_socket_accept($listener, $timeout);
+		$handle = $listener->accept_handle($timeout);
 		return $handle === false ? null : new self($handle);
 	}
 
@@ -182,10 +210,7 @@ final class Frontend_Service
 				}
 				unlink(self::SOCKET);
 			}
-			$server = stream_socket_server('unix://' . self::SOCKET, $errno, $error);
-			if ($server === false) {
-				throw new \RuntimeException('Cannot bind frontend socket: ' . $error);
-			}
+			$server = frontend_unix_listener::bind(self::SOCKET);
 			chmod(self::SOCKET, 0600);
 			$compiler = new Project_Compiler();
 			$current = null;
@@ -268,8 +293,8 @@ final class Frontend_Service
 		}
 		finally
 		{
-			if (is_resource($server)) {
-				fclose($server);
+			if ($server !== null) {
+				$server->close();
 				unlink(self::SOCKET);
 			}
 			flock($lock, \LOCK_UN);

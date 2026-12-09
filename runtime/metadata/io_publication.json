@@ -1,6 +1,16 @@
 {
-  "types": {"file_stream": {"carriers": ["result_or_false"]}},
+  "types": {"file_stream": {"carriers": ["result_or_false"]}, "unix_listener": {"carriers": []}, "unix_connection": {"carriers": []}},
   "operations": [
+    {"native": "unix_listen", "general": ["io_unix_listen"], "parameters": ["string"], "result": "unix_listener"},
+    {"native": "unix_listening", "general": ["io_unix_listening"], "parameters": ["unix_listener"], "result": "bool_t"},
+    {"native": "unix_accept", "general": ["io_unix_accept"], "parameters": ["unix_listener", "float64"], "result": "unix_connection"},
+    {"native": "unix_connect", "general": ["io_unix_connect"], "parameters": ["string"], "result": "unix_connection"},
+    {"native": "unix_connected", "general": ["io_unix_connected"], "parameters": ["unix_connection"], "result": "bool_t"},
+    {"native": "unix_close_listener", "general": ["io_unix_close_listener"], "parameters": ["unix_listener"], "result": "void"},
+    {"native": "unix_close_connection", "general": ["io_unix_close_connection"], "parameters": ["unix_connection"], "result": "void"},
+    {"native": "unix_read_line", "general": ["io_unix_read_line"], "parameters": ["unix_connection", "int64"], "result": "nullable_string"},
+    {"native": "unix_set_timeout", "general": ["io_unix_set_timeout"], "parameters": ["unix_connection", "int64"], "result": "void"},
+    {"native": "unix_write_all", "general": ["io_unix_write_all"], "parameters": ["unix_connection", "string"], "result": "void"},
     {"native": "standard_input", "general": ["io_stdin"], "parameters": [], "result": "file_stream"},
     {"native": "standard_output", "general": ["io_stdout"], "parameters": [], "result": "file_stream"},
     {"native": "standard_error", "general": ["io_stderr"], "parameters": [], "result": "file_stream"},
