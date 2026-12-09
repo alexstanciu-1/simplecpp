@@ -128,6 +128,8 @@ trait Lowered_Record_Values
 			});
 		}
 		elseif ($source instanceof ast_struct_default) $this->initialize_record($slot, $source);
+		elseif (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression)
+			&& $source->record_call !== null && !$this->function->layouts[$slot->type]->subobject_drops) $this->initialize_record($slot, $source);
 		else Scalar_Lowering::unsupported($source);
 		$this->complete_record($source->type_def(), $slot, $source instanceof ast_struct_default);
 		return $slot;

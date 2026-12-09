@@ -78,7 +78,7 @@ trait Lowered_Boxes
 		$params = [new cpp_adapter_parameter($type, 'source', cpp_adapter_mode::const_reference)];
 		$args = [new lowered_runtime_argument($kind->value, $source)];
 		$iteration = $type->iteration();
-		$init = $iteration->lower_cpp_iteration_storage(false) . $iteration->lower_cpp_iteration_initialize('source') . ' return iteration_limit;';
+		$init = $iteration->lower_cpp_iteration_storage(false) . $iteration->lower_cpp_iteration_initialize('source') . ' (void)iteration_position; return iteration_limit;';
 		$recipe = new cpp_inline_adapter('iteration_limit', $params, $word, $init, false, headers: $type->cpp_headers());
 		$this->numeric_recipe($recipe, $args, $limit);
 		$limit_value = $this->function->load($limit);

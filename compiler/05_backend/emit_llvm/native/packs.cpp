@@ -123,6 +123,9 @@ extern "C" void scpp_vector_string_default_field(void* slot) noexcept {
     new (slot) scpp::vector_string();
 }
 extern "C" void scpp_vector_string_destroy_field(scpp::vector_string* slot) noexcept { slot->~vector_string(); }
+extern "C" void scpp_vector_string_move_replace(scpp::vector_string* slot, scpp::vector_string* source) noexcept {
+    *slot = static_cast<scpp::vector_string&&>(*source);
+}
 extern "C" void scpp_vector_string_assign(scpp::vector_string* slot, const scpp::vector_string* value) { *slot = *value; }
 
 // LLVM's indirect vector return assigns into an initialized destination.

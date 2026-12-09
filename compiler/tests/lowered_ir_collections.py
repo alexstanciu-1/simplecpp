@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'boxed_record_vectors', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
+parser.add_argument('--case', choices=['vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -32,7 +32,7 @@ def run(cmd):
 
 def verify(work, mode):
     out = work / mode
-    run([args.php, 'compiler/tools/lowered_ir.php', mode, fixture / 'module.json' if args.case in ('parallel_numeric', 'record_filter', 'record_map', 'record_transforms') else fixture, out])
+    run([args.php, 'compiler/tools/lowered_ir.php', mode, fixture / 'module.json' if args.case in ('parallel_numeric', 'record_filter', 'record_map', 'record_transforms', 'boxed_record_casts') else fixture, out])
     units = sorted(out.rglob('*.ll' if mode == 'llvm' else '*.cpp'))
     helpers = []
     if mode == 'llvm':
@@ -47,7 +47,7 @@ def verify(work, mode):
             helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
         if args.case == 'sequence_stored_record':
             helpers.extend([native / 'errors.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'boxed_record_vectors':
+        if args.case in ('boxed_record_vectors', 'boxed_record_casts'):
             helpers.extend([native / 'errors.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
         if args.case == 'await_vector':
             helpers.append(native / 'tasks.cpp')
@@ -101,6 +101,15 @@ def verify(work, mode):
             (['throw'], (1, prefix + b'D9D9D5D5D5D2', b'export source\n')),
         ]
         for argv, expected in cases:
+            result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, argv, result)
+        return
+    if args.case == 'boxed_record_casts':
+        record = b'left|version|data|right|label|tags|x|samples|459893old27long text beyond inline string capacityz'
+        for argv, expected in [
+            ([], (8, b'ABC!!' + record * 2 + b'04', b'')),
+            (['throw'], (1, b'AB', b'packet tag\n')),
+        ]:
             result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
             assert (result.returncode, result.stdout, result.stderr) == expected, (mode, argv, result)
         return

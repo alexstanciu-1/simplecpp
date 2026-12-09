@@ -116,20 +116,24 @@ trait Lowered_Records
 			$slot = $construction->named->slots[$i] ?? $i;
 			$field = $fields[$slot];
 			$field_type = $field->type_def();
-			if (($field_type instanceof vector_type_definition && $field_type !== type_vector_int64::instance() && !$field_type instanceof type_vector_bool_t && !$field_type->element_type instanceof record_type_definition)
-				|| $field_type instanceof hash_type_definition) Scalar_Lowering::unsupported($argument);
+			$storage = $this->function->layouts['r_' . Lowered_Declarations::symbol($field->parent->name())]->fields[$field->short_name] ?? null;
+			if ($field_type instanceof hash_type_definition) Scalar_Lowering::unsupported($argument);
 			if (($kind = self::box_kind($field->type_def())) !== null) {
 				$values[$field->short_name] = $this->boxed_input($kind, $argument, $construction->conversion($i));
-			} elseif ($field->type_def() === type_vector_int64::instance()) {
+			} elseif ($storage === 'vector') {
 				$value = $this->function->place('vector');
 				$this->initialize_vector($value, $argument);
 				$values[$field->short_name] = $value;
-			} elseif ($field_type instanceof type_vector_bool_t) {
+			} elseif ($storage === 'vector_string') {
+				// Hold an owned snapshot until every written argument has finished evaluating.
+				if ($construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
+				$values[$field->short_name] = $this->string_vector_operand($argument, true);
+			} elseif ($storage === 'vector_bool_t') {
 				$value = $this->opaque_slot($field_type);
 				$this->write_native_value($value, $field_type, $argument, $construction->conversion($i));
 				$values[$field->short_name] = $value;
 			} elseif ($field_type instanceof vector_type_definition) {
-				if ($construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
+				if ($storage !== 'sequence' || !$field_type->element_type instanceof record_type_definition || $construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
 				$values[$field->short_name] = $this->sequence_snapshot($field_type, $argument);
 			} elseif ($field->type_def() === type_string::instance()) {
 				$value = $this->function->place('string');
@@ -219,8 +223,10 @@ trait Lowered_Records
 				continue;
 			}
 			if (in_array($place->type, ['string', 'vector_string'], true)) {
-				if ($place->type === 'string' && isset($values[$field->short_name])) $this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $place, $values[$field->short_name]);
-				elseif ($field->initializer !== null) $this->scoped(fn() => $this->assign_native_field($place, $field->initializer));
+				if (isset($values[$field->short_name])) {
+					if ($place->type === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $place, $values[$field->short_name]);
+					else $this->function->define(scalar_opcode::collection_move_replace, [$place, $values[$field->short_name]]);
+				} elseif ($field->initializer !== null) $this->scoped(fn() => $this->assign_native_field($place, $field->initializer));
 			} elseif ($place->type === 'weak') {
 				if (isset($values[$field->short_name])) {
 					$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
