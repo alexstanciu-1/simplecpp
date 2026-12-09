@@ -123,8 +123,7 @@ trait ast_interpolation_conversion
 	protected function reset_text_conversion(): void
 	{
 		$this->conversion = null;
-		$empty weak<callable_signature>;
-		$this->text_formatter = $empty;
+		unset($this->text_formatter);
 	}
 }
 

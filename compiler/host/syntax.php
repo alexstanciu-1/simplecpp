@@ -349,6 +349,7 @@ final class Syntax_Inspection
 			return new inspection_writer(['kind' => 'return', 'value' => $statement->value === null ? null : self::expression($statement->value),
 				'span' => self::span($statement)->fields]);
 		}
+		if ($statement instanceof ast_field_unset) return new inspection_writer(['kind' => 'field_unset', 'target' => self::expression($statement->target)]);
 		if ($statement instanceof ast_field_assignment) {
 			return new inspection_writer(['kind' => 'field_write', 'target' => self::expression($statement->target), 'value' => self::expression($statement->value)]);
 		}

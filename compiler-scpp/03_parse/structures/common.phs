@@ -222,8 +222,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	public override function reset_preparation(): void
 	{
 		parent::reset_preparation();
-		$empty weak<prepared_name_target>;
-		$this->binding = $empty;
+		unset($this->binding);
 	}
 }
 
@@ -490,6 +489,24 @@ final class ast_clean_statement extends ast_reset_statement
 	###:migration_stub:class:ast_clean_statement:method:prepare_reset
 	public override function prepare_reset(ast_local_binding $local): void
 	{
+	}
+}
+
+/** Clear a single declared weak field on an existing receiver. */
+final class ast_field_unset extends ast_statement
+{
+	public private(set) ast_field_expression $target;
+
+	private function __construct(uint32 $start, uint32 $end, set:$target)
+	{
+		parent::__construct($start, $end);
+	}
+
+	public static function create(uint32 $start, uint32 $end, ast_field_expression $target): ast_field_unset
+	{
+		$node = new ast_field_unset($start, $end, $target);
+		$target->attach($node);
+		return $node;
 	}
 }
 

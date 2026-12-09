@@ -431,6 +431,19 @@ final class ast_clean_statement extends ast_reset_statement
 	}
 }
 
+/** Clear a single declared weak field on an existing receiver. */
+final class ast_field_unset extends ast_statement
+{
+	public private(set) ast_field_expression $target;
+
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_field_expression $target)
+	{
+		parent::__construct($start, $end);
+		$this->target = $target;
+		$target->attach($this, observe: true);
+	}
+}
+
 /** Reset the existing slot to its type's absent state. */
 final class ast_unset_statement extends ast_reset_statement
 {

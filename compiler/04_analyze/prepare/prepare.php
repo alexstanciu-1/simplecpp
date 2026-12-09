@@ -294,6 +294,12 @@ final class Preparation
 					throw new diagnostic($source, $statement->byte_start(), 'Nested cursor locals are deferred');
 				}
 			}
+			elseif ($statement instanceof ast_field_unset) {
+				$this->writable_property($statement->target);
+				if (!($statement->target->type_def() instanceof weak_record_type_definition)) {
+					throw new diagnostic($source, $statement->target->byte_start(), 'Field unset requires a weak instance field');
+				}
+			}
 			elseif ($statement instanceof ast_field_assignment || $statement instanceof ast_property_compound) {
 				$conditional_field = $statement instanceof ast_property_compound && $statement->operator === binary_operator::coalesce
 					&& $source->flavor === flavor::php && $statement->target instanceof ast_field_expression;

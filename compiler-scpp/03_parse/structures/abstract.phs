@@ -143,10 +143,9 @@ abstract class ast_node
 				$completed++;
 			}
 		} catch (\Exception $error) {
-			$empty weak<ast_node>;
 			for ($i = 0; $i < $completed; $i++) {
 				$prior = $children[$i];
-				$prior->parent = $empty;
+				unset($prior->parent);
 				$prior->attachment = ast_attachment_state::available;
 			}
 			throw $error;

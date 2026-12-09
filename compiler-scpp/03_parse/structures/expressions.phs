@@ -314,8 +314,7 @@ final class ast_cast_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->conversion = null;
-		$empty weak<callable_signature>;
-		$this->text_formatter = $empty;
+		unset($this->text_formatter);
 	}
 }
 

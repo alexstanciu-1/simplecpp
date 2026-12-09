@@ -94,6 +94,12 @@ equality operators compare allocation identity. The compiler also supports
 runtime error helper on empty access. The generated public declaration of that
 helper requires no standard library headers.
 
+In PHP flavor, `unset($node->observer)` clears a declared `weak<T>` instance field
+on a local receiver or on `$this`. The usual field-write rules apply, including
+`private(set)`. Clearing an empty or expired field is valid. Reset releases only
+that slot's weak hold. Other observers and the target's strong owners retain their
+usual lifetimes.
+
 Application allocations share one immutable pair of concrete destroy and deallocate
 callbacks per allocation type across translation units. Each control block stores
 one pointer to the table and two 32-bit counts. The weak count includes one hold

@@ -65,7 +65,7 @@ final class Body_Collection
 			if ($statement->key !== null) $this->expression($statement->key);
 			return;
 		}
-		if ($statement instanceof ast_property_update || $statement instanceof ast_index_update) {
+		if ($statement instanceof ast_field_unset || $statement instanceof ast_property_update || $statement instanceof ast_index_update) {
 			$this->expression($statement->target);
 			return;
 		}

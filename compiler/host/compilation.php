@@ -154,6 +154,9 @@ final class Compilation_Inspection
 			elseif ($statement instanceof ast_return_statement) {
 				$statements[] = ['kind' => 'return', 'value' => null];
 			}
+			elseif ($statement instanceof ast_field_unset) {
+				$statements[] = ['kind' => 'field_unset', 'target' => self::value($statement->target)];
+			}
 			elseif ($statement instanceof ast_field_assignment) {
 				$row = ['kind' => 'field_write', 'field' => $statement->target instanceof ast_name_expression ? $statement->target->name : $statement->target->field, 'value' => self::value($statement->value)];
 				if ($statement->target instanceof ast_qualified_data) $row['target'] = self::value($statement->target);

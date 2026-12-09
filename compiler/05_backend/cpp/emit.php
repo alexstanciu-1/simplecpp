@@ -1865,6 +1865,10 @@ CPP;
 				$steps[] = $type->lower_cpp_path_store($place, $parents, 'element_index', 'element_value');
 				$lines[] = $this->async_statement('{ ' . implode(' ', $steps) . ' }');
 			}
+			elseif ($statement instanceof ast_field_unset) {
+				$field = $this->value($statement->target, $global_references, $declarations, $required_headers);
+				$lines[] = $this->async_statement($field . ' = ' . $statement->target->type_def()->cpp_type() . '{};');
+			}
 			elseif ($statement instanceof ast_field_assignment) {
 				$before = $this->suspensions;
 				$value = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);

@@ -528,6 +528,14 @@ final class Parser
 			$operation = $this->cursor->tokens->text_at($start);
 			$this->cursor->take_keyword($operation);
 			$this->cursor->take(token_kind::lparen, '(');
+			if ($operation === 'unset' && $this->cursor->is(token_kind::variable) && $this->cursor->next_is(token_kind::member)) {
+				$receiver = $this->atom();
+				$this->cursor->take(token_kind::member, '->');
+				$field = $this->instance_member($receiver);
+				if (!($field instanceof ast_field_expression)) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Expected a declared instance field for unset');
+				$this->cursor->take(token_kind::rparen, ') after unset field');
+				return new ast_field_unset($start, $this->statement_end(token_kind::semicolon), $field);
+			}
 			$name = $this->cursor->name(token_kind::variable);
 			$this->cursor->take(token_kind::rparen, ') after a single whole-variable ' . $operation . ' operand');
 			$end = $this->statement_end(token_kind::semicolon);

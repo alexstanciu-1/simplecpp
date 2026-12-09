@@ -79,9 +79,8 @@ final class enum_type_definition extends type_definition
 		$owner->storage = $storage;
 		$strings = $backing === $string_type;
 		$owner->lookup_input = $strings ? $backing : $integer_input;
-		$empty weak<runtime_function>;
-		$owner->from_value_function = $empty;
-		$owner->try_from_value_function = $empty;
+		unset($owner->from_value_function);
+		unset($owner->try_from_value_function);
 		$path = Cpp_Emitter::qualified_path($owner->name);
 		$owner->value_function = new runtime_function("enum_value", [$owner], $backing,
 			$strings ? "scpp_enum_value_" . $path : "static_cast<" . $backing->cpp_type() . ">", $backing->cpp_headers()[0]);

@@ -31,8 +31,7 @@ final class symbol_entry implements named_callable_target, indirect_name_target
 	public function publish(?ast_declaration_interface $head, bool $changed, bool $ambiguous): void {
 		$old = lock($this->head);
 		if ($head === null) {
-			$empty weak<ast_declaration_interface>;
-			$this->head = $empty;
+			unset($this->head);
 			$this->status = change_status::removed;
 		} else {
 			$this->status = $old === null ? change_status::added
