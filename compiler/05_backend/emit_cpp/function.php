@@ -717,7 +717,7 @@ trait Scalar_Cpp_Function
 	}
 
 	/** Spell the C++ result and parameters from the published calling convention. */
-	private static function signature(scalar_signature $signature, bool $definition = false, bool $blocking = false): string
+	public static function signature(scalar_signature $signature, bool $definition = false, bool $blocking = false): string
 	{
 		$name = $signature->name === '@entry' ? 'int entry'
 			: ($signature->async ? ($signature->owned_task_result() ? 'scpp_ir::task_' . $signature->output : 'scpp_ir::task_i64') : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;

@@ -1,4 +1,4 @@
-"""Checked shared class access: native RTTI, ownership, adapter demand and retained recovery."""
+"""Checked class casts and ownership through the IR C++ native export, with retained recovery."""
 from source_suffix import source_suffix
 import argparse
 import json
@@ -8,11 +8,16 @@ from pathlib import Path
 
 from app_namespace_native import artifacts, invoke, service
 from extends_native import runtime, source_edit
-from inline_adapters_native import adapter_files, incremental_native_build
+from inline_adapters_native import incremental_native_build
 from virtual_methods_native import forms
+from native_owner_probe import publish_owners, run_owner_probe
 
 ROOT = Path(__file__).resolve().parents[2]
 
+
+EXPORTS = ('down', 'same', 'up', 'test', 'other', 'notTest', 'precedence', 'once',
+           'testOnce', 'fresh', 'makeToken', 'makeLeaf', 'makeOther', 'holdToken',
+           'setX', 'readX', 'asOtherNode')
 
 def syntax(flavor):
     s, method, klass = forms(flavor)
@@ -50,106 +55,29 @@ def behavior(work, flavor, libraries, memcheck, *, flags=('-O1',)):
     api += fn('testOnce','bool',[('n','?Node')],f'return produce({v}n) instanceof Leaf;')
     api += fn('makeNode','Node',[],'return new Twig();')
     api += fn('fresh','Leaf',[],'return '+cast('makeNode()')+';')
-    app, out = work/(flavor+'-behavior'),work/(flavor+'-behavior-out')
-    publish(app,out,{'types':definitions,'api':api,'main':'return 8;'},flavor)
-    adapters=adapter_files(out)
-    tests=[text for text in adapters.values() if b'bool' in text and b'dynamic_cast<' in text]
-    assert len(tests)==2 and all(b'const owner_Node& source' in text for text in tests), tests  # Same signature, distinct body-only target dependencies.
-    assert all(b'template<' not in text and b'new ' not in text for text in adapters.values())
-    units=[out/u for u in json.loads((out/'manifest.json').read_text())['translation_units'] if u!='entry.cpp']
-    unit=next(p for p in units if 'owner_Leaf down_(' in p.read_text())
-    probe=work/(flavor+'-ownership.cpp')
-    probe.write_text(f'#include "{unit}"\n'+r'''
-#include <cassert>
-#include <cstring>
-#include <stdexcept>
-int main() {
-    using namespace App;
-    auto token=owner_Token::make();
-    auto token_watch=weak_Token(token);
-    {
-        auto leaf=owner_Leaf::make();
-        leaf->hold=token;
-        auto base=up_(leaf);
-        auto observer=weak_Node(base);
-        auto count=base.ptr->count;
-        auto checked=down_(base);
-        assert(base.ptr==leaf.ptr && checked.ptr==base.ptr && checked.view==leaf.view);
-        assert(base.ptr->count==count+1);
-        checked->x=29;
-        assert(leaf->x==29 && base->x==29);
-        checked={};
-        assert(test_(base) && !other_(base) && !notTest_(base) && precedence_(base));
-        assert(base.ptr->count==count);
-        assert(once_(base).ptr==base.ptr && testOnce_(base));
-        assert(same_(base).ptr==base.ptr);
-        auto sibling=owner_Other::make();
-        owner_Node mismatch; mismatch.ptr=sibling.ptr; mismatch.view=sibling.view;
-        ++mismatch.ptr->count;
-        auto before=mismatch.ptr->count;
-        for (int i=0;i<16;++i) {
-            try { down_(mismatch); assert(false); }
-            catch (const std::runtime_error& e) { assert(std::strcmp(e.what(),"invalid_object_cast")==0); }
-            assert(mismatch.ptr->count==before);
-        }
-        assert(!test_(mismatch) && other_(mismatch) && notTest_(mismatch));
-        try { once_(mismatch); assert(false); } catch (const std::runtime_error&) {}
-        assert(!testOnce_(mismatch));
-        owner_Node absent;
-        assert(!test_(absent) && notTest_(absent));
-        try { once_(absent); assert(false); } catch (const std::runtime_error&) {}
-        assert(!testOnce_(absent));
-        try { same_(absent); assert(false); } catch (const std::runtime_error&) {}
-        owner_Leaf empty_leaf;
-        try { up_(empty_leaf); assert(false); } catch (const std::runtime_error&) {}
-        assert(fresh_()->x==3);
-        token={}; leaf={};
-        assert(observer.lock() && token_watch.lock());
-        base={};
-        assert(!observer.lock() && !token_watch.lock());
-    }
-    // Last-owner rvalue: successful transfer and failure release both concrete payloads.
-    {
-        auto leaf=owner_Leaf::make();
-        auto watch=weak_Leaf(leaf);
-        auto result=down_(up_(static_cast<owner_Leaf&&>(leaf)));
-        assert(!leaf && watch.lock());
-        result={};
-        assert(!watch.lock());
-        auto sibling=owner_Other::make();
-        auto bad_watch=weak_Other(sibling);
-        owner_Node base; base.ptr=sibling.ptr; base.view=sibling.view;
-        sibling.ptr=nullptr; sibling.view=nullptr;
-        try { down_(static_cast<owner_Node&&>(base)); assert(false); }
-        catch (const std::runtime_error&) {}
-        assert(!base && !bad_watch.lock());
-        auto last=up_(owner_Leaf::make());
-        auto last_watch=weak_Node(last);
-        assert(test_(static_cast<owner_Node&&>(last)));
-        assert(!last && !last_watch.lock());
-        assert(test_(up_(owner_Leaf::make())));
-    }
-}
-''')
-    for cc,library in libraries.items():
-        binary=work/(flavor+'-ownership-'+cc)
-        result=subprocess.run([cc,'-std=c++23',*flags,'-Wall','-Wextra','-Werror','-I',ROOT/'runtime/generated/public',
-            probe,*[u for u in units if u!=unit],library,'-o',binary],capture_output=True,text=True)
-        assert result.returncode==0,result.stderr
-        result=subprocess.run([binary],capture_output=True)
-        assert (result.returncode,result.stdout,result.stderr)==(0,b'PPPPPP',b''),result
-        if memcheck:
-            result=subprocess.run(['valgrind','--leak-check=full','--errors-for-leak-kinds=all','--error-exitcode=99',binary],capture_output=True,text=True)
-            assert result.returncode==0 and 'All heap blocks were freed' in result.stderr,result.stderr
-    print(flavor,'ownership, RTTI behavior and single evaluation passed',flush=True)
-
+    for name, record in [('makeToken', 'Token'), ('makeLeaf', 'Leaf'), ('makeOther', 'Other')]:
+        api += fn(name, record, [], f'return new {record}();')
+    api += fn('holdToken', 'void', [('leaf', 'Leaf'), ('token', 'Token')], f'{v}leaf{access}hold={v}token;')
+    api += fn('setX', 'void', [('leaf', 'Leaf'), ('x', 'int')], f'{v}leaf{access}x={v}x;')
+    api += fn('readX', 'int', [('n', 'Node')], f'return {v}n{access}x;')
+    api += fn('asOtherNode', 'Node', [('n', 'Other')], f'return {v}n;')
+    app, out = work/(flavor+'-behavior'), work/(flavor+'-behavior-out')
+    app.mkdir()
+    suffix = source_suffix(flavor)
+    (app/'module.json').write_text(json.dumps({'entry': 'main.' + suffix}))
+    for name, text in {'types': definitions, 'api': api, 'main': 'return 8;'}.items():
+        source_edit(app/(name + '.' + suffix), text)
+    result = publish_owners(app, out, EXPORTS)
+    assert 'error' not in result, result
+    run_owner_probe(work, flavor, out, 'object_access_probe', libraries, memcheck, flags, b'PPPPPP')
+    print(flavor, 'ownership, checked casts and single evaluation passed', flush=True)
 
 def incremental(work, flavor, libraries):
     s,method,klass,cast=syntax(flavor)
     v,fn=s['v'],s['function']
     base=klass('Node',method('virtual','7'))
     leaf=klass('Leaf','','Middle')
-    # Target appears only in test body, never its signature. Two consumers share demand.
+    # Both bodies depend on a cast target that is absent from their signatures.
     first=fn('first','bool',[('n','?Middle')],f'return {v}n instanceof Leaf;')
     second=fn('second','bool',[('n','?Middle')],f'return {v}n instanceof Leaf;')
     main='if (first(new Leaf())) {echo 1;} return 8;'
@@ -169,8 +97,6 @@ def incremental(work, flavor, libraries):
     try:
         for revision,(name,text,error) in enumerate(changes):
             before=artifacts(out)
-            stamps={p:(out/p).stat().st_mtime_ns for p in before}
-            old=adapter_files(out)
             if name:
                 path=app/(name+'.'+source_suffix(flavor))
                 if text is None:path.unlink()
@@ -187,34 +113,26 @@ def incremental(work, flavor, libraries):
                 continue
             assert 'error' not in current and 'error' not in comparison,(revision,current,comparison)
             assert artifacts(out)==artifacts(fresh_out),(revision,'retained/fresh differs')
-            adapters=adapter_files(out)
-            if revision in [14,15,16,17]:
-                assert sum(b'dynamic_cast<' in text for text in adapters.values())==(0 if revision==15 else 1),(revision,adapters)
-                if revision==14:assert not any(p.endswith('/second.'+source_suffix(flavor)) for p in current['emitted_sources']),current
-                if revision==16:assert not any(p.endswith('/first.'+source_suffix(flavor)) for p in current['emitted_sources']),current
-            for p in old.keys()-adapters.keys():assert not (out/p).exists()
+            if revision == 14:
+                assert not any(p.endswith('/second.' + source_suffix(flavor)) for p in current['emitted_sources']), current
+            if revision == 15:
+                assert not any(path.stem == 'second' for path in artifacts(out)), current
+            if revision == 16:
+                assert not any(p.endswith('/first.' + source_suffix(flavor)) for p in current['emitted_sources']), current
             manifest=json.loads((out/'manifest.json').read_text())
             units={Path(p).stem:u for p,u in manifest['sources'].items()}
             if revision==1:
                 assert current['preparation']['prepared']==0 and current['emitted_sources']==[],current
-            if revision in [12,13]:
-                for name in ['first','second','main']:
-                    p=Path(units[name]);assert before[p]==artifacts(out)[p]
-                    assert (out/p).stat().st_mtime_ns==stamps[p]
             for cc,library in libraries.items():
                 native=work/(flavor+'-native-'+cc)
                 changed=incremental_native_build(out,native,cc,library,b'1')
                 if revision==1:assert changed==set(),changed
                 if revision in [2,3]:assert changed=={units['node']},(revision,changed)
                 if revision in [12,13]:
-                    assert {units['first'],units['second'],units['main']}<=changed,changed
-                    assert units['idle'] not in changed
-                if revision==0:
-                    graph=native/'build.ninja'
-                    graph.write_text(graph.read_text().replace('-std=c++23','-std=c++23 -fno-rtti'))
-                    failure=subprocess.run(['ninja','-j','4'],cwd=native,capture_output=True,text=True)
-                    assert failure.returncode!=0 and 'checked downcasts require native RTTI' in failure.stdout,failure.stdout
-                    incremental_native_build(out,native,cc,library,b'1')
+                    assert changed == {units['node'], units['main']}, changed
+                if revision == 0:
+                    incremental_native_build(out, work/(flavor+'-no-rtti-'+cc), cc, library, b'1',
+                                             cxx_flags=('-fno-rtti',))
             print(flavor,revision,'incremental/native passed',flush=True)
     finally:resident.stdin.close();resident.wait()
 

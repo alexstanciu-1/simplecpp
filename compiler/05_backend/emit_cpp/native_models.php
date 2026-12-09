@@ -17,7 +17,7 @@ final class Cpp_Native_Models
 	public readonly string $constructors;
 
 	/** CONSTRUCTOR */
-	/** @param list<string> $requested Qualified source model identities and explicitly exported factory names ending in (). */
+	/** @param list<string> $requested Qualified source model identities and explicitly exported function names ending in (). */
 	public function __construct(prepared_program $program, array $requested, string $application_scope = 'scpp_scalar')
 	{
 		$pending = array_fill_keys($requested, true);
@@ -32,20 +32,9 @@ final class Cpp_Native_Models
 		$uses_model_fields = false;
 		foreach ($program->files as $file) foreach ($file->declarations as $decl) {
 			if ($decl instanceof ast_function_declaration && isset($pending[$decl->name() . '()'])) {
-				$output = $decl->return_type_def();
-				if (!$output instanceof shared_record_type_definition || $decl->parameters || $decl->returns_reference
-					|| !in_array($output->payload->declaration->name(), $requested, true)) {
-					throw new \RuntimeException('Expected a zero-argument native model factory for ' . $decl->name());
-				}
-				$qualified = ($module === '' ? '' : $module . '::') . $output->payload->cpp_type();
-				[$scope, $local] = Cpp_Identifier::split($qualified);
-				$forward[$qualified] = Cpp_Emitter::namespace_body($scope, "struct $local;\n");
-				$result = "::scpp_ir::model_owner<::$qualified>";
-				[$scope, $local] = Cpp_Identifier::split(($module === '' ? '' : $module . '::') . Cpp_Emitter::function_name($decl));
-				$fn = 'fn_' . Scalar_Lowering::signature($decl)->name;
-				$text .= Cpp_Emitter::namespace_body($scope, "$result $local();\n");
-				$constructors .= "namespace $application_scope { ::scpp_ir::control* $fn(); }\n"
-					. Cpp_Emitter::namespace_body($scope, "$result $local() { return {$result}{::$application_scope::$fn()}; }\n");
+				[$declaration, $definition] = self::function_bridge($decl, $requested, $module, $application_scope, $forward);
+				$text .= $declaration;
+				$constructors .= $definition;
 				$uses_model_fields = true;
 				unset($pending[$decl->name() . '()']);
 				continue;
@@ -127,6 +116,73 @@ final class Cpp_Native_Models
 	}
 
 	/** STATIC METHODS */
+	/**
+	 * Export a synchronous entry with scalar values or owning handles across the native boundary.
+	 * @param list<string> $requested
+	 * @param array<string,string> $forward
+	 * @return array{string,string}
+	 */
+	private static function function_bridge(ast_function_declaration $fn, array $requested, string $module, string $application_scope,
+		array &$forward): array
+	{
+		if ($fn->is_async || $fn->has_receiver() || $fn->returns_reference || $fn->variadic_slot() !== null) {
+			throw new \RuntimeException('Unsupported native function signature on ' . $fn->name());
+		}
+		$output = $fn->return_type_def();
+		$result = self::public_type($output, $requested, $module, $forward);
+		$parameters = $arguments = [];
+		$checks = '';
+		foreach ($fn->parameters as $i => $p) {
+			if ($p->mode !== passing_mode::value || $p->default_value !== null) {
+				throw new \RuntimeException('Unsupported native parameter on ' . $fn->name());
+			}
+			$type = $p->type_def();
+			$parameters[] = self::public_type($type, $requested, $module, $forward) . " arg$i";
+			$arguments[] = $type instanceof shared_record_type_definition ? "arg$i.slot" : "arg$i";
+			if ($type instanceof shared_record_type_definition && $type->required) $checks .= "if (!arg$i) ::scpp::throw_empty_owner(); ";
+		}
+		$prefix = $module === '' ? '' : "$module::";
+		[$scope, $local] = Cpp_Identifier::split($prefix . Cpp_Emitter::function_name($fn));
+		$contract = Scalar_Lowering::signature($fn);
+		$lowered = 'fn_' . $contract->name;
+		$public_signature = "$result $local(" . implode(', ', $parameters) . ')';
+		$call = "::$application_scope::$lowered(" . implode(', ', $arguments) . ')';
+		if ($output instanceof shared_record_type_definition) $call = $result . "{{$call}}";
+		$declaration = Cpp_Emitter::namespace_body($scope, "$public_signature;\n");
+		$definition = "namespace $application_scope { " . Scalar_Cpp::signature($contract) . "; }\n"
+			. Cpp_Emitter::namespace_body($scope, "$public_signature { {$checks}return $call; }\n");
+		return [$declaration, $definition];
+	}
+
+	/**
+	 * Give unexported payloads distinct incomplete types so the host can own and observe them.
+	 * @param list<string> $requested
+	 * @param array<string,string> $forward
+	 */
+	private static function public_type(type_definition $type, array $requested, string $module, array &$forward): string
+	{
+		if ($type instanceof shared_record_type_definition && !$type->payload->exception_descendant()) {
+			$payload = $type->payload;
+			$name = $payload->declaration->name();
+			if (in_array($name, $requested, true)) {
+				$qualified = ($module === '' ? '' : "$module::") . $payload->cpp_type();
+				[$scope, $local] = Cpp_Identifier::split($qualified);
+			} else {
+				$scope = 'scpp_ir::native_payload';
+				$local = 'type_' . Lowered_Declarations::symbol($name);
+				$qualified = "$scope::$local";
+			}
+			$forward[$qualified] = Cpp_Emitter::namespace_body($scope, "struct $local;\n");
+			return "::scpp_ir::model_owner<::$qualified>";
+		}
+		return match ($type) {
+			type_void::instance() => 'void',
+			type_int64::instance() => '::scpp::int64',
+			type_bool::instance() => 'bool',
+			default => throw new \RuntimeException('Unsupported native function type ' . $type->name),
+		};
+	}
+
 	/** @return array{string,string} Public declaration and bridge to the lowered body. */
 	private static function constructor_bridge(ast_function_declaration $constructor, string $scope, string $local, string $name, string $application_scope): array
 	{

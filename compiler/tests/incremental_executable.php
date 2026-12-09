@@ -10,7 +10,7 @@ $project = new Incremental_Project($argv[1], $argv[2], new entry_target(31),
 		null => cpp_bundle_lowering::DEFAULT,
 		'--ir-cpp' => cpp_bundle_lowering::lowered_ir,
 		'--legacy-cpp' => cpp_bundle_lowering::current,
-	});
+	}, native_models: array_slice($argv, 4));
 $handle = null;
 while (($line = fgets(STDIN)) !== false) {
 	try {

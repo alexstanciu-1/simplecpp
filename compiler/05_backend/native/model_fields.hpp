@@ -29,7 +29,9 @@ template<class T> struct model_owner {
     }
     ~model_owner() { drop_shared(slot); }
     explicit operator bool() const noexcept { return slot != nullptr; }
-    T* operator->() const { return static_cast<T*>(require(slot)); }
+    const void* identity() const noexcept { return slot; }
+    scpp::int64 use_count() const noexcept { return slot ? slot->count : 0; }
+    T* operator->() const requires requires { sizeof(T); } { return static_cast<T*>(require(slot)); }
 };
 
 template<class T> struct model_owner_vector {
