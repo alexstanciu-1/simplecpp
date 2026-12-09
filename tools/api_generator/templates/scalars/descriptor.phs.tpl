@@ -1,12 +1,12 @@
 // Generated from validated runtime metadata and target facts.
 namespace scpp\compiler {
-final class @class@ extends type_definition
+final class @class@ extends @base@
 {
     private static ?@class@ $canonical = null;
 
     private function __construct()
     {
-        parent::__construct(@identity@);
+        parent::__construct(@arguments@);
     }
 
     public static function instance(): @class@
@@ -27,5 +27,5 @@ final class @class@ extends type_definition
     {
         return [@header@];
     }
-}
+@methods@}
 }

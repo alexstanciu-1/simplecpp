@@ -16,7 +16,7 @@ model = 'abstract class type_definition\n' + base.split('/** METHODS */', 1)[0] 
 model += '''abstract class inheritable_type_definition extends type_definition {}
 final class Scalar extends type_definition {public function __construct(string $name) {parent::__construct($name);}}
 '''
-model += 'class runtime_function {\n' + runtime.split('/** PROPERTIES */', 1)[1].split('###:migration_issue:runtime_metadata', 1)[0]
+model += 'class runtime_function {\n' + runtime.split('/** PROPERTIES */', 1)[1].split('protected static function generated_type', 1)[0]
 for method in ['public override function name()', 'public override function return_type_def()']:
     model += method + runtime.split(method, 1)[1].split('\n\t}', 1)[0] + '\n}\n'
 model += '}\n'

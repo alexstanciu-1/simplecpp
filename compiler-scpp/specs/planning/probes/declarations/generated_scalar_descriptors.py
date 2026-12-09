@@ -20,6 +20,25 @@ foreach (array_slice($argv, 1) as $name) {
 '''
 rows = subprocess.check_output(['php', '-r', php, *names], cwd=repo, text=True).splitlines()
 model = '''
+class source_file {}
+enum token_kind:uint8 { case minus=1; case digits=2; }
+class token { public token_kind $kind; public uint32 $offset; public function __construct(set:$kind,set:$offset) {} }
+class token_list {
+    public source_file $source;
+    public vector<token> $tokens;
+    private string $text;
+    public function __construct(set:$text,bool $negative) {
+        $this->source = new source_file();
+        $this->tokens = [];
+        if ($negative) {$this->tokens[]=new token(token_kind::minus,(uint32)23);}
+        $this->tokens[]=new token(token_kind::digits,(uint32)25);
+    }
+    public function text_at(int $position):string {return $this->text;}
+}
+class diagnostic extends Exception {
+    public uint32 $offset; public string $reason;
+    public function __construct(source_file $source,set:$offset,set:$reason) {}
+}
 abstract class type_definition {
     public string $name;
     protected function __construct(set:$name) {}
@@ -39,5 +58,21 @@ for name, row in zip(names, rows, strict=True):
         || count(${name}->cpp_headers()) !== {len(headers)}
         || ${name}->cpp_headers()[0] !== {json.dumps(headers[0])}) {{ return 1; }}
     ''')
+for radix, prefix, fmt in [(10, '', 'd'), (8, '0O', 'o'), (16, '0X', 'X')]:
+    for negative in [False, True]:
+        maximum = 2**63 if negative else 2**63 - 1
+        for magnitude in [0, 25, maximum, maximum + 1]:
+            literal = prefix + '00' + format(magnitude, fmt)
+            setup = f'$tokens = new token_list("{literal}", {str(negative).lower()});'
+            call = f'type_int64::instance()->literal_value($tokens,(uint32)0,(uint32){int(negative)})'
+            if magnitude > maximum:
+                offset = 23 if negative else 25
+                checks.append(setup + f'try {{ {call}; return 2; }} catch (diagnostic $e) {{'
+                              f'if ((int)$e->offset !== {offset} || $e->reason !== "Integer literal is outside int64 range") {{return 3;}} }}')
+            else:
+                value = (-magnitude if negative else magnitude)
+                if value == -(2**63): value = '(-9223372036854775807 - 1)'
+                checks.append(setup + f'if ({call} !== {value}) {{return 4;}}')
 with TemporaryDirectory() as work:
-    revisions(Path(work), 'php', {'model': model, 'main': ''.join(checks) + 'return 8;'}, [(None, None, b'')])
+    revisions(Path(work), 'php', {'model': model, 'main': ''.join(checks) + 'return 8;'}, [(None, None, b'')],
+              support_sources={'module.json': '{"entry":"main.phs","dependencies":{"runtime":{"modules":["numeric"]}}}'})

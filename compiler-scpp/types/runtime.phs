@@ -83,8 +83,6 @@ class runtime_function implements callable_signature, named_argument_target, run
 		$arity = count($parameters);
 		if ($arity > 4294967295) { throw new \Exception("Runtime signature exceeds uint32 arity"); }
 		$this->required_parameters = $required_parameters ?? (uint32)$arity;
-		$this->parameters = [];
-		foreach ($parameters as $parameter) { $this->parameters[] = weak($parameter); }
 		$this->result = $result;
 		$this->symbol = $symbol;
 		$this->header = $header;
@@ -95,12 +93,18 @@ class runtime_function implements callable_signature, named_argument_target, run
 		$this->receiver_method = $receiver_method;
 		$this->retains_receiver = $retains_receiver;
 		$this->type_qualified = $type_qualified;
+		$this->observe_parameters($parameters);
 	}
 
-	###:migration_issue:runtime_metadata:class:runtime_function:method:generated_type Resolve the canonical descriptor when generated runtime types are mirrored.
+	protected function observe_parameters(const vector<type_definition> &$parameters): void
+	{
+		$this->parameters = [];
+		foreach ($parameters as $parameter) { $this->parameters[] = weak($parameter); }
+	}
+
 	protected static function generated_type(string $name): type_definition
 	{
-		throw new \Exception("Unported generated runtime type: " . $name);
+		return descriptor_registry::lookup($name);
 	}
 
 	protected static function signature_const_reference_mask(runtime_function $signature): uint32
@@ -415,7 +419,6 @@ final class regex_callback_overloads extends runtime_overloads
 	 * @param array<class-string,type_definition> $subjects Subject class to falseable result.
 	 * @param array<class-string,type_definition> $pattern_inputs
 	 */
-	###:migration_issue:runtime_metadata:class:regex_callback_overloads:method:__construct Resolve the canonical vector<string> descriptor when its subject key is published. The subject map values are result types.
 	###:migration_map:class:regex_callback_overloads:method:__construct:parameter:rows:from:array:to:hash<regex_callback_overload_row,string> Canonical source row name to the published callback row.
 	###:migration_map:class:regex_callback_overloads:property:rows:from:array:to:hash<regex_callback_overload_row,string> Canonical source row name to the published callback row.
 	###:migration_map:class:regex_callback_overloads:method:__construct:parameter:subjects:from:array:to:hash<type_definition,string> Published subject type-class key to result type.
@@ -430,7 +433,8 @@ final class regex_callback_overloads extends runtime_overloads
 
 	private static function subject_list_context(hash<type_definition,string> $subjects): ?type_definition
 	{
-		throw new \Exception("Unported generated vector<string> subject lookup");
+		if (hash_contains($subjects, "scpp\\compiler\\type_vector_string")) { return descriptor_registry::lookup("vector_string"); }
+		return null;
 	}
 
 	/** Resolve a concrete adapter from the row type of its single string-producing callback. */
@@ -447,30 +451,46 @@ final class regex_callback_function extends runtime_function
 	public private(set) owned_callable_type $callback;
 
 	private bool $table;
+	private ?application_hash_type $table_type = null;
 	private ?int $capture_flags;
 	private int $allowed_flags;
 
 	/** Resolve the canonical capture callback and the ordered hash used by the array form. */
-	###:migration_issue:runtime_metadata:class:regex_callback_function:method:__construct Restore canonical callback, hash-table, subject, pattern and optional integer slots when generated runtime types are published.
 	public function __construct(string $name, type_definition $input, set:$table, string $header, bool $count_output = false, set:$capture_flags = null, set:$allowed_flags = 0, ?type_definition $subject = null, ?type_definition $result = null, ?type_definition $pattern = null)
 	{
-		parent::__construct($name, self::operands($input, $table, $subject, $pattern, $count_output, $capture_flags), self::result_type($result),
+		parent::__construct($name, [], self::result_type($result),
 			$capture_flags === null ? '::scpp::regex::replace_callback' : '::scpp::regex::replace_capture_callback', $header,
 			required_parameters: $table ? 2 : 3, reference_mask: $count_output ? ($table ? 8 : 16) : 0,
 			const_reference_mask: $table ? 3 : 7, required_module: 'runtime-regex');
 		$this->callback = callable_signature_index::element(new callback_type_definition(self::generated_type("string"), [$input]));
+		$string = type_string::instance();
+		$parameters vector<type_definition> = [];
+		if ($table) {
+			$table_type = owned_callable_type::table($this->callback, $string);
+			$this->table_type = $table_type;
+			$parameters[] = $table_type;
+		} else {
+			$parameters[] = self::string_default($pattern);
+			$parameters[] = $this->callback;
+		}
+		$parameters[] = self::string_default($subject);
+		$integer = type_int64::instance();
+		$parameters[] = $integer;
+		if ($count_output) { $parameters[] = $integer; }
+		if ($capture_flags !== null) { $parameters[] = $integer; }
+		$this->observe_parameters($parameters);
+	}
+
+	private static function string_default(?type_definition $type): type_definition
+	{
+		if ($type !== null) { return $type; }
+		return type_string::instance();
 	}
 
 	private static function result_type(?type_definition $result): type_definition
 	{
 		if ($result !== null) { return $result; }
 		return self::generated_type("result_or_false_string");
-	}
-
-	private static function operands(type_definition $input, bool $table, ?type_definition $subject, ?type_definition $pattern,
-		bool $count_output, ?int $capture_flags): vector<type_definition>
-	{
-		throw new \Exception("Unported regex callback parameter layout");
 	}
 
 	/** Borrow a callable for the duration of replacement, walking table entries in insertion order. */

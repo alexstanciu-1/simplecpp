@@ -1,0 +1,13 @@
+// Generated from the selected runtime publication.
+namespace scpp\compiler {
+final class descriptor_registry {
+    public static function lookup(string $name): type_definition {
+        if ($name === 'bool') { return type_bool::instance(); }
+        if ($name === 'string') { return type_string::instance(); }
+        if ($name === 'int64') { return type_int64::instance(); }
+        if ($name === 'vector_string') { return type_vector_string::instance(); }
+        if ($name === 'result_or_false_string') { return type_result_or_false_string::instance(); }
+        throw new \Exception('Unpublished runtime type: ' . $name);
+    }
+}
+}

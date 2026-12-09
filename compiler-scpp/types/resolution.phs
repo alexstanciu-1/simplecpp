@@ -133,6 +133,9 @@ final class Type_Resolution
 	###:migration_stub:class:Type_Resolution:method:collection
 	public static function collection(string $family, type_definition $element, ?type_definition $key): ?type_definition
 	{
+		if ($family === 'hash' && $element instanceof owned_callable_type && $key instanceof type_string) {
+			return owned_callable_type::table(object_cast($element, owned_callable_type::class), object_cast($key, type_string::class));
+		}
 		return null;
 	}
 

@@ -1,0 +1,78 @@
+// Generated from the non-appendable hash recipe.
+namespace scpp\compiler {
+final class application_hash_type extends hash_type_definition implements application_collection_type
+{
+    private weak<application_hash_type> $identity;
+    private ?runtime_function $presence = null;
+    public function __construct(owned_callable_type $value, type_string $key)
+    {
+        parent::__construct('hash<' . $value->name . ',' . $key->name . '>', $value, $key);
+        $this->identity = weak($this);
+    }
+    public static function concrete_recipe(): string { return 'collections/hash'; }
+    public override function recipe_arguments(): hash<string,string> { return ['enable_shared_lookup' => '',
+            'enable_owner_presence' => '',
+            'mt_segments' => '1',
+            'index' => '::scpp::detail::concrete_hash_index',
+            'candidate' => '::scpp::detail::hash_candidate',
+            'count' => '::scpp::int64',
+            'enable_keyed_input' => '1',
+            'enable_weak_cache' => '',
+            'enable_append' => '',
+            'append' => '',
+            'limit_method' => 'iteration_limit',
+            'next_method' => 'iteration_next',
+            'mode' => 'borrow_live_wrapper_physical',
+            'visibility' => 'compiler_internal',
+            'value_copy' => 'ordinary_copy',
+            'mutation' => 'reload_without_preservation',
+            'next_key_method' => 'iteration_next_key',
+            'current_value_method' => 'iteration_current_value',
+            'e' => 'keyed_entry',
+            'input' => 'keyed_input',
+            'factory' => 'from_owned_entries',
+            'qualifier' => '',
+            'key_transfer' => 'static_cast<storage::key_type&&>(values[i].key)',
+            'value_transfer' => 'static_cast<storage::value_type&&>(values[i].value)']; }
+    public override function cpp_type(): string {
+        return 'scpp_hash_' . Cpp_Emitter::qualified_path($this->value_type->name) . '_by_' . Cpp_Emitter::qualified_path($this->key_type->name);
+    }
+    public override function cpp_headers(): vector<string> { return ['scpp/core/scalars.hpp']; }
+    public override function presence_function(): runtime_function {
+        $current = $this->presence;
+        if ($current !== null) { return $current; }
+        $owner = lock($this->identity);
+        if ($owner === null) { throw new \Exception("Unpublished hash"); }
+        $created = new runtime_function('hash_contains', [$owner, $this->key_type], type_bool::instance(), 'has', 'scpp/core/scalars.hpp',
+            const_reference_mask: 3, receiver_method: true, php_exact_inputs: 2);
+        $this->presence = $created;
+        return $created;
+    }
+    use collection_keyed_store { override lower_cpp_replace; override lower_cpp_store; }
+    public override function write_type(): type_definition { return $this->value_type; }
+    public override function iteration_value_type(): type_definition { return $this->value_type; }
+    public override function prepare_key(ast_expression $key): void {
+        if ($key->type_def() !== $this->key_type) {
+            throw new diagnostic($key->source(), $key->byte_start(), 'Hash index requires ' . $this->key_type->name);
+        }
+    }
+    public function lower_cpp_key(ast_expression $syntax, string $key): string {
+        return $this->key_type->lower_cpp_exact_argument($syntax, value_conversion::identity, $key);
+    }
+    public override function lower_cpp_index(ast_expression $key, string $receiver, string $index): string {
+        return '(' . $receiver . ').at(' . $this->lower_cpp_key($key, $index) . ')';
+    }
+    public function lower_cpp_write(string $receiver, string $key, string $value): string {
+        return $receiver . '.set(' . $key . ', ' . $value . ')';
+    }
+    public override function lower_cpp_empty(): string { return $this->cpp_type() . '{}'; }
+    public override function cardinality_result(collection_cardinality $operation): ?type_definition {
+        if ($operation === collection_cardinality::count) { return type_int64::instance(); }
+        return type_bool::instance();
+    }
+    public override function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string {
+        return '(' . $receiver . ').' . ($operation === collection_cardinality::count ? 'size()' : 'empty()');
+    }
+
+}
+}

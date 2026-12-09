@@ -2,6 +2,20 @@
 declare(strict_types=1);
 namespace Scpp\Api;
 
+function applicationHashRecipeArguments(array $runtime, array $hash, bool $append): array {
+    $recipe = ['mt_segments' => !empty($runtime['mt_segments']) ? '1' : ''] + hashConcreteArguments($hash, $runtime['hashes']['count_type']) + $hash['traversal'];
+    unset($recipe['enable_shared_lookup'], $recipe['enable_owner_presence']); // The settled application value supplies this condition.
+    if ($hash['initialization'] !== null) {
+        $init = (array)$hash['initialization'];
+        $mode = isset($init['consume']) ? 'consume' : 'read_only';
+        $recipe = array_replace($recipe, [
+            'enable_keyed_input' => '1', 'e' => $init['entry'], 'input' => $init['input'],
+        ], hashInputFactoryArguments($init, $mode, 'storage::key_type', 'storage::value_type'));
+    }
+    if (!$append) $recipe = array_replace($recipe, ['enable_append' => '', 'append' => '']);
+    return $recipe;
+}
+
 /** Emit published hash identities and two-argument dispatch; key/value admission remains runtime metadata-owned. */
 function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions): array {
     $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n\n// Generated from validated runtime publication. Do not edit.\n";
@@ -111,20 +125,15 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             $applicationCases[$variant] = $append
                 ? "\t\tif (\$family === " . var_export($family, true) . " && \$second === $key::instance() && \$element->concrete_storage_support('copy_constructible') === true) return new $app(\$element, \$second);\n"
                 : "\t\tif (\$family === " . var_export($family, true) . " && \$second?->hash_key_supported() && \$element->concrete_storage_support('copy_constructible') === true) return new $app(\$element, \$second);\n";
-            $recipe = ['mt_segments' => !empty($runtime['mt_segments']) ? '1' : ''] + hashConcreteArguments($hash, $runtime['hashes']['count_type']) + $hash['traversal'];
-            unset($recipe['enable_shared_lookup'], $recipe['enable_owner_presence']); // The settled application value supplies this condition.
+            $recipe = applicationHashRecipeArguments($runtime, $hash, $append);
             $appInitialization = '';
             if ($hash['initialization'] !== null) {
                 $mode = isset($init['consume']) ? 'consume' : 'read_only';
-                $recipe = array_replace($recipe, [
-                    'enable_keyed_input' => '1', 'e' => $init['entry'], 'input' => $init['input'],
-                ], hashInputFactoryArguments($init, $mode, 'storage::key_type', 'storage::value_type'));
                 // Application layouts have no fixed entry-size bound at PHP preparation time.
                 $appInitialization = "\tpublic function keyed_initialization(): initialization_transport { return new initialization_transport("
                     . "\$this->native_name . " . var_export('::' . $init['entry'], true) . ", \$this->native_name . "
                     . var_export('::' . $init['input'], true) . ", \$this->native_name . " . var_export('::' . $init[$mode], true) . ", 0); }\n";
             }
-            if (!$append) $recipe = array_replace($recipe, ['enable_append' => '', 'append' => '']);
             $applicationProbe = $probes->source_index ? compilerApplicationEntryProbe($probes->ordinary->payloads, $definitions) : '';
             $code .= strtr($template, array_replace($bindings, [
                 '@indexed_probe@' => $applicationProbe,

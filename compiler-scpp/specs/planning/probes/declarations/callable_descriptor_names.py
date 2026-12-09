@@ -25,6 +25,16 @@ owned = callbacks.split('final class owned_callable_type extends', 1)[1]
 model += ('final class owned_callable_type extends type_definition {'
           + owned[owned.index('public private(set) callback_type_definition $signature'):owned.index('###:migration_stub:class:owned_callable_type:method:matches')]
           + '}')
+model += callbacks[callbacks.index('final class callable_signature_index'):callbacks.index('/** Explicit callable storage')]
+# The focused project also needs the declared table descriptor used by the owned type.
+model += """
+class type_string extends type_definition {}
+class application_hash_type extends type_definition {
+    public owned_callable_type $value;
+    public type_string $key;
+    public function __construct(set:$value,set:$key) {parent::__construct("hash");}
+}
+"""
 main = '''
 $integer = new type_definition("int");
 $byte = new type_definition("byte");
@@ -37,8 +47,17 @@ $modes[(uint32)1] = passing_mode::readonly_reference;
 $sig = new callback_type_definition($integer, [$integer,$byte,$byte,$seq], $modes, (uint32)0, 3);
 if ($sig->name !== "callback<int&,int&,const byte&,byte,byte...>") { return 2; }
 if ((new owned_callable_type($sig))->name !== "function<int&(int&,const byte&,byte,byte...)>") { return 3; }
+$owned = callable_signature_index::element($sig);
+$equal = new callback_type_definition($integer, [$integer,$byte,$byte,$seq], $modes, (uint32)0, 3);
+if ($owned !== callable_signature_index::element($equal)) { return 4; }
+$plain = new callback_type_definition($integer, [$integer,$byte,$byte,$seq]);
+if ($owned === callable_signature_index::element($plain)) { return 5; }
+$other = new type_definition("int");
+$different = new callback_type_definition($other, [$integer,$byte,$byte,$seq], $modes, (uint32)0, 3);
+if ($owned === callable_signature_index::element($different)) { return 6; }
 return 8;
 '''
-with TemporaryDirectory() as work:
-    revisions(Path(work), 'php', {'model': model, 'main': main}, [(None, None, b'')],
-              support_sources={'module.json': '{"entry":"main.phs","dependencies":{"runtime":{"modules":["numeric"]}}}'})
+if __name__ == '__main__':
+    with TemporaryDirectory() as work:
+        revisions(Path(work), 'php', {'model': model, 'main': main}, [(None, None, b'')],
+                  support_sources={'module.json': '{"entry":"main.phs","dependencies":{"runtime":{"modules":["numeric"]}}}'})

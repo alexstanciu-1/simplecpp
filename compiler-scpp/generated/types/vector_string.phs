@@ -1,0 +1,75 @@
+// Generated from validated runtime metadata and target facts.
+namespace scpp\compiler {
+final class type_vector_string extends vector_type_definition
+{
+    private static ?type_vector_string $canonical = null;
+
+    private function __construct()
+    {
+        parent::__construct('vector<string>', type_string::instance());
+    }
+
+    public static function instance(): type_vector_string
+    {
+        $existing = self::$canonical;
+        if ($existing !== null) { return $existing; }
+        $created = new type_vector_string();
+        self::$canonical = $created;
+        return $created;
+    }
+
+    public override function cpp_type(): string
+    {
+        return 'scpp::vector_string';
+    }
+
+    public override function cpp_headers(): vector<string>
+    {
+        return ['scpp/vectors.hpp'];
+    }
+    use collection_keyed_store { override lower_cpp_replace; override lower_cpp_store; }
+    public override function write_type(): type_definition { return $this->element_type; }
+    public override function iteration_value_type(): type_definition { return $this->element_type; }
+    public override function prepare_key(ast_expression $key): void {
+        if ($key->type_def() !== type_int64::instance()) {
+            throw new diagnostic($key->source(), $key->byte_start(), 'Vector index requires ' . type_int64::instance()->name);
+        }
+    }
+    public function lower_cpp_key(ast_expression $syntax, string $key): string {
+        return type_int64::instance()->lower_cpp_exact_argument($syntax, value_conversion::identity, $key);
+    }
+    public override function lower_cpp_index(ast_expression $key, string $receiver, string $index): string {
+        return '(' . $receiver . ').at(' . $this->lower_cpp_key($key, $index) . ')';
+    }
+    public function lower_cpp_write(string $receiver, string $key, string $value): string {
+        return $receiver . '.set(' . $key . ', ' . $value . ')';
+    }
+    public override function lower_cpp_empty(): string { return $this->cpp_type() . '{}'; }
+    public override function cardinality_result(collection_cardinality $operation): ?type_definition {
+        if ($operation === collection_cardinality::count) { return type_int64::instance(); }
+        return type_bool::instance();
+    }
+    public override function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string {
+        return '(' . $receiver . ').' . ($operation === collection_cardinality::count ? 'size()' : 'empty()');
+    }
+    public override function iteration_key_type(): ?type_definition { return type_int64::instance(); }
+    public override function iteration_method(): ?ast_function_declaration { return null; }
+    public override function lower_cpp_iteration_storage(bool $keyed): string {
+        return 'scpp::int64 iteration_limit{}; scpp::int64 iteration_position{}; ';
+    }
+    public override function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string {
+        return $prefix . 'iteration_limit = (' . $receiver . ').iteration_limit(); ' . $prefix . 'iteration_position = 0;';
+    }
+    public override function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string {
+        $call = '(' . $receiver . ').iteration_next(' . $prefix . 'iteration_position, ' . $prefix . 'iteration_limit, ';
+        if ($key === null) { return $call . $value . ')'; }
+        return $call . $key . ', ' . $value . ')';
+    }
+    public override function lower_cpp_element_read(string $receiver, string $index): string {
+        return '(' . $receiver . ').at(' . $index . ')';
+    }
+    public override function lower_cpp_append_value(string $receiver, string $value): string {
+        return '(' . $receiver . ').append(' . $value . ')';
+    }
+}
+}

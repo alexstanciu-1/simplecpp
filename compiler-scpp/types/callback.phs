@@ -180,11 +180,67 @@ final class callable_signature_index
 	/** @var \WeakReference<owned_callable_type>|null */
 	private weak<owned_callable_type> $element;
 
-	/** Follow canonical component objects in signature order and reuse the live leaf. */
-	###:migration_stub:class:callable_signature_index:method:element
+	private static ?callable_signature_index $root = null;
+
+	private function branch(passing_mode $mode): callable_signature_index
+	{
+		if ($mode === passing_mode::reference) {
+			$child = $this->reference_inputs;
+			if ($child !== null) { return $child; }
+			$created = new callable_signature_index();
+			$this->reference_inputs = $created;
+			return $created;
+		}
+		$child = $this->readonly_inputs;
+		if ($child !== null) { return $child; }
+		$created = new callable_signature_index();
+		$this->readonly_inputs = $created;
+		return $created;
+	}
+
+	private function component(type_definition $type): callable_signature_index
+	{
+		$child = $this->children->get($type);
+		if ($child !== null) { return $child; }
+		$created = new callable_signature_index();
+		$this->children->put($type, $created);
+		return $created;
+	}
+
+	private static function root_node(): callable_signature_index
+	{
+		$root = self::$root;
+		if ($root !== null) { return $root; }
+		$created = new callable_signature_index();
+		self::$root = $created;
+		return $created;
+	}
+
+	private function variadic_node(): callable_signature_index
+	{
+		$tail = $this->variadic;
+		if ($tail !== null) { return $tail; }
+		$created = new callable_signature_index();
+		$this->variadic = $created;
+		return $created;
+	}
+
 	public static function element(callback_type_definition $signature): owned_callable_type
 	{
-		throw new \Exception("Unported class:callable_signature_index:method:element");
+		$node = self::root_node();
+		if ($signature->reference_origin !== null) { $node = $node->branch(passing_mode::reference); }
+		if ($signature->variadic_slot !== null) { $node = $node->variadic_node(); }
+		$node = $node->component($signature->result);
+		foreach ($signature->inputs as $i => $input) {
+			$mode = $signature->input_mode((uint32)$i);
+			if ($mode !== passing_mode::value) { $node = $node->branch($mode); }
+			$node = $node->component($input);
+		}
+		$live = lock($node->element);
+		if ($live !== null) { return $live; }
+		$created = new owned_callable_type($signature);
+		$node->element = weak($created);
+		return $created;
 	}
 }
 
@@ -205,6 +261,17 @@ final class owned_callable_type extends type_definition implements presence_test
 	public function __construct(set:$signature)
 	{
 		parent::__construct(self::signature_name($signature));
+	}
+
+	/** The table retains its ordered key and value descriptors. Observe it from its value. */
+	private weak<application_hash_type> $string_table;
+	public static function table(owned_callable_type $value, type_string $key): application_hash_type
+	{
+		$existing = lock($value->string_table);
+		if ($existing !== null) { return $existing; }
+		$created = new application_hash_type($value, $key);
+		$value->string_table = weak($created);
+		return $created;
 	}
 
 	private static function signature_name(callback_type_definition $signature): string
