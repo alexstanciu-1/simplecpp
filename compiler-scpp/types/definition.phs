@@ -622,10 +622,9 @@ abstract class type_definition
 	public private(set) string $name;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:type_definition:method:__construct
 	protected function __construct(string $name)
 	{
-		throw new \Exception("Unported class:type_definition:method:__construct");
+		$this->name = $name;
 	}
 
 	/** METHODS */

@@ -3,6 +3,17 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Publishes a complete descriptor set together. The signatures can retain the type. */
+final class exception_publication
+{
+	public private(set) type_exception $type;
+	public private(set) type_definition $integer_type;
+	public private(set) runtime_function $factory;
+	public private(set) runtime_function $message;
+
+	public function __construct(set:$type, set:$integer_type, set:$factory, set:$message) {}
+}
+
 /** Canonical core Exception handle; source descendants reach it through settled nominal ancestry. */
 final class type_exception extends inheritable_type_definition
 {
@@ -12,53 +23,63 @@ final class type_exception extends inheritable_type_definition
 	}
 
 	/** PROPERTIES */
-	public private(set) runtime_function $factory;
-	private runtime_function $message;
+	private static ?exception_publication $published = null;
 
 	private string $header;
 	private string $handle;
 
 	/** CONSTRUCTOR */
-	###:migration_issue:construction:class:type_exception:method:__construct Bind factory and message descriptors to the completed exception type owner.
-	private function __construct(string $name, string $header, string $handle, string $factory, string $message)
+	private function __construct(string $name, set:$header, set:$handle)
 	{
 		parent::__construct($name);
-		$this->header = $header;
-		$this->handle = $handle;
-		throw new \Exception("Exception runtime functions require the completed exception type owner");
+	}
+
+	private static function publication(): exception_publication
+	{
+		$published = self::$published;
+		if ($published === null) { throw new \Exception("Exception descriptor has not been published"); }
+		return $published;
+	}
+
+	public function factory_function(): runtime_function
+	{
+		return self::publication()->factory;
 	}
 
 	/** METHODS */
-	###:migration_stub:class:type_exception:method:cpp_type
 	public override function cpp_type(): string
 	{
-		return "";
+		return $this->handle;
 	}
 
 	/** @return string[] */
-	###:migration_stub:class:type_exception:method:cpp_headers
 	public override function cpp_headers(): vector<string> /** list<string> */
 	{
-		return [];
+		return [$this->header];
 	}
 
-	###:migration_stub:class:type_exception:method:supports_instance_field
 	public override function supports_instance_field(): bool
 	{
-		return false;
+		return true;
 	}
 
 	/** Root diagnostic accessors also apply to source descendants. */
-	###:migration_stub:class:type_exception:method:runtime_method
 	public override function runtime_method(string $name): ?runtime_function
 	{
+		$published = self::publication();
+		if ($name === $published->message->name()) { return $published->message; }
+		if ($name === "get_line") {
+			return new runtime_function($name, [$published->type], $published->integer_type, $name, $this->header, receiver_method: true);
+		}
+		if ($name === "get_file") {
+			return new runtime_function($name, [$published->type], $published->message->return_type_def(), $name, $this->header, receiver_method: true);
+		}
 		return null;
 	}
 
-	###:migration_stub:class:type_exception:method:supports_inferred_local
 	public override function supports_inferred_local(): bool
 	{
-		return false;
+		return true;
 	}
 
 	###:migration_stub:class:type_exception:method:prepare_condition
@@ -86,9 +107,15 @@ final class type_exception extends inheritable_type_definition
 	}
 
 	/** STATIC METHODS */
-	###:migration_stub:class:type_exception:method:instance
-	public static function instance(string $name, string $header, string $handle, string $factory, string $message): type_exception
+	public static function instance(string $name, string $header, string $handle, string $factory, string $message,
+		type_definition $string_type, type_definition $integer_type): type_exception
 	{
-		throw new \Exception("Unported class:type_exception:method:instance");
+		$published = self::$published;
+		if ($published !== null) { return $published->type; }
+		$type = new type_exception($name, $header, $handle);
+		$make = new runtime_function("make", [$string_type], $type, $factory, $header, type_qualified: true);
+		$get_message = new runtime_function("get_message", [$type], $string_type, $message, $header, receiver_method: true);
+		self::$published = new exception_publication($type, $integer_type, $make, $get_message);
+		return $type;
 	}
 }

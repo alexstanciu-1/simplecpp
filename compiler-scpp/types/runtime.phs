@@ -71,7 +71,6 @@ class runtime_function implements callable_signature, named_argument_target, run
 	 * @param array<class-string,bool> $value_tail_types Exact scalar types accepted after fixed inputs for a synchronous call.
 	 * @param string[] $php_argument_labels Diagnostic labels for slots with a published PHP admission policy.
 	 */
-	###:migration_stub:class:runtime_function:method:__construct
 	###:migration_map:class:runtime_function:method:__construct:parameter:parameters:from:array:to:vector<type_definition> Preserve occurrence order.
 	###:migration_map:class:runtime_function:method:__construct:parameter:retained_slot_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
 	###:migration_map:class:runtime_function:property:retained_slot_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
@@ -81,7 +80,22 @@ class runtime_function implements callable_signature, named_argument_target, run
 	###:migration_map:class:runtime_function:property:value_tail_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
 	public function __construct(string $name, vector<type_definition> $parameters, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?uint32 $required_parameters /** uint32 */ = null, uint32 $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, uint32 $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, set:$required_module = null, set:$full_arity_argument = null, set:$parameter_names = null, set:$exact_arguments = false, set:$free_receiver = false, set:$fresh_owner = false, set:$retained_slot_types = [], set:$php_argument_labels = [], set:$php_exact_inputs = 0, set:$value_tail_types = [], set:$borrowed_local = null)
 	{
-		throw new \Exception("Unported class:runtime_function:method:__construct");
+		$this->source_name = $name;
+		$arity = count($parameters);
+		if ($arity > 4294967295) { throw new \Exception("Runtime signature exceeds uint32 arity"); }
+		$this->required_parameters = $required_parameters ?? (uint32)$arity;
+		$this->parameters = [];
+		foreach ($parameters as $parameter) { $this->parameters[] = weak($parameter); }
+		$this->result = $result;
+		$this->symbol = $symbol;
+		$this->header = $header;
+		$this->adapter_flavor = $adapter_flavor;
+		$this->reference_mask = $reference_mask;
+		$this->const_reference_mask = $const_reference_mask;
+		$this->overloaded_first = $overloaded_first;
+		$this->receiver_method = $receiver_method;
+		$this->retains_receiver = $retains_receiver;
+		$this->type_qualified = $type_qualified;
 	}
 
 	###:migration_issue:runtime_metadata:class:runtime_function:method:generated_type Resolve the canonical descriptor when generated runtime types are mirrored.
@@ -131,10 +145,9 @@ class runtime_function implements callable_signature, named_argument_target, run
 		return false;
 	}
 
-	###:migration_stub:class:runtime_function:method:name
 	public override function name(): string
 	{
-		return "";
+		return $this->source_name;
 	}
 
 	/** Preserve the native ownership and writable-slot policy. @param type_definition[] $parameters */
@@ -145,10 +158,9 @@ class runtime_function implements callable_signature, named_argument_target, run
 		throw new \Exception("Unported class:runtime_function:method:with_inputs");
 	}
 
-	###:migration_stub:class:runtime_function:method:return_type_def
 	public override function return_type_def(): type_definition
 	{
-		throw new \Exception("Unported class:runtime_function:method:return_type_def");
+		return $this->result;
 	}
 
 	public override function module_name(): ?string
