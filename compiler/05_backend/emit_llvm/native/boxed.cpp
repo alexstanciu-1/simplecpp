@@ -3,6 +3,7 @@
 #include <scpp/carriers.hpp>
 #include <cstdint>
 #include <stdexcept>
+#include <utility>
 
 extern "C" int64_t scpp_coalesce_checked(int64_t present, int64_t value) {
     if (!present) throw std::domain_error("coalesce_selected_branch_has_no_usable_value_domain");
@@ -17,6 +18,7 @@ extern "C" int64_t scpp_carrier_checked(int64_t present, int64_t value) {
 // These stack slots are part of the private x86-64 LLVM entry ABI.
 #define SCPP_BOX_BINDINGS(T) \
     static_assert(sizeof(scpp::T) == 24 && alignof(scpp::T) == 8); \
+    static_assert(noexcept(std::declval<scpp::T&>() = std::declval<scpp::T&&>())); \
     extern "C" void scpp_##T##_box_append(scpp::T* dst, int64_t value) { dst->append(scpp::T::from_integer(value)); } \
     extern "C" int64_t scpp_##T##_box_size(const scpp::T* src) { return src->container_size(); } \
     extern "C" int64_t scpp_##T##_box_has_index(const scpp::T* src, int64_t key) { return src->source_has(key); } \
@@ -25,6 +27,7 @@ extern "C" int64_t scpp_carrier_checked(int64_t present, int64_t value) {
     extern "C" void scpp_##T##_box_lookup_index(const scpp::T* src, int64_t key, void* dst) { new (dst) scpp::T(src->source_read(scpp::boxed_key(key))); } \
     extern "C" void scpp_##T##_box_to_string(const scpp::T* src, void* dst) { new (dst) scpp::string(scpp::boxed_##T##_explicit_cast_string(*src)); } \
     extern "C" void scpp_##T##_box_assign(scpp::T* dst, const scpp::T* src) { *dst = *src; } \
+    extern "C" void scpp_##T##_move_replace(scpp::T* dst, scpp::T* src) noexcept { *dst = std::move(*src); } \
     extern "C" void scpp_##T##_box_null(void* dst) { new (dst) scpp::T(); } \
     extern "C" void scpp_##T##_box_boolean(void* dst, int64_t v) { new (dst) scpp::T(scpp::T::from_boolean(v != 0)); } \
     extern "C" void scpp_##T##_box_string(void* dst, const scpp::string* v) { new (dst) scpp::T(scpp::T::from_string(*v)); } \

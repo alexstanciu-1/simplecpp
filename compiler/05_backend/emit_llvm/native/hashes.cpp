@@ -1,4 +1,5 @@
 #include <new>
+#include <utility>
 #include <scpp/hashes.hpp>
 
 // The IR reserves one pointer-sized slot for each concrete native hash.
@@ -36,6 +37,30 @@ extern "C" int64_t scpp_hash_string_has(const scpp::hash_int64_string* table, co
 #include "../../native/sequence.hpp"
 #include "../../native/application_hash.hpp"
 using namespace scpp_ir;
+
+#define SCPP_NATIVE_HASH_REPLACE(NAME, TYPE) \
+    static_assert(noexcept(std::declval<scpp::TYPE&>() = std::declval<scpp::TYPE&&>())); \
+    extern "C" void scpp_##NAME##_move_replace(scpp::TYPE* dst, scpp::TYPE* src) noexcept { *dst = std::move(*src); }
+SCPP_NATIVE_HASH_REPLACE(hash_int64, hash_int64_int64)
+SCPP_NATIVE_HASH_REPLACE(hash_string, hash_int64_string)
+SCPP_NATIVE_HASH_REPLACE(hash_byte, hash_uint8_int64)
+SCPP_NATIVE_HASH_REPLACE(hash_string_int64, hash_string_int64)
+SCPP_NATIVE_HASH_REPLACE(hash_string_string, hash_string_string)
+#undef SCPP_NATIVE_HASH_REPLACE
+
+#define SCPP_APPLICATION_HASH_REPLACE(NAME, TYPE) \
+    extern "C" void scpp_##NAME##_move_replace(TYPE* dst, TYPE* src) noexcept { dst->move_replace(*src); }
+SCPP_APPLICATION_HASH_REPLACE(hash_callable, callable_hash)
+SCPP_APPLICATION_HASH_REPLACE(hash_integer_owner, integer_owner_hash)
+SCPP_APPLICATION_HASH_REPLACE(hash_vector, vector_hash)
+SCPP_APPLICATION_HASH_REPLACE(hash_nested_integer, integer_keyed_hash_table)
+SCPP_APPLICATION_HASH_REPLACE(hash_nested_string, string_keyed_hash_table)
+SCPP_APPLICATION_HASH_REPLACE(hash_string_vector, string_vector_hash)
+SCPP_APPLICATION_HASH_REPLACE(hash_string_vector_table, string_vector_table)
+SCPP_APPLICATION_HASH_REPLACE(hash_string_sequence, string_sequence_hash)
+SCPP_APPLICATION_HASH_REPLACE(hash_record, record_hash)
+SCPP_APPLICATION_HASH_REPLACE(hash_record_string, string_record_hash)
+#undef SCPP_APPLICATION_HASH_REPLACE
 
 extern "C" int64_t scpp_hash_callable_probe(const callable_hash* table, const scpp::string* key, scpp::application_control** out) {
     return table->probe(*key, out);

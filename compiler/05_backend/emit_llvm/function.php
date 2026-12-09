@@ -486,6 +486,13 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("void @$name(ptr %$dst->name, ptr %$src->name)", '', $actions);
 				continue;
 			}
+			if ($step->op === scalar_opcode::collection_move_replace) {
+				[$dst, $src] = $step->arguments;
+				$name = 'scpp_' . $dst->type . '_move_replace';
+				$this->scalar_helpers[$name] = "declare void @$name(ptr, ptr) nounwind\n";
+				$text .= "  call void @$name(ptr " . self::operand($dst) . ', ptr ' . self::operand($src) . ")\n";
+				continue;
+			}
 			if (in_array($step->op, [scalar_opcode::sequence_size, scalar_opcode::sequence_capacity], true)) {
 				$name = $step->op === scalar_opcode::sequence_size ? 'scpp_seq_size' : 'scpp_seq_capacity';
 				$this->scalar_helpers[$name] = "declare i64 @$name(ptr) nounwind\n";

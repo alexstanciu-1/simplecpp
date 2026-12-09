@@ -79,6 +79,15 @@ trait Lowered_Owners
 	private function assign_field(ast_field_assignment $statement): void
 	{
 		$target = $statement->target;
+		$type = $target->type_def();
+		if ($statement->transfer && ($type instanceof hash_type_definition || self::box_kind($type) !== null)) {
+			// Preparation proves a private source and a field of a value-record local.
+			$source = $this->reference($statement->value);
+			$destination = $this->reference($target);
+			if ($source->type !== $destination->type) Scalar_Lowering::unsupported($statement);
+			$this->function->define(scalar_opcode::collection_move_replace, [$destination, $source]);
+			return;
+		}
 		if ($target instanceof ast_field_expression && $target->key_write_root !== null) {
 			$this->scoped(fn() => $this->box_path_write($statement, $target->key_write_root, $target->receiver, $target->field));
 			return;
@@ -101,7 +110,6 @@ trait Lowered_Owners
 			&& !($statement->conversion === value_conversion::owner_view
 			&& $target->type_def() instanceof shared_record_type_definition && $statement->value->type_def() instanceof shared_record_type_definition
 			&& in_array($target->type_def()->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true))) Scalar_Lowering::unsupported($statement);
-		$type = $target->type_def();
 		if ($type instanceof vector_type_definition && (self::nested_integer_vector($type) || Lowered_Declarations::shared_slot($type->element_type) || $type->element_type instanceof record_type_definition)) {
 			$this->scoped(function () use ($statement, $target, $type, $retain) {
 				$selected = $retain ? $this->collection_place($target) : null;

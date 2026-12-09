@@ -36,6 +36,7 @@ extern "C" void {$prefix}_init(void* p) { new(p) table_type(); }
 extern "C" void {$prefix}_copy(void* p, const table_type* s) { new(p) table_type(*s); }
 extern "C" void {$prefix}_assign(table_type* p, const table_type* s) { *p = *s; }
 extern "C" void {$prefix}_take(table_type* p, table_type* s) { p->take(*s); }
+extern "C" void {$prefix}_move_replace(table_type* p, table_type* s) noexcept { p->move_replace(*s); }
 extern "C" void {$prefix}_drop(table_type* p) { p->~table_type(); }
 extern "C" void {$prefix}_reserve(table_type* p, int64_t n) { p->reserve(n); }
 extern "C" void {$prefix}_require_absent(const table_type* p, $input) { scpp_ir::require_absent(*p, $k); }

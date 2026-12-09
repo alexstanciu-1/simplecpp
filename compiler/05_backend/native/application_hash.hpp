@@ -157,6 +157,14 @@ public:
         table = other.table;
         other.table = previous;
     }
+    // Publish the replacement with an empty source and release the old table here.
+    void move_replace(application_hash& other) noexcept {
+        if (this == &other) return;
+        auto* previous = table;
+        table = other.table;
+        other.table = nullptr;
+        delete previous;
+    }
     void insert_record(K key, const void* src, size_t width, record_bytes::destructor drop) {
         record_bytes input(src, width);
         table->insert_new(static_cast<K&&>(key), static_cast<V&&>(input));

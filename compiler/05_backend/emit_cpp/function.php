@@ -501,6 +501,16 @@ trait Scalar_Cpp_Function
 				$text .= "    $args[0] = $args[1];\n";
 				continue;
 			}
+			if ($step->op === scalar_opcode::collection_move_replace) {
+				$kind = $step->arguments[0]->type;
+				if (isset($this->record_tables[$kind]) || in_array($kind, [...lowered_layout::APPLICATION_HASH_MEMBERS, 'hash_record', 'hash_record_string'], true)) {
+					$text .= "    $args[0].move_replace($args[1]);\n";
+				} else {
+					$type = self::result_type($kind);
+					$text .= "    $args[0] = static_cast<$type&&>($args[1]);\n";
+				}
+				continue;
+			}
 			if ($step->op === scalar_opcode::byte_view) {
 				$this->module_headers['scpp/str/checked_byte_view.hpp'] = "#include <scpp/str/checked_byte_view.hpp>\n";
 				$text .= "    const auto $step->result = $args[0].checked_bytes();\n";
