@@ -10,7 +10,7 @@ trait Cpp_Sequences
 	private function sequence_instruction(lowered_sequence_op|lowered_sequence_assignment $s): string
 	{
 		$this->uses_sequences = true;
-		if ($s->element === 'hash_vector') $this->uses_application_hashes = true;
+		if (in_array($s->element, ['hash_vector', 'hash_callable'], true)) $this->uses_application_hashes = true;
 		if ($s instanceof lowered_sequence_assignment) {
 			$source = $s->source->name;
 			$value = match ($s->mode) {
@@ -64,7 +64,8 @@ trait Cpp_Sequences
 		return match ($s->action) {
 			sequence_action::initialize => "    scpp_ir::sequence $slot($layout);\n",
 			sequence_action::copy => "    scpp_ir::sequence $slot($item);\n",
-			sequence_action::select => "    auto& $item = scpp_ir::sequence_slot<$element>($slot, $index)$projection;\n",
+			sequence_action::select => $item === null ? "    (void)scpp_ir::sequence_slot<$element>($slot, $index);\n"
+				: "    auto& $item = scpp_ir::sequence_slot<$element>($slot, $index)$projection;\n",
 			sequence_action::append => $typed_value ? "    scpp_ir::append_sequence($slot, $argument);\n" : "    scpp_ir::append_record($slot, &$item, $drop);\n",
 			sequence_action::set => $typed_value ? "    scpp_ir::set_sequence($slot, $index, $argument);\n" : "    scpp_ir::set_record($slot, $index, &$item, sizeof($type), $drop);\n",
 		};

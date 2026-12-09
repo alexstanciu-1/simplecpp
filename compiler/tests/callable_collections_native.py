@@ -24,6 +24,10 @@ def prove(work, quick=False):
         function replaceOp(hash<function<int(int)>,string> &$h):int {
             $h["run"]=fn($x)=>$x+20;return 2;
         }
+        function appendRow(vector<hash<function<int(int)>,string>> &$rows):function<int(int)> {
+            $row=$rows[0];$rows[]=$row;
+            return fn($x)=>$x+40;
+        }
     """
     main = """
         $v=makeOps(3);$copy=$v;echo runOps($v),":",$v[0](grow($v)),":",$v[0](2),":",$copy[0](2);
@@ -33,10 +37,15 @@ def prove(work, quick=False):
         if (!isset($v[0]) || isset($v[count($v)-1]) || isset($v[50])) {return 1;}
         if (!isset($h[key()]) || isset($h["absent"]) || isset($h["missing"])) {return 2;}
         $nested vector<hash<function<int(int)>,string>> = [$h];
-        if (isset($nested[9][key()]) || !isset($nested[0]["run"])) {return 3;}
+        if (isset($nested[-1][key()]) || isset($nested[9][key()]) ||
+            isset($nested[0]["absent"]) || isset($nested[0]["missing"]) || !isset($nested[0]["run"])) {return 3;}
+        $nestedCopy=$nested;$row=$nestedCopy[0];
+        $h["run"]=fn($x)=>$x+30;
+        $nested[0]["run"]=appendRow($nested);
+        echo ":",$h["run"](2),":",$nested[0]["run"](2),":",$nestedCopy[0]["run"](2),":",$row["run"](2),":",$nested[1][key()](2);
         $saved["run"](0);echo ":",count($h);return 8;
     """
-    trace = b'5:5:12:5:K6:22:6K:2'
+    trace = b'5:5:12:5:K6:22:6K:32:42:22:22:K22:2'
     borrow = 'function(int $x) use (&$n):int {return $x+$n;}'
     if quick:
         source = producer + consumer + main

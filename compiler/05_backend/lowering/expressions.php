@@ -139,6 +139,12 @@ trait Scalar_Expressions
 		if ($value instanceof ast_isset_expression && $value->indexed_entry !== null && $value->indexed_entry->receiver->type_def() instanceof hash_type_definition)
 			return $this->hash_entry_presence($value->indexed_entry);
 		if ($value instanceof ast_isset_expression && self::text_result($value->operand->type_def())) return $this->native_carrier_presence($value->operand);
+		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
+			&& $value->operand->type_def() instanceof owned_callable_type) {
+			$entry = $value->operand;
+			if ($entry->receiver->type_def() instanceof hash_type_definition) return $this->hash_entry_presence($entry);
+			if ($entry->receiver->type_def() instanceof vector_type_definition) return $this->sequence_callable_presence($entry);
+		}
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof owned_callable_type) {
 			$out = $this->function->place();
 			$this->scoped(function () use ($value, $out) {

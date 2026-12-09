@@ -156,6 +156,8 @@ trait Lowered_Collections
 		} elseif (self::integer_vector_hash($leaf)) {
 			$value = $this->function->place('vector');
 			$this->initialize_vector($value, $site->value);
+		} elseif (self::owner_hash_kind($leaf) === builtin_drop::hash_callable) {
+			$value = $this->shared_argument($site->value, $site->conversion());
 		} else $value = $this->word_operand(type_int64::instance(), $site->value, $site->conversion());
 		$table = $select();
 		if ($hash_leaf && $index === null) {

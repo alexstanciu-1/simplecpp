@@ -186,6 +186,19 @@ extern "C" void scpp_seq_set_hash_vector(sequence* rows, int64_t index, const ve
     set_sequence(*rows, index, *value);
 }
 
+extern "C" const sequence_layout* scpp_seq_hash_callable_layout() noexcept {
+    return &scpp::detail::vector_element_layout<callable_hash>;
+}
+extern "C" void* scpp_seq_at_hash_callable(sequence* rows, int64_t index) {
+    return rows->slot(index, sizeof(callable_hash));
+}
+extern "C" void scpp_seq_append_hash_callable(sequence* rows, const callable_hash* value) {
+    append_sequence(*rows, *value);
+}
+extern "C" void scpp_seq_set_hash_callable(sequence* rows, int64_t index, const callable_hash* value) {
+    set_sequence(*rows, index, *value);
+}
+
 extern "C" scpp::vector_int64* scpp_hash_vector_slot(vector_hash* table, int64_t key) { return &table->checked_slot(key); }
 
 static_assert(sizeof(string_sequence_hash) == sizeof(void*) && alignof(string_sequence_hash) == alignof(void*));

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Inline record and nested-vector storage operations. An indexed selection designates a checked slot. */
+/** Inline record and nested-vector storage operations. An indexed selection checks bounds and optionally designates the slot. */
 enum sequence_action: string
 {
 	case initialize = 'init';
@@ -104,6 +104,7 @@ trait Lowered_Sequences
 		if ($element === type_int32::instance()) return 'i32';
 		if (Lowered_Declarations::shared_slot($element)) return 'shared';
 		if (self::integer_vector_hash($element)) return 'hash_vector';
+		if (self::owner_hash_kind($element) === builtin_drop::hash_callable) return builtin_drop::hash_callable->value;
 		if ($element === type_vector_int64::instance()) return 'vector';
 		if (self::native_integer_hash($element) === builtin_drop::hash_string) return 'hash_string';
 		if ($element instanceof vector_type_definition) return 'sequence';
@@ -143,6 +144,14 @@ trait Lowered_Sequences
 			// A checked write or a reallocating append must keep its argument alive independently.
 			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion) {
 				$item = $this->shared_argument($value, $conversion);
+				$this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
+		if (self::owner_hash_kind($type->element_type) === builtin_drop::hash_callable) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index) {
+				$item = $this->function->place(builtin_drop::hash_callable->value);
+				$this->initialize_hash($item, builtin_drop::hash_callable, $value);
 				$this->sequence_op($action, $type, $base, $item, $index);
 			});
 			return;
@@ -196,6 +205,38 @@ trait Lowered_Sequences
 		$result = $this->function->temporary_place($this->sequence_type($type));
 		$this->sequence_op(sequence_action::select, $type, $base, $result, $this->value($e->index));
 		return $result;
+	}
+
+	/** Enter the lookup only when its signed index names a live element. */
+	private function sequence_present(scalar_place $base, int|string $index, lowered_label $done): void
+	{
+		$nonnegative = $this->label('nonnegative');
+		$found = $this->label('present');
+		$count = $this->function->define(scalar_opcode::sequence_size, [$base]);
+		$this->function->instructions[] = new lowered_branch('sge', $index, 0, $nonnegative, $done);
+		$this->function->instructions[] = $nonnegative;
+		$this->function->instructions[] = new lowered_branch('slt', $index, $count, $found, $done);
+		$this->function->instructions[] = $found;
+	}
+
+	/** A callable vector entry is present only when both the index and owner are live. */
+	private function sequence_callable_presence(ast_index_expression $entry): string
+	{
+		$out = $this->function->place();
+		$this->function->store($out, 0);
+		$done = $this->label('tested');
+		$this->scoped(function () use ($entry, $out, $done) {
+			$base = $this->sequence_source($entry->receiver);
+			$index = $this->value($entry->index);
+			$this->sequence_present($base, $index, $done);
+			$this->scoped(function () use ($entry, $base, $index, $out) {
+				$selected = $this->function->temporary_place('shared');
+				$this->sequence_op(sequence_action::select, $entry->receiver->type_def(), $base, $selected, $index);
+				$this->function->store($out, $this->function->define(scalar_opcode::owner_present, [$selected]));
+			});
+			$this->function->instructions[] = $done;
+		});
+		return $this->function->load($out);
 	}
 
 	/** The published record survives successive advances and is destroyed once, even on break or throw. */

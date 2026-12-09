@@ -79,7 +79,7 @@ trait Llvm_Sequences
 		$item = '%' . ($s->item?->name ?? '');
 		$index = self::operand($s->index);
 		$kind = match ($type) {
-			'hash_string', 'hash_vector' => $type, 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
+			'hash_string', 'hash_vector', 'hash_callable' => $type, 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
 		};
 		$ir_type = in_array($type, ['i32', 'u32'], true) ? 'i32' : "%$type";
 		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";
@@ -138,6 +138,6 @@ trait Llvm_Sequences
 		$result = $s->action === sequence_action::select ? 'ptr' : 'void';
 		$symbol = "$result @scpp_seq_$name";
 		$this->scalar_helpers[$symbol] = "declare $symbol(" . implode(', ', array_map(static fn($v) => explode(' ', $v, 2)[0], $args)) . ")\n";
-		return $prefix . $flow->call("$symbol(" . implode(', ', $args) . ')', $s->action === sequence_action::select ? $s->item->name : '', $actions);
+		return $prefix . $flow->call("$symbol(" . implode(', ', $args) . ')', $s->action === sequence_action::select ? ($s->item?->name ?? '') : '', $actions);
 	}
 }

@@ -380,9 +380,11 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement || $statement instanceof ast_index_update || $statement instanceof ast_index_compound)
-				&& $statement->prepared_root !== null && (self::nested_integer_vector($root = $statement->prepared_root->type_def()) || ($root instanceof vector_type_definition && self::integer_vector_hash($root->element_type)) || in_array(self::application_hash_field($statement->prepared_root->type_def()), ['hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_string_vector', 'hash_string_vector_table', 'hash_string_sequence'], true))) {
+				&& $statement->prepared_root !== null && (self::nested_integer_vector($root = $statement->prepared_root->type_def()) || ($root instanceof vector_type_definition && (self::integer_vector_hash($root->element_type)
+					|| self::owner_hash_kind($root->element_type) === builtin_drop::hash_callable)) || in_array(self::application_hash_field($statement->prepared_root->type_def()), ['hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_string_vector', 'hash_string_vector_table', 'hash_string_sequence'], true))) {
 				$row = $statement instanceof ast_index_update || $statement instanceof ast_index_compound ? $statement->target->receiver : $statement->receiver;
-				if (($statement instanceof ast_index_assignment && self::integer_vector_hash($row->type_def())) || $row->type_def() === type_vector_int64::instance() || (self::native_integer_hash($row->type_def()) === builtin_drop::hash_string && !$statement instanceof ast_append_statement) || self::native_integer_hash($row->type_def()) === builtin_drop::hash_int64) {
+				if (($statement instanceof ast_index_assignment && (self::integer_vector_hash($row->type_def())
+					|| self::owner_hash_kind($row->type_def()) === builtin_drop::hash_callable)) || $row->type_def() === type_vector_int64::instance() || (self::native_integer_hash($row->type_def()) === builtin_drop::hash_string && !$statement instanceof ast_append_statement) || self::native_integer_hash($row->type_def()) === builtin_drop::hash_int64) {
 					$this->scoped(fn() => $this->nested_collection_mutation($statement, $row));
 					continue;
 				}
