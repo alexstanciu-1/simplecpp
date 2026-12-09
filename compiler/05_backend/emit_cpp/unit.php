@@ -301,6 +301,10 @@ final class Scalar_Cpp
 			$text .= "inline void destroy_$layout->name([[maybe_unused]] void* raw) noexcept {\n";
 			if (isset($this->defined_drops[$layout->name]) && !$this->defined_drops[$layout->name]->after_constructor) $text .= "    cleanup_{$layout->name}::drop(raw);\n";
 			foreach (array_reverse($layout->fields, true) as $field => $type) {
+				if ($field === lowered_layout::BASE && $layout->owned_base) {
+					$base = self::field_name($field);
+					$text .= "    destroy_$type(&static_cast<$layout->name*>(raw)->$base);\n";
+				}
 				if (in_array($type, ['shared', 'weak'], true) && !isset($this->native_models->names[$layout->name])) $text .= "    scpp_ir::drop_$type(static_cast<$layout->name*>(raw)->f_$field);\n";
 			}
 			$text .= "}\n";
@@ -315,6 +319,7 @@ final class Scalar_Cpp
 			$value = $global->initial === null ? '{}' : self::operand($global->initial);
 			if ($global->type === 'f64') $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
 			$text .= self::result_type($global->type) . " $global->name = $value;\n";
+			if ($global->type === 'shared') $text .= "scpp_ir::scope_drop guard_$global->name{{$global->name}, scpp_ir::drop_shared};\n";
 		}
 		return $text;
 	}
@@ -360,6 +365,7 @@ final class Scalar_Cpp
 			if (in_array('hash_string', $layout->sequence_elements, true) || array_intersect($layout->fields, lowered_layout::HASH_MEMBERS)) $this->uses_hashes = true;
 			if ($layout->has_native_fields()) $this->module_headers['vectors'] = "#include <scpp/vectors.hpp>\n";
 		}
+		if (array_any($this->storage, static fn(lowered_global $global) => $global->type === 'shared')) $this->uses_owners = true;
 		$scope = $this->cross_unit ? $this->application_scope : '';
 		$entry = $this->cross_unit ? $scope . '::entry' : 'entry';
 		$string_headers = $this->uses_string_library ? "#include <scpp/string.hpp>\n" : '';

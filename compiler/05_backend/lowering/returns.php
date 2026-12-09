@@ -56,9 +56,9 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::reference;
 			return;
 		}
-		if ($this->native_carrier_result !== null) {
-			$slot = $this->opaque_slot($this->native_carrier_result);
-			$this->write_native_value($slot, $this->native_carrier_result, $statement->value, $statement->conversion());
+		if ($this->native_return_storage !== null) {
+			$slot = $this->opaque_slot($this->native_return_storage);
+			$this->write_native_value($slot, $this->native_return_storage, $statement->value, $statement->conversion());
 			$this->function->return_value = $slot;
 			$this->function->return_kind = scalar_return::result;
 			return;

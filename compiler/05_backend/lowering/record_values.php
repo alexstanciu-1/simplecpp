@@ -60,9 +60,9 @@ trait Lowered_Record_Values
 				++$this->next_guard;
 				continue;
 			}
-			if (!in_array($kind, ['shared', 'string', 'vector', 'vector_string', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
+			if (!in_array($kind, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
 			$member = $this->function->field($slot, $field);
-			$this->function->instructions[] = $kind === 'shared' ? new lowered_empty_field($member) : new lowered_member_init($member);
+			$this->function->instructions[] = in_array($kind, ['shared', 'weak'], true) ? new lowered_empty_field($member) : new lowered_member_init($member);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($kind), $member);
 			++$this->next_guard;
 		}
@@ -75,10 +75,11 @@ trait Lowered_Record_Values
 			if ($field === $move_sequence) continue;
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($source, $field);
-			if ($kind === 'shared') $this->function->instructions[] = new lowered_owner_write($to, owner_opcode::retain, $from, null, false);
+			if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, owner_opcode::retain, $from, null, false);
 			elseif (in_array($kind, lowered_layout::BOX_MEMBERS, true)) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
 			elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy, $this->function->layouts[$target->type]->sequence_elements[$field], $to, $from);
 			elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
+			elseif ($kind === 'nullable_string') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
 			elseif (in_array($kind, ['vector', 'vector_string', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
 			elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings);
 			else $this->function->store($to, $this->function->load($from));
@@ -120,7 +121,12 @@ trait Lowered_Record_Values
 		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_this_expression || $source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition) return $this->reference($source);
 		$slot = $this->record_slot($source->type_def());
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
-		elseif ($source instanceof ast_call_expression) $this->scoped(fn() => $this->call($source, $slot));
+		elseif ($source instanceof ast_call_expression) {
+			$this->scoped(function () use ($source, $slot) {
+				if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
+				else $this->function->store($slot, $this->call($source));
+			});
+		}
 		elseif ($source instanceof ast_struct_default) $this->initialize_record($slot, $source);
 		else Scalar_Lowering::unsupported($source);
 		$this->complete_record($source->type_def(), $slot, $source instanceof ast_struct_default);

@@ -161,7 +161,7 @@ final class Scalar_Llvm
 			if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
 				$text .= "define internal void @init_$layout->name(ptr %raw, ptr %unused) nounwind {\n  store %$layout->name zeroinitializer, ptr %raw\n";
 				foreach ($layout->fields as $field => $type) {
-					if (($this->owned_layouts[$type] ?? null)?->managed_value) {
+					if (($this->owned_layouts[$type] ?? null)?->managed_value || ($field === lowered_layout::BASE && $layout->owned_base)) {
 						$i = $layout->indices[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @init_$type(ptr %f$i, ptr null)\n";
 						continue;
@@ -227,7 +227,7 @@ final class Scalar_Llvm
 			$text .= "define internal void @destroy_$layout->name(ptr %raw) nounwind {\n";
 			if (isset($this->defined_drops[$layout->name]) && !$this->defined_drops[$layout->name]->after_constructor) $text .= "  call void @drop_$layout->name(ptr %raw)\n";
 			foreach (array_reverse($layout->fields, true) as $field => $type) {
-				if (($this->owned_layouts[$type] ?? null)?->managed_value) {
+				if (($this->owned_layouts[$type] ?? null)?->managed_value || ($field === lowered_layout::BASE && $layout->owned_base)) {
 					$i = $layout->indices[$field];
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @destroy_$type(ptr %f$i)\n";
 					continue;
@@ -242,22 +242,31 @@ final class Scalar_Llvm
 			$text .= "  ret void\n}\n";
 		}
 		foreach (array_diff_key($this->imports, $this->storage) as $place) {
-			$type = $place->type === 'dynamic' ? '[3 x i64]' : 'i64';
+			$type = match ($place->type) {
+				'dynamic' => '[3 x i64]',
+				'shared' => 'ptr',
+				default => 'i64',
+			};
 			$text .= "@$place->name = external global $type\n";
 		}
-		$boxed = [];
+		$constructors = $destructors = [];
 		foreach ($this->storage as $global) {
 			if ($global->type === 'dynamic') {
 				$text .= "@$global->name = global [3 x i64] zeroinitializer, align 8\n";
-				$boxed[] = $global->name;
+				$constructors[$global->name] = 'scpp_dynamic_box_null';
+				$destructors[$global->name] = 'scpp_dynamic_drop';
+			} elseif ($global->type === 'shared') {
+				$text .= "@$global->name = global ptr null\n";
+				$destructors[$global->name] = 'scpp_owner_drop_shared';
+				if (!$this->uses_owners) $this->scalar_helpers['storage_shared_drop'] = "declare void @scpp_owner_drop_shared(ptr) nounwind\n";
 			} else $text .= "@$global->name = global i64 $global->initial\n";
 		}
-		if ($boxed) {
+		if ($constructors) {
 			$this->scalar_helpers['scpp_dynamic_box_null'] = "declare void @scpp_dynamic_box_null(ptr)\n";
 			$this->scalar_helpers['dynamic'] = "declare void @scpp_dynamic_drop(ptr)\n";
-			$text .= self::storage_lifetime('ctors', 'scpp_dynamic_box_null', $boxed)
-				. self::storage_lifetime('dtors', 'scpp_dynamic_drop', array_reverse($boxed));
+			$text .= self::storage_lifetime('ctors', $constructors);
 		}
+		if ($destructors) $text .= self::storage_lifetime('dtors', array_reverse($destructors, true));
 		return $text;
 	}
 
@@ -447,12 +456,13 @@ final class Scalar_Llvm
 	 * Register this unit's boxed statics for construction and reverse-order process cleanup.
 	 * @param string[] $names
 	 */
-	private static function storage_lifetime(string $list, string $helper, array $names): string
+	/** @param array<string,string> $calls Global storage names and their lifetime helpers. */
+	private static function storage_lifetime(string $list, array $calls): string
 	{
 		$entry = '{ i32, ptr, ptr }';
 		$text = "@llvm.global_$list = appending global [1 x $entry] [$entry { i32 65535, ptr @storage_$list, ptr null }]\n"
 			. "define internal void @storage_$list() {\n";
-		foreach ($names as $name) $text .= "  call void @$helper(ptr @$name)\n";
+		foreach ($calls as $name => $helper) $text .= "  call void @$helper(ptr @$name)\n";
 		return $text . "  ret void\n}\n";
 	}
 }

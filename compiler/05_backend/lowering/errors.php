@@ -16,7 +16,7 @@ final readonly class lowered_exception_fields implements lowered_operation
 	}
 }
 
-/** Construct one exception allocation whose source record has scalar fields. */
+/** Construct one exception allocation with initialized source fields and cleanup owned by the exception. */
 final readonly class lowered_field_exception implements lowered_operation
 {
 	public function __construct(public scalar_place $out, public lowered_layout $layout, public scalar_place $message,
@@ -27,6 +27,11 @@ final readonly class lowered_field_exception implements lowered_operation
 	public function may_throw(): bool
 	{
 		return true;
+	}
+
+	public function has_managed_fields(): bool
+	{
+		return $this->layout->has_native_fields() || in_array('shared', $this->layout->fields, true);
 	}
 }
 
@@ -76,7 +81,13 @@ trait Lowered_Errors
 		if ($e instanceof ast_this_expression && $type === 'exception' && $this->exception_receiver !== null) return $this->exception_receiver;
 		if ($e instanceof ast_name_expression && $same) return $this->reference($e);
 		$slot = $this->native_value_slot($type);
-		if ($e instanceof ast_ternary_expression && $same && $conversion === value_conversion::identity) {
+		if ($type === 'exception' && $source === type_null::instance()) {
+			$this->value($e);
+			return $slot;
+		}
+		if ($type === 'exception' && $e instanceof ast_ownership_expression && $e->operation === 'lock') {
+			$this->function->define(scalar_opcode::error_lock, [$slot, $this->reference($e->operand)]);
+		} elseif ($e instanceof ast_ternary_expression && $same && $conversion === value_conversion::identity) {
 			$this->write_conditional($e, fn(ast_expression $arm, int $convert) => $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]));
 		} elseif ($e instanceof ast_call_expression && $e->has_direct_signature() && $e->implementation() instanceof ast_function_declaration && $same) $this->call($e, $slot);
 		elseif (in_array($type, ['result_int64', 'result_string'], true)) {
@@ -100,12 +111,18 @@ trait Lowered_Errors
 			$ancestry = $this->string_literal_slot(implode('|', $types));
 			if ($record !== null && ($record->declaration->methods || $record->declaration->fields)) {
 				$layout = $this->declarations->layout($record, $this->function, true);
-				if ($record->base() !== null || !$layout->scalar_fields_only($this->function->layouts) || $record->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($e);
+				$fields = $layout->fields;
+				unset($fields[lowered_layout::BASE]);
+				if ($record->declaration->method('__destruct') !== null
+					|| (!$layout->scalar_fields_only($this->function->layouts)
+						&& array_diff($fields, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'shared']))) Scalar_Lowering::unsupported($e);
 				$constructor = $record->constructor();
 				if ($constructor === null && $e->arguments) Scalar_Lowering::unsupported($e);
 				$signature = $constructor === null ? null : ($this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($e));
 				$args = $signature === null ? [] : $this->arguments($e, $signature, true, $constructor);
-				$this->function->instructions[] = new lowered_field_exception($slot, $layout, $this->string_literal_slot('Exception'), $file, $line, $ancestry);
+				$allocation = new lowered_field_exception($slot, $layout, $this->string_literal_slot('Exception'), $file, $line, $ancestry);
+				if ($allocation->has_managed_fields()) $this->register_owned_layout($layout);
+				$this->function->instructions[] = $allocation;
 				if ($signature !== null) $this->function->define(scalar_opcode::call, [...$args, $slot], $signature);
 				else $this->initialize_fields($this->function->require_owner($slot, $layout), $record, []);
 			} else {

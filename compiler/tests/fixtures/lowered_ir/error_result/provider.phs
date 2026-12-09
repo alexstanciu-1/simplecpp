@@ -8,3 +8,17 @@ function reservation_price(bool $bad, BookingFailure $reason): result<int> {
 
 function make_error(): Exception { return Exception::make("bad"); }
 function forward(result<int> $input): result<int> { return $input; }
+
+class ErrorNote { public function __destruct() { echo "D"; } }
+
+final class DetailedFailure extends BookingFailure {
+    public readonly ErrorNote $note;
+    public readonly string $detail;
+    public readonly int $offset;
+    public function __construct(string $detail, int $offset, bool $fail) {
+        $this->note = new ErrorNote();
+        $this->detail = $detail;
+        if ($fail) { throw new Exception("constructor failed"); }
+        $this->offset = $offset;
+    }
+}

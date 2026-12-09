@@ -148,9 +148,13 @@ trait Lowered_Selection
 					if ($owner === $e->right) $this->value($e->left);
 					$borrow = $owner instanceof ast_name_expression || $owner instanceof ast_field_expression
 						|| ($owner instanceof ast_call_expression && $owner->reference_origin() !== null);
-					$slot = $borrow ? $this->reference($owner)
-						: $this->owner_snapshot($owner->type_def() instanceof unique_record_type_definition ? builtin_drop::unique : builtin_drop::shared, $owner);
-					$present = $this->function->define(scalar_opcode::owner_present, [$slot]);
+					if (self::error_type($owner->type_def()) === 'exception') {
+						$present = $this->function->define(scalar_opcode::error_present, [$this->error_value($owner, 'exception')]);
+					} else {
+						$slot = $borrow ? $this->reference($owner)
+							: $this->owner_snapshot($owner->type_def() instanceof unique_record_type_definition ? builtin_drop::unique : builtin_drop::shared, $owner);
+						$present = $this->function->define(scalar_opcode::owner_present, [$slot]);
+					}
 					if ($owner === $e->left) $this->value($e->right);
 					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
 					return;

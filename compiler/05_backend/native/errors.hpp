@@ -31,13 +31,18 @@ inline void* exception_fields(const scpp::exception& value, const char* layout) 
     scpp::throw_invalid_object_cast();
 }
 
-// Trivially destructible source fields occupy the tail of the same allocation.
-struct scalar_field_exception final : field_exception {
+// Source fields occupy the tail of the same allocation as the exception view.
+using init_error_fields = void (*)(void*, void*) noexcept;
+using drop_error_fields = void (*)(void*) noexcept;
+
+struct record_field_exception final : field_exception {
     const char* layout;
     void* fields;
-    scalar_field_exception(const scpp::string& msg, scpp::int64 line, const scpp::string& file,
-                           const scpp::string& ancestry, const char* layout, void* fields)
-        : field_exception(msg, line, file, ancestry), layout(layout), fields(fields) {}
+    drop_error_fields drop;
+    record_field_exception(const scpp::string& msg, scpp::int64 line, const scpp::string& file,
+                           const scpp::string& ancestry, const char* layout, void* fields, drop_error_fields drop)
+        : field_exception(msg, line, file, ancestry), layout(layout), fields(fields), drop(drop) {}
+    ~record_field_exception() override { if (drop) drop(fields); }
     void* field_storage(const char* requested) noexcept override {
         return __builtin_strcmp(layout, requested) == 0 ? fields : nullptr;
     }
@@ -64,22 +69,58 @@ inline scpp::exception make_error(const scpp::string& msg, const scpp::string& f
 
 inline scpp::exception make_field_error(const scpp::string& msg, const scpp::string& file,
                                         scpp::int64 line, const scpp::string& ancestry,
-                                        const char* layout, __SIZE_TYPE__ bytes) {
-    using block = exception_allocation<scalar_field_exception>;
+                                        const char* layout, __SIZE_TYPE__ bytes,
+                                        init_error_fields init = nullptr, drop_error_fields drop = nullptr) {
+    using block = exception_allocation<record_field_exception>;
     static_assert(alignof(block) >= alignof(scpp::int64));
     auto* raw = ::operator new(sizeof(block) + bytes);
     void* fields = static_cast<unsigned char*>(raw) + sizeof(block);
     block* storage;
     try {
-        storage = ::new (raw) block(msg, line, file, ancestry, layout, fields);
+        storage = ::new (raw) block(msg, line, file, ancestry, layout, fields, drop);
     } catch (...) {
         ::operator delete(raw);
         throw;
     }
-    __builtin_memset(fields, 0, bytes);
+    if (init) init(fields, nullptr);
+    else __builtin_memset(fields, 0, bytes);
     scpp::exception result;
     result.ptr = storage;
     result.view = &storage->payload;
+    return result;
+}
+
+template<class Record, drop_error_fields Drop = nullptr>
+scpp::exception make_record_error(const scpp::string& msg, const scpp::string& file,
+                                  scpp::int64 line, const scpp::string& ancestry, const char* layout) {
+    static_assert(alignof(Record) <= alignof(exception_allocation<record_field_exception>));
+    static_assert(noexcept(Record{}));
+    return make_field_error(msg, file, line, ancestry, layout, sizeof(Record),
+        +[](void* fields, void*) noexcept { ::new (fields) Record{}; },
+        +[](void* fields) noexcept {
+            if constexpr (Drop != nullptr) Drop(fields);
+            static_cast<Record*>(fields)->~Record();
+        });
+}
+
+// A weak slot retains only the control. Recover the concrete view while it is live.
+inline void observe_error(scpp::application_control*& target, const scpp::exception& source) noexcept {
+    auto* previous = target;
+    target = source.ptr;
+    if (target) target->retain_weak();
+    if (previous) previous->release_weak();
+}
+
+inline scpp::exception lock_error(scpp::application_control* control) {
+    scpp::exception result;
+    if (!control || !control->count) return result;
+    using tagged = exception_allocation<tagged_exception>;
+    using record = exception_allocation<record_field_exception>;
+    if (control->ops == &tagged::ops) result.view = &static_cast<tagged*>(control)->payload;
+    else if (control->ops == &record::ops) result.view = &static_cast<record*>(control)->payload;
+    else scpp::throw_invalid_object_cast();
+    control->retain_strong();
+    result.ptr = control;
     return result;
 }
 

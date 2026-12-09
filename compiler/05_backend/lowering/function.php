@@ -48,7 +48,7 @@ final class Scalar_Function_Lowering
 	/** PROPERTIES */
 	private scalar_function $function;
 	private ?Destination_Plan $destination = null;
-	private ?carrier_type_definition $native_carrier_result = null;
+	private ?type_definition $native_return_storage = null;
 	private ?type_definition $word_result = null;
 	private ?scalar_place $receiver = null;
 	private ?scalar_place $exception_receiver = null;
@@ -93,8 +93,8 @@ final class Scalar_Function_Lowering
 		$body->require_prepared();
 		$this->function = new scalar_function($this->signatures[spl_object_id($fn)]);
 		$result = $fn->return_type_def();
-		if (in_array($this->function->signature->output, ['result_mixed', 'result_dynamic'], true)
-			|| ($this->function->signature->native_task_carrier && self::native_payload_carrier($result))) $this->native_carrier_result = $result;
+		if (in_array($this->function->signature->output, ['result_mixed', 'result_dynamic', 'text_builder', 'string_parts_builder'], true)
+			|| ($this->function->signature->native_task_carrier && self::native_payload_carrier($result))) $this->native_return_storage = $result;
 		if (!$fn->is_implicit_entry && !$fn->returns_reference && (self::word_scalar($fn->return_type_def()) || in_array($fn->return_type_def(), [type_int64::instance(), type_null::instance()], true))) $this->word_result = $fn->return_type_def();
 		$this->signature_layouts($fn);
 		if ($fn->has_receiver() && $fn->parent instanceof ast_enum_declaration) $this->receiver = new scalar_place('p' . count($fn->parameters));

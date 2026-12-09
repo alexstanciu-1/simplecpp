@@ -7,4 +7,16 @@ $another = make_error();
 echo ":", $another->get_file(), ":", $another->get_line();
 if (take($n,$e,$hit) = forward(reservation_price(true, $reason))) { echo "wrong"; }
 if ($e) { echo ":", $e->get_message(); }
+$detail = str_repeat("A\0B", 24);
+try {
+    try {
+        $original = new DetailedFailure($detail, 7, cli_argc() > 1);
+        $detail = "changed";
+        throw $original;
+    } catch (Exception $root) { throw $root; }
+} catch (DetailedFailure $caught) {
+    echo ":", $caught->detail, ":", $caught->offset;
+} catch (Exception $failed) {
+    echo ":", $failed->get_message();
+}
 return 0;

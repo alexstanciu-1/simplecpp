@@ -63,7 +63,7 @@ trait Lowered_Object_Views
 				$target = $this->signatures[spl_object_id($method)];
 				$contract = $this->signatures[spl_object_id($requirement)];
 				foreach ([$method, $requirement] as $decl) {
-					foreach ($decl->parameters as $p) if ($p->type_def() !== type_int64::instance() || $p->mode !== passing_mode::value) Scalar_Lowering::unsupported($p);
+					foreach ($decl->parameters as $p) if (!Lowered_Declarations::dispatch_parameter($p)) Scalar_Lowering::unsupported($p);
 				}
 				$this->declarations->layout($implementation, $this->function, true);
 				$this->function->signatures[$target->name] = $target;

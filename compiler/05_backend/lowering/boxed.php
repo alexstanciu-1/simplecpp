@@ -142,7 +142,7 @@ trait Lowered_Boxes
 	private function box_local(ast_local_declaration $local, builtin_drop $kind): void
 	{
 		$source = $local->initializer;
-		if ((self::extracted_cast($source) || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
+		if (($source instanceof ast_cast_expression || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
 			|| $source instanceof ast_call_expression && $source->has_direct_signature() || $source instanceof ast_binary_expression
 			|| $source instanceof ast_keyed_collection_expression && $source->entries) && $source->type_def() === $local->type_def()) {
 			$this->locals[spl_object_id($local)] = $this->box_operand($source);
@@ -504,6 +504,22 @@ trait Lowered_Boxes
 			if ($operand instanceof ast_index_expression && self::box_kind($operand->receiver->type_def()) === $kind) return $this->python_box_access($operand, null);
 		}
 		if (self::extracted_cast($operand)) return $this->converted_carrier_box($kind, $operand->operand, $operand->conversion());
+		if ($operand instanceof ast_cast_expression) {
+			$source = $operand->operand;
+			$type = $source->type_def();
+			if ($operand->conversion() === value_conversion::identity && self::box_kind($type) === $kind)
+				return $this->box_operand($source);
+			if ($operand->conversion() === value_conversion::export_list && in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true)) {
+				$out = $this->empty_box($kind);
+				$recipe = $operand->type_def()->cpp_conversion_adapter($operand->conversion(), $type);
+				$this->scoped(function () use ($type, $source, $recipe, $out) {
+					$place = $type === type_vector_int64::instance() ? $this->scalar_collection_operand($source) : $this->string_vector_operand($source, false);
+					$name = $type === type_vector_int64::instance() ? 'vector_int64' : 'vector_string';
+					$this->numeric_recipe($recipe, [new lowered_runtime_argument($name, $place)], $out);
+				});
+				return $out;
+			}
+		}
 		if ($operand::class === ast_binary_expression::class && $operand->execution_type() === $operand->type_def()
 			&& !$operand->operator->lazy() && $operand->left_conversion === value_conversion::identity && $operand->right_conversion === value_conversion::identity) {
 			return $this->boxed_binary($operand, $kind);

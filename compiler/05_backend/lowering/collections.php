@@ -101,8 +101,11 @@ trait Lowered_Collections
 		if ($base_type instanceof shared_record_type_definition) {
 			$owner = $this->owner_snapshot(builtin_drop::shared, $source->receiver);
 			$base = $this->function->require_owner($owner, $this->declarations->layout($base_type->payload, $this->function, true));
-		} elseif ($base_type instanceof record_type_definition) $base = $this->collection_place($source->receiver);
-		else Scalar_Lowering::unsupported($source);
+		} elseif ($base_type instanceof record_type_definition) {
+			$receiver = $source->receiver;
+			$base = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null
+				? $this->record_source($receiver) : $this->collection_place($receiver);
+		} else Scalar_Lowering::unsupported($source);
 		return $this->function->field($base, $source->field);
 	}
 

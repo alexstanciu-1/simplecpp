@@ -26,6 +26,8 @@ trait Cpp_Errors
 			scalar_opcode::error_file => "scpp::string $a[1] = $a[0].get_file()",
 			scalar_opcode::error_line => "$a[0].get_line()",
 			scalar_opcode::error_present => "$a[0].has_error()",
+			scalar_opcode::error_observe => "scpp_ir::observe_error($a[0], $a[1])",
+			scalar_opcode::error_lock => "$a[0] = scpp_ir::lock_error($a[1])",
 			scalar_opcode::error_message => "scpp::string $a[1] = $a[0].get_message()",
 			scalar_opcode::result_success, scalar_opcode::result_failure => "$a[0] = scpp::{$type}($a[1])",
 			scalar_opcode::result_present => "$a[0].has_value()",

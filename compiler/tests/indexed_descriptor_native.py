@@ -57,26 +57,44 @@ def prove(work, flavor, family, php, cxx, linker, archive):
         assert binding in emitted, (flavor, family, binding)
 
     probe = app/'probe.cpp'
-    probe.write_text(f'#include "{unit}"\n' + '''
+    selection = '#define LOWERED_IR\n' if 'fn_makeDescriptor(' in emitted else ''
+    probe.write_text(f'#include "{unit}"\n' + selection + '''
 #include <cassert>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
 int main() {
+#ifdef LOWERED_IR
+    using namespace scpp_scalar;
+    auto* descriptor = fn_makeDescriptor();
+    scpp_ir::scope_drop drop_descriptor{descriptor, scpp_ir::drop_shared};
+    auto* view = fn_asMutation(descriptor);
+    scpp_ir::scope_drop drop_view{view, scpp_ir::drop_shared};
+    auto& items = static_cast<r_Descriptor*>(scpp_ir::require(descriptor))->f_items;
+    const auto exercise = fn_exercise;
+    const auto missing = fn_missing;
+    const auto mutate = fn_viaIndexedMutation;
+#else
     using namespace App;
     auto descriptor = makeDescriptor_();
     auto view = asMutation_(descriptor);
-    descriptor->items = decltype(descriptor->items)::container();
-    assert(exercise_(view).get_integer() == 9);
-    assert(missing_(view).kind() == scpp::boxed_kind::null);
+    auto& items = descriptor->items;
+    const auto exercise = exercise_;
+    const auto missing = missing_;
+    const auto mutate = viaIndexedMutation_;
+#endif
+    items = std::remove_reference_t<decltype(items)>::container();
+    assert(exercise(view).get_integer() == 9);
+    assert(missing(view).kind() == scpp::boxed_kind::null);
     try {
-        viaIndexedMutation_(view, 1);
+        mutate(view, 1);
         return 1;
     } catch (const std::out_of_range& error) {
         assert(std::string_view(error.what()) == "boxed_missing_key");
     }
-    assert(!descriptor->items.has(scpp::int64{1}));
-    assert(descriptor->items.container_size() == 1);
-    assert(descriptor->items.read(scpp::int64{0}).get_integer() == 9);
+    assert(!items.has(scpp::int64{1}));
+    assert(items.container_size() == 1);
+    assert(items.read(scpp::int64{0}).get_integer() == 9);
 }
 ''')
     binary = app/'proof'

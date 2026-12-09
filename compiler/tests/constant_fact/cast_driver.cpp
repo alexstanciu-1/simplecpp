@@ -4,15 +4,31 @@
 #include <chrono>
 #include <cstdio>
 
+#ifdef LOWERED_IR
+using namespace scpp_scalar;
+using Fact = r_constant_fact;
+using Slot = r_integer_slot;
+constexpr auto fact_kind = &Fact::f_kind;
+constexpr auto fact_value = &Fact::f_integerValue;
+constexpr auto slot_known = &Slot::f_known;
+constexpr auto slot_value = &Slot::f_value;
+#define TRANSLATED_FN(name) fn_##name
+#else
 using namespace App;
 using Fact = scpp_records::constant_fact;
 using Slot = scpp_records::integer_slot;
+constexpr auto fact_kind = &Fact::kind;
+constexpr auto fact_value = &Fact::integerValue;
+constexpr auto slot_known = &Slot::known;
+constexpr auto slot_value = &Slot::value;
+#define TRANSLATED_FN(name) name##_
+#endif
 
 #ifdef COUNT_EVALUATIONS
 static unsigned calls;
 extern "C" __attribute__((no_instrument_function))
 void __cyg_profile_func_enter(void *callee, void *) {
-    if (callee == reinterpret_cast<void *>(&evaluateIntegerFact_)) ++calls;
+    if (callee == reinterpret_cast<void *>(&TRANSLATED_FN(evaluateIntegerFact))) ++calls;
 }
 extern "C" __attribute__((no_instrument_function))
 void __cyg_profile_func_exit(void *, void *) {}
@@ -31,10 +47,10 @@ int main() {
             auto &s = sites[i];
             int known, value;
             if (std::scanf("%d%d%d%d%d", &s.id, &known, &value, &s.cast, &s.init) != 5 || s.id < 0 || s.id > 1) return 2;
-            s.input = known ? boolFact_(value != 0) : unavailableFact_();
+            s.input = known ? TRANSLATED_FN(boolFact)(value != 0) : TRANSLATED_FN(unavailableFact)();
         }
         // Keep the translated function boundary visible to the benchmark harness.
-        decltype(&prepareIntegerCastLocal_) volatile prepare = &prepareIntegerCastLocal_;
+        decltype(&TRANSLATED_FN(prepareIntegerCastLocal)) volatile prepare = &TRANSLATED_FN(prepareIntegerCastLocal);
         auto run = [&] {
             for (int i = 0; i < n; ++i) {
                 const auto &s = sites[i];
@@ -60,11 +76,11 @@ int main() {
         // Inspect the intermediate cast outside the measured preparation.
         for (int i = 0; i < n; ++i) {
             const auto &s = sites[i];
-            casts[s.id] = evaluateIntegerFact_(s.cast, s.input);
+            casts[s.id] = TRANSLATED_FN(evaluateIntegerFact)(s.cast, s.input);
         }
         for (int i = 0; i < 2; ++i)
-            std::printf("%d %lld %d %lld ", casts[i].kind == 3, static_cast<long long>(casts[i].integerValue),
-                        int(locals[i].known), static_cast<long long>(locals[i].value));
+            std::printf("%d %lld %d %lld ", casts[i].*fact_kind == 3, static_cast<long long>(casts[i].*fact_value),
+                        int(locals[i].*slot_known), static_cast<long long>(locals[i].*slot_value));
         std::puts("");
     }
 }

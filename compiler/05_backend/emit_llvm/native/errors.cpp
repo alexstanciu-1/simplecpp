@@ -63,7 +63,18 @@ void scpp_make_field_error(scpp::exception* out, const scpp::string* msg, const 
                            const scpp::string* ancestry, const char* layout, __SIZE_TYPE__ bytes) {
     *out = scpp_ir::make_field_error(*msg, *file, line, *ancestry, layout, bytes);
 }
+void scpp_make_managed_field_error(scpp::exception* out, const scpp::string* msg, const scpp::string* file, scpp::int64 line,
+                                   const scpp::string* ancestry, const char* layout, __SIZE_TYPE__ bytes,
+                                   scpp_ir::init_error_fields init, scpp_ir::drop_error_fields drop) {
+    *out = scpp_ir::make_field_error(*msg, *file, line, *ancestry, layout, bytes, init, drop);
+}
 void* scpp_exception_fields(const scpp::exception* value, const char* layout) { return scpp_ir::exception_fields(*value, layout); }
+void scpp_error_observe(scpp::application_control** out, const scpp::exception* src) noexcept {
+    scpp_ir::observe_error(*out, *src);
+}
+void scpp_error_lock(scpp::exception* out, scpp::application_control* const* src) {
+    *out = scpp_ir::lock_error(*src);
+}
 void scpp_error_make(scpp::exception* out, const scpp::string* msg, const scpp::string* file, scpp::int64 line, const scpp::string* ancestry) { *out = scpp_ir::make_error(*msg, *file, line, *ancestry); }
 scpp::int64 scpp_error_same(const scpp::exception* a, const scpp::exception* b) { return a->same_identity(*b); }
 scpp::int64 scpp_error_owner_same(const scpp::exception* a, const scpp::exception* b) { return a->ptr == b->ptr; }

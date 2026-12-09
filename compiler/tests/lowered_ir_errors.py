@@ -34,6 +34,8 @@ def verify(mode, fixture, work, cases):
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         native = root / 'compiler/05_backend/emit_llvm/native'
         units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
+        if fixture == 'error_result':
+            units.append(native / 'owners.cpp')
     app = out / 'app'
     subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
                     *units, args.archive, *(['-fsanitize=leak'] if args.check_leaks else []), '-o', app], check=True)
@@ -50,7 +52,8 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
                         (['saved'] * 2, (0, b'DIOinstead', b'')),
                         (['rethrow'] * 3, (0, b'Ffirst', b'')),
                         (['range'] * 4, (1, b'F', b'Entry return is outside native int range\n'))],
-        'error_result': [([], (0, b'17:Exception:provider.phs:9:Exception', b''))],
+        'error_result': [([], (0, b'17:Exception:provider.phs:9:Exception:' + b'A\0B' * 24 + b':7D', b'')),
+                         (['constructor'], (0, b'17:Exception:provider.phs:9:ExceptionD:constructor failed', b''))],
         'error_regions': [([], (0, b'17:Bsame:parent:DF17:DIODIO7', b'')),
                           (['fail'], (0, b'17:Bsame:parent:DF17:DIOreplacement', b''))],
     }

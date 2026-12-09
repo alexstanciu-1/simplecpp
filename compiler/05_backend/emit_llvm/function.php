@@ -171,9 +171,18 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_field_exception) {
 				$type = $step->layout->name;
-				$this->scalar_helpers['scpp_make_field_error'] = "declare void @scpp_make_field_error(ptr, ptr, ptr, i64, ptr, ptr, i64)\n";
 				$size = "ptrtoint (ptr getelementptr (%$type, ptr null, i32 1) to i64)";
-				$text .= $flow->call("void @scpp_make_field_error(ptr %{$step->out->name}, ptr %{$step->message->name}, ptr %{$step->file->name}, i64 $step->line, ptr %{$step->ancestry->name}, ptr " . $this->literal($type) . ", i64 $size)", '', $actions);
+				$helper = 'scpp_make_field_error';
+				$callbacks = '';
+				$parameters = 'ptr, ptr, ptr, i64, ptr, ptr, i64';
+				if ($step->has_managed_fields()) {
+					if (in_array('shared', $step->layout->fields, true)) $this->uses_owners = true;
+					$helper = 'scpp_make_managed_field_error';
+					$parameters .= ', ptr, ptr';
+					$callbacks = ", ptr @init_$type, ptr @destroy_$type";
+				}
+				$this->scalar_helpers[$helper] = "declare void @$helper($parameters)\n";
+				$text .= $flow->call("void @$helper(ptr %{$step->out->name}, ptr %{$step->message->name}, ptr %{$step->file->name}, i64 $step->line, ptr %{$step->ancestry->name}, ptr " . $this->literal($type) . ", i64 $size$callbacks)", '', $actions);
 				continue;
 			}
 			if ($step instanceof lowered_exception_fields) {
@@ -354,6 +363,12 @@ trait Scalar_Llvm_Function
 					$this->uses_string_storage = true;
 					$this->scalar_helpers['scpp_string_default_field'] = "declare void @scpp_string_default_field(ptr) nounwind\n";
 					$text .= "  call void @scpp_string_default_field(ptr %{$step->slot->name})\n";
+					continue;
+				}
+				if ($kind === 'nullable_string') {
+					$this->scalar_helpers['scpp_nullable_string_init'] = "declare void @scpp_nullable_string_init(ptr)\n";
+					$this->scalar_helpers[$kind] = "declare void @scpp_nullable_string_drop(ptr)\n";
+					$text .= "  call void @scpp_nullable_string_init(ptr %{$step->slot->name})\n";
 					continue;
 				}
 				if (in_array($kind, ['hash_string_int64', 'hash_string_string'], true)) {

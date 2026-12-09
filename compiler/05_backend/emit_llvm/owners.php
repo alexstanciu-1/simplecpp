@@ -16,10 +16,10 @@ trait Llvm_Owners
 		$value = 'null';
 		if ($op->op !== owner_opcode::empty) {
 			$arg = '@drop_' . ($op->drop?->record ?? '');
-			if ($op->op === owner_opcode::take) $arg = '%' . $op->source->name;
+			if ($op->op === owner_opcode::take) $arg = self::operand($op->source);
 			elseif ($op->source !== null) {
 				$arg = '%' . $flow->name('owner');
-				$text .= "  $arg = load ptr, ptr %{$op->source->name}\n";
+				$text .= "  $arg = load ptr, ptr " . self::operand($op->source) . "\n";
 			}
 			$fn = match ($op->op) {
 				owner_opcode::retain => 'retain_' . $op->slot->type,
@@ -42,9 +42,9 @@ trait Llvm_Owners
 			$value = '%' . $result;
 			if ($op->allocated_type !== null) $text .= "  call void @scpp_owner_identify(ptr $value, ptr @members_$op->allocated_type, ptr " . (isset($this->implementations[$op->allocated_type]) ? "@methods_$op->allocated_type" : 'null') . ")\n";
 		}
-		$name = $op->slot->name;
-		return $text . ($op->initialize ? "  store ptr $value, ptr %$name\n"
-			: "  call void @scpp_owner_replace_{$op->slot->type}(ptr %$name, ptr $value)\n");
+		$name = self::operand($op->slot);
+		return $text . ($op->initialize ? "  store ptr $value, ptr $name\n"
+			: "  call void @scpp_owner_replace_{$op->slot->type}(ptr $name, ptr $value)\n");
 	}
 
 	/** Native control-block entry points shared by units with handle operations. */

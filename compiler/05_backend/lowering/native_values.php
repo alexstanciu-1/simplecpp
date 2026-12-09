@@ -193,7 +193,7 @@ trait Lowered_Native_Values
 			return;
 		}
 		$type = $source->type_def();
-		if ($source instanceof ast_call_expression && (self::string_hash($target) || self::native_payload_carrier($target)) && $type === $target && $source->implementation() instanceof ast_function_declaration) {
+		if ($source instanceof ast_call_expression && (self::string_hash($target) || self::native_payload_carrier($target) || $target instanceof text_builder_type) && $type === $target && $source->implementation() instanceof ast_function_declaration) {
 			$this->call($source, $slot);
 			return;
 		}

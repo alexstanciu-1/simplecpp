@@ -22,7 +22,9 @@ final class Lowered_Callables
 		$boxed_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::box_kind($type->result) !== null;
 		$record_output = $closure && $type->reference_origin === null && $type->result instanceof record_type_definition
 			&& $type->result->declaration->method('__destruct') === null;
-		if (!$void && !$record_output && !$boxed_output && !$string_output && !in_array($type->result, [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($site);
+		$owner_output = $closure && $type->reference_origin === null && $type->result instanceof shared_record_type_definition
+			&& !$type->result->payload->exception_descendant();
+		if (!$void && !$record_output && !$boxed_output && !$string_output && !$owner_output && !in_array($type->result, [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($site);
 		$inputs = [];
 		$types = [];
 		foreach ($type->inputs as $i => $input) {
@@ -56,6 +58,7 @@ final class Lowered_Callables
 			$record_output => 'r_' . Lowered_Declarations::symbol($type->result->declaration->name()),
 			$boxed_output => $type->result->name,
 			$string_output => 'string',
+			$owner_output => 'shared',
 			default => 'i64',
 		};
 		$defaults = [];
@@ -66,7 +69,7 @@ final class Lowered_Callables
 				if (is_int($value) || is_string($value)) $defaults[$i] = $value;
 			}
 		}
-		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot);
+		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot, owner_result_payload: $owner_output ? $type->result->payload->name : null);
 	}
 }
 
@@ -150,7 +153,7 @@ trait Lowered_Closures
 	{
 		$id = 'Q_callable_' . ($contract->void ? 'void' : $contract->output) . '_' . implode('_', $contract->inputs) . ($contract->parameter_types ? '_' . implode('_', $contract->parameter_types) : '');
 		if ($contract->return_origin !== null) $id .= '_ref_' . $contract->return_origin;
-		$call = new scalar_signature('invoke', [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $id], $contract->output);
+		$call = new scalar_signature('invoke', [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $id], $contract->output, owner_result_payload: $contract->owner_result_payload);
 		return $this->function->layouts[$id] ??= new lowered_layout($id, ['@method_invoke' => 'method'], ['@method_invoke' => $call]);
 	}
 
@@ -199,12 +202,12 @@ trait Lowered_Closures
 			$fields['capture_' . $i] = match (true) {
 				$capture->type_def() === type_int64::instance() => 'i64',
 				$capture->type_def() === type_string::instance() => 'string',
-				$capture->type_def() instanceof shared_record_type_definition => 'shared',
+				Lowered_Declarations::shared_slot($capture->type_def()) => 'shared',
 				default => Scalar_Lowering::unsupported($capture),
 			};
 		}
 		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields);
-		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output);
+		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_result_payload: $contract->owner_result_payload);
 		$worker = new self($this->signatures, $this->declarations);
 		$this->function->closures[] = $worker->closure_body($e, $entry, $env, $header);
 		$this->function->signatures[$name] = $entry;
@@ -235,6 +238,7 @@ trait Lowered_Closures
 		$contract = Lowered_Callables::signature($binding->type_def()->signature, $site, closure: true);
 		if ($contract->return_origin !== null && !in_array($site->type_def(), [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($site);
 		if ($contract->string_result() && $destination === null) return $this->string_operand($site);
+		if ($contract->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::shared, $site);
 		$result = $contract->void ? null : ($destination ?? $this->function->place($contract->return_origin !== null ? 'ref_' . $contract->output : 'i64'));
 		$this->scoped(function () use ($binding, $contract, $site, $result, $destination) {
 			if ($binding instanceof ast_expression) $selected = $this->owner_snapshot(builtin_drop::shared, $binding);
@@ -332,6 +336,12 @@ trait Lowered_Closures
 		if ($e->body instanceof ast_block) {
 			$this->scoped(fn() => $this->block_statements($e->body));
 			$this->function->return_kind = $entry->void ? scalar_return::absent : scalar_return::unreachable;
+		} elseif ($entry->owner_result()) {
+			$this->scoped(function () use ($e) {
+				$this->function->return_value = $this->shared_argument($e->body, $e->conversion);
+				$this->function->return_kind = scalar_return::owner;
+			});
+			$this->function->return_kind = scalar_return::unreachable;
 		} elseif ($entry->string_result() || $entry->boxed_result()) {
 			if ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);
 			$this->scoped(function () use ($e, $entry) {

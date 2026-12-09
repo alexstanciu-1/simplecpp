@@ -23,7 +23,7 @@ final class Scalar_Lowering
 		$record_hash = !$fn->returns_reference ? Scalar_Function_Lowering::record_hash($result) : null;
 		$record_table = $record_hash === null ? null : lowered_record_table::from($result);
 		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($result instanceof type_nullable_string || Scalar_Function_Lowering::native_payload_carrier($result) || Scalar_Function_Lowering::error_type($result) === 'result_int64');
-		$native_result = !$fn->returns_reference && ($task_carrier || Scalar_Function_Lowering::string_result_carrier($result)
+		$native_result = !$fn->returns_reference && ($task_carrier || (!$fn->is_async && $result instanceof text_builder_type) || Scalar_Function_Lowering::string_result_carrier($result)
 			|| ($result instanceof carrier_type_definition && $result->family === 'result' && Scalar_Function_Lowering::boxed_carrier($result)));
 		$vector_result = !$fn->returns_reference && in_array($result, [type_vector_int64::instance(), type_vector_string::instance()], true);
 		$sequence_result = !$fn->returns_reference && $result instanceof vector_type_definition

@@ -113,14 +113,19 @@ trait Lowered_Records
 		$fields = $call === null ? array_values($type->declaration->fields) : $type->declaration->data_constructor->parameters;
 		foreach ($construction->arguments as $i => $argument) {
 			$slot = $construction->named->slots[$i] ?? $i;
-			if (($fields[$slot]->type_def() instanceof vector_type_definition && $fields[$slot]->type_def() !== type_vector_int64::instance()) || $fields[$slot]->type_def() instanceof hash_type_definition) Scalar_Lowering::unsupported($argument);
 			$field = $fields[$slot];
+			$field_type = $field->type_def();
+			if (($field_type instanceof vector_type_definition && $field_type !== type_vector_int64::instance() && !$field_type->element_type instanceof record_type_definition)
+				|| $field_type instanceof hash_type_definition) Scalar_Lowering::unsupported($argument);
 			if (($kind = self::box_kind($field->type_def())) !== null) {
 				$values[$field->short_name] = $this->boxed_input($kind, $argument, $construction->conversion($i));
 			} elseif ($field->type_def() === type_vector_int64::instance()) {
 				$value = $this->function->place('vector');
 				$this->initialize_vector($value, $argument);
 				$values[$field->short_name] = $value;
+			} elseif ($field_type instanceof vector_type_definition) {
+				if ($construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
+				$values[$field->short_name] = $this->sequence_snapshot($field_type, $argument);
 			} elseif ($field->type_def() === type_string::instance()) {
 				$value = $this->function->place('string');
 				$this->initialize_string($value, $argument, $construction->conversion($i));
@@ -186,7 +191,13 @@ trait Lowered_Records
 				$this->function->define(scalar_opcode::collection_assign, [$place, $values[$field->short_name]]);
 				continue;
 			}
-			if ($place->type === 'sequence') continue;
+			if ($place->type === 'sequence') {
+				if (isset($values[$field->short_name])) {
+					$element = $this->function->layouts[$base->type]->sequence_elements[$field->short_name];
+					$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $element, $place, $values[$field->short_name]);
+				}
+				continue;
+			}
 			if ($place->type === 'nullable_string') {
 				if (isset($values[$field->short_name])) $this->function->instructions[] = new lowered_nullable_string_write($place, $values[$field->short_name]);
 				elseif ($field->initializer !== null) $this->scoped(fn() => $this->write_nullable_string($place, $field->initializer, $field->conversion));
