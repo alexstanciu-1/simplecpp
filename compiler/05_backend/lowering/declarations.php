@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/stored_value.php';
+
 /** One authored destructor in the construction order of an aggregate. */
 final readonly class lowered_subobject_drop
 {
@@ -33,7 +35,7 @@ final readonly class lowered_layout
 	 * @param array<string,string> $sequence_elements @param list<lowered_subobject_drop> $subobject_drops
 	 * @param array<string,array<string,string>> $completed_members
 	 */
-	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [], public bool $owned_base = false, public bool $owned_member = false)
+	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [], public bool $owned_base = false, public bool $owned_member = false, public ?lowered_stored_value $stored_value = null)
 	{
 		$this->indices = array_flip(array_keys($fields));
 	}
@@ -160,6 +162,11 @@ final class Lowered_Declarations
 		if (!$payload && ($type->declaration->method('__destruct') !== null || in_array('shared', $this->layouts[$name]->fields ?? [], true))) Scalar_Lowering::unsupported($type->declaration);
 		if (!isset($this->required_layouts[$name])) Scalar_Lowering::unsupported($type->declaration);
 		$fn->layouts += $this->required_layouts[$name];
+		foreach ($this->required_layouts[$name] as $layout) {
+			if ($layout->stored_value === null) continue;
+			$drop = $this->destructors[$layout->stored_value->source_name];
+			$fn->destructors[$drop->record] = $drop;
+		}
 		foreach ($this->layouts[$name]->subobject_drops as $step) {
 			$drop = $this->destructors[$step->record];
 			$fn->destructors[$drop->record] = $drop;
@@ -266,8 +273,8 @@ final class Lowered_Declarations
 				if ($element instanceof record_type_definition) {
 					if ($element->declaration->kind !== record_kind::structure) Scalar_Lowering::unsupported($field);
 					$nested = $this->collect_layout($element, $layouts);
-					if ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
-						|| $element->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($field);
+					if ($nested->stored_value === null && ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
+						|| $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($field);
 					$elements[$field->short_name] = $nested->name;
 				} else $elements[$field->short_name] = match (true) {
 					self::shared_slot($element) => 'shared',
@@ -311,7 +318,8 @@ final class Lowered_Declarations
 		}
 		if ($drops && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
 		$completed = $drops ? self::subobject_cleanup($record, $fields, $layouts, $drops) : [];
-		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed, $owned_base, $owned_member);
+		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed, $owned_base, $owned_member,
+			$managed ? lowered_stored_value::from($type) : null);
 	}
 
 	/** STATIC METHODS */

@@ -75,6 +75,7 @@ final class Scalar_Lowering
 					|| Scalar_Function_Lowering::native_integer_hash($input->element_type) === builtin_drop::hash_string
 					|| Scalar_Function_Lowering::owner_hash_kind($input->element_type) === builtin_drop::hash_callable
 					|| Lowered_Declarations::scalar_value_record($input->element_type, element_drop: !$fn->is_async)
+					|| (!$fn->is_async && $input->element_type instanceof record_type_definition && lowered_stored_value::from($input->element_type) !== null)
 					|| ($p->mode !== passing_mode::value && $input->element_type instanceof record_type_definition && $input->element_type->declaration->kind === record_kind::structure && Lowered_Declarations::word_and_string_fields($input->element_type)))
 				? 'sequence' : (Scalar_Function_Lowering::application_hash_field($input) ?? lowered_record_table::from($input)?->name ?? Scalar_Function_Lowering::record_hash($input)?->value);
 				if ($collection !== null) {

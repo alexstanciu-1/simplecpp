@@ -236,6 +236,7 @@ enum scalar_return: string
 	case unreachable = 'unreachable';
 	case absent = 'return.void';
 	case result = 'return.result';
+	case sequence_transfer = 'return.sequence.transfer';
 	case string = 'return.string';
 	case owner = 'return.owner';
 	case integer = 'return.i64';
@@ -718,7 +719,7 @@ final class scalar_function
 
 	private function dump_exit(scalar_return $kind, int|string|scalar_place $value): string
 	{
-		if (in_array($kind, [scalar_return::record_transfer, scalar_return::record_transfer_out], true)) return '  ' . $kind->value . ' ' . $value->name . "\n";
+		if (in_array($kind, [scalar_return::record_transfer, scalar_return::record_transfer_out, scalar_return::sequence_transfer], true)) return '  ' . $kind->value . ' ' . $value->name . "\n";
 		if ($kind === scalar_return::unreachable || $kind === scalar_return::absent) return '  ' . $kind->value . "\n";
 		$op = $this->signature->output === 'i64' ? $kind->value : 'return.' . ($kind === scalar_return::reference ? 'ref.' : '') . $this->signature->output;
 		return '  ' . $op . ' ' . ($value instanceof scalar_place ? $value->name : $value) . "\n";

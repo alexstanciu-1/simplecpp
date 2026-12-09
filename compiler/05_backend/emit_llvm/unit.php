@@ -11,6 +11,7 @@ require_once __DIR__ . '/packs.php';
 require_once __DIR__ . '/sequences.php';
 require_once __DIR__ . '/hashes.php';
 require_once __DIR__ . '/record_tables.php';
+require_once __DIR__ . '/stored_value.php';
 require_once __DIR__ . '/owners.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/tasks.php';
@@ -26,7 +27,7 @@ final class Scalar_Llvm
 	private array $defined = [];
 	/** @var array<string,scalar_signature> */
 	private array $called = [];
-	/** @var array<string,lowered_runtime_call|Llvm_Record_Table> Published native calls requiring a C ABI adapter. */
+	/** @var array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value> Published native calls requiring a C ABI adapter. */
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
@@ -152,9 +153,11 @@ final class Scalar_Llvm
 			$text .= "@members_$id = linkonce_odr constant [" . (count($ids) + 1) . ' x ptr] [' . implode(', ', array_map(static fn($v) => "ptr @type_$v", $ids)) . ", ptr null]\n";
 		}
 		foreach ($this->layouts as $layout) {
-			$members = array_map(static fn($type) => in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true) ? 'ptr' : match ($type) {
-				'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double', 'shared', 'weak', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr', 'string', 'sequence', 'mixed', 'dynamic', 'vector_bool_t' => '[3 x i64]', 'vector', 'vector_string' => '[4 x i64]', default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type
-			}, $layout->fields);
+			$members = array_map(static fn($type) => isset(lowered_stored_value::NATIVE_MEMBERS[$type])
+				? '[' . lowered_stored_value::NATIVE_MEMBERS[$type][1] . ' x i64]'
+				: (in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true) ? 'ptr' : match ($type) {
+				'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double', 'shared', 'weak', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr', 'sequence', 'mixed', 'dynamic' => '[3 x i64]', default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type
+			}), $layout->fields);
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
 		}
 		foreach ($this->owned_layouts as $layout) {
@@ -190,6 +193,10 @@ final class Scalar_Llvm
 						$i = $layout->indices[$field];
 						$element = $layout->sequence_elements[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
+						if (($this->layouts[$element] ?? null)?->stored_value !== null) {
+							$text .= $this->initialize_stored_sequence($element, "%f$i");
+							continue;
+						}
 						if (in_array($element, ['shared', 'hash_string', 'hash_nested_string', 'hash_nested_integer', 'vector', 'sequence'], true)) {
 							$kind = match ($element) {
 								'shared' => 'owner', 'sequence' => 'nested', default => $element
@@ -300,7 +307,7 @@ final class Scalar_Llvm
 	/** STATIC METHODS */
 	/**
 	 * Emit each used adapter once across all source units.
-	 * @param array<string,lowered_runtime_call|Llvm_Record_Table> $calls
+	 * @param array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value> $calls
 	 */
 	public static function runtime_adapters(array $calls): string
 	{
@@ -310,6 +317,12 @@ final class Scalar_Llvm
 		$reader = false;
 		$native_values = [];
 		foreach ($calls as $symbol => $binding) {
+			if ($binding instanceof Llvm_Stored_Value) {
+				$headers['stored_value'] ??= "#include <scpp/string/type.hpp>\n" . file_get_contents(__DIR__ . '/../native/stored_value.hpp')
+					. file_get_contents(__DIR__ . '/../native/sequence.hpp');
+				$bodies .= $binding->adapter();
+				continue;
+			}
 			if ($binding instanceof Llvm_Record_Table) {
 				$headers['record_table'] = file_get_contents(__DIR__ . '/../native/application_hash.hpp');
 				$bodies .= $binding->adapter();

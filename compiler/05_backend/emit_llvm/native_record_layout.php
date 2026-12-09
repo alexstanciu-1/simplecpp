@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Mirror the lowered record ABI for a native C++ adapter. */
+final class Llvm_Native_Record_Layout
+{
+	/** @param array<string,lowered_layout> $layouts */
+	public static function declarations(string $name, array $layouts): string
+	{
+		$rows = [];
+		self::collect($name, $layouts, $rows);
+		return implode('', $rows);
+	}
+
+	/**
+	 * Define embedded member layouts before defining the containing record.
+	 * @param array<string,lowered_layout> $layouts
+	 * @param array<string,string> $rows
+	 */
+	private static function collect(string $name, array $layouts, array &$rows): void
+	{
+		if (isset($rows[$name])) return;
+		$layout = $layouts[$name];
+		foreach ($layout->fields as $kind) if (isset($layouts[$kind])) self::collect($kind, $layouts, $rows);
+		$text = "struct $name {\n";
+		foreach ($layout->fields as $field => $kind) {
+			$member = lowered_stored_value::NATIVE_MEMBERS[$kind] ?? null;
+			$type = $member[0] ?? match ($kind) {
+				'i8', 'bool' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',
+				'i32' => 'int32_t', 'u32' => 'uint32_t', 'i64' => 'int64_t', 'u64' => 'uint64_t', 'f64' => 'double',
+				'shared' => 'scpp::application_control*',
+				default => $layouts[$kind]->name,
+			};
+			$text .= "    $type f_$field;\n";
+			// LLVM reserves four aligned words for a vector field. Padding is never a copied member.
+			if ($member !== null) {
+				$text .= "    static_assert(sizeof($type) == 24 && alignof($type) == 8);\n";
+			}
+			if (($member[1] ?? 3) === 4) $text .= "    uint64_t : 64;\n";
+		}
+		$rows[$name] = $text . "};\n";
+	}
+
+}

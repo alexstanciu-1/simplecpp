@@ -6,6 +6,23 @@ namespace scpp\compiler;
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
+	/** Request one adapter per layout and publish the authored cleanup entry it calls. */
+	private function stored_value_functions(string $type): string
+	{
+		$prefix = 'scpp_stored_' . $type;
+		$this->runtime_calls[$prefix] ??= new Llvm_Stored_Value($this->layouts[$type], $this->layouts);
+		$this->scalar_helpers[$prefix] = "define weak_odr void @${prefix}_drop(ptr %value) nounwind {\n  call void @drop_$type(ptr %value)\n  ret void\n}\n";
+		return $prefix;
+	}
+
+	private function initialize_stored_sequence(string $type, string $address): string
+	{
+		$prefix = $this->stored_value_functions($type);
+		$this->scalar_helpers[$prefix . '_init'] = "declare void @${prefix}_init(ptr) nounwind\n";
+		$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
+		return "  call void @${prefix}_init(ptr $address)\n";
+	}
+
 	/** Describe trivially copied vector elements using their target size and alignment. */
 	private function record_elements(string $type, string $destroy): string
 	{
@@ -74,11 +91,20 @@ trait Llvm_Sequences
 					return "  call void @scpp_seq_replace($args)\n";
 			}
 		}
-		if ($s->managed_element) throw new \LogicException("LLVM vector element lifetime is unavailable for $s->element");
 		$type = $s->element;
 		$slot = '%' . $s->container->name;
 		$item = '%' . ($s->item?->name ?? '');
 		$index = self::operand($s->index);
+		if (($this->layouts[$type] ?? null)?->stored_value !== null) {
+			if ($s->action === sequence_action::initialize) return $this->initialize_stored_sequence($type, $slot);
+			if (in_array($s->action, [sequence_action::append, sequence_action::set], true)) {
+				$symbol = $this->stored_value_functions($type) . '_' . $s->action->value;
+				$indexed = $s->action === sequence_action::set;
+				$this->scalar_helpers[$symbol] = "declare void @$symbol(" . ($indexed ? 'ptr, i64, ptr' : 'ptr, ptr') . ")\n";
+				$args = "ptr $slot, " . ($indexed ? "i64 $index, " : '') . "ptr $item";
+				return $flow->call("void @$symbol($args)", '', $actions);
+			}
+		} elseif ($s->managed_element) throw new \LogicException("LLVM vector element lifetime is unavailable for $type");
 		$kind = match ($type) {
 			'hash_string', 'hash_vector', 'hash_callable', 'hash_nested_string', 'hash_nested_integer' => $type, 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
 		};

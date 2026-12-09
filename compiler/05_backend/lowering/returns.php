@@ -109,10 +109,18 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::result;
 			return;
 		}
-		if ($this->function->signature->sequence_element !== null) {
-			$this->function->return_value = $statement->value instanceof ast_collection_expression
-				? $this->sequence_snapshot($statement->value->type_def(), $statement->value) : $this->sequence_source($statement->value);
-			$this->function->return_kind = scalar_return::result;
+		if (($element = $this->function->signature->sequence_element) !== null) {
+			$source = $statement->value;
+			$slot = $source instanceof ast_collection_expression
+				? $this->sequence_snapshot($source->type_def(), $source) : $this->sequence_source($source);
+			$this->function->return_value = $slot;
+			// A top-level return of owned storage can transfer it before the local cleanup runs.
+			$local = $source instanceof ast_name_expression ? $source->local_binding() : null;
+			$owned = $local instanceof ast_local_declaration && ($this->locals[spl_object_id($local)] ?? null) === $slot
+				&& in_array($slot, $this->function->places, true);
+			$this->function->return_kind = $statement->parent instanceof ast_function_body && $owned
+				&& ($this->function->layouts[$element] ?? null)?->stored_value !== null
+				? scalar_return::sequence_transfer : scalar_return::result;
 			return;
 		}
 		if (in_array($this->function->signature->output, ['vector', 'vector_string'], true)) {

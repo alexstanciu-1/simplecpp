@@ -1,0 +1,26 @@
+data struct Point {
+    public int $id;
+    public string $label;
+    public vector<int> $samples;
+    public function __destruct() {
+        echo "D", $this->id, $this->label, count($this->samples), ";";
+    }
+}
+
+data struct Packet { public vector<Point> $points; }
+
+function make_empty():vector<Point> {
+    $items vector<Point> = [];
+    return $items;
+}
+
+function make_one():vector<Point> {
+    $items vector<Point> = [];
+    $item Point = {id: 3, label:"c", samples:[30,31,32]};
+    $items[] = $item;
+    return $items;
+}
+
+function read_items(vector<Point> $items): int {
+    return count($items);
+}

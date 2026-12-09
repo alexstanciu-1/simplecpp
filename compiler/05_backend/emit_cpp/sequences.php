@@ -33,6 +33,17 @@ trait Cpp_Sequences
 		}
 		if ($s->action === sequence_action::reserve) return "    scpp_ir::reserve_records({$s->container->name}, {$this->value($s->index)}, sizeof(" . self::result_type($s->element) . "));\n";
 		if ($s->action === sequence_action::clear) return "    {$s->container->name}.clear();\n";
+		if (($this->layouts[$s->element] ?? null)?->stored_value !== null
+			&& in_array($s->action, [sequence_action::initialize, sequence_action::append, sequence_action::set], true)) {
+			$type = $s->element;
+			$policy = "scpp_ir::stored_value<$type, destroy_stored_$type>";
+			$slot = $s->container->name;
+			if ($s->action === sequence_action::initialize) return "    scpp_ir::sequence $slot($policy::layout);\n";
+			$item = $s->item->name;
+			$index = $this->value($s->index);
+			return $s->action === sequence_action::append ? "    $policy::append($slot, $item);\n"
+				: "    $policy::set($slot, $index, $item);\n";
+		}
 		if ($s->action === sequence_action::compact || $s->action === sequence_action::resize) {
 			$fill = $s->action === sequence_action::resize ? '&' . $s->item->name . ', ' : '';
 			return "    scpp_ir::{$s->action->value}_sequence({$s->container->name}, {$this->value($s->index)}, $fill" . 'sizeof(' . self::result_type($s->element) . "));\n";

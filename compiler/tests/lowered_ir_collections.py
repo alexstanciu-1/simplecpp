@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
+parser.add_argument('--case', choices=['vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -45,6 +45,8 @@ def verify(work, mode):
             helpers.append(out / 'runtime_bindings.cpp')
         if args.case in ('hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
             helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
+        if args.case == 'sequence_stored_record':
+            helpers.extend([native / 'errors.cpp', out / 'runtime_bindings.cpp'])
         if args.case == 'await_vector':
             helpers.append(native / 'tasks.cpp')
         if args.case in ('vector_returns', 'owner_hash', 'vector_shared_slots', 'record_map', 'yield_vector', 'yield_key_vector'):
@@ -73,6 +75,18 @@ def verify(work, mode):
             (0, b'D|[1D]|D0:1|DD', b''),
             (1, b'D|ADDD', b'argument\n'),
             (1, b'D|CDDD', b'callee\n'),
+        ]
+        for count, expected in enumerate(cases):
+            result = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
+        return
+    if args.case == 'sequence_stored_record':
+        growth = b'D10;D20;|grow|D20;D10;|'
+        cases = [
+            (0, growth + b'D10;aax:10:30|D2b2;D1a1;D2b2;D1a1;|D1a1;D2b2;D1a1;D1x3;'
+             b'D1a1;D1x3;D2b2;D1x3;D2b2;D1x3;|end|D30;D3c3;D3c3;|return:1|D3c3;D2b2;D1x3;D2b2;D1a1;', b''),
+            (1, growth + b'D1a1;D2b2;D1a1;D2b2;D1a1;', b'sequence_index_out_of_range\n'),
+            (1, growth + b'D2b2;D1a1;D2b2;D1a1;', b'stop\n'),
         ]
         for count, expected in enumerate(cases):
             result = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)

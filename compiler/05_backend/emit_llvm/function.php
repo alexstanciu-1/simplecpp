@@ -317,6 +317,13 @@ trait Scalar_Llvm_Function
 					$flow->open = false;
 					continue;
 				}
+				if ($step->kind === scalar_return::sequence_transfer) {
+					$this->scalar_helpers['seq_replace'] = "declare void @scpp_seq_replace(ptr, ptr) nounwind\n";
+					$text .= "  call void @scpp_seq_replace(ptr %result, ptr %{$step->value->name})\n"
+						. $flow->drops($actions) . "  ret void\n";
+					$flow->open = false;
+					continue;
+				}
 				if ($step->kind === scalar_return::result) {
 					$symbol = 'scpp_' . ($fn->signature->output === 'sequence' ? 'seq' : $fn->signature->output) . ($fn->signature->boxed_result() ? '_box_assign' : '_assign');
 					if ($fn->signature->record_table !== null || in_array($fn->signature->output, ['hash_record', 'hash_record_string'], true)) $symbol = 'scpp_' . $fn->signature->output . '_take';
@@ -349,6 +356,10 @@ trait Scalar_Llvm_Function
 			if ($step instanceof lowered_member_init) {
 				$kind = $step->slot->type;
 				if ($step->element !== null) {
+					if (($this->layouts[$step->element] ?? null)?->stored_value !== null) {
+						$text .= $this->initialize_stored_sequence($step->element, "%{$step->slot->name}");
+						continue;
+					}
 					$descriptor = $this->record_elements($step->element, 'null');
 					$this->scalar_helpers['void @scpp_seq_init'] = "declare void @scpp_seq_init(ptr, ptr)\n";
 					$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";

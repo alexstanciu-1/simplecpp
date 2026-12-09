@@ -120,7 +120,7 @@ trait Lowered_Sequences
 		if ($element instanceof vector_type_definition) return 'sequence';
 		if (!$element instanceof record_type_definition) throw new \RuntimeException("Unsupported vector element: $element->name");
 		$layout = $this->declarations->layout($element, $this->function, true);
-		if ($layout->fields && !$layout->scalar_fields_only($this->function->layouts) && !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
+		if ($layout->stored_value === null && $layout->fields && !$layout->scalar_fields_only($this->function->layouts) && !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
 		return $layout->name;
 	}
 
@@ -131,7 +131,7 @@ trait Lowered_Sequences
 		$element = $this->sequence_type($type);
 		$drop = $type->element_type instanceof record_type_definition ? ($this->declarations->destructors[$type->element_type->declaration->name()] ?? null) : null;
 		if ($drop !== null) $this->function->destructors[$element] = $drop;
-		if ($drop !== null && in_array($action, [sequence_action::append, sequence_action::set], true)) {
+		if ($drop !== null && $this->function->layouts[$element]->stored_value === null && in_array($action, [sequence_action::append, sequence_action::set], true)) {
 			$argument = $this->function->place($element);
 			$this->function->store($argument, $this->function->load($item));
 			$item = $argument;
@@ -186,7 +186,8 @@ trait Lowered_Sequences
 			});
 			return;
 		}
-		$item = Lowered_Declarations::vector_value_record($type->element_type)
+		$item = (Lowered_Declarations::vector_value_record($type->element_type)
+			|| ($type->element_type instanceof record_type_definition && lowered_stored_value::from($type->element_type) !== null))
 			? $this->record_source($value) : $this->sequence_source($value);
 		$this->sequence_op($action, $type, $base, $item, $index);
 	}
@@ -203,7 +204,8 @@ trait Lowered_Sequences
 	public static function sequence_result_element(type_definition $element, bool $include_scalar_record): bool
 	{
 		return Lowered_Declarations::shared_slot($element) || Lowered_Declarations::vector_value_record($element)
-			|| ($include_scalar_record && (Lowered_Declarations::scalar_value_record($element) || self::sequence_collection_element($element) !== null));
+			|| ($include_scalar_record && (Lowered_Declarations::scalar_value_record($element) || self::sequence_collection_element($element) !== null
+				|| ($element instanceof record_type_definition && lowered_stored_value::from($element) !== null)));
 	}
 
 	/** Select or materialize sequence storage for a prepared expression. */
