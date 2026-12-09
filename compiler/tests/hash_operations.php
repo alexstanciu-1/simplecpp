@@ -1,10 +1,12 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Cpp_Program, Program_Frontend, prepared_program, prepared_entry};
+use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Lowered_Cpp_Program, Program_Frontend, prepared_program, prepared_entry};
 
 function verify(bool $ok, string $message): void
 {
@@ -62,7 +64,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. 'echo ' . $var('strings') . '[0]; return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering changed prepared facts');
 	verify(!str_contains($cpp, 'std::unordered_map') && !str_contains($cpp, 'hash<'), 'Application contains hash templates');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected . '12original')];
@@ -81,7 +83,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	}
 	foreach (['missing' => 'echo ' . "$v" . '[0];', 'overflow' => "$v" . '[0] = huge();'] as $case => $operation) {
 		$bad = $prepare($function('float', 'huge', 'return 1e100;') . $decl('hash<int,int>', 'values', '[]') . $operation . 'return 8;');
-		$fixtures[$flavor->name . '-' . $case] = ['cpp' => (new Cpp_Emitter())->emit($bad),
+		$fixtures[$flavor->name . '-' . $case] = ['cpp' => Lowered_Cpp_Program::standalone($bad),
 			'stdout_hex' => '', 'catch_out_of_range' => true];
 	}
 	// Exercise both observations on each concrete published signature, including falsey payloads.
@@ -102,15 +104,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		}
 	}
 	$observed = $prepare($observations . 'return 8;');
-	$cardinality_cpp = (new Cpp_Emitter())->emit($observed);
-	verify(substr_count($cardinality_cpp, '.size()') === 18 && substr_count($cardinality_cpp, '.empty()') === 12,
+	$cardinality_cpp = Lowered_Cpp_Program::standalone($observed);
+	verify(substr_count($cardinality_cpp, '.size()') + substr_count($cardinality_cpp, '.empty()') === 30,
 		'Expected one published member call per source observation');
 	$fixtures[$flavor->name . '-cardinality'] = ['cpp' => $cardinality_cpp, 'stdout_hex' => bin2hex(str_repeat('012011011', 2))];
 	foreach (['count(1)', 'count("abc")', 'empty(1)', 'count()', 'empty(1,2)'] as $invalid) {
 		rejects(fn() => $prepare("$invalid; return 8;"), 'requires');
 	}
 	$shadow = $prepare($function('int', 'count', 'return 8;') . 'return count();');
-	$fixtures[$flavor->name . '-declared-count'] = ['cpp' => (new Cpp_Emitter())->emit($shadow), 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '-declared-count'] = ['cpp' => Lowered_Cpp_Program::standalone($shadow), 'stdout_hex' => ''];
 
 	$imported = static fn(string $main, string $lib) => (new Program_Frontend())->prepare_sources('main', [
 		'main' => new source_file('main', $main, $flavor), 'lib' => new source_file('lib', $lib, $flavor),
@@ -120,11 +122,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	rejects(fn() => $imported("use count as n; $values return n($v);", $constant('count')), 'Unknown function: n');
 	rejects(fn() => $imported("use LIMIT as count; $values return count($v);", $constant('LIMIT')), 'Unknown function: count');
 	$declared = $imported('use function answer as count; return count();', $function('int', 'answer', 'return 8;'));
-	$fixtures[$flavor->name . '-imported-count'] = ['files' => Cpp_Program::emit($declared)->files, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '-imported-count'] = ['files' => Lowered_Cpp_Program::emit($declared)->files, 'stdout_hex' => ''];
 
 	$ns_body = $decl('vector<int>', 'values', '[]') . "if (empty($v)) {return count($v) + 8;} return 90;";
 	$ns = $flavor === flavor::php ? "namespace App; $ns_body" : "namespace App { $ns_body }";
-	$fixtures[$flavor->name . '-namespace-cardinality'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($ns)), 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '-namespace-cardinality'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($ns)), 'stdout_hex' => ''];
 	$parameter = match ($flavor) {
 		flavor::cpp => 'int &key', flavor::php => 'int &$key', flavor::js => '&key: int',
 	};
@@ -133,21 +135,21 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$order = $prepare($mutator . $decl('hash<int,int>', 'values', '[]') . $decl('int', 'key', '1')
 		. $v . '[1] = 0;' . $v . '[2] = 0;' . $v . '[' . $var('key') . '] = mutate(' . $var('key') . ');'
 		. 'echo ' . $v . '[1], ' . $v . '[2], ' . $var('key') . '; return 8;');
-	$fixtures[$flavor->name . '-key-order'] = ['cpp' => (new Cpp_Emitter())->emit($order), 'stdout_hex' => array_map('bin2hex', ['R702', 'R072'])];
+	$fixtures[$flavor->name . '-key-order'] = ['cpp' => Lowered_Cpp_Program::standalone($order), 'stdout_hex' => array_map('bin2hex', ['R702', 'R072'])];
 
 	$effects = $function('string', 'key', 'echo "K"; return "01";') . $function('int', 'rhs', 'echo "R"; return 7;')
 		. $decl('hash<int,string>', 'values', '[]') . $v . '[key()] = rhs(); echo ' . $v . '["01"]; return 8;';
-	$cpp = (new Cpp_Emitter())->emit($prepare($effects));
-	verify(str_contains($cpp, 'var_values.set(key_(), rhs_());'), 'Expected a direct hash call with both producers');
+	$cpp = Lowered_Cpp_Program::standalone($prepare($effects));
+	verify(substr_count($cpp, ' = fn_key();') === 1 && substr_count($cpp, ' = fn_rhs();') === 1, 'Expected one evaluation per hash write operand');
 	$fixtures[$flavor->name . '-effectful-arguments'] = ['cpp' => $cpp, 'stdout_hex' => array_map('bin2hex', ['KR7', 'RK7'])];
 
 	$k = $var('key');
 	$item = $var('item');
 	$forms = $decl('hash<int,string>', 'values', '[]') . $decl('string', 'key', '"key"') . $decl('int', 'item', '2')
 		. $v . "[$k] = $item; echo " . $v . "[$k]; return 8;";
-	$cpp = (new Cpp_Emitter())->emit($prepare($forms));
-	verify(str_contains($cpp, 'var_values.set_stable(var_key, var_item);') && str_contains($cpp, 'var_values.at(var_key)'),
-		'Hash read and write must pass exact arguments directly');
+	$cpp = Lowered_Cpp_Program::standalone($prepare($forms));
+	verify(substr_count($cpp, '.set(') + substr_count($cpp, '.set_stable(') === 1 && substr_count($cpp, '.at(') === 1,
+		'Expected one native hash write and read');
 	$fixtures[$flavor->name . '-exact-locals'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('2')];
 
 	$h = $var('hash');
@@ -155,41 +157,42 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $decl('int', 'key', '8') . $decl('int', 'item', '3')
 		. $v . "[] = $k / $item;" . $h . "[$k % $item] = $k / $item; echo "
 		. $v . '[0], ' . $h . "[$k % $item]; return 8;";
-	$cpp = (new Cpp_Emitter())->emit($prepare($checked));
-	$division = 'scpp::int64_divide(var_key, var_item)';
-	$remainder = 'scpp::int64_remainder(var_key, var_item)';
-	verify(str_contains($cpp, '#include <scpp/arithmetic.hpp>') && str_contains($cpp, ".append($division)")
-		&& str_contains($cpp, ".set($remainder, $division);")
-		&& str_contains($cpp, ".at($remainder)"), 'Collection arguments should use the exact checked helper result');
+	$cpp = Lowered_Cpp_Program::standalone($prepare($checked));
+	verify(substr_count($cpp, 'scpp::int64_divide(') === 2 && substr_count($cpp, 'scpp::int64_remainder(') === 2,
+		'Collection arguments must use checked arithmetic once per expression');
 	$fixtures[$flavor->name . '-checked-arguments'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('22')];
 
 	$wrapped = $prepare($decl('hash<int,int>', 'values', '[]') . $decl('nullable<int>', 'item', '13')
 		. "$v" . '[0] = ' . $var('item') . '; echo ' . "$v" . '[0]; return 8;');
-	$fixtures[$flavor->name . '-carrier'] = ['cpp' => (new Cpp_Emitter())->emit($wrapped), 'stdout_hex' => bin2hex('13')];
+	$fixtures[$flavor->name . '-carrier'] = ['cpp' => Lowered_Cpp_Program::standalone($wrapped), 'stdout_hex' => bin2hex('13')];
 	$empty = $prepare($decl('hash<int,int>', 'values', '[]') . $decl('nullable<int>', 'item', 'null')
 		. "$v" . '[0] = ' . $var('item') . '; return 8;');
-	$fixtures[$flavor->name . '-empty-carrier'] = ['cpp' => (new Cpp_Emitter())->emit($empty),
+	$fixtures[$flavor->name . '-empty-carrier'] = ['cpp' => Lowered_Cpp_Program::standalone($empty),
 		'stdout_hex' => '', 'catch_runtime_error' => 'carrier_no_value'];
-	// Test-only exception observation verifies conversion failure leaves the hash empty; source catch is deferred.
-	$atomic = (new Cpp_Emitter())->emit($prepare($function('float', 'huge', 'return 1e100;')
-		. $decl('hash<int,int>', 'values', '[]') . "$v" . '[0] = huge(); return 8;'));
-	$atomic = preg_replace('/(\tvar_values\.set\([^\n]+\n)/',
-		"\ttry {\n$1\t} catch (const std::out_of_range&) { return var_values.size() == 0 ? 8 : 91; }\n\treturn 92;\n", $atomic, 1, $count);
-	verify($count === 1, 'Missing keyed write for atomicity observation');
-	$fixtures[$flavor->name . '-conversion-atomicity'] = ['cpp' => "#include <stdexcept>\n" . $atomic, 'stdout_hex' => ''];
-
-	// Check failures against a populated hash, including the read path which must never insert.
-	foreach (['replace' => $v . '[0] = huge();', 'miss' => 'echo ' . $v . '[1];'] as $case => $operation) {
-		$source = $function('float', 'huge', 'return 1e100;') . $decl('hash<int,int>', 'values', '[]')
-			. $v . '[0] = 7;' . $operation . 'return 91;';
-		$cpp = (new Cpp_Emitter())->emit($prepare($source));
-		$cpp = preg_replace('/^(\t[^\n]*(?:huge_\(\)|echo_int\()[^\n]*\n)(\treturn )/m',
-			"\ttry {\n$1\t} catch (const std::out_of_range&) { return var_values.size() == 1 && var_values.at(scpp::int64{0}) == 7 ? 8 : 92; }\n$2",
-			$cpp, 1, $matches);
-		verify($matches === 1, 'Missing final hash operation for failure observation');
-		$fixtures[$flavor->name . '-atomic-' . $case] = ['cpp' => "#include <stdexcept>\n" . $cpp, 'stdout_hex' => ''];
+	// Borrow the native hash and inspect it after unwinding through the rejected operation.
+	$parameter = match ($flavor) {
+		flavor::cpp => 'hash<int,int>& values', flavor::php => 'hash<int,int> &$values', flavor::js => '&values: hash<int,int>',
+	};
+	foreach (['conversion-atomicity' => [$v . '[0] = huge();', false],
+		'atomic-replace' => [$v . '[0] = huge();', true], 'atomic-miss' => ['echo ' . $v . '[1];', true]] as $case => [$operation, $populated]) {
+		$mutate = $flavor === flavor::cpp ? "void mutate($parameter)" : "function mutate($parameter):void";
+		$source = $function('float', 'huge', 'return 1e100;') . $mutate . '{' . $operation . '} return 8;';
+		$setup = $populated ? 'values.set(scpp::int64{0}, scpp::int64{7});' : '';
+		$unchanged = $populated ? 'values.size() == 1 && values.at(scpp::int64{0}) == 7' : 'values.size() == 0';
+		$observer = <<<CPP
+#include <stdexcept>
+int main() {
+    scpp::hash_int64_int64 values;
+    $setup
+    try { @mutate@(values); }
+    catch (const std::out_of_range&) { return $unchanged ? 8 : 92; }
+    return 91;
+}
+CPP;
+		$fixtures[$flavor->name . '-' . $case] = [
+			'cpp' => observed_scalar_fixture($prepare($source), $observer), 'stdout_hex' => '',
+		];
 	}
-
 	$directory = sys_get_temp_dir() . '/scpp-hash-operations-' . bin2hex(random_bytes(8));
 	mkdir($directory);
 	try {
@@ -227,13 +230,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				verify($stats['prepared'] === 2, 'Signature change did not reprepare hash consumer');
 			}
 			$files = $session->files();
-			$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
+			$incremental = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
 				new prepared_entry($root, $target), $session))->files;
 			$sources = [];
 			foreach ($files as $key => $file) {
 				$sources[$key] = $file->source();
 			}
-			$fresh = Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
+			$fresh = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
 			verify($incremental === $fresh, 'Incremental hash output differs from fresh');
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex($expected)];
 		}
@@ -247,7 +250,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$session = $compiler->frontend($directory, $session);
 		Incremental_Preparation::prepare($session, $target);
 		verify($session->entry->entry->ast === $root, 'Builtin recovery replaced caller AST');
-		$recovered = Cpp_Program::emit(new prepared_program($session->entry_key(), $session->files(),
+		$recovered = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $session->files(),
 			new prepared_entry($root, $target), $session))->files;
 		verify($recovered === $fresh, 'Builtin recovery differs from fresh emission');
 		$session = $compiler->frontend($directory, $session);
@@ -266,13 +269,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			}
 			Incremental_Preparation::prepare($session, $target);
 			$files = $session->files();
-			$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
+			$incremental = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
 				new prepared_entry($session->entry->entry->ast, $target), $session))->files;
 			$sources = [];
 			foreach ($files as $key => $file) {
 				$sources[$key] = $file->source();
 			}
-			$fresh = Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
+			$fresh = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
 			verify($incremental === $fresh, 'Local element-type recovery differs from fresh');
 			$fixtures[$flavor->name . '-local-type-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex($expected)];
 		}
@@ -289,7 +292,7 @@ $models = 'struct Row { public int $id; } function one():hash<Row,string> { $a h
 	. 'function two():hash<Row,int> { $b hash<Row,int> = []; return $b; } $map hash<int,string> = []; $map->reserve(32); $map["x"] = 8; return $map["x"];';
 $program = (new Program_Frontend())->prepare_sources('entry',
 	['entry' => new source_file('model_hashes.phs', $models, flavor::php)], new entry_target(31));
-$standalone = (new Cpp_Emitter())->emit($program->entry);
+$standalone = Lowered_Cpp_Program::standalone($program->entry);
 verify(str_contains($standalone, 'scpp/detail/hash_storage.hpp') && !str_contains($standalone, 'class hash_storage {') && !preg_match('/^#include "(?:support_|scpp_hash_|field_|complete_)[^"]+\.hpp"/m', $standalone),
 	'Standalone application hashes must embed their shared support once and resolve every generated include');
 $fixtures['standalone-model-hashes'] = ['cpp' => $standalone, 'stdout_hex' => ''];

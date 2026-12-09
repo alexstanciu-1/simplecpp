@@ -60,10 +60,11 @@ trait Lowered_Record_Values
 				++$this->next_guard;
 				continue;
 			}
-			if (!in_array($kind, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
+			$record_table = $layout->record_tables[$kind] ?? null;
+			if ($record_table === null && !in_array($kind, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
 			$member = $this->function->field($slot, $field);
 			$this->function->instructions[] = in_array($kind, ['shared', 'weak'], true) ? new lowered_empty_field($member) : new lowered_member_init($member);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($kind), $member);
+			$this->function->instructions[] = new lowered_cleanup_local($record_table?->kind ?? builtin_drop::from($kind), $member);
 			++$this->next_guard;
 		}
 	}
@@ -80,7 +81,7 @@ trait Lowered_Record_Values
 			elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy, $this->function->layouts[$target->type]->sequence_elements[$field], $to, $from);
 			elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
 			elseif ($kind === 'nullable_string') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
-			elseif (in_array($kind, ['vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
+			elseif (isset($this->function->record_tables[$kind]) || in_array($kind, ['vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
 			elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings);
 			else $this->function->store($to, $this->function->load($from));
 		}

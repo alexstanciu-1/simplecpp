@@ -5,6 +5,8 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/private_readers.php';
 
+require_once __DIR__ . '/record_decoder.php';
+
 /** An embedded integer can be referenced by identity without emitting storage. */
 final readonly class lowered_constant
 {
@@ -66,15 +68,19 @@ final class Lowering_Publication
 							|| (in_array($value_type, ['u8', 'weak'], true) && $type->iteration_key_type() !== null)
 							|| $decl->parent instanceof ast_method_owner) Scalar_Lowering::unsupported($decl);
 						$captures = [];
-						foreach ($decl->parameters as $p) {
-							if ($p->mode !== passing_mode::value || (count($decl->parameters) > 1 && $p->type_def() !== type_int64::instance())) Scalar_Lowering::unsupported($p);
+						foreach ($decl->parameters as $index => $p) {
+							$input = $p->type_def();
+							if ($p->mode !== passing_mode::value || (count($decl->parameters) > 1 && $input !== type_int64::instance()
+								&& !($index === 0 && $input instanceof shared_record_type_definition))) Scalar_Lowering::unsupported($p);
 							$captures[] = $p->type_def()->name;
 						}
 						$parameter = $decl->parameters[0] ?? null;
 
 						$capture = $parameter?->type_def();
+						$record_collection = $capture === null ? null : generator_record_collection::from($capture);
 						$kind = match (true) {
 							$capture === null => null,
+							$record_collection !== null => 'record_collection',
 							$capture === type_vector_int64::instance() => 'vector',
 							$capture !== null && Scalar_Function_Lowering::native_integer_hash($capture) === builtin_drop::hash_string => 'hash',
 							$capture === type_int64::instance() => 'i64',
@@ -90,7 +96,7 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, $value_type, $captures);
+						}, $value_type, $captures, $record_collection);
 						$unit->symbols[$key] = new lowered_generator($contract);
 						$this->generators[$key] = $decl;
 						continue;
@@ -167,6 +173,12 @@ final class Lowering_Publication
 	{
 		$this->prepared->require_prepared();
 		return $this->lower($path, $key);
+	}
+
+	/** Lower a native decoder requested through preparation's checked structural schema. */
+	public function native_decoder(record_type_definition $type): lowered_record_decoder
+	{
+		return Record_Decode_Publication::publish($type, $this->layouts);
 	}
 
 	/** Materialize a callable definition from the current prepared generation. */

@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/preparation_snapshot.php';
 
-use scpp\compiler\{Cpp_Emitter, Cpp_Program, Function_Preparation, Preparation, Program_Frontend,
+use scpp\compiler\{Lowered_Cpp_Program, Function_Preparation, Preparation, Program_Frontend,
 		Source_Frontend, Symbol_Publication, ast_function_declaration, declaration_sink, diagnostic,
 		entry_target, flavor, ast_call_statement, ast_return_statement, source_file};
 
@@ -73,7 +74,7 @@ foreach ([
 	$ping->body()->require_prepared();
 	verify($file->declarations['func:ping']->body() === $ping->body(), 'Body identity changed');
 	verify($ping->body()->statements[0]->id === 0, 'Body-local identity not independent');
-	$outputs[] = (new Cpp_Emitter())->emit($entry);
+	$outputs[] = Lowered_Cpp_Program::standalone($entry);
 	try {
 		$probe->publication->discovered($file->functions()[0]);
 		throw new RuntimeException('Late discovery was accepted');
@@ -157,7 +158,7 @@ verify($program->entry->body()->statements[0]->function_def() === $program->file
 	'Cross-source identity lost');
 $snapshot = new Preparation_Snapshot();
 $facts_before = $snapshot->capture($program);
-$output = Cpp_Program::emit($program);
+$output = Lowered_Cpp_Program::emit($program);
 verify($snapshot->capture($program) === $facts_before, 'Lowering mutated semantic facts');
 // Equal fields must not hide a rebound target, and observation must permit retirement.
 $first = (object)['value' => 1];
@@ -173,7 +174,7 @@ verify($mutated !== $rebound, 'Purity snapshot missed target mutation');
 unset($second);
 verify($slot->target->get() === null && $snapshot->capture($slot) !== $mutated, 'Purity snapshot missed expiry');
 $reordered = (new Program_Frontend())->prepare_sources('main', array_reverse($sources, true), $target);
-verify(Cpp_Program::emit($reordered)->files === $output->files, 'Input order changes function emission');
+verify(Lowered_Cpp_Program::emit($reordered)->files === $output->files, 'Input order changes function emission');
 $messages = [];
 $duplicates = $sources;
 $duplicates['duplicate'] = new source_file('duplicate', 'void start() {}', flavor::cpp);

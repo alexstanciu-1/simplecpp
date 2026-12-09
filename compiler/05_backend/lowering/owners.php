@@ -140,13 +140,14 @@ trait Lowered_Owners
 			return;
 		}
 		$storage = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '');
-		$hash = $storage !== null ? builtin_drop::from($storage->value) : self::native_integer_hash($type);
+		$hash = $storage !== null ? builtin_drop::from($storage->value) : (self::native_integer_hash($type) ?? self::record_hash($type));
 		if ($hash !== null) {
-			$this->scoped(function () use ($statement, $target, $retain, $hash, $storage) {
+			$this->scoped(function () use ($statement, $target, $type, $retain, $hash, $storage) {
 				$selected = $retain ? $this->collection_place($target) : null;
-				$value = $this->function->place($hash->value);
-				$this->initialize_hash($value, $hash, $statement->value);
-				$this->function->define($storage === null ? scalar_opcode::collection_assign : scalar_opcode::hash_take, [$selected ?? $this->reference($target), $value]);
+				$value = $this->hash_snapshot($type, $hash, $statement->value);
+				$write = $storage !== null ? scalar_opcode::hash_take
+					: (in_array($hash, [builtin_drop::hash_record, builtin_drop::hash_record_string], true) ? scalar_opcode::collection_move_replace : scalar_opcode::collection_assign);
+				$this->function->define($write, [$selected ?? $this->reference($target), $value]);
 			});
 			return;
 		}

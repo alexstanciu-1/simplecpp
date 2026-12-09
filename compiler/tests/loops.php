@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
 	Syntax_Inspection, Compilation_Inspection, ast_while_statement, ast_do_while_statement};
 
@@ -78,7 +79,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$code .= 'return finish();';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Loop lowering mutated facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('OCWCDCDCNNSTTT')];
 	foreach ($entry->file->functions() as $function) {
@@ -86,7 +87,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	Function_Preparation::reset_body($entry->file->main()->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Loop reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Loop reset/reprepare differs');
 
 	foreach ([
 		['while (null) {} return 8;', 'Unsupported condition type'],
@@ -118,7 +119,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		'join' => $setup . 'while (' . $var('run') . ') {' . $var('x') . '=300;' . $var('run') . '=false;}' . $decl('narrow', 'byte', $var('x')),
 	];
 	foreach ($cases as $label => $source) {
-		$fixtures[$flavor->name . '_' . $label] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source . 'echo "WRONG"; return 0;')),
+		$fixtures[$flavor->name . '_' . $label] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source . 'echo "WRONG"; return 0;')),
 			'stdout_hex' => $label === 'do_backedge' ? bin2hex('C') : '', 'catch_out_of_range' => true];
 	}
 	$directory = sys_get_temp_dir() . '/scpp-loops-' . bin2hex(random_bytes(8));
@@ -168,7 +169,7 @@ $multi = (new Program_Frontend())->prepare_sources('main', [
 	'cpp' => new source_file('cpp', 'bool predicate(bool &run) { bool prior=run; run=false; return prior; }', flavor::cpp),
 	'js' => new source_file('js', 'function finish(): int { do { return 8; } while (false); }', flavor::js),
 ], new entry_target(31));
-$native_files = Cpp_Program::emit($multi)->files;
+$native_files = Lowered_Cpp_Program::emit($multi)->files;
 $fixtures['multifile'] = ['files' => $native_files, 'stdout_hex' => bin2hex('cross')];
 if (isset($argv[1])) {
 	file_put_contents($argv[1], json_encode($fixtures, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n");

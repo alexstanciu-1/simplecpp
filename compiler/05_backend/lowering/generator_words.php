@@ -26,13 +26,29 @@ final readonly class generator_box_integer implements generator_word
 /** Addresses in the suspended producer. The scalar capture is part of the fixed frame. */
 final readonly class generator_word_slot implements generator_word
 {
-	public function __construct(public ?int $index, public bool $parameter = false)
+	public bool $separate_parameters;
+
+	public function __construct(public ?int $index, public bool $parameter = false, bool $separate_parameters = false)
 	{
+		$this->separate_parameters = $separate_parameters;
 	}
 
 	public function name(): string
 	{
 		return $this->index === null ? 'capture.i64' : ($this->parameter ? 'parameter.' : 'local.') . $this->index;
+	}
+}
+
+/** Signed division uses the checked integer runtime on resume. */
+final readonly class generator_integer_division implements generator_word
+{
+	public int|generator_word $left;
+	public int|generator_word $right;
+
+	public function __construct(int|generator_word $left, int|generator_word $right)
+	{
+		$this->left = $left;
+		$this->right = $right;
 	}
 }
 
@@ -104,6 +120,15 @@ trait Generator_Words
 	private function word_expression(ast_expression $e, ?ast_parameter_declaration $capture): int|generator_word
 	{
 		if (!in_array($e->type_def(), [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($e);
+		if ($this->record_element !== null && $e instanceof ast_field_expression && $e->receiver instanceof ast_name_expression
+			&& $e->receiver->local_binding() === $this->record_element && ($this->record_element_layout->fields[$e->field] ?? null) === 'i64') {
+			return new generator_record_word($this->record_element_layout->name, $e->field);
+		}
+		if ($e instanceof ast_field_expression && $e->receiver instanceof ast_name_expression
+			&& ($binding = $e->receiver->local_binding()) !== null && ($slot = $this->record_slots[spl_object_id($binding)] ?? null) !== null
+			&& ($slot->layout->fields[$e->field] ?? null) === 'i64') {
+			return new generator_record_word($slot->layout->name, $e->field, $slot->slot);
+		}
 		if ($e instanceof ast_index_expression && $e->receiver instanceof ast_name_expression
 			&& ($binding = $e->receiver->local_binding()) !== null && isset($this->destructure_vectors[spl_object_id($binding)])) {
 			return new generator_vector_read($this->word_expression($e->index, $capture));
@@ -129,6 +154,8 @@ trait Generator_Words
 			return new generator_word_binary(scalar_opcode::subtract, 0, $this->word_expression($e->operand, $capture));
 		}
 		if ($e::class === ast_binary_expression::class && ($e->left_conversion | $e->right_conversion) === value_conversion::identity) {
+			if ($e->operator === binary_operator::divide && $e->execution_type() === type_int64::instance())
+				return new generator_integer_division($this->word_expression($e->left, $capture), $this->word_expression($e->right, $capture));
 			return new generator_word_binary(self::word_operator($e->operator, $e), $this->word_expression($e->left, $capture), $this->word_expression($e->right, $capture));
 		}
 		Scalar_Lowering::unsupported($e);
@@ -172,6 +199,8 @@ trait Generator_Words
 	private static function dump_word(int|generator_word $v): string
 	{
 		if ($v instanceof generator_checked_byte) return 'checked.u8(' . self::dump_word($v->operand) . ')';
+		if ($v instanceof generator_integer_division) return 'checked.divide(' . self::dump_word($v->left) . ', ' . self::dump_word($v->right) . ')';
+		if ($v instanceof generator_record_word) return ($v->slot === null ? 'iteration.record.' : "record.$v->slot.") . $v->field;
 		if ($v instanceof generator_vector_read) return $v->index === null ? 'capture.vector.size' : 'capture.vector.at(' . self::dump_word($v->index) . ')';
 		if ($v instanceof generator_word_slot) return $v->name();
 		if (is_int($v)) return (string)$v;

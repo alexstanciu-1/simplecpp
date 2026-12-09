@@ -71,7 +71,7 @@ trait Lowered_Records
 				$record = $p->type_def();
 				$destructible = isset($this->declarations->destructors[$record->declaration->name()]);
 				$layout = $this->declarations->layout($record, $this->function, $destructible || Lowered_Declarations::managed_record($record));
-				$snapshot = !$fn->is_async && $layout->subobject_drops && $this->function->signature->inputs[$index] === 'snapshot';
+				$snapshot = !$fn->is_async && $this->function->signature->inputs[$index] === 'snapshot';
 				if (!$snapshot && $layout->subobject_drops && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
 				if (!$snapshot && $destructible && !$layout->scalar_fields_only($this->function->layouts) && ($fn->is_async || !Lowered_Declarations::word_and_string_fields($record))) Scalar_Lowering::unsupported($p);
 			}

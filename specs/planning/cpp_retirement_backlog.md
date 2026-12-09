@@ -28,6 +28,74 @@ directly. Shared C++ publication, private partitions, literal rendering, and
 selector catalogs now live under `compiler/05_backend/cpp_support`. Callable
 and qualified C++ names live on `Cpp_Identifier`.
 
+
+### Migration on dev/llvm
+
+All 95 scripts in the original default-suite mapping were migrated. Following
+the Python native runners identified 11 further default registrations that
+load an inventoried fixture. All 106 default-suite callers now use IR → C++.
+The native structural decoder publishes ordered schema contracts for the
+by-value `Packet` and `Envelope`. The probe checks defaulted fields, nested
+reads, independent vector storage, indexed failure diagnostics, and one
+authored destructor call when a parent fails after decoding its child.
+The full default suite passed 844 of 844 tests in 69.63 s on dev002 after
+the decoder migration.
+
+The application field replay uses the standalone IR command. The first
+Clang run on dev002 stopped at `Bag::$lookup`, a hash whose record values
+own text. The lowered layout now carries the same typed hash contract as
+local hashes. Both string and integer keys passed a WSL probe on all
+three backends, including field assignment and copy isolation. The
+three-flavor project's resident, restarted and standalone checks pass
+on dev002 with Clang. This covers copy isolation, a record layout edit,
+failure recovery, and retiring generated files. The default suite also
+passed 844 of 844 tests in 66.58 s. The dual-toolchain run exposed an
+existing GCC builtin incompatibility in the runtime vector element layout.
+
+The synchronous and suspended application collection iteration replays use
+IR C++. Collection captures own a snapshot at cursor open. A record slot
+survives suspension, and an existing destination changes only when advance
+produces an element. A field range pins the selected owner through receiver
+replacement. The mixed-capture frame keeps the strong handle and integer
+arguments alive until close. Checked division goes through the runtime.
+
+The suspended replay passed resident and fresh equivalence, the provider body
+and record layout edits, deletion and recovery, and standalone execution in
+all three syntax flavors with Clang on dev002. The native observer passed
+cursor move, explicit close, abandonment before and after the first resume,
+and checked failure under AddressSanitizer and UndefinedBehaviorSanitizer.
+The final default suite passed 844 of 844 tests in 66.75 s with the added checks
+for snapshot isolation and checked division through a generated call.
+GCC 13 fails earlier on the checked-in runtime's destructibility intrinsics.
+LLVM generator emission diagnoses these new record traversal and mixed
+capture shapes explicitly.
+
+All 111 active scripts in the original 115-script inventory now exercise
+IR C++ or its preparation and runtime contracts. The four remaining
+entries are historical benchmarks. The async exporter's explicitly
+selected legacy mode and the archived parity scripts remain available
+for reproducing comparisons.
+
+The legacy C++ catalog excerpts remain historical. The catalog test lowers
+all 73 source examples with the active backend. Provider probes now exercise
+the common bulk factory recipe using prepared metadata, while the list
+ownership probe injects failures through the lowered functions and checks
+published factory presizing separately. Bulk vector literal construction
+still uses ordered appends in IR → C++.
+
+The carrier admission matrix checks prepared conversion flags. Its lowered
+controls verify nullable boxed arguments and checked nullable-string writes.
+This keeps admission coverage for cross-payload conversions that the IR path
+does not yet implement, including `nullable<int>` to `bool` locals.
+
+The async exporter emits all 606 revisions through IR → C++ by default. Its
+explicit legacy mode preserves the historical grouped task-layout comparison
+and its benchmark inputs. Ten selected revisions passed resident and fresh
+native execution on dev002. The default suite passed 844 of 844 tests in
+63.33 s, including the added invalid-enum and failed collection-write
+observers. The last two test-only diagnostic assertions were also checked
+independently on WSL.
+
 ## Original backlog
 
 | Order | Work and evidence | First checkpoint and completion test | Owner |

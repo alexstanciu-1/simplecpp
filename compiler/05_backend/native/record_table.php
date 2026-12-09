@@ -7,6 +7,15 @@ namespace scpp\compiler;
 final class Native_Record_Table
 {
 	/** @param array<string,lowered_layout> $layouts */
+	public static function storage(lowered_record_table $table, array $layouts, string $drop): string
+	{
+		$string = $table->kind === builtin_drop::hash_record_string;
+		$key = $string ? 'scpp::string' : 'int64_t';
+		$policy = $string ? 'string_identity' : 'integer_identity';
+		return "scpp_ir::application_hash<$key, " . self::value($table, $layouts, $drop) . ", scpp_ir::$policy>";
+	}
+
+	/** @param array<string,lowered_layout> $layouts */
 	public static function value(lowered_record_table $table, array $layouts, string $drop): string
 	{
 		if (!$table->shared_fields && !$table->authored_drop) return $table->element;

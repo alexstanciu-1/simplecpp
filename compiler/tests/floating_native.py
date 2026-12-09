@@ -35,15 +35,17 @@ def prove(work):
         directory = work / flavor
         directory.mkdir(exist_ok=True)
         literals = directory / 'literals.cpp'
-        checks = ''.join(f'\tif (std::bit_cast<std::uint64_t>(var_value{i}) != 0x{bits}ULL) return 91;\n'
+        checks = ''.join(f'    if (static_cast<std::uint64_t>(literal_fixture::fn_literal_bits{i}()) != 0x{bits}ULL) return 91;\n'
                          for i, bits in enumerate(fixture['bits']))
-        # Instrument only the proof artifact; the compiler output remains unchanged.
-        literals.write_text('#include <bit>\n#include <cstdint>\n' + fixture['literal_cpp'].replace(
-            'int main(int argc, char** argv)', 'int check_literals(int argc, char** argv)').replace('scpp_entry_body', 'literal_entry_body').replace('\treturn ', checks + '\treturn '))
+        literals.write_text('#include <cstdint>\n' + fixture['literal_cpp'].replace(
+            'int main(int argc, char** argv)', 'int unused_literal_main(int argc, char** argv)').replace(
+            'scpp_scalar', 'literal_fixture') + '\nint check_literals() {\n' + checks + '    return 8;\n}\n')
         cpp = directory / 'program.cpp'
-        checks = ('\tif (check_literals() != 8) return 92;\n'
-                  '\tif (var_from_int != 9007199254740992.0 || var_from_bool != 1.0 || var_from_zero || !var_from_nonzero) return 93;\n')
-        cpp.write_text('int check_literals(int = 0, char** = nullptr);\n' + fixture['cpp'].replace('\treturn ', checks + '\treturn '))
+        cpp.write_text('int check_literals();\n' + fixture['cpp'].replace(
+            'int main(int argc, char** argv)', 'int conversion_main(int argc, char** argv)') +
+            '\nint main(int argc, char** argv) {\n'
+            '    if (const auto status = check_literals(); status != 8) return status;\n'
+            '    return conversion_main(argc, argv);\n}\n')
         command = write_build(directory, [cpp, literals])
         command[2] = '8'
         graph = directory / 'build.ninja'

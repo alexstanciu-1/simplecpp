@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project, type_float64, binary_operator};
 
 function verify(bool $condition, string $message): void
@@ -73,7 +74,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($entry->body()->expression_visits === 6, 'Each arithmetic operand must be prepared exactly once');
 	$local = array_values($entry->body()->locals)[0];
 	verify(!$local->initializer->constant_known(), 'Arithmetic was folded during preparation');
-	verify(!str_contains((new Cpp_Emitter())->emit($entry), 'scpp/arithmetic.hpp'), 'Native operators need no helper include');
+	verify(!str_contains(Lowered_Cpp_Program::standalone($entry), 'scpp/arithmetic.hpp'), 'Native operators need no helper include');
 	$code = '';
 	foreach (['add' => '+', 'subtract' => '-', 'multiply' => '*', 'divide' => '/'] as $name => $op) {
 		$code .= $fn($name, $params, 'float64', 'return ' . $var('a') . $op . $var('b') . ';');
@@ -83,14 +84,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	$entry = $prepare($code . 'return 8;');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated prepared facts');
 	verify(str_contains($cpp, 'scpp::float64_divide('), 'Division bypassed checked helper');
 	$observer = file_get_contents(__DIR__ . '/float_arithmetic_observer.cpp');
-	foreach (['add', 'subtract', 'multiply', 'divide', 'positive', 'negative'] as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	}
-	$fixtures[$flavor->name] = ['cpp' => rename_fixture_main('tested_entry', $cpp) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name] = ['cpp' => observed_scalar_fixture($entry, $observer), 'stdout_hex' => ''];
 	foreach (['1.0 % 2.0', 'true * 1.0'] as $invalid) {
 		rejects(fn() => $prepare($decl($invalid) . 'return 8;'), 'Unsupported binary');
 	}

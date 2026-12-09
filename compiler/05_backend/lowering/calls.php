@@ -114,7 +114,7 @@ trait Scalar_Calls
 			return $this->invoke_owned($site, $site->receiver, $destination);
 		}
 		$method = $site->runtime_binding();
-		if (($cache = $site->receiver?->type_def()) instanceof weak_hash_type && $method !== null) {
+		if ($method?->receiver_method && ($cache = $site->receiver?->type_def()) instanceof weak_hash_type) {
 			if ($method === $cache->runtime_method('prune_expired')) return $this->function->define(scalar_opcode::hash_prune, [$this->collection_place($site->receiver)]);
 			if ($method === $cache->runtime_method('has')) {
 				$out = $this->function->place();

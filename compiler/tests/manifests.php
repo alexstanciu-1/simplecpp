@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Module_Loader, Program_Frontend, Cpp_Program, Cpp_Bundle, Cpp_Bundle_Assembly, entry_target};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Module_Loader, Program_Frontend, Lowered_Cpp_Program, Cpp_Bundle, Cpp_Bundle_Assembly, entry_target};
 
 function verify(bool $ok, string $message): void
 {
@@ -64,7 +65,7 @@ try
 	verify(count($program->files) === 1, 'Dependency files entered parser');
 	verify(($session->modules['core']->sources === []) && ($session->modules['lib']->sources === []),
 		'Dependency source inventory loaded');
-	$output = Cpp_Program::emit($program);
+	$output = Lowered_Cpp_Program::emit($program);
 	verify(($output->native_sources === []) && (count($output->link_inputs) === 1), 'Prebuilt artifact inventory');
 	Cpp_Bundle::write($root . '/bundle', $output, []);
 	$bundle = json_decode(file_get_contents($root . '/bundle/manifest.json'), true, flags: \JSON_THROW_ON_ERROR);

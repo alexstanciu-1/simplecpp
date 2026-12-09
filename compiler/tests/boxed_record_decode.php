@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
 // The native consumer requests a field loop directly while source import syntax is undecided.
 $schema = <<<'SCPP'
@@ -26,4 +27,4 @@ $program = Program_Preparation::prepare('packet.phs', $files, new entry_target(3
 $record = array_find($file->declaration_nodes, static fn($node) => $node instanceof ast_record_declaration && $node->short_name === 'Envelope');
 $seen = [];
 Preparation::check_decode_schema($record->definition, $record, $symbols, $program->dependencies, $file->main()->body(), $seen);
-echo (new Cpp_Emitter())->entry_body($program->entry);
+echo Lowered_Cpp_Program::native_structural_decoder($program->entry, $seen);

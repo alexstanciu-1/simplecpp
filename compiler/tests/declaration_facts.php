@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/preparation_snapshot.php';
 
 use scpp\compiler\{Source_Frontend, Symbol_Publication, Function_Preparation, Preparation,
-		Program_Preparation, Cpp_Emitter, ast_node, ast_call_statement, diagnostic, entry_target, flavor, ast_file_node, ast_function_body, ast_function_declaration, scope,
+		Program_Preparation, Lowered_Cpp_Program, ast_node, ast_call_statement, diagnostic, entry_target, flavor, ast_file_node, ast_function_body, ast_function_declaration, scope,
 		source_file,
 		type_int64, type_void};
 
@@ -58,7 +59,7 @@ unresolved(fn() => $call->function_def());
 $program = Program_Preparation::prepare('facts', ['facts' => $file], new entry_target(31));
 $snapshot = new Preparation_Snapshot();
 $before = $snapshot->capture($program);
-(new Cpp_Emitter())->emit($program->entry);
+Lowered_Cpp_Program::standalone($program->entry);
 verify($snapshot->capture($program) === $before, 'Lowering changed declaration facts');
 foreach ([['auto x = 3; return 8;', flavor::cpp], ['let x = 3; return 8;', flavor::js]] as [$text, $flavor])
 {

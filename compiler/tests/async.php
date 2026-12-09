@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, ast_function_declaration, Cpp_Headers, Cpp_Emitter, diagnostic, diagnostic_group, Incremental_Project};
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, ast_function_declaration, Cpp_Headers, Cpp_Emitter, Lowered_Cpp_Program, cpp_bundle_lowering, diagnostic, diagnostic_group, Incremental_Project};
 
 function verify(bool $condition, string $message): void
 {
@@ -66,6 +67,8 @@ function remove_tree(string $path): void
 	rmdir($path);
 }
 
+$legacy = in_array('--legacy-cpp', $argv, true);
+$backend = $legacy ? cpp_bundle_lowering::current : cpp_bundle_lowering::lowered_ir;
 $fixtures = [];
 foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$signature = static fn(string $name): string => $flavor === flavor::cpp ? "int $name()" : "function $name(): int";
@@ -108,7 +111,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		file_put_contents("$directory/$paths[0]", $main);
 		file_put_contents("$directory/$paths[1]", $parent);
 		$target = new entry_target(31);
-		$project = new Incremental_Project($directory, "$directory/out", $target);
+		$project = new Incremental_Project($directory, "$directory/out", $target, lowering: $backend);
 		$caller = null;
 		$steps = [
 			[$child, null],
@@ -170,7 +173,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				touch("$directory/$paths[1]", time() + $i);
 			}
 			file_put_contents("$directory/$paths[2]", $source); touch("$directory/$paths[2]", time() + $i);
-			$fresh = new Incremental_Project($directory, "$directory/fresh", $target);
+			$fresh = new Incremental_Project($directory, "$directory/fresh", $target, lowering: $backend);
 			if ($error !== null) {
 				rejects(fn() => $project->run(), $error);
 				rejects(fn() => $project->run(), $error);
@@ -187,7 +190,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$fresh_files = artifacts("$directory/fresh");
 			verify($files === $fresh_files, 'Fresh build differs');
 			foreach ($files as $path => $text) {
-				verify(!preg_match('/\btemplate\s*<|async_core\.hpp/', $text), 'Unexpected template or scheduler include');
+				verify(!preg_match($legacy ? '/\btemplate\s*<|async_core\.hpp/' : '/async_core\.hpp/', $text), 'Unexpected template or scheduler include');
 				verify(!str_contains($text, '::scpp::async::wait_for('), 'Blocking call used a retired runtime bridge');
 			}
 			verify($project->run()['preparation']['prepared'] === 0, 'No-op prepared bodies');
@@ -217,8 +220,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$extra = str_replace($parameter('y') . ')', $parameter('y') . ',' . $parameter('z') . ')', $sum);
 		$fixed = str_replace($args, $args . ',0', $report);
 		$never = 'async ' . $signature('forever') . '{for (;;) {}}';
-		$native = (new Cpp_Emitter())->emit($prepare($never . 'return 0;'));
-		verify(str_contains($native, 'co_return'), 'Infinite async body must still construct a coroutine');
+		$infinite = $prepare($never . 'return 0;');
+		$native = $legacy ? (new Cpp_Emitter())->emit($infinite) : Lowered_Cpp_Program::standalone($infinite);
+		verify(str_contains($native, $legacy ? 'co_return' : 'fn_forever('), 'Infinite async body must still publish its callable');
 		$reference = match ($flavor) {
 			flavor::php => 'int &$x', flavor::cpp => 'int &x', flavor::js => '&x:int',
 		};
@@ -816,7 +820,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$exception_entry = 'try {await exceptionExit(false);}' . $catch('Failure') . '{echo "O";}'
 			. 'try {await exceptionExit(true);}' . $catch('OtherFailure') . '{echo "R";}return 8;';
 
-		$project = new Incremental_Project($directory, "$directory/params", $target);
+		$project = new Incremental_Project($directory, "$directory/params", $target, lowering: $backend);
 		$steps = [
 			[$report, $sum, $entry, null, 'MM4294967298', 4],
 			[$report, $extra, $entry, 'Argument count mismatch', '', 0],
@@ -1075,7 +1079,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				if (file_get_contents($path) === $text) continue;
 				file_put_contents($path, $text); touch($path, time() + 60 + $i);
 			}
-			$fresh = new Incremental_Project($directory, "$directory/fresh-params", $target);
+			$fresh = new Incremental_Project($directory, "$directory/fresh-params", $target, lowering: $backend);
 			if ($error !== null) {
 				$invalid_mode = ($steps[$i][7] ?? null) === 'invalid';
 				$diagnostic = rejects(fn() => $project->run(), $error, $invalid_mode);
@@ -1088,30 +1092,32 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$files = artifacts("$directory/params");
 			$fresh_files = artifacts("$directory/fresh-params");
 			verify($files === $fresh_files, 'Async parameter artifacts differ from fresh compilation');
-			foreach ($files as $path => $text) {
-				if (str_ends_with($path, '.hpp') && str_contains($text, 'report_wait(')) {
-					verify(!str_contains($text, 'async_'), 'Blocking-only export leaks async declarations');
+			if ($legacy) {
+				foreach ($files as $path => $text) {
+					if (str_ends_with($path, '.hpp') && str_contains($text, 'report_wait(')) {
+						verify(!str_contains($text, 'async_'), 'Blocking-only export leaks async declarations');
+					}
 				}
+				$tasks = array_filter($files, static fn(string $text): bool => str_contains($text, 'struct promise_type final'));
+				$group = 'units/async_methods.cpp';
+				$grouped = $project->session()->group_async_methods;
+				verify(isset($files[$group]) === ($grouped && $tasks !== []), 'Grouped unit demand differs');
+				foreach ($tasks as $task) verify(str_contains($task, '#include <scpp/async/frame.hpp>') !== $grouped, 'Task linkage differs');
+				$manifest = json_decode(file_get_contents("$directory/params/manifest.json"), true);
+				verify(in_array($group, $manifest['translation_units'], true) === isset($files[$group]), 'Grouped native input differs');
+				$expected = match ($body) {
+					$group_parent => 23, $three_parent => 3, $combined_relay => 2, $point_relay_only => 1, $enum_parent . $second_parent, $both => 2,
+					$bool_parent, $weak_parent, $hash_parent, $byte_parent, $float_parent, $enum_parent, $point_parent, $vector_relay => 1,
+					'' => $leaf === '' ? 0 : 1, default => null,
+				};
+				if ($expected !== null) verify(count($tasks) === $expected, "Task count $i: " . count($tasks));
+				$all = implode("\n", $files);
+				if ($caller === $near) verify(str_contains($all, 'co_return Jobs_ns_job_wait();') === ($body === $ns('Jobs', 'async ' . $job)),
+					'Explicit wait in a coroutine must select the watched producer blocking bridge');
+				verify(str_contains($all, 'sum_wait(') === ($i === 5), 'Blocking bridge demand differs');
+				if ($i === 15 || $i === 17) verify(str_contains($all, 'read_value_(static_cast<::scpp::string&&>('), 'Blocking bridge must transfer its owned string');
+				verify(!preg_match('/\btemplate\s*</', $all), 'App emits a template');
 			}
-			$tasks = array_filter($files, static fn(string $text): bool => str_contains($text, 'struct promise_type final'));
-			$group = 'units/async_methods.cpp';
-			$grouped = $project->session()->group_async_methods;
-			verify(isset($files[$group]) === ($grouped && $tasks !== []), 'Grouped unit demand differs');
-			foreach ($tasks as $task) verify(str_contains($task, '#include <scpp/async/frame.hpp>') !== $grouped, 'Task linkage differs');
-			$manifest = json_decode(file_get_contents("$directory/params/manifest.json"), true);
-			verify(in_array($group, $manifest['translation_units'], true) === isset($files[$group]), 'Grouped native input differs');
-			$expected = match ($body) {
-				$group_parent => 23, $three_parent => 3, $combined_relay => 2, $point_relay_only => 1, $enum_parent . $second_parent, $both => 2,
-				$bool_parent, $weak_parent, $hash_parent, $byte_parent, $float_parent, $enum_parent, $point_parent, $vector_relay => 1,
-				'' => $leaf === '' ? 0 : 1, default => null,
-			};
-			if ($expected !== null) verify(count($tasks) === $expected, "Task count $i: " . count($tasks));
-			$all = implode("\n", $files);
-			if ($caller === $near) verify(str_contains($all, 'co_return Jobs_ns_job_wait();') === ($body === $ns('Jobs', 'async ' . $job)),
-				'Explicit wait in a coroutine must select the watched producer blocking bridge');
-			verify(str_contains($all, 'sum_wait(') === ($i === 5), 'Blocking bridge demand differs');
-			if ($i === 15 || $i === 17) verify(str_contains($all, 'read_value_(static_cast<::scpp::string&&>('), 'Blocking bridge must transfer its owned string');
-			verify(!preg_match('/\btemplate\s*</', $all), 'App emits a template');
 			$runtime_error = match (true) {
 				$caller === $missing_ticket || $body === $empty_receiver => "ownership_empty_access\n",
 				$body === $boxed_write => "packed_integer_key_limit\n",
@@ -1123,7 +1129,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$fixtures[$flavor->name . 'params_' . $i] = ['files' => $files, 'fresh_files' => $fresh_files, 'compiler_ms' => $ms,
 				'objects' => $objects, 'exit' => $runtime_error === '' ? 8 : 1,
 				'stderr' => $runtime_error, 'stdout_hex' => bin2hex($stdout)];
-			if ($i >= 74 && $i <= 81 && isset($argv[1])) {
+			if ($legacy && $i >= 74 && $i <= 81 && isset($argv[1])) {
 				$publication = publish_task_payloads($project);
 				verify($publication == publish_task_payloads($fresh), 'Payload publication differs from fresh compilation');
 				$fixtures[$flavor->name . 'params_' . $i]['payloads'] = $publication;

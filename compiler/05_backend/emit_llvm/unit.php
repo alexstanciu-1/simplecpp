@@ -156,7 +156,7 @@ final class Scalar_Llvm
 		foreach ($this->layouts as $layout) {
 			$members = array_map(static fn($type) => isset(lowered_stored_value::NATIVE_MEMBERS[$type])
 				? '[' . lowered_stored_value::NATIVE_MEMBERS[$type][1] . ' x i64]'
-				: (in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true) ? 'ptr' : match ($type) {
+				: (isset($layout->record_tables[$type]) || in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true) ? 'ptr' : match ($type) {
 				'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double', 'shared', 'weak', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr', 'sequence', 'mixed', 'dynamic' => '[3 x i64]', default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type
 			}), $layout->fields);
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
@@ -183,7 +183,7 @@ final class Scalar_Llvm
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$init(ptr %f$i)\n";
 						continue;
 					}
-					if (in_array($type, ['hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string', ...lowered_layout::APPLICATION_HASH_MEMBERS], true)) {
+					if (isset($layout->record_tables[$type]) || in_array($type, ['hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string', ...lowered_layout::APPLICATION_HASH_MEMBERS], true)) {
 						$i = $layout->indices[$field];
 						$this->scalar_helpers["scpp_{$type}_init"] = "declare void @scpp_{$type}_init(ptr)\n";
 						$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr) nounwind\n";
@@ -247,8 +247,9 @@ final class Scalar_Llvm
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @destroy_$type(ptr %f$i)\n";
 					continue;
 				}
-				if (!in_array($type, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', 'sequence', ...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
-				$drop = in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
+				$typed_table = isset($layout->record_tables[$type]);
+				if (!$typed_table && !in_array($type, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', 'sequence', ...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
+				$drop = $typed_table || in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
 					'shared', 'weak' => "scpp_owner_drop_$type", 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'vector_bool_t', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
 				};
 				$i = $layout->indices[$field];

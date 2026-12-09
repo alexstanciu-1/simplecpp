@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, Cpp_Emitter, entry_target, Project_Compiler,
-	Incremental_Preparation, prepared_program, prepared_entry, Cpp_Program, Program_Frontend, diagnostic, diagnostic_group};
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Project_Compiler,
+	Incremental_Preparation, prepared_program, prepared_entry, Lowered_Cpp_Program, Program_Frontend, diagnostic, diagnostic_group};
 
 function verify(bool $ok, string $message): void
 {
@@ -107,7 +108,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			verify(substr($main, $ref->byte_start(), $ref->byte_end() - $ref->byte_start()) === $ref->name, 'Name span mismatch');
 		}
 	}
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(str_contains($cpp, 'scpp::str::format_bool(') && str_contains($cpp, 'scpp::str::format_float64('), 'Expected generated casts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("é\0|-12|255|-0|true|é\0Hi [é\0]!" . $bytes)];
 	foreach (['mixed' => '1', 'dynamic' => '1', 'null' => 'null', 'vector<int>' => '[]'] as $type => $value) {
@@ -123,7 +124,7 @@ SCPP;
 		$template = <<<'SCPP'
 "Hello {$names['name']} {$nums['year']} {$row['ok']}/{$row['n']}/{$row['empty']}/{$row['name']}"
 SCPP;
-		$emit = static fn(string $body) => (new Cpp_Emitter())->emit($prepare($body . 'return 8;'));
+		$emit = static fn(string $body) => Lowered_Cpp_Program::standalone($prepare($body . 'return 8;'));
 		$insertion = <<<'SCPP'
 echo "{$row['key']}"; return 8;
 SCPP;
@@ -138,9 +139,8 @@ SCPP;
 				'Expected ordinary key diagnostic at the interpolation key');
 		}
 		$stream = $emit($rows . "echo $template;");
-		verify(!str_contains($stream, '.append(') && !str_contains($stream, 'return result;'), 'Echo built a combined string');
 		verify(substr_count($stream, '.at(') === 2 && substr_count($stream, '.source_read(') === 4
-			&& strrpos($stream, '.source_read(') < strpos($stream, 'scpp::echo_bytes('), 'Echo repeated or delayed a lookup');
+			&& strrpos($stream, '.source_read(') < strpos($stream, 'scpp::echo_string('), 'Echo repeated or delayed a lookup');
 		$message = 'Hello Ada 2026 false/1.5//Ada';
 		$fixtures['php-keys'] = ['cpp' => $emit($rows . "echo $template; " . '$copy = ' . "$template; echo " . '$copy;'),
 			'stdout_hex' => bin2hex($message . $message)];
@@ -158,14 +158,14 @@ SCPP;
 	$plain = match ($flavor) {
 		flavor::php => "'\$missing'", flavor::js => '"${missing}"', flavor::cpp => '"{missing}"',
 	};
-	$fixtures[$flavor->name . '-plain'] = ['cpp' => (new Cpp_Emitter())->emit($prepare("echo $plain; return 8;")),
+	$fixtures[$flavor->name . '-plain'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare("echo $plain; return 8;")),
 		'stdout_hex' => bin2hex(substr($plain, 1, -1))];
 	$single = $decl('v', 'string', '"abc"') . $decl('copy', 'string', $quote($field('v')))
 		. $var('v') . ' = "changed"; echo ' . $var('copy') . '; return 8;';
-	$fixtures[$flavor->name . '-single'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($single)), 'stdout_hex' => bin2hex('abc')];
+	$fixtures[$flavor->name . '-single'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($single)), 'stdout_hex' => bin2hex('abc')];
 	rejects(fn() => $prepare('global ' . $decl('v', 'int', '1') . 'echo ' . $quote($field('v')) . '; return 8;'), 'Unknown interpolation local');
 	$nonfinite = $decl('v', 'float', '1e300 * 1e300') . 'echo ' . $quote($field('v')) . '; return 8;';
-	$fixtures[$flavor->name . '-nonfinite'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($nonfinite)),
+	$fixtures[$flavor->name . '-nonfinite'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($nonfinite)),
 		'stdout_hex' => '', 'catch_out_of_range' => 'nonfinite_decimal_text'];
 	$unknown = 'echo ' . $quote('é ' . $field('missing')) . '; return 8;';
 	try {
@@ -219,10 +219,10 @@ SCPP;
 			}
 			Incremental_Preparation::prepare($session, $target);
 			$files = $session->files();
-			$code = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
+			$code = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
 			$sources = array_map(static fn($file) => $file->source(), $files);
 			$fresh = (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
-			verify($code === Cpp_Program::emit($fresh)->files, 'Incremental and fresh interpolation lowering differ');
+			verify($code === Lowered_Cpp_Program::emit($fresh)->files, 'Incremental and fresh interpolation lowering differ');
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $code, 'stdout_hex' => bin2hex([0 => '[false]', 1 => '[8.25]', 5 => "[é\0]", 6 => '[false]'][$step])];
 		}
 	}

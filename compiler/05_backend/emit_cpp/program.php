@@ -20,6 +20,33 @@ final class Lowered_Cpp_Program
 		return $emitter->finish_standalone();
 	}
 
+	/** Publish a native structural decoder in the same unit as its prepared models.
+	 * @param record_type_definition[] $schemas Checked structural schemas including embedded dependencies.
+	 */
+	public static function native_structural_decoder(prepared_entry $entry, array $schemas): string
+	{
+		$publication = new Lowering_Publication($entry);
+		$emitter = new Scalar_Cpp(cross_unit: true, entry_digits: $entry->target->digits);
+		$emitter->unit($publication->finish()['']);
+		$pending = [];
+		foreach ($schemas as $type) {
+			$schema = $publication->native_decoder($type);
+			$pending[$schema->layout->name] = $schema;
+		}
+		$published = [];
+		while ($pending) {
+			$ready = array_filter($pending, static fn(lowered_record_decoder $schema): bool => !array_any($schema->fields,
+				static fn(lowered_decode_field $field): bool => $field->reader === null && !isset($published[$field->storage])));
+			if (!$ready) throw new \LogicException('Unresolved embedded structural decoder');
+			foreach ($ready as $name => $schema) {
+				$emitter->record_decoder($schema);
+				$published[$name] = true;
+			}
+			$pending = array_diff_key($pending, $ready);
+		}
+		return $emitter->finish(with_main: false);
+	}
+
 	/** Publish source units, private partitions and a separate process entry.
 	 * @param array<string,array<string,Destination_Plan>> $destination_plans
 	 * @param list<string> $native_models Public payloads requested by native C++ consumers.

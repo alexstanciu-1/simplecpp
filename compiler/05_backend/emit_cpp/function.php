@@ -144,7 +144,11 @@ trait Scalar_Cpp_Function
 				$this->cursor_contract($step->contract);
 				if ($step->words) {
 					$values = implode(', ', array_map($this->value(...), $step->words));
-					$text .= "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, new int64_t[]{ $values });\n";
+					if ($step->contract->owns_capture_and_words()) {
+						$words = 'words_' . $step->frame->name;
+						$text .= "    auto* $words = new int64_t[]{ $values };\n"
+							. "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, scpp_ir::take({$step->capture->name}), 0, $words);\n";
+					} else $text .= "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, new int64_t[]{ $values });\n";
 					continue;
 				}
 				if ($step->contract->capture_type === 'i64') {
@@ -152,6 +156,10 @@ trait Scalar_Cpp_Function
 					continue;
 				}
 				$acquire = $step->capture === null ? 'nullptr' : ($step->contract->capture_type === 'vector' ? "new scpp_ir::generator_vector({$step->capture->name})" : "scpp_ir::take({$step->capture->name})");
+				if ($step->contract->record_collection !== null) {
+					$type = self::cursor_collection_storage($step->contract->record_collection);
+					$acquire = "new $type(static_cast<$type&&>({$step->capture->name}))";
+				}
 				if (in_array($step->contract->capture_type, ['hash', 'mixed', 'dynamic'], true)) $acquire = "new scpp_ir::generator_{$step->contract->capture_type}({$step->capture->name})";
 				if ($step->contract->capture_type === 'string') $acquire = "new scpp::string({$step->capture->name})";
 				$text .= "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, $acquire);\n";
@@ -326,6 +334,7 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_string_transfer) {
 				$dest = $step->destination->name;
 				$src = $step->source->name;
+				if ($step->op === string_transfer::replace && $dest === $src) continue;
 				$text .= match ($step->op) {
 					string_transfer::copy => "    scpp::string $dest = $src;\n",
 					string_transfer::move => "    $dest = static_cast<scpp::string&&>($src);\n",
@@ -479,6 +488,7 @@ trait Scalar_Cpp_Function
 				$value = $this->value($step->value);
 				if (in_array($step->place->type, ['ref_i64', 'ref_string'], true)) $value = '&' . $value;
 				if ($step->place->type === 'f64') $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
+				if ($value === $step->place->name) continue;
 				$text .= "    {$step->place->name} = $value;\n";
 				continue;
 			}
@@ -525,7 +535,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step->op === scalar_opcode::collection_assign) {
-				$text .= "    $args[0] = $args[1];\n";
+				if ($args[0] !== $args[1]) $text .= "    $args[0] = $args[1];\n";
 				continue;
 			}
 			if ($step->op === scalar_opcode::collection_move_replace) {

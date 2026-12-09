@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{Source_Frontend, Preparation, Function_Preparation, Cpp_Emitter,
-		Cpp_Program, Program_Preparation, entry_target, flavor, source_file, diagnostic, type_int64};
+use scpp\compiler\{Source_Frontend, Preparation, Function_Preparation, Lowered_Cpp_Program,
+		Program_Preparation, entry_target, flavor, source_file, diagnostic, type_int64};
 
 function verify(bool $condition, string $message): void
 {
@@ -45,8 +46,8 @@ verify(($local->initializer->integer() === 8) && ($string->bytes() === ''), 'Lit
 verify(($echo->values[0]->local_def() === $local) && ($return->value->local_def() === $local),
 	'References lost their declaration');
 $before = serialize($file);
-$expected = (new Cpp_Emitter())->emit($program->entry);
-Cpp_Program::emit($program);
+$expected = Lowered_Cpp_Program::standalone($program->entry);
+Lowered_Cpp_Program::emit($program);
 verify(serialize($file) === $before, 'Lowering mutated facts');
 // An occurrence retains its value fact, rather than rereading the declaration's later value.
 $local->reset_preparation();
@@ -57,10 +58,10 @@ unavailable(fn() => $local->initializer->integer());
 unavailable(fn() => $echo->values[0]->local_def());
 unavailable(fn() => $return->conversion());
 unavailable(fn() => $call->function_def());
-unavailable(fn() => (new Cpp_Emitter())->emit($program->entry));
+unavailable(fn() => Lowered_Cpp_Program::standalone($program->entry));
 $again = Program_Preparation::prepare('entry', ['entry' => $file], new entry_target(31));
-verify((new Cpp_Emitter())->emit($again->entry) === $expected, 'Reanalysis changed output');
-unavailable(fn() => Cpp_Program::emit($program));
+verify(Lowered_Cpp_Program::standalone($again->entry) === $expected, 'Reanalysis changed output');
+unavailable(fn() => Lowered_Cpp_Program::emit($program));
 
 // A new target can fail after expression facts have been written; no body/file success may leak.
 $large = $frontend->parse(new source_file('large', 'int value=32768; return value;', flavor::cpp));
@@ -73,7 +74,7 @@ catch (diagnostic $expected_error) {
 }
 unavailable(fn() => $large->main()->body()->require_prepared());
 unavailable(fn() => $large->main()->body()->statements[1]->conversion());
-unavailable(fn() => (new Cpp_Emitter())->emit($old));
+unavailable(fn() => Lowered_Cpp_Program::standalone($old));
 $recovered = (new Preparation())->prepare($large, new entry_target(31));
 verify($recovered->body()->statements[1]->value->constant() === 32768, 'Failed run poisoned subsequent preparation');
 
@@ -86,5 +87,5 @@ try {
 catch (diagnostic $expected_error) {
 }
 unavailable(fn() => $file->prepared_revision());
-unavailable(fn() => Cpp_Program::emit($again));
+unavailable(fn() => Lowered_Cpp_Program::emit($again));
 echo "AST-owned facts, occurrence values, readiness, failed reanalysis, stale handles and lowering purity passed\n";

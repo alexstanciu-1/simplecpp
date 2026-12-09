@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'compiler/tests'))
 from list_initialization_native import run, includes
-from collection_arguments import EMIT
+from collection_arguments import BULK_PROBE
 
 
 def proof(work, quick=False):
@@ -60,7 +60,7 @@ def proof(work, quick=False):
         if quick:
             # Compile one real consumer against this variant's freshly published header.
             source = '$v vector<int> = [7, 9]; return $v[1];'
-            emit = ['php', '-r', EMIT, str(boot), 'php', source]
+            emit = ['php', '-r', BULK_PROBE, str(boot), 'php', source]
             if variant == 'disabled':
                 rejected = subprocess.run(emit, capture_output=True, text=True)
                 assert rejected.returncode and 'sequence-initializable' in rejected.stderr, rejected
@@ -79,11 +79,11 @@ def proof(work, quick=False):
                           'php':'$v vector<int> = [7, 9]; return $v[1];',
                           'js':'let v: vector<int> = [7, 9]; return v[1];'}[flavor]
                 if variant == 'disabled':
-                    result = subprocess.run(['php', '-r', EMIT, str(boot), flavor, source], capture_output=True, text=True,
+                    result = subprocess.run(['php', '-r', BULK_PROBE, str(boot), flavor, source], capture_output=True, text=True,
                                             env={**os.environ, 'XDEBUG_MODE':'off'})
                     assert result.returncode != 0 and 'sequence-initializable' in result.stderr
                     continue
-                cpp = run(['php', '-r', EMIT, boot, flavor, source])
+                cpp = run(['php', '-r', BULK_PROBE, boot, flavor, source])
                 if variant == 'append':
                     assert '.append(' in cpp and '::from_owned(' not in cpp
                 else:

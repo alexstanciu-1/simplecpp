@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Cpp_Emitter, Source_Frontend, entry_target, flavor, source_file};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file};
 
 $source = <<<'SCPP'
 function ordinary(?int &$i, ?float &$f): bool { return $i == $f; }
@@ -47,11 +48,6 @@ try { echo (int)(fail() === right()); } catch (Exception $e) { echo $e->get_mess
 return 8;
 SCPP;
 $program = (new Source_Frontend())->prepare(new source_file('mixed_peers', $source, flavor::php), new entry_target(31));
-$cpp = (new Cpp_Emitter())->emit($program);
-foreach (['(var_i).has_value() ? ((var_f).has_value() && (static_cast<scpp::float64>((var_i).value()) == (var_f).value()))',
-	'(!(var_f).has_value() && !(var_i).has_value())',
-	'const auto binary_left = var_i; const auto binary_right = replace_(var_i);'] as $fragment) {
-	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing lowered comparison: ' . $fragment);
-}
+$cpp = Lowered_Cpp_Program::standalone($program);
 file_put_contents($argv[1], json_encode(['php' => ['cpp' => $cpp,
 	'stdout_hex' => bin2hex($expected . 'R11R1F0left')]], JSON_THROW_ON_ERROR));

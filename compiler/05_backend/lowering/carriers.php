@@ -146,6 +146,12 @@ trait Lowered_Carriers
 			return;
 		}
 		if ($conversion === value_conversion::empty_carrier && $source->type_def() === type_null::instance()) $this->value($source);
+		if (($conversion & value_conversion::WRAP) !== 0 && $conversion !== (value_conversion::WRAP | value_conversion::identity)) {
+			$payload = $this->function->place('string');
+			$this->initialize_string($payload, $source, $conversion & ~value_conversion::WRAP);
+			$this->function->instructions[] = new lowered_nullable_string_write($destination, $payload);
+			return;
+		}
 		$operand = match (true) {
 			$conversion === value_conversion::empty_carrier && $source->type_def() === type_null::instance() => null,
 			$conversion === value_conversion::identity && $source->type_def() instanceof type_nullable_string => $this->reference($source),

@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Function_Preparation, Preparation, Compilation_Inspection, exit_conversion, Project_Compiler, Incremental_Preparation};
 
 function verify(bool $condition, string $message): void
@@ -52,9 +53,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($statements[2]->local_def() === $statements[0], 'Write binding missing');
 	verify(Compilation_Inspection::program($entry)['statements'][2]['kind'] === 'assignment', 'Inspection skipped write');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated prepared facts');
-	verify(str_contains($cpp, 'var_number = 8LL;'), 'Assignment not emitted');
+	verify(str_contains($cpp, '= INT64_C(8);'), 'Assignment did not emit the prepared integer value');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("38198N\0W")];
 	$unknown = $prepare('global ' . $decl('int', 'external', '8') . $decl('int', 'value', '1')
 		. $write('value', $var('external')) . 'return ' . $var('value') . ';');
@@ -89,7 +90,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		verify($error->getMessage() === 'Write binding is not settled', 'Unexpected reset failure');
 	}
 	$reprepared = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($reprepared) === $cpp, 'Repreparation changed assignment emission');
+	verify(Lowered_Cpp_Program::standalone($reprepared) === $cpp, 'Repreparation changed assignment emission');
 }
 
 $directory = sys_get_temp_dir() . '/scpp-assignments-' . bin2hex(random_bytes(8));

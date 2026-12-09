@@ -75,9 +75,10 @@ trait Lowered_Collections
 				$slot = $this->function->place('vector');
 				$this->initialize_vector($slot, $src);
 			} else {
-				$kind = self::integer_vector_hash($src->type_def()) ? builtin_drop::hash_vector : (self::native_integer_hash($src->type_def()) ?? lowered_weak_hash::from_type($src->type_def())?->drop() ?? Scalar_Lowering::unsupported($src));
-				$slot = $this->function->place($kind->value);
-				$this->initialize_hash($slot, $kind, $src);
+				$type = $src->type_def();
+				$kind = self::integer_vector_hash($type) ? builtin_drop::hash_vector
+					: (self::native_integer_hash($type) ?? self::record_hash($type) ?? lowered_weak_hash::from_type($type)?->drop() ?? Scalar_Lowering::unsupported($src));
+				$slot = $this->hash_snapshot($type, $kind, $src);
 			}
 			return $slot;
 		}
@@ -532,13 +533,20 @@ trait Lowered_Collections
 		}
 	}
 
-	/** Publish an integer into an outer binding only after the iterator produced an element. */
+	/** Update the outer binding only after the iterator produced and copied an element. */
 	private function publish_iteration_value(ast_foreach_statement $s, scalar_place $out): void
 	{
 		if ($s->destination === $s->value) return;
 		$dest = $this->locals[spl_object_id($s->destination)] ?? null;
 		if ($dest instanceof scalar_place && in_array($dest->type, ['shared', 'weak'], true) && $out->type === $dest->type && !$s->value instanceof ast_writable_element) {
 			$this->function->instructions[] = new lowered_owner_write($dest, owner_opcode::retain, $out, null, false);
+			return;
+		}
+		if ($dest instanceof scalar_place && $out->type === $dest->type && !$s->value instanceof ast_writable_element
+			&& ($layout = $this->function->layouts[$dest->type] ?? null) !== null
+			&& !$layout->subobject_drops && !isset($this->function->destructors[$layout->name])) {
+			if ($layout->managed_value) $this->copy_record($dest, $out);
+			else $this->function->store($dest, $this->function->load($out));
 			return;
 		}
 		if (!$dest instanceof scalar_place || $dest->type !== 'i64' || $out->type !== 'i64' || $s->value instanceof ast_writable_element) Scalar_Lowering::unsupported($s);

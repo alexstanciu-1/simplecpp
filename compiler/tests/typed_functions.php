@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Program_Frontend, Cpp_Program, Function_Preparation, Preparation, Syntax_Inspection, Compilation_Inspection,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+	Program_Frontend, Function_Preparation, Preparation, Syntax_Inspection, Compilation_Inspection,
 	Project_Compiler, Incremental_Preparation, ast_parameter_declaration, ast_call_expression, value_conversion};
 
 function verify(bool $ok, string $message): void
@@ -90,12 +91,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify(count(Syntax_Inspection::file($entry->file)['functions'][0]['parameters']) === 1, 'Missing parameter inspection');
 	Compilation_Inspection::program($entry);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("122198oldnewSN\0W")];
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Nested call reset differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Nested call reset differs');
 	$prepare($fn('recursive', ['int'], 'int', 'return recursive(' . $var('p0') . ');') . 'return 8;');
 	foreach ([
 		[$fn('bad', ['void'], 'void', '') . 'return 8;', 'parameter type'],
@@ -120,7 +121,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $fn('later', [], 'int', 'echo "L"; return 1;')
 		. $fn('consume', ['byte', 'int'], 'void', 'echo "C";')
 		. 'consume(first(),later()); return 0;';
-	$fixtures[$flavor->name . '_failure'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failure)),
+	$fixtures[$flavor->name . '_failure'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failure)),
 		'stdout_hex' => bin2hex('F'), 'catch_out_of_range' => true];
 }
 // One program crosses flavor and translation-unit boundaries with owning string and byte values.
@@ -129,7 +130,7 @@ $multi = (new Program_Frontend())->prepare_sources('main', [
 	'cpp' => new source_file('cpp', 'string pass(string text) { return relay(text); }', flavor::cpp),
 	'js' => new source_file('js', 'function relay(text: string): string { return text; } function number(n: byte): byte { return n; }', flavor::js),
 ], new entry_target(31));
-$bundle = Cpp_Program::emit($multi);
+$bundle = Lowered_Cpp_Program::emit($multi);
 $fixtures['multifile'] = ['files' => $bundle->files, 'stdout_hex' => bin2hex('cross')];
 // A PHP-declared variadic target accepts an unpacked vector across source flavors.
 $unpack = (new Program_Frontend())->prepare_sources('main', [
@@ -138,7 +139,7 @@ $unpack = (new Program_Frontend())->prepare_sources('main', [
 	'cpp' => new source_file('cpp', 'int forward(vector<int> xs) {return n(...xs)+via(n(...),xs);}', flavor::cpp),
 	'js' => new source_file('js', 'function via(op:callback<int,int...>,xs:vector<int>):int {return op(...xs);}', flavor::js),
 ], new entry_target(31));
-$fixtures['unpack'] = ['files' => Cpp_Program::emit($unpack)->files, 'stdout_hex' => bin2hex('62')];
+$fixtures['unpack'] = ['files' => Lowered_Cpp_Program::emit($unpack)->files, 'stdout_hex' => bin2hex('62')];
 // Each caller uses its own label syntax against the same published PHP parameter names.
 $named_variadic = (new Program_Frontend())->prepare_sources('main', [
 	'main' => new source_file('main', 'function score(int $base,int $bonus=4,int ...$items):int {return $base*10+$bonus+count($items);}'
@@ -147,7 +148,7 @@ $named_variadic = (new Program_Frontend())->prepare_sources('main', [
 	'js' => new source_file('js', 'function from_js():int {return score(base:3);} function js_pack(xs:vector<int>):int {return score(base:3,bonus:4,...xs);}', flavor::js),
 	'py' => new source_file('py', "def from_py() -> int:\n    return score(bonus=6,base=5)\n", flavor::python),
 ], new entry_target(31));
-$fixtures['named_variadic'] = ['files' => Cpp_Program::emit($named_variadic)->files, 'stdout_hex' => bin2hex('1234561436')];
+$fixtures['named_variadic'] = ['files' => Lowered_Cpp_Program::emit($named_variadic)->files, 'stdout_hex' => bin2hex('1234561436')];
 // PHP follows the normative type-before-name signature; shorthand and deferred features reject.
 $php = static fn(string $code) => (new Source_Frontend())->prepare(new source_file('php', $code, flavor::php), new entry_target(31));
 foreach (['function f($x int): void {}', 'function f(const int &...$x): void {}',

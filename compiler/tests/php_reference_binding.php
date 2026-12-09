@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Source_Frontend, Cpp_Emitter, entry_target, flavor, source_file, diagnostic, diagnostic_group};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
 
 $compile = static function (string $body): string {
 	$entry = (new Source_Frontend())->prepare(new source_file('refs', $body, flavor::php), new entry_target(31));
-	return (new Cpp_Emitter())->emit($entry);
+	return Lowered_Cpp_Program::standalone($entry);
 };
 $functions = <<<'SCPP'
 function clear_position(?int &$position): void { $position = null; }
@@ -37,12 +38,6 @@ foreach ($xs as &$item) { bump($item); }
 echo $xs[0], $xs[1];
 return 8;
 SCPP);
-// A named call may stage its owning string, but the result and the slot must both stay references.
-foreach (['::scpp::nullable_int64& relay_(', '() -> scpp::nullable_int64&', 'return var_slot;',
-	'clear_position_(var_p);', 'const ::scpp::vector_int64 &var_view', 'observe_(var_xs, var_xs)',
-	'bump_(var_xs.iteration_reference(', 'scpp::string{"xx", 2}, var_count)'] as $fragment) {
-	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing reference lowering: ' . $fragment);
-}
 $invalid = [
 	['$p ?int = 7; bump($p);', 'exact storage type int64, received nullable<int64>'],
 	['$p int = 7; clear_position($p);', 'exact storage type nullable<int64>, received int64'],

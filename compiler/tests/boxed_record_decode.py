@@ -9,7 +9,7 @@ tests = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory(prefix='boxed-record-decode-') as directory:
     work = Path(directory)
     cpp = subprocess.check_output(['php', tests/'boxed_record_decode.php'])
-    assert b'Packet::decode(::scpp::Decoder&' in cpp and b'scpp/json' not in cpp
+    assert b'decode_r_Packet(scpp::Decoder&' in cpp and b'scpp/json' not in cpp
     (work/'packet.cpp').write_bytes(cpp)
     probe = work/'probe.cpp'
     probe.write_bytes((tests/'fixtures/boxed_record_decode.cpp').read_bytes())

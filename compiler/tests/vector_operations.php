@@ -1,10 +1,12 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Cpp_Program, Program_Frontend, prepared_program, prepared_entry};
+use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Lowered_Cpp_Program, Program_Frontend, prepared_program, prepared_entry};
 
 function verify(bool $ok, string $message): void
 {
@@ -54,10 +56,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. 'echo ' . "$v" . '[3] + ' . "$v" . '[4]; return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering changed prepared facts');
 	verify(str_contains($cpp, 'scpp::checked_float64_to_int64('), 'Append skipped generated checked conversion');
-	verify(str_contains($cpp, 'scpp::vector_int64{}') && str_contains($cpp, 'scpp::vector_string{}'), 'Empty construction did not use exports');
+	verify(preg_match('/scpp::vector_int64 s\d+;/', $cpp) === 1 && preg_match('/scpp::vector_string s\d+;/', $cpp) === 1, 'Empty construction did not use exports');
 	verify(!str_contains($cpp, 'std::vector') && !str_contains($cpp, 'vector<'), 'Application contains vector templates');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("819a\0ba\0b8")];
 	foreach ([
@@ -78,7 +80,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	}
 	$overflow = $prepare($function('float', 'huge', 'return 1e100;') . $decl('vector<int>', 'values', '[]')
 		. "$v" . '[] = huge(); return 8;');
-	$fixtures[$flavor->name . '-conversion-overflow'] = ['cpp' => (new Cpp_Emitter())->emit($overflow),
+	$fixtures[$flavor->name . '-conversion-overflow'] = ['cpp' => Lowered_Cpp_Program::standalone($overflow),
 		'stdout_hex' => '', 'catch_out_of_range' => true];
 	foreach (['', '&'] as $reference) {
 		$parameter = match ($flavor) {
@@ -92,22 +94,33 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	foreach (['empty' => '', 'negative' => "$v" . '[] = 8;', 'end' => "$v" . '[] = 8;'] as $case => $append) {
 		$index = $case === 'negative' ? '-1' : ($case === 'end' ? '1' : '0');
 		$bad = $prepare($decl('vector<int>', 'values', '[]') . $append . 'echo ' . "$v" . "[$index]; return 8;");
-		$fixtures[$flavor->name . '-' . $case] = ['cpp' => (new Cpp_Emitter())->emit($bad),
+		$fixtures[$flavor->name . '-' . $case] = ['cpp' => Lowered_Cpp_Program::standalone($bad),
 			'stdout_hex' => '', 'catch_out_of_range' => true];
 	}
 
-	// Catch at the append site so native code can inspect the vector after a rejected value.
+	// The lowered calls borrow native vector storage so the observer can inspect it after unwinding.
+	$parameter = match ($flavor) {
+		flavor::cpp => 'vector<int>& values', flavor::php => 'vector<int> &$values', flavor::js => '&values: vector<int>',
+	};
+	$mutate = static fn(string $body): string =>
+		($flavor === flavor::cpp ? "void mutate($parameter)" : "function mutate($parameter):void") . '{' . $body . '}';
 	foreach (['overflow' => ['huge()', 'std::out_of_range'], 'empty' => [$var('item'), 'std::runtime_error']] as $case => [$rhs, $error]) {
-		$source = $function('float', 'huge', 'return 1e100;') . $decl('nullable<int>', 'item', 'null')
-			. $decl('vector<int>', 'values', '[]') . $v . '[] = 7;' . $v . "[] = $rhs; return 91;";
-		$cpp = (new Cpp_Emitter())->emit($prepare($source));
-		$cpp = preg_replace('/(\t\(var_values\)\.append\([^\n]+\n)(\treturn )/',
-			"\ttry {\n$1\t} catch (const $error&) { return var_values.size() == 1 && var_values.at(scpp::int64{0}) == 7 ? 8 : 92; }\n$2",
-			$cpp, 1, $matches);
-		verify($matches === 1, 'Missing final append for failure observation');
-		$fixtures[$flavor->name . '-append-atomic-' . $case] = ['cpp' => "#include <stdexcept>\n" . $cpp, 'stdout_hex' => ''];
+		$source = $function('float', 'huge', 'return 1e100;')
+			. $mutate($decl('nullable<int>', 'item', 'null') . $v . "[] = $rhs;") . 'return 8;';
+		$observer = <<<CPP
+#include <stdexcept>
+int main() {
+    scpp::vector_int64 values;
+    values.append(scpp::int64{7});
+    try { @mutate@(values); }
+    catch (const $error&) { return values.size() == 1 && values.at(scpp::int64{0}) == 7 ? 8 : 92; }
+    return 91;
+}
+CPP;
+		$fixtures[$flavor->name . '-append-atomic-' . $case] = [
+			'cpp' => observed_scalar_fixture($prepare($source), $observer), 'stdout_hex' => '',
+		];
 	}
-
 	// Each argument executes once. The direct native call permits either argument order.
 	$replace = $function('int', 'index', 'echo "!"; return 0;')
 		. $function('float', 'rhs', 'echo "!"; return 9.75;')
@@ -115,7 +128,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $v . '[index()] = rhs();' . $v . '[1] = false; echo ' . $v . '[0], ' . $v . '[1], count(' . $v . ');'
 		. $decl('vector<string>', 'strings', '[]') . $s . '[] = "old";' . $s . '[] = "a\0b";'
 		. $s . '[0] = ' . $s . '[1];' . $s . '[1] = "new"; echo ' . $s . '[0], ' . $s . '[1]; return 8;';
-	$fixtures[$flavor->name . '-replace'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($replace)),
+	$fixtures[$flavor->name . '-replace'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($replace)),
 		'stdout_hex' => bin2hex("!!902a\0bnew")];
 
 	$i = $var('i');
@@ -124,43 +137,49 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$forms = $decl('vector<int>', 'values', '[]') . $decl('int', 'i', '0') . $decl('int', 'x', '8')
 		. $decl('bool', 'flag', 'true') . $v . '[] = 0;' . $v . "[$i] = $x;" . $v . "[0] = 9.75;" . $v . "[$i] = $b;"
 		. 'echo ' . $v . '[0]; return 8;';
-	$cpp = (new Cpp_Emitter())->emit($prepare($forms));
-	verify(str_contains($cpp, 'var_values.set(var_i, var_x);'), 'Exact native locals need a direct call');
-	verify(preg_match('/var_values\.set\(0(L{0,2}), 9\1\);/', $cpp) === 1, 'Expected exact typed, folded literals');
-	verify(str_contains($cpp, 'var_values.set(var_i, static_cast<scpp::int64>(var_flag));'), 'Strict overload requires bool conversion');
-	verify(str_contains($fixtures[$flavor->name . '-replace']['cpp'], 'scpp::checked_float64_to_int64(rhs_('),
-		'Unknown float must use the checked helper directly');
+	$cpp = Lowered_Cpp_Program::standalone($prepare($forms));
+	verify(substr_count($cpp, '.set(') === 3 && str_contains($fixtures[$flavor->name . '-replace']['cpp'], 'scpp::checked_float64_to_int64('),
+		'Expected one native store per assignment and checked narrowing of the call result');
 	$fixtures[$flavor->name . '-native-arguments'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('1')];
 
 	$forms = $decl('vector<int>', 'values', '[]') . $decl('int', 'i', '0') . $decl('int', 'x', '8')
 		. $v . "[] = $x; " . $v . "[] = $x <=> $i; echo " . $v . "[$i], " . $v . "[$i + 1]; return 8;";
-	$cpp = (new Cpp_Emitter())->emit($prepare($forms));
-	verify(str_contains($cpp, '.append(var_x)') && str_contains($cpp, '.at(var_i)')
-		&& str_contains($cpp, '.append(static_cast<scpp::int64>(((var_x > var_i)) - ((var_x < var_i))))'),
-		'Read and append must reuse exact argument representations');
+	$cpp = Lowered_Cpp_Program::standalone($prepare($forms));
+	verify(substr_count($cpp, '.append(') === 2 && substr_count($cpp, '.at(') === 2,
+		'Expected one native operation per source access');
 	$fixtures[$flavor->name . '-read-append-arguments'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('81')];
 
-	// Source catch is deferred. Catch around the emitted store while its destination is still in scope.
+	// Rejected writes preserve every original element, including when argument evaluation fails.
 	foreach (['empty' => [0, 0, '2'], 'negative' => [2, -1, '2'], 'end' => [2, 2, '2'],
 		'conversion' => [2, 1, '1e100'], 'conversion-before-bounds' => [2, 2, '1e100'], 'failing-index' => [2, 2, '2']] as $case => [$size, $index, $rhs]) {
 		$key = $case === 'failing-index' ? $v . '[index()]' : 'index()';
 		$source = $function('int', 'index', 'return ' . $index . ';')
-			. $function('float', 'rhs', 'return ' . $rhs . ';') . $decl('vector<int>', 'values', '[]')
-			. ($size === 0 ? '' : $v . '[] = 7;' . $v . '[] = 8;') . $v . '[' . $key . '] = rhs(); return 91;';
-		$cpp = (new Cpp_Emitter())->emit($prepare($source));
-		$unchanged = 'var_values.size() == ' . $size;
+			. $function('float', 'rhs', 'return ' . $rhs . ';')
+			. $mutate($v . '[' . $key . '] = rhs();') . 'return 8;';
+		$unchanged = 'values.size() == ' . $size;
+		$setup = '';
 		if ($size > 0) {
-			$unchanged .= ' && var_values.at(scpp::int64{0}) == 7 && var_values.at(scpp::int64{1}) == 8';
+			$setup = 'values.append(scpp::int64{7}); values.append(scpp::int64{8});';
+			$unchanged .= ' && values.at(scpp::int64{0}) == 7 && values.at(scpp::int64{1}) == 8';
 		}
 		$reason = $rhs === '1e100' ? 'integer_cast_out_of_range' : 'sequence_index_out_of_range';
-		$catch = "\t} catch (const std::out_of_range& error) {\n"
-			. "\t\treturn std::string_view(error.what()) == \"$reason\" && $unchanged ? 8 : 92;\n\t}\n";
-		$cpp = preg_replace('/(\tvar_values\.set\([^\n]+\n)/', "\ttry {\n$1" . $catch, $cpp, 1, $matches);
-		verify($matches === 1, 'Missing vector replacement for failure observation');
-		$fixtures[$flavor->name . '-replace-' . $case] = ['cpp' => "#include <stdexcept>\n#include <string_view>\n" . $cpp,
-			'stdout_hex' => ''];
+		$observer = <<<CPP
+#include <stdexcept>
+#include <string_view>
+int main() {
+    scpp::vector_int64 values;
+    $setup
+    try { @mutate@(values); }
+    catch (const std::out_of_range& error) {
+        return std::string_view(error.what()) == "$reason" && $unchanged ? 8 : 92;
+    }
+    return 91;
+}
+CPP;
+		$fixtures[$flavor->name . '-replace-' . $case] = [
+			'cpp' => observed_scalar_fixture($prepare($source), $observer), 'stdout_hex' => '',
+		];
 	}
-
 	$directory = sys_get_temp_dir() . '/scpp-vector-operations-' . bin2hex(random_bytes(8));
 	mkdir($directory);
 	try {
@@ -198,13 +217,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				verify($stats['prepared'] === 2, 'Signature change did not reprepare vector consumer');
 			}
 			$files = $session->files();
-			$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
+			$incremental = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
 				new prepared_entry($root, $target), $session))->files;
 			$sources = [];
 			foreach ($files as $key => $file) {
 				$sources[$key] = $file->source();
 			}
-			$fresh = Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
+			$fresh = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
 			verify($incremental === $fresh, 'Incremental vector output differs from fresh');
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex($expected)];
 		}
@@ -224,13 +243,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			}
 			Incremental_Preparation::prepare($session, $target);
 			$files = $session->files();
-			$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
+			$incremental = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
 				new prepared_entry($session->entry->entry->ast, $target), $session))->files;
 			$sources = [];
 			foreach ($files as $key => $file) {
 				$sources[$key] = $file->source();
 			}
-			$fresh = Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
+			$fresh = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
 			verify($incremental === $fresh, 'Local element-type recovery differs from fresh');
 			$fixtures[$flavor->name . '-local-type-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex($expected)];
 		}

@@ -25,6 +25,8 @@ struct cursor_state {
     int64_t* words{};
     void* strings{};
     scpp_ir::control** owners{};
+    void** records{};
+    int64_t* parameters{};
 };
 struct cursor_frame : cursor_state {
     using close_fn = void (*)(cursor_frame&) noexcept;
@@ -34,11 +36,12 @@ struct cursor_frame : cursor_state {
         static_cast<cursor_state&>(other) = {};
         other.close = nullptr;
     }
-    void open(close_fn cleanup, void* captured, int64_t word = 0) noexcept {
+    void open(close_fn cleanup, void* captured, int64_t word = 0, int64_t* captured_words = nullptr) noexcept {
         reset();
         resume = 0;
         scalar = word;
         capture = captured;
+        parameters = captured_words;
         close = cleanup;
     }
     void reset() noexcept {
@@ -59,12 +62,26 @@ CPP;
 		if (in_array($contract->capture_type, ['mixed', 'dynamic'], true)) $this->uses_box_cursor = true;
 		if ($contract->capture_type === 'hash') $this->uses_hash_cursor = true;
 		if ($contract->capture_type === 'vector') $this->uses_vector_cursor = true;
+		if (($collection = $contract->record_collection) !== null) {
+			$this->uses_sequences = $this->uses_sequences || $collection->hash === null;
+			$this->uses_application_hashes = $this->uses_application_hashes || $collection->hash !== null;
+			if ($collection->table !== null) $this->record_tables[$collection->table->name] = $collection->table;
+		}
 		$this->declarations['cursor_close_' . $contract->name] = "void cursor_close_{$contract->name}(cursor_frame&) noexcept;\n";
+	}
+
+	private static function cursor_collection_storage(generator_record_collection $collection): string
+	{
+		return $collection->table?->name ?? self::result_type($collection->hash?->value ?? 'sequence');
 	}
 
 	/** Render a suspended scalar operand and append any required intermediate instructions. */
 	private function cursor_word(int|generator_word $value, string &$text, int &$serial): string
 	{
+		if ($value instanceof generator_record_word) {
+			$record = $value->slot === null ? 'frame.vector' : "frame.records[$value->slot]";
+			return "static_cast<$value->layout*>($record)->" . self::field_name($value->field);
+		}
 		if ($value instanceof generator_checked_byte) {
 			$this->uses_byte_conversion = true;
 			return 'scpp::checked_int64_to_uint8(' . $this->cursor_word($value->operand, $text, $serial) . ')';
@@ -73,7 +90,8 @@ CPP;
 			$values = 'static_cast<scpp_ir::generator_vector*>(frame.capture)->values';
 			return $value->index === null ? "$values.size()" : "$values.at(" . $this->cursor_word($value->index, $text, $serial) . ')';
 		}
-		if ($value instanceof generator_word_slot && $value->parameter) return "static_cast<int64_t*>(frame.capture)[$value->index]";
+		if ($value instanceof generator_word_slot && $value->parameter)
+			return ($value->separate_parameters ? 'frame.parameters' : 'static_cast<int64_t*>(frame.capture)') . "[$value->index]";
 		if ($value instanceof generator_word_slot) return $value->index === null ? 'frame.scalar' : "frame.words[$value->index]";
 		if (is_int($value)) return $value === PHP_INT_MIN ? 'INT64_MIN' : "INT64_C($value)";
 		if ($value instanceof generator_box_integer) {
@@ -93,6 +111,12 @@ CPP;
 			$text .= "            const int64_t $result = fn_$fn->name(" . implode(', ', $args) . ");\n";
 			return $result;
 		}
+		if ($value instanceof generator_integer_division) {
+			$this->module_headers['scpp/arithmetic.hpp'] = "#include <scpp/arithmetic.hpp>\n";
+			$left = $this->cursor_word($value->left, $text, $serial);
+			$right = $this->cursor_word($value->right, $text, $serial);
+			return "scpp::int64_divide($left, $right)";
+		}
 		$op = match ($value->op) {
 			scalar_opcode::add => '+', scalar_opcode::subtract => '-', scalar_opcode::multiply => '*'
 		};
@@ -108,6 +132,12 @@ CPP;
 	/** Release the live frame slot selected by a generator cleanup edge. */
 	private static function cursor_drop(lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot $drop): string
 	{
+		if ($drop instanceof generator_record_range) {
+			$release = "delete static_cast<{$drop->collection->element}*>(frame.vector); frame.vector = nullptr;";
+			return $drop->receiver === null ? $release : $release . ' scpp_ir::drop_shared(static_cast<scpp_ir::control*>(frame.iteration_owner)); frame.iteration_owner = nullptr;';
+		}
+		if ($drop instanceof generator_record_local)
+			return "delete static_cast<{$drop->layout->name}*>(frame.records[$drop->slot]); frame.records[$drop->slot] = nullptr;";
 		if ($drop instanceof generator_collection_temporary) {
 			$type = $drop->factory->output === 'vector' ? 'scpp::vector_int64' : ($drop->factory->output === 'hash_string' ? 'scpp_ir::generator_hash' : 'scpp_ir::generator_' . $drop->factory->output);
 			return "delete static_cast<$type*>(frame.vector); frame.vector = nullptr;";
@@ -135,12 +165,18 @@ CPP;
 		if (in_array($generator->contract->capture_type, ['hash', 'mixed', 'dynamic'], true)) $release = "delete static_cast<scpp_ir::generator_{$generator->contract->capture_type}*>(frame.capture)";
 		if ($generator->contract->capture_type === 'string') $release = 'delete static_cast<scpp::string*>(frame.capture)';
 		if (in_array($generator->contract->capture_type, ['shared', 'record', 'vector', 'hash', 'mixed', 'dynamic', 'string'], true)) $text .= "    $release;\n    frame.capture = nullptr;\n";
+		if ($generator->contract->record_collection !== null) {
+			$storage = self::cursor_collection_storage($generator->contract->record_collection);
+			$text .= "    delete static_cast<$storage*>(frame.capture); frame.capture = nullptr;\n";
+		}
 		if ($generator->text_count()) {
 			$this->uses_repeat = true;
 			$text .= "    delete[] static_cast<scpp::string*>(frame.strings); frame.strings = nullptr;\n";
 		}
 		if ($generator->owner_count()) $text .= "    delete[] frame.owners; frame.owners = nullptr;\n";
-		if (count($generator->contract->capture_types) > 1) $text .= "    delete[] static_cast<int64_t*>(frame.capture); frame.capture = nullptr;\n";
+		if ($generator->record_count()) $text .= "    delete[] frame.records; frame.records = nullptr;\n";
+		if ($generator->contract->owns_capture_and_words()) $text .= "    delete[] frame.parameters; frame.parameters = nullptr;\n";
+		elseif (count($generator->contract->capture_types) > 1) $text .= "    delete[] static_cast<int64_t*>(frame.capture); frame.capture = nullptr;\n";
 		if ($generator->word_count()) $text .= "    delete[] frame.words; frame.words = nullptr;\n";
 		$text .= "}\n";
 		$collection = in_array($generator->contract->capture_type, ['hash', 'mixed', 'dynamic'], true) ? $generator->contract->capture_type : 'vector';
@@ -158,6 +194,7 @@ CPP;
 			$text .= "        case $i: {\n";
 			if ($i === 0 && $generator->word_count()) $text .= '            if (!frame.words) frame.words = new int64_t[' . $generator->word_count() . "];\n";
 			if ($i === 0 && $generator->owner_count()) $text .= '            if (!frame.owners) frame.owners = new scpp_ir::control*[' . $generator->owner_count() . "]{};\n";
+			if ($i === 0 && $generator->record_count()) $text .= '            if (!frame.records) frame.records = new void*[' . $generator->record_count() . "]{};\n";
 			if ($i === 0 && $generator->text_count()) $text .= '            if (!frame.strings) frame.strings = new scpp::string[' . $generator->text_count() . "];\n";
 			foreach ($state as $step) {
 				if ($step instanceof generator_jump) {
@@ -246,6 +283,10 @@ CPP;
 						$text .= "            frame.vector = new scpp_ir::generator_hash(fn_$fn->name()); frame.live = $step->live;\n            static_cast<scpp_ir::generator_hash*>(frame.vector)->start();\n";
 					} else $text .= "            frame.vector = new scpp::vector_int64(fn_$fn->name()); frame.live = $step->live;\n"
 						. "            frame.position = 0; frame.limit = static_cast<scpp::vector_int64*>(frame.vector)->iteration_limit();\n";
+				} elseif ($step instanceof generator_record_range) {
+					$text .= self::cursor_record_start($step);
+				} elseif ($step instanceof generator_record_local) {
+					$text .= $this->cursor_record_local($step, $serial);
 				} elseif ($step instanceof generator_field_loop) {
 					++$active;
 					$this->uses_pack = true;
@@ -265,6 +306,8 @@ CPP;
 					$key_arg = count($fn->inputs) === 3 ? 'frame.position, ' : '';
 					$text .= "            frame.resume = fn_$fn->name(frame.scalar, $key_arg*static_cast<$receiver*>(scpp_ir::require(static_cast<scpp_ir::control*>($owner)))) ? "
 						. ($i + 1) . " : $step->exhausted; continue;\n";
+				} elseif ($step instanceof generator_advance && $step->field_loop instanceof generator_record_range) {
+					$text .= self::cursor_record_next($step, $i + 1);
 				} elseif ($step instanceof generator_advance && $step->field_loop !== null) {
 					if ($step->field_loop instanceof generator_collection_temporary && $step->field_loop->item === null) {
 						$kind = $step->field_loop->factory->output;
@@ -309,5 +352,67 @@ CPP;
 			$text .= "        }\n";
 		}
 		$this->definitions .= $text . "            cursor_close_$name(frame);\n        default: return 0;\n        }\n    } catch (...) { cursor_close_$name(frame); throw; }\n}\n";
+	}
+
+	/** The local becomes live only after all constructor arguments and the call succeed. */
+	private function cursor_record_local(generator_record_local $local, int &$serial): string
+	{
+		$this->module_headers['memory'] = "#include <memory>\n";
+		$constructor = $local->constructor;
+		$this->declarations[$constructor->name] = self::signature($constructor) . ";\n";
+		$text = '';
+		$arguments = [];
+		foreach ($local->arguments as $slot => $argument) {
+			$value = $this->cursor_word($argument, $text, $serial);
+			$arguments[$slot] = 'ctor_arg' . ++$serial;
+			$text .= "            const int64_t $arguments[$slot] = $value;\n";
+		}
+		ksort($arguments);
+		$arguments[] = '*row';
+		return $text . "            auto row = std::make_unique<{$local->layout->name}>();\n"
+			. "            fn_$constructor->name(" . implode(', ', $arguments) . ");\n"
+			. "            frame.records[$local->slot] = row.release(); frame.live = $local->live;\n";
+	}
+
+	/** Activate the record only after allocation and retain any selected receiver. */
+	private static function cursor_record_start(generator_record_range $range): string
+	{
+		$text = '';
+		if ($range->receiver !== null) {
+			$field = self::field_name($range->field);
+			$text .= "            auto* owner = static_cast<scpp_ir::control*>(frame.capture);\n"
+				. "            auto& collection = static_cast<{$range->receiver->name}*>(scpp_ir::require(owner))->$field;\n";
+		}
+		$text .= "            frame.vector = new {$range->collection->element}{}; frame.live = $range->live;\n";
+		if ($range->receiver !== null) $text .= "            frame.iteration_owner = scpp_ir::retain_shared(owner);\n";
+		else {
+			$storage = self::cursor_collection_storage($range->collection);
+			$text .= "            auto& collection = *static_cast<$storage*>(frame.capture);\n";
+		}
+		$limit = $range->collection->hash === null ? 'size' : 'iteration_limit';
+		return $text . "            frame.position = 0; frame.limit = collection.$limit();\n";
+	}
+
+	/** Publish one copy in the current record slot before resuming the body. */
+	private static function cursor_record_next(generator_advance $step, int $body): string
+	{
+		$loop = $step->field_loop;
+		$range = $loop->collection;
+		$storage = self::cursor_collection_storage($range);
+		$out = "static_cast<{$range->element}*>(frame.vector)";
+		$field = $loop->receiver === null ? "*static_cast<$storage*>(frame.capture)"
+			: "static_cast<{$loop->receiver->name}*>(scpp_ir::require(static_cast<scpp_ir::control*>(frame.iteration_owner)))->" . self::field_name($loop->field);
+		$text = "            auto& collection = $field;\n";
+		if ($range->hash !== null) {
+			$key = $range->hash === builtin_drop::hash_record_string ? 'scpp::string' : 'int64_t';
+			$text .= "            if (!collection.advance(frame.position, frame.limit, static_cast<$key*>(nullptr), $out)) { frame.resume = $step->exhausted; continue; }\n";
+		} else {
+			$text .= "            if (frame.position >= frame.limit || static_cast<size_t>(frame.position) >= collection.size()) { frame.resume = $step->exhausted; continue; }\n"
+				. "            *$out = scpp_ir::sequence_slot<{$range->element}>(collection, frame.position);\n"
+				. "            ++frame.position;\n";
+		}
+		if ($loop->destination !== null)
+			$text .= "            *static_cast<{$range->element}*>(frame.records[{$loop->destination->slot}]) = *$out;\n";
+		return $text . "            frame.resume = $body; continue;\n";
 	}
 }

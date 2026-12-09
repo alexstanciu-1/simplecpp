@@ -1,10 +1,8 @@
-"""Allocation-failure, presizing and lifetime proofs using emitted literal expressions."""
+"""Allocation-failure, lifetime, and native factory presizing proofs."""
 import argparse
 import json
 import sys
 from pathlib import Path
-import re
-import subprocess
 from list_initialization_native import ROOT, includes, run
 
 PRELUDE = r'''
@@ -38,24 +36,35 @@ void operator delete(void* p, std::size_t, std::align_val_t) noexcept { ::operat
 '''
 
 
-def expression(fixture):
-    return re.search(r'\(\[&\]\(\) \{.*?\}\(\)\)', fixture['cpp'], re.S).group()
-
-
 def prove(out, runtime, fixtures, cxx, sanitize):
     out.mkdir(parents=True, exist_ok=True)
-    text = expression(fixtures['php-strings']).replace('var_text', 'source')
+    lowered = fixtures['php-ownership-functions']['cpp'].split(
+        '\n#include <scpp/entry.hpp>\nint main(', maxsplit=1)[0]
     tests = ''
     for count in (1, 3, 511, 512, 513):
-        expr = expression(fixtures['php-count-' + str(count)])
-        tests += f'''{{ auto before = allocations; auto value = {expr};
-            assert(value.size() == {count});
-            assert(value.capacity() == {count});
+        # The public bulk factory must allocate exactly once for vector storage.
+        factory = f"""
+            auto before = allocations;
+            auto value = scpp::vector_int64::from_owned(input, {count});
+            assert(allocations - before == 1);
+            assert(value.size() == {count} && value.capacity() == {count});
             assert(reinterpret_cast<std::uintptr_t>(&value.iteration_reference(0)) % alignof(scpp::int64) == 0);
-            assert(allocations - before == 1 + (sizeof(scpp::int64) * {count} > 4096));
             for (scpp::int64 i = 0; i < {count}; ++i) assert(value.at(i) == 7);
-        }}\n'''
+        """
+        tests += f"""
+        {{
+            scpp::int64 input[{count}];
+            for (auto& item : input) item = 7;
+            {factory}
+        }}
+        {{
+            auto value = scpp_scalar::fn_make_{count}();
+            assert(value.size() == {count});
+            for (scpp::int64 i = 0; i < {count}; ++i) assert(value.at(i) == 7);
+        }}
+        """
     source = '#include <cstddef>\n' + PRELUDE + '\n#include "' + str(runtime / 'generated/src/runtime.cpp') + '"\n#include <cstring>\n'
+    source += lowered + '\n'
     source += r'''
 static bool equal(const scpp::string& a, const scpp::string& b) {
     return a.size() == b.size() && std::memcmp(a.data(), b.data(), static_cast<std::size_t>(a.size())) == 0;
@@ -73,7 +82,7 @@ int main() {
     {
         scpp::string source{"long heap-backed input with a NUL\0after the zero", 48};
         const auto expected = source;
-        auto build = [&]() { return EXPRESSION; };
+        auto build = [&]() { return scpp_scalar::fn_make_text_2(source); };
         auto result = build();
         assert(equal(source, expected) && equal(result.at(0), expected) && equal(result.at(1), expected));
         result.set(scpp::int64{0}, scpp::string{"changed", 7});
@@ -81,8 +90,11 @@ int main() {
         source = scpp::string{};
         assert(equal(result.at(1), expected));
         source = expected;
-        bool success = false;
-        for (long allowance = 0; allowance < 64; ++allowance) {
+        const auto first_allocation = allocations;
+        { auto sample = build(); assert(sample.size() == 3); }
+        const auto build_allocations = allocations - first_allocation;
+        for (long allowance = 0; allowance <= build_allocations; ++allowance) {
+            bool success = false;
             {
                 scpp::vector_string destination;
                 destination.append(scpp::string{"keep", 4});
@@ -97,9 +109,8 @@ int main() {
                 assert(equal(source, expected));
                 if (success) assert(equal(destination.at(scpp::int64{0}), expected));
             }
-            if (success) break;
+            assert(success == (allowance == build_allocations));
         }
-        assert(success);
         // The read-only factory copies without modifying its input.
         scpp::string input[] = {expected, expected};
         assert(reinterpret_cast<std::uintptr_t>(input) % alignof(scpp::string) == 0);
@@ -127,37 +138,44 @@ int main() {
     }
     assert(live == initial_live);
 }
-'''.replace('EXPRESSION', text)
-    # Also sweep every allocation failure through the generated heap-input path.
-    heap = expression(fixtures['php-count-513'])
-    extra = '''
-    { bool success = false;
-      for (long allowance = 0; allowance < 16; ++allowance) {
-        auto baseline = live; budget = allowance;
-        try { { auto value = HEAP; assert(value.size() == 513); } budget = -1; success = true; }
-        catch (const std::bad_alloc&) { budget = -1; }
-        assert(live == baseline);
-        if (success) break;
-      }
-      assert(success);
-    }
-'''.replace('HEAP', heap)
-    string_heap = expression(fixtures['php-string-source-129']).replace('var_text', 'source')
-    extra += r'''
+'''
+    extra = r'''
     {
-      scpp::string source{"long heap-backed source bytes for throwing copies", 48};
-      const auto expected = source;
-      bool success = false;
-      for (long allowance = 0; allowance < 300; ++allowance) {
-        auto baseline = live; budget = allowance;
-        try { { auto value = STRING_HEAP; assert(value.size() == 129); } budget = -1; success = true; }
-        catch (const std::bad_alloc&) { budget = -1; }
-        assert(live == baseline && equal(source, expected));
-        if (success) break;
-      }
-      assert(success);
+        const auto before = allocations;
+        { auto value = scpp_scalar::fn_make_513(); assert(value.size() == 513); }
+        const auto needed = allocations - before;
+        for (long allowance = 0; allowance <= needed; ++allowance) {
+            const auto baseline = live;
+            budget = allowance;
+            bool success = false;
+            try { auto value = scpp_scalar::fn_make_513(); assert(value.size() == 513); success = true; }
+            catch (const std::bad_alloc&) {}
+            budget = -1;
+            assert(live == baseline && success == (allowance == needed));
+        }
     }
-'''.replace('STRING_HEAP', string_heap)
+    {
+        const scpp::string input{"long heap-backed source bytes for throwing copies", 48};
+        const auto expected = input;
+        const auto before = allocations;
+        { auto value = scpp_scalar::fn_make_text_129(input); assert(value.size() == 129); }
+        const auto needed = allocations - before;
+        for (long allowance = 0; allowance <= needed; ++allowance) {
+            const auto baseline = live;
+            budget = allowance;
+            bool success = false;
+            try {
+                auto value = scpp_scalar::fn_make_text_129(input);
+                budget = -1;
+                assert(value.size() == 129 && equal(value.at(128), expected));
+                success = true;
+            }
+            catch (const std::bad_alloc&) {}
+            budget = -1;
+            assert(live == baseline && equal(input, expected) && success == (allowance == needed));
+        }
+    }
+'''
     source = source.replace('    assert(live == initial_live);', extra + '    assert(live == initial_live);')
     path = out / 'proof.cpp'
     path.write_text(source)

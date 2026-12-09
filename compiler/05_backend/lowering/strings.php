@@ -317,7 +317,7 @@ trait Lowered_String_Output
 			$root = $this->declarations->source_root;
 			if (str_starts_with($path, '/')) $path = $root === null ? basename($path) : Program_Loader::displacement($root, $path);
 			$init = new lowered_source_path($place, $source === php_source_path::directory ? dirname($path) : $path);
-		} elseif ($conversion === value_conversion::unbox_typed && self::box_kind($expr->type_def()) !== null) {
+		} elseif (in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true) && self::box_kind($expr->type_def()) !== null) {
 			$init = $this->converted_text($place, $expr, $conversion);
 		} elseif ($expr instanceof ast_cast_expression && $expr->conversion() === value_conversion::format_float64) {
 			$init = $this->converted_text($place, $expr->operand, $expr->conversion());

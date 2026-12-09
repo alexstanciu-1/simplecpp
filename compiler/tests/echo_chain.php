@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, entry_target, diagnostic, diagnostic_group, Incremental_Project, Source_Frontend, source_file, Cpp_Emitter};
+use scpp\compiler\{flavor, entry_target, diagnostic, diagnostic_group, Incremental_Project, Source_Frontend, source_file, Lowered_Cpp_Program};
 
 function verify(bool $condition, string $message): void
 {
@@ -65,17 +66,19 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		verify($value->parent === $echo, 'Missing echo parent');
 	}
 	$before = serialize($entry);
-	$fixtures[$flavor->name . '_order'] = ['cpp' => (new Cpp_Emitter())->emit($entry), 'stdout_hex' => bin2hex("A\0F10Se\0nd\n")];
-	verify(str_contains($fixtures[$flavor->name . '_order']['cpp'], 'scpp::echo_string(second_());'), 'Expected direct string output');
+	$fixtures[$flavor->name . '_order'] = ['cpp' => Lowered_Cpp_Program::standalone($entry), 'stdout_hex' => bin2hex("A\0F10Se\0nd\n")];
+	$output = $fixtures[$flavor->name . '_order']['cpp'];
+	verify(preg_match('/\b(s\d+) = fn_second\(\);[\s\S]*scpp::echo_string\(\1\);/', $output) === 1,
+		'The returned string must reach the runtime output API');
 	verify(serialize($entry) === $before, 'Output lowering mutated facts');
 	$failure = $function('bad', 'int', 'echo "B"; return 1 / 0;')
 		. $function('later', 'int', 'echo "L"; return 2;')
 		. 'echo "before", bad(), later(); return 8;';
-	$fixtures[$flavor->name . '_failure'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failure)),
+	$fixtures[$flavor->name . '_failure'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failure)),
 		'stdout_hex' => bin2hex('beforeB'), 'catch_domain_error' => 'division_by_zero'];
 
 	if ($flavor === flavor::php) {
-		$fixtures['php_scalars'] = ['cpp' => (new Cpp_Emitter())->emit($prepare('echo true, false, null, 1.5, (byte)8;return 8;')), 'stdout_hex' => bin2hex('11.58')];
+		$fixtures['php_scalars'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare('echo true, false, null, 1.5, (byte)8;return 8;')), 'stdout_hex' => bin2hex('11.58')];
 	}
 	foreach ($flavor === flavor::php ? [] : ['true', 'null', '1.5', '(byte) 8'] as $value) {
 		rejects(fn() => $prepare('echo "prefix", ' . $value . ', "suffix"; return 8;'), 'Echo currently supports only int64 and string values');

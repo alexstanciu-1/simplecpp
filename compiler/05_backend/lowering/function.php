@@ -685,6 +685,14 @@ final class Scalar_Function_Lowering
 					$this->scoped(fn() => $this->function->define(scalar_opcode::collection_assign, [$place, $this->scalar_collection_operand($statement->value)]));
 					continue;
 				}
+				if ($place instanceof scalar_place && $statement->operator === null && $statement->conversion() === value_conversion::identity
+					&& ($hash = self::record_hash($type = $statement->local_def()->type_def())) !== null) {
+					$this->scoped(function () use ($place, $statement, $type, $hash) {
+						$value = $this->hash_snapshot($type, $hash, $statement->value);
+						$this->function->define(scalar_opcode::collection_move_replace, [$place, $value]);
+					});
+					continue;
+				}
 				if ($statement->operator !== null && $statement->local_def()->type_def() === type_int64::instance()
 					&& (!in_array($statement->operator, [binary_operator::add, binary_operator::subtract, binary_operator::multiply], true)
 						|| ($statement->conversion() | $statement->left_conversion() | $statement->write_back()) !== value_conversion::identity)) {

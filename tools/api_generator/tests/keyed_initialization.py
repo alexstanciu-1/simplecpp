@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'compiler/tests'))
 from list_initialization_native import run
-from collection_arguments import EMIT
+from collection_arguments import BULK_PROBE, EMIT
 
 
 def proof(work, quick=False):
@@ -60,7 +60,7 @@ def proof(work, quick=False):
         if quick:
             # Compile one real consumer against this variant's freshly published header.
             source = '$v hash<int,int> = [1 => 7, 2 => 9]; return $v[2];'
-            emit = ['php', '-r', EMIT, str(boot), 'php', source]
+            emit = ['php', '-r', BULK_PROBE, str(boot), 'php', source]
             if variant == 'disabled':
                 rejected = subprocess.run(emit, capture_output=True, text=True)
                 assert rejected.returncode and 'published keyed destination' in rejected.stderr, rejected
@@ -77,11 +77,11 @@ def proof(work, quick=False):
                           'php':'$v hash<int,int> = [1 => 7, 2 => 9]; return $v[2];',
                           'js':'let v: hash<int,int> = [1 => 7, 2 => 9]; return v[2];'}[flavor]
                 if variant == 'disabled':
-                    result = subprocess.run(['php', '-r', EMIT, str(boot), flavor, source], capture_output=True, text=True,
+                    result = subprocess.run(['php', '-r', BULK_PROBE, str(boot), flavor, source], capture_output=True, text=True,
                                             env={**os.environ, 'XDEBUG_MODE':'off'})
                     assert result.returncode != 0 and 'published keyed destination' in result.stderr
                     continue
-                cpp = run(['php', '-r', EMIT, boot, flavor, source])
+                cpp = run(['php', '-r', BULK_PROBE, boot, flavor, source])
                 factory = init.get('consume', init['read_only'])
                 assert '::' + factory + '(' + ('input.data()' if variant == 'relocated' else 'input') + ', 2)' in cpp
                 assert '#include "' + header + '"' in cpp or '#include <' + header + '>' in cpp
@@ -95,12 +95,12 @@ def proof(work, quick=False):
             if cxx == 'clang++':
                 app_source = ('struct Point { int x; Point(int n) { this->x=n; } }; Point p(7); '
                               'hash<Point,int> table = [1 => p, 2 => p]; p->x=3; auto found=table[2]; return found->x;')
+                app_emit = ['php', '-r', EMIT, str(boot), 'cpp', app_source, ROOT / 'compiler/05_backend/emit_cpp/program.php']
                 if variant == 'disabled':
-                    result = subprocess.run(['php', '-r', EMIT, str(boot), 'cpp', app_source], capture_output=True, text=True)
+                    result = subprocess.run(app_emit, capture_output=True, text=True)
                     assert result.returncode and 'published keyed destination' in result.stderr
                 else:
-                    cpp = run(['php', '-r', EMIT, boot, 'cpp', app_source])
-                    assert '::' + init.get('consume', init['read_only']) + '(input.data(), 2)' in cpp
+                    cpp = run(app_emit)
                     unit.write_text(cpp)
                     run([cxx, '-std=c++23', '-Wall', '-Wextra', '-Werror', *inc, unit, obj, runtime_obj,
                          ROOT / 'runtime/src/ownership/owner_access.cpp', ROOT / 'runtime/src/entry/entry.cpp', '-o', exe])

@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, Cpp_Emitter, entry_target, Project_Compiler,
-	Incremental_Preparation, prepared_program, prepared_entry, Cpp_Program, Program_Frontend, diagnostic, diagnostic_group};
+use scpp\compiler\{flavor, source_file, Source_Frontend, Lowered_Cpp_Program, entry_target, Project_Compiler,
+	Incremental_Preparation, prepared_program, prepared_entry, Program_Frontend, diagnostic, diagnostic_group};
 
 function verify(bool $ok, string $message): void
 {
@@ -56,11 +57,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$main = $header . "{{$s}[0] = 97; return;}" . $main;
 	}
 	$main .= "change_copy($s); echo (int){$s}[0]; change_ref($s); echo (int){$s}[0]; return 8;";
-	$cpp = (new Cpp_Emitter())->emit($prepare($main));
+	$cpp = Lowered_Cpp_Program::standalone($prepare($main));
 	verify(str_contains($cpp, '.byte_at('), 'String indexing did not use the runtime binding');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('650169195169KV2552550390234897')];
 	foreach (['negative' => '"abc"[-1]', 'end' => '"é"[2]', 'empty' => '""[0]', 'large' => '"abc"[9223372036854775807]'] as $name => $expr) {
-		$fixtures["{$flavor->name}-$name"] = ['cpp' => (new Cpp_Emitter())->emit($prepare("echo (int)$expr; return 8;")),
+		$fixtures["{$flavor->name}-$name"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare("echo (int)$expr; return 8;")),
 			'stdout_hex' => '', 'catch_out_of_range' => 'sequence_index_out_of_range'];
 	}
 	foreach (['1.5', 'true', '"0"'] as $key) {
@@ -69,12 +70,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	rejects(fn() => $prepare($local . "{$s}[0] = 256; return 8;"), 'outside uint8 range');
 	foreach (['negative' => '-1', 'end' => '4', 'huge' => '9223372036854775807', 'empty' => '0'] as $name => $key) {
 		$source = $local . ($name === 'empty' ? "$s = " . '"";' : '') . "{$s}[$key] = 9; return 8;";
-		$fixtures["{$flavor->name}-store-$name"] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source)),
+		$fixtures["{$flavor->name}-store-$name"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source)),
 			'stdout_hex' => '', 'catch_out_of_range' => 'sequence_index_out_of_range'];
 	}
 	rejects(fn() => $prepare($local . "{$s}[true] = 7; return 8;"), 'String index requires int64');
 	$bad = $function('int', 'bad', 'return 256;') . $local . "{$s}[0] = bad(); return 8;";
-	$fixtures["{$flavor->name}-store-overflow"] = ['cpp' => (new Cpp_Emitter())->emit($prepare($bad)),
+	$fixtures["{$flavor->name}-store-overflow"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($bad)),
 		'stdout_hex' => '', 'catch_out_of_range' => 'integer_cast_out_of_range'];
 	rejects(fn() => $prepare($local . "{$s}[] = 8; return 8;"), 'Append requires');
 
@@ -87,7 +88,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	foreach (['bounds' => ['1', '65', 'sequence_index_out_of_range'],
 		'byte' => ['0', 'bad()', 'integer_cast_out_of_range']] as $name => [$key, $value, $error]) {
 		$source = $function('int', 'bad', 'return 256;') . $record . $field . "[$key]=$value;return 8;";
-		$fixtures["{$flavor->name}-field-$name"] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source)),
+		$fixtures["{$flavor->name}-field-$name"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source)),
 			'stdout_hex' => '', 'catch_out_of_range' => $error];
 	}
 
@@ -133,10 +134,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			}
 			Incremental_Preparation::prepare($session, $target);
 			$files = $session->files();
-			$code = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
+			$code = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
 			$sources = array_map(static fn($file) => $file->source(), $files);
 			$fresh = (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
-			verify($code === Cpp_Program::emit($fresh)->files, 'Incremental and fresh string index lowering differ');
+			verify($code === Lowered_Cpp_Program::emit($fresh)->files, 'Incremental and fresh string index lowering differ');
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $code, 'stdout_hex' => bin2hex($step === 4 ? '66255' : 'X195255')];
 		}
 	}

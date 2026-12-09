@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -81,10 +82,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			verify($binary->execution_type() === \scpp\compiler\type_float64::instance(), 'Wrong execution representation');
 			verify($binary->type_def() === ($result === 'float' ? \scpp\compiler\type_float64::instance() : \scpp\compiler\type_bool::instance()), 'Wrong result identity');
 			verify(!$binary->constant_known(), 'Introduced binary folding');
-			$before = (new Cpp_Emitter())->emit($entry);
+			$before = Lowered_Cpp_Program::standalone($entry);
 			$binary->reset_preparation();
 			$binary->left->type_def()->prepare_binary($binary);
-			verify((new Cpp_Emitter())->emit($entry) === $before, 'Reset/reprepare changed mixed output');
+			verify(Lowered_Cpp_Program::standalone($entry) === $before, 'Reset/reprepare changed mixed output');
 		}
 	}
 	$ref = match ($flavor) {
@@ -99,20 +100,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$code .= $fn('zero', $ref, 'byte', $var('v') . '=100.0; return 0;')
 		. $fn('failed_write', $ref, 'void', $var('v') . '/=zero(' . $var('v') . '); return;');
 	$observer = file_get_contents(__DIR__ . '/mixed_numeric_families_observer.cpp');
-	foreach (array_keys($arithmetic + $comparisons) as $name) {
-		foreach (['bf', 'fb'] as $order) $observer = str_replace('@' . $name . '_' . $order . '@', '::App::' . $name . '_' . $order . '_', $observer);
-	}
-	foreach (array_merge(array_map(static fn(string $name): string => $name . '_write', array_keys($arithmetic)), ['failed_write']) as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	}
-	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry', (new Cpp_Emitter())->emit($prepare($code . 'return 8;'))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($code . 'return 8;'), $observer), 'stdout_hex' => ''];
 	$main = $decl('float', '8.0') . $x . '+=(byte)2;' . $x . '-=(uint8)4;' . $x . '*=(byte)3;' . $x . '/=(byte)2;'
 		. 'if (' . $x . '==9.0 && (byte)7/2.0==3.5 && 7.0/(byte)2==3.5) { echo "Y"; }'
 		. 'if ((byte)255<255.5 && 255.5>(byte)255 && (byte)0==-0.0 && -0.0==(byte)0) { echo "Y"; }'
 		. $x . '=0.0; for (' . $x . '+=(byte)1;' . $x . '<(byte)3;' . $x . '+=(byte)1) { echo "F"; } return 8;';
 	$entry = $prepare($main);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated prepared facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('YYFF')];
 	foreach (['(byte)1%1.0', '1.0%(byte)1', 'true+1.0', '1.0==true', 'null<1.0', '"1"+1.0'] as $invalid) {

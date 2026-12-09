@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
 use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, type_registry, type_bool, type_null,
-	type_uint8, type_int64, value_conversion, Cpp_Emitter, diagnostic, diagnostic_group, Syntax_Inspection,
+	type_uint8, type_int64, value_conversion, Lowered_Cpp_Program, diagnostic, diagnostic_group, Syntax_Inspection,
 	Compilation_Inspection, Project_Compiler, Incremental_Preparation};
 
 function verify(bool $condition, string $message): void
@@ -79,19 +80,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($locals[7]->initialization() === value_conversion::integer_checked, 'Unknown byte lacks check');
 	verify($locals[5]->initialization() === value_conversion::integer_proven, 'Known byte check not discharged');
 	verify($locals[11]->constant_known(), 'Null local propagation');
-	$null_cpp = (new Cpp_Emitter())->emit($prepare($decl('null', 'nothing', 'null') . 'return 0;'));
-	verify(str_contains($null_cpp, 'scpp::null_t var_nothing = nullptr;'), 'Null storage spelling');
-	verify(type_null::instance()->cpp_headers() === ['scpp/core/scalars.hpp']
-		&& str_contains($null_cpp, '#include <scpp/core/scalars.hpp>'), 'Null storage provider');
+	$null_cpp = Lowered_Cpp_Program::standalone($prepare($decl('null', 'nothing', 'null') . 'return 0;'));
+	verify(str_contains($null_cpp, 'return INT64_C(0);'), 'An unused null local changed entry emission');
+	verify(type_null::instance()->cpp_headers() === ['scpp/core/scalars.hpp'], 'Null storage provider');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated prepared facts');
-	foreach (['scpp::uint8 var_small = 255;', 'scpp::uint8 var_low = 0;', ' = 9223372036854775807;',
-		' = (-9223372036854775807LL - 1LL);', 'var_stored = 255;'] as $spelling) {
-		verify(str_contains($cpp, $spelling), 'Missing direct initialization: ' . $spelling);
-	}
 	verify(str_contains($cpp, '#include <scpp/conversions.hpp>'), 'Checked conversion lacks public include');
-	verify(str_contains($cpp, 'scpp::checked_int64_to_uint8(static_cast<scpp::int64>'), 'Checked conversion missing');
+	verify(str_contains($cpp, 'scpp::checked_int64_to_uint8('), 'Checked conversion missing');
 	$inspection = Compilation_Inspection::program($entry);
 	verify($inspection['statements'][1]['initializer']['constant_known'] === true, 'Inspection loses known null');
 	verify($inspection['statements'][0]['initializer']['constant'] === false, 'Inspection loses false');

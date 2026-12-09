@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
 	Syntax_Inspection, Compilation_Inspection, prepared_entry};
 
@@ -68,15 +69,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'echo choose(); return nested();';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());
-	verify(str_contains($cpp, 'continue;') && str_contains($cpp, 'break;'), 'Native transfer lowering');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('13DTB128')];
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset/reprepare differs');
 	foreach (['break;', 'continue;', 'if (false) { break; }', 'if (true) { continue; }'] as $bad) {
 		rejects(fn() => $prepare($bad . 'return 8;'), 'requires an enclosing loop');
 	}
@@ -112,7 +112,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$failure = $decl('x', 'int', '1') . $decl('iteration', 'int', '0') . 'while (' . $var('iteration') . '<2) {'
 		. $var('iteration') . '=' . $var('iteration') . '+1;'
 		. $decl('narrow', 'byte', $var('x')) . $var('x') . '=300; continue; } return 8;';
-	$fixtures[$flavor->name . '_continue_range'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failure)),
+	$fixtures[$flavor->name . '_continue_range'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failure)),
 		'stdout_hex' => '', 'catch_out_of_range' => true];
 	$directory = sys_get_temp_dir() . '/scpp-transfers-' . bin2hex(random_bytes(8));
 	mkdir($directory);
@@ -162,7 +162,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			} else {
 				Incremental_Preparation::prepare($session, $target);
 				Incremental_Preparation::prepare($fresh, $target);
-				$emit = static fn(scpp\compiler\compilation_session $candidate): string => (new Cpp_Emitter())->emit(new prepared_entry($candidate->entry->entry->ast, $target));
+				$emit = static fn(scpp\compiler\compilation_session $candidate): string => Lowered_Cpp_Program::standalone(new prepared_entry($candidate->entry->entry->ast, $target));
 				verify($emit($session) === $emit($fresh), 'Numbered exit recovery differs from fresh lowering');
 			}
 			verify($session->scope->entry('func:predicate')->declaration() === $callee, 'Depth edit reparsed unrelated function');

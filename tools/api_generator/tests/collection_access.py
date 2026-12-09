@@ -35,7 +35,7 @@ def prove(work):
                     layout / 'facts.json', layout / 'context.json', generated], check=True)
 
     def emit(flavor, source, error=None):
-        result = subprocess.run(['php', '-r', EMIT, boot, flavor, source], capture_output=True, text=True)
+        result = subprocess.run(['php', '-r', EMIT, boot, flavor, source, ROOT / 'compiler/05_backend/emit_cpp/program.php'], capture_output=True, text=True)
         if error:
             assert result.returncode and error in result.stderr, result
             return

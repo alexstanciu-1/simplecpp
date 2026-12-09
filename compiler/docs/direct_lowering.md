@@ -123,9 +123,9 @@ operators keep their short-circuit behavior.
 
 After building `scpp_compiler_publication` with the default LP64 publication, run
 `ctest --test-dir build/clang -R '^compiler_lowering_catalog$' --output-on-failure`
-from the repository root. It compiles each PHP example in the
-[lowering catalog](php_lowering_catalog.md) through C++ emission and compares both
-its implementation excerpt and its include and header declarations.
+from the repository root. It lowers each PHP example in the catalog through
+IR → C++ and checks that every source unit and the process entry are published.
+The C++ excerpts preserve the legacy emitter's output. [Lowering catalog](php_lowering_catalog.md)
 
 `tests/direct_lowering.php` checks direct scalar operations and identity/default
 arguments, conservative throwing operations, AST/preparation purity and retained

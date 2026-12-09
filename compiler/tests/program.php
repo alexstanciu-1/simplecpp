@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{Cpp_Program, Program_Frontend, diagnostic, entry_target, flavor, source_file};
+use scpp\compiler\{Lowered_Cpp_Program, Program_Frontend, diagnostic, entry_target, flavor, source_file};
 
 function verify(bool $condition, string $message): void
 {
@@ -23,14 +24,14 @@ $program = $frontend->prepare_sources('main.scpp', $sources, $target);
 verify($program->entry->file === $program->files['main.scpp'], 'Entry uses the existing AST file root');
 verify($program->files['a/notes.scpp']->tokens->source === $sources['a/notes.scpp'], 'Secondary source identity');
 verify($program->entry->body()->statement_visits === 2, 'Entry prepared once');
-$first = Cpp_Program::emit($program);
-$second = Cpp_Program::emit($frontend->prepare_sources('main.scpp', array_reverse($sources, true), $target));
+$first = Lowered_Cpp_Program::emit($program);
+$second = Lowered_Cpp_Program::emit($frontend->prepare_sources('main.scpp', array_reverse($sources, true), $target));
 verify($first->files === $second->files, 'Input reordering changed deterministic C++ output');
 verify($first->source_units === $second->source_units, 'Input order changed source identities');
 verify(count(array_unique($first->source_units)) === 3, 'Same-basename sources collided');
 verify(count($first->files) === 4, 'One unit per source plus entry adapter');
 try {
-	Cpp_Program::emit($program->entry);
+	Lowered_Cpp_Program::emit($program->entry);
 	throw new RuntimeException('Program emitter accepted a standalone entry');
 }
 catch (TypeError $expected) {
@@ -51,7 +52,7 @@ try {
 catch (RuntimeException $error) {
 	verify(str_contains($error->getMessage(), 'not in the source inventory'), 'Wrong entry diagnostic');
 }
-verify(Cpp_Program::emit($frontend->prepare_sources('main.scpp', $sources, $target))->files === $first->files,
+verify(Lowered_Cpp_Program::emit($frontend->prepare_sources('main.scpp', $sources, $target))->files === $first->files,
 	'Failure leaked program membership into a later run');
 
 // Empty-file scaling is a whole-program foundation proof, not an incremental claim.
@@ -77,5 +78,8 @@ $virtual = $frontend->prepare_sources('entry', [
 	'entry' => new source_file('virtual', 'foreign(); return 8;', flavor::cpp),
 	'library' => new source_file('virtual', 'void foreign() {}', flavor::cpp),
 ], $target);
-$virtual_output = Cpp_Program::emit($virtual);
-verify(count($virtual_output->headers()) === 1, 'Source labels collapsed distinct unit watch identities');
+$virtual_output = Lowered_Cpp_Program::emit($virtual);
+verify(count($virtual_output->source_units) === 2
+	&& str_contains($virtual_output->files[$virtual_output->source_units['entry']], 'void fn_foreign();')
+	&& str_contains($virtual_output->files[$virtual_output->source_units['library']], 'void fn_foreign() {'),
+	'Source labels collapsed distinct unit identities or lost the cross-unit declaration');

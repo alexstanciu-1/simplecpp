@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{Lowered_Cpp_Program, flavor, source_file, Source_Frontend, entry_target, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication, type_registry, enum_type_definition};
 
 function verify(bool $condition, string $message): void
@@ -85,14 +86,27 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$source = '';
 	$expected = '';
 	$assertions = '';
+	$fields = '';
 	foreach ($bounds as $index => [$backing, $low, $high, $storage, $bytes]) {
 		$name = 'Kind' . $index;
 		$source .= $enum($name, $backing, ['Low' => $low, 'High' => $high])
 			. $decl($name, 'v' . $index, $case_ref($name, 'High'))
 			. 'echo (int)enum_value(' . $var('v' . $index) . '),"|";';
 		$expected .= $high . '|';
-		$assertions .= 'static_assert(sizeof(App::scpp_records::' . $name . ') == ' . $bytes . ');' . "\n";
+		$value = $case_ref($name, 'High');
+		$fields .= match ($flavor) {
+			flavor::php => "public $name \$f$index = $value;",
+			flavor::cpp => "$name f$index = $value;",
+			flavor::js => "f$index: $name = $value;",
+		};
+		$assertions .= "static_assert(sizeof(scpp_scalar::r_EnumStorage::f_f$index) == $bytes);\n";
 	}
+	$source .= 'struct EnumStorage {' . $fields . '}' . ($flavor === flavor::cpp ? ';' : '')
+		. match ($flavor) {
+			flavor::php => '$stored EnumStorage;',
+			flavor::cpp => 'EnumStorage stored;',
+			flavor::js => 'let stored: EnumStorage;',
+		};
 	$source .= $enum('Radix', null, ['Hex' => '0x100', 'Oct' => '0o1000']);
 	$source .= $fn('select', 'Radix', 'return ' . $case_ref('Radix', 'Hex') . ';')
 		. $decl('Radix', 'first', 'select()') . $decl('Radix', 'copy', $var('first'))
@@ -119,7 +133,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	}
 	$before = serialize($entry);
 	$started = hrtime(true);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	$emission_ms = (hrtime(true) - $started) / 1e6;
 	verify($before === serialize($entry), 'Lowering mutated prepared enum facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp . "\n" . $assertions, 'stdout_hex' => bin2hex($expected),
@@ -133,7 +147,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		flavor::js => 'struct Box { constructor(x:Radix) { echo enum_value(x); } identity(x:Radix):Radix{return x;} } '
 			. 'let b:Box(Radix.Hex); echo enum_value(b.identity(Radix.Oct));',
 	};
-	$fixtures[$flavor->name . '_methods'] = ['cpp' => (new Cpp_Emitter())->emit($prepare(
+	$fixtures[$flavor->name . '_methods'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare(
 		$enum('Radix', null, ['Hex' => 256, 'Oct' => 512]) . $methods . 'return 8;')), 'stdout_hex' => bin2hex('256512')];
 
 	$base = $enum('Kind', null, ['First' => 1, 'Second' => 300]);
@@ -177,7 +191,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		flavor::cpp => 'int enum_value(int x){return x;}',
 		flavor::js => 'function enum_value(x:int):int{return x;}',
 	};
-	$fixtures[$flavor->name . '_shadow'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($shadow . 'echo enum_value(9);return 8;')), 'stdout_hex' => bin2hex('9')];
+	$fixtures[$flavor->name . '_shadow'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($shadow . 'echo enum_value(9);return 8;')), 'stdout_hex' => bin2hex('9')];
 
 	$directory = sys_get_temp_dir() . '/scpp-enums-' . bin2hex(random_bytes(8));
 	mkdir($directory);

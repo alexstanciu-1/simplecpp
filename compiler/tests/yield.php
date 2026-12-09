@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group, Incremental_Project};
+use scpp\compiler\{Lowered_Cpp_Program, flavor, source_file, Source_Frontend, entry_target, diagnostic, diagnostic_group, Incremental_Project};
 
 function verify(bool $condition, string $message): void
 {
@@ -42,6 +43,50 @@ function remove_tree(string $path): void
 		if (!$item->isDot()) $item->isDir() ? remove_tree($item->getPathname()) : unlink($item->getPathname());
 	}
 	rmdir($path);
+}
+
+/** Adapt the generated cursor frame and resume function for a native test in the same unit. */
+function cursor_fixture(string $cpp, string $name, string $value, string $parameter, string $capture, string $word = '0'): string
+{
+	return $cpp . <<<CPP
+
+namespace cursor_test {
+struct cursor final : scpp_scalar::cursor_frame {
+    explicit cursor($parameter) {
+        open(scpp_scalar::cursor_close_$name, $capture, $word);
+    }
+    bool next($value& result) { return scpp_scalar::fn_Q_cursor_next_$name(*this, result); }
+    void close() { reset(); }
+};
+}
+CPP;
+}
+
+/** Observe expiration through an actual weak retain and lock. */
+function weak_cursor_probe(): string
+{
+	return <<<'CPP'
+
+namespace cursor_test {
+struct weak {
+    scpp_ir::control* ptr{};
+    weak() = default;
+    explicit weak(scpp_ir::control* target) : ptr(scpp_ir::retain_weak(target)) {}
+    weak(const weak&) = delete;
+    weak& operator=(weak&& peer) {
+        scpp_ir::replace(ptr, scpp_ir::take(peer.ptr), scpp_ir::drop_weak);
+        return *this;
+    }
+    ~weak() { scpp_ir::drop_weak(ptr); }
+    bool lock() const {
+        auto* strong = scpp_ir::lock(ptr);
+        const bool present = strong != nullptr;
+        scpp_ir::drop_shared(strong);
+        return present;
+    }
+};
+}
+CPP;
 }
 
 $fixtures = [];
@@ -82,10 +127,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	] as $case => [$source, $expected]) {
 		$start = hrtime(true); $entry = $prepare($source); $prepare_ns = hrtime(true) - $start;
 		$before = serialize($entry); $start = hrtime(true);
-		$cpp = (new Cpp_Emitter())->emit($entry);
+		$cpp = Lowered_Cpp_Program::standalone($entry);
 		$compiler_ms = ($prepare_ns + hrtime(true) - $start) / 1e6;
 		verify(serialize($entry) === $before, 'Emission mutated facts');
-		verify(!str_contains($cpp, 'co_yield') && !str_contains($cpp, 'template<'), 'Cursor emission uses coroutines/templates');
+		verify(!str_contains($cpp, 'co_yield') && str_contains($cpp, 'switch (frame.resume)'), 'Cursor emission uses coroutines/templates');
 		$fixtures[$flavor->name . '_' . $case] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected), 'compiler_ms' => $compiler_ms];
 	}
 	$access = $flavor === flavor::js ? '.' : '->';
@@ -99,14 +144,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. 'if (lock(' . $v('w') . ')==null) {return 1;}' . $loop($v('cursor'), $echo)
 		. 'if (lock(' . $v('w') . ')!=null) {return 2;}return 8;';
 	$entry = $prepare($captured);
-	$fixtures[$flavor->name . '_capture'] = ['cpp' => (new Cpp_Emitter())->emit($entry), 'stdout_hex' => bin2hex('7')];
+	$fixtures[$flavor->name . '_capture'] = ['cpp' => Lowered_Cpp_Program::standalone($entry), 'stdout_hex' => bin2hex('7')];
 	$inline_local = match ($flavor) {
 		flavor::php => '$point Point;', flavor::cpp => 'Point point;', flavor::js => 'let point:Point;',
 	};
 	$inline_capture = $signature('capture_value', 'Iterator<int>', 'Point') . '{yield ' . $v('x') . $access . 'value;}';
 	$entry = $prepare($record . $inline_capture . $inline_local . $local('cursor', 'capture_value(' . $v('point') . ')')
 		. $v('point') . $access . 'value=9;' . $loop($v('cursor'), $echo) . 'return 8;');
-	$fixtures[$flavor->name . '_inline_capture'] = ['cpp' => (new Cpp_Emitter())->emit($entry), 'stdout_hex' => bin2hex('7')];
+	$fixtures[$flavor->name . '_inline_capture'] = ['cpp' => Lowered_Cpp_Program::standalone($entry), 'stdout_hex' => bin2hex('7')];
 
 	foreach ([false, true] as $advance) {
 		$drop = $signature('drop', 'weak<Point>', 'shared<Point>') . '{'
@@ -115,24 +160,25 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$entry = $prepare($record . $capture . $drop . $local('w', 'drop(new Point())')
 			. 'if (lock(' . $v('w') . ')!=null) {return 1;}return 8;');
 		$fixtures[$flavor->name . ($advance ? '_abandon_started' : '_abandon_unstarted')] = [
-			'cpp' => (new Cpp_Emitter())->emit($entry), 'stdout_hex' => $advance ? bin2hex('7') : ''];
+			'cpp' => Lowered_Cpp_Program::standalone($entry), 'stdout_hex' => $advance ? bin2hex('7') : ''];
 	}
 
 	$checked = $signature('checked', 'Iterator<byte>') . '{yield ' . $v('x') . ';}return 8;';
 	$entry = $prepare($checked);
-	$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+	$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+	$cpp = cursor_fixture($cpp, 'checked', 'uint8_t', 'int64_t word', 'nullptr', 'word');
 	$cpp .= <<<'CPP'
 
 int main() {
-    static_assert(!__is_constructible(App::checked_cursor, const App::checked_cursor&));
-    auto original = App::checked_(300);
-    auto cursor = static_cast<App::checked_cursor&&>(original);
+    static_assert(!__is_constructible(cursor_test::cursor, const cursor_test::cursor&));
+    auto original = cursor_test::cursor(300);
+    auto cursor = static_cast<cursor_test::cursor&&>(original);
     scpp::uint8 output = 77;
     if (original.next(output)) return 1;
     bool caught = false;
     try { cursor.next(output); } catch (...) { caught = true; }
     if (!caught || output != 77 || cursor.next(output)) return 2;
-    auto moved_closed = static_cast<App::checked_cursor&&>(cursor);
+    auto moved_closed = static_cast<cursor_test::cursor&&>(cursor);
     if (moved_closed.next(output)) return 3;
     return 8;
 }
@@ -144,25 +190,26 @@ CPP;
 		. 'yield weak(' . $v('p') . ');' . $local('later', 'new Point()')
 		. 'yield weak(' . $v('later') . ');}return 8;';
 	$entry = $prepare($record . $local_owner);
-	$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+	$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+	$cpp = cursor_fixture($cpp, 'owned', 'scpp_ir::control*', 'int64_t word', 'nullptr', 'word') . weak_cursor_probe();
 	$cpp .= <<<'CPP'
 int main() {
-    App::weak_Point first, second;
+    cursor_test::weak first, second;
     {
-        auto unstarted = App::owned_(1);
+        auto unstarted = cursor_test::cursor(1);
     }
     {
-        auto original = App::owned_(1);
-        if (!original.next(first) || !first.lock()) return 2;
-        auto cursor = static_cast<App::owned_cursor&&>(original);
-        if (original.next(second) || !first.lock()) return 3;
-        if (!cursor.next(second) || !second.lock()) return 4;
-        if (cursor.next(second) || first.lock() || second.lock()) return 5;
+        auto original = cursor_test::cursor(1);
+        if (!original.next(first.ptr) || !first.lock()) return 2;
+        auto cursor = static_cast<cursor_test::cursor&&>(original);
+        if (original.next(second.ptr) || !first.lock()) return 3;
+        if (!cursor.next(second.ptr) || !second.lock()) return 4;
+        if (cursor.next(second.ptr) || first.lock() || second.lock()) return 5;
         cursor.close();
     }
     {
-        auto cursor = App::owned_(1);
-        if (!cursor.next(first) || !first.lock()) return 6;
+        auto cursor = cursor_test::cursor(1);
+        if (!cursor.next(first.ptr) || !first.lock()) return 6;
     }
     if (first.lock()) return 7;
     return 8;
@@ -176,15 +223,16 @@ CPP;
 	};
 	$failed = str_replace($local('later', 'new Point()'), $bad_local . $local('later', 'new Point()'), $local_owner);
 	$entry = $prepare($record . $failed);
-	$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+	$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+	$cpp = cursor_fixture($cpp, 'owned', 'scpp_ir::control*', 'int64_t word', 'nullptr', 'word') . weak_cursor_probe();
 	$cpp .= <<<'CPP'
 int main() {
-    App::weak_Point first;
-    auto cursor = App::owned_(300);
-    if (!cursor.next(first) || !first.lock()) return 1;
+    cursor_test::weak first;
+    auto cursor = cursor_test::cursor(300);
+    if (!cursor.next(first.ptr) || !first.lock()) return 1;
     bool caught = false;
-    try { cursor.next(first); } catch (...) { caught = true; }
-    if (!caught || first.lock() || cursor.next(first)) return 2;
+    try { cursor.next(first.ptr); } catch (...) { caught = true; }
+    if (!caught || first.lock() || cursor.next(first.ptr)) return 2;
     return 8;
 }
 CPP;
@@ -198,7 +246,7 @@ CPP;
 	foreach ([1 => '10111240', 0 => '20', -1 => '3040'] as $input => $expected) {
 		$start = hrtime(true);
 		$entry = $prepare($branches . $loop('numbers(' . $input . ')', $echo) . 'return 8;');
-		$cpp = (new Cpp_Emitter())->emit($entry);
+		$cpp = Lowered_Cpp_Program::standalone($entry);
 		$fixtures[$flavor->name . '_branch_' . $input] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected),
 			'compiler_ms' => (hrtime(true) - $start) / 1e6];
 	}
@@ -208,7 +256,7 @@ CPP;
 		. $v('s') . '="tail";yield 2=>' . $v('s') . ';}else {yield 3=>"else";}}';
 	$entry = $prepare($probe . $conditional_keyed . 'foreach(keys(1) as ' . $v('k') . '=>' . $v('value') . '){echo '
 		. $v('k') . ',' . $v('value') . ';}return 8;');
-	$fixtures[$flavor->name . '_branch_string'] = ['cpp' => (new Cpp_Emitter())->emit($entry),
+	$fixtures[$flavor->name . '_branch_string'] = ['cpp' => Lowered_Cpp_Program::standalone($entry),
 		'stdout_hex' => bin2hex('c1abcdefghijklmnopqrstuvwxyz01234567892tail')];
 
 	$conditional_owner = $signature('owned', 'Iterator<weak<Point>>') . '{if (' . $v('x') . '>0) {'
@@ -218,29 +266,30 @@ CPP;
 		. $local('p', 'new Point()') . 'yield weak(' . $v('p') . ');return;}else {'
 		. $local('p', 'new Point()') . 'yield weak(' . $v('p') . ');}yield weak(new Point());}return 8;';
 	$entry = $prepare($record . $conditional_owner);
-	$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+	$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+	$cpp = cursor_fixture($cpp, 'owned', 'scpp_ir::control*', 'int64_t word', 'nullptr', 'word') . weak_cursor_probe();
 	$cpp .= <<<'CPP'
 int main() {
-    App::weak_Point first, nested, again, after;
+    cursor_test::weak first, nested, again, after;
     {
-        auto original = App::owned_(1);
-        if (!original.next(first) || !first.lock()) return 1;
-        auto cursor = static_cast<App::owned_cursor&&>(original);
-        if (original.next(after) || !cursor.next(nested) || !nested.lock()) return 2;
-        if (!cursor.next(again) || nested.lock() || !first.lock() || first.ptr != again.ptr) return 3;
-        if (!cursor.next(after) || after.lock() || first.lock() || again.lock()) return 4;
-        if (cursor.next(after)) return 5;
+        auto original = cursor_test::cursor(1);
+        if (!original.next(first.ptr) || !first.lock()) return 1;
+        auto cursor = static_cast<cursor_test::cursor&&>(original);
+        if (original.next(after.ptr) || !cursor.next(nested.ptr) || !nested.lock()) return 2;
+        if (!cursor.next(again.ptr) || nested.lock() || !first.lock() || first.ptr != again.ptr) return 3;
+        if (!cursor.next(after.ptr) || after.lock() || first.lock() || again.lock()) return 4;
+        if (cursor.next(after.ptr)) return 5;
     }
     for (int input = 0; input >= -1; --input) {
-        auto original = App::owned_(input);
-        if (!original.next(first) || !first.lock()) return 6;
-        auto cursor = static_cast<App::owned_cursor&&>(original);
-        bool advanced = cursor.next(after);
+        auto original = cursor_test::cursor(input);
+        if (!original.next(first.ptr) || !first.lock()) return 6;
+        auto cursor = static_cast<cursor_test::cursor&&>(original);
+        bool advanced = cursor.next(after.ptr);
         if (advanced != (input == -1) || first.lock()) return 7;
     }
     {
-        auto cursor = App::owned_(1);
-        if (!cursor.next(first) || !cursor.next(nested)) return 9;
+        auto cursor = cursor_test::cursor(1);
+        if (!cursor.next(first.ptr) || !cursor.next(nested.ptr)) return 9;
     }
     if (first.lock() || nested.lock()) return 10;
     return 8;
@@ -249,15 +298,16 @@ CPP;
 	$fixtures[$flavor->name . '_branch_owner'] = ['cpp' => $cpp, 'stdout_hex' => ''];
 	$failed = str_replace($v('x') . '=-1;', $bad_local, $conditional_owner);
 	$entry = $prepare($record . $failed);
-	$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+	$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+	$cpp = cursor_fixture($cpp, 'owned', 'scpp_ir::control*', 'int64_t word', 'nullptr', 'word') . weak_cursor_probe();
 	$cpp .= <<<'CPP'
 int main() {
-    App::weak_Point first;
-    auto cursor = App::owned_(300);
-    if (!cursor.next(first) || !first.lock()) return 1;
+    cursor_test::weak first;
+    auto cursor = cursor_test::cursor(300);
+    if (!cursor.next(first.ptr) || !first.lock()) return 1;
     bool caught = false;
-    try { cursor.next(first); } catch (...) { caught = true; }
-    if (!caught || first.lock() || cursor.next(first)) return 2;
+    try { cursor.next(first.ptr); } catch (...) { caught = true; }
+    if (!caught || first.lock() || cursor.next(first.ptr)) return 2;
     return 8;
 }
 CPP;
@@ -283,33 +333,34 @@ CPP;
 		'while_empty' => [$while_body, 0, ''], 'for_empty' => [$for_body, 0, ''], 'do_once' => [$do_body, 0, '0']] as $case => [$code, $input, $expected]) {
 		$start = hrtime(true);
 		$entry = $prepare($signature('numbers', 'Iterator<int>') . '{' . $code . '}' . $loop('numbers(' . $input . ')', $echo) . 'return 8;');
-		$cpp = (new Cpp_Emitter())->emit($entry);
+		$cpp = Lowered_Cpp_Program::standalone($entry);
 		$fixtures[$flavor->name . '_loop_' . $case] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected), 'compiler_ms' => (hrtime(true) - $start) / 1e6];
 	}
 	$step = $signature('step', 'int') . '{echo "u";return ' . $v('x') . ';}';
 	$effects = $signature('numbers', 'Iterator<int>') . '{for (' . rtrim($local('i', 'step(0)'), ';')
 		. ';' . $v('i') . '<2;' . $v('i') . '+=step(1)){yield ' . $v('i') . ';continue;}}';
 	$entry = $prepare($step . $effects . $loop('numbers(0)', $echo) . 'return 8;');
-	$fixtures[$flavor->name . '_loop_effects'] = ['cpp' => (new Cpp_Emitter())->emit($entry), 'stdout_hex' => bin2hex('u0u1u')];
+	$fixtures[$flavor->name . '_loop_effects'] = ['cpp' => Lowered_Cpp_Program::standalone($entry), 'stdout_hex' => bin2hex('u0u1u')];
 
 	$owned_loop = $signature('owned', 'Iterator<weak<Point>>') . '{' . $for_head . '{'
 		. $local('p', 'new Point()') . 'yield weak(' . $v('p') . ');'
 		. 'if (' . $v('i') . '==0){continue;}if (' . $v('i') . '==1){break;}}yield weak(new Point());}return 8;';
 	$entry = $prepare($record . $owned_loop);
-	$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+	$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+	$cpp = cursor_fixture($cpp, 'owned', 'scpp_ir::control*', 'int64_t word', 'nullptr', 'word') . weak_cursor_probe();
 	$cpp .= <<<'CPP'
 int main() {
-    App::weak_Point first, second, end;
+    cursor_test::weak first, second, end;
     {
-        auto original = App::owned_(3);
-        if (!original.next(first) || !first.lock()) return 1;
-        auto cursor = static_cast<App::owned_cursor&&>(original);
-        if (!cursor.next(second) || first.lock() || !second.lock()) return 2;
-        if (!cursor.next(end) || second.lock() || end.lock() || cursor.next(end)) return 3;
+        auto original = cursor_test::cursor(3);
+        if (!original.next(first.ptr) || !first.lock()) return 1;
+        auto cursor = static_cast<cursor_test::cursor&&>(original);
+        if (!cursor.next(second.ptr) || first.lock() || !second.lock()) return 2;
+        if (!cursor.next(end.ptr) || second.lock() || end.lock() || cursor.next(end.ptr)) return 3;
     }
     {
-        auto cursor = App::owned_(3);
-        if (!cursor.next(first)) return 4;
+        auto cursor = cursor_test::cursor(3);
+        if (!cursor.next(first.ptr)) return 4;
     }
     if (first.lock()) return 5;
     return 8;
@@ -317,15 +368,16 @@ int main() {
 CPP;
 	$fixtures[$flavor->name . '_loop_owner'] = ['cpp' => $cpp, 'stdout_hex' => ''];
 	$entry = $prepare($record . str_replace('if (' . $v('i') . '==0){continue;}', $bad_local, $owned_loop));
-	$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+	$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+	$cpp = cursor_fixture($cpp, 'owned', 'scpp_ir::control*', 'int64_t word', 'nullptr', 'word') . weak_cursor_probe();
 	$cpp .= <<<'CPP'
 int main() {
-    App::weak_Point first;
-    auto cursor = App::owned_(300);
-    if (!cursor.next(first) || !first.lock()) return 1;
+    cursor_test::weak first;
+    auto cursor = cursor_test::cursor(300);
+    if (!cursor.next(first.ptr) || !first.lock()) return 1;
     bool caught = false;
-    try { cursor.next(first); } catch (...) { caught = true; }
-    if (!caught || first.lock() || cursor.next(first)) return 2;
+    try { cursor.next(first.ptr); } catch (...) { caught = true; }
+    if (!caught || first.lock() || cursor.next(first.ptr)) return 2;
     return 8;
 }
 CPP;
@@ -335,15 +387,16 @@ CPP;
 		. ';' . $v('x') . '>0;' . $v('x') . '--){yield weak(' . $v('p') . ');'
 		. 'if (' . $v('x') . '==2){continue;}break;}yield weak(new Point());}return 8;';
 	$entry = $prepare($record . $header_owner);
-	$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+	$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+	$cpp = cursor_fixture($cpp, 'owned', 'scpp_ir::control*', 'int64_t word', 'nullptr', 'word') . weak_cursor_probe();
 	$cpp .= <<<'CPP'
 int main() {
-    App::weak_Point first, second, end;
-    auto cursor = App::owned_(2);
-    if (!cursor.next(first) || !first.lock()) return 1;
-    if (!cursor.next(second) || !second.lock() || first.ptr != second.ptr) return 2;
-    if (!cursor.next(end) || first.lock() || second.lock() || end.lock()) return 3;
-    if (cursor.next(end)) return 4;
+    cursor_test::weak first, second, end;
+    auto cursor = cursor_test::cursor(2);
+    if (!cursor.next(first.ptr) || !first.lock()) return 1;
+    if (!cursor.next(second.ptr) || !second.lock() || first.ptr != second.ptr) return 2;
+    if (!cursor.next(end.ptr) || first.lock() || second.lock() || end.lock()) return 3;
+    if (cursor.next(end.ptr)) return 4;
     return 8;
 }
 CPP;

@@ -295,6 +295,13 @@ trait Lowered_Hashes
 		return $this->function->place($table->name);
 	}
 
+	private function hash_snapshot(type_definition $type, builtin_drop $kind, ast_expression $source): scalar_place
+	{
+		$slot = $this->hash_slot($type, $kind);
+		$this->initialize_hash($slot, $kind, $source);
+		return $slot;
+	}
+
 	/** Boolean locals use normalized word values in the existing private table operations. */
 	private static function bool_hash_kind(type_definition $type): ?builtin_drop
 	{
@@ -362,12 +369,11 @@ trait Lowered_Hashes
 			$layout = $this->declarations->layout($value, $this->function, true);
 			$drop = $this->declarations->destructors[$value->declaration->name()] ?? null;
 			if ($drop !== null) $this->function->destructors[$layout->name] = $drop;
+			$empty_value = $layout->fields === [] && $drop === null;
 			if ($value->declaration->kind !== record_kind::structure
-				|| (!$layout->scalar_fields_only($this->function->layouts) && lowered_record_table::from($type) === null)) Scalar_Lowering::unsupported($local);
+				|| (!$empty_value && !$layout->scalar_fields_only($this->function->layouts) && lowered_record_table::from($type) === null)) Scalar_Lowering::unsupported($local);
 		}
-		$slot = $this->hash_slot($type, $kind);
-		$this->initialize_hash($slot, $kind, $local->initializer);
-		$this->locals[spl_object_id($local)] = $slot;
+		$this->locals[spl_object_id($local)] = $this->hash_snapshot($type, $kind, $local->initializer);
 	}
 
 	/** Populate the destination using the resolved key and value operations. */

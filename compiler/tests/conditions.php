@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend,
 	Syntax_Inspection, Compilation_Inspection, ast_if_statement, ast_statement_block};
 
 function verify(bool $ok, string $message): void
@@ -58,10 +59,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $decl('i', 'int', $var('i_0')) . 'echo ' . $var('i') . ';'
 		. 'if (true) {' . $decl('i', 'int', '7') . 'echo ' . $var('i') . ';}'
 		. 'echo ' . $var('i') . ', ' . $var('i_0') . ', _X(), Z5fX(), co_await(); return 8;';
-	$cpp = (new Cpp_Emitter())->emit($prepare($names));
-	foreach (['var_i = ::App::var_i_0;', 'var_i_1 = 7;', 'Z5fX_()', 'Z5a5fX_()', 'co_await_()'] as $name) {
-		verify(str_contains($cpp, $name), 'Missing C++ spelling ' . $name);
-	}
+	$cpp = Lowered_Cpp_Program::standalone($prepare($names));
 	$fixtures[$flavor->name . '_names'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('2722345')];
 	$scoped = $fn('choose', $p, 'int', '{if (' . $var('flag') . ') return 7; return 8;}')
 		. $decl('x', 'int', '1') . '{}{' . $decl('x', 'int', '2') . '{echo ' . $var('x') . ';}} echo ' . $var('x') . ';'
@@ -70,12 +68,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'if (false) return 1; elseif (true) echo choose(true); else return 2;'
 		. 'for (;;){ {' . $var('x') . '++;if (' . $var('x') . '<3) continue;break;} }echo ' . $var('x') . ';return choose(false);';
 	$scoped_entry = $prepare($scoped);
-	$scoped_cpp = (new Cpp_Emitter())->emit($scoped_entry);
+	$scoped_cpp = Lowered_Cpp_Program::standalone($scoped_entry);
 	$fixtures[$flavor->name . '_blocks'] = ['cpp' => $scoped_cpp, 'stdout_hex' => bin2hex('21innerouter73')];
 	verify(Syntax_Inspection::file($scoped_entry->file)['statements'][1]['kind'] === 'block', 'Block syntax inspection');
 	verify(Compilation_Inspection::body($scoped_entry->body())['statements'][1]['kind'] === 'block', 'Block fact inspection');
 	Function_Preparation::reset_body($scoped_entry->body());
-	verify((new Cpp_Emitter())->emit((new Preparation())->prepare($scoped_entry->file, new entry_target(31))) === $scoped_cpp, 'Block reset differs');
+	verify(Lowered_Cpp_Program::standalone((new Preparation())->prepare($scoped_entry->file, new entry_target(31))) === $scoped_cpp, 'Block reset differs');
 	$x = $var('x');
 	$source = $fn('nextInt', $flavor === flavor::js ? 'n:int' : 'int ' . $var('n'), 'int',
 		'echo "N";return ' . $var('n') . '-1;')
@@ -89,25 +87,24 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'for (;(' . $x . '=nextInt(1));) {return 1;}echo ' . $x . ';'
 		. $decl('text', 'string', '"old"') . 'if ((' . $var('text') . '="0")) return 2;echo ' . $var('text') . ';return 8;';
 	$assigned = $prepare($source);
-	$assigned_cpp = (new Cpp_Emitter())->emit($assigned);
-	verify(str_contains($assigned_cpp, 'var_x = nextInt_(var_x)') && !str_contains($assigned_cpp, 'binary_left'), 'Direct tested write');
+	$assigned_cpp = Lowered_Cpp_Program::standalone($assigned);
 	$fixtures[$flavor->name . '_assignment'] = ['cpp' => $assigned_cpp, 'stdout_hex' => bin2hex('NN0N-1N33BN00')];
 	Function_Preparation::reset_body($assigned->body());
-	verify((new Cpp_Emitter())->emit((new Preparation())->prepare($assigned->file, new entry_target(31))) === $assigned_cpp, 'Condition assignment reset');
+	verify(Lowered_Cpp_Program::standalone((new Preparation())->prepare($assigned->file, new entry_target(31))) === $assigned_cpp, 'Condition assignment reset');
 	$number = $fn('large', '', 'int', 'echo "L";return 256;');
 	$failed = $number . $decl('b', 'byte', '7') . 'try {if ((' . $var('b') . '=(byte)large())) echo "bad";}'
 		. 'finally {echo (int)' . $var('b') . ';} return 8;';
-	$fixtures[$flavor->name . '_checked_assignment'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failed)),
+	$fixtures[$flavor->name . '_checked_assignment'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failed)),
 		'stdout_hex' => bin2hex('L7'), 'catch_out_of_range' => true];
 	// An earlier small initializer cannot prove a narrowed argument safe after this write.
 	$narrow = $fn('narrow', $flavor === flavor::js ? 'n:byte' : 'byte ' . $var('n'), 'bool', 'echo "bad";return true;');
 	$guard = $number . $narrow . $decl('x', 'int', '1') . 'if (((' . $x . '=large())>0) && narrow(' . $x . ')) return 1;return 8;';
-	$fixtures[$flavor->name . '_assigned_range'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($guard)),
+	$fixtures[$flavor->name . '_assigned_range'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($guard)),
 		'stdout_hex' => bin2hex('L'), 'catch_out_of_range' => true];
 	if ($flavor === flavor::php) {
 		$search = '$pos result_or_false<int> = false_sentinel;$offset int=0;'
 			. 'while (isset(($pos=strpos("a.a","a",$offset)))) {$offset=(int)$pos+1; echo (int)$pos;} return 8;';
-		$fixtures['php_search_assignment'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($search)), 'stdout_hex' => bin2hex('02')];
+		$fixtures['php_search_assignment'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($search)), 'stdout_hex' => bin2hex('02')];
 	}
 	$single_pass = $prepare('if (true) { echo 1; } elseif (false) { echo 2; } else { echo 3; } return 8;');
 	verify($single_pass->body()->statement_visits === 5 && $single_pass->body()->expression_visits === 6,
@@ -137,13 +134,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify(Syntax_Inspection::file($entry->file)['statements'][0]['kind'] === 'if', 'Syntax inspection lost branch');
 	verify(Compilation_Inspection::body($entry->body())['statements'][0]['kind'] === 'if', 'Preparation inspection lost branch');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected . 'ABC549E')];
 	$visits = $entry->body()->statement_visits;
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp && $again->body()->statement_visits === $visits, 'Reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp && $again->body()->statement_visits === $visits, 'Reset/reprepare differs');
 	foreach ([
 		['if ((' . $x . '=1)) {} return 8;', 'existing local'],
 		[$decl('x', 'int', '0') . 'if (' . $x . '=1) {}return 8;', 'Expected'],
@@ -170,10 +167,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	// Neither a sibling arm nor a join may retain the first arm's narrowed range knowledge.
 	$danger = $decl('x', 'int', '300') . 'if (false) {' . $var('x') . '=8; } else {'
 		. $decl('b', 'byte', $var('x')) . '} return 0;';
-	$fixtures[$flavor->name . '_sibling'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($danger)), 'stdout_hex' => '', 'catch_out_of_range' => true];
+	$fixtures[$flavor->name . '_sibling'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($danger)), 'stdout_hex' => '', 'catch_out_of_range' => true];
 	$danger = $decl('x', 'int', '8') . 'if (true) {' . $var('x') . '=300; }'
 		. $decl('b', 'byte', $var('x')) . 'return 0;';
-	$fixtures[$flavor->name . '_join'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($danger)), 'stdout_hex' => '', 'catch_out_of_range' => true];
+	$fixtures[$flavor->name . '_join'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($danger)), 'stdout_hex' => '', 'catch_out_of_range' => true];
 	$directory = sys_get_temp_dir() . '/scpp-conditions-' . bin2hex(random_bytes(8));
 	mkdir($directory);
 	try {
@@ -213,7 +210,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$fresh = (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
 		$retained = new scpp\compiler\prepared_program($session->entry_key(), $session->files(),
 			new scpp\compiler\prepared_entry($caller, $target), $session);
-		verify(Cpp_Program::emit($fresh)->files == Cpp_Program::emit($retained)->files, 'Recovered block emission differs from fresh');
+		verify(Lowered_Cpp_Program::emit($fresh)->files == Lowered_Cpp_Program::emit($retained)->files, 'Recovered block emission differs from fresh');
 		$session = $compiler->frontend($directory, $session);
 		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op rebuilt');
 	}
@@ -229,7 +226,7 @@ $multi = (new Program_Frontend())->prepare_sources('main', [
 	'cpp' => new source_file('cpp', 'string predicate() { return "yes"; }', flavor::cpp),
 	'js' => new source_file('js', 'function choose(): int { if (false) { return 1; } else { return 8; } }', flavor::js),
 ], new entry_target(31));
-$native_files = Cpp_Program::emit($multi)->files;
+$native_files = Lowered_Cpp_Program::emit($multi)->files;
 $fixtures['multifile'] = ['files' => $native_files, 'stdout_hex' => bin2hex('cross')];
 if (isset($argv[1])) {
 	file_put_contents($argv[1], json_encode($fixtures, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n");

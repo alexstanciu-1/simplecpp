@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -104,8 +105,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $fn('failed_write', $ref, 'void', $a . '<<=bad_count(' . $a . '); return;');
 	$names[] = 'failed_write';
 	$observer = file_get_contents(__DIR__ . '/bitwise_observer.cpp');
-	foreach ($names as $name) $observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry', (new Cpp_Emitter())->emit($prepare($source . 'return 8;'))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($source . 'return 8;'), $observer), 'stdout_hex' => ''];
 	$code = $decl('byte', '128') . $x . '<<=1; if (!' . $x . ') { echo "A"; }'
 		. $x . '|=3;' . $x . '^=1;' . $x . '&=6;' . $x . '>>=1; if (' . $x . '==1) { echo "B"; }'
 		. 'if ((~(byte)0)+1==256 && (byte)~(-256)==255 && (1<<2+1)==8 && (5|2^3&6)==5) { echo "C"; }'
@@ -113,18 +113,18 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'for (' . $x . '=(byte)1;' . $x . '<8;' . $x . '<<=1) { echo "F"; } return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('ABCDFFF')];
-	$fixtures[$flavor->name . '_checked_cast'] = ['cpp' => (new Cpp_Emitter())->emit($prepare('return (int)((byte)~0);')), 'stdout_hex' => '', 'catch_out_of_range' => true];
+	$fixtures[$flavor->name . '_checked_cast'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare('return (int)((byte)~0);')), 'stdout_hex' => '', 'catch_out_of_range' => true];
 	$entry = $prepare('return (int)((byte)1<<2);');
 	verify($entry->body()->expression_visits === 5, 'Shift operand revisited');
 	$binary = $entry->body()->statements[0]->value->operand;
 	verify($binary->right_conversion === \scpp\compiler\value_conversion::identity, 'Count narrowed to left identity');
-	$before = (new Cpp_Emitter())->emit($entry);
+	$before = Lowered_Cpp_Program::standalone($entry);
 	$binary->reset_preparation();
 	$binary->left->type_def()->prepare_binary($binary);
-	verify((new Cpp_Emitter())->emit($entry) === $before, 'Reset/reprepare changed output');
+	verify(Lowered_Cpp_Program::standalone($entry) === $before, 'Reset/reprepare changed output');
 	$entry = $prepare($decl('byte', '1') . $x . '<<=1; return 8;');
 	verify($entry->body()->expression_visits === 3, 'Compound shift synthesized binary traversal');
 	foreach (['1 & true', '1 | 1.0', '1 ^ "1"', '1 << true', '1 >> 1.0', '1.0 << 1', '1 & 1==1'] as $invalid) {

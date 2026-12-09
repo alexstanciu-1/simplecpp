@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Cpp_Program, Program_Frontend, prepared_program, prepared_entry};
+use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Lowered_Cpp_Program, Program_Frontend, prepared_program, prepared_entry};
 
 function check(bool $ok, string $message): void
 {
@@ -35,7 +36,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$emit = static function (string $source) use ($prepare): string {
 		$entry = $prepare($source);
 		$before = serialize($entry);
-		$cpp = (new Cpp_Emitter())->emit($entry);
+		$cpp = Lowered_Cpp_Program::standalone($entry);
 		check(serialize($entry) === $before, 'Emission mutated prepared syntax');
 		return $cpp;
 	};
@@ -44,8 +45,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	foreach ([0, 1, 3, 511, 512, 513] as $count) {
 		$literal = '[' . implode(', ', array_fill(0, $count, '7')) . ']';
 		$cpp = $emit($decl('vector<int>', 'values', $literal) . 'echo count(' . $v . '); return 8;');
-		check(!str_contains($cpp, '.append('), 'Literal lowered to per-element append');
-		check($count === 0 || str_contains($cpp, '::from_owned(' . ($count <= 512 ? 'input' : 'input.data()') . ', ' . $count . ')'), 'Missing factory');
+		check(substr_count($cpp, '.append(') === $count, 'Expected one append for each literal element');
 		$fixtures[$flavor->name . '-count-' . $count] = ['cpp' => $cpp, 'stdout_hex' => bin2hex((string)$count)];
 	}
 	$boundary = $decl('vector<int>', 'values', '[-0x8000000000000000, 9223372036854775807, true, 9.75]')
@@ -85,6 +85,18 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$fixtures[$flavor->name . '-string-source-129'] = ['cpp' => $emit($decl('string', 'text', '"' . $bytes . '"')
 		. $decl('vector<string>', 'values', '[' . implode(',', array_fill(0, 129, $s)) . ']')
 		. 'echo count(' . $v . '), ' . $v . '[128]; return 8;'), 'stdout_hex' => bin2hex('129' . $actual)];
+	if ($flavor === flavor::php) {
+		$probe = '';
+		foreach ([1, 3, 511, 512, 513] as $count) {
+			$literal = '[' . implode(',', array_fill(0, $count, '7')) . ']';
+			$probe .= 'function make_' . $count . '():vector<int> { $items vector<int> = ' . $literal . '; return $items; }';
+		}
+		foreach ([2, 129] as $count) {
+			$literal = '[' . implode(',', array_fill(0, $count, '$source')) . ($count === 2 ? ', "a\0b"' : '') . ']';
+			$probe .= 'function make_text_' . $count . '(const string &$source):vector<string> { $items vector<string> = ' . $literal . '; return $items; }';
+		}
+		$fixtures['php-ownership-functions'] = ['cpp' => $emit($probe . 'return 8;'), 'stdout_hex' => ''];
+	}
 	foreach ([$decl('vector<int>', 'values', '["bad"]'), $decl('vector<int>', 'values', '[1e100]'),
 		$decl('vector<int>', 'values', '[[1]]'), $decl('hash<int,int>', 'values', '[1]'),
 		$decl('vector<int>', 'values', '[1 => 2]'), 'echo [1];'] as $source) rejects(fn() => $prepare($source . 'return 8;'));
@@ -120,19 +132,19 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$stats = Incremental_Preparation::prepare($session, $target);
 			if ($step === 1) check($stats['prepared'] === 2, 'Caller/signature invalidation must leave unrelated body reusable');
 			$files = $session->files();
-			$output = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session),
+			$output = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session),
 				$output, $session->preparation_work->emission_sources());
 			if ($step > 0) foreach ($output->emitted_sources as $path) check(!str_contains($path, 'unrelated'), 'Unrelated emitted unit was rebuilt');
 			$session->preparation_work->complete_emission();
 			$incremental = $output->files;
 			$sources = [];
 			foreach ($files as $key => $file) $sources[$key] = $file->source();
-			$fresh = Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
+			$fresh = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
 			check($incremental === $fresh, 'Recovery differs from fresh compilation');
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex((string)(int)(float)$value)];
 			$noop = Incremental_Preparation::prepare($session, $target);
 			check($noop['prepared'] === 0, 'No-op redoes preparation');
-			$reused = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session), $output, $session->preparation_work->emission_sources());
+			$reused = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session), $output, $session->preparation_work->emission_sources());
 			check($reused->emitted_sources === [], 'No-op redoes emission');
 		}
 		foreach ([['vector<int>', '[number(), 4, 5]', '3'], ['vector<int>', '["bad"]', null],
@@ -147,11 +159,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			}
 			Incremental_Preparation::prepare($session, $target);
 			$files = $session->files();
-			$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($session->entry->entry->ast, $target), $session))->files;
+			$incremental = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($session->entry->entry->ast, $target), $session))->files;
 			$sources = [];
 			foreach ($files as $key => $file) $sources[$key] = $file->source();
-			check($incremental === Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files, 'Literal edit recovery differs');
-			if ($literal === '[]') check(!str_contains(implode('', $incremental), '::from_owned'), 'Retired literal factory remains in output');
+			check($incremental === Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files, 'Literal edit recovery differs');
+			if ($literal === '[]') check(!str_contains(implode('', $incremental), '.append('), 'Retired literal initialization remains in output');
 			$fixtures[$flavor->name . '-entry-edit-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex($expected)];
 		}
 	}

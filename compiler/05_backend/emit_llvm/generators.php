@@ -31,6 +31,7 @@ trait Llvm_Generators
 	private function cursor_word(int|generator_word $value, string &$text, int &$serial): string
 	{
 		if (is_int($value)) return (string)$value;
+		if ($value instanceof generator_integer_division) throw new \LogicException('LLVM generator checked division is unsupported');
 		$result = '%word' . ++$serial;
 		if ($value instanceof generator_checked_byte) {
 			$operand = $this->cursor_word($value->operand, $text, $serial);
@@ -126,6 +127,11 @@ $ok:
 	/** Emit the producer resume dispatch and its idempotent close operation. */
 	public function generator(lowered_generator $generator): void
 	{
+		if ($generator->contract->record_collection !== null) throw new \LogicException('LLVM generator record collection capture is unsupported');
+		if ($generator->contract->owns_capture_and_words()) throw new \LogicException('LLVM generator mixed capture is unsupported');
+		foreach ($generator->locals as $local) if ($local instanceof generator_record_range || $local instanceof generator_record_local) {
+			throw new \LogicException('LLVM generator record traversal is unsupported');
+		}
 		$this->uses_cursors = $this->uses_owners = true;
 		$this->layouts += $generator->layouts;
 		$name = $generator->contract->name;

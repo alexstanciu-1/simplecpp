@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 require_once __DIR__ . '/../host/syntax.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -109,16 +110,16 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$expected='10|RKRK10|R11|0|R0|12|11|10|9223372036854775807|-9223372036854775808';
 		$start=hrtime(true);$entry=$prepare($model.$helpers.$main);$before=serialize($entry);
 		scpp\compiler\Syntax_Inspection::file($entry->file);scpp\compiler\Compilation_Inspection::program($entry);
-		$cpp=(new Cpp_Emitter())->emit($entry);verify($before===serialize($entry),'Lowering mutated facts');
+		$cpp=Lowered_Cpp_Program::standalone($entry);verify($before===serialize($entry),'Lowering mutated facts');
 		$name=$flavor->name.'_'.preg_replace('/[^a-z]+/','_',$type);
 		$fixtures[$name]=['cpp'=>$cpp,'stdout_hex'=>bin2hex($expected),'compiler_ms'=>(hrtime(true)-$start)/1e6];
 		foreach (['missing','empty_owner'] as $failure) {
 			$bad=$prepare($model.$decl('shared<Box>','p',$failure==='missing'?'new Box()':'null').'++'.$place('p').'['.$key.'];return 8;');
-			$fixtures[$name.'_'.$failure]=['cpp'=>(new Cpp_Emitter())->emit($bad),'stdout_hex'=>'','catch_'.($failure==='missing'?'out_of_range':'runtime_error')=>true];
+			$fixtures[$name.'_'.$failure]=['cpp'=>Lowered_Cpp_Program::standalone($bad),'stdout_hex'=>'','catch_'.($failure==='missing'?'out_of_range':'runtime_error')=>true];
 		}
 		if ($is_vector) {
 			$bad=$prepare($decl($type,'items','[]').$insert($v('items')).$v('items').'[-1]++;return 8;');
-			$fixtures[$name.'_negative']=['cpp'=>(new Cpp_Emitter())->emit($bad),'stdout_hex'=>'','catch_out_of_range'=>true];
+			$fixtures[$name.'_negative']=['cpp'=>Lowered_Cpp_Program::standalone($bad),'stdout_hex'=>'','catch_out_of_range'=>true];
 		}
 		$private=match($flavor) {
 			flavor::php=>str_replace('public '.$type,'private '.$type,$model),

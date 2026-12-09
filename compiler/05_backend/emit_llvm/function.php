@@ -108,6 +108,8 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_cursor_open) {
+				if ($step->contract->record_collection !== null) throw new \LogicException('LLVM generator record collection capture is unsupported');
+				if ($step->contract->owns_capture_and_words()) throw new \LogicException('LLVM generator mixed capture is unsupported');
 				$this->uses_cursors = $this->uses_owners = true;
 				$this->cursor_closes[$step->contract->name] ??= false;
 				$frame = $step->frame->name;

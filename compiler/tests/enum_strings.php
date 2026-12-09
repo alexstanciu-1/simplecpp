@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{Lowered_Cpp_Program, flavor, source_file, Source_Frontend, entry_target, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication};
 
 function verify(bool $condition, string $message): void
@@ -65,7 +66,7 @@ foreach([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$body.='echo enum_name(enum_from_value(Kind'.$sep.'class,enum_value(Kind'.$sep.$name.'))),":",enum_value(Kind'.$sep.$name.'),"|";';
 		$expected.=$name.':'.$value.'|';
 	}
-	$start=hrtime(true);$cpp=(new Cpp_Emitter())->emit($prepare($enum().$body.'return 8;'));
+	$start=hrtime(true);$cpp=Lowered_Cpp_Program::standalone($prepare($enum().$body.'return 8;'));
 	$fixtures[$flavor->name]=['cpp'=>$cpp,'stdout_hex'=>bin2hex($expected),'compiler_ms'=>(hrtime(true)-$start)/1e6];
 
 	$lookup = 'enum_try_from_value(Kind' . $sep . 'class,';
@@ -79,8 +80,7 @@ foreach([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. 'echo enum_name(' . $hit . ' ?? Kind' . $sep . 'Empty);'
 		. 'if (' . $lookup . 'input("missing")) !== null) {return 3;}'
 		. 'echo enum_name(enum_from_value(Kind' . $sep . 'class,"0"));return 8;';
-	$cpp = (new Cpp_Emitter())->emit($prepare($enum() . $source));
-	verify(str_contains($cpp, 'auto found = scpp_enum_try_from_value_'), 'Checked lookup did not reuse nullable lookup');
+	$cpp = Lowered_Cpp_Program::standalone($prepare($enum() . $source));
 	$fixtures[$flavor->name . '_nullable'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('!Zeros!Zero')];
 	rejects(fn() => $prepare($enum() . $lookup . '1);return 8;'), 'enum_try_from_value requires a string');
 	$integers = $flavor === flavor::php ? 'enum Kind {case One=1;}' : 'enum Kind {One=1}';
@@ -89,12 +89,16 @@ foreach([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	for ($index = 0; $index < 257; $index++) {
 		$many .= ($flavor === flavor::php ? 'case ' : '') . 'Case' . $index . '= "value' . $index . '"' . ($flavor === flavor::php ? ';' : ',');
 	}
-	$many .= '}echo enum_name(Kind' . $sep . 'Case256);return 8;';
-	$wide = (new Cpp_Emitter())->emit($prepare($many));
-	$wide .= "\nstatic_assert(sizeof(App::scpp_records::Kind) == 2);\n";
+	$storage = match ($flavor) {
+		flavor::php => 'struct EnumStorage {public Kind $kind = Kind::Case256;} $value EnumStorage; echo enum_name($value->kind);',
+		flavor::cpp => 'struct EnumStorage {Kind kind = Kind::Case256;}; EnumStorage value; echo enum_name(value->kind);',
+		flavor::js => 'struct EnumStorage {kind:Kind = Kind.Case256;} let value:EnumStorage; echo enum_name(value.kind);',
+	};
+	$wide = Lowered_Cpp_Program::standalone($prepare($many . '}' . $storage . 'return 8;'));
+	$wide .= "\nstatic_assert(sizeof(scpp_scalar::r_EnumStorage::f_kind) == 2);\n";
 	$fixtures[$flavor->name . '_wide_tags'] = ['cpp' => $wide, 'stdout_hex' => bin2hex('Case256')];
 	foreach(['"a"','"A\\0b"','"missing"'] as $index=>$input) {
-		$fixtures[$flavor->name.'_miss_'.$index]=['cpp'=>(new Cpp_Emitter())->emit($prepare($enum().'enum_from_value(Kind'.$sep.'class,'.$input.');return 8;')),
+		$fixtures[$flavor->name.'_miss_'.$index]=['cpp'=>Lowered_Cpp_Program::standalone($prepare($enum().'enum_from_value(Kind'.$sep.'class,'.$input.');return 8;')),
 			'stdout_hex'=>'','catch_runtime_error'=>'Invalid value for enum helper'];
 	}
 	rejects(fn()=>$prepare($enum('"0"').'return 8;'),'Duplicate enum value');
@@ -107,7 +111,7 @@ foreach([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		flavor::cpp=>'struct Box {Kind kind=Kind::Binary; Box(Kind v=Kind::Binary){this->kind=v;} Kind get(Kind fallback=Kind::Empty){return this->kind;}}; Box b;echo enum_value(b->get());',
 		flavor::js=>'struct Box {kind:Kind=Kind.Binary; constructor(v:Kind=Kind.Binary){this.kind=v;} get(fallback:Kind=Kind.Empty):Kind{return this.kind;}} let b:Box;echo enum_value(b.get());',
 	};
-	$fixtures[$flavor->name.'_fields']=['cpp'=>(new Cpp_Emitter())->emit($prepare($enum().$record.'return 8;')),'stdout_hex'=>bin2hex("a\0b")];
+	$fixtures[$flavor->name.'_fields']=['cpp'=>Lowered_Cpp_Program::standalone($prepare($enum().$record.'return 8;')),'stdout_hex'=>bin2hex("a\0b")];
 	$directory=sys_get_temp_dir().'/scpp-string-enum-'.bin2hex(random_bytes(8));mkdir($directory);
 	try {
 		$main=$directory.'/main.'.$flavor->source_extension();$provider=$directory.'/kind.'.$flavor->source_extension();

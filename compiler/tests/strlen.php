@@ -3,10 +3,11 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, Cpp_Emitter, entry_target, Project_Compiler,
-	Incremental_Preparation, prepared_program, prepared_entry, Cpp_Program, Program_Frontend, diagnostic, diagnostic_group};
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Project_Compiler,
+	Incremental_Preparation, prepared_program, prepared_entry, Lowered_Cpp_Program, Program_Frontend, diagnostic, diagnostic_group};
 
 function verify(bool $ok, string $message): void
 {
@@ -37,8 +38,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	};
 	$s = $flavor === flavor::php ? '$s' : 's';
 	$main = $local . 'echo strlen(""), strlen("a\0b"), strlen(' . $s . '); return 8;';
-	$cpp = (new Cpp_Emitter())->emit($prepare($main));
-	verify(str_contains($cpp, 'scpp::str::byte_length(var_s)'), 'Expected direct runtime call on owned string');
+	$cpp = Lowered_Cpp_Program::standalone($prepare($main));
+	verify(substr_count($cpp, '.size()') === 3, 'Expected one byte-length operation per operand');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('039')];
 	$method = static fn(string $op, string $value, string $needle): string => match ($flavor) {
 		flavor::php => "str_$op($value, $needle)",
@@ -74,7 +75,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$join($split('"é中é"', '"é"'), '"-"'),
 	];
 	$code = $decl . 'echo ' . implode(', ";", ', $fields) . '; return 8;';
-	$cpp = (new Cpp_Emitter())->emit($prepare($code));
+	$cpp = Lowered_Cpp_Program::standalone($prepare($code));
 	verify(str_contains($cpp, '<scpp/' . $flavor->name . '/string_vectors.hpp>') && !str_contains($cpp, 'std::vector'),
 		'Split/join must use concrete vector bindings');
 	$fixtures[$flavor->name . '-split-join'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("5;:a::b:;ab;;1;abc;|a;a\0b\0;-中-")];
@@ -106,14 +107,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$expected_limits[] = $flavor === flavor::php ? $php_result : $cap_result;
 	}
 	$code = 'echo ' . implode(', ";", ', $checks_limits) . '; return 8;';
-	$fixtures[$flavor->name . '-split-limits'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($code)),
+	$fixtures[$flavor->name . '-split-limits'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($code)),
 		'stdout_hex' => bin2hex(implode(';', $expected_limits))];
 	$errors = [['""', '""', null, 'Split requires a nonempty separator'], ['"abc"', '""', '0', 'Split requires a nonempty separator'],
 		['"abc"', '""', '-1', 'Split requires a nonempty separator']];
 	if ($flavor === flavor::cpp) $errors[] = ['"abc"', '","', $minimum, 'Split limit must be nonnegative'];
 	foreach ($errors as $index => [$subject, $separator, $limit, $error]) {
 		$code = 'echo count(' . $split($subject, $separator, $limit) . '); return 8;';
-		$fixtures[$flavor->name . '-split-error-' . $index] = ['cpp' => (new Cpp_Emitter())->emit($prepare($code)),
+		$fixtures[$flavor->name . '-split-error-' . $index] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($code)),
 			'catch_ValueError' => $error, 'stdout_hex' => ''];
 	}
 	$too_many = $flavor === flavor::php ? 'explode(",", "abc", 1, 2)' : '"abc".split(",", 1, 2)';
@@ -129,7 +130,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$code = 'function subject(int &$calls, string &$sep): string { $calls++; $sep = ":"; return "a,b"; }'
 			. '$sep = ","; $calls = 0; $parts vector<string> = explode($sep, subject($calls, $sep));'
 			. 'echo implode("|", $parts), ";", $sep, ";", $calls; return 8;';
-		$fixtures['php-split-order'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($code)), 'stdout_hex' => bin2hex('a|b;:;1')];
+		$fixtures['php-split-order'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($code)), 'stdout_hex' => bin2hex('a|b;:;1')];
 	}
 	$count_matches = static fn(string $subject, string $args): string => match ($flavor) {
 		flavor::php => "substr_count($subject, $args)", flavor::js => "$subject.countMatches($args)",
@@ -144,11 +145,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$expected_counts[] = $count;
 	}
 	$code = 'echo ' . implode(', "|", ', $counts) . '; return 8;';
-	$fixtures[$flavor->name . '-count'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($code)),
+	$fixtures[$flavor->name . '-count'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($code)),
 		'stdout_hex' => bin2hex(implode('|', $expected_counts))];
 	foreach (['""', '"abc"'] as $index => $subject) {
 		$code = 'echo ' . $count_matches($subject, '""') . '; return 8;';
-		$fixtures[$flavor->name . '-count-empty-' . $index] = ['cpp' => (new Cpp_Emitter())->emit($prepare($code)),
+		$fixtures[$flavor->name . '-count-empty-' . $index] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($code)),
 			'catch_ValueError' => 'Substring count requires a nonempty needle', 'stdout_hex' => ''];
 	}
 	$windows = [
@@ -165,18 +166,18 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$expected_counts[] = $expected;
 	}
 	$code = 'echo ' . implode(', "|", ', $counts) . '; return 8;';
-	$fixtures[$flavor->name . '-count-window'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($code)),
+	$fixtures[$flavor->name . '-count-window'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($code)),
 		'stdout_hex' => bin2hex(implode('|', $expected_counts))];
 	$maximum = '9223372036854775807';
 	foreach ([['"a", -4', 'offset'], ['"a", 4', 'offset'], ['"a", ' . $minimum, 'offset'],
 		['"a", ' . $maximum, 'offset'], ['"a", 1, 3', 'length'], ['"a", 1, -3', 'length'],
 		['"a", 1, ' . $minimum, 'length'], ['"a", 1, ' . $maximum, 'length']] as $index => [$args, $bound]) {
 		$code = 'echo ' . $count_matches('"abc"', $args) . '; return 8;';
-		$fixtures[$flavor->name . '-count-bound-' . $index] = ['cpp' => (new Cpp_Emitter())->emit($prepare($code)),
+		$fixtures[$flavor->name . '-count-bound-' . $index] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($code)),
 			'catch_ValueError' => "Substring count $bound outside subject", 'stdout_hex' => ''];
 	}
 	$code = 'echo ' . $count_matches('"abc"', '"", 3, 0') . '; return 8;';
-	$fixtures[$flavor->name . '-count-empty-window'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($code)),
+	$fixtures[$flavor->name . '-count-empty-window'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($code)),
 		'catch_ValueError' => 'Substring count requires a nonempty needle', 'stdout_hex' => ''];
 	rejects(fn() => $prepare('echo ' . $count_matches('"abc"', '"a", 0, 1, 2') . '; return 8;'), 'Argument count');
 	$replace_names = match ($flavor) {
@@ -200,7 +201,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		}
 	}
 	$code = 'echo ' . implode(', "|", ', $replacements) . '; return 8;';
-	$fixtures[$flavor->name . '-replace'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($code)),
+	$fixtures[$flavor->name . '-replace'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($code)),
 		'stdout_hex' => bin2hex(implode('|', $expected))];
 	if ($flavor === flavor::php) {
 		$source = '$nul_count int = 55; function subject(string &$key): string { $key = "z"; return "aa"; }'
@@ -212,34 +213,30 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			. 'echo str_replace("\0","", "a\0b\0",$nul_count), $nul_count, "|";'
 			. 'echo forward($count), $count, "|";'
 			. 'echo str_replace("a","aa","a",$count), $count; return 8;';
-		$cpp = (new Cpp_Emitter())->emit($prepare($source));
-		verify(preg_match('/const auto (argument_\d+_0) = (var_key); const auto (argument_\d+_1) = [^;]+; '
-			. 'return str_replace\(\1, \3, subject_\(\2\), var_count\);/', $cpp) === 1,
-			'Expected a saved search string and direct writable count slot');
+		$cpp = Lowered_Cpp_Program::standalone($prepare($source));
+		verify(preg_match('/(s\d+) = fn_subject\(s\d+\);.*?::scpp::php::str_replace\(s\d+, s\d+, \1, s\d+\)/s', $cpp) === 1,
+			'Expected one subject evaluation before the replacement with a writable count slot');
 		$fixtures['php-replace-count'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('XX2z|aaaaa2|abc0|abc0|ab2|xx2|aa1')];
 
 		$failure = 'function subject():string { echo "S"; echo 1/0; return "aa"; }'
 			. 'function attempt(int &$n):void { echo str_replace("a","x",subject(),$n); } return 8;';
-		$cpp = (new Cpp_Emitter())->emit($prepare($failure));
-		verify(preg_match('/return str_replace\(argument_\d+_0, argument_\d+_1, subject_\(\), var_n\);/', $cpp) === 1,
-			'Expected direct forwarding of the writable count parameter');
 		// Observe caller storage after unwinding out of the generated wrapper.
-		$cpp = rename_fixture_main('unused_entry', $cpp) . <<<'CPP'
+		$cpp = observed_scalar_fixture($prepare($failure), <<<'CPP'
 
 #include <stdexcept>
 #include <string_view>
 int main() {
 	scpp::int64 count = 99;
-	try { App::attempt_(count); }
+	try { @attempt@(count); }
 	catch (const std::domain_error& error) {
 		return count == 99 && std::string_view(error.what()) == "division_by_zero" ? 8 : 91;
 	}
 	return 92;
 }
-CPP;
+CPP);
 		$fixtures['php-replace-count-failure'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('S')];
 		$source = '$n = 0; str_replace("a","",str_repeat("a",300),$n); $b byte = $n; return 8;';
-		$fixtures['php-replace-count-range'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source)),
+		$fixtures['php-replace-count-range'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source)),
 			'catch_out_of_range' => true, 'stdout_hex' => ''];
 		foreach ([
 			['', '$missing', 'Unknown or not-yet-initialized'], ['', '0', 'count) requires a writable int64 variable'],
@@ -271,7 +268,7 @@ CPP;
 		$source .= '$s = "abcdefghijklmnopqrstuvwxy"; $saved = substr_replace($s,$s,1,2); $s = "new"; echo $saved, "|";'
 			. '$s = "abc"; $calls = 0; echo substr_replace($s,$s,change($s,$calls),-2), "|", $s, "|", $calls; return 8;';
 		$expected .= 'aabcdefghijklmnopqrstuvwxydefghijklmnopqrstuvwxy|abc|changed|1';
-		$fixtures['php-substr-replace'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source)), 'stdout_hex' => bin2hex($expected)];
+		$fixtures['php-substr-replace'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source)), 'stdout_hex' => bin2hex($expected)];
 		foreach (['"a","b"' => 'Argument count', '"a","b",0,1,2' => 'Argument count',
 			'"a","b","0"' => 'requires int64', '"a","b",0,"1"' => 'requires int64'] as $args => $error) {
 			rejects(fn() => $prepare("echo substr_replace($args); return 8;"), $error);
@@ -303,7 +300,7 @@ CPP;
 		$cases[] = ['"x"', '5', '"ab"', 'both', 'abxab'];
 		foreach (['str_pad("abc", 1, "")' => 'str_pad(): Argument #3 ($pad_string) must not be empty',
 			'str_pad("abc", 1, "x", 99)' => 'str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH'] as $call => $message) {
-			$fixtures['pad-error-' . count($fixtures)] = ['cpp' => (new Cpp_Emitter())->emit($prepare("echo $call; return 8;")),
+			$fixtures['pad-error-' . count($fixtures)] = ['cpp' => Lowered_Cpp_Program::standalone($prepare("echo $call; return 8;")),
 				'catch_ValueError' => $message, 'stdout_hex' => ''];
 		}
 	}
@@ -323,7 +320,7 @@ CPP;
 		$inspection = json_encode(\scpp\compiler\Compilation_Inspection::program($prepared), JSON_THROW_ON_ERROR);
 		verify(str_contains($inspection, 'const:STR_PAD_LEFT'), 'Padding constant missing from preparation report');
 	}
-	$fixtures[$flavor->name . '-padding'] = ['cpp' => (new Cpp_Emitter())->emit($prepared), 'stdout_hex' => bin2hex(implode('|', $expected))];
+	$fixtures[$flavor->name . '-padding'] = ['cpp' => Lowered_Cpp_Program::standalone($prepared), 'stdout_hex' => bin2hex(implode('|', $expected))];
 	$slice = static fn(string $value, string $args): string => match ($flavor) {
 		flavor::php => 'substr(' . $value . ($args === '' ? '' : ',' . $args) . ')',
 		flavor::cpp => "$value.substr($args)", flavor::js => "$value.slice($args)",
@@ -344,13 +341,13 @@ CPP;
 		$expected[] = $flavor === flavor::js ? ($case[3] ?? $length_result) : $length_result;
 	}
 	$code = 'echo ' . implode(', "|", ', $slices) . '; return 8;';
-	$fixtures[$flavor->name . '-slices'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($code)),
+	$fixtures[$flavor->name . '-slices'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($code)),
 		'stdout_hex' => bin2hex(implode('|', $expected))];
 	foreach (['', '1,2,3'] as $args) {
 		rejects(fn() => $prepare('echo ' . $slice('"abc"', $args) . '; return 8;'), 'Argument count');
 	}
 	$predicate = $local . 'echo ' . implode(', ', $checks) . '; return 8;';
-	$predicate_cpp = (new Cpp_Emitter())->emit($prepare($predicate));
+	$predicate_cpp = Lowered_Cpp_Program::standalone($prepare($predicate));
 	verify(str_contains($predicate_cpp, '#include <scpp/' . $flavor->name . '/string.hpp>'), 'Missing flavor provider');
 	$adapter_names = match ($flavor) {
 		flavor::php => ['str_ends_with', 'str_contains'],
@@ -377,7 +374,7 @@ CPP;
 			$lower = chr($i >= 65 && $i <= 90 ? $i + 32 : $i);
 			foreach ($tails as $tail) $expected .= $upper . $tail . $lower . $tail . chr($i) . $tail;
 		}
-		$fixtures['php-first-case'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source)), 'stdout_hex' => bin2hex($expected)];
+		$fixtures['php-first-case'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source)), 'stdout_hex' => bin2hex($expected)];
 		$source = <<<'SCPP'
 function decoded(string $text): void {
 	$d = hex2bin($text);
@@ -394,7 +391,7 @@ return 8;
 SCPP;
 		$raw = implode('', array_map('chr', range(0, 255)));
 		$expected = bin2hex($raw) . '|S' . $raw . "|[]S|S\0\xffA|" . str_repeat('F|', 9);
-		$fixtures['php-hex'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source)),
+		$fixtures['php-hex'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source)),
 			'stdout_hex' => bin2hex($expected), 'stderr' => ''];
 		$source = <<<'SCPP'
 function ascii_key(int $i): int {
@@ -424,7 +421,7 @@ SCPP;
 			}
 		}
 		$source .= 'echo (strcasecmp("A\0bCD","a\0Bcd") <=> 0), (strcasecmp("ab","ABc") <=> 0); return 8;';
-		$fixtures['php-byte-compare'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source)), 'stdout_hex' => bin2hex('0-110-110-1')];
+		$fixtures['php-byte-compare'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source)), 'stdout_hex' => bin2hex('0-110-110-1')];
 		$bounded = [
 			['"x","y",0', 0, 0], ['"","a",0', 0, 0], ['"","",1', 0, 0],
 			['"a","ab",1', 0, 0], ['"a","ab",2', -1, -1], ['"ab","a",' . $max, 1, 1],
@@ -441,7 +438,7 @@ SCPP;
 				$expected .= $case[1 + $index] . ',';
 			}
 			foreach (['"a","a",-1', '"","",' . $min] as $error => $args) {
-				$fixtures["php-$name-negative-$error"] = ['cpp' => (new Cpp_Emitter())->emit($prepare("echo $name($args); return 8;")),
+				$fixtures["php-$name-negative-$error"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare("echo $name($args); return 8;")),
 					'catch_ValueError' => 'Byte comparison limit must be nonnegative', 'stdout_hex' => ''];
 			}
 			foreach (['"a","b"', '"a","b",1,true'] as $args) {
@@ -449,7 +446,7 @@ SCPP;
 			}
 			rejects(fn() => $prepare("echo $name(\"a\",\"b\",\"1\"); return 8;"), 'requires int');
 		}
-		$fixtures['php-prefix-compare'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source . 'return 8;')),
+		$fixtures['php-prefix-compare'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source . 'return 8;')),
 			'stdout_hex' => bin2hex($expected)];
 		$comparisons = [
 			['"abc","bcXYZ",1', -1], ['"abc","bcXYZ",1,2', 0], ['"abc","bc",-2', 0],
@@ -472,7 +469,7 @@ SCPP;
 			$source .= 'echo (substr_compare(' . $args . ') <=> 0), ",";';
 			$expected .= $sign . ',';
 		}
-		$fixtures['php-substr-compare'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source . 'return 8;')),
+		$fixtures['php-substr-compare'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source . 'return 8;')),
 			'stdout_hex' => bin2hex($expected)];
 		foreach (['"a","b"', '"a","b",0,1,false,0'] as $args) {
 			rejects(fn() => $prepare("echo substr_compare($args); return 8;"), 'Argument count');
@@ -498,10 +495,10 @@ SCPP;
 			$source .= 'echo number_format(' . $args . '), "|";';
 			$expected .= $formatted . '|';
 		}
-		$fixtures['php-number-format'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source . 'return 8;')),
+		$fixtures['php-number-format'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source . 'return 8;')),
 			'stdout_hex' => bin2hex($expected)];
 		foreach (['1', '0.5'] as $i => $number) {
-			$fixtures['php-format-size-' . $i] = ['cpp' => (new Cpp_Emitter())->emit($prepare("echo number_format($number,$max); return 8;")),
+			$fixtures['php-format-size-' . $i] = ['cpp' => Lowered_Cpp_Program::standalone($prepare("echo number_format($number,$max); return 8;")),
 				'stdout_hex' => '', 'catch_length_error' => 'number_format_too_large'];
 		}
 		foreach (['', '0,2,"."', '0,2,".",",",0'] as $args) {
@@ -538,18 +535,16 @@ SCPP;
 		flavor::js => 'echo "A😀B".indexOf("B"), "a😀a".lastIndexOf("a"), "abc".indexOf("x"), "ab".lastIndexOf(""), "ÉAb".toLowerCase(), "éAb".toUpperCase(), "x\0".repeat(2);',
 		flavor::cpp => 'echo "A😀B".find("B"), "a😀a".rfind("a"), "abc".find("x"), "ab".rfind(""), "ÉAb".to_lower(), "éAb".to_upper(), "x\0".repeat(2);',
 	};
-	$classic_cpp = (new Cpp_Emitter())->emit($prepare($classic . 'return 8;'));
+	$classic_cpp = Lowered_Cpp_Program::standalone($prepare($classic . 'return 8;'));
 	$transform_names = match ($flavor) {
-		flavor::php => ['strtolower', 'strtoupper', 'str_repeat'],
-		flavor::js => ['toLowerCase', 'toUpperCase', 'repeat'],
-		flavor::cpp => ['to_lower', 'to_upper', 'repeat'],
+		flavor::php => ['strtolower', 'strtoupper'],
+		flavor::js => ['toLowerCase', 'toUpperCase'],
+		flavor::cpp => ['to_lower', 'to_upper'],
 	};
 	foreach ($transform_names as $name) {
 		verify(str_contains($classic_cpp, $name . '('), 'Missing string adapter call: ' . $name);
 	}
-	foreach (['ascii_lower', 'ascii_upper', 'repeat'] as $name) {
-		verify(!str_contains($classic_cpp, 'scpp::str::' . $name . '('), 'String transformation bypassed its adapter');
-	}
+	verify(substr_count($classic_cpp, '::repeat(') === 1, 'Expected one repeat operation');
 	$fixtures[$flavor->name . '-classic'] = ['cpp' => $classic_cpp,
 		'stdout_hex' => bin2hex(($flavor === flavor::php ? "5502" : "55-12") . "ÉabéABx\0x\0")];
 	[$first, $last] = match ($flavor) {
@@ -575,7 +570,7 @@ SCPP;
 	else {
 		$search = $prepare('echo ' . implode(', ",", ', $searches) . '; return 8;');
 	}
-	$search_cpp = (new Cpp_Emitter())->emit($search);
+	$search_cpp = Lowered_Cpp_Program::standalone($search);
 	verify(str_contains($search_cpp, '#include <scpp/' . $flavor->name . '/string.hpp>')
 		&& str_contains($search_cpp, $flavor === flavor::php ? '::scpp::php::strpos(' : '::scpp::str::find(')
 		&& str_contains($search_cpp, $last . '('), 'Byte search selected the wrong binding');
@@ -602,10 +597,10 @@ SCPP;
 				}
 			}
 		}
-		$fixtures['php-ascii-search'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source . 'return 8;')), 'stdout_hex' => bin2hex($expected)];
+		$fixtures['php-ascii-search'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source . 'return 8;')), 'stdout_hex' => bin2hex($expected)];
 		foreach (['stripos', 'strripos'] as $name) {
 			foreach ([$minimum, $maximum] as $index => $offset) {
-				$fixtures["php-$name-bound-$index"] = ['cpp' => (new Cpp_Emitter())->emit($prepare("echo (int)isset($name(\"abc\",\"\",$offset)); return 8;")),
+				$fixtures["php-$name-bound-$index"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare("echo (int)isset($name(\"abc\",\"\",$offset)); return 8;")),
 					'stdout_hex' => '', 'catch_ValueError' => 'Search offset outside subject'];
 			}
 		}
@@ -645,7 +640,7 @@ SCPP;
 			$expected .= ($php && $answer === -1 ? 'false' : $answer) . ',';
 		}
 	}
-	$fixtures[$flavor->name . '-search-offset'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source . 'return 8;')),
+	$fixtures[$flavor->name . '-search-offset'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source . 'return 8;')),
 		'stdout_hex' => bin2hex($expected)];
 	foreach ([$first, $last] as $op) {
 		$invalid = match ($flavor) {
@@ -654,17 +649,17 @@ SCPP;
 		foreach ($invalid as $i => $offset) {
 			$call = $position_call($op, '"abc"', '""', $offset);
 			$expr = $php ? "(int)isset($call)" : $call;
-			$fixtures["{$flavor->name}-$op-position-error-$i"] = ['cpp' => (new Cpp_Emitter())->emit($prepare("echo $expr; return 8;")),
+			$fixtures["{$flavor->name}-$op-position-error-$i"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare("echo $expr; return 8;")),
 				'catch_ValueError' => $php ? 'Search offset outside subject' : 'Search position must be nonnegative', 'stdout_hex' => ''];
 		}
 	}
 	$repeat = static fn(string $value, string $count): string => $flavor === flavor::php
 		? "str_repeat($value, $count)" : "$value.repeat($count)";
 	$empty_repeats = 'echo "[",' . $repeat('"abc"', '0') . ', ' . $repeat('""', '2') . ', "]"; return 8;';
-	$fixtures[$flavor->name . '-repeat-empty'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($empty_repeats)),
+	$fixtures[$flavor->name . '-repeat-empty'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($empty_repeats)),
 		'stdout_hex' => bin2hex('[]')];
 	foreach ([['-1', 'invalid_argument', 'negative_string_repeat'], ['9223372036854775807', 'length_error', 'string_repeat_too_large']] as [$n, $exception, $message]) {
-		$fixtures[$flavor->name . '-repeat-' . $exception] = ['cpp' => (new Cpp_Emitter())->emit($prepare(
+		$fixtures[$flavor->name . '-repeat-' . $exception] = ['cpp' => Lowered_Cpp_Program::standalone($prepare(
 			'echo ' . $repeat('"ab"', $n) . '; return 8;')), 'stdout_hex' => '', 'catch_' . $exception => $message];
 	}
 	$i = $flavor === flavor::php ? '$i' : 'i';
@@ -693,7 +688,7 @@ SCPP;
 		$trim_source .= "$s = $literal;" . $trim_output;
 		$expected .= $oracle($value);
 	}
-	$fixtures[$flavor->name . '-trim'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($trim_source . 'return 8;')),
+	$fixtures[$flavor->name . '-trim'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($trim_source . 'return 8;')),
 		'stdout_hex' => bin2hex($expected)];
 	if ($flavor === flavor::php) {
 		$masked = 'echo trim($s,$m), "|", ltrim($s,$m), "|", rtrim($s,$m);';
@@ -716,22 +711,22 @@ SCPP;
 			$source .= '$s = ' . $subject . '; $m = ' . $set . '; ' . $masked;
 			$expected .= $result;
 		}
-		$fixtures['php-trim-mask'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source . 'return 8;')),
+		$fixtures['php-trim-mask'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source . 'return 8;')),
 			'stdout_hex' => bin2hex($expected)];
 		foreach ($trim_names as $name) rejects(fn() => $prepare("echo $name(\"x\",\"x\",\"x\");return 8;"), 'Argument count');
 	}
 	$bytes = $counter . "while ($i < 256) { echo string_byte_from_int($i); $i += 1; } return 8;";
-	$fixtures[$flavor->name . '-all-bytes'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($bytes)),
+	$fixtures[$flavor->name . '-all-bytes'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($bytes)),
 		'stdout_hex' => bin2hex(implode('', array_map(chr(...), range(0, 255))))];
 	foreach ([-1, 256] as $value) {
 		$fixtures[$flavor->name . '-invalid-' . $value] = [
-			'cpp' => (new Cpp_Emitter())->emit($prepare("echo string_byte_from_int($value); return 8;")),
+			'cpp' => Lowered_Cpp_Program::standalone($prepare("echo string_byte_from_int($value); return 8;")),
 			'stdout_hex' => '', 'catch_invalid_argument' => 'Byte value must be between 0 and 255',
 		];
 	}
 	rejects(fn() => $prepare('echo string_byte_from_int("65"); return 8;'), 'requires int64');
 	$namespaced = 'namespace App { use function strlen as bytes; echo strlen("é"), bytes("x"); return 8; }';
-	$fixtures[$flavor->name . '-namespace'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($namespaced)), 'stdout_hex' => bin2hex('21')];
+	$fixtures[$flavor->name . '-namespace'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($namespaced)), 'stdout_hex' => bin2hex('21')];
 	foreach (['strlen()' => 'Argument count', 'strlen("x","y")' => 'Argument count', 'strlen(1)' => 'requires string'] as $call => $error) {
 		rejects(fn() => $prepare("echo $call; return 8;"), $error);
 	}
@@ -788,8 +783,8 @@ SCPP;
 				continue;
 			}
 			Incremental_Preparation::prepare($session, $target);
-			$code = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
-			verify($code === Cpp_Program::emit($fresh())->files, 'Incremental and fresh unary function lowering differ');
+			$code = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
+			verify($code === Lowered_Cpp_Program::emit($fresh())->files, 'Incremental and fresh unary function lowering differ');
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $code, 'stdout_hex' => bin2hex("X\x09X1X1")];
 		}
 	}
@@ -820,9 +815,9 @@ try {
 		Incremental_Preparation::prepare($session, $target);
 		$files = $session->files();
 		$program = new prepared_program($session->entry_key(), $files, new prepared_entry($session->entry->entry->ast, $target), $session);
-		$code = Cpp_Program::emit($program)->files;
+		$code = Lowered_Cpp_Program::emit($program)->files;
 		$fresh = (new Program_Frontend())->prepare_sources($session->entry_key(), array_map(static fn($f) => $f->source(), $files), $target);
-		verify($code === Cpp_Program::emit($fresh)->files, 'Namespace/member incremental selection differs from fresh');
+		verify($code === Lowered_Cpp_Program::emit($fresh)->files, 'Namespace/member incremental selection differs from fresh');
 		$fixtures['js-qualifier-' . $step] = ['files' => $code, 'stdout_hex' => bin2hex($shadow ? '10' : '00')];
 	}
 	file_put_contents("$dir/nested.js", 'namespace Box.Inner { function ping(): int { return 17; } }');
@@ -845,8 +840,8 @@ try {
 		}
 		Incremental_Preparation::prepare($session, $target);
 		$program = new prepared_program($session->entry_key(), $files, new prepared_entry($session->entry->entry->ast, $target), $session);
-		$code = Cpp_Program::emit($program)->files;
-		verify($code === Cpp_Program::emit($fresh())->files, 'Nested namespace recovery differs from fresh');
+		$code = Lowered_Cpp_Program::emit($program)->files;
+		verify($code === Lowered_Cpp_Program::emit($fresh())->files, 'Nested namespace recovery differs from fresh');
 		$fixtures['js-nested-' . $step] = ['files' => $code, 'stdout_hex' => bin2hex('17')];
 	}
 }

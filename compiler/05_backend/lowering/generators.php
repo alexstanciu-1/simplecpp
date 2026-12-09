@@ -9,9 +9,17 @@ require_once __DIR__ . '/generator_control.php';
 /** The caller owns the resume position, initialized locals and the by-value capture. */
 final readonly class lowered_cursor_contract
 {
+	public ?generator_record_collection $record_collection;
+
 	/** @param string[] $capture_types */
-	public function __construct(public string $name, public ?string $capture_type, public ?string $key_type, public string $value_type = 'i64', public array $capture_types = [])
+	public function __construct(public string $name, public ?string $capture_type, public ?string $key_type, public string $value_type = 'i64', public array $capture_types = [], ?generator_record_collection $record_collection = null)
 	{
+		$this->record_collection = $record_collection;
+	}
+
+	public function owns_capture_and_words(): bool
+	{
+		return $this->capture_type === 'shared' && count($this->capture_types) > 1;
 	}
 }
 
@@ -86,6 +94,27 @@ abstract readonly class generator_iteration_pin
 {
 	public function __construct(public int $live, public int $parent)
 	{
+	}
+}
+
+require_once __DIR__ . '/generator_records.php';
+
+/** A loop owns its current copied record until the loop exits. */
+final readonly class generator_record_range extends generator_iteration_pin
+{
+	public generator_record_collection $collection;
+	public ?lowered_layout $receiver;
+	public ?string $field;
+	public ?generator_record_local $destination;
+
+	/** Use a captured collection or a field of the owner selected when iteration begins. */
+	public function __construct(generator_record_collection $collection, int $live, int $parent, ?lowered_layout $receiver, ?string $field, ?generator_record_local $destination)
+	{
+		parent::__construct($live, $parent);
+		$this->collection = $collection;
+		$this->receiver = $receiver;
+		$this->field = $field;
+		$this->destination = $destination;
 	}
 }
 
@@ -200,6 +229,7 @@ final readonly class generator_backedge
 /** Each yield ends a state. Completion closes the frame. */
 final class lowered_generator
 {
+	use Generator_Records;
 	use Generator_Words, Generator_Control;
 
 	/** PROPERTIES */
@@ -222,6 +252,8 @@ final class lowered_generator
 	private ?ast_local_binding $boxed_element = null;
 	private ?ast_local_binding $iteration_key = null;
 	private ?ast_local_binding $temporary_hash_key = null;
+	private ?ast_local_binding $record_element = null;
+	private ?lowered_layout $record_element_layout = null;
 
 	/** CONSTRUCTOR */
 	public function __construct(public readonly lowered_cursor_contract $contract)
@@ -234,8 +266,9 @@ final class lowered_generator
 	{
 		$fn->body()->require_prepared();
 		$state = [];
+		$owned = $this->contract->owns_capture_and_words();
 		if (count($this->contract->capture_types) > 1) foreach ($fn->parameters as $i => $parameter) {
-			$this->parameter_words[spl_object_id($parameter)] = new generator_word_slot($i, true);
+			if (!$owned || $i !== 0) $this->parameter_words[spl_object_id($parameter)] = new generator_word_slot($owned ? $i - 1 : $i, true, $owned);
 		}
 		$this->factory = $factory;
 		try {
@@ -377,6 +410,12 @@ final class lowered_generator
 					$state[] = new lowered_output($v->bytes());
 				}
 			} elseif ($s instanceof ast_local_declaration && $s->type_def() instanceof record_type_definition && $s->initializer instanceof ast_struct_default) {
+				if (($local = $this->record_local($s, $capture, $declarations, $live)) !== null) {
+					$this->parents[] = $live;
+					$this->locals[] = $state[] = $local;
+					$live = $local->live;
+					continue;
+				}
 				$drop = $declarations->destructors[$s->type_def()->name] ?? Scalar_Lowering::unsupported($s);
 				if ($drop->has_fields) Scalar_Lowering::unsupported($s);
 				$this->parents[] = $live;
@@ -395,7 +434,10 @@ final class lowered_generator
 				$field = null;
 				$method = null;
 				$record = $src->type_def();
-				if ($this->contract->capture_type === 'record' && $record instanceof record_type_definition
+				if (($field = $this->record_range($s, $capture, $declarations, $live)) !== null) {
+					$this->parents[] = $live;
+					$this->locals[] = $state[] = $field;
+				} elseif ($this->contract->capture_type === 'record' && $record instanceof record_type_definition
 					&& ($next = $record->iteration()?->iteration_method()) !== null && !$next->has_virtual_dispatch()
 					&& $record->iteration()->iteration_value_type() === type_int64::instance()
 					&& in_array($record->iteration()->iteration_key_type(), [null, type_int64::instance()], true)) {
@@ -445,7 +487,7 @@ final class lowered_generator
 				$again->state = $target;
 				$end = new generator_target($loop_live);
 				$this->loop_targets[spl_object_id($s)] = [$end, $again];
-				if ($s->destination !== $s->value) {
+				if ($s->destination !== $s->value && !$field instanceof generator_record_range) {
 					$slot = $this->word_binding($s->destination, $capture, $s);
 					if ($s->conversion === value_conversion::unbox_assignment) $state[] = new generator_word_write($slot, new generator_box_integer($record->name, true, $field !== null));
 					else $state[] = $field instanceof generator_collection_temporary ? new generator_word_write($slot, $field->item) : new generator_iteration_write($slot);
@@ -457,6 +499,7 @@ final class lowered_generator
 				$inner = $this->steps($s->body->statements, $capture, $s->value, $declarations, $state, $loop_live);
 				$this->temporary_box = false;
 				$this->boxed_element = $this->iteration_key = $this->temporary_hash_key = null;
+				if ($field instanceof generator_record_range) $this->record_element = $this->record_element_layout = null;
 				$state[] = new generator_backedge($target, $this->drops_to($loop_live, $inner), $loop_live);
 				$this->states[] = $state;
 				$end->state = $advance->exhausted = count($this->states);
@@ -525,7 +568,8 @@ final class lowered_generator
 	public function dump(): string
 	{
 		$capture = $this->contract->capture_type === null ? '' : 'capture.' . $this->contract->capture_type;
-		if (count($this->contract->capture_types) > 1) $capture = 'capture.words[' . count($this->contract->capture_types) . ']';
+		if ($this->contract->owns_capture_and_words()) $capture .= ', capture.words[' . (count($this->contract->capture_types) - 1) . ']';
+		elseif (count($this->contract->capture_types) > 1) $capture = 'capture.words[' . count($this->contract->capture_types) . ']';
 		$text = "generator {$this->contract->name} frame { resume, live, $capture }\n";
 		$live = $capture === '' ? [] : [$capture];
 		foreach ($this->states as $i => $state) {
@@ -558,9 +602,17 @@ final class lowered_generator
 				} elseif ($step instanceof generator_field_loop) {
 					array_unshift($live, 'iteration.owner');
 					$text .= "    pin capture; start.vector $step->field\n";
+				} elseif ($step instanceof generator_record_range) {
+					array_unshift($live, 'iteration.record');
+					$text .= "    start.record.range {$step->collection->element}" . ($step->field === null ? '' : " pin {$step->receiver->name}.$step->field") . "\n";
+				} elseif ($step instanceof generator_record_local) {
+					array_unshift($live, 'record.' . $step->slot);
+					$text .= "    construct {$step->layout->name} into record.$step->slot\n";
 				} elseif ($step instanceof generator_field_end) {
 					array_shift($live);
-					$text .= "    release iteration.owner\n";
+					if ($step->loop instanceof generator_record_range)
+						$text .= '    release iteration.record' . ($step->loop->receiver === null ? '' : ', iteration.owner') . "\n";
+					else $text .= "    release iteration.owner\n";
 				} elseif ($step === generator_scalar_step::clear_owner) $text .= "    clear capture.owner\n";
 				elseif ($step === generator_vector_step::clear_capture) $text .= "    clear capture.vector\n";
 				elseif ($step === generator_vector_step::temporary_hash_key) $text .= "    yield.string iteration.key resume " . ($i+1) . "\n";
@@ -618,7 +670,18 @@ trait Lowered_Cursors
 		$contract = $this->declarations->cursors[$call->implementation()->symbol_key()] ?? Scalar_Lowering::unsupported($call);
 		if (count($call->arguments) !== count($contract->capture_types)) Scalar_Lowering::unsupported($call);
 		$frame = $this->function->place('cursor_frame');
-		if (count($contract->capture_types) > 1) {
+		if ($contract->owns_capture_and_words()) {
+			$this->scoped(function () use ($call, $frame, $contract) {
+				$words = [];
+				foreach ($call->arguments as $i => $operand) {
+					$slot = $call->named->slots[$i] ?? $i;
+					if ($slot === 0) $capture = $this->shared_argument($operand, $call->conversion($i));
+					else $words[$slot - 1] = $this->word_operand(type_int64::instance(), $operand, $call->conversion($i));
+				}
+				ksort($words);
+				$this->function->instructions[] = new lowered_cursor_open($frame, $capture, $contract, $words);
+			});
+		} elseif (count($contract->capture_types) > 1) {
 			$words = [];
 			foreach ($call->arguments as $i => $operand) {
 				$words[$call->named->slots[$i] ?? $i] = $this->word_operand(type_int64::instance(), $operand, $call->conversion($i));
@@ -628,7 +691,11 @@ trait Lowered_Cursors
 		} elseif ($contract->capture_type === null) $this->function->instructions[] = new lowered_cursor_open($frame, null, $contract);
 		elseif ($contract->capture_type === 'i64') $this->function->instructions[] = new lowered_cursor_open($frame, $this->value($call->arguments[0]), $contract);
 		else $this->scoped(function () use ($call, $frame, $contract) {
+			$argument = $call->arguments[0];
 			$capture = match ($contract->capture_type) {
+				'record_collection' => $contract->record_collection->hash === null
+					? $this->sequence_snapshot($argument->type_def(), $argument)
+					: $this->hash_snapshot($argument->type_def(), $contract->record_collection->hash, $argument),
 				'vector' => $call->arguments[0] instanceof ast_name_expression ? $this->pack($call->arguments[0]) : $this->scalar_collection_operand($call->arguments[0]),
 				'string' => $this->string_operand($call->arguments[0]),
 				'mixed', 'dynamic' => $this->box_operand($call->arguments[0]),

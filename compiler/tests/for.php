@@ -3,11 +3,12 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, Cpp_Identifier, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Lowered_Cpp_Program,
 	Syntax_Inspection, Compilation_Inspection};
 
 function verify(bool $ok, string $message): void
@@ -101,14 +102,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'for (' . $decl('flag', 'bool', 'true') . $var('flag') . ';' . $var('flag') . '=false) { echo "B"; } return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	verify(Syntax_Inspection::file($entry->file)['statements'][0]['kind'] === 'for', 'Syntax inspection');
 	verify(Compilation_Inspection::body($entry->body())['statements'][0]['kind'] === 'for', 'Fact inspection');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('02IT0UTUTX01272NSB')];
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset/reprepare differs');
 	rejects(fn() => $prepare($loop('') . 'echo ' . $var('i') . '; return 8;'), 'Unknown or not-yet-initialized');
 	rejects(fn() => $prepare('for (' . $decl('i', 'int', '0') . 'true;' . $var('inside') . '=1) {'
 		. $decl('inside', 'int', '0') . '} return 8;'), 'Assignment requires an existing local');
@@ -128,17 +129,17 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'if (' . $i . '==1) {continue;} echo ' . $j . ';if (' . $i . '==2) {break;}}'
 		. 'for (' . $decl('i','int','0') . ';mark()) {' . $i . '++;if (' . $i . '>1) {break;}}return 8;';
 	$many_entry = $prepare($many);
-	$many_cpp = (new Cpp_Emitter())->emit($many_entry);
-	verify(str_contains($many_cpp, 'for (;;)') && str_contains($many_cpp, '; mark_())'), 'Native omitted clauses and call update');
+	$many_cpp = Lowered_Cpp_Program::standalone($many_entry);
+	verify(substr_count($many_cpp, 'fn_mark();') === 5, 'Loop emission must retain all four call sites and the declaration');
 	$fixtures[$flavor->name . '_lists'] = ['cpp' => $many_cpp, 'stdout_hex' => bin2hex('7MM1MMMM5M')];
 	Function_Preparation::reset_body($many_entry->body());
-	verify((new Cpp_Emitter())->emit((new Preparation())->prepare($many_entry->file, new entry_target(31))) === $many_cpp, 'Header list reset');
+	verify(Lowered_Cpp_Program::standalone((new Preparation())->prepare($many_entry->file, new entry_target(31))) === $many_cpp, 'Header list reset');
 	rejects(fn() => $prepare('for (' . rtrim($decl('i', 'int', '0'), ';') . ',' . rtrim($decl('i', 'int', '1'), ';') . ';false;) {}return 8;'), 'Duplicate');
 	// The update sees body writes and keeps the checked conversion in the called function.
 	$failure = $fn('checked', $parameter, 'int', $decl('narrow', 'byte', $var('v')) . 'return ' . $var('v') . ';')
 		. $decl('x', 'int', '1') . 'for (' . $decl('i', 'int', '0') . $var('i') . '<2;'
 		. $var('i') . '=checked(' . $var('x') . ')) {' . $var('x') . '=300; continue; } return 8;';
-	$fixtures[$flavor->name . '_update_range'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failure)),
+	$fixtures[$flavor->name . '_update_range'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failure)),
 		'stdout_hex' => '', 'catch_out_of_range' => true];
 	// Every enabled operator uses the same header path, in both initialization and update.
 	$x = $var('compound');
@@ -166,16 +167,16 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $decl('i', 'int', '50') . $var('i') . '+=1; echo ' . $var('i') . ';} return 8;';
 	$compound_entry = $prepare($extra);
 	$before = serialize($compound_entry);
-	$compound_cpp = (new Cpp_Emitter())->emit($compound_entry);
+	$compound_cpp = Lowered_Cpp_Program::standalone($compound_entry);
 	verify(serialize($compound_entry) === $before, 'Header compound lowering mutated facts');
 	$fixtures[$flavor->name . '_compound'] = ['cpp' => $compound_cpp,
 		'stdout_hex' => bin2hex('12,14;8,6;20,40;5,2;0,0;R11RR28015151')];
 	Function_Preparation::reset_body($compound_entry->body());
 	$again = (new Preparation())->prepare($compound_entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $compound_cpp, 'Compound header reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $compound_cpp, 'Compound header reset/reprepare differs');
 	$simple = $prepare('for (' . $decl('i', 'int', '0') . $var('i') . '<2;' . $var('i') . '+=1) {} return 8;');
 	verify($simple->body()->statement_visits === 4 && $simple->body()->expression_visits === 6, 'Compound header visited more than once');
-	verify(!str_contains((new Cpp_Emitter())->emit($simple), '([&]'), 'Compound header introduced a lambda');
+	verify(!str_contains(Lowered_Cpp_Program::standalone($simple), '([&]'), 'Compound header introduced a lambda');
 	rejects(fn() => $prepare('for (' . $x . '+=1;false;' . $x . '+=1) {} return 8;'), 'existing local');
 	rejects(fn() => $prepare('for (' . $decl('i', 'int', '0') . 'false;' . $var('i') . '+=1.0) {} return 8;'), 'Unsupported compound');
 	rejects(fn() => $prepare('for (' . $decl('i', 'int', '0') . 'false;' . $var('inside') . '+=1) {'
@@ -187,7 +188,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $decl('i', 'int', '4') . $decl('j', 'int', '10')
 		. 'for (;' . $i . '<5;' . $i . '+=change(' . $i . '),' . $j . '+=change(' . $j . ')) {continue;}'
 		. 'echo ' . $i . ',' . $j . ';return 8;';
-	$fixtures[$flavor->name . '_two_snapshots'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($twice)), 'stdout_hex' => bin2hex('511')];
+	$fixtures[$flavor->name . '_two_snapshots'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($twice)), 'stdout_hex' => bin2hex('511')];
 	// Test-only exception observers verify no header write-back after failure; prior RHS effects remain.
 	foreach ([true, false] as $in_initializer) {
 		$v = $var('v');
@@ -197,10 +198,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			. $fn('update', $ref, 'void', 'for (' . ($in_initializer ? $failure . ',later()' : $v . '+=0') . ';true;'
 				. ($in_initializer ? $v . '+=1' : $failure . ',later()') . ') { continue; } return;') . 'return 8;';
 		$prepared = $prepare($source);
-		$name = '::App::' . Cpp_Identifier::function_name($prepared->file->declarations['func:update']);
-		$cpp = "#include <stdexcept>\n" . rename_fixture_main('unused_entry', (new Cpp_Emitter())->emit($prepared));
-		$cpp .= "\nint main() { " . scpp\compiler\type_int64::instance()->cpp_type() . ' value=10; try { ' . $name . '(value); }'
-			. ' catch (const std::domain_error&) { return value == 100 ? 8 : 91; } return 90; }';
+		$cpp = observed_scalar_fixture($prepared, <<<'CPP'
+#include <stdexcept>
+int main() {
+    int64_t value = 10;
+    try { @update@(value); }
+    catch (const std::domain_error&) { return value == 100 ? 8 : 91; }
+    return 90;
+}
+CPP);
 		$fixtures[$flavor->name . ($in_initializer ? '_init_failure' : '_update_failure')] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('R')];
 	}
 	$directory = sys_get_temp_dir() . '/scpp-for-' . bin2hex(random_bytes(8));
@@ -235,8 +241,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$sources[$path] = $file->source();
 		}
 		$program = (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
-		$native_files = Cpp_Program::emit($program)->files;
-		$retained = Cpp_Program::emit(new scpp\compiler\prepared_program($session->entry_key(), $session->files(),
+		$native_files = Lowered_Cpp_Program::emit($program)->files;
+		$retained = Lowered_Cpp_Program::emit(new scpp\compiler\prepared_program($session->entry_key(), $session->files(),
 			new scpp\compiler\prepared_entry($caller, $target), $session))->files;
 		verify($retained == $native_files, 'Recovered header emission differs from fresh');
 		$fixtures[$flavor->name . '_recovery'] = ['files' => $native_files, 'stdout_hex' => ''];

@@ -300,7 +300,8 @@ trait Lowered_Sequences
 		$type = $s->source_value->type_def();
 		$record = $type->element_type;
 		if ((!$record instanceof record_type_definition && (!$record instanceof shared_record_type_definition || $s->value instanceof ast_writable_element))
-			|| $s->keys_only || $s->destination !== $s->value || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+			|| $s->keys_only || ($s->destination !== $s->value && $s->value instanceof ast_writable_element)
+			|| $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $this->sequence_source($s->source_value);
 		$limit = $this->function->define(scalar_opcode::sequence_size, [$table]);
 		$position = $this->function->place();
@@ -346,6 +347,7 @@ trait Lowered_Sequences
 				$index = $this->function->load($position);
 				if ($s->key !== null) $this->initialize($s->key, $index);
 				$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+				$this->publish_iteration_value($s, $output);
 				$this->locals[spl_object_id($s->value)] = $output;
 				$this->block_statements($s->body);
 			});

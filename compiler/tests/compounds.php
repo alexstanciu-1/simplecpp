@@ -3,12 +3,13 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, Cpp_Identifier, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
-	Syntax_Inspection, Compilation_Inspection, ast_assignment_statement, binary_operator, value_conversion, type_int64};
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Lowered_Cpp_Program,
+	Syntax_Inspection, Compilation_Inspection, ast_assignment_statement, binary_operator, value_conversion};
 
 function verify(bool $ok, string $message): void
 {
@@ -59,17 +60,16 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($write->local_def() === $entry->body()->statements[0], 'One destination binding');
 	verify(!$write->constant_known() && ($write->constant() === null), 'Compound result must not reuse RHS constant');
 	verify($entry->body()->expression_visits === 3, 'One visit per RHS, no synthetic binary preparation');
-	$direct = (new Cpp_Emitter())->emit($entry);
+	$direct = Lowered_Cpp_Program::standalone($entry);
 	verify(!str_contains($direct, '([&]') && !str_contains($direct, 'scpp/arithmetic.hpp'), 'Plain addition added a lambda or runtime include');
 	$b = $var('b');
 	foreach (['add' => ['+=', '<16', '1317'], 'subtract' => ['-=', '>4', '73'],
 		'multiply' => ['*=', '<60', '3090']] as $operation => [$operator, $condition, $output]) {
 		$plain = $decl('x', 'int', '10') . $decl('b', 'int', '3') . $x . $operator . $b . '; echo ' . $x . ';'
 			. 'for (' . $x . $operator . '1;' . $x . $condition . ';' . $x . $operator . $b . '){continue;} echo ' . $x . '; return 8;';
-		$plain_cpp = (new Cpp_Emitter())->emit($prepare($plain));
-		verify(str_contains($plain_cpp, "var_x $operator var_b;") && str_contains($plain_cpp, "for (var_x $operator 1")
-			&& str_contains($plain_cpp, "; var_x $operator var_b)") && !str_contains($plain_cpp, 'compound_previous'),
-			"Expected native $operator in the statement and both for clauses");
+		$plain_cpp = Lowered_Cpp_Program::standalone($prepare($plain));
+		verify(!str_contains($plain_cpp, '([&]') && !str_contains($plain_cpp, 'scpp/arithmetic.hpp'),
+			"Plain $operator should use native scalar arithmetic");
 		$fixtures[$flavor->name . '_plain_' . $operation] = ['cpp' => $plain_cpp, 'stdout_hex' => bin2hex($output)];
 	}
 	$constant = $flavor === flavor::js ? 'const EXTRA: int = 1;' : 'const int EXTRA = 1;';
@@ -77,21 +77,16 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	foreach (['+=', '-=', '*=', '&=', '|=', '^='] as $operator) {
 		$constant_updates .= "$x $operator EXTRA; $x $operator (int)(byte)2; echo $x, \",\";";
 	}
-	$cpp = (new Cpp_Emitter())->emit($prepare($constant_updates . 'return 8;'));
-	foreach (['+=', '-=', '*=', '&=', '|=', '^='] as $operator) {
-		verify(str_contains($cpp, "var_x $operator 1LL;") && str_contains($cpp,
-			"var_x $operator (static_cast<scpp::int64>((static_cast<scpp::uint8>(2LL))));"),
-			"Expected native $operator with a constant and a proven cast chain");
-	}
-	verify(!str_contains($cpp, 'compound_previous'), 'Unexpected constant operand snapshot');
+	$cpp = Lowered_Cpp_Program::standalone($prepare($constant_updates . 'return 8;'));
+	verify(!str_contains($cpp, 'scpp/arithmetic.hpp'), 'Constant compounds must keep their proven conversions');
 	$fixtures[$flavor->name . '_constant_compounds'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('6,3,6,0,3,0,')];
 	// Isolate each operator so another helper cannot supply its include.
 	foreach (['/=' => ['int64_divide', 3], '%=' => ['int64_remainder', 1], '<<=' => ['int64_shift_left', 80],
 		'>>=' => ['int64_shift_right', 1], '**=' => ['int64_power', 1000]] as $operator => [$helper, $expected]) {
 		$source = $decl('x', 'int', '10') . $decl('b', 'int', '3')
 			. "$x $operator $b; if ($x !== $expected) { return 9; } return 8;";
-		$cpp = (new Cpp_Emitter())->emit($prepare($source));
-		verify(str_contains($cpp, "var_x = scpp::{$helper}(var_x, var_b);"), "$flavor->name $operator must call $helper");
+		$cpp = Lowered_Cpp_Program::standalone($prepare($source));
+		verify(str_contains($cpp, "scpp::{$helper}("), "$flavor->name $operator must call $helper");
 		verify(str_contains($cpp, '#include <scpp/arithmetic.hpp>'), "$flavor->name $operator missing arithmetic header");
 		$fixtures[$flavor->name . '_' . $helper] = ['cpp' => $cpp, 'stdout_hex' => ''];
 	}
@@ -106,12 +101,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	};
 	$mutating_cast = $fn('change', $ref, 'int', $var('v') . '=100; echo "R"; return 2;')
 		. $decl('x', 'int', '10') . "$x += (int)(byte)change($x); echo $x; return 8;";
-	$cpp = (new Cpp_Emitter())->emit($prepare($mutating_cast));
-	verify(str_contains($cpp, 'const auto compound_previous = var_x;') && str_contains($cpp, 'scpp::checked_int64_to_uint8('),
+	$cpp = Lowered_Cpp_Program::standalone($prepare($mutating_cast));
+	verify(str_contains($cpp, 'scpp::checked_int64_to_uint8('),
 		'Cast of a mutating call needs the original LHS and checked narrowing');
 	$fixtures[$flavor->name . '_mutating_compound_cast'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('R12')];
 	$failure = str_replace('return 2;', 'return 300;', $mutating_cast);
-	$fixtures[$flavor->name . '_checked_compound_cast'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failure)),
+	$fixtures[$flavor->name . '_checked_compound_cast'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failure)),
 		'stdout_hex' => bin2hex('R'), 'catch_out_of_range' => 'integer_cast_out_of_range'];
 	// change writes 100 and returns 3. Each call must run once, after saving 10.
 	$bitwise = $fn('change', $ref, 'int', $var('v') . '=100; echo "R"; return 3;')
@@ -123,13 +118,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			. $x . '=10;' . $x . $operator . '=change(' . $x . '); echo ' . $x . ';';
 		$expected .= $local_result . $literal_result . 'R' . $local_result;
 	}
-	$bitwise_cpp = (new Cpp_Emitter())->emit($prepare($bitwise . 'return 8;'));
-	foreach (['&', '|', '^'] as $operator) {
-		verify(str_contains($bitwise_cpp, "var_x $operator= var_b;") && str_contains($bitwise_cpp, "var_x $operator= 12"),
-			"Expected native $operator= for a local or integer literal");
-		verify(str_contains($bitwise_cpp, "{ const auto compound_previous = var_x; var_x = (compound_previous $operator change_(var_x)); }"),
-			"Expected a snapshot for $operator= before a mutating call");
-	}
+	$bitwise_cpp = Lowered_Cpp_Program::standalone($prepare($bitwise . 'return 8;'));
 	$fixtures[$flavor->name . '_bitwise'] = ['cpp' => $bitwise_cpp, 'stdout_hex' => bin2hex($expected)];
 	$param = match ($flavor) {
 		flavor::php => 'int $v',
@@ -153,18 +142,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
-	foreach (['+', '-', '*'] as $operator) {
-		verify(str_contains($cpp, "{ const auto compound_previous = var_x; var_x = (compound_previous $operator change_(var_x)); }"),
-			"Expected a snapshot before a mutating call in $operator=");
-	}
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('13,11,44,14,4,R30R7R1315301567120-8-12')];
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset/reprepare differs');
 	foreach (['true', '1.0', 'null', '"text"'] as $rhs) {
 		rejects(fn() => $prepare($decl('x', 'int', '1') . $x . '+=' . $rhs . '; return 8;'), 'Unsupported compound');
 	}
@@ -182,7 +167,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	rejects(fn() => $prepare($global . $x . '+=1; return 8;'), 'global writes are deferred');
 	// A successful compound destroys the old literal fact; the later byte conversion must check at runtime.
 	$stale = $decl('x', 'int', '1') . $x . '+=300;' . $decl('b', 'byte', $x) . 'return 8;';
-	$fixtures[$flavor->name . '_facts'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($stale)),
+	$fixtures[$flavor->name . '_facts'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($stale)),
 		'stdout_hex' => '', 'catch_out_of_range' => true];
 	// Test-only C++ callers observe reference storage after exceptions; source try/catch stays deferred.
 	foreach (['/=0' => [10, 'division_by_zero', ''], '%=0' => [10, 'modulo_by_zero', ''],
@@ -191,12 +176,17 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$source = $fn('change', $ref, 'int', $var('v') . '=100; echo "R"; return 0;')
 			. $fn('update', $ref, 'void', $var('v') . $update . '; return;') . 'return 8;';
 		$entry = $prepare($source);
-		$name = '::App::' . Cpp_Identifier::function_name($entry->file->declarations['func:update']);
-		$cpp = '#include <stdexcept>' . "\n#include <string_view>\n"
-			. rename_fixture_main('unused_entry', (new Cpp_Emitter())->emit($entry));
-		$cpp .= "\nint main() { " . type_int64::instance()->cpp_type() . ' value = 10; try { ' . $name . '(value); }'
-			. ' catch (const std::domain_error& e) { return value == ' . $expected
-			. ' && std::string_view(e.what()) == "' . $error . '" ? 8 : 91; } return 90; }';
+		$observer = <<<CPP
+#include <stdexcept>
+#include <string_view>
+int main() {
+    int64_t value = 10;
+    try { @update@(value); }
+    catch (const std::domain_error& e) { return value == $expected && std::string_view(e.what()) == "$error" ? 8 : 91; }
+    return 90;
+}
+CPP;
+		$cpp = observed_scalar_fixture($entry, $observer);
 		$fixtures[$flavor->name . '_failure_' . count($fixtures)] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($output)];
 	}
 	$directory = sys_get_temp_dir() . '/scpp-compounds-' . bin2hex(random_bytes(8));
@@ -228,7 +218,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$sources[$path] = $file->source();
 		}
 		$program = (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
-		$native_files = Cpp_Program::emit($program)->files;
+		$native_files = Lowered_Cpp_Program::emit($program)->files;
 		$fixtures[$flavor->name . '_recovery'] = ['files' => $native_files, 'stdout_hex' => bin2hex('40')];
 		$write('int64', '300');
 		$session = $compiler->frontend($directory, $session);

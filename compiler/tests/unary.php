@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
 	Syntax_Inspection, Compilation_Inspection};
 
@@ -60,7 +61,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($unary->operand->operator === scpp\compiler\unary_operator::positive, 'Right-to-left prefix nesting');
 	verify($unary->operand->parent === $unary, 'Operand ownership');
 	verify(!$unary->constant_known(), 'Unary introduced constant folding');
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(!str_contains($cpp, '([&]'), 'Pure unary introduced a sequencing lambda');
 	Function_Preparation::reset_body($entry->body());
 	foreach ([$unary, $unary->operand] as $reset) {
@@ -72,7 +73,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		}
 	}
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset/reprepare differs');
 	$code = $decl('x', 'int64', '8');
 	$expected = '';
 	foreach (['-' . $var('x') => -8, '+' . $var('x') => 8, '- -8' => 8, '- +8' => -8,
@@ -96,7 +97,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'if (!(-0) && -1 < +1) { echo "Y"; } return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());
@@ -140,7 +141,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$sources[$path] = $file->source();
 		}
 		$program = (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
-		$native_files = Cpp_Program::emit($program)->files;
+		$native_files = Lowered_Cpp_Program::emit($program)->files;
 		$fixtures[$flavor->name . '_recovery'] = ['files' => $native_files, 'stdout_hex' => bin2hex('-8')];
 		$write('int64', '10');
 		$session = $compiler->frontend($directory, $session);

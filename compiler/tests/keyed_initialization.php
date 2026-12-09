@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 require_once __DIR__ . '/../host/syntax.php';
 
-use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Cpp_Program, Program_Frontend, prepared_program, prepared_entry, Compilation_Inspection, Syntax_Inspection};
+use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Program_Frontend, prepared_program, prepared_entry, Compilation_Inspection, Syntax_Inspection};
 
 function check(bool $ok, string $message): void
 {
@@ -39,7 +40,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		// Layout watches contain weak maps. Compare the authored syntax and the published body facts.
 		$snapshot = static fn(prepared_entry $entry): array => [Syntax_Inspection::file($entry->file), Compilation_Inspection::program($entry)];
 		$before = $snapshot($entry);
-		$cpp = (new Cpp_Emitter())->emit($entry);
+		$cpp = Lowered_Cpp_Program::standalone($entry);
 		check($snapshot($entry) === $before, 'Emission mutated prepared syntax');
 		return $cpp;
 	};
@@ -106,6 +107,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $decl('hash<string,string>', 'values', '[' . implode(',', $entries) . ']')
 		. 'echo count(' . $v . '), ' . $v . '["long heap-backed key number 64"]; return 8;', "65heap backed value with embedded\0bytes for copy");
 
+	if ($flavor === flavor::php) {
+		$probe = 'function copy_entries(const string &$text):hash<string,string> { return ["a" => $text, "b" => $text]; }'
+			. 'function copy_large(const string &$text):hash<string,string> { return [' . implode(',', $entries) . ']; } return 8;';
+		$fixtures['php-heap-input']['ownership_cpp'] = $emit($probe);
+	}
 	foreach ([$decl('hash<int,int>', 'values', '["bad" => 1]'), $decl('hash<int,string>', 'values', '["k" => "bad"]'),
 		$decl('hash<int,int>', 'values', '[true => 1]'), $decl('hash<int,int>', 'values', '[1 => 1e100]'),
 		$decl('hash<int,int>', 'values', '[1 => 2, 3]'), $decl('hash<int,int>', 'values', '[1, 2 => 3]'),
@@ -143,19 +149,19 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$stats = Incremental_Preparation::prepare($session, $target);
 			if ($step === 1) check($stats['prepared'] === 2, 'Caller/signature invalidation must leave unrelated body reusable');
 			$files = $session->files();
-			$output = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session),
+			$output = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session),
 				$output, $session->preparation_work->emission_sources());
 			if ($step > 0) foreach ($output->emitted_sources as $path) check(!str_contains($path, 'unrelated'), 'Unrelated emitted unit was rebuilt');
 			$session->preparation_work->complete_emission();
 			$incremental = $output->files;
 			$sources = [];
 			foreach ($files as $key => $file) $sources[$key] = $file->source();
-			$fresh = Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
+			$fresh = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
 			check($incremental === $fresh, 'Recovery differs from fresh compilation');
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex((string)(int)(float)$value)];
 			$noop = Incremental_Preparation::prepare($session, $target);
 			check($noop['prepared'] === 0, 'No-op redoes preparation');
-			$reused = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session), $output, $session->preparation_work->emission_sources());
+			$reused = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session), $output, $session->preparation_work->emission_sources());
 			check($reused->emitted_sources === [], 'No-op redoes emission');
 		}
 		foreach ([['hash<int,int>', '[2 => number(), 4 => 4, 5 => 5]', '3'], ['hash<int,int>', '[1 => "bad"]', null],
@@ -170,10 +176,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			}
 			Incremental_Preparation::prepare($session, $target);
 			$files = $session->files();
-			$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($session->entry->entry->ast, $target), $session))->files;
+			$incremental = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($session->entry->entry->ast, $target), $session))->files;
 			$sources = [];
 			foreach ($files as $key => $file) $sources[$key] = $file->source();
-			check($incremental === Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files, 'Literal edit recovery differs');
+			check($incremental === Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files, 'Literal edit recovery differs');
 			if ($literal === '[]') check(!str_contains(implode('', $incremental), '::from_owned_entries'), 'Retired literal factory remains in output');
 			$fixtures[$flavor->name . '-entry-edit-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex($expected)];
 		}
@@ -194,10 +200,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			Incremental_Preparation::prepare($session, $target);
 			$files = $session->files();
 			$program = new prepared_program($session->entry_key(), $files, new prepared_entry($session->entry->entry->ast, $target), $session);
-			$incremental = Cpp_Program::emit($program)->files;
+			$incremental = Lowered_Cpp_Program::emit($program)->files;
 			$sources = [];
 			foreach ($files as $key => $file) $sources[$key] = $file->source();
-			check($incremental === Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files, 'Key dependency recovery differs from fresh');
+			check($incremental === Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files, 'Key dependency recovery differs from fresh');
 			$fixtures[$flavor->name . '-key-edit-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex('1')];
 		}
 	}

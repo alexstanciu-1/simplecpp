@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, Cpp_Emitter, entry_target, Project_Compiler,
-	Incremental_Preparation, prepared_program, prepared_entry, Cpp_Program, Program_Frontend, diagnostic, diagnostic_group};
+use scpp\compiler\{flavor, source_file, Source_Frontend, Lowered_Cpp_Program, entry_target, Project_Compiler,
+	Incremental_Preparation, prepared_program, prepared_entry, Program_Frontend, diagnostic, diagnostic_group};
 
 function verify(bool $ok, string $message): void
 {
@@ -46,21 +47,21 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$expected .= "falsetrue0255-00.1a\0b";
 		foreach (['null', '[]'] as $i => $v) {
 			$bad = $decl($type, $type . '_value', $v) . "echo (string)$x; return 8;";
-			$fixtures["{$flavor->name}-$type-invalid-$i"] = ['cpp' => (new Cpp_Emitter())->emit($prepare($bad)),
+			$fixtures["{$flavor->name}-$type-invalid-$i"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($bad)),
 				'stdout_hex' => '', 'catch_runtime_error' => 'boxed_scalar_kind'];
 		}
 		$bad = $decl($type, $type . '_value', 'false') . $decl('string', 'text', $x) . 'return 8;';
-		$fixtures["{$flavor->name}-$type-implicit"] = ['cpp' => (new Cpp_Emitter())->emit($prepare($bad)),
+		$fixtures["{$flavor->name}-$type-implicit"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($bad)),
 			'stdout_hex' => '', 'catch_runtime_error' => 'boxed_scalar_kind'];
 	}
-	$fixtures[$flavor->name] = ['cpp' => (new Cpp_Emitter())->emit($prepare($main . 'return 8;')), 'stdout_hex' => bin2hex($expected)];
+	$fixtures[$flavor->name] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($main . 'return 8;')), 'stdout_hex' => bin2hex($expected)];
 	rejects(fn() => $prepare($decl('string', 's', 'false') . 'return 8;'), 'conversion');
 	rejects(fn() => $prepare('echo (string)null; return 8;'), 'conversion');
 	foreach (['float', 'mixed', 'dynamic'] as $type) {
 		$huge = $var('huge');
 		foreach (['infinity' => $huge, 'nan' => "$huge - $huge"] as $kind => $value) {
 			$bad = $decl('float', 'huge', '1e300 * 1e300') . $decl($type, 'x', $value) . 'echo (string)' . $var('x') . '; return 8;';
-			$fixtures["{$flavor->name}-$type-$kind"] = ['cpp' => (new Cpp_Emitter())->emit($prepare($bad)),
+			$fixtures["{$flavor->name}-$type-$kind"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($bad)),
 				'stdout_hex' => '', 'catch_out_of_range' => 'nonfinite_decimal_text'];
 		}
 	}
@@ -98,10 +99,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			}
 			Incremental_Preparation::prepare($session, $target);
 			$files = $session->files();
-			$code = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
+			$code = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
 			$sources = array_map(static fn($file) => $file->source(), $files);
 			$fresh = (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
-			verify($code === Cpp_Program::emit($fresh)->files, 'Incremental and fresh text cast lowering differ');
+			verify($code === Lowered_Cpp_Program::emit($fresh)->files, 'Incremental and fresh text cast lowering differ');
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $code, 'stdout_hex' => bin2hex([0 => 'Xfalse', 1 => '0.1', 5 => '8', 6 => 'true', 7 => 'Xfalse'][$step])];
 		}
 	}

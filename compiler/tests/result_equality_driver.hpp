@@ -1,6 +1,6 @@
 #include "allocation_probe.hpp"
 
-// App comparator definitions precede this native caller in the generated fixture.
+// Lowered comparator definitions precede this native caller in the generated fixture.
 int test_result_equality() {
     using scpp::int64;
     using scpp::result_int64;
@@ -17,8 +17,8 @@ int test_result_equality() {
     result_int64 empty{scpp::error_t{string{}}};
     result_int64 independent_empty{scpp::error_t{string{}}};
     auto check = [](result_int64& a, result_int64& b, bool equal, bool identical) {
-        return App::ordinary_(a, b) == equal && App::different_(a, b) == !equal
-            && App::identical_(a, b) == identical && App::distinct_(a, b) == !identical;
+        return scpp_scalar::fn_ordinary(a, b) == equal && scpp_scalar::fn_different(a, b) == !equal
+            && scpp_scalar::fn_identical(a, b) == identical && scpp_scalar::fn_distinct(a, b) == !identical;
     };
     scpp::result_string text_failure{scpp::error_t{string{"m\0a", 3}, int64{7}, string{"f\0a", 3}}};
     const auto before = allocations.load();
@@ -27,10 +27,10 @@ int test_result_equality() {
     if (!check(first, same, true, true) || !check(empty, independent_empty, true, true)) return 83;
     if (!check(first, message, true, false) || !check(first, file, true, false)
         || !check(first, line, true, false)) return 84;
-    if (App::error_peers_(empty)) return 87;
-    if (!App::cross_error_(first, text_failure) || App::cross_error_(file, text_failure)
-        || App::cross_error_(zero, text_failure)) return 88;
+    if (scpp_scalar::fn_error_peers(empty)) return 87;
+    if (!scpp_scalar::fn_cross_error(first, text_failure) || scpp_scalar::fn_cross_error(file, text_failure)
+        || scpp_scalar::fn_cross_error(zero, text_failure)) return 88;
     if (allocations.load() != before) return 86;
-    if (App::before_replace_(first) || first.value() != 9) return 85;
-    return App::scpp_entry_body();
+    if (scpp_scalar::fn_before_replace(first) || first.value() != 9) return 85;
+    return scpp_scalar::entry();
 }

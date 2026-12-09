@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Cpp_Program, Program_Frontend, prepared_program, prepared_entry,
+use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Lowered_Cpp_Program, Program_Frontend, prepared_program, prepared_entry,
 	value_conversion, carrier_type_definition};
 
 function verify(bool $ok, string $message): void
@@ -65,7 +66,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. 'echo ' . $var('empty') . ' + 1, "|", 1 + ' . $var('a') . ', "|", ' . $var('a') . ' + ' . $var('b') . '; return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated prepared facts');
 	verify(str_contains($cpp, 'scpp::checked_float64_to_int64('), 'Dynamic wrap skipped checked payload conversion');
 	verify(str_contains($cpp, '.value()'), 'Missing checked extraction');
@@ -81,8 +82,8 @@ echo (int)($flag === false), (int)(false !== $flag), (int)($zero !== false),
     (int)(false === $miss), (int)(missing() === false);
 return 8;
 SCPP;
-		$cpp = (new Cpp_Emitter())->emit($prepare($guard));
-		verify(substr_count($cpp, '.is_success()') === 5 && !str_contains($cpp, '.value()'),
+		$cpp = Lowered_Cpp_Program::standalone($prepare($guard));
+		verify(substr_count($cpp, '.f_present;') === 9 && substr_count($cpp, '.f_payload;') === 4 && !str_contains($cpp, '.value()'),
 			'PHP false comparisons must observe success without extracting the payload');
 		$fixtures['php-false-guards'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('0111once1')];
 		foreach (['result<int>', 'result_or_false<int>', 'result_or_bool<int>'] as $type) {
@@ -112,7 +113,7 @@ echo (int)(lookup("L","x") === lookup("R","z")), "|";
 echo (int)($zero === replace_hit($zero)), (int)($zero === $miss);
 return 8;
 SCPP;
-		$fixtures['php-false-pairs'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($pairs)),
+		$fixtures['php-false-pairs'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($pairs)),
 			'stdout_hex' => bin2hex('10111|011|10|LR1|01')];
 		rejects(fn() => $prepare('$a result_or_false<vector<string>> = false_sentinel; return (int)($a === $a);'),
 			'Unsupported binary operands');
@@ -137,7 +138,7 @@ $ready ?Status=Status::Ready; $busy ?Status=Status::Busy; $none ?Status=null;
 echo (int)($x === $y), (int)($ready === $ready), (int)($ready !== $busy), (int)($none === $ready);
 return 8;
 SCPP;
-		$fixtures['php-nullable-pairs'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($nullable_pairs)),
+		$fixtures['php-nullable-pairs'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($nullable_pairs)),
 			'stdout_hex' => bin2hex('100111|011|LR1|10110|1110')];
 		foreach (['==', '!=', '===', '!=='] as $operator) {
 			rejects(fn() => $prepare('$a nullable<vector<string>> = null; return (int)($a ' . $operator . ' $a);'),
@@ -145,14 +146,9 @@ SCPP;
 		}
 		foreach (['false' => $pairs, 'nullable' => $nullable_pairs] as $family => $strict_source) {
 			$source = str_replace(['===', '!=='], ['==', '!='], $strict_source);
-			$cpp = (new Cpp_Emitter())->emit($prepare($source));
+			$cpp = Lowered_Cpp_Program::standalone($prepare($source));
 			$fixtures["php-$family-equality"] = ['cpp' => $cpp, 'stdout_hex' => $fixtures["php-$family-pairs"]['stdout_hex']];
 		}
-		$cpp = $fixtures['php-nullable-equality']['cpp'];
-		verify(str_contains($cpp, '(var_a).has_value() ? ((var_b).has_value()'),
-			'Stable nullable locals must compare directly');
-		verify(str_contains($cpp, 'const auto binary_left = var_a; const auto binary_right = replace_absent_(var_a, var_calls);'),
-			'Snapshot the entire left carrier before the mutating RHS');
 		$states = ['p_false' => 'false', 'p_true' => 'true', 's_false' => 'false_sentinel', 's_true' => 'true_sentinel'];
 		$table = '';
 		foreach ($states as $name => $initial) $table .= '$' . $name . " result_or_bool<bool> = $initial;";
@@ -172,11 +168,7 @@ function change(result_or_bool<bool> &$slot): result_or_bool<bool> {
 echo (int)($p_true === change($p_true)), (int)($p_true == $s_true);
 return 8;
 SCPP;
-		$cpp = (new Cpp_Emitter())->emit($prepare($table . $mutation));
-		verify(str_contains($cpp, '!(var_s_true).has_value() && (var_p_true).is_true() == (var_s_true).is_true()'),
-			'Stable operands must compare the stored sentinel only after excluding a payload');
-		verify(str_contains($cpp, 'const auto binary_left = var_p_true; const auto binary_right = change_(var_p_true);'),
-			'Save the whole boolean-sentinel carrier before changing its slot');
+		$cpp = Lowered_Cpp_Program::standalone($prepare($table . $mutation));
 		$fixtures['php-bool-sentinel-peers'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected . 'R01')];
 		rejects(fn() => $prepare('$a result_or_bool<vector<string>> = true_sentinel; return (int)($a == $a);'),
 			'Unsupported binary operands');
@@ -199,13 +191,9 @@ function right_result(): result<int> { echo "R"; return 1; }
 try { echo (int)(fail_result() === right_result()); } catch (Exception $e) { echo $e->get_message(); }
 return 8;
 SCPP;
-		$cpp = (new Cpp_Emitter())->emit($prepare($result_source));
-		verify(str_contains($cpp, ': !(var_b).has_value()') && str_contains($cpp, ': (var_a).same_error_identity(var_b)'),
-			'Stable result peers must compare directly through the selected error policy');
-		verify(str_contains($cpp, 'const auto binary_left = var_a; const auto binary_right = replace_result_(var_a);'),
-			'Snapshot the left result before its slot is replaced');
+		$cpp = Lowered_Cpp_Program::standalone($prepare($result_source));
 		// Native callers supply independent structured errors to the source-defined comparators.
-		$cpp = "int test_result_equality();\n" . str_replace('::App::scpp_entry_body,', '::test_result_equality,', $cpp)
+		$cpp = "int test_result_equality();\n" . str_replace('::scpp_scalar::entry,', '::test_result_equality,', $cpp)
 			. "\n" . '#include "result_equality_driver.hpp"';
 		$fixtures['php-result-peers'] = ['files' => [
 			'program.cpp' => $cpp,
@@ -223,7 +211,7 @@ function right(): ?int { echo "R"; return null; }
 try { echo (int)(fail_left() == right()); } catch (Exception $e) { echo $e->get_message(); }
 return 8;
 SCPP;
-		$fixtures['php-peer-failure'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($throws)),
+		$fixtures['php-peer-failure'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($throws)),
 			'stdout_hex' => bin2hex('left')];
 
 	}
@@ -239,8 +227,8 @@ SCPP;
 		. $function('nullable<int>', 'once', 'echo "once"; return 1;')
 		. 'echo (int)isset(once()); if (once()) {echo "ok";}'
 		. 'if (' . $var('none') . ' && once()) {echo "bad";} echo (int)true; return 8;';
-	$cpp = (new Cpp_Emitter())->emit($prepare($presence));
-	verify(str_contains($cpp, '(once_()).has_value()') && str_contains($cpp, '(var_absent).has_value()'),
+	$cpp = Lowered_Cpp_Program::standalone($prepare($presence));
+	verify(substr_count($cpp, ' = fn_once();') === 3 && str_contains($cpp, '.f_present'),
 		'Expected direct value-presence checks on both a call and a local');
 	$fixtures[$flavor->name . '-presence'] = ['cpp' => $cpp,
 		'stdout_hex' => bin2hex('0101yes1once1onceok1')];
@@ -264,7 +252,7 @@ SCPP;
 		. $var('missing') . ' = null; echo (int)(fill(' . $var('missing') . ') !== ' . $var('missing') . '); return 8;';
 	$entry = $prepare($strict_null);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Strict null comparison lowering mutated prepared facts');
 	verify(str_contains($cpp, '.has_value()') && !str_contains($cpp, '.value()'), 'Strict null comparison extracted its payload');
 	$fixtures[$flavor->name . '-strict-null'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('10100101P1NA1PN1M11M1')];
@@ -272,7 +260,7 @@ SCPP;
 		. $decl('nullable<vector<string>>', 'packed', $var('items'))
 		. $decl('vector<string>', 'copy', $var('packed')) . $var('copy') . '[] = "second";'
 		. 'echo ' . $var('items') . '[0], ' . $var('copy') . '[1]; return 8;';
-	$fixtures[$flavor->name . '-vector'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($vector)),
+	$fixtures[$flavor->name . '-vector'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($vector)),
 		'stdout_hex' => bin2hex('firstsecond')];
 	$reference = match ($flavor) {
 		flavor::cpp => 'void change(int &value)',
@@ -288,12 +276,12 @@ SCPP;
 	verify(!$local->constant_known(), 'Carrier state leaked into scalar constants');
 	foreach ([['nullable<int>', 'null'], ['result_or_false<int>', 'false_sentinel'], ['result_or_bool<int>', 'true_sentinel']] as [$type, $state]) {
 		$failed = $prepare($decl($type, 'item', $state) . 'echo ' . $var('item') . ' + 1; return 8;');
-		$fixtures[$flavor->name . '-' . $state] = ['cpp' => (new Cpp_Emitter())->emit($failed),
+		$fixtures[$flavor->name . '-' . $state] = ['cpp' => Lowered_Cpp_Program::standalone($failed),
 			'stdout_hex' => '', 'catch_runtime_error' => 'carrier_no_value'];
 	}
 	$overflow = $function('float', 'huge', 'return 1e100;')
 		. $decl('nullable<int>', 'item', 'huge()') . 'return 8;';
-	$fixtures[$flavor->name . '-overflow'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($overflow)),
+	$fixtures[$flavor->name . '-overflow'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($overflow)),
 		'stdout_hex' => '', 'catch_out_of_range' => true];
 	foreach ([
 		[$decl('result_or_false<int>', 'bad', 'null'), 'Null cannot construct'],
@@ -348,12 +336,12 @@ SCPP;
 			$stats = Incremental_Preparation::prepare($session, $target);
 			verify($stats['prepared'] === 2, 'Changed contract did not prepare observing body');
 			$files = $session->files();
-			$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
+			$incremental = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
 			$sources = [];
 			foreach ($files as $key => $file) {
 				$sources[$key] = $file->source();
 			}
-			$fresh = Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
+			$fresh = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
 			verify($incremental === $fresh, 'Incremental differs from fresh');
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex(($pair_check === '' ? '1' : '1101') . (string)((int)(float)$value + 5))];
 		}

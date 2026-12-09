@@ -14,13 +14,14 @@ require_once __DIR__ . '/task_record.php';
 require_once __DIR__ . '/sequences.php';
 require_once __DIR__ . '/hashes.php';
 require_once __DIR__ . '/generators.php';
+require_once __DIR__ . '/record_decoder.php';
 
 /** Render the scalar instruction stream as a standalone C++ unit against the existing runtime. */
 final class Scalar_Cpp
 {
 	use Cpp_Dumps;
 	use Cpp_Sequences, Cpp_Hashes;
-	use Scalar_Cpp_Function, Scalar_Cpp_Packs, Cpp_Generators;
+	use Scalar_Cpp_Function, Scalar_Cpp_Packs, Cpp_Generators, Scalar_Cpp_Record_Decoder;
 
 	/** PROPERTIES */
 	/** @var array<string,string> */
@@ -301,7 +302,11 @@ final class Scalar_Cpp
 				} elseif ($type === 'method') {
 					$slot = $layout->slots[$field];
 					$text .= '    ' . ($slot->void ? 'void' : self::result_type($slot->output) . ($slot->return_origin !== null ? '&' : '')) . ' (*' . self::field_name($field) . ')(' . self::method_parameters($slot, false) . "void*);\n";
-				} else $text .= '    ' . self::result_type($type) . ' ' . self::field_name($field) . ";\n";
+				} else {
+					$table = $layout->record_tables[$type] ?? null;
+					$storage = $table === null ? self::result_type($type) : Native_Record_Table::storage($table, $this->layouts, 'nullptr');
+					$text .= '    ' . $storage . ' ' . self::field_name($field) . ";\n";
+				}
 			}
 			$text .= "};\n";
 		}
@@ -323,8 +328,6 @@ final class Scalar_Cpp
 		}
 		foreach ($this->task_payloads as $layout) $text .= $this->task_payload($layout);
 		foreach ($this->record_tables as $table) {
-			$key = $table->kind === builtin_drop::hash_record_string ? 'scpp::string' : 'int64_t';
-			$policy = $table->kind === builtin_drop::hash_record_string ? 'string_identity' : 'integer_identity';
 			$drop = 'nullptr';
 			if ($table->authored_drop) {
 				$drop = "drop_$table->name";
@@ -338,8 +341,7 @@ final class Scalar_Cpp
 				}
 				$text .= "}\n";
 			}
-			$element = Native_Record_Table::value($table, $this->layouts, $drop);
-			$text .= "using $table->name = scpp_ir::application_hash<$key, $element, scpp_ir::$policy>;\n";
+			$text .= "using $table->name = " . Native_Record_Table::storage($table, $this->layouts, $drop) . ";\n";
 		}
 		foreach ($this->owned_layouts as $layout) {
 			$text .= "inline void destroy_$layout->name([[maybe_unused]] void* raw) noexcept {\n";
@@ -451,7 +453,7 @@ final class Scalar_Cpp
 			foreach ($layout->fields as $kind) {
 				if (lowered_weak_hash::tryFrom($kind) !== null) $this->uses_weak_hashes = true;
 			}
-			if (array_intersect($layout->fields, [...lowered_layout::APPLICATION_HASH_MEMBERS, 'hash_record', 'hash_record_string'])) $this->uses_application_hashes = true;
+			if ($layout->record_tables || array_intersect($layout->fields, [...lowered_layout::APPLICATION_HASH_MEMBERS, 'hash_record', 'hash_record_string'])) $this->uses_application_hashes = true;
 			if (in_array('hash_string', $layout->sequence_elements, true) || array_intersect($layout->fields, lowered_layout::HASH_MEMBERS)) $this->uses_hashes = true;
 			if ($layout->has_native_fields()) $this->module_headers['vectors'] = "#include <scpp/vectors.hpp>\n";
 		}

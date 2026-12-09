@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program, passing_mode, compilation_session, prepared_entry, prepared_program};
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, passing_mode, compilation_session, prepared_entry, prepared_program};
 
 function verify(bool $ok, string $message): void
 {
@@ -83,7 +84,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($parameter->mode === passing_mode::reference, 'Missing passing mode');
 	verify($parameter->root()->tokens->text_at($parameter->name_position()) === $var('v'), 'Reference parameter name position');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated preparation');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('812125857newlater12')];
 	foreach ($entry->file->functions() as $function) {
@@ -91,14 +92,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	Function_Preparation::reset_body($entry->file->main()->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Reset changed reference lowering');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset changed reference lowering');
 	// Whole objects of every currently supported type bind without conversion.
 	$all_types = '';
 	foreach (['int' => '8', 'bool' => 'false', 'byte' => '8', 'float' => '1.5', 'string' => '"S"', 'null' => 'null'] as $type => $literal) {
 		$all_types .= $fn('bind_' . $type, [$p('v', $type, true)], $type, 'return ' . $var('v') . ';')
 			. $decl('v_' . $type, $type, $literal) . 'bind_' . $type . '(' . $var('v_' . $type) . ');';
 	}
-	$fixtures[$flavor->name . '_types'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($all_types . 'return 8;')), 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_types'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($all_types . 'return 8;')), 'stdout_hex' => ''];
 	foreach ([
 		[$defs . 'global ' . $decl('g', 'int', '1') . 'change(' . $var('g') . '); return 8;', 'named local or parameter'],
 		[$defs . 'change(8); return 8;', 'stable variable storage'],
@@ -114,7 +115,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	if ($flavor === flavor::php) {
 		$prepare('function bind(const int &$v):int {return $v;} $v=8; return bind($v);');
 		$proof = file_get_contents(__DIR__ . '/fixtures/lowered_ir/readonly_ordinary.phs');
-		$fixtures['readonly_ordinary'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($proof)), 'stdout_hex' => ''];
+		$fixtures['readonly_ordinary'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($proof)), 'stdout_hex' => ''];
 		foreach ([
 			['return $v->n;', '$v->n=4;return $v->n;'],
 			['$v->n=9;', '$v=new Item();'],
@@ -149,7 +150,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			. $decl('x', 'int', '1') . 'bad(' . $var('x') . ',' . $var('x') . ');',
 	];
 	foreach ($failures as $label => $source) {
-		$fixtures[$flavor->name . '_' . $label] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source . 'echo "WRONG"; return 0;')),
+		$fixtures[$flavor->name . '_' . $label] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source . 'echo "WRONG"; return 0;')),
 			'stdout_hex' => '', 'catch_out_of_range' => true];
 	}
 	// A later known assignment restores a local range fact after an unknown reference write.
@@ -202,7 +203,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		// A parameter mode edit changes the caller's direct-addition proof.
 		file_put_contents($directory . '/main.' . $flavor->source_extension(),
 			$decl('x', 'int', '8') . 'return ' . $var('x') . '+f(' . $var('x') . ');');
-		$emit_caller = static fn(compilation_session $session): array => Cpp_Program::emit(new prepared_program(
+		$emit_caller = static fn(compilation_session $session): array => Lowered_Cpp_Program::emit(new prepared_program(
 			$session->entry_key(), $session->files(), new prepared_entry($session->entry->entry->ast, $target), $session))->files;
 		foreach ([false, true, false] as $ref) {
 			file_put_contents($lib, $fn('f', [$p('v', 'int', $ref)], 'int', 'return 2;'));
@@ -212,7 +213,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$fresh = $compiler->frontend($directory);
 			Incremental_Preparation::prepare($fresh, $target);
 			verify($files === $emit_caller($fresh), 'Incremental addition differs from fresh output after mode edit');
-			verify(str_contains(implode("\n", $files), '(var_x + f_(var_x))') === !$ref, 'Incorrect addition after parameter mode edit');
+			verify((preg_match('/\bfn_f\((?:\[\[maybe_unused\]\]\s+)?int64_t& p0\)/', implode("\n", $files)) === 1) === $ref,
+				'Call signature does not reflect the provider parameter mode');
 		}
 	}
 	finally {
@@ -227,7 +229,7 @@ $multi = (new Program_Frontend())->prepare_sources('main', [
 	'cpp' => new source_file('cpp', 'void relay(string &value) { replace(value); }', flavor::cpp),
 	'js' => new source_file('js', 'function replace(&value: string): void { value="cross"; }', flavor::js),
 ], new entry_target(31));
-$native_files = Cpp_Program::emit($multi)->files;
+$native_files = Lowered_Cpp_Program::emit($multi)->files;
 $fixtures['multifile'] = ['files' => $native_files, 'stdout_hex' => bin2hex('cross')];
 if (isset($argv[1])) {
 	file_put_contents($argv[1], json_encode($fixtures, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n");

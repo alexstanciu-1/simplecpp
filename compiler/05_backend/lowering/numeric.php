@@ -156,8 +156,8 @@ trait Lowered_Numeric
 		}
 		if (self::extracted_cast($source)) return $this->converted_carrier_word($source);
 		if ($source instanceof ast_await_expression && $source->type_def() === type_float64::instance()) return $this->value($source);
-		if ($source::class === ast_binary_expression::class && $source->execution_type() === type_float64::instance()
-			&& $source->type_def() === type_float64::instance()) return $this->numeric_binary($source);
+		if ($source::class === ast_binary_expression::class && $source->type_def() === type_float64::instance()
+			&& ($source->execution_type() === type_float64::instance() || $source->operator === binary_operator::true_divide)) return $this->numeric_binary($source);
 		if ($source instanceof ast_call_expression && ($fn = $this->runtime_binding($source, type_float64::instance())) !== null) {
 			$out = $this->function->place();
 			$this->function->instructions[] = $this->runtime_call($fn, $source, $out);

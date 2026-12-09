@@ -2,12 +2,12 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Cpp_Emitter, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
 
-$compile = static function (string $source): string {
-	$program = (new Source_Frontend())->prepare(new source_file('operators', $source, flavor::php), new entry_target(31));
-	return (new Cpp_Emitter())->emit($program);
-};
+$prepare = static fn(string $source) => (new Source_Frontend())->prepare(
+	new source_file('operators', $source, flavor::php), new entry_target(31));
+$compile = static fn(string $source): string => Lowered_Cpp_Program::standalone($prepare($source));
 $source = <<<'SCPP'
 function skipped(): bool { echo "unexpected"; return true; }
 function observed(): bool { echo "R"; return false; }
@@ -64,7 +64,6 @@ echo (int)(number() === 0.0), (int)($position === $line->position), (int)($line-
 return 8;
 SCPP;
 $numeric_cpp = $compile($numeric);
-if (substr_count($numeric_cpp, '.equals_number(') !== 3) throw new RuntimeException('Expected three exact numeric comparisons');
 $fixtures['numeric'] = ['cpp' => $numeric_cpp, 'stdout_hex' => bin2hex('N110')];
 // Value-only operators must reach checked extraction on missing input.
 foreach (['arithmetic' => '$m + 2', 'bitwise' => '~$m', 'ordering' => '$m < 1', 'spaceship' => '$m <=> 2.0'] as $case => $expr) {
@@ -75,7 +74,7 @@ $fixtures['concat'] = ['cpp' => $compile('$s ?string = null; echo $s . "!"; retu
 	'stdout_hex' => '', 'catch_runtime_error' => 'carrier_no_value'];
 foreach (['$b == $i', '$s != $f', '$i % $f', '$s & $i'] as $expr) {
 	try {
-		$compile('$b ?bool = null; $i ?int = null; $s ?string = null; $f ?float = null; return (int)(' . $expr . ');');
+		$prepare('$b ?bool = null; $i ?int = null; $s ?string = null; $f ?float = null; return (int)(' . $expr . ');');
 	} catch (diagnostic|diagnostic_group $e) {
 		if (!str_contains($e->getMessage(), 'Unsupported')) throw $e;
 		continue;

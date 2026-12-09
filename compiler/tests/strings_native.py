@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -48,10 +49,15 @@ def prove(work, fixture_script="strings.php", check_copy=True, cases=None):
         else:
             cpp = directory / 'program.cpp'
             # Only the proof artifact exercises mutation: source-level methods remain deferred.
-            checks = ('\tvar_first.clear();\n'
-                      '\tif (var_first.size() != 0 || var_copy.size() != 13) return 91;\n'
-                      '\tif (var_copy.data()[6] != 0 || var_copy.data()[12] != \'\\n\') return 92;\n')
-            source = fixture['cpp'].replace('\treturn ', checks + '\treturn ') if check_copy else fixture['cpp']
+            source = fixture['cpp']
+            if check_copy:
+                copies = re.findall(r'\bscpp::string (s\d+) = (s\d+);', source)
+                (copy, original), = copies
+                checks = (f'    {original}.clear();\n'
+                          f'    if ({original}.size() != 0 || {copy}.size() != 13) return 91;\n'
+                          f"    if ({copy}.data()[6] != 0 || {copy}.data()[12] != '\\n') return 92;\n")
+                assert source.count('    return INT64_C(8);') == 1
+                source = source.replace('    return INT64_C(8);', checks + '    return INT64_C(8);')
             for exception in ('length_error', 'invalid_argument', 'out_of_range', 'domain_error', 'runtime_error', 'ValueError'):
                 expected = fixture.get('catch_' + exception)
                 if expected:

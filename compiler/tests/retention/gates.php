@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 require_once __DIR__ . '/../../boot.php';
+require_once __DIR__ . '/../../05_backend/emit_cpp/program.php';
 
 function gate_check(bool $condition, string $message): void
 {
@@ -86,7 +87,7 @@ function publication_gate_case(string $work, string $flavor): void
 	gate_check($old_session->get() === $handle->session && $old_root->get() !== null,
 		'Prepared reader lost its source generation');
 	try {
-		Cpp_Program::emit($handle);
+		Lowered_Cpp_Program::emit($handle);
 		throw new \RuntimeException('Stale prepared reader emitted code');
 	}
 	catch (\LogicException $error) {
