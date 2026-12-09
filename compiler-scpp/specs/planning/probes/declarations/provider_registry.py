@@ -22,7 +22,7 @@ class CountingProvider implements expression_provider {
     public int $calls = 0;
     public override function parse(source_file $source, int $opening_brace):provider_syntax {
         ++$this->calls;
-        return new provider_syntax($opening_brace, [], null);
+        return new provider_syntax($opening_brace, []);
     }
     public override function bind(provider_syntax $syntax, scope $symbols, ast_call_expression $site):string {
         return "counting";

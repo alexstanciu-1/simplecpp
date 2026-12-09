@@ -6,14 +6,15 @@ namespace scpp\compiler;
 /** Source spans use bytes; the handle belongs to the provider process which parsed the expression. */
 final class pipe_syntax extends provider_syntax
 {
+	public private(set) ?string $handle;
 	public private(set) string $root_type;
 	public private(set) ?string $property;
 	public private(set) uint32 $opening /** uint32 */;
 	public private(set) ?string $block_id;
 
-	public function __construct(int $end, vector<uint32> $captures, ?string $handle, set:$root_type, set:$property, set:$opening, set:$block_id = null)
+	public function __construct(int $end, vector<uint32> $captures, set:$handle, set:$root_type, set:$property, set:$opening, set:$block_id = null)
 	{
-		parent::__construct($end, $captures, $handle === null ? (mixed)null : (mixed)$handle);
+		parent::__construct($end, $captures);
 	}
 }
 

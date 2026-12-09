@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as directory:
 
     manifest = module / 'module.json'
     config = json.loads(manifest.read_text())
-    config['expression_providers']['query']['inputs'] = ['schema.version']
+    config['expression_providers']['query']['inputs'].append('schema.version')
     schema = module / 'schema.version'
     schema.write_text('1')
     manifest.write_text(json.dumps(config))
@@ -56,11 +56,18 @@ with tempfile.TemporaryDirectory() as directory:
     for old, new, error in [
             ('public int $Id;', 'public string $Id;', 'Expected string projection'),
             ('WHERE Id=$id', 'WHERE Id=$missing', 'Expected local provider capture'),
-            ('Number WHERE', 'Missing WHERE', 'Expected string projection'),
             ('Number WHERE', 'Number WITH', 'Expected Invoices.'),
     ]:
         main.write_text(source.replace(old, new))
         compile_project(error)
+    # A multibyte comment distinguishes the projected field's byte offset from a character offset.
+    changed = source.replace('Number WHERE', 'Missing WHERE').replace('return query {', 'return /*é*/ query {')
+    main.write_text(changed)
+    bad = subprocess.run([*command, '--diagnostics=json'], env=env, capture_output=True, text=True)
+    assert bad.returncode, bad
+    diagnostic, = json.loads(bad.stderr)['diagnostics']
+    assert diagnostic['start'] == changed.encode().index(b'Missing WHERE'), diagnostic
+    assert 'Expected string projection' in diagnostic['message'], diagnostic
     main.write_text(source)
     env['SCPP_EXPRESSION_PROVIDERS'] = '{}'
     compile_project('Expression provider is not installed')

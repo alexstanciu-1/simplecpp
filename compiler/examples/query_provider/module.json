@@ -2,6 +2,6 @@
     "entry": "main.phs",
     "sources": ["main.phs", "lookup.js"],
     "expression_providers": {
-        "query": {"provider": "example.invoice"}
+        "query": {"provider": "example.invoice", "inputs": ["invoice_syntax.php"]}
     }
 }

@@ -11,15 +11,18 @@ interface expression_provider
 	public function bind(provider_syntax $syntax, scope $symbols, ast_call_expression $site): string;
 }
 
+/** PHS marker for checked downcasts from the common syntax to a provider's concrete result. */
+interface provider_parse_result
+{
+}
+
 /** One provider-owned parse result. Capture offsets identify simple host locals in source order. */
-class provider_syntax
+class provider_syntax implements provider_parse_result
 {
 	public private(set) int $end;
 	public private(set) vector<uint32> $captures;
-	###:migration_issue:invalid_type:class:provider_syntax:property:payload:type:mixed Identify concrete alternatives before choosing storage.
-	public private(set) mixed $payload;
 
-	public function __construct(set:$end, set:$captures, set:$payload)
+	public function __construct(set:$end, set:$captures)
 	{
 	}
 }

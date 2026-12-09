@@ -29,7 +29,7 @@ with open(os.environ["REQUEST_LOG"], "ab", buffering=0) as log:
             start = r["opening"]
             end = source.index(b"}", start) + 1
             block = source[start:end]
-            handle = str(r["id"])
+            handle = f"{os.getpid()}:{r['id']}" if os.environ.get("TEST_PROCESS_HANDLES") else str(r["id"])
             handles[handle] = r["source"]
             reply.update(end=end, captures=[start + m.start() for m in re.finditer(rb"\$\w+", block)],
                          root_type="App", result_property="value" if b"project" in block else None, handle=handle)
@@ -169,6 +169,8 @@ def verify(work, mode, baseline, facts):
     queries.write_text('// move both opening braces\n' + queries.read_text())
     sites, _, _ = compare((0, 0, 0) if mode == 'block' else (1, 3, 3))
     assert sites == initial
+    # Force regeneration to use the restoring process's handle even if request IDs repeat.
+    env['TEST_PROCESS_HANDLES'] = '1'
     original = main.read_text()
     main.write_text(original.replace('int { return 7;', 'string { return "seven";'))
     sites, _, _ = compare((1, 1, 1))

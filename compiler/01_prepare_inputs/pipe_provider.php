@@ -7,9 +7,9 @@ namespace scpp\compiler;
 final class pipe_syntax extends provider_syntax
 {
 	/** @param int[] $captures */
-	public function __construct(int $end, array $captures /** list<int> */, ?string $handle, public private(set) string $root_type, public private(set) ?string $property, public private(set) int $opening /** uint32 */, public private(set) ?string $block_id = null)
+	public function __construct(int $end, array $captures /** list<int> */, public private(set) ?string $handle, public private(set) string $root_type, public private(set) ?string $property, public private(set) int $opening /** uint32 */, public private(set) ?string $block_id = null)
 	{
-		parent::__construct($end,$captures,$handle);
+		parent::__construct($end, $captures);
 	}
 }
 
@@ -190,7 +190,7 @@ final class Pipe_Provider implements expression_provider
 		}
 		$file->blocks[$id] = new provider_saved_block($length, $length < self::PREFIX_BYTES ? '' : $prefix,
 			$relative, $fresh->root_type, $fresh->property);
-		return new pipe_syntax($fresh->end,$fresh->captures,$fresh->payload,$fresh->root_type,$fresh->property,$opening,$id);
+		return new pipe_syntax($fresh->end,$fresh->captures,$fresh->handle,$fresh->root_type,$fresh->property,$opening,$id);
 	}
 
 	/** Upload a source once, then delegate query boundaries and captures to the remote grammar. */
@@ -291,14 +291,14 @@ final class Pipe_Provider implements expression_provider
 			$this->pending_sites[$name] = null;
 			return;
 		}
-		$handle = $syntax->payload;
+		$handle = $syntax->handle;
 		if ($handle === null) {
 			$fresh = $this->parse_remote($site->source(),$syntax->opening);
 			if ($fresh->end !== $syntax->end || $fresh->captures !== $syntax->captures ||
 				$fresh->root_type !== $syntax->root_type || $fresh->property !== $syntax->property) {
 				throw new diagnostic($site->source(),$syntax->opening,'Provider parse metadata changed for unchanged inputs');
 			}
-			$handle = $fresh->payload;
+			$handle = $fresh->handle;
 		}
 		$this->pending_sites[$name] = new provider_pending_generation(
 			$site->source(), $site->byte_start(), new provider_generate_request($payload, $handle), $slot, $signature, $digest);

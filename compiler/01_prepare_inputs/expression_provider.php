@@ -17,14 +17,12 @@ class provider_syntax
 	public private(set) int $end;
 	/** @var int[] */
 	public private(set) array $captures /** list<int> */;
-	public private(set) mixed $payload;
 
 	/** @param int[] $captures */
-	public function __construct(int $end, array $captures /** list<int> */, mixed $payload)
+	public function __construct(int $end, array $captures /** list<int> */)
 	{
 		$this->end = $end;
 		$this->captures = $captures;
-		$this->payload = $payload;
 	}
 }
 
