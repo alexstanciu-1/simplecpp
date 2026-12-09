@@ -296,6 +296,15 @@ trait Scalar_Calls
 		$signature = $this->signatures[spl_object_id($callee)] ?? ($callee->has_receiver()
 			&& $callee->parent instanceof ast_record_declaration && $callee->parent->kind === record_kind::interface_type
 			? $this->interface_contract($callee) : Scalar_Lowering::unsupported($site));
+		if (($reader = $this->declarations->private_readers[spl_object_id($callee)] ?? null) !== null
+			&& ($operands = Lowered_Private_Readers::operands($site, $callee)) !== null) {
+			[$collection, $key] = $operands;
+			$args = [$this->reference($site->arguments[$collection])];
+			if (count($reader->inputs) === 2) {
+				$args[] = $key === null ? $this->default_operand($reader, 1) : $this->value($site->arguments[$key]);
+			}
+			return $this->function->define(scalar_opcode::call, $args, $reader, $destination);
+		}
 		foreach ($callee->parameters as $parameter) {
 			if (($table = lowered_record_table::from($parameter->type_def())) !== null) {
 				$this->register_record_table($table, $parameter->type_def());

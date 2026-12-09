@@ -147,6 +147,8 @@ final class Lowered_Declarations
 	public array $destructors = [];
 	/** @var array<string,lowered_constant> */
 	public array $constants = [];
+	/** @var array<int,scalar_signature> Body-independent borrowed entries keyed by prepared declaration identity. */
+	public array $private_readers = [];
 
 	/** CONSTRUCTOR */
 	/** Source location constants are relative to the application entry module. */

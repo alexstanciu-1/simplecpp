@@ -86,12 +86,12 @@ final class Scalar_Function_Lowering
 	}
 
 	/** Lower statements in order with storage owned by this invocation. */
-	public function body(ast_function_declaration $fn, ?Destination_Plan $destination = null): scalar_function
+	public function body(ast_function_declaration $fn, ?Destination_Plan $destination = null, ?scalar_signature $signature = null): scalar_function
 	{
 		$this->destination = $destination;
 		$body = $fn->body();
 		$body->require_prepared();
-		$this->function = new scalar_function($this->signatures[spl_object_id($fn)]);
+		$this->function = new scalar_function($signature ?? $this->signatures[spl_object_id($fn)]);
 		$result = $fn->return_type_def();
 		if (in_array($this->function->signature->output, ['result_mixed', 'result_dynamic', 'text_builder', 'string_parts_builder'], true)
 			|| ($this->function->signature->native_task_carrier && self::native_payload_carrier($result))) $this->native_return_storage = $result;
@@ -110,8 +110,8 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'callback');
 				continue;
 			}
-			if ($p->type_def() instanceof callback_view_type || $this->function->signature->inputs[$i] === 'snapshot' || $p->type_def() instanceof segment_type || self::error_type($p->type_def()) !== null || $p->type_def() === type_string::instance() || Lowered_Declarations::handle($p->type_def())) {
-				$this->locals[spl_object_id($p)] = new scalar_place('p' . $i, $this->function->signature->parameter_types[$i]);
+			if ($p->type_def() instanceof callback_view_type || in_array($this->function->signature->inputs[$i], ['snapshot', 'view'], true) || $p->type_def() instanceof segment_type || self::error_type($p->type_def()) !== null || $p->type_def() === type_string::instance() || Lowered_Declarations::handle($p->type_def())) {
+				$this->locals[spl_object_id($p)] = new scalar_place('p' . $i, $this->function->signature->parameter_types[$i] ?? 'i64');
 				continue;
 			}
 			if ($p->mode === passing_mode::value && $p->type_def() === type_float64::instance()) {
@@ -142,7 +142,7 @@ final class Scalar_Function_Lowering
 			if (!($statement->local_def()->type_def() instanceof record_type_definition)) $this->locals[spl_object_id($statement->local_def())] ??= $this->function->place();
 		}
 		foreach ($fn->parameters as $i => $p) {
-			if (!$p->type_def() instanceof callback_view_type && $this->function->signature->inputs[$i] !== 'snapshot' && !isset($this->function->signature->callbacks[$i]) && $p->mode === passing_mode::value && !$p->type_def() instanceof segment_type && self::error_type($p->type_def()) === null && $p->type_def() !== type_string::instance() && !Lowered_Declarations::handle($p->type_def())) $this->initialize($p, 'p' . $i);
+			if (!$p->type_def() instanceof callback_view_type && !in_array($this->function->signature->inputs[$i], ['snapshot', 'view'], true) && !isset($this->function->signature->callbacks[$i]) && $p->mode === passing_mode::value && !$p->type_def() instanceof segment_type && self::error_type($p->type_def()) === null && $p->type_def() !== type_string::instance() && !Lowered_Declarations::handle($p->type_def())) $this->initialize($p, 'p' . $i);
 		}
 		$parameter_drops = [];
 		foreach ($fn->parameters as $p) {

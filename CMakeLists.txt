@@ -821,7 +821,7 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_errors.py --case ${error_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
-  foreach(collection_case IN ITEMS vector_prices fixed_bytes record_filter record_map record_transforms record_vectors record_vector_drop_order sequence_snapshot sequence_stored_record named_vector_callback boxed_record_vectors boxed_record_casts hash_prices owner_hash value_hash hash_literals hash_nested_fields hash_authored_cleanup hash_record_string hash_record_vector hash_record_shared hash_record_shared_drop hash_record_two_shared hash_record_mixed hash_record_embedded hash_record_siblings lowering_audit traverse_records hash_named_record_values hash_record_values hash_record_cleanup writable_records writable_vector await_vector yield_vector yield_key_vector parallel_segments)
+  foreach(collection_case IN ITEMS vector_prices fixed_bytes record_filter record_map record_transforms record_vectors record_vector_drop_order sequence_snapshot sequence_stored_record named_vector_callback private_readers boxed_record_vectors boxed_record_casts hash_prices owner_hash value_hash hash_literals hash_nested_fields hash_authored_cleanup hash_record_string hash_record_vector hash_record_shared hash_record_shared_drop hash_record_two_shared hash_record_mixed hash_record_embedded hash_record_siblings lowering_audit traverse_records hash_named_record_values hash_record_values hash_record_cleanup writable_records writable_vector await_vector yield_vector yield_key_vector parallel_segments)
     add_test(NAME compiler_lowered_ir_${collection_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_collections.py --case ${collection_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -886,6 +886,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_conditions COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/conditions.php)
   scpp_fixture_test(conditions php php_checked_assignment)
   add_test(NAME compiler_reference_parameters COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/reference_parameters.php)
+  add_test(NAME compiler_lowered_ir_private_reader_edits COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_private_readers.py)
   add_test(NAME compiler_count_reader_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/count_reader_native.py --quick)
   add_test(NAME compiler_readonly_parameters_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/readonly_parameters_native.py)
   add_test(NAME compiler_scoped_field_borrow_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scoped_field_borrow_native.py)

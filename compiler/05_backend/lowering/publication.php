@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/private_readers.php';
+
 /** An embedded integer can be referenced by identity without emitting storage. */
 final readonly class lowered_constant
 {
@@ -106,6 +108,9 @@ final class Lowering_Publication
 					}
 					foreach ($decl->is_static ? $file->static_implementations($decl) : [$decl] as $fn) {
 						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn);
+						if (($reader = Lowered_Private_Readers::signature($fn, $signature)) !== null) {
+							$this->layouts->private_readers[spl_object_id($fn)] = $reader;
+						}
 						$called = $fn->instance?->called->declaration();
 						$key = $called === null || $called === $fn->parent ? $fn->symbol_key() : 'method-body:' . $signature->name;
 						$unit->symbols[$key] = new structured_function_symbol($signature, $fn->is_abstract);
@@ -172,6 +177,13 @@ final class Lowering_Publication
 		if (!isset($symbol->body)) {
 			$fn = $this->pending[$path][$key];
 			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts))->body($fn, $this->destination_plans[$path][$fn->name()] ?? null);
+			if (($reader = $this->layouts->private_readers[spl_object_id($fn)] ?? null) !== null) {
+				$companion = new structured_function_symbol($reader);
+				$companion->body = $fn->body()->reads_parameter_without_copy($fn->parameters[0], $fn->parameters[1] ?? null)
+					? (new Scalar_Function_Lowering($this->signatures, $this->layouts))->body($fn, signature: $reader)
+					: Lowered_Private_Readers::copying_body($reader, $symbol->contract);
+				$this->units[$path]->symbols['reader:' . $key] = $companion;
+			}
 		}
 		return $symbol->body;
 	}
