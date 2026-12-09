@@ -20,7 +20,8 @@ final class Lowered_Cpp_Program
 	{
 		$program->require_prepared();
 		$root = $program->session?->cpp_namespace ?? 'App';
-		$exports = $native_models ? new Cpp_Native_Models($program, $native_models) : null;
+		$application_scope = $root === '' || $root === 'App' ? 'scpp_scalar' : $root . '::scpp_scalar';
+		$exports = $native_models ? new Cpp_Native_Models($program, $native_models, $application_scope) : null;
 		$can_reuse = ($previous?->files['units/native_models.hpp'] ?? null) === $exports?->header && $changed !== null && $previous?->lowering === cpp_bundle_lowering::lowered_ir
 			&& $previous->entry_path === $program->entry_path && $previous->cpp_namespace === $root;
 		$selected = [];
@@ -35,7 +36,7 @@ final class Lowered_Cpp_Program
 		}
 		$units = $selected ? (new Lowering_Publication($program, $destination_plans))->finish($selected) : [];
 		foreach ($units as $path => $unit) {
-			$emitter = new Scalar_Cpp(cross_unit: true, native_models: $exports);
+			$emitter = new Scalar_Cpp(cross_unit: true, native_models: $exports, application_scope: $application_scope);
 			foreach ($unit->symbols as $symbol) {
 				if ($symbol instanceof structured_function_symbol) {
 					if (!$symbol->abstract) $emitter->function($symbol->body);
@@ -48,10 +49,17 @@ final class Lowered_Cpp_Program
 			}
 			$bodies[$path] = $emitter->finish(with_main: false);
 		}
-		$entry = "namespace scpp_scalar { int entry(); }\n" . Cpp_Bundle_Assembly::main_adapter('scpp_scalar', 'entry');
+		$entry = "namespace $application_scope { int entry(); }\n" . Cpp_Bundle_Assembly::main_adapter($application_scope, 'entry');
 		$output = Cpp_Bundle_Assembly::assemble($program->entry_path, $bodies, $root, $entry);
 		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program);
 		$files = $output->files;
+		$source_root = null;
+		foreach ($bodies as $body) {
+			if (str_contains($body, '#define SCPP_SOURCE_ROOT_FROM_EXE')) {
+				$source_root = $program->session?->entry->root;
+				break;
+			}
+		}
 		foreach ($bodies as $body) {
 			if (!str_contains($body, '#define SCPP_IR_NATIVE_PARALLEL_HPP')) continue;
 			$native_directory = __DIR__ . '/../native/';
@@ -66,6 +74,6 @@ final class Lowered_Cpp_Program
 			if ($exports->constructors !== '') $files['units/native_model_constructors.cpp'] = $exports->constructors;
 		}
 		return new cpp_program_output($output->entry_path, $output->source_units, $files, $native, $links,
-			array_keys($selected), $root, source_namespaces: $namespaces, lowering: cpp_bundle_lowering::lowered_ir, native_models: $native_models);
+			array_keys($selected), $root, source_root: $source_root, source_namespaces: $namespaces, lowering: cpp_bundle_lowering::lowered_ir, native_models: $native_models);
 	}
 }

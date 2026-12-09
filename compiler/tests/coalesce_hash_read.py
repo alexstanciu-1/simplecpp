@@ -1,5 +1,6 @@
 """Direct PHP hash coalescing owns the selected value and evaluates only one arm."""
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -54,9 +55,9 @@ with TemporaryDirectory(prefix='scpp-coalescing-read-') as directory:
         manifest = json.loads((out/'manifest.json').read_text())
         units = [out/u for u in manifest['translation_units']]
         cpp = '\n'.join(u.read_text() for u in units)
-        read = next(line for line in cpp.splitlines() if '.lookup_entry(' in line and 'keyName_' in line)
-        assert read.count('.lookup_entry(') == read.count('keyName_(') == read.count('fallback_(') == 1, read
-        assert '.has(' not in read and '.at(' not in read and read.index('entry.found') < read.index('fallback_('), read
+        read = re.search(r'^int64_t fn_readNumber\([^;\n]*\) \{\n(.*?)^\}', cpp, re.MULTILINE | re.DOTALL)[1]
+        assert read.count('.find(') == read.count('fn_keyName(') == read.count('fn_fallback(') == 1, read
+        assert '.has(' not in read and '.at(' not in read and read.index('fn_keyName(') < read.index('.find(') < read.index('fn_fallback('), read
         definition = (ROOT/'runtime/generated/src/hash.cpp').read_text().split('hash_int64_string::lookup_entry(',1)[1].split('\n}',1)[0]
         assert definition.count('storage_->find(key)') == 1
         subprocess.run([sys.argv[1], '-std=c++23', '-stdlib=libc++', '-I', ROOT/'runtime/generated/public',

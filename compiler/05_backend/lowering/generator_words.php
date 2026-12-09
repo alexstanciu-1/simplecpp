@@ -10,7 +10,7 @@ interface generator_word {
 /** Read the captured vector at resume time. A missing index requests its current size. */
 final readonly class generator_vector_read implements generator_word
 {
-	public function __construct(public ?generator_word_slot $index = null)
+	public function __construct(public int|generator_word|null $index = null)
 	{
 	}
 }
@@ -72,6 +72,9 @@ final readonly class generator_word_write
 /** Resolve local identities while lowering. Emitters only see slot numbers and typed operations. */
 trait Generator_Words
 {
+	/** @var array<int,bool> Borrowed destructuring sources that use the captured vector. */
+	private array $destructure_vectors = [];
+
 	/** @var array<int,generator_word_slot> */
 	private array $word_slots = [];
 
@@ -101,6 +104,10 @@ trait Generator_Words
 	private function word_expression(ast_expression $e, ?ast_parameter_declaration $capture): int|generator_word
 	{
 		if (!in_array($e->type_def(), [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($e);
+		if ($e instanceof ast_index_expression && $e->receiver instanceof ast_name_expression
+			&& ($binding = $e->receiver->local_binding()) !== null && isset($this->destructure_vectors[spl_object_id($binding)])) {
+			return new generator_vector_read($this->word_expression($e->index, $capture));
+		}
 		if ($this->boxed_element !== null && $e instanceof ast_cast_expression && $e->conversion() === value_conversion::unbox_explicit
 			&& $e->type_def() === type_int64::instance() && $e->operand instanceof ast_name_expression
 			&& $e->operand->local_binding() === $this->boxed_element) return new generator_box_integer($e->operand->type_def()->name, false, $this->temporary_box);
@@ -165,7 +172,7 @@ trait Generator_Words
 	private static function dump_word(int|generator_word $v): string
 	{
 		if ($v instanceof generator_checked_byte) return 'checked.u8(' . self::dump_word($v->operand) . ')';
-		if ($v instanceof generator_vector_read) return $v->index === null ? 'capture.vector.size' : 'capture.vector.at(' . $v->index->name() . ')';
+		if ($v instanceof generator_vector_read) return $v->index === null ? 'capture.vector.size' : 'capture.vector.at(' . self::dump_word($v->index) . ')';
 		if ($v instanceof generator_word_slot) return $v->name();
 		if (is_int($v)) return (string)$v;
 		if ($v instanceof generator_box_integer) return $v->kind . ($v->assignment ? '.assign.i64' : '.cast.i64');

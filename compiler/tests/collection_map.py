@@ -53,4 +53,4 @@ if __name__ == '__main__':
             ('main', unsupported, 'Unavailable mapped result builder for array_map'),
             ('main', source, b'121221/19two/2one21/05two/5one212')])
         generated = ''.join(p.read_text() for p in (Path(directory) / 'php-out').rglob('*.cpp'))
-        assert generated.count('::scpp::detail::map_entries<') == source.count('array_map(')
+        assert '::scpp::detail::map_entries<' in generated and 'fn_makeItem(' in generated

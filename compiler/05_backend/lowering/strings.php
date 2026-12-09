@@ -47,6 +47,19 @@ final readonly class lowered_string_init implements lowered_operation
 	}
 }
 
+/** Construct the executable-relative path string for a prepared PHP source location. */
+final readonly class lowered_source_path implements lowered_operation
+{
+	public function __construct(public scalar_place $place, public string $path)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** String-to-string operations on resolved places. Only construction starts a new lifetime. */
 enum string_transfer: string
 {
@@ -206,11 +219,12 @@ trait Lowered_String_Output
 			});
 			return;
 		}
-		if ($expr instanceof ast_binary_expression && $expr->operator === binary_operator::coalesce && $expr->left->type_def() instanceof type_nullable_string) {
+		if ($expr instanceof ast_binary_expression && $expr->operator === binary_operator::coalesce
+			&& ($expr->left->type_def() instanceof type_nullable_string || ($expr->left instanceof ast_index_expression && $expr->left->coalescing_lookup !== null && self::string_hash($expr->left->receiver->type_def())))) {
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
 			++$this->next_guard;
-			$carrier = $this->nullable_string_operand($expr->left);
+			$carrier = $expr->left->type_def() instanceof type_nullable_string ? $this->nullable_string_operand($expr->left) : $this->coalescing_hash_lookup($expr->left);
 			$present = $this->label('payload');
 			$absent = $this->label('fallback');
 			$end = $this->label('selected');
@@ -219,7 +233,10 @@ trait Lowered_String_Output
 			$this->function->define(scalar_opcode::result_copy_payload, [$place, $carrier]);
 			$this->jump($end);
 			$this->function->instructions[] = $absent;
-			$this->scoped(fn() => $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $this->string_operand($expr->right)));
+			$this->scoped(function () use ($expr, $place) {
+				if ($expr->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($expr->right->operand, 'exception')]);
+				else $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $this->string_operand($expr->right));
+			});
 			$this->jump($end);
 			$this->function->instructions[] = $end;
 			return;
@@ -236,6 +253,11 @@ trait Lowered_String_Output
 			$bytes = $this->declarations->constants[$key]->backing_bytes;
 			$this->function->constants[$key] = 'bytes=' . bin2hex($bytes);
 			$init = new lowered_string_init($place, $bytes, null);
+		} elseif ($expr instanceof ast_name_expression && ($source = $expr->declaration()) instanceof php_source_path) {
+			$path = $expr->source()->path;
+			$root = $this->declarations->source_root;
+			if (str_starts_with($path, '/')) $path = $root === null ? basename($path) : Program_Loader::displacement($root, $path);
+			$init = new lowered_source_path($place, $source === php_source_path::directory ? dirname($path) : $path);
 		} elseif ($conversion === value_conversion::unbox_typed && self::box_kind($expr->type_def()) !== null) {
 			$init = $this->converted_text($place, $expr, $conversion);
 		} elseif ($expr instanceof ast_cast_expression && $expr->conversion() === value_conversion::format_float64) {
@@ -352,7 +374,7 @@ trait Lowered_String_Output
 	/** Names and calls returning a reference designate live source storage. */
 	private function borrowed_string(ast_expression $expr): bool
 	{
-		return $expr->type_def() === type_string::instance() && (($expr instanceof ast_name_expression && !$expr->declaration() instanceof ast_constant_declaration)
+		return $expr->type_def() === type_string::instance() && (($expr instanceof ast_name_expression && !$expr->declaration() instanceof ast_constant_declaration && !$expr->declaration() instanceof php_source_path)
 			|| ($expr instanceof ast_field_expression && !self::published_field($expr))
 			|| ($expr instanceof ast_call_expression && $expr->reference_origin() !== null));
 	}
@@ -375,6 +397,18 @@ trait Lowered_String_Output
 			if ($field->field === $stable->field && $field->receiver->refers_to($stable->receiver->local_def())) {
 				return $this->function->define(scalar_opcode::view_at, [$this->byte_view, $this->value($expr->index)]);
 			}
+		}
+		$type = type_string::instance();
+		$spelling = $type->lower_cpp_index($expr->index, 'input', 'index');
+		if (!str_starts_with($spelling, '(input).byte_at(')) {
+			$out = $this->function->place();
+			$this->scoped(function () use ($expr, $type, $spelling, $out) {
+				$recipe = new cpp_inline_adapter('string_index', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference),
+					new cpp_adapter_parameter(type_int64::instance(), 'index', cpp_adapter_mode::value)],
+					type_uint8::instance(), "return $spelling;", false, headers: $type->cpp_headers());
+				$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $this->string_operand($expr->receiver)), $this->value($expr->index)], $out);
+			});
+			return $this->function->load($out);
 		}
 		$read = fn() => $this->function->define(scalar_opcode::string_at, [$this->string_operand($expr->receiver), $this->value($expr->index)]);
 		if ($expr->receiver instanceof ast_name_expression) return $read();

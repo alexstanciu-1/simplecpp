@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Generate synchronous Encoder visits over the lowered layouts, including recursive owner paths. */
+trait Cpp_Dumps
+{
+	/** Declare record visitors once per unit, then render the observation in operand order. */
+	private function structural_dump(lowered_dump $dump): string
+	{
+		$this->module_headers['scpp/encoder.hpp'] = "#include <scpp/encoder.hpp>\n";
+		foreach ($dump->records as $name => $record) {
+			$this->declarations["dump:$name"] = "inline void dump_$name(const void*, scpp::Encoder&);\n";
+		}
+		foreach ($dump->records as $name => $record) {
+			if (isset($this->dump_visitors[$name])) continue;
+			$label = self::literal($record->name);
+			$count = count($record->fields);
+			$body = "    out.record($label, $count);\n";
+			foreach ($record->fields as $field => $shape) {
+				$body .= '    out.field(' . self::literal($field) . '); ' . $this->dump_visit($shape, 'item.' . $this->projected_field($name, $field)) . "\n";
+			}
+			$type = self::result_type($name);
+			$this->dump_visitors[$name] = "inline void dump_$name(const void* raw, scpp::Encoder& out) {\n"
+				. "    [[maybe_unused]] const auto& item = *static_cast<const $type*>(raw);\n$body    out.end_object();\n}\n";
+		}
+		$value = $this->value($dump->value);
+		$type = $dump->shape->storage === 'bool' ? 'bool' : self::result_type($dump->shape->storage);
+		if ($dump->shape->storage === 'f64' && !$dump->value instanceof scalar_place) $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
+		$body = $this->dump_visit($dump->shape, 'item');
+		return "    scpp::dump_value($value, +[]([[maybe_unused]] $type const& item, scpp::Encoder& out) { $body });\n";
+	}
+
+	/** Produce one visit with a type-correct input. Only the diagnostic encoder invokes it. */
+	private function dump_visit(lowered_dump_shape $shape, string $input, int $depth = 0): string
+	{
+		if ($shape->storage === 'string') $this->uses_repeat = true;
+		if (in_array($shape->storage, ['mixed', 'dynamic'], true)) $this->box_types[$shape->storage] = true;
+		if ($shape->storage === 'shared') $this->uses_owners = true;
+		if (in_array($shape->storage, ['vector', 'vector_string'], true)) $this->uses_pack = true;
+		if ($shape->storage === 'sequence') $this->uses_sequences = true;
+		return match ($shape->shape) {
+			encoding_shape::null_value => 'out.write_null();',
+			encoding_shape::signed_integer => "out.write(static_cast<scpp::int64>($input));",
+			encoding_shape::unsigned_integer => "out.write_unsigned($input);",
+			encoding_shape::leaf => "out.write($input);",
+			encoding_shape::owner => "out.owned($input ? scpp_ir::require($input) : nullptr, dump_{$shape->record});",
+			encoding_shape::record => "dump_{$shape->record}(&$input, out);",
+			encoding_shape::optional => $this->dump_optional($shape, $input, $depth),
+			encoding_shape::sequence => $this->dump_sequence($shape, $input, $depth),
+			encoding_shape::mapping => $this->dump_mapping($shape, $input, $depth),
+		};
+	}
+
+	/** Visit only a present carrier. Lowered scalar carriers expose presence and word payload separately. */
+	private function dump_optional(lowered_dump_shape $shape, string $input, int $depth): string
+	{
+		$this->uses_carriers = true;
+		$inline = str_starts_with($shape->storage, 'ir_');
+		$present = $inline ? "$input.f_present" : "$input.has_value()";
+		$value = $inline ? "$input.f_payload" : "$input.value()";
+		if ($inline && $shape->element->storage === 'bool') $value = "static_cast<bool>($value)";
+		if ($inline && $shape->element->storage === 'f64') $value = "__builtin_bit_cast(double, $value)";
+		return "if ($present) { " . $this->dump_visit($shape->element, $value, $depth + 1) . " } else out.write_null();";
+	}
+
+	/** Traverse exactly the currently live ordered elements. */
+	private function dump_sequence(lowered_dump_shape $shape, string $input, int $depth): string
+	{
+		$values = "values_$depth";
+		$index = "i_$depth";
+		$value = $shape->storage === 'sequence'
+			? "scpp_ir::sequence_slot<{$shape->element->storage}>($values, $index)" : "$values.at($index)";
+		return "{ const auto& $values = $input; out.sequence($values.size()); for (int64_t $index = 0; $index < static_cast<int64_t>($values.size()); ++$index) { "
+			. $this->dump_visit($shape->element, $value, $depth + 1) . ' } out.end_array(); }';
+	}
+
+	/** Iterate keys and copied scalar or trivial-record values in table order. */
+	private function dump_mapping(lowered_dump_shape $shape, string $input, int $depth): string
+	{
+		$this->uses_hashes = true;
+		$record = in_array($shape->storage, ['hash_record', 'hash_record_string'], true);
+		if ($record) $this->uses_application_hashes = true;
+		$values = "values_$depth";
+		$key = "key_$depth";
+		$entry = "entry_$depth";
+		$key_type = $shape->text_key ? 'scpp::string' : 'scpp::int64';
+		$entry_type = self::result_type($shape->element->storage);
+		$next = $record ? "advance(position, limit, &$key, &$entry)" : "iteration_next(position, limit, $key, $entry)";
+		$label = $shape->text_key ? "out.field({{$key}.data(), static_cast<size_t>({$key}.size())});" : "out.integer_key($key);";
+		return "{ const auto& $values = $input; out.mapping($values.size()); int64_t position = 0; const auto limit = $values.iteration_limit(); "
+			. "$key_type $key{}; $entry_type $entry{}; while ($values.$next) { $label "
+			. $this->dump_visit($shape->element, $entry, $depth + 1) . ' } out.end_object(); }';
+	}
+}

@@ -18,7 +18,7 @@ final class Cpp_Native_Models
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $requested Qualified source model identities and explicitly exported factory names ending in (). */
-	public function __construct(prepared_program $program, array $requested)
+	public function __construct(prepared_program $program, array $requested, string $application_scope = 'scpp_scalar')
 	{
 		$pending = array_fill_keys($requested, true);
 		$module = $program->session?->cpp_namespace ?? 'App';
@@ -44,8 +44,8 @@ final class Cpp_Native_Models
 				[$scope, $local] = Cpp_Identifier::split(($module === '' ? '' : $module . '::') . Cpp_Emitter::function_name($decl));
 				$fn = 'fn_' . Scalar_Lowering::signature($decl)->name;
 				$text .= Cpp_Emitter::namespace_body($scope, "$result $local();\n");
-				$constructors .= "namespace scpp_scalar { ::scpp_ir::control* $fn(); }\n"
-					. Cpp_Emitter::namespace_body($scope, "$result $local() { return {$result}{::scpp_scalar::$fn()}; }\n");
+				$constructors .= "namespace $application_scope { ::scpp_ir::control* $fn(); }\n"
+					. Cpp_Emitter::namespace_body($scope, "$result $local() { return {$result}{::$application_scope::$fn()}; }\n");
 				$uses_model_fields = true;
 				unset($pending[$decl->name() . '()']);
 				continue;
@@ -100,7 +100,7 @@ final class Cpp_Native_Models
 				$authored[$layout] = true;
 				$forward['scpp_ir::model_storage'] = "namespace scpp_ir { struct model_storage_tag; struct model_storage; }\n";
 				if ($constructor->parameters) foreach (type_string::instance()->cpp_headers() as $header) $includes[$header] = true;
-				[$declaration, $definition] = self::constructor_bridge($constructor, $scope, $local, $name);
+				[$declaration, $definition] = self::constructor_bridge($constructor, $scope, $local, $name, $application_scope);
 				$members .= $declaration;
 				$constructors .= $definition;
 			}
@@ -128,7 +128,7 @@ final class Cpp_Native_Models
 
 	/** STATIC METHODS */
 	/** @return array{string,string} Public declaration and bridge to the lowered body. */
-	private static function constructor_bridge(ast_function_declaration $constructor, string $scope, string $local, string $name): array
+	private static function constructor_bridge(ast_function_declaration $constructor, string $scope, string $local, string $name, string $application_scope): array
 	{
 		$parameters = $inputs = $arguments = [];
 		foreach ($constructor->parameters as $i => $p) {
@@ -146,8 +146,8 @@ final class Cpp_Native_Models
 		$fn = 'fn_' . Scalar_Lowering::signature($constructor)->name;
 		$declaration = "    $local($params);\nprivate:\n    friend struct ::scpp_ir::model_storage;\n"
 			. "    explicit $local(const ::scpp_ir::model_storage_tag&) {}\n";
-		$definition = "namespace scpp_scalar { void $fn(" . implode(', ', $inputs) . "); }\n"
-			. Cpp_Emitter::namespace_body($scope, "$local::$local($params) { ::scpp_scalar::$fn(" . implode(', ', $arguments) . "); }\n");
+		$definition = "namespace $application_scope { void $fn(" . implode(', ', $inputs) . "); }\n"
+			. Cpp_Emitter::namespace_body($scope, "$local::$local($params) { ::$application_scope::$fn(" . implode(', ', $arguments) . "); }\n");
 		return [$declaration, $definition];
 	}
 }

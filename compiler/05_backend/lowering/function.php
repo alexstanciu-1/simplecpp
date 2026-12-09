@@ -31,6 +31,9 @@ require_once __DIR__ . '/runtime_calls.php';
 require_once __DIR__ . '/owners.php';
 require_once __DIR__ . '/object_access.php';
 require_once __DIR__ . '/generators.php';
+require_once __DIR__ . '/storage.php';
+require_once __DIR__ . '/position_index.php';
+require_once __DIR__ . '/dump.php';
 
 /** Lower a prepared function with its lexical bindings and control destinations. */
 final class Scalar_Function_Lowering
@@ -40,6 +43,7 @@ final class Scalar_Function_Lowering
 	use Structured_Lowering, Lowered_Parallel, Lowered_Foreach;
 	use Lowered_Control, Lowered_Cursors, Lowered_Collections, Lowered_Hashes, Lowered_Sequences, Lowered_Fixed_Arrays;
 	use Lowered_Returns, Lowered_Records, Lowered_Carriers, Lowered_Errors, Lowered_Handlers, Lowered_Boxes;
+	use Lowered_Storage, Lowered_Dumps;
 
 	/** PROPERTIES */
 	private scalar_function $function;
@@ -251,6 +255,22 @@ final class Scalar_Function_Lowering
 				$field = $statement->initializer->arguments[0];
 				$this->byte_view = $this->function->define(scalar_opcode::byte_view, [$this->reference($field)]);
 			}
+			if ($statement instanceof ast_destructure_source) {
+				$this->locals[spl_object_id($statement)] = $this->destructure_source($statement);
+				continue;
+			}
+			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof position_index_type) {
+				$call = $statement->initializer;
+				$ids = $call->arguments[0];
+				$key = $ids->type_def()->write_type();
+				$index = $this->function->temporary_place('position_index');
+				$storage = $key === type_int64::instance() ? $this->scalar_collection_operand($ids) : $this->sequence_source($ids);
+				$strategy = $this->value($call->arguments[1]);
+				$budget = isset($call->arguments[2]) ? $this->value($call->arguments[2]) : null;
+				$this->function->instructions[] = new lowered_position_index($index, $storage, $key->name, $strategy, $budget);
+				$this->locals[spl_object_id($statement)] = $index;
+				continue;
+			}
 			if (($writes = $this->destination?->writes($statement)) !== null) {
 				if ($writes) $this->destination_append($statement, $writes);
 				continue;
@@ -275,9 +295,11 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($statement::class === ast_assignment_statement::class && self::native_value($type = $statement->local_def()->type_def())) {
-				if ($statement->operator !== null) Scalar_Lowering::unsupported($statement);
 				$slot = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
-				$this->scoped(fn() => $this->write_native_value($slot, $type, $statement->value, $statement->conversion()));
+				$write = fn() => $this->write_native_value($slot, $type, $statement->value, $statement->conversion());
+				if ($statement->operator === binary_operator::coalesce && $type instanceof type_nullable_vector_string) $this->write_absent_carrier($slot, $write);
+				elseif ($statement->operator === null) $this->scoped($write);
+				else Scalar_Lowering::unsupported($statement);
 				continue;
 			}
 			if ($statement instanceof ast_local_declaration && $statement->type_def() instanceof type_nullable_json_parse_error) {
@@ -330,6 +352,18 @@ final class Scalar_Function_Lowering
 				$this->function->store($slot, $this->carrier_value($carrier, $statement->value, $statement->conversion()));
 				continue;
 			}
+			if ($statement instanceof ast_property_compound && $statement->operator === binary_operator::coalesce
+				&& $statement->target instanceof ast_field_expression && $statement->target->key_write_root === null
+				&& (($carrier = self::carrier_name($statement->target->type_def())) !== null || $statement->target->type_def() instanceof type_nullable_string)) {
+				$this->scoped(function () use ($statement, $carrier) {
+					$slot = $this->collection_place($statement->target);
+					$this->write_absent_carrier($slot, function () use ($statement, $slot, $carrier) {
+						if ($carrier === null) $this->write_nullable_string($slot, $statement->value, $statement->conversion());
+						else $this->function->store($slot, $this->carrier_value($carrier, $statement->value, $statement->conversion()));
+					});
+				});
+				continue;
+			}
 			if ($statement::class === ast_assignment_statement::class && self::box_kind($statement->local_def()->type_def()) !== null && $statement->operator === null && $statement->value->type_def() === $statement->local_def()->type_def()) {
 				$this->scoped(fn() => $this->function->define(scalar_opcode::box_assign, [$this->locals[spl_object_id($statement->local_def())], $this->box_operand($statement->value)]));
 				continue;
@@ -341,15 +375,8 @@ final class Scalar_Function_Lowering
 				});
 				continue;
 			}
-			if ($statement instanceof ast_clean_statement && ($type = $statement->local_def()->type_def()) instanceof vector_type_definition
-				&& (self::nested_integer_vector($type) || $type->element_type instanceof shared_record_type_definition)) {
-				$this->scoped(function () use ($statement, $type) {
-					$empty = $this->function->place('sequence');
-					$this->sequence_op(sequence_action::initialize, $type, $empty);
-					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $empty);
-					++$this->next_guard;
-					$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $this->locals[spl_object_id($statement->local_def())], $empty);
-				});
+			if ($statement instanceof ast_reset_statement) {
+				$this->reset_local($statement);
 				continue;
 			}
 			if (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement || $statement instanceof ast_index_update || $statement instanceof ast_index_compound)
@@ -391,6 +418,10 @@ final class Scalar_Function_Lowering
 				$this->hash_store($statement);
 				continue;
 			}
+			if ($statement instanceof ast_append_statement && $statement->receiver->type_def() instanceof hash_type_definition) {
+				$this->scoped(fn() => $this->hash_append($statement));
+				continue;
+			}
 			if ($this->control_statement($statement)) continue;
 			if ($statement instanceof ast_delay_statement) {
 				$this->function->define(scalar_opcode::timer, [$this->value($statement->value)]);
@@ -429,11 +460,6 @@ final class Scalar_Function_Lowering
 					continue;
 				}
 				$this->function->instructions[] = new lowered_throw($statement);
-				continue;
-			}
-			if ($statement instanceof ast_unset_statement && $statement->local_def()->type_def() instanceof owned_callable_type) {
-				$slot = $this->locals[spl_object_id($statement->local_def())];
-				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, false);
 				continue;
 			}
 			if ($statement instanceof ast_local_declaration) unset($this->aliases[$statement->declaration_key()]);
@@ -482,7 +508,9 @@ final class Scalar_Function_Lowering
 				$output = $this->function->place();
 				$this->scoped(fn() => $this->write_boxed_integer($output, $statement->initializer, $statement->initialization()));
 				$this->initialize($statement, $this->function->load($output));
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_float64::instance() && in_array($statement->initialization(), [value_conversion::identity, value_conversion::numeric_floating], true)) {
+			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_float64::instance()
+				&& (in_array($statement->initialization(), [value_conversion::identity, value_conversion::numeric_floating], true)
+					|| ($statement->initialization() === (value_conversion::EXTRACT | value_conversion::identity) && self::carrier_name($statement->initializer->type_def()) !== null))) {
 				$slot = $this->locals[spl_object_id($statement)] ??= $this->function->place('f64');
 				$this->function->store($slot, $this->word_operand(type_float64::instance(), $statement->initializer, $statement->initialization()));
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_int64::instance()
@@ -574,6 +602,8 @@ final class Scalar_Function_Lowering
 					if (!$slot instanceof scalar_place) Scalar_Lowering::unsupported($statement);
 					$this->function->define(scalar_opcode::vector_append, [$slot, $this->word_operand(type_int64::instance(), $statement->value, $statement->conversion())]);
 				});
+			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()) {
+				$this->locals[spl_object_id($statement)] = $this->string_vector_operand($statement->initializer, true);
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof vector_type_definition) {
 				$this->sequence_local($statement);
 			} elseif (($statement instanceof ast_append_statement || $statement::class === ast_index_assignment::class)
@@ -593,7 +623,7 @@ final class Scalar_Function_Lowering
 					$this->write_sequence_item($statement instanceof ast_index_assignment ? sequence_action::set : sequence_action::append,
 						$type, $base, $statement->value, $index, $statement->conversion());
 				});
-			} elseif ($statement instanceof ast_local_alias && (Lowered_Declarations::handle($statement->type_def()) || in_array($statement->type_def(), [type_int64::instance(), type_string::instance()], true))) {
+			} elseif ($statement instanceof ast_local_alias) {
 				$this->aliases[$statement->declaration_key()] = $this->reference($statement->initializer);
 			} elseif ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() === type_string::instance()
 				&& $statement->operator === null && $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)

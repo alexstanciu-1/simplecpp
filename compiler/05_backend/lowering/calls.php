@@ -68,6 +68,22 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
+		if ($site->runtime_binding() instanceof dump_function) {
+			$this->dump_operand($site->arguments[0]);
+			return;
+		}
+		if ($site->runtime_binding()?->name() === 'vector_filled' && ($type = $site->type_def()) instanceof vector_type_definition) {
+			$this->scoped(fn() => match ($type) {
+				type_vector_int64::instance() => $this->scalar_collection_operand($site),
+				type_vector_string::instance() => $this->string_vector_operand($site, false),
+				default => $this->sequence_source($site),
+			});
+			return;
+		}
+		if ($this->copied_hash_binding($site) !== null) {
+			$this->scoped(fn() => $site->type_def() instanceof type_nullable_string ? $this->nullable_string_operand($site) : $this->carrier_operand($site));
+			return;
+		}
 		if (($binding = $this->runtime_binding($site, $site->type_def())) !== null) {
 			$this->scoped(function () use ($binding, $site) {
 				$this->function->instructions[] = $this->runtime_call($binding, $site, null);
@@ -82,7 +98,7 @@ trait Scalar_Calls
 			return;
 		}
 		foreach ($site->runtime_binding() !== null ? $site->runtime_operands() : $site->arguments as $arg) {
-			if (Lowered_Declarations::managed_record($arg->type_def()) || in_array($arg->type_def(), [type_vector_string::instance(), type_vector_int64::instance()], true) || self::native_handle($arg->type_def()) || self::error_type($arg->type_def()) !== null || $arg->type_def() === type_string::instance() || Lowered_Declarations::handle($arg->type_def())) {
+			if ($arg instanceof ast_field_expression || Lowered_Declarations::managed_record($arg->type_def()) || in_array($arg->type_def(), [type_vector_string::instance(), type_vector_int64::instance()], true) || self::native_handle($arg->type_def()) || self::error_type($arg->type_def()) !== null || $arg->type_def() === type_string::instance() || Lowered_Declarations::handle($arg->type_def())) {
 				$this->scoped(fn() => $this->call($site));
 				return;
 			}
@@ -98,6 +114,8 @@ trait Scalar_Calls
 			return $this->invoke_owned($site, $site->receiver, $destination);
 		}
 		$method = $site->runtime_binding();
+		if ($method?->receiver_method && ($vector = $site->receiver?->type_def()) instanceof vector_type_definition
+			&& in_array($site->name, ['resize', 'compact', 'capacity'], true)) return $this->vector_capacity_call($site, $vector);
 		if ($method?->receiver_method && ($method->parameters[0] ?? null) instanceof weak_record_type_definition
 			&& $method === $method->parameters[0]->runtime_method('is_empty')) {
 			$receiver = $site->receiver;
@@ -243,10 +261,12 @@ trait Scalar_Calls
 			return $this->function->load($result);
 		}
 		if ($callee instanceof runtime_function && in_array($callee->name(), ['hash_contains', 'has'], true) && isset($site->arguments[0])
-			&& (self::native_integer_hash($site->arguments[0]->type_def()) !== null || self::owner_hash_kind($site->arguments[0]->type_def()) !== null || self::bool_hash_kind($site->arguments[0]->type_def()) !== null || self::string_hash($site->arguments[0]->type_def()))) {
+			&& (self::native_integer_hash($site->arguments[0]->type_def()) !== null || self::owner_hash_kind($site->arguments[0]->type_def()) !== null || self::bool_hash_kind($site->arguments[0]->type_def()) !== null || self::string_hash($site->arguments[0]->type_def()) || self::record_hash($site->arguments[0]->type_def()) !== null)) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site) {
-				$table = $this->collection_place($site->arguments[0]);
+				$source = $site->arguments[0];
+				$table = $source instanceof ast_call_expression && $source->reference_origin() === null ? $this->call($source) : $this->collection_place($source);
+				if (!$table instanceof scalar_place) Scalar_Lowering::unsupported($source);
 				$this->function->store($result, $this->function->define(scalar_opcode::hash_has, [$table, $this->hash_key($site->arguments[1])]));
 			});
 			return $this->function->load($result);
@@ -356,11 +376,30 @@ trait Scalar_Calls
 	/** Evaluate arguments inside the lifetime region selected by the enclosing expression. */
 	private function bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination, ?scalar_place $receiver = null, ?scalar_place $indirect = null, bool $blocking = false): string|scalar_place
 	{
+		if ($site->expression_qualified() && $site->implementation() instanceof ast_function_declaration && $site->implementation()->is_static) {
+			$this->discard_static_qualifier($site->receiver);
+		}
 		$ordered = $this->arguments($site, $signature, $receiver !== null);
 		if ($receiver !== null) $ordered[] = $receiver;
 		$op = $signature->async ? (!$blocking && $this->function->signature->async ? scalar_opcode::await_child : scalar_opcode::wait_child) : scalar_opcode::call;
 		$result = $this->function->define($op, $ordered, $signature, $destination, $indirect);
 		return $signature->return_origin !== null ? new scalar_place($result, $signature->output) : $result;
+	}
+
+	/** Finish the qualifier's full expression before the first argument. */
+	private function discard_static_qualifier(ast_expression $qualifier): void
+	{
+		if (($qualifier instanceof ast_name_expression && !$qualifier instanceof ast_qualified_data) || $qualifier instanceof ast_this_expression) return;
+		$this->scoped(function () use ($qualifier) {
+			$owner = Lowered_Declarations::owner($qualifier->type_def());
+			if ($owner === null) $this->record_source($qualifier);
+			elseif ($qualifier instanceof ast_field_expression || ($qualifier instanceof ast_call_expression && $qualifier->reference_origin() !== null)) $this->reference($qualifier);
+			else $this->owner_snapshot(match (true) {
+				$owner instanceof weak_record_type_definition => builtin_drop::weak,
+				$owner instanceof unique_record_type_definition => builtin_drop::unique,
+				default => builtin_drop::shared,
+			}, $qualifier);
+		});
 	}
 
 	/** A staging copy is observable when this managed value or a subobject has an authored destructor. */
@@ -418,6 +457,11 @@ trait Scalar_Calls
 			$conversion = $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
+			if ($operand instanceof ast_field_expression && $parameter !== null && $parameter->mode !== passing_mode::value
+				&& $conversion === value_conversion::identity && in_array($signature->inputs[$slot] ?? null, ['place', 'view'], true)) {
+				$args[$slot] = $this->collection_place($operand);
+				continue;
+			}
 			if ($type === 'callback_view') {
 				if (!$operand instanceof ast_name_expression || ($binding = $operand->local_binding()) === null) Scalar_Lowering::unsupported($operand);
 				$view = $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($operand);
@@ -440,13 +484,13 @@ trait Scalar_Calls
 				$args[$slot] = $parameter->mode === passing_mode::value ? $this->sequence_snapshot($parameter->type_def(), $operand) : $this->reference($operand);
 				continue;
 			}
-			if ($parameter !== null && ($table = lowered_record_table::from($parameter->type_def())) !== null) {
+			if ($parameter !== null && ($kind = self::record_hash($parameter->type_def())) !== null) {
 				if ($parameter->mode !== passing_mode::value) {
 					$args[$slot] = $this->reference($operand);
 					continue;
 				}
-				$args[$slot] = $this->hash_slot($parameter->type_def(), $table->kind);
-				$this->initialize_hash($args[$slot], $table->kind, $operand);
+				$args[$slot] = $this->hash_slot($parameter->type_def(), $kind);
+				$this->initialize_hash($args[$slot], $kind, $operand);
 				continue;
 			}
 			if ($parameter !== null && ($hash = self::native_integer_hash($parameter->type_def())) !== null) {
@@ -561,7 +605,7 @@ trait Scalar_Calls
 			if ($conversion !== value_conversion::identity) {
 				// Concrete base subobjects start at offset zero. The snapshot keeps the original allocation alive.
 				$source = Lowered_Declarations::owner($operand->type_def());
-				if (!in_array($conversion, [value_conversion::owner_view, value_conversion::require_owner_view, value_conversion::require_owner, value_conversion::intersection_base, value_conversion::intersection_capability], true) || !$source instanceof shared_record_type_definition
+				if (!in_array($conversion, [value_conversion::owner_view, value_conversion::require_owner_view, value_conversion::require_owner, value_conversion::intersection_base, value_conversion::intersection_capability, value_conversion::guarded_intersection], true) || !$source instanceof shared_record_type_definition
 					|| ($signature->parameter_types[$slot] ?? null) !== 'shared' || $signature->inputs[$slot] !== 'value'
 					|| !isset($this->declarations->required_layouts['r_' . Lowered_Declarations::symbol($signature->owner_payloads[$slot])])) Scalar_Lowering::unsupported($operand);
 			}

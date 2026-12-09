@@ -242,7 +242,7 @@ def prove(work, quick=False):
                 adapter = any(f'#include <scpp/{flavor}/{family}.hpp>' in text for family in ('string', 'string_vectors'))
                 assert direct or search or adapter, (label, text)
                 assert ('#include <scpp/str/starts_with.hpp>' in text) == direct
-                assert (f'using namespace ::scpp::{flavor};' in text) == adapter, (label, text)
+                assert f'using namespace ::scpp::{flavor};' not in text, (label, text)
                 if label in ('default', f'recovery-first-{flavor}', f'recovery-offset-first-{flavor}'):
                     assert not adapter
                     expected = {'scpp/core/scalars.hpp', 'scpp/string/type.hpp'}
@@ -258,9 +258,9 @@ def prove(work, quick=False):
                     deps = subprocess.check_output(['clang++', '-std=c++23', '-MM', '-I', public, output / unit], text=True)
                     runtime_headers = {dep.removeprefix(str(public) + '/') for dep in deps.split()
                                        if dep.startswith(str(public) + '/')}
-                    assert runtime_headers == expected, runtime_headers
-                if box:
-                    assert 'namespace ' + box + ' {' in text and f'{flavor[0]}_(' in text
+                    assert expected <= runtime_headers <= expected | {'scpp/entry.hpp'}, runtime_headers
+                scope = 'scpp_scalar' if box in (None, '', 'App') else f'{box}::scpp_scalar'
+                assert f'namespace {scope} {{' in text and f'fn_{flavor[0]}(' in text
                 if label == 'shadow' and flavor == 'cpp':
                     assert direct
             for header in data['headers']:

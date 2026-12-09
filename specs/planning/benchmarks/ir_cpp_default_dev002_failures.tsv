@@ -1,99 +1,71 @@
-test	observed diagnostic group	diagnostic
-compiler_boxed_containers_native	unsupported IR operation	ast_cast_expression
-compiler_static_access_native	unsupported IR operation	ast_property_compound
-compiler_record_ownership_native	unsupported IR operation	ast_instance_field
-compiler_cpp_partitions	generated shape or artifact assertion	default bundle does not publish adaptive partitions or their PCH artifacts
-compiler_keyed_initialization_native	unsupported IR operation	ast_index_expression
-compiler_bootstrap_runtime_lookup_native	unsupported IR operation	ast_keyed_entry
-compiler_scoped_byte_view_native	generated shape or artifact assertion	provider-renamed indexed read and scoped-view/native declaration proof still targets legacy C++
-compiler_last_use_transfer	generated shape or artifact assertion	legacy automatic string and vector move spelling; default IR has separate transfer rules
-compiler_collection_transfer	unsupported IR operation	ast_index_expression
-compiler_weak_hash	unsupported IR operation	ast_parameter_declaration
-compiler_mt_hash_segments	unsupported IR operation	ast_index_expression
-compiler_application_collections_native	unsupported IR operation	ast_function_declaration
-compiler_position_index_incremental	type or callable lowering	Unsupported vector element: uint32
-compiler_text_helpers_native	unsupported IR operation	ast_function_declaration
-compiler_collection_map	type or callable lowering	Unsupported vector element: string
-compiler_checked_slots	unsupported IR operation	ast_parameter_declaration
-compiler_indexed_entry_reads	unsupported IR operation	ast_call_expression
-compiler_collection_subset	unsupported IR operation	ast_call_expression
-compiler_vector_capacity_family	unsupported IR operation	ast_call_expression
-compiler_data_record_codec_native	unsupported IR operation	ast_instance_field
-compiler_data_records_php	unsupported IR operation	ast_instance_field
-compiler_undefined_key_native	type or callable lowering	Expression type is not settled
-compiler_collection_append_native	unsupported IR operation	ast_append_statement
-compiler_indexed_descriptor_native	unsupported IR operation	ast_function_declaration
-compiler_collection_bootstrap_native	unsupported IR operation	ast_call_expression
-compiler_var_dump_native	unsupported IR operation	ast_call_expression
-compiler_boxed_record_casts	unsupported IR operation	ast_cast_expression
-compiler_boxed_record_vectors	unsupported IR operation	ast_function_declaration
-compiler_boxed_vector_casts	unsupported IR operation	ast_cast_expression
-compiler_count_reader_native	unsupported IR operation	ast_parameter_declaration
-compiler_readonly_parameters_native	unsupported IR operation	ast_local_alias
-compiler_scoped_field_borrow_native	unsupported IR operation	ast_clean_statement
-compiler_reference_parameters_native	unsupported IR operation	ast_local_alias
-compiler_project_generator	unsupported IR operation	ast_function_declaration
-compiler_provider_block_reuse_disk	unsupported IR operation	ast_provider_call
-compiler_provider_block_reuse_resident	unsupported IR operation	ast_provider_call
-compiler_query_companion	unsupported IR operation	ast_function_declaration
-compiler_inspection_scalars	unsupported IR operation	ast_global_declaration
-compiler_constant_fact_native	unsupported IR operation	ast_function_declaration
-compiler_constant_fact_cast_native	unsupported IR operation	ast_function_declaration
-compiler_php_destructuring	unsupported IR operation	ast_destructure_source
-compiler_expression_static_native	runtime output mismatch	static call qualifier is not evaluated (expected P12B3B, observed 12B3B)
-compiler_readonly_native	unsupported IR operation	ast_instance_field
-compiler_coalesce_field_native	unsupported IR operation	ast_property_compound
-compiler_coalesce_hash_read	unsupported IR operation	ast_binary_expression
-compiler_coalesce_hash_native	type or callable lowering	Compound execution type is not settled
-compiler_coalesce_nested_native	unsupported IR operation	ast_parameter_declaration
-compiler_coalesce_deep_native	unsupported IR operation	ast_function_declaration
-compiler_coalesce_hash_field_native	unsupported IR operation	ast_instance_field
-compiler_coalesce_assignment_native	unsupported IR operation	ast_assignment_statement
-compiler_coalesce_native	unsupported IR operation	ast_binary_expression
-compiler_shared_lookup_native	unsupported IR operation	ast_call_expression
-compiler_hash_find_native	unsupported IR operation	ast_call_expression
-compiler_hash_contains_native	unsupported IR operation	ast_parameter_declaration
-compiler_switch_native	unsupported IR operation	ast_call_expression (api.phs:1:92)
-compiler_string_label_extraction_native	unsupported IR operation	ast_name_expression
-compiler_carrier_dispatch_native	unsupported IR operation	ast_call_expression
-compiler_php_nullsafe_field_nominal	unsupported IR operation	ast_call_expression
-compiler_match_native	unsupported IR operation	ast_name_expression
-compiler_staged_ownership_native	unsupported IR operation	ast_record_declaration (declarations.phs:24)
-compiler_duplicate_links_native	unsupported IR operation	ast_function_declaration
-compiler_ast_parent_lifetime_native	unsupported IR operation	ast_instance_field (initial resident build, reproduced on WSL)
-compiler_ast_type_ownership_native	unsupported IR operation	ast_record_declaration (types.phs:70)
-compiler_stringable_native	unsupported IR operation	ast_function_declaration
-compiler_object_access_native	unsupported IR operation	ast_record_declaration
-compiler_source_loader_callbacks_native	unsupported IR operation	ast_parameter_declaration
-compiler_static_owned_callables_native	unsupported IR operation	ast_closure_capture
-compiler_instance_owned_callables_native	unsupported IR operation	ast_function_declaration
-compiler_owned_callable_fields_native	unsupported IR operation	ast_instance_field
-compiler_absent_callable_native	unsupported IR operation	ast_global_declaration
-compiler_static_callable_properties_native	unsupported IR operation	ast_global_declaration
-compiler_callable_collections_native	unsupported IR operation	ast_isset_expression
-compiler_nullable_scalar_fields_native	unsupported IR operation	ast_local_declaration
-compiler_named_callbacks_native	unsupported IR operation	ast_parameter_declaration
-compiler_translated_preparation_recovery	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)
-compiler_translated_runtime_descriptor	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)
-compiler_translated_construction	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)
-compiler_translated_blocking_wait	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)
-compiler_translated_closure_dependencies	unsupported IR operation	ast_instance_field
-compiler_translated_punctuation	unsupported IR operation	ast_function_declaration
-compiler_translated_token_capacity	unsupported IR operation	ast_function_declaration
-compiler_translated_quotes	unsupported IR operation	ast_function_declaration
-compiler_translated_callable_signatures	unsupported IR operation	ast_instance_field
-compiler_failure_expressions_native	type or callable lowering	Expression type is not settled
-compiler_exceptions_native	unsupported IR operation	ast_new_expression
-compiler_required_fields_native	unsupported IR operation	ast_record_declaration
-compiler_clean_native	unsupported IR operation	ast_clean_statement
-compiler_unset_native	unsupported IR operation	ast_unset_statement
-compiler_weak_native	unsupported IR operation	ast_instance_field
-compiler_shared_references_native	unsupported IR operation	ast_name_expression
-compiler_app_namespace_native	generated shape or artifact assertion	default unit runtime headers and namespace spelling differ from the legacy bundle
-compiler_php_source_paths	unsupported IR operation	ast_name_expression
-compiler_global_declaration_native	unsupported IR operation	ast_instance_field
-compiler_escape_selection_native	unsupported IR operation	ast_name_expression
-compiler_string_scanner_native	unsupported IR operation	ast_function_declaration
-compiler_runtime_operand_projection_native	unsupported IR operation	ast_name_expression
-compiler_incremental_executable_native	unsupported IR operation	ast_global_declaration
-compiler_incremental_equivalence	unsupported IR operation	ast_global_declaration
+test	observed diagnostic group	diagnostic	triage	work batch	next action
+compiler_boxed_containers_native	unsupported IR operation	ast_cast_expression (main.phs:3:11)	trace	Boxed values and lazy selection	Identify the rejected cast and verify the required boxed/container conversion.
+compiler_static_access_native	unsupported IR operation	ast_property_compound (base.phs:6:9)	trace	Static storage	Trace the prepared static property compound assignment and verify its conversion and ordering against existing storage operations.
+compiler_record_ownership_native	unsupported IR operation	ast_instance_field (row.phs:3:5)	trace	Record layout and lifetime	Identify the rejected field and trace its copy and destruction requirements.
+compiler_cpp_partitions	generated shape or artifact assertion	default bundle does not publish adaptive partitions or their PCH artifacts	decision	Native build policy	Decide how adaptive partitions and PCH carry over to IR → C++. Preserve legacy coverage and measure object reuse before changing the default gate.
+compiler_bootstrap_runtime_lookup_native	unsupported IR operation	ast_keyed_entry (lookup.phs:1:97)	trace	Collections and storage	Trace the keyed entry to its selected host/runtime lookup type and conversion.
+compiler_collection_transfer	unsupported IR operation	ast_index_expression (api.phs:1:1499)	trace	Collections and storage	Determine the concrete indexed receiver, then trace transfer and alias behavior.
+compiler_weak_hash	unsupported IR operation	ast_parameter_declaration (main.phs:1:15)	trace	Collections and storage	Trace admission for both published hash families and retain the specified expired-key and live-target behavior.
+compiler_mt_hash_segments	native consumer linker failure	fixture links legacy App::hole_read_pair_, ordered_results_, record_hash_ and other segment entry points	trace	Native consumer boundary	Identify supported native callers and preserve their required contracts. For test-only entry points, adapt the probe and keep the exact segment traces.
+compiler_application_collections_native	unsupported IR operation	ast_function_declaration (api.phs:2:1)	trace	Collections and storage	Inspect the prepared callable return before choosing the existing collection contract.
+compiler_text_helpers_native	unsupported IR operation	ast_function_declaration (builder_functions.phs:6:1)	trace	Calls, providers and callable storage	Identify the first rejected signature and map its prepared string or collection type.
+compiler_checked_slots	unsupported IR operation	ast_parameter_declaration (main.phs:5:21)	trace	Collections and storage	Identify the rejected parameter shape and what the checked-slot API exposes.
+compiler_indexed_entry_reads	unsupported IR operation	ast_call_expression (main.phs:12:24)	trace	Collections and storage	Resolve the rejected call and check its required value/place and snapshot semantics.
+compiler_data_record_codec_native	unsupported IR operation	ast_instance_field (records.phs:1:148)	trace	Record layout and lifetime	Isolate data-record field storage while keeping the existing reflection freeze and manifest diagnostic.
+compiler_data_records_php	unsupported IR operation	ast_instance_field (records.phs:2:69)	trace	Record layout and lifetime	Identify the rejected data-record field and its prepared construction requirements.
+compiler_indexed_descriptor_native	unsupported IR operation	ast_function_declaration	trace	Collections and storage	Trace the first declaration and the descriptor's native consumer.
+compiler_collection_bootstrap_native	unsupported IR operation	ast_call_expression (main.phs:1:227)	trace	Collections and storage	Identify which bootstrap collection call lacks a binding and verify the corresponding runtime surface.
+compiler_boxed_record_casts	unsupported IR operation	ast_cast_expression	trace	Boxed values and lazy selection	Identify the prepared record conversion and its boxed storage and cleanup requirements.
+compiler_boxed_record_vectors	unsupported IR operation	ast_function_declaration (main.phs:2:1)	trace	Boxed values and lazy selection	Identify the rejected signature and the record-vector storage it needs.
+compiler_boxed_vector_casts	unsupported IR operation	ast_cast_expression	trace	Boxed values and lazy selection	Trace the boxed input and expected typed vector result, including element conversion and failed casts.
+compiler_count_reader_native	unsupported IR operation	ast_parameter_declaration (other.phs:3:17)	trace	Collections and storage	Isolate the first unadmitted parameter before testing the count reader and snapshot assertions.
+compiler_project_generator	unsupported IR operation	ast_function_declaration (main.phs:10:1)	trace	Calls, providers and callable storage	Find the unsupported signature in the generated project before touching bundle policy.
+compiler_provider_block_reuse_disk	unsupported IR operation	ast_provider_call	trace	Calls, providers and callable storage	Trace prepared provider call inputs, selected target and disk invalidation contract.
+compiler_provider_block_reuse_resident	unsupported IR operation	ast_provider_call (main.phs:2:38)	trace	Calls, providers and callable storage	Share the provider-call trace with the disk case and check resident invalidation.
+compiler_query_companion	unsupported IR operation	ast_function_declaration (main.phs:10:1)	trace	Calls, providers and callable storage	Trace the shared billing/main.phs declaration and verify the companion consumer's published surface.
+compiler_inspection_scalars	unsupported IR operation	ast_global_declaration (library.phs:1:1)	trace	Calls, providers and callable storage	Identify the rejected global type and how the inspection consumer observes it.
+compiler_constant_fact_native	unsupported IR operation	ast_function_declaration (main.phs:51:12)	trace	Calls, providers and callable storage	Locate the rejected declaration and distinguish embedded fact dependencies from callable types.
+compiler_constant_fact_cast_native	unsupported IR operation	ast_function_declaration (main.phs:53:12)	trace	Calls, providers and callable storage	Trace the cast fixture's declaration and confirm whether it shares the constant-fact blocker.
+compiler_readonly_native	unsupported IR operation	ast_instance_field (types.phs:1:113)	trace	Record layout and lifetime	Identify the rejected field before separating storage admission from readonly enforcement.
+compiler_coalesce_hash_native	type or callable lowering	Compound execution type is not settled	trace	Boxed values and lazy selection	Find where the prepared compound type is lost before choosing an emission rule.
+compiler_coalesce_nested_native	unsupported IR operation	ast_parameter_declaration (main.phs:5:21)	trace	Boxed values and lazy selection	Trace the rejected parameter and its nested key and value types.
+compiler_coalesce_deep_native	unsupported IR operation	ast_function_declaration (main.phs:7:1)	trace	Boxed values and lazy selection	Identify the declaration contract that stops the deep lookup test.
+compiler_coalesce_native	unsupported IR operation	ast_binary_expression (main.phs:1:795)	trace	Boxed values and lazy selection	Isolate the specific unsupported coalescing operand pair and its prepared conversion.
+compiler_shared_lookup_native	unsupported IR operation	ast_call_expression (main.phs:1:58)	trace	Collections and storage	Resolve the rejected provider call and identify whether its result is an alias or retained owner.
+compiler_switch_native	unsupported IR operation	ast_call_expression (api.phs:1:92)	trace	Calls, providers and callable storage	Resolve the newly reached call at api.phs:1:92 before changing switch lowering.
+compiler_string_label_extraction_native	unsupported IR operation	ast_name_expression (dispatch.phs:3:13)	trace	Calls, providers and callable storage	Identify the name used by dispatch and how its label is published.
+compiler_carrier_dispatch_native	unsupported IR operation	ast_call_expression (api.phs:4:18)	trace	Boxed values and lazy selection	Resolve the concrete carrier overload before choosing the shared call convention.
+compiler_php_nullsafe_field_nominal	unsupported IR operation	ast_call_expression (main.phs:5:15)	trace	Boxed values and lazy selection	Resolve the failing call and trace nullsafe receiver and selected result.
+compiler_match_native	unsupported IR operation	ast_name_expression (api.phs:1:988)	trace	Boxed values and lazy selection	Identify the unresolved name and what storage or embedded value it denotes.
+compiler_staged_ownership_native	unsupported IR operation	ast_record_declaration (declarations.phs:24)	trace	Record layout and lifetime	Inspect the newly reached record declaration and its initialization/ownership requirements.
+compiler_duplicate_links_native	unsupported IR operation	ast_function_declaration (declarations.phs:18:18)	trace	Calls, providers and callable storage	Locate the first rejected callable contract before investigating duplicate-link behavior.
+compiler_ast_parent_lifetime_native	unsupported IR operation	ast_instance_field (initial resident build, reproduced on WSL)	trace	Record layout and lifetime	Identify the unsupported field and trace owner/observer lifetime through the translated model.
+compiler_ast_type_ownership_native	unsupported IR operation	ast_record_declaration (types.phs:70)	trace	Record layout and lifetime	Inspect the newly reached record declaration at types.phs:70.
+compiler_stringable_native	unsupported IR operation	ast_function_declaration	trace	Calls, providers and callable storage	Identify the rejected builder signature and its authored Stringable dispatch contract.
+compiler_object_access_native	unsupported IR operation	ast_record_declaration (types.phs:1:160)	trace	Record layout and lifetime	Inspect the rejected record layout and its prepared access/dispatch projections.
+compiler_source_loader_callbacks_native	unsupported IR operation	ast_parameter_declaration (runner.phs:1:20)	trace	Calls, providers and callable storage	Trace the prepared callback parameter and invocation/ownership contract.
+compiler_static_owned_callables_native	unsupported IR operation	ast_closure_capture (main.phs:11:57)	trace	Calls, providers and callable storage	Inspect the rejected capture and when its environment is retained and released.
+compiler_instance_owned_callables_native	unsupported IR operation	ast_function_declaration (main.phs:1:26)	trace	Calls, providers and callable storage	Identify the rejected method signature before inspecting receiver and callable storage.
+compiler_owned_callable_fields_native	unsupported IR operation	ast_instance_field (main.phs:1:47)	trace	Calls, providers and callable storage	Identify the rejected field and the environment's required copy/drop behavior.
+compiler_absent_callable_native	unsupported IR operation	ast_global_declaration (main.phs:3:20)	trace	Calls, providers and callable storage	Trace the absent callable's global initializer and empty-handle representation.
+compiler_static_callable_properties_native	unsupported IR operation	ast_global_declaration (main.phs:1:54)	trace	Calls, providers and callable storage	Trace static callable initialization and replacement through global storage.
+compiler_callable_collections_native	unsupported IR operation	ast_isset_expression (main.phs:22:14)	trace	Calls, providers and callable storage	Check which callable collection entry reaches isset and how presence is represented.
+compiler_named_callbacks_native	unsupported IR operation	ast_parameter_declaration (compare_use.phs:1:23)	trace	Calls, providers and callable storage	Identify the rejected callback parameter and preserve its prepared named binding.
+compiler_translated_preparation_recovery	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)	trace	Translated compiler fixtures	Trace hash initialization and cleanup at Function_Body with existing dispatch slots, then rerun all four renderers.
+compiler_translated_runtime_descriptor	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)	trace	Translated compiler fixtures	Same Function_Body hash-field blocker as preparation recovery.
+compiler_translated_construction	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)	trace	Translated compiler fixtures	Same Function_Body hash-field blocker as preparation recovery.
+compiler_translated_blocking_wait	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)	trace	Translated compiler fixtures	Same Function_Body hash-field blocker as preparation recovery.
+compiler_translated_closure_dependencies	unsupported IR operation	ast_instance_field (graph.phs:13:20)	trace	Translated compiler fixtures	Identify the graph field at graph.phs:13 and its lifetime requirements.
+compiler_translated_punctuation	unsupported IR operation	ast_function_declaration (frontend.phs:118:1)	trace	Translated compiler fixtures	Resolve the prepared signature at frontend.phs:118, shared with token capacity and quotes.
+compiler_translated_token_capacity	unsupported IR operation	ast_function_declaration (frontend.phs:118:1)	trace	Translated compiler fixtures	Same frontend declaration blocker as punctuation.
+compiler_translated_quotes	unsupported IR operation	ast_function_declaration (frontend.phs:118:1)	trace	Translated compiler fixtures	Same frontend declaration blocker as punctuation.
+compiler_translated_callable_signatures	unsupported IR operation	ast_instance_field (index.phs:14:5)	trace	Translated compiler fixtures	Identify the field at index.phs:14 before changing callable storage.
+compiler_failure_expressions_native	type or callable lowering	Expression type is not settled	trace	Boxed values and lazy selection	Trace which failure expression reaches ordinary value typing without a settled type.
+compiler_exceptions_native	unsupported IR operation	ast_new_expression (main.phs:1:62)	trace	Record layout and lifetime	Identify the rejected exception construction and its required payload path.
+compiler_required_fields_native	unsupported IR operation	ast_record_declaration (children.phs:1:1)	trace	Record layout and lifetime	Identify the rejected child layout and its prepared construction/required-field contract.
+compiler_weak_native	unsupported IR operation	ast_instance_field (child.phs:1:16)	trace	Record layout and lifetime	Trace weak storage inside a by-value record through initialization, copy and destruction.
+compiler_shared_references_native	unsupported IR operation	ast_name_expression (main.phs:1:106)	trace	Record layout and lifetime	Identify the failing reference name and which owner or place must survive the operation.
+compiler_global_declaration_native	unsupported IR operation	ast_instance_field (parser.phs:64:2)	trace	Record layout and lifetime	Identify the model field that stops the global fixture before investigating global reuse.
+compiler_escape_selection_native	unsupported IR operation	ast_name_expression (selection.phs:4:11)	trace	Boxed values and lazy selection	Identify the unresolved value and the prepared escape/selection operation that uses it.
+compiler_string_scanner_native	unsupported IR operation	ast_record_declaration (scanner.phs:27)	trace	Record layout and lifetime	Trace the record declaration at scanner.phs:27 before revisiting optimized scanner code.
+compiler_runtime_operand_projection_native	unsupported IR operation	ast_name_expression (main.phs:1:2022)	trace	Boxed values and lazy selection	Trace the rejected runtime operand from its prepared identity to its emitted representation.

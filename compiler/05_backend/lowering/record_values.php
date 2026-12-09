@@ -103,7 +103,7 @@ trait Lowered_Record_Values
 		} elseif ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference) {
 			$this->call($source, $slot);
 		} elseif ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
-		elseif ($source instanceof ast_struct_default) $this->initialize_record($slot, $source);
+		elseif ($source instanceof ast_struct_default || (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression) && $source->record_call !== null)) $this->initialize_record($slot, $source);
 		else $this->copy_record($slot, $this->record_source($source));
 	}
 
@@ -111,6 +111,12 @@ trait Lowered_Record_Values
 	private function record_source(ast_expression $source): scalar_place
 	{
 		$source = $this->awaited_operand($source);
+		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce && $source->left instanceof ast_index_expression
+			&& $source->left->coalescing_lookup !== null && self::record_hash($source->left->receiver->type_def()) !== null) {
+			$slot = $this->record_slot($source->type_def());
+			$this->coalesce_hash_record($slot, $source);
+			return $slot;
+		}
 		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_this_expression || $source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition) return $this->reference($source);
 		$slot = $this->record_slot($source->type_def());
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
@@ -119,6 +125,27 @@ trait Lowered_Record_Values
 		else Scalar_Lowering::unsupported($source);
 		$this->complete_record($source->type_def(), $slot, $source instanceof ast_struct_default);
 		return $slot;
+	}
+
+	/** A trivial stored record is copied out of the selected slot before evaluating the fallback. */
+	private function coalesce_hash_record(scalar_place $slot, ast_binary_expression $source): void
+	{
+		$type = $source->type_def();
+		if (Lowered_Declarations::managed_record($type) || $type->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($source);
+		$this->begin_flow();
+		$this->scoped(function () use ($slot, $source) {
+			$present = $this->probe_application_hash($source->left, $slot);
+			$fallback = $this->label('absent');
+			$done = $this->label('selected');
+			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $fallback);
+			$this->function->instructions[] = $fallback;
+			$this->scoped(function () use ($slot, $source) {
+				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				else $this->initialize_record_value($slot, $source->right);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+		});
 	}
 
 	/** Default construction arms each subobject as it completes. Copies acquire their guards here. */

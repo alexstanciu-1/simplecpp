@@ -21,7 +21,7 @@ final readonly class lowered_layout
 	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
 	public const array BOX_MEMBERS = ['mixed', 'dynamic'];
 	public const array APPLICATION_HASH_MEMBERS = ['hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_callable', 'hash_integer_owner', 'hash_string_vector', 'hash_string_vector_table', 'hash_string_sequence'];
-	public const array HASH_MEMBERS = ['hash_int64', 'hash_string', 'hash_byte', 'hash_string_int64', 'hash_string_string'];
+	public const array HASH_MEMBERS = ['hash_int64', 'hash_string', 'hash_byte', 'hash_string_int64', 'hash_string_string', 'hash_record', 'hash_record_string'];
 
 	/** PROPERTIES */
 	/** @var array<string,int> */
@@ -136,6 +136,12 @@ final class Lowered_Declarations
 	/** @var array<string,lowered_constant> */
 	public array $constants = [];
 
+	/** CONSTRUCTOR */
+	/** Source location constants are relative to the application entry module. */
+	public function __construct(public readonly ?string $source_root = null)
+	{
+	}
+
 	/** METHODS */
 	/** Collect embedded layouts before their parent, recording only this body's actual dependencies. */
 	public function layout(record_type_definition $type, scalar_function $fn, bool $payload = false): lowered_layout
@@ -201,8 +207,15 @@ final class Lowered_Declarations
 				continue;
 			}
 			if (($hash = Scalar_Function_Lowering::native_integer_hash($t)) !== null || Scalar_Function_Lowering::string_hash($t)) {
-				if ($field->initializer !== null || $type->constructor() !== null || $parent !== null || $slots) Scalar_Lowering::unsupported($field);
+				if ($field->initializer !== null || ($record->kind !== record_kind::class_type && $type->constructor() !== null) || $parent !== null || $slots) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $hash?->value ?? substr(ltrim($t->cpp_type(), ':'), strlen('scpp::'));
+				continue;
+			}
+			if (($hash = Scalar_Function_Lowering::record_hash($t)) !== null) {
+				if ($record->kind !== record_kind::class_type || $field->initializer !== null || $parent !== null || $slots
+					|| self::managed_record($t->value_type) || $t->value_type->declaration->method('__destruct') !== null
+					|| !$this->collect_layout($t->value_type, $layouts)->scalar_fields_only($layouts)) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = $hash->value;
 				continue;
 			}
 			if ($managed) {
@@ -449,9 +462,9 @@ final class Lowered_Declarations
 		$type = $global->type_def();
 		if ($global->parent instanceof ast_record_declaration && $type === type_dynamic::instance() && ($global->initializer === null || $global->initializer->type_def() === type_null::instance()))
 			return new lowered_global('g_' . self::symbol($global->name()), null, 'dynamic');
-		if ($global->initializer === null || !in_array($type, [type_int64::instance(), type_uint8::instance()], true)) Scalar_Lowering::unsupported($global);
+		if ($global->initializer === null || !in_array($type, [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($global);
 		$value = $type->evaluate_constant($global->initialization(), $global->initializer);
-		if (!is_int($value)) Scalar_Lowering::unsupported($global);
-		return new lowered_global('g_' . self::symbol($global->name()), $value);
+		if (!is_int($value) && !is_bool($value)) Scalar_Lowering::unsupported($global);
+		return new lowered_global('g_' . self::symbol($global->name()), (int)$value);
 	}
 }

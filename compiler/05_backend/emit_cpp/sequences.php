@@ -19,8 +19,12 @@ trait Cpp_Sequences
 			};
 			return "    {$s->destination->name} = $value;\n";
 		}
-		if ($s->action === sequence_action::reserve) return "    scpp_ir::reserve_records({$s->container->name}, {$this->value($s->index)}, sizeof($s->element));\n";
+		if ($s->action === sequence_action::reserve) return "    scpp_ir::reserve_records({$s->container->name}, {$this->value($s->index)}, sizeof(" . self::result_type($s->element) . "));\n";
 		if ($s->action === sequence_action::clear) return "    {$s->container->name}.clear();\n";
+		if ($s->action === sequence_action::compact || $s->action === sequence_action::resize) {
+			$fill = $s->action === sequence_action::resize ? '&' . $s->item->name . ', ' : '';
+			return "    scpp_ir::{$s->action->value}_sequence({$s->container->name}, {$this->value($s->index)}, $fill" . 'sizeof(' . self::result_type($s->element) . "));\n";
+		}
 		if ($s->element === 'shared') {
 			$slot = $s->container->name;
 			$item = $s->item?->name;
@@ -34,7 +38,7 @@ trait Cpp_Sequences
 			};
 		}
 		$type = match ($s->element) {
-			'hash_vector' => 'scpp_ir::vector_hash', 'hash_string' => 'scpp::hash_int64_string', 'sequence' => 'scpp_ir::sequence', 'vector' => 'scpp::vector_int64', default => $s->element,
+			'hash_vector' => 'scpp_ir::vector_hash', 'hash_string' => 'scpp::hash_int64_string', 'sequence' => 'scpp_ir::sequence', 'vector' => 'scpp::vector_int64', default => self::result_type($s->element),
 		};
 		$typed_value = $type !== $s->element || $s->managed_element;
 		$slot = $s->container->name;

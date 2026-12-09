@@ -41,6 +41,10 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
+		if ($e instanceof ast_key_comparison && $e->tests_key()) {
+			$this->function->instructions[] = new lowered_branch('ne', $this->boxed_key_comparison($e), 0, $yes, $no);
+			return;
+		}
 		if (self::error_type($e->type_def()) !== null) {
 			$this->scoped(function () use ($e, $yes, $no) {
 				$type = self::error_type($e->type_def());
@@ -96,6 +100,12 @@ trait Lowered_Selection
 		}
 		if ($e instanceof ast_not_expression) {
 			$this->condition($e->operand, $no, $yes);
+			return;
+		}
+		if ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce
+			&& $e->left instanceof ast_index_expression && $e->left->coalescing_lookup !== null
+			&& in_array($e->type_def(), [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) {
+			$this->function->instructions[] = new lowered_branch('ne', $this->coalesce_hash_word($e), 0, $yes, $no);
 			return;
 		}
 		if ($e instanceof ast_binary_expression && $e->operator->lazy()) {

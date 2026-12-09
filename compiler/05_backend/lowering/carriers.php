@@ -103,6 +103,7 @@ trait Lowered_Carriers
 	/** Assign presence and string payload together at the destination. */
 	private function write_nullable_string(scalar_place $destination, ast_expression $source, int $conversion): void
 	{
+		if ($source instanceof ast_call_expression && $conversion === value_conversion::identity && $this->copied_hash_lookup($source, $destination)) return;
 		$source = $this->awaited_operand($source);
 		if ($conversion === value_conversion::identity && $source instanceof ast_ternary_expression) {
 			$this->write_conditional($source, fn(ast_expression $arm, int $convert) => $this->write_nullable_string($destination, $arm, $convert));
@@ -245,6 +246,14 @@ trait Lowered_Carriers
 		$name = self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 		$this->carrier_layout($name);
 		$place = $this->function->place($name);
+		if (($lookup = $source->runtime_binding()) instanceof position_lookup_function) {
+			$key = $lookup->parameters[1];
+			$index = $this->reference($source->receiver);
+			$this->function->instructions[] = new lowered_position_lookup($place, $index, $key->name,
+				$this->word_operand($key, $source->arguments[0], $source->conversion(1)));
+			return $place;
+		}
+		if ($this->copied_hash_lookup($source, $place)) return $place;
 		if ($source->type_def() instanceof nullable_enum_type_definition && $source->runtime_binding()?->name() === 'enum_try_from_value') {
 			$tag = $this->lookup_string_enum($source->type_def()->payload_type, $source, true);
 			$miss = $this->function->define(scalar_opcode::is_zero, [$this->function->define(scalar_opcode::add, [$tag, 1])]);
@@ -310,6 +319,12 @@ trait Lowered_Carriers
 	{
 		$left = $e->left->type_def();
 		$right = $e->right->type_def();
+		if (($left instanceof type_nullable_vector_string && $right === type_null::instance()) || ($right instanceof type_nullable_vector_string && $left === type_null::instance())) {
+			$presence = fn(ast_expression $operand) => $operand->type_def() instanceof type_nullable_vector_string
+				? $this->native_carrier_presence($operand) : $this->value($operand);
+			$this->function->instructions[] = new lowered_branch($predicate, $presence($e->left), $presence($e->right), $yes, $no);
+			return true;
+		}
 		if (($left instanceof type_nullable_string && $right === type_null::instance()) || ($right instanceof type_nullable_string && $left === type_null::instance())) {
 			$presence = fn(ast_expression $operand) => $operand->type_def() instanceof type_nullable_string
 				? $this->function->define(scalar_opcode::result_present, [$this->nullable_string_operand($operand)]) : $this->value($operand);
@@ -450,7 +465,8 @@ trait Lowered_Carriers
 		$this->begin_flow();
 		$absent = $this->label('absent');
 		$end = $this->label('assigned');
-		$present = $slot->type === 'nullable_string' ? $this->function->define(scalar_opcode::result_present, [$slot]) : $this->carrier_presence($slot, true);
+		$present = in_array($slot->type, ['nullable_string', 'nullable_vector_string'], true)
+			? $this->function->define(scalar_opcode::result_present, [$slot]) : $this->carrier_presence($slot, true);
 		$this->function->instructions[] = new lowered_branch('ne', $present, 0, $end, $absent);
 		$this->function->instructions[] = $absent;
 		$this->scoped($write);

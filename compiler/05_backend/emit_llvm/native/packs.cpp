@@ -72,6 +72,9 @@ extern "C" void* scpp_seq_fresh_slot(sequence* v, size_t width) { return v->fres
 extern "C" void scpp_seq_finish_append(sequence* v) noexcept { v->finish_append(); }
 extern "C" void scpp_seq_clear(sequence* v) noexcept { v->clear(); }
 extern "C" int64_t scpp_seq_size(const sequence* v) noexcept { return v->size(); }
+extern "C" int64_t scpp_seq_capacity(const sequence* v) noexcept { return v->capacity(); }
+extern "C" void scpp_seq_compact(sequence* v, int64_t count, size_t width) { scpp_ir::compact_sequence(*v, count, width); }
+extern "C" void scpp_seq_resize(sequence* v, int64_t count, const void* fill, size_t width) { scpp_ir::resize_sequence(*v, count, fill, width); }
 extern "C" void* scpp_seq_at(sequence* v, int64_t index, size_t width) { return v->slot(index, width); }
 extern "C" void scpp_seq_append_record(sequence* v, const void* src, scpp_ir::sequence_drop drop) {
     scpp_ir::append_record(*v, src, drop);

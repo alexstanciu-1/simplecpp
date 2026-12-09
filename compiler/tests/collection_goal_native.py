@@ -8,12 +8,12 @@ from extends_native import source_edit
 from entry_probe import raw_entry
 
 
-def revisions(work,flavor,sources,edits, *, unaffected_source=None, unaffected_revisions=None, support_sources=None):
+def revisions(work,flavor,sources,edits, *, unaffected_source=None, unaffected_revisions=None, support_sources=None, compiler_options=()):
     app=work/flavor;app.mkdir();out=work/(flavor+'-out');rows=[]
     source_edit(app/'module.json',json.dumps({'entry':'main.'+source_suffix(flavor)}))
     for name,text in (support_sources or {}).items():source_edit(app/name,text)
     for name,text in sources.items():source_edit(app/(name+'.'+source_suffix(flavor)),text)
-    proc=service(app,out)
+    proc=service(app,out,*compiler_options)
     try:
         for revision,(name,text,expected) in enumerate(edits):
             before=artifacts(out)
@@ -22,7 +22,7 @@ def revisions(work,flavor,sources,edits, *, unaffected_source=None, unaffected_r
                 if text is None:
                     if path.exists():path.unlink()
                 else:source_edit(path,text)
-            got=invoke(proc);fresh=work/f'{flavor}-fresh-{revision}';cleaner=service(app,fresh)
+            got=invoke(proc);fresh=work/f'{flavor}-fresh-{revision}';cleaner=service(app,fresh,*compiler_options)
             try:clean=invoke(cleaner)
             finally:cleaner.stdin.close();cleaner.wait()
             if expected is None or isinstance(expected, str):

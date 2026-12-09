@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/dump.php';
 require_once __DIR__ . '/../native/record_table.php';
 
 require_once __DIR__ . '/function.php';
@@ -15,6 +16,7 @@ require_once __DIR__ . '/generators.php';
 /** Render the scalar instruction stream as a standalone C++ unit against the existing runtime. */
 final class Scalar_Cpp
 {
+	use Cpp_Dumps;
 	use Cpp_Sequences, Cpp_Hashes;
 	use Scalar_Cpp_Function, Scalar_Cpp_Packs, Cpp_Generators;
 
@@ -23,6 +25,8 @@ final class Scalar_Cpp
 	private array $declarations = [];
 	/** @var array<string,string> Published headers used by this unit. */
 	private array $module_headers = [];
+	/** @var array<string,string> */
+	private array $dump_visitors = [];
 	/** @var array<string,string> Task definitions requiring a complete application layout. */
 	private array $record_tasks = [];
 	/** @var array<string,lowered_layout> */
@@ -76,7 +80,8 @@ final class Scalar_Cpp
 	private bool $uses_arguments = false;
 
 	/** CONSTRUCTOR */
-	public function __construct(private readonly bool $cross_unit = false, private readonly ?Cpp_Native_Models $native_models = null)
+	public function __construct(private readonly bool $cross_unit = false, private readonly ?Cpp_Native_Models $native_models = null,
+		private readonly string $application_scope = 'scpp_scalar')
 	{
 	}
 
@@ -167,7 +172,7 @@ final class Scalar_Cpp
 				}
 				$this->record_tasks[$name] ??= \Scpp\Api\asyncTaskHeader(
 					new cpp_task_record($contract->owner_result() ? 'task_' . $contract->output . '_value' : $payload,
-						$local_payload ? ($this->cross_unit ? 'scpp_scalar' : '') : 'scpp_ir'), $name, true, 'scpp_ir', standalone: false);
+						$local_payload ? ($this->cross_unit ? $this->application_scope : '') : 'scpp_ir'), $name, true, 'scpp_ir', standalone: false);
 			} elseif ($contract->owned_task_result()) {
 				$name = 'task_' . $contract->output;
 				if (!isset($this->module_headers[$name])) {
@@ -347,12 +352,12 @@ final class Scalar_Cpp
 			foreach (array_intersect($layout->fields, lowered_layout::BOX_MEMBERS) as $kind) $this->box_types[$kind] = true;
 			if (in_array('nullable_string', $layout->fields, true)) $this->uses_carriers = true;
 			if ($layout->sequence_elements || in_array('hash_string_sequence', $layout->fields, true)) $this->uses_sequences = true;
-			if (array_intersect($layout->fields, lowered_layout::APPLICATION_HASH_MEMBERS)) $this->uses_application_hashes = true;
+			if (array_intersect($layout->fields, [...lowered_layout::APPLICATION_HASH_MEMBERS, 'hash_record', 'hash_record_string'])) $this->uses_application_hashes = true;
 			if (in_array('hash_string', $layout->sequence_elements, true) || array_intersect($layout->fields, lowered_layout::HASH_MEMBERS)) $this->uses_hashes = true;
 			if ($layout->has_native_fields()) $this->module_headers['vectors'] = "#include <scpp/vectors.hpp>\n";
 		}
-		$scope = $this->cross_unit ? 'scpp_scalar' : '';
-		$entry = $this->cross_unit ? 'scpp_scalar::entry' : 'entry';
+		$scope = $this->cross_unit ? $this->application_scope : '';
+		$entry = $this->cross_unit ? $scope . '::entry' : 'entry';
 		$string_headers = $this->uses_string_library ? "#include <scpp/string.hpp>\n" : '';
 		if ($this->uses_repeat && !$this->uses_string_library) {
 			foreach (type_string::instance()->cpp_headers() as $header) $string_headers .= "#include <$header>\n";
@@ -362,7 +367,7 @@ final class Scalar_Cpp
 			. $string_headers . ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
 			. "SCPP_REQUIRE_ENTRY_TARGET(31);\nnamespace $scope {\n" . ($this->uses_callback_views ? "struct callback_view { const void* context; void (*invoke)(const void*); };\n" : '') . ($this->uses_cursors ? self::cursor_frame() : '') . $this->declarations()
 			. ($this->record_tasks ? "}\n" . implode('', $this->record_tasks) . "namespace $scope {\n" : '')
-			. implode('', $this->sequence_layouts) . implode('', $this->declarations) . $this->interface_tables() . $this->definitions
+			. implode('', $this->sequence_layouts) . implode('', $this->declarations) . implode('', $this->dump_visitors) . $this->interface_tables() . $this->definitions
 			. "}\n" . ($with_main && $this->has_entry ? "int main(int argc, char** argv) { return scpp::run_entry_with_exceptions($entry, argc, argv); }\n" : '');
 	}
 

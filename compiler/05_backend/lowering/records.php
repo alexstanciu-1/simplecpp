@@ -25,7 +25,11 @@ trait Lowered_Records
 			$layout = $this->declarations->layout($type, $this->function, $drop !== null);
 			if ($drop !== null && in_array('shared', $layout->fields, true)) Scalar_Lowering::unsupported($local);
 			$place = $this->locals[spl_object_id($local)] = $this->function->place($layout->name);
-			$this->initialize_record($place, $local->initializer);
+			$init = $local->initializer;
+			if ($init instanceof ast_binary_expression && $init->operator === binary_operator::coalesce
+				&& $init->left instanceof ast_index_expression && $init->left->coalescing_lookup !== null && self::record_hash($init->left->receiver->type_def()) !== null) {
+				$this->coalesce_hash_record($place, $init);
+			} else $this->initialize_record($place, $init);
 		} else {
 			if (!$local->initializer instanceof ast_struct_default) Scalar_Lowering::unsupported($local);
 			$place = new scalar_place('guard' . $this->next_guard, $drop->record);
@@ -109,9 +113,15 @@ trait Lowered_Records
 		$fields = $call === null ? array_values($type->declaration->fields) : $type->declaration->data_constructor->parameters;
 		foreach ($construction->arguments as $i => $argument) {
 			$slot = $construction->named->slots[$i] ?? $i;
-			if ($fields[$slot]->type_def() instanceof vector_type_definition || $fields[$slot]->type_def() instanceof hash_type_definition) Scalar_Lowering::unsupported($argument);
+			if (($fields[$slot]->type_def() instanceof vector_type_definition && $fields[$slot]->type_def() !== type_vector_int64::instance()) || $fields[$slot]->type_def() instanceof hash_type_definition) Scalar_Lowering::unsupported($argument);
 			$field = $fields[$slot];
-			if ($field->type_def() === type_string::instance()) {
+			if (($kind = self::box_kind($field->type_def())) !== null) {
+				$values[$field->short_name] = $this->boxed_input($kind, $argument, $construction->conversion($i));
+			} elseif ($field->type_def() === type_vector_int64::instance()) {
+				$value = $this->function->place('vector');
+				$this->initialize_vector($value, $argument);
+				$values[$field->short_name] = $value;
+			} elseif ($field->type_def() === type_string::instance()) {
 				$value = $this->function->place('string');
 				$this->initialize_string($value, $argument, $construction->conversion($i));
 				$values[$field->short_name] = $value;
@@ -159,7 +169,7 @@ trait Lowered_Records
 			$this->function->instructions[] = new lowered_method_binding($slot, $target);
 		}
 		foreach ($type->declaration->fields as $field) {
-			if ((self::string_hash($field->type_def()) || self::native_integer_hash($field->type_def()) !== null || self::application_hash_field($field->type_def()) !== null) && $field->initializer === null) continue;
+			if ((self::string_hash($field->type_def()) || self::native_integer_hash($field->type_def()) !== null || self::application_hash_field($field->type_def()) !== null || self::record_hash($field->type_def()) !== null) && $field->initializer === null) continue;
 			if ($field->initializer === null && !isset($values[$field->short_name]) && in_array($field->type_def(), [type_string::instance(), type_vector_string::instance(), type_vector_int64::instance()], true)) continue;
 			$place = $this->function->field($base, $field->short_name);
 			if ($field->type_def() instanceof fixed_array_type) {
@@ -169,7 +179,11 @@ trait Lowered_Records
 				continue;
 			}
 			if (in_array($place->type, lowered_layout::BOX_MEMBERS, true)) {
-				if (isset($values[$field->short_name])) Scalar_Lowering::unsupported($field);
+				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::box_assign, [$place, $values[$field->short_name]]);
+				continue;
+			}
+			if ($place->type === 'vector' && isset($values[$field->short_name])) {
+				$this->function->define(scalar_opcode::collection_assign, [$place, $values[$field->short_name]]);
 				continue;
 			}
 			if ($place->type === 'sequence') continue;
@@ -189,7 +203,7 @@ trait Lowered_Records
 					$this->scoped(fn() => $this->write_owner($place, $field->initializer, false));
 				}
 			} elseif ($place->type === 'shared') {
-				if ($field->initializer !== null) Scalar_Lowering::unsupported($field);
+				if ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance()) Scalar_Lowering::unsupported($field);
 				$this->function->instructions[] = new lowered_empty_field($place);
 				if (isset($values[$field->short_name])) $this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
 			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);

@@ -453,11 +453,42 @@ trait Lowered_Boxes
 		return $slot;
 	}
 
+	/** Preserve the selected container across key evaluation, including writes through an alias. */
+	private function boxed_key_comparison(ast_key_comparison $test): string
+	{
+		$index = $test->left;
+		$type = $index->receiver->type_def();
+		$out = $this->function->place();
+		$this->scoped(function () use ($test, $index, $type, $out) {
+			$table = $this->boxed_input(self::box_kind($type), $index->receiver, value_conversion::identity);
+			$key = $this->hash_key($index->index);
+			$key_type = $index->index->type_def();
+			$body = $type->lower_cpp_key_presence('table', 'key');
+			if ($test->operator === binary_operator::identical) $body = '!(' . $body . ')';
+			$recipe = new cpp_inline_adapter('box_key_presence', [new cpp_adapter_parameter($type, 'table', cpp_adapter_mode::const_reference),
+				new cpp_adapter_parameter($key_type, 'key', $key instanceof scalar_place ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value)],
+				type_bool::instance(), "return $body;", false, headers: $type->cpp_headers());
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [
+				new lowered_runtime_argument($table->type, $table), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
+			], $out, adapter: new lowered_native_adapter($recipe));
+		});
+		return $this->function->load($out);
+	}
+
 	/** Select or materialize storage for a boxed expression. */
 	private function box_operand(ast_expression $operand): scalar_place
 	{
 		$operand = $this->awaited_operand($operand);
 		$kind = self::box_kind($operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
+		if ($operand instanceof ast_destructure_read && self::box_kind($operand->receiver->type_def()) === $kind) {
+			$base = $this->reference($operand->receiver);
+			$key = $this->hash_key($operand->index);
+			$slot = $this->function->place($kind->value);
+			$this->function->define($key instanceof scalar_place ? scalar_opcode::box_lookup : scalar_opcode::box_lookup_index, [$base, $key, $slot]);
+			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+			++$this->next_guard;
+			return $slot;
+		}
 		if ($operand instanceof ast_field_expression && $operand->is_dynamic_key()) {
 			$base = $this->box_operand($operand->receiver);
 			$slot = $this->function->place($kind->value);

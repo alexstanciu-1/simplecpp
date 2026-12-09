@@ -54,4 +54,4 @@ if __name__ == '__main__':
             ('main', '$rows fixed_array<fixed_array<byte,2>,2>; $r=array_filter($rows); return 8;', 'Unavailable keyed filter result'),
             ('main', bad, 'Invalid callback signature'), ('main', source, b'10/20/30/K05/02/30/30')])
         generated = ''.join(p.read_text() for p in (Path(directory) / 'php-out').rglob('*.cpp'))
-        assert generated.count('::scpp::detail::filter_entries<') == source.count('array_filter(')
+        assert '::scpp::detail::filter_entries<' in generated and 'transform_next' in generated

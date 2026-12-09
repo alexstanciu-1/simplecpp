@@ -19,6 +19,51 @@ final readonly class lowered_vector_binding implements lowered_operation
 /** Select and copy the current element before entering a by-value traversal body. */
 trait Lowered_Collections
 {
+	/** Apply native vector capacity operations after evaluating the receiver, count and fill in order. */
+	private function vector_capacity_call(ast_call_expression $site, vector_type_definition $type): int|string
+	{
+		$out = $site->name === 'capacity' ? $this->function->place() : null;
+		$this->scoped(function () use ($site, $type, $out) {
+			$native = in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true);
+			$receiver = match ($type) {
+				type_vector_int64::instance() => $this->scalar_collection_operand($site->receiver),
+				type_vector_string::instance() => $this->string_vector_operand($site->receiver, false),
+				default => $this->sequence_source($site->receiver),
+			};
+			$count = $site->arguments ? $this->value($site->arguments[0]) : null;
+			if (!$native) {
+				if ($site->name === 'capacity') {
+					$this->function->store($out, $this->function->define(scalar_opcode::sequence_capacity, [$receiver]));
+				} elseif ($site->name === 'compact') {
+					$this->sequence_op(sequence_action::compact, $type, $receiver, index: $count ?? $this->function->define(scalar_opcode::sequence_size, [$receiver]));
+				} else $this->resize_sequence($type, $receiver, $count, $site->arguments[1], $site->conversion(2));
+				return;
+			}
+			$kind = $type === type_vector_int64::instance() ? 'vector_int64' : 'vector_string';
+			$args = [new lowered_runtime_argument($site->name === 'capacity' ? $kind : $kind . '_ref', $receiver)];
+			if ($count !== null) $args[] = new lowered_runtime_argument('exact_int', $count);
+			if ($site->name === 'resize') {
+				$value = $site->arguments[1];
+				if ($type === type_vector_string::instance()) {
+					$fill = $this->function->place('string');
+					$this->initialize_string($fill, $value, $site->conversion(2));
+					$args[] = new lowered_runtime_argument('string', $fill);
+				} else $args[] = new lowered_runtime_argument('exact_int', $this->word_operand(type_int64::instance(), $value, $site->conversion(2)));
+			}
+			$this->function->instructions[] = new lowered_runtime_call($site->name, $type->cpp_headers()[0], $args, $out, native_access::method);
+		});
+		return $out === null ? 0 : $this->function->load($out);
+	}
+
+	/** Trivial record and shared-owner fills reuse the typed sequence copy rules. */
+	private function resize_sequence(vector_type_definition $type, scalar_place $slot, int|string $count, ast_expression $value, int $conversion): void
+	{
+		$element = $type->element_type;
+		if (!Lowered_Declarations::shared_slot($element)
+			&& (!$element instanceof record_type_definition || Lowered_Declarations::managed_record($element) || $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($value);
+		$this->write_sequence_item(sequence_action::resize, $type, $slot, $value, $count, $conversion);
+	}
+
 	/** A produced collection lives in this scope. A borrowed result still denotes its original slot. */
 	private function scalar_collection_operand(ast_expression $src): scalar_place
 	{
@@ -148,6 +193,21 @@ trait Lowered_Collections
 			$this->function->instructions[] = $done;
 			return;
 		}
+		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce && self::native_integer_hash($type) !== null) {
+			$table = $this->collection_place($target->receiver);
+			$key = $this->hash_key($target->index);
+			$write = $this->label('absent');
+			$done = $this->label('present');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::hash_has, [$table, $key]), 0, $done, $write);
+			$this->function->instructions[] = $write;
+			$this->scoped(function () use ($type, $site, $table, $key) {
+				$value = $this->word_operand($type->value_type, $site->value, $site->conversion());
+				$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+			return;
+		}
 		if (self::string_hash($type) && $site instanceof ast_index_compound) {
 			$this->text_hash_compound($site, $type);
 			return;
@@ -241,6 +301,10 @@ trait Lowered_Collections
 	/** Keep a native call result alive through its consumer, or snapshot an earlier local argument. */
 	private function string_vector_operand(ast_expression $argument, bool $copy): scalar_place
 	{
+		if ($argument instanceof ast_call_expression && ($map = $argument->runtime_binding()) instanceof collection_transform_function
+			&& !$map->filter && ($input = $map->parameters[1]) instanceof vector_type_definition && $input->element_type instanceof record_type_definition) {
+			return $this->map_record_strings($argument, $input);
+		}
 		if ($argument instanceof ast_call_expression && ($fn = $this->runtime_binding($argument, type_vector_string::instance())) !== null) {
 			$slot = $this->string_vector_slot();
 			$this->function->instructions[] = $this->runtime_call($fn, $argument, $slot);
@@ -293,7 +357,7 @@ trait Lowered_Collections
 		$direct = $source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration;
 		$hash_read = $source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition;
 		$join = $source instanceof ast_call_expression && $source->mt_operation === 'mt_join';
-		$transform = $source instanceof ast_call_expression && $source->runtime_binding() instanceof collection_transform_function
+		$transform = $source instanceof ast_call_expression && ($source->runtime_binding() instanceof collection_transform_function || $source->runtime_binding()?->name() === 'vector_filled')
 			? $this->runtime_binding($source, $source->type_def()) : null;
 		if ($direct || $transform !== null || $join || $hash_read || $source instanceof ast_collection_expression) $this->function->define(scalar_opcode::vector_init, [$place]);
 		else {

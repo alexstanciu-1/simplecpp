@@ -6,11 +6,13 @@ namespace scpp\compiler;
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
+	/** Describe trivially copied vector elements using their target size and alignment. */
 	private function record_elements(string $type, string $destroy): string
 	{
 		$layout = "@elements_$type";
-		$width = "ptrtoint (ptr getelementptr (%$type, ptr null, i32 1) to i64)";
-		$alignment = "ptrtoint (ptr getelementptr ({ i8, %$type }, ptr null, i32 0, i32 1) to i64)";
+		$ir_type = in_array($type, ['i32', 'u32'], true) ? 'i32' : "%$type";
+		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";
+		$alignment = "ptrtoint (ptr getelementptr ({ i8, $ir_type }, ptr null, i32 0, i32 1) to i64)";
 		$this->scalar_helpers[$layout] = "$layout = linkonce_odr constant { i64, i64, ptr, ptr, ptr, ptr } { i64 $width, i64 $alignment, ptr null, ptr null, ptr $destroy, ptr null }\n";
 		return $layout;
 	}
@@ -79,7 +81,8 @@ trait Llvm_Sequences
 		$kind = match ($type) {
 			'hash_string', 'hash_vector' => $type, 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
 		};
-		$width = "ptrtoint (ptr getelementptr (%$type, ptr null, i32 1) to i64)";
+		$ir_type = in_array($type, ['i32', 'u32'], true) ? 'i32' : "%$type";
+		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";
 		$drop = $s->drop === null ? 'null' : '@drop_' . $type;
 		$prefix = '';
 		switch ($s->action) {
@@ -101,6 +104,14 @@ trait Llvm_Sequences
 				$name = 'init'; $args = ["ptr $slot", "ptr $layout"]; break;
 			case sequence_action::reserve:
 				$name = 'reserve'; $args = ["ptr $slot", "i64 $index", "i64 $width"]; break;
+			case sequence_action::compact:
+			case sequence_action::resize:
+				$name = $s->action->value;
+				$element_width = $kind === 'owner' ? 'ptrtoint (ptr getelementptr (ptr, ptr null, i32 1) to i64)' : $width;
+				$args = ["ptr $slot", "i64 $index"];
+				if ($s->action === sequence_action::resize) $args[] = "ptr $item";
+				$args[] = "i64 $element_width";
+				break;
 			case sequence_action::clear:
 				$this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
 				return "  call void @scpp_seq_clear(ptr $slot)\n";

@@ -24,6 +24,8 @@ trait Cpp_Hashes
 		if ($kind === 'hash_owner' && in_array($step->op, [scalar_opcode::hash_absent, scalar_opcode::hash_at, scalar_opcode::hash_set, scalar_opcode::hash_remove], true))
 			$args[1] = "scpp_ir::strong_key($args[1])";
 		if ($kind === 'hash_byte' && $step->op === scalar_opcode::hash_set) $args[2] = "static_cast<scpp::uint8>($args[2])";
+		if ($kind === 'hash_byte' && $step->op === scalar_opcode::hash_append) $args[1] = "static_cast<scpp::uint8>($args[1])";
+		if ($kind === 'hash_record' && $step->op === scalar_opcode::hash_append) $args[1] = "scpp_ir::record_bytes(&$args[1], sizeof($args[1]))";
 		if ($kind === 'hash_string_vector_table' && $step->op === scalar_opcode::hash_read) return "    $args[2] = scpp_ir::string_vector_hash($args[0].at($args[1]));\n";
 		if ($kind === 'hash_string_sequence' && $step->op === scalar_opcode::hash_read) return "    $args[2] = scpp_ir::sequence($args[0].at($args[1]));\n";
 		$entry_lifetime = lowered_hash_storage::tryFrom($kind)?->entry_lifetime();
@@ -55,6 +57,8 @@ trait Cpp_Hashes
 			return "    const bool $step->result = $args[0].advance($args[1], $args[2], $key, &$out);\n";
 		}
 		return match ($step->op) {
+			scalar_opcode::hash_append => "    $args[0].append($args[1]);\n",
+			scalar_opcode::hash_probe => "    [[maybe_unused]] const bool $step->result = $args[0].probe($args[1], &$args[2]);\n",
 			scalar_opcode::hash_reserve => "    $args[0].reserve($args[1]);\n",
 			scalar_opcode::hash_take => "    $args[0].take($args[1]);\n",
 			scalar_opcode::hash_init => "    $type $args[0];\n",

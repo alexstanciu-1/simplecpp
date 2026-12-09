@@ -245,6 +245,12 @@ trait Lowered_Owners
 			return;
 		}
 		$e = $this->awaited_operand($e);
+		if ($slot->type === 'shared' && $e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce
+			&& $e->left instanceof ast_index_expression && $e->left->coalescing_lookup !== null && self::owner_hash_kind($e->left->receiver->type_def()) !== null) {
+			$this->begin_flow();
+			$this->coalesce_hash_owner($slot, $e, $initialize);
+			return;
+		}
 		if ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce && $e->left->type_def() instanceof shared_record_type_definition) {
 			if ($e->left instanceof ast_index_expression && $e->left->coalescing_lookup !== null) Scalar_Lowering::unsupported($e);
 			$this->begin_flow();
@@ -321,7 +327,7 @@ trait Lowered_Owners
 			&& ($owner = $e->type_def()) instanceof shared_record_type_definition && $owner->payload->constructor() === null) {
 			$record = $owner->payload;
 			$layout = $this->declarations->layout($record, $this->function, true);
-			if ($layout->has_native_fields() && $record->declaration->kind === record_kind::class_type && !$record->declaration->method('__destruct')) {
+			if (($layout->has_native_fields() || in_array('shared', $layout->fields, true)) && $record->declaration->kind === record_kind::class_type && !$record->declaration->method('__destruct')) {
 				$this->initialize_owned_fields($slot, $record, $layout, $initialize, $e);
 				return;
 			}

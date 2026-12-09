@@ -113,6 +113,118 @@ final readonly class lowered_hash_binding implements lowered_operation
 /** Concrete scalar hash operations. A writable traversal binding retains its key and reloads the value on access. */
 trait Lowered_Hashes
 {
+	/** Append under the integer-keyed table's existing next-key and overflow rules. */
+	private function hash_append(ast_append_statement $statement): void
+	{
+		$type = $statement->receiver->type_def();
+		if ($type->key_type !== type_int64::instance()) Scalar_Lowering::unsupported($statement);
+		$table = $this->collection_place($statement->receiver);
+		if (self::native_integer_hash($type) !== null) {
+			$value = $this->word_operand($type->value_type, $statement->value, $statement->conversion());
+		} elseif (self::string_hash($type) && $statement->conversion() === value_conversion::identity) {
+			$value = $this->string_operand($statement->value);
+		} elseif ($table->type === 'hash_record' && $statement->conversion() === value_conversion::identity
+			&& !Lowered_Declarations::managed_record($type->value_type) && $type->value_type->declaration->method('__destruct') === null) {
+			$value = $this->record_source($statement->value);
+		} else Scalar_Lowering::unsupported($statement);
+		$this->function->define(scalar_opcode::hash_append, [$table, $value]);
+	}
+
+	/** Use the prepared copied lookup once. An absent key leaves the returned carrier empty. */
+	private function copied_hash_binding(ast_call_expression $call): ?runtime_function
+	{
+		$fn = $call->runtime_binding();
+		$type = $fn->parameters[0] ?? null;
+		if (!$type instanceof key_lookup_type || $type->lookup_function() !== $fn) return null;
+		return self::native_integer_hash($type) !== null || self::string_hash($type) ? $fn : null;
+	}
+
+	/** Evaluate actual operands in written order before placing them in the lookup's parameter slots. */
+	private function copied_hash_lookup(ast_call_expression $call, scalar_place $out): bool
+	{
+		$fn = $this->copied_hash_binding($call);
+		if ($fn === null) return false;
+		$operands = $call->runtime_operands($fn);
+		$args = [];
+		foreach ($operands as $i => $operand) {
+			$parameter = $call->named->slots[$i] ?? $i;
+			if ($parameter === 0) {
+				$table = $operand instanceof ast_call_expression && $operand->reference_origin() === null
+					? $this->call($operand) : $this->collection_place($operand);
+				if (!$table instanceof scalar_place) Scalar_Lowering::unsupported($operand);
+				$args[0] = new lowered_runtime_argument(substr($fn->parameters[0]->cpp_type(), strlen('scpp::')), $table);
+			} else {
+				$key = $this->hash_key($operand);
+				$args[1] = new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'exact_int', $key);
+			}
+		}
+		$this->function->instructions[] = new lowered_runtime_call($fn->symbol, $fn->header, [$args[0], $args[1]], $out, native_access::method);
+		return true;
+	}
+
+	/** Snapshot a coalescing lookup before lowering either branch of its consumer. */
+	private function coalescing_hash_lookup(ast_index_expression $index): scalar_place
+	{
+		$type = $index->receiver->type_def();
+		if ($index->coalescing_lookup === null || (self::native_integer_hash($type) === null && self::bool_hash_kind($type) === null && !self::string_hash($type))) Scalar_Lowering::unsupported($index);
+		if (self::string_hash($type)) $out = $this->native_value_slot('nullable_string');
+		else {
+			$this->carrier_layout('ir_nullable_int64');
+			$out = $this->function->place('ir_nullable_int64');
+		}
+		$this->function->instructions[] = $this->native_collection_call($index->receiver, 'find', $index->index, $out);
+		return $out;
+	}
+
+	/** Select a copied scalar hit or evaluate the prepared fallback in the absent branch. */
+	private function coalesce_hash_word(ast_binary_expression $source): string
+	{
+		$out = $this->function->place();
+		$this->scoped(function () use ($source, $out) {
+			$slot = $this->coalescing_hash_lookup($source->left);
+			$this->function->store($out, $this->function->load($this->function->field($slot, 'payload')));
+			$this->write_absent_carrier($slot, function () use ($source, $out) {
+				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				else $this->function->store($out, $this->word_operand($source->type_def(), $source->right, $source->right_conversion));
+			});
+		});
+		return $this->function->load($out);
+	}
+
+	/** Probe an application table once and snapshot the selected value before control branches. */
+	private function probe_application_hash(ast_index_expression $index, scalar_place $out): string
+	{
+		$source = $index->receiver;
+		$table = $source instanceof ast_call_expression && $source->reference_origin() === null
+			? $this->call($source) : $this->collection_place($source);
+		if (!$table instanceof scalar_place || !in_array($table->type, ['hash_record', 'hash_record_string', 'hash_callable', 'hash_integer_owner'], true)) Scalar_Lowering::unsupported($index);
+		return $this->function->define(scalar_opcode::hash_probe, [$table, $this->hash_key($index->index), $out]);
+	}
+
+	/** Select one owned result from an optional table hit or the lazy fallback. */
+	private function coalesce_hash_owner(scalar_place $slot, ast_binary_expression $source, bool $initialize): void
+	{
+		if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+		$this->scoped(function () use ($slot, $source) {
+			$selected = $this->function->place('shared');
+			$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::empty, null, null, true);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
+			++$this->next_guard;
+			$this->probe_application_hash($source->left, $selected);
+			$fallback = $this->label('absent');
+			$done = $this->label('selected');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $done, $fallback);
+			$this->function->instructions[] = $fallback;
+			$this->scoped(function () use ($source, $selected) {
+				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				else $this->write_owner($selected, $source->right, false);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, false);
+		});
+	}
+
 	/** Use the published collection method and its receiver passing mode. */
 	private function native_collection_call(ast_expression $receiver, string $method, ?ast_expression $key, ?scalar_place $out, int $conversion = value_conversion::identity): lowered_runtime_call
 	{
@@ -258,10 +370,12 @@ trait Lowered_Hashes
 	{
 		$src = $this->awaited_operand($src);
 		$read = $src instanceof ast_index_expression && $src->receiver->type_def() instanceof hash_type_definition;
+		$record_transform = $src instanceof ast_call_expression && ($recipe = $src->runtime_binding()) instanceof collection_transform_function
+			&& self::record_hash_transform($recipe) ? $recipe : null;
 		$transform = $src instanceof ast_call_expression && $src->runtime_binding() instanceof collection_transform_function
 			? $this->runtime_binding($src, $src->type_def()) : null;
 		$direct = $src instanceof ast_call_expression && $src->implementation() instanceof ast_function_declaration;
-		if ($direct || $transform !== null || $read || $src instanceof ast_keyed_collection_expression || ($src instanceof ast_collection_expression && !$src->elements)) $this->function->define(scalar_opcode::hash_init, [$slot]);
+		if ($direct || $transform !== null || $record_transform !== null || $read || $src instanceof ast_keyed_collection_expression || ($src instanceof ast_collection_expression && !$src->elements)) $this->function->define(scalar_opcode::hash_init, [$slot]);
 		elseif ($src instanceof ast_name_expression || $src instanceof ast_field_expression) $this->function->define(scalar_opcode::hash_copy, [$slot, $this->collection_place($src)]);
 		else Scalar_Lowering::unsupported($src);
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
@@ -269,6 +383,10 @@ trait Lowered_Hashes
 		if ($transform !== null) $this->scoped(function () use ($transform, $src, $slot) {
 			$this->function->instructions[] = $this->runtime_call($transform, $src, $slot);
 		});
+		if ($record_transform !== null) {
+			$this->begin_flow();
+			$this->scoped(fn() => $this->transform_record_hash($src, $record_transform, $slot));
+		}
 		if ($direct) $this->scoped(fn() => $this->call($src, $slot));
 		if ($read) $this->hash_read_into($src, $slot);
 		if ($src instanceof ast_keyed_collection_expression) $this->scoped(function () use ($src, $slot, $kind) {

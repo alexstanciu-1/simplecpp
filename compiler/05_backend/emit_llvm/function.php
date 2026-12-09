@@ -236,6 +236,9 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("void @$symbol(" . implode(', ', $arguments) . ")", '', $actions);
 				continue;
 			}
+			if ($step instanceof lowered_dump || $step instanceof lowered_source_path || $step instanceof lowered_position_index || $step instanceof lowered_position_lookup) {
+				throw new \LogicException('LLVM emission is unavailable for ' . $step::class);
+			}
 			if ($step instanceof lowered_string_init) {
 				$this->uses_string_storage = true;
 				$args = "ptr %{$step->place->name}, ptr " . $this->literal($step->bytes) . ', i64 ' . strlen($step->bytes);
@@ -483,9 +486,10 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("void @$name(ptr %$dst->name, ptr %$src->name)", '', $actions);
 				continue;
 			}
-			if ($step->op === scalar_opcode::sequence_size) {
-				$this->scalar_helpers['sequence_size'] = "declare i64 @scpp_seq_size(ptr) nounwind\n";
-				$text .= "  %$step->result = call i64 @scpp_seq_size(ptr " . self::operand($step->arguments[0]) . ")\n";
+			if (in_array($step->op, [scalar_opcode::sequence_size, scalar_opcode::sequence_capacity], true)) {
+				$name = $step->op === scalar_opcode::sequence_size ? 'scpp_seq_size' : 'scpp_seq_capacity';
+				$this->scalar_helpers[$name] = "declare i64 @$name(ptr) nounwind\n";
+				$text .= "  %$step->result = call i64 @$name(ptr " . self::operand($step->arguments[0]) . ")\n";
 				continue;
 			}
 			if ($step->op->is_hash()) {

@@ -292,6 +292,12 @@ trait Scalar_Cpp_Function
 				$text .= "    scpp::string {$step->place->name} = $rhs;\n";
 				continue;
 			}
+			if ($step instanceof lowered_source_path) {
+				$this->module_headers['source_path'] = "#include <scpp/string/type.hpp>\n#ifndef SCPP_SOURCE_ROOT_FROM_EXE\n#define SCPP_SOURCE_ROOT_FROM_EXE \".\"\n#endif\nnamespace scpp::php { string source_path(const char* suffix); }\n";
+				$suffix = self::literal($step->path);
+				$text .= "    scpp::string {$step->place->name} = scpp::php::source_path(SCPP_SOURCE_ROOT_FROM_EXE \"/\" $suffix);\n";
+				continue;
+			}
 			if ($step instanceof lowered_string_format) {
 				$this->uses_string_library = true;
 				$text .= "    scpp::string {$step->place->name} = scpp::str::format_{$step->formatter}(" . $this->value($step->value) . ");\n";
@@ -419,6 +425,29 @@ trait Scalar_Cpp_Function
 				$text .= "    [[maybe_unused]] auto& {$step->result->name} = {$step->base->name}." . $this->projected_field($step->layout->name, $step->field) . ";\n";
 				continue;
 			}
+			if ($step instanceof lowered_dump) {
+				$text .= $this->structural_dump($step);
+				continue;
+			}
+			if ($step instanceof lowered_position_index) {
+				$this->module_headers['scpp/position_index.hpp'] = "#include <scpp/position_index.hpp>\n";
+				$this->uses_pack = $this->uses_pack || $step->key === 'int64';
+				$ids = $step->ids->name;
+				$key_type = $step->key . '_t';
+				$strategy = $this->value($step->strategy);
+				$budget = $step->budget === null ? 'INT64_C(67108864)' : $this->value($step->budget);
+				$init = $step->key === 'int64' ? "::scpp::index_positions($ids, $strategy, $budget)"
+					: "::scpp::position_index<$key_type>(reinterpret_cast<const $key_type*>($ids.data()), $ids.size(), $strategy, $budget)";
+				$text .= "    auto {$step->result->name} = $init;\n";
+				continue;
+			}
+			if ($step instanceof lowered_position_lookup) {
+				$key = $this->value($step->key);
+				$key_type = $step->key_type . '_t';
+				$text .= "    { const auto selected = {$step->index->name}.find(static_cast<$key_type>($key)); "
+					. "{$step->result->name} = {selected.has_value(), selected.has_value() ? selected.value() : 0}; }\n";
+				continue;
+			}
 			if ($step instanceof scalar_store) {
 				$value = $this->value($step->value);
 				if (in_array($step->place->type, ['ref_i64', 'ref_string'], true)) $value = '&' . $value;
@@ -477,8 +506,10 @@ trait Scalar_Cpp_Function
 				$text .= "    const auto $step->result = $args[0].checked_bytes();\n";
 				continue;
 			}
-			if ($step->op === scalar_opcode::sequence_size) {
-				$text .= "    [[maybe_unused]] const int64_t $step->result = $args[0].size();\n";
+			if (in_array($step->op, [scalar_opcode::sequence_size, scalar_opcode::sequence_capacity], true)) {
+				$this->uses_sequences = true;
+				$method = $step->op === scalar_opcode::sequence_size ? 'size' : 'capacity';
+				$text .= "    [[maybe_unused]] const int64_t $step->result = $args[0].$method();\n";
 				continue;
 			}
 			if ($step->op->is_hash()) {
@@ -679,7 +710,7 @@ trait Scalar_Cpp_Function
 		if ($kind === 'snapshot' && self::collection_value_parameter($type)) return self::result_type($type) . ' ';
 		if ($type === 'callback_view') return 'const callback_view& ';
 		if (str_starts_with($type, 'bytes_')) return $kind === 'view' ? 'const unsigned char* ' : 'unsigned char* ';
-		if (in_array($type, ['hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'mixed', 'dynamic', 'vector', 'vector_string'], true)) return ($kind === 'view' ? 'const ' : '') . self::result_type($type) . '& ';
+		if (in_array($type, ['hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string', 'mixed', 'dynamic', 'vector', 'vector_string'], true)) return ($kind === 'view' ? 'const ' : '') . self::result_type($type) . '& ';
 		if ($kind === 'snapshot') return str_starts_with($type, 'r_') ? "$type& " : "scpp::$type& ";
 		if (in_array($type, ['shared', 'weak', 'unique'], true)) return $kind === 'view' ? 'scpp_ir::control* const& ' : 'scpp_ir::control*& ';
 		if (Lowered_Callables::capture_row($type) || in_array($type, ['text_builder', 'string_parts_builder', 'exception', 'result_int64'], true)) return ($kind === 'view' ? 'const ' : '') . "scpp::$type& ";

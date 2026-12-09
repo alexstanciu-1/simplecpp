@@ -123,6 +123,7 @@ trait Lowered_Native_Values
 		$args = [new lowered_runtime_argument($slot->type . '_ref', $slot)];
 		$elements = [];
 		$text_key = $type->key_type === type_string::instance();
+		$discarded_keys = '';
 		foreach ($source instanceof ast_keyed_collection_expression ? $source->entries : [] as $i => $entry) {
 			if ($entry->conversion !== value_conversion::identity || $entry->key->type_def() !== $type->key_type) Scalar_Lowering::unsupported($entry->value);
 			$parameters[] = new cpp_adapter_parameter($type->key_type, "k$i", $text_key ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
@@ -131,11 +132,13 @@ trait Lowered_Native_Values
 			$value = $this->function->place('string');
 			$this->initialize_string($value, $entry->value);
 			$args[] = new lowered_runtime_argument('string', $value);
-			$elements[] = '{' . $type->lower_cpp_key($entry->key, "k$i") . ", v$i}";
+			$key = $type->lower_cpp_key($entry->key, "k$i");
+			if (!str_contains($key, "k$i")) $discarded_keys .= "(void)k$i; ";
+			$elements[] = '{' . $key . ", v$i}";
 		}
 		$initializer = $elements ? Cpp_List_Initialization::expression($type->keyed_initialization(), $elements) : $type->lower_cpp_empty();
 		$recipe = new cpp_inline_adapter($slot->type . '_initialize_' . count($elements), $parameters,
-			type_void::instance(), 'target = ' . $initializer . ';', false, headers: $type->cpp_headers());
+			type_void::instance(), $discarded_keys . 'target = ' . $initializer . ';', false, headers: $type->cpp_headers());
 		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, null, adapter: new lowered_native_adapter($recipe));
 	}
 
@@ -171,7 +174,7 @@ trait Lowered_Native_Values
 				$parameters = [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)];
 				$args = [$arg];
 			}
-			$body = $target->lower_cpp_conversion($conversion, 'input', source_type: $input);
+			$body = $target->lower_cpp_conversion($conversion, $input === type_null::instance() ? 'nullptr' : 'input', source_type: $input);
 			$recipe = new cpp_inline_adapter($pattern, $parameters, $target, "return $body;", false, headers: $target->cpp_headers());
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, $slot, adapter: new lowered_native_adapter($recipe));
 			return;

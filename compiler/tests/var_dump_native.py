@@ -47,13 +47,12 @@ return 0;
             manifest = json.loads((out / 'manifest.json').read_text())
             assert all('scpp_json' not in item for item in manifest['link_inputs'])
             units = [out / unit for unit in manifest['translation_units']]
-            header = next(out / h for h in manifest['headers'] if 'show_unsigned_' in (out / h).read_text())
             observer = work / 'observer.cpp'
             entry = out / 'entry.cpp'
-            observer.write_text(f'#include "{header}"\n#include <limits>\n'
-                                'namespace App { int scpp_entry_body(); }\n'
-                                'int main() { App::show_unsigned_(std::numeric_limits<scpp::uint64>::max()); '
-                                'return App::scpp_entry_body(); }')
+            observer.write_text('#include <cstdint>\n#include <limits>\n'
+                                'namespace scpp_scalar { void fn_show_unsigned(std::uint64_t); int entry(); }\n'
+                                'int main() { scpp_scalar::fn_show_unsigned(std::numeric_limits<std::uint64_t>::max()); '
+                                'return scpp_scalar::entry(); }')
             units = [observer if unit == entry else unit for unit in units]
             subprocess.run(write_build(work, units, optimization='O0'), cwd=work, check=True)
             return subprocess.check_output([work/'program'])

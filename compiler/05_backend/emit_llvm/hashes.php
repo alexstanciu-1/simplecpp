@@ -35,6 +35,11 @@ trait Llvm_Hashes
 			$types[] = 'ptr';
 			$args[] = 'ptr null';
 		}
+		if ($table === 'hash_record' && $step->op === scalar_opcode::hash_append) {
+			$types[] = 'i64';
+			$record = $step->arguments[1]->type;
+			$args[] = "i64 ptrtoint (ptr getelementptr (%$record, ptr null, i32 1) to i64)";
+		}
 		if (in_array($table, ['hash_record', 'hash_record_string'], true) && in_array($step->op, [scalar_opcode::hash_insert_record, scalar_opcode::hash_set], true)) {
 			$types[] = 'i64';
 			$record = $step->arguments[2]->type;

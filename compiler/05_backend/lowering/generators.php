@@ -321,7 +321,10 @@ final class lowered_generator
 		Lowered_Declarations $declarations, array &$state, int $live): int
 	{
 		foreach ($statements as $s) {
-			if (($write = $this->word_statement($s, $capture)) !== null) {
+			if ($s instanceof ast_destructure_source && $s->borrow && $this->contract->capture_type === 'vector'
+				&& $s->initializer instanceof ast_name_expression && $s->initializer->local_binding() === $capture) {
+				$this->destructure_vectors[spl_object_id($s)] = true;
+			} elseif (($write = $this->word_statement($s, $capture)) !== null) {
 				$state[] = $write;
 			} elseif ($s instanceof ast_block_statement) {
 				$inner = $this->steps($s->body->statements, $capture, $element, $declarations, $state, $live);

@@ -1,8 +1,10 @@
 """Reprepare a fixed-batch index after a strategy edit and a rejected write."""
+import json
 from pathlib import Path
+import subprocess
 import tempfile
 
-from app_namespace_native import artifacts, invoke, service
+from app_namespace_native import artifacts, invoke, service, write_build
 
 
 def stop(process):
@@ -39,6 +41,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 result = invoke(other)
                 assert 'error' not in result, result
                 assert artifacts(fresh) == artifacts(out)
+                if ext == 'phs':
+                    native = work / 'native'
+                    native.mkdir()
+                    bundle = json.loads((out / 'manifest.json').read_text())
+                    units = [out / unit for unit in bundle['translation_units']]
+                    subprocess.run(write_build(native, units, optimization='O0'), cwd=native, check=True)
+                    subprocess.run([native / 'program'], check=True)
             finally:
                 stop(other)
         finally:

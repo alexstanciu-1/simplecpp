@@ -121,6 +121,18 @@ inline void reserve_records(sequence& dst, scpp::int64 count, size_t width) {
         scpp::detail::collection_length("vector_capacity_out_of_range");
     dst.reserve(static_cast<uint64_t>(count));
 }
+inline void compact_sequence(sequence& dst, scpp::int64 count, size_t width) {
+    if (count < 0) scpp::detail::collection_value_error("negative_vector_capacity");
+    if (static_cast<uint64_t>(count) > scpp::detail::vector_capacity_limit(width))
+        scpp::detail::collection_length("vector_capacity_out_of_range");
+    dst.compact(static_cast<uint64_t>(count));
+}
+inline void resize_sequence(sequence& dst, scpp::int64 count, const void* fill, size_t width) {
+    if (count < 0) scpp::detail::collection_value_error("negative_vector_size");
+    if (static_cast<uint64_t>(count) > scpp::detail::vector_capacity_limit(width))
+        scpp::detail::collection_length("vector_capacity_out_of_range");
+    dst.resize(static_cast<uint64_t>(count), fill);
+}
 
 template<class T> inline void append_sequence(sequence& dst, T value) {
     ::new (scpp::detail::collection_slot{dst.fresh_slot(sizeof(T))}) T(static_cast<T&&>(value));

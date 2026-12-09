@@ -12,6 +12,8 @@ enum sequence_action: string
 	case select = 'slot';
 	case append = 'append';
 	case reserve = 'reserve';
+	case compact = 'compact';
+	case resize = 'resize';
 	case set = 'set';
 }
 
@@ -98,6 +100,8 @@ trait Lowered_Sequences
 	private function sequence_type(vector_type_definition $type): string
 	{
 		$element = $type->element_type;
+		if ($element === type_uint32::instance()) return 'u32';
+		if ($element === type_int32::instance()) return 'i32';
 		if (Lowered_Declarations::shared_slot($element)) return 'shared';
 		if (self::integer_vector_hash($element)) return 'hash_vector';
 		if ($element === type_vector_int64::instance()) return 'vector';
@@ -105,7 +109,7 @@ trait Lowered_Sequences
 		if ($element instanceof vector_type_definition) return 'sequence';
 		if (!$element instanceof record_type_definition) throw new \RuntimeException("Unsupported vector element: $element->name");
 		$layout = $this->declarations->layout($element, $this->function, true);
-		if (!$layout->scalar_fields_only($this->function->layouts) && !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
+		if ($layout->fields && !$layout->scalar_fields_only($this->function->layouts) && !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
 		return $layout->name;
 	}
 
@@ -128,6 +132,12 @@ trait Lowered_Sequences
 	private function write_sequence_item(sequence_action $action, vector_type_definition $type, scalar_place $base,
 		ast_expression $value, int|string $index = 0, int $conversion = value_conversion::identity): void
 	{
+		if ($type->element_type === type_uint32::instance() || $type->element_type === type_int32::instance()) {
+			$item = $this->function->place($this->sequence_type($type));
+			$this->function->store($item, $this->word_operand($type->element_type, $value, $conversion));
+			$this->sequence_op($action, $type, $base, $item, $index);
+			return;
+		}
 		if ($conversion !== value_conversion::identity && !($type->element_type instanceof shared_record_type_definition && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner], true))) Scalar_Lowering::unsupported($value);
 		if (Lowered_Declarations::shared_slot($type->element_type)) {
 			// A checked write or a reallocating append must keep its argument alive independently.
@@ -159,6 +169,9 @@ trait Lowered_Sequences
 	private function sequence_source(ast_expression $e): scalar_place
 	{
 		$e = $this->awaited_operand($e);
+		if ($e instanceof ast_call_expression && $e->runtime_binding()?->name() === 'vector_filled' && $e->type_def() instanceof vector_type_definition) {
+			return $this->sequence_snapshot($e->type_def(), $e);
+		}
 		if ($e instanceof ast_call_expression && $e->reference_origin() === null
 			&& $e->type_def() instanceof vector_type_definition && (Lowered_Declarations::shared_slot($e->type_def()->element_type) || Lowered_Declarations::vector_value_record($e->type_def()->element_type))) {
 			$slot = $this->function->place('sequence');
@@ -332,6 +345,44 @@ trait Lowered_Sequences
 		return [$source, $signature, $captures];
 	}
 
+	/** Map records in order into a vector that owns its string results. */
+	private function map_record_strings(ast_call_expression $site, vector_type_definition $type): scalar_place
+	{
+		$element = $type->element_type;
+		if (Lowered_Declarations::managed_record($element) || $element->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($site);
+		$result = $this->string_vector_slot();
+		$this->scoped(function () use ($site, $type, $result) {
+			[$source, $signature, $captures] = $this->record_transform_operands($site, 1);
+			$limit = $this->function->define(scalar_opcode::sequence_size, [$source]);
+			$position = $this->function->place();
+			$this->function->store($position, 0);
+			$test = $this->label('map_next');
+			$check = $this->label('map_size');
+			$body = $this->label('map_item');
+			$done = $this->label('map_done');
+			$this->function->instructions[] = $test;
+			$index = $this->function->load($position);
+			$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $check, $done);
+			$this->function->instructions[] = $check;
+			$this->scoped(fn() => $this->function->instructions[] = new lowered_branch('slt', $index, $this->function->define(scalar_opcode::sequence_size, [$source]), $body, $done));
+			$this->function->instructions[] = $body;
+			$this->scoped(function () use ($source, $signature, $captures, $type, $index, $result) {
+				$item = $this->function->temporary_place($this->sequence_type($type));
+				$this->sequence_op(sequence_action::select, $type, $source, $item, $index);
+				$text = $this->function->place('string');
+				$this->function->instructions[] = new lowered_string_result($text);
+				$this->function->define(scalar_opcode::call, [$this->function->load($item), ...$captures], $signature, $text);
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $text);
+				++$this->next_guard;
+				$this->function->define(scalar_opcode::vector_append, [$result, $text]);
+			});
+			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+			$this->jump($test);
+			$this->function->instructions[] = $done;
+		});
+		return $result;
+	}
+
 	/** Map each visited integer into fresh application-record storage. */
 	private function map_record_vector(ast_call_expression $site, collection_transform_function $fn, vector_type_definition $type, scalar_place $result): void
 	{
@@ -435,11 +486,17 @@ trait Lowered_Sequences
 	{
 		$slot = $this->function->place('sequence');
 		$transform = $src instanceof ast_call_expression ? $src->runtime_binding() : null;
-		if ($src instanceof ast_collection_expression || $transform instanceof collection_transform_function) $this->sequence_op(sequence_action::initialize, $type, $slot);
+		$filled = $transform?->name() === 'vector_filled';
+		if ($src instanceof ast_collection_expression || $transform instanceof collection_transform_function || $filled) $this->sequence_op(sequence_action::initialize, $type, $slot);
 		else $this->sequence_op(sequence_action::copy, $type, $slot, $this->sequence_source($src));
 		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
 		++$this->next_guard;
-		if ($transform instanceof collection_transform_function) {
+		if ($filled) {
+			$this->scoped(function () use ($type, $slot, $src) {
+				$count = $this->value($src->arguments[0]);
+				$this->resize_sequence($type, $slot, $count, $src->arguments[1], $src->conversion(1));
+			});
+		} elseif ($transform instanceof collection_transform_function) {
 			$this->scoped(fn() => $this->record_transform($src, $transform, $type, $slot));
 		} elseif ($src instanceof ast_collection_expression) {
 			foreach ($src->elements as $i => $element) {

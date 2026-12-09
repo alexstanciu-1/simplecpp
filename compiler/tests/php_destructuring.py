@@ -55,10 +55,9 @@ with TemporaryDirectory(prefix='php-destructure-') as tmp:
         ]
     revisions(root, 'php', {'main': source, 'helper': helper}, edits)
     cpp = '\n'.join(p.read_text() for p in (root/'php-out').rglob('*.cpp'))
-    assert re.search(r'const auto& (\w+) = var_input;\s+var_x = \(\1\).at\(0L\);\s+\[\[maybe_unused\]\] scpp::int64 var_y = \(\1\).at\(1L\);', cpp), cpp
-    assert re.search(r'const auto& \w+ = var_numbers;', cpp)
-    assert re.search(r'const auto& \w+ = \(var_row\)->values;', cpp)
-    assert len(re.findall(r'pair_\(var_n\)', cpp)) == 1
+    borrowed = re.search(r'^int64_t fn_stable\([^;\n]*\) \{\n(.*?)^\}', cpp, re.MULTILINE | re.DOTALL)[1]
+    assert borrowed.count('p0.at(') == 2 and 'scpp::vector_int64' not in borrowed, borrowed
+    assert len(re.findall(r'= fn_pair\(', cpp)) == 1
     if '--quick' not in sys.argv:
         for label, setup, error in [
             ('short', '$v vector<int>=[11];', 'sequence_index_out_of_range'),

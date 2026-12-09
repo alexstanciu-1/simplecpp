@@ -174,6 +174,16 @@ public:
         if (!table) table = new table_type();
         table->set(static_cast<K&&>(key), static_cast<V&&>(value));
     }
+    void append(V value) requires __is_same(K, int64_t) {
+        int64_t maximum = -1;
+        if (table) {
+            for (size_t i = 0; i < table->used; ++i) {
+                if (table->live[i] && table->at_slot(i).key > maximum) maximum = table->at_slot(i).key;
+            }
+        }
+        if (maximum == INT64_MAX) scpp::detail::collection_overflow("hash_append_key_overflow");
+        set(maximum + 1, static_cast<V&&>(value));
+    }
     const V& at(const K& key) const {
         if (table) if (const V* found = table->find(key)) return *found;
         scpp::detail::collection_bounds("hash_missing_key");
@@ -187,6 +197,12 @@ public:
             }
         }
         out = at(key);
+    }
+    template<class Row> bool probe(const K& key, Row* out) const {
+        const auto* found = table ? table->find(key) : nullptr;
+        if (!found) return false;
+        publish_hash_value(out, *found);
+        return true;
     }
     V& checked_slot(const K& key) { return const_cast<V&>(at(key)); }
     const unsigned char* mt_live() const noexcept { return table ? table->live : nullptr; }

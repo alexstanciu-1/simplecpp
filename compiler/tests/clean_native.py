@@ -87,12 +87,12 @@ def prove(work):
     entry.write_text(raw_entry(entry.read_text()) + """
 #include "scpp/dynamic.hpp"
 #include "scpp/mixed.hpp"
-namespace App { void resetMixed_(scpp::mixed&); void resetDynamic_(scpp::dynamic&); }
+namespace scpp_scalar { void fn_resetMixed(scpp::mixed&); void fn_resetDynamic(scpp::dynamic&); }
 int main() {
     auto m = scpp::mixed::from_boolean(false);
     auto d = scpp::dynamic::container();
-    App::resetMixed_(m);
-    App::resetDynamic_(d);
+    scpp_scalar::fn_resetMixed(m);
+    scpp_scalar::fn_resetDynamic(d);
     return m.kind() == scpp::boxed_kind::null && d.kind() == scpp::boxed_kind::null ? 8 : 1;
 }
 """)

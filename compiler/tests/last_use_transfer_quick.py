@@ -15,13 +15,18 @@ if __name__ == '__main__':
     entry = '$r=scan("if",0); echo count($r->tokens), $r->error; return 8;'
     with tempfile.TemporaryDirectory(prefix='scpp-last-use-') as tmp:
         work = Path(tmp)
-        revisions(work, 'php', dict(main=entry, records=records, scanner=scanner), [
+        sources = dict(main=entry, records=records, scanner=scanner)
+        edits = [
             (None, None, b'1-1'),
             ('scanner', also_read, b'1if1-1'),
             ('scanner', scanner, b'1-1'),
-        ], unaffected_source='main.phs')
+        ]
+        revisions(work, 'php', sources, edits, unaffected_source='main.phs')
+        legacy = work / 'legacy'
+        legacy.mkdir()
+        revisions(legacy, 'php', sources, edits, unaffected_source='main.phs', compiler_options=('--legacy-cpp',))
         for revision, moved in enumerate([True, False, True]):
-            units = (work / f'php-fresh-{revision}' / 'units').rglob('*.cpp')
+            units = (legacy / f'php-fresh-{revision}' / 'units').rglob('*.cpp')
             body, = [code for unit in units if '.tokens = ' in (code := unit.read_text())]
             assert ('.tokens = std::move(var_items' in body) == moved
             assert ('.source = std::move(var_text' in body) == moved
