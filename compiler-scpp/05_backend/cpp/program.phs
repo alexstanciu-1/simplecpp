@@ -18,7 +18,6 @@ final class Cpp_Program
 	 * @param bool[]|null $changed
 	 */
 	###:migration_stub:class:Cpp_Program:method:emit
-	###:migration_issue:default:class:Cpp_Program:method:emit:parameter:destination_plans:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Cpp_Program:method:emit:parameter:destination_plans:from:array:to:hash<hash<Destination_Plan,string>,string> Index plans by source and destination.
 	public static function emit(prepared_program $program, ?cpp_program_output $previous = null,
 		?hash<bool,string> $changed /** array<string,bool>|null */ = null, hash<hash<Destination_Plan,string>,string> $destination_plans = [], hash<cpp_partition,string> $prior_partitions = []): cpp_program_output

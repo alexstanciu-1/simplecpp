@@ -38,7 +38,6 @@ final class Cpp_Headers
 	/** CONSTRUCTOR */
 	/** Plan completed declarations; null creates an empty standalone planner. @param cpp_generator_layout[] $layouts */
 	###:migration_stub:class:Cpp_Headers:method:__construct
-	###:migration_issue:default:class:Cpp_Headers:method:__construct:parameter:layouts:type:array Preserve the collection default when omitted.
 	###:migration_issue:record_shape:class:Cpp_Headers:method:__construct:parameter:layouts:type:array Preserve ordered pairs of layout metadata and emitted text.
 	public function __construct(?prepared_program $program = null, hash<cpp_generator_layout,string> $layouts = [])
 	{

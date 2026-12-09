@@ -136,7 +136,6 @@ final class token_list
 	/** @param token[] $tokens @param array<int,provider_syntax> $expression_blocks */
 	###:migration_stub:class:token_list:method:__construct
 	###:migration_map:class:token_list:method:__construct:parameter:tokens:from:array:to:vector<token> Preserve occurrence order.
-	###:migration_issue:default:class:token_list:method:__construct:parameter:expression_blocks:type:array Preserve the collection default when omitted.
 	public function __construct(source_file $source, vector<token> $tokens, ?int $byte_end /** uint32 */ = null, hash<provider_syntax,int> $expression_blocks = [])
 	{
 		throw new \Exception("Unported class:token_list:method:__construct");

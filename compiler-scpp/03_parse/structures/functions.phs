@@ -255,7 +255,6 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 
 	/** CONSTRUCTOR */
 	/** @param ast_parameter_declaration[] $parameters @param ast_closure_capture[] $captures */
-	###:migration_issue:default:class:ast_lambda_expression:method:__construct:parameter:captures:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_lambda_expression:method:__construct:parameter:captures:from:array:to:vector<ast_closure_capture> Preserve occurrence order.
 	private function __construct(uint32 $start /** uint32 */, set:$parameters,
 		set:$result, set:$body, set:$captures = [],

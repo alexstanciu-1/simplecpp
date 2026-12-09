@@ -74,7 +74,6 @@ class runtime_function implements callable_signature, named_argument_target, run
 	###:migration_map:class:runtime_function:method:__construct:parameter:parameters:from:array:to:vector<type_definition> Preserve occurrence order.
 	###:migration_map:class:runtime_function:method:__construct:parameter:retained_slot_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
 	###:migration_map:class:runtime_function:property:retained_slot_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
-	###:migration_issue:default:class:runtime_function:method:__construct:parameter:php_argument_labels:type:array Preserve the collection default when omitted.
 	###:migration_map:class:runtime_function:method:__construct:parameter:php_argument_labels:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_map:class:runtime_function:method:__construct:parameter:value_tail_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
 	###:migration_map:class:runtime_function:property:value_tail_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.

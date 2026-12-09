@@ -140,7 +140,6 @@ final class module
 	}
 
 	/** @param string[] $artifacts */
-	###:migration_issue:default:class:module:method:__construct:parameter:artifacts:type:array Preserve the collection default when omitted.
 	###:migration_map:class:module:method:__construct:parameter:artifacts:from:array:to:vector<string> Preserve occurrence order.
 	public function __construct(string $name, string $root, string $type = 'default', ?string $manifest = null,
 		vector<string> $artifacts = [])

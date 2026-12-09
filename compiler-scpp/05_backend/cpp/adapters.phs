@@ -61,9 +61,7 @@ final class cpp_inline_adapter
 	 */
 	###:migration_stub:class:cpp_inline_adapter:method:__construct
 	###:migration_map:class:cpp_inline_adapter:method:__construct:parameter:parameters:from:array:to:vector<cpp_adapter_parameter> Preserve occurrence order.
-	###:migration_issue:default:class:cpp_inline_adapter:method:__construct:parameter:headers:type:array Preserve the collection default when omitted.
 	###:migration_map:class:cpp_inline_adapter:method:__construct:parameter:headers:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_issue:default:class:cpp_inline_adapter:method:__construct:parameter:body_types:type:array Preserve the collection default when omitted.
 	###:migration_map:class:cpp_inline_adapter:method:__construct:parameter:body_types:from:array:to:vector<type_definition> Preserve occurrence order.
 	public function __construct(string $pattern, vector<cpp_adapter_parameter> $parameters, type_definition $result,
 		string $body, bool $noexcept, uint16 $continuation /** uint16 */ = value_conversion::identity, vector<string> $headers = [],

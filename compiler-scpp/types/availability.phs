@@ -14,7 +14,6 @@ final class type_availability
 
 	/** CONSTRUCTOR */
 	/** @param string[] $modules */
-	###:migration_issue:default:class:type_availability:method:__construct:parameter:modules:type:array Preserve the collection default when omitted.
 	###:migration_map:class:type_availability:method:__construct:parameter:modules:from:array:to:vector<string> Preserve occurrence order.
 	public function __construct(vector<string> $modules = [], set:$general_api = false)
 	{
