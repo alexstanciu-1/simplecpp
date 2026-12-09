@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../native/box_export.php';
 require_once __DIR__ . '/dump.php';
 require_once __DIR__ . '/../native/record_table.php';
 

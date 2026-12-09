@@ -245,6 +245,13 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("void @$symbol(" . implode(', ', $arguments) . ")", '', $actions);
 				continue;
 			}
+			if ($step instanceof lowered_box_export) {
+				$symbol = $step->symbol();
+				$this->runtime_calls[$symbol] ??= new Llvm_Box_Export($step, $this->layouts);
+				$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr)\n";
+				$text .= $flow->call("void @$symbol(ptr %{$step->destination->name}, ptr " . self::operand($step->source) . ')', '', $actions);
+				continue;
+			}
 			if ($step instanceof lowered_dump || $step instanceof lowered_source_path || $step instanceof lowered_position_index || $step instanceof lowered_position_lookup) {
 				throw new \LogicException('LLVM emission is unavailable for ' . $step::class);
 			}

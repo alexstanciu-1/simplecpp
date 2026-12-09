@@ -3,6 +3,27 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Publish a new box after a synchronous visit over the entire borrowed source. */
+final readonly class lowered_box_export implements lowered_operation
+{
+	/** @param array<string,lowered_structural_record> $records */
+	public function __construct(public scalar_place $destination, public scalar_place $source,
+		public lowered_structural_shape $shape, public array $records)
+	{
+	}
+
+	public function symbol(): string
+	{
+		$source = $this->shape->storage === 'sequence' ? 'sequence_' . $this->shape->element->record : $this->shape->record;
+		return "scpp_export_{$this->destination->type}_$source";
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Boxed locals use the prepared value family for copy, mutation and checked reads. */
 trait Lowered_Boxes
 {
@@ -475,6 +496,33 @@ trait Lowered_Boxes
 		return $this->function->load($out);
 	}
 
+	/** Reuse the published structural shape and materialize an rvalue source only once. */
+	private function box_export(ast_expression $source, builtin_drop $kind): scalar_place
+	{
+		$out = $this->empty_box($kind);
+		$this->scoped(function () use ($source, $out) {
+			$records = $visited = [];
+			$shape = $this->structural_shape($source->type_def(), $source, $records, $visited);
+			foreach ($records as $name => $record) {
+				$layout = $this->function->layouts[$name];
+				if (array_diff_key($layout->fields, $record->fields)) Scalar_Lowering::unsupported($source);
+				foreach ($record->fields as $field => $member) {
+					$storage = $layout->fields[$field] ?? null;
+					$matches = match ($member->shape) {
+						encoding_shape::record, encoding_shape::sequence => $member->storage === $storage,
+						encoding_shape::leaf => $storage === ($member->storage === 'bool' ? 'i64' : $member->storage),
+						encoding_shape::signed_integer, encoding_shape::unsigned_integer => in_array($storage, ['i64', 'u64', 'i32', 'u32', 'i16', 'u16', 'i8', 'u8'], true),
+						default => false,
+					};
+					if (!$matches) Scalar_Lowering::unsupported($source);
+				}
+			}
+			$value = $shape->shape === encoding_shape::record ? $this->record_source($source) : $this->sequence_source($source);
+			$this->function->instructions[] = new lowered_box_export($out, $value, $shape, $records);
+		});
+		return $out;
+	}
+
 	/** Select or materialize storage for a boxed expression. */
 	private function box_operand(ast_expression $operand): scalar_place
 	{
@@ -509,6 +557,7 @@ trait Lowered_Boxes
 			$type = $source->type_def();
 			if ($operand->conversion() === value_conversion::identity && self::box_kind($type) === $kind)
 				return $this->box_operand($source);
+			if ($operand->conversion() === value_conversion::export_record) return $this->box_export($source, $kind);
 			if ($operand->conversion() === value_conversion::export_list && in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true)) {
 				$out = $this->empty_box($kind);
 				$recipe = $operand->type_def()->cpp_conversion_adapter($operand->conversion(), $type);

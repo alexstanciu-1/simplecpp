@@ -1,0 +1,25 @@
+function once():vector<Point> {echo "!"; $v vector<Point> = [];return $v;}
+function copyPoint(vector<Point> &$v):void {$copy=$v[0];echo $copy->x;}
+$a Point = {x:2,samples:[3,4]}; $b Point = {x:5,samples:[6]};
+$v vector<Point> = []; $v[]=$a; $v[]=$b;
+$p Packet = {points:$v};
+echo "<"; $m=(mixed)$v; $d=(dynamic)$v; $pm=(mixed)$p; $pd=(dynamic)$p; echo ">";
+echo "["; copyPoint($v); echo "]";
+$v[0]=$b; $p->points=[]; $em=(mixed)once(); $ed=(dynamic)once();
+$empty=(mixed)$p; $emptyPoints=$empty["points"]; $de=(dynamic)$p; $dep=$de["points"];
+echo "|",count($em),count($ed),count($emptyPoints),count($dep),":";
+$ml=$pm["points"]; $dl=$pd["points"];
+$a0=$m[0]; $b0=$m[1]; $s0=$a0["samples"];
+echo (int)$a0["x"],(int)$s0[1],(int)$b0["x"];
+$a1=$d[0]; $b1=$d[1]; $s1=$a1["samples"];
+echo (int)$a1["x"],(int)$s1[1],(int)$b1["x"];
+$a2=$ml[0]; $b2=$ml[1]; $s2=$a2["samples"];
+echo (int)$a2["x"],(int)$s2[1],(int)$b2["x"];
+$a3=$dl[0]; $b3=$dl[1]; $s3=$a3["samples"];
+echo (int)$a3["x"],(int)$s3[1],(int)$b3["x"];
+echo (int)$pm["version"],(int)$pd["version"],"|";
+$temporary = (mixed)produce_points(cli_argc() === 2);
+$entry = $temporary[0];
+$samples = $entry["samples"];
+echo (int)$entry["x"], ":", (int)$samples[1], "|";
+return 8;

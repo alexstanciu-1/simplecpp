@@ -553,6 +553,10 @@ final class scalar_function
 				$text .= "  resolve.source_path {$step->place->name} bytes " . bin2hex($step->path) . "\n";
 				continue;
 			}
+			if ($step instanceof lowered_box_export) {
+				$text .= "  {$step->destination->name} = export.{$step->destination->type}<{$step->shape->storage}> {$step->source->name}\n";
+				continue;
+			}
 			if ($step instanceof lowered_dump) {
 				$value = $step->value instanceof scalar_place ? $step->value->name : $step->value;
 				$text .= "  dump.{$step->shape->storage} $value\n";

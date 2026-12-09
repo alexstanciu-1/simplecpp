@@ -17,7 +17,7 @@ final readonly class Llvm_Stored_Value
 	{
 		$type = $this->layout->name;
 		$prefix = 'scpp_stored_' . $type;
-		$text = "namespace {$prefix}_abi {\n" . Llvm_Native_Record_Layout::declarations($type, $this->layouts);
+		$text = "namespace {$prefix}_abi {\n" . Llvm_Native_Record_Layout::declarations([$type], $this->layouts);
 		return $text . <<<CPP
 extern "C" void {$prefix}_drop(const void*) noexcept;
 using policy = scpp_ir::stored_value<$type, {$prefix}_drop>;

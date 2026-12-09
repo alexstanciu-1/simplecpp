@@ -1,0 +1,1 @@
+data struct Packet {public vector<Point> $points; public int $version=7;}

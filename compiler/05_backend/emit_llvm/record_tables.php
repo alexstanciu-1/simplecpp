@@ -24,7 +24,7 @@ final readonly class Llvm_Record_Table
 		$input = $string_key ? 'const key_type* k' : 'key_type k';
 		$k = $string_key ? '*k' : 'k';
 		$policy = $string_key ? 'string_identity' : 'integer_identity';
-		$text = "namespace {$prefix}_abi {\n" . Llvm_Native_Record_Layout::declarations($table->element, $this->layouts) . "using row = $table->element;\nusing key_type = $key;\n";
+		$text = "namespace {$prefix}_abi {\n" . Llvm_Native_Record_Layout::declarations([$table->element], $this->layouts) . "using row = $table->element;\nusing key_type = $key;\n";
 		if ($table->authored_drop) $text .= "extern \"C\" void {$prefix}_destruct(const void*) noexcept;\n";
 		$value = Native_Record_Table::value($table, $this->layouts, $table->authored_drop ? "{$prefix}_destruct" : 'nullptr');
 		$text .= "using table_type = scpp_ir::application_hash<key_type, $value, scpp_ir::$policy>;\n"

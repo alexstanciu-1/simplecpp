@@ -11,6 +11,7 @@ require_once __DIR__ . '/packs.php';
 require_once __DIR__ . '/sequences.php';
 require_once __DIR__ . '/hashes.php';
 require_once __DIR__ . '/record_tables.php';
+require_once __DIR__ . '/box_export.php';
 require_once __DIR__ . '/stored_value.php';
 require_once __DIR__ . '/owners.php';
 require_once __DIR__ . '/generators.php';
@@ -27,7 +28,7 @@ final class Scalar_Llvm
 	private array $defined = [];
 	/** @var array<string,scalar_signature> */
 	private array $called = [];
-	/** @var array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value> Published native calls requiring a C ABI adapter. */
+	/** @var array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export> Published native calls requiring a C ABI adapter. */
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
@@ -307,7 +308,7 @@ final class Scalar_Llvm
 	/** STATIC METHODS */
 	/**
 	 * Emit each used adapter once across all source units.
-	 * @param array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value> $calls
+	 * @param array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export> $calls
 	 */
 	public static function runtime_adapters(array $calls): string
 	{
@@ -317,9 +318,15 @@ final class Scalar_Llvm
 		$reader = false;
 		$native_values = [];
 		foreach ($calls as $symbol => $binding) {
+			if ($binding instanceof Llvm_Box_Export) {
+				$headers['box_export'] ??= "#include <scpp/boxed.hpp>\n#include <scpp/encoder.hpp>\n#include <scpp/string/type.hpp>\n";
+				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');
+				$bodies .= $binding->adapter();
+				continue;
+			}
 			if ($binding instanceof Llvm_Stored_Value) {
-				$headers['stored_value'] ??= "#include <scpp/string/type.hpp>\n" . file_get_contents(__DIR__ . '/../native/stored_value.hpp')
-					. file_get_contents(__DIR__ . '/../native/sequence.hpp');
+				$headers['stored_value'] ??= "#include <scpp/string/type.hpp>\n" . file_get_contents(__DIR__ . '/../native/stored_value.hpp');
+				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');
 				$bodies .= $binding->adapter();
 				continue;
 			}

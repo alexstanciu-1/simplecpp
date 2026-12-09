@@ -6,11 +6,14 @@ namespace scpp\compiler;
 /** Mirror the lowered record ABI for a native C++ adapter. */
 final class Llvm_Native_Record_Layout
 {
-	/** @param array<string,lowered_layout> $layouts */
-	public static function declarations(string $name, array $layouts): string
+	/**
+	 * @param list<string> $names
+	 * @param array<string,lowered_layout> $layouts
+	 */
+	public static function declarations(array $names, array $layouts): string
 	{
 		$rows = [];
-		self::collect($name, $layouts, $rows);
+		foreach ($names as $name) self::collect($name, $layouts, $rows);
 		return implode('', $rows);
 	}
 
@@ -30,7 +33,7 @@ final class Llvm_Native_Record_Layout
 			$type = $member[0] ?? match ($kind) {
 				'i8', 'bool' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',
 				'i32' => 'int32_t', 'u32' => 'uint32_t', 'i64' => 'int64_t', 'u64' => 'uint64_t', 'f64' => 'double',
-				'shared' => 'scpp::application_control*',
+				'shared' => 'scpp::application_control*', 'sequence' => 'scpp_ir::sequence',
 				default => $layouts[$kind]->name,
 			};
 			$text .= "    $type f_$field;\n";

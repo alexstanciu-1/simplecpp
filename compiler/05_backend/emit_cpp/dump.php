@@ -33,7 +33,7 @@ trait Cpp_Dumps
 	}
 
 	/** Produce one visit with a type-correct input. Only the diagnostic encoder invokes it. */
-	private function dump_visit(lowered_dump_shape $shape, string $input, int $depth = 0): string
+	private function dump_visit(lowered_structural_shape $shape, string $input, int $depth = 0): string
 	{
 		if ($shape->storage === 'string') $this->uses_repeat = true;
 		if (in_array($shape->storage, ['mixed', 'dynamic'], true)) $this->box_types[$shape->storage] = true;
@@ -54,7 +54,7 @@ trait Cpp_Dumps
 	}
 
 	/** Visit only a present carrier. Lowered scalar carriers expose presence and word payload separately. */
-	private function dump_optional(lowered_dump_shape $shape, string $input, int $depth): string
+	private function dump_optional(lowered_structural_shape $shape, string $input, int $depth): string
 	{
 		$this->uses_carriers = true;
 		$inline = str_starts_with($shape->storage, 'ir_');
@@ -66,7 +66,7 @@ trait Cpp_Dumps
 	}
 
 	/** Traverse exactly the currently live ordered elements. */
-	private function dump_sequence(lowered_dump_shape $shape, string $input, int $depth): string
+	private function dump_sequence(lowered_structural_shape $shape, string $input, int $depth): string
 	{
 		$values = "values_$depth";
 		$index = "i_$depth";
@@ -77,7 +77,7 @@ trait Cpp_Dumps
 	}
 
 	/** Iterate keys and copied scalar or trivial-record values in table order. */
-	private function dump_mapping(lowered_dump_shape $shape, string $input, int $depth): string
+	private function dump_mapping(lowered_structural_shape $shape, string $input, int $depth): string
 	{
 		$this->uses_hashes = true;
 		$record = in_array($shape->storage, ['hash_record', 'hash_record_string'], true);
