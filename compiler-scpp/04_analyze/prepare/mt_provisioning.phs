@@ -37,9 +37,8 @@ final class Mt_Provisioning
 		throw new \Exception("Unported class:Mt_Provisioning:method:grant");
 	}
 
-	###:migration_stub:class:Mt_Provisioning:method:reject
-	private static function reject(ast_node $site, string $message): diagnostic
+	private static function reject(ast_node $site, string $message): never
 	{
-		throw new \Exception("Unported class:Mt_Provisioning:method:reject");
+		throw new diagnostic($site->source(), $site->byte_start(), $message);
 	}
 }

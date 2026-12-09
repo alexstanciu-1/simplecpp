@@ -61,7 +61,7 @@ final class Record_Syntax
 			$final = true;
 		}
 		if ($final && ($abstract || $kind !== record_kind::class_type)) throw new diagnostic($c->tokens->source, $c->offset(), 'Final requires a non-abstract class');
-		if (type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null || $name === 'void' || $name === Iterator_Contract::NAME) {
+		if (type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null || $name === 'void' || ($flavor === flavor::php && $name === 'never') || $name === Iterator_Contract::NAME) {
 			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$start + 1]->offset, 'Reserved type name: ' . $name);
 		}
 		$base = null;

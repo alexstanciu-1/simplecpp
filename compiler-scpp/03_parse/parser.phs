@@ -142,10 +142,15 @@ final class Parser
 	}
 
 	/** Identify both declarations while their nodes are still pending attachment to the consumer. */
-	###:migration_stub:class:Parser:method:trait_conflict
-	private function trait_conflict(string $kind, string $consumer, ast_node $first, ast_node $next, ast_trait_declaration $origin): diagnostic
+	private function trait_conflict(string $kind, string $consumer, string $name, ?ast_trait_declaration $first_origin,
+		uint32 $first_start, uint32 $next_start, ast_trait_declaration $origin): never
 	{
-		throw new \Exception("Unported class:Parser:method:trait_conflict");
+		$file = $first_origin !== null ? $first_origin->root() : $this->required_root();
+		$source = $file->source();
+		$at = $source->location($file->byte_at($first_start));
+		$owners = ($first_origin !== null ? $first_origin->name() : $consumer) . ' and ' . $origin->name();
+		throw new diagnostic($origin->source(), $origin->root()->byte_at($next_start), 'Conflicting trait ' . $kind . ' '
+			. $name . ': ' . $owners . ' (first at ' . $source->path . ':' . (string)$at->line . ':' . (string)$at->column . ')');
 	}
 
 	/** Decode a numbered exit once. Depths larger than int64 still exceed every possible source nesting. */

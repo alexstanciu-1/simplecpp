@@ -48,9 +48,8 @@ final class Method_Preparation
 		return false;
 	}
 
-	###:migration_stub:class:Method_Preparation:method:fail
-	private static function fail(ast_function_declaration $method, string $message): diagnostic
+	private static function fail(ast_function_declaration $method, string $message): never
 	{
-		throw new \Exception("Unported class:Method_Preparation:method:fail");
+		throw new diagnostic($method->source(), $method->lexical_root()->byte_at((int)($method->modifier_start ?? $method->start)), $message . ': ' . $method->name());
 	}
 }

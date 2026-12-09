@@ -25,10 +25,9 @@ final class Mt_Rules
 		return null;
 	}
 
-	###:migration_stub:class:Mt_Rules:method:reject
-	public static function reject(ast_node $site, string $message): diagnostic
+	public static function reject(ast_node $site, string $message): never
 	{
-		throw new \Exception("Unported class:Mt_Rules:method:reject");
+		throw new diagnostic($site->source(), $site->byte_start(), 'MT safety: ' . $message);
 	}
 }
 

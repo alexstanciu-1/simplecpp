@@ -23,3 +23,24 @@ final class type_void extends type_definition
 		return self::$instance ??= new self();
 	}
 }
+
+/** Return contract for a synchronous call with no normal continuation. */
+final class type_never extends type_definition
+{
+	private static ?self $instance = null;
+
+	private function __construct()
+	{
+		parent::__construct('never');
+	}
+
+	public function cpp_type(): string
+	{
+		return 'void';
+	}
+
+	public static function instance(): self
+	{
+		return self::$instance ??= new self();
+	}
+}

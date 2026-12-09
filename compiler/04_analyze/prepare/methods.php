@@ -18,11 +18,11 @@ final class Method_Preparation
 		$marked = $method->has_virtual_dispatch() || ($method->is_final && !$method->is_static);
 		if ($marked && ($method->is_constructor() || ($method->is_static && $method->parent->kind !== record_kind::interface_type) || $method->is_private
 			|| $method->short_name === '__destruct')) {
-			throw self::fail($method, 'Virtual modifiers require a public or protected instance method');
+			self::fail($method, 'Virtual modifiers require a public or protected instance method');
 		}
 		if (($method->is_abstract && (!$method->parent->is_abstract || $method->is_final))
-			|| ($method->is_abstract && $method->is_virtual && $method->source()->flavor !== flavor::cpp)) throw self::fail($method, 'Abstract method requires an abstract class or struct and cannot be final or explicitly virtual');
-		if ($method->is_virtual && ($method->is_override || $method->is_final)) throw self::fail($method, 'Conflicting virtual method modifiers');
+			|| ($method->is_abstract && $method->is_virtual && $method->source()->flavor !== flavor::cpp)) self::fail($method, 'Abstract method requires an abstract class or struct and cannot be final or explicitly virtual');
+		if ($method->is_virtual && ($method->is_override || $method->is_final)) self::fail($method, 'Conflicting virtual method modifiers');
 		$requirements = $record->interface_requirements($method->short_name);
 		$exact_slot = false;
 		$method->adapted_base = null;
@@ -30,7 +30,7 @@ final class Method_Preparation
 			$dependencies?->watch($symbols->entry($requirement->symbol_key()), $method);
 		}
 		if ($requirements !== []) {
-			if (!$method->is_static && !$method->is_override && $record->declaration->kind !== record_kind::interface_type) throw self::fail($method, 'Interface implementation requires override');
+			if (!$method->is_static && !$method->is_override && $record->declaration->kind !== record_kind::interface_type) self::fail($method, 'Interface implementation requires override');
 			foreach ($requirements as $requirement) {
 				if (self::compatible($method, $requirement, $symbols, $dependencies, $method)) $exact_slot = true;
 			}
@@ -39,18 +39,18 @@ final class Method_Preparation
 			$base = $record->base()?->method_symbol($method->short_name, $symbols, $method, $dependencies)?->declaration();
 			if ($base !== null) {
 				self::contract($base, $symbols, $dependencies);
-				if ($base->is_static !== $method->is_static) throw self::fail($method, 'Static and instance methods cannot replace one another');
+				if ($base->is_static !== $method->is_static) self::fail($method, 'Static and instance methods cannot replace one another');
 				if ($method->is_static) {
-					if ($base->is_final) throw self::fail($method, 'Cannot redeclare final static method');
+					if ($base->is_final) self::fail($method, 'Cannot redeclare final static method');
 				}
 				else {
-					if ($base->is_final) throw self::fail($method, 'Cannot override final method');
-					if (!$base->has_virtual_dispatch() && !$record->base()->interface_dispatch($method->short_name)) throw self::fail($method, 'Nonvirtual method hiding is forbidden');
-					if (!$method->is_override) throw self::fail($method, 'Inherited virtual method requires override');
+					if ($base->is_final) self::fail($method, 'Cannot override final method');
+					if (!$base->has_virtual_dispatch() && !$record->base()->interface_dispatch($method->short_name)) self::fail($method, 'Nonvirtual method hiding is forbidden');
+					if (!$method->is_override) self::fail($method, 'Inherited virtual method requires override');
 				}
 				if (self::compatible($method, $base, $symbols, $dependencies, $method)) $exact_slot = true;
 				else $method->adapted_base = $base;
-			} elseif ($method->is_override && $requirements === []) throw self::fail($method, 'Override has no inherited virtual target');
+			} elseif ($method->is_override && $requirements === []) self::fail($method, 'Override has no inherited virtual target');
 		}
 		$method->introduces_slot = $method->is_override && !$exact_slot;
 		$method->method_contract_ready = true;
@@ -92,7 +92,7 @@ final class Method_Preparation
 				$implementation = $selected;
 			}
 			if ($implementation === null || ($implementation->is_abstract && !$record->declaration->is_abstract) || $implementation->is_static) {
-				throw self::fail($selected, 'Trait hook requires a concrete instance method');
+				self::fail($selected, 'Trait hook requires a concrete instance method');
 			}
 			foreach ($hooks as $hook) self::compatible($implementation, $hook, $symbols, $dependencies, $record, 'Trait hook');
 			if ($synthesize) {
@@ -121,7 +121,7 @@ final class Method_Preparation
 				if (!$exact && ($implementation->parent === $record->declaration || !$record->base()?->derives_from($requirement->parent->definition))) {
 					$adaptations[] = new method_adaptation($requirement, $implementation);
 				}
-				if ($implementation->is_private || $implementation->is_protected) throw self::fail($implementation, 'Interface implementation must be public');
+				if ($implementation->is_private || $implementation->is_protected) self::fail($implementation, 'Interface implementation must be public');
 			}
 			if ($implementation === null || $implementation->parent->kind === record_kind::interface_type || $implementation->is_abstract) {
 				if (!$record->declaration->is_abstract) throw new diagnostic($record->declaration->source(), $record->declaration->byte_start(), 'Concrete class must implement interface method: ' . $name);
@@ -160,9 +160,10 @@ final class Method_Preparation
 		?Dependency_Watches $dependencies, dependency_watcher $watcher, ?string $contract = null): bool
 	{
 		$contract ??= $method->is_static ? 'Static redeclaration' : 'Override';
-		if (($method->is_private && !$base->is_private) || ($method->is_protected && !$base->is_private && !$base->is_protected)) throw self::fail($method, $contract . ' cannot narrow visibility');
-		return self::signature_match($method, $base, $symbols, $dependencies, $watcher)
-			?? throw self::fail($method, $contract . ' signature must match exactly' . ($method->is_static ? '' : ' except for compatible shared values'));
+		if (($method->is_private && !$base->is_private) || ($method->is_protected && !$base->is_private && !$base->is_protected)) self::fail($method, $contract . ' cannot narrow visibility');
+		$match = self::signature_match($method, $base, $symbols, $dependencies, $watcher);
+		if ($match === null) self::fail($method, $contract . ' signature must match exactly' . ($method->is_static ? '' : ' except for compatible shared values'));
+		return $match;
 	}
 
 	/** True for identical slots, false for an admitted adaptation, null for incompatible contracts. */
@@ -196,8 +197,8 @@ final class Method_Preparation
 		return $from->payload->derives_from($to->payload);
 	}
 
-	private static function fail(ast_function_declaration $method, string $message): diagnostic
+	private static function fail(ast_function_declaration $method, string $message): never
 	{
-		return new diagnostic($method->source(), $method->lexical_root()->byte_at($method->modifier_start ?? $method->start), $message . ': ' . $method->name());
+		throw new diagnostic($method->source(), $method->lexical_root()->byte_at($method->modifier_start ?? $method->start), $message . ': ' . $method->name());
 	}
 }

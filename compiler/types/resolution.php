@@ -84,6 +84,13 @@ final class Type_Resolution
 			}
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Intersection requires one required class and one interface');
 		}
+		if ($allow_void && $syntax->name === 'never' && $syntax->first_child === null && $syntax->source()->flavor === flavor::php) {
+			if ($function->is_async || $function->returns_reference || $function->has_virtual_dispatch()
+				|| $function instanceof ast_file_body) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'never requires a direct synchronous by-value function or method');
+			}
+			return type_never::instance();
+		}
 		if ($allow_void && $syntax->name === Iterator_Contract::NAME) {
 			if ($function->parent instanceof ast_method_owner) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Yield producers must be free functions');

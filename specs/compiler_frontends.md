@@ -542,6 +542,16 @@ authored trait name. Each consumer emits its selected destructor on its own nati
 record. Ordinary member visibility, access and nonthrowing cleanup apply.
 [Destructor contract](destructors_v0_2.md)
 
+## Nonreturning PHS helpers
+
+A named, synchronous free function or directly dispatched method may declare
+`: never`. Preparation rejects an explicit return or a reachable end of its
+body. A standalone call to the helper ends normal flow on that branch. A throw
+can still enter an enclosing catch, and ordinary finally handling applies.
+The caller uses the resolved signature across files. The C++ declaration and
+definition use `[[noreturn]] void`. Storage, references, async results, virtual
+dispatch and expression-valued calls are outside this return-only contract.
+
 ## Abstract trait hooks
 
 A PHP trait can declare `abstract protected function step(): int;`. JS uses

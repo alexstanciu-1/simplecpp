@@ -183,7 +183,7 @@ final class Preparation
 		if (($completion & statement_completion::fallthrough) !== 0) $this->constructor_initialization?->complete($owner);
 		if (($target === null) && ($completion & statement_completion::fallthrough) !== 0 && ($function->return_type_def() !== type_void::instance())
 			&& !($function->return_type_def() instanceof generator_type_definition)) {
-			throw new diagnostic($source, $end, 'Non-void function requires a value return');
+			throw new diagnostic($source, $end, $function->return_type_def() instanceof type_never ? 'A never function cannot fall through' : 'Non-void function requires a value return');
 		}
 		$owner->implicit_zero_exit = $target !== null && ($completion & statement_completion::fallthrough) !== 0;
 		if ($owner->implicit_zero_exit && $source->flavor !== flavor::php) {
@@ -478,12 +478,14 @@ final class Preparation
 			elseif ($statement instanceof ast_call_statement) {
 				$this->expression_visits++;
 				$this->call($statement->value);
+				if ($statement->value->type_def() instanceof type_never) $next = statement_completion::throws;
 				if ($view !== null && !$this->view_call($statement->value, $view, $function->parameters[0])) {
 					throw new diagnostic($source, $statement->byte_start(), 'A callback view consumer permits only direct invocation or forwarding of its parameters');
 				}
 			}
 			elseif ($statement instanceof ast_return_statement)
 			{
+				if ($function->return_type_def() instanceof type_never) throw new diagnostic($source, $statement->byte_start(), 'A never function cannot return');
 				if ($this->in_finalizer) {
 					throw new diagnostic($source, $statement->byte_start(), 'Return cannot leave a finally block');
 				}
@@ -2332,6 +2334,7 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_call_expression) {
 			$this->call($syntax, $initializing);
+			if ($syntax->type_def() instanceof type_never) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use a never call as a standalone statement');
 			if ($syntax->type_def() === type_void::instance() && $destination !== type_void::instance()) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Void call cannot be used as a value');
 			}
@@ -3279,7 +3282,7 @@ final class Preparation
 		$type = $binding?->type_def();
 		$signature = $type instanceof lambda_type_definition || $type instanceof owned_callable_type || $type instanceof callback_view_type ? $type->signature : $type;
 		if ($signature instanceof callback_type_definition && $this->find_local($call->name) === $binding) {
-			if ($class !== null) throw $this->ambiguous_construction($call);
+			if ($class !== null) $this->ambiguous_construction($call);
 			$this->name_lookups++;
 			$target = $type instanceof lambda_type_definition ? $binding->initializer : $signature;
 			$call->settle_callable_call($binding, $signature, $this->bind_arguments($call, $target, $initializing));
@@ -3385,7 +3388,7 @@ final class Preparation
 			$this->dependencies?->watch($symbol, $this->owner, $uses);
 			if ($function instanceof ast_function_declaration) $this->dependencies?->closure_call($this->enclosing_lambda, $symbol);
 		}
-		if ($class !== null && $function instanceof ast_function_declaration) throw $this->ambiguous_construction($call);
+		if ($class !== null && $function instanceof ast_function_declaration) $this->ambiguous_construction($call);
 		if (!($function instanceof ast_function_declaration)) {
 			// PHP has distinct type qualification. C++ and JS first try an existing namespace function.
 			if ($call->source()->flavor !== flavor::php && ($last = strrpos($call->name, '\\')) > 0) {
@@ -3395,7 +3398,7 @@ final class Preparation
 			if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
 			$runtime = $file->type_availability->runtime_function($file->runtime_function_key($call->name, $key), $file->source()->flavor);
 			if ($runtime !== null && $class !== null && $file->type_availability->allows($runtime instanceof inferred_runtime_factory ? null : $runtime->required_module)) {
-				throw $this->ambiguous_construction($call);
+				$this->ambiguous_construction($call);
 			}
 			if ($runtime !== null && $class === null) {
 				if (!($runtime instanceof inferred_runtime_factory) && !$file->type_availability->allows($runtime->required_module)) {
@@ -3426,7 +3429,7 @@ final class Preparation
 			if ($call instanceof ast_named_call && $class === null) throw new diagnostic($call->source(), $call->byte_start(), ast_named_call::UNSUPPORTED_TARGET);
 			$builtin = $file->imported_function_target($call->name) === null ? ltrim($call->name, '\\') : null;
 			if ($builtin === 'index_positions' && in_array($file->source()->flavor, [flavor::cpp, flavor::php], true)) {
-				if ($class !== null) throw $this->ambiguous_construction($call);
+				if ($class !== null) $this->ambiguous_construction($call);
 				$ids = $call->arguments[0] ?? null;
 				$strategy = $call->arguments[1] ?? null;
 				$mode = $strategy instanceof ast_name_expression ? match (str_replace('\\', '::', $strategy->name)) {
@@ -3468,7 +3471,7 @@ final class Preparation
 			}
 			$lookup = type_registry::COLLECTION_LOOKUPS[$builtin ?? ''] ?? null;
 			if ($lookup !== null) {
-				if ($class !== null) throw $this->ambiguous_construction($call);
+				if ($class !== null) $this->ambiguous_construction($call);
 				if (count($call->arguments) !== 2) throw new diagnostic($call->source(), $call->byte_start(), $builtin . ' requires a collection and key');
 				$receiver = $call->arguments[0];
 				$this->value($receiver, $initializing);
@@ -3487,7 +3490,7 @@ final class Preparation
 				return;
 			}
 			if ($builtin === 'mt_join' && type_registry::HAS_MT_SEGMENTS) {
-				if ($class !== null) throw $this->ambiguous_construction($call);
+				if ($class !== null) $this->ambiguous_construction($call);
 				$this->joined_batch($call, $initializing);
 				return;
 			}
@@ -3501,7 +3504,7 @@ final class Preparation
 				return;
 			}
 			if ($builtin === 'enum_from_value' || $builtin === 'enum_try_from_value') {
-				if ($class !== null) throw $this->ambiguous_construction($call);
+				if ($class !== null) $this->ambiguous_construction($call);
 				$nullable = $builtin === 'enum_try_from_value';
 				if (count($call->arguments) !== 2 || !($call->arguments[0] instanceof ast_type_marker)) {
 					throw new diagnostic($call->source(), $call->byte_start(),
@@ -3529,7 +3532,7 @@ final class Preparation
 				return;
 			}
 			if ($builtin === 'enum_value' || $builtin === 'enum_name') {
-				if ($class !== null) throw $this->ambiguous_construction($call);
+				if ($class !== null) $this->ambiguous_construction($call);
 				if (count($call->arguments) !== 1) throw new diagnostic($call->source(), $call->byte_start(), $builtin . ' requires one enum argument');
 				$argument = $call->arguments[0];
 				$this->value($argument, $initializing);
@@ -3550,7 +3553,7 @@ final class Preparation
 				}
 				throw new diagnostic($call->source(), $call->byte_start(), 'Unknown function: ' . $call->name);
 			}
-			if ($class !== null) throw $this->ambiguous_construction($call);
+			if ($class !== null) $this->ambiguous_construction($call);
 			if (count($call->arguments) !== 1) {
 				throw new diagnostic($call->source(), $call->byte_start(), $operation->name . ' requires one argument');
 			}
@@ -3569,9 +3572,9 @@ final class Preparation
 		$this->source_call($call, $symbol, $function, $initializing, async_use: $async_use);
 	}
 
-	private function ambiguous_construction(ast_call_expression $call): diagnostic
+	private function ambiguous_construction(ast_call_expression $call): never
 	{
-		return new diagnostic($call->source(), $call->byte_start(), 'Ambiguous Python call: both function and class named ' . $call->name);
+		throw new diagnostic($call->source(), $call->byte_start(), 'Ambiguous Python call: both function and class named ' . $call->name);
 	}
 
 	/** Read the called type attached to this prepared static body. */

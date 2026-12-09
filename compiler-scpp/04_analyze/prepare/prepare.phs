@@ -720,10 +720,9 @@ final class Preparation
 	{
 	}
 
-	###:migration_stub:class:Preparation:method:ambiguous_construction
-	private function ambiguous_construction(ast_call_expression $call): diagnostic
+	private function ambiguous_construction(ast_call_expression $call): never
 	{
-		throw new \Exception("Unported class:Preparation:method:ambiguous_construction");
+		throw new diagnostic($call->source(), $call->byte_start(), 'Ambiguous Python call: both function and class named ' . $call->name);
 	}
 
 	/** Read the called type attached to this prepared static body. */

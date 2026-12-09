@@ -25,3 +25,26 @@ final class type_void extends type_definition
 		throw new \Exception("Unported class:type_void:method:instance");
 	}
 }
+
+/** Return contract for a synchronous call with no normal continuation. */
+final class type_never extends type_definition
+{
+	private static ?type_never $instance = null;
+
+	private function __construct()
+	{
+		parent::__construct('never');
+	}
+
+	###:migration_stub:class:type_never:method:cpp_type
+	public override function cpp_type(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:type_never:method:instance
+	public static function instance(): type_never
+	{
+		throw new \Exception("Unported class:type_never:method:instance");
+	}
+}

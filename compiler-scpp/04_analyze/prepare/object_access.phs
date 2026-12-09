@@ -12,9 +12,8 @@ final class Object_Access_Preparation
 	{
 	}
 
-	###:migration_stub:class:Object_Access_Preparation:method:fail
-	private static function fail(ast_object_access_expression $site, string $message): diagnostic
+	private static function fail(ast_object_access_expression $site, string $message): never
 	{
-		throw new \Exception("Unported class:Object_Access_Preparation:method:fail");
+		throw new diagnostic($site->source(), $site->byte_start(), $message);
 	}
 }

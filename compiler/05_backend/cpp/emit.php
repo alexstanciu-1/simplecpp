@@ -2137,7 +2137,7 @@ CPP;
 			elseif ($statement instanceof ast_call_statement || $statement instanceof ast_discard_statement) {
 				// A discarded owning result can outlive the staged operands in expression form.
 				$type = $statement->value->type_def();
-				$setup = $statement instanceof ast_call_statement && ($type === type_void::instance() || $type->cpp_trivial_value()) ? new cpp_statement_setup() : null;
+				$setup = $statement instanceof ast_call_statement && ($type instanceof type_never || $type === type_void::instance() || $type->cpp_trivial_value()) ? new cpp_statement_setup() : null;
 				$call = $this->value($statement->value, $global_references, $declarations, $required_headers, statement_setup: $setup) . ';';
 				$lines[] = $this->async_statement($setup?->steps ? '{ ' . implode(' ', $setup->steps) . ' ' . $call . ' }' : $call);
 			}
@@ -5056,7 +5056,7 @@ CPP;
 				. ($function->parent instanceof ast_enum_declaration ? ' scpp_self' : '& scpp_self'));
 		}
 		foreach ($function->return_type_def()->cpp_headers() as $header) $headers[$header] = true;
-		return $this->signature_type($function->return_type_def(), $short_types) . ($function->returns_reference ? '& ' : ' ') . ($function->has_virtual_dispatch() ? $function->parent->definition->cpp_type() . '::' . self::virtual_name($function) : self::function_name($function))
+		return ($function->return_type_def() instanceof type_never ? '[[noreturn]] ' : '') . $this->signature_type($function->return_type_def(), $short_types) . ($function->returns_reference ? '& ' : ' ') . ($function->has_virtual_dispatch() ? $function->parent->definition->cpp_type() . '::' . self::virtual_name($function) : self::function_name($function))
 			. '(' . implode(', ', $parameters) . ')';
 	}
 

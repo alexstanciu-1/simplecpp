@@ -70,9 +70,9 @@ final class Constructor_Initialization
 	{
 	}
 
-	###:migration_stub:class:Constructor_Initialization:method:uninitialized
-	private function uninitialized(ast_node $site, ast_instance_field $field): diagnostic
+	private function uninitialized(ast_node $site, ast_instance_field $field): never
 	{
-		throw new \Exception("Unported class:Constructor_Initialization:method:uninitialized");
+		$contract = $field->is_readonly ? 'Readonly' : 'Required';
+		throw new diagnostic($site->source(), $site->byte_start(), $contract . ' property is not initialized: ' . $field->short_name);
 	}
 }

@@ -33,8 +33,8 @@ foreach ($files as $path) {
             if ($t->is(['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) ++$depth;
             if ($t->is('}') && --$depth === 0) {
                 $body = substr($src, $body_start, $t->pos - $body_start);
-                // Constructor bodies determine definite field initialization on every normal exit.
-                $result .= ($constructor ? $body : $literal.str_repeat("\n", substr_count($body, "\n"))).'}';
+                // Preserve constructor initialization and authored nonreturning paths.
+                $result .= ($preserve_body ? $body : $literal.str_repeat("\n", substr_count($body, "\n"))).'}';
             }
             continue;
         }
@@ -52,7 +52,7 @@ foreach ($files as $path) {
                 $type === 'array' || preg_match('/^(vector|hash)</', $type) === 1 => 'return [];',
                 default => 'throw new Exception("Declaration stub");',
             };
-            $constructor = preg_match('/^function\s+__construct\s*\(/i', $signature) === 1;
+            $preserve_body = $type === 'never' || preg_match('/^function\s+__construct\s*\(/i', $signature) === 1;
             $body_start = $t->pos + 1;
             $result .= '{';
             $signature = null;

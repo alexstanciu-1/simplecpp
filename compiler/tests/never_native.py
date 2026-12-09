@@ -1,0 +1,51 @@
+"""Nonreturning direct calls preserve conditional exits, catches and incremental diagnostics."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from collection_goal_native import revisions
+
+HELPERS = '''
+class Problem extends Exception {public string $why; public int $offset = 9; public function __construct(set:$why) {}}
+class Diagnostics {
+    public static function fail(string $why):never {throw new Problem($why);}
+    public function report():never {self::fail("signature");}
+}
+function reject():never {$d = new Diagnostics(); $d->report();}
+'''
+CALLER = '''
+function compatible(?bool $match):bool {
+    if ($match === null) {reject();}
+    return $match;
+}
+function required():int {reject();}
+'''
+MAIN = '''
+if (!compatible(true) || compatible(false)) {return 1;}
+try {compatible(null); return 2;}
+catch (Problem $e) {echo $e->why, $e->offset;}
+try {required(); return 3;}
+catch (Problem $e) {echo $e->why, $e->offset;}
+finally {echo "!";}
+return 8;
+'''
+with TemporaryDirectory() as temp:
+    root = Path(temp)
+    revisions(root, 'php', {'helpers': HELPERS, 'caller': CALLER, 'main': MAIN}, [
+        (None, None, b'signature9signature9!'),
+        ('caller', CALLER.replace('int {reject();', 'int {reject(); return 3;'), 'after unconditional control transfer'),
+        ('caller', CALLER, b'signature9signature9!'),
+        ('helpers', HELPERS.replace('reject():never', 'reject():void'), 'Non-void function requires a value return'),
+        ('helpers', HELPERS.replace('$d->report();', 'if (false) {$d->report();}'), 'never function cannot fall through'),
+        ('helpers', HELPERS.replace('$d->report();', 'return;'), 'never function cannot return'),
+        ('helpers', HELPERS.replace('$d->report();', 'return 1;'), 'never function cannot return'),
+        ('helpers', HELPERS.replace('$d->report();', 'try {$d->report();} catch (Problem $e) {}'), 'never function cannot fall through'),
+        ('helpers', HELPERS + 'function bad(never $x):int {return 1;}', 'Unknown or unsupported parameter type'),
+        ('helpers', HELPERS + 'function bad():void {$x = reject();}', 'standalone statement'),
+        ('helpers', HELPERS + 'class never {}', 'Reserved type name'),
+        ('helpers', HELPERS + 'class Bad {public virtual function f():never {reject();}}', 'direct synchronous'),
+        ('helpers', HELPERS + 'async function bad():never {reject();}', 'direct synchronous'),
+        ('helpers', HELPERS, b'signature9signature9!'),
+    ])
+    emitted = root / 'php-out'
+    for suffix in ('cpp', 'hpp'):
+        assert any('[[noreturn]] void' in file.read_text() for file in emitted.rglob('*.' + suffix)), suffix
