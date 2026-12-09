@@ -47,9 +47,8 @@ interface keyed_initializer_type
 interface application_collection_type
 {
 	public static function concrete_recipe(): string;
-	/** @return type_definition[] Native non-owning canonical recipe arguments. */
-	###:migration_issue:ownership:class:application_collection_type:method:concrete_types:return:type:array Check ordering and lifetime of referenced concrete types across registry rebuilds.
-	public function concrete_types(): hash<weak<type_definition>,string>;
+	/** @return type_definition[] Ordered recipe names and retained descriptors for one header-generation pass. */
+	public function concrete_types(): hash<type_definition,string>;
 	/** @return string[] Transient recipe substitutions, not retained preparation facts. */
 	public function recipe_arguments(): hash<string,string>;
 	public function cpp_type(): string;
@@ -79,12 +78,12 @@ trait concrete_value_storage
 	}
 }
 
-/** Storage-capable element owns canonical outer collections; nested arguments never need per-use identities. */
+/** Storage-capable element indexes live outer collections; nested arguments never need per-use identities. */
 trait collection_specializations
 {
-	/** Native owning outer identities; their element links back non-owningly. @var type_definition[] */
-	###:migration_map:class:collection_specializations:property:collections:from:array:to:hash<type_definition,string>
-	private hash<type_definition,string> $collections /** array<string,type_definition> */ = [];
+	/** Outer descriptors retain their components. Cache specializations weakly to avoid a cycle. */
+	###:migration_map:class:collection_specializations:property:collections:from:array:to:hash<weak<type_definition>,string>
+	private hash<weak<type_definition>,string> $collections = [];
 
 	/** Cache only supported identities on the element generation; no global cache retains retired declarations. */
 	###:migration_stub:class:collection_specializations:method:collection_type

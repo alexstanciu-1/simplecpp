@@ -49,7 +49,7 @@ interface keyed_initializer_type
 interface application_collection_type
 {
 	public static function concrete_recipe(): string;
-	/** @return type_definition[] Native non-owning canonical recipe arguments. */
+	/** @return type_definition[] Ordered recipe names and retained descriptors for one header-generation pass. */
 	public function concrete_types(): array /** array<string,type_definition> */;
 	/** @return string[] Transient recipe substitutions, not retained preparation facts. */
 	public function recipe_arguments(): array /** array<string,string> */;
@@ -83,7 +83,7 @@ trait concrete_value_storage
 /** Storage-capable element owns canonical outer collections; nested arguments never need per-use identities. */
 trait collection_specializations
 {
-	/** Native owning outer identities; their element links back non-owningly. @var type_definition[] */
+	/** PHP caches canonical outer identities. Native uses weak values because the outer descriptor retains its components. @var type_definition[] */
 	private array $collections /** array<string,type_definition> */ = [];
 
 	/** Cache only supported identities on the element generation; no global cache retains retired declarations. */

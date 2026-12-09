@@ -15,7 +15,7 @@ abstract class vector_type_definition extends type_definition implements readonl
 	use concrete_value_storage;
 
 	/** PROPERTIES */
-	/** Native non-owning canonical element definition, shared by all occurrences. */
+	/** Retains the canonical element of this collection generation. */
 	public private(set) type_definition $element_type;
 
 	/** CONSTRUCTOR */

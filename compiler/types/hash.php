@@ -12,9 +12,9 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	use concrete_value_storage;
 
 	/** PROPERTIES */
-	/** Native non-owning canonical value type. */
+	/** Retains the canonical value of this collection generation. */
 	public private(set) type_definition $value_type;
-	/** Native non-owning canonical key type. */
+	/** Retains the canonical key of this collection generation. */
 	public private(set) type_definition $key_type;
 
 	/** CONSTRUCTOR */

@@ -9,13 +9,13 @@ from collection_goal_native import revisions
 
 mirror = repo/'compiler-scpp'
 source = (mirror/'05_backend/cpp/concrete.phs').read_text()
-descriptor = source[source.index('final readonly class cpp_concrete_type'):source.index('/** Source-private')]
+descriptor = source[source.index('final class cpp_concrete_type'):source.index('/** Source-private')]
 names = (mirror/'compiler/names.phs').read_text()
 parts = names[names.index('final class cpp_name_parts'):names.index('/** Exact source')]
 split = names.split('public static function split(', 1)[1].split('\n\t}', 1)[0]
 model = '''
 class type_definition {
-    public readonly string $name;
+    public private(set) string $name;
     public function __construct(set:$name) {}
     public function concrete_identity(): string {return "type:" . $this->name;}
     public function cpp_type(): string {return $this->name;}

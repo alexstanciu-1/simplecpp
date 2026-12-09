@@ -23,11 +23,9 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	use concrete_value_storage { override concrete_storage_support; }
 
 	/** PROPERTIES */
-	/** Native non-owning canonical value type. */
-	###:migration_issue:ownership:class:hash_type_definition:property:value_type:type:type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Retains the canonical value of this collection generation. */
 	public private(set) type_definition $value_type;
-	/** Native non-owning canonical key type. */
-	###:migration_issue:ownership:class:hash_type_definition:property:key_type:type:type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Retains the canonical key of this collection generation. */
 	public private(set) type_definition $key_type;
 
 	/** CONSTRUCTOR */
@@ -39,6 +37,12 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	}
 
 	/** METHODS */
+	/** Ordered arguments for the generated application collection recipe. */
+	public virtual function concrete_types(): hash<type_definition,string>
+	{
+		return ["k" => $this->key_type, "v" => $this->value_type];
+	}
+
 	###:migration_stub:class:hash_type_definition:method:structural_encoding
 	public override function structural_encoding(): ?encoding_shape
 	{
@@ -87,10 +91,9 @@ final class weak_hash_type extends hash_type_definition implements application_c
 
 	/** METHODS */
 	/** @return array<string,type_definition> */
-	###:migration_stub:class:weak_hash_type:method:concrete_types
-	public override function concrete_types(): hash<weak<type_definition>,string>
+	public override function concrete_types(): hash<type_definition,string>
 	{
-		return [];
+		return $this->storage->concrete_types();
 	}
 
 	/** @return array<string,string> */
@@ -257,11 +260,14 @@ final class weak_key_map_type extends type_definition implements application_col
 {
 	private hash<?runtime_function,string> $methods = [];
 	private shared_record_type_definition $key;
+	/** Header adapters borrow this argument after enumerating the recipe. */
+	private weak_record_type_definition $observer;
 	private type_definition $value;
 
 	public function __construct(set:$key, set:$value)
 	{
 		parent::__construct('weak_key_map<' . $value->name . ',' . $key->name . '>');
+		$this->observer = record_type_definition::weak_type($key->payload);
 	}
 
 	public override function cpp_type(): string
@@ -289,9 +295,9 @@ final class weak_key_map_type extends type_definition implements application_col
 		return "";
 	}
 
-	public override function concrete_types(): hash<weak<type_definition>,string>
+	public override function concrete_types(): hash<type_definition,string>
 	{
-		return [];
+		return ["key" => $this->key, "observer" => $this->observer, "value" => $this->value];
 	}
 
 	public override function recipe_arguments(): hash<string,string>
