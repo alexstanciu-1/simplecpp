@@ -31,12 +31,20 @@ model += 'class ast_collection_expression extends ast_expression { public vector
 model += 'protected function __construct' + section(collections.split('class ast_collection_expression extends', 1)[1],
     'protected function __construct', '/** METHODS */') + '}\n'
 model += 'final class ast_tuple_expression' + section(collections, 'final class ast_tuple_expression', '/** One ordered')
+# Include keyed constructors and factories, independently of collection type preparation.
+model += 'abstract class ast_collection_literal extends ast_expression {}\n'
+model += 'final class ast_keyed_entry' + section(collections, 'final class ast_keyed_entry',
+    'public function settle_collection(type_definition $type)') + '}\n'
 # Use the actual three-level loop constructors and factory with a minimal block payload.
 loops = (structures / 'loops.phs').read_text()
 model += 'abstract class ast_statement extends ast_node {}\nfinal class ast_block extends ast_node {}\n'
 model += 'interface ast_transfer_destination { public function start_position():uint32; }\n'
 model += section(loops, 'namespace scpp\\compiler;', '/** Test before every iteration:')
 model += 'final class ast_while_else_statement' + section(loops, 'final class ast_while_else_statement', '/** Execute the body')
+# Keep the output factory verbatim, omitting only the unrelated formatter cache.
+output = (structures / 'output.phs').read_text()
+model += 'final class ast_echo_statement extends ast_statement {public private(set) vector<ast_expression> $values;\n'
+model += 'private function __construct' + output.split('private function __construct', 1)[1]
 main = '''
 function reject(ast_node $child, ast_node $candidate, string $reason):bool {
     try { $child->attach($candidate); }
@@ -73,9 +81,28 @@ catch (Exception $error) { if ($error->get_message() !== "AST parent is already 
 if ($first->parent_node() !== null || $second->parent_node() !== $original) { return 6; }
 try { ast_tuple_expression::create(0, 2, [$first, $first]); return 7; }
 catch (Exception $error) { if ($error->get_message() !== "AST parent is already settled") { throw $error; } }
+$third = new ast_integer_expression(2, 3);
+try { ast_echo_statement::create(0, 3, [$first, $third, $second]); return 17; }
+catch (Exception $error) { if ($error->get_message() !== "AST parent is already settled") { throw $error; } }
+if ($first->parent_node() !== null || $third->parent_node() !== null || $second->parent_node() !== $original) { return 18; }
+$output = ast_echo_statement::create(0, 3, [$third]);
+if ($output->values[0] !== $third || $third->parent_node() !== $output) { return 19; }
 $retry ast_index_expression = ast_interpolation_index::create($first, new ast_integer_expression(1, 2), 2);
 if (!($retry instanceof ast_interpolation_index) || $first->parent_node() !== $retry) { return 9; }
 if ($retry->index->parent_node() !== $retry || $original->elements[0] !== $second) { return 10; }
+$key = new ast_integer_expression(0, 1);
+$value = new ast_integer_expression(1, 2);
+$entry = ast_keyed_entry::create($key, $value);
+$occupiedEntry = ast_keyed_entry::create(new ast_integer_expression(2, 3), new ast_integer_expression(3, 4));
+$keyedOwner = ast_keyed_collection_expression::create(0, 4, [$occupiedEntry]);
+try { ast_keyed_collection_expression::create(0, 4, [$entry, $occupiedEntry]); return 20; }
+catch (Exception $error) { if ($error->get_message() !== "AST parent is already settled") { throw $error; } }
+if ($occupiedEntry->parent_node() !== $keyedOwner || $entry->parent_node() !== null) { return 21; }
+if ($entry->key !== $key || $key->parent_node() !== $entry || $value->parent_node() !== $entry) { return 22; }
+try { ast_keyed_collection_expression::create(0, 2, [$entry, $entry]); return 23; }
+catch (Exception $error) { if ($error->get_message() !== "AST parent is already settled") { throw $error; } }
+$keyedRetry = ast_keyed_collection_expression::create(0, 2, [$entry]);
+if ($keyedRetry->entries[0] !== $entry || $entry->parent_node() !== $keyedRetry) { return 24; }
 $body = new ast_block(2, 4);
 $condition = new ast_integer_expression(0, 1);
 $occupied = new ast_block(4, 6);

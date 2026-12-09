@@ -40,9 +40,7 @@ final class ast_echo_statement extends ast_statement
 		vector<ast_expression> $values): ast_echo_statement
 	{
 		$node = new ast_echo_statement($start, $end, $values);
-		$children vector<ast_node> = [];
-		foreach ($node->values as $child) { $children[] = $child; }
-		ast_node::attach_children($node, $children);
+		ast_node::attach_expression_children($node, $node->values);
 		return $node;
 	}
 }

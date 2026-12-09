@@ -143,13 +143,42 @@ abstract class ast_node
 				$completed++;
 			}
 		} catch (\Exception $error) {
-			for ($i = 0; $i < $completed; $i++) {
-				$prior = $children[$i];
-				unset($prior->parent);
-				$prior->attachment = ast_attachment_state::available;
-			}
+			$expressions vector<ast_expression> = [];
+			ast_node::rollback_children($completed, $children, $expressions);
 			throw $error;
 		}
+	}
+
+	protected static function attach_expression_children(ast_node $parent, const vector<ast_expression> &$children): void
+	{
+		$completed = 0;
+		try {
+			foreach ($children as $child) {
+				$child->attach($parent);
+				$completed++;
+			}
+		} catch (\Exception $error) {
+			$nodes vector<ast_node> = [];
+			ast_node::rollback_children($completed, $nodes, $children);
+			throw $error;
+		}
+	}
+
+	/** Exactly one source supplies the prefix. Read it in place so rollback needs no scratch storage. */
+	private static function rollback_children(int $completed, const vector<ast_node> &$nodes,
+		const vector<ast_expression> &$expressions): void
+	{
+		$expression_source = empty($nodes);
+		for ($i = 0; $i < $completed; $i++) {
+			if ($expression_source) { ast_node::undo_attachment($expressions[$i]); }
+			else { ast_node::undo_attachment($nodes[$i]); }
+		}
+	}
+
+	private static function undo_attachment(ast_node $child): void
+	{
+		unset($child->parent);
+		$child->attachment = ast_attachment_state::available;
 	}
 
 	/** Source queries walk ownership; ordinary semantic work uses named node fields. */

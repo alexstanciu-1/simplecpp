@@ -41,9 +41,7 @@ class ast_collection_expression extends ast_collection_literal
 
 	protected static function attach_collection_expression(ast_collection_expression $node): void
 	{
-		$children vector<ast_node> = [];
-		foreach ($node->elements as $child) { $children[] = $child; }
-		ast_node::attach_children($node, $children);
+		ast_node::attach_expression_children($node, $node->elements);
 	}
 
 	public static function create_collection_expression(uint32 $start, uint32 $end, vector<ast_expression> $elements = []): ast_collection_expression
