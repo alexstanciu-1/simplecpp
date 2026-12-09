@@ -1017,13 +1017,11 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning called-type identity of a private implementation. */
-	###:migration_issue:ownership:class:ast_function_declaration:property:instance:type:?called_method_instance Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public private(set) ?called_method_instance $instance = null;
+	public private(set) weak<called_method_instance> $instance;
 	/** Prepared fact: inherited callable contract validated after signature settlement. */
 	public bool $method_contract_ready = false;
 	/** Prepared fact: nearest overridden declaration needing a shared-value bridge; native non-owning. */
-	###:migration_issue:ownership:class:ast_function_declaration:property:adapted_base:type:?self Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public ?ast_function_declaration $adapted_base = null;
+	public private(set) weak<ast_function_declaration> $adapted_base;
 	/** Prepared fact: this override introduces its own signature alongside the inherited slots. */
 	public bool $introduces_slot = false;
 	/** Prepared fact: canonical return type; settled before any body consumes this declaration. */
@@ -1165,6 +1163,18 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		return false;
 	}
 
+	public function bind_instance(?called_method_instance $instance): void
+	{
+		if ($instance === null) { unset($this->instance); }
+		else { $this->instance = weak($instance); }
+	}
+
+	public function set_adapted_base(?ast_function_declaration $base): void
+	{
+		if ($base === null) { unset($this->adapted_base); }
+		else { $this->adapted_base = weak($base); }
+	}
+
 	/** Borrow the settled signature and lexical parent. Only the new executable subtree owns mutable body facts. */
 	###:migration_stub:class:ast_function_declaration:method:instantiate
 	public function instantiate(called_method_instance $instance): ast_function_declaration
@@ -1223,6 +1233,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	###:migration_stub:class:ast_function_declaration:method:reset_preparation
 	public function reset_preparation(): void
 	{
+		$this->set_adapted_base(null);
 	}
 
 	###:migration_stub:class:ast_function_declaration:method:settle_return_type
@@ -1253,6 +1264,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	###:migration_stub:class:ast_function_declaration:method:invalidate_dependencies
 	public override function invalidate_dependencies(): void
 	{
+		$this->set_adapted_base(null);
 	}
 
 	###:migration_stub:class:ast_function_declaration:method:return_type_ready

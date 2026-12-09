@@ -141,7 +141,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->method_contract_ready = false;
 		$this->hook_slots = [];
 		$this->base_type = null;
-		$this->iterator = null;
+		$this->select_iterator(null);
 		$this->interfaces = [];
 		$this->interface_forwards = [];
 		$this->interface_adaptations = [];
@@ -165,7 +165,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->method_contract_ready = false;
 		$this->hook_slots = [];
 		$this->base_type = null;
-		$this->iterator = null;
+		$this->select_iterator(null);
 		$this->interfaces = [];
 		$this->interface_forwards = [];
 		$this->interface_adaptations = [];
@@ -212,7 +212,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	{
 		$this->dependencies->forget($this);
 		$this->base_type = null;
-		$this->iterator = null;
+		$this->select_iterator(null);
 		$this->interfaces = [];
 		$this->interface_forwards = [];
 		$this->interface_adaptations = [];
@@ -394,6 +394,11 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->layout_state = record_layout_state::ready;
 	}
 
+	public function select_iterator(?ast_function_declaration $method): void
+	{
+		$this->iterator = $method;
+	}
+
 	/** Check once after ordinary signature preparation; all bodies consume the settled method. */
 	public function prepare_iterator(scope $symbols): void
 	{
@@ -421,7 +426,7 @@ final class record_type_definition extends inheritable_type_definition implement
 			throw new diagnostic($written->source(), $written->byte_start(), 'Iterator requires public instance ' . Iterator_Contract::METHOD . '(T &value' . ($key_argument === null ? '' : ', K &key') . '): bool');
 		}
 		$this->dependencies?->watch($symbols->entry($method->symbol_key()), $this);
-		$this->iterator = $method;
+		$this->select_iterator($method);
 	}
 
 	public function iteration(): ?iterable_type

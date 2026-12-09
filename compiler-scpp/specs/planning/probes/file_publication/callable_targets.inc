@@ -66,8 +66,8 @@ function callable_targets(scope $root): int {
 	if (!unresolved($ref)) { return 36; }
 	$right_ref = new ast_callable_reference("Right::f", 0, 1);
 	$right_ref->settle_target($right, $sig);
-	$left->implementation = $first;
-	$right->implementation = $second;
+	called_method_instance::replace_implementation($left, $first);
+	called_method_instance::replace_implementation($right, $second);
 	$call->reset_preparation();
 	ast_call_expression::settle_function($call, $symbol, [], false, $right);
 	if ($call->function_def() !== $first || $call->implementation() !== $second) { return 43; }

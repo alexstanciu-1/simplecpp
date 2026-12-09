@@ -15,7 +15,7 @@ final class called_method_instance implements named_callable_target
 	public private(set) symbol_entry $method;
 	public private(set) symbol_entry $called;
 	/** Private working body, created by the defining-unit preparation pass on first reachable demand. */
-	public ?ast_function_declaration $implementation = null;
+	public private(set) ?ast_function_declaration $implementation = null;
 	/** Publication fact derived from reachable callers in other source units. */
 	public bool $external = false;
 
@@ -23,6 +23,16 @@ final class called_method_instance implements named_callable_target
 	{
 		$this->method = $method;
 		$this->called = $called;
+	}
+
+	/** Retired syntax may still be held by a reader. Detach it before publishing the replacement. */
+	public static function replace_implementation(called_method_instance $pair, ?ast_function_declaration $method): void
+	{
+		$old = $pair->implementation;
+		if ($old === $method) { return; }
+		if ($old !== null) { $old->bind_instance(null); }
+		$pair->implementation = $method;
+		if ($method !== null) { $method->bind_instance($pair); }
 	}
 
 	public override function direct_signature(): ?callable_signature

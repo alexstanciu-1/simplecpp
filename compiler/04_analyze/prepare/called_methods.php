@@ -10,7 +10,7 @@ final class called_method_instance implements named_callable_target
 	public private(set) symbol_entry $method;
 	public private(set) symbol_entry $called;
 	/** Private working body, created by the defining-unit preparation pass on first reachable demand. */
-	public ?ast_function_declaration $implementation = null;
+	public private(set) ?ast_function_declaration $implementation = null;
 	/** Publication fact derived from reachable callers in other source units. */
 	public bool $external = false;
 
@@ -22,6 +22,16 @@ final class called_method_instance implements named_callable_target
 	}
 
 	/** METHODS */
+	/** Retired syntax may still be held by a reader. Detach it before publishing the replacement. */
+	public static function replace_implementation(called_method_instance $pair, ?ast_function_declaration $method): void
+	{
+		$old = $pair->implementation;
+		if ($old === $method) return;
+		if ($old !== null) { $old->bind_instance(null); }
+		$pair->implementation = $method;
+		if ($method !== null) { $method->bind_instance($pair); }
+	}
+
 	public function direct_signature(): ?callable_signature
 	{
 		return $this->method->declaration();
@@ -87,8 +97,10 @@ final class Called_Methods
 				$origin = $pair->method->declaration();
 				$method = $pair->implementation;
 				if ($method === null || $method->parent !== $origin->parent || $method->return_type_def() !== $origin->return_type_def()) {
+					$replacement = $origin->instantiate($pair);
 					if ($method !== null) $this->remove($method, $dependencies, $work);
-					$method = $pair->implementation = $origin->instantiate($pair);
+					$method = $replacement;
+					called_method_instance::replace_implementation($pair, $method);
 				}
 				if (!$method->body()->is_prepared()) {
 					$work?->change_source($method->dependency_source_key());
@@ -113,6 +125,7 @@ final class Called_Methods
 		foreach ($seen as $key => $_) $this->pairs[$key]->external = isset($external[$key]);
 		foreach (array_diff_key($this->pairs, $seen) as $key => $pair) {
 			if ($pair->implementation !== null) $this->remove($pair->implementation, $dependencies, $work);
+			called_method_instance::replace_implementation($pair, null);
 			unset($this->pairs[$key]);
 		}
 		$this->dirty = false;

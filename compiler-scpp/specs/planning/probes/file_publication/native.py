@@ -16,6 +16,8 @@ with tempfile.TemporaryDirectory() as tmp:
     api = re.findall(r"^(?:enum declaration_duplicate_category:|interface ast_declaration_interface \{).*?^}",
                      abstract, re.M | re.S)
     assert len(api) == 2
+    api.append("interface ast_take_output {} interface ast_file_declaration extends ast_declaration_interface {} "
+               "interface reference_call_node {}")
     api.append(re.search(r"enum change_status: int \{[^}]+}", (src / "01_prepare_inputs/modules.phs").read_text())[0])
     api.extend(re.findall(r"^interface (?:prepared_name_target|indirect_name_target|name_binding)\b.*?^}", abstract, re.M | re.S))
     constants = (src / "03_parse/structures/constants.phs").read_text()
@@ -30,6 +32,8 @@ with tempfile.TemporaryDirectory() as tmp:
                + re.search(r"public override function bound_name.*?^\t}", guard, re.M | re.S)[0] + "}")
     api.append((here / "name_targets.inc").read_text())
     for path, declaration in [
+        ("compiler/dependencies.phs", "interface reference_call_target"),
+        ("compiler/dependencies.phs", "interface reference_callable_site"),
         ("compiler/dependencies.phs", "interface prepared_call_target"),
         ("compiler/dependencies.phs", "interface named_callable_target"),
         ("03_parse/structures/functions.phs", "interface callable_signature"),
@@ -50,7 +54,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 for method in methods)
     api.append("class ast_call_expression extends ast_invocation_expression implements prepared_call_target {"
                + "\n".join(body) + "\npublic function __construct() { parent::__construct(0, 0, []); } }")
-    api.append((here / "callable_targets.inc").read_text())
+    decl = functions.split('class ast_function_declaration extends', 1)[1]
+    backlink = re.search(r'^\tpublic private\(set\) weak<called_method_instance> \$instance;', decl, re.M)[0]
+    bind = re.search(r'^\tpublic function bind_instance\(.*?^\t}', decl, re.M | re.S)[0]
+    fixture = (here / "callable_targets.inc").read_text()
+    api.append(fixture.replace("implements callable_signature {", "implements callable_signature {\n" + backlink + "\n" + bind, 1))
     (app / "conversion.phs").write_bytes((src / "types/conversion.phs").read_bytes())
     (app / "api.phs").write_text("namespace scpp\\compiler {\n" + "\n".join(api) + "\nclass ast_record_declaration extends Node {}\n}")
     (app / "structures.phs").write_bytes((src / "03_parse/collect/structures.phs").read_bytes())

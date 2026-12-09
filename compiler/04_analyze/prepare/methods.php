@@ -25,7 +25,7 @@ final class Method_Preparation
 		if ($method->is_virtual && ($method->is_override || $method->is_final)) self::fail($method, 'Conflicting virtual method modifiers');
 		$requirements = $record->interface_requirements($method->short_name);
 		$exact_slot = false;
-		$method->adapted_base = null;
+		$method->set_adapted_base(null);
 		foreach ($requirements as $requirement) {
 			$dependencies?->watch($symbols->entry($requirement->symbol_key()), $method);
 		}
@@ -49,7 +49,7 @@ final class Method_Preparation
 					if (!$method->is_override) self::fail($method, 'Inherited virtual method requires override');
 				}
 				if (self::compatible($method, $base, $symbols, $dependencies, $method)) $exact_slot = true;
-				else $method->adapted_base = $base;
+				else $method->set_adapted_base($base);
 			} elseif ($method->is_override && $requirements === []) self::fail($method, 'Override has no inherited virtual target');
 		}
 		$method->introduces_slot = $method->is_override && !$exact_slot;

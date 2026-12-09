@@ -988,11 +988,21 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		return $this->short_name === '__destruct' && ($this->parent ?? null) instanceof ast_record_declaration;
 	}
 
+	public function bind_instance(?called_method_instance $instance): void
+	{
+		$this->instance = $instance;
+	}
+
+	public function set_adapted_base(?ast_function_declaration $base): void
+	{
+		$this->adapted_base = $base;
+	}
+
 	/** Borrow the settled signature and lexical parent. Only the new executable subtree owns mutable body facts. */
 	public function instantiate(called_method_instance $instance): self
 	{
 		$method = clone $this;
-		$method->instance = $instance;
+		$method->bind_instance($instance);
 		$method->body = Parser::instance_body($this);
 		$method->body->attach($method);
 		return $method;
@@ -1047,7 +1057,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->return_type_def = null;
 		$this->reference_return_origin = null;
 		$this->method_contract_ready = false;
-		$this->adapted_base = null;
+		$this->set_adapted_base(null);
 		$this->introduces_slot = false;
 		foreach ($this->parameters as $parameter) {
 			$parameter->reset_preparation();
@@ -1096,7 +1106,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->return_type_def = null;
 		$this->reference_return_origin = null;
 		$this->method_contract_ready = false;
-		$this->adapted_base = null;
+		$this->set_adapted_base(null);
 		$this->introduces_slot = false;
 		$this->body?->invalidate_dependencies();
 		$this->root()->begin_preparation();
