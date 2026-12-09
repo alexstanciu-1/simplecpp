@@ -163,10 +163,11 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if (($target->type_def() instanceof shared_record_type_definition || $target->type_def() instanceof owned_callable_type) && $target instanceof ast_field_expression) {
-			$this->scoped(function () use ($statement, $target, $retain) {
+		if (($type instanceof weak_record_type_definition || Lowered_Declarations::shared_slot($type)) && $target instanceof ast_field_expression) {
+			$kind = $type instanceof weak_record_type_definition ? builtin_drop::weak : builtin_drop::shared;
+			$this->scoped(function () use ($statement, $target, $retain, $kind) {
 				$selected = $retain ? $this->collection_place($target) : null;
-				$acquired = $this->owner_snapshot(builtin_drop::shared, $statement->value);
+				$acquired = $this->owner_snapshot($kind, $statement->value);
 				$this->function->instructions[] = new lowered_owner_write($selected ?? $this->reference($target), owner_opcode::take, $acquired, null, false);
 			});
 			return;

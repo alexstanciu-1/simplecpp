@@ -40,7 +40,7 @@ compiler_inspection_scalars	unsupported IR operation	ast_global_declaration
 compiler_constant_fact_native	unsupported IR operation	ast_function_declaration
 compiler_constant_fact_cast_native	unsupported IR operation	ast_function_declaration
 compiler_php_destructuring	unsupported IR operation	ast_destructure_source
-compiler_expression_static_native	unsupported IR operation	ast_instance_field
+compiler_expression_static_native	runtime output mismatch	static call qualifier is not evaluated (expected P12B3B, observed 12B3B)
 compiler_readonly_native	unsupported IR operation	ast_instance_field
 compiler_coalesce_field_native	unsupported IR operation	ast_property_compound
 compiler_coalesce_hash_read	unsupported IR operation	ast_binary_expression
@@ -53,15 +53,15 @@ compiler_coalesce_native	unsupported IR operation	ast_binary_expression
 compiler_shared_lookup_native	unsupported IR operation	ast_call_expression
 compiler_hash_find_native	unsupported IR operation	ast_call_expression
 compiler_hash_contains_native	unsupported IR operation	ast_parameter_declaration
-compiler_switch_native	unsupported IR operation	ast_instance_field
+compiler_switch_native	unsupported IR operation	ast_call_expression (api.phs:1:92)
 compiler_string_label_extraction_native	unsupported IR operation	ast_name_expression
 compiler_carrier_dispatch_native	unsupported IR operation	ast_call_expression
 compiler_php_nullsafe_field_nominal	unsupported IR operation	ast_call_expression
 compiler_match_native	unsupported IR operation	ast_name_expression
-compiler_staged_ownership_native	unsupported IR operation	ast_instance_field
+compiler_staged_ownership_native	unsupported IR operation	ast_record_declaration (declarations.phs:24)
 compiler_duplicate_links_native	unsupported IR operation	ast_function_declaration
 compiler_ast_parent_lifetime_native	unsupported IR operation	ast_instance_field (initial resident build, reproduced on WSL)
-compiler_ast_type_ownership_native	unsupported IR operation	ast_function_declaration
+compiler_ast_type_ownership_native	unsupported IR operation	ast_record_declaration (types.phs:70)
 compiler_stringable_native	unsupported IR operation	ast_function_declaration
 compiler_object_access_native	unsupported IR operation	ast_record_declaration
 compiler_source_loader_callbacks_native	unsupported IR operation	ast_parameter_declaration
@@ -73,10 +73,10 @@ compiler_static_callable_properties_native	unsupported IR operation	ast_global_d
 compiler_callable_collections_native	unsupported IR operation	ast_isset_expression
 compiler_nullable_scalar_fields_native	unsupported IR operation	ast_local_declaration
 compiler_named_callbacks_native	unsupported IR operation	ast_parameter_declaration
-compiler_translated_preparation_recovery	unsupported IR operation	ast_instance_field: Function_Body::$function_symbol (weak<Prepared_Target>, preparation.phs:133)
-compiler_translated_runtime_descriptor	unsupported IR operation	ast_instance_field: Function_Body::$function_symbol (weak<Prepared_Target>, preparation.phs:133)
-compiler_translated_construction	unsupported IR operation	ast_instance_field: Function_Body::$function_symbol (weak<Prepared_Target>, preparation.phs:133)
-compiler_translated_blocking_wait	unsupported IR operation	ast_instance_field: Function_Body::$function_symbol (weak<Prepared_Target>, preparation.phs:133)
+compiler_translated_preparation_recovery	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)
+compiler_translated_runtime_descriptor	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)
+compiler_translated_construction	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)
+compiler_translated_blocking_wait	unsupported IR operation	ast_instance_field: Function_Body::$callables (hash<Lexical_Callable,string> on a class with dispatch slots, preparation.phs:135)
 compiler_translated_closure_dependencies	unsupported IR operation	ast_instance_field
 compiler_translated_punctuation	unsupported IR operation	ast_function_declaration
 compiler_translated_token_capacity	unsupported IR operation	ast_function_declaration

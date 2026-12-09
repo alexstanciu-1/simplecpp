@@ -121,6 +121,8 @@ trait Lowered_Records
 				$values[$field->short_name] = $value;
 			} elseif ($field->type_def() instanceof shared_record_type_definition && in_array($construction->conversion($i), [value_conversion::identity, value_conversion::require_owner], true)) {
 				$values[$field->short_name] = $this->shared_argument($argument, $construction->conversion($i));
+			} elseif ($field->type_def() instanceof weak_record_type_definition && $construction->conversion($i) === value_conversion::identity) {
+				$values[$field->short_name] = $this->owner_snapshot(builtin_drop::weak, $argument);
 			} elseif (($carrier = self::carrier_name($field->type_def())) !== null) $values[$field->short_name] = $this->carrier_value($carrier, $argument, $construction->conversion($i));
 			elseif (self::narrow_integer($field->type_def())) $values[$field->short_name] = $this->narrow_operand($field->type_def(), $argument, $construction->conversion($i));
 			elseif ($field->type_def() === type_uint8::instance()) $values[$field->short_name] = $this->byte_operand($argument, $construction->conversion($i));
@@ -179,6 +181,13 @@ trait Lowered_Records
 			if (in_array($place->type, ['string', 'vector_string'], true)) {
 				if ($place->type === 'string' && isset($values[$field->short_name])) $this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $place, $values[$field->short_name]);
 				elseif ($field->initializer !== null) $this->scoped(fn() => $this->assign_native_field($place, $field->initializer));
+			} elseif ($place->type === 'weak') {
+				if (isset($values[$field->short_name])) {
+					$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
+				} elseif ($field->initializer !== null) {
+					if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);
+					$this->scoped(fn() => $this->write_owner($place, $field->initializer, false));
+				}
 			} elseif ($place->type === 'shared') {
 				if ($field->initializer !== null) Scalar_Lowering::unsupported($field);
 				$this->function->instructions[] = new lowered_empty_field($place);

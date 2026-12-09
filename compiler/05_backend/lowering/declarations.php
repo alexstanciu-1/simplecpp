@@ -42,7 +42,7 @@ final readonly class lowered_layout
 	/** Native value fields whose lifetimes begin in the owned payload. */
 	public function has_native_fields(): bool
 	{
-		return $this->managed_value || array_intersect($this->fields, [...self::APPLICATION_HASH_MEMBERS, ...self::HASH_MEMBERS, ...self::BOX_MEMBERS]) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true);
+		return $this->managed_value || array_intersect($this->fields, [...self::APPLICATION_HASH_MEMBERS, ...self::HASH_MEMBERS, ...self::BOX_MEMBERS]) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true) || in_array('weak', $this->fields, true);
 	}
 
 	/** Inline collection slots copy the complete payload, including any embedded scalar-only records.
@@ -185,6 +185,11 @@ final class Lowered_Declarations
 		$unsupported_constructor = $managed && $type->constructor() !== null && !self::word_and_string_fields($type);
 		foreach ($record->fields as $field) {
 			$t = $field->type_def();
+			if ($t instanceof weak_record_type_definition) {
+				if ($record->kind !== record_kind::class_type) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = 'weak';
+				continue;
+			}
 			if (($boxed = Scalar_Function_Lowering::box_kind($t)) !== null) {
 				if ($field->initializer !== null || ($record->kind !== record_kind::class_type && $type->constructor() !== null) || $parent !== null || $slots) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $boxed->value;

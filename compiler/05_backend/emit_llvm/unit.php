@@ -154,7 +154,7 @@ final class Scalar_Llvm
 		}
 		foreach ($this->layouts as $layout) {
 			$members = array_map(static fn($type) => in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? 'ptr' : match ($type) {
-				'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double', 'shared', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr', 'string', 'sequence', 'mixed', 'dynamic' => '[3 x i64]', 'vector', 'vector_string' => '[4 x i64]', default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type
+				'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double', 'shared', 'weak', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr', 'string', 'sequence', 'mixed', 'dynamic' => '[3 x i64]', 'vector', 'vector_string' => '[4 x i64]', default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type
 			}, $layout->fields);
 			$text .= "%$layout->name = type { " . implode(', ', $members) . " }\n";
 		}
@@ -233,9 +233,9 @@ final class Scalar_Llvm
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @destroy_$type(ptr %f$i)\n";
 					continue;
 				}
-				if (!in_array($type, ['shared', 'string', 'nullable_string', 'vector', 'vector_string', 'sequence', ...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
+				if (!in_array($type, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', 'sequence', ...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
 				$drop = in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
-					'shared' => 'scpp_owner_drop_shared', 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
+					'shared', 'weak' => "scpp_owner_drop_$type", 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
 				};
 				$i = $layout->indices[$field];
 				$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$drop(ptr %f$i)\n";

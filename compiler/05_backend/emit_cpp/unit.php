@@ -296,7 +296,7 @@ final class Scalar_Cpp
 			$text .= "inline void destroy_$layout->name([[maybe_unused]] void* raw) noexcept {\n";
 			if (isset($this->defined_drops[$layout->name]) && !$this->defined_drops[$layout->name]->after_constructor) $text .= "    cleanup_{$layout->name}::drop(raw);\n";
 			foreach (array_reverse($layout->fields, true) as $field => $type) {
-				if ($type === 'shared' && !isset($this->native_models->names[$layout->name])) $text .= "    scpp_ir::drop_shared(static_cast<$layout->name*>(raw)->f_$field);\n";
+				if (in_array($type, ['shared', 'weak'], true) && !isset($this->native_models->names[$layout->name])) $text .= "    scpp_ir::drop_$type(static_cast<$layout->name*>(raw)->f_$field);\n";
 			}
 			$text .= "}\n";
 			if (($this->defined_drops[$layout->name] ?? null)?->after_constructor) {
