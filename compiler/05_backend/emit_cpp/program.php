@@ -52,6 +52,15 @@ final class Lowered_Cpp_Program
 		$output = Cpp_Bundle_Assembly::assemble($program->entry_path, $bodies, $root, $entry);
 		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program);
 		$files = $output->files;
+		foreach ($bodies as $body) {
+			if (!str_contains($body, '#define SCPP_IR_NATIVE_PARALLEL_HPP')) continue;
+			$native_directory = __DIR__ . '/../native/';
+			$files['units/support/parallel.cpp'] = file_get_contents($native_directory . 'parallel_impl.hpp');
+			foreach (['parallel', 'sequence', 'application_hash'] as $header) {
+				$files["units/support/$header.hpp"] = file_get_contents($native_directory . "$header.hpp");
+			}
+			break;
+		}
 		if ($exports !== null) {
 			$files['units/native_models.hpp'] = $exports->header;
 			if ($exports->constructors !== '') $files['units/native_model_constructors.cpp'] = $exports->constructors;

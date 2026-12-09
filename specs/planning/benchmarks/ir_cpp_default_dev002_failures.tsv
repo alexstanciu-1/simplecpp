@@ -1,5 +1,4 @@
 test	observed diagnostic group	diagnostic
-compiler_launcher_native	native boundary	missing include host.hpp' file not found
 compiler_boxed_containers_native	unsupported IR operation	ast_cast_expression
 compiler_static_access_native	unsupported IR operation	ast_property_compound
 compiler_record_ownership_native	unsupported IR operation	ast_instance_field
@@ -13,8 +12,6 @@ compiler_last_use_transfer	generated shape or artifact assertion	expected spelli
 compiler_collection_transfer	unsupported IR operation	ast_index_expression
 compiler_weak_hash	unsupported IR operation	ast_parameter_declaration
 compiler_incremental	incremental or bundle contract	fresh equivalence, changed unit or header count
-compiler_mt_segments_native	native boundary	unresolved external symbol
-compiler_mt_job_caps	native boundary	unresolved external symbol
 compiler_mt_hash_segments	unsupported IR operation	ast_index_expression
 compiler_enum_from_value	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_enum_from_value_native	generated shape or artifact assertion	expected spelling, partition or artifact
