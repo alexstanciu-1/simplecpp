@@ -1,1 +1,1 @@
-{"files":["types/value_kind.phs"],"generator":"scpp-compiler-declarations","version":1}
+{"files":["types/value_kind.phs","types/bool.phs","types/string.phs","types/int64.phs"],"generator":"scpp-compiler-declarations","version":2}

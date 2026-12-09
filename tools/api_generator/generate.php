@@ -9,6 +9,7 @@ require_once __DIR__ . '/php/scalars.php';
 require_once __DIR__ . '/php/families.php';
 require_once __DIR__ . '/php/render.php';
 require_once __DIR__ . '/php/render_compiler.php';
+require_once __DIR__ . '/php/render_compiler_phs.php';
 require_once __DIR__ . '/php/render_sequences.php';
 require_once __DIR__ . '/php/render_modules.php';
 
@@ -22,30 +23,22 @@ function run(array $args): array {
         $facts = targetFacts(decode(readFile($args[1]), 'target facts'), decode(readFile($args[2]), 'target context'));
         return ['context_id' => $facts['id'], 'target' => $facts['target'], 'standard_library' => $facts['standard_library'], 'status' => 'valid'];
     }
-    if ($command === 'emit-compiler-scpp') {
-        requireThat(count($args) === 2 || (count($args) === 3 && $args[2] === '--check'),
-            'Usage: generate.php emit-compiler-scpp OUTPUT [--check]');
-        $cases = [];
-        foreach (array_keys(valueKinds()) as $tag => $name) {
-            $cases[] = "    case $name = $tag;";
-        }
-        $source = "// Generated from runtime/src/boxed/value_kinds.def.\nnamespace scpp\\compiler {\nenum value_kind: int {\n"
-            . implode("\n", $cases) . "\n}\n}\n";
-        $check = count($args) === 3;
-        $files = ['types/value_kind.phs' => $source];
-        $files['inventory.json'] = encode(['generator' => 'scpp-compiler-declarations', 'version' => 1, 'files' => array_keys($files)]);
-        publish($files, $args[1], $check, ['phs', 'json']);
-        return ['status' => $check ? 'verified' : 'generated', 'artifacts' => count($files)];
+    if ($command === 'emit-compiler-scpp' && in_array(count($args), [2, 3], true)) {
+        // Shorthand uses the root default preset. The full form accepts any qualified target.
+        $root = dirname(__DIR__, 2);
+        array_splice($args, 1, 0, ["$root/runtime/metadata/runtime.json", "$root/build/clang/runtime-publication.json",
+            "$root/build/clang/native-layout/facts.json", "$root/build/clang/native-layout/context.json"]);
     }
-    if ($command === 'emit-compiler') {
-        requireThat(in_array(count($args), [6, 7], true), 'Usage: generate.php emit-compiler METADATA PUBLICATION FACTS CONTEXT OUTPUT [--check]');
+    if ($command === 'emit-compiler' || $command === 'emit-compiler-scpp') {
+        requireThat(in_array(count($args), [6, 7], true), "Usage: generate.php $command METADATA PUBLICATION FACTS CONTEXT OUTPUT [--check]");
         $check = count($args) === 7;
         requireThat(!$check || $args[6] === '--check', 'Unknown generator option');
         $facts = targetFacts(decode(readFile($args[3]), 'target facts'), decode(readFile($args[4]), 'target context'));
         $metadata = decode(readFile($args[1]), 'runtime metadata');
         $runtime = prepareRuntime($metadata, decode(readFile($args[2]), 'publication'), $facts);
-        $files = renderCompiler($metadata, $facts, $runtime);
-        publish($files, $args[5], $check, ['php', 'json']);
+        $phs = $command === 'emit-compiler-scpp';
+        $files = $phs ? renderCompilerPhs($metadata, $facts, $runtime) : renderCompiler($metadata, $facts, $runtime);
+        publish($files, $args[5], $check, [$phs ? 'phs' : 'php', 'json']);
         return ['status' => $check ? 'verified':'generated', 'artifacts' => count($files)];
     }
     $emit = in_array($command, ['emit-runtime', 'emit-scalars'], true);

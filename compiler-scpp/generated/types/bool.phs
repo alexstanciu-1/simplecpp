@@ -1,0 +1,31 @@
+// Generated from validated runtime metadata and target facts.
+namespace scpp\compiler {
+final class type_bool extends type_definition
+{
+    private static ?type_bool $canonical = null;
+
+    private function __construct()
+    {
+        parent::__construct('bool_t');
+    }
+
+    public static function instance(): type_bool
+    {
+        $existing = self::$canonical;
+        if ($existing !== null) { return $existing; }
+        $created = new type_bool();
+        self::$canonical = $created;
+        return $created;
+    }
+
+    public override function cpp_type(): string
+    {
+        return 'scpp::bool_t';
+    }
+
+    public override function cpp_headers(): vector<string>
+    {
+        return ['scpp/core/scalars.hpp'];
+    }
+}
+}

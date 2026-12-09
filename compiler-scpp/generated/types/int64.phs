@@ -1,0 +1,31 @@
+// Generated from validated runtime metadata and target facts.
+namespace scpp\compiler {
+final class type_int64 extends type_definition
+{
+    private static ?type_int64 $canonical = null;
+
+    private function __construct()
+    {
+        parent::__construct('int64');
+    }
+
+    public static function instance(): type_int64
+    {
+        $existing = self::$canonical;
+        if ($existing !== null) { return $existing; }
+        $created = new type_int64();
+        self::$canonical = $created;
+        return $created;
+    }
+
+    public override function cpp_type(): string
+    {
+        return 'scpp::int64';
+    }
+
+    public override function cpp_headers(): vector<string>
+    {
+        return ['scpp/core/scalars.hpp'];
+    }
+}
+}

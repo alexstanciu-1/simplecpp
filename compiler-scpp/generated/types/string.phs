@@ -1,0 +1,31 @@
+// Generated from validated runtime metadata and target facts.
+namespace scpp\compiler {
+final class type_string extends type_definition
+{
+    private static ?type_string $canonical = null;
+
+    private function __construct()
+    {
+        parent::__construct('string');
+    }
+
+    public static function instance(): type_string
+    {
+        $existing = self::$canonical;
+        if ($existing !== null) { return $existing; }
+        $created = new type_string();
+        self::$canonical = $created;
+        return $created;
+    }
+
+    public override function cpp_type(): string
+    {
+        return 'scpp::string';
+    }
+
+    public override function cpp_headers(): vector<string>
+    {
+        return ['scpp/string/type.hpp'];
+    }
+}
+}
