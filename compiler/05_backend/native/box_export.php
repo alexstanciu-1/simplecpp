@@ -28,6 +28,7 @@ final class Native_Box_Export
 			. self::visit($export->shape, 'item') . "\n}\n";
 	}
 
+	/** Render one visit using the published encoding operation and its lowered storage. */
 	private static function visit(lowered_structural_shape $shape, string $input, int $depth = 0): string
 	{
 		return match ($shape->shape) {

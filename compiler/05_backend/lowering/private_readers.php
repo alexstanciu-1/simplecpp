@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Publish a stable borrowed entry for a direct call with inert arguments. */
 final class Lowered_Private_Readers
 {
+	/** Keep the alternate entry stable across body edits that invalidate the proof. */
 	public static function signature(ast_function_declaration $fn, scalar_signature $ordinary): ?scalar_signature
 	{
 		if ($ordinary->inputs === [] || $ordinary->inputs[0] !== 'snapshot' || $ordinary->output !== 'i64'
@@ -61,6 +62,7 @@ final class Lowered_Private_Readers
 		return [$collection, $key];
 	}
 
+	/** A plain binding can supply a place without evaluation that changes the collection. */
 	private static function local_read(ast_expression $expression, bool $collection = false): bool
 	{
 		if (!$expression instanceof ast_name_expression) return false;

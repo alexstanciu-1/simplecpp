@@ -14,6 +14,7 @@ final readonly class Llvm_Box_Export
 	{
 	}
 
+	/** Generate the native bridge that publishes a box after the borrowed visit completes. */
 	public function adapter(): string
 	{
 		$export = $this->export;

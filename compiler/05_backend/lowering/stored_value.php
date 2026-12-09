@@ -25,6 +25,7 @@ final readonly class lowered_stored_value
 			? new self($type->declaration->name()) : null;
 	}
 
+	/** Check that every embedded member supports native copy, move and destruction. */
 	private static function native_members(record_type_definition $type): bool
 	{
 		if ($type->declaration->kind !== record_kind::structure || $type->base() !== null || !$type->declaration->fields) return false;
