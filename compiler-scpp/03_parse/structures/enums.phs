@@ -34,6 +34,17 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 
 	public private(set) ast_expression $initializer;
 
+	/** Lexically owned successor for a repeated field or case name. */
+	public private(set) ?ast_enum_case $duplicate_element;
+
+	public static function link_duplicate(ast_enum_case $tail, ast_enum_case $next): void
+	{
+		if ($tail->duplicate_element !== null || $next->duplicate_element !== null || $next === $tail || $next->short_name !== $tail->short_name) {
+			throw new \Exception("Invalid duplicate declaration link");
+		}
+		$tail->duplicate_element = $next;
+	}
+
 	private function __construct(string $name, ast_expression $initializer, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
@@ -78,13 +89,7 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 	{
 		return "";
 	}
-	use ast_methods;
-
-	###:migration_stub:class:ast_enum_declaration:method:method:trait:ast_methods
-	public override function method(string $name): ?ast_function_declaration
-	{
-		return null;
-	}
+	use ast_methods { override method; }
 
 	/** PROPERTIES */
 	public private(set) ?ast_type_reference $backing;
@@ -94,8 +99,8 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 
 	/** CONSTRUCTOR */
 	/** @param ast_enum_case[] $cases @param (ast_function_declaration|ast_member_table_constant)[] $members */
-	###:migration_issue:child_attachment:class:ast_enum_declaration:method:__construct Attach the members, optional backing type, and all cases in each duplicate chain after construction.
-	###:migration_issue:publication:class:ast_enum_declaration:method:__construct Index the first method per name.
+
+
 	###:migration_map:class:ast_enum_declaration:method:__construct:parameter:cases:from:array:to:hash<ast_enum_case,string> Preserve string keys and insertion order.
 	###:migration_map:class:ast_enum_declaration:method:__construct:parameter:members:from:array:to:vector<ast_record_member> Keep methods and enum tables in source order.
 	protected function __construct(string $name, ?string $namespace, ?ast_type_reference $backing,
@@ -116,12 +121,35 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 	{
 		if ($dependent) {
 			$node = new ast_dependent_enum($name, $namespace, $backing, $cases, $start, $end, $members);
-			enum_type_definition::bind_declaration($node);
+			self::publish($node, $members);
 			return $node;
 		}
 		$ordinary = new ast_enum_declaration($name, $namespace, $backing, $cases, $start, $end, $members);
-		enum_type_definition::bind_declaration($ordinary);
+		self::publish($ordinary, $members);
 		return $ordinary;
+	}
+
+	private static function publish(ast_enum_declaration $node, const vector<ast_record_member> &$members): void
+	{
+		$children vector<ast_node> = [];
+		foreach ($members as $member) {
+			$children[] = object_cast($member, ast_node::class);
+			if ($member instanceof ast_function_declaration) {
+				$method = object_cast($member, ast_function_declaration::class);
+				if (!hash_contains($node->methods, $method->short_name)) { $node->methods[$method->short_name] = weak($method); }
+			}
+		}
+		$backing = $node->backing;
+		if ($backing !== null) { $children[] = $backing; }
+		foreach ($node->cases as $head) {
+			$item ?ast_enum_case = $head;
+			while ($item !== null) {
+				$children[] = $item;
+				$item = $item->duplicate_element;
+			}
+		}
+		enum_type_definition::bind_declaration($node);
+		ast_node::attach_children($node, $children);
 	}
 
 	/** METHODS */

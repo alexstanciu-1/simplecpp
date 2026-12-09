@@ -679,9 +679,9 @@ trait ast_methods
 	###:migration_map:class:ast_methods:property:methods:from:array:to:hash<weak<ast_function_declaration>,string>
 	public private(set) hash<weak<ast_function_declaration>,string> $methods /** array<string,ast_function_declaration> */;
 
-	###:migration_stub:class:ast_methods:method:method
 	public function method(string $name): ?ast_function_declaration
 	{
-		return null;
+		if (!hash_contains($this->methods, $name)) { return null; }
+		return lock($this->methods[$name]);
 	}
 }

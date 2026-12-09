@@ -27,6 +27,17 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 		return "";
 	}
 
+	/** Lexically owned successor for a repeated field or case name. */
+	public private(set) ?ast_instance_field $duplicate_element;
+
+	public static function link_duplicate(ast_instance_field $tail, ast_instance_field $next): void
+	{
+		if ($tail->duplicate_element !== null || $next->duplicate_element !== null || $next === $tail || $next->short_name !== $tail->short_name) {
+			throw new \Exception("Invalid duplicate declaration link");
+		}
+		$tail->duplicate_element = $next;
+	}
+
 	/** PROPERTIES */
 	use trait_member_origin { override lexical_anchor; }
 	/** Native owning written field type. */
@@ -112,12 +123,18 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	}
 
 	/** STATIC METHODS */
-	/** Attach each declared field, including erroneous duplicates retained for diagnostics. @param ast_instance_field[] $fields */
-	###:migration_stub:class:ast_instance_field:method:attach_all
-	###:migration_map:class:ast_instance_field:method:attach_all:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
-	public static function attach_all(hash<ast_instance_field,string> $fields, ast_field_owner $owner): void
+	/** Include duplicate fields in the same rollback boundary as all other children. */
+	public static function collect_children(const hash<ast_instance_field,string> &$fields, vector<ast_node> &$children): void
 	{
+		foreach ($fields as $head) {
+			$field ?ast_instance_field = $head;
+			while ($field !== null) {
+				$children[] = $field;
+				$field = $field->duplicate_element;
+			}
+		}
 	}
+
 }
 
 /** Source-owned class or struct, with one nominal payload and original member owners. */
@@ -139,13 +156,7 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 	{
 		return "";
 	}
-	use ast_methods;
-
-	###:migration_stub:class:ast_record_declaration:method:method:trait:ast_methods
-	public override function method(string $name): ?ast_function_declaration
-	{
-		return null;
-	}
+	use ast_methods { override method; }
 
 	/** PROPERTIES */
 	/** @var array<string,list<ast_function_declaration>> Bodyless trait requirements grouped by effective method name. */
@@ -177,12 +188,12 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 	 * @param ast_instance_field[] $fields
 	 * @param (ast_function_declaration|ast_constant_declaration|ast_global_declaration)[] $members All occurrences in source order before duplicate publication.
 	 */
-	###:migration_issue:child_attachment:class:ast_record_declaration:method:__construct Attach hooks, members, instance fields, the optional base and interface references after construction.
-	###:migration_issue:publication:class:ast_record_declaration:method:__construct Publish first-member indexes. Reuse the method index for authored constructor detection when it is ported.
+
+
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:interface_references:from:array:to:vector<ast_type_reference> Preserve occurrence order.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:hooks:from:array:to:hash<vector<ast_function_declaration>,string> Keep hook order within each name.
-	public function __construct(string $name, ?string $namespace, hash<ast_instance_field,string> $fields,
+	private function __construct(string $name, ?string $namespace, hash<ast_instance_field,string> $fields,
 		uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_record_member> $members /** list<ast_record_member> */ = [],
 		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, vector<ast_type_reference> $interface_references = [], bool $final = false, hash<vector<ast_function_declaration>,string> $hooks = [], bool $data = false, ?int $name_at = null, bool $readonly_class = false)
 	{
@@ -203,19 +214,39 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 		$this->name_at = $name_at === null ? (uint32)($start + 1) : (uint32)$name_at;
 		$this->definition = new record_type_definition(weak($this), $name, $namespace, $kind);
 		$this->data_constructor = null;
-		if ($data) {
-			$this->data_constructor = self::field_constructor($this->definition->name, $members);
-		}
 	}
 
-	private static function field_constructor(string $qualified_name, const vector<ast_record_member> &$members): ?data_constructor_signature
+	public static function create(string $name, ?string $namespace, hash<ast_instance_field,string> $fields,
+		uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_record_member> $members /** list<ast_record_member> */ = [],
+		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, vector<ast_type_reference> $interface_references = [], bool $final = false, hash<vector<ast_function_declaration>,string> $hooks = [], bool $data = false, ?int $name_at = null, bool $readonly_class = false): ast_record_declaration
 	{
+		$node = new ast_record_declaration($name, $namespace, $fields, $start, $end, $members, $base_reference, $kind,
+			$abstract, $interface_references, $final, $hooks, $data, $name_at, $readonly_class);
+		$children vector<ast_node> = [];
+		foreach ($hooks as $requirements) {
+			foreach ($requirements as $requirement) { $children[] = $requirement; }
+		}
 		foreach ($members as $member) {
-			if ($member instanceof ast_function_declaration) {
-				if (object_cast($member, ast_function_declaration::class)->short_name === '__construct') { return null; }
+			$children[] = object_cast($member, ast_node::class);
+			if ($member instanceof ast_constant_declaration) {
+				$constant = object_cast($member, ast_constant_declaration::class);
+				if (!hash_contains($node->constants, $constant->short_name)) { $node->constants[$constant->short_name] = $constant; }
+			} elseif ($member instanceof ast_global_declaration) {
+				$property = object_cast($member, ast_global_declaration::class);
+				if (!hash_contains($node->static_properties, $property->short_name)) { $node->static_properties[$property->short_name] = $property; }
+			} else {
+				$method = object_cast($member, ast_function_declaration::class);
+				if (!hash_contains($node->methods, $method->short_name)) { $node->methods[$method->short_name] = weak($method); }
 			}
 		}
-		return new data_constructor_signature($qualified_name);
+		ast_instance_field::collect_children($fields, $children);
+		if ($base_reference !== null) { $children[] = $base_reference; }
+		foreach ($interface_references as $reference) { $children[] = $reference; }
+		if ($data && !hash_contains($node->methods, '__construct')) {
+			$node->data_constructor = new data_constructor_signature($node->definition->name);
+		}
+		ast_node::attach_children($node, $children);
+		return $node;
 	}
 
 	/** METHODS */

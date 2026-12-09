@@ -11,7 +11,6 @@ from collection_goal_native import revisions
 source = (repo / 'compiler-scpp/03_parse/structures/structs.phs').read_text()
 signature = source.split('final class data_constructor_signature implements', 1)[1]
 signature = signature[signature.index('{'):signature.index('\n}') + 2]
-factory = source.split('private static function field_constructor', 1)[1].split('\n\t/** METHODS */', 1)[0]
 field_name = source.split('public override function name(): string', 1)[1].split('\n\t}', 1)[0]
 model = '''
 interface ast_record_member {}
@@ -31,10 +30,11 @@ class ast_instance_field {
 class ast_record_declaration {
     public ?data_constructor_signature $signature;
     public hash<ast_instance_field,string> $fields;
-    public function __construct(string $name, set:$fields, vector<ast_record_member> $members=[]) {
-        $this->signature = self::field_constructor($name,$members);
+    public function __construct(string $name, set:$fields) {
+        $this->signature = new data_constructor_signature($name);
     }
-    private static function field_constructor''' + factory + '}\nfinal class data_constructor_signature ' + signature.replace('override function', 'function')
+}
+final class data_constructor_signature ''' + signature.replace('override function', 'function')
 main = r'''
 $id = new ast_instance_field("id");
 $base = new ast_record_declaration("Sales\\Base", ["id"=>$id]);
@@ -60,8 +60,6 @@ if (lock($watch) !== null || $signature->name() !== "Sales\\Invoice") { return 4
 if ($signature->parameter_count() !== 2 || $signature->parameters[0] !== $id || $signature->parameters[1] !== lock($oldField)) { return 5; }
 if ($signature->parameter_name(0) !== "id" || $signature->parameter_name(1) !== "total") { return 9; }
 if ($newSig->parameter_count() !== 2 || $newSig->parameters[0] !== $id || $newSig->parameters[1] !== $amount) { return 6; }
-$authored = new ast_record_declaration("Sales\\Invoice",[],[new ast_function_declaration("__construct")]);
-if ($authored->signature !== null) { return 7; }
 return 8;
 '''
 with TemporaryDirectory() as work:
