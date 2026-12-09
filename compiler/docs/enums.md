@@ -22,9 +22,12 @@ imports reuse the existing file import index rather than adding a third index.
 It checks literals, uniqueness and range in one pass. Its temporary duplicate-value
 set and min/max accumulators are discarded. Compact storage selection uses the
 canonical generated integer definitions' limits. The ready definition retains
-source backing and storage references, plus immutable `enum_value` and `enum_from_value` callable
-bindings shared by all calls. These bindings are constructed before body readers,
-not lazily mutated from a foreign body. No per-call enum preparation record exists.
+the source backing, compact storage, C++ spelling, and scalar-result signatures.
+It observes its defining AST weakly. A checked lookup helper owns the enum as
+its result. A nullable lookup helper owns the nullable descriptor, which in turn
+owns the enum. The enum caches all three weakly, so simultaneous observers share
+one identity and a released descriptor can be recreated. Settlement clears the
+two helper caches. Helper bodies take cases from the emitting file's declaration.
 
 A failed declaration remains unready. A retry resets each literal before checking
 it again, so partial validation does not cause double-settlement errors.
@@ -246,8 +249,7 @@ scalar includes; `<stdexcept>` stays in the implementation.
 Structure changes:
 
 - `ast_type_marker` holds only the written type name in addition to inherited AST state.
-- `enum_type_definition` owns one additional immutable `runtime_function` binding,
-  created at the declaration gate. Calls reuse their existing binding/conversion slots.
+- `enum_type_definition` weakly caches the immutable checked-construction `runtime_function` binding on demand. Calls reuse their existing binding/conversion slots.
 - `Dependency_Watches` attaches a small usage bitmask to its existing deduplicated
   forward relation. Reverse indexing is unchanged. `watch` merges bits;
   `has_use` queries them without exposing storage or reading foreign bodies.

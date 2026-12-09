@@ -640,20 +640,21 @@ CPP;
 	}
 
 	/** Emit from the single owning case inventory; preparation never builds another lookup table. */
-	private function enum_helper(enum_type_definition $type, dependency_use $use): string
+	private function enum_helper(ast_enum_declaration $enum, dependency_use $use): string
 	{
+		$type = $enum->definition;
 		$signature = $this->enum_helper_signature($type->helper_function($use));
 		$nullable = $use === dependency_use::enum_try_from_value;
 		$checked = $use === dependency_use::enum_from_value;
 		$failure = 'throw std::runtime_error("Invalid value for enum helper");';
-		if ($checked && $this->needs_enum_helper($type->declaration, dependency_use::enum_try_from_value)) {
+		if ($checked && $this->needs_enum_helper($enum, dependency_use::enum_try_from_value)) {
 			$lookup = $type->helper_function(dependency_use::enum_try_from_value);
 			return $signature . " {\n\tauto found = " . $lookup->symbol . "(std::move(value));\n\tif (found.has_value()) return *found;\n\t"
 				. $failure . "\n}\n";
 		}
 		$lines = [];
 		$string_lookup = $nullable || ($checked && $type->backing() === type_string::instance());
-		foreach ($type->declaration->cases as $case) {
+		foreach ($enum->cases as $case) {
 			if ($string_lookup) {
 				$literal = type_string::instance()->lower_cpp_literal($case->initializer);
 				$comparison = type_string::instance()->lower_cpp_binary(binary_operator::equal, 'value', $literal, type_string::instance());
@@ -1141,7 +1142,7 @@ CPP;
 					$required_headers['utility'] = true;
 				}
 				$required_headers[$node->definition->helper_function($use)->header] = true;
-				$definitions[] = $this->enum_helper($node->definition, $use);
+				$definitions[] = $this->enum_helper($node, $use);
 			}
 		}
 		$declaration_keys = $declarations->ordered_keys();

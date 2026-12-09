@@ -5,7 +5,7 @@ require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../host/compilation.php';
 
 use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication};
+	dependency_use, ast_enum_declaration, Incremental_Project, type_availability, Program_Preparation, Symbol_Publication};
 
 function verify(bool $condition, string $message): void
 {
@@ -51,6 +51,86 @@ function remove_tree(string $path): void
 	}
 	rmdir($path);
 }
+
+/** Hold only a prepared file or a helper across replacement of the same nominal enum. */
+function retained_lookup(dependency_use $operation): void
+{
+	$directory = sys_get_temp_dir() . '/scpp-enum-retirement-' . bin2hex(random_bytes(8));
+	mkdir($directory);
+	try {
+		$source = static fn(string $case): string => 'enum Color:string {case ' . $case . '="' . $case . '";}'
+			. ' $found = enum_try_from_value(Color::class, "Old"); return 0;';
+		$path = $directory . '/main.phs';
+		file_put_contents($directory . '/module.json', '{"entry":"main.phs","sources":["main.phs"]}');
+		file_put_contents($path, $source('Old'));
+		$target = new entry_target(31);
+		$project = new Incremental_Project($directory, $directory . '/out', $target);
+		$project->run();
+		$file = $project->session()->entry->entry->ast;
+		$ast = WeakReference::create(array_find($file->declaration_nodes, static fn($node) => $node instanceof ast_enum_declaration));
+		$type = $ast->get()->definition;
+		$helper = $type->helper_function($operation);
+		verify($helper === $type->helper_function($operation), 'Live helper identity changed');
+		$result = $helper->return_type_def();
+		$nullable = $operation === dependency_use::enum_try_from_value;
+		verify($result === ($nullable ? $type->nullable : $type), 'Incorrect initial helper result');
+		$cpp = $result->cpp_type();
+		$identity = WeakReference::create($type);
+		$result_identity = WeakReference::create($result);
+		$file_identity = WeakReference::create($file);
+		unset($type, $result);
+		file_put_contents($path, $source('Blue'));
+		touch($path, time() + 2);
+		$project->run();
+		$current = array_find($project->session()->entry->entry->ast->declaration_nodes, static fn($node) => $node instanceof ast_enum_declaration)->definition;
+		verify($current !== $identity->get(), 'Reparse reused old nominal identity');
+		// A resident edit invalidates whole-file preparation. Exercise the helper writer
+		// on the declaration owned by the held file, without republishing its old body.
+		$old_enum = array_find($file->declaration_nodes, static fn($node) => $node instanceof ast_enum_declaration);
+		$old_cpp = (new ReflectionMethod(Cpp_Emitter::class, 'enum_helper'))->invoke(new Cpp_Emitter(), $old_enum, $operation);
+		verify(str_contains($old_cpp, 'Color::Old') && !str_contains($old_cpp, 'Color::Blue'), 'Held file emitted new cases');
+		unset($old_enum, $file);
+		gc_collect_cycles();
+		verify($ast->get() === null && $file_identity->get() === null, 'Lookup helper pinned old syntax');
+		verify($result_identity->get() === $helper->return_type_def() && $helper->return_type_def()->cpp_type() === $cpp,
+			'Retained helper lost result identity or spelling');
+		verify(($nullable ? $helper->return_type_def()->dispatch_label_type() : $helper->return_type_def()) === $identity->get(),
+			'Retained helper lost its original enum');
+		unset($helper);
+		gc_collect_cycles();
+		verify($result_identity->get() === null && $identity->get() === null, 'Retired types outlived their last owner');
+
+		// The new file uses only try_from_value. Its checked helper has no call-site owner.
+		$observed = WeakReference::create($current->from_value_function());
+		verify($observed->get() === null, 'Unused checked helper was retained by its enum');
+	} finally {
+		remove_tree($directory);
+	}
+}
+
+// Two independently prepared generations remain eligible for whole-file emission.
+$frontend = new Source_Frontend();
+$prepare_color = static fn(string $case) => $frontend->prepare(new source_file('colors',
+	'enum Color:string {case ' . $case . '="v";} echo enum_value(Color::' . $case . ');return 0;', flavor::php),
+	new entry_target(31));
+$old = $prepare_color('Old');
+$new = $prepare_color('Blue');
+$emitter = new Cpp_Emitter();
+foreach ([[$new, 'Blue', 'Old'], [$old, 'Old', 'Blue']] as [$prepared, $own, $other]) {
+	$output = $emitter->emit($prepared);
+	verify(str_contains($output, 'Color::' . $own) && !str_contains($output, 'Color::' . $other), 'Whole-file cases changed');
+}
+$type = array_find($old->file->declaration_nodes, static fn($node) => $node instanceof ast_enum_declaration)->definition;
+$carrier = $type->nullable;
+$observer = WeakReference::create($carrier);
+verify($carrier === $type->nullable, 'Live nullable identity changed');
+unset($carrier);
+verify($observer->get() === null, 'Enum retained an unused nullable');
+$try = WeakReference::create($type->helper_function(dependency_use::enum_try_from_value));
+verify($try->get() === null, 'Enum retained an unused nullable lookup helper');
+
+retained_lookup(dependency_use::enum_try_from_value);
+retained_lookup(dependency_use::enum_from_value);
 
 $fixtures=[];
 foreach([flavor::cpp, flavor::php, flavor::js] as $flavor) {

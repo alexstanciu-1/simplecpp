@@ -26,11 +26,11 @@ final class enum_type_definition extends type_definition
 	}
 
 	/** PROPERTIES */
-	/** Native non-owning defining AST. */
-	###:migration_issue:ownership:class:enum_type_definition:property:declaration:type:ast_enum_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public private(set) ast_enum_declaration $declaration;
-	/** Canonical nullable carrier for this nominal enum. */
-	public private(set) nullable_enum_type_definition $nullable;
+	public private(set) weak<ast_enum_declaration> $declaration;
+	private weak<nullable_enum_type_definition> $nullable;
+	private string $cpp_scope;
+	private string $cpp_name;
+	private ?type_definition $lookup_input = null;
 
 	/** PREP FACTS */
 	/** Prepared fact: null until all cases validate. The source backing can differ from compact native storage. */
@@ -40,19 +40,32 @@ final class enum_type_definition extends type_definition
 	/** Prepared fact: immutable enum_value signature, published at the declaration gate before body readers. */
 	private ?runtime_function $value_function = null;
 	/** Prepared fact: immutable checked-construction binding; shared across call sites. */
-	private ?runtime_function $from_value_function = null;
+	private weak<runtime_function> $from_value_function;
 	/** Prepared fact: immutable nullable lookup binding, available for string backing. */
-	private ?runtime_function $try_from_value_function = null;
+	private weak<runtime_function> $try_from_value_function;
 	/** Prepared fact: immutable case-name binding; shared across call sites. */
 	private ?runtime_function $name_function = null;
 
 	/** CONSTRUCTOR */
-	###:migration_issue:construction:class:enum_type_definition:method:__construct Publish the canonical nullable type from the completed enum type owner.
-	public function __construct(ast_enum_declaration $declaration)
+	public function __construct(string $name, ?string $namespace)
 	{
-		parent::__construct($declaration->name());
-		$this->declaration = $declaration;
-		throw new \Exception("Nullable enum type requires the completed enum type owner");
+		parent::__construct(Source_Names::resolve($name, $namespace));
+		$this->cpp_scope = Cpp_Identifier::record_namespace($namespace, $name);
+		$this->cpp_name = $this->cpp_scope . "::" . Cpp_Identifier::source($name);
+	}
+
+	public static function bind_declaration(ast_enum_declaration $owner): void
+	{
+		$owner->definition->declaration = weak($owner);
+	}
+
+	public static function nullable_type(enum_type_definition $owner): nullable_enum_type_definition
+	{
+		$found = lock($owner->nullable);
+		if ($found !== null) { return $found; }
+		$type = new nullable_enum_type_definition($owner);
+		$owner->nullable = weak($type);
+		return $type;
 	}
 
 	/** METHODS */
@@ -69,9 +82,21 @@ final class enum_type_definition extends type_definition
 	}
 
 	/** Publish canonical references and immutable helper signatures after every case succeeds. */
-	###:migration_stub:class:enum_type_definition:method:settle
-	public function settle(type_definition $backing, type_definition $storage): void
+	public static function settle(enum_type_definition $owner, type_definition $backing, type_definition $storage,
+		type_definition $string_type, type_definition $integer_input): void
 	{
+		$owner->backing = $backing;
+		$owner->storage = $storage;
+		$strings = $backing === $string_type;
+		$owner->lookup_input = $strings ? $backing : $integer_input;
+		$empty weak<runtime_function>;
+		$owner->from_value_function = $empty;
+		$owner->try_from_value_function = $empty;
+		$path = Cpp_Emitter::qualified_path($owner->name);
+		$owner->value_function = new runtime_function("enum_value", [$owner], $backing,
+			$strings ? "scpp_enum_value_" . $path : "static_cast<" . $backing->cpp_type() . ">", $backing->cpp_headers()[0]);
+		$owner->name_function = new runtime_function("enum_name", [$owner], $string_type,
+			"scpp_enum_name_" . $path, $string_type->cpp_headers()[0]);
 	}
 
 	###:migration_stub:class:enum_type_definition:method:constant_dispatch
@@ -141,16 +166,14 @@ final class enum_type_definition extends type_definition
 		return false;
 	}
 
-	###:migration_stub:class:enum_type_definition:method:cpp_namespace
 	public function cpp_namespace(): string
 	{
-		return "";
+		return $this->cpp_scope;
 	}
 
-	###:migration_stub:class:enum_type_definition:method:cpp_type
 	public override function cpp_type(): string
 	{
-		return "";
+		return $this->cpp_name;
 	}
 
 	/** @return string[] */
@@ -161,16 +184,33 @@ final class enum_type_definition extends type_definition
 	}
 
 	/** Reuse the concrete callable path; static_cast is a native expression, not a template instantiation. */
-	###:migration_stub:class:enum_type_definition:method:value_function
 	public function value_function(): runtime_function
 	{
-		throw new \Exception("Unported class:enum_type_definition:method:value_function");
+		$helper = $this->value_function;
+		if ($helper !== null) { return $helper; }
+		throw new \Exception("Enum value signature is not prepared");
 	}
 
-	###:migration_stub:class:enum_type_definition:method:from_value_function
-	public function from_value_function(): runtime_function
+	public static function from_value_function(enum_type_definition $owner): runtime_function
 	{
-		throw new \Exception("Unported class:enum_type_definition:method:from_value_function");
+		return self::lookup_function($owner, false);
+	}
+
+	private static function lookup_function(enum_type_definition $owner, bool $nullable): runtime_function
+	{
+		$found = $nullable ? lock($owner->try_from_value_function) : lock($owner->from_value_function);
+		if ($found !== null) { return $found; }
+		$input = $owner->lookup_input;
+		if ($input === null) { throw new \Exception("Enum declaration is not prepared"); }
+		if ($nullable && $input->name !== "string") { throw new \Exception("Nullable enum lookup is unavailable"); }
+		$name = $nullable ? "enum_try_from_value" : "enum_from_value";
+		$result type_definition = $owner;
+		if ($nullable) { $result = self::nullable_type($owner); }
+		$helper = new runtime_function($name, [$input], $result,
+			"scpp_" . $name . "_" . Cpp_Emitter::qualified_path($owner->name), $input->cpp_headers()[0]);
+		if ($nullable) { $owner->try_from_value_function = weak($helper); }
+		else { $owner->from_value_function = weak($helper); }
+		return $helper;
 	}
 
 	/** Integer backing values use the binding's direct cast; other operations publish a helper. */
@@ -181,9 +221,13 @@ final class enum_type_definition extends type_definition
 	}
 
 	/** Select a concrete helper without allocating a call-site signature. */
-	###:migration_stub:class:enum_type_definition:method:helper_function
-	public function helper_function(dependency_use $use): runtime_function
+	public static function helper_function(enum_type_definition $owner, dependency_use $use): runtime_function
 	{
-		throw new \Exception("Unported class:enum_type_definition:method:helper_function");
+		if ($use === dependency_use::enum_from_value) { return self::from_value_function($owner); }
+		if ($use === dependency_use::enum_try_from_value) { return self::lookup_function($owner, true); }
+		if ($use === dependency_use::enum_value) { return $owner->value_function(); }
+		$name = $owner->name_function;
+		if ($name !== null && $use === dependency_use::enum_name) { return $name; }
+		throw new \Exception("Enum name signature is not prepared");
 	}
 }

@@ -89,11 +89,11 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 	/** CONSTRUCTOR */
 	/** @param ast_enum_case[] $cases @param (ast_function_declaration|ast_member_table_constant)[] $members */
 	###:migration_issue:child_attachment:class:ast_enum_declaration:method:__construct Attach the members, optional backing type, and all cases in each duplicate chain after construction.
-	###:migration_issue:publication:class:ast_enum_declaration:method:__construct Index the first method per name and create the canonical definition from the completed declaration owner.
+	###:migration_issue:publication:class:ast_enum_declaration:method:__construct Index the first method per name.
 	###:migration_map:class:ast_enum_declaration:method:__construct:parameter:cases:from:array:to:hash<ast_enum_case,string> Preserve string keys and insertion order.
 	###:migration_issue:default:class:ast_enum_declaration:method:__construct:parameter:members:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_enum_declaration:method:__construct:parameter:members:from:array:to:vector<ast_declaration_interface> Keep methods and enum tables in source order.
-	public function __construct(string $name, ?string $namespace, ?ast_type_reference $backing,
+	protected function __construct(string $name, ?string $namespace, ?ast_type_reference $backing,
 		hash<ast_enum_case,string> $cases, uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_record_member> $members /** list<ast_record_member> */ = [])
 	{
 		parent::__construct($start, $end);
@@ -102,7 +102,21 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 		$this->backing = $backing;
 		$this->cases = $cases;
 		$this->methods = [];
-		throw new \Exception("Enum definition requires the completed declaration owner");
+		$this->definition = new enum_type_definition($name, $namespace);
+	}
+
+	/** Publish the backlink only after the concrete declaration has an owning handle. */
+	public static function create(bool $dependent, string $name, ?string $namespace, ?ast_type_reference $backing,
+		hash<ast_enum_case,string> $cases, uint32 $start, uint32 $end, vector<ast_record_member> $members): ast_enum_declaration
+	{
+		if ($dependent) {
+			$node = new ast_dependent_enum($name, $namespace, $backing, $cases, $start, $end, $members);
+			enum_type_definition::bind_declaration($node);
+			return $node;
+		}
+		$ordinary = new ast_enum_declaration($name, $namespace, $backing, $cases, $start, $end, $members);
+		enum_type_definition::bind_declaration($ordinary);
+		return $ordinary;
 	}
 
 	/** METHODS */

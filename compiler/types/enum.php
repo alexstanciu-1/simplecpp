@@ -3,6 +3,19 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Transient links kept outside serialized preparation facts. None owns its target. */
+final class enum_type_links
+{
+	/** @var \WeakReference<ast_enum_declaration> */
+	public \WeakReference $declaration;
+	/** @var \WeakReference<nullable_enum_type_definition>|null */
+	public ?\WeakReference $nullable = null;
+	/** @var \WeakReference<runtime_function>|null */
+	public ?\WeakReference $from_value = null;
+	/** @var \WeakReference<runtime_function>|null */
+	public ?\WeakReference $try_from_value = null;
+}
+
 /** Nominal enum identity; storage and backing facts are shared by every occurrence of this declaration. */
 final class enum_type_definition extends type_definition
 {
@@ -11,10 +24,26 @@ final class enum_type_definition extends type_definition
 	use concrete_value_storage;
 
 	/** PROPERTIES */
-	/** Native non-owning defining AST. */
-	public private(set) ast_enum_declaration $declaration;
-	/** Canonical nullable carrier for this nominal enum. */
-	public private(set) nullable_enum_type_definition $nullable;
+	/** @var \WeakMap<enum_type_definition,enum_type_links>|null */
+	private static ?\WeakMap $links = null;
+	private string $cpp_scope;
+	private string $cpp_name;
+
+	public ast_enum_declaration $declaration {
+		get => self::$links[$this]->declaration->get() ?? throw new \LogicException('Enum declaration has expired');
+	}
+
+	public nullable_enum_type_definition $nullable {
+		get {
+			$links = self::$links[$this];
+			$type = $links->nullable?->get();
+			if ($type === null) {
+				$type = new nullable_enum_type_definition($this);
+				$links->nullable = \WeakReference::create($type);
+			}
+			return $type;
+		}
+	}
 
 	/** PREP FACTS */
 	/** Prepared fact: null until all cases validate. The source backing can differ from compact native storage. */
@@ -23,10 +52,6 @@ final class enum_type_definition extends type_definition
 	private ?type_definition $storage = null;
 	/** Prepared fact: immutable enum_value signature, published at the declaration gate before body readers. */
 	private ?runtime_function $value_function = null;
-	/** Prepared fact: immutable checked-construction binding; shared across call sites. */
-	private ?runtime_function $from_value_function = null;
-	/** Prepared fact: immutable nullable lookup binding, available for string backing. */
-	private ?runtime_function $try_from_value_function = null;
 	/** Prepared fact: immutable case-name binding; shared across call sites. */
 	private ?runtime_function $name_function = null;
 
@@ -34,8 +59,12 @@ final class enum_type_definition extends type_definition
 	public function __construct(ast_enum_declaration $declaration)
 	{
 		parent::__construct($declaration->name());
-		$this->declaration = $declaration;
-		$this->nullable = new nullable_enum_type_definition($this);
+		self::$links ??= new \WeakMap();
+		$links = new enum_type_links();
+		$links->declaration = \WeakReference::create($declaration);
+		self::$links[$this] = $links;
+		$this->cpp_scope = Cpp_Identifier::record_namespace($declaration->namespace, $declaration->short_name);
+		$this->cpp_name = $this->cpp_scope . '::' . Cpp_Identifier::source($declaration->short_name);
 	}
 
 	/** METHODS */
@@ -56,13 +85,9 @@ final class enum_type_definition extends type_definition
 		$this->value_function = new runtime_function('enum_value', [$this], $backing,
 			$backing === type_string::instance() ? 'scpp_enum_value_' . Cpp_Emitter::qualified_path($this->name)
 				: 'static_cast<' . $backing->cpp_type() . '>', $backing->cpp_headers()[0]);
-		$input = $backing === type_string::instance() ? $backing : type_int64::instance();
-		$this->from_value_function = new runtime_function('enum_from_value', [$input], $this,
-			'scpp_enum_from_value_' . Cpp_Emitter::qualified_path($this->name), $input->cpp_headers()[0]);
-		$this->try_from_value_function = $backing === type_string::instance()
-			? new runtime_function('enum_try_from_value', [$input], $this->nullable,
-				'scpp_enum_try_from_value_' . Cpp_Emitter::qualified_path($this->name), $input->cpp_headers()[0])
-			: null;
+		$links = self::$links[$this];
+		$links->from_value = null;
+		$links->try_from_value = null;
 		$this->name_function = new runtime_function('enum_name', [$this], type_string::instance(),
 			'scpp_enum_name_' . Cpp_Emitter::qualified_path($this->name), type_string::instance()->cpp_headers()[0]);
 		$this->storage = $storage;
@@ -134,12 +159,12 @@ final class enum_type_definition extends type_definition
 
 	public function cpp_namespace(): string
 	{
-		return Cpp_Identifier::record_namespace($this->declaration->namespace, $this->declaration->short_name);
+		return $this->cpp_scope;
 	}
 
 	public function cpp_type(): string
 	{
-		return $this->cpp_namespace() . '::' . Cpp_Identifier::source($this->declaration->short_name);
+		return $this->cpp_name;
 	}
 
 	/** @return string[] */
@@ -156,7 +181,24 @@ final class enum_type_definition extends type_definition
 
 	public function from_value_function(): runtime_function
 	{
-		return $this->from_value_function ?? throw new \LogicException('Enum construction signature is not prepared');
+		return $this->lookup_function(false);
+	}
+
+	private function lookup_function(bool $nullable): runtime_function
+	{
+		$links = self::$links[$this];
+		$cached = $nullable ? $links->try_from_value : $links->from_value;
+		$function = $cached?->get();
+		if ($function !== null) return $function;
+		$backing = $this->backing();
+		if ($nullable && $backing !== type_string::instance()) throw new \LogicException('Nullable enum lookup is unavailable');
+		$name = $nullable ? 'enum_try_from_value' : 'enum_from_value';
+		$input = $backing === type_string::instance() ? $backing : type_int64::instance();
+		$function = new runtime_function($name, [$input], $nullable ? $this->nullable : $this,
+			'scpp_' . $name . '_' . Cpp_Emitter::qualified_path($this->name), $input->cpp_headers()[0]);
+		if ($nullable) $links->try_from_value = \WeakReference::create($function);
+		else $links->from_value = \WeakReference::create($function);
+		return $function;
 	}
 
 	/** Integer backing values use the binding's direct cast; other operations publish a helper. */
@@ -170,7 +212,7 @@ final class enum_type_definition extends type_definition
 	{
 		return match ($use) {
 			dependency_use::enum_from_value => $this->from_value_function(),
-			dependency_use::enum_try_from_value => $this->try_from_value_function ?? throw new \LogicException('Nullable enum lookup is unavailable'),
+			dependency_use::enum_try_from_value => $this->lookup_function(true),
 			dependency_use::enum_value => $this->value_function(),
 			dependency_use::enum_name => $this->name_function ?? throw new \LogicException('Enum name signature is not prepared'),
 		};

@@ -7,7 +7,7 @@ namespace scpp\compiler;
 abstract class carrier_type_definition extends type_definition implements presence_test_type
 {
 	/** PROPERTIES */
-	/** Native non-owning canonical payload definition, shared by all occurrences. */
+	/** Canonical payload shared by all occurrences. A nullable nominal enum keeps its payload alive. */
 	public private(set) type_definition $payload_type;
 	public private(set) string $family;
 

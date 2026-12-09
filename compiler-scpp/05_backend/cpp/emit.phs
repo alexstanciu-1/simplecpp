@@ -339,7 +339,7 @@ final class Cpp_Emitter
 
 	/** Emit from the single owning case inventory; preparation never builds another lookup table. */
 	###:migration_stub:class:Cpp_Emitter:method:enum_helper
-	private function enum_helper(enum_type_definition $type, dependency_use $use): string
+	private function enum_helper(ast_enum_declaration $enum, dependency_use $use): string
 	{
 		return "";
 	}
