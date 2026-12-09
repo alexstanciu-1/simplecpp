@@ -297,3 +297,20 @@ emission was 2.061 and 2.069 ms. The candidate peak RSS median was 57,856 KiB
 (the baseline median was also 57,856 KiB). Absolute times varied between runs.
 The final required-body edit rebuilt one of four objects (34 ms) and relinked
 (75 ms). No-op and signature restoration reused all four.
+
+### Compatibility annotations reviewed at `4f416395b`
+
+The [site ledger](probes/declarations/issue_batches.tsv) keeps one row per original
+non-E4 annotation, including repeated occurrences in a file. Of 111 sites, 83
+have a verified native declaration, seven accept raw values at a validation
+boundary, and five have executable native regression coverage from this pass.
+Declaration verification covers defaults and storage or signature shape.
+Native parity for a stubbed producer, validator or consumer remains open.
+
+Sixteen sites retain their inline issue tags. Nine describe work for the body
+port, four depend on generated type descriptors or the generated literal
+reader, and one needs the Unix listener binding. Two warrant individual review:
+the public in-process provider payload and the data-constructor signature's
+backlink to its owning record. The ledger records the producer, dependency or
+acceptance case at each site. E4 and manifest decoder work remain separately
+tracked.
