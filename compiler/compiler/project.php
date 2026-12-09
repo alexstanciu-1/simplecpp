@@ -30,7 +30,7 @@ final class Project_Compiler
 	{
 		if ($this->lowering === cpp_bundle_lowering::lowered_ir) {
 			require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
-			return Lowered_Cpp_Program::emit($program, $previous, $changed, $this->native_models, $destination_plans);
+			return Lowered_Cpp_Program::emit($program, $previous, $changed, $this->native_models, $destination_plans, $prior_partitions);
 		}
 		return Cpp_Program::emit($program, $previous, $changed, $destination_plans, $prior_partitions);
 	}
@@ -137,7 +137,7 @@ final class Project_Compiler
 		$read_started = time();
 		$program = (new Program_Frontend())->prepare($session, $target);
 		$output = $this->emit($program, destination_plans: Destination_Plan::select($program, $optimize_functions),
-			prior_partitions: ($previous instanceof cpp_bundle_snapshot ? $previous->manifest : $previous)['partitions'] ?? []);
+			prior_partitions: Cpp_Bundle::partition_history($previous instanceof cpp_bundle_snapshot ? $previous->manifest : ($previous ?? []), $this->lowering));
 		$inputs = [$facts];
 		foreach ($session->modules as $module) {
 			if ($module->manifest !== null) {

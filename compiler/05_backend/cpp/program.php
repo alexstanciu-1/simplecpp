@@ -62,16 +62,10 @@ final class Cpp_Program extends Cpp_Bundle_Assembly
 			$bodies[$path] = (string) $path === $program->entry_path
 				? $emitter->entry_body($program->entry) : $emitter->source_definitions($file);
 			$prior = $previous?->partitions[$path] ?? $prior_partitions[$path] ?? [];
-			if ($emitter->partition_keys !== [] && strlen($bodies[$path]) >= 131072) {
-				$digest = hash('sha256', $bodies[$path]);
-				if (strlen($bodies[$path]) >= 262144 || isset($prior['groups'])
-					|| (isset($prior['digest']) && $prior['digest'] !== $digest)) {
-					$partitions[$path] = Cpp_Partitions::split((string) $path, $root, $bodies[$path], $emitter,
-						$prior['groups'] ?? [], $partition_files);
-				} else {
-					$partitions[$path] = ['digest' => $digest];
-				}
-			}
+			$source = $emitter->partition_keys === [] ? null : new cpp_partition_source($emitter->partition_preamble,
+				$emitter->partition_definitions, $emitter->partition_keys, $emitter->partition_scopes, $emitter->partition_names);
+			$plan = Cpp_Partitions::plan((string) $path, $root, $bodies[$path], $source, $prior, $partition_files);
+			if ($plan !== null) $partitions[$path] = $plan;
 			$requested = $emitter->adapter_files();
 			$source_adapters[$path] = array_keys($requested);
 			foreach ($requested as $adapter => $text) self::merge_adapter($adapter_files, $adapter, $text);

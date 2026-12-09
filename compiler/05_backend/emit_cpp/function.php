@@ -33,6 +33,12 @@ trait Scalar_Cpp_Function
 		return "    auto $place->name = scpp_ir::model_storage::fields<$place->type>();\n";
 	}
 
+	/** A private line slot changes independently from the authored body. */
+	private function exception_line(int $line /** uint32 */): string
+	{
+		return $this->partitionable ? "\0L" . $line . "\0" : (string) $line;
+	}
+
 	/** Emit the prepared operations and terminator for one function. */
 	private function definition(scalar_function $fn): string
 	{
@@ -191,7 +197,7 @@ trait Scalar_Cpp_Function
 					$this->uses_owners = true;
 					$drop = ", destroy_$type";
 				}
-				$text .= "    {$step->out->name} = scpp_ir::make_record_error<$type$drop>({$step->message->name}, {$step->file->name}, $step->line, {$step->ancestry->name}, \"$type\");\n";
+				$text .= "    {$step->out->name} = scpp_ir::make_record_error<$type$drop>({$step->message->name}, {$step->file->name}, {$this->exception_line($step->line)}, {$step->ancestry->name}, \"$type\");\n";
 				continue;
 			}
 			if ($step instanceof lowered_exception_fields) {
@@ -367,7 +373,7 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_throw) {
 				$this->throws = true;
 				$text .= '    scpp::throw_exception(scpp::make_exception(scpp::string{' . self::literal($step->message) . ', ' . strlen($step->message)
-					. "}, $step->line, " . self::literal($step->file) . "));\n";
+					. "}, {$this->exception_line($step->line)}, " . self::literal($step->file) . "));\n";
 				continue;
 			}
 			if ($step instanceof structured_region) {

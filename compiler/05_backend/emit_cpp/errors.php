@@ -19,7 +19,7 @@ trait Cpp_Errors
 			scalar_opcode::pending_rethrow => "std::rethrow_exception($a[0])",
 			scalar_opcode::error_init => ($type === 'pending' ? 'scpp_ir::' : 'scpp::') . "$type $a[0]{}",
 			scalar_opcode::error_assign => "$a[0] = $a[1]",
-			scalar_opcode::error_make => "$a[0] = scpp_ir::make_error($a[1], $a[2], $a[3], $a[4])",
+			scalar_opcode::error_make => "$a[0] = scpp_ir::make_error($a[1], $a[2], {$this->exception_line($step->arguments[3])}, $a[4])",
 			scalar_opcode::error_same => "$a[0].same_identity($a[1])",
 			scalar_opcode::error_owner_same => "$a[0].ptr == $a[1].ptr",
 			scalar_opcode::error_throw => "scpp::throw_exception($a[0])",

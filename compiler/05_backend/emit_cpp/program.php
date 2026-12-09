@@ -11,12 +11,13 @@ require_once __DIR__ . '/native_models.php';
 /** Emit a prepared application through Lowered IR for the C++ bundle writer and native build. */
 final class Lowered_Cpp_Program
 {
-	/** Publish one translation unit per source and a separate process entry.
+	/** Publish source units, private partitions and a separate process entry.
 	 * @param array<string,array<string,Destination_Plan>> $destination_plans
 	 * @param list<string> $native_models Public payloads requested by native C++ consumers.
 	 * @param array<string,bool>|null $changed Preparation-selected sources; null requests full emission.
+	 * @param array<string,array> $prior_partitions Plans recovered from the on-disk bundle.
 	 */
-	public static function emit(prepared_program $program, ?cpp_program_output $previous = null, ?array $changed = null, array $native_models = [], array $destination_plans = []): cpp_program_output
+	public static function emit(prepared_program $program, ?cpp_program_output $previous = null, ?array $changed = null, array $native_models = [], array $destination_plans = [], array $prior_partitions = []): cpp_program_output
 	{
 		$program->require_prepared();
 		$root = $program->session?->cpp_namespace ?? 'App';
@@ -26,17 +27,28 @@ final class Lowered_Cpp_Program
 			&& $previous->entry_path === $program->entry_path && $previous->cpp_namespace === $root;
 		$selected = [];
 		$bodies = [];
+		$partitions = [];
+		$partition_files = [];
 		$namespaces = [];
 		foreach ($program->files as $path => $file) {
 			$scope = $file->scope->namespace;
 			if ($scope !== null) $namespaces[$path] = $scope;
 			$prior = $can_reuse ? ($previous->source_units[$path] ?? null) : null;
-			if ($prior !== null && !isset($changed[$path])) $bodies[$path] = $previous->files[$prior];
-			else $selected[$path] = true;
+			if ($prior === null || isset($changed[$path])) {
+				$selected[$path] = true;
+				continue;
+			}
+			$bodies[$path] = $previous->files[$prior];
+			if (isset($previous->partitions[$path])) {
+				$partitions[$path] = $previous->partitions[$path];
+				foreach ($partitions[$path]['files'] ?? [] as $name) $partition_files[$name] = $previous->files[$name];
+			}
 		}
 		$units = $selected ? (new Lowering_Publication($program, $destination_plans))->finish($selected) : [];
 		foreach ($units as $path => $unit) {
-			$emitter = new Scalar_Cpp(cross_unit: true, native_models: $exports, application_scope: $application_scope);
+			$partitionable = $path !== $program->entry_path && self::partitionable($unit);
+			$emitter = new Scalar_Cpp(cross_unit: true, native_models: $exports, application_scope: $application_scope,
+				partitionable: $partitionable);
 			foreach ($unit->symbols as $symbol) {
 				if ($symbol instanceof structured_function_symbol) {
 					if (!$symbol->abstract) $emitter->function($symbol->body);
@@ -47,20 +59,28 @@ final class Lowered_Cpp_Program
 					throw new \LogicException('Unknown lowered C++ unit symbol ' . $symbol::class);
 				}
 			}
-			$bodies[$path] = $emitter->finish(with_main: false);
+			if (!$partitionable) {
+				$bodies[$path] = $emitter->finish(with_main: false);
+				continue;
+			}
+			[$bodies[$path], $recipe] = $emitter->finish_partitionable();
+			$prior = $previous?->partitions[$path] ?? $prior_partitions[$path] ?? [];
+			$plan = Cpp_Partitions::plan((string) $path, $application_scope, $bodies[$path], $recipe, $prior, $partition_files);
+			if ($plan !== null) $partitions[$path] = $plan;
 		}
 		$entry = "namespace $application_scope { int entry(); }\n" . Cpp_Bundle_Assembly::main_adapter($application_scope, 'entry');
 		$output = Cpp_Bundle_Assembly::assemble($program->entry_path, $bodies, $root, $entry);
 		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program);
-		$files = $output->files;
+		$files = $output->files + $partition_files;
+		$emitted_text = $bodies + $partition_files;
 		$source_root = null;
-		foreach ($bodies as $body) {
+		foreach ($emitted_text as $body) {
 			if (str_contains($body, '#define SCPP_SOURCE_ROOT_FROM_EXE')) {
 				$source_root = $program->session?->entry->root;
 				break;
 			}
 		}
-		foreach ($bodies as $body) {
+		foreach ($emitted_text as $body) {
 			if (!str_contains($body, '#define SCPP_IR_NATIVE_PARALLEL_HPP')) continue;
 			$native_directory = __DIR__ . '/../native/';
 			$files['units/support/parallel.cpp'] = file_get_contents($native_directory . 'parallel_impl.hpp');
@@ -74,6 +94,19 @@ final class Lowered_Cpp_Program
 			if ($exports->constructors !== '') $files['units/native_model_constructors.cpp'] = $exports->constructors;
 		}
 		return new cpp_program_output($output->entry_path, $output->source_units, $files, $native, $links,
-			array_keys($selected), $root, source_root: $source_root, source_namespaces: $namespaces, lowering: cpp_bundle_lowering::lowered_ir, native_models: $native_models);
+			array_keys($selected), $root, source_root: $source_root, partitions: $partitions, source_namespaces: $namespaces, lowering: cpp_bundle_lowering::lowered_ir, native_models: $native_models);
+	}
+
+	/** Partition synchronous definitions with no source-owned storage or cursor machinery. */
+	private static function partitionable(structured_unit $unit): bool
+	{
+		$count = 0;
+		foreach ($unit->symbols as $symbol) {
+			if ($symbol instanceof lowered_global || $symbol instanceof lowered_generator) return false;
+			if (!$symbol instanceof structured_function_symbol || $symbol->abstract) continue;
+			if ($symbol->body->signature->async || $symbol->body->closures) return false;
+			++$count;
+		}
+		return $count >= 4;
 	}
 }

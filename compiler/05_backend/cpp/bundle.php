@@ -239,6 +239,16 @@ final class Cpp_Bundle
 		return $data;
 	}
 
+	/** Reuse group assignments only for the emitter that published them.
+	 * @param array<string,mixed> $manifest
+	 * @return array<string,array>
+	 */
+	public static function partition_history(array $manifest, cpp_bundle_lowering $lowering): array
+	{
+		$owner = $manifest['partition_lowering'] ?? $manifest['build']['lowering'] ?? cpp_bundle_lowering::current->value;
+		return $owner === $lowering->value ? ($manifest['partitions'] ?? []) : [];
+	}
+
 	/** Retire confirmed source digests without touching generated C++ or acknowledging another writer's build.
 	 * @param array<string,mixed> $state
 	 */
@@ -352,6 +362,7 @@ final class Cpp_Bundle
 			if (isset($part['files'])) $part['files'] = array_map($published, $part['files']);
 			$data['partitions'][$source] = $part;
 		}
+		if ($output->partitions && $lowering !== cpp_bundle_lowering::current) $data['partition_lowering'] = $lowering->value;
 		if ($output->native_models) $data['native_models'] = self::export_set($output->native_models);
 		if ($output->source_root) $data['source_root'] = $output->source_root;
 		if ($output->link_inputs !== []) {

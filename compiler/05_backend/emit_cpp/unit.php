@@ -6,6 +6,7 @@ namespace scpp\compiler;
 require_once __DIR__ . '/../native/box_export.php';
 require_once __DIR__ . '/dump.php';
 require_once __DIR__ . '/../native/record_table.php';
+require_once __DIR__ . '/../cpp/partitions.php';
 
 require_once __DIR__ . '/function.php';
 require_once __DIR__ . '/packs.php';
@@ -37,6 +38,8 @@ final class Scalar_Cpp
 	/** @var array<string,lowered_destructor> */
 	private array $defined_drops = [];
 	private string $definitions = '';
+	/** @var array<string,string> Partitionable definitions keyed by stable lowered signature. */
+	private array $partition_definitions = [];
 	/** @var array<string,lowered_layout> */
 	private array $layouts = [];
 	/** @var array<string,bool> */
@@ -83,7 +86,7 @@ final class Scalar_Cpp
 
 	/** CONSTRUCTOR */
 	public function __construct(private readonly bool $cross_unit = false, private readonly ?Cpp_Native_Models $native_models = null,
-		private readonly string $application_scope = 'scpp_scalar')
+		private readonly string $application_scope = 'scpp_scalar', private readonly bool $partitionable = false)
 	{
 	}
 
@@ -228,7 +231,9 @@ final class Scalar_Cpp
 			if ($place->type === 'dynamic') $this->box_types['dynamic'] = true;
 			if ($place->type === 'string') $this->uses_repeat = true;
 		}
-		$this->definitions .= $this->definition($fn);
+		$definition = $this->definition($fn);
+		if ($this->partitionable) $this->partition_definitions[self::signature($fn->signature)] = $definition;
+		else $this->definitions .= $definition;
 		if ($this->cross_unit && $fn->signature->async && $fn->signature->output === 'i64' && !$fn->signature->owned_task_result()) {
 			$args = array_map(static fn($i) => "p$i", array_keys($fn->signature->inputs));
 			$this->definitions .= self::signature($fn->signature, blocking: true) . " { return scpp_ir::wait_task(fn_"
@@ -383,6 +388,28 @@ final class Scalar_Cpp
 	/** Assemble this source unit. Native hosts can supply their own process entry. */
 	public function finish(bool $with_main = true): string
 	{
+		$scope = $this->cross_unit ? $this->application_scope . '::' : '';
+		return $this->preamble() . $this->definitions . "}\n"
+			. ($with_main && $this->has_entry ? "int main(int argc, char** argv) { return scpp::run_entry_with_exceptions({$scope}entry, argc, argv); }\n" : '');
+	}
+
+	/** Make one unsplit rendering and a private preamble that also declares sibling definitions.
+	 * @return array{string,cpp_partition_source|null}
+	 */
+	public function finish_partitionable(): array
+	{
+		$preamble = $this->preamble();
+		$definitions = array_values($this->partition_definitions);
+		$text = $preamble . Cpp_Partitions::literal_lines(implode('', $definitions)) . "}\n";
+		if (strlen($text) < Cpp_Partitions::MINIMUM_BYTES) return [$text, null];
+		$keys = array_keys($this->partition_definitions);
+		$prototypes = implode(";\n", $keys) . ";\n";
+		return [$text, new cpp_partition_source($preamble . $prototypes . "}\n", $definitions, $keys, names: $keys)];
+	}
+
+	/** Render includes, layouts and declarations inside the application namespace. */
+	private function preamble(): string
+	{
 		$stored_header = '';
 		foreach ($this->layouts as $layout) {
 			if ($stored_header === '' && $layout->stored_value !== null) $stored_header = file_get_contents(__DIR__ . '/../native/stored_value.hpp');
@@ -400,7 +427,6 @@ final class Scalar_Cpp
 		if ($stored_header !== '') $this->uses_repeat = true;
 		if (array_any($this->storage, static fn(lowered_global $global) => $global->type === 'shared')) $this->uses_owners = true;
 		$scope = $this->cross_unit ? $this->application_scope : '';
-		$entry = $this->cross_unit ? $scope . '::entry' : 'entry';
 		$string_headers = $this->uses_string_library ? "#include <scpp/string.hpp>\n" : '';
 		if ($this->uses_repeat && !$this->uses_string_library) {
 			foreach (type_string::instance()->cpp_headers() as $header) $string_headers .= "#include <$header>\n";
@@ -410,8 +436,7 @@ final class Scalar_Cpp
 			. $string_headers . ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
 			. "SCPP_REQUIRE_ENTRY_TARGET(31);\nnamespace $scope {\n" . ($this->uses_callback_views ? "struct callback_view { const void* context; void (*invoke)(const void*); };\n" : '') . ($this->uses_cursors ? self::cursor_frame() : '') . $this->declarations()
 			. ($this->record_tasks ? "}\n" . implode('', $this->record_tasks) . "namespace $scope {\n" : '')
-			. implode('', $this->sequence_layouts) . implode('', $this->declarations) . implode('', $this->dump_visitors) . $this->interface_tables() . $this->definitions
-			. "}\n" . ($with_main && $this->has_entry ? "int main(int argc, char** argv) { return scpp::run_entry_with_exceptions($entry, argc, argv); }\n" : '');
+			. implode('', $this->sequence_layouts) . implode('', $this->declarations) . implode('', $this->dump_visitors) . $this->interface_tables();
 	}
 
 	/** A native model exposes its actual payload fields to the catalog. */
