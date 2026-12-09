@@ -159,6 +159,13 @@ final class prepared_program
 	}
 }
 
+/** One source's pending bodies, in first-enqueue order until completion or retirement. */
+final class pending_body_bucket
+{
+	public weak_key_map<bool,ast_function_body> $members;
+	public int $size = 0;
+}
+
 /**
  * Session-lineage preparation work grouped by source key and deduplicated by body identity; no AST copies or facts.
  * Example: two changed symbols enqueue their shared consumer once; failed preparation leaves it pending.
@@ -169,76 +176,91 @@ final class preparation_work
 	 * Native non-owning pending bodies grouped by session source key.
 	 * @var \SplObjectStorage<ast_function_body,null>[]
 	 */
-	###:migration_map:class:preparation_work:property:bodies:from:array:to:hash<hash<weak<ast_function_body>,uint64>,string>
-	private hash<hash<weak<ast_function_body>,uint64>,string> $bodies /** array<string,SplObjectStorage<ast_function_body,null>> */ = [];
+	private hash<pending_body_bucket,string> $bodies = [];
 	/** Number of attached live bodies; supports reuse reporting without scanning unchanged ASTs. */
 	private int $total /** uint32 */ = 0;
 	/** @var bool[] Source keys awaiting successful downstream publication; survives body completion and retries. */
 	private hash<bool,string> $changed_sources /** array<string,bool> */ = [];
 
 	/** Includes declaration-only changes that do not enqueue a body. */
-	###:migration_stub:class:preparation_work:method:change_source
 	public function change_source(string $source_key): void
 	{
+		$this->changed_sources[$source_key] = true;
 	}
 
 	/** @return bool[] */
-	###:migration_stub:class:preparation_work:method:emission_sources
 	###:migration_map:class:preparation_work:method:emission_sources:return:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	public function emission_sources(): hash<bool,string>
 	{
-		return [];
+		return $this->changed_sources;
 	}
 
 	/** Only the successful output publisher acknowledges downstream work. */
-	###:migration_stub:class:preparation_work:method:complete_emission
 	public function complete_emission(): void
 	{
+		$this->changed_sources = [];
 	}
 
 	/** Called once when a new body attaches; attachment identity is guarded by the body. */
-	###:migration_stub:class:preparation_work:method:register
 	public function register(string $source_key, ast_function_body $body): void
 	{
+		$this->enqueue($source_key, $body);
+		$this->total++;
 	}
 
 	/** Called once when a replaced/removed body detaches, including bodies that never registered a watch. */
-	###:migration_stub:class:preparation_work:method:retire
 	public function retire(string $source_key, ast_function_body $body): void
 	{
+		$this->complete($source_key, $body);
+		$this->total--;
 	}
 
-	###:migration_stub:class:preparation_work:method:enqueue
 	public function enqueue(string $source_key, ast_function_body $body): void
 	{
+		$this->change_source($source_key);
+		if (!hash_contains($this->bodies, $source_key)) { $this->bodies[$source_key] = new pending_body_bucket(); }
+		$bucket = $this->bodies[$source_key];
+		if (!$bucket->members->has($body)) {
+			$bucket->members->put($body, true);
+			$bucket->size++;
+		}
 	}
 
 	/** Remove completed/retired work and empty buckets; failures retain their pending membership. */
-	###:migration_stub:class:preparation_work:method:complete
 	public function complete(string $source_key, ast_function_body $body): void
 	{
+		if (!hash_contains($this->bodies, $source_key)) { return; }
+		$bucket = $this->bodies[$source_key];
+		if ($bucket->members->remove($body)) {
+			$bucket->size--;
+			if ($bucket->size === 0) { $this->bodies->remove($source_key); }
+		}
 	}
 
 	/**
-	 * Clone each bucket so completion cannot alter snapshot iteration.
+	 * Retain the live bodies in source and enqueue order for this pass.
 	 * @return array<string,list<ast_function_body>>
 	 */
-	###:migration_stub:class:preparation_work:method:pending
-	###:migration_issue:identity_key:class:preparation_work:method:pending:return:type:array Group identity sets of pending bodies by source. Preserve snapshot isolation while scheduling.
 	public function pending(): hash<vector<ast_function_body>,string>
 	{
-		return [];
+		$snapshot hash<vector<ast_function_body>,string> = [];
+		foreach ($this->bodies as $key => $bucket) {
+			$list vector<ast_function_body> = [];
+			foreach ($bucket->members as $body => $present) { $list[] = $body; }
+			if (!empty($list)) { $snapshot[$key] = $list; }
+		}
+		return $snapshot;
 	}
 
-	###:migration_stub:class:preparation_work:method:pending_count
 	public function pending_count(): int /** uint32 */
 	{
-		return 0;
+		$count = 0;
+		foreach ($this->bodies as $bucket) { $count += $bucket->size; }
+		return $count;
 	}
 
-	###:migration_stub:class:preparation_work:method:body_count
 	public function body_count(): int /** uint32 */
 	{
-		return 0;
+		return $this->total;
 	}
 }

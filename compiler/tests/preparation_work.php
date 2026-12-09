@@ -86,6 +86,17 @@ try {
 		file_put_contents($library, $fn('value', 'return'));
 		rejects(fn() => $compiler->frontend($app, $session), 'Expected');
 		verify($before->is_current && ($work->pending_count() === 0), 'Failed parse changed live work');
+		// Symbol publication can also fail after parsing. The current body must retain its live queue.
+		$before_body = $before->scope->resolve('func:value')->body();
+		try {
+			(new \scpp\compiler\Symbol_Publication())->publish($before->files(), $before->scope, $before->dependency_watches);
+			throw new RuntimeException('Unexpected publication of a completed inventory');
+		} catch (LogicException $error) {
+			verify($error->getMessage() === 'Completed source has unreported declarations', 'Wrong publication failure');
+		}
+		$before_body->invalidate_dependencies();
+		verify($work->pending_count() === 1 && $work->pending()[$library_key][0] === $before_body,
+			'Failed publication detached the live body');
 		// Failed bodies remain pending in the same generation and across a no-op frontend.
 		file_put_contents($library, $constant('80') . $fn('value', 'return missing();'));
 		$session = $compiler->frontend($app, $session);
@@ -100,6 +111,12 @@ try {
 		$session = $compiler->frontend($app, $session);
 		verify(($work->body_count() === 3) && ($work->pending_count() === 2), 'Missing-name recovery work');
 		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(2, 1), 'Missing-name recovery');
+		$fresh = $compiler->frontend($app);
+		Incremental_Preparation::prepare($fresh, $target);
+		verify($fresh->preparation_work->body_count() === $work->body_count()
+			&& $fresh->preparation_work->pending_count() === $work->pending_count(), 'Recovered inventory differs from fresh');
+		$before_body->invalidate_dependencies();
+		verify($work->pending_count() === 0, 'Body from failed-edit generation rejoined queue after recovery');
 		// Global declaration failure leaves new work queued, including bodies without any watches yet.
 		file_put_contents($added, $constant('99') . $fn('missing', 'return 77;'));
 		$session = $compiler->frontend($app, $session);

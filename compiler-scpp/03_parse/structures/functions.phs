@@ -803,8 +803,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 
 	/** PROPERTIES */
 	/** Native non-owning queue reference; null outside incremental ownership or after retirement. */
-	###:migration_issue:ownership:class:ast_function_body:property:preparation_work:type:?preparation_work Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private ?preparation_work $preparation_work = null;
+	private weak<preparation_work> $preparation_work;
 	/** Non-owning length initializer anchoring a proven scoped byte view. */
 	###:migration_issue:ownership:class:ast_function_body:property:byte_view_length:type:?ast_local_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
 	public ?ast_local_declaration $byte_view_length = null;
@@ -824,54 +823,99 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public int $name_lookups /** uint32 */ = 0;
 
 	/** METHODS */
+	private function declaring_function(): ast_function_declaration
+	{
+		$parent = $this->parent_node();
+		if ($parent instanceof ast_function_declaration) { return $parent; }
+		throw new \Exception("Function body has no declaring function");
+	}
+
 	/** Attach only after successful frontend publication; null retires replaced or removed syntax. */
-	###:migration_stub:class:ast_function_body:method:attach_preparation_work
 	public function attach_preparation_work(?preparation_work $work, string $source_key = ''): void
 	{
+		if ($work !== null && $source_key === "") { throw new \Exception("Preparation work requires a source key"); }
+		$previous = lock($this->preparation_work);
+		$owner = $this->declaring_function();
+		$key = $work === null ? "" : $source_key;
+		if ($previous === $work && $owner->bound_source_key() === $key) { return; }
+		if ($previous !== null && !$owner->is_static) { $previous->retire($owner->bound_source_key(), $owner->body()); }
+		if ($work === null) { unset($this->preparation_work); }
+		else { $this->preparation_work = weak($work); }
+		$owner->bind_source_key($key);
+		if ($work !== null && !$owner->is_static) { $work->register($key, $owner->body()); }
 	}
 
 	/** Full-program preparation binds its logical source identity before registering any watches. */
-	###:migration_stub:class:ast_function_body:method:bind_source_key
 	public function bind_source_key(string $source_key): void
 	{
+		if (lock($this->preparation_work) !== null) { throw new \Exception("Attached source identity belongs to the incremental coordinator"); }
+		$this->declaring_function()->bind_source_key($source_key);
 	}
 
 	/** Bound logical source key; standalone analysis uses its source path as the unit identity. */
-	###:migration_stub:class:ast_function_body:method:dependency_source_key
 	public override function dependency_source_key(): string
 	{
-		return "";
+		return $this->declaring_function()->dependency_source_key();
 	}
 
 	/** Invalidate completion only; observers never rebuild or traverse cached statements here. */
-	###:migration_stub:class:ast_function_body:method:invalidate_dependencies
 	public override function invalidate_dependencies(): void
 	{
+		$this->prepared = false;
+		$this->implicit_zero_exit = false;
+		$this->queue_change();
+		$file = $this->enclosing_file();
+		if ($file !== null) { $file->begin_preparation(); }
 	}
 
 	/** Authored static bodies signal defining-unit edits. Only reachable private instances run their executable work. */
-	###:migration_stub:class:ast_function_body:method:queue_change
 	private function queue_change(): void
 	{
+		$work = lock($this->preparation_work);
+		if ($work === null) { return; }
+		$owner = $this->declaring_function();
+		if ($owner->is_static) { $work->change_source($owner->bound_source_key()); }
+		else { $work->enqueue($owner->bound_source_key(), $owner->body()); }
 	}
 
-	###:migration_stub:class:ast_function_body:method:is_prepared
 	public function is_prepared(?entry_target $target = null): bool
 	{
-		return false;
+		return $this->prepared && $this->exit_digits === $target?->digits;
 	}
 
 	/** Release the bindings and cached results of the previous preparation. */
-	###:migration_stub:class:ast_function_body:method:reset_preparation
 	public function reset_preparation(): void
 	{
+		$this->prepared = false;
+		$this->queue_change();
+		$this->byte_view_length = null;
+		$parent = $this->parent_node();
+		if ($parent instanceof ast_function_declaration) {
+			if ($parent->is_constructor()) {
+				$record = $parent->parent_node();
+				if ($record instanceof ast_record_declaration) { $record->observes_constructing_receiver = false; }
+			}
+		}
+		$this->name_lookups = 0;
+		$this->expression_visits = 0;
+		$this->statement_visits = 0;
 	}
 
 	/** Publish body completion and the target context only after all statement facts settle. */
-	###:migration_stub:class:ast_function_body:method:settle_preparation
 	public function settle_preparation(uint32 $statements /** uint32 */, uint32 $expressions /** uint32 */, uint32 $lookups /** uint32 */,
 		?entry_target $target = null): void
 	{
+		if ($this->prepared) { throw new \Exception("Function body is already prepared"); }
+		$this->statement_visits = (int)$statements;
+		$this->expression_visits = (int)$expressions;
+		$this->name_lookups = (int)$lookups;
+		$this->exit_digits = $target?->digits;
+		$this->prepared = true;
+		$work = lock($this->preparation_work);
+		if ($work !== null) {
+			$owner = $this->declaring_function();
+			$work->complete($owner->bound_source_key(), $owner->body());
+		}
 	}
 
 	/** Query the prepared operation only when lowering this body's private collection-reader entry. */
@@ -1113,10 +1157,9 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	{
 	}
 
-	###:migration_stub:class:ast_function_declaration:method:is_constructor
 	public function is_constructor(): bool
 	{
-		return false;
+		return $this->short_name === "__construct" && $this->parent_node() instanceof ast_record_declaration;
 	}
 
 	###:migration_stub:class:ast_function_declaration:method:is_destructor
@@ -1133,9 +1176,14 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** Attach the completed body once and settle the function token boundary. */
-	###:migration_stub:class:ast_function_declaration:method:complete_body
-	public function complete_body(ast_function_body $body): void
+	public static function complete_body(ast_function_declaration $owner, ast_function_body $body): void
 	{
+		if ($owner->is_abstract || $owner->body !== null || $owner->end !== (uint32)0 || $body->start < $owner->header_end) {
+			throw new \Exception("Invalid function body publication");
+		}
+		$body->attach($owner);
+		$owner->settle_end($body->end);
+		$owner->body = $body;
 	}
 
 	/** Complete a bodyless declaration without inventing executable syntax. */
@@ -1145,27 +1193,33 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** Null means no executable body; body() remains the checked concrete-body accessor. */
-	###:migration_stub:class:ast_function_declaration:method:optional_body
 	public function optional_body(): ?ast_function_body
 	{
-		return null;
+		return $this->body;
 	}
 
-	###:migration_stub:class:ast_function_declaration:method:bind_source_key
+	public function bound_source_key(): string
+	{
+		return $this->source_key;
+	}
+
 	public function bind_source_key(string $source_key): void
 	{
+		$this->source_key = $source_key;
 	}
 
 	/** Queue only executable bodies; signatures retain their own source identity. */
-	###:migration_stub:class:ast_function_declaration:method:attach_preparation_work
 	public function attach_preparation_work(?preparation_work $work, string $source_key = ''): void
 	{
+		$body = $this->body;
+		if ($body !== null) { $body->attach_preparation_work($work, $source_key); }
 	}
 
-	###:migration_stub:class:ast_function_declaration:method:body
 	public function body(): ast_function_body
 	{
-		throw new \Exception("Unported class:ast_function_declaration:method:body");
+		$body = $this->body;
+		if ($body === null) { throw new \Exception("Function body is not complete"); }
+		return $body;
 	}
 
 	/** Start a new sequential analysis run; incremental reader quiescence is not implemented here. */
@@ -1190,10 +1244,12 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	{
 	}
 
-	###:migration_stub:class:ast_function_declaration:method:dependency_source_key
 	public override function dependency_source_key(): string
 	{
-		return "";
+		if ($this->source_key !== "") { return $this->source_key; }
+		$file = $this->enclosing_file();
+		if ($file === null) { throw new \Exception("Function is not attached to a file"); }
+		return $file->tokens->source->path;
 	}
 
 	/** A replaced payload changes the prepared function contract even when its written name stays the same. */

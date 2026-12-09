@@ -189,6 +189,17 @@ abstract class ast_node
 		throw new \Exception("Unported class:ast_node:method:root");
 	}
 
+	/** Retired syntax can remain observable after its containing file has expired. */
+	public function enclosing_file(): ?ast_file_node
+	{
+		$node = $this->parent_node();
+		while ($node !== null) {
+			if ($node instanceof ast_file_node) { return $node; }
+			$node = $node->parent_node();
+		}
+		return null;
+	}
+
 	/** Token and import owner; a contributed member switches lexical roots at its boundary. */
 	###:migration_stub:class:ast_node:method:lexical_root
 	public function lexical_root(): ast_file_node

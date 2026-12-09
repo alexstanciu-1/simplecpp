@@ -140,9 +140,10 @@ final class ast_file_node extends ast_node
 	}
 
 	/** METHODS */
-	###:migration_stub:class:ast_file_node:method:begin_preparation
 	public function begin_preparation(): void
 	{
+		$this->preparation_revision++;
+		$this->prepared = false;
 	}
 
 	/** Publish file completion only after every body and global storage contract is settled. */
