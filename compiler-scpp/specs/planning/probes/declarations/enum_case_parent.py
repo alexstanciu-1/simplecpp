@@ -94,15 +94,16 @@ $key = new ast_integer_expression(0, 1);
 $value = new ast_integer_expression(1, 2);
 $entry = ast_keyed_entry::create($key, $value);
 $occupiedEntry = ast_keyed_entry::create(new ast_integer_expression(2, 3), new ast_integer_expression(3, 4));
+$otherEntry = ast_keyed_entry::create(new ast_integer_expression(0, 1), new ast_integer_expression(1, 2));
 $keyedOwner = ast_keyed_collection_expression::create(0, 4, [$occupiedEntry]);
-try { ast_keyed_collection_expression::create(0, 4, [$entry, $occupiedEntry]); return 20; }
+try { ast_keyed_collection_expression::create(0, 4, [$entry, $otherEntry, $occupiedEntry]); return 20; }
 catch (Exception $error) { if ($error->get_message() !== "AST parent is already settled") { throw $error; } }
-if ($occupiedEntry->parent_node() !== $keyedOwner || $entry->parent_node() !== null) { return 21; }
+if ($occupiedEntry->parent_node() !== $keyedOwner || $entry->parent_node() !== null || $otherEntry->parent_node() !== null) { return 21; }
 if ($entry->key !== $key || $key->parent_node() !== $entry || $value->parent_node() !== $entry) { return 22; }
 try { ast_keyed_collection_expression::create(0, 2, [$entry, $entry]); return 23; }
 catch (Exception $error) { if ($error->get_message() !== "AST parent is already settled") { throw $error; } }
-$keyedRetry = ast_keyed_collection_expression::create(0, 2, [$entry]);
-if ($keyedRetry->entries[0] !== $entry || $entry->parent_node() !== $keyedRetry) { return 24; }
+$keyedRetry = ast_keyed_collection_expression::create(0, 2, [$otherEntry, $entry]);
+if ($keyedRetry->entries[0] !== $otherEntry || $keyedRetry->entries[1] !== $entry || $otherEntry->parent_node() !== $keyedRetry || $entry->parent_node() !== $keyedRetry) { return 24; }
 $body = new ast_block(2, 4);
 $condition = new ast_integer_expression(0, 1);
 $occupied = new ast_block(4, 6);

@@ -127,9 +127,18 @@ final class ast_keyed_collection_expression extends ast_collection_literal
 	public static function create(uint32 $start, uint32 $end, vector<ast_keyed_entry> $entries): ast_keyed_collection_expression
 	{
 		$node = new ast_keyed_collection_expression($start, $end, $entries);
-		$children vector<ast_node> = [];
-		foreach ($node->entries as $child) { $children[] = $child; }
-		ast_node::attach_children($node, $children);
+		$completed = 0;
+		try {
+			foreach ($node->entries as $entry) {
+				$entry->attach($node);
+				$completed++;
+			}
+		} catch (\Exception $error) {
+			for ($i = 0; $i < $completed; $i++) {
+				ast_node::undo_attachment($node->entries[$i]);
+			}
+			throw $error;
+		}
 		return $node;
 	}
 

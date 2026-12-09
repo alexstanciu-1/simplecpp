@@ -175,7 +175,8 @@ abstract class ast_node
 		}
 	}
 
-	private static function undo_attachment(ast_node $child): void
+	/** Factory rollback only, for children successfully attached by the current call. */
+	protected static function undo_attachment(ast_node $child): void
 	{
 		unset($child->parent);
 		$child->attachment = ast_attachment_state::available;
