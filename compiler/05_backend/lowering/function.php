@@ -380,10 +380,15 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement || $statement instanceof ast_index_update || $statement instanceof ast_index_compound)
-				&& $statement->prepared_root !== null && (self::nested_integer_vector($root = $statement->prepared_root->type_def()) || ($root instanceof vector_type_definition && (self::integer_vector_hash($root->element_type)
+				&& $statement->prepared_root !== null && (self::nested_sequence($root = $statement->prepared_root->type_def()) || ($root instanceof vector_type_definition && (self::integer_vector_hash($root->element_type)
+					|| self::native_integer_hash($root->element_type) === builtin_drop::hash_string
 					|| self::owner_hash_kind($root->element_type) === builtin_drop::hash_callable)) || in_array(self::application_hash_field($statement->prepared_root->type_def()), ['hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_string_vector', 'hash_string_vector_table', 'hash_string_sequence'], true))) {
 				$row = $statement instanceof ast_index_update || $statement instanceof ast_index_compound ? $statement->target->receiver : $statement->receiver;
-				if (($statement instanceof ast_index_assignment && (self::integer_vector_hash($row->type_def())
+				$leaf = $row->type_def();
+				if (($statement instanceof ast_index_compound && $statement->operator === binary_operator::coalesce
+						&& $leaf instanceof vector_type_definition && $leaf->element_type instanceof shared_record_type_definition)
+					|| (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement) && self::nested_sequence($leaf))
+					|| ($statement instanceof ast_index_assignment && (self::integer_vector_hash($row->type_def())
 					|| self::owner_hash_kind($row->type_def()) === builtin_drop::hash_callable)) || $row->type_def() === type_vector_int64::instance() || (self::native_integer_hash($row->type_def()) === builtin_drop::hash_string && !$statement instanceof ast_append_statement) || self::native_integer_hash($row->type_def()) === builtin_drop::hash_int64) {
 					$this->scoped(fn() => $this->nested_collection_mutation($statement, $row));
 					continue;
@@ -535,7 +540,9 @@ final class Scalar_Function_Lowering
 			} elseif ($plain_local && Lowered_Declarations::handle($statement->type_def())) {
 				$this->owner_local($statement);
 			} elseif ($statement::class === ast_assignment_statement::class && Lowered_Declarations::handle($statement->local_def()->type_def()) && $statement->operator === null) {
-				$this->write_owner($this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())], $statement->value, false);
+				$slot = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
+				if (self::ownership_temporary($statement->value)) $this->scoped(fn() => $this->write_owner($slot, $statement->value, false));
+				else $this->write_owner($slot, $statement->value, false);
 			} elseif ($plain_local && $statement->type_def() === type_string::instance()) {
 				if ($statement->initializer->type_def() instanceof carrier_type_definition && $statement->initializer->type_def()->payload_type === type_string::instance() && $statement->initialization() === (value_conversion::EXTRACT | value_conversion::identity)) {
 					$place = $this->string_literal_slot('');

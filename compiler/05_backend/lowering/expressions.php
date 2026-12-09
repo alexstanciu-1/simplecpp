@@ -50,11 +50,11 @@ trait Scalar_Expressions
 			return $this->function->field($base, $argument->field);
 		}
 		if ($argument instanceof ast_name_expression && ($global = $argument->declaration()) instanceof ast_global_declaration) {
-			if (!$global->type_def() instanceof owned_callable_type && !in_array($global->type_def(), [type_int64::instance(), type_uint8::instance(), type_bool::instance(), type_dynamic::instance(), type_float64::instance(), type_null::instance()], true)) Scalar_Lowering::unsupported($argument);
+			if (!$global->type_def() instanceof owned_callable_type && !in_array($global->type_def(), [type_int64::instance(), type_uint8::instance(), type_bool::instance(), type_dynamic::instance(), type_float64::instance(), type_null::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($argument);
 			if ($argument instanceof ast_qualified_data) $this->discard_static_qualifier($argument->receiver);
 			$name = 'g_' . Lowered_Declarations::symbol($global->name());
 			$type = match ($global->type_def()) {
-				type_dynamic::instance() => 'dynamic', type_float64::instance() => 'f64',
+				type_dynamic::instance() => 'dynamic', type_float64::instance() => 'f64', type_string::instance() => 'string',
 				default => $global->type_def() instanceof owned_callable_type ? 'shared' : 'i64'
 			};
 			return $this->function->globals[$name] ??= new scalar_place($name, $type, global: true);

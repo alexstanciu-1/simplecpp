@@ -262,11 +262,14 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_string_transfer) {
 				$this->uses_string_storage = true;
-				$text .= $flow->call("void @scpp_string_{$step->op->value}(ptr %{$step->destination->name}, ptr %{$step->source->name})", '', $actions);
+				$destination = self::operand($step->destination);
+				$source = self::operand($step->source);
+				$text .= $flow->call("void @scpp_string_{$step->op->value}(ptr $destination, ptr $source)", '', $actions);
 				continue;
 			}
 			if ($step instanceof lowered_string_echo) {
-				$text .= $flow->call("void @scpp_string_echo(ptr %{$step->place->name})", '', $actions);
+				$this->uses_string_storage = true;
+				$text .= $flow->call('void @scpp_string_echo(ptr ' . self::operand($step->place) . ')', '', $actions);
 				continue;
 			}
 			if ($step instanceof lowered_repeat_output) {
@@ -382,9 +385,10 @@ trait Scalar_Llvm_Function
 					$text .= "  call void @scpp_{$kind}_init(ptr %{$step->slot->name})\n";
 					continue;
 				}
-				$prefix = $kind === 'vector' ? 'vec' : 'vector_string';
+				$prefix = $kind === 'vector' ? 'vec' : $kind;
 				$this->scalar_helpers[$prefix . '_init'] = "declare void @scpp_{$prefix}_init(ptr) nounwind\n";
-				$this->scalar_helpers[$prefix . '_drop'] = "declare void @scpp_{$prefix}_drop(ptr) nounwind\n";
+				if ($kind === 'vector_bool_t') $this->scalar_helpers[$kind] = "declare void @scpp_vector_bool_t_drop(ptr)\n";
+				else $this->scalar_helpers[$prefix . '_drop'] = "declare void @scpp_{$prefix}_drop(ptr) nounwind\n";
 				$text .= "  call void @scpp_{$prefix}_init(ptr %{$step->slot->name})\n";
 				continue;
 			}
@@ -512,6 +516,12 @@ trait Scalar_Llvm_Function
 				$name = $step->op === scalar_opcode::sequence_size ? 'scpp_seq_size' : 'scpp_seq_capacity';
 				$this->scalar_helpers[$name] = "declare i64 @$name(ptr) nounwind\n";
 				$text .= "  %$step->result = call i64 @$name(ptr " . self::operand($step->arguments[0]) . ")\n";
+				continue;
+			}
+			if ($step->op === scalar_opcode::sequence_remove) {
+				$this->scalar_helpers['seq_remove'] = "declare i64 @scpp_seq_remove(ptr, i64) nounwind\n";
+				[$slot, $index] = array_map(self::operand(...), $step->arguments);
+				$text .= "  %$step->result = call i64 @scpp_seq_remove(ptr $slot, i64 $index)\n";
 				continue;
 			}
 			if ($step->op->is_hash()) {

@@ -97,6 +97,15 @@ trait Lowered_Owners
 		while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
 		$retain = $statement->retain_selected_owner || ($this->function->signature->async && $base instanceof ast_field_expression
 			&& $base->receiver->type_def() instanceof shared_record_type_definition && $this->suspending_operand($statement->value));
+		if ($type instanceof type_vector_bool_t) {
+			$this->scoped(function () use ($statement, $target, $type, $retain) {
+				$selected = $retain ? $this->collection_place($target) : null;
+				$value = $this->opaque_slot($type);
+				$this->write_native_value($value, $type, $statement->value, $statement->conversion);
+				$this->function->define(scalar_opcode::collection_assign, [$selected ?? $this->reference($target), $value]);
+			});
+			return;
+		}
 		if (($kind = self::box_kind($target->type_def())) !== null && ($target instanceof ast_name_expression || $target->key_write_root === null)) {
 			$this->scoped(function () use ($statement, $target, $retain, $kind) {
 				$selected = $retain ? $this->collection_place($target) : null;
@@ -111,7 +120,8 @@ trait Lowered_Owners
 			&& !($statement->conversion === value_conversion::owner_view
 			&& $target->type_def() instanceof shared_record_type_definition && $statement->value->type_def() instanceof shared_record_type_definition
 			&& in_array($target->type_def()->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true))) Scalar_Lowering::unsupported($statement);
-		if ($type instanceof vector_type_definition && (self::nested_integer_vector($type) || Lowered_Declarations::shared_slot($type->element_type) || $type->element_type instanceof record_type_definition)) {
+		if ($type instanceof vector_type_definition && (self::nested_sequence($type) || Lowered_Declarations::shared_slot($type->element_type)
+			|| $type->element_type instanceof record_type_definition || self::native_integer_hash($type->element_type) === builtin_drop::hash_string)) {
 			$this->scoped(function () use ($statement, $target, $type, $retain) {
 				$selected = $retain ? $this->collection_place($target) : null;
 				$value = $statement->transfer ? $this->reference($statement->value) : $this->sequence_snapshot($type, $statement->value);
@@ -210,7 +220,27 @@ trait Lowered_Owners
 			$s->type_def() instanceof weak_record_type_definition => builtin_drop::weak,
 			default => builtin_drop::shared,
 		};
-		$this->locals[spl_object_id($s)] = $this->owner_snapshot($kind, $s->initializer);
+		if (self::ownership_temporary($s->initializer)) {
+			$slot = $this->function->place($kind->value);
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+			++$this->next_guard;
+			$this->scoped(fn() => $this->write_owner($slot, $s->initializer, false));
+			$this->locals[spl_object_id($s)] = $slot;
+		} else $this->locals[spl_object_id($s)] = $this->owner_snapshot($kind, $s->initializer);
+	}
+
+	/** Computed ownership operands keep their snapshots until the full expression ends. */
+	private static function ownership_temporary(ast_expression $expression): bool
+	{
+		if (!$expression instanceof ast_ownership_expression) return false;
+		$operand = $expression->operand;
+		$computed_call = $operand instanceof ast_call_expression && $operand->reference_origin() === null;
+		return match ($expression->operation) {
+			'weak' => $computed_call || $operand instanceof ast_new_expression,
+			'lock' => $computed_call || $operand instanceof ast_ownership_expression,
+			default => false,
+		};
 	}
 
 	/** Give a local or caller-owned argument slot its own strong or weak lifetime. */
@@ -351,7 +381,9 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($e instanceof ast_call_expression && $e->has_direct_signature() && $e->implementation() instanceof ast_function_declaration && Lowered_Declarations::handle($e->type_def()) && $e->reference_origin() === null) {
+		if ($e instanceof ast_call_expression && Lowered_Declarations::handle($e->type_def()) && $e->reference_origin() === null
+			&& ($e->callable_binding()?->type_def() instanceof callback_type_definition
+				|| ($e->has_direct_signature() && $e->implementation() instanceof ast_function_declaration))) {
 			if ($initialize) {
 				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 				$this->scoped(fn() => $this->call($e, $slot));
@@ -362,8 +394,12 @@ trait Lowered_Owners
 			return;
 		}
 		if (($e instanceof ast_keyed_collection_expression || $e instanceof ast_collection_expression) && $e->record_call !== null
-			&& ($owner = $e->type_def()) instanceof shared_record_type_definition && $owner->payload->constructor() === null) {
+			&& ($owner = $e->type_def()) instanceof shared_record_type_definition) {
 			$record = $owner->payload;
+			if (($constructor = $record->constructor()) !== null) {
+				$this->construct_owner($slot, $e->record_call, $constructor, $initialize);
+				return;
+			}
 			$layout = $this->declarations->layout($record, $this->function, true);
 			if (($layout->has_native_fields() || in_array('shared', $layout->fields, true)) && $record->declaration->kind === record_kind::class_type && !$record->declaration->method('__destruct')) {
 				$this->initialize_owned_fields($slot, $record, $layout, $initialize, $e);
@@ -420,7 +456,13 @@ trait Lowered_Owners
 				});
 				return;
 			}
-			$source = $this->reference($operand);
+			if ($op === owner_opcode::observe && ($operand instanceof ast_new_expression
+				|| ($operand instanceof ast_call_expression && $operand->reference_origin() === null))) {
+				$source = $this->owner_snapshot(builtin_drop::shared, $operand);
+			} elseif ($op === owner_opcode::lock && ($operand instanceof ast_ownership_expression
+				|| ($operand instanceof ast_call_expression && $operand->reference_origin() === null))) {
+				$source = $this->owner_snapshot(builtin_drop::weak, $operand);
+			} else $source = $this->reference($operand);
 		} elseif (($e instanceof ast_name_expression || $e instanceof ast_field_expression || ($e instanceof ast_call_expression && $e->reference_origin() !== null)) && Lowered_Declarations::handle($e->type_def())) {
 			$op = owner_opcode::retain;
 			$source = $this->reference($e);

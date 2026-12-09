@@ -94,10 +94,11 @@ trait Lowered_Records
 		}
 		$type = $source->type_def();
 		if ($type instanceof shared_record_type_definition) $type = $type->payload;
-		if ($source instanceof ast_struct_default && ($constructor = $type->constructor()) !== null) {
+		if (($construction = $call ?? ($source instanceof ast_struct_default ? $source : null)) !== null
+			&& ($constructor = $type->constructor()) !== null) {
 			$signature = $this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($source);
-			$this->scoped(function () use ($source, $signature, $place, $type, $constructor) {
-				$arguments = $this->arguments($source, $signature, true, $constructor);
+			$this->scoped(function () use ($construction, $signature, $place, $type, $constructor) {
+				$arguments = $this->arguments($construction, $signature, true, $constructor);
 				$this->invoke_constructor($type, $place, $signature, $arguments);
 			});
 			return;
@@ -115,13 +116,17 @@ trait Lowered_Records
 			$slot = $construction->named->slots[$i] ?? $i;
 			$field = $fields[$slot];
 			$field_type = $field->type_def();
-			if (($field_type instanceof vector_type_definition && $field_type !== type_vector_int64::instance() && !$field_type->element_type instanceof record_type_definition)
+			if (($field_type instanceof vector_type_definition && $field_type !== type_vector_int64::instance() && !$field_type instanceof type_vector_bool_t && !$field_type->element_type instanceof record_type_definition)
 				|| $field_type instanceof hash_type_definition) Scalar_Lowering::unsupported($argument);
 			if (($kind = self::box_kind($field->type_def())) !== null) {
 				$values[$field->short_name] = $this->boxed_input($kind, $argument, $construction->conversion($i));
 			} elseif ($field->type_def() === type_vector_int64::instance()) {
 				$value = $this->function->place('vector');
 				$this->initialize_vector($value, $argument);
+				$values[$field->short_name] = $value;
+			} elseif ($field_type instanceof type_vector_bool_t) {
+				$value = $this->opaque_slot($field_type);
+				$this->write_native_value($value, $field_type, $argument, $construction->conversion($i));
 				$values[$field->short_name] = $value;
 			} elseif ($field_type instanceof vector_type_definition) {
 				if ($construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
@@ -138,6 +143,16 @@ trait Lowered_Records
 				$values[$field->short_name] = $this->shared_argument($argument, $construction->conversion($i));
 			} elseif ($field->type_def() instanceof weak_record_type_definition && $construction->conversion($i) === value_conversion::identity) {
 				$values[$field->short_name] = $this->owner_snapshot(builtin_drop::weak, $argument);
+			} elseif (Lowered_Declarations::managed_record($field_type) && $construction->conversion($i) === value_conversion::identity) {
+				$value = $this->record_slot($field_type);
+				$this->initialize_record_value($value, $argument);
+				$this->complete_record($field_type, $value, $argument instanceof ast_struct_default);
+				$values[$field->short_name] = $value;
+			} elseif ($field_type instanceof record_type_definition && $construction->conversion($i) === value_conversion::identity
+				&& ($argument instanceof ast_keyed_collection_expression || $argument instanceof ast_collection_expression) && $argument->record_call !== null) {
+				$value = $this->function->place($this->declarations->layout($field_type, $this->function)->name);
+				$this->initialize_record($value, $argument);
+				$values[$field->short_name] = $this->function->load($value);
 			} elseif (($carrier = self::carrier_name($field->type_def())) !== null) $values[$field->short_name] = $this->carrier_value($carrier, $argument, $construction->conversion($i));
 			elseif (self::narrow_integer($field->type_def())) $values[$field->short_name] = $this->narrow_operand($field->type_def(), $argument, $construction->conversion($i));
 			elseif ($field->type_def() === type_uint8::instance()) $values[$field->short_name] = $this->byte_operand($argument, $construction->conversion($i));
@@ -153,7 +168,7 @@ trait Lowered_Records
 	{
 		if (($parent = $type->base()) !== null) {
 			$parent_slot = $this->function->field($base, lowered_layout::BASE);
-			$this->initialize_fields($parent_slot, $parent, []);
+			$this->initialize_fields($parent_slot, $parent, $values);
 			$this->arm_record_destructor($parent, $parent_slot);
 		}
 		$this->declared_fields($base, $type, $values);
@@ -187,8 +202,8 @@ trait Lowered_Records
 				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::box_assign, [$place, $values[$field->short_name]]);
 				continue;
 			}
-			if ($place->type === 'vector' && isset($values[$field->short_name])) {
-				$this->function->define(scalar_opcode::collection_assign, [$place, $values[$field->short_name]]);
+			if ($place->type === 'vector_bool_t' || ($place->type === 'vector' && isset($values[$field->short_name]))) {
+				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::collection_assign, [$place, $values[$field->short_name]]);
 				continue;
 			}
 			if ($place->type === 'sequence') {
@@ -217,6 +232,8 @@ trait Lowered_Records
 				if ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance()) Scalar_Lowering::unsupported($field);
 				$this->function->instructions[] = new lowered_empty_field($place);
 				if (isset($values[$field->short_name])) $this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
+			} elseif (isset($values[$field->short_name]) && Lowered_Declarations::managed_record($field->type_def())) {
+				$this->copy_record($place, $values[$field->short_name], true);
 			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
 			elseif (lowered_layout::carrier_layout_name($place->type)) {
 				if ($field->initializer !== null) $this->function->store($place, $this->carrier_value($place->type, $field->initializer, $field->conversion));

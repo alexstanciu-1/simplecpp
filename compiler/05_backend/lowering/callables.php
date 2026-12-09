@@ -22,15 +22,23 @@ final class Lowered_Callables
 		$boxed_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::box_kind($type->result) !== null;
 		$record_output = $closure && $type->reference_origin === null && $type->result instanceof record_type_definition
 			&& $type->result->declaration->method('__destruct') === null;
-		$owner_output = $closure && $type->reference_origin === null && $type->result instanceof shared_record_type_definition
+		$owner_output = $type->reference_origin === null && $type->result instanceof shared_record_type_definition
 			&& !$type->result->payload->exception_descendant();
 		if (!$void && !$record_output && !$boxed_output && !$string_output && !$owner_output && !in_array($type->result, [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($site);
 		$inputs = [];
 		$types = [];
+		$owners = [];
 		foreach ($type->inputs as $i => $input) {
 			if ($type->variadic_slot === $i) {
 				if ($closure || $input !== type_vector_int64::instance() || $type->input_mode($i) !== passing_mode::value) Scalar_Lowering::unsupported($site);
 				$inputs[] = 'pack';
+				continue;
+			}
+			if (!$closure && $input instanceof shared_record_type_definition && !$input->payload->exception_descendant()
+				&& $type->input_mode($i) === passing_mode::value) {
+				$types[$i] = 'shared';
+				$owners[$i] = $input->payload->name;
+				$inputs[] = 'value';
 				continue;
 			}
 			if ($closure && $input instanceof record_type_definition && $type->input_mode($i) !== passing_mode::value) {
@@ -69,7 +77,8 @@ final class Lowered_Callables
 				if (is_int($value) || is_string($value)) $defaults[$i] = $value;
 			}
 		}
-		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot, owner_result_payload: $owner_output ? $type->result->payload->name : null);
+		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot,
+			owner_payloads: $owners, owner_result_payload: $owner_output ? $type->result->payload->name : null);
 	}
 }
 

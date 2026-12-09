@@ -71,7 +71,8 @@ final class Scalar_Lowering
 			}
 			$input = $p->type_def();
 			if (!$p->type_reference instanceof ast_variadic_type_reference) {
-				$collection = $input instanceof vector_type_definition && (Scalar_Function_Lowering::nested_integer_vector($input) || Lowered_Declarations::shared_slot($input->element_type) || Lowered_Declarations::vector_value_record($input->element_type)
+				$collection = $input instanceof vector_type_definition && (Scalar_Function_Lowering::nested_sequence($input) || Lowered_Declarations::shared_slot($input->element_type) || Lowered_Declarations::vector_value_record($input->element_type)
+					|| Scalar_Function_Lowering::native_integer_hash($input->element_type) === builtin_drop::hash_string
 					|| Scalar_Function_Lowering::owner_hash_kind($input->element_type) === builtin_drop::hash_callable
 					|| Lowered_Declarations::scalar_value_record($input->element_type)
 					|| ($p->mode !== passing_mode::value && $input->element_type instanceof record_type_definition && $input->element_type->declaration->kind === record_kind::structure && Lowered_Declarations::word_and_string_fields($input->element_type)))
@@ -87,6 +88,9 @@ final class Scalar_Lowering
 			$default = $p->default_value;
 			if ($default instanceof ast_string_expression && $p->type_def() === type_string::instance() && $p->default_conversion() === value_conversion::identity) {
 				$defaults[$i] = $default->bytes();
+			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_owner
+				&& Lowered_Declarations::owner($p->type_def()) instanceof shared_record_type_definition) {
+				$defaults[$i] = null;
 			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_carrier && Scalar_Function_Lowering::carrier_name($p->type_def()) !== null) {
 				$defaults[$i] = null;
 			} elseif ($default !== null && Scalar_Function_Lowering::carrier_name($p->type_def()) !== null && ($p->default_conversion() & value_conversion::WRAP)) {
@@ -185,7 +189,7 @@ final class Scalar_Lowering
 		$called = $fn->instance?->called->declaration();
 		if ($called !== null && $called !== $fn->parent) $name = $called->name() . '::' . $name;
 		return new scalar_signature($fn->is_implicit_entry ? '@entry' : Lowered_Declarations::symbol($name), $inputs, $fn->reference_return_origin, $void, $parameter_types,
-			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), !$fn->returns_reference && Lowered_Declarations::managed_record($result), $default_symbols, $sequence_result ? (Lowered_Declarations::shared_slot($result->element_type) ? 'shared' : 'r_' . Lowered_Declarations::symbol($result->element_type->name)) : null, $record_table, $task_carrier);
+			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), !$fn->returns_reference && Lowered_Declarations::managed_record($result), $default_symbols, $sequence_result ? (Lowered_Declarations::shared_slot($result->element_type) ? 'shared' : (Scalar_Function_Lowering::sequence_collection_element($result->element_type) ?? 'r_' . Lowered_Declarations::symbol($result->element_type->name))) : null, $record_table, $task_carrier);
 	}
 
 }

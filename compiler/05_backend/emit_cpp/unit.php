@@ -148,6 +148,7 @@ final class Scalar_Cpp
 	{
 		$this->storage[$global->name] = $global;
 		if ($global->type === 'dynamic') $this->box_types['dynamic'] = true;
+		if ($global->type === 'string') $this->uses_repeat = true;
 	}
 
 	/** Render one definition and record its direct dependencies. */
@@ -157,6 +158,9 @@ final class Scalar_Cpp
 		$this->record_tables += $fn->record_tables;
 		if ($fn->record_tables) $this->uses_application_hashes = true;
 		foreach ([$fn->signature, ...$fn->signatures] as $contract) {
+			foreach ($contract->callbacks as $callback) {
+				if ($callback->owner_payloads || $callback->owner_result_payload !== null) $this->uses_owners = true;
+			}
 			if (array_intersect(lowered_layout::APPLICATION_HASH_MEMBERS, [...$contract->parameter_types, $contract->output])) $this->uses_application_hashes = true;
 			if ($contract->sequence_element !== null || in_array('sequence', $contract->parameter_types, true)) $this->uses_sequences = true;
 			$local_payload = $contract->record_table !== null || $contract->record_result || lowered_layout::carrier_layout_name($contract->output);
@@ -212,7 +216,10 @@ final class Scalar_Cpp
 		$this->implementations += $fn->implementations;
 		$this->owned_layouts += $fn->owned_layouts;
 		$this->imports += $fn->globals;
-		foreach ($fn->globals as $place) if ($place->type === 'dynamic') $this->box_types['dynamic'] = true;
+		foreach ($fn->globals as $place) {
+			if ($place->type === 'dynamic') $this->box_types['dynamic'] = true;
+			if ($place->type === 'string') $this->uses_repeat = true;
+		}
 		$this->definitions .= $this->definition($fn);
 		if ($this->cross_unit && $fn->signature->async && $fn->signature->output === 'i64' && !$fn->signature->owned_task_result()) {
 			$args = array_map(static fn($i) => "p$i", array_keys($fn->signature->inputs));
@@ -254,7 +261,8 @@ final class Scalar_Cpp
 						'shared' => 'scpp_ir::shared_elements',
 						'vector' => 'scpp::detail::vector_element_layout<scpp::vector_int64>', 'sequence' => 'scpp::detail::vector_element_layout<scpp_ir::sequence>',
 						'hash_string' => 'scpp::detail::vector_element_layout<scpp::hash_int64_string>',
-						default => "scpp::detail::vector_element_layout<$element>",
+						'hash_nested_string', 'hash_nested_integer' => 'scpp::detail::vector_element_layout<' . self::result_type($element) . '>',
+						default => 'scpp::detail::vector_element_layout<' . $this->sequence_record_type($element) . '>',
 					};
 					$text .= '    scpp_ir::sequence ' . self::field_name($field) . "{{$descriptor}};\n";
 				} elseif ($type === 'method') {
@@ -316,7 +324,10 @@ final class Scalar_Cpp
 		}
 		foreach (array_diff_key($this->imports, $this->storage) as $place) $text .= 'extern ' . self::result_type($place->type) . " $place->name;\n";
 		foreach ($this->storage as $global) {
-			$value = $global->initial === null ? '{}' : self::operand($global->initial);
+			$value = match ($global->type) {
+				'string' => 'scpp::string{' . self::literal($global->initial) . ', ' . strlen($global->initial) . '}',
+				default => $global->initial === null ? '{}' : self::operand($global->initial),
+			};
 			if ($global->type === 'f64') $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
 			$text .= self::result_type($global->type) . " $global->name = $value;\n";
 			if ($global->type === 'shared') $text .= "scpp_ir::scope_drop guard_$global->name{{$global->name}, scpp_ir::drop_shared};\n";
@@ -361,6 +372,7 @@ final class Scalar_Cpp
 			foreach (array_intersect($layout->fields, lowered_layout::BOX_MEMBERS) as $kind) $this->box_types[$kind] = true;
 			if (in_array('nullable_string', $layout->fields, true)) $this->uses_carriers = true;
 			if ($layout->sequence_elements || in_array('hash_string_sequence', $layout->fields, true)) $this->uses_sequences = true;
+			if (array_intersect($layout->sequence_elements, lowered_layout::APPLICATION_HASH_MEMBERS)) $this->uses_application_hashes = true;
 			if (array_intersect($layout->fields, [...lowered_layout::APPLICATION_HASH_MEMBERS, 'hash_record', 'hash_record_string'])) $this->uses_application_hashes = true;
 			if (in_array('hash_string', $layout->sequence_elements, true) || array_intersect($layout->fields, lowered_layout::HASH_MEMBERS)) $this->uses_hashes = true;
 			if ($layout->has_native_fields()) $this->module_headers['vectors'] = "#include <scpp/vectors.hpp>\n";

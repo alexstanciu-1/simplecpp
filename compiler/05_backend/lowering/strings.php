@@ -124,6 +124,51 @@ final readonly class lowered_string_echo implements lowered_operation
 /** Lower output operands in written order. A repeated literal owns its result through the echo call. */
 trait Lowered_String_Output
 {
+	/** Use the formatter preparation selected and hold a user receiver through dispatch. */
+	private function format_string(scalar_place $place, ast_expression $input, runtime_function|ast_function_declaration $formatter): void
+	{
+		$type = $input->type_def();
+		if ($formatter instanceof runtime_function) {
+			$payload = $type instanceof carrier_type_definition ? carrier_operand_payload($type) : $type;
+			$argument = match (true) {
+				$payload === type_string::instance() && $type === $payload => new lowered_runtime_argument('string', $this->string_operand($input)),
+				$payload === type_float64::instance() => new lowered_runtime_argument('float64_bits', $type === $payload ? $this->float_operand($input) : $this->carrier_extract($input)),
+				$payload === type_bool::instance() => new lowered_runtime_argument('bool', $type === $payload ? $this->value($input) : $this->carrier_extract($input)),
+				$payload === type_int64::instance(), $payload === type_uint8::instance(), $payload !== null && self::narrow_integer($payload) => new lowered_runtime_argument('exact_int', $type === $payload ? $this->value($input) : $this->carrier_extract($input)),
+				self::native_handle($type), $type instanceof string_parts_builder_type => $this->native_formatter_input($input),
+				default => Scalar_Lowering::unsupported($input),
+			};
+			$this->function->instructions[] = new lowered_runtime_call(ltrim($formatter->symbol, ':'), $formatter->header, [$argument], $place,
+				$formatter->receiver_method ? native_access::method : native_access::function_call);
+		} else {
+			$owner = Lowered_Declarations::owner($type);
+			if (!$owner instanceof shared_record_type_definition) Scalar_Lowering::unsupported($input);
+			$this->function->instructions[] = new lowered_string_result($place);
+			$this->scoped(function () use ($place, $input, $owner, $formatter) {
+				$selected = $this->owner_snapshot(builtin_drop::shared, $input);
+				if ($formatter->parent->kind === record_kind::interface_type) {
+					$signature = $this->interface_contract($formatter);
+					$receiver = $this->function->require_owner($selected, null);
+					$target = $this->function->interface_target($selected, $signature);
+				} else {
+					$signature = $this->signatures[spl_object_id($formatter)] ?? Scalar_Lowering::unsupported($input);
+					$receiver = $this->function->require_owner($selected, $this->declarations->layout($owner->payload, $this->function, true));
+					$receiver = $this->function->base_place($receiver, $signature->parameter_types[0]);
+					$target = $formatter->has_virtual_dispatch() ? $this->function->field($receiver, '@method_' . $formatter->short_name) : null;
+				}
+				$this->function->define(scalar_opcode::call, [$receiver], $signature, $place, $target);
+			});
+		}
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+		++$this->next_guard;
+	}
+
+	private function native_formatter_input(ast_expression $input): lowered_runtime_argument
+	{
+		$source = $this->reference($input);
+		return new lowered_runtime_argument($source->type, $source);
+	}
+
 	private function literal_repeat(ast_expression $v): bool
 	{
 		return $v::class === ast_call_expression::class && $v->type_def() === type_string::instance() && $v->blocking_producer() === null && $v->callable_binding() === null && $v->qualifier !== call_qualifier::stored_value && $v->implementation() instanceof runtime_function
@@ -176,6 +221,20 @@ trait Lowered_String_Output
 	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
 	{
 		$expr = $this->awaited_operand($expr);
+		if ($expr instanceof ast_cast_expression && $expr->text_formatter !== null && $expr->conversion() === value_conversion::stringable_text) {
+			$this->format_string($place, $expr->operand, $expr->text_formatter);
+			return;
+		}
+		if (($expr instanceof ast_interpolation_name || $expr instanceof ast_interpolation_field || $expr instanceof ast_interpolation_index)
+			&& $expr->text_formatter !== null) {
+			$this->format_string($place, $expr, $expr->text_formatter);
+			return;
+		}
+		if ($expr instanceof ast_call_expression && $expr->receiver !== null && $expr->runtime_binding() !== null
+			&& $expr->runtime_binding() === $expr->receiver->type_def()->native_string_formatter()) {
+			$this->format_string($place, $expr->receiver, $expr->runtime_binding());
+			return;
+		}
 		if (self::extracted_cast($expr) && $expr->type_def() === type_string::instance()) {
 			$this->write_carrier_conversion($place, $expr->type_def(), $expr->operand, $expr->conversion());
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
@@ -463,7 +522,15 @@ trait Lowered_String_Output
 	/** Accept a literal or a positional repeat with an already resolved scalar count. */
 	private function output(ast_echo_statement $statement): void
 	{
-		foreach ($statement->values as $v) {
+		foreach ($statement->values as $i => $v) {
+			if (($formatter = $statement->formatters[$i] ?? null) !== null) {
+				$this->scoped(function () use ($v, $formatter) {
+					$place = $this->function->place('string');
+					$this->format_string($place, $v, $formatter);
+					$this->function->instructions[] = new lowered_string_echo($place);
+				});
+				continue;
+			}
 			if ($v instanceof ast_field_expression && $v->receiver instanceof ast_index_expression
 				&& ($vector = $v->receiver->receiver->type_def()) instanceof vector_type_definition
 				&& $vector->element_type instanceof record_type_definition

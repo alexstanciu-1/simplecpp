@@ -89,11 +89,22 @@ trait Lowered_Sequences
 		$this->function->instructions[] = new lowered_destination_append($base, $element, $fields);
 	}
 
-	public static function nested_integer_vector(type_definition $type): bool
+	public static function nested_sequence(type_definition $type): bool
 	{
-		if (!$type instanceof vector_type_definition || !$type->element_type instanceof vector_type_definition) return false;
-		while ($type->element_type instanceof vector_type_definition) $type = $type->element_type;
-		return $type === type_vector_int64::instance();
+		return $type instanceof vector_type_definition && self::sequence_collection_element($type->element_type) !== null;
+	}
+
+	/** Derive nested storage from the resolved child collection contract. */
+	public static function sequence_collection_element(type_definition $element): ?string
+	{
+		if ($element === type_vector_int64::instance()) return 'vector';
+		if (self::nested_sequence($element)) return 'sequence';
+		if (self::native_integer_hash($element) === builtin_drop::hash_string) return 'hash_string';
+		if ($element instanceof hash_type_definition) {
+			$kind = self::application_hash_field($element);
+			if (in_array($kind, ['hash_nested_string', 'hash_nested_integer'], true)) return $kind;
+		}
+		return null;
 	}
 
 	/** Identify the storage contract for the resolved vector element. */
@@ -105,8 +116,7 @@ trait Lowered_Sequences
 		if (Lowered_Declarations::shared_slot($element)) return 'shared';
 		if (self::integer_vector_hash($element)) return 'hash_vector';
 		if (self::owner_hash_kind($element) === builtin_drop::hash_callable) return builtin_drop::hash_callable->value;
-		if ($element === type_vector_int64::instance()) return 'vector';
-		if (self::native_integer_hash($element) === builtin_drop::hash_string) return 'hash_string';
+		if (($kind = self::sequence_collection_element($element)) !== null) return $kind;
 		if ($element instanceof vector_type_definition) return 'sequence';
 		if (!$element instanceof record_type_definition) throw new \RuntimeException("Unsupported vector element: $element->name");
 		$layout = $this->declarations->layout($element, $this->function, true);
@@ -156,6 +166,13 @@ trait Lowered_Sequences
 			});
 			return;
 		}
+		if (in_array($kind = self::sequence_collection_element($type->element_type), ['hash_nested_string', 'hash_nested_integer'], true)) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index, $kind) {
+				$item = $this->staged_hash_element($kind, $value);
+				$this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
 		if (self::integer_vector_hash($type->element_type) || self::native_integer_hash($type->element_type) === builtin_drop::hash_string
 			|| ($type->element_type === type_vector_int64::instance() && ($value instanceof ast_collection_expression || $value instanceof ast_call_expression))) {
 			$item = $this->scalar_collection_operand($value);
@@ -174,11 +191,19 @@ trait Lowered_Sequences
 		$this->sequence_op($action, $type, $base, $item, $index);
 	}
 
+	/** A nested table is fully initialized before the destination is selected again. */
+	private function staged_hash_element(string $kind, ast_expression $value): scalar_place
+	{
+		$item = $this->function->place($kind);
+		$this->initialize_hash($item, builtin_drop::from($kind), $value);
+		return $item;
+	}
+
 	/** Result storage is a typed sequence initialized by the caller before a direct call. */
 	public static function sequence_result_element(type_definition $element, bool $include_scalar_record): bool
 	{
 		return Lowered_Declarations::shared_slot($element) || Lowered_Declarations::vector_value_record($element)
-			|| ($include_scalar_record && Lowered_Declarations::scalar_value_record($element));
+			|| ($include_scalar_record && (Lowered_Declarations::scalar_value_record($element) || self::sequence_collection_element($element) !== null));
 	}
 
 	/** Select or materialize sequence storage for a prepared expression. */

@@ -53,8 +53,12 @@ def prove(work, flavor):
         ('memory', None, 'Callback requires a source free function or static method'),
         ('memory', memory, b'disk-updated:memory'),
     ], unaffected_source=f'main.{source_suffix(flavor)}', unaffected_revisions={2})
-    generated = b'\n'.join(artifacts(work / f'{flavor}-out').values())
-    assert b'(*var_load' in generated and b'&loadDisk_' in generated and b'&loadSnapshot_' in generated
+    bundle = work / f'{flavor}-out'
+    generated = b'\n'.join(artifacts(bundle).values())
+    if b'&fn_loadDisk' in generated:
+        assert b'(*p0)(scpp_ir::control*&' in generated and b'&fn_loadDisk' in generated and b'&fn_loadSnapshot' in generated
+    else:
+        assert b'(*var_load' in generated and b'&loadDisk_' in generated and b'&loadSnapshot_' in generated
     assert b'std::function' not in generated and b'#include <functional>' not in generated
 
 

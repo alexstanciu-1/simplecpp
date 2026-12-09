@@ -120,7 +120,10 @@ def prove(work, flavor):
     try:
         step('LR23:8:14!')
         generated = b'\n'.join(artifacts(output).values())
-        assert b'(*var_op)' in generated and b'&compute_' in generated and b'&method_' in generated
+        if b'&fn_compute' in generated:
+            assert b'(*p0)' in generated and b'&fn_compute' in generated and b'&fn_Q_' in generated
+        else:
+            assert b'(*var_op)' in generated and b'&compute_' in generated and b'&method_' in generated
         assert b'std::function' not in generated and b'#include <functional>' not in generated
         step('LR23:8:14!', emitted=[], rebuilt=0)
         source_edit(source('compute'), compute.replace(' * 10', ' * 11'))

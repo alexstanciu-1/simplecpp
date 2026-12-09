@@ -167,6 +167,15 @@ trait Scalar_Calls
 		if ($site->receiver !== null && !$site->runtime_binding()?->type_qualified && $site->member_separator !== token_kind::scope
 			&& in_array($site->name, ['has', 'remove', 'clear'], true) && count($site->arguments) === ($site->name === 'clear' ? 0 : 1)) {
 			$type = $site->receiver->type_def();
+			if ($site->name === 'remove' && self::nested_sequence($type)) {
+				$out = $this->function->place();
+				$this->scoped(function () use ($site, $out) {
+					$slot = $this->sequence_source($site->receiver);
+					$index = $this->value($site->arguments[0]);
+					$this->function->store($out, $this->function->define(scalar_opcode::sequence_remove, [$slot, $index]));
+				});
+				return $this->function->load($out);
+			}
 			if ($site->name === 'clear' && $type instanceof vector_type_definition && ($type->element_type instanceof record_type_definition || Lowered_Declarations::shared_slot($type->element_type))) {
 				$this->sequence_op(sequence_action::clear, $type, $this->sequence_source($site->receiver));
 				return 0;
@@ -284,7 +293,9 @@ trait Scalar_Calls
 			return $this->function->load($result);
 		}
 		if (!$callee instanceof ast_function_declaration || ($site->receiver !== null && !$callee->is_static && !$callee->has_receiver() && $site->member_separator !== token_kind::dot)) Scalar_Lowering::unsupported($site);
-		$signature = $this->signatures[spl_object_id($callee)] ?? Scalar_Lowering::unsupported($site);
+		$signature = $this->signatures[spl_object_id($callee)] ?? ($callee->has_receiver()
+			&& $callee->parent instanceof ast_record_declaration && $callee->parent->kind === record_kind::interface_type
+			? $this->interface_contract($callee) : Scalar_Lowering::unsupported($site));
 		foreach ($callee->parameters as $parameter) {
 			if (($table = lowered_record_table::from($parameter->type_def())) !== null) {
 				$this->register_record_table($table, $parameter->type_def());
@@ -294,7 +305,9 @@ trait Scalar_Calls
 			if ($type === 'ir_segment_range') $this->range_layout();
 			if (lowered_layout::carrier_layout_name($type)) $this->carrier_layout($type);
 		}
-		foreach ($signature->parameter_types as $i => $type) if ($signature->inputs[$i] !== 'snapshot' && $type !== 'sequence' && !in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) && !isset($this->function->record_tables[$type]) && !(isset($callee->parameters[$i]) && (self::text_result($callee->parameters[$i]->type_def()) || self::boxed_carrier($callee->parameters[$i]->type_def())) && !$callee->has_receiver()) && $type !== 'callback_view' && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'vector', 'vector_string', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		$interface_receiver = $callee->has_receiver() && $callee->parent instanceof ast_record_declaration
+			&& $callee->parent->kind === record_kind::interface_type ? count($signature->inputs) - 1 : null;
+		foreach ($signature->parameter_types as $i => $type) if ($i !== $interface_receiver && $signature->inputs[$i] !== 'snapshot' && $type !== 'sequence' && !in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) && !isset($this->function->record_tables[$type]) && !(isset($callee->parameters[$i]) && (self::text_result($callee->parameters[$i]->type_def()) || self::boxed_carrier($callee->parameters[$i]->type_def())) && !$callee->has_receiver()) && $type !== 'callback_view' && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'vector', 'vector_string', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
 		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null && !in_array($signature->output, ['i64', 'u64', 'string'], true) && !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
 		if ($destination === null && (self::string_hash($site->type_def()) || $site->type_def() instanceof text_builder_type) && $signature->indirect_result()) {
 			$slot = $this->opaque_slot($site->type_def());
@@ -619,7 +632,8 @@ trait Scalar_Calls
 				$source = Lowered_Declarations::owner($operand->type_def());
 				if (!in_array($conversion, [value_conversion::owner_view, value_conversion::require_owner_view, value_conversion::require_owner, value_conversion::intersection_base, value_conversion::intersection_capability, value_conversion::guarded_intersection], true) || !$source instanceof shared_record_type_definition
 					|| ($signature->parameter_types[$slot] ?? null) !== 'shared' || $signature->inputs[$slot] !== 'value'
-					|| !isset($this->declarations->required_layouts['r_' . Lowered_Declarations::symbol($signature->owner_payloads[$slot])])) Scalar_Lowering::unsupported($operand);
+					|| (!isset($this->declarations->required_layouts['r_' . Lowered_Declarations::symbol($signature->owner_payloads[$slot])])
+						&& $signature->owner_payloads[$slot] !== Stringable_Contract::NAME)) Scalar_Lowering::unsupported($operand);
 			}
 			if (($site->unpacked ?? false) && $i === count($site->arguments) - 1) {
 				$args[$tail] = $this->pack_snapshot($operand);
@@ -658,6 +672,11 @@ trait Scalar_Calls
 	private function default_operand(scalar_signature $signature, int $slot): int|string|scalar_place
 	{
 		$value = $signature->defaults[$slot];
+		if ($value === null && $signature->inputs[$slot] === 'value' && ($signature->parameter_types[$slot] ?? null) === 'shared') {
+			$place = $this->function->place('shared');
+			$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::empty, null, null, true);
+			return $place;
+		}
 		if (lowered_layout::carrier_layout_name($type = $signature->parameter_types[$slot] ?? '')) {
 			$this->carrier_layout($type);
 			$place = $this->function->place($type);

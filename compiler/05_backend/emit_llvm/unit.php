@@ -153,7 +153,7 @@ final class Scalar_Llvm
 		}
 		foreach ($this->layouts as $layout) {
 			$members = array_map(static fn($type) => in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true) ? 'ptr' : match ($type) {
-				'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double', 'shared', 'weak', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr', 'string', 'sequence', 'mixed', 'dynamic' => '[3 x i64]', 'vector', 'vector_string' => '[4 x i64]', default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type
+				'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double', 'shared', 'weak', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr', 'string', 'sequence', 'mixed', 'dynamic', 'vector_bool_t' => '[3 x i64]', 'vector', 'vector_string' => '[4 x i64]', default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type
 			}, $layout->fields);
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
 		}
@@ -164,6 +164,13 @@ final class Scalar_Llvm
 					if (($this->owned_layouts[$type] ?? null)?->managed_value || ($field === lowered_layout::BASE && $layout->owned_base)) {
 						$i = $layout->indices[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @init_$type(ptr %f$i, ptr null)\n";
+						continue;
+					}
+					if ($type === 'vector_bool_t') {
+						$i = $layout->indices[$field];
+						$this->scalar_helpers['vector_bool_t_init'] = "declare void @scpp_vector_bool_t_init(ptr) nounwind\n";
+						$this->scalar_helpers['vector_bool_t'] = "declare void @scpp_vector_bool_t_drop(ptr)\n";
+						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @scpp_vector_bool_t_init(ptr %f$i)\n";
 						continue;
 					}
 					if (in_array($type, ['hash_string_int64', 'hash_string_string'], true)) {
@@ -183,7 +190,7 @@ final class Scalar_Llvm
 						$i = $layout->indices[$field];
 						$element = $layout->sequence_elements[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
-						if (in_array($element, ['shared', 'hash_string', 'vector', 'sequence'], true)) {
+						if (in_array($element, ['shared', 'hash_string', 'hash_nested_string', 'hash_nested_integer', 'vector', 'sequence'], true)) {
 							$kind = match ($element) {
 								'shared' => 'owner', 'sequence' => 'nested', default => $element
 							};
@@ -232,9 +239,9 @@ final class Scalar_Llvm
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @destroy_$type(ptr %f$i)\n";
 					continue;
 				}
-				if (!in_array($type, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', 'sequence', ...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
+				if (!in_array($type, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', 'sequence', ...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
 				$drop = in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
-					'shared', 'weak' => "scpp_owner_drop_$type", 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
+					'shared', 'weak' => "scpp_owner_drop_$type", 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'vector_bool_t', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
 				};
 				$i = $layout->indices[$field];
 				$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$drop(ptr %f$i)\n";
@@ -243,7 +250,7 @@ final class Scalar_Llvm
 		}
 		foreach (array_diff_key($this->imports, $this->storage) as $place) {
 			$type = match ($place->type) {
-				'dynamic' => '[3 x i64]',
+				'dynamic', 'string' => '[3 x i64]',
 				'shared' => 'ptr',
 				default => 'i64',
 			};
@@ -253,20 +260,25 @@ final class Scalar_Llvm
 		foreach ($this->storage as $global) {
 			if ($global->type === 'dynamic') {
 				$text .= "@$global->name = global [3 x i64] zeroinitializer, align 8\n";
-				$constructors[$global->name] = 'scpp_dynamic_box_null';
-				$destructors[$global->name] = 'scpp_dynamic_drop';
+				$constructors[] = "call void @scpp_dynamic_box_null(ptr @$global->name)";
+				$destructors[] = "call void @scpp_dynamic_drop(ptr @$global->name)";
+				$this->scalar_helpers['scpp_dynamic_box_null'] = "declare void @scpp_dynamic_box_null(ptr)\n";
+				$this->scalar_helpers['dynamic'] = "declare void @scpp_dynamic_drop(ptr)\n";
+			} elseif ($global->type === 'string') {
+				$text .= "@$global->name = global [3 x i64] zeroinitializer, align 8\n";
+				$literal = $this->literal($global->initial);
+				$length = strlen($global->initial);
+				$constructors[] = "call void @scpp_string_bytes(ptr @$global->name, ptr $literal, i64 $length)";
+				$destructors[] = "call void @scpp_string_drop(ptr @$global->name)";
+				$this->uses_string_storage = true;
 			} elseif ($global->type === 'shared') {
 				$text .= "@$global->name = global ptr null\n";
-				$destructors[$global->name] = 'scpp_owner_drop_shared';
+				$destructors[] = "call void @scpp_owner_drop_shared(ptr @$global->name)";
 				if (!$this->uses_owners) $this->scalar_helpers['storage_shared_drop'] = "declare void @scpp_owner_drop_shared(ptr) nounwind\n";
 			} else $text .= "@$global->name = global i64 $global->initial\n";
 		}
-		if ($constructors) {
-			$this->scalar_helpers['scpp_dynamic_box_null'] = "declare void @scpp_dynamic_box_null(ptr)\n";
-			$this->scalar_helpers['dynamic'] = "declare void @scpp_dynamic_drop(ptr)\n";
-			$text .= self::storage_lifetime('ctors', $constructors);
-		}
-		if ($destructors) $text .= self::storage_lifetime('dtors', array_reverse($destructors, true));
+		if ($constructors) $text .= self::storage_lifetime('ctors', $constructors);
+		if ($destructors) $text .= self::storage_lifetime('dtors', array_reverse($destructors));
 		return $text;
 	}
 
@@ -414,7 +426,7 @@ final class Scalar_Llvm
 				}) . "}\n";
 		}
 		foreach (array_keys($native_values) as $type) {
-			if (in_array($type, ['nullable_string', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_vector_string'], true)) continue; // Linked from native/errors.cpp.
+			if (in_array($type, ['nullable_string', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_vector_string', 'vector_bool_t'], true)) continue; // Already supplied by the native helpers.
 			$native_guard = match ($type) {
 				'result_mixed' => '__has_include(<scpp/json/decode_mixed.hpp>) || __has_include(<scpp/curl/getinfo.hpp>)',
 				'result_dynamic' => '__has_include(<scpp/json/decode.hpp>)',
@@ -422,7 +434,7 @@ final class Scalar_Llvm
 			};
 			if ($native_guard !== null) $bodies .= "#if !($native_guard)\n";
 			$words = match ($type) {
-				'json_node' => 2, 'regex_nullable_offset_capture', 'regex_offset_capture' => 4, 'vector_bool_t', 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string' => 3, 'json_parse_error' => 7, 'fcgi_request' => 18, 'curl_response' => 17, 'process_output' => 9, 'function_fragment' => 14, default => 1
+				'json_node' => 2, 'regex_nullable_offset_capture', 'regex_offset_capture' => 4, 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string' => 3, 'json_parse_error' => 7, 'fcgi_request' => 18, 'curl_response' => 17, 'process_output' => 9, 'function_fragment' => 14, default => 1
 			};
 			$size = $type === 'mysqli_transaction_state' ? '3' : "$words * sizeof(void*)";
 			$bodies .= "static_assert(sizeof(scpp::$type) == $size && alignof(scpp::$type) <= alignof(void*));\n"
@@ -452,17 +464,13 @@ final class Scalar_Llvm
 		return "// Generated by lowered_ir LLVM runtime bindings.\n#include <new>\n#include <cstdint>\n" . implode('', $headers) . $bodies;
 	}
 
-	/**
-	 * Register this unit's boxed statics for construction and reverse-order process cleanup.
-	 * @param string[] $names
-	 */
-	/** @param array<string,string> $calls Global storage names and their lifetime helpers. */
+	/** @param string[] $calls Calls for this unit's static object construction or destruction. */
 	private static function storage_lifetime(string $list, array $calls): string
 	{
 		$entry = '{ i32, ptr, ptr }';
 		$text = "@llvm.global_$list = appending global [1 x $entry] [$entry { i32 65535, ptr @storage_$list, ptr null }]\n"
 			. "define internal void @storage_$list() {\n";
-		foreach ($calls as $name => $helper) $text .= "  call void @$helper(ptr @$name)\n";
+		foreach ($calls as $call) $text .= "  $call\n";
 		return $text . "  ret void\n}\n";
 	}
 }

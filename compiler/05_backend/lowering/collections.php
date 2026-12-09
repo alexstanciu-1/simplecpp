@@ -145,6 +145,24 @@ trait Lowered_Collections
 			$key = $compound ? $site->target->index : $site->index;
 			$index = $hash_leaf ? $this->hash_key($key) : $this->value($key);
 		}
+		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce && ($hash_leaf
+			|| ($leaf instanceof vector_type_definition && $leaf->element_type instanceof shared_record_type_definition))) {
+			$this->nested_coalesce_store($site, $leaf, $index, $select);
+			return;
+		}
+		if (($site instanceof ast_index_assignment || $site instanceof ast_append_statement) && self::nested_sequence($leaf)) {
+			$element = $leaf->element_type;
+			$value = $site->value;
+			if ($site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($value);
+			$kind = self::sequence_collection_element($element);
+			$snapshot = match ($kind) {
+				'sequence' => $this->sequence_snapshot($element, $value),
+				'vector', 'hash_string' => $this->scalar_collection_operand($value),
+				default => $this->staged_hash_element($kind, $value),
+			};
+			$this->sequence_op($index === null ? sequence_action::append : sequence_action::set, $leaf, $select(), $snapshot, $index ?? 0);
+			return;
+		}
 		if ($compound) {
 			$old = $this->function->define($hash_leaf ? scalar_opcode::hash_at : scalar_opcode::vector_at, [$select(), $index]);
 			// A checked integer vector slot always contains a value, including zero.
@@ -173,6 +191,33 @@ trait Lowered_Collections
 			$this->function->define(scalar_opcode::hash_set, [$table, $index, $value]);
 		} elseif ($index === null) $this->function->define(scalar_opcode::vector_append, [$table, $value]);
 		else $this->function->define(scalar_opcode::vector_set, [$table, $index, $value]);
+	}
+
+	/** Probe the selected leaf, then repeat the same checked parent path after the RHS. */
+	private function nested_coalesce_store(ast_index_compound $site, vector_type_definition|hash_type_definition $leaf,
+		int|string|scalar_place $key, \Closure $select): void
+	{
+		$table = $select();
+		if ($leaf instanceof vector_type_definition) {
+			$element = $this->function->temporary_place('shared');
+			$this->sequence_op(sequence_action::select, $leaf, $table, $element, $key);
+			$present = $this->function->define(scalar_opcode::owner_present, [$element]);
+		} else $present = $this->function->define(scalar_opcode::hash_has, [$table, $key]);
+		$write = $this->label('absent');
+		$done = $this->label('present');
+		$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $write);
+		$this->function->instructions[] = $write;
+		$this->scoped(function () use ($site, $leaf, $key, $select) {
+			if ($leaf instanceof vector_type_definition) {
+				$owner = $this->shared_argument($site->value, $site->conversion());
+				$this->sequence_op(sequence_action::set, $leaf, $select(), $owner, $key);
+			} else {
+				$value = $this->word_operand($leaf->value_type, $site->value, $site->conversion());
+				$this->function->define(scalar_opcode::hash_set, [$select(), $key, $value]);
+			}
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $done;
 	}
 
 	/** Read before the RHS, then recheck the original collection slot when writing back. */

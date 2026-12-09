@@ -526,6 +526,11 @@ trait Scalar_Cpp_Function
 				$text .= "    [[maybe_unused]] const int64_t $step->result = $args[0].$method();\n";
 				continue;
 			}
+			if ($step->op === scalar_opcode::sequence_remove) {
+				$this->uses_sequences = true;
+				$text .= "    [[maybe_unused]] const int64_t $step->result = $args[1] >= 0 && $args[0].remove(static_cast<uint64_t>($args[1]));\n";
+				continue;
+			}
 			if ($step->op->is_hash()) {
 				$text .= $this->hash_instruction($step, $args);
 				continue;
@@ -650,7 +655,7 @@ trait Scalar_Cpp_Function
 	private static function result_type(string $output): string
 	{
 		return match ($output) {
-			'hash_string_int64', 'hash_string_string', 'mixed', 'dynamic', 'nullable_string', 'vector_string', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_vector_string', 'result_or_bool_vector_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed', 'exception', 'text_builder', 'string_parts_builder' => 'scpp::' . $output,
+			'hash_string_int64', 'hash_string_string', 'mixed', 'dynamic', 'nullable_string', 'vector_string', 'vector_bool_t', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_vector_string', 'result_or_bool_vector_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed', 'exception', 'text_builder', 'string_parts_builder' => 'scpp::' . $output,
 			'hash_vector' => 'scpp_ir::vector_hash', 'hash_nested_string' => 'scpp_ir::string_keyed_hash_table', 'hash_nested_integer' => 'scpp_ir::integer_keyed_hash_table', 'hash_string_vector_table' => 'scpp_ir::string_vector_table', 'hash_string_sequence' => 'scpp_ir::string_sequence_hash', 'hash_string_vector' => 'scpp_ir::string_vector_hash', 'hash_integer_owner' => 'scpp_ir::integer_owner_hash', 'hash_callable' => 'scpp_ir::callable_hash', 'sequence' => 'scpp_ir::sequence', 'hash_record' => 'scpp_ir::record_hash', 'hash_record_string' => 'scpp_ir::string_record_hash',
 			'hash_int64' => 'scpp::hash_int64_int64', 'hash_string' => 'scpp::hash_int64_string', 'hash_byte' => 'scpp::hash_uint8_int64',
 			'vector' => 'scpp::vector_int64',
@@ -709,8 +714,8 @@ trait Scalar_Cpp_Function
 	/** Render the named function pointer from the same argument modes used for invocation. */
 	private static function callback_parameter(scalar_signature $contract, string $name): string
 	{
-		$output = $contract->void ? 'void' : ($contract->return_origin === null ? 'int64_t' : 'int64_t&');
-		return "$output (*$name)(" . implode(', ', $contract->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ')) . ')';
+		$output = $contract->void ? 'void' : self::result_type($contract->output) . ($contract->return_origin === null ? '' : '&');
+		return "$output (*$name)(" . implode(', ', $contract->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...))) . ')';
 	}
 
 	private static function collection_value_parameter(string $type): bool

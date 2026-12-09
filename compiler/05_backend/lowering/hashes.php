@@ -328,7 +328,7 @@ trait Lowered_Hashes
 		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance() && $type->value_type instanceof vector_type_definition) {
 			$vector = $type->value_type;
 			if ($vector === type_vector_int64::instance()) return 'hash_string_vector';
-			if (self::nested_integer_vector($vector) || Lowered_Declarations::shared_slot($vector->element_type) || self::native_integer_hash($vector->element_type) === builtin_drop::hash_string) return 'hash_string_sequence';
+			if (self::nested_sequence($vector) || Lowered_Declarations::shared_slot($vector->element_type) || self::native_integer_hash($vector->element_type) === builtin_drop::hash_string) return 'hash_string_sequence';
 		}
 		return self::owner_hash_kind($type)?->value;
 	}
@@ -377,7 +377,8 @@ trait Lowered_Hashes
 		$direct = $src instanceof ast_call_expression && $src->implementation() instanceof ast_function_declaration;
 		if ($direct || $transform !== null || $record_transform !== null || $read || $src instanceof ast_keyed_collection_expression || ($src instanceof ast_collection_expression && !$src->elements)) $this->function->define(scalar_opcode::hash_init, [$slot]);
 		elseif ($src instanceof ast_name_expression || $src instanceof ast_field_expression
-			|| ($kind === builtin_drop::hash_callable && $src instanceof ast_index_expression && $src->receiver->type_def() instanceof vector_type_definition))
+			|| ($src instanceof ast_index_expression && $src->receiver->type_def() instanceof vector_type_definition
+				&& in_array($kind, [builtin_drop::hash_callable, builtin_drop::hash_nested_string, builtin_drop::hash_nested_integer], true)))
 			$this->function->define(scalar_opcode::hash_copy, [$slot, $this->collection_place($src)]);
 		else Scalar_Lowering::unsupported($src);
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
@@ -395,11 +396,14 @@ trait Lowered_Hashes
 			$entry_lifetime = lowered_hash_storage::tryFrom($kind->value)?->entry_lifetime();
 			$entries = [];
 			foreach ($src->entries as $entry) {
-				if (!in_array($kind, [builtin_drop::hash_byte, builtin_drop::hash_int64, builtin_drop::hash_string], true) && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
+				$owner_view = $entry_lifetime === builtin_drop::shared && in_array($entry->conversion, [
+					value_conversion::empty_owner, value_conversion::require_owner, value_conversion::owner_view, value_conversion::require_owner_view,
+				], true);
+				if (!$owner_view && !in_array($kind, [builtin_drop::hash_byte, builtin_drop::hash_int64, builtin_drop::hash_string], true) && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
 				$key = $this->hash_key($entry->key);
 				$expr = $entry->value;
 				if ($entry_lifetime === builtin_drop::shared) {
-					$value = $this->owner_snapshot(builtin_drop::shared, $expr);
+					$value = $this->shared_argument($expr, $entry->conversion);
 				} elseif ($entry_lifetime === builtin_drop::vector) {
 					$value = $this->function->place('vector');
 					$this->initialize_vector($value, $expr);

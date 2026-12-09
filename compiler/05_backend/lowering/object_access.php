@@ -32,6 +32,17 @@ final readonly class lowered_interface_lookup implements lowered_operation
 /** Lower object access using the runtime identities published at allocation. */
 trait Lowered_Object_Views
 {
+	/** Core interface declarations live in the prepared scope without a source unit. */
+	private function interface_contract(ast_function_declaration $method): scalar_signature
+	{
+		$id = spl_object_id($method);
+		if (isset($this->signatures[$id])) return $this->signatures[$id];
+		if ($method->parent instanceof ast_record_declaration && $method->parent->name() === Stringable_Contract::NAME) {
+			return Scalar_Lowering::signature($method);
+		}
+		Scalar_Lowering::unsupported($method);
+	}
+
 	/** Register only identities needed by this body. */
 	private function runtime_identity(record_type_definition $type): string
 	{
@@ -61,7 +72,7 @@ trait Lowered_Object_Views
 				while ($implementation !== null && ($method = $implementation->declaration->method($requirement->short_name)) === null) $implementation = $implementation->base();
 				if ($implementation === null || $method->is_abstract) Scalar_Lowering::unsupported($type->declaration);
 				$target = $this->signatures[spl_object_id($method)];
-				$contract = $this->signatures[spl_object_id($requirement)];
+				$contract = $this->interface_contract($requirement);
 				foreach ([$method, $requirement] as $decl) {
 					foreach ($decl->parameters as $p) if (!Lowered_Declarations::dispatch_parameter($p)) Scalar_Lowering::unsupported($p);
 				}

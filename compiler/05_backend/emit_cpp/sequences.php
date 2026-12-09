@@ -6,11 +6,23 @@ namespace scpp\compiler;
 /** Select the native vector storage descriptor once per concrete element type. */
 trait Cpp_Sequences
 {
+	/** Use the same concrete element type for embedded fields, locals and checked selections. */
+	private function sequence_record_type(string $type): string
+	{
+		$owners = [];
+		foreach ($this->layouts[$type]->fields ?? [] as $field => $kind) {
+			if ($kind !== 'shared' && $kind !== 'weak') continue;
+			$weak = $kind === 'weak' ? 'true' : 'false';
+			$owners[] = "scpp_ir::record_owner_member<&$type::" . self::field_name($field) . ", $weak>";
+		}
+		return $owners ? "scpp_ir::owned_record_element<$type, " . implode(', ', $owners) . '>' : $type;
+	}
+
 	/** Emit the selected operation using the sequence element's storage contract. */
 	private function sequence_instruction(lowered_sequence_op|lowered_sequence_assignment $s): string
 	{
 		$this->uses_sequences = true;
-		if (in_array($s->element, ['hash_vector', 'hash_callable'], true)) $this->uses_application_hashes = true;
+		if (in_array($s->element, lowered_layout::APPLICATION_HASH_MEMBERS, true)) $this->uses_application_hashes = true;
 		if ($s instanceof lowered_sequence_assignment) {
 			$source = $s->source->name;
 			$value = match ($s->mode) {
@@ -45,16 +57,9 @@ trait Cpp_Sequences
 		$item = $s->item?->name;
 		$index = $this->value($s->index);
 		$drop = $s->drop === null ? 'nullptr' : "cleanup_$type::drop";
-		$element = $type;
-		$projection = '';
-		$argument = $item;
-		$fields = $this->layouts[$type]->fields ?? [];
-		if ($s->managed_element && in_array('shared', $fields, true)) {
-			$members = array_map(static fn(string $field) => "&$type::" . self::field_name($field), array_keys($fields));
-			$element = "scpp_ir::owned_record_element<$type, " . implode(', ', $members) . '>';
-			$projection = '.value';
-			$argument = "$element($item)";
-		}
+		$element = $s->managed_element ? $this->sequence_record_type($type) : $type;
+		$projection = $element === $type ? '' : '.value';
+		$argument = $element === $type ? $item : "$element($item)";
 		$layout = "scpp::detail::vector_element_layout<$element>";
 		if ($s->action === sequence_action::initialize && $s->drop !== null) {
 			$layout = 'elements_' . $type;

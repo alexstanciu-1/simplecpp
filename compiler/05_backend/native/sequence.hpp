@@ -47,40 +47,56 @@ inline constexpr sequence_layout shared_elements{
         owners[suffix] = nullptr;
     }
 };
-// The vector owns each shared field. Local records use the IR's lexical guards.
-template<class Record, auto... Members>
+// A managed element owns one count for every raw handle member in its record.
+template<auto Member, bool Weak>
+struct record_owner_member {
+    template<class Record> static void retain(Record& record) noexcept {
+        if (auto held = record.*Member) {
+            if constexpr (Weak) held->retain_weak();
+            else held->retain_strong();
+        }
+    }
+
+    template<class Record> static void clear(Record& record) noexcept {
+        record.*Member = nullptr;
+    }
+
+    template<class Record> static void drop(Record& record) noexcept {
+        if (auto held = record.*Member) {
+            if constexpr (Weak) held->release_weak();
+            else held->release_strong();
+        }
+    }
+};
+
+template<class Record, class... Owners>
 struct owned_record_element {
     static_assert(__is_trivially_copyable(Record));
     Record value;
 
     explicit owned_record_element(const Record& source) noexcept : value(source) {
-        sequence_owner owners[]{owner(value.*Members)...};
-        for (auto held : owners) if (held) held->retain_strong();
+        (Owners::retain(value), ...);
     }
     owned_record_element(const owned_record_element& other) noexcept : owned_record_element(other.value) {}
-    owned_record_element(owned_record_element&& other) noexcept : value{} {
-        (transfer(value.*Members, other.value.*Members), ...);
+    owned_record_element(owned_record_element&& other) noexcept : value(other.value) {
+        (Owners::clear(other.value), ...);
     }
     owned_record_element& operator=(owned_record_element&& other) noexcept {
-        if (this != &other) (transfer(value.*Members, other.value.*Members), ...);
+        if (this != &other) {
+            Record replaced = value;
+            value = other.value;
+            (Owners::clear(other.value), ...);
+            drop(replaced);
+        }
         return *this;
     }
-    ~owned_record_element() {
-        sequence_owner owners[]{owner(value.*Members)...};
-        for (size_t i = sizeof...(Members); i; --i)
-            if (auto held = owners[i - 1]) held->release_strong();
-    }
+    ~owned_record_element() { drop(value); }
 
 private:
-    static sequence_owner owner(sequence_owner field) noexcept { return field; }
-    template<class T> static sequence_owner owner(T) noexcept { return nullptr; }
-    static void transfer(sequence_owner& dest, sequence_owner& src) noexcept {
-        auto old = dest;
-        dest = src;
-        src = nullptr;
-        if (old) old->release_strong();
+    static void drop(Record& record) noexcept {
+        void (*const actions[])(Record&) noexcept = { Owners::template drop<Record>... };
+        for (size_t i = sizeof...(Owners); i; --i) actions[i - 1](record);
     }
-    template<class T> static void transfer(T& dest, T& src) noexcept { dest = src; }
 };
 template<class T> inline const T& sequence_slot(const sequence& values, scpp::int64 index) {
     return *reinterpret_cast<const T*>(values.slot(index, sizeof(T)));

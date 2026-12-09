@@ -10,6 +10,11 @@ extern "C" int64_t* scpp_scalar_element(int64_t* data, int64_t size, int64_t ind
 #include <scpp/vectors.hpp>
 #include <scpp/string.hpp>
 
+static_assert(sizeof(scpp::vector_bool_t) == 3 * sizeof(int64_t) && alignof(scpp::vector_bool_t) <= alignof(int64_t));
+extern "C" void scpp_vector_bool_t_init(void* slot) noexcept { new (slot) scpp::vector_bool_t(); }
+extern "C" void scpp_vector_bool_t_drop(scpp::vector_bool_t* value) noexcept { value->~vector_bool_t(); }
+extern "C" void scpp_vector_bool_t_assign(scpp::vector_bool_t* target, const scpp::vector_bool_t* source) { *target = *source; }
+
 // Opaque local storage in the LLVM emitter is four aligned i64 words.
 static_assert(sizeof(scpp::vector_string) <= 32 && alignof(scpp::vector_string) <= 8);
 extern "C" void scpp_vector_string_init(void* slot) noexcept { new (slot) scpp::vector_string(); }
@@ -71,6 +76,9 @@ extern "C" void scpp_seq_append_snapshot(sequence* v, const void* snapshot) { v-
 extern "C" void* scpp_seq_fresh_slot(sequence* v, size_t width) { return v->fresh_slot(width); }
 extern "C" void scpp_seq_finish_append(sequence* v) noexcept { v->finish_append(); }
 extern "C" void scpp_seq_clear(sequence* v) noexcept { v->clear(); }
+extern "C" int64_t scpp_seq_remove(sequence* v, int64_t index) noexcept {
+    return index >= 0 && v->remove(static_cast<uint64_t>(index));
+}
 extern "C" int64_t scpp_seq_size(const sequence* v) noexcept { return v->size(); }
 extern "C" int64_t scpp_seq_capacity(const sequence* v) noexcept { return v->capacity(); }
 extern "C" void scpp_seq_compact(sequence* v, int64_t count, size_t width) { scpp_ir::compact_sequence(*v, count, width); }

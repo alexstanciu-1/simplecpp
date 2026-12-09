@@ -52,10 +52,11 @@ def fixture(flavor):
     return parent, child, api, same, p, c, w, held
 
 
-def native_lifetime(out, work, memcheck):
+def native_lifetime(out, work, memcheck, lowered):
     work.mkdir()
     units = [out / f for f in json.loads((out / 'manifest.json').read_text())['translation_units'] if f != 'entry.cpp']
-    entry = next(u for u in units if 'int scpp_entry_body()\n{' in u.read_text())
+    entry_signature = 'int entry() {' if lowered else 'int scpp_entry_body()\n{'
+    entry = next(u for u in units if entry_signature in u.read_text())
     probe = work / 'counts.cpp'
     probe.write_text(f'#include "{entry.resolve()}"\n' + """
 #include <cassert>
@@ -71,6 +72,45 @@ void operator delete(void* p) noexcept {
     for (auto& saved : watched) if (p && saved == p) { saved = nullptr; ++frees; }
     std::free(p);
 }
+""" + ("""
+int main() {
+    using namespace scpp_scalar;
+    using namespace scpp_ir;
+    static_assert(sizeof(scpp::application_control) == 2 * sizeof(__UINT32_TYPE__) + sizeof(void*));
+    static_assert(sizeof(r_Parent) == 2 * sizeof(control*) && sizeof(r_Child) == sizeof(control*));
+    for (int i=0; i<4096; ++i) {
+        unsigned start = frees;
+        auto parent = fn_makeParent();
+        auto child = fn_makeChild();
+        watched[0] = parent;
+        watched[1] = child;
+        auto& payload = *static_cast<r_Parent*>(require(parent));
+        auto& child_payload = *static_cast<r_Child*>(require(child));
+        payload.f_child = retain_shared(child);
+        payload.f_self = fn_observe(parent);
+        child_payload.f_parent = retain_weak(payload.f_self);
+        auto observer = retain_weak(child_payload.f_parent);
+        auto acquired = fn_acquire(observer);
+        assert(parent->count == 2 && parent->weak_count == 4);
+        drop_shared(take(parent));
+        drop_shared(take(acquired));
+        assert(child->count == 1 && observer->count == 0 && observer->weak_count == 2);
+        assert(!lock(observer) && frees == start);
+        drop_shared(take(child));
+        assert(frees == start+1 && observer->weak_count == 1);
+        auto copy = retain_weak(observer);
+        drop_weak(take(observer));
+        assert(copy && !lock(copy));
+        drop_weak(take(copy));
+        assert(!copy && frees == start+2);
+        auto self = fn_makeParent();
+        watched[0] = self;
+        static_cast<r_Parent*>(require(self))->f_self = fn_observe(self);
+        drop_shared(take(self));
+        assert(frees == start+3);
+    }
+}
+""" if lowered else """
 int main() {
     using namespace App;
     static_assert(sizeof(scpp::application_control) == 2 * sizeof(__UINT32_TYPE__) + sizeof(void*));
@@ -111,15 +151,16 @@ int main() {
         assert(frees == start+3);
     }
 }
-""")
+"""))
     command = write_build(work, [probe, *(u for u in units if u != entry)])
     subprocess.run(command, cwd=work, capture_output=True, check=True)
     subprocess.run([work / 'program'], check=True)
     if memcheck:
         # Valgrind must see the ordinary allocator; the separate probe above counts specific frees.
         stress = work / 'stress.cpp'
-        stress.write_text('namespace App { int scpp_entry_body(); }\n'
-                          'int main() { for (int i=0; i<4096; ++i) if (App::scpp_entry_body()!=8) return 1; }\n')
+        scope, entry_function = ('scpp_scalar', 'entry') if lowered else ('App', 'scpp_entry_body')
+        stress.write_text(f'namespace {scope} {{ int {entry_function}(); }}\n'
+                          f'int main() {{ for (int i=0; i<4096; ++i) if ({scope}::{entry_function}()!=8) return 1; }}\n')
         native = work / 'stress'
         native.mkdir()
         subprocess.run(write_build(native, [stress, *units]), cwd=native, capture_output=True, check=True)
@@ -172,9 +213,11 @@ def prove(work, flavor, memcheck):
             build(baseline, work / f'build-fresh-{flavor}-{revision}', b'')
             if revision == 0:
                 generated = b'\n'.join(artifacts(out).values())
-                assert b'application_weak<owner_Parent,' in generated
-                assert b').is_empty()' in generated
-                native_lifetime(out, work / ('heap-' + flavor), memcheck)
+                lowered = b'fn_makeParent(' in generated
+                if not lowered:
+                    assert b'application_weak<owner_Parent,' in generated
+                    assert b').is_empty()' in generated
+                native_lifetime(out, work / ('heap-' + flavor), memcheck, lowered)
         resident.stdin.close()
 
 
