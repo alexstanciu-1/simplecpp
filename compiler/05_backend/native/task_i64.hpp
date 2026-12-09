@@ -1,5 +1,5 @@
 #include <scpp/async/frame.hpp>
-#include <scpp/async_timer.hpp>
+#include <scpp/core/scalars.hpp>
 #include <exception>
 
 namespace scpp_ir {

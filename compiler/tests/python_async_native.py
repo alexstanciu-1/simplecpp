@@ -1,4 +1,5 @@
 """Exercise Python async declarations, timer suspension, and cross-file waits in native code."""
+import re
 import tempfile
 from pathlib import Path
 
@@ -25,7 +26,9 @@ async def parent() -> int:
     if slots[await child(0) - await child(1)] != await child(3) or slots[0] != await child(1):
         return 94
     items: mixed = [await child(5)]
-    table: dynamic = {"key": await child(5)}
+    table: dynamic = {"key": await child(5), await child(0): await child(1), await child(0): await child(2)}
+    if table[await child(0)] != await child(2) or table["key"] != await child(5):
+        return 95
     if await child(5) not in items or "key" not in table:
         return 90
     if 2 < 1 < await divide(0):
@@ -59,8 +62,8 @@ def prove(work):
             files = artifacts(output)
             assert files == artifacts(fresh)
             units = [text for path, text in files.items() if path.suffix == '.cpp']
-            assert any(b'co_await ::scpp::async::delay_ms(' in text for text in units)
-            assert any(b'co_await child' in text for text in units)
+            assert any(re.search(rb'co_await (?:::)?scpp::async::delay_ms\(', text) for text in units)
+            assert any(re.search(rb'co_await (?:fn_)?child\(', text) for text in units)
             fixture = {'files': {p.as_posix(): t.decode() for p, t in files.items()},
                        'exit': expected, 'stdout_hex': '', 'stderr': '', 'compiler_ms': 0}
             stats = build(work / 'native', fixture)

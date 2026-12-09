@@ -144,7 +144,7 @@ trait Lowered_Boxes
 		$source = $local->initializer;
 		if ((self::extracted_cast($source) || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
 			|| $source instanceof ast_call_expression && $source->has_direct_signature() || $source instanceof ast_binary_expression
-			|| $source instanceof ast_keyed_collection_expression && $source->entries && $source->source()->flavor !== flavor::python) && $source->type_def() === $local->type_def()) {
+			|| $source instanceof ast_keyed_collection_expression && $source->entries) && $source->type_def() === $local->type_def()) {
 			$this->locals[spl_object_id($local)] = $this->box_operand($source);
 			return;
 		}
@@ -238,6 +238,29 @@ trait Lowered_Boxes
 		$this->numeric_recipe($factory, [], $list);
 		foreach ($source->elements as $i => $element) $this->scoped(fn() => $this->append_boxed_item($list, $kind, $source, $i));
 		return $list;
+	}
+
+	/** A Python dictionary selects each key before evaluating its value, including across suspension. */
+	private function python_dictionary(ast_keyed_collection_expression $source, builtin_drop $kind): scalar_place
+	{
+		$type = $source->type_def();
+		$table = $this->function->place($kind->value);
+		$this->function->define(scalar_opcode::box_container, [$table]);
+		$this->function->instructions[] = new lowered_cleanup_local($kind, $table);
+		++$this->next_guard;
+		foreach ($source->entries as $entry) $this->scoped(function () use ($entry, $kind, $type, $table) {
+			$key = $this->hash_key($entry->key);
+			$text = $key instanceof scalar_place;
+			$value = $this->boxed_input($kind, $entry->value, $entry->conversion);
+			$params = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
+				new cpp_adapter_parameter($entry->key->type_def(), 'key', $text ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value),
+				new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::const_reference)];
+			$args = [new lowered_runtime_argument($kind->value . '_ref', $table), new lowered_runtime_argument($text ? 'string' : 'int', $key),
+				new lowered_runtime_argument($kind->value, $value)];
+			$recipe = new cpp_inline_adapter('python_dict_set', $params, type_void::instance(), 'target.set(key, value);', false, headers: $type->cpp_headers());
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, null, adapter: new lowered_native_adapter($recipe));
+		});
+		return $table;
 	}
 
 	/** Snapshot tuple operands left to right before invoking the immutable tuple factory. */
@@ -444,6 +467,7 @@ trait Lowered_Boxes
 			return $slot;
 		}
 		if ($operand->source()->flavor === flavor::python) {
+			if ($operand instanceof ast_keyed_collection_expression) return $this->python_dictionary($operand, $kind);
 			if ($operand instanceof ast_tuple_expression) return $this->python_tuple($operand, $kind);
 			if ($operand::class === ast_collection_expression::class) return $this->python_list($operand, $kind);
 			if ($operand instanceof ast_index_expression && self::box_kind($operand->receiver->type_def()) === $kind) return $this->python_box_access($operand, null);

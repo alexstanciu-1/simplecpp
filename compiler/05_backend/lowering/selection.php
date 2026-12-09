@@ -62,6 +62,38 @@ trait Lowered_Selection
 			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($this->function->field($value, 'payload')), 0, $yes, $no);
 			return;
 		}
+		if ($e instanceof ast_comparison_chain) {
+			$this->scoped(function () use ($e, $yes, $no) {
+				$left = $this->value($e->links[0]->left);
+				foreach ($e->links as $i => $link) {
+					$predicate = self::predicate($link->operator);
+					if ($predicate === null || $link->execution_type() !== type_int64::instance()
+						|| ($link->left_conversion | $link->right_conversion) !== value_conversion::identity) Scalar_Lowering::unsupported($link);
+					$right = $this->value($link->right);
+					$next = $i === array_key_last($e->links) ? $yes : $this->label('compare');
+					$this->function->instructions[] = new lowered_branch($predicate, $left, $right, $next, $no);
+					if ($next !== $yes) $this->function->instructions[] = $next;
+					$left = $right;
+				}
+			});
+			return;
+		}
+		if ($e instanceof ast_binary_expression && $e->operator->membership() && ($kind = self::box_kind($e->right->type_def())) !== null) {
+			$this->scoped(function () use ($e, $kind, $yes, $no) {
+				$type = $e->right->type_def();
+				$key = $this->boxed_input($kind, $e->left);
+				$table = $this->box_operand($e->right);
+				$params = [new cpp_adapter_parameter($type, 'item', cpp_adapter_mode::const_reference),
+					new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::const_reference)];
+				$out = $this->function->place();
+				$this->numeric_recipe(new cpp_inline_adapter('python_contains', $params, type_bool::instance(),
+					'return target.python_contains(item);', false, headers: $type->cpp_headers()),
+					[new lowered_runtime_argument($kind->value, $key), new lowered_runtime_argument($kind->value, $table)], $out);
+				$this->function->instructions[] = new lowered_branch($e->operator === binary_operator::key_not_in ? 'eq' : 'ne',
+					$this->function->load($out), 0, $yes, $no);
+			});
+			return;
+		}
 		if ($e instanceof ast_not_expression) {
 			$this->condition($e->operand, $no, $yes);
 			return;

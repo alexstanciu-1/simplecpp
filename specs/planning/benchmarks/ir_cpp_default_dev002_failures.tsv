@@ -1,6 +1,5 @@
 test	observed diagnostic group	diagnostic
 compiler_launcher_native	native boundary	missing include host.hpp' file not found
-compiler_python_bridge_native	unsupported IR operation	ast_comparison_chain
 compiler_boxed_containers_native	unsupported IR operation	ast_cast_expression
 compiler_static_access_native	unsupported IR operation	ast_property_compound
 compiler_record_ownership_native	unsupported IR operation	ast_instance_field
@@ -22,7 +21,6 @@ compiler_enum_from_value_native	generated shape or artifact assertion	expected s
 compiler_enum_name	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_enum_name_native	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_application_collections_native	unsupported IR operation	ast_function_declaration
-compiler_python_async_native	unsupported IR operation	ast_keyed_collection_expression
 compiler_mixed_predicates_native	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_position_index_incremental	type or callable lowering	Unsupported vector element: uint32
 compiler_stable_hash_native	generated shape or artifact assertion	expected named helpers in generated headers

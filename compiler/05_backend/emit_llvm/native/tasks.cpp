@@ -1,4 +1,5 @@
 #include "../../native/task_i64.hpp"
+#include <scpp/async_timer.hpp>
 #include <new>
 #include <cxxabi.h>
 

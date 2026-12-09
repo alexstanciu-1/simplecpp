@@ -196,6 +196,7 @@ final class Scalar_Cpp
 			if ($callee->owner_payloads || $callee->owner_result_payload !== null) $this->uses_owners = true;
 			if (in_array('vector', $callee->parameter_types, true)) $this->uses_pack = true;
 			if ($callee->output === 'string' || in_array('string', $callee->parameter_types, true)) $this->uses_repeat = true;
+			if ($callee->async && !$callee->owned_task_result()) $this->module_headers['task_forward'] = "namespace scpp_ir { struct task_i64; }\n";
 			$this->declarations[$name] = self::signature($callee) . ";\n";
 		}
 		$this->layouts += $fn->layouts;
@@ -207,6 +208,11 @@ final class Scalar_Cpp
 		$this->imports += $fn->globals;
 		foreach ($fn->globals as $place) if ($place->type === 'dynamic') $this->box_types['dynamic'] = true;
 		$this->definitions .= $this->definition($fn);
+		if ($this->cross_unit && $fn->signature->async && $fn->signature->output === 'i64' && !$fn->signature->owned_task_result()) {
+			$args = array_map(static fn($i) => "p$i", array_keys($fn->signature->inputs));
+			$this->definitions .= self::signature($fn->signature, blocking: true) . " { return scpp_ir::wait_task(fn_"
+				. $fn->signature->name . '(' . implode(', ', $args) . ")); }\n";
+		}
 	}
 
 	/** Emit the concrete layouts and addressable symbols needed by this unit. */

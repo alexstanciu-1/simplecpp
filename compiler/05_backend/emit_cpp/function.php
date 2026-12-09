@@ -540,7 +540,13 @@ trait Scalar_Cpp_Function
 				$this->expressions[$step->result] = "($rhs)";
 				continue;
 			}
-			if ($step->op === scalar_opcode::wait_child) $this->uses_tasks = true;
+			if ($step->op === scalar_opcode::timer) $this->module_headers['scpp/async_timer.hpp'] = "#include <scpp/async_timer.hpp>\n";
+			if ($step->op === scalar_opcode::wait_child) {
+				if ($this->cross_unit && $step->callee->output === 'i64' && !$step->callee->owned_task_result()) {
+					$rhs = 'wait_' . $step->callee->name . '(' . implode(', ', $args) . ')';
+					$this->declarations['wait:' . $step->callee->name] = self::signature($step->callee, blocking: true) . ";\n";
+				} else $this->uses_tasks = true;
+			}
 			if ($step->op === scalar_opcode::checked_byte) $this->uses_byte_conversion = true;
 			if ($step->op === scalar_opcode::argument_count) $this->uses_arguments = true;
 			if ($step->callee?->async && $step->callee->owner_result()) $rhs = "($rhs).release()";
@@ -638,10 +644,11 @@ trait Scalar_Cpp_Function
 	}
 
 	/** Spell the C++ result and parameters from the published calling convention. */
-	private static function signature(scalar_signature $signature, bool $definition = false): string
+	private static function signature(scalar_signature $signature, bool $definition = false, bool $blocking = false): string
 	{
 		$name = $signature->name === '@entry' ? 'int entry'
 			: ($signature->async ? ($signature->owned_task_result() ? 'scpp_ir::task_' . $signature->output : 'scpp_ir::task_i64') : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
+		if ($blocking) $name = 'int64_t wait_' . $signature->name;
 		$params = $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...), self::callback_parameter(...));
 		if ($signature->record_result && !$signature->async) array_unshift($params, $signature->output . '& result');
 		if ($signature->async && $signature->string_result()) array_unshift($params, 'scpp::string& task_result');
