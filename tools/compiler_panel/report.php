@@ -4,9 +4,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../compiler/boot.php';
 require_once __DIR__ . '/../../compiler/host/syntax.php';
 require_once __DIR__ . '/../../compiler/host/compilation.php';
+require_once __DIR__ . '/../../compiler/05_backend/emit_cpp/program.php';
 
 use scpp\compiler\{Program_Loader, flavor, Tokenizer, Parser, Symbol_Publication, Syntax_Inspection,
-	Compilation_Inspection, Program_Preparation, Native_Target, Cpp_Program, diagnostic_group, ast_global_declaration};
+	Compilation_Inspection, Program_Preparation, Native_Target, Lowered_Cpp_Program, diagnostic_group, ast_global_declaration};
 
 /** Records stage work separately from inspection serialization; failed stages retain prior reports. */
 final class Panel_Report
@@ -96,7 +97,7 @@ try {
 			}
 			return $result;
 		});
-	$output = $report->stage('C++ lowering + text emission', fn() => Cpp_Program::emit($program),
+	$output = $report->stage('Lowered IR → C++ emission', fn() => Lowered_Cpp_Program::emit($program),
 		fn($out): array => ['source_units' => $out->source_units, 'files' => $out->files]);
 	foreach ($output->files as $path => $text) {
 		$destination = dirname($argv[1]) . '/generated/' . $path;

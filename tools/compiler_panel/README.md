@@ -31,7 +31,7 @@ compiler stages, without evaluating source as PHP or accepting edited native C++
 - Global publication: named candidates and original source/token positions.
 - Target facts: native signed integer range.
 - Preparation: entry and every source function's settled facts and work counters.
-- C++ lowering + emission: complete generated translation units.
+- Lowered IR → C++ emission: complete generated files and their source-unit mapping.
 - Optional native build: exact argument list, compiler output, Ninja graph and executable size. Native builds use Ninja -j4,
   mold and explicit -g0; optimization is selectable (O0/O1/O2, default O2).
 - Optional execution: stdout, stderr, exit status and elapsed time. `return 8` is a
@@ -39,8 +39,8 @@ compiler stages, without evaluating source as PHP or accepting edited native C++
 
 Parsing collects locals in the same traversal. Declaration/body preparation is
 one measured orchestration stage, with its current internal phase barriers.
-Lowering and text emission currently share the backend traversal. The panel does
-not invent separate timings for combined stages. Inspection formatting is outside
+The emission stage times IR lowering and C++ text emission together.
+Inspection formatting is outside
 stage timers; process time additionally includes startup and report serialization.
 PHP memory delta is live allocated memory; the PHP peak is cumulative and includes
 retained inspection views. These are inspection runs, not performance benchmarks.
