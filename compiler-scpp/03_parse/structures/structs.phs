@@ -181,7 +181,6 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 	###:migration_issue:child_attachment:class:ast_record_declaration:method:__construct Attach hooks, members, instance fields, the optional base and interface references after construction.
 	###:migration_issue:publication:class:ast_record_declaration:method:__construct Build first-member indexes and derive the data constructor from the completed record owner.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:ast_record_declaration:method:__construct:parameter:members:type:array Ordered members share ast_declaration_interface. Restrict admitted kinds and preserve original identity.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:interface_references:from:array:to:vector<ast_type_reference> Preserve occurrence order.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:hooks:from:array:to:hash<vector<ast_function_declaration>,string> Keep hook order within each name.
 	public function __construct(string $name, ?string $namespace, hash<ast_instance_field,string> $fields,
@@ -578,7 +577,6 @@ final class ast_ownership_expression extends ast_expression
 final class ast_this_expression extends ast_expression
 {
 	###:migration_stub:class:ast_this_expression:method:settle_receiver
-	###:migration_issue:union:class:ast_this_expression:method:settle_receiver:parameter:record:type:record_type_definition|enum_type_definition Preserve these alternatives and their narrowing rules.
 	public function settle_receiver(record_type_definition|enum_type_definition $record): void
 	{
 	}

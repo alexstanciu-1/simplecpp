@@ -91,7 +91,6 @@ final class Tokenizer
 	 */
 	private static hash<string,string> $patterns /** array<string,string> */ = [];
 	/** @var array<string,array<string,token_kind>> Punctuation by flavor and spelling. */
-	###:migration_issue:runtime_specialization:class:Tokenizer:property:punctuation:type:hash<hash<token_kind,string>,string> Unavailable runtime specialization: hash<token_kind,string>.
 	private static hash<hash<token_kind,string>,string> $punctuation /** array<string,array<string,token_kind>> */ = [];
 
 	/** PROPERTIES */

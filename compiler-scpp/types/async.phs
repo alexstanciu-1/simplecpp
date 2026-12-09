@@ -51,7 +51,6 @@ final class async_task_binding
 }
 
 /** An owned concrete value can publish the shared async recipe on demand. */
-###:migration_issue:trait:class:nominal_async_task Share storage and task creation; give each identity policy exactly one method origin.
 trait async_task_storage
 {
 	/** Prepared fact: successful task binding for this layout generation, populated only on demand. */

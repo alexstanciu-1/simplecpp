@@ -19,7 +19,6 @@ final class ast_trait_declaration extends ast_field_owner
 	/** @param ast_instance_field[] $fields @param (ast_record_member)[] $members @param ast_type_reference[] $uses */
 	###:migration_issue:child_attachment:class:ast_trait_declaration:method:__construct Attach trait uses, instance fields and members after construction.
 	###:migration_map:class:ast_trait_declaration:method:__construct:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:ast_trait_declaration:method:__construct:parameter:members:type:array Ordered members share ast_declaration_interface. Restrict admitted kinds and preserve original identity.
 	###:migration_map:class:ast_trait_declaration:method:__construct:parameter:uses:from:array:to:hash<ast_type_reference,string> Preserve string keys and insertion order.
 	public function __construct(string $name, ?string $namespace, uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		uint32 $body_start /** uint32 */, hash<ast_instance_field,string> $fields, vector<ast_record_member> $members /** list<ast_record_member> */, hash<ast_type_reference,string> $uses)

@@ -5,11 +5,8 @@ namespace scpp\compiler;
 
 include as (): void;
 
-###:migration_issue:dependency:file:host/selector.php:type:require_once Translate this dependency into native module inputs.
 require_once __DIR__ . '/../04_analyze/prepare/selector.phs';
-###:migration_issue:dependency:file:host/selector.php:type:require_once Translate this dependency into native module inputs.
 require_once __DIR__ . '/../04_analyze/prepare/reflection.phs';
-###:migration_issue:dependency:file:host/selector.php:type:require_once Translate this dependency into native module inputs.
 require_once __DIR__ . '/../05_backend/cpp/selector_writer.phs';
 
 /** Build a native selector catalog against the target used to compile its model. */

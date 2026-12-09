@@ -20,7 +20,6 @@ final class Project_Compiler
 	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
 	 * @param array<string,array<string,provider_source_cache>> $provider_sites */
 	###:migration_stub:class:Project_Compiler:method:frontend
-	###:migration_issue:record_shape:class:Project_Compiler:method:frontend:parameter:provider_sites:type:array Persist provider site metadata without carrying process handles.
 	public function frontend(string $path, ?compilation_session $previous = null, ?string $output_directory = null,
 		hash<hash<provider_source_cache,string>,string> $provider_sites = []): compilation_session
 	{
@@ -85,7 +84,6 @@ final class Project_Compiler
 	 */
 	###:migration_stub:class:Project_Compiler:method:compile
 	###:migration_map:class:Project_Compiler:method:compile:return:from:array:to:project_build_report Published report boundary.
-	###:migration_issue:record_shape:class:Project_Compiler:method:compile:parameter:state:type:?array Model named report or snapshot fields and preserve optional keys at the host boundary.
 	###:migration_map:class:Project_Compiler:method:compile:parameter:changes:from:array:to:hash<string,string> Preserve string keys and insertion order.
 	###:migration_map:class:Project_Compiler:method:compile:parameter:optimize_functions:from:array:to:vector<string> Keep spelling order.
 	public function compile(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state = null,

@@ -35,7 +35,6 @@ final class Incremental_Frontend
 
 	/** @return mixed[] */
 	###:migration_stub:class:Incremental_Frontend:method:stat
-	###:migration_issue:record_shape:class:Incremental_Frontend:method:stat:return:type:array Store signed mtime and unsigned size together.
 	private static function stat(string $path): file_stat
 	{
 		throw new \Exception("Declaration stub");

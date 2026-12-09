@@ -5,7 +5,6 @@ namespace scpp\compiler;
 
 include as (): void;
 
-###:migration_issue:dependency:file:host/native_build.php:type:require_once Translate this dependency into native module inputs.
 require_once __DIR__ . '/qualification.phs';
 
 /** Owns the bounded Linux native-build invocation: bundle inputs, toolchain, qualification gate and Ninja. */
@@ -77,7 +76,6 @@ final class Native_Build
 
 	/** Files capture both streams without pipe deadlocks; the only warm invocation is Ninja. @param string[] $command @return mixed[] */
 	###:migration_stub:class:Native_Build:method:execute
-	###:migration_issue:record_shape:class:Native_Build:method:execute:return:type:array Preserve the named build report and optional change metadata.
 	###:migration_map:class:Native_Build:method:execute:parameter:command:from:array:to:vector<string> Preserve occurrence order.
 	private static function execute(vector<string> $command, string $directory): native_process_result
 	{

@@ -38,7 +38,6 @@ final class Cpp_Headers
 	/** CONSTRUCTOR */
 	/** Plan completed declarations; null creates an empty standalone planner. @param cpp_generator_layout[] $layouts */
 	###:migration_stub:class:Cpp_Headers:method:__construct
-	###:migration_issue:record_shape:class:Cpp_Headers:method:__construct:parameter:layouts:type:array Preserve ordered pairs of layout metadata and emitted text.
 	public function __construct(?prepared_program $program = null, hash<cpp_generator_layout,string> $layouts = [])
 	{
 		throw new \Exception("Unported class:Cpp_Headers:method:__construct");
@@ -79,7 +78,6 @@ final class Cpp_Headers
 	}
 
 	###:migration_stub:class:Cpp_Headers:method:uses_helper
-	###:migration_issue:union:class:Cpp_Headers:method:uses_helper:parameter:node:type:ast_function_declaration|ast_enum_declaration Preserve these alternatives and their narrowing rules.
 	public function uses_helper(ast_function_declaration|ast_enum_declaration $node, dependency_use $use): bool
 	{
 		return false;

@@ -5,9 +5,7 @@ namespace scpp\compiler;
 
 include as (): void;
 
-###:migration_issue:dependency:file:05_backend/cpp/selector_writer.php:type:require_once Translate this dependency into native module inputs.
 require_once __DIR__ . '/selector_decoder.phs';
-###:migration_issue:dependency:file:05_backend/cpp/selector_writer.php:type:require_once Translate this dependency into native module inputs.
 require_once __DIR__ . '/selector_reflection.phs';
 
 /** Fields reached across every selection of this record in a catalog. */

@@ -5,7 +5,6 @@ namespace scpp\compiler;
 
 include as (): void;
 
-###:migration_issue:dependency:file:05_backend/cpp/bundle.php:type:require_once Translate this dependency into native module inputs.
 require_once __DIR__ . '/artifact_names.phs';
 require_once __DIR__ . '/reservation.phs';
 

@@ -32,7 +32,6 @@ final class Program_Frontend
 	 * @param source_file[] $snapshots
 	 */
 	###:migration_stub:class:Program_Frontend:method:run
-	###:migration_issue:invalid_type:class:Program_Frontend:method:run:parameter:load:type:\Closure Review the native contract and ownership before translation.
 	###:migration_map:class:Program_Frontend:method:run:parameter:snapshots:from:array:to:hash<source_file,string> Preserve string keys and insertion order.
 	private static function run(compilation_session $session, entry_target $target, callback<source_file,source_unit,hash<source_file,string>> $load,
 		hash<source_file,string> $snapshots): prepared_program

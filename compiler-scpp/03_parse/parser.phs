@@ -533,7 +533,6 @@ final class Parser
 
 	/** Parse ordered bracket entries, Python dictionary keys or PHP/JS brace property names. */
 	###:migration_stub:class:Parser:method:collection_literal
-	###:migration_issue:union:class:Parser:method:collection_literal:return:type:ast_collection_expression|ast_keyed_collection_expression Preserve these alternatives and their narrowing rules.
 	private function collection_literal(bool $dictionary): ast_collection_literal
 	{
 		throw new \Exception("Unported class:Parser:method:collection_literal");

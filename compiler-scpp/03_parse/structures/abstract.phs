@@ -68,11 +68,8 @@ abstract class ast_discardable_expression extends ast_expression
 /** Declared visibility of a static property or constant; native uint8. */
 enum member_visibility: int
 {
-	###:migration_issue:reserved_name:class:member_visibility:case:public:type:identifier Translate spelling consistently at use sites.
 	case public = 0;
-	###:migration_issue:reserved_name:class:member_visibility:case:protected:type:identifier Translate spelling consistently at use sites.
 	case protected = 1;
-	###:migration_issue:reserved_name:class:member_visibility:case:private:type:identifier Translate spelling consistently at use sites.
 	case private = 2;
 }
 

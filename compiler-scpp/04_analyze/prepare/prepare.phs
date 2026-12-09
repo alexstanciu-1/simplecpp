@@ -185,7 +185,6 @@ final class Preparation
 	 * @param array<int|string,bool> $seen
 	 */
 	###:migration_stub:class:Preparation:method:case_label
-	###:migration_issue:union:class:Preparation:method:case_label:parameter:seen:type:array Preserve integer versus string case keys and duplicate detection.
 	private function case_label(ast_expression $label, type_definition $type, constant_dispatch $dispatch, seen_case_labels $seen, string $construct): void
 	{
 	}
@@ -430,7 +429,6 @@ final class Preparation
 
 	/** Prepare ordered elements once using the destination contract; nested literals inherit their element destination. */
 	###:migration_stub:class:Preparation:method:collection
-	###:migration_issue:union:class:Preparation:method:collection:parameter:type:type:type_definition&indexed_collection_type Preserve these alternatives and their narrowing rules.
 	private function collection(ast_collection_expression $syntax, type_definition&indexed_collection_type $type, ?string $initializing): void
 	{
 	}
@@ -699,7 +697,6 @@ final class Preparation
 
 	/** Bind a consumed producer and request the native entry selected by its consumer. */
 	###:migration_stub:class:Preparation:method:async_producer
-	###:migration_issue:union:class:Preparation:method:async_producer:parameter:site:type:ast_await_expression|ast_call_expression Preserve these alternatives and their narrowing rules.
 	private function async_producer(ast_call_expression $producer, ?string $initializing, dependency_use $use,
 		ast_await_expression|ast_call_expression $site): ast_function_declaration
 	{

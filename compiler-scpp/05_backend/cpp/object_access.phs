@@ -8,7 +8,6 @@ final class Cpp_Object_Access
 {
 	/** Casts transfer an owning parameter; tests only inspect a handle whose argument lifetime covers the call. */
 	###:migration_stub:class:Cpp_Object_Access:method:request
-	###:migration_issue:union:class:Cpp_Object_Access:method:request:parameter:source:type:shared_record_type_definition|class_union_type_definition Preserve these alternatives and their narrowing rules.
 	public static function request(shared_record_type_definition|class_union_type_definition $source, shared_record_type_definition $target, bool $test, bool $dynamic, bool $borrow = false): cpp_inline_adapter
 	{
 		throw new \Exception("Unported class:Cpp_Object_Access:method:request");

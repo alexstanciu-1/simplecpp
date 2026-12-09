@@ -10,7 +10,6 @@ final class Python_Layout
 	/** @var int[] */
 	private vector<uint32> $levels /** list<uint32> */ = [0];
 	/** @var token_kind[] */
-	###:migration_issue:runtime_specialization:class:Python_Layout:property:closers:type:vector<token_kind> Unavailable runtime specialization: vector<token_kind>.
 	private vector<token_kind> $closers /** list<token_kind> */ = [];
 	private uint32 $line_start /** uint32 */ = 0;
 	private bool $pending = false;

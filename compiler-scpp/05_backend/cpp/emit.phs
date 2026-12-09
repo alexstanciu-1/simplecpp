@@ -149,7 +149,6 @@ final class Cpp_Emitter
 	private hash<type_definition,string> $async_results = [];
 
 	/** @var int[] Private lowering requirements; no prepared AST mutation. */
-	###:migration_issue:runtime_specialization:class:Cpp_Emitter:property:enum_helpers:type:hash<uint8,string> Unavailable runtime specialization: hash<uint8,string>.
 	private hash<uint8,string> $enum_helpers /** array<string,uint8> */ = [];
 	/** Standalone layout headers precede the local body's enum helper demand. */
 	private bool $standalone_layouts = false;
@@ -176,7 +175,6 @@ final class Cpp_Emitter
 	 * @param Destination_Plan[] $destination_plans
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:__construct
-	###:migration_issue:record_shape:class:Cpp_Emitter:method:__construct:parameter:generator_layouts:type:array Preserve ordered pairs of layout metadata and emitted text.
 	###:migration_map:class:Cpp_Emitter:method:__construct:parameter:destination_plans:from:array:to:hash<hash<Destination_Plan,string>,string> Index plans by source and destination.
 	public function __construct(?Cpp_Headers $headers = null, string $root = 'App', hash<cpp_generator_layout,string> $generator_layouts /** array<string,cpp_generator_layout> */ = [],
 		set:$destination_plans = [], set:$reflection = false)

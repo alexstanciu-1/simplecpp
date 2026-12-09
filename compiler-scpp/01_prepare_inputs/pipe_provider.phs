@@ -98,7 +98,6 @@ final class Pipe_Provider implements expression_provider
 
 	/** Assign the occurrence within its containing declaration; offsets only order sibling sites. @return string[] */
 	###:migration_stub:class:Pipe_Provider:method:destination
-	###:migration_issue:record_shape:class:Pipe_Provider:method:destination:return:type:array Named fields site, source, owner, companion and function.
 	private function destination(ast_provider_call $site): provider_site_destination
 	{
 		throw new \Exception("Declaration stub");

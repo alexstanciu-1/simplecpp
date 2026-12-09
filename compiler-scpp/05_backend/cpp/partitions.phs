@@ -33,7 +33,6 @@ final class Cpp_Partitions
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Cpp_Partitions:method:split
-	###:migration_issue:record_shape:class:Cpp_Partitions:method:split:return:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	###:migration_map:class:Cpp_Partitions:method:split:parameter:previous:from:array:to:hash<int,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Partitions:method:split:parameter:files:from:array:to:hash<string,string> Preserve string keys and insertion order.
 	public static function split(string $path, string $root, string &$unit, Cpp_Emitter $emitter,

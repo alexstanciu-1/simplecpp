@@ -313,8 +313,6 @@ final class Reference_Call_Cycles
 
 	/** METHODS */
 	###:migration_stub:class:Reference_Call_Cycles:method:edge
-	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:edge:parameter:from:type:object Review the native contract and ownership before translation.
-	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:edge:parameter:to:type:object Review the native contract and ownership before translation.
 	private function edge(reference_call_node $from, reference_call_node $to): void
 	{
 	}
@@ -325,7 +323,6 @@ final class Reference_Call_Cycles
 	 * @param array<int,list<ast_expression>> $sites
 	 */
 	###:migration_stub:class:Reference_Call_Cycles:method:validate
-	###:migration_issue:union:class:Reference_Call_Cycles:method:validate:parameter:roots:type:array Reference cycles include function bodies and lambda sites. Preserve syntax identities and distinguish active traversal from saved edges.
 	###:migration_issue:identity_key:class:Reference_Call_Cycles:method:validate:parameter:sites:type:array Sparse object identities. Check key width and retirement of watches before choosing detached storage.
 	public function validate(hash<weak<ast_function_body>,int> $roots, hash<vector<weak<ast_expression>>,int> $sites): void
 	{
@@ -337,7 +334,6 @@ final class Reference_Call_Cycles
 
 	/** Pop one complete component at its lowest discovery index and diagnose its reference-return members. */
 	###:migration_stub:class:Reference_Call_Cycles:method:visit
-	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:visit:parameter:body:type:object Review the native contract and ownership before translation.
 	private function visit(reference_call_node $body): int
 	{
 		return 0;

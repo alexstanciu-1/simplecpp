@@ -417,7 +417,6 @@ final class ast_take_expression extends ast_expression
 	public private(set) vector<ast_take_output> $outputs;
 
 	/** @param (ast_name_expression|ast_produced_binding)[] $outputs */
-	###:migration_issue:union:class:ast_take_expression:method:__construct:parameter:outputs:type:array Keep output order and distinguish existing names from produced bindings.
 	###:migration_map:class:ast_take_expression:property:outputs:from:array:to:vector<ast_take_output>
 	private function __construct(int $start, set:$input, set:$outputs)
 	{

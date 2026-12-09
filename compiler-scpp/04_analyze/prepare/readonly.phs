@@ -37,7 +37,6 @@ final class Constructor_Initialization
 {
 	/** PROPERTIES */
 	/** Field states: 0 uninitialized, 1 initialized, 2 path-dependent. @var array<string,int> */
-	###:migration_issue:runtime_specialization:class:Constructor_Initialization:property:states:type:hash<uint8,string> Unavailable runtime specialization: hash<uint8,string>.
 	public hash<uint8,string> $states /** array<string,uint8> */ = [];
 	/** Retain the declaring record while tracking its constructor field states. */
 	private ast_record_declaration $record;

@@ -96,7 +96,6 @@ final class cpp_program_output
 	###:migration_map:class:cpp_program_output:method:__construct:parameter:link_inputs:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_map:class:cpp_program_output:method:__construct:parameter:emitted_sources:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_map:class:cpp_program_output:method:__construct:parameter:source_adapters:from:array:to:hash<vector<string>,string> Preserve each source's ordered adapter names.
-	###:migration_issue:record_shape:class:cpp_program_output:method:__construct:parameter:partitions:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	###:migration_map:class:cpp_program_output:method:__construct:parameter:source_namespaces:from:array:to:hash<string,string> Preserve string keys and insertion order.
 	public function __construct(string $entry_path, hash<string,string> $source_units,
 		hash<string,string> $files, vector<string> $native_sources = [], vector<string> $link_inputs = [], vector<string> $emitted_sources = [], string $cpp_namespace = 'App', hash<vector<string>,string> $source_adapters = [], bool $group_async_methods = false, ?string $source_root = null, set:$reflection = false, hash<cpp_partition,string> $partitions = [], set:$source_namespaces = [])

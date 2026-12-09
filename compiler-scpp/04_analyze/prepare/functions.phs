@@ -75,7 +75,6 @@ final class Function_Preparation
 
 	/** A reference result borrows exactly one fixed writable parameter of the same type. */
 	###:migration_stub:class:Function_Preparation:method:reference_return_origin
-	###:migration_issue:union:class:Function_Preparation:method:reference_return_origin:parameter:declaration:type:ast_function_declaration|ast_lambda_expression Preserve these alternatives and their narrowing rules.
 	public static function reference_return_origin(statement_return_target $declaration, type_definition $type): uint32 /** uint32 */
 	{
 		return 0;

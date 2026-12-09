@@ -86,7 +86,6 @@ trait Cpp_Generator
 
 	/** Both lexical exits and cursor close use the same idempotent local destruction. */
 	###:migration_stub:class:Cpp_Generator:method:generator_destroy
-	###:migration_issue:union:class:Cpp_Generator:method:generator_destroy:parameter:local:type:ast_local_declaration|ast_foreach_statement Preserve these alternatives and their narrowing rules.
 	private function generator_destroy(ast_local_declaration|ast_foreach_statement $local): string
 	{
 		return "";
