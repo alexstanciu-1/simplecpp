@@ -373,6 +373,35 @@ trait Lowered_Hashes
 		});
 	}
 
+	/** An indexed presence test never inserts and distinguishes an empty owner from a live one. */
+	private function hash_entry_presence(ast_index_expression $entry): string
+	{
+		$type = $entry->receiver->type_def();
+		$owner = self::owner_hash_kind($type);
+		if (self::native_integer_hash($type) === null && $owner === null) Scalar_Lowering::unsupported($entry);
+		$out = $this->function->place();
+		$this->scoped(function () use ($entry, $owner, $out) {
+			$table = $this->collection_place($entry->receiver);
+			$key = $this->hash_key($entry->index);
+			$this->function->store($out, $this->function->define(scalar_opcode::hash_has, [$table, $key]));
+			if ($owner === null) return;
+			$read = $this->label('found');
+			$done = $this->label('tested');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $read, $done);
+			$this->function->instructions[] = $read;
+			$this->scoped(function () use ($table, $key, $out) {
+				$slot = $this->function->place('shared');
+				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
+				++$this->next_guard;
+				$this->function->define(scalar_opcode::hash_read, [$table, $key, $slot]);
+				$this->function->store($out, $this->function->define(scalar_opcode::owner_present, [$slot]));
+			});
+			$this->function->instructions[] = $done;
+		});
+		return $this->function->load($out);
+	}
+
 	/** Evaluate the indexed assignment and publish the replacement value. */
 	private function hash_store(ast_index_assignment $s): void
 	{

@@ -340,7 +340,8 @@ final class Scalar_Function_Lowering
 				});
 				continue;
 			}
-			if ($statement instanceof ast_clean_statement && self::nested_integer_vector($type = $statement->local_def()->type_def())) {
+			if ($statement instanceof ast_clean_statement && ($type = $statement->local_def()->type_def()) instanceof vector_type_definition
+				&& (self::nested_integer_vector($type) || $type->element_type instanceof shared_record_type_definition)) {
 				$this->scoped(function () use ($statement, $type) {
 					$empty = $this->function->place('sequence');
 					$this->sequence_op(sequence_action::initialize, $type, $empty);

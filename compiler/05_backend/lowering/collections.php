@@ -134,6 +134,20 @@ trait Lowered_Collections
 			$this->box_path_write($site, $site->prepared_root ?? $target->receiver, $target->receiver, $target->index);
 			return;
 		}
+		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce
+			&& $type instanceof vector_type_definition && $type->element_type instanceof shared_record_type_definition) {
+			$table = $this->collection_place($target->receiver);
+			$index = $this->value($target->index);
+			$element = $this->function->temporary_place('shared');
+			$this->sequence_op(sequence_action::select, $type, $table, $element, $index);
+			$write = $this->label('absent');
+			$done = $this->label('present');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::owner_present, [$element]), 0, $done, $write);
+			$this->function->instructions[] = $write;
+			$this->write_sequence_item(sequence_action::set, $type, $table, $site->value, $index, $site->conversion());
+			$this->function->instructions[] = $done;
+			return;
+		}
 		if (self::string_hash($type) && $site instanceof ast_index_compound) {
 			$this->text_hash_compound($site, $type);
 			return;
@@ -142,6 +156,19 @@ trait Lowered_Collections
 		if ($hash === builtin_drop::hash_byte || ($hash === null && !in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true))) Scalar_Lowering::unsupported($site);
 		$table = $this->collection_place($target->receiver);
 		$key = $hash !== null ? $this->hash_key($target->index) : $this->value($target->index);
+		// Every valid scalar slot is present. The checked read still rejects invalid indices.
+		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce
+			&& ($type === type_vector_int64::instance() || $type === type_vector_string::instance())) {
+			if ($type === type_vector_int64::instance()) {
+				$this->function->define(scalar_opcode::vector_at, [$table, $key]);
+			} else {
+				$item = $this->function->place('string');
+				$this->function->define(scalar_opcode::vector_read_string, [$table, $key, $item]);
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
+				++$this->next_guard;
+			}
+			return;
+		}
 		if ($type === type_vector_string::instance()) {
 			if (!$site instanceof ast_index_compound || !in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true) || $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 			$item = $this->function->place('string');

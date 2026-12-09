@@ -128,6 +128,8 @@ trait Scalar_Expressions
 			&& (self::narrow_integer($value->execution_type()) || $value->execution_type() === type_int64::instance())
 			&& (self::narrow_integer($value->type_def()) || $value->type_def() === type_int64::instance())) return $this->numeric_binary($value);
 		if ($value instanceof ast_take_expression) return $this->take_scalar($value);
+		if ($value instanceof ast_isset_expression && $value->indexed_entry !== null && $value->indexed_entry->receiver->type_def() instanceof hash_type_definition)
+			return $this->hash_entry_presence($value->indexed_entry);
 		if ($value instanceof ast_isset_expression && self::text_result($value->operand->type_def())) return $this->native_carrier_presence($value->operand);
 		if ($value instanceof ast_isset_expression && self::error_type($value->operand->type_def()) === 'result_int64')
 			return $this->observe_result($value->operand, scalar_opcode::result_present);

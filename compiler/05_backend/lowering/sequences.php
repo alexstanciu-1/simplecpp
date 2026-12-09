@@ -443,8 +443,7 @@ trait Lowered_Sequences
 			$this->scoped(fn() => $this->record_transform($src, $transform, $type, $slot));
 		} elseif ($src instanceof ast_collection_expression) {
 			foreach ($src->elements as $i => $element) {
-				if ($src->element_conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($element);
-				$this->write_sequence_item(sequence_action::append, $type, $slot, $element);
+				$this->write_sequence_item(sequence_action::append, $type, $slot, $element, conversion: $src->element_conversion($i));
 			}
 		}
 		return $slot;
