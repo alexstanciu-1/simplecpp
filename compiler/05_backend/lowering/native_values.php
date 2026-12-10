@@ -62,7 +62,8 @@ trait Lowered_Native_Values
 
 	public static function stored_native_handle(type_definition $type): bool
 	{
-		return $type instanceof runtime_handle_type && isset(lowered_layout::NATIVE_POINTER_FIELDS[self::native_value_name($type)]);
+		return ($type instanceof runtime_handle_type || $type instanceof type_json_document || $type instanceof type_json_node)
+			&& isset(lowered_layout::NATIVE_POINTER_FIELDS[self::native_value_name($type)]);
 	}
 
 	public static function native_handle(type_definition $type): bool

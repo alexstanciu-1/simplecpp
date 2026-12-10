@@ -31,6 +31,8 @@ final readonly class lowered_layout
 	public const array BOX_MEMBERS = ['mixed', 'dynamic'];
 	public const array OPTIONAL_COLLECTION_WORDS = ['optional_sequence' => 4, 'optional_owner_hash' => 2];
 	public const array NATIVE_POINTER_FIELDS = [
+		'json_document' => 'scpp/json/document.hpp',
+		'json_node' => 'scpp/json/document.hpp',
 		'unix_listener' => 'scpp/io/unix_listener.hpp',
 		'unix_connection' => 'scpp/io/unix_connection.hpp',
 		'file_pin_handle' => 'scpp/filesystem/file_pin_handle.hpp',
