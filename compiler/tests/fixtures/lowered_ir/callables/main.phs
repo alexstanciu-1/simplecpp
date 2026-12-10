@@ -1,3 +1,14 @@
+class CallableAmount {
+    public int $value;
+}
+
+$amount = new CallableAmount();
+$amount->value = 42;
+$read_amount function<int(CallableAmount)> = function(CallableAmount $input): int {
+    return $input->value;
+};
+if ($read_amount($amount) !== 42) { return 2; }
+
 echo forward_fee(double_amount(...)), ":", forward_fee(half_fee(...)), ":", alias_test(change(...));
 $offset = 3;
 $snapshot = function(int $n) use ($offset): int { return $n + $offset; };

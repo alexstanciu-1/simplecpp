@@ -524,7 +524,7 @@ trait Scalar_Llvm_Function
 					scalar_opcode::result_copy_payload => $step->arguments[1]->type . '_copy_payload',
 					scalar_opcode::result_error => $step->arguments[1]->type . '_error',
 					scalar_opcode::error_init => $type . '_init',
-					scalar_opcode::error_assign => $type . '_assign',
+					scalar_opcode::error_assign => $type . (in_array($type, lowered_layout::BOX_MEMBERS, true) ? '_box_assign' : '_assign'),
 					default => $step->op->name,
 				};
 				$ret = $step->result === '' ? 'void' : 'i64';
@@ -551,7 +551,7 @@ trait Scalar_Llvm_Function
 			}
 			if ($step->op === scalar_opcode::collection_assign) {
 				[$dst, $src] = $step->arguments;
-				$name = 'scpp_' . $dst->type . '_assign';
+				$name = 'scpp_' . $dst->type . (in_array($dst->type, lowered_layout::BOX_MEMBERS, true) ? '_box_assign' : '_assign');
 				$this->scalar_helpers[$name] = "declare void @$name(ptr, ptr)\n";
 				$text .= $flow->call("void @$name(ptr " . self::operand($dst) . ', ptr ' . self::operand($src) . ')', '', $actions);
 				continue;
@@ -715,11 +715,8 @@ trait Scalar_Llvm_Function
 	{
 		$args = $step->callee->indirect_result() ? ["ptr %$step->result"] : [];
 		foreach ($step->arguments as $i => $operand) {
-			$type = isset($step->callee->callbacks[$i]) || isset($step->callee->owner_payloads[$i]) || Lowered_Callables::capture_row($step->callee->parameter_types[$i] ?? null) || in_array($step->callee->parameter_types[$i] ?? null, ['segment', 'string', 'exception', 'result_int64'], true) ? 'ptr' : match ($step->callee->inputs[$i]) {
-				'pack' => '%pack',
-				'value' => self::value_type($step->callee->parameter_types[$i] ?? 'i64'),
-				default => 'ptr',
-			};
+			$type = isset($step->callee->callbacks[$i]) ? 'ptr'
+				: self::parameter_type($step->callee->inputs[$i], $step->callee->parameter_types[$i] ?? 'i64');
 			$args[] = $type . ' ' . self::operand($operand);
 		}
 		return self::result_type($step->callee) . ' ' . ($step->indirect === null ? '@fn_' . $step->callee->name : ($step->indirect->type === 'method' ? '%target_' : '%') . $step->indirect->name) . '(' . implode(', ', $args) . ')';
@@ -787,7 +784,18 @@ trait Scalar_Llvm_Function
 
 	private static function record_parameter(string $kind, string $type): string
 	{
-		return !Lowered_Callables::capture_row($type) && !in_array($type, ['segment', 'string', 'exception', 'result_int64', 'shared', 'weak', 'unique'], true) && $kind === 'value' ? self::value_type($type) . ' %' : 'ptr %';
+		return self::parameter_type($kind, $type) . ' %';
+	}
+
+	/** Use the same transport type in function declarations and at direct and indirect call sites. */
+	private static function parameter_type(string $kind, string $type): string
+	{
+		return match (true) {
+			$kind === 'pack' => '%pack',
+			$kind === 'value' && !Lowered_Callables::capture_row($type)
+				&& !in_array($type, ['segment', 'string', 'exception', 'result_int64', 'shared', 'weak', 'unique'], true) => self::value_type($type),
+			default => 'ptr',
+		};
 	}
 
 	private static function operand(int|string|scalar_place $value): string

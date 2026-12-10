@@ -22,6 +22,7 @@ void scpp_nullable_string_assign(scpp::nullable_string* dst, const scpp::nullabl
 static_assert(sizeof(scpp::result_bool_t) == sizeof(void*) && alignof(scpp::result_bool_t) <= alignof(void*));
 void scpp_result_bool_t_init(void* p) { new(p) scpp::result_bool_t(); }
 void scpp_result_bool_t_drop(scpp::result_bool_t* p) { p->~result_bool_t(); }
+void scpp_result_bool_t_assign(scpp::result_bool_t* dst, const scpp::result_bool_t* src) { *dst = *src; }
 scpp::int64 scpp_result_bool_t_present(const scpp::result_bool_t* src) { return src->has_value(); }
 void scpp_result_bool_t_copy_payload(scpp::int64* dst, const scpp::result_bool_t* src) { *dst = src->value(); }
 void scpp_result_bool_t_error(scpp::exception* dst, const scpp::result_bool_t* src) { *dst = src->has_value() ? scpp::exception{} : src->error(); }

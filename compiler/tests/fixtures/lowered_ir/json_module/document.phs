@@ -15,14 +15,17 @@ function check_document(): int {
     $text string = "";
     $number int = 0;
     $present bool = false;
+    if (!isset(json_document_parse("{}", $diagnostic)) || !isset(hex2bin("41"))) { return 82; }
     take($doc, $error, $ok) = json_document_parse("{\"lines\":[1e0,false,\"A\\u0000B\"],\"total\":42}", $diagnostic);
     if ($ok) {
+        if (!isset(json_document_root($doc))) { return 83; }
         take($root, $error, $ok) = json_document_root($doc);
         if ($ok) {
             take($doc, $error, $ok) = json_document_parse("[]", $diagnostic, 1);
             if (!$ok || isset($diagnostic)) { return 53; }
             take($items, $error, $ok) = json_node_member($root, "lines");
             if ($ok) {
+                if (!isset(json_node_member($root, "total")) || isset(json_node_member($root, "missing"))) { return 84; }
                 if (!json_node_has($root, "total") || json_node_has($root, "missing")
                     || json_node_has($items, "total")) { return 79; }
                 $present = json_node_has($root, "total");

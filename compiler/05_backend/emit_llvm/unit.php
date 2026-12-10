@@ -448,7 +448,7 @@ final class Scalar_Llvm
 					'file_lock_ref' => ['scpp::file_lock_handle*', "*value$i"],
 					'nullable_json_parse_error' => ['scpp::nullable_json_parse_error*', "*value$i"],
 					'function_fragment', 'fragment_session', 'process_channel', 'nullable_process_channel', 'process_handle', 'process_output', 'fcgi_listener', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_request', 'fcgi_exchange', 'curl_handle', 'curl_response', 'file_stream', 'text_builder', 'string_parts_builder', 'unix_listener', 'unix_connection', 'file_pin_handle', 'file_lock_handle', 'json_parse_error', 'json_document', 'json_node', 'json_pull_reader', 'nullable_string', 'mixed', 'dynamic' => ["const scpp::{$arg->kind}*", "*value$i"],
-					'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_string', 'result_or_bool_vector_string', 'result_or_false_vector_string', 'result_bool_t', 'result_string', 'result_int64', 'result_mixed', 'result_dynamic', 'result_or_false_mixed' => ['const scpp::' . $arg->kind . '*', "*value$i"],
+					'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_string', 'result_or_bool_vector_string', 'result_or_false_vector_string', 'result_bool_t', 'result_string', 'result_int64', 'result_mixed', 'result_dynamic', 'result_or_false_mixed', 'result_or_false_string', 'result_json_document', 'result_json_node' => ['const scpp::' . $arg->kind . '*', "*value$i"],
 					'dynamic_ref' => ['scpp::dynamic*', "*value$i"],
 					'mixed_ref' => ['scpp::mixed*', "*value$i"],
 					'string_ref' => ['scpp::string*', "*value$i"],
@@ -468,7 +468,7 @@ final class Scalar_Llvm
 			$result = $borrow ? 'void*' : 'void';
 			$bodies .= "extern \"C\" $result $symbol(" . implode(', ', $params) . ") {\n"
 				. $setup . ($borrow ? "    return $call;\n" : ($binding->access === native_access::construct ? "    ::new (out) scpp::{$binding->result->type}($call);\n" : match ($binding->result?->type) {
-					null => "    $call;\n",
+					null => "    (void)($call);\n",
 					'ir_nullable_int64', 'ir_false_int64' => "    const auto selected = $call;\n    const std::int64_t words[]{selected.has_value(), selected.has_value() ? selected.value() : 0};\n    __builtin_memcpy(out, words, sizeof(words));\n",
 					'ir_segment_range' => "    const auto range = $call;\n    const std::int64_t bounds[]{range.offset, range.length};\n    __builtin_memcpy(out, bounds, sizeof(bounds));\n",
 					'json_pull_reader', 'string' => "    ::new (out) scpp::{$binding->result->type}($call);\n",
@@ -481,7 +481,8 @@ final class Scalar_Llvm
 				})) . "}\n";
 		}
 		foreach (array_keys($native_values) as $type) {
-			if (in_array($type, ['nullable_string', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_vector_string', 'vector_bool_t'], true)) continue; // Already supplied by the native helpers.
+			if (in_array($type, ['nullable_string', 'result_bool_t', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string',
+				'nullable_vector_string', 'vector_bool_t', ...lowered_layout::BOX_MEMBERS], true)) continue; // Already supplied by the native helpers.
 			$native_guard = match ($type) {
 				'result_mixed' => '__has_include(<scpp/json/decode_mixed.hpp>) || __has_include(<scpp/curl/getinfo.hpp>)',
 				'result_dynamic' => '__has_include(<scpp/json/decode.hpp>)',
