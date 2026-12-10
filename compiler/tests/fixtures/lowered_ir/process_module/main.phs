@@ -41,8 +41,11 @@ while (!$done) {
 }
 $out = process_result($child);
 if (!$out->timed_out || $out->stopped) { return 14; }
+class FragmentHolder { public fragment_session $session; }
 $session = fragment_open("/proc/self/cwd/fixture-php", "worker.php");
-$second = $session;
+$holder = new FragmentHolder();
+$holder->session = $session;
+$second = $holder->session;
 $id = fragment_register($session, "invoice.model", "fn(a,b) { return a; }");
 $good = fragment_parse($second, $id, 0);
 $id = fragment_register($second, "bad.model", "fn(x) { return x !== ; }");

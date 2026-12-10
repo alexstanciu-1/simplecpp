@@ -276,9 +276,15 @@ trait Lowered_Native_Values
 			return;
 		}
 		$type = $source->type_def();
-		if ($source instanceof ast_call_expression && (self::string_hash($target) || self::native_payload_carrier($target) || self::stored_native_handle($target) || $target instanceof text_builder_type) && $type === $target && $source->implementation() instanceof ast_function_declaration) {
-			$this->call($source, $slot);
-			return;
+		if ($source instanceof ast_call_expression && $type === $target) {
+			$direct = $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration;
+			$owned = $source->callable_binding()?->type_def() instanceof owned_callable_type
+				|| ($source->qualifier === call_qualifier::stored_value && $source->receiver->type_def() instanceof owned_callable_type);
+			if ((self::stored_native_handle($target) && ($direct || $owned))
+				|| ($direct && (self::string_hash($target) || self::native_payload_carrier($target) || $target instanceof text_builder_type))) {
+				$this->call($source, $slot);
+				return;
+			}
 		}
 		$extract = self::native_extract($target, $source, $conversion);
 		if (!$extract && ($conversion !== value_conversion::identity || $type !== $target)) Scalar_Lowering::unsupported($source);

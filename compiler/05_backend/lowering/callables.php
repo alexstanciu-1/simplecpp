@@ -24,14 +24,22 @@ final class Lowered_Callables
 			&& $type->result->declaration->method('__destruct') === null;
 		$owner_output = $type->reference_origin === null && $type->result instanceof shared_record_type_definition
 			&& !$type->result->payload->exception_descendant();
-		if (!($closure && $type->reference_origin === null && $type->result === type_uint8::instance()) && !$void && !$record_output && !$boxed_output && !$string_output && !$owner_output && !in_array($type->result, [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($site);
+		$native_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::stored_native_handle($type->result);
+		if (!($closure && $type->reference_origin === null && $type->result === type_uint8::instance()) && !$void && !$record_output && !$boxed_output && !$string_output && !$owner_output && !$native_output && !in_array($type->result, [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($site);
 		$inputs = [];
 		$types = [];
 		$owners = [];
+		$native_headers = $native_output ? $type->result->cpp_headers() : [];
 		foreach ($type->inputs as $i => $input) {
 			if ($type->variadic_slot === $i) {
 				if ($closure || $input !== type_vector_int64::instance() || $type->input_mode($i) !== passing_mode::value) Scalar_Lowering::unsupported($site);
 				$inputs[] = 'pack';
+				continue;
+			}
+			if ($closure && $type->input_mode($i) === passing_mode::value && Scalar_Function_Lowering::stored_native_handle($input)) {
+				$types[$i] = Scalar_Function_Lowering::native_value_name($input);
+				$inputs[] = 'snapshot';
+				array_push($native_headers, ...$input->cpp_headers());
 				continue;
 			}
 			if (!$closure && $type->input_mode($i) === passing_mode::value
@@ -40,7 +48,12 @@ final class Lowered_Callables
 				$inputs[] = 'snapshot';
 				continue;
 			}
-			if (!$closure && $input instanceof shared_record_type_definition && !$input->payload->exception_descendant()
+			if ($closure && $type->input_mode($i) === passing_mode::readonly_reference && $input === type_vector_int64::instance()) {
+				$types[$i] = 'vector';
+				$inputs[] = 'view';
+				continue;
+			}
+			if ($input instanceof shared_record_type_definition && !$input->payload->exception_descendant()
 				&& $type->input_mode($i) === passing_mode::value) {
 				$types[$i] = 'shared';
 				$owners[$i] = $input->payload->name;
@@ -61,7 +74,8 @@ final class Lowered_Callables
 			$row = $closure ? ltrim($input->cpp_type(), ':') : '';
 			if ($closure && $input === type_string::instance()) $types[$i] = 'string';
 			elseif ($type->input_mode($i) === passing_mode::value && str_starts_with($row, 'scpp::') && self::capture_row(substr($row, 6))) $types[$i] = substr($row, 6);
-			elseif ($input !== type_int64::instance() && !($input === type_uint8::instance() && $type->input_mode($i) === passing_mode::value)) Scalar_Lowering::unsupported($site);
+			elseif ($input !== type_int64::instance() && !(in_array($input, [type_uint8::instance(), type_bool::instance()], true)
+				&& $type->input_mode($i) === passing_mode::value)) Scalar_Lowering::unsupported($site);
 			$inputs[] = match ($type->input_mode($i)) {
 				passing_mode::value => 'value',
 				passing_mode::reference => 'place',
@@ -73,6 +87,7 @@ final class Lowered_Callables
 			$boxed_output => $type->result->name,
 			$string_output => 'string',
 			$owner_output => 'shared',
+			$native_output => Scalar_Function_Lowering::native_value_name($type->result),
 			default => 'i64',
 		};
 		$defaults = [];
@@ -84,7 +99,8 @@ final class Lowered_Callables
 			}
 		}
 		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot,
-			owner_payloads: $owners, owner_result_payload: $owner_output ? $type->result->payload->name : null);
+			owner_payloads: $owners, owner_result_payload: $owner_output ? $type->result->payload->name : null,
+			native_headers: array_unique($native_headers));
 	}
 }
 
@@ -168,7 +184,7 @@ trait Lowered_Closures
 	{
 		$id = 'Q_callable_' . ($contract->void ? 'void' : $contract->output) . '_' . implode('_', $contract->inputs) . ($contract->parameter_types ? '_' . implode('_', $contract->parameter_types) : '');
 		if ($contract->return_origin !== null) $id .= '_ref_' . $contract->return_origin;
-		$call = new scalar_signature('invoke', [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $id], $contract->output, owner_result_payload: $contract->owner_result_payload);
+		$call = new scalar_signature('invoke', [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $id], $contract->output, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers);
 		return $this->function->layouts[$id] ??= new lowered_layout($id, ['@method_invoke' => 'method'], ['@method_invoke' => $call]);
 	}
 
@@ -212,17 +228,28 @@ trait Lowered_Closures
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$header = $this->callable_header($contract);
 		$fields = [lowered_layout::BASE => $header->name];
+		$sequence_elements = [];
 		foreach ($e->captures as $i => $capture) {
 			if ($capture->by_reference) Scalar_Lowering::unsupported($capture);
-			$fields['capture_' . $i] = match (true) {
-				$capture->type_def() === type_int64::instance() => 'i64',
+			$field = 'capture_' . $i;
+			$type = $capture->type_def();
+			if ($type instanceof vector_type_definition && ($element = Lowered_Declarations::sequence_handle($type->element_type)) !== null) {
+				$fields[$field] = 'sequence';
+				$sequence_elements[$field] = $element->value;
+				continue;
+			}
+			$fields[$field] = match (true) {
+				in_array($type, [type_int64::instance(), type_bool::instance()], true) => 'i64',
 				$capture->type_def() === type_string::instance() => 'string',
+				$capture->type_def() === type_vector_int64::instance() => 'vector',
+				($box = self::box_kind($type)) !== null => $box->value,
 				Lowered_Declarations::shared_slot($capture->type_def()) => 'shared',
+				self::stored_native_handle($capture->type_def()) => self::native_value_name($capture->type_def()),
 				default => Scalar_Lowering::unsupported($capture),
 			};
 		}
-		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields);
-		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_result_payload: $contract->owner_result_payload);
+		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields, sequence_elements: $sequence_elements);
+		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers);
 		$worker = new self($this->signatures, $this->declarations);
 		$this->function->closures[] = $worker->closure_body($e, $entry, $env, $header);
 		$this->function->signatures[$name] = $entry;
@@ -239,6 +266,11 @@ trait Lowered_Closures
 			$field = $this->function->field($payload, 'capture_' . $i);
 			if ($field->type === 'shared') $this->write_owner($field, $capture->initializer, false);
 			elseif ($field->type === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $field, $this->string_operand($capture->initializer));
+			elseif ($field->type === 'vector') $this->function->define(scalar_opcode::collection_assign, [$field, $this->scalar_collection_operand($capture->initializer)]);
+			elseif ($field->type === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy,
+				$sequence_elements['capture_' . $i], $field, $this->sequence_source($capture->initializer));
+			elseif (self::box_kind($capture->type_def()) !== null) $this->function->define(scalar_opcode::box_assign, [$field, $this->box_operand($capture->initializer)]);
+			elseif (self::stored_native_handle($capture->type_def())) $this->write_native_value($field, $capture->type_def(), $capture->initializer, value_conversion::identity);
 			else $this->function->store($field, $this->value($capture->initializer));
 		}
 		$this->function->instructions[] = new lowered_method_binding($this->function->field($payload, '@method_invoke'), $entry);
@@ -254,9 +286,14 @@ trait Lowered_Closures
 		if ($contract->return_origin !== null && !in_array($site->type_def(), [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($site);
 		if ($contract->string_result() && $destination === null) return $this->string_operand($site);
 		if ($contract->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::shared, $site);
+		if ($destination === null && self::stored_native_handle($site->type_def())) {
+			$slot = $this->opaque_slot($site->type_def());
+			$this->invoke_owned($site, $binding, $slot);
+			return $slot;
+		}
 		$result = $contract->void ? null : ($destination ?? $this->function->place($contract->return_origin !== null ? 'ref_' . $contract->output : 'i64'));
 		$this->scoped(function () use ($binding, $contract, $site, $result, $destination) {
-			if ($binding instanceof ast_expression) $selected = $this->owner_snapshot(builtin_drop::shared, $binding);
+			if (!$binding instanceof ast_local_binding) $selected = $this->owner_snapshot(builtin_drop::shared, $binding);
 			else {
 				$source = $this->aliases[$binding->declaration_key()] ?? $this->locals[spl_object_id($binding)];
 				$selected = $this->function->place('shared');
@@ -327,6 +364,7 @@ trait Lowered_Closures
 	{
 		$this->function = new scalar_function($entry);
 		$result_type = $e->type_def()->signature->result;
+		if ($entry->indirect_result() && self::stored_native_handle($result_type)) $this->native_return_storage = $result_type;
 		if ($result_type instanceof record_type_definition) {
 			$layout = $this->declarations->layout($result_type, $this->function);
 			if (!$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($e);
@@ -343,7 +381,8 @@ trait Lowered_Closures
 				if (!$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($binding);
 				$place = $this->locals[spl_object_id($binding)] = $this->function->place($layout->name);
 				$this->function->store($place, "p$i");
-			} elseif ((in_array($entry->parameter_types[$i] ?? null, ['shared', 'string'], true) || Lowered_Callables::capture_row($entry->parameter_types[$i] ?? null))) $this->locals[spl_object_id($binding)] = new scalar_place("p$i", $entry->parameter_types[$i]);
+			} elseif ((in_array($entry->parameter_types[$i] ?? null, ['shared', 'string', 'vector'], true) || Lowered_Callables::capture_row($entry->parameter_types[$i] ?? null)
+				|| self::stored_native_handle($binding->type_def()))) $this->locals[spl_object_id($binding)] = new scalar_place("p$i", $entry->parameter_types[$i]);
 			elseif (($entry->parameter_types[$i] ?? null) === 'segment') $this->locals[spl_object_id($binding)] = new scalar_place("p$i", 'segment');
 			elseif ($entry->inputs[$i] === 'value') $this->initialize($binding, "p$i");
 			else $this->locals[spl_object_id($binding)] = new scalar_place("p$i");
@@ -355,6 +394,14 @@ trait Lowered_Closures
 			$this->scoped(function () use ($e) {
 				$this->function->return_value = $this->shared_argument($e->body, $e->conversion);
 				$this->function->return_kind = scalar_return::owner;
+			});
+			$this->function->return_kind = scalar_return::unreachable;
+		} elseif ($this->native_return_storage !== null) {
+			$this->scoped(function () use ($e, $result_type) {
+				$slot = $this->opaque_slot($result_type);
+				$this->write_native_value($slot, $result_type, $e->body, $e->conversion);
+				$this->function->return_value = $slot;
+				$this->function->return_kind = scalar_return::result;
 			});
 			$this->function->return_kind = scalar_return::unreachable;
 		} elseif ($entry->string_result() || $entry->boxed_result()) {

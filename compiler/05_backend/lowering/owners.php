@@ -124,8 +124,15 @@ trait Lowered_Owners
 		}
 		$carrier = self::carrier_name($target->type_def());
 		if ($carrier === null && !$target->type_def() instanceof type_nullable_string && !self::narrow_integer($target->type_def()) && $target->type_def() !== type_uint8::instance() && $statement->conversion !== value_conversion::identity
+			&& !($type === type_string::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity))
+			&& !($type === type_string::instance() && self::box_kind($statement->value->type_def()) !== null
+				&& in_array($statement->conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true))
+			&& !($type === type_int64::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity)
+				&& self::error_type($statement->value->type_def()) === 'result_int64')
+			&& !($type === type_bool::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity)
+				&& $statement->value->type_def() instanceof type_result_bool_t)
 			&& !($statement->conversion === value_conversion::empty_owner && $target->type_def() instanceof shared_record_type_definition)
-			&& !($statement->conversion === value_conversion::owner_view
+			&& !(in_array($statement->conversion, [value_conversion::owner_view, value_conversion::require_owner, value_conversion::require_owner_view], true)
 			&& $target->type_def() instanceof shared_record_type_definition && $statement->value->type_def() instanceof shared_record_type_definition
 			&& in_array($target->type_def()->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true))) Scalar_Lowering::unsupported($statement);
 		if ($type instanceof vector_type_definition && (self::nested_sequence($type) || Lowered_Declarations::sequence_handle($type->element_type) !== null
@@ -184,7 +191,7 @@ trait Lowered_Owners
 					return;
 				}
 				$string = $target->type_def() === type_string::instance();
-				$value = $string ? $this->string_operand($statement->value) : $this->string_vector_operand($statement->value, false);
+				$value = $string ? $this->string_operand($statement->value, $statement->conversion) : $this->string_vector_operand($statement->value, false);
 				$place = $selected ?? $this->reference($target);
 				if ($string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $value);
 				else $this->function->define(scalar_opcode::collection_assign, [$place, $value]);
@@ -196,7 +203,8 @@ trait Lowered_Owners
 			$kind = $type instanceof weak_record_type_definition ? builtin_drop::weak : builtin_drop::shared;
 			$this->scoped(function () use ($statement, $target, $retain, $kind) {
 				$selected = $retain ? $this->collection_place($target) : null;
-				$acquired = $this->owner_snapshot($kind, $statement->value);
+				$acquired = $kind === builtin_drop::shared ? $this->shared_argument($statement->value, $statement->conversion)
+					: $this->owner_snapshot($kind, $statement->value);
 				$this->function->instructions[] = new lowered_owner_write($selected ?? $this->reference($target), owner_opcode::take, $acquired, null, false);
 			});
 			return;
@@ -206,6 +214,8 @@ trait Lowered_Owners
 			self::narrow_integer($target->type_def()) => $this->narrow_operand($target->type_def(), $statement->value, $statement->conversion),
 			$target->type_def() === type_uint8::instance() => $this->byte_operand($statement->value, $statement->conversion),
 			$target->type_def() === type_float64::instance() => $this->float_operand($statement->value),
+			in_array($type, [type_int64::instance(), type_bool::instance()], true) && $statement->conversion !== value_conversion::identity
+				=> $this->word_operand($type, $statement->value, $statement->conversion),
 			default => $this->value($statement->value),
 		};
 		if (!$retain) {
@@ -402,11 +412,12 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($slot->type === 'shared' && $e instanceof ast_call_expression && $e->qualifier === call_qualifier::stored_value
-			&& $e->receiver->type_def() instanceof owned_callable_type && $e->type_def() instanceof shared_record_type_definition) {
+		if ($slot->type === 'shared' && $e instanceof ast_call_expression && $e->type_def() instanceof shared_record_type_definition
+			&& ($e->callable_binding()?->type_def() instanceof owned_callable_type
+				|| ($e->qualifier === call_qualifier::stored_value && $e->receiver->type_def() instanceof owned_callable_type))) {
 			if ($initialize) {
 				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-				$this->invoke_owned($e, $e->receiver, $slot);
+				$this->call($e, $slot);
 			} else $this->scoped(function () use ($e, $slot) {
 				$source = $this->owner_snapshot(builtin_drop::shared, $e);
 				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $source, null, false);

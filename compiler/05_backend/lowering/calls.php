@@ -268,7 +268,8 @@ trait Scalar_Calls
 		if ($site->name === 'reserve' && $site->receiver?->type_def() instanceof hash_type_definition
 			&& $site->member_separator !== token_kind::scope && count($site->arguments) === 1
 			&& $site->arguments[0]->type_def() === type_int64::instance()
-			&& (self::record_hash($site->receiver->type_def()) ?? self::native_integer_hash($site->receiver->type_def())) !== null) {
+			&& (self::record_hash($site->receiver->type_def()) ?? self::native_integer_hash($site->receiver->type_def())
+				?? self::owner_hash_kind($site->receiver->type_def())) !== null) {
 			$this->scoped(function () use ($site) {
 				$table = $this->collection_place($site->receiver);
 				$count = $this->value($site->arguments[0]);
@@ -671,7 +672,11 @@ trait Scalar_Calls
 				continue;
 			}
 			if (($signature->inputs[$slot] ?? null) === 'snapshot') {
-				$native = $parameter?->type_def() ?? Scalar_Lowering::unsupported($operand);
+				$native = $parameter?->type_def();
+				if ($native === null) {
+					$native = $operand->type_def();
+					if (!self::stored_native_handle($native) || self::native_value_name($native) !== $type) Scalar_Lowering::unsupported($operand);
+				}
 				if ($operand instanceof ast_name_expression && $conversion === value_conversion::identity) {
 					$args[$slot] = $this->opaque_slot($native, $this->reference($operand));
 				} else {
@@ -681,7 +686,8 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($parameter !== null && $slot !== $tail && $parameter->mode === passing_mode::value && (self::word_scalar($parameter->type_def())
-				|| ($parameter->type_def() === type_int64::instance() && self::word_scalar($operand->type_def())))) {
+				|| ($parameter->type_def() === type_int64::instance() && (self::word_scalar($operand->type_def())
+					|| (($conversion & value_conversion::EXTRACT) && $operand->type_def() instanceof carrier_type_definition))))) {
 				$args[$slot] = $this->word_operand($parameter->type_def(), $operand, $conversion);
 				continue;
 			}
@@ -775,6 +781,10 @@ trait Scalar_Calls
 	private function default_operand(scalar_signature $signature, int $slot, ?ast_parameter_declaration $parameter = null): int|string|scalar_place
 	{
 		$value = $signature->defaults[$slot];
+		if ($parameter !== null && ($kind = self::box_kind($parameter->type_def())) !== null
+			&& ($default = $parameter->effective_default()) instanceof ast_string_expression) {
+			return $this->boxed_input($kind, $default, $parameter->default_conversion());
+		}
 		if ($parameter !== null && ($default = $parameter->effective_default()) instanceof ast_collection_expression && (!$default->elements || $parameter->type_def() === type_vector_int64::instance())) {
 			$type = $parameter->type_def();
 			$kind = $signature->parameter_types[$slot];

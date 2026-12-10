@@ -118,6 +118,16 @@ trait Lowered_Selection
 		}
 		$this->scoped(function () use ($e, $yes, $no) {
 			$type = $e->type_def();
+			if (self::opaque_falseable($type) && $type->payload_type instanceof runtime_handle_type && $e->source()->flavor === flavor::php) {
+				$this->function->instructions[] = new lowered_branch('ne', $this->native_carrier_presence($e), 0, $yes, $no);
+				return;
+			}
+			if ($type instanceof type_result_bool_t) {
+				$value = $this->runtime_carrier_operand($e);
+				$truth = $this->native_truth($type, new lowered_runtime_argument($value->type, $value), cpp_adapter_mode::const_reference);
+				$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
+				return;
+			}
 			if ($type instanceof shared_record_type_definition && self::error_type($type) === null) {
 				$owner = $e instanceof ast_name_expression ? $this->reference($e) : $this->owner_snapshot(builtin_drop::shared, $e);
 				$present = $this->function->define(scalar_opcode::owner_present, [$owner]);

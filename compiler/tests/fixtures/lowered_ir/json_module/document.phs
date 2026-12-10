@@ -1,4 +1,16 @@
+class JsonBoxedProbe {
+    public dynamic $values;
+}
+
+function check_boxed_default(dynamic $value = "merge"): bool {
+    return is_string($value);
+}
+
 function check_document(): int {
+    $probe = new JsonBoxedProbe();
+    $probe->values = [];
+    $probe->values[] = 1.25;
+    if ((float)$probe->values[0] !== 1.25 || !check_boxed_default()) { return 81; }
     $diagnostic ?json_parse_error = null;
     $text string = "";
     $number int = 0;
@@ -11,6 +23,10 @@ function check_document(): int {
             if (!$ok || isset($diagnostic)) { return 53; }
             take($items, $error, $ok) = json_node_member($root, "lines");
             if ($ok) {
+                if (!json_node_has($root, "total") || json_node_has($root, "missing")
+                    || json_node_has($items, "total")) { return 79; }
+                $present = json_node_has($root, "total");
+                if (!$present || $diagnostic !== null) { return 80; }
                 take($number, $error, $ok) = json_node_size($items);
                 if (!$ok || $number !== 3) { return 54; }
                 take($leaf, $error, $ok) = json_node_at($items, 0);
@@ -41,7 +57,7 @@ function check_document(): int {
             take($text, $error, $ok) = json_node_kind($root);
             if (!$ok || $text !== "object") { return 65; }
             take($doc, $error, $ok) = json_document_parse("{\"é\":0,\"é\":1}", $diagnostic);
-            if ($ok || !$error || !isset($diagnostic)) { return 66; }
+            if ($ok || !$error || $diagnostic === null) { return 66; }
             $savedError json_parse_error = $diagnostic;
             if ($diagnostic->byte_offset !== 8 || $diagnostic->category !== "duplicate_key") { return 77; }
             $message string = $diagnostic->message;

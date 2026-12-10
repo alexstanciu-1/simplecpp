@@ -127,6 +127,8 @@ def check(mode, work):
             assert bridge.read_text().count('::scpp::fs::basename(*value0)') == 1
         if args.regex or module == 'runtime_module':
             units.extend([native / 'owners.cpp', native / 'hashes.cpp'])
+        elif args.process or args.mysqli or args.json:
+            units.append(native / 'owners.cpp')
         if module == 'regex_module':
             publication = json.loads((root / 'runtime/metadata/regex_publication.json').read_text())
             adapters = bridge.read_text()

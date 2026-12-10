@@ -419,8 +419,10 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($statement instanceof ast_append_statement && self::box_kind($statement->receiver->type_def()) !== null) {
-				if ($statement->value->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($statement);
-				$this->function->define(scalar_opcode::box_append, [$this->reference($statement->receiver), $this->value($statement->value)]);
+				$receiver = $statement->receiver;
+				if ($receiver instanceof ast_name_expression && $statement->value->type_def() === type_int64::instance()) {
+					$this->function->define(scalar_opcode::box_append, [$this->reference($receiver), $this->value($statement->value)]);
+				} else $this->scoped(fn() => $this->box_path_write($statement, $receiver, $receiver, null));
 				continue;
 			}
 			if (($statement instanceof ast_property_update || ($statement instanceof ast_property_compound && !$statement->operator->lazy()))
@@ -654,11 +656,11 @@ final class Scalar_Function_Lowering
 				$this->sequence_local($statement);
 			} elseif (($statement instanceof ast_append_statement || $statement::class === ast_index_assignment::class)
 				&& $statement->receiver->type_def() === type_vector_string::instance()) {
-				if ($statement->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($statement);
+				if (!in_array($statement->conversion(), [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true)) Scalar_Lowering::unsupported($statement);
 				$this->scoped(function () use ($statement) {
 					$args = [$this->collection_place($statement->receiver)];
 					if ($statement instanceof ast_index_assignment) $args[] = $this->value($statement->index);
-					$args[] = $this->string_operand($statement->value);
+					$args[] = $this->string_operand($statement->value, $statement->conversion());
 					$this->function->define($statement instanceof ast_index_assignment ? scalar_opcode::vector_set : scalar_opcode::vector_append, $args);
 				});
 			} elseif (($statement instanceof ast_append_statement || $statement::class === ast_index_assignment::class)
@@ -742,6 +744,11 @@ final class Scalar_Function_Lowering
 				if ($statement->local_def()->type_def() === type_float64::instance()) {
 					if ($statement->operator !== null) $this->scalar_compound($statement, $place, type_float64::instance());
 					else $this->function->store($place, $this->word_operand(type_float64::instance(), $statement->value, $statement->conversion()));
+					continue;
+				}
+				if ($statement->local_def()->type_def() === type_bool::instance() && $statement->operator === null
+					&& $statement->conversion() !== value_conversion::identity) {
+					$this->scoped(fn() => $this->function->store($place, $this->word_operand(type_bool::instance(), $statement->value, $statement->conversion())));
 					continue;
 				}
 				if (self::narrow_integer($statement->local_def()->type_def())) {

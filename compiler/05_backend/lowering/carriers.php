@@ -365,8 +365,10 @@ trait Lowered_Carriers
 			$this->function->instructions[] = new lowered_branch($predicate, $presence($e->left), $presence($e->right), $yes, $no);
 			return true;
 		}
-		if ((($left instanceof type_nullable_vector_string || self::nullable_hash($left)) && $right === type_null::instance()) || (($right instanceof type_nullable_vector_string || self::nullable_hash($right)) && $left === type_null::instance())) {
-			$presence = fn(ast_expression $operand) => ($operand->type_def() instanceof type_nullable_vector_string || self::nullable_hash($operand->type_def()))
+		$native_nullable = static fn(type_definition $type): bool =>
+			$type instanceof type_nullable_vector_string || $type instanceof type_nullable_json_parse_error || self::nullable_hash($type);
+		if (($native_nullable($left) && $right === type_null::instance()) || ($native_nullable($right) && $left === type_null::instance())) {
+			$presence = fn(ast_expression $operand) => $native_nullable($operand->type_def())
 				? $this->native_carrier_presence($operand) : $this->value($operand);
 			$this->function->instructions[] = new lowered_branch($predicate, $presence($e->left), $presence($e->right), $yes, $no);
 			return true;

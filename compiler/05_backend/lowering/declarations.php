@@ -33,6 +33,13 @@ final readonly class lowered_layout
 	public const array NATIVE_POINTER_FIELDS = [
 		'json_document' => 'scpp/json/document.hpp',
 		'json_node' => 'scpp/json/document.hpp',
+		'fragment_session' => 'scpp/process/fragment_session.hpp',
+		'mysqli' => 'scpp/mysqli/mysqli.hpp',
+		'mysqli_batch' => 'scpp/mysqli/mysqli_batch.hpp',
+		'mysqli_cursor' => 'scpp/mysqli/mysqli_cursor.hpp',
+		'mysqli_layout' => 'scpp/mysqli/mysqli_layout.hpp',
+		'mysqli_result' => 'scpp/mysqli/mysqli_result.hpp',
+		'mysqli_stmt' => 'scpp/mysqli/mysqli_stmt.hpp',
 		'unix_listener' => 'scpp/io/unix_listener.hpp',
 		'unix_connection' => 'scpp/io/unix_connection.hpp',
 		'file_pin_handle' => 'scpp/filesystem/file_pin_handle.hpp',
@@ -566,6 +573,7 @@ final class Lowered_Declarations
 	{
 		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(), type_nullable_string::instance(),
 			type_vector_int64::instance(), type_vector_string::instance()], true)
+			|| Scalar_Function_Lowering::stored_native_handle($type)
 			|| ($type instanceof vector_type_definition && !Scalar_Function_Lowering::published_text_collection($type) && Scalar_Function_Lowering::sequence_result_element($type->element_type, true))
 			|| Scalar_Function_Lowering::string_hash($type) || Scalar_Function_Lowering::application_hash_result($type) !== null
 			|| self::scalar_value_record($type) || Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::carrier_name($type) !== null
@@ -580,6 +588,7 @@ final class Lowered_Declarations
 		$type = $parameter->type_def();
 		if (Scalar_Function_Lowering::word_hash_storage($type) !== null) return true;
 		return $parameter->mode === passing_mode::value && (self::integer($type) || $type === type_string::instance()
+			|| Scalar_Function_Lowering::stored_native_handle($type)
 			|| $type instanceof type_nullable_string || Scalar_Function_Lowering::carrier_name($type) !== null
 			|| Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::box_kind($type) !== null || $type instanceof owned_callable_type
 			|| ($type instanceof shared_record_type_definition && !$type->payload->exception_descendant()));

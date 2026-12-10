@@ -1,0 +1,70 @@
+abstract class CursorReader {
+    public abstract function advance(mysqli_cursor $row): int;
+    public abstract function forward(mysqli_cursor $row): mysqli_cursor;
+    public abstract function fail(mysqli_cursor $row): void;
+}
+
+class LiveCursorReader extends CursorReader {
+    public override function advance(mysqli_cursor $row): int {
+        return db_cursor_advance($row);
+    }
+
+    public override function forward(mysqli_cursor $row): mysqli_cursor {
+        return $row;
+    }
+
+    public override function fail(mysqli_cursor $row): void {
+        if (db_cursor_advance($row) === 1) { throw new Exception("cursor probe"); }
+    }
+
+    public function replace(mysqli_cursor $row, mysqli_cursor $other): int {
+        $row = $other;
+        return db_cursor_advance($row);
+    }
+}
+
+function open_cursor_probe(mysqli $db): mysqli_cursor {
+    $row mysqli_cursor = db_open_typed_cursor($db,"SELECT 17 UNION ALL SELECT 41",db_cursor_layout("i"));
+    return $row;
+}
+
+function forward_cursor_probe(CursorReader $reader, mysqli_cursor $row): mysqli_cursor {
+    return $reader->forward($row);
+}
+
+function advance_cursor_probe(CursorReader $reader, mysqli_cursor $row): int {
+    return $reader->advance($row);
+}
+
+function fail_cursor_probe(CursorReader $reader, mysqli_cursor $row): void {
+    $reader->fail($row);
+}
+
+function check_cursor_calls(mysqli $db): bool {
+    $other_db = new mysqli("localhost","root","","test",0,"./live.sock");
+    $reader = new LiveCursorReader();
+    $readers vector<CursorReader> = [$reader];
+    $ids vector<int> = [17];
+    $callback function<mysqli_cursor(mysqli,const vector<int>&,bool)> = function(mysqli $connection, const vector<int> &$expected, bool $enabled)
+        use ($readers): mysqli_cursor {
+        $opened = db_open_typed_cursor($connection,"SELECT 17 UNION ALL SELECT 41",db_cursor_layout("i"));
+        if (!$opened || !$enabled || $expected[0] !== 17) { throw new Exception("cursor setup failed"); }
+        $cursor mysqli_cursor = $opened;
+        return forward_cursor_probe($readers[0],$cursor);
+    };
+    $readers = [];
+    $row = $callback($db,$ids,true);
+    $other = open_cursor_probe($other_db);
+    if (advance_cursor_probe($reader,$row) !== 1 || db_cursor_get_int($row,0) !== 17) { return false; }
+    if ($reader->replace($row,$other) !== 1) { return false; }
+    if (db_cursor_advance($row) !== 1 || db_cursor_get_int($row,0) !== 41 || !db_cursor_close($row)) { return false; }
+    if (db_cursor_get_int($other,0) !== 17 || !db_cursor_close($other)) { return false; }
+
+    // The failed call has the last alias. Opening another cursor verifies the connection was released.
+    $caught = false;
+    try { fail_cursor_probe($reader,open_cursor_probe($db)); }
+    catch (Exception $error) { $caught = true; }
+    if (!$caught) { return false; }
+    $again = open_cursor_probe($db);
+    return db_cursor_advance($again) === 1 && db_cursor_get_int($again,0) === 17 && db_cursor_close($again);
+}

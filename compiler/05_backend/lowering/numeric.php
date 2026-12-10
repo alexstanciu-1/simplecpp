@@ -56,7 +56,8 @@ trait Lowered_Numeric
 		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $target === type_int64::instance() && self::error_type($source->type_def()) === 'result_int64')
 			return $this->observe_result($source, scalar_opcode::result_payload);
 		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && self::carrier_name($source->type_def()) !== null && $source->type_def()->payload_type === $target) return $this->carrier_extract($source);
-		if ($target === type_int64::instance() && $conversion === value_conversion::unbox_typed && self::box_kind($source->type_def()) !== null) {
+		if ($target === type_int64::instance() && in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true)
+			&& self::box_kind($source->type_def()) !== null) {
 			$out = $this->function->place();
 			$this->scoped(fn() => $this->write_boxed_integer($out, $source, $conversion));
 			return $this->function->load($out);
@@ -188,6 +189,20 @@ trait Lowered_Numeric
 				$type, 'return -value;', false);
 			$out = $this->function->place();
 			$this->numeric_recipe($recipe, [new lowered_runtime_argument('float64_bits', $bits)], $out, true);
+			return $this->function->load($out);
+		}
+		if ($source instanceof ast_cast_expression && $source->type_def() === type_float64::instance()
+			&& ($input = $source->operand->type_def()) instanceof boxed_type_definition
+			&& $source->conversion() === value_conversion::unbox_explicit) {
+			$target = type_float64::instance();
+			$out = $this->function->place();
+			$this->scoped(function () use ($source, $input, $target, $out) {
+				$value = $this->box_operand($source->operand);
+				$body = $target->lower_cpp_conversion($source->conversion(), 'input', source_type: $input);
+				$recipe = new cpp_inline_adapter('unbox_float', [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)],
+					$target, "return $body;", false);
+				$this->numeric_recipe($recipe, [new lowered_runtime_argument($value->type, $value)], $out, true);
+			});
 			return $this->function->load($out);
 		}
 		if ($source instanceof ast_cast_expression && $source->type_def() === type_float64::instance()

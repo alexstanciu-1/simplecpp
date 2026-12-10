@@ -41,12 +41,19 @@ final class lowered_layout
 		return null;
 	}
 
-	public const fixed_array<string,12> NATIVE_POINTER_FIELDS = ['json_document', 'json_node', 'unix_listener', 'unix_connection', 'file_pin_handle', 'file_lock_handle', 'nullable_process_channel', 'nullable_vector_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string'];
+	public const fixed_array<string,19> NATIVE_POINTER_FIELDS = ['json_document', 'json_node', 'fragment_session', 'mysqli', 'mysqli_batch', 'mysqli_cursor', 'mysqli_layout', 'mysqli_result', 'mysqli_stmt', 'unix_listener', 'unix_connection', 'file_pin_handle', 'file_lock_handle', 'nullable_process_channel', 'nullable_vector_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string'];
 	public static function native_pointer_header(string $key): ?string
 	{
 		switch ($key) {
 			case 'json_node':
 			case 'json_document': return 'scpp/json/document.hpp';
+			case 'fragment_session': return 'scpp/process/fragment_session.hpp';
+			case 'mysqli': return 'scpp/mysqli/mysqli.hpp';
+			case 'mysqli_batch': return 'scpp/mysqli/mysqli_batch.hpp';
+			case 'mysqli_cursor': return 'scpp/mysqli/mysqli_cursor.hpp';
+			case 'mysqli_layout': return 'scpp/mysqli/mysqli_layout.hpp';
+			case 'mysqli_result': return 'scpp/mysqli/mysqli_result.hpp';
+			case 'mysqli_stmt': return 'scpp/mysqli/mysqli_stmt.hpp';
 			case 'unix_listener': return 'scpp/io/unix_listener.hpp';
 			case 'unix_connection': return 'scpp/io/unix_connection.hpp';
 			case 'file_pin_handle': return 'scpp/filesystem/file_pin_handle.hpp';

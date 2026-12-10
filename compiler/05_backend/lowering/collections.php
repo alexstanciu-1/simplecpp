@@ -441,6 +441,11 @@ trait Lowered_Collections
 	/** Keep a native call result alive through its consumer, or snapshot an earlier local argument. */
 	private function string_vector_operand(ast_expression $argument, bool $copy): scalar_place
 	{
+		if ($argument instanceof ast_field_expression && self::published_field($argument)) {
+			$slot = $this->string_vector_slot();
+			$this->function->instructions[] = $this->native_field($argument, $slot);
+			return $slot;
+		}
 		if ($argument instanceof ast_binary_expression && $argument->operator === binary_operator::coalesce
 			&& $argument->left->type_def() instanceof type_nullable_vector_string) return $this->coalesce_string_vector($argument);
 		if ($argument instanceof ast_call_expression && ($map = $argument->runtime_binding()) instanceof collection_transform_function
