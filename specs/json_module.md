@@ -36,9 +36,10 @@ duplicates and header conflicts reject before emission. The default publication 
 `php/json.php` owns dependency preparation; `php/render_json.php` emits concrete
 bindings over `runtime/src/json/`. The public include closure is template-free.
 The module uses the existing result state owner; its private outcome is only a
-native transport record. Link a publication's generated core/boxed definitions and
-`scpp_boxed_storage`, then call `scpp_add_json(target core generated)` from
-`cmake/Json.cmake`. The module depends on core, never the reverse.
+native transport record. Call `scpp_add_json(target core generated)` from
+`cmake/Json.cmake` with the core target for that publication. The production core
+archive contains boxed and packed storage. A separate proof publication links
+`scpp_boxed_storage` through its own core target.
 
 ## Production build profile
 

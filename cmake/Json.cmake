@@ -23,14 +23,14 @@ if(SCPP_ENABLE_JSON OR BUILD_TESTING OR NOT DEFINED BUILD_TESTING)
   scpp_qualify_json_string_reserve()
 endif()
 
-# JSON depends on its publication's core; core never depends on JSON.
+# The publication's core supplies the boxed storage used by JSON.
 function(scpp_add_json target core generated)
   add_library(${target} STATIC ${generated}/src/json.cpp
     ${PROJECT_SOURCE_DIR}/runtime/src/json/json_native.cpp)
   if(scpp_json_reserve_qualified)
     target_compile_definitions(${target} PRIVATE SCPP_JSON_MEASURED_CAPACITY_8=1)
   endif()
-  target_link_libraries(${target} PUBLIC ${core} PRIVATE scpp_boxed_storage)
+  target_link_libraries(${target} PUBLIC ${core})
   target_include_directories(${target} PRIVATE
     ${PROJECT_SOURCE_DIR}/runtime/src/json ${PROJECT_SOURCE_DIR}/runtime/src/boxed
     ${PROJECT_SOURCE_DIR}/runtime/src/hash ${PROJECT_SOURCE_DIR}/runtime/src/ownership

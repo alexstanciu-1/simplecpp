@@ -46,7 +46,8 @@ def verify(root, exe):
     app = write('app/module.json', {'name': 'app', 'dependencies': {'runtime': {'modules': ['json']}}})
     (app.parent/'main.phs').write_text('return 0;')
     real = compare(exe, app)
-    assert 'runtime-boxed' in real['runtime-json'] and real['app'] == ['runtime']
+    assert real['runtime-json'] == ['runtime'] and real['app'] == ['runtime']
+    assert 'runtime-boxed' not in real
     base = {'name': 'app', 'sources': ['main.phs'], 'dependencies': {
         'left': {'path': '../left.json', 'modules': ['extension', 'extension']},
         'right': {'path': '../right.json'}}}
