@@ -1,0 +1,15 @@
+class SharedOwner { public int $value = 7; }
+
+$first ?SharedOwner = new SharedOwner();
+$observer = weak($first);
+$other ?SharedOwner = $first;
+$first = null;
+if (lock($observer) === null) { return 1; }
+$other = null;
+if (lock($observer) !== null) { return 2; }
+
+struct UniqueOwner { public int $value = 8; }
+
+$source unique<UniqueOwner> = new UniqueOwner();
+$destination unique<UniqueOwner> = move($source);
+if ($destination->value !== 8) { return 3; }

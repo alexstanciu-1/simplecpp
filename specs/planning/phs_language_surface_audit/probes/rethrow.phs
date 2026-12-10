@@ -1,0 +1,26 @@
+class Original extends Exception {}
+
+function relay(Exception $original, bool $replacement): void {
+    try { throw $original; }
+    catch (Exception $caught) {
+        $caught = new Exception("replacement");
+        if ($replacement) { throw $caught; }
+        throw;
+    }
+}
+
+$original = new Original();
+try {
+    relay($original, false);
+    return 1;
+} catch (Original $seen) {
+    if ($seen->get_message() === "replacement") { return 2; }
+}
+try {
+    relay($original, true);
+    return 3;
+} catch (Original $wrong) {
+    return 4;
+} catch (Exception $seen) {
+    if ($seen->get_message() !== "replacement") { return 5; }
+}

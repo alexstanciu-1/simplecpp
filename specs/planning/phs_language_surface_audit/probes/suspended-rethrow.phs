@@ -1,0 +1,24 @@
+async function relay(bool $replacement): void {
+    try {
+        throw new Exception("original");
+    } catch (Exception $caught) {
+        $caught = new Exception("replacement");
+        await async_sleep_ms(1);
+        if ($replacement) { throw $caught; }
+        throw;
+    }
+}
+
+async function observe(bool $replacement): string {
+    try {
+        await relay($replacement);
+    } catch (Exception $found) {
+        return $found->get_message();
+    }
+    return "no exception";
+}
+
+$original = await observe(false);
+$replacement = await observe(true);
+if ($original !== "original" || $replacement !== "replacement") { return 1; }
+echo $original, ",", $replacement;

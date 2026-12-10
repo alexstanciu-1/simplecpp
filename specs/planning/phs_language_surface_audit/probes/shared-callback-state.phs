@@ -1,0 +1,29 @@
+class Counter {
+    public private(set) int $value = 7;
+
+    public function advance(): int {
+        $this->value++;
+        return $this->value;
+    }
+}
+
+data struct Callbacks {
+    public function<int()> $advance;
+    public function<int()> $read;
+}
+
+function counter(): Callbacks {
+    $state = new Counter();
+    $result Callbacks;
+    $result->advance = fn(): int => $state->advance();
+    $result->read = fn(): int => $state->value;
+    return $result;
+}
+
+$first = counter();
+$second = counter();
+$advance = $first->advance;
+$read = $first->read;
+$other = $second->read;
+
+echo $read(), ",", $advance(), ",", $read(), ",", $other();

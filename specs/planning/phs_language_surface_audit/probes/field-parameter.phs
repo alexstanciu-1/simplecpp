@@ -1,0 +1,13 @@
+class Job {
+    public private(set) int $id;
+    public private(set) int $priority = 3;
+
+    public function __construct(set:$id, set:$priority = 5) {
+        $id = 99;
+    }
+}
+
+$default = new Job(7);
+$explicit = new Job(8, 2);
+if ($default->id !== 7 || $default->priority !== 5) { return 1; }
+if ($explicit->id !== 8 || $explicit->priority !== 2) { return 2; }

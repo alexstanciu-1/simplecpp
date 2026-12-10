@@ -1,0 +1,6 @@
+namespace App;
+use Billing\Quote as RateQuote;
+use const Billing\RATE as LIMIT;
+use function Billing\{rate as unit_rate, fee};
+$quote = new RateQuote();
+if ($quote->value !== LIMIT || unit_rate() !== 7 || fee() !== 9) { return 1; }

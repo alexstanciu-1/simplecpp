@@ -1,0 +1,16 @@
+class Base {
+    public virtual function rank(int $offset): int { return 7 + $offset; }
+    public virtual function stamp(): int { return 2; }
+}
+
+class Derived extends Base {
+    public override function rank(int $offset): int {
+        return parent::rank($offset) + $this->stamp();
+    }
+
+    public override function stamp(): int { return 5; }
+}
+
+function inspect(Base $value): int { return $value->rank(2); }
+
+if (inspect(new Base()) !== 9 || inspect(new Derived()) !== 14) { return 1; }

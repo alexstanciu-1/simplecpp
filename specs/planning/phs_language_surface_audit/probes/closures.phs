@@ -1,0 +1,19 @@
+function make_offset(int $offset): function<int(int)> {
+    $callback function<int(int)> = function(int $value) use ($offset): int {
+        return $value + $offset;
+    };
+    $offset = 99;
+    return $callback;
+}
+
+function read_latest(int $offset): int {
+    $callback = function(int $value) use (&$offset): int {
+        return $value + $offset;
+    };
+    $offset = 9;
+    return $callback(2);
+}
+
+$callback = make_offset(5);
+if ($callback(2) !== 7) { return 1; }
+if (read_latest(5) !== 11) { return 2; }

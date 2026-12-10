@@ -1,0 +1,18 @@
+class Counter {
+    public private(set) int $count = 0;
+    public private(set) vector<int> $history = [];
+
+    public function advance(): void {
+        $this->count++;
+        $this->history[] = $this->count;
+    }
+}
+
+$counter = new Counter();
+if ($counter->count !== 0) { return 1; }
+$counter->advance();
+$counter->advance();
+if ($counter->count !== 2 || $counter->history[0] !== 1) { return 2; }
+$history = $counter->history;
+$history[0] = 9;
+if ($counter->history[0] !== 1) { return 3; }

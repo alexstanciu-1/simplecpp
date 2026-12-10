@@ -1,0 +1,9 @@
+function total(int $base, int ...$values): int {
+    if (count($values) > 0) { $values[0] += 1; }
+    foreach ($values as $value) { $base += $value; }
+    return $base;
+}
+
+$items vector<int> = [2, 3];
+if (total(1, ...$items) !== 7 || $items[0] !== 2) { return 1; }
+if (total(1) !== 1 || total(1, 2, 3) !== 7) { return 2; }

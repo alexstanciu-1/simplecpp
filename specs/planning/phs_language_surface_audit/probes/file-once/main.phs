@@ -1,0 +1,10 @@
+function observed(int &$calls): bool {
+    $calls++;
+    return $calls === 1;
+}
+$calls = 0;
+try { require_once 'setup.phs', observed($calls); return 1; }
+catch(Exception $e) { if ($e->get_message() !== "retry") { return 2; } }
+require_once 'setup.phs', observed($calls);
+require_once 'setup.phs', observed($calls);
+if ($calls !== 2) { return 3; }

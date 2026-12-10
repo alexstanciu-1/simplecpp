@@ -1,0 +1,22 @@
+interface Left {
+    public function get(): int;
+}
+
+interface Right {
+    public function get(): int;
+}
+
+class Both implements Left, Right {
+    public override function get(): int { return 7; }
+}
+
+$both = new Both();
+$left Left = $both;
+$right Right = $both;
+$roundtrip Left = object_cast($right, Left::class);
+$table hash<int,Left> = [];
+$table[$left] = 41;
+$table[$roundtrip] = 42;
+
+if (count($table) !== 1 || $table[$left] !== 42) { return 1; }
+echo count($table), ":", $table[$left];

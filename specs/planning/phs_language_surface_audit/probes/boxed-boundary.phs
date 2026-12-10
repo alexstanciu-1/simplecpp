@@ -1,0 +1,18 @@
+function integer_payload(mixed $value): ?int {
+    if (!is_int($value)) { return null; }
+    $number int = $value;
+    return $number;
+}
+
+function read_count(): int {
+    $source mixed = 8;
+    $original = $source;
+    $source = "0";
+    if (integer_payload($original) !== 8) { return 1; }
+    if (integer_payload($source) !== null) { return 2; }
+    if (integer_payload(0) !== 0 || integer_payload(false) !== null) { return 3; }
+    if (integer_payload(null) !== null || integer_payload(0.0) !== null) { return 4; }
+    return 0;
+}
+
+return read_count();

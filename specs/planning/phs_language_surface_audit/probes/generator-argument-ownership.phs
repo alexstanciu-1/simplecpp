@@ -1,0 +1,31 @@
+class Fact {
+    public int $n = 42;
+    public function __destruct() { echo "D"; }
+}
+
+function make(): Fact { echo "A"; return new Fact(); }
+function items(Fact $fact): Iterator<int> {
+    echo "S";
+    yield $fact->n;
+    echo "E";
+}
+
+{
+    $unused = items(make());
+    echo "U";
+}
+
+$fact ?Fact = make();
+$view = weak($fact);
+{
+    $cursor = items($fact);
+    $fact = null;
+    if (lock($view) === null) { return 1; }
+    foreach ($cursor as $item) {
+        if ($item !== 42) { return 2; }
+        break;
+    }
+    if (lock($view) === null) { return 3; }
+    echo "B";
+}
+if (lock($view) !== null) { return 4; }

@@ -1,0 +1,10 @@
+function find_recovery(vector<int> $tokens, int $start): ?int {
+    for ($i = $start; $i < count($tokens); $i++) {
+        if ($tokens[$i] === 99) { return $i; }
+    }
+    return null;
+}
+
+echo find_recovery([99, 7], 0) ?? -1, ",";
+echo find_recovery([7, 99], 0) ?? -1, ",";
+echo find_recovery([7], 0) ?? -1, ",";

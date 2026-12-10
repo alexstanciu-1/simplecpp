@@ -1,0 +1,14 @@
+data struct Resource {
+    public int $n;
+
+    private function __destruct() {
+        echo "D";
+    }
+
+    public static function run(): int {
+        $resource Resource = ["n" => 42];
+        return $resource->n;
+    }
+}
+
+echo Resource::run();

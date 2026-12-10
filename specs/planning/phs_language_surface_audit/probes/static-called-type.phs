@@ -1,0 +1,12 @@
+class Base {
+    public static function tag(): int { return 1; }
+    public static function run(): int { return static::tag(); }
+    public static function via_self(): int { return self::run(); }
+    public static function via_base(): int { return Base::run(); }
+}
+
+class Child extends Base {
+    public static function tag(): int { return 2; }
+}
+
+echo Child::run(), Child::via_self(), Child::via_base();

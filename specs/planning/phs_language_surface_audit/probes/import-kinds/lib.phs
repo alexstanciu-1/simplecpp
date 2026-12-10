@@ -1,0 +1,5 @@
+namespace Billing;
+const int RATE = 7;
+class Quote { public int $value = 7; }
+function rate(): int { return 7; }
+function fee(): int { return 9; }

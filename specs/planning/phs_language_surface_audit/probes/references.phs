@@ -1,0 +1,13 @@
+function &select(int &$slot): int {
+    $alias =& $slot;
+    return $alias;
+}
+
+$owned = 7;
+$view =& select($owned);
+$view = 9;
+if ($owned !== 9) { return 1; }
+
+$copy = select($owned);
+$copy = 10;
+if ($owned !== 9 || $view !== 9) { return 2; }

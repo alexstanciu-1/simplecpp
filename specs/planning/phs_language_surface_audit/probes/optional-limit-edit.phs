@@ -1,0 +1,16 @@
+final class LimitEdit {
+    public private(set) ?int $value;
+
+    public function __construct(?int $value) {
+        $this->value = $value;
+    }
+}
+
+function option(?LimitEdit $limit = null): int {
+    if ($limit === null) { return 42; }
+    return $limit->value ?? 7;
+}
+
+if (option() !== 42) { return 1; }
+if (option(limit: new LimitEdit(null)) !== 7) { return 2; }
+if (option(limit: new LimitEdit(0)) !== 0) { return 3; }

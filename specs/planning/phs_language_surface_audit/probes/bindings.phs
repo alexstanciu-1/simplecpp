@@ -1,0 +1,15 @@
+namespace App;
+
+global $seed int = 7;
+const int RATE = 3;
+
+function rate(): int {
+    $seed = 1;
+    return $seed * RATE;
+}
+
+function read_seed(): int {
+    return $seed;
+}
+
+if (rate() !== 3 || read_seed() !== 7) { return 1; }

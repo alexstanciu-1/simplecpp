@@ -1,0 +1,19 @@
+class Base {
+    public static function pick(int $value): int { return $value + 1; }
+}
+
+class Child extends Base {
+    public static function pick(int $value): int { return $value + 2; }
+}
+
+function produce(): Base {
+    echo "receiver";
+    return new Child();
+}
+
+function argument(): int {
+    echo "argument";
+    return 7;
+}
+
+if (produce()::pick(argument()) !== 8) { return 1; }

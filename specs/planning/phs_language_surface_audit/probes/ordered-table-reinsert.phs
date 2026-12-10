@@ -1,0 +1,13 @@
+$rows hash<int,string> = ["a" => 0, "b" => 7, "c" => 42];
+$edited = false;
+foreach ($rows as $key => $value) {
+    echo $key, "=", $value, ",";
+    if (!$edited) {
+        $edited = true;
+        $rows->remove("b");
+        $rows["b"] = 20;
+        $rows["c"] = 8;
+        $rows["d"] = 9;
+    }
+}
+echo ":", $rows["b"], ",", $rows["d"];

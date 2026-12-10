@@ -1,0 +1,10 @@
+$packed mixed = ["child" => ["number" => 1]];
+$packed_copy = $packed;
+$packed["child"]["number"] = 2;
+if ((int)$packed_copy["child"]["number"] !== 1 || (int)$packed["child"]["number"] !== 2) { return 1; }
+
+$child dynamic = ["number" => 1];
+$shared dynamic = ["child" => $child];
+$shared_copy = $shared;
+$shared["child"]["number"] = 2;
+if ((int)$shared_copy["child"]["number"] !== 2 || (int)$child["number"] !== 2) { return 2; }

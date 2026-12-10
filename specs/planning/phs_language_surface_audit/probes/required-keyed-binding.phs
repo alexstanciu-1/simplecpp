@@ -1,0 +1,18 @@
+function publish(const hash<int,string> &$items, int &$rate, int &$limit): bool {
+    if (!isset($items["rate"]) || !isset($items["limit"])) {
+        return false;
+    }
+    ["rate" => $rate, "limit" => $limit] = $items;
+    return true;
+}
+
+$rate = 7;
+$limit = 9;
+$missing hash<int,string> = ["rate" => 42];
+$present hash<int,string> = ["limit" => 0, "rate" => 42];
+
+if (publish($missing, $rate, $limit)) { return 1; }
+if ($rate !== 7 || $limit !== 9) { return 2; }
+if (!publish($present, $rate, $limit)) { return 3; }
+if ($rate !== 42 || $limit !== 0) { return 4; }
+echo $rate, ",", $limit;

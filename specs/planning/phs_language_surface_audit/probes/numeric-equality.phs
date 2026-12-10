@@ -1,0 +1,12 @@
+function promoted_equal(int $integer, float $rounded): bool {
+    return $integer == $rounded;
+}
+
+function exact_equal(int $integer, float $rounded): bool {
+    return $integer === $rounded;
+}
+
+if (!promoted_equal(9007199254740993, 9007199254740992.0)) { return 1; }
+if (exact_equal(1, 1.0)) { return 2; }
+if (9007199254740993 === 9007199254740992) { return 3; }
+if (-0.0 !== 0.0) { return 4; }

@@ -1,0 +1,17 @@
+class Machine {
+    protected private(set) int $phase = 41;
+
+    public function advance(): void {
+        $this->phase += 1;
+    }
+}
+
+final class Child extends Machine {
+    public function inspect(): int {
+        return $this->phase;
+    }
+}
+
+$m = new Child();
+$m->advance();
+echo $m->inspect();

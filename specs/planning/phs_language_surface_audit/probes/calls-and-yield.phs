@@ -1,0 +1,17 @@
+function price(int $units, int $rate = 3): int {
+    return $units * $rate;
+}
+
+function numbers(): Iterator<int> {
+    echo "first";
+    yield 1;
+    echo "second";
+    yield 2;
+}
+
+if (price(rate: 5, units: 2) !== 10 || price(units: 2) !== 6) { return 1; }
+$unused = numbers();
+foreach (numbers() as $value) {
+    if ($value !== 1) { return 2; }
+    break;
+}

@@ -1,0 +1,18 @@
+class Slot {
+    public int $value = 39;
+}
+
+function add_pair(int &$left, int &$right): int {
+    $left += 1;
+    $right += 2;
+    return $left;
+}
+
+$first = new Slot();
+$same = $first;
+if (add_pair($first->value, $same->value) !== 42) { return 1; }
+if ($first->value !== 42) { return 2; }
+
+$other = new Slot();
+if (add_pair($first->value, $other->value) !== 43) { return 3; }
+if ($first->value !== 43 || $other->value !== 41) { return 4; }

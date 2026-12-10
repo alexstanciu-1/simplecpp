@@ -1,0 +1,6 @@
+function index_once(string &$trace): int { $trace .= "index"; return 0; }
+function right_once(string &$trace): int { $trace .= "right"; return 3; }
+$values vector<int> = [7];
+$trace = "";
+$values[index_once($trace)] += right_once($trace);
+if ($trace !== "indexright" || $values[0] !== 10) { return 1; }

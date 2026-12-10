@@ -1,0 +1,42 @@
+class Address {
+    public private(set) string $street;
+    public function __construct(string $street) { $this->street = $street; }
+}
+interface AddressWriter {
+    public function keep(): string;
+    public function clear(): string;
+    public function replace(Address $address): string;
+}
+interface AddressAction {
+    public function apply(AddressWriter $writer): string;
+}
+final class Keep implements AddressAction {
+    public override function apply(AddressWriter $writer): string { return $writer->keep(); }
+}
+final class Clear implements AddressAction {
+    public override function apply(AddressWriter $writer): string { return $writer->clear(); }
+}
+final class Replace implements AddressAction {
+    private Address $address;
+    public function __construct(Address $address) { $this->address = $address; }
+    public override function apply(AddressWriter $writer): string { return $writer->replace($this->address); }
+}
+final class Writer implements AddressWriter {
+    private ?int $existing_id;
+    public function __construct(?int $existing_id) { $this->existing_id = $existing_id; }
+    public override function keep(): string { return "keep"; }
+    public override function clear(): string {
+        if ($this->existing_id === null) { return "keep"; }
+        return "clear";
+    }
+    public override function replace(Address $address): string { return "replace:" . $address->street; }
+}
+function action(AddressAction $edit, AddressWriter $writer): string {
+    return $edit->apply($writer);
+}
+$existing = new Writer(7);
+$missing = new Writer(null);
+echo action(new Keep(), $existing), ",";
+echo action(new Clear(), $existing), ",";
+echo action(new Clear(), $missing), ",";
+echo action(new Replace(new Address("")), $existing);

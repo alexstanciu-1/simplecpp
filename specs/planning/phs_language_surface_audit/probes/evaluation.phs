@@ -1,0 +1,19 @@
+function note(string &$trace, string $step, int $value): int {
+    $trace .= $step;
+    return $value;
+}
+
+$trace = "";
+if (note($trace, "L", 0) === 1 && note($trace, "R", 2) === 2) {
+    return 1;
+}
+if ($trace !== "L") { return 2; }
+
+$left = note($trace, "A", 4);
+$right = note($trace, "B", 2);
+if ($left + $right !== 6 || $trace !== "LAB") { return 3; }
+
+$original vector<int> = [2, 4];
+$copy = $original;
+$copy[0] = 9;
+if ($original[0] !== 2 || $copy[0] !== 9) { return 4; }

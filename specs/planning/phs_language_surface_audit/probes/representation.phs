@@ -1,0 +1,9 @@
+data struct Header {
+    public uint8 $tag;
+    public int $length;
+}
+
+$header Header = ["tag" => (uint8)1, "length" => 7];
+$copy = $header;
+$copy->length = 9;
+if ($header->length !== 7 || $copy->length !== 9) { return 1; }

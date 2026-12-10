@@ -1,0 +1,6 @@
+try {
+    throw /* Preserve the original failure
+             across a multiline comment. */ new Exception("42");
+} catch (Exception $error) {
+    echo $error->get_message();
+}

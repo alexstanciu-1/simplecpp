@@ -1,0 +1,9 @@
+function replace_then_offset(vector<int> &$tokens, int $offset): int {
+    $tokens[0] = 100;
+    $tokens[1] = 9;
+    return $offset;
+}
+
+$tokens vector<int> = [7, 0];
+$tokens[0] += replace_then_offset($tokens, 35);
+echo $tokens[0], ":", $tokens[1];

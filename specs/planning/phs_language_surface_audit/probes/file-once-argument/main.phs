@@ -1,0 +1,16 @@
+function input(int &$attempts): int {
+    $attempts++;
+    if ($attempts === 1) { throw new Exception("argument"); }
+    return 7;
+}
+
+$attempts = 0;
+try {
+    require_once 'setup.phs', input($attempts);
+    return 1;
+} catch (Exception $error) {
+    if ($error->get_message() !== "argument") { return 2; }
+}
+require_once 'setup.phs', input($attempts);
+require_once 'setup.phs', input($attempts);
+if ($attempts !== 2) { return 3; }

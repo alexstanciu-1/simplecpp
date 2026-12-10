@@ -1,0 +1,19 @@
+function narrow(int $value): uint8 { return (uint8)$value; }
+
+function read_count(bool $valid): result<int> {
+    if (!$valid) { return new Exception("Invalid count"); }
+    return 0;
+}
+
+function double_count(bool $valid): result<int> {
+    if (!(take($count, $error) = read_count($valid))) { return $error; }
+    return 2 * $count;
+}
+
+if ((int)narrow(255) !== 255) { return 1; }
+$count = 8;
+if (!(take($count, $error) = double_count(true))) { return 2; }
+if ($count !== 0) { return 2; }
+$count = 8;
+if (take($count, $error) = double_count(false)) { return 3; }
+if ($count !== 8 || !$error || $error->get_message() !== "Invalid count") { return 4; }

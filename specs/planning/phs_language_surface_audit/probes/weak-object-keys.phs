@@ -1,0 +1,14 @@
+class FactKey {}
+class Fact { public int $value = 42; }
+class Cache { public weak_key_map<Fact,FactKey> $items; }
+
+$cache = new Cache();
+$key ?FactKey = new FactKey();
+$value ?Fact = new Fact();
+$observed = weak($value);
+$cache->items->put($key, $value);
+$value = null;
+if (lock($observed) === null) { return 1; }
+$key = null;
+if (lock($observed) === null) { return 2; }
+if ($cache->items->prune_expired() !== 1 || lock($observed) !== null) { return 3; }

@@ -1,0 +1,12 @@
+class Fact { public int $value = 42; }
+
+$cache weak_hash<Fact,string> = [];
+$first ?Fact = new Fact();
+$cache["first"] = weak($first);
+$cache["other"] = weak($first);
+if (count($cache) !== 2 || !hash_contains($cache, "first")) { return 1; }
+
+$first = null;
+if (count($cache) !== 0 || hash_contains($cache, "first")) { return 2; }
+if ($cache->lock("first") !== null || $cache->prune_expired() !== 1) { return 3; }
+if ($cache->prune_expired() !== 0) { return 4; }

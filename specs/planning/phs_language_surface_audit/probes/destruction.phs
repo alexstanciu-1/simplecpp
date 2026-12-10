@@ -1,0 +1,14 @@
+data struct Traced {
+    public string $label;
+    public function __destruct() { echo $this->label; }
+}
+
+function early_return(): int {
+    $outer Traced = ["label" => "outer"];
+    {
+        $inner Traced = ["label" => "inner"];
+        return 7;
+    }
+}
+
+if (early_return() !== 7) { return 1; }

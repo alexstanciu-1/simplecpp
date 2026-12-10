@@ -1,0 +1,12 @@
+trait Shared {
+    public function answer(): int { return 42; }
+}
+trait Left { use Shared; }
+trait Right { use Shared; }
+class Model {
+    use Left;
+    use Right;
+}
+
+$model = new Model();
+if ($model->answer() !== 42) { return 1; }

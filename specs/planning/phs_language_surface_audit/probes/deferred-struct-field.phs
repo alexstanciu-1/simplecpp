@@ -1,0 +1,9 @@
+class Node { public int $n = 42; }
+struct Slot { public Node $node; }
+
+$slot Slot;
+if (($slot->node?->n ?? 7) !== 7) { return 1; }
+$slot->node = new Node();
+if ($slot->node->n !== 42) { return 2; }
+$slot->node = null;
+if ($slot->node !== null || ($slot->node?->n ?? 7) !== 7) { return 3; }

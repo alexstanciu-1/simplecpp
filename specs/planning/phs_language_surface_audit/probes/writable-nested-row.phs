@@ -1,0 +1,12 @@
+function update_row(hash<int,string> &$row, int $value): void {
+    $row["n"] = $value;
+}
+
+$source hash<int,string> = [];
+$source["n"] = 42;
+$rows hash<hash<int,string>,string> = [];
+$rows["a"] = $source;
+foreach ($rows as &$row) {
+    update_row($row, 7);
+}
+echo $rows["a"]["n"], ":", $source["n"];

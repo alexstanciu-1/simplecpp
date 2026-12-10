@@ -1,0 +1,31 @@
+function classify(int $value): int {
+    return match (true) {
+        $value > 0 => 1,
+        $value < 0 => -1,
+        default => 0,
+    };
+}
+
+interface Readable { public function read(): int; }
+
+class Value implements Readable {
+    public override function read(): int { return 7; }
+    public function concrete(): int { return 9; }
+}
+
+function inspect(?Readable $value): int {
+    if ($value instanceof Value) { return $value->concrete(); }
+    return 0;
+}
+
+if (classify(2) !== 1 || classify(-2) !== -1 || classify(0) !== 0) { return 1; }
+if (inspect(new Value()) !== 9 || inspect(null) !== 0) { return 2; }
+
+$visited = 0;
+for ($outer = 0; $outer < 3; $outer++) {
+    for ($inner = 0; $inner < 3; $inner++) {
+        $visited++;
+        break 2;
+    }
+}
+if ($visited !== 1) { return 3; }

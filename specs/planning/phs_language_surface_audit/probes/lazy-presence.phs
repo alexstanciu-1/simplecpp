@@ -1,0 +1,19 @@
+class Reader {
+    public function read(int $value): int { return $value; }
+}
+
+function observed(int &$calls): int {
+    $calls++;
+    return 7;
+}
+
+$calls = 0;
+$reader ?Reader = null;
+if ($reader?->read(observed($calls)) !== null || $calls !== 0) { return 1; }
+$reader = new Reader();
+if ($reader?->read(observed($calls)) !== 7 || $calls !== 1) { return 2; }
+
+$slots hash<int,string> = ["present" => 0];
+$slots["present"] ??= observed($calls);
+$slots["missing"] ??= observed($calls);
+if ($slots["present"] !== 0 || $slots["missing"] !== 7 || $calls !== 2) { return 3; }

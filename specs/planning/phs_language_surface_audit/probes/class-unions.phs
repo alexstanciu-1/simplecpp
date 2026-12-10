@@ -1,0 +1,24 @@
+class Expr {
+    public virtual function marker(): int { return 0; }
+}
+class NameExpr extends Expr { public int $length = 4; }
+class FieldExpr extends Expr { public int $offset = 7; }
+class OtherExpr extends Expr {}
+
+interface Readable { public function measure(): int; }
+class ReadExpr extends Expr implements Readable {
+    public override function measure(): int { return 9; }
+}
+
+function inspect(NameExpr|FieldExpr $expr): int {
+    if ($expr instanceof NameExpr) { return $expr->length; }
+    return $expr->offset;
+}
+function read(Expr&Readable $expr): int { return $expr->marker() + $expr->measure(); }
+function maybe_read(Expr $expr): int {
+    if (!($expr instanceof Readable)) { return 0; }
+    return read($expr);
+}
+
+if (inspect(new NameExpr()) !== 4 || inspect(new FieldExpr()) !== 7) { return 1; }
+if (maybe_read(new ReadExpr()) !== 9 || maybe_read(new OtherExpr()) !== 0) { return 2; }

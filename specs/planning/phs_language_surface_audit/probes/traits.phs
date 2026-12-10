@@ -1,0 +1,16 @@
+interface Reader { public function choose(): int; }
+
+trait Pick {
+    public function choose(): int { return 7; }
+}
+
+class Concrete implements Reader {
+    use Pick { override choose; choose as private original; }
+
+    public function doubled(): int { return $this->original() * 2; }
+}
+
+function read(Reader $reader): int { return $reader->choose(); }
+
+$reader = new Concrete();
+if (read($reader) !== 7 || $reader->doubled() !== 14) { return 1; }

@@ -1,0 +1,11 @@
+struct Header {
+    public fixed_array<byte,4> $magic;
+}
+
+$header Header;
+$header->magic[0] = 42;
+$copy = $header;
+$copy->magic[0] = 7;
+
+if (count($copy->magic) !== 4) { return 1; }
+if ((int)$header->magic[0] !== 42 || (int)$copy->magic[0] !== 7) { return 2; }

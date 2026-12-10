@@ -1,0 +1,11 @@
+function right_shift(int $value, int $count): int {
+    return $value >> $count;
+}
+
+function left_shift(int $value, int $count): int {
+    return $value << $count;
+}
+
+if (right_shift(-3, 1) !== -2) { return 1; }
+if ((~0) !== -1) { return 2; }
+if (left_shift(1, 62) !== 4611686018427387904) { return 3; }

@@ -1,0 +1,11 @@
+const int BASE = 4;
+const int WIDTH = BASE * 2;
+
+function rank(int $width): int {
+    return match ($width) {
+        WIDTH => 7,
+        default => 0,
+    };
+}
+
+if (rank(8) !== 7 || rank(9) !== 0) { return 1; }

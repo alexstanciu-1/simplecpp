@@ -1,0 +1,3 @@
+include as (bool $fail): void;
+if ($fail) { throw new Exception("retry"); }
+echo "setup";

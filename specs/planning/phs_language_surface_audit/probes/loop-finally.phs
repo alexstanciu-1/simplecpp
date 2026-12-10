@@ -1,0 +1,12 @@
+$trace = "";
+$index = 0;
+for ($index = 0; $index < 3; $index++) {
+    try {
+        $trace .= "body";
+        if ($index === 0) { continue; }
+        break;
+    } finally {
+        $trace .= "cleanup";
+    }
+}
+if ($trace !== "bodycleanupbodycleanup" || $index !== 1) { return 1; }

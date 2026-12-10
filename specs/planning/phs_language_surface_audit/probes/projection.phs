@@ -1,0 +1,20 @@
+function optional_slot(const hash<int,string> &$slots, string $alias): ?int {
+    if (!isset($slots[$alias])) { return null; }
+    return $slots[$alias];
+}
+
+function projected_text(int $slot): ?string {
+    if ($slot === 0) { return ""; }
+    return null;
+}
+
+$slots hash<int,string> = ["Label" => 0, "Nullable" => 1];
+$label = optional_slot($slots, "Label");
+$nullable = optional_slot($slots, "Nullable");
+if (optional_slot($slots, "Missing") !== null) { return 1; }
+if ($label === null) { return 2; }
+$label_slot int = $label;
+if (projected_text($label_slot) !== "") { return 2; }
+if ($nullable === null) { return 3; }
+$nullable_slot int = $nullable;
+if (projected_text($nullable_slot) !== null) { return 3; }

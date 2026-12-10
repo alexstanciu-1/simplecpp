@@ -1,0 +1,12 @@
+function entries(): Iterator<int,string> {
+    yield "name" => 7;
+    yield "offset" => 8;
+}
+
+$keys = "";
+$values = 0;
+foreach (entries() as $key => $value) {
+    $keys .= $key;
+    $values = 10 * $values + $value;
+}
+if ($keys !== "nameoffset" || $values !== 78) { return 1; }

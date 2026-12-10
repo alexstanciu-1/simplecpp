@@ -1,0 +1,7 @@
+function measure(int &$first, int &...$items): int {
+    $first += 2;
+    return $items[0] + $items[1];
+}
+
+$x = 19;
+if (measure($x, $x, $x) !== 42 || $x !== 21) { return 1; }

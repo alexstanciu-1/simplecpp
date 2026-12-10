@@ -1,0 +1,8 @@
+$values vector<int> = [2, 4];
+foreach ($values as &$item) {
+    $item += 1;
+    if ($item === 3) { continue; }
+    break;
+}
+$values[] = 9;
+if ($values[0] !== 3 || $values[1] !== 5 || $values[2] !== 9) { return 1; }

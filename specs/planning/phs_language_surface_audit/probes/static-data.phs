@@ -1,0 +1,20 @@
+class Base {
+    public static int $count = 1;
+    public const int LIMIT = 7;
+}
+
+class Child extends Base {}
+
+function produce(): Base {
+    echo "receiver";
+    return new Child();
+}
+
+function value(): int {
+    echo "value";
+    return 8;
+}
+
+produce()::$count = value();
+if (Base::$count !== 8 || Child::$count !== 8) { return 1; }
+if (produce()::LIMIT !== 7) { return 2; }

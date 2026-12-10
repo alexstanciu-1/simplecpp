@@ -1,0 +1,16 @@
+interface Reader { public function measure(): int; }
+
+class NameReader implements Reader {
+    public override function measure(): int { return 7; }
+}
+
+class FieldReader implements Reader {
+    public override function measure(): int { return 9; }
+}
+
+function choose(bool $name): Reader {
+    if ($name) { return new NameReader(); }
+    return new FieldReader();
+}
+
+if (choose(true)->measure() !== 7 || choose(false)->measure() !== 9) { return 1; }

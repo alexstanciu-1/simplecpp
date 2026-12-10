@@ -1,0 +1,27 @@
+function run(bool $fail): int {
+    $value = 7;
+    try {
+        if ($fail) { throw new Exception("work"); }
+        return $value;
+    } finally {
+        $value = 9;
+        echo "clean";
+    }
+}
+
+function cleanup_failure(): int {
+    try { return 7; }
+    finally { throw new Exception("cleanup"); }
+}
+
+if (run(false) !== 7) { return 1; }
+try { run(true); }
+catch (Exception $error) {
+    if ($error->get_message() !== "work") { return 2; }
+}
+try {
+    cleanup_failure();
+    return 3;
+} catch (Exception $error) {
+    if ($error->get_message() !== "cleanup") { return 4; }
+}

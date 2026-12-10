@@ -1,0 +1,13 @@
+class Reader {
+    public int $number = 7;
+    public function read(): int { return $this->number; }
+}
+
+function bind(Reader $reader): function<int()> {
+    return fn(): int => $reader->read();
+}
+
+$reader ?Reader = new Reader();
+$callback = bind($reader);
+$reader = null;
+if ($callback() !== 7) { return 1; }

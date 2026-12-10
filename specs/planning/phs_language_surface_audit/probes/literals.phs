@@ -1,0 +1,12 @@
+$name = "é";
+$count = 2;
+$label = "cost \$5: {$name} {$count}";
+if ($label !== "cost \$5: é 2") { return 1; }
+$marker = '$name';
+if ($marker !== "\$name") { return 2; }
+$bytes = "é\0Z";
+if ($bytes === "é" || strlen($bytes) !== 4) { return 3; }
+$pattern = '^\d{4}[-/]\d{2}[-/]\d{2}$';
+if ($pattern !== "^\\d{4}[-/]\\d{2}[-/]\\d{2}\$") { return 4; }
+$word = '\b\'quoted\'\b';
+if ($word !== "\\b'quoted'\\b") { return 5; }

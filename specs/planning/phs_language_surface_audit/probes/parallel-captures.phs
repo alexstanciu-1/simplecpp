@@ -1,0 +1,13 @@
+function batch(vector<int> &$cells): vector<int> {
+    return parallel {
+        job (each: $part in 0 ..< 2, write: $a = segment($cells, $part, 1),
+             value: $v = $part) {
+            $a[0] = $v + 7;
+            return $part;
+        }
+    };
+}
+
+$cells vector<int> = [0, 0];
+$results = batch($cells);
+if ($cells[0] !== 7 || $cells[1] !== 8 || $results[0] !== 0 || $results[1] !== 1) { return 1; }

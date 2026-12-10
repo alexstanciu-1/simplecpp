@@ -1,0 +1,12 @@
+enum State: string {
+    case waiting = "";
+    case ready = "R\0";
+}
+enum Other: string { case ready = "R\0"; }
+
+function decode_state(string $wire): State {
+    return enum_from_value(State::class, $wire);
+}
+
+if (decode_state("") !== State::waiting || decode_state("R\0") !== State::ready) { return 1; }
+if (enum_name(State::ready) !== "ready" || enum_value(State::ready) !== "R\0") { return 2; }

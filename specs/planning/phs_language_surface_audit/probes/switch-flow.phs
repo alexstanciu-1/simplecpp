@@ -1,0 +1,23 @@
+function observe(?int $value, int &$calls): ?int {
+    $calls++;
+    return $value;
+}
+
+function route(?int $value, int &$calls): string {
+    $trace = "";
+    switch (observe($value, $calls)) {
+        case 0:
+            $trace .= "zero";
+        default:
+            $trace .= "default";
+            break;
+        case 2:
+            $trace .= "two";
+    }
+    return $trace;
+}
+
+$calls = 0;
+if (route(0, $calls) !== "zerodefault" || $calls !== 1) { return 1; }
+if (route(null, $calls) !== "default" || $calls !== 2) { return 2; }
+if (route(2, $calls) !== "two" || $calls !== 3) { return 3; }

@@ -1,0 +1,38 @@
+interface Declaration {
+    public function value(): int;
+}
+
+class IntegerDeclaration implements Declaration {
+    public override function value(): int { return 7; }
+}
+
+class SymbolSlot {
+    private weak<Declaration> $head;
+    private bool $ambiguous = false;
+
+    public function publish(Declaration $head, bool $ambiguous): void {
+        $this->head = weak($head);
+        $this->ambiguous = $ambiguous;
+    }
+
+    public function declaration(): ?Declaration {
+        $head = lock($this->head);
+        if ($head !== null && $this->ambiguous) {
+            throw new Exception("Ambiguous symbol");
+        }
+        return $head;
+    }
+}
+
+$slot = new SymbolSlot();
+if ($slot->declaration() !== null) { return 1; }
+$head = new IntegerDeclaration();
+$slot->publish($head, false);
+$resolved = $slot->declaration();
+if ($resolved === null || $resolved->value() !== 7) { return 2; }
+$slot->publish($head, true);
+try { $slot->declaration(); }
+catch (Exception $error) {
+    if ($error->get_message() === "Ambiguous symbol") { return 0; }
+}
+return 3;

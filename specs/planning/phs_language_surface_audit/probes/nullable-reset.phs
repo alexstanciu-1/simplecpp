@@ -1,0 +1,6 @@
+$value ?int = 7;
+$alias =& $value;
+unset($value);
+if ($alias !== null || $value !== null) { return 1; }
+$value = 9;
+if ($alias !== 9) { return 2; }

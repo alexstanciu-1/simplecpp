@@ -1,0 +1,6 @@
+function first_integer(const vector<int> &$items): int { return $items[0]; }
+function first_text(const vector<string> &$items): string { return $items[0]; }
+
+$ints vector<int> = [7];
+$text vector<string> = ["name"];
+if (first_integer($ints) !== 7 || first_text($text) !== "name") { return 1; }

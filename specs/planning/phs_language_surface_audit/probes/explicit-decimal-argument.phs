@@ -1,0 +1,9 @@
+function accept(int $value): int {
+    return $value;
+}
+
+function read_count(string $input): int {
+    return accept((int)$input);
+}
+
+if (read_count("42") !== 42 || read_count("0") !== 0) { return 1; }

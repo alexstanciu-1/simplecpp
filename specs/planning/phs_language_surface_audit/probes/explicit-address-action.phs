@@ -1,0 +1,31 @@
+enum EditKind: int { case keep = 0; case clear = 1; case replace = 2; }
+class Address {
+    public private(set) string $street;
+    public function __construct(string $street) { $this->street = $street; }
+}
+final class AddressEdit {
+    public private(set) EditKind $kind;
+    public private(set) ?Address $payload;
+    private function __construct(EditKind $kind, ?Address $payload) {
+        $this->kind = $kind;
+        $this->payload = $payload;
+    }
+    public static function keep(): AddressEdit { return new AddressEdit(EditKind::keep, null); }
+    public static function clear(): AddressEdit { return new AddressEdit(EditKind::clear, null); }
+    public static function replace(Address $address): AddressEdit { return new AddressEdit(EditKind::replace, $address); }
+}
+function action(AddressEdit $edit, ?int $existing_id): string {
+    if ($edit->kind === EditKind::keep) { return "keep"; }
+    if ($edit->kind === EditKind::clear) {
+        if ($existing_id === null) { return "keep"; }
+        return "clear";
+    }
+    if ($edit->kind !== EditKind::replace) { throw new Exception("Unknown address edit"); }
+    $address = $edit->payload;
+    if ($address === null) { throw new Exception("Address replacement requires a payload"); }
+    return "replace:" . $address->street;
+}
+echo action(AddressEdit::keep(), 7), ",";
+echo action(AddressEdit::clear(), 7), ",";
+echo action(AddressEdit::clear(), null), ",";
+echo action(AddressEdit::replace(new Address("")), 7);

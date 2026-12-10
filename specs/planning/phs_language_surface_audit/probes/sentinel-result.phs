@@ -1,0 +1,21 @@
+function lookup(bool $found): result_or_false<int> {
+    if (!$found) { return false_sentinel; }
+    return 0;
+}
+
+function read_bool(bool $found): result_or_false<bool> {
+    if (!$found) { return false_sentinel; }
+    return false;
+}
+
+$slot = 7;
+if (!(take($slot) = lookup(true))) { return 1; }
+if ($slot !== 0) { return 2; }
+$slot = 7;
+if (take($slot) = lookup(false)) { return 3; }
+if ($slot !== 7) { return 4; }
+
+$value = true;
+if (!(take($value) = read_bool(true))) { return 5; }
+if ($value !== false) { return 6; }
+if (take($value) = read_bool(false)) { return 7; }

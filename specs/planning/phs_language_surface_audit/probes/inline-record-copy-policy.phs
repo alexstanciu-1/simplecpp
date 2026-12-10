@@ -1,0 +1,12 @@
+data struct Ticket {
+    public int $id = 42;
+
+    public function __destruct() {
+        echo "D";
+    }
+}
+
+$first Ticket;
+$second = $first;
+$second->id = 7;
+echo $first->id, $second->id;

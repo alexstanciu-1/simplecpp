@@ -1,0 +1,20 @@
+function fallback(): int {
+    echo "F";
+    return 7;
+}
+
+function bump(int &$value): void {
+    $value += 1;
+}
+
+function update(hash<int,string> &$rows, string $key): void {
+    $value int = $rows[$key] ?? fallback();
+    bump($value);
+    $rows[$key] = $value;
+}
+
+$rows hash<int,string> = ["zero" => 0];
+update($rows, "zero");
+echo $rows["zero"], ":";
+update($rows, "missing");
+echo $rows["missing"];

@@ -1,0 +1,12 @@
+const int CAPACITY = 3;
+
+function last_byte(int $index): int {
+    $packet fixed_array<byte,CAPACITY> = [2, 4, 7];
+    return (int)$packet[$index];
+}
+
+$items fixed_array<byte,CAPACITY> = [1, 2, 3];
+$copy = $items;
+$copy[0] = 9;
+if (count($copy) !== CAPACITY || (int)$items[0] !== 1 || (int)$copy[0] !== 9) { return 1; }
+if (last_byte(2) !== 7) { return 2; }

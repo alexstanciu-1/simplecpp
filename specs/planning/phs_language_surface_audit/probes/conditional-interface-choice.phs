@@ -1,0 +1,21 @@
+interface Reader {
+    public function get(): int;
+}
+
+class First implements Reader {
+    public override function get(): int { return 7; }
+}
+
+class Second implements Reader {
+    public override function get(): int { return 42; }
+}
+
+function first(): Reader { echo "A"; return new First(); }
+function second(): Reader { echo "B"; return new Second(); }
+function condition(bool $pick): bool { echo "C"; return $pick; }
+
+function choose(bool $pick): Reader {
+    return condition($pick) ? first() : second();
+}
+
+echo choose(true)->get(), choose(false)->get();

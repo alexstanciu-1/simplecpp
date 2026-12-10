@@ -1,0 +1,10 @@
+async function child(int $value): int {
+    await async_sleep_ms(1);
+    return $value + 1;
+}
+
+async function parent(): int {
+    return await child(41);
+}
+
+if (await parent() !== 42) { return 1; }

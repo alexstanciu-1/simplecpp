@@ -1,0 +1,44 @@
+interface Reader { public function read(): int; }
+class Parser implements Reader {
+    public override function read(): int { return 7; }
+}
+function make_reader(): Reader {
+    $parser = new Parser();
+    return $parser;
+}
+
+function slot(const hash<int,string> &$slots, string $alias): int {
+    return $slots[$alias] ?? throw new Exception("Unknown result alias " . $alias);
+}
+
+class FieldUpdate { public ?int $value = null; }
+function apply(?FieldUpdate $field, ?int $old): ?int {
+    if ($field === null) { return $old; }
+    return $field->value;
+}
+
+function positives(const vector<int> &$values): int {
+    $count = 0;
+    foreach ($values as $v) { if ($v > 0) { $count++; } }
+    return $count;
+}
+
+enum Kind: int { case literal = 1; case call = 2; }
+function label(Kind $k): string {
+    return match ($k) {
+        Kind::literal => "literal",
+        Kind::call => "call",
+        default => "unknown",
+    };
+}
+
+$slots hash<int,string> = ["first" => 0];
+$values vector<int> = [-1, 0, 1];
+$field = new FieldUpdate();
+if (apply(null, 9) !== 9 || apply($field, 9) !== null) { return 1; }
+$field->value = 0;
+if (apply($field, 9) !== 0 || slot($slots, "first") !== 0) { return 2; }
+if (positives($values) !== 1 || make_reader()->read() !== 7) { return 3; }
+if (label(Kind::call) !== "call") { return 4; }
+try { slot($slots, "missing"); } catch (Exception $e) { return $e->get_message() === "Unknown result alias missing" ? 0 : 6; }
+return 5;

@@ -1,0 +1,13 @@
+class Row {
+    public int $amount = 42;
+}
+
+function read_amount(Row $row): int {
+    return $row->amount;
+}
+
+function project(Row $row, callback<int,Row> $reader): int {
+    return $reader($row);
+}
+
+echo project(new Row(), read_amount(...));

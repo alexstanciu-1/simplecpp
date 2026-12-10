@@ -1,0 +1,22 @@
+class Router {
+    public function<int(int)> $op;
+}
+
+function argument(): int {
+    echo "A";
+    return 42;
+}
+
+function dispatch(Router $router): int {
+    $callback = $router->op;
+    if (!isset($callback)) { return -1; }
+    return $callback(argument());
+}
+
+$router = new Router();
+if (dispatch($router) !== -1) { return 1; }
+$router->op = fn(int $value): int => $value;
+if (dispatch($router) !== 42) { return 2; }
+$empty function<int(int)>;
+$router->op = $empty;
+if (dispatch($router) !== -1) { return 3; }

@@ -1,0 +1,8 @@
+function unorder(float $x): bool { return $x !== $x && !($x < 0.0) && !($x >= 0.0); }
+function compare(float $x): int { return $x <=> 0.0; }
+function narrow(float $x): int { return (int)$x; }
+$infinity = 1e308 * 1e308;
+$nan = $infinity - $infinity;
+if (!unorder($nan)) { return 1; }
+if (compare($infinity) !== 1 || compare(-0.0) !== 0) { return 2; }
+if (narrow(-1.75) !== -1) { return 3; }

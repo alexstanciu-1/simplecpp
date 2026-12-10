@@ -1,0 +1,13 @@
+trait Counter {
+    public static int $count = 0;
+    public static function bump(): int {
+        self::$count += 1;
+        return self::$count;
+    }
+}
+
+class First { use Counter; }
+class Second { use Counter; }
+class Derived extends First {}
+
+echo First::bump(), Second::bump(), Derived::bump(), First::$count, Second::$count, Derived::$count;

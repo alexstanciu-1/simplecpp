@@ -1,0 +1,11 @@
+$table mixed = ["null" => null, "zero" => 0];
+$found = false;
+foreach ($table as $key => $value) {
+    $text string = $key;
+    if ($text === "null" && is_null($value)) { $found = true; }
+}
+if (!$found || !is_null($table["null"]) || !is_null($table["missing"]) || !is_int($table["zero"])) { return 1; }
+
+if (!$table->has("null") || $table->has("missing") || !$table->has("zero")) { return 2; }
+$shared dynamic = ["null" => null, "zero" => 0];
+if (!$shared->has("null") || $shared->has("missing") || !$shared->has("zero")) { return 3; }

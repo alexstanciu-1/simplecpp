@@ -1,0 +1,12 @@
+$packed mixed = ["key" => 1];
+$packed_copy = $packed;
+$packed["key"] = 2;
+if ((int)$packed_copy["key"] !== 1) { return 1; }
+
+$shared dynamic = ["key" => 1];
+$shared_copy = $shared;
+$shared["key"] = 2;
+if ((int)$shared_copy["key"] !== 2) { return 2; }
+
+$shared = ["key" => 7];
+if ((int)$shared_copy["key"] !== 2 || (int)$shared["key"] !== 7) { return 3; }

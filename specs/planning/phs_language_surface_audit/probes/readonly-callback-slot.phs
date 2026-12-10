@@ -1,0 +1,3 @@
+$inspect function<int(const int&)> = fn(const &$x) => $x;
+$value int = 6 * 7;
+echo $inspect($value);

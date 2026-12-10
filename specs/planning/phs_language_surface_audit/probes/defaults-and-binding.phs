@@ -1,0 +1,16 @@
+class Item {
+    public int $value = 0;
+}
+
+function make(Item $item = new Item()): Item {
+    return $item;
+}
+
+$first = make();
+$second = make();
+$first->value = 9;
+if ($second->value !== 0 || make($first) !== $first) { return 1; }
+
+$items vector<int> = [2, 3];
+[$a, $b] = $items;
+if ($a !== 2 || $b !== 3) { return 2; }

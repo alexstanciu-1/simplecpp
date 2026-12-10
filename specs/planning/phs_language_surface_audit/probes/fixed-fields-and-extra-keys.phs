@@ -1,0 +1,12 @@
+struct Projection {
+    public string $label;
+    public hash<int,string> $extras = [];
+
+    public function __construct(string $label) {
+        $this->label = $label;
+    }
+}
+
+$p = new Projection("total");
+$p->extras["subtotal"] = 0;
+if ($p->label !== "total" || $p->extras["subtotal"] !== 0) { return 1; }

@@ -1,0 +1,2 @@
+namespace Billing;
+function rate(): int { return 7; }

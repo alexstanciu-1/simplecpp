@@ -1,0 +1,20 @@
+class RecoveryRow {
+    private vector<int> $tokens;
+
+    public function __construct(vector<int> $tokens) {
+        $this->tokens = $tokens;
+    }
+
+    public function first(): ?int {
+        if (count($this->tokens) === 0) { return null; }
+        return $this->tokens[0];
+    }
+}
+
+function scan(vector<RecoveryRow> $rows): void {
+    foreach ($rows as $row) {
+        echo $row->first() ?? -1, ",";
+    }
+}
+
+scan([new RecoveryRow([]), new RecoveryRow([42]), new RecoveryRow([0])]);

@@ -1,0 +1,32 @@
+class Address { public string $street = "new"; }
+
+class Invoice {
+    public ?Address $address;
+    private int $supplied = 0;
+
+    public function set_address(?Address $value): void {
+        $this->address = $value;
+        $this->supplied |= 1;
+    }
+
+    public function has_address(): bool {
+        return ($this->supplied & 1) !== 0;
+    }
+}
+
+function address_action(Invoice $invoice, ?int $existing_id): string {
+    $source = $invoice->address;
+    if ($source === null && (!$invoice->has_address() || $existing_id === null)) {
+        return "keep";
+    }
+    if ($source === null) { return "clear"; }
+    return $source->street;
+}
+
+$invoice = new Invoice();
+if (address_action($invoice, 7) !== "keep") { return 1; }
+$invoice->set_address(null);
+if (address_action($invoice, 7) !== "clear") { return 2; }
+if (address_action($invoice, null) !== "keep") { return 3; }
+$invoice->set_address(new Address());
+if (address_action($invoice, 7) !== "new") { return 4; }

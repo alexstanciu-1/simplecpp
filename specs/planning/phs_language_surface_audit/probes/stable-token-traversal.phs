@@ -1,0 +1,16 @@
+function scan(vector<int> &$tokens, vector<int> $replacement): void {
+    $snapshot = $tokens;
+    $edited = false;
+    foreach ($snapshot as $token) {
+        echo $token, ",";
+        if (!$edited) {
+            $edited = true;
+            $tokens = $replacement;
+        }
+    }
+}
+
+$tokens vector<int> = [0, 7, 42];
+scan($tokens, [8, 10]);
+echo ":";
+foreach ($tokens as $token) { echo $token, ","; }
