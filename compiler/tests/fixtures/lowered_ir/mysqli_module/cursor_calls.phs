@@ -68,3 +68,37 @@ function check_cursor_calls(mysqli $db): bool {
     $again = open_cursor_probe($db);
     return db_cursor_advance($again) === 1 && db_cursor_get_int($again,0) === 17 && db_cursor_close($again);
 }
+
+class CapturedStatement {
+    public function<mysqli_stmt()> $handle;
+
+    public function __construct(mysqli_stmt $handle) {
+        $this->handle = fn() => $handle;
+    }
+
+    public function statement(): mysqli_stmt {
+        $get = $this->handle;
+        return $get();
+    }
+}
+
+function capture_statement(mysqli $db): CapturedStatement {
+    $handle mysqli_stmt = $db->prepare("SELECT 73");
+    return new CapturedStatement($handle);
+}
+
+function return_captured_statement(mysqli $db): mysqli_stmt {
+    $stored = capture_statement($db);
+    return $stored->statement();
+}
+
+function check_captured_statement(mysqli $db): bool {
+    // The constructor argument and the object holding the callback have both gone out of scope.
+    $handle = return_captured_statement($db);
+    if (!$handle->execute()) { return false; }
+    $result mysqli_result = $handle->get_result();
+    $handle->close();
+    $row = $result->fetch_row();
+    $value int = $row[0];
+    return $value === 73;
+}

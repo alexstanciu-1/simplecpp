@@ -35,6 +35,7 @@ function live_database(): int {
     $db = new mysqli("localhost","root","","test",0,"./live.sock");
     if (db_connect_errno($db) !== 0 || db_connect_error($db) !== "" || db_errno_code($db) !== 0 || db_error($db) !== "") { return 21; }
     if (!check_cursor_calls($db)) { return 65; }
+    if (!check_captured_statement($db)) { return 66; }
     if (!db_set_charset($db,"utf8mb4") || !db_begin_transaction($db)) { return 11; }
     $state = db_transaction_status($db);
     if (!$state->available || !$state->autocommit || !$state->in_transaction) { return 12; }
