@@ -456,13 +456,13 @@ trait Lowered_Carriers
 	{
 		$input = $take->input;
 		$type = $input->type_def();
-		$scalar_result = self::native_scalar_result($type);
-		$binding_call = !$scalar_result && $input instanceof ast_call_expression && $type instanceof carrier_type_definition
-			&& (self::opaque_falseable($type) || ($type->family === 'result' && ($type->payload_type === type_vector_string::instance() || self::box_kind($type->payload_type) !== null))
+		$materialized_result = self::native_scalar_result($type) || self::boxed_carrier($type);
+		$binding_call = !$materialized_result && $input instanceof ast_call_expression && $type instanceof carrier_type_definition
+			&& (self::opaque_falseable($type) || ($type->family === 'result' && $type->payload_type === type_vector_string::instance())
 				|| (in_array($type->family, ['result', 'result_or_false'], true) && ($type->payload_type === type_string::instance() || self::native_handle($type->payload_type)))) ? $this->runtime_binding($input, $type) : null;
 		$text_result = self::string_result_carrier($type);
 		$stored = $input instanceof ast_name_expression && self::opaque_falseable($type);
-		$native_payload = $scalar_result || $text_result || $stored || $binding_call !== null;
+		$native_payload = $materialized_result || $text_result || $stored || $binding_call !== null;
 		$result = $native_payload || self::error_type($type) === 'result_int64';
 		if (!$result && self::carrier_name($take->input->type_def()) === null) Scalar_Lowering::unsupported($take);
 		$this->begin_flow();
@@ -474,8 +474,8 @@ trait Lowered_Carriers
 		}
 		$status = $this->function->place();
 		$this->scoped(function () use ($input, $type, $result, $slots, $status,
-			$binding_call, $stored, $text_result, $scalar_result, $native_payload) {
-			if ($scalar_result) $source = $this->runtime_carrier_operand($input);
+			$binding_call, $stored, $text_result, $materialized_result, $native_payload) {
+			if ($materialized_result) $source = $this->runtime_carrier_operand($input);
 			elseif ($binding_call !== null) {
 				$source = (self::opaque_falseable($type) || self::native_handle($type->payload_type)) ? $this->opaque_slot($type) : $this->native_value_slot($type->family . '_' . $slots[0]->type);
 				$this->function->instructions[] = $this->runtime_call($binding_call, $input, $source);

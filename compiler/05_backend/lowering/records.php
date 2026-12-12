@@ -90,6 +90,12 @@ trait Lowered_Records
 	/** Construct in local storage or assign a previously snapshotted whole value. */
 	private function initialize_record(scalar_place $place, ast_expression $source): void
 	{
+		if ($this->initialize_from_optional_record($place, $source)) return;
+		if ($source instanceof ast_new_expression && $source->type_def() instanceof record_type_definition
+			&& $source->type_def()->declaration->is_restricted_union) {
+			$this->declared_fields($place, $source->type_def(), []);
+			return;
+		}
 		$call = $source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression ? $source->record_call : null;
 		if ($call === null && !$source instanceof ast_struct_default) {
 			$this->function->store($place, $this->value($source));
@@ -131,6 +137,10 @@ trait Lowered_Records
 				// Hold an owned snapshot until every written argument has finished evaluating.
 				if ($construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
 				$values[$field->short_name] = $this->string_vector_operand($argument, true);
+			} elseif ($storage === 'exception') {
+				$value = $this->native_value_slot('exception');
+				$this->function->define(scalar_opcode::error_assign, [$value, $this->error_value($argument, 'exception', $construction->conversion($i))]);
+				$values[$field->short_name] = $value;
 			} elseif ($storage === 'vector_bool_t' || isset(lowered_layout::NATIVE_POINTER_FIELDS[$storage])) {
 				$value = $this->opaque_slot($field_type);
 				$this->write_native_value($value, $field_type, $argument, $construction->conversion($i));
@@ -197,6 +207,10 @@ trait Lowered_Records
 	/** Initialize only the declaring subobject after construction of its base. @param array<string,int|string|scalar_place> $values @param array<string,int|string|scalar_place> $parameters */
 	private function declared_fields(scalar_place $base, record_type_definition $type, array $values, array $parameters = []): void
 	{
+		if ($type->declaration->is_restricted_union) {
+			$this->function->instructions[] = new lowered_union_init($base);
+			return;
+		}
 		foreach ($type->declaration->methods as $method) {
 			if (!$method->has_virtual_dispatch()) continue;
 			$slot = $this->function->field($base, '@method_' . $method->short_name);
@@ -227,6 +241,10 @@ trait Lowered_Records
 			}
 			if (in_array($place->type, lowered_layout::BOX_MEMBERS, true)) {
 				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::box_assign, [$place, $values[$field->short_name]]);
+				continue;
+			}
+			if ($place->type === 'exception') {
+				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::error_assign, [$place, $values[$field->short_name]]);
 				continue;
 			}
 			if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type]) || isset(lowered_layout::NATIVE_POINTER_FIELDS[$place->type]) || $place->type === 'vector_bool_t' || ($place->type === 'vector' && isset($values[$field->short_name]))) {

@@ -385,6 +385,25 @@ final class nullable_owner_collection_type extends application_optional_type
 	}
 }
 
+/** An optional inline record, e.g. nullable<Point>, owns its payload when present. */
+final class nullable_record_type_definition extends application_optional_type
+{
+	public function __construct(record_type_definition $payload)
+	{
+		parent::__construct($payload);
+	}
+
+	public function concrete_storage_support(string $requirement): ?bool
+	{
+		return $this->payload_type->concrete_storage_support($requirement);
+	}
+
+	public function lower_cpp_condition(string $value, bool $negated = false): string
+	{
+		return ($negated ? '!' : '') . $this->lower_cpp_presence($value);
+	}
+}
+
 /** Owned result of decoding a nominal data record. */
 final class record_result_type_definition extends carrier_type_definition
 {

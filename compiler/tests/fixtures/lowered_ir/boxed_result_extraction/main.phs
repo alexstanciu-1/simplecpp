@@ -1,0 +1,66 @@
+function load_mixed(bool $fail): result<mixed> {
+    if ($fail) { echo "F"; return new Exception("boxed extraction failed"); }
+    echo "M";
+    $payload mixed = false;
+    return $payload;
+}
+
+function load_dynamic(bool $fail): result<dynamic> {
+    if ($fail) { echo "F"; return new Exception("boxed extraction failed"); }
+    echo "D";
+    $payload dynamic = null;
+    return $payload;
+}
+
+if (cli_argc() === 2) {
+    $value mixed = load_mixed(true);
+    return 99;
+}
+if (cli_argc() === 3) {
+    $result result<dynamic> = load_dynamic(true);
+    $value dynamic = $result;
+    return 99;
+}
+
+$value mixed = load_mixed(false);
+echo "{$value}:";
+$result result<dynamic> = load_dynamic(false);
+$payload dynamic = $result;
+echo is_null($payload) ? "NULL:" : "bad:";
+
+$row mixed = ["key" => 1];
+$mixed_result result<mixed> = $row;
+$mixed_copy mixed = $mixed_result;
+$mixed_copy["key"] = 2;
+$mixed_again mixed = $mixed_result;
+echo (int)$mixed_again["key"], ":";
+
+$table dynamic = ["key" => 1];
+$dynamic_result result<dynamic> = $table;
+$dynamic_copy dynamic = $dynamic_result;
+$dynamic_copy["key"] = 2;
+$dynamic_again dynamic = $dynamic_result;
+echo (int)$dynamic_again["key"];
+
+echo "|";
+$selected mixed = "previous";
+if (take($selected) = load_mixed(false)) {
+    echo "{$selected}:";
+}
+$miss result<mixed> = load_mixed(true);
+$ok = true;
+$failure Exception;
+take($selected, $failure, $ok) = $miss;
+if (!$ok) {
+    echo "{$selected}:", $failure->get_message(), ":";
+}
+
+$staged result<dynamic> = load_dynamic(false);
+$target dynamic = "previous";
+if (take($target) = $staged) {
+    echo is_null($target) ? "NULL:" : "bad:";
+}
+$target = "saved";
+if (!(take($target) = load_dynamic(true))) {
+    echo (string)$target;
+}

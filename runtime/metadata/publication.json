@@ -830,6 +830,7 @@
         "payload": "int64"
       },
       {"family": "result_or_false", "payload": "float64"},
+      {"family": "result_or_false", "payload": "mixed"},
       {
         "family": "result_or_false",
         "payload": "bool_t"

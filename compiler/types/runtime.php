@@ -11,6 +11,20 @@ interface published_runtime_call
 	}
 }
 
+/** Supported declaration-based queries of the target record layout. */
+enum layout_query: string
+{
+	case size = 'layout_sizeof';
+	case alignment = 'layout_alignof';
+	case offset = 'layout_offsetof';
+	case field_size = 'layout_field_sizeof';
+
+	public function takes_field(): bool
+	{
+		return $this === self::offset || $this === self::field_size;
+	}
+}
+
 /** Immutable published function signature and C++ binding, e.g. strlen(string): int. */
 class runtime_function implements callable_signature, published_runtime_call, prepared_call_target
 {
@@ -137,6 +151,23 @@ final class rewrite_rule_overloads extends runtime_overloads
 /** A PHP observation resolved through the operand's structural encoding capability. */
 final class dump_contract extends runtime_overloads
 {
+}
+
+/** A declaration-based intrinsic with no runtime operands. */
+final class layout_query_function extends runtime_function
+{
+	public private(set) layout_query $query;
+	public private(set) record_type_definition $record;
+	public private(set) ?ast_instance_field $field;
+
+	/** Carry the declarations selected by preparation without evaluating source operands. */
+	public function __construct(layout_query $query, record_type_definition $record, ?ast_instance_field $field)
+	{
+		parent::__construct($query->value, [], type_int64::instance(), '', '');
+		$this->query = $query;
+		$this->record = $record;
+		$this->field = $field;
+	}
 }
 
 /** One synchronous observation of the prepared operand. */

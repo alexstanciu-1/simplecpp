@@ -1,0 +1,11 @@
+$value mixed = "old";
+$ok result_or_false<mixed> = forward(load(false));
+if ($ok !== false) echo "present:";
+if (take($value) = $ok) echo "{$value}:";
+$missing result_or_false<mixed> = load(true);
+if (false === $missing) echo "sentinel:";
+if (!(take($value) = load(true))) echo "{$value}:";
+
+$null mixed = null;
+$present_null result_or_false<mixed> = $null;
+if (take($value) = $present_null) echo is_null($value) ? "NULL" : "bad";

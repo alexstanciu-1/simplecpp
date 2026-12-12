@@ -14,7 +14,8 @@ parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_
 parser.add_argument('--check-leaks', action='store_true')
 parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits',
                                        'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
-                                       'boxed_float_extraction', 'boxed_integer_operators', 'enum_presence', 'tagged_output',
+                                       'boxed_float_extraction', 'boxed_result_extraction', 'falseable_mixed',
+                                       'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
                                        'boxed_scalar_crossing'))
 args = parser.parse_args()
 
@@ -37,13 +38,14 @@ def verify(mode, fixture, work, cases):
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         native = root / 'compiler/05_backend/emit_llvm/native'
         units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
-        if fixture == 'error_result':
+        if fixture in ('error_result', 'exception_field'):
             units.append(native / 'owners.cpp')
         if fixture in ('scalar_carrier_calls', 'string_result_dispatch'):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
-        if fixture in ('boxed_integer_operators', 'tagged_output', 'boxed_scalar_crossing'):
+        if fixture in ('boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'tagged_output',
+                       'boxed_scalar_crossing'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
     app = out / 'app'
     subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
@@ -55,6 +57,7 @@ def verify(mode, fixture, work, cases):
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
+        'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
         'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],
         'string_result_dispatch': [([], (0, b'S42,S13,S7,S-1,S-1,SSSSS', b''))],
@@ -62,6 +65,12 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
                                (['miss'], (1, b'F', b'missing\n'))],
         'boxed_float_extraction': [([], (0, b'1.25|-0|0|null|null|null|null|5', b'')),
                                    (['wrong-kind'], (1, b'7.5', b'boxed_scalar_kind\n'))],
+        'boxed_result_extraction': [
+            ([], (0, b'Mfalse:DNULL:1:2|Mfalse:Ffalse:boxed extraction failed:DNULL:Fsaved', b'')),
+            (['mixed'], (1, b'F', b'carrier_no_value\n')),
+            (['dynamic', 'failure'], (1, b'F', b'carrier_no_value\n')),
+        ],
+        'falseable_mixed': [([], (0, b'Vpresent:false:Msentinel:Mfalse:NULL', b''))],
         'boxed_integer_operators': [
             ([], (0, b'RLR28:LR2:275281-8:275281-8', b'')),
             *[(['kind'] * n, (1, b'LR', b'boxed_scalar_kind\n')) for n in (1, 2)],

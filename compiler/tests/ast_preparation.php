@@ -78,6 +78,39 @@ unavailable(fn() => Lowered_Cpp_Program::standalone($old));
 $recovered = (new Preparation())->prepare($large, new entry_target(31));
 verify($recovered->body()->statements[1]->value->constant() === 32768, 'Failed run poisoned subsequent preparation');
 
+$optional = $frontend->prepare(new source_file('nullable_record', <<<'PHS'
+struct Point {
+	public int $x = 0;
+	public int $y = 0;
+}
+$point Point;
+$present nullable<Point> = $point;
+$absent ?Point = null;
+$copy nullable<Point> = $present;
+if ($present && !$absent) {
+	return 8;
+}
+return 1;
+PHS, flavor::php), new entry_target(31));
+[$point, $present, $absent, $copy] = $optional->body()->statements;
+$carrier = $present->type_def();
+verify($carrier instanceof \scpp\compiler\nullable_record_type_definition, 'Expected optional inline storage');
+verify($carrier->payload_type === $point->type_def(), 'Optional lost its inline payload identity');
+verify(($carrier === $absent->type_def()) && ($carrier === $copy->type_def()), 'Optional spellings did not share an identity');
+verify($absent->initialization() === \scpp\compiler\value_conversion::empty_carrier, 'Null did not select absence');
+
+foreach ([
+	['struct Point { public ?Point $next; } return 0;', 'Recursive inline layout: Point -> Point'],
+	['struct Point {} $p nullable<shared<Point>> = null; return 0;', 'An explicit record handle cannot be nullable'],
+] as [$source, $message]) {
+	try {
+		$frontend->prepare(new source_file('invalid_optional', $source, flavor::php), new entry_target(31));
+		throw new RuntimeException('Invalid optional storage was accepted');
+	} catch (diagnostic|\scpp\compiler\diagnostic_group $error) {
+		verify(str_contains($error->getMessage(), $message), $error->getMessage());
+	}
+}
+
 // Successful source bodies must not permit a whole-program handle after another source fails.
 $bad = $frontend->parse(new source_file('bad', 'void bad() { echo missing; }', flavor::cpp));
 try {

@@ -79,7 +79,7 @@ trait Lowered_Errors
 		$source = $e->type_def();
 		$same = self::error_type($source) === $type || ($type === 'result_string' && self::string_result_carrier($source));
 		if ($e instanceof ast_this_expression && $type === 'exception' && $this->exception_receiver !== null) return $this->exception_receiver;
-		if ($e instanceof ast_name_expression && $same) return $this->reference($e);
+		if (($e instanceof ast_name_expression && $same) || ($type === 'exception' && $source instanceof type_exception && $e instanceof ast_field_expression)) return $this->reference($e);
 		$slot = $this->native_value_slot($type);
 		if ($type === 'exception' && $source === type_null::instance()) {
 			$this->value($e);

@@ -40,6 +40,9 @@ final class Cpp_Native_Models
 				continue;
 			}
 			if (!$decl instanceof ast_record_declaration || !isset($pending[$decl->name()])) continue;
+			if ($decl->is_restricted_union) {
+				throw new \RuntimeException("Restricted union native model export is unavailable: " . $decl->name());
+			}
 			$type = $decl->definition;
 			if ($type->base() !== null || $decl->is_abstract || !in_array($decl->kind, [record_kind::class_type, record_kind::structure], true)) {
 				throw new \RuntimeException("Expected a concrete record for native model " . $decl->name());

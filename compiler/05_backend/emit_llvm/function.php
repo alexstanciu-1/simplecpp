@@ -242,6 +242,18 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("void @$name($args)", '', $actions);
 				continue;
 			}
+			if ($step instanceof lowered_layout_query) {
+				$layout = $step->layout;
+				$record = '%' . $layout->name;
+				$offset = match ($step->query) {
+					layout_query::size => "$record, ptr null, i32 1",
+					layout_query::alignment => "{ i8, $record }, ptr null, i32 0, i32 1",
+					layout_query::offset => "$record, ptr null, i32 0, i32 " . $layout->indices[$step->field],
+					layout_query::field_size => self::layout_member_type($layout, $layout->fields[$step->field]) . ', ptr null, i32 1',
+				};
+				$text .= "  store i64 ptrtoint (ptr getelementptr ($offset) to i64), ptr " . self::operand($step->result) . "\n";
+				continue;
+			}
 			if ($step instanceof lowered_runtime_call) {
 				$this->uses_string_storage = true;
 				$symbol = 'scpp_runtime_' . $step->access->name . '_' . ($step->result?->type ?? 'void') . '_' . implode('_', array_column($step->arguments, 'kind')) . '_' . bin2hex($step->operation);
@@ -386,7 +398,15 @@ trait Scalar_Llvm_Function
 				$flow->open = false;
 				continue;
 			}
+			if ($step instanceof lowered_union_init) {
+				$text .= "  store %{$step->slot->type} zeroinitializer, ptr " . self::operand($step->slot) . "\n";
+				continue;
+			}
 			if ($step instanceof lowered_record_begin) continue;
+			if ($step instanceof lowered_optional_record_reset) {
+				$text .= $flow->drops([$step->cleanup]);
+				continue;
+			}
 			if ($step instanceof lowered_member_init) {
 				$kind = $step->slot->type;
 				if ($step->element !== null) {
@@ -540,6 +560,12 @@ trait Scalar_Llvm_Function
 			}
 			if ($step->op->is_boxed()) {
 				$text .= $this->box_instruction($step, $flow, $actions);
+				continue;
+			}
+			if ($step->op === scalar_opcode::union_require) {
+				$this->scalar_helpers['union_require'] = "declare void @scpp_union_require(i64, i64)\n";
+				[$active, $expected] = $step->arguments;
+				$text .= $flow->call("void @scpp_union_require(i64 " . self::operand($active) . ", i64 $expected)", '', $actions);
 				continue;
 			}
 			if ($step->op === scalar_opcode::carrier_checked || $step->op === scalar_opcode::coalesce_checked) {

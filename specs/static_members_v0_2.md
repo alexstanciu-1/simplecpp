@@ -26,8 +26,7 @@ A PHP static property can hold an optional class owner initialized with `null`.
 For example, in class `Item`, `private static ?self $current = null;` and
 `private static ?Item $current = null;` declare the same storage type. An
 explicit class name follows ordinary namespace and import resolution. Assigning
-an owner to the slot retains it until replacement or clearing. A required class
-owner cannot start empty.
+an owner to the slot retains it until replacement or clearing.
 
 Numeric static properties also accept statement `+=`, `-=`, `*=`, `/=` and `%=` wherever the ordinary
 numeric compound contract admits the operands. Both explicit and declaring-type qualifiers are supported.
@@ -150,11 +149,14 @@ assignment uses the ordinary typed assignment conversion. Static fields are not
 part of instance layout, instance copy capability, constructor inputs or synthesized
 `data` inputs. `set:` cannot target them.
 
-Omitted initializers use the existing type-default rules. Explicit initializers
-use the shared supported constant-expression/default conversion path, including
-permitted null and enum defaults. Calls, object creation and data-construction
-literals are not enabled as static initializers. Initialization occurs once per
-type-owned storage location, not once per instance.
+An omitted initializer is allowed only for types with an admitted static default.
+Explicit initializers use the shared supported constant-expression/default
+conversion path, including permitted null and enum defaults. A required static
+object field needs a supported initializer that supplies a present value. Both
+`public static Node $node;` and `public static Node $node = null;` are rejected.
+Use `public static ?Node $node = null;` to assign a `Node` later in executable code.
+Calls, object creation and data-construction literals are outside the current
+static initializer rules. Initialization occurs once per type-owned storage location.
 
 C++ lowering emits a static declaration in the type header and exactly one storage
 definition in the declaring source's implementation unit. Static method definitions

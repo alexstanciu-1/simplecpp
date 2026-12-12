@@ -73,6 +73,10 @@ trait Lowered_Record_Values
 	/** Populate initialized storage. A proven last-use sequence transfers after all field copies succeed. */
 	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false, ?string $move_sequence = null): void
 	{
+		if ($this->function->layouts[$target->type]->union_words !== 0) {
+			$this->function->store($target, $this->function->load($source));
+			return;
+		}
 		foreach ($this->function->layouts[$target->type]->fields as $field => $kind) {
 			if ($field === $move_sequence) continue;
 			$to = $this->function->field($target, $field);
@@ -93,6 +97,7 @@ trait Lowered_Record_Values
 		$kind = $to->type;
 		if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, owner_opcode::retain, $from, null, false);
 		elseif (in_array($kind, lowered_layout::BOX_MEMBERS, true)) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
+		elseif ($kind === 'exception') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
 		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy, $layout->sequence_elements[$field], $to, $from);
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
 		elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind]) || $kind === 'nullable_string') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
@@ -105,13 +110,15 @@ trait Lowered_Record_Values
 	private function initialize_record_value(scalar_place $slot, ast_expression $source): void
 	{
 		$source = $this->awaited_operand($source);
+		if ($this->initialize_from_optional_record($slot, $source)) return;
 		if ($source instanceof ast_ternary_expression) {
 			$this->write_conditional($source, function ($arm, $conversion) use ($slot) {
 				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
 				$this->initialize_record_value($slot, $arm);
 			});
 		} elseif ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference) {
-			$this->call($source, $slot);
+			if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
+			else $this->function->store($slot, $this->call($source));
 		} elseif ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
 		elseif ($source instanceof ast_struct_default || (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression) && $source->record_call !== null)) $this->initialize_record($slot, $source);
 		else $this->copy_record($slot, $this->record_source($source));
@@ -128,7 +135,10 @@ trait Lowered_Record_Values
 			return $slot;
 		}
 		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_this_expression || $source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition) return $this->reference($source);
-		$slot = $this->record_slot($source->type_def());
+		$type = $source->type_def();
+		$slot = $type->declaration->is_restricted_union
+			? $this->function->place($this->declarations->layout($type, $this->function)->name)
+			: $this->record_slot($type);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
 		elseif ($source instanceof ast_call_expression) {
 			$this->scoped(function () use ($source, $slot) {
@@ -136,7 +146,8 @@ trait Lowered_Record_Values
 				else $this->function->store($slot, $this->call($source));
 			});
 		}
-		elseif ($source instanceof ast_struct_default) $this->initialize_record($slot, $source);
+		elseif ($source instanceof ast_struct_default
+			|| ($source instanceof ast_new_expression && $source->type_def()->declaration->is_restricted_union)) $this->initialize_record($slot, $source);
 		elseif (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression)
 			&& $source->record_call !== null && !$this->function->layouts[$slot->type]->subobject_drops) $this->initialize_record($slot, $source);
 		else Scalar_Lowering::unsupported($source);

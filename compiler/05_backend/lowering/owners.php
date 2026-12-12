@@ -83,6 +83,27 @@ trait Lowered_Owners
 	{
 		$target = $statement->target;
 		$type = $target->type_def();
+		if ($target instanceof ast_field_expression && $target->is_restricted_union_member()) {
+			$this->scoped(function () use ($statement, $target, $type) {
+				$base = $this->collection_place($target->receiver);
+				if ($type instanceof fixed_array_type) {
+					$value = $this->function->place('bytes_' . $type->bytes);
+					$this->fixed_initialize($value, $type, $statement->value);
+					$this->function->write_union($base, $target->field, $value);
+					return;
+				}
+				$value = match (true) {
+					$type instanceof record_type_definition => $this->value($statement->value),
+					self::narrow_integer($type) => $this->narrow_operand($type, $statement->value, $statement->conversion),
+					$type === type_uint8::instance() => $this->byte_operand($statement->value, $statement->conversion),
+					$type === type_float64::instance() || $statement->conversion !== value_conversion::identity
+						=> $this->word_operand($type, $statement->value, $statement->conversion),
+					default => $this->value($statement->value),
+				};
+				$this->function->write_union($base, $target->field, $value);
+			});
+			return;
+		}
 		if ($statement->transfer && ($type instanceof hash_type_definition || self::box_kind($type) !== null)) {
 			// Preparation proves a private source and a field of a value-record local.
 			$source = $this->reference($statement->value);
@@ -103,6 +124,14 @@ trait Lowered_Owners
 			$this->scoped(function () use ($statement, $target, $optional, $retain) {
 				$selected = $retain ? $this->collection_place($target) : null;
 				$value = $this->optional_operand($statement->value, $optional, $statement->conversion);
+				$this->function->define(scalar_opcode::error_assign, [$selected ?? $this->reference($target), $value]);
+			});
+			return;
+		}
+		if ($type instanceof type_exception && $target instanceof ast_field_expression) {
+			$this->scoped(function () use ($statement, $target, $retain) {
+				$selected = $retain ? $this->collection_place($target) : null;
+				$value = $this->error_value($statement->value, 'exception', $statement->conversion);
 				$this->function->define(scalar_opcode::error_assign, [$selected ?? $this->reference($target), $value]);
 			});
 			return;

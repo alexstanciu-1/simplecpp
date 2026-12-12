@@ -803,6 +803,9 @@ if(BUILD_TESTING)
   add_test(NAME compiler_lowered_ir_records COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --records --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_compact_layout_native COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compact_layout_native.py --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_lowered_ir_record_edits COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --record-edits --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -834,7 +837,14 @@ if(BUILD_TESTING)
   add_test(NAME compiler_lowered_ir_inline_record_conditions COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --inline-records --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
-  foreach(error_case IN ITEMS error_take error_result error_regions error_exits scalar_carrier_calls string_result_dispatch string_match_throw boxed_float_extraction boxed_integer_operators enum_presence tagged_output boxed_scalar_crossing)
+  add_test(NAME compiler_lowered_ir_local_optional_records COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --optional-records --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  foreach(error_case IN ITEMS error_take error_result error_regions error_exits scalar_carrier_calls string_result_dispatch string_match_throw boxed_float_extraction boxed_result_extraction falseable_mixed boxed_integer_operators enum_presence tagged_output exception_field boxed_scalar_crossing)
+    # This fixture needs both boxed Result specializations from the JSON publication.
+    if(error_case STREQUAL "boxed_result_extraction" AND NOT SCPP_ENABLE_JSON)
+      continue()
+    endif()
     add_test(NAME compiler_lowered_ir_${error_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_errors.py --case ${error_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -844,7 +854,7 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_collections.py --case ${collection_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
-  foreach(method_case IN ITEMS methods dispatch inherited_cleanup weak_upcasts unique_upcasts owner_ternaries unique_fallbacks)
+  foreach(method_case IN ITEMS methods dispatch inherited_cleanup weak_upcasts unique_upcasts owner_ternaries unique_fallbacks local_variadic_closures)
     add_test(NAME compiler_lowered_ir_${method_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py ${method_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -1211,7 +1221,7 @@ if(BUILD_TESTING)
     add_test(NAME compiler_interpolation_php_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/interpolation_field_native.py ${case})
   endforeach()
-  scpp_fixture_test(interpolation php php-keys php-typed-miss php-mixed-miss)
+  scpp_fixture_test(interpolation php php-keys php-typed-miss php-mixed-miss php-mixed-null)
   add_test(NAME compiler_shared_upcasts_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/shared_upcasts_quick.py)
   set_tests_properties(compiler_shared_upcasts_native PROPERTIES TIMEOUT 300)
   scpp_fixture_test(required_object_locals present initialize replace)

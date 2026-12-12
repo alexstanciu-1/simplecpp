@@ -255,7 +255,8 @@ final readonly class lowered_cleanup_local
 {
 	public string $name;
 
-	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract $destructor, public scalar_place $receiver, public bool $finish_members = false)
+	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract $destructor,
+		public scalar_place $receiver, public bool $finish_members = false, public ?scalar_place $present = null)
 	{
 		$this->name = $receiver->name;
 	}
@@ -264,6 +265,22 @@ final readonly class lowered_cleanup_local
 	{
 		if ($this->destructor instanceof lowered_cursor_contract) return 'cursor.' . $this->destructor->name;
 		return $this->destructor instanceof builtin_drop ? $this->destructor->value : ($this->finish_members ? 'finish.' : '') . $this->destructor->record;
+	}
+}
+
+/** End an optional payload's authored lifetime and clear its presence flag. */
+final class lowered_optional_record_reset implements lowered_operation
+{
+	public private(set) lowered_cleanup_local $cleanup;
+
+	public function __construct(lowered_cleanup_local $cleanup)
+	{
+		$this->cleanup = $cleanup;
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
 	}
 }
 

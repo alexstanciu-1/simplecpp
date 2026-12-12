@@ -30,6 +30,26 @@ echo (int)$box["missing"], (int)$box["nil"], (int)$box[0], count($box);
 $box[keyName("saved")] ??= replaceBox($box);
 echo (int)$box["sibling"], (int)$box["saved"], count($box);
 """
+ISSET = """
+function replaceKey(BOX &$box):string {
+    echo "R";
+    $box = null;
+    return "saved";
+}
+$isset_blank BOX = null;
+echo isset($isset_blank[keyName("skip")]) ? "T" : "F";
+echo isset($box[keyName("absent")]) ? "T" : "F";
+$box["nil"] = null;
+$box["false"] = false;
+$box[0] = 0;
+$box["empty"] = "";
+echo isset($box[keyName("nil")]) ? "T" : "F";
+echo isset($box[keyName("false")]) ? "T" : "F";
+echo isset($box[0]) ? "T" : "F";
+echo isset($box[keyName("empty")]) ? "T" : "F";
+echo isset($box[replaceKey($box)]) ? "T" : "F";
+echo is_null($box) ? "N" : "bad";
+"""
 BOOTSTRAP = """
 $blank mixed = null;
 try { $blank[keyName("later")] ??= fail(); }
@@ -51,4 +71,6 @@ if __name__ == "__main__":
             if case == "mixed":
                 main += BOOTSTRAP
                 expected += b"KlaterXNK01F991"
+            main += ISSET.replace("BOX", case)
+            expected += b"FKabsentFKnilFKfalseTTKemptyTRTN"
             revisions(work, "php", {"main": main + "return 8;"}, [(None, None, expected)])

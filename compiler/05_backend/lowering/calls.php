@@ -8,6 +8,15 @@ require_once __DIR__ . '/../argument_evaluation.php';
 /** Evaluate written operands before binding their results to positional ABI slots. */
 trait Scalar_Calls
 {
+	/** A mutable variadic binding owns its vector for the current invocation. */
+	private function copy_mutable_pack(ast_parameter_declaration $parameter, int $index): void
+	{
+		$place = $this->locals[spl_object_id($parameter)] = $this->function->place('vector');
+		$this->function->define(scalar_opcode::vector_copy, [$place, "p$index"]);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
+		++$this->next_guard;
+	}
+
 	/** Select pack storage or materialize the vector used as the call argument. */
 	private function pack(ast_expression $source): string|scalar_place
 	{
@@ -139,6 +148,12 @@ trait Scalar_Calls
 	/** Lower a call whose operands are now eligible for evaluation. */
 	private function call_value(ast_call_expression $site, ?scalar_place $destination): int|string|scalar_place
 	{
+		if (($query = $site->runtime_binding()) instanceof layout_query_function) {
+			$layout = $this->declarations->layout($query->record, $this->function, payload: true);
+			$result = $this->function->place();
+			$this->function->instructions[] = new lowered_layout_query($query->query, $layout, $query->field?->short_name, $result);
+			return $this->function->load($result);
+		}
 		$built = $site->type_def();
 		if ($site->qualifier === call_qualifier::stored_value && $site->receiver->type_def() instanceof owned_callable_type) {
 			return $this->invoke_owned($site, $site->receiver, $destination);

@@ -253,6 +253,19 @@ trait Scalar_Cpp_Function
 				};
 				continue;
 			}
+			if ($step instanceof lowered_layout_query) {
+				$layout = $step->layout->name;
+				$field = $step->field === null ? null : $this->projected_field($layout, $step->field);
+				if ($step->query === layout_query::offset) $this->module_headers['cstddef'] = "#include <cstddef>\n";
+				$expression = match ($step->query) {
+					layout_query::size => "sizeof($layout)",
+					layout_query::alignment => "alignof($layout)",
+					layout_query::offset => "offsetof($layout, $field)",
+					layout_query::field_size => "sizeof($layout::$field)",
+				};
+				$text .= "    {$step->result->name} = static_cast<int64_t>($expression);\n";
+				continue;
+			}
 			if ($step instanceof lowered_runtime_call) {
 				foreach ($step->adapter?->headers ?? [] as $header) $this->module_headers[$header] = "#include <$header>\n";
 				$this->module_headers[$step->header] = "#include <$step->header>\n";
@@ -351,6 +364,10 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {
+				if ($step->present !== null) {
+					$text .= $this->optional_record_guard($step);
+					continue;
+				}
 				if ($step->destructor === builtin_drop::file_invocation || $step->destructor === builtin_drop::file_attempt) {
 					$text .= "    scpp_ir::file_guard guard_$step->name{{$step->name}, scpp_ir::{$step->destructor->value}};\n";
 					continue;
@@ -375,6 +392,10 @@ trait Scalar_Cpp_Function
 				}
 				$guard = ($step->finish_members ? 'finish_' : 'cleanup_') . $step->destructor->record;
 				$text .= $step->destructor->has_fields ? "    $guard guard_$step->name{&$step->name};\n" : "    $guard guard_$step->name{};\n";
+				continue;
+			}
+			if ($step instanceof lowered_optional_record_reset) {
+				$text .= "    guard_{$step->cleanup->name}.reset();\n";
 				continue;
 			}
 			if ($step instanceof lowered_repeat_output) {
@@ -454,9 +475,21 @@ trait Scalar_Cpp_Function
 					: "    {$step->slot->type} {$step->slot->name}{};\n";
 				continue;
 			}
+			if ($step instanceof lowered_union_init) {
+				$this->module_headers['new'] = "#include <new>\n";
+				$payload = $step->slot->name . ".scpp_union_payload";
+				$text .= "    ::new (static_cast<void*>(&$payload)) decltype($payload){};\n"
+					. "    {$step->slot->name}.scpp_union_active = 0;\n";
+				continue;
+			}
 			if ($step instanceof lowered_member_init) continue;
 			if ($step instanceof lowered_projection) {
 				// Cleanup and record construction can use the enclosing object directly.
+				if ($step->activate) {
+					$this->module_headers['new'] = "#include <new>\n";
+					$member = $step->base->name . "." . $this->projected_field($step->layout->name, $step->field);
+					$text .= "    ::new (static_cast<void*>(&$member)) decltype($member){};\n";
+				}
 				$text .= "    [[maybe_unused]] auto& {$step->result->name} = {$step->base->name}." . $this->projected_field($step->layout->name, $step->field) . ";\n";
 				continue;
 			}
@@ -538,6 +571,11 @@ trait Scalar_Cpp_Function
 			}
 			if ($step->op->is_boxed()) {
 				$text .= $this->box_instruction($step, $args);
+				continue;
+			}
+			if ($step->op === scalar_opcode::union_require) {
+				$this->module_headers['stdexcept'] = "#include <stdexcept>\n";
+				$text .= "    if ($args[0] != $args[1]) throw std::domain_error(\"inactive_union_member\");\n";
 				continue;
 			}
 			if ($step->op === scalar_opcode::coalesce_checked) {
@@ -672,6 +710,20 @@ trait Scalar_Cpp_Function
 			$text .= $step->result === '' ? "    $rhs;\n" : "    {$this->uses->result_attribute($step->result)}$type $step->result = $rhs;\n";
 		}
 		return $text;
+	}
+
+	/** Use the same nonthrowing drop for an explicit reset and for lexical unwinding. */
+	private function optional_record_guard(lowered_cleanup_local $step): string
+	{
+		$type = $step->destructor->record;
+		$guard = 'optional_guard_' . $step->name;
+		$receiver = $step->destructor->has_fields ? 'payload' : '';
+		return "    struct $guard {\n"
+			. "        int64_t& present;\n        const void* payload;\n"
+			. "        void reset() noexcept {\n"
+			. "            if (present) { present = 0; cleanup_$type::drop($receiver); }\n"
+			. "        }\n        ~$guard() noexcept { reset(); }\n"
+			. "    } guard_$step->name{{$step->present->name}, &$step->name};\n";
 	}
 
 	/** @param array<string,string> $local Expressions scoped to this comparison. */

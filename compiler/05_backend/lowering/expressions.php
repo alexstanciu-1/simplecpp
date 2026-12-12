@@ -74,6 +74,9 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof nullable_record_type_definition) {
+			return $this->function->load($this->optional_record_operand($value->operand)->present);
+		}
 		if ($value instanceof ast_key_comparison && $value->tests_key()) return $this->boxed_key_comparison($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
 			&& $value->left instanceof ast_index_expression && $value->left->coalescing_lookup !== null
@@ -147,6 +150,10 @@ trait Scalar_Expressions
 			&& (self::narrow_integer($value->execution_type()) || $value->execution_type() === type_int64::instance())
 			&& (self::narrow_integer($value->type_def()) || $value->type_def() === type_int64::instance())) return $this->numeric_binary($value);
 		if ($value instanceof ast_take_expression) return $this->take_scalar($value);
+		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null
+			&& ($receiver = $entry->receiver->type_def()) instanceof boxed_type_definition) {
+			return $this->boxed_entry_isset($entry, $receiver);
+		}
 		if ($value instanceof ast_isset_expression && $value->indexed_entry !== null && $value->indexed_entry->receiver->type_def() instanceof hash_type_definition)
 			return $this->hash_entry_presence($value->indexed_entry);
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof enum_type_definition) {
@@ -284,6 +291,10 @@ trait Scalar_Expressions
 				$this->function->store($result, $this->function->load($this->function->field($payload, $value->field)));
 			});
 			return $this->function->load($result);
+		}
+		if ($value instanceof ast_new_expression && $value->type_def() instanceof record_type_definition
+			&& $value->type_def()->declaration->is_restricted_union) {
+			return $this->function->load($this->record_source($value));
 		}
 		if ($value->type_def() instanceof record_type_definition || $value instanceof ast_field_expression) {
 			return $this->function->load($this->reference($value));
