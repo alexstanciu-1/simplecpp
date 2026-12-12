@@ -3540,6 +3540,9 @@ final class Preparation
 					$record = $receiver->member_type();
 					if ($record instanceof shared_record_type_definition) $record = $record->payload;
 				}
+				if ($call->generic_argument !== null && (!$record instanceof record_type_definition || $record->declaration->generic_origin === null)) {
+					throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic method: ' . $name);
+				}
 				if ($record instanceof record_type_definition || $record instanceof enum_type_definition) {
 					if ($call->source()->flavor === flavor::cpp && $call->member_separator === token_kind::dot) {
 						throw new diagnostic($call->source(), $call->byte_start(), 'Struct methods use -> in the C++ flavor');

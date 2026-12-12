@@ -2,6 +2,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -98,8 +99,8 @@ def verify_record_retained(work, app, php):
     original = layout.read_text()
     main = app / 'main.phs'
     caller = main.read_text()
-    no_methods = '\n'.join(line for line in caller.splitlines()
-                           if 'with_value' not in line and '$updated' not in line and '$token_copy' not in line)
+    method_calls = re.compile(r'\$(?:updated|token_copy|word|label|kind)\b')
+    no_methods = '\n'.join(line for line in caller.splitlines() if not method_calls.search(line))
     extended = original.replace('    public T $value;', '    public int $source_id = 7;\n    public T $value;')
     output = work / 'retained'
     resident = service(php, app, output)
@@ -111,6 +112,9 @@ def verify_record_retained(work, app, php):
         ('method body recovered', layout, original, None),
         ('method calls removed', main, no_methods, None),
         ('method calls restored', main, caller, None),
+        ('missing method type argument', main, caller.replace('with_payload<string>', 'with_payload', 1),
+         'Generic method requires an explicit type argument'),
+        ('explicit method type argument restored', main, caller, None),
         ('layout extended', layout, extended, None),
         ('payload field renamed', layout, original.replace('$value', '$payload'), 'value'),
         ('layout restored', layout, original, None),
@@ -152,20 +156,37 @@ def verify_record_retained(work, app, php):
         resident.wait()
 
 
-def verify_recursive_rejection(work, php):
+def verify_recursive_rejection(work, php, records):
     source = work / 'recursive.phs'
-    source.write_text('''
+    if records:
+        program = '''
+data struct Located<T> where T: Copyable {
+    public T $value;
+
+    public function grow<U>(U $value): void where U: Copyable {
+        $items vector<U> = [$value];
+        $this->grow<vector<U>>($items);
+    }
+}
+$item Located<int> = {value: 42};
+$item->grow<int>(42);
+'''
+        error = 'Recursive generic method calls cannot change the specialization'
+    else:
+        program = '''
 function grow<T>(const vector<T> &$items): T where T: Copyable {
     $nested vector<vector<T>> = [$items];
     return grow($nested)[0];
 }
 $numbers vector<int> = [2, 42];
 echo grow($numbers);
-''')
+'''
+        error = 'Recursive generic calls cannot change the type argument'
+    source.write_text(program)
     run = subprocess.run([php, 'compiler/tools/lowered_ir.php', 'dump', source, work / 'recursive'],
                          cwd=ROOT, capture_output=True, text=True, timeout=5,
                          env={**os.environ, 'XDEBUG_MODE': 'off'})
-    assert run.returncode != 0 and 'Recursive generic calls cannot change the type argument' in run.stderr, run
+    assert run.returncode != 0 and error in run.stderr, run
 
 
 if __name__ == '__main__':
@@ -187,8 +208,8 @@ if __name__ == '__main__':
                 verify_record_retained(work, app, options.php)
             else:
                 verify_retained(work, app, options.php)
-                verify_recursive_rejection(work, options.php)
+            verify_recursive_rejection(work, options.php, options.records)
         else:
-            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier' if options.records
+            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier|10:11:from token|12:14:from message|10:11:identifier' if options.records
                         else b'41|same|73|two|0|1|missing|1|distinct|0|01')
             verify_native(work, app, options.mode, options.php, options.clang, options.archive, expected)

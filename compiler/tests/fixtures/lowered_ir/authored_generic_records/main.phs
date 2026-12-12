@@ -14,3 +14,8 @@ $updated = $message->with_value("updated");
 $token_copy = $token->with_value(LocatedTokenKind::Identifier);
 echo "|", $updated->start, ":", $updated->end, ":", $updated->value, ":", $message->value;
 echo "|", $token_copy->start, ":", $token_copy->end, ":", $token_copy->value === LocatedTokenKind::Identifier ? "identifier" : "wrong";
+$word Located<string> = $token->with_payload<string>("from token");
+$label Located<string> = $message->with_payload<string>("from message");
+echo "|", $word->start, ":", $word->end, ":", $word->value, "|", $label->start, ":", $label->end, ":", $label->value;
+$kind Located<LocatedTokenKind> = $token->with_payload<LocatedTokenKind>(LocatedTokenKind::Identifier);
+echo "|", $kind->start, ":", $kind->end, ":", $kind->value === LocatedTokenKind::Identifier ? "identifier" : "wrong";

@@ -201,6 +201,9 @@ final class Generic_Functions
 		$parameter = $function->parameters[0] ?? null;
 		$vector = $parameter?->type_reference;
 		$name = $function->generic_parameter;
+		if ($function->parent instanceof ast_method_owner) {
+			throw new diagnostic($function->source(), $function->byte_start(), 'Method type parameters require an authored generic data struct');
+		}
 		if ($function->is_async || $function->returns_reference
 			|| $parameter?->mode !== passing_mode::readonly_reference
 			|| $vector?->name !== 'vector' || !self::bare_type($vector->first_child, $name)
@@ -248,7 +251,8 @@ final class generic_record_method
 	public private(set) symbol_entry $target;
 	public private(set) ?ast_function_declaration $origin = null;
 
-	public function __construct(public private(set) ast_record_declaration $record, public private(set) string $name)
+	public function __construct(public private(set) ast_record_declaration $record, public private(set) string $name,
+		public private(set) ?type_definition $element)
 	{
 		$this->target = new symbol_entry();
 	}
@@ -264,7 +268,7 @@ final class generic_record_method
 final class Generic_Record_Methods
 {
 	/** PROPERTIES */
-	/** @var array<string,generic_record_method> Canonical receiver identity and authored method name. */
+	/** @var array<string,generic_record_method> Canonical receiver, authored method, and optional method argument. */
 	private array $methods /** array<string,generic_record_method> */ = [];
 	/** @var array<int,array<string,bool>> Current requests by caller identity. */
 	private array $demands /** array<int,array<string,bool>> */ = [];
@@ -274,10 +278,10 @@ final class Generic_Record_Methods
 	/** METHODS */
 	/** Settle the selected signature and defer body work to preparation of the defining source. */
 	public function request(ast_record_declaration $record, ast_function_declaration $origin, scope $symbols,
-		Dependency_Watches $dependencies, ?dependency_watcher $caller): symbol_entry
+		Dependency_Watches $dependencies, ?dependency_watcher $caller, ?type_definition $element = null): symbol_entry
 	{
-		$key = spl_object_id($record) . ':' . $origin->short_name;
-		$item = $this->methods[$key] ?? new generic_record_method($record, $origin->short_name);
+		$key = spl_object_id($record) . ':' . $origin->short_name . ':' . ($element === null ? 'ordinary' : spl_object_id($element));
+		$item = $this->methods[$key] ?? new generic_record_method($record, $origin->short_name, $element);
 		$this->settle_signature($item, $origin, $symbols, $dependencies);
 		$this->methods[$key] = $item;
 		if ($caller === null) $this->templates[$key] = true;
@@ -298,7 +302,7 @@ final class Generic_Record_Methods
 	{
 		$old = $item->target->declaration();
 		if ($item->origin === $origin && $old->return_type_ready()) return;
-		$method = Parser::generic_method_header($item->record, $origin);
+		$method = Parser::generic_method_header($item->record, $origin, $item->element);
 		$method->bind_signature_symbol($item->target);
 		try {
 			Function_Preparation::signature($method, $symbols, $method, $dependencies);
@@ -318,14 +322,15 @@ final class Generic_Record_Methods
 			$body = $item->target->declaration()->optional_body();
 			if ($body !== null) $private_bodies[spl_object_id($body)] = true;
 		}
-		$pending = $this->templates;
+		$pending = array_fill_keys(array_keys($this->templates), []);
 		foreach ($this->demands as $caller => $keys) {
-			if (!isset($private_bodies[$caller])) $pending += $keys;
+			if (!isset($private_bodies[$caller])) $pending += array_fill_keys(array_keys($keys), []);
 		}
 		$seen = [];
 		$prepared = 0;
 		while ($pending !== []) {
 			$key = array_key_first($pending);
+			$ancestors = $pending[$key];
 			unset($pending[$key]);
 			if (isset($seen[$key])) continue;
 			$item = $this->methods[$key];
@@ -342,13 +347,21 @@ final class Generic_Record_Methods
 				$work?->change_source($method->dependency_source_key());
 				++$prepared;
 			}
-			if (!$item->record->generic_element instanceof generic_copyable_type) $origin->root()->publish_generic_method($method);
-			$pending += $this->demands[spl_object_id($body)] ?? [];
+			if (!$method->is_symbolic_generic()) $origin->root()->publish_generic_method($method);
+			if ($item->element !== null) $ancestors[$origin->name()] = $key;
+			foreach ($this->demands[spl_object_id($body)] ?? [] as $callee => $_) {
+				$target = $this->methods[$callee];
+				$name = $target->origin->name();
+				if (isset($ancestors[$name]) && $ancestors[$name] !== $callee) {
+					throw new diagnostic($origin->source(), $origin->byte_start(), 'Recursive generic method calls cannot change the specialization: ' . $name);
+				}
+				$pending[$callee] ??= $ancestors;
+			}
 		}
 		foreach (array_diff_key($this->methods, $seen) as $key => $item) {
 			$method = $item->target->declaration();
 			$this->retire($method, $dependencies);
-			if (!$item->record->generic_element instanceof generic_copyable_type) $work?->change_source($method->dependency_source_key());
+			if (!$method->is_symbolic_generic()) $work?->change_source($method->dependency_source_key());
 			unset($this->methods[$key]);
 		}
 		return $prepared;
@@ -379,7 +392,14 @@ final class Generic_Record_Methods
 			$record = $family->specialize($family->abstract_argument(), $symbols->entry($family->symbol_key()), $dependencies);
 			$active = $failed = [];
 			$record->definition->prepare_layout($symbols, $active, null, $failed);
-			foreach ($family->methods as $method) $cache->request($record, $method, $symbols, $dependencies, null);
+			foreach ($family->methods as $method) {
+				$element = null;
+				if ($method->generic_parameter !== null) {
+					$element = $method->generic_element ?? new generic_copyable_type($method->generic_parameter, $method->generic_equatable);
+					$method->bind_generic_element($element);
+				}
+				$cache->request($record, $method, $symbols, $dependencies, null, $element);
+			}
 		}
 	}
 }

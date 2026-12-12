@@ -109,8 +109,25 @@ receiver, and calls select the concrete receiver's implementation.
 
 A method-body edit can reuse layouts and callers when the fields, method
 signatures, and imports remain equivalent. Changes to the record contract
-invalidate observing layouts and callers. This slice uses the receiver's type
-parameter and has no separate method type parameter or inheritance.
+invalidate observing layouts and callers. Generic data structs in this slice
+have no inheritance.
+
+An ordinary public method on a generic data struct may declare one additional
+type parameter, with a different name from the receiver's parameter.
+The method call supplies this argument explicitly. The receiver continues to
+supply its own type argument.
+
+```php
+public function with_payload<U>(U $value): Located<U> where U: Copyable {
+    $copy Located<U> = {start: $this->start, end: $this->end, value: $value};
+    return $copy;
+}
+```
+
+For example, `$token->with_payload<string>("identifier")` returns the same
+nominal `Located<string>` as a direct type use. Preparation selects the
+method implementation using the receiver specialization, the authored
+method, and the explicit method type argument.
 
 An authored generic function can use its type parameter in an authored data
 struct, including in the function's return type. The declaration is checked
