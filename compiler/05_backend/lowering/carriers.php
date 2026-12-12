@@ -456,8 +456,7 @@ trait Lowered_Carriers
 	{
 		$input = $take->input;
 		$type = $input->type_def();
-		$materialized_result = self::native_scalar_result($type)
-			|| (self::boxed_carrier($type) && $type->family === 'result');
+		$materialized_result = self::native_scalar_result($type) || self::boxed_carrier($type);
 		$binding_call = !$materialized_result && $input instanceof ast_call_expression && $type instanceof carrier_type_definition
 			&& (self::opaque_falseable($type) || ($type->family === 'result' && $type->payload_type === type_vector_string::instance())
 				|| (in_array($type->family, ['result', 'result_or_false'], true) && ($type->payload_type === type_string::instance() || self::native_handle($type->payload_type)))) ? $this->runtime_binding($input, $type) : null;

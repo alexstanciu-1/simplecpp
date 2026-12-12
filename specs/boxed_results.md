@@ -29,10 +29,14 @@ Publication adds the ordinary carrier requests to a boxed publication:
 }
 ```
 
-The regex publication additionally selects `result_or_false<mixed>`. The mixed-input PHP grep and filter
+The default publication selects `result_or_false<mixed>` for authored signatures and
+uses the same carrier for the regex module. The mixed-input PHP grep and filter
 overloads return a successful mixed collection, including an empty collection,
 or the false sentinel on regex failure. Mixed payloads retain their usual COW semantics.
-The carrier follows the ordinary result_or_false default and move-reset rules.
+The carrier follows the ordinary result_or_false default and move-reset rules. In authored PHS,
+`false_sentinel` constructs the unsuccessful state. A boxed `false` or
+boxed `null` constructs a successful result. `take` writes a successful
+payload and leaves the destination intact on the sentinel path.
 
 The bounded composition excludes nullable and result_or_bool
 boxed payloads, nested carriers, boxed typed hashes/vectors, or arbitrary records.

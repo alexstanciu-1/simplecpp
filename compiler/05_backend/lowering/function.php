@@ -94,7 +94,7 @@ final class Scalar_Function_Lowering
 		$body->require_prepared();
 		$this->function = new scalar_function($signature ?? $this->signatures[spl_object_id($fn)]);
 		$result = $fn->return_type_def();
-		if (in_array($this->function->signature->output, ['result_mixed', 'result_dynamic', 'text_builder', 'string_parts_builder'], true)
+		if (self::boxed_carrier($result) || in_array($this->function->signature->output, ['text_builder', 'string_parts_builder'], true)
 			|| self::stored_native_handle($result) || self::native_scalar_result($result)
 			|| ($this->function->signature->native_task_carrier && self::native_payload_carrier($result))) $this->native_return_storage = $result;
 		if (!$fn->is_implicit_entry && !$fn->returns_reference && (self::word_scalar($fn->return_type_def()) || in_array($fn->return_type_def(), [type_int64::instance(), type_null::instance()], true))) $this->word_result = $fn->return_type_def();

@@ -26,7 +26,7 @@ final class Scalar_Lowering
 		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($result instanceof type_nullable_string || Scalar_Function_Lowering::native_payload_carrier($result) || Scalar_Function_Lowering::error_type($result) === 'result_int64');
 		$native_result = !$fn->returns_reference && ($task_carrier || (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::stored_native_handle($result))) || Scalar_Function_Lowering::string_result_carrier($result)
 			|| Scalar_Function_Lowering::native_scalar_result($result)
-			|| ($result instanceof carrier_type_definition && $result->family === 'result' && Scalar_Function_Lowering::boxed_carrier($result)));
+			|| Scalar_Function_Lowering::boxed_carrier($result));
 		$vector_result = Lowered_Declarations::native_vector_storage($result);
 		$sequence_result = !$fn->returns_reference && $result instanceof vector_type_definition
 			&& !Scalar_Function_Lowering::published_text_collection($result)
