@@ -812,6 +812,7 @@
         "family": "result",
         "payload": "int64"
       },
+      {"family": "result", "payload": "float64"},
       {
         "family": "result",
         "payload": "bool_t"
@@ -828,6 +829,7 @@
         "family": "result_or_false",
         "payload": "int64"
       },
+      {"family": "result_or_false", "payload": "float64"},
       {
         "family": "result_or_false",
         "payload": "bool_t"

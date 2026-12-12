@@ -25,6 +25,7 @@ final class Scalar_Lowering
 		$record_table = $record_hash === null ? null : lowered_record_table::from($result);
 		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($result instanceof type_nullable_string || Scalar_Function_Lowering::native_payload_carrier($result) || Scalar_Function_Lowering::error_type($result) === 'result_int64');
 		$native_result = !$fn->returns_reference && ($task_carrier || (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::stored_native_handle($result))) || Scalar_Function_Lowering::string_result_carrier($result)
+			|| Scalar_Function_Lowering::native_scalar_result($result)
 			|| ($result instanceof carrier_type_definition && $result->family === 'result' && Scalar_Function_Lowering::boxed_carrier($result)));
 		$vector_result = !$fn->returns_reference && in_array($result, [type_vector_int64::instance(), type_vector_string::instance()], true);
 		$sequence_result = !$fn->returns_reference && $result instanceof vector_type_definition
@@ -83,7 +84,8 @@ final class Scalar_Lowering
 				$native_headers = array_merge($native_headers, $p->type_def()->cpp_headers());
 				continue;
 			}
-			if (Scalar_Function_Lowering::published_text_collection($type = $p->type_def()) || Scalar_Function_Lowering::stored_native_handle($type)) {
+			if (Scalar_Function_Lowering::published_text_collection($type = $p->type_def()) || Scalar_Function_Lowering::stored_native_handle($type)
+				|| Scalar_Function_Lowering::native_scalar_result($type)) {
 				$parameter_types[$i] = Scalar_Function_Lowering::native_value_name($type);
 				$inputs[] = match ($p->mode) {
 					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view',

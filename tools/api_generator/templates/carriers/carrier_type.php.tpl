@@ -29,6 +29,7 @@ final class @class@ extends carrier_type_definition
 	{
 		return @coalesce@;
 	}
+@homogeneous_coalesce@
 
 	public function implicit_extraction(): bool
 	{

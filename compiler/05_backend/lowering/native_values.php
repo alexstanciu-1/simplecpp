@@ -82,7 +82,15 @@ trait Lowered_Native_Values
 	/** Runtime carriers constructed and copied by their published native operations. */
 	public static function native_payload_carrier(type_definition $type): bool
 	{
-		return self::nullable_hash($type) || $type instanceof type_nullable_process_channel || $type instanceof type_result_bool_t || self::text_result($type) || self::boxed_carrier($type);
+		return self::nullable_hash($type) || $type instanceof type_nullable_process_channel
+			|| self::native_scalar_result($type) || self::text_result($type) || self::boxed_carrier($type);
+	}
+
+	/** Scalar result signatures that use the published native carrier storage. */
+	public static function native_scalar_result(type_definition $type): bool
+	{
+		return $type instanceof type_result_bool_t || $type instanceof type_result_float64
+			|| $type instanceof type_result_or_false_float64 || $type instanceof type_result_or_false_string;
 	}
 
 	private static function falseable_string_vector(type_definition $type): bool
@@ -119,8 +127,15 @@ trait Lowered_Native_Values
 	private function runtime_carrier_operand(ast_expression $source): scalar_place
 	{
 		$source = $this->awaited_operand($source);
-		if (!$source instanceof ast_call_expression) return $this->reference($source);
 		$type = $source->type_def();
+		if (self::native_scalar_result($type)) {
+			if ($source instanceof ast_name_expression || $source instanceof ast_field_expression
+				|| ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return $this->reference($source);
+			$slot = $this->opaque_slot($type);
+			$this->write_native_value($slot, $type, $source, value_conversion::identity);
+			return $slot;
+		}
+		if (!$source instanceof ast_call_expression) return $this->reference($source);
 		if (self::string_result_carrier($type) && $source->implementation() instanceof ast_function_declaration) return $this->error_value($source, 'result_string');
 		if (self::native_payload_carrier($type) && $source->implementation() instanceof ast_function_declaration) {
 			$slot = $this->opaque_slot($type);
@@ -128,7 +143,7 @@ trait Lowered_Native_Values
 			return $slot;
 		}
 		$fn = $this->runtime_binding($source, $type) ?? Scalar_Lowering::unsupported($source);
-		$slot = $type instanceof type_result_bool_t ? $this->native_value_slot('result_bool_t') : $this->opaque_slot($type);
+		$slot = $this->opaque_slot($type);
 		$this->function->instructions[] = $this->runtime_call($fn, $source, $slot);
 		return $slot;
 	}
@@ -214,6 +229,16 @@ trait Lowered_Native_Values
 				$pattern .= '_' . $input->state;
 				$parameters = [];
 				$args = [];
+			} elseif (($conversion & value_conversion::WRAP) && self::native_scalar_result($target)) {
+				$input = $target->payload_type;
+				$payload_conversion = $conversion & ~value_conversion::WRAP;
+				$args = [match ($input) {
+					type_bool::instance() => new lowered_runtime_argument('bool', $this->word_operand($input, $source, $payload_conversion)),
+					type_float64::instance() => new lowered_runtime_argument('float64_bits', $this->word_operand($input, $source, $payload_conversion)),
+					type_string::instance() => new lowered_runtime_argument('string', $this->string_operand($source, $payload_conversion)),
+				}];
+				$parameters = [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)];
+				$conversion = value_conversion::WRAP | value_conversion::identity;
 			} else {
 				if ($conversion !== (value_conversion::WRAP | value_conversion::identity)) Scalar_Lowering::unsupported($source);
 				if ($input === type_bool::instance()) $arg = new lowered_runtime_argument('bool', $this->value($source));

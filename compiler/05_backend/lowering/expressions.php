@@ -80,7 +80,9 @@ trait Scalar_Expressions
 			&& in_array($value->type_def(), [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) return $this->coalesce_hash_word($value);
 		if ($value instanceof ast_this_expression && $value->type_def() instanceof enum_type_definition) return $this->function->load($this->reference($value));
 		if ($value instanceof ast_update_expression && $value->update::class === ast_update_statement::class) return $this->update_local($value->update);
-		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce && self::carrier_name($value->left->type_def()) !== null) return $this->coalesce_scalar($value);
+		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
+			&& (self::carrier_name($value->left->type_def()) !== null || self::error_type($value->left->type_def()) === 'result_int64'
+				|| ($value->type_def() === type_bool::instance() && self::native_scalar_result($value->left->type_def())))) return $this->coalesce_scalar($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::logical_xor) {
 			$left = $this->truth_word($value->left);
 			$right = $this->truth_word($value->right);

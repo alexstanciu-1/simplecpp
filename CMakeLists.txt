@@ -1255,6 +1255,11 @@ if(BUILD_TESTING)
   add_test(NAME compiler_coalesce_assignment_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_assignment_native.py --quick)
   set_tests_properties(compiler_coalesce_assignment_native PROPERTIES TIMEOUT 300)
   add_test(NAME compiler_coalesce COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce.php)
+  foreach(backend cpp llvm)
+    add_test(NAME compiler_homogeneous_coalesce_${backend} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/homogeneous_coalesce.py ${backend} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
   foreach(flavor cpp php js)
     foreach(pair integer empty handles)
       add_test(NAME compiler_coalesce_${flavor}_${pair} COMMAND ${Python3_EXECUTABLE} -B

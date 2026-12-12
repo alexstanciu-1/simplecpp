@@ -2237,10 +2237,13 @@ final class Preparation
 					? $entry->receiver->type_def() : null;
 				$left = $entry->type_def();
 				$right = $syntax->right instanceof ast_throw_expression ? null : $syntax->right->type_def();
-				if ($left instanceof carrier_type_definition && $left->supports_coalescing()) {
+				if ($left instanceof carrier_type_definition && $left === $right && $left->supports_homogeneous_coalescing()) {
 					$result = $left->payload_type;
-					if ($right !== null && $right !== $result && !($right === $left && $result === type_int64::instance())) {
-						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Coalescing fallback requires the exact payload type or a matching nullable<int>');
+					$this->retain_member_place($entry);
+				} elseif ($left instanceof carrier_type_definition && $left->supports_coalescing()) {
+					$result = $left->payload_type;
+					if ($right !== null && $right !== $result) {
+						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Coalescing fallback requires the exact payload type or a matching supported wrapper');
 					}
 					$this->retain_member_place($syntax->left);
 				} elseif ($provider instanceof coalescing_index_read_type) {

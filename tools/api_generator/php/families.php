@@ -728,7 +728,13 @@ function prepareCarriers(mixed $metadata, mixed $publication, array &$plan): voi
     if($m === null) {
         return;
     }
-    fields($m, ['provider', 'specialization_providers', 'extraction', 'payload_access', 'presence', 'operand_participation', 'payload_writes', 'peer_equality', 'sentinels', 'construction', 'families', 'error']);
+    fields($m, ['provider', 'specialization_providers', 'extraction', 'payload_access', 'presence', 'homogeneous_coalescing', 'operand_participation', 'payload_writes', 'peer_equality', 'sentinels', 'construction', 'families', 'error']);
+    $coalescing = at($m, 'homogeneous_coalescing');
+    fields($coalescing, ['families', 'payloads']);
+    $coalescingFamilies = names(at($coalescing, 'families'));
+    $coalescingPayloads = names(at($coalescing, 'payloads'));
+    requireThat(!array_diff($coalescingFamilies, ['nullable', 'result', 'result_or_false'])
+        && !array_diff($coalescingPayloads, ['int64', 'float64', 'bool_t', 'string']), 'Invalid homogeneous coalescing domain');
     $extraction = textValue(at($m, 'extraction'));
     $payloadAccess = textValue(at($m, 'payload_access'));
     requireThat($payloadAccess === 'value', 'Unsupported carrier payload access binding');
@@ -798,6 +804,7 @@ function prepareCarriers(mixed $metadata, mixed $publication, array &$plan): voi
         requireThat(!isset($carriers[$name]), 'Duplicate carrier specialization');
         $carriers[$name] = compact('name', 'family', 'payload', 'extraction') + ['payload_access' => $payloadAccess, 'presence' => object($m->presence)] + $familyPlans[$family] + [ 'boxing' => 'explicit', 'extraction_can_fail' => true, 'non_payload_extraction' => 'throw_runtime_error', 'condition' => 'cpp_payload_conversion_rules', 'lifecycle' => 'owned_copy_move_resets_source_to_default', 'lifted_operators' => false, 'result_category' => 'value', 'explicit_lowering' => 'value_then_payload_operation'];
         $carriers[$name]['instance_field'] = property_exists($item, 'instance_field') && boolean($item->instance_field);
+        $carriers[$name]['homogeneous_coalescing'] = in_array($family, $coalescingFamilies, true) && in_array($payload, $coalescingPayloads, true);
         if ($payloadInfo['kind'] === 'boxed') {
             $carriers[$name]['payload_header'] = $payloadInfo['header'];
             $carriers[$name]['payload_copy'] = $payloadInfo['copy'];

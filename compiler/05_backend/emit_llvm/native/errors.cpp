@@ -3,6 +3,8 @@
 
 static_assert(sizeof(scpp::exception) == 2 * sizeof(void*) && alignof(scpp::exception) <= alignof(void*));
 static_assert(sizeof(scpp::result_int64) == sizeof(void*) && alignof(scpp::result_int64) <= alignof(void*));
+static_assert(sizeof(scpp::result_float64) == sizeof(void*) && alignof(scpp::result_float64) <= alignof(void*));
+static_assert(sizeof(scpp::result_or_false_float64) == sizeof(void*) && alignof(scpp::result_or_false_float64) <= alignof(void*));
 static_assert(sizeof(scpp::result_string) == sizeof(void*) && alignof(scpp::result_string) <= alignof(void*));
 static_assert(sizeof(scpp::result_or_false_string) == sizeof(void*) && alignof(scpp::result_or_false_string) <= alignof(void*));
 static_assert(sizeof(scpp::result_vector_string) == sizeof(void*) && alignof(scpp::result_vector_string) <= alignof(void*));
@@ -23,9 +25,19 @@ static_assert(sizeof(scpp::result_bool_t) == sizeof(void*) && alignof(scpp::resu
 void scpp_result_bool_t_init(void* p) { new(p) scpp::result_bool_t(); }
 void scpp_result_bool_t_drop(scpp::result_bool_t* p) { p->~result_bool_t(); }
 void scpp_result_bool_t_assign(scpp::result_bool_t* dst, const scpp::result_bool_t* src) { *dst = *src; }
+void scpp_result_bool_t_failure(scpp::result_bool_t* dst, const scpp::exception* error) { *dst = scpp::result_bool_t(*error); }
 scpp::int64 scpp_result_bool_t_present(const scpp::result_bool_t* src) { return src->has_value(); }
 void scpp_result_bool_t_copy_payload(scpp::int64* dst, const scpp::result_bool_t* src) { *dst = src->value(); }
 void scpp_result_bool_t_error(scpp::exception* dst, const scpp::result_bool_t* src) { *dst = src->has_value() ? scpp::exception{} : src->error(); }
+void scpp_result_float64_drop(scpp::result_float64* p) { p->~result_float64(); }
+void scpp_result_float64_assign(scpp::result_float64* dst, const scpp::result_float64* src) { *dst = *src; }
+scpp::int64 scpp_result_float64_present(const scpp::result_float64* src) { return src->has_value(); }
+void scpp_result_float64_copy_payload(scpp::float64* dst, const scpp::result_float64* src) { *dst = src->value(); }
+void scpp_result_float64_failure(scpp::result_float64* dst, const scpp::exception* error) { *dst = scpp::result_float64(*error); }
+void scpp_result_or_false_float64_drop(scpp::result_or_false_float64* p) { p->~result_or_false_float64(); }
+void scpp_result_or_false_float64_assign(scpp::result_or_false_float64* dst, const scpp::result_or_false_float64* src) { *dst = *src; }
+scpp::int64 scpp_result_or_false_float64_present(const scpp::result_or_false_float64* src) { return src->has_value(); }
+void scpp_result_or_false_float64_copy_payload(scpp::float64* dst, const scpp::result_or_false_float64* src) { *dst = src->value(); }
 void scpp_exception_init(void* p) { new(p) scpp::exception(); }
 void scpp_exception_drop(scpp::exception* p) { p->~exception(); }
 void scpp_exception_assign(scpp::exception* p, const scpp::exception* other) { *p = *other; }
