@@ -195,20 +195,18 @@ final class Generic_Functions
 	}
 
 	/** STATIC METHODS */
-	/** The first parameter supplies the sole inference source. Other types settle normally. */
+	/** Check the declaration contract and bind its abstract type argument. */
 	public static function settle_template(ast_function_declaration $function): void
 	{
-		$parameter = $function->parameters[0] ?? null;
-		$vector = $parameter?->type_reference;
 		$name = $function->generic_parameter;
 		if ($function->parent instanceof ast_method_owner) {
 			throw new diagnostic($function->source(), $function->byte_start(), 'Method type parameters require an authored generic data struct');
 		}
-		if ($function->is_async || $function->returns_reference
-			|| $parameter?->mode !== passing_mode::readonly_reference
-			|| $vector?->name !== 'vector' || !self::bare_type($vector->first_child, $name)
-			|| type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null) {
-			throw new diagnostic($function->source(), $function->byte_start(), 'Generic free functions require a first parameter of type const vector<T> &');
+		if ($function->is_async || $function->returns_reference) {
+			throw new diagnostic($function->source(), $function->byte_start(), 'Generic free functions are synchronous and cannot return by reference');
+		}
+		if (Type_Resolution::registered_builtin($name)) {
+			throw new diagnostic($function->source(), $function->byte_start(), 'A type parameter cannot use a runtime type name: ' . $name);
 		}
 		foreach ($function->parameters as $input) {
 			if ($input->default_value !== null || $input->type_reference instanceof ast_variadic_type_reference) {
@@ -216,6 +214,15 @@ final class Generic_Functions
 			}
 		}
 		if ($function->generic_element === null) $function->bind_generic_element(new generic_copyable_type($name, $function->generic_equatable));
+	}
+
+	/** Inference uses only a first parameter declared as a read-only borrowed vector of the binder. */
+	public static function infers_from_vector(ast_function_declaration $function): bool
+	{
+		$parameter = $function->parameters[0] ?? null;
+		$vector = $parameter?->type_reference;
+		return $parameter?->mode === passing_mode::readonly_reference
+			&& $vector?->name === 'vector' && self::bare_type($vector->first_child, $function->generic_parameter);
 	}
 
 	/** Identify a reference to the binder itself, including when nested in a vector. */

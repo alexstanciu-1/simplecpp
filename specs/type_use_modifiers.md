@@ -34,10 +34,16 @@ An admitted explicit move transfers a named unique handle immediately, leaving i
 
 The [native ownership slice](ownership_slice.md) records its concrete runtime types. Frontend admission is specific to the operation and source flavor.
 
-## Authored generic vector functions
+## Authored generic free functions
 
-A PHS free function can declare one type parameter for a checked read from a
-read-only borrowed vector:
+A PHS free function can declare one type parameter. A call writes the argument
+directly after the function name, as in `locate<string>($text, $start, $end)`.
+Preparation substitutes the explicit type before checking the call's values
+against the specialized signature. The argument must satisfy the declaration's
+capabilities.
+
+A first parameter declared as a read-only borrowed `vector<T>` lets the caller
+omit the type argument:
 
 ```php
 function last_element<T>(const vector<T> &$items): T where T: Copyable {
@@ -53,15 +59,14 @@ signatures. The element must support copy construction or shared-owner copying.
 A returned shared owner retains the same object independently of the borrow.
 An indexed read retains the ordinary bounds check.
 
-The declaration is checked with an abstract copyable element and a read-only
-vector parameter. Operations on the element require support from its declared
+A declaration is checked with an abstract element. Operations on the element require support from its declared
 capability. For example, adding an integer to the element does not follow from
 `Copyable`.
 
-A generic signature may declare additional required, non-variadic parameters
-and a return type using the ordinary signature rules. Preparation substitutes
-the element type for `T`. A parameter declared as bare `T` requires the exact
-element type, and concrete parameters use their ordinary argument rules.
+Generic signatures use the ordinary type rules for required, non-variadic
+parameters and the return type. In the borrowed-vector form, an additional
+parameter declared as bare `T` requires the vector's exact element type.
+Concrete parameters use their ordinary argument rules.
 
 For example, `element_at<T>(const vector<T> &$items, int $index): T` takes
 an independent integer index. A generic search can take a needle of type `T`
@@ -138,10 +143,15 @@ uses the same nominal record as a direct use with the resolved argument.
 function locate_element<T>(
     const vector<T> &$items, int $index, int $start, int $end
 ): Located<T> where T: Copyable {
-    $located Located<T> = {start: $start, end: $end, value: $items[$index]};
-    return $located;
+    return locate<T>($items[$index], $start, $end);
+}
+
+function locate<T>(T $value, int $start, int $end): Located<T> where T: Copyable {
+    $location Located<T> = {start: $start, end: $end, value: $value};
+    return $location;
 }
 ```
 
-The vector argument still determines `T`. A changed generic record contract
+The vector argument determines `T` for `locate_element`. Within its body,
+`locate<T>` receives the same type explicitly. A changed generic record contract
 invalidates dependent callable signatures and their observing callers.

@@ -1,6 +1,10 @@
+function locate<T>(T $value, int $start, int $end): Located<T> where T: Copyable {
+    $location Located<T> = {start: $start, end: $end, value: $value};
+    return $location;
+}
+
 function locate_element<T>(
     const vector<T> &$items, int $index, int $start, int $end
 ): Located<T> where T: Copyable {
-    $located Located<T> = {start: $start, end: $end, value: $items[$index]};
-    return $located;
+    return locate<T>($items[$index], $start, $end);
 }

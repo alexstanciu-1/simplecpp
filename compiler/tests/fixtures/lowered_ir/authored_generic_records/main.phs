@@ -19,3 +19,7 @@ $label Located<string> = $message->with_payload<string>("from message");
 echo "|", $word->start, ":", $word->end, ":", $word->value, "|", $label->start, ":", $label->end, ":", $label->value;
 $kind Located<LocatedTokenKind> = $token->with_payload<LocatedTokenKind>(LocatedTokenKind::Identifier);
 echo "|", $kind->start, ":", $kind->end, ":", $kind->value === LocatedTokenKind::Identifier ? "identifier" : "wrong";
+$placed_token Located<LocatedTokenKind> = locate<LocatedTokenKind>(LocatedTokenKind::Identifier, 15, 17);
+$placed_text Located<string> = locate<string>("expected a token", 19, 21);
+echo "|", $placed_token->start, ":", $placed_token->end, ":", $placed_token->value === LocatedTokenKind::Identifier ? "identifier" : "wrong";
+echo "|", $placed_text->start, ":", $placed_text->end, ":", $placed_text->value;
