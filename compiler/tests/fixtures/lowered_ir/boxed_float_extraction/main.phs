@@ -1,0 +1,77 @@
+function read_mixed(mixed $value, int $form): ?float {
+    if (!is_float($value)) { return null; }
+    if ($form === 0) { return (float)$value; }
+    if ($form === 1) {
+        $payload float = $value;
+        return $payload;
+    }
+    return $value;
+}
+
+function read_dynamic(dynamic $value, int $form): ?float {
+    if (!is_float($value)) { return null; }
+    if ($form === 0) { return (float64)$value; }
+    if ($form === 1) {
+        $payload float = $value;
+        return $payload;
+    }
+    return $value;
+}
+
+function typed(?float $value): ?float {
+    if ($value === null) { return null; }
+    $payload float = $value;
+    return $payload;
+}
+
+function printable(?float $value): string {
+    if ($value === null) { return "null"; }
+    $payload float = $value;
+    return (string)$payload;
+}
+
+function compare(mixed $m, dynamic $d, ?float $expected): void {
+    $control = printable(typed($expected));
+    for ($form = 0; $form < 3; $form++) {
+        if (printable(read_mixed($m, $form)) !== $control || printable(read_dynamic($d, $form)) !== $control) {
+            throw new Exception("boxed float differs from typed control");
+        }
+    }
+    echo $control, "|";
+}
+
+class Reading {
+    public float $value;
+    public function __construct(set:$value) {}
+}
+
+function identity(float $value): float { return $value; }
+
+function destinations(dynamic $value): float {
+    if (!is_float($value)) { return 0.0; }
+    $reading = new Reading($value);
+    if ($reading->value !== 1.25) { throw new Exception("constructor conversion"); }
+    $reading->value = $value;
+    $saved float = 0.0;
+    $saved = $value;
+    $vector vector<float> = [$value];
+    return identity($value) + $reading->value + $saved + $vector[0];
+}
+
+if (cli_argc() > 1) {
+    $saved float = 7.5;
+    $wrong dynamic = "1.25";
+    try { $saved = $wrong; }
+    finally { echo (string)$saved; }
+    return 99;
+}
+
+compare(1.25, 1.25, 1.25);
+compare(-0.0, -0.0, -0.0);
+compare(0.0, 0.0, 0.0);
+compare(null, null, null);
+compare(1, 1, null);
+compare("1.25", "1.25", null);
+compare(false, false, null);
+echo (string)destinations(1.25);
+return 0;

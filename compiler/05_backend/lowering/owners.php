@@ -127,7 +127,7 @@ trait Lowered_Owners
 		$carrier = self::carrier_name($target->type_def());
 		if ($carrier === null && !$target->type_def() instanceof type_nullable_string && !self::narrow_integer($target->type_def()) && $target->type_def() !== type_uint8::instance() && $statement->conversion !== value_conversion::identity
 			&& !($type === type_string::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity))
-			&& !($type === type_string::instance() && self::box_kind($statement->value->type_def()) !== null
+			&& !(in_array($type, [type_string::instance(), type_float64::instance()], true) && self::box_kind($statement->value->type_def()) !== null
 				&& in_array($statement->conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true))
 			&& !($type === type_int64::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity)
 				&& self::error_type($statement->value->type_def()) === 'result_int64')
@@ -217,7 +217,7 @@ trait Lowered_Owners
 			$carrier !== null => $this->carrier_value($carrier, $statement->value, $statement->conversion),
 			self::narrow_integer($target->type_def()) => $this->narrow_operand($target->type_def(), $statement->value, $statement->conversion),
 			$target->type_def() === type_uint8::instance() => $this->byte_operand($statement->value, $statement->conversion),
-			$target->type_def() === type_float64::instance() => $this->float_operand($statement->value),
+			$type === type_float64::instance() => $this->word_operand($type, $statement->value, $statement->conversion),
 			in_array($type, [type_int64::instance(), type_bool::instance()], true) && $statement->conversion !== value_conversion::identity
 				=> $this->word_operand($type, $statement->value, $statement->conversion),
 			default => $this->value($statement->value),

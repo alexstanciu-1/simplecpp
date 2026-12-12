@@ -62,6 +62,18 @@ trait Lowered_Numeric
 			$this->scoped(fn() => $this->write_boxed_integer($out, $source, $conversion));
 			return $this->function->load($out);
 		}
+		if ($target === type_float64::instance() && ($input = $source->type_def()) instanceof boxed_type_definition
+			&& in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment, value_conversion::unbox_explicit], true)) {
+			$out = $this->function->place();
+			$this->scoped(function () use ($source, $input, $target, $conversion, $out) {
+				$value = $this->box_operand($source);
+				$body = $target->lower_cpp_conversion($conversion, 'input', source_type: $input);
+				$recipe = new cpp_inline_adapter('unbox_float', [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)],
+					$target, "return $body;", false);
+				$this->numeric_recipe($recipe, [new lowered_runtime_argument($value->type, $value)], $out, true);
+			});
+			return $this->function->load($out);
+		}
 		if (($conversion & value_conversion::EXTRACT) && self::carrier_name($source->type_def()) !== null) {
 			$out = $this->function->place();
 			$this->write_carrier_conversion($out, $target, $source, $conversion);
@@ -193,21 +205,8 @@ trait Lowered_Numeric
 			return $this->function->load($out);
 		}
 		if ($source instanceof ast_cast_expression && $source->type_def() === type_float64::instance()
-			&& ($input = $source->operand->type_def()) instanceof boxed_type_definition
-			&& $source->conversion() === value_conversion::unbox_explicit) {
-			$target = type_float64::instance();
-			$out = $this->function->place();
-			$this->scoped(function () use ($source, $input, $target, $out) {
-				$value = $this->box_operand($source->operand);
-				$body = $target->lower_cpp_conversion($source->conversion(), 'input', source_type: $input);
-				$recipe = new cpp_inline_adapter('unbox_float', [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)],
-					$target, "return $body;", false);
-				$this->numeric_recipe($recipe, [new lowered_runtime_argument($value->type, $value)], $out, true);
-			});
-			return $this->function->load($out);
-		}
-		if ($source instanceof ast_cast_expression && $source->type_def() === type_float64::instance()
-			&& ($source->operand->type_def() === type_int64::instance() || self::word_scalar($source->operand->type_def()))) {
+			&& ($source->operand->type_def() === type_int64::instance() || self::word_scalar($source->operand->type_def())
+				|| $source->conversion() === value_conversion::unbox_explicit)) {
 			return $this->word_operand($source->type_def(), $source->operand, $source->conversion());
 		}
 		if ($source instanceof ast_name_expression && ($binding = $source->local_binding()) !== null && isset($this->locals[spl_object_id($binding)])) {

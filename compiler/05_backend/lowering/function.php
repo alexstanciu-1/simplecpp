@@ -550,7 +550,7 @@ final class Scalar_Function_Lowering
 				$this->scoped(fn() => $this->write_boxed_integer($output, $statement->initializer, $statement->initialization()));
 				$this->initialize($statement, $this->function->load($output));
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_float64::instance()
-				&& (in_array($statement->initialization(), [value_conversion::identity, value_conversion::numeric_floating], true)
+				&& (in_array($statement->initialization(), [value_conversion::identity, value_conversion::numeric_floating, value_conversion::unbox_typed], true)
 					|| ($statement->initialization() === (value_conversion::EXTRACT | value_conversion::identity) && self::carrier_name($statement->initializer->type_def()) !== null))) {
 				$slot = $this->locals[spl_object_id($statement)] ??= $this->function->place('f64');
 				$this->function->store($slot, $this->word_operand(type_float64::instance(), $statement->initializer, $statement->initialization()));
