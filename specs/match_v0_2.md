@@ -30,7 +30,10 @@ Other subject types require a default, subject to the same coverage rule for
 [PHS payload enums](compact_layout_types.md#enum-cases-with-payloads). A
 pattern such as `State::Formula($value, $label)` binds each payload by position
 in the arm's result expression. A case name alone matches the case regardless
-of its payloads.
+of its payloads. In a payload enum match, arms returning the same nominal
+shared object type yield its optional view if any arm returns that optional
+view or `null`. For example, an address edit can return the current optional
+address, `null`, or its required replacement address.
 
 With a one-layer nullable or result subject, the payload type supplies the label
 domain for both constant-label match and switch. It must itself support constant

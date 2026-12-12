@@ -47,3 +47,54 @@ function change_text(string &$text): string {
     $text = "after";
     return $text;
 }
+
+class Address {
+    public string $city;
+
+    public function __construct(string $city) {
+        $this->city = $city;
+    }
+
+    public function __destruct() {
+        echo "|address dropped";
+    }
+}
+
+enum AddressEdit {
+    case Keep;
+    case Clear;
+    case Replace(Address);
+}
+
+function save_edit(weak<Address> &$observer): AddressEdit {
+    $address = new Address("Bucharest");
+    $observer = weak($address);
+    $edit = AddressEdit::Replace($address);
+    $copy = $edit;
+    $edit = AddressEdit::Clear;
+    return $copy;
+}
+
+function apply_edit(?Address $current, AddressEdit $edit): ?Address {
+    return match ($edit) {
+        AddressEdit::Keep => $current,
+        AddressEdit::Clear => null,
+        AddressEdit::Replace($replacement) => $replacement,
+    };
+}
+
+function required_city(Address $address): string {
+    return $address->city;
+}
+
+function describe_edit(AddressEdit $edit): string {
+    return match ($edit) {
+        AddressEdit::Keep => "keep",
+        AddressEdit::Clear => "clear",
+        AddressEdit::Replace($replacement) => required_city($replacement),
+    };
+}
+
+function replace_optional(?Address $address): AddressEdit {
+    return AddressEdit::Replace($address);
+}

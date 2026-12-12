@@ -765,19 +765,35 @@ final class Preparation
 			}
 			$this->local_frames[] = $bindings;
 			try {
-				$this->selection_result($arm->result, $result, $initializing, 'Match');
+				$this->payload_match_result($arm->result, $result, $initializing);
 			} finally {
 				array_pop($this->local_frames);
 			}
 		}
 		if ($default !== null) {
-			$this->selection_result($default->result, $result, $initializing, 'Match');
+			$this->payload_match_result($default->result, $result, $initializing);
 			if ($result === null) throw new diagnostic($default->source(), $default->byte_start(), 'Throwing match default requires a value arm');
 		} elseif ($remaining) {
 			$missing = array_map(fn(ast_payload_enum_case $case): string => $enum->name() . '::' . $case->name, $remaining);
 			throw new diagnostic($match->source(), $match->byte_start(), 'Non-exhaustive match, missing enum cases: ' . implode(', ', $missing));
 		}
 		$match->settle_result($result);
+	}
+
+	/** Join a present object with an optional view or null in a payload match. */
+	private function payload_match_result(ast_expression $branch, ?type_definition &$result, ?string $initializing): void
+	{
+		$this->value($branch, $initializing);
+		if ($branch instanceof ast_throw_expression) return;
+		$type = $branch->type_def();
+		if ($result instanceof shared_record_type_definition && $type === type_null::instance()) {
+			$result = $result->payload->shared;
+		} elseif ($result === type_null::instance() && $type instanceof shared_record_type_definition) {
+			$result = $type->payload->shared;
+		} elseif ($result instanceof shared_record_type_definition && $type instanceof shared_record_type_definition
+			&& $result->payload === $type->payload && (!$result->required || !$type->required)) {
+			$result = $type->payload->shared;
+		} else $this->prepared_selection_result($branch, $result, 'Match');
 	}
 
 	/** Watch the complete enum declaration, since a new case has no label dependency yet. */

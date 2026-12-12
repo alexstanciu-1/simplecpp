@@ -44,7 +44,7 @@ def verify(mode, fixture, work, cases):
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         native = root / 'compiler/05_backend/emit_llvm/native'
         units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
-        if fixture in ('error_result', 'exception_field'):
+        if fixture in ('error_result', 'exception_field', 'payload_enum'):
             units.append(native / 'owners.cpp')
         if fixture in ('scalar_carrier_calls', 'string_result_dispatch'):
             units.append(out / 'runtime_bindings.cpp')
@@ -63,9 +63,13 @@ def verify(mode, fixture, work, cases):
         assert (run.returncode, run.stdout, run.stderr) == expected, (fixture, mode, run)
 
 
+payload_enum_output = (b'S42: area|ready|done|-7|failed\0detail|false|1.25|255|65535|before/after'
+                       b'|Bucharest|present|same|kept|cleared|address dropped|expired')
+
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
-        'payload_enum': [([], (0, b'S42: area|ready|done|-7|failed\0detail|false|1.25|255|65535|before/after', b''))],
+        'payload_enum': [([], (0, payload_enum_output, b'')),
+                         (['absent'], (1, payload_enum_output, b'ownership_empty_access\n'))],
         'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
         'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],

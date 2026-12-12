@@ -101,6 +101,7 @@ trait Lowered_Records
 			$conversion = $call->conversion($position);
 			[$field] = Lowered_Declarations::payload_enum_field($type, $position);
 			$values[$field] = match (true) {
+				$type instanceof shared_record_type_definition => $this->shared_argument($argument, $conversion),
 				$type === type_string::instance() && $position !== $last => $this->snapshot_payload_string($argument, $conversion),
 				$type === type_string::instance() => $this->string_operand($argument, $conversion),
 				$type === type_uint8::instance() => $this->byte_operand($argument, $conversion),
@@ -115,6 +116,10 @@ trait Lowered_Records
 			if ($storage === 'string') {
 				$text = $values[$name] ?? $this->string_literal_slot('');
 				$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $target, $text);
+			} elseif ($storage === 'shared') {
+				$owner = $values[$name] ?? null;
+				$this->function->instructions[] = new lowered_owner_write($target,
+					$owner === null ? owner_opcode::empty : owner_opcode::take, $owner, null, false);
 			} else $this->function->store($target, $name === 'case_tag' ? $case->tag : ($values[$name] ?? 0));
 		}
 		return $slot;

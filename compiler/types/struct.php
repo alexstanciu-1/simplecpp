@@ -225,10 +225,12 @@ final class record_type_definition extends inheritable_type_definition implement
 		if ($this->declaration instanceof ast_payload_enum_declaration) {
 			foreach ($this->declaration->variants as $variant) {
 				foreach ($variant->payloads as $payload) {
-					$type = Type_Resolution::resolve($payload->written);
-					if (!in_array($type, [type_int64::instance(), type_uint8::instance(), type_uint16::instance(),
+					$type = Type_Resolution::named($payload->written, $symbols, $this->declaration->namespace, $this, $this->dependencies);
+					$required_object = $type instanceof shared_record_type_definition && $type->required
+						&& !$type->payload->exception_descendant();
+					if (!$required_object && !in_array($type, [type_int64::instance(), type_uint8::instance(), type_uint16::instance(),
 						type_bool::instance(), type_float64::instance(), type_string::instance()], true)) {
-						throw new diagnostic($payload->source(), $payload->byte_start(), 'Payload enum cases support int, byte, uint16, bool, float, or string');
+						throw new diagnostic($payload->source(), $payload->byte_start(), 'Payload enum cases support int, byte, uint16, bool, float, string, or a required application object');
 					}
 					$payload->settle_type($type);
 				}

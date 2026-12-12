@@ -45,9 +45,13 @@ local of the declared type in that arm's result expression. Default-free
 matching covers every case of the nominal enum.
 
 Each payload may be `int`, `bool`, `float`, `string`, `byte` (the `uint8` alias),
-or `uint16` where the numeric module is enabled. An optional declaration name
-documents its position. The match arm chooses its own binding names. String
-payloads own their text across copies and returns.
+`uint16` where the numeric module is enabled, or a required application object
+type such as `Address`. An optional declaration name documents its position.
+The match arm chooses its own binding names. String payloads own their text
+across copies and returns. A required object payload holds a strong reference
+to the original object. Copying an enum retains that identity. Construction
+checks that the object is present before publishing the case, and the pattern
+binds the required object type.
 
 These enums have no numeric backing values or authored methods and require
 construction through a named case.
