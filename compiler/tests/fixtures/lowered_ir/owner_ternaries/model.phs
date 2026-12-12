@@ -1,0 +1,33 @@
+class Observed {
+    public int $id = 0;
+    public function __destruct() { echo "W", $this->id; }
+}
+
+struct Ticket {
+    public int $id = 0;
+    public function __destruct() { echo "D", $this->id; }
+}
+
+function choose(bool $left): bool {
+    echo "Q";
+    return $left;
+}
+
+function make_ticket(int $id): unique<Ticket> {
+    $ticket unique<Ticket> = new Ticket();
+    $ticket->id = $id;
+    return move($ticket);
+}
+
+function marked_ticket(int $id): unique<Ticket> {
+    echo "F", $id;
+    return make_ticket($id);
+}
+
+function choose_ticket(bool $left): unique<Ticket> {
+    return choose($left) ? marked_ticket(7) : marked_ticket(8);
+}
+
+function fail_ticket(): unique<Ticket> {
+    throw new Exception("selected failure");
+}

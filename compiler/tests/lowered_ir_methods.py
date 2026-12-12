@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts'])
+parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries'])
 # The isolated three-path callable fixture took 4.9 s even at -O0 on WSL.
 # Keep the LLVM execution and unwind check in default CTest. The full comparison is on demand.
 parser.add_argument('--llvm-only', action='store_true')
@@ -30,7 +30,7 @@ def check(mode, work, case):
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         units += [root / 'compiler/05_backend/emit_llvm/native' / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
-        if case in ('dispatch', 'inherited_cleanup', 'unique_upcasts'):
+        if case in ('dispatch', 'inherited_cleanup', 'unique_upcasts', 'owner_ternaries'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/errors.cpp')
         if case == 'inherited_cleanup':
             units.append(root / 'compiler/05_backend/emit_llvm/native/packs.cpp')
@@ -74,6 +74,23 @@ def check(mode, work, case):
         # These diagnostics precede emission. Run them once while LLVM builds.
         if mode == 'cpp':
             check_rejected_unique_conversions(mode, work, source)
+    if case == 'owner_ternaries':
+        cases = [([], (0, b'QW4EW9', b'')),
+                 (['weak-right'], (0, b'QW9EW4', b'')),
+                 (['unique-left'] * 2, (0, b'QS4D4D9', b'')),
+                 (['unique-right'] * 3, (0, b'QS9D9D4', b'')),
+                 (['replace'] * 4, (0, b'QQF8D1V8D8', b'')),
+                 (['throw'] * 5, (1, b'QV1D1', b'selected failure\n'))]
+        if mode == 'cpp':
+            check_rejected_conversions(mode, work, source, [
+                ('unselected_named_owner', '$a = make_ticket(1); $b = make_ticket(2); '
+                 '$selected = true ? move($a) : $b;',
+                 'Transferring a named unique owner requires move'),
+                ('weak_elvis', '$a weak<Observed>; $b weak<Observed>; $selected = $a ?: $b;',
+                 'Unsupported condition type: weak<Observed>'),
+                ('weak_coalesce', '$a weak<Observed>; $b weak<Observed>; $selected = $a ?? $b;',
+                 'Coalescing requires a published nullable carrier or a shared class handle'),
+            ])
     for argv, expected in cases:
         result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
         assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)
