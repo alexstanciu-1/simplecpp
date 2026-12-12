@@ -1,0 +1,16 @@
+function report_reuse(PublishedInventory $inventory): int {
+	echo "reuse:", $inventory->sources, ":", $inventory->translation_units, ";";
+	return 0;
+}
+
+function report_rebuild(): int {
+	echo "rebuild;";
+	return 0;
+}
+
+$argc int = cli_argc();
+$decision BundleReuse = decide_reuse($argc === 3, $argc < 4, $argc !== 2);
+return match ($decision) {
+	BundleReuse::Reuse($inventory) => report_reuse($inventory),
+	BundleReuse::Rebuild => report_rebuild(),
+};

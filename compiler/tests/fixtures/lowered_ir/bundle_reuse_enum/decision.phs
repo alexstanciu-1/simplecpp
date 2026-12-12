@@ -1,0 +1,29 @@
+class PublishedInventory {
+	public int $sources;
+	public int $translation_units;
+
+	public function __construct(int $sources, int $translation_units) {
+		$this->sources = $sources;
+		$this->translation_units = $translation_units;
+	}
+}
+
+enum BundleReuse {
+	case Reuse(PublishedInventory $inventory);
+	case Rebuild;
+}
+
+function read_cached_inventory(bool $hit): ?PublishedInventory {
+	echo "lookup;";
+	if (!$hit) return null;
+	return new PublishedInventory(12, 8);
+}
+
+// Mirrors the reuse gate in Project_Compiler::project_report.
+function decide_reuse(bool $force, bool $has_baseline, bool $hit): BundleReuse {
+	if ($force || !$has_baseline) return BundleReuse::Rebuild;
+
+	$inventory ?PublishedInventory = read_cached_inventory($hit);
+	if ($inventory === null) return BundleReuse::Rebuild;
+	return BundleReuse::Reuse($inventory);
+}

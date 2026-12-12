@@ -17,7 +17,8 @@ parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regi
                                        'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
                                        'boxed_float_extraction', 'boxed_result_extraction', 'falseable_mixed',
                                        'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
-                                       'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation', 'payload_enum'))
+                                       'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation',
+                                       'payload_enum', 'bundle_reuse_enum'))
 args = parser.parse_args()
 
 
@@ -44,7 +45,7 @@ def verify(mode, fixture, work, cases):
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         native = root / 'compiler/05_backend/emit_llvm/native'
         units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
-        if fixture in ('error_result', 'exception_field', 'payload_enum'):
+        if fixture in ('error_result', 'exception_field', 'payload_enum', 'bundle_reuse_enum'):
             units.append(native / 'owners.cpp')
         if fixture in ('scalar_carrier_calls', 'string_result_dispatch'):
             units.append(out / 'runtime_bindings.cpp')
@@ -61,6 +62,25 @@ def verify(mode, fixture, work, cases):
     for argv, expected in cases:
         run = subprocess.run([app, *argv], capture_output=True, timeout=5)
         assert (run.returncode, run.stdout, run.stderr) == expected, (fixture, mode, run)
+    if fixture == 'bundle_reuse_enum':
+        check_rejected_reuse(mode, source, out)
+
+
+def check_rejected_reuse(mode, source, out):
+    probes = [
+        ('missing_case', (source / 'main.phs').read_text().replace('\tBundleReuse::Rebuild => report_rebuild(),\n', ''),
+         'Non-exhaustive match, missing enum cases: BundleReuse::Rebuild'),
+        ('missing_inventory', 'BundleReuse::Reuse(null);\nreturn 0;\n', 'Required object cannot be null: PublishedInventory'),
+    ]
+    for name, entry, diagnostic in probes:
+        project = out / name
+        project.mkdir()
+        shutil.copyfile(source / 'decision.phs', project / 'decision.phs')
+        (project / 'main.phs').write_text(entry)
+        output = project / 'out'
+        result = subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, project, output],
+                                cwd=root, env={**os.environ, 'XDEBUG_MODE': 'off'}, capture_output=True, text=True)
+        assert result.returncode == 1 and diagnostic in result.stderr and not output.exists(), (mode, name, result)
 
 
 payload_enum_output = (b'S42: area|ready|done|-7|failed\0detail|false|1.25|255|65535|before/after'
@@ -70,6 +90,10 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
     cases = {
         'payload_enum': [([], (0, payload_enum_output, b'')),
                          (['absent'], (1, payload_enum_output, b'ownership_empty_access\n'))],
+        'bundle_reuse_enum': [([], (0, b'lookup;reuse:12:8;', b'')),
+                              (['miss'], (0, b'lookup;rebuild;', b'')),
+                              (['force', 'hit'], (0, b'rebuild;', b'')),
+                              (['first', 'build', 'hit'], (0, b'rebuild;', b''))],
         'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
         'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],
