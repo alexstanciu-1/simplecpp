@@ -1,0 +1,2 @@
+check_guard(cli_argc());
+return 0;

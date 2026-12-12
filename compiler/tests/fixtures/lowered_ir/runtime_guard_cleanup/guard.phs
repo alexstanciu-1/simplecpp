@@ -1,0 +1,52 @@
+struct OuterMarker {
+	public function __destruct() { echo "outer;"; }
+}
+
+struct FirstMarker {
+	public function __destruct() { echo "first;"; }
+}
+
+struct SecondMarker {
+	public function __destruct() { echo "second;"; }
+}
+
+struct FinallyMarker {
+	public function __destruct() { echo "finally-local;"; }
+}
+
+class GuardValue {
+	public int $value = 42;
+}
+
+function empty_value(): ?GuardValue { return null; }
+
+function check_guard(int $mode): void {
+	$outer OuterMarker;
+	$small byte = 19;
+	$value int = 17;
+	try {
+		$first FirstMarker;
+		$second SecondMarker;
+		echo "body;";
+		if ($mode === 1) {
+			$small = (byte)($mode + 300);
+		} elseif ($mode === 2) {
+			$value = 42 / ($mode - 2);
+		} elseif ($mode === 3) {
+			$owner ?GuardValue = empty_value();
+			$value = $owner->value;
+		} elseif ($mode === 4) {
+			throw new Exception("language exception");
+		} else {
+			$small = (byte)($mode + 20);
+			$value = 42 / ($mode - 2);
+		}
+		echo "assigned;";
+	} catch (Exception $error) {
+		echo "catch:", $error->get_message(), ";";
+	} finally {
+		$finalizer FinallyMarker;
+		echo "finally:", (int)$small, ":", $value, ";";
+	}
+	echo "after;";
+}

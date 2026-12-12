@@ -18,7 +18,7 @@ parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regi
                                        'boxed_float_extraction', 'boxed_result_extraction', 'falseable_mixed',
                                        'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
                                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation',
-                                       'payload_enum', 'bundle_reuse_enum'))
+                                       'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup'))
 args = parser.parse_args()
 
 
@@ -45,13 +45,13 @@ def verify(mode, fixture, work, cases):
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         native = root / 'compiler/05_backend/emit_llvm/native'
         units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
-        if fixture in ('error_result', 'exception_field', 'payload_enum', 'bundle_reuse_enum'):
+        if fixture in ('error_result', 'exception_field', 'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup'):
             units.append(native / 'owners.cpp')
         if fixture in ('scalar_carrier_calls', 'string_result_dispatch'):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
-        if fixture == 'payload_enum':
+        if fixture in ('payload_enum', 'runtime_guard_cleanup'):
             units.append(out / 'runtime_bindings.cpp')
         if fixture in ('boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'tagged_output',
                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation'):
@@ -85,6 +85,7 @@ def check_rejected_reuse(mode, source, out):
 
 payload_enum_output = (b'S42: area|ready|done|-7|failed\0detail|false|1.25|255|65535|before/after'
                        b'|Bucharest|present|same|kept|cleared|address dropped|expired')
+guard_trace = b'body;second;first;finally:19:17;finally-local;outer;'
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
@@ -94,6 +95,15 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
                               (['miss'], (0, b'lookup;rebuild;', b'')),
                               (['force', 'hit'], (0, b'rebuild;', b'')),
                               (['first', 'build', 'hit'], (0, b'rebuild;', b''))],
+        'runtime_guard_cleanup': [
+            ([], (1, guard_trace, b'integer_cast_out_of_range\n')),
+            (['divide'], (1, guard_trace, b'division_by_zero\n')),
+            (['empty', 'owner'], (1, guard_trace, b'ownership_empty_access\n')),
+            (['language', 'exception', 'control'],
+             (0, b'body;second;first;catch:language exception;finally:19:17;finally-local;after;outer;', b'')),
+            (['successful', 'assignment', 'finally', 'control'],
+             (0, b'body;assigned;second;first;finally:25:14;finally-local;after;outer;', b'')),
+        ],
         'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
         'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],
