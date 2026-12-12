@@ -306,7 +306,8 @@ final class Type_Resolution
 		$dependencies?->watch($entry, $watcher);
 		$record = $entry->declaration();
 		if ($record instanceof ast_generic_record_declaration) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type requires exactly one argument: ' . $syntax->name);
+			throw new diagnostic($syntax->source(), $syntax->byte_start(),
+				'Type requires exactly ' . (count($record->generic_parameters) === 1 ? 'one argument: ' : 'two arguments: ') . $syntax->name);
 		}
 		if ($record instanceof ast_type_declaration) return $record->type_definition();
 		$name = Stringable_Contract::NAME;
@@ -367,7 +368,7 @@ final class Type_Resolution
 			$origin = $family_symbol->declaration();
 			if ($origin instanceof ast_generic_record_declaration) {
 				$record_family = $origin;
-				$arity = 1;
+				$arity = count($origin->generic_parameters);
 			}
 		}
 		if ($arity === null) {
@@ -388,7 +389,7 @@ final class Type_Resolution
 					$function instanceof ast_function_declaration && $function->parent instanceof ast_record_declaration => $function->parent,
 					default => null,
 				};
-				if ($record?->generic_origin?->generic_parameter === $syntax->name) return $record->generic_element;
+				return $record?->generic_arguments[$syntax->name] ?? null;
 			}
 			$module = type_registry::required_module($family);
 			if ($type !== null && $module !== null && !$syntax->root()->type_availability->allows($module)) {
@@ -410,9 +411,13 @@ final class Type_Resolution
 		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
 		if ($record_family !== null) {
 			if (!Generic_Capabilities::supports_copy($element)) {
-				throw new diagnostic($child->source(), $child->byte_start(), 'Generic record argument must satisfy Copyable: ' . $element->name);
+				throw new diagnostic($child->source(), $child->byte_start(), 'Generic record argument must satisfy Copyable: ' . $element->diagnostic_name());
 			}
-			$record = $record_family->specialize($element, $family_symbol, $dependencies ?? new Dependency_Watches());
+			if ($key !== null && !Generic_Capabilities::supports_copy($key)) {
+				throw new diagnostic($second->source(), $second->byte_start(), 'Generic record argument must satisfy Copyable: ' . $key->diagnostic_name());
+			}
+			$arguments = $key === null ? [$element] : [$element, $key];
+			$record = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches());
 			$type = $record->definition;
 			if (!$watcher instanceof record_type_definition && !$type->layout_ready()) {
 				$active = $failed = [];

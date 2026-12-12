@@ -969,8 +969,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** Abstract contract checks do not request executable specializations. */
 	public function is_symbolic_generic(): bool
 	{
-		return $this->is_generic_template()
-			|| ($this->parent instanceof ast_record_declaration && $this->parent->generic_element instanceof generic_copyable_type);
+		return $this->is_generic_template() || ($this->parent instanceof ast_record_declaration
+			&& array_any($this->parent->generic_arguments, static fn(type_definition $type): bool => $type instanceof generic_copyable_type));
 	}
 
 	/** Qualified callable identity for diagnostics and indexes; member names belong to their declaring type. */

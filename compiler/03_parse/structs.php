@@ -65,23 +65,12 @@ final class Record_Syntax
 		if (type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null || $name === 'void' || ($flavor === flavor::php && $name === 'never') || $name === Iterator_Contract::NAME) {
 			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$start + 1]->offset, 'Reserved type name: ' . $name);
 		}
-		$generic = null;
+		$generic = [];
 		if ($c->is(token_kind::less) && $flavor === flavor::php) {
 			if (!$data || $kind !== record_kind::structure || $trait || $union || $abstract) {
 				throw new diagnostic($c->tokens->source, $c->offset(), 'Authored generic records require a data struct');
 			}
-			$c->take(token_kind::less, '<');
-			$generic = $c->name(token_kind::identifier);
-			$c->close_type();
-			$at = $c->offset();
-			if ($c->name(token_kind::identifier) !== 'where' || $c->name(token_kind::identifier) !== $generic) {
-				throw new diagnostic($c->tokens->source, $at, 'Expected where ' . $generic . ': Copyable');
-			}
-			$c->take(token_kind::colon, ':');
-			$at = $c->offset();
-			if ($c->name(token_kind::identifier) !== 'Copyable' || Type_Resolution::registered_builtin($generic) || $generic === $name) {
-				throw new diagnostic($c->tokens->source, $at, 'Generic data structs require a distinct type parameter constrained by Copyable');
-			}
+			$generic = self::generic_parameters($c, $name);
 		}
 		$base = null;
 		if ($flavor === flavor::python && $c->is(token_kind::lparen)) {
@@ -134,11 +123,11 @@ final class Record_Syntax
 		if ($flavor === flavor::python) {
 			while ($c->tokens->tokens[$end - 1]->kind === token_kind::dedent) --$end;
 		}
-		if ($generic !== null && ($base !== null || $interfaces !== [] || $uses !== [])) {
+		if ($generic !== [] && ($base !== null || $interfaces !== [] || $uses !== [])) {
 			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$name_at]->offset,
 				'Generic data structs do not support inheritance or traits');
 		}
-		if ($generic !== null) {
+		if ($generic !== []) {
 			$names = [];
 			foreach ($members as $member) {
 				if (!$member instanceof ast_function_declaration || $member->is_static || $member->is_private || $member->is_protected
@@ -148,7 +137,7 @@ final class Record_Syntax
 						'Generic data structs support ordinary public instance methods');
 				}
 				if (($parameter = $member->generic_parameter) !== null
-					&& ($parameter === $generic || Type_Resolution::registered_builtin($parameter))) {
+					&& (in_array($parameter, $generic, true) || Type_Resolution::registered_builtin($parameter))) {
 					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset,
 						'A method type parameter must differ from the receiver type parameter and runtime type names');
 				}
@@ -165,7 +154,7 @@ final class Record_Syntax
 				}
 			}
 		}
-		if ($generic !== null && $specialized_name === null) {
+		if ($generic !== [] && $specialized_name === null) {
 			$template = new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at, $members);
 			$members = [];
 			return $template;
@@ -175,6 +164,46 @@ final class Record_Syntax
 		$record = new ast_record_declaration($specialized_name ?? $name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class, $union);
 		foreach ($uses as $use) $use->attach($record);
 		return $record;
+	}
+
+	/** Read one or two distinct record binders and their Copyable constraints. @return string[] */
+	private static function generic_parameters(Syntax_Cursor $c, string $record): array /** list<string> */
+	{
+		$c->take(token_kind::less, '<');
+		$parameters = [];
+		do {
+			if ($parameters !== []) $c->take(token_kind::comma, ', between type parameters');
+			$at = $c->offset();
+			if (count($parameters) === 2) {
+				throw new diagnostic($c->tokens->source, $at, 'Generic data structs support at most two type parameters');
+			}
+			$name = $c->name(token_kind::identifier);
+			if ($name === $record || in_array($name, $parameters, true) || Type_Resolution::registered_builtin($name)) {
+				throw new diagnostic($c->tokens->source, $at, 'Generic data structs require distinct type parameter names: ' . $name);
+			}
+			$parameters[] = $name;
+		} while ($c->is(token_kind::comma));
+		$c->close_type();
+		$at = $c->offset();
+		if ($c->name(token_kind::identifier) !== 'where') {
+			throw new diagnostic($c->tokens->source, $at, 'Generic data structs require Copyable constraints');
+		}
+		$unbound = array_fill_keys($parameters, true);
+		foreach ($parameters as $position => $_) {
+			if ($position > 0) $c->take(token_kind::comma, ', between type parameter constraints');
+			$at = $c->offset();
+			$name = $c->name(token_kind::identifier);
+			if (!isset($unbound[$name])) {
+				throw new diagnostic($c->tokens->source, $at, 'Expected one Copyable constraint for each type parameter: ' . $name);
+			}
+			unset($unbound[$name]);
+			$c->take(token_kind::colon, ':');
+			$at = $c->offset();
+			if ($c->name(token_kind::identifier) !== 'Copyable') {
+				throw new diagnostic($c->tokens->source, $at, 'Generic data struct type parameters require Copyable: ' . $name);
+			}
+		}
+		return $parameters;
 	}
 
 	/**

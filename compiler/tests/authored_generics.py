@@ -94,7 +94,7 @@ def verify_retained(work, app, php):
         resident.wait()
 
 
-def verify_record_retained(work, app, php):
+def verify_record_retained(work, app, php, quick):
     layout = app / 'located.phs'
     original = layout.read_text()
     main = app / 'main.phs'
@@ -103,6 +103,8 @@ def verify_record_retained(work, app, php):
     no_methods = '\n'.join(line for line in caller.splitlines() if not method_calls.search(line))
     selection = app / 'selection.phs'
     selection_source = selection.read_text()
+    binding = app / 'binding.phs'
+    binding_source = binding.read_text()
     extended = original.replace('    public T $value;', '    public int $source_id = 7;\n    public T $value;')
     output = work / 'retained'
     resident = service(php, app, output)
@@ -144,10 +146,34 @@ $derived PayloadDerived = new PayloadDerived();
 echo same_payload($base, $derived);
 ''', 'Generic argument must have the type inferred from the first argument, PayloadBase'),
         ('explicit function type argument restored', main, caller, None),
+        ('two-parameter method body edit', binding, binding_source.replace('return $copy;', 'return $this;'), None),
+        ('two-parameter method body restored', binding, binding_source, None),
+        ('two-parameter arity error', main, caller.replace('PendingBinding<int, LocatedTokenKind>', 'PendingBinding<int>', 1),
+         'Type requires exactly two arguments: PendingBinding'),
+        ('different key gives a different specialization', main, caller + '\n$enum_binding = $indexed_copy;',
+         'conversion from PendingBinding<int64, LocatedTokenKind> to PendingBinding<string, LocatedTokenKind>'),
+        ('different value gives a different specialization', main, caller + '\necho binding_value($enum_binding);',
+         'conversion from PendingBinding<string, LocatedTokenKind> to PendingBinding<string, string>'),
+        ('second argument must be copyable', main, caller + '''
+struct BindingOwner { public int $id; }
+$bad PendingBinding<string, unique<BindingOwner>>;
+''', 'Generic record argument must satisfy Copyable: unique<BindingOwner>'),
+        ('two-parameter use restored', main, caller, None),
+        ('two-parameter fields changed', binding, binding_source.replace('    public V $value;', '    public V $value;\n    public int $source_id = 7;'), None),
+        ('two-parameter fields restored', binding, binding_source, None),
         ('layout extended', layout, extended, None),
         ('payload field renamed', layout, original.replace('$value', '$payload'), 'value'),
         ('layout restored', layout, original, None),
     ]
+    # The full sequence starts a fresh compiler for every edit to prove equivalence.
+    # It took about 15 seconds in isolation, so the default checks reuse, failure,
+    # recovery and an affecting layout edit. The remaining revisions run on demand.
+    if quick:
+        default_checks = {
+            'initial', 'no-op', 'two-parameter arity error', 'two-parameter use restored',
+            'two-parameter fields changed', 'two-parameter fields restored',
+        }
+        revisions = [revision for revision in revisions if revision[0] in default_checks]
     try:
         for index, (label, path, text, error) in enumerate(revisions):
             if path is not None:
@@ -180,6 +206,13 @@ echo same_payload($base, $derived);
             if label == 'explicit function body edit':
                 assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/selection.phs'), actual
                 assert generated != before, label
+            if label == 'two-parameter method body edit':
+                assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/binding.phs'), actual
+                assert generated != before, label
+            if label == 'two-parameter fields changed':
+                emitted = next(value for path, value in generated.items() if path.name == 'main.cpp')
+                assert emitted.count(b' f_source_id;') == 3, emitted
+                assert any(path.endswith('/selection.phs') for path in actual['emitted_sources']), actual
             if label == 'layout extended':
                 emitted = next(value for path, value in generated.items() if path.name == 'main.cpp')
                 # Both distinct specializations appear in the caller, with the added field in each.
@@ -229,6 +262,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=('cpp', 'llvm', 'incremental'))
     parser.add_argument('--records', action='store_true')
+    parser.add_argument('--quick', action='store_true')
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--archive', type=Path, default=ROOT / 'build/clang/libscpp_runtime.a')
@@ -241,11 +275,11 @@ if __name__ == '__main__':
         (app / 'module.json').write_text('{"entry":"main.phs"}')
         if options.mode == 'incremental':
             if options.records:
-                verify_record_retained(work, app, options.php)
+                verify_record_retained(work, app, options.php, options.quick)
             else:
                 verify_retained(work, app, options.php)
             verify_recursive_rejection(work, options.php, options.records)
         else:
-            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier|10:11:from token|12:14:from message|10:11:identifier|15:17:identifier|19:21:expected a token|kind|end|22:24:same|payload|10:11:inferred|10:11:forwarded' if options.records
+            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier|10:11:from token|12:14:from message|10:11:identifier|15:17:identifier|19:21:expected a token|kind|end|22:24:same|payload|10:11:inferred|10:11:forwarded|identifier:enum|identifier:forwarded value|42:enum' if options.records
                         else b'41|same|73|two|0|1|missing|1|distinct|0|01')
             verify_native(work, app, options.mode, options.php, options.clang, options.archive, expected)
