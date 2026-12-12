@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Canonical core Exception handle; source descendants reach it through settled nominal ancestry. */
-final class type_exception extends inheritable_type_definition
+final class type_exception extends inheritable_type_definition implements presence_test_type
 {
 	/** PROPERTIES */
 	public private(set) runtime_function $factory;
@@ -12,18 +12,33 @@ final class type_exception extends inheritable_type_definition
 
 	private string $header;
 	private string $handle;
+	public private(set) bool $nullable;
 
 	/** CONSTRUCTOR */
-	private function __construct(string $name, string $header, string $handle, string $factory, string $message)
+	private function __construct(string $name, string $header, string $handle, string $factory, string $message, bool $nullable = false)
 	{
 		parent::__construct($name);
 		$this->header = $header;
 		$this->handle = $handle;
+		$this->nullable = $nullable;
 		$this->factory = new runtime_function('make', [type_string::instance()], $this, $factory, $header, type_qualified: true);
 		$this->message = new runtime_function('get_message', [$this], type_string::instance(), $message, $header, receiver_method: true);
 	}
 
 	/** METHODS */
+	public function nullable_type(): ?self
+	{
+		if ($this->nullable) return null;
+		static $type = null;
+		return $type ??= new self('?' . $this->name, $this->header, $this->handle,
+			$this->factory->symbol, $this->message->symbol, true);
+	}
+
+	public function lower_cpp_presence(string $value): string
+	{
+		return $this->lower_cpp_condition($value);
+	}
+
 	public function exception_descendant(): bool
 	{
 		return true;
@@ -75,6 +90,9 @@ final class type_exception extends inheritable_type_definition
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$source = $value->type_def();
+		if ($this->nullable && ($source === type_registry::exception() || $source === type_null::instance())) {
+			return value_conversion::identity;
+		}
 		if ($source instanceof shared_record_type_definition && $source->payload->exception_descendant()) {
 			return value_conversion::owner_view;
 		}

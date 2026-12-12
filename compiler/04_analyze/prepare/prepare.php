@@ -744,7 +744,12 @@ final class Preparation
 	/** Observe ancestry through the selected payload's stable symbol and layout invalidation. */
 	private function require_exception(?type_definition $type, ast_node $site, bool $catch = false): void
 	{
-		if ($type instanceof type_exception) return;
+		if ($type instanceof type_exception) {
+			if ($catch && $type->nullable) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Catch requires a non-nullable exception type');
+			}
+			return;
+		}
 		if ($type instanceof shared_record_type_definition) {
 			$this->dependencies?->watch($this->symbols->entry($type->payload->declaration->symbol_key()), $this->owner);
 			if ((!$catch || $type->required) && $type->payload->exception_descendant()) return;
@@ -1714,7 +1719,9 @@ final class Preparation
 		$operand = $throw->operand;
 		$this->value($operand, $initializing);
 		$this->require_exception($operand->type_def(), $operand);
-		$throw->conversion = type_registry::exception()->prepare_conversion($operand, conversion_context::typed_destination);
+		$type = $operand->type_def();
+		$throw->conversion = $type instanceof type_exception ? value_conversion::identity
+			: type_registry::exception()->prepare_conversion($operand, conversion_context::typed_destination);
 	}
 
 	/** Prepare each lazy arm with the initialization facts available on its own path. */
@@ -2024,7 +2031,7 @@ final class Preparation
 				$syntax->settle_construction($payload, array_fill(0, count($syntax->arguments), value_conversion::identity));
 				return;
 			}
-			if ($payload instanceof type_exception) {
+			if ($payload instanceof type_exception && !$payload->nullable) {
 				if ($syntax->unpacked) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unpacking requires a variadic constructor');
 				if ($syntax->named !== null) throw new diagnostic($syntax->source(), $syntax->byte_start(), ast_named_call::UNSUPPORTED_TARGET);
 				$factory = $payload->factory;
@@ -2217,7 +2224,7 @@ final class Preparation
 				$syntax->settle_presence($entry);
 				return;
 			}
-			if (!($type instanceof presence_test_type)) {
+			if (!($type instanceof presence_test_type) && !($type instanceof enum_type_definition && !$entry instanceof ast_index_expression)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'This isset slice requires a carrier or owned callable');
 			}
 			$syntax->settle_presence();
@@ -2341,7 +2348,8 @@ final class Preparation
 					return;
 				}
 				$carrier = $left === type_null::instance() ? $right : ($right === type_null::instance() ? $left : null);
-				if ($carrier instanceof carrier_type_definition && $carrier->accepts_empty()) {
+				if (($carrier instanceof carrier_type_definition && $carrier->accepts_empty())
+					|| ($carrier instanceof type_exception && $carrier->nullable)) {
 					$syntax->settle_binary(type_bool::instance(), $carrier);
 					return;
 				}

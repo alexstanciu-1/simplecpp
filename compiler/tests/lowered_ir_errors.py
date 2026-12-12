@@ -14,7 +14,7 @@ parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_
 parser.add_argument('--check-leaks', action='store_true')
 parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits',
                                        'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
-                                       'boxed_float_extraction', 'boxed_integer_operators'))
+                                       'boxed_float_extraction', 'boxed_integer_operators', 'enum_presence'))
 args = parser.parse_args()
 
 
@@ -67,6 +67,8 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
             *[(['shift'] * n, (1, b'LR', b'shift_count_out_of_range\n')) for n in (3, 4, 5, 6)],
             *[(['unary'] * n, (1, b'L', b'boxed_expected_integer\n')) for n in (7, 8)],
         ],
+        'enum_presence': [([], (0, b'111|Z1F1', b'')),
+                          (['fail'], (1, b'X', b'enum operand failed\n'))],
         'error_exits': [([], (0, b'DIO' + b'A\0B' * 24 + b':0117', b'')),
                         (['guard'], (1, b'DF', b'sequence_index_out_of_range\n')),
                         (['saved'] * 2, (0, b'DIOinstead', b'')),

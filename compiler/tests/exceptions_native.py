@@ -200,6 +200,45 @@ def prove(work, flavor, library, quick=False, run_native=native):
         guard = invoke(resident)
         assert 'error' not in guard, guard
         run_native(output, work / 'guard', (1, b'', b'division_by_zero\n'), library)
+        if flavor == 'php':
+            nullable = """
+function choose(bool $include): ?Exception {
+    if ($include) return new Exception("P");
+    return null;
+}
+$failure ?Exception;
+if (isset($failure)) echo "X";
+$failure = choose(false);
+if ($failure !== null) echo "X";
+$failure = choose(true);
+if (isset($failure)) {
+    try {
+        throw $failure;
+    } catch (Exception $caught) {
+        echo $caught->get_message();
+    }
+}
+$failure = null;
+if (null !== $failure) echo "X";
+"""
+            source_edit(main_path, nullable)
+            supported = invoke(resident)
+            assert 'error' not in supported, supported
+            run_native(output, work / 'nullable-exception', (0, b'P', b''), library)
+
+            source_edit(main_path, nullable.replace('catch (Exception', 'catch (?Exception'))
+            failed = invoke(resident)
+            assert 'non-nullable exception type' in failed.get('error', ''), failed
+
+            source_edit(main_path, nullable.replace('new Exception("P")', 'new Exception("R")'))
+            recovered = invoke(resident)
+            assert 'error' not in recovered, recovered
+            fresh = work / 'nullable-fresh'
+            clean = fresh_build(app, fresh)
+            assert 'error' not in clean, clean
+            assert artifacts(output) == artifacts(fresh)
+            run_native(output, work / 'nullable-recovered', (0, b'R', b''), library)
+
         if quick:
             return
 

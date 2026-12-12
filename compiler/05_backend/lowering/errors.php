@@ -46,7 +46,7 @@ trait Lowered_Errors
 	public static function error_type(type_definition $type): ?string
 	{
 		if ($type instanceof carrier_type_definition && $type->family === 'result' && $type->payload_type === type_int64::instance()) return 'result_int64';
-		if ($type === type_registry::exception() || ($type instanceof shared_record_type_definition && $type->payload->exception_descendant())) return 'exception';
+		if ($type instanceof type_exception || ($type instanceof shared_record_type_definition && $type->payload->exception_descendant())) return 'exception';
 		return null;
 	}
 
@@ -65,10 +65,10 @@ trait Lowered_Errors
 	}
 
 	/** Only the observed word escapes the lifetime of a temporary result. */
-	private function observe_result(ast_expression $source, scalar_opcode $operation): string
+	private function observe_result(ast_expression $source, scalar_opcode $operation, string $type = 'result_int64'): string
 	{
 		$out = $this->function->place();
-		$this->scoped(fn() => $this->function->store($out, $this->function->define($operation, [$this->error_value($source, 'result_int64')])));
+		$this->scoped(fn() => $this->function->store($out, $this->function->define($operation, [$this->error_value($source, $type)])));
 		return $this->function->load($out);
 	}
 

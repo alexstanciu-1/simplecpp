@@ -474,6 +474,7 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement instanceof ast_local_declaration && ($type = self::error_type($statement->type_def())) !== null) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->native_value_slot($type);
+				if ($type === 'exception' && $statement->initializer instanceof ast_struct_default) continue;
 				$this->scoped(fn() => $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($statement->initializer, $type, $statement->initialization())]));
 				continue;
 			}
