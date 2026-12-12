@@ -38,6 +38,8 @@ trait Scalar_Expressions
 		if ($argument instanceof ast_field_expression && (($owner = Lowered_Declarations::owner($argument->receiver->type_def())) instanceof shared_record_type_definition || $owner instanceof unique_record_type_definition)) {
 			$source = ($owner instanceof shared_record_type_definition && ($argument->receiver instanceof ast_nullsafe_member || $argument->receiver instanceof ast_new_expression
 					|| $argument->receiver instanceof ast_object_access_expression
+				|| $argument->receiver instanceof ast_ternary_expression
+				|| ($argument->receiver instanceof ast_binary_expression && $argument->receiver->operator === binary_operator::coalesce)
 					|| ($argument->receiver instanceof ast_call_expression && $argument->receiver->reference_origin() === null)))
 				|| ($argument->receiver instanceof ast_index_expression && self::owner_hash_kind($argument->receiver->receiver->type_def()) !== null)
 				? $this->owner_snapshot(builtin_drop::shared, $argument->receiver) : $this->reference($argument->receiver);
