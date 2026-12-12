@@ -31,10 +31,23 @@ a later advance returns false. Failed conversion does not publish the next outpu
 Captured parameters are released on completion, exception or cursor destruction,
 including abandonment before the first advance. A final yield still suspends: cleanup
 at normal completion occurs when the consumer advances again and observes completion.
-Generated native cursors are move-constructible, not copyable; moved-from cursors are
-closed. The initial source slice permits inferred local initialization from a producer
-call and direct foreach over a producer result. Explicit transfer of named cursors,
-assignment/replacement, cursor parameters and forwarding returns are deferred.
+Generated cursors are move-only. Inferred local initialization from a producer
+call and direct foreach over a producer result remain supported.
+
+In PHP flavor, an ordinary synchronous free function can declare a fixed cursor
+parameter with `cursor<producer>`. The name resolves in the function namespace
+to a specific synchronous yield producer, including through a function import.
+Two producers with equal output types still have distinct cursor types.
+
+- `cursor<items> &$cursor` lets the helper advance the caller's cursor. When the
+  helper exits, the caller retains ownership and sees the new position.
+- `cursor<items> $cursor` takes ownership. Use `consume(move($cursor))` on a named
+  owned local or value parameter. The source becomes closed, and the receiving
+  call owns cleanup. Argument evaluation transfers the frame in written order.
+  If a later argument throws, that frame is destroyed before unwinding continues.
+
+Cursor assignment, typed storage outside these parameters, passing fresh producer
+results as owned arguments, and forwarding returns are deferred.
 User-authored Iterator structs remain copyable and retain their existing semantics.
 
 ## Current implementation boundary

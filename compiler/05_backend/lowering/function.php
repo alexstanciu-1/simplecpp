@@ -112,6 +112,10 @@ final class Scalar_Function_Lowering
 			} else $this->receiver = new scalar_place('p' . $index, $layout->name);
 		}
 		foreach ($fn->parameters as $i => $p) {
+			if ($p->type_def() instanceof generator_type_definition) {
+				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'cursor_frame');
+				continue;
+			}
 			if ($p->type_def() instanceof nullable_record_type_definition) {
 				$this->bind_optional_record_parameter($p, $i);
 				continue;
@@ -153,11 +157,16 @@ final class Scalar_Function_Lowering
 			if (!($statement->local_def()->type_def() instanceof record_type_definition)) $this->locals[spl_object_id($statement->local_def())] ??= $this->function->place();
 		}
 		foreach ($fn->parameters as $i => $p) {
+			if ($p->type_def() instanceof generator_type_definition) continue;
 			if (!$p->type_def() instanceof callback_view_type && !in_array($this->function->signature->inputs[$i], ['snapshot', 'view'], true) && !isset($this->function->signature->callbacks[$i]) && $p->mode === passing_mode::value && !$p->type_def() instanceof segment_type && self::error_type($p->type_def()) === null && $p->type_def() !== type_string::instance() && !Lowered_Declarations::handle($p->type_def())) $this->initialize($p, 'p' . $i);
 		}
 		$parameter_drops = [];
 		foreach ($fn->parameters as $p) {
 			$type = $p->type_def();
+			if ($p->mode === passing_mode::value && $type instanceof generator_type_definition) {
+				$parameter_drops[] = new lowered_cleanup_local($this->cursor_contract($type), $this->locals[spl_object_id($p)]);
+				continue;
+			}
 			if ($p->mode !== passing_mode::value || !$type instanceof record_type_definition) continue;
 			$drop = $this->declarations->destructors[$type->declaration->name()] ?? null;
 			if ($drop !== null && !Lowered_Declarations::managed_record($type)) {

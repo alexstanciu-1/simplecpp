@@ -158,7 +158,9 @@ $ok:
 		$this->layouts += $generator->layouts;
 		$name = $generator->contract->name;
 		$this->defined['Q_cursor_next_' . $name] = $this->cursor_closes[$name] = true;
-		$text = "define void @cursor_close_$name(ptr %frame) nounwind {\n  store i64 -1, ptr %frame\n"
+		$text = "define void @cursor_close_$name(ptr %frame) nounwind {\n"
+			. "  %resume = load i64, ptr %frame\n  %closed = icmp eq i64 %resume, -1\n"
+			. "  br i1 %closed, label %done, label %close\nclose:\n  store i64 -1, ptr %frame\n"
 			. "  %live = getelementptr %cursor_frame, ptr %frame, i32 0, i32 1\n";
 		if ($generator->text_count()) {
 			$this->scalar_helpers['cursor_text'] = "declare void @scpp_cursor_init_text(ptr, i64)\ndeclare ptr @scpp_cursor_text_at(ptr, i64) nounwind\ndeclare void @scpp_cursor_clear_text(ptr, i64) nounwind\ndeclare void @scpp_cursor_drop_text(ptr) nounwind\n";
@@ -229,7 +231,7 @@ $ok:
 		}
 		if ($generator->owner_count()) $text .= "  call void @scpp_cursor_drop_owners(ptr %owners.slot)\n";
 		if ($generator->text_count()) $text .= "  call void @scpp_cursor_drop_text(ptr %texts.slot)\n";
-		$text .= "  %capture = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n" . $release . "  store ptr null, ptr %capture\n  ret void\n}\n";
+		$text .= "  %capture = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n" . $release . "  store ptr null, ptr %capture\n  br label %done\ndone:\n  ret void\n}\n";
 		$vector = in_array($generator->contract->capture_type, ['vector', 'hash', 'mixed', 'dynamic', 'string'], true) ? "  %capture = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n  %buffer = load ptr, ptr %capture\n" : '';
 		if ($has_vector_result || in_array($generator->contract->capture_type, ['shared', 'record'], true)) {
 			foreach (['capture.slot' => 2, 'current.slot' => 3, 'pin.slot' => 4, 'field.slot' => 5, 'pos.slot' => 6, 'limit.slot' => 7] as $slot => $index) {

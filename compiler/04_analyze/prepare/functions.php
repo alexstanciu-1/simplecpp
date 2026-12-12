@@ -377,6 +377,12 @@ final class Function_Preparation
 					$start = $syntax->byte_start();
 					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
 				}
+				if ($parameter_type instanceof generator_type_definition && ($declaration->is_async || $declaration->returns_reference
+					|| $declaration->parent instanceof ast_method_owner || $type instanceof generator_type_definition
+					|| $parameter->mode === passing_mode::readonly_reference || $parameter->default_value !== null
+					|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cursor parameters require an ordinary synchronous free function and a fixed owned or writable borrow parameter');
+				}
 				if ($declaration->is_async && ($parameter->mode !== passing_mode::value || !$parameter_type->supports_async_parameter())) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
 				}

@@ -65,6 +65,10 @@ trait Scalar_Llvm_Function
 				$this->scalar_helpers['construction'] = "declare void @scpp_begin_construction(ptr) nounwind\ndeclare void @scpp_end_construction(ptr) nounwind\n";
 				$text .= "  call void @scpp_begin_construction(ptr %$step->name)\n";
 			}
+			if ($step instanceof lowered_cleanup_local && $step->destructor instanceof lowered_cursor_contract) {
+				$this->cursor_closes[$step->destructor->name] ??= false;
+				$this->uses_cursors = true;
+			}
 			if ($step instanceof lowered_cleanup_local || $step instanceof lowered_string_result) continue;
 			if ($step instanceof lowered_segment_value_slot) {
 				$helper = $step->readonly ? 'scpp_segment_const_value_slot' : 'scpp_segment_value_slot';
@@ -128,6 +132,14 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_sequence_op || $step instanceof lowered_sequence_assignment) {
 				$text .= $this->sequence_instruction($step, $flow, $actions);
+				continue;
+			}
+			if ($step instanceof lowered_cursor_move) {
+				$source = self::operand($step->source);
+				$destination = self::operand($step->destination);
+				$state = $flow->name('cursor_move');
+				$text .= "  %$state = load %cursor_frame, ptr $source\n  store %cursor_frame %$state, ptr $destination\n"
+					. "  store %cursor_frame zeroinitializer, ptr $source\n  store i64 -1, ptr $source\n";
 				continue;
 			}
 			if ($step instanceof lowered_cursor_open) {

@@ -47,12 +47,21 @@ final class generator_type_definition extends type_definition implements iterabl
 		return true;
 	}
 
-	/** Only a fresh producer result may initialize storage; named cursor copies/moves are deferred. */
+	/** Separately published signatures refer to the same producer and its output contract. */
+	public function matches(type_definition $other): bool
+	{
+		return $other instanceof self && $this->name === $other->name && $this->element->matches($other->element)
+			&& ($this->key === null ? $other->key === null : ($other->key !== null && $this->key->matches($other->key)));
+	}
+
+	/** Inference opens a new cursor. A parameter can also consume a named owned frame. */
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		if ($value->type_def() === $this && $value instanceof ast_call_expression
 			&& $context === conversion_context::inference) return value_conversion::identity;
-		throw new diagnostic($value->source(), $value->byte_start(), 'Generator cursors are move-only; initialize from a producer call');
+		if ($context === conversion_context::typed_destination && $this->matches($value->type_def())
+			&& $value instanceof ast_ownership_expression && $value->operation === 'move') return value_conversion::identity;
+		throw new diagnostic($value->source(), $value->byte_start(), 'Generator cursors are move-only; pass a named cursor with move() or borrow it');
 	}
 
 	public function iteration_method(): ?ast_function_declaration

@@ -2085,6 +2085,16 @@ final class Preparation
 				}
 			}
 			$this->value($syntax->operand, $initializing);
+			if ($syntax->operation === 'move' && ($cursor = $syntax->operand->type_def()) instanceof generator_type_definition) {
+				$source = $syntax->operand instanceof ast_name_expression ? $syntax->operand->local_binding() : null;
+				if (!$destination instanceof generator_type_definition || !$cursor->matches($destination)
+					|| !(($source !== null && $source::class === ast_local_declaration::class)
+						|| ($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value))) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Cursor move requires an owned named cursor and a matching cursor parameter');
+				}
+				$syntax->prepare(cursor_move: true);
+				return;
+			}
 			$syntax->prepare();
 			return;
 		}

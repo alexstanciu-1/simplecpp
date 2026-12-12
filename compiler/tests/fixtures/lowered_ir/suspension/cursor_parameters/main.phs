@@ -1,0 +1,22 @@
+$cursor = items(new Capture());
+advance_one($cursor);
+if (cli_argc() === 1) {
+    foreach ($cursor as $item) { echo $item, ";"; }
+} elseif (cli_argc() === 2) {
+    relay(move($cursor));
+} elseif (cli_argc() === 3) {
+    try {
+        fail_in_helper(move($cursor));
+    } catch (Exception $error) {
+        echo $error->get_message(), ";";
+    }
+} else {
+    try {
+        consume_after(move($cursor), fail_argument());
+    } catch (Exception $error) {
+        echo $error->get_message(), ";";
+    }
+}
+foreach ($cursor as $item) { echo "unexpected;"; }
+echo "after;";
+return 0;

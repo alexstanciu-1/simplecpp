@@ -51,6 +51,11 @@ final class Scalar_Lowering
 		if ($fn->returns_reference && Scalar_Function_Lowering::box_kind($result) !== null) self::unsupported($fn);
 		if ($native_result || $result instanceof type_nullable_string || Scalar_Function_Lowering::string_hash($result) || Scalar_Function_Lowering::box_kind($result) !== null || Scalar_Function_Lowering::word_hash_storage($result) !== null) $native_headers = Scalar_Function_Lowering::native_storage_type($result)->cpp_headers();
 		foreach ($fn->parameters as $i => $p) {
+			if ($p->type_def() instanceof generator_type_definition) {
+				$parameter_types[$i] = 'cursor_frame';
+				$inputs[] = 'place';
+				continue;
+			}
 			$default = $p->effective_default();
 			if ($default instanceof ast_collection_expression && (!$default->elements || $p->type_def() === type_vector_int64::instance())
 				&& ($p->type_def() instanceof vector_type_definition || $p->type_def() instanceof hash_type_definition)) $defaults[$i] = null;

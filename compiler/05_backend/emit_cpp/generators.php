@@ -32,7 +32,11 @@ struct cursor_frame : cursor_state {
     using close_fn = void (*)(cursor_frame&) noexcept;
     close_fn close{};
     cursor_frame() = default;
-    cursor_frame(cursor_frame&& other) noexcept : cursor_state(other), close(other.close) {
+    cursor_frame(cursor_frame&& other) noexcept { take(other); }
+    void take(cursor_frame& other) noexcept {
+        reset();
+        static_cast<cursor_state&>(*this) = other;
+        close = other.close;
         static_cast<cursor_state&>(other) = {};
         other.close = nullptr;
     }

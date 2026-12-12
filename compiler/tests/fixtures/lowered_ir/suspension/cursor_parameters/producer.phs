@@ -1,0 +1,10 @@
+struct Local { public function __destruct() { echo "drop;"; } }
+struct Capture { public function __destruct() { echo "capture;"; } }
+function items(shared<Capture> $capture): Iterator<int> {
+    $local Local;
+    echo "start;";
+    yield 7;
+    echo "resume;";
+    yield 42;
+    echo "drained;";
+}

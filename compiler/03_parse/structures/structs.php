@@ -461,11 +461,11 @@ final class ast_ownership_expression extends ast_expression
 	}
 
 	/** Read only the operand's settled handle identity; both directions reuse its canonical payload. */
-	public function prepare(): void
+	public function prepare(bool $cursor_move = false): void
 	{
 		$type = $this->operand->type_def();
 		if ($this->operation === 'move') {
-			if (!$type instanceof unique_record_type_definition || !$this->operand instanceof ast_name_expression || $this->operand->local_binding() === null)
+			if ((!$type instanceof unique_record_type_definition && !$cursor_move) || !$this->operand instanceof ast_name_expression || $this->operand->local_binding() === null)
 				throw new diagnostic($this->source(), $this->byte_start(), 'move() requires a writable named unique owner');
 			Readonly_Access::write($this->operand);
 			$this->settle_value($type, null);

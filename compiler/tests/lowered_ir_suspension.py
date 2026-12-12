@@ -9,7 +9,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 fixtures = root / 'compiler/tests/fixtures/lowered_ir/suspension'
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['generator', 'generator_calls', 'generator_nested_foreach', 'receiver', 'await', 'finally', 'finally_transfer', 'handler', 'keyed', 'keyed_text'])
+parser.add_argument('case', choices=['generator', 'cursor_parameters', 'generator_calls', 'generator_nested_foreach', 'receiver', 'await', 'finally', 'finally_transfer', 'handler', 'keyed', 'keyed_text'])
 parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
@@ -20,12 +20,16 @@ env = {**os.environ, 'XDEBUG_MODE': 'off'}
 def check(mode, work):
     source = fixtures / (args.case + '.phs')
     code = work / (mode + ('.ll' if mode == 'llvm' else '.cpp'))
+    if args.case == 'cursor_parameters':
+        source = fixtures / 'cursor_parameters'
+        code = work / (mode + '-project')
     exe = work / mode
     subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, source, code], cwd=root,
                    env=env, check=True, stdout=subprocess.DEVNULL)
-    units = [code]
+    units = sorted(code.iterdir()) if args.case == 'cursor_parameters' else [code]
     if mode == 'llvm':
-        subprocess.run(['opt-18', '-passes=verify', '-disable-output', code], check=True)
+        for unit in units:
+            subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
             for pipeline in ['default<O0>,verify', 'default<O2>,verify']:
                 subprocess.run(['opt-18', '-passes=' + pipeline, '-disable-output', code], check=True)
@@ -33,7 +37,7 @@ def check(mode, work):
         units += [native / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
         if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
             units.append(native / 'tasks.cpp')
-        if args.case in ('generator_calls', 'generator_nested_foreach', 'finally', 'finally_transfer', 'handler'):
+        if args.case in ('cursor_parameters', 'generator_calls', 'generator_nested_foreach', 'finally', 'finally_transfer', 'handler'):
             units.append(native / 'errors.cpp')
         if args.case == 'generator_nested_foreach':
             units.append(native / 'packs.cpp')
@@ -50,8 +54,15 @@ def check(mode, work):
                          'std::fputs("timer suspended\\n", stderr); real_timer(t, h); }\n')
         units.append(probe)
         flags.append('-Wl,--wrap=' + timer)
-    subprocess.run([args.clang, *flags, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
-                    *units, args.archive, '-o', exe], check=True)
+    clang = [args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
+    if args.case == 'cursor_parameters':
+        # Compile independent source units concurrently for the default cross-file check.
+        objects = [code / f'unit{i}.o' for i in range(len(units))]
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            commands = ([*clang, '-c', unit, '-o', obj] for unit, obj in zip(units, objects))
+            list(pool.map(lambda cmd: subprocess.run(cmd, check=True), commands))
+        units = objects
+    subprocess.run([*clang, *flags, *units, args.archive, '-o', exe], check=True)
     cases = ([(0, b'AC', b''), (0, b'AS11BLC', b''), (0, b'AS11BR22ELCX', b'')]
              if args.case == 'generator' else [(10, b'SRMDD', b''), (1, b'SRDD', b'child failed\n')])
     if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
@@ -74,6 +85,12 @@ def check(mode, work):
     if args.case == 'handler':
         cases = [(0, b'R17DsameF', b''), (0, b'R17DsameF', b'timer suspended\n'),
                  (1, b'RDF', b'timer suspended\ninstead\n')]
+    if args.case == 'cursor_parameters':
+        cases = [(0, b'start;7;resume;42;drained;drop;capture;after;', b''),
+                 (0, b'start;7;resume;42;drop;capture;relay done;after;', b''),
+                 (0, b'start;7;resume;42;drop;capture;helper failed;after;', b''),
+                 (0, b'start;7;drop;capture;argument failed;after;', b'')]
+        check_rejected_cursor_calls(mode, work, source)
     if args.case == 'generator_calls':
         cases = [(0, b'AC', b''), (0, b'1BGC', b''), (0, b'1B23T32N611EGC', b''),
                  (1, b'1B23T32GC', b'producer call failed\n')]
@@ -88,6 +105,23 @@ def check(mode, work):
     for n, expected in enumerate(cases):
         proc = subprocess.run([exe, *(['x'] * n)], capture_output=True, timeout=5)
         assert (proc.returncode, proc.stdout, proc.stderr) == expected, (mode, proc)
+
+
+def check_rejected_cursor_calls(mode, work, source):
+    definitions = '\n'.join((source / name).read_text() for name in ('producer.phs', 'helpers.phs'))
+    for name, body, diagnostic in [
+        ('copy', '$cursor = items(new Capture()); consume($cursor);', 'Generator cursors are move-only'),
+        ('move_borrow', 'function steal(cursor<items> &$cursor): void { consume(move($cursor)); }',
+         'Cursor move requires an owned named cursor'),
+        ('wrong_producer', 'function other(): Iterator<int> { yield 11; } $cursor = other(); advance_one($cursor);',
+         'Reference argument requires exact storage type'),
+    ]:
+        invalid = work / f'{mode}-{name}.phs'
+        invalid.write_text(definitions + '\n' + body + '\nreturn 0;')
+        output = invalid.with_suffix('.cpp' if mode == 'cpp' else '.ll')
+        proc = subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, invalid, output], cwd=root,
+                              env=env, capture_output=True, text=True)
+        assert proc.returncode == 1 and diagnostic in proc.stderr and not output.exists(), (mode, name, proc)
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     if args.case in ('generator', 'await'):

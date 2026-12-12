@@ -662,9 +662,40 @@ final readonly class lowered_cursor_open implements lowered_operation
 	}
 }
 
+/** Transfer the suspended state into initialized-for-use, otherwise empty storage. */
+final class lowered_cursor_move implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $destination, public private(set) scalar_place $source)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** A named cursor remains live after an iteration breaks. */
 trait Lowered_Cursors
 {
+	private function cursor_contract(generator_type_definition $type): lowered_cursor_contract
+	{
+		return $this->declarations->cursors[$type->producer()->symbol_key()];
+	}
+
+	/** Hold a moved argument until invocation, including unwinding a later argument. */
+	private function cursor_argument(ast_parameter_declaration $parameter, ast_expression $operand): scalar_place
+	{
+		if ($parameter->mode === passing_mode::reference) return $this->reference($operand);
+		if (!$operand instanceof ast_ownership_expression || $operand->operation !== 'move') Scalar_Lowering::unsupported($operand);
+		$source = $this->reference($operand->operand);
+		$frame = $this->function->place('cursor_frame');
+		$this->function->instructions[] = new lowered_cursor_move($frame, $source);
+		$this->function->instructions[] = new lowered_cleanup_local($this->cursor_contract($parameter->type_def()), $frame);
+		++$this->next_guard;
+		return $frame;
+	}
+
 	/** Copy a plain record into private frame storage while its source is still alive. */
 	private function cursor_record_snapshot(ast_expression $argument): scalar_place
 	{
@@ -790,7 +821,7 @@ trait Lowered_Cursors
 	private function cursor_loop(ast_foreach_statement $s): void
 	{
 		$type = $s->source_value->type_def();
-		$contract = $this->declarations->cursors[$type->producer()->symbol_key()];
+		$contract = $this->cursor_contract($type);
 		if ($s->keys_only || ($s->conversion !== value_conversion::identity && ($contract->value_type !== 'shared'
 			|| !in_array($s->conversion, [value_conversion::owner_view, value_conversion::require_owner_view, value_conversion::require_owner], true)))) Scalar_Lowering::unsupported($s);
 		$frame = $s->source_value instanceof ast_name_expression ? $this->reference($s->source_value) : $this->open_cursor($s->source_value);

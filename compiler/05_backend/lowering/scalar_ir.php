@@ -579,6 +579,10 @@ final class scalar_function
 				$text .= "  open.cursor {$step->contract->name} {$step->frame->name}" . ($step->words ? ' copy (' . implode(', ', $step->words) . ')' : '') . ($step->capture === null ? "" : ($step->contract->capture_type === 'shared' ? ' take ' : ' copy ') . ($step->capture instanceof scalar_place ? $step->capture->name : $step->capture)) . "\n";
 				continue;
 			}
+			if ($step instanceof lowered_cursor_move) {
+				$text .= "  move.cursor {$step->source->name} -> {$step->destination->name}\n";
+				continue;
+			}
 			if ($step instanceof lowered_cleanup_local) {
 				$condition = $step->present === null ? '' : " if {$step->present->name}";
 				$text .= "  live $step->name drop " . $step->type_name() . " at scope exit$condition\n";

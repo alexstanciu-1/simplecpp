@@ -140,6 +140,10 @@ trait Scalar_Cpp_Function
 				$text .= $this->sequence_instruction($step);
 				continue;
 			}
+			if ($step instanceof lowered_cursor_move) {
+				$text .= "    {$step->destination->name}.take({$step->source->name});\n";
+				continue;
+			}
 			if ($step instanceof lowered_cursor_open) {
 				$this->cursor_contract($step->contract);
 				if ($step->words) {

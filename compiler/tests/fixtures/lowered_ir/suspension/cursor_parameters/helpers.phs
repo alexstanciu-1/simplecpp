@@ -1,0 +1,24 @@
+function advance_one(cursor<items> &$cursor): void {
+    foreach ($cursor as $item) { echo $item, ";"; break; }
+}
+function consume(cursor<items> $cursor): void {
+    foreach ($cursor as $item) { echo $item, ";"; break; }
+}
+
+function relay(cursor<items> $cursor): void {
+    consume(move($cursor));
+    echo "relay done;";
+}
+
+function fail_in_helper(cursor<items> $cursor): void {
+    advance_one($cursor);
+    throw new Exception("helper failed");
+}
+
+function fail_argument(): int {
+    throw new Exception("argument failed");
+}
+
+function consume_after(cursor<items> $cursor, int $later): void {
+    echo "unexpected;";
+}
