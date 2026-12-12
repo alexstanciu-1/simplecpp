@@ -245,8 +245,11 @@ trait Lowered_Owners
 			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
 			++$this->next_guard;
 			$this->scoped(fn() => $this->write_owner($slot, $s->initializer, false));
-			$this->locals[spl_object_id($s)] = $slot;
-		} else $this->locals[spl_object_id($s)] = $this->owner_snapshot($kind, $s->initializer);
+		} else $slot = $this->owner_snapshot($kind, $s->initializer);
+		if (in_array($s->initialization(), [value_conversion::require_owner, value_conversion::require_owner_view], true)) {
+			$this->function->instructions[] = new lowered_owner_require($slot);
+		}
+		$this->locals[spl_object_id($s)] = $slot;
 	}
 
 	/** Computed ownership operands keep their snapshots until the full expression ends. */
