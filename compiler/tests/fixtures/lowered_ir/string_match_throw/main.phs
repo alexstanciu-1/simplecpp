@@ -1,0 +1,30 @@
+if (cli_argc() > 1) {
+    echo pick(0);
+    return 99;
+}
+
+echo match (1) { 1 => item(), default => throw missing() }, ";";
+$local string = match (true) { mark(true) => item(), default => throw missing() };
+echo $local, ";", pick(1), ";";
+
+try {
+    echo "echo:", match (0) { 1 => item(), default => throw missing() };
+    return 1;
+} catch (Exception $error) {
+    echo $error->get_message(), ";";
+}
+
+try {
+    $local = match (true) { mark(false) => item(), default => throw missing() };
+    return 2;
+} catch (Exception $error) {
+    echo $error->get_message(), ":", $local, ";";
+}
+
+try {
+    echo pick(0);
+    return 3;
+} catch (Exception $error) {
+    echo $error->get_message();
+}
+return 0;

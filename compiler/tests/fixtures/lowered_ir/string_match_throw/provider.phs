@@ -1,0 +1,18 @@
+function missing(): Exception {
+    echo "F";
+    return new Exception("missing");
+}
+
+function item(): string {
+    echo "V";
+    return "item";
+}
+
+function mark(bool $hit): bool {
+    echo "G";
+    return $hit;
+}
+
+function pick(int $key): string {
+    return match ($key) { 1 => item(), default => throw missing() };
+}

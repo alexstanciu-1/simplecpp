@@ -13,7 +13,7 @@ parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--check-leaks', action='store_true')
 parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits',
-                                       'scalar_carrier_calls', 'string_result_dispatch'))
+                                       'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw'))
 args = parser.parse_args()
 
 
@@ -52,6 +52,8 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
         'error_take': [([], (0, b'101:02', b''))],
         'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],
         'string_result_dispatch': [([], (0, b'S42,S13,S7,S-1,S-1,SSSSS', b''))],
+        'string_match_throw': [([], (0, b'Vitem;GVitem;Vitem;echo:Fmissing;GFmissing:item;Fmissing', b'')),
+                               (['miss'], (1, b'F', b'missing\n'))],
         'error_exits': [([], (0, b'DIO' + b'A\0B' * 24 + b':0117', b'')),
                         (['guard'], (1, b'DF', b'sequence_index_out_of_range\n')),
                         (['saved'] * 2, (0, b'DIOinstead', b'')),
