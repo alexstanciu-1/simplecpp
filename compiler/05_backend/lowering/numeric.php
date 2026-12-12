@@ -152,7 +152,8 @@ trait Lowered_Numeric
 	/** Transport binary64 by its exact bits until a native parameter consumes it. */
 	private function float_operand(ast_expression $source): int|string
 	{
-		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce && self::carrier_name($source->left->type_def()) !== null) return $this->coalesce_scalar($source);
+		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
+			&& (self::carrier_name($source->left->type_def()) !== null || self::native_scalar_result($source->left->type_def()))) return $this->coalesce_scalar($source);
 		if ($source instanceof ast_ternary_expression) {
 			$result = $this->function->place();
 			$this->write_conditional($source, function (ast_expression $arm, int $conversion) use ($result) {

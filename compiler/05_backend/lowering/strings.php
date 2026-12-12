@@ -280,25 +280,12 @@ trait Lowered_String_Output
 			return;
 		}
 		if ($expr instanceof ast_binary_expression && $expr->operator === binary_operator::coalesce
-			&& ($expr->left->type_def() instanceof type_nullable_string || ($expr->left instanceof ast_index_expression && $expr->left->coalescing_lookup !== null && self::string_hash($expr->left->receiver->type_def())))) {
+			&& ($expr->left->type_def() instanceof carrier_type_definition || ($expr->left instanceof ast_index_expression && $expr->left->coalescing_lookup !== null && self::string_hash($expr->left->receiver->type_def())))) {
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
 			++$this->next_guard;
-			$carrier = $expr->left->type_def() instanceof type_nullable_string ? $this->nullable_string_operand($expr->left) : $this->coalescing_hash_lookup($expr->left);
-			$present = $this->label('payload');
-			$absent = $this->label('fallback');
-			$end = $this->label('selected');
-			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::result_present, [$carrier]), 0, $present, $absent);
-			$this->function->instructions[] = $present;
-			$this->function->define(scalar_opcode::result_copy_payload, [$place, $carrier]);
-			$this->jump($end);
-			$this->function->instructions[] = $absent;
-			$this->scoped(function () use ($expr, $place) {
-				if ($expr->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($expr->right->operand, 'exception')]);
-				else $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $this->string_operand($expr->right));
-			});
-			$this->jump($end);
-			$this->function->instructions[] = $end;
+			$carrier = $expr->left->type_def() instanceof carrier_type_definition ? null : $this->coalescing_hash_lookup($expr->left);
+			$this->write_native_coalesce($place, $expr, $carrier);
 			return;
 		}
 		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $expr->type_def() instanceof carrier_type_definition && $expr->type_def()->payload_type === type_string::instance()) {

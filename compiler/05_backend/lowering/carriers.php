@@ -508,6 +508,48 @@ trait Lowered_Carriers
 		]);
 	}
 
+	/** Use the native storage of a string carrier or an exception-bearing scalar result. */
+	private function native_coalescing_operand(ast_expression $source): scalar_place
+	{
+		$type = $source->type_def();
+		if ($type instanceof type_nullable_string) return $this->nullable_string_operand($source);
+		if (($result = self::error_type($type)) === 'result_int64' || self::string_result_carrier($type)) {
+			return $this->error_value($source, $result ?? 'result_string');
+		}
+		return $this->runtime_carrier_operand($source);
+	}
+
+	/** Copy a payload only after its carrier has passed the appropriate presence check. */
+	private function write_native_coalesce(scalar_place $result, ast_binary_expression $source, ?scalar_place $carrier = null): void
+	{
+		$this->begin_flow();
+		$carrier ??= $this->native_coalescing_operand($source->left);
+		$yes = $this->label('present');
+		$no = $this->label('absent');
+		$end = $this->label('selected');
+		$present = $this->function->define(scalar_opcode::result_present, [$carrier]);
+		$this->function->instructions[] = new lowered_branch('ne', $present, 0, $yes, $no);
+		$this->function->instructions[] = $yes;
+		$this->function->define(scalar_opcode::result_copy_payload, [$result, $carrier]);
+		$this->jump($end);
+		$this->function->instructions[] = $no;
+		$this->scoped(function () use ($result, $source) {
+			$right = $source->right;
+			if ($right instanceof ast_throw_expression) {
+				$this->write_selected_value($result, $right);
+			} elseif ($right->type_def() instanceof carrier_type_definition) {
+				$fallback = $this->native_coalescing_operand($right);
+				$present = $this->function->define(scalar_opcode::result_present, [$fallback]);
+				$this->function->define(scalar_opcode::coalesce_checked, [$present, 0]);
+				$this->function->define(scalar_opcode::result_copy_payload, [$result, $fallback]);
+			} else {
+				$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $result, $this->string_operand($right));
+			}
+		});
+		$this->jump($end);
+		$this->function->instructions[] = $end;
+	}
+
 	/** Evaluate the right operand and its conversion only on the absent edge. */
 	private function write_absent_carrier(scalar_place $slot, \Closure $write): void
 	{
@@ -527,6 +569,11 @@ trait Lowered_Carriers
 	private function coalesce_scalar(ast_binary_expression $source): string
 	{
 		$floating = $source->type_def() === type_float64::instance();
+		if (self::carrier_name($source->left->type_def()) === null) {
+			$result = $this->function->place($floating ? 'f64' : 'i64');
+			$this->scoped(fn() => $this->write_native_coalesce($result, $source));
+			return $this->function->load($result);
+		}
 		$throws = $source->right instanceof ast_throw_expression;
 		$same_carrier = !$throws && $source->left->type_def() === $source->right->type_def();
 		if ((!$floating && !Lowered_Declarations::integer($source->type_def()) && !self::narrow_integer($source->type_def()) && $source->type_def() !== type_bool::instance())

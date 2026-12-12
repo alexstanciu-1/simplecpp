@@ -27,8 +27,14 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** Metadata-generated alternate-state admission and checked extraction binding. */
 	abstract public function accepts_empty(): bool;
-	/** Generated admission for a value-or-empty carrier; other alternate states are not fallback. */
+	/** Generated admission for a plain-payload or throwing fallback. */
 	abstract public function supports_coalescing(): bool;
+	/** Published exact-family pairs may recover an absent or failed payload. */
+	public function supports_homogeneous_coalescing(): bool
+	{
+		return false;
+	}
+
 	abstract public function sentinel_factory(string $state): ?string;
 	abstract public function implicit_extraction(): bool;
 	abstract public function lower_cpp_extract(string $value): string;

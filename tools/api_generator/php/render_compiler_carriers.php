@@ -69,6 +69,8 @@ function compilerCarrierTypes(?array $runtime, array $definitions): array {
             '@true_presence@' => $truePresence,
             '@dispatch_label_type@' => in_array($carrier['family'], ['nullable', 'result'], true) ? '$this->payload_type' : '$this',
             '@coalesce@' => $carrier['family'] === 'nullable' && count($carrier['states']) === 2 && array_key_exists('value', $carrier['states']) && array_key_exists('empty', $carrier['states']) ? 'true' : 'false',
+            '@homogeneous_coalesce@' => ($carrier['homogeneous_coalescing'] ?? false)
+                ? "\n\tpublic function supports_homogeneous_coalescing(): bool\n\t{\n\t\treturn true;\n\t}\n" : '',
             '@empty@' => array_key_exists('empty', $carrier['states']) ? 'true' : 'false',
             '@implicit@' => $carrier['extraction'] === 'implicit_checked_one_layer_value_copy' ? 'true' : 'false',
             '@access@' => $carrier['payload_access'],

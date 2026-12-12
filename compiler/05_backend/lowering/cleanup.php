@@ -186,6 +186,8 @@ enum builtin_drop: string
 	case nullable_json_parse_error = 'nullable_json_parse_error';
 	case json_pull_reader = 'json_pull_reader';
 	case result_bool_t = 'result_bool_t';
+	case result_float64 = 'result_float64';
+	case result_or_false_float64 = 'result_or_false_float64';
 	case optional_sequence = 'optional_sequence';
 	case optional_owner_hash = 'optional_owner_hash';
 	case nullable_string = 'nullable_string';
