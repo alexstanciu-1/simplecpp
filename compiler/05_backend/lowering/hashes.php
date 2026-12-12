@@ -146,6 +146,33 @@ enum lowered_hash_storage: string
 	}
 }
 
+/** Key transports available for the shared nullable-word value layout. */
+enum lowered_optional_word_table: string
+{
+	case integer = 'hash_optional_word';
+	case text = 'hash_string_optional_word';
+
+	public static function for_key(type_definition $key): ?self
+	{
+		if (!$key->hash_key_supported()) return null;
+		return match ($key) {
+			type_int64::instance() => self::integer,
+			type_string::instance() => self::text,
+			default => null,
+		};
+	}
+
+	public function key_slot(): string
+	{
+		return $this === self::text ? 'string' : 'i64';
+	}
+
+	public function native_type(): string
+	{
+		return $this === self::text ? 'scpp_ir::string_optional_word_hash' : 'scpp_ir::optional_word_hash';
+	}
+}
+
 /** Short-lived reference to an existing value, selected after operand effects. */
 final readonly class lowered_hash_slot implements lowered_operation
 {
@@ -397,15 +424,21 @@ trait Lowered_Hashes
 	public static function application_hash_result(type_definition $type): ?builtin_drop
 	{
 		$kind = self::application_hash_field($type);
-		return $kind !== null && (lowered_hash_storage::tryFrom($kind) !== null || $kind === builtin_drop::hash_optional_word->value)
+		return $kind !== null && (lowered_hash_storage::tryFrom($kind) !== null || lowered_optional_word_table::tryFrom($kind) !== null)
 			? builtin_drop::from($kind) : null;
 	}
 
-	/** Use the native two-word transport for optional values with that exact lowered layout. */
-	public static function optional_word_hash(type_definition $type): ?string
+	/** The value layout and key transport qualify independently. */
+	public static function optional_word_hash(type_definition $type): ?lowered_optional_word_table
 	{
-		if (!$type instanceof hash_type_definition || $type->key_type !== type_int64::instance()) return null;
-		$kind = self::optional_collection_element($type->value_type);
+		if (!$type instanceof hash_type_definition || self::optional_word_layout($type->value_type) === null) return null;
+		return lowered_optional_word_table::for_key($type->key_type);
+	}
+
+	/** The native two-word transport accepts optional values with this exact layout. */
+	private static function optional_word_layout(type_definition $type): ?string
+	{
+		$kind = self::optional_collection_element($type);
 		return $kind !== null && lowered_layout::carrier_layout_name($kind) && !isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$kind]) ? $kind : null;
 	}
 
@@ -425,7 +458,7 @@ trait Lowered_Hashes
 
 	private function optional_word_slot(type_definition $type): scalar_place
 	{
-		$kind = self::optional_collection_element($type);
+		$kind = self::optional_word_layout($type);
 		$this->carrier_layout($kind);
 		return $this->function->place($kind);
 	}
@@ -433,7 +466,7 @@ trait Lowered_Hashes
 	/** Select the concrete table representation stored directly in a class field. */
 	public static function application_hash_field(type_definition $type): ?string
 	{
-		if (self::optional_word_hash($type) !== null) return builtin_drop::hash_optional_word->value;
+		if (($optional_word = self::optional_word_hash($type)) !== null) return $optional_word->value;
 		if ($type instanceof weak_key_map_type) {
 			$value = $type->iteration_value_type();
 			if ($value === type_bool::instance()) return 'weak_identity_flags';
@@ -834,7 +867,7 @@ trait Lowered_Hashes
 		$contract = $this->function->record_tables[$table->type] ?? null;
 		$nested = lowered_hash_storage::tryFrom($table->type);
 		$nested_element = $nested?->nested_table() ? $nested->entry_lifetime()->value : null;
-		$key = $this->function->place($nested_element !== null ? $nested->nested_key() : ($weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
+		$key = $this->function->place($nested_element !== null ? $nested->nested_key() : ($optional_word?->key_slot() ?? $weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_string', 'hash_optional_text', 'hash_string_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner', 'hash_identity_owner' => 'shared', default => 'i64'
 		}));
 		if ($key->type === 'shared' && ($s->key !== null || $s->keys_only)) {
@@ -851,11 +884,12 @@ trait Lowered_Hashes
 			$this->hash_key_loop($s, $table, $position, $limit, $key);
 			return;
 		}
-		$element_type = $optional_word ?? $native_optional ?? $nested_element ?? $weak?->iteration_slot()->value ?? match ($contract?->kind->value ?? $table->type) {
+		$optional_layout = $optional_word === null ? null : self::optional_word_layout($type->value_type);
+		$element_type = $optional_layout ?? $native_optional ?? $nested_element ?? $weak?->iteration_slot()->value ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_optional_text', 'hash_integer_optional_text' => 'nullable_string', 'hash_record', 'hash_record_string' => $this->declarations->layout($type->value_type, $this->function, true)->name,
 			'hash_string_string', 'hash_string_int64' => 'string', 'hash_callable', 'hash_integer_owner', 'hash_identity_owner' => 'shared', 'hash_byte' => 'u8', 'hash_vector' => 'vector', 'hash_nested' => 'hash_int64', default => 'i64',
 		};
-		if ($optional_word !== null) $this->carrier_layout($optional_word);
+		if ($optional_layout !== null) $this->carrier_layout($optional_layout);
 		$out = match (true) {
 			$borrow => $this->function->temporary_place($element_type),
 			$native_optional !== null => $this->opaque_slot($type->value_type),

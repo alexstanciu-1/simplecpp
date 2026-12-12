@@ -288,6 +288,7 @@ template<class T> void publish_hash_value(T* out, const optional_word& value) no
     *out = {value.present, value.payload};
 }
 using optional_word_hash = application_hash<int64_t, optional_word, integer_identity>;
+using string_optional_word_hash = application_hash<scpp::string, optional_word, string_identity>;
 using optional_text_table = application_hash<scpp::string, optional_text_hash, string_identity>;
 using string_integer_owner_table = application_hash<scpp::string, integer_owner_hash, string_identity>;
 using integer_grouped_owner_table = application_hash<int64_t, string_integer_owner_table, integer_identity>;

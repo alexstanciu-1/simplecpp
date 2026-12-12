@@ -39,6 +39,12 @@ function fail_word(): int {
 	throw new Exception("integer fallback failed");
 }
 
+function change_string_key(string &$key): int {
+	echo "R";
+	$key = "A";
+	return 8;
+}
+
 $items hash<?string,string> = ["null" => null, "empty" => "", "present" => "original", "other" => "untouched", "fail-null" => null];
 $items[observed_key("missing")] ??= fill_text();
 $items[observed_key("null")] ??= fill_text();
@@ -128,5 +134,31 @@ $selected_entry ?string = $text_table[2];
 echo ":", $selected_slot ?? "absent", ":", $selected_entry ?? "absent";
 foreach ($text_slots as $text_slot) {
 	echo ":", $text_slot ?? "absent";
+}
+
+$by_name hash<?int,string> = ["A" => 99, "A\0B" => 0, "A\0C" => null, "A\0E" => null];
+echo ";";
+$by_name[observed_key("A\0B")] ??= fill_word();
+$by_name[observed_key("A\0C")] ??= fill_word();
+$by_name[observed_key("A\0D")] ??= fill_word();
+$key = "A\0F";
+$by_name[$key] ??= change_string_key($key);
+if ($key !== "A" || ($by_name["A"] ?? -1) !== 99 || ($by_name["A\0F"] ?? -1) !== 8) return 11;
+try {
+	$by_name[observed_key("A\0E")] ??= fail_word();
+	return 12;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+try {
+	$by_name[observed_key("A\0G")] ??= fail_word();
+	return 13;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if (!hash_contains($by_name, "A\0E") || $by_name["A\0E"] !== null || hash_contains($by_name, "A\0G")) return 14;
+if (($by_name["A\0G"] ?? 73) !== 73) return 15;
+foreach ($by_name as $name => $number) {
+	echo $name, "=", $number ?? -1, ";";
 }
 return 0;
