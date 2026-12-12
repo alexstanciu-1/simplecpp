@@ -118,12 +118,11 @@ final readonly class generator_record_range extends generator_iteration_pin
 	}
 }
 
-/** Traverse a collection field while its receiver remains live. */
-final readonly class generator_field_loop extends generator_iteration_pin
+/** Re-address the vector through the owner selected on entry to this traversal. */
+final readonly class generator_vector_field
 {
-	public function __construct(public lowered_layout $layout, public string $field, int $live, int $parent)
+	public function __construct(public lowered_layout $layout, public string $field, public generator_owner_slot $owner)
 	{
-		parent::__construct($live, $parent);
 	}
 }
 
@@ -237,7 +236,7 @@ final class lowered_generator
 	public array $states = [];
 	/** @var array<string,lowered_layout> Concrete layouts read while resuming. */
 	public array $layouts = [];
-	/** @var list<lowered_destructor|generator_field_loop> Frame cleanup actions in activation order. */
+	/** @var list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot> Frame cleanup actions in activation order. */
 	public array $locals = [];
 	/** @var int[] Parent cleanup chain for each activated local, zero means only the capture is live. */
 	public array $parents = [];
@@ -310,17 +309,18 @@ final class lowered_generator
 	}
 
 	/**
-	 * Build the resume sequence for traversal of a captured vector.
+	 * Give each traversal its own position, limit, key and current item.
 	 * @param array<int,object|int> $state
 	 */
-	private function captured_vector_loop(ast_foreach_statement $s, ast_parameter_declaration $capture, Lowered_Declarations $declarations,
-		array &$state, int $live): void
+	private function word_vector_loop(ast_foreach_statement $s, ast_parameter_declaration $capture, Lowered_Declarations $declarations,
+		array &$state, int $live, ?generator_vector_field $field = null): void
 	{
 		$position = $this->temporary_word();
 		$limit = $this->temporary_word();
 		$item = $this->word_slots[spl_object_id($s->value)] = new generator_word_slot($this->word_count());
 		$state[] = new generator_word_write($position, 0);
-		$state[] = new generator_word_write($limit, new generator_vector_read());
+		$size = new generator_vector_read(field: $field);
+		$state[] = new generator_word_write($limit, $size);
 		$test = new generator_target($live);
 		$test->state = count($this->states) + 1;
 		$this->goto_state($state, $test, $live);
@@ -330,8 +330,11 @@ final class lowered_generator
 		$body->state = $check->state + 1;
 		$end = new generator_target($live);
 		$this->end_state($state, new generator_test($position, 'slt', $limit, $check, $end));
-		$this->end_state($state, new generator_test($position, 'slt', new generator_vector_read(), $body, $end));
-		$state[] = new generator_word_write($item, new generator_vector_read($position));
+		$this->end_state($state, new generator_test($position, 'slt', $size, $body, $end));
+		$state[] = new generator_word_write($item, new generator_vector_read($position, $field));
+		if ($s->destination !== $s->value) {
+			$state[] = new generator_word_write($this->word_binding($s->destination, $capture, $s), $item);
+		}
 		if ($s->key !== null) {
 			$key = $this->word_slots[spl_object_id($s->key)] = new generator_word_slot($this->word_count());
 			$state[] = new generator_word_write($key, $position);
@@ -343,6 +346,23 @@ final class lowered_generator
 		$this->goto_state($state, $test, $inner);
 		$end->state = count($this->states);
 		unset($this->loop_targets[$id]);
+	}
+
+	/** Pin this receiver until its traversal exits, including transfers to an enclosing loop. */
+	private function field_vector_loop(ast_foreach_statement $s, ast_field_expression $source, ast_parameter_declaration $capture,
+		Lowered_Declarations $declarations, array &$state, int $parent): void
+	{
+		$layout = $declarations->collect_layout($capture->type_def()->payload, $this->layouts);
+		if (($layout->fields[$source->field] ?? null) !== 'vector') Scalar_Lowering::unsupported($source);
+		$owner = $this->owner_slots[spl_object_id($s)] = new generator_owner_slot($this->owner_count());
+		$this->parents[] = $parent;
+		$this->locals[] = $owner;
+		$live = count($this->locals);
+		$state[] = new generator_owner_write($owner, new generator_owner_value(null, true), $live);
+		$this->word_vector_loop($s, $capture, $declarations, $state, $live, new generator_vector_field($layout, $source->field, $owner));
+		$after = new generator_target($parent);
+		$this->goto_state($state, $after, $live);
+		$after->state = count($this->states);
 	}
 
 	/**
@@ -404,6 +424,8 @@ final class lowered_generator
 				&& $s->value->receiver instanceof ast_name_expression && $s->value->receiver->local_binding() === $capture
 				&& $s->value->name === 'clear' && !$s->value->arguments && $s->value->member_separator !== token_kind::scope) {
 				$state[] = generator_vector_step::clear_capture;
+			} elseif ($s instanceof ast_call_statement && in_array($s->value->type_def(), [type_void::instance(), type_int64::instance(), type_bool::instance()], true)) {
+				$state[] = new generator_call_statement($this->word_call($s->value, $capture));
 			} elseif ($s instanceof ast_echo_statement) {
 				foreach ($s->values as $v) {
 					if (!$v instanceof ast_string_expression) Scalar_Lowering::unsupported($v);
@@ -425,7 +447,12 @@ final class lowered_generator
 				&& $s->source_value->local_binding() === $capture && $this->contract->capture_type === 'vector'
 				&& $s->value::class === ast_produced_binding::class && $s->destination === $s->value
 				&& !$s->keys_only && $s->conversion === value_conversion::identity) {
-				$this->captured_vector_loop($s, $capture, $declarations, $state, $live);
+				$this->word_vector_loop($s, $capture, $declarations, $state, $live);
+			} elseif ($s instanceof ast_foreach_statement && $this->contract->capture_type === 'shared' && $capture !== null
+				&& ($src = $s->source_value) instanceof ast_field_expression && $src->type_def() === type_vector_int64::instance()
+				&& $src->receiver instanceof ast_name_expression && $src->receiver->local_binding() === $capture
+				&& $s->value::class === ast_produced_binding::class && !$s->keys_only && $s->conversion === value_conversion::identity) {
+				$this->field_vector_loop($s, $src, $capture, $declarations, $state, $live);
 			} elseif ($s instanceof ast_foreach_statement && $element === null
 				&& $s->value::class === ast_produced_binding::class
 				&& ($s->conversion === value_conversion::identity || ($s->conversion === value_conversion::unbox_assignment
@@ -463,14 +490,6 @@ final class lowered_generator
 				} elseif ($s->key !== null || $s->keys_only) Scalar_Lowering::unsupported($s);
 				elseif ($this->contract->capture_type === 'vector' && $src instanceof ast_name_expression && $src->local_binding() === $capture) {
 					$state[] = generator_vector_step::start;
-				} elseif ($this->contract->capture_type === 'shared' && $src instanceof ast_field_expression
-					&& $src->type_def() === type_vector_int64::instance() && $src->receiver instanceof ast_name_expression
-					&& $src->receiver->local_binding() === $capture) {
-					$layout = $declarations->collect_layout($capture->type_def()->payload, $this->layouts);
-					if (($layout->fields[$src->field] ?? null) !== 'vector') Scalar_Lowering::unsupported($src);
-					$field = new generator_field_loop($layout, $src->field, count($this->locals) + 1, $live);
-					$this->parents[] = $live;
-					$this->locals[] = $state[] = $field;
 				} else Scalar_Lowering::unsupported($s);
 				if ($method !== null && $field === null) {
 					$enter = new generator_target($live);
@@ -599,9 +618,6 @@ final class lowered_generator
 				elseif ($step instanceof generator_record_temporary || $step instanceof generator_collection_temporary) {
 					array_unshift($live, 'iteration.owner');
 					$text .= "    pin result of {$step->factory->name}\n";
-				} elseif ($step instanceof generator_field_loop) {
-					array_unshift($live, 'iteration.owner');
-					$text .= "    pin capture; start.vector $step->field\n";
 				} elseif ($step instanceof generator_record_range) {
 					array_unshift($live, 'iteration.record');
 					$text .= "    start.record.range {$step->collection->element}" . ($step->field === null ? '' : " pin {$step->receiver->name}.$step->field") . "\n";
@@ -614,6 +630,7 @@ final class lowered_generator
 						$text .= '    release iteration.record' . ($step->loop->receiver === null ? '' : ', iteration.owner') . "\n";
 					else $text .= "    release iteration.owner\n";
 				} elseif ($step === generator_scalar_step::clear_owner) $text .= "    clear capture.owner\n";
+				elseif ($step instanceof generator_call_statement) $text .= '    discard ' . self::dump_word($step->call) . "\n";
 				elseif ($step === generator_vector_step::clear_capture) $text .= "    clear capture.vector\n";
 				elseif ($step === generator_vector_step::temporary_hash_key) $text .= "    yield.string iteration.key resume " . ($i+1) . "\n";
 				elseif ($step === generator_vector_step::start) $text .= "    start.vector\n";

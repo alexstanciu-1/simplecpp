@@ -867,7 +867,7 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_modules.py --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime> --filesystem $<TARGET_FILE:scpp_filesystem>)
   endif()
-  foreach(suspension_case IN ITEMS receiver await finally finally_transfer handler keyed keyed_text)
+  foreach(suspension_case IN ITEMS generator_calls generator_nested_foreach receiver await finally finally_transfer handler keyed keyed_text)
     add_test(NAME compiler_lowered_ir_${suspension_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_suspension.py ${suspension_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)

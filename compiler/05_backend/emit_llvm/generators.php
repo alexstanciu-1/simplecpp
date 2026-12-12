@@ -41,6 +41,23 @@ trait Llvm_Generators
 			return $result;
 		}
 		if ($value instanceof generator_vector_read) {
+			if (($field = $value->field) !== null) {
+				$id = ++$serial;
+				$index = $field->layout->indices[$field->field];
+				$text .= "  %field.owner$id = call ptr @scpp_cursor_owner_at(ptr %owners.slot, i64 {$field->owner->index})\n"
+					. "  %field.base$id = invoke ptr @scpp_owner_require(ptr %field.owner$id) to label %field.ready$id unwind label %failure\nfield.ready$id:\n"
+					. "  %vector.field$id = getelementptr %{$field->layout->name}, ptr %field.base$id, i32 0, i32 $index\n";
+				if ($value->index === null) {
+					$this->scalar_helpers['vec_size'] = "declare i64 @scpp_vec_size(ptr)\n";
+					$text .= "  $result = invoke i64 @scpp_vec_size(ptr %vector.field$id) to label %field.read$id unwind label %failure\n";
+				} else {
+					$item = $this->cursor_word($value->index, $text, $serial);
+					$this->scalar_helpers['vec_at'] = "declare i64 @scpp_vec_at(ptr, i64)\n";
+					$text .= "  $result = invoke i64 @scpp_vec_at(ptr %vector.field$id, i64 $item) to label %field.read$id unwind label %failure\n";
+				}
+				$text .= "field.read$id:\n";
+				return $result;
+			}
 			if ($value->index === null) {
 				$this->scalar_helpers['cursor_vec_size'] = "declare i64 @scpp_cursor_vec_size(ptr) nounwind
 ";
@@ -69,16 +86,7 @@ $ok:
 			$text .= "  $result = invoke i64 @$helper(ptr $source) to label %$ok unwind label %failure\n$ok:\n";
 			return $result;
 		}
-		if ($value instanceof generator_word_call) {
-			$fn = $value->signature;
-			$this->called[$fn->name] = $fn;
-			$args = [];
-			foreach ($value->arguments as $position => $arg) $args[$position] = 'i64 ' . $this->cursor_word($arg, $text, $serial);
-			ksort($args);
-			$ok = 'returned' . ++$serial;
-			$text .= "  $result = invoke i64 @fn_$fn->name(" . implode(', ', $args) . ") to label %$ok unwind label %failure\n$ok:\n";
-			return $result;
-		}
+		if ($value instanceof generator_word_call) return $this->cursor_call($value, $text, $serial, $result);
 		if ($value instanceof generator_word_slot) {
 			$ptr = $this->cursor_word_slot($value, $text, $serial);
 			$text .= "  $result = load i64, ptr $ptr\n";
@@ -90,6 +98,20 @@ $ok:
 			};
 			$text .= "  $result = $op nsw i64 $lhs, $rhs\n";
 		}
+		return $result;
+	}
+
+	/** A resumed call uses the generator's common exception cleanup edge. */
+	private function cursor_call(generator_word_call $call, string &$text, int &$serial, string $result = ''): string
+	{
+		$fn = $call->signature;
+		$this->called[$fn->name] = $fn;
+		$args = [];
+		foreach ($call->arguments as $position => $arg) $args[$position] = 'i64 ' . $this->cursor_word($arg, $text, $serial);
+		ksort($args);
+		$ok = 'returned' . ++$serial;
+		$text .= '  ' . ($result === '' ? '' : "$result = ") . 'invoke ' . ($fn->void ? 'void' : 'i64')
+			. " @fn_$fn->name(" . implode(', ', $args) . ") to label %$ok unwind label %failure\n$ok:\n";
 		return $result;
 	}
 
@@ -263,6 +285,8 @@ $ok:
 					$ptr = $this->cursor_word_slot($step->slot, $text, $serial);
 					$text .= in_array($generator->contract->capture_type, ['shared', 'record'], true) ? "  %item$i = load i64, ptr %current.slot\n" : "  %item$i = call i64 @scpp_cursor_current_{$collection}(ptr %buffer)\n";
 					$text .= "  store i64 %item$i, ptr $ptr\n";
+				} elseif ($step instanceof generator_call_statement) {
+					$this->cursor_call($step->call, $text, $serial);
 				} elseif ($step instanceof generator_word_write) {
 					$value = $this->cursor_word($step->value, $text, $serial);
 					$ptr = $this->cursor_word_slot($step->slot, $text, $serial);
@@ -364,15 +388,6 @@ $ok:
 					$text .= "  %selected$i = invoke ptr @scpp_cursor_vector_result(ptr @fn_$fn->name) to label %open$i unwind label %failure\nopen$i:\n"
 						. "  store ptr %selected$i, ptr %field.slot\n  store i64 $step->live, ptr %live\n  store i64 0, ptr %pos.slot\n"
 						. "  %limit$i = invoke i64 @scpp_vec_size(ptr %selected$i) to label %opened$i unwind label %failure\nopened$i:\n"
-						. "  store i64 %limit$i, ptr %limit.slot\n  br label %state" . ($i+1) . "\n";
-				} elseif ($step instanceof generator_field_loop) {
-					++$live;
-					$this->scalar_helpers['vec_size'] = "declare i64 @scpp_vec_size(ptr)\n";
-					$index = $step->layout->indices[$step->field];
-					$text .= "  %base$i = invoke ptr @scpp_owner_require(ptr %capture.slot) to label %open$i unwind label %failure\nopen$i:\n"
-						. "  %selected$i = getelementptr %{$step->layout->name}, ptr %base$i, i32 0, i32 $index\n  store ptr %selected$i, ptr %field.slot\n"
-						. "  %owner$i = load ptr, ptr %capture.slot\n  %held$i = call ptr @scpp_owner_retain_shared(ptr %owner$i)\n  store ptr %held$i, ptr %pin.slot\n"
-						. "  store i64 $step->live, ptr %live\n  store i64 0, ptr %pos.slot\n  %limit$i = invoke i64 @scpp_vec_size(ptr %selected$i) to label %opened$i unwind label %failure\nopened$i:\n"
 						. "  store i64 %limit$i, ptr %limit.slot\n  br label %state" . ($i+1) . "\n";
 				} elseif ($step instanceof generator_field_end) {
 					$text .= '  ' . self::cursor_drop($step->loop) . "\n  store i64 {$step->loop->parent}, ptr %live\n";

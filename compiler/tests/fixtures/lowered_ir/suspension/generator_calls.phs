@@ -1,0 +1,40 @@
+class Capture {
+    public int $value = 11;
+    public function __destruct() { echo "C"; }
+}
+
+struct Guard {
+    public function __destruct() { echo "G"; }
+}
+
+function mark(int $value): int {
+    echo $value;
+    return $value;
+}
+
+function tap(int $first, int $second): void {
+    echo "T", $first, $second;
+    if (cli_argc() === 4) { throw new Exception("producer call failed"); }
+}
+
+function discard_result(int $value = 6): int {
+    echo "N", $value;
+    return 17;
+}
+
+function values(Capture $capture): Iterator<int> {
+    $guard Guard;
+    yield 1;
+    tap(second: mark(2), first: mark(3));
+    discard_result();
+    yield $capture->value;
+    echo "E";
+}
+
+$cursor = values(new Capture());
+if (cli_argc() === 1) { echo "A"; return 0; }
+foreach ($cursor as $item) { echo $item; break; }
+echo "B";
+if (cli_argc() === 2) { return 0; }
+foreach ($cursor as $item) { echo $item; }
+return 0;

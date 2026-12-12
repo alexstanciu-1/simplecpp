@@ -1,0 +1,55 @@
+class Bucket {
+    public vector<int> $items = [];
+    public vector<int> $details = [];
+    public function __destruct() { echo "C"; }
+}
+
+struct OuterGuard {
+    public function __destruct() { echo "O"; }
+}
+
+struct InnerGuard {
+    public function __destruct() { echo "I"; }
+}
+
+function resumed(): int {
+    echo "R";
+    if (cli_argc() === 4) { throw new Exception("inner failed"); }
+    return 0;
+}
+
+function mode(): int { return cli_argc(); }
+
+function values(Bucket $bucket): Iterator<int> {
+    foreach ($bucket->items as $outer_key => $outer) {
+        $outer_guard OuterGuard;
+        foreach ($bucket->details as $inner_key => $inner) {
+            $inner_guard InnerGuard;
+            yield $outer_key * 1000 + $inner_key * 100 + $outer * 10 + $inner;
+            resumed();
+            if (mode() === 5) { break; }
+            if (mode() === 6) { return; }
+            if (mode() === 7) {
+                if ($inner_key === 0) { continue; }
+                echo "S";
+            }
+        }
+        echo "E";
+    }
+}
+
+$bucket ?Bucket = new Bucket();
+$bucket->items[] = 2;
+$bucket->items[] = 5;
+$bucket->details[] = 3;
+$bucket->details[] = 7;
+$cursor = values($bucket);
+$bucket = null;
+if (cli_argc() === 2 || cli_argc() === 3) {
+    foreach ($cursor as $item) { echo $item; break; }
+    echo "B";
+    if (cli_argc() === 3) { return 0; }
+}
+foreach ($cursor as $item) { echo $item; }
+echo "Z";
+return 0;
