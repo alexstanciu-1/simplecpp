@@ -621,7 +621,7 @@ trait Lowered_Boxes
 		return $out;
 	}
 
-	/** Apply the prepared binary operation into the destination box. */
+	/** Apply the prepared binary operation into its scalar or boxed destination. */
 	private function boxed_operation(ast_binary_expression $expr, scalar_place $out): void
 	{
 		$this->scoped(function () use ($expr, $out) {
@@ -659,6 +659,20 @@ trait Lowered_Boxes
 				headers: [...$type->cpp_headers(), ...$type->binary_headers($expr->operator)]);
 			$this->numeric_recipe($recipe, $args, $out);
 		});
+	}
+
+	/** Check the boxed kind before computing the integer complement. */
+	private function boxed_complement(ast_expression $operand): string
+	{
+		$type = $operand->type_def();
+		$out = $this->function->place();
+		$this->scoped(function () use ($operand, $type, $out) {
+			$input = $this->box_operand($operand);
+			$recipe = new cpp_inline_adapter('boxed_complement', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
+				type_int64::instance(), 'return ~input.get_integer();', false, headers: $type->cpp_headers());
+			$this->numeric_recipe($recipe, [new lowered_runtime_argument($input->type, $input)], $out);
+		});
+		return $this->function->load($out);
 	}
 
 	/** Use the conversion context chosen by preparation for an integer destination. */

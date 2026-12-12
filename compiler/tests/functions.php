@@ -84,6 +84,14 @@ foreach ([
 }
 verify(count(array_unique($outputs)) === 1, 'Function output differs by source flavor');
 
+// Standalone lowering must accept a void call as the operand of a void return.
+$publication = new Symbol_Publication();
+$file = $frontend->collect(new source_file('forward', 'function ping(): void { echo "P"; }'
+	. 'function wrap(): void { return ping(); } wrap();', flavor::php), $publication);
+$program = scpp\compiler\Program_Preparation::prepare('forward', ['forward' => $file], $target,
+	$publication->publish(['forward' => $file]));
+Lowered_Cpp_Program::standalone($program->entry);
+
 // A caller only needs the signature, even when its callee body has not been prepared.
 $file = $frontend->collect(new source_file('contracts',
 		'function first(): void { return 9; } function second(): void { first(); } return 8;', flavor::php));

@@ -96,6 +96,12 @@ trait Scalar_Expressions
 			$this->scoped(fn() => $this->function->store($out, $this->compare_strings($value)));
 			return $this->function->load($out);
 		}
+		if ($value instanceof ast_binary_expression && $value->type_def() === type_int64::instance()
+			&& $value->execution_type() instanceof boxed_type_definition) {
+			$out = $this->function->place();
+			$this->boxed_operation($value, $out);
+			return $this->function->load($out);
+		}
 		if ($value::class === ast_binary_expression::class && $value->execution_type() === type_int64::instance()
 			&& $value->type_def() === type_int64::instance()
 			&& (($value->left_conversion | $value->right_conversion) & value_conversion::EXTRACT)
@@ -124,9 +130,10 @@ trait Scalar_Expressions
 			};
 		}
 		if ($value instanceof ast_unary_expression && $value->operator === unary_operator::bit_not
-			&& $value->type_def() === $value->operand->type_def()
 			&& $value->type_def() === type_int64::instance()) {
-			return $this->function->define(scalar_opcode::bit_xor, [$this->value($value->operand), -1]);
+			$type = $value->operand->type_def();
+			if ($type instanceof boxed_type_definition) return $this->boxed_complement($value->operand);
+			if ($type === type_int64::instance()) return $this->function->define(scalar_opcode::bit_xor, [$this->value($value->operand), -1]);
 		}
 		if ($value instanceof ast_unary_expression && $value->type_def() === type_int64::instance() && $value->operand->type_def() === type_int64::instance()) {
 			if ($value->operator === unary_operator::positive) return $this->value($value->operand);

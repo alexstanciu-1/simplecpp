@@ -1,0 +1,46 @@
+function expect_int(int &$value, int $expected): void {
+    if ($value !== $expected) { throw new Exception("wrong integer payload"); }
+}
+
+function left_mixed(mixed $value): mixed { echo "L"; return $value; }
+function right_mixed(mixed $value): mixed { echo "R"; return $value; }
+function left_dynamic(dynamic $value): dynamic { echo "L"; return $value; }
+function right_dynamic(dynamic $value): dynamic { echo "R"; return $value; }
+function replace_left(mixed &$value): mixed { echo "R"; $value = 16; return 2; }
+
+switch (cli_argc()) {
+    case 2: echo left_mixed(false) << right_mixed(64); return 99;
+    case 3: echo left_dynamic(7) & right_dynamic(false); return 99;
+    case 4: echo left_mixed(7) << right_mixed(-1); return 99;
+    case 5: echo left_mixed(7) >> right_mixed(64); return 99;
+    case 6: echo left_dynamic(7) >> right_dynamic(-1); return 99;
+    case 7: echo left_dynamic(7) << right_dynamic(64); return 99;
+    case 8: echo ~left_mixed(7.5); return 99;
+    case 9: echo ~left_dynamic("7"); return 99;
+}
+
+$m mixed = 7;
+$n mixed = 2;
+$a = $m & $n; expect_int($a, 2);
+$b = $m | $n; expect_int($b, 7);
+$c = $m ^ $n; expect_int($c, 5);
+$d = $m << $n; expect_int($d, 28);
+$e = $m >> $n; expect_int($e, 1);
+$f = ~$m; expect_int($f, -8);
+
+$x dynamic = 7;
+$y dynamic = 2;
+$g = $x & $y; expect_int($g, 2);
+$h = $x | $y; expect_int($h, 7);
+$i = $x ^ $y; expect_int($i, 5);
+$j = $x << $y; expect_int($j, 28);
+$k = $x >> $y; expect_int($k, 1);
+$l = ~$x; expect_int($l, -8);
+
+$saved = $m & replace_left($m);
+expect_int($saved, 2);
+if ((int)$m !== 16) { return 1; }
+echo left_mixed(7) << right_mixed(2), ":";
+echo left_dynamic(7) & right_dynamic(2), ":";
+echo $a, $b, $c, $d, $e, $f, ":", $g, $h, $i, $j, $k, $l;
+return 0;

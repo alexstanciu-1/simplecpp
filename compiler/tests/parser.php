@@ -106,10 +106,17 @@ check($file->main()->body()->statements[1]->initializer instanceof ast_name_expr
 // Supported constant references and arithmetic are semantic work, not parser rejections.
 $frontend->parse(new source_file('constant-reference', '$x = bare;', flavor::php));
 $frontend->parse(new source_file('arithmetic', 'int x = 1 + 2;', flavor::cpp));
+foreach (['int $value', '$value int'] as $field_syntax) {
+	$record_file = $frontend->parse(new source_file('property-type',
+		'class Counter { public private(set) ' . $field_syntax . ' = 42; }', flavor::php));
+	$field = $record_file->declaration_nodes[0]->fields['value'];
+	check($field->type_reference->name === 'int' && $field->is_private_set
+		&& $field->initializer?->source_text() === '42', 'PHP field spellings preserve type, access and initializer');
+}
 foreach ([['int x = ;', flavor::cpp], ['let x = 1', flavor::js],
 		['let x = 1;', flavor::php], ['$x int = 1;', flavor::js], ['let x: int = 1;', flavor::cpp],
 		['auto x = 1;', flavor::js], ['int $x = 1;', flavor::cpp],
-		['const x = 1;', flavor::js],
+		['const x = 1;', flavor::js], ['class Counter { public int $value int = 42; }', flavor::php],
 		['let x = 1 = 2;', flavor::js]] as [$text,
 		$flavor])
 {

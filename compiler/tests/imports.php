@@ -213,6 +213,22 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 }
 verify(($outputs[0] === $outputs[1]) && ($outputs[1] === $outputs[2]), 'Import lowering differs by flavor');
 
+$prepare_builtin = static fn(string $text) => (new Program_Frontend())->prepare_sources('main',
+	['main' => new source_file('main', 'namespace App { ' . $text . ' }', flavor::php)], new entry_target(31));
+$program = $prepare_builtin('use int64 as Count; use vector as Values;
+	function scalar(\int64 $value): Count { return $value; }
+	function head(\vector<Count> $values): int64 { return $values[0]; }
+	function alias_head(Values<\int64> $values): int64 { return head($values); }
+	echo scalar(alias_head([42]));');
+[$scalar, $head, $alias_head] = $program->entry->file->functions();
+verify($scalar->parameters[0]->type_def() === $scalar->return_type_def(), 'Rooted and imported integer identities differ');
+verify($head->parameters[0]->type_def() === $alias_head->parameters[0]->type_def(), 'Rooted and imported vector identities differ');
+Lowered_Cpp_Program::standalone($program->entry);
+rejects(fn() => $prepare_builtin('function bad(Missing\vector<int> $values): int { return 0; }'), 'Type does not accept arguments');
+rejects(fn() => $prepare_builtin('use vector as Values; function bad(Values $values): int { return 0; }'), 'exactly one argument');
+rejects(fn() => $prepare_builtin('use int16 as Disabled; echo 42;'), 'Type int16 requires module runtime-numeric');
+rejects(fn() => $prepare_builtin('use int64 as Count; class Count {} echo 42;'), 'Type import conflicts with namespace declaration');
+
 // Replacing an importing file must leave every retained generation's lookups intact.
 $directory = sys_get_temp_dir() . '/scpp-import-positions-' . bin2hex(random_bytes(8));
 mkdir($directory);
