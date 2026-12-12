@@ -364,10 +364,12 @@ final class Type_Resolution
 				if ($function instanceof ast_function_declaration && $function->generic_parameter === $syntax->name) {
 					return $function->generic_element;
 				}
-				if ($watcher instanceof record_type_definition
-					&& $watcher->declaration->generic_origin?->generic_parameter === $syntax->name) {
-					return $watcher->declaration->generic_element;
-				}
+				$record = match (true) {
+					$watcher instanceof record_type_definition => $watcher->declaration,
+					$function instanceof ast_function_declaration && $function->parent instanceof ast_record_declaration => $function->parent,
+					default => null,
+				};
+				if ($record?->generic_origin?->generic_parameter === $syntax->name) return $record->generic_element;
 			}
 			$module = type_registry::required_module($family);
 			if ($type !== null && $module !== null && !$syntax->root()->type_availability->allows($module)) {

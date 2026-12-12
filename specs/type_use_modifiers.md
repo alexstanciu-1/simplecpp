@@ -100,8 +100,17 @@ The specialized fields follow ordinary data struct storage, construction,
 copying, and destruction rules. Typed keyed initializers use the written
 specialization as their destination.
 
-This slice covers instance fields with single storage types. Generic data
-structs have no inheritance or authored methods in this slice.
+Generic data structs support instance fields with single storage types and
+ordinary public instance methods. The receiver supplies the method's `T` in
+its parameters, return type, and body. For example, a method
+`with_value(T $value): Located<T>` can return a copy with the same source
+span and a different value. Method contracts are checked against the abstract
+receiver, and calls select the concrete receiver's implementation.
+
+A method-body edit can reuse layouts and callers when the fields, method
+signatures, and imports remain equivalent. Changes to the record contract
+invalidate observing layouts and callers. This slice uses the receiver's type
+parameter and has no separate method type parameter or inheritance.
 
 An authored generic function can use its type parameter in an authored data
 struct, including in the function's return type. The declaration is checked

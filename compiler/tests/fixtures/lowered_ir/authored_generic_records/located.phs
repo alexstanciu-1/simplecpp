@@ -2,4 +2,9 @@ data struct Located<T> where T: Copyable {
     public int $start;
     public int $end;
     public T $value;
+
+    public function with_value(T $value): Located<T> {
+        $copy Located<T> = {start: $this->start, end: $this->end, value: $value};
+        return $copy;
+    }
 }

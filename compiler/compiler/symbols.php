@@ -144,6 +144,9 @@ final class Symbol_Publication implements declaration_sink
 					$dependencies->forget($node->definition);
 					$node->definition->detach_layout();
 					if ($node instanceof ast_generic_record_declaration) {
+						$next = $scope->declarations[$node->symbol_key()] ?? null;
+						if ($next instanceof ast_generic_record_declaration && $next !== $node && $next->duplicate_element() === null
+							&& $next->reuse_specializations($node)) continue;
 						foreach ($node->specialized_layouts() as $layout) {
 							$dependencies->forget($layout);
 							$layout->detach_layout();
@@ -208,6 +211,9 @@ final class Symbol_Publication implements declaration_sink
 			}
 			if ($head->duplicate_element() !== null) {
 				$contracts[$key] = null;
+			}
+			elseif ($head instanceof ast_generic_record_declaration) {
+				$contracts[$key] = 'generic-record:' . $head->layout_contract_identity();
 			}
 			elseif ($head instanceof ast_type_declaration) {
 				// Prepared locals link to the canonical type on this AST. Refresh them on any declaration replacement.

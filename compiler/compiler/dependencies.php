@@ -135,6 +135,7 @@ final class Dependency_Watches
 	/** Session-owned demand graph, allocated only by programs that call static methods. */
 	private ?Called_Methods $called_method_cache = null;
 	private ?Generic_Functions $generic_functions = null;
+	private ?Generic_Record_Methods $generic_record_methods = null;
 
 	/** CONSTRUCTOR */
 	public function __construct()
@@ -161,6 +162,13 @@ final class Dependency_Watches
 	{
 		if ($create) $this->generic_functions ??= new Generic_Functions();
 		return $this->generic_functions;
+	}
+
+	/** Own receiver-bound generic method preparation for this lineage. */
+	public function generic_record_methods(bool $create = false): ?Generic_Record_Methods
+	{
+		if ($create) $this->generic_record_methods ??= new Generic_Record_Methods();
+		return $this->generic_record_methods;
 	}
 
 	/** Observe the existing demand graph without creating it. */
@@ -308,6 +316,7 @@ final class Dependency_Watches
 		$cache = $this->called_method_cache;
 		$cache?->forget($watcher);
 		$this->generic_functions?->forget($watcher);
+		$this->generic_record_methods?->forget($watcher);
 		$this->pending->offsetUnset($watcher);
 		if (!$this->targets->offsetExists($watcher)) {
 			return;

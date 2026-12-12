@@ -46,7 +46,7 @@ final class Incremental_Preparation
 			Program_Preparation::admit($file, $path === $session->entry_key());
 		}
 		Literal_Declaration_Preparation::declarations($symbols, $session->dependency_watches);
-		Program_Preparation::declaration_contracts($files, $symbols, $session->dependency_watches, $session->preparation_work, $session->reflection);
+		$method_families = Program_Preparation::declaration_contracts($files, $symbols, $session->dependency_watches, $session->preparation_work, $session->reflection);
 		Import_Preparation::files($files, $symbols);
 		$work = $session->preparation_work;
 		$entry = $files[$session->entry_key()];
@@ -83,12 +83,10 @@ final class Incremental_Preparation
 		if ($errors !== []) {
 			throw new diagnostic_group(Declaration_Diagnostics::ordered(array_values($errors)));
 		}
-		$generics = $session->dependency_watches->generic_functions();
-		if ($generics !== null) {
-			$prepared_generics = $generics->prepare($symbols, $session->dependency_watches, $work);
-			$prepared += $prepared_generics;
-			$reused += $generics->count() - $prepared_generics;
-		}
+		$prepared_generics = Program_Preparation::generic_implementations($method_families, $symbols, $session->dependency_watches, $work);
+		$prepared += $prepared_generics;
+		$reused += ($session->dependency_watches->generic_functions()?->count() ?? 0)
+			+ ($session->dependency_watches->generic_record_methods()?->count() ?? 0) - $prepared_generics;
 		$instances = $session->dependency_watches->called_methods();
 		if ($instances !== null) {
 			$prepared_instances = $instances->prepare($symbols, $session->dependency_watches, $work);

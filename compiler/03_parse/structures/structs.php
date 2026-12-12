@@ -214,12 +214,21 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	/** @var \WeakMap<type_definition,\WeakReference<ast_record_declaration>> */
 	private \WeakMap $specializations;
 
-	/** @param array<string,ast_instance_field> $fields */
+	private ?generic_copyable_type $abstract_argument = null;
+
+	/** @param array<string,ast_instance_field> $fields @param list<ast_record_member> $members */
 	public function __construct(string $name, ?string $namespace, array $fields /** array<string,ast_instance_field> */,
-		int $start /** uint32 */, int $end /** uint32 */, public private(set) string $generic_parameter, int $name_at /** uint32 */)
+		int $start /** uint32 */, int $end /** uint32 */, public private(set) string $generic_parameter,
+		int $name_at /** uint32 */, array $members /** list<ast_record_member> */)
 	{
-		parent::__construct($name, $namespace, $fields, $start, $end, name_at: $name_at);
+		parent::__construct($name, $namespace, $fields, $start, $end, $members, name_at: $name_at);
 		$this->specializations = new \WeakMap();
+	}
+
+	/** Check receiver-bound methods with the declared abstract element capability. */
+	public function abstract_argument(): generic_copyable_type
+	{
+		return $this->abstract_argument ??= new generic_copyable_type($this->generic_parameter, false);
 	}
 
 	/** Resolve one canonical specialization without publishing its internal name as source syntax. */
@@ -234,6 +243,41 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		}
 		$record->definition->bind_layout($this->definition->dependency_source_key(), $family, $dependencies);
 		return $record;
+	}
+
+	/** Identity retained across edits that preserve the field and method contracts. */
+	public function layout_contract_identity(): int /** uint64 */
+	{
+		return spl_object_id($this->specializations);
+	}
+
+	/** Reuse receiver identities only when a replacement has the same written contracts and imports. */
+	public function reuse_specializations(ast_generic_record_declaration $previous): bool
+	{
+		if ($this->generic_parameter !== $previous->generic_parameter
+			|| $this->root()->source()->path !== $previous->root()->source()->path
+			|| !$this->root()->same_import_bindings($previous->root())
+			|| $this->contract_syntax() !== $previous->contract_syntax()) return false;
+		$this->abstract_argument = $previous->abstract_argument;
+		$this->specializations = $previous->specializations;
+		foreach ($this->specialized_layouts() as $layout) {
+			$record = $layout->declaration;
+			$record->bind_generic_record($this, $record->generic_element);
+		}
+		return true;
+	}
+
+	/** @return array{array<string,string>,array<string,string>} Lexical field and method contracts in written order. */
+	private function contract_syntax(): array
+	{
+		$fields = array_map(static fn(ast_instance_field $field): string => $field->source_text(), $this->fields);
+		$headers = [];
+		$file = $this->root();
+		foreach ($this->methods as $name => $method) {
+			$start = $method->byte_start();
+			$headers[$name] = substr($file->source()->content, $start, $file->byte_at($method->header_end) - $start);
+		}
+		return [$fields, $headers];
 	}
 
 	/** @return iterable<record_type_definition> Live specialized layouts for dependency retirement. */

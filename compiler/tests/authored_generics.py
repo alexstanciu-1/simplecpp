@@ -96,20 +96,29 @@ def verify_retained(work, app, php):
 def verify_record_retained(work, app, php):
     layout = app / 'located.phs'
     original = layout.read_text()
+    main = app / 'main.phs'
+    caller = main.read_text()
+    no_methods = '\n'.join(line for line in caller.splitlines()
+                           if 'with_value' not in line and '$updated' not in line and '$token_copy' not in line)
     extended = original.replace('    public T $value;', '    public int $source_id = 7;\n    public T $value;')
     output = work / 'retained'
     resident = service(php, app, output)
     revisions = [
-        ('initial', original, None),
-        ('no-op', None, None),
-        ('layout extended', extended, None),
-        ('payload field renamed', original.replace('$value', '$payload'), 'value'),
-        ('layout restored', original, None),
+        ('initial', None, None, None),
+        ('no-op', None, None, None),
+        ('method body edit', layout, original.replace('start: $this->start', 'start: $this->start + 1'), None),
+        ('invalid method body', layout, original.replace('value: $value', 'value: $value + 1'), 'Unsupported binary operands'),
+        ('method body recovered', layout, original, None),
+        ('method calls removed', main, no_methods, None),
+        ('method calls restored', main, caller, None),
+        ('layout extended', layout, extended, None),
+        ('payload field renamed', layout, original.replace('$value', '$payload'), 'value'),
+        ('layout restored', layout, original, None),
     ]
     try:
-        for index, (label, text, error) in enumerate(revisions):
-            if text is not None:
-                source_edit(layout, text)
+        for index, (label, path, text, error) in enumerate(revisions):
+            if path is not None:
+                source_edit(path, text)
             before = artifacts(output)
             actual = invoke(resident)
             fresh_output = work / f'record-fresh-{index}'
@@ -128,6 +137,9 @@ def verify_record_retained(work, app, php):
             assert generated == artifacts(fresh_output), label
             if label == 'no-op':
                 assert actual['preparation']['prepared'] == 0 and not actual['emitted_sources'], actual
+            if label == 'method body edit':
+                assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/located.phs'), actual
+                assert generated != before, label
             if label == 'layout extended':
                 emitted = next(value for path, value in generated.items() if path.name == 'main.cpp')
                 # Both distinct specializations appear in the caller, with the added field in each.
@@ -177,6 +189,6 @@ if __name__ == '__main__':
                 verify_retained(work, app, options.php)
                 verify_recursive_rejection(work, options.php)
         else:
-            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20' if options.records
+            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier' if options.records
                         else b'41|same|73|two|0|1|missing|1|distinct|0|01')
             verify_native(work, app, options.mode, options.php, options.clang, options.archive, expected)

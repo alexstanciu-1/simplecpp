@@ -674,6 +674,12 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Follow settled ancestry while observing absent nearer methods as well as the selected contract. */
 	public function method_symbol(string $name, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, ?ast_node $call = null): ?symbol_entry
 	{
+		if (($origin = $this->declaration->generic_origin) !== null) {
+			$dependencies?->watch($symbols->entry($origin->symbol_key()), $watcher);
+			$method = $origin->method($name);
+			return $method === null || $dependencies === null ? null
+				: $dependencies->generic_record_methods(true)->request($this->declaration, $method, $symbols, $dependencies, $watcher);
+		}
 		for ($type = $this; $type !== null; $type = $type->base()) {
 			$dependencies?->watch($symbols->entry($type->declaration->symbol_key()), $watcher);
 			$symbol = ($type->declaration->root()->scope->parent ?? $symbols)->entry('method:' . $type->name . '::' . $name);

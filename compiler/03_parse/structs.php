@@ -134,11 +134,25 @@ final class Record_Syntax
 		if ($flavor === flavor::python) {
 			while ($c->tokens->tokens[$end - 1]->kind === token_kind::dedent) --$end;
 		}
-		if ($generic !== null && ($base !== null || $interfaces !== [] || $uses !== [] || $members !== [])) {
+		if ($generic !== null && ($base !== null || $interfaces !== [] || $uses !== [])) {
 			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$name_at]->offset,
-				'Generic data structs currently support instance fields without methods or inheritance');
+				'Generic data structs do not support inheritance or traits');
 		}
 		if ($generic !== null) {
+			$names = [];
+			foreach ($members as $member) {
+				if (!$member instanceof ast_function_declaration || $member->is_static || $member->is_private || $member->is_protected
+					|| $member->is_constructor() || $member->is_destructor() || $member->is_async || $member->is_abstract
+					|| $member->has_virtual_dispatch() || $member->returns_reference) {
+					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset,
+						'Generic data structs support ordinary public instance methods');
+				}
+				if (isset($names[$member->short_name])) {
+					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset,
+						'Duplicate generic record method: ' . $member->short_name);
+				}
+				$names[$member->short_name] = true;
+			}
 			foreach ($fields as $field) {
 				if ($field->type_reference instanceof ast_compound_type_reference) {
 					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$field->start]->offset,
@@ -147,8 +161,12 @@ final class Record_Syntax
 			}
 		}
 		if ($generic !== null && $specialized_name === null) {
-			return new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at);
+			$template = new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at, $members);
+			$members = [];
+			return $template;
 		}
+		// Receiver-bound implementations are materialized by method demand.
+		if ($specialized_name !== null) $members = [];
 		$record = new ast_record_declaration($specialized_name ?? $name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class, $union);
 		foreach ($uses as $use) $use->attach($record);
 		return $record;

@@ -87,7 +87,7 @@ final class Generic_Functions
 			$this->signature($item, $origin, $symbols, $dependencies);
 		}
 		$this->instances[$key] = $item;
-		if (!$caller->parent->is_generic_template()) $this->demands[spl_object_id($caller)][$key] = true;
+		if (!$caller->parent->is_symbolic_generic()) $this->demands[spl_object_id($caller)][$key] = true;
 		return $item->target;
 	}
 
@@ -239,5 +239,147 @@ final class Generic_Capabilities
 	{
 		return $element instanceof generic_copyable_type || $element instanceof shared_record_type_definition
 			|| $element->concrete_storage_support('copy_constructible') === true;
+	}
+}
+
+/** One ordinary callable slot on a particular canonical record specialization. */
+final class generic_record_method
+{
+	public private(set) symbol_entry $target;
+	public private(set) ?ast_function_declaration $origin = null;
+
+	public function __construct(public private(set) ast_record_declaration $record, public private(set) string $name)
+	{
+		$this->target = new symbol_entry();
+	}
+
+	public function settle(ast_function_declaration $origin, ast_function_declaration $method): void
+	{
+		$this->origin = $origin;
+		$this->target->publish($method);
+	}
+}
+
+/** Prepare receiver-bound methods using the ordinary concrete signature and body workers. */
+final class Generic_Record_Methods
+{
+	/** PROPERTIES */
+	/** @var array<string,generic_record_method> Canonical receiver identity and authored method name. */
+	private array $methods /** array<string,generic_record_method> */ = [];
+	/** @var array<int,array<string,bool>> Current requests by caller identity. */
+	private array $demands /** array<int,array<string,bool>> */ = [];
+	/** @var array<string,bool> Abstract check roots in the current publication. */
+	private array $templates /** array<string,bool> */ = [];
+
+	/** METHODS */
+	/** Settle the selected signature and defer body work to preparation of the defining source. */
+	public function request(ast_record_declaration $record, ast_function_declaration $origin, scope $symbols,
+		Dependency_Watches $dependencies, ?dependency_watcher $caller): symbol_entry
+	{
+		$key = spl_object_id($record) . ':' . $origin->short_name;
+		$item = $this->methods[$key] ?? new generic_record_method($record, $origin->short_name);
+		$this->settle_signature($item, $origin, $symbols, $dependencies);
+		$this->methods[$key] = $item;
+		if ($caller === null) $this->templates[$key] = true;
+		elseif (!$caller instanceof ast_function_body || !$caller->parent->is_symbolic_generic()) {
+			$this->demands[spl_object_id($caller)][$key] = true;
+		}
+		return $item->target;
+	}
+
+	public function forget(dependency_watcher $caller): void
+	{
+		unset($this->demands[spl_object_id($caller)]);
+	}
+
+	/** A source edit replaces the private method without changing its callable slot. */
+	private function settle_signature(generic_record_method $item, ast_function_declaration $origin,
+		scope $symbols, Dependency_Watches $dependencies): void
+	{
+		$old = $item->target->declaration();
+		if ($item->origin === $origin && $old->return_type_ready()) return;
+		$method = Parser::generic_method_header($item->record, $origin);
+		$method->bind_signature_symbol($item->target);
+		try {
+			Function_Preparation::signature($method, $symbols, $method, $dependencies);
+		} catch (diagnostic|diagnostic_group $error) {
+			$dependencies->forget($method);
+			throw $error;
+		}
+		if ($old !== null) $this->retire($old, $dependencies);
+		$item->settle($origin, $method);
+	}
+
+	/** Refresh existing method bodies and publish completed concrete methods. */
+	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work): int /** uint32 */
+	{
+		$private_bodies = [];
+		foreach ($this->methods as $item) {
+			$body = $item->target->declaration()->optional_body();
+			if ($body !== null) $private_bodies[spl_object_id($body)] = true;
+		}
+		$pending = $this->templates;
+		foreach ($this->demands as $caller => $keys) {
+			if (!isset($private_bodies[$caller])) $pending += $keys;
+		}
+		$seen = [];
+		$prepared = 0;
+		while ($pending !== []) {
+			$key = array_key_first($pending);
+			unset($pending[$key]);
+			if (isset($seen[$key])) continue;
+			$item = $this->methods[$key];
+			$family = $item->record->generic_origin;
+			if ($symbols->entry($family->symbol_key())->declaration() !== $family) continue;
+			$seen[$key] = true;
+			$origin = $family->method($item->name);
+			$this->settle_signature($item, $origin, $symbols, $dependencies);
+			$method = $item->target->declaration();
+			if ($method->optional_body() === null) Parser::generic_body($method);
+			$body = $method->body();
+			if (!$body->is_prepared()) {
+				(new Preparation())->function_body($body, $symbols, null, $dependencies);
+				$work?->change_source($method->dependency_source_key());
+				++$prepared;
+			}
+			if (!$item->record->generic_element instanceof generic_copyable_type) $origin->root()->publish_generic_method($method);
+			$pending += $this->demands[spl_object_id($body)] ?? [];
+		}
+		foreach (array_diff_key($this->methods, $seen) as $key => $item) {
+			$method = $item->target->declaration();
+			$this->retire($method, $dependencies);
+			if (!$item->record->generic_element instanceof generic_copyable_type) $work?->change_source($method->dependency_source_key());
+			unset($this->methods[$key]);
+		}
+		return $prepared;
+	}
+
+	public function count(): int /** uint32 */
+	{
+		return count($this->methods);
+	}
+
+	/** Drop a method's outgoing dependencies and its defining unit's prior implementation. */
+	private function retire(ast_function_declaration $method, Dependency_Watches $dependencies): void
+	{
+		$method->generic_method_source()->retire_generic_method($method);
+		$dependencies->forget($method);
+		$body = $method->optional_body();
+		if ($body !== null) $dependencies->forget($body);
+	}
+
+	/** STATIC METHODS */
+	/** Check methods against their abstract receivers. @param list<ast_generic_record_declaration> $families */
+	public static function check_families(array $families /** list<ast_generic_record_declaration> */, scope $symbols, Dependency_Watches $dependencies): void
+	{
+		$cache = $dependencies->generic_record_methods($families !== []);
+		if ($cache === null) return;
+		$cache->templates = [];
+		foreach ($families as $family) {
+			$record = $family->specialize($family->abstract_argument(), $symbols->entry($family->symbol_key()), $dependencies);
+			$active = $failed = [];
+			$record->definition->prepare_layout($symbols, $active, null, $failed);
+			foreach ($family->methods as $method) $cache->request($record, $method, $symbols, $dependencies, null);
+		}
 	}
 }

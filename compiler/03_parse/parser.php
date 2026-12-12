@@ -3055,13 +3055,27 @@ final class Parser
 		return $function;
 	}
 
+	/** Read a concrete method header from the authored family's token inventory. */
+	public static function generic_method_header(ast_record_declaration $record, ast_function_declaration $origin): ast_function_declaration
+	{
+		$file = $origin->root();
+		$parser = self::for_file($file, $origin->start);
+		$parser->root = $file;
+		$method = $parser->named_function_header(method: true);
+		$method->attach($record);
+		$method->bind_generic_method_origin($origin);
+		$method->bind_source_key($record->definition->dependency_source_key());
+		return $method;
+	}
+
 	/** Materialize a generic instance's private executable subtree from the defining unit. */
 	public static function generic_body(ast_function_declaration $function): void
 	{
 		$file = $function->lexical_root();
 		$parser = self::for_file($file, $function->header_end);
 		$parser->root = $file;
-		$parser->callable_body($parser->grammar(), $function);
+		$owner = $function->parent;
+		$parser->callable_body($parser->grammar(), $function, $owner instanceof ast_record_declaration ? '\\' . $owner->name() : null);
 	}
 
 	/** Parse only the demanded executable fragment, sharing the published signature and token inventory. */
