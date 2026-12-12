@@ -513,7 +513,7 @@ trait Lowered_String_Output
 		$this->scoped(fn() => $this->function->instructions[] = new lowered_string_transfer($op, $place, $this->string_operand($s->value)));
 	}
 
-	/** Accept a literal or a positional repeat with an already resolved scalar count. */
+	/** Evaluate and write each operand within its own lifetime boundary. */
 	private function output(ast_echo_statement $statement): void
 	{
 		foreach ($statement->values as $i => $v) {
@@ -547,6 +547,8 @@ trait Lowered_String_Output
 				$this->function->instructions[] = new lowered_repeat_output($v->arguments[0]->bytes(), $this->value($v->arguments[1]));
 			} elseif ($v->type_def() === type_string::instance()) {
 				$this->scoped(fn() => $this->function->instructions[] = new lowered_string_echo($this->string_operand($v)));
+			} elseif ($v->type_def() instanceof boxed_type_definition || $v->type_def() instanceof carrier_type_definition) {
+				$this->scoped(fn() => $this->tagged_output($v));
 			} elseif ($v->type_def() === type_float64::instance() || $v->type_def() instanceof type_uint64) {
 				$type = $v->type_def();
 				$floating = $type === type_float64::instance();
@@ -559,5 +561,35 @@ trait Lowered_String_Output
 				$this->scoped(fn() => $this->function->define($op, [$this->value($v)]));
 			} else Scalar_Lowering::unsupported($v);
 		}
+	}
+
+	/** Pass the evaluated box or carrier state to the type's output strategy. */
+	private function tagged_output(ast_expression $value): void
+	{
+		$type = $value->type_def();
+		if ($type instanceof carrier_type_definition && self::carrier_name($type) !== null) {
+			$slot = $this->carrier_operand($value);
+			$payload = $type->payload_type;
+			$parameters = [new cpp_adapter_parameter(type_bool::instance(), 'present', cpp_adapter_mode::value),
+				new cpp_adapter_parameter($payload, 'payload', cpp_adapter_mode::value)];
+			$kind = $payload === type_float64::instance() ? 'float64_bits' : ($payload === type_bool::instance() ? 'bool' : 'int');
+			$args = [new lowered_runtime_argument('bool', $this->function->load($this->function->field($slot, 'present'))),
+				new lowered_runtime_argument($kind, $this->function->load($this->function->field($slot, 'payload')))];
+			$body = 'if (present) { ' . $payload->lower_cpp_output($value, 'payload') . ' }';
+			if ($type->family === 'result_or_bool') $body .= ' else scpp::echo_php_bool(bool(payload));';
+		} else {
+			$slot = match (true) {
+				$type instanceof boxed_type_definition => $this->box_operand($value),
+				$type instanceof type_nullable_string => $this->nullable_string_operand($value),
+				self::error_type($type) === 'result_int64' => $this->error_value($value, 'result_int64'),
+				default => $this->runtime_carrier_operand($value),
+			};
+			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];
+			$args = [new lowered_runtime_argument($slot->type, $slot)];
+			$body = $type->lower_cpp_output($value, 'input');
+		}
+		$headers = $type->output_headers();
+		$recipe = new cpp_inline_adapter('tagged_output', $parameters, type_void::instance(), $body, false, headers: $headers);
+		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $headers[0], $args, null, adapter: new lowered_native_adapter($recipe));
 	}
 }

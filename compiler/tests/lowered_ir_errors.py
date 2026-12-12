@@ -14,7 +14,7 @@ parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_
 parser.add_argument('--check-leaks', action='store_true')
 parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits',
                                        'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
-                                       'boxed_float_extraction', 'boxed_integer_operators', 'enum_presence'))
+                                       'boxed_float_extraction', 'boxed_integer_operators', 'enum_presence', 'tagged_output'))
 args = parser.parse_args()
 
 
@@ -42,7 +42,7 @@ def verify(mode, fixture, work, cases):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
-        if fixture == 'boxed_integer_operators':
+        if fixture in ('boxed_integer_operators', 'tagged_output'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
     app = out / 'app'
     subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
@@ -69,6 +69,8 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
         ],
         'enum_presence': [([], (0, b'111|Z1F1', b'')),
                           (['fail'], (1, b'X', b'enum operand failed\n'))],
+        'tagged_output': [([], (0, b'[]Array|Object|1|-17|1.25|Ma\0b|[N]0|text\0|0.5|0[]011|2.5|ok|Estored\0error', b'')),
+                          (['fail'], (1, b'0|F', b'boxed_scalar_kind\n'))],
         'error_exits': [([], (0, b'DIO' + b'A\0B' * 24 + b':0117', b'')),
                         (['guard'], (1, b'DF', b'sequence_index_out_of_range\n')),
                         (['saved'] * 2, (0, b'DIOinstead', b'')),
