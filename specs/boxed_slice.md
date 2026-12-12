@@ -204,6 +204,12 @@ Invalid keys fail before removal. Removal preserves mixed copy independence and 
 all aliases of a dynamic container; a missing removal does not create a container.
 Expression receivers are supported without new ownership rules.
 
+In PHP flavor, `isset(box[key])` evaluates the boxed receiver once. A null
+receiver returns false and skips the key expression. For a present receiver,
+the key is evaluated once using ordinary source-key normalization. A missing
+key or stored null returns false. A stored false, zero or empty string returns
+true. A non-null scalar receiver still fails the container check.
+
 Metadata `boxed.source_collection` declares the count and empty bindings, source key domains and
 normalized method bindings. Generated source_has/source_remove adapt keys before invoking
 the existing classified-key API; the native has/remove contracts remain unchanged. The

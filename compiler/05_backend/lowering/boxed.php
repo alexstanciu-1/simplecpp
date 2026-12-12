@@ -474,6 +474,41 @@ trait Lowered_Boxes
 		return $slot;
 	}
 
+	/** Snapshot the receiver before evaluating the key on the non-null branch. */
+	private function boxed_entry_isset(ast_index_expression $entry, boxed_type_definition $type): string
+	{
+		$this->begin_flow();
+		$out = $this->function->place();
+		$this->function->store($out, 0);
+		$this->scoped(function () use ($entry, $type, $out) {
+			$table = $this->boxed_input(self::box_kind($type), $entry->receiver);
+			$table_arg = new lowered_runtime_argument($table->type, $table);
+			$table_parameter = new cpp_adapter_parameter($type, 'table', cpp_adapter_mode::const_reference);
+			$non_null = $this->function->place();
+			$guard = new cpp_inline_adapter('box_isset_receiver', [$table_parameter], type_bool::instance(),
+				'return table.kind() != scpp::boxed_kind::null;', true, headers: $type->cpp_headers());
+			$this->numeric_recipe($guard, [$table_arg], $non_null);
+			$probe = $this->label('probe');
+			$done = $this->label('isset_done');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($non_null), 0, $probe, $done);
+			$this->function->instructions[] = $probe;
+			$this->scoped(function () use ($entry, $type, $out, $table_arg, $table_parameter) {
+				$key = $this->hash_key($entry->index);
+				$string_key = $key instanceof scalar_place;
+				$key_parameter = new cpp_adapter_parameter($entry->index->type_def(), 'key',
+					$string_key ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
+				$normalized = $type->lower_cpp_key($entry->index, 'key');
+				$body = $type->lower_cpp_entry_presence('table', $normalized);
+				$recipe = new cpp_inline_adapter('box_entry_isset', [$table_parameter, $key_parameter], type_bool::instance(),
+					"return $body;", false, headers: $type->cpp_headers());
+				$this->numeric_recipe($recipe, [$table_arg, new lowered_runtime_argument($string_key ? 'string' : 'int', $key)], $out);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+		});
+		return $this->function->load($out);
+	}
+
 	/** Preserve the selected container across key evaluation, including writes through an alias. */
 	private function boxed_key_comparison(ast_key_comparison $test): string
 	{

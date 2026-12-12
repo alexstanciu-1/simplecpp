@@ -2222,6 +2222,11 @@ final class Preparation
 			$entry = $syntax->operand;
 			if ($entry instanceof ast_index_expression && $type instanceof owned_callable_type) $this->retain_member_place($entry);
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
+				&& $entry->receiver->type_def() instanceof boxed_type_definition) {
+				$syntax->settle_presence($entry);
+				return;
+			}
+			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
 				&& $entry->receiver instanceof ast_name_expression && $entry->receiver->local_binding() !== null
 				&& ($provider = $entry->receiver->type_def()) instanceof indexed_presence_type
 				&& $provider->supports_indexed_presence()) {
