@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final class Enum_Syntax
 {
 	/** Retain cases and source callables. @param ast_record_member[] $members */
-	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_record_member> */): ast_enum_declaration
+	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_record_member> */): ast_enum_declaration|ast_payload_enum_declaration
 	{
 		$c = $parser->cursor;
 		$start = $c->position();
@@ -25,6 +25,7 @@ final class Enum_Syntax
 		}
 		$c->take(token_kind::lbrace, '{');
 		$cases = [];
+		$variants = [];
 		while (!$c->is(token_kind::rbrace)) {
 			$at = $c->position();
 			$static = false;
@@ -73,6 +74,27 @@ final class Enum_Syntax
 			}
 			if ($flavor === flavor::php) $c->take_keyword('case');
 			$case_name = $c->enum_case_name();
+			if ($flavor === flavor::php && !$c->is(token_kind::assign)) {
+				$payloads = [];
+				if ($c->is(token_kind::lparen)) {
+					$c->take(token_kind::lparen, '(');
+					while (true) {
+						$written = $parser->named_type();
+						$payload_name = $c->is(token_kind::variable) ? $c->binding_name(token_kind::variable) : null;
+						$payloads[] = new ast_enum_payload($written, $payload_name, $c->position());
+						if (!$c->is(token_kind::comma)) break;
+						$c->take(token_kind::comma, ',');
+						if ($c->is(token_kind::rparen)) break;
+					}
+					$c->take(token_kind::rparen, ') after enum payloads');
+				}
+				$end = $c->take(token_kind::semicolon, ';') + 1;
+				if (isset($variants[$case_name])) {
+					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$at]->offset, 'Duplicate enum case: ' . $case_name);
+				}
+				$variants[$case_name] = new ast_payload_enum_case($case_name, count($variants), $payloads, $at, $end);
+				continue;
+			}
 			$c->take(token_kind::assign, '= (explicit enum value)');
 			$value = $parser->literal_initializer('Enum case requires an integer literal or string literal', $flavor === flavor::php);
 			if ($value::class === ast_name_expression::class && $value->constant_only && str_contains($value->name, '::')) {
@@ -97,6 +119,13 @@ final class Enum_Syntax
 		if ($flavor === flavor::cpp && $c->is(token_kind::semicolon)) $c->take(token_kind::semicolon, ';');
 		foreach ($members as $member) {
 			if ($member instanceof ast_member_table_constant && isset($cases[$member->short_name])) throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset, 'Enum table conflicts with case: ' . $member->short_name);
+		}
+		if ($variants) {
+			if ($backing !== null || $cases || $members) {
+				throw new diagnostic($c->tokens->source, $c->tokens->tokens[$start]->offset,
+					'Payload enums require unbacked cases without methods');
+			}
+			return new ast_payload_enum_declaration($name, $parser->source_namespace(), $variants, $start, $c->position());
 		}
 		if ($referenced) return new ast_dependent_enum($name, $parser->source_namespace(), $backing, $cases, $start, $c->position(), $members);
 		return new ast_enum_declaration($name, $parser->source_namespace(), $backing, $cases, $start, $c->position(), $members);

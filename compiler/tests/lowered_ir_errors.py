@@ -3,6 +3,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -16,13 +17,18 @@ parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regi
                                        'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
                                        'boxed_float_extraction', 'boxed_result_extraction', 'falseable_mixed',
                                        'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
-                                       'boxed_scalar_crossing'))
+                                       'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation', 'payload_enum'))
 args = parser.parse_args()
 
 
 def verify(mode, fixture, work, cases):
     out = work / fixture / mode
     source = root / 'compiler/tests/fixtures/lowered_ir' / fixture
+    if fixture == 'payload_enum':
+        # Module loading publishes its source manifest beside the inputs.
+        scratch_source = work / fixture / (mode + '-source')
+        shutil.copytree(source, scratch_source)
+        source = scratch_source / 'module.json'
     subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, source, out], cwd=root,
                    env={**os.environ, 'XDEBUG_MODE': 'off'}, check=True, stdout=subprocess.DEVNULL)
     units = sorted(out.rglob('*.ll' if mode == 'llvm' else '*.cpp'))
@@ -38,14 +44,16 @@ def verify(mode, fixture, work, cases):
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         native = root / 'compiler/05_backend/emit_llvm/native'
         units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
-        if fixture in ('error_result', 'exception_field'):
+        if fixture in ('error_result', 'exception_field', 'payload_enum'):
             units.append(native / 'owners.cpp')
         if fixture in ('scalar_carrier_calls', 'string_result_dispatch'):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
+        if fixture == 'payload_enum':
+            units.append(out / 'runtime_bindings.cpp')
         if fixture in ('boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'tagged_output',
-                       'boxed_scalar_crossing'):
+                       'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
     app = out / 'app'
     subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
@@ -55,8 +63,13 @@ def verify(mode, fixture, work, cases):
         assert (run.returncode, run.stdout, run.stderr) == expected, (fixture, mode, run)
 
 
+payload_enum_output = (b'S42: area|ready|done|-7|failed\0detail|false|1.25|255|65535|before/after'
+                       b'|Bucharest|present|same|kept|cleared|address dropped|expired')
+
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
+        'payload_enum': [([], (0, payload_enum_output, b'')),
+                         (['absent'], (1, payload_enum_output, b'ownership_empty_access\n'))],
         'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
         'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],
@@ -84,6 +97,12 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
         'boxed_scalar_crossing': [([], (0, b'D-9223372036854775808|-0:-0|Ma\0b', b'')),
                                   (['mixed'], (1, b'm23', b'boxed_container_family_conversion\n')),
                                   (['dynamic', 'table'], (1, b'd31', b'boxed_container_family_conversion\n'))],
+        'boxed_key_coalesce': [([], (0, b'Kname=false|KK0|[]|KFunknown|KFunknown|Funknown|Funknown|R7:99|8:31', b'')),
+                               (['bad-receiver'], (1, b'K', b'boxed_expected_container\n')),
+                               (['miss', 'throws'], (1, b'K', b'missing\n'))],
+        'braced_interpolation': [([], (0, b'literal={2 + 3} $name Ada total=12|false:0:[]|Fnull=(unknown)|'
+                                    b'Fmissing=(unknown)|quoted=inner 4 }', b'')),
+                                 (['strict'], (1, b'prior:', b'boxed_missing_key\n'))],
         'error_exits': [([], (0, b'DIO' + b'A\0B' * 24 + b':0117', b'')),
                         (['guard'], (1, b'DF', b'sequence_index_out_of_range\n')),
                         (['saved'] * 2, (0, b'DIOinstead', b'')),

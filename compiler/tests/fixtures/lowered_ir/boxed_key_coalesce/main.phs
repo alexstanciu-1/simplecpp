@@ -1,0 +1,41 @@
+function key(string $name): string { echo "K"; return $name; }
+function fallback(): string { echo "F"; return "unknown"; }
+function replace(dynamic &$row): string { echo "R"; $row = ["v" => 99]; return "v"; }
+
+$mixed mixed = ["name" => false, "zero" => 0, "empty" => "", "nil" => null];
+if (cli_argc() === 2) {
+    $scalar mixed = 7;
+    echo $scalar[key("absent")] ?? fallback();
+    return 99;
+}
+if (cli_argc() === 3) {
+    echo $mixed[key("absent")] ?? throw new Exception("missing");
+    return 99;
+}
+
+$name = $mixed[key("name")] ?? fallback();
+if (!is_bool($name) || (bool)$name) { return 1; }
+echo "name={$name}|";
+$zero = $mixed[key("zero")] ?? throw new Exception("present zero");
+$empty = $mixed[key("empty")] ?? fallback();
+if (!is_int($zero) || !is_string($empty)) { return 2; }
+echo $zero, "|[", $empty, "]|";
+echo $mixed[key("missing")] ?? fallback(), "|", $mixed[key("nil")] ?? fallback(), "|";
+if (count($mixed) !== 4) { return 3; }
+
+$null dynamic = null;
+echo $null[key("skipped")] ?? fallback(), "|";
+echo $mixed["absent"][key("skipped")] ?? fallback(), "|";
+
+$row dynamic = ["v" => 7];
+$saved = $row[replace($row)] ?? fallback();
+echo (int)$saved, ":", (int)$row["v"], "|";
+
+$dynamic dynamic = ["child" => (dynamic)["value" => 7]];
+$child = $dynamic["child"] ?? fallback();
+$child["value"] = 8;
+$copy_root mixed = ["child" => (mixed)["value" => 31]];
+$copy = $copy_root["child"] ?? fallback();
+$copy["value"] = 32;
+echo (int)$dynamic["child"]["value"], ":", (int)$copy_root["child"]["value"];
+return 0;

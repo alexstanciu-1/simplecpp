@@ -28,10 +28,10 @@ function rejected_attachment(Closure $attempt): void
 $first = new ast_integer_expression(0, 1);
 $second = new ast_integer_expression(1, 2);
 $original = new scpp\compiler\ast_tuple_expression(0, 2, [$second]);
-rejected_attachment(fn() => new scpp\compiler\ast_interpolation_index($first, $second, 2));
+rejected_attachment(fn() => new scpp\compiler\ast_index_expression($first, $second, 2));
 check($first->parent === null && $second->parent === $original, 'Failed second field disturbed child ownership');
 rejected_attachment(fn() => new scpp\compiler\ast_tuple_expression(0, 2, [$first, $first]));
-$retry = new scpp\compiler\ast_interpolation_index($first, new ast_integer_expression(1, 2), 2);
+$retry = new scpp\compiler\ast_index_expression($first, new ast_integer_expression(1, 2), 2);
 check($first->parent === $retry && $retry->index->parent === $retry, 'Retry lost the concrete parent');
 unset($retry);
 check($first->parent === null, 'Retained child kept the successfully constructed parent alive');

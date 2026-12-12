@@ -1,0 +1,100 @@
+enum State {
+    case Ready;
+    case Done;
+    case Formula(int, string $label);
+    case Pair(string $first, string);
+    case Checked(bool);
+    case Measured(float);
+    case Failure(string);
+    case Octet(byte);
+    case Word(uint16);
+}
+
+function construct(int $value): State {
+    echo "S";
+    $label string = "area";
+    $item = State::Formula($value, $label);
+    $copy = $item;
+    $item = State::Ready;
+    $label = "changed";
+    return $copy;
+}
+
+function make_failure(): State {
+    $message string = "failed\0detail";
+    $item = State::Failure($message);
+    $copy = $item;
+    $item = State::Ready;
+    $message = "changed";
+    return $copy;
+}
+
+function describe(State $state): string {
+    return match ($state) {
+        State::Ready => "ready",
+        State::Done => "done",
+        State::Formula($value, $caption) => "{$value}: {$caption}",
+        State::Pair($left, $right) => "{$left}/{$right}",
+        State::Checked($flag) => $flag ? "true" : "false",
+        State::Measured($number) => (string)$number,
+        State::Failure($message) => $message,
+        State::Octet($number) => (string)(int)$number,
+        State::Word($number) => (string)(int)$number,
+    };
+}
+
+function change_text(string &$text): string {
+    $text = "after";
+    return $text;
+}
+
+class Address {
+    public string $city;
+
+    public function __construct(string $city) {
+        $this->city = $city;
+    }
+
+    public function __destruct() {
+        echo "|address dropped";
+    }
+}
+
+enum AddressEdit {
+    case Keep;
+    case Clear;
+    case Replace(Address);
+}
+
+function save_edit(weak<Address> &$observer): AddressEdit {
+    $address = new Address("Bucharest");
+    $observer = weak($address);
+    $edit = AddressEdit::Replace($address);
+    $copy = $edit;
+    $edit = AddressEdit::Clear;
+    return $copy;
+}
+
+function apply_edit(?Address $current, AddressEdit $edit): ?Address {
+    return match ($edit) {
+        AddressEdit::Keep => $current,
+        AddressEdit::Clear => null,
+        AddressEdit::Replace($replacement) => $replacement,
+    };
+}
+
+function required_city(Address $address): string {
+    return $address->city;
+}
+
+function describe_edit(AddressEdit $edit): string {
+    return match ($edit) {
+        AddressEdit::Keep => "keep",
+        AddressEdit::Clear => "clear",
+        AddressEdit::Replace($replacement) => required_city($replacement),
+    };
+}
+
+function replace_optional(?Address $address): AddressEdit {
+    return AddressEdit::Replace($address);
+}

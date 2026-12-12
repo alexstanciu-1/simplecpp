@@ -19,7 +19,7 @@ def fields(work):
         ('model', model.replace('$name', '$label'), 'Unknown field User.name'),
         ('model', model, result),
         ('main', '$u dynamic=[];echo "{$u->name}";return 8;', 'Field interpolation requires a declared record field'),
-        ('main', main.replace('{$u->name}', '{$u->name()}'), 'Expected closing interpolation brace'),
+        ('main', main.replace('{$u->name}', '{$u->name()}'), 'Unknown method User::name'),
     ])
 
 

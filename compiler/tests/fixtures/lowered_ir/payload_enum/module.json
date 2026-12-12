@@ -1,0 +1,4 @@
+{
+  "entry": "main.phs",
+  "dependencies": {"runtime": {"modules": ["numeric"]}}
+}

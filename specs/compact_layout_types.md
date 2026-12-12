@@ -18,6 +18,44 @@ A case is immutable. By-value arguments, returns, fields, declared case defaults
 
 `enum_name` returns the case name. `enum_value` returns its backing value. `enum_from_value` checks membership in the requested enum and throws for an unknown backing value. No implicit assignment conversion exists between an enum and its backing. See [compiler coverage and frontend spellings](../compiler/docs/enums.md).
 
+## Enum cases with payloads
+
+PHS admits an unbacked enum whose cases can carry positional typed values.
+
+```php
+enum State {
+    case Ready;
+    case Done;
+    case Formula(int, string $label);
+}
+
+$state = State::Formula(42, "area");
+echo match ($state) {
+    State::Ready => "ready",
+    State::Done => "done",
+    State::Formula($value, $caption) => "{$value}: {$caption}",
+};
+```
+
+Construction takes one positional argument per declared payload and evaluates
+arguments in written order using ordinary checked argument conversions. A case
+without payloads uses its qualified name as a value. A binding pattern takes
+one distinct name per payload in declaration order. Each name denotes a fresh
+local of the declared type in that arm's result expression. Default-free
+matching covers every case of the nominal enum.
+
+Each payload may be `int`, `bool`, `float`, `string`, `byte` (the `uint8` alias),
+`uint16` where the numeric module is enabled, or a required application object
+type such as `Address`. An optional declaration name documents its position.
+The match arm chooses its own binding names. String payloads own their text
+across copies and returns. A required object payload holds a strong reference
+to the original object. Copying an enum retains that identity. Construction
+checks that the object is present before publishing the case, and the pattern
+binds the required object type.
+
+These enums have no numeric backing values or authored methods and require
+construction through a named case.
+
 ## Restricted unions
 
 PHP flavor writes a restricted union as `union Name { public int $member; }`.

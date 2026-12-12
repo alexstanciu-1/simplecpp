@@ -81,11 +81,7 @@ abstract class ast_string_token_slice extends ast_string_expression
 final class ast_interpolation_text extends ast_string_token_slice implements ast_interpolation_part {
 }
 
-/** Quoted key decoded by ordinary single-quoted literal rules. */
-final class ast_interpolation_key extends ast_string_token_slice {
-}
-
-/** Prepared formatting shared by named, indexed and field insertions. */
+/** Prepared formatting shared by shorthand and expression insertions. */
 trait ast_interpolation_conversion
 {
 	/** Prepared fact: selected target for an implicit PHP text consumer. */
@@ -137,35 +133,24 @@ final class ast_interpolation_name extends ast_name_expression implements ast_in
 	}
 }
 
-/** A braced PHP insertion whose value comes from an ordinary indexed read. */
-final class ast_interpolation_index extends ast_index_expression implements ast_interpolation_part
+/** A braced PHP insertion owns one ordinarily parsed value expression. */
+final class ast_interpolation_expression extends ast_expression implements ast_interpolation_part
 {
 	use ast_interpolation_conversion;
 
-	public function byte_start(): int /** uint32 */
+	/** Native owning expression evaluated before formatting. */
+	public private(set) ast_expression $operand;
+
+	public function __construct(ast_expression $operand)
 	{
-		return $this->receiver->byte_start() - 1; // Include the dollar before the name.
+		parent::__construct($operand->start, $operand->end);
+		$this->operand = $operand;
+		$operand->attach($this, observe: true);
 	}
 
-	public function byte_end(): int /** uint32 */
+	public function settle_operand(): void
 	{
-		return $this->index->byte_end() + 1; // Include the closing bracket.
-	}
-}
-
-/** PHP "{$row->name}" formats one declared field using ordinary member access. */
-final class ast_interpolation_field extends ast_field_expression implements ast_interpolation_part
-{
-	use ast_interpolation_conversion;
-
-	public function byte_start(): int /** uint32 */
-	{
-		return $this->receiver->byte_start() - 1;
-	}
-
-	public function byte_end(): int /** uint32 */
-	{
-		return $this->receiver->byte_end() + 2 + strlen($this->field);
+		$this->settle_value($this->operand->type_def(), null);
 	}
 }
 
@@ -176,9 +161,9 @@ final class ast_interpolated_string extends ast_expression
 	public private(set) array $parts /** list<ast_interpolation_part> */;
 
 	/** @param ast_interpolation_part[] $parts */
-	public function __construct(int $token /** uint32 */, array $parts /** list<ast_interpolation_part> */)
+	public function __construct(int $token /** uint32 */, array $parts /** list<ast_interpolation_part> */, ?int $end /** uint32 */ = null)
 	{
-		parent::__construct($token, $token + 1);
+		parent::__construct($token, $end ?? $token + 1);
 		$this->parts = $parts;
 		$this->attach_children($parts);
 	}

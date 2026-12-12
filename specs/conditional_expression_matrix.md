@@ -207,6 +207,22 @@ selected shared child. A throwing fallback or conversion produces no final store
 Parameters, globals, static properties, other indexed places, for-header writes and
 application/shared carriers remain outside this contract.
 
+## PHP boxed keyed coalescing
+
+In `$row[$key] ?? $fallback`, a bracket read from `mixed` or `dynamic` yields a
+result of that same family. The fallback may yield the same family or a plain
+scalar that boxes into it. A throwing fallback is also allowed. Preparation
+checks both operands, including a fallback that execution may skip.
+
+Evaluate and save the receiver once, using ordinary reads to obtain it. A null
+receiver skips the final key and selects the fallback. Otherwise, evaluate the
+final key once and read the selected receiver once using ordinary boxed key and
+container checks. A missing key or a stored null selects the fallback. Present
+false, zero and empty strings select the stored value. A selected fallback runs
+once. Receiver, key, lookup and fallback errors propagate. The operation reads
+without inserting a key. Container values retain the usual mixed copy-on-write
+or dynamic shared identity behavior.
+
 ## v0.2 homogeneous scalar wrapper coalescing — 2026-10-20
 
 For canonical `T` equal to `int`, `float`, `bool` or `string`, homogeneous pairs

@@ -337,16 +337,35 @@ trait Lowered_Selection
 	private function write_match(ast_match_expression $e, lowered_label $end, \Closure $write): void
 	{
 		$conditional = ast_match_expression::is_condition_subject($e->subject);
-		$default = $this->label('match_default');
 		$targets = [];
-		foreach ($e->arms as $i => $arm) $targets[$i] = $arm->labels ? $this->label('match') : $default;
-		$this->scoped(function () use ($e, $conditional, $targets, $default) {
-			$subject = $conditional ? 1 : $this->selection_subject($e->subject, count($e->arms) > 1 ? $default : null);
+		$fallback = null;
+		foreach ($e->arms as $i => $arm) {
+			$targets[$i] = $this->label($arm->labels ? 'match' : 'match_default');
+			if (!$arm->labels) $fallback = $i;
+		}
+		// Preparation proves the remaining cases select the last arm of a default-free match.
+		$fallback ??= array_key_last($e->arms);
+		$default = $targets[$fallback];
+		$type = $e->subject->type_def();
+		$value = null;
+		if ($type instanceof record_type_definition && $type->declaration instanceof ast_payload_enum_declaration) {
+			$layout = $this->declarations->layout($type, $this->function);
+			$value = $layout->managed_value ? $this->record_layout_slot($layout) : $this->function->place($layout->name);
+		}
+		$this->scoped(function () use ($e, $conditional, $targets, $default, $fallback, $value) {
+			if ($value !== null) {
+				$this->initialize_record_value($value, $e->subject);
+				$subject = $this->function->load($this->function->field($value, 'case_tag'));
+			} else $subject = $conditional ? 1 : $this->selection_subject($e->subject, count($e->arms) > 1 ? $default : null);
 			foreach ($e->arms as $i => $arm) {
+				if ($i === $fallback) continue;
 				foreach ($arm->labels as $label) {
 					$no = $this->label('check');
 					if ($conditional) $this->condition($label, $targets[$i], $no);
-					else $this->selection_case($subject, $label, $targets[$i], $no);
+					elseif ($value !== null) {
+						$case = $label instanceof ast_payload_pattern ? $label->variant : $label->payload_case;
+						$this->function->instructions[] = new lowered_branch('eq', $subject, $case->tag, $targets[$i], $no);
+					} else $this->selection_case($subject, $label, $targets[$i], $no);
 					$this->function->instructions[] = $no;
 				}
 			}
@@ -354,7 +373,16 @@ trait Lowered_Selection
 		});
 		foreach ($e->arms as $i => $arm) {
 			$this->function->instructions[] = $targets[$i];
-			$this->scoped(fn() => $write($arm->result, value_conversion::identity));
+			$this->scoped(function () use ($arm, $value, $write) {
+				$pattern = $arm->labels[0] ?? null;
+				if ($pattern instanceof ast_payload_pattern) {
+					foreach ($pattern->bindings as $position => $binding) {
+						[$field] = Lowered_Declarations::payload_enum_field($binding->type_def(), $position);
+						$this->locals[spl_object_id($binding)] = $this->function->field($value, $field);
+					}
+				}
+				$write($arm->result, value_conversion::identity);
+			});
 			$this->jump($end);
 		}
 	}

@@ -3,6 +3,41 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** A case pattern owns fresh positional bindings, e.g. State::Formula($value, $label). */
+final class ast_payload_pattern extends ast_expression
+{
+	/** PROPERTIES */
+	public private(set) string $name;
+	/** @var list<ast_produced_binding> */
+	public private(set) array $bindings /** list<ast_produced_binding> */;
+	public private(set) ?ast_payload_enum_case $variant = null;
+
+	/** CONSTRUCTOR */
+	/** @param list<ast_produced_binding> $bindings */
+	public function __construct(string $name, array $bindings /** list<ast_produced_binding> */,
+		int $start /** uint32 */, int $end /** uint32 */)
+	{
+		parent::__construct($start, $end);
+		$this->name = $name;
+		$this->bindings = $bindings;
+		$this->attach_children($bindings);
+	}
+
+	/** METHODS */
+	public function settle_variant(ast_payload_enum_case $case, type_definition $type): void
+	{
+		$this->variant = $case;
+		$this->settle_value($type, null);
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->variant = null;
+		foreach ($this->bindings as $binding) $binding->reset_preparation();
+	}
+}
+
 /** One owned match arm, e.g. Kind::Word => classify(); an empty label list denotes default. */
 final class ast_match_arm extends ast_node implements ast_dispatch_clause
 {

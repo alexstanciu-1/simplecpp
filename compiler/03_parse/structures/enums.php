@@ -44,6 +44,53 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 	}
 }
 
+/** One positional payload declaration, e.g. string $label. */
+final class ast_enum_payload extends ast_node
+{
+	/** Prepared binding and construction type. Null until the declaring layout resolves it. */
+	public private(set) ?type_definition $type = null;
+
+	public function __construct(public private(set) ast_type_reference $written, public private(set) ?string $name,
+		int $end /** uint32 */)
+	{
+		parent::__construct($written->start, $end);
+		$written->attach($this);
+	}
+
+	public function settle_type(type_definition $type): void
+	{
+		$this->type = $type;
+	}
+}
+
+/** An unbacked enum case with zero or more positional payloads, e.g. Formula(int, string). */
+final class ast_payload_enum_case extends ast_node
+{
+	/** @param list<ast_enum_payload> $payloads */
+	public function __construct(public private(set) string $name, public private(set) int $tag /** uint32 */,
+		public private(set) array $payloads /** list<ast_enum_payload> */, int $start /** uint32 */, int $end /** uint32 */)
+	{
+		parent::__construct($start, $end);
+		$this->attach_children($payloads);
+	}
+}
+
+/** An unbacked enum uses inline value storage and owns a closed set of cases. */
+final class ast_payload_enum_declaration extends ast_record_declaration
+{
+	/** @var array<string,ast_payload_enum_case> */
+	public private(set) array $variants;
+
+	/** @param array<string,ast_payload_enum_case> $variants */
+	public function __construct(string $name, ?string $namespace, array $variants,
+		int $start /** uint32 */, int $end /** uint32 */)
+	{
+		parent::__construct($name, $namespace, [], $start, $end);
+		$this->variants = $variants;
+		foreach ($variants as $variant) $variant->attach($this);
+	}
+}
+
 /** Nominal backed enum; cases are owned here, never published as namespace constants. */
 class ast_enum_declaration extends ast_node implements ast_method_owner
 {

@@ -70,6 +70,20 @@ final class Enum_Preparation
 		$enum->definition->settle($backing, $storage);
 	}
 
+	/** Resolve an exact PHS case path against the watched nominal declaration. */
+	public static function payload_case(ast_expression $site, string $path, scope $symbols, dependency_watcher $watcher,
+		?Dependency_Watches $dependencies): ?ast_payload_enum_case
+	{
+		$separator = strrpos($path, '::');
+		if ($separator === false) return null;
+		$symbol = $symbols->entry($site->lexical_root()->type_key(substr($path, 0, $separator)));
+		$enum = $symbol->declaration();
+		if (!$enum instanceof ast_payload_enum_declaration) return null;
+		$dependencies?->watch($symbol, $watcher);
+		return $enum->variants[substr($path, $separator + 2)]
+			?? throw new diagnostic($site->source(), $site->byte_start(), 'Unknown enum case: ' . $path);
+	}
+
 	/** Observe the enum's stable identity even for a missing case or removed declaration. */
 	public static function reference(ast_name_expression $syntax, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): bool
 	{

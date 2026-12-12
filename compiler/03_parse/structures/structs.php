@@ -100,7 +100,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 }
 
 /** Source-owned class or struct, with one nominal payload and original member owners. */
-final class ast_record_declaration extends ast_field_owner implements ast_method_owner
+class ast_record_declaration extends ast_field_owner implements ast_method_owner
 {
 	/** Prepared constructor demand for a pending weak receiver. */
 	public bool $observes_constructing_receiver = false;

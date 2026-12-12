@@ -269,6 +269,7 @@ final class Compilation_Inspection
 		if ($value->parent instanceof ast_interpolated_string && !($value instanceof ast_interpolation_text)) {
 			$row->field('conversion', value_conversion::name($value->conversion()));
 		}
+		if ($value instanceof ast_interpolation_expression) $row->field('operand', self::value($value->operand));
 		if ($value instanceof ast_cast_expression) {
 			$row->field('conversion', value_conversion::name($value->conversion()));
 			$row->field('operand', self::value($value->operand));

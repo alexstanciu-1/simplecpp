@@ -741,6 +741,22 @@ final class Parser
 			? $this->literal_initializer('Expected integer label', true) : $this->value();
 	}
 
+	/** Calls are not constant labels; recognize the PHS payload binding in that position. */
+	private function match_label(): ast_expression
+	{
+		$label = $this->constant_label();
+		if ($label::class !== ast_call_expression::class || $this->cursor->tokens->source->flavor !== flavor::php
+			|| $label->member_separator !== token_kind::scope || !$label->arguments) return $label;
+		foreach ($label->arguments as $argument) {
+			if (!$argument instanceof ast_name_expression || $argument->constant_only) return $label;
+		}
+		$bindings = [];
+		foreach ($label->arguments as $argument) {
+			$bindings[] = $this->lexical->produced_binding($argument->name, $argument->start, false);
+		}
+		return new ast_payload_pattern($label->name, $bindings, $label->start, $label->end);
+	}
+
 	/** Parse the protected region and the optional clauses in source order. */
 	private function try_statement(statement_grammar $grammar, Body_Collection $collector): ast_try_statement
 	{
@@ -1620,7 +1636,7 @@ final class Parser
 			return false;
 		}
 		$has_operand = in_array($kind, [token_kind::identifier, token_kind::variable, token_kind::keyword,
-			token_kind::integer, token_kind::floating, token_kind::single_string, token_kind::double_string, token_kind::template_string,
+			token_kind::integer, token_kind::floating, token_kind::single_string, token_kind::double_string, token_kind::template_string, token_kind::interpolated_string_start,
 			token_kind::lparen, token_kind::bang, token_kind::tilde, token_kind::backslash, token_kind::scope], true)
 			|| (!$historical_cast && (($kind === token_kind::minus) || ($kind === token_kind::plus))
 				&& in_array($tokens->tokens[$start + 4]->kind ?? null, [token_kind::integer, token_kind::floating], true));
@@ -2469,10 +2485,10 @@ final class Parser
 				if ($c->keyword('default')) $c->take_keyword('default');
 				elseif (ast_match_expression::is_condition_subject($subject)) $labels[] = $this->value();
 				else {
-					$labels[] = $this->constant_label();
+					$labels[] = $this->match_label();
 					while ($c->is(token_kind::comma)) {
 						$c->take(token_kind::comma, ',');
-						$labels[] = $this->constant_label();
+						$labels[] = $this->match_label();
 					}
 				}
 				$c->take(token_kind::arrow, '=>');
@@ -2628,6 +2644,7 @@ final class Parser
 			return $this->call();
 		}
 		$start = $this->cursor->position();
+		if ($this->cursor->is(token_kind::interpolated_string_start)) return Interpolation::php_expression_string($this, $this->arrow);
 		if ($this->cursor->is(token_kind::single_string) || $this->cursor->is(token_kind::double_string)
 			|| $this->cursor->is(token_kind::template_string)) {
 			$kind = $this->cursor->tokens->tokens[$start]->kind;

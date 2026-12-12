@@ -222,6 +222,20 @@ final class record_type_definition extends inheritable_type_definition implement
 	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */): record_layout_state
 	{
 		$this->dependencies->forget($this);
+		if ($this->declaration instanceof ast_payload_enum_declaration) {
+			foreach ($this->declaration->variants as $variant) {
+				foreach ($variant->payloads as $payload) {
+					$type = Type_Resolution::named($payload->written, $symbols, $this->declaration->namespace, $this, $this->dependencies);
+					$required_object = $type instanceof shared_record_type_definition && $type->required
+						&& !$type->payload->exception_descendant();
+					if (!$required_object && !in_array($type, [type_int64::instance(), type_uint8::instance(), type_uint16::instance(),
+						type_bool::instance(), type_float64::instance(), type_string::instance()], true)) {
+						throw new diagnostic($payload->source(), $payload->byte_start(), 'Payload enum cases support int, byte, uint16, bool, float, string, or a required application object');
+					}
+					$payload->settle_type($type);
+				}
+			}
+		}
 		$this->base_type = null;
 		$this->select_iterator(null);
 		$this->interfaces = [];
@@ -245,6 +259,9 @@ final class record_type_definition extends inheritable_type_definition implement
 				if (!($base instanceof self) || $base->declaration->kind !== $this->declaration->kind) {
 					throw new diagnostic($written->source(), $written->byte_start(),
 						$this->declaration->kind === record_kind::structure ? 'Base must be a struct' : 'Base must be a class');
+				}
+				if ($base->declaration instanceof ast_payload_enum_declaration) {
+					throw new diagnostic($written->source(), $written->byte_start(), 'A payload enum cannot be extended');
 				}
 				if ($base->declaration->is_restricted_union) {
 					throw new diagnostic($written->source(), $written->byte_start(), 'Restricted unions cannot be extended');
@@ -572,6 +589,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Default construction must satisfy the effective authored or synthesized contract. */
 	public function requires_constructor_inputs(): bool
 	{
+		if ($this->declaration instanceof ast_payload_enum_declaration) return true;
 		$constructor = $this->constructor();
 		if ($constructor !== null) return !$constructor->accepts_argument_count(0);
 		foreach ($this->declaration->data_constructor?->parameters ?? [] as $field) {

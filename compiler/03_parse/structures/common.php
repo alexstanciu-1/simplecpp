@@ -103,6 +103,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	 * Native non-owning; locals belong to body syntax, parameters to signatures, stable entries to the compilation scope.
 	 */
 	protected ?prepared_name_target $binding = null;
+	public private(set) ?ast_payload_enum_case $payload_case = null;
 
 	/** CONSTRUCTOR */
 	/**
@@ -147,6 +148,12 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	{
 		$this->binding = $case;
 		$this->settle_value($case->parent->definition, null);
+	}
+
+	public function settle_payload_case(ast_payload_enum_case $case, record_type_definition $type): void
+	{
+		$this->payload_case = $case;
+		$this->settle_value($type, null);
 	}
 
 	/** Global storage is mutable in intent; its initializer is not a constant fact at a read occurrence. */
@@ -213,6 +220,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	{
 		parent::reset_preparation();
 		$this->binding = null;
+		$this->payload_case = null;
 	}
 }
 

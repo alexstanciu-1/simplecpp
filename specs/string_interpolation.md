@@ -12,13 +12,17 @@ Doc Status: normative
 
 Ordinary JS and C++ quoted strings keep markers as text. The C++ flavor implements
 the f-literal spelling in the Simple C++ frontend. Native builds consume ordinary
-runtime string operations. Each flavor admits local and parameter names using its existing ASCII name
-characters. PHP also admits one single-quoted literal key on a local or
-parameter inside braces, as in `"Hello {$row['name']}"`. A PHP braced insertion can also
-read one declared instance field from a local or parameter, as in `"{$user->name}: {$user->score}"`.
-Ordinary field visibility and receiver checks apply. The field value uses the same formatting as a local.
-Calls, arbitrary expressions,
-global names and formatting specifiers are outside this slice.
+runtime string operations. C++ and JS insertions and PHP's unbraced `$name`
+shorthand admit local and parameter names using the existing ASCII name characters.
+
+In a PHP double-quoted string, unescaped `{$` starts a braced value expression.
+Other opening braces remain text. The expression begins with a variable and uses
+the ordinary PHP expression grammar and surrounding scope until the matching
+`}`, including its usual rules for quoted strings and nested braces. For example,
+`"total={$qty * $price}"` formats the product, and
+`"name={$data['name'] ?? '(unknown)'}"` uses the ordinary keyed coalescing rule.
+Ordinary type, visibility and receiver checks apply. The final value must support
+interpolation formatting.
 
 String, bool, byte/uint8, int/int64 and float/float64 insertions use the
 [explicit scalar cast](compiler_scalars_v0_2.md#explicit-scalar-to-string-casts-in-v02).
@@ -31,11 +35,12 @@ echoed string. Boxed null and containers raise `boxed_scalar_kind`.
 Other boxed types, statically null values, carriers and collections require
 separate handling by the caller.
 
-The provider grant `literal_key_interpolation` admits a literal-key
-insertion. The receiver validates the key and the result must support formatting.
+The provider grant `literal_key_interpolation` admits a bare literal-string-key
+insertion such as `"{$row['name']}"`. The receiver validates the key and the result must support formatting.
 A missing entry in a typed hash raises its ordinary missing-key error.
 A missing entry in a mixed row raises `boxed_missing_key`. A stored null
 is present and fails during formatting with `boxed_scalar_kind`.
+An enclosing `??` applies the normal keyed coalescing rule before formatting.
 Each insertion is evaluated once in source order. When echoing an interpolated
 operand, all its insertions must succeed before the first byte of that operand
 is printed. Earlier, separate echo operands retain their usual effects.

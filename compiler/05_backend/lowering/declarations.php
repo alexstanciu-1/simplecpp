@@ -271,7 +271,8 @@ final class Lowered_Declarations
 	public function layout(record_type_definition $type, scalar_function $fn, bool $payload = false): lowered_layout
 	{
 		$name = 'r_' . self::symbol($type->declaration->name());
-		if (!$payload && ($type->declaration->method('__destruct') !== null || in_array('shared', $this->layouts[$name]->fields ?? [], true))) Scalar_Lowering::unsupported($type->declaration);
+		if (!$payload && !$type->declaration instanceof ast_payload_enum_declaration
+			&& ($type->declaration->method('__destruct') !== null || in_array('shared', $this->layouts[$name]->fields ?? [], true))) Scalar_Lowering::unsupported($type->declaration);
 		if (!isset($this->required_layouts[$name])) Scalar_Lowering::unsupported($type->declaration);
 		$fn->layouts += $this->required_layouts[$name];
 		foreach ($this->required_layouts[$name] as $layout) {
@@ -293,6 +294,21 @@ final class Lowered_Declarations
 		$record = $type->declaration;
 		$name = 'r_' . self::symbol($record->name());
 		if (isset($layouts[$name])) return $layouts[$name];
+		if ($record instanceof ast_payload_enum_declaration) {
+			$fields = [];
+			$text = [];
+			$owners = [];
+			foreach ($record->variants as $variant) {
+				foreach ($variant->payloads as $position => $payload) {
+					[$field, $storage] = self::payload_enum_field($payload->type, $position);
+					if ($storage === 'string') $text[$field] = $storage;
+					elseif ($storage === 'shared') $owners[$field] = $storage;
+					else $fields[$field] = $storage;
+				}
+			}
+			$fields['case_tag'] = 'i64';
+			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $text + $owners + $fields, managed_value: $text !== [] || $owners !== []);
+		}
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) Scalar_Lowering::unsupported($record);
 		$fields = [];
 		$drops = [];
@@ -659,10 +675,28 @@ final class Lowered_Declarations
 		return $storage === null ? null : [$storage, $mode === passing_mode::readonly_reference ? 'view' : 'place'];
 	}
 
+	/** @return array{string,string} Internal field and native storage for a prepared payload. */
+	public static function payload_enum_field(type_definition $type, int $position /** uint32 */): array
+	{
+		[$field, $storage] = match (true) {
+			$type instanceof shared_record_type_definition => ['case_owner', 'shared'],
+			$type === type_string::instance() => ['case_text', 'string'],
+			$type === type_float64::instance() => ['case_float', 'f64'],
+			default => ['case_word', 'i64'],
+		};
+		return [$field . '_' . $position, $storage];
+	}
+
 	/** Identify structures requiring managed storage for a field or base subobject. */
 	public static function managed_record(type_definition $type): bool
 	{
 		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure) return false;
+		if ($type->declaration instanceof ast_payload_enum_declaration) {
+			return array_any($type->declaration->variants,
+				static fn(ast_payload_enum_case $case): bool => array_any($case->payloads,
+					static fn(ast_enum_payload $payload): bool => $payload->type === type_string::instance()
+						|| $payload->type instanceof shared_record_type_definition));
+		}
 		if (($base = $type->base()) !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base))) return true;
 		foreach ($type->declaration->fields as $field) {
 			$field_type = $field->type_def();

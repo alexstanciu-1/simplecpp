@@ -120,6 +120,7 @@ foreach (token_kind::cases() as $kind)
 	check(token_kind::from($kind->value) === $kind, 'Integer kind round trip');
 	if (!in_array($kind, [token_kind::identifier, token_kind::variable, token_kind::integer,
 				token_kind::floating, token_kind::single_string, token_kind::double_string, token_kind::template_string, token_kind::keyword,
+				token_kind::interpolated_string_start, token_kind::interpolated_string_text, token_kind::interpolated_string_end,
 				token_kind::newline, token_kind::indent, token_kind::dedent],
 			true)) {
 		$python_only = in_array($kind, [token_kind::at_sign, token_kind::double_slash], true);
@@ -128,6 +129,15 @@ foreach (token_kind::cases() as $kind)
 			'Punctuation enum classification');
 	}
 }
+$interpolation = scan('"é{raw} {$row["}"] ?? "{text}"}!"', flavor::php);
+check(array_map(fn(token $t): token_kind => $t->kind, $interpolation->tokens) === [
+	token_kind::interpolated_string_start, token_kind::interpolated_string_text, token_kind::lbrace,
+	token_kind::variable, token_kind::lbracket, token_kind::double_string, token_kind::rbracket,
+	token_kind::coalesce, token_kind::double_string, token_kind::rbrace, token_kind::interpolated_string_text,
+	token_kind::interpolated_string_end,
+], 'PHP interpolation retains ordinary tokens within the braced expression');
+check($interpolation->text_at(1) === 'é{raw} ' && $interpolation->text_at(5) === '"}"'
+	&& $interpolation->text_at(10) === '!', 'Literal braces and quotes retain their source bytes');
 foreach ([flavor::php, flavor::cpp, flavor::js] as $flavor) {
 	$list = scan('0..<3', $flavor);
 	check(array_map(fn(token $t): token_kind => $t->kind, $list->tokens) === [

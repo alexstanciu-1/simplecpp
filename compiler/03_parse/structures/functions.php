@@ -269,6 +269,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) ?ast_expression $receiver;
 	/** Written lexical qualifier, retained independently of the name used in lookup. */
 	public private(set) call_qualifier $qualifier;
+	public private(set) ?ast_payload_enum_case $payload_case = null;
 
 	/** PREP FACTS */
 	/** Prepared fact: fixed ancestor implementation on the current instance; false before preparation/reset. */
@@ -353,7 +354,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 
 	public function has_direct_signature(): bool
 	{
-		return $this->mt_operation === null && $this->qualifier !== call_qualifier::stored_value && $this->cardinality === null && $this->callable_binding() === null && $this->blocking_producer() === null && $this->constructed_record() === null;
+		return $this->payload_case === null && $this->mt_operation === null && $this->qualifier !== call_qualifier::stored_value && $this->cardinality === null && $this->callable_binding() === null && $this->blocking_producer() === null && $this->constructed_record() === null;
 	}
 
 	public function target_name(): string
@@ -409,6 +410,13 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 			return array_slice($this->arguments, 1);
 		}
 		return $this->receiver === null || $binding?->type_qualified ? $this->arguments : [$this->receiver, ...$this->arguments];
+	}
+
+	public function settle_payload_case(ast_payload_enum_case $case, record_type_definition $type, array $conversions): void
+	{
+		$this->payload_case = $case;
+		$this->conversions = $conversions;
+		$this->settle_value($type, null);
 	}
 
 	/** @param int[] $conversions Approved runtime operand conversions; empty denotes exact arguments. */
@@ -487,6 +495,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	{
 		parent::reset_preparation();
 		$this->function_symbol = null;
+		$this->payload_case = null;
 		$this->ancestor_dispatch = false;
 		$this->interface_dispatch = false;
 		$this->mt_operation = null;

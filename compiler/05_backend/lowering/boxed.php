@@ -480,39 +480,71 @@ trait Lowered_Boxes
 		return $slot;
 	}
 
-	/** Snapshot the receiver before evaluating the key on the non-null branch. */
+	/** Observe the selected value using the same read as keyed coalescing. */
 	private function boxed_entry_isset(ast_index_expression $entry, boxed_type_definition $type): string
 	{
 		$this->begin_flow();
 		$out = $this->function->place();
-		$this->function->store($out, 0);
+		$this->scoped(function () use ($entry, $type, $out) {
+			$value = $this->empty_box(self::box_kind($type));
+			$this->read_boxed_entry($entry, $type, $value);
+			$this->function->store($out, $this->boxed_present($type, $value));
+		});
+		return $this->function->load($out);
+	}
+
+	/** Snapshot the receiver and read the reached key once into an initially null box. */
+	private function read_boxed_entry(ast_index_expression $entry, boxed_type_definition $type, scalar_place $out): void
+	{
 		$this->scoped(function () use ($entry, $type, $out) {
 			$table = $this->boxed_input(self::box_kind($type), $entry->receiver);
-			$table_arg = new lowered_runtime_argument($table->type, $table);
-			$table_parameter = new cpp_adapter_parameter($type, 'table', cpp_adapter_mode::const_reference);
-			$non_null = $this->function->place();
-			$guard = new cpp_inline_adapter('box_isset_receiver', [$table_parameter], type_bool::instance(),
-				'return table.kind() != scpp::boxed_kind::null;', true, headers: $type->cpp_headers());
-			$this->numeric_recipe($guard, [$table_arg], $non_null);
 			$probe = $this->label('probe');
-			$done = $this->label('isset_done');
-			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($non_null), 0, $probe, $done);
+			$done = $this->label('probe_done');
+			$this->function->instructions[] = new lowered_branch('ne', $this->boxed_present($type, $table), 0, $probe, $done);
 			$this->function->instructions[] = $probe;
-			$this->scoped(function () use ($entry, $type, $out, $table_arg, $table_parameter) {
+			$this->scoped(function () use ($entry, $type, $out, $table) {
 				$key = $this->hash_key($entry->index);
 				$string_key = $key instanceof scalar_place;
 				$key_parameter = new cpp_adapter_parameter($entry->index->type_def(), 'key',
 					$string_key ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
-				$normalized = $type->lower_cpp_key($entry->index, 'key');
-				$body = $type->lower_cpp_entry_presence('table', $normalized);
-				$recipe = new cpp_inline_adapter('box_entry_isset', [$table_parameter, $key_parameter], type_bool::instance(),
-					"return $body;", false, headers: $type->cpp_headers());
-				$this->numeric_recipe($recipe, [$table_arg, new lowered_runtime_argument($string_key ? 'string' : 'int', $key)], $out);
+				$read = $type->lower_cpp_index($entry->index, 'table', 'key');
+				$recipe = new cpp_inline_adapter('box_probe_read', [new cpp_adapter_parameter($type, 'table', cpp_adapter_mode::const_reference), $key_parameter],
+					$type, "table.source_check_container(); return $read;", false, headers: $type->cpp_headers());
+				$this->numeric_recipe($recipe, [new lowered_runtime_argument($table->type, $table),
+					new lowered_runtime_argument($string_key ? 'string' : 'int', $key)], $out);
 			});
 			$this->jump($done);
 			$this->function->instructions[] = $done;
 		});
+	}
+
+	/** Presence depends on the stored kind independently of its truth value. */
+	private function boxed_present(boxed_type_definition $type, scalar_place $value): string
+	{
+		$out = $this->function->place();
+		$recipe = new cpp_inline_adapter('box_present', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
+			type_bool::instance(), 'return input.kind() != scpp::boxed_kind::null;', true, headers: $type->cpp_headers());
+		$this->numeric_recipe($recipe, [new lowered_runtime_argument($value->type, $value)], $out);
 		return $this->function->load($out);
+	}
+
+	/** Keep the selected entry as the result and replace it only on the fallback path. */
+	private function coalesce_boxed_entry(ast_binary_expression $site, ast_index_expression $entry, boxed_type_definition $type, builtin_drop $kind): scalar_place
+	{
+		$this->begin_flow();
+		$out = $this->empty_box($kind);
+		$this->read_boxed_entry($entry, $type, $out);
+		$fallback = $this->label('fallback');
+		$done = $this->label('selected');
+		$this->function->instructions[] = new lowered_branch('ne', $this->boxed_present($type, $out), 0, $done, $fallback);
+		$this->function->instructions[] = $fallback;
+		$this->scoped(function () use ($site, $kind, $out) {
+			if ($site->right instanceof ast_throw_expression) $this->write_selected_value($out, $site->right);
+			else $this->function->define(scalar_opcode::box_assign, [$out, $this->boxed_input($kind, $site->right, $site->right_conversion)]);
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $done;
+		return $out;
 	}
 
 	/** Preserve the selected container across key evaluation, including writes through an alias. */
@@ -569,6 +601,10 @@ trait Lowered_Boxes
 	{
 		$operand = $this->awaited_operand($operand);
 		$kind = self::box_kind($operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
+		if ($operand instanceof ast_binary_expression && $operand->operator === binary_operator::coalesce
+			&& $operand->left instanceof ast_index_expression && ($type = $operand->type_def()) instanceof boxed_type_definition) {
+			return $this->coalesce_boxed_entry($operand, $operand->left, $type, $kind);
+		}
 		if ($operand instanceof ast_destructure_read && self::box_kind($operand->receiver->type_def()) === $kind) {
 			$base = $this->reference($operand->receiver);
 			$key = $this->hash_key($operand->index);
@@ -650,9 +686,6 @@ trait Lowered_Boxes
 			} else $this->function->instructions[] = $this->runtime_call($binding, $operand, $slot);
 			return $slot;
 		}
-		if ($operand instanceof ast_interpolation_index && ($type = $operand->receiver->type_def()) instanceof type_mixed) {
-			return $this->boxed_interpolation_entry($operand, $type);
-		}
 		if (!$operand instanceof ast_index_expression) return $this->reference($operand);
 		$source = $this->box_operand($operand->receiver);
 		$value = $this->function->place($kind->value);
@@ -664,7 +697,7 @@ trait Lowered_Boxes
 	}
 
 	/** Read the literal key before formatting, preserving missing and stored-null as distinct states. */
-	private function boxed_interpolation_entry(ast_interpolation_index $operand, type_mixed $type): scalar_place
+	private function boxed_interpolation_entry(ast_index_expression $operand, type_mixed $type): scalar_place
 	{
 		$out = $this->empty_box(builtin_drop::mixed);
 		$this->scoped(function () use ($operand, $type, $out) {
