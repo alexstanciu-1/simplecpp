@@ -886,7 +886,7 @@ final class unique_record_type_definition extends record_handle_definition
 		return $requirement === 'copy_constructible' ? false : parent::concrete_storage_support($requirement);
 	}
 
-	/** Owned temporaries can initialize a destination directly. Named sources require move. */
+	/** Full ternary arms are checked individually before the resulting owned value can transfer. */
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int
 	{
 		$source = $value->type_def();
@@ -897,6 +897,7 @@ final class unique_record_type_definition extends record_handle_definition
 			&& !($value instanceof ast_call_expression && $value->constructed_record() !== null);
 		if (($source === $this || $view) && !($value instanceof ast_struct_default || $value instanceof ast_new_expression
 			|| ($value instanceof ast_ownership_expression && $value->operation === 'move')
+			|| ($value instanceof ast_ternary_expression && $value->when_true !== null)
 			|| ($value instanceof ast_call_expression && $value->reference_origin() === null))) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Transferring a named unique owner requires move');
 		}

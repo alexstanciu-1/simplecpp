@@ -1,0 +1,50 @@
+function weak_case(bool $left): int {
+    $a ?Observed = new Observed();
+    $a->id = 4;
+    $b ?Observed = new Observed();
+    $b->id = 9;
+    $wa = weak($a);
+    $wb = weak($b);
+    $selected weak<Observed> = choose($left) ? $wa : $wb;
+    if ($left) {
+        if (lock($selected) !== $a) { return 90; }
+        $a = null;
+    } else {
+        if (lock($selected) !== $b) { return 91; }
+        $b = null;
+    }
+    if (lock($selected) !== null || $selected->is_empty()) { return 92; }
+    $selected = $left ? $wb : $wa;
+    if (lock($selected) === null) { return 95; }
+    $selected = $left ? $wa : $wb;
+    if (lock($selected) !== null || $selected->is_empty()) { return 96; }
+    echo "E";
+    return 0;
+}
+
+function unique_case(bool $left): int {
+    $a = make_ticket(4);
+    $b = make_ticket(9);
+    $selected = choose($left) ? move($a) : move($b);
+    if ($left) {
+        if ($a !== null || $b->id !== 9 || $selected->id !== 4) { return 93; }
+    } else {
+        if ($b !== null || $a->id !== 4 || $selected->id !== 9) { return 94; }
+    }
+    echo "S", $selected->id;
+    return 0;
+}
+
+function replace_case(bool $throw): int {
+    $previous = make_ticket(1);
+    try {
+        $previous = choose($throw) ? fail_ticket() : choose_ticket(false);
+    } finally {
+        echo "V", $previous->id;
+    }
+    return 0;
+}
+
+if (cli_argc() < 3) { return weak_case(cli_argc() === 1); }
+if (cli_argc() < 5) { return unique_case(cli_argc() === 3); }
+return replace_case(cli_argc() === 6);

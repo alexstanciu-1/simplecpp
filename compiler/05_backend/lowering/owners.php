@@ -335,7 +335,8 @@ trait Lowered_Owners
 			$this->write_owner_fallback($slot, $e->condition, $e->when_false, $e->false_conversion, $initialize);
 			return;
 		}
-		if (($e instanceof ast_match_expression || $e instanceof ast_ternary_expression) && Lowered_Declarations::shared_slot($e->type_def())) {
+		if ((($e instanceof ast_match_expression || $e instanceof ast_ternary_expression) && Lowered_Declarations::shared_slot($e->type_def()))
+			|| ($e instanceof ast_ternary_expression && $e->when_true !== null && in_array($slot->type, ['weak', 'unique'], true))) {
 			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 			$this->write_conditional($e, fn(ast_expression $arm, int $conversion) => $this->write_owner_arm($slot, $arm, $conversion));
 			return;

@@ -1742,6 +1742,12 @@ final class Preparation
 			$type = $left->required && $right->required ? $payload->required : $payload->shared;
 			$value->true_conversion = $type->prepare_conversion($yes, conversion_context::typed_destination);
 			$value->false_conversion = $type->prepare_conversion($no, conversion_context::typed_destination);
+		} elseif ($value->when_true !== null && ($left instanceof unique_record_type_definition || $right instanceof unique_record_type_definition)) {
+			$type = null;
+			$this->prepared_selection_result($yes, $type, 'Ternary');
+			$this->prepared_selection_result($no, $type, 'Ternary');
+			$value->true_conversion = $left === null ? value_conversion::identity : $type->prepare_conversion($yes, conversion_context::typed_destination);
+			$value->false_conversion = $right === null ? value_conversion::identity : $type->prepare_conversion($no, conversion_context::typed_destination);
 		} else {
 			$type = $return_type;
 			$value->true_conversion = $this->ternary_arm_conversion($yes, $return_type, $type);
