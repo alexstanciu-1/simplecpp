@@ -720,6 +720,24 @@ final class Preparation
 		if (!$added) throw new diagnostic($label->source(), $label->byte_start(), 'Duplicate ' . strtolower($construct) . ' label');
 	}
 
+	/** Watch the complete enum declaration, since a new case has no label dependency yet. */
+	private function require_exhaustive_enum_match(ast_match_expression $match, ?seen_case_labels $seen): void
+	{
+		$type = $match->subject->type_def();
+		if (!$type instanceof enum_type_definition || $seen === null) {
+			throw new diagnostic($match->source(), $match->byte_start(), 'Match requires a default arm');
+		}
+		$enum = $type->declaration;
+		$this->dependencies?->watch($this->symbols->entry($enum->symbol_key()), $this->owner);
+		$missing = [];
+		foreach ($enum->cases as $case) {
+			if (!$seen->has_string($case->short_name)) $missing[] = $type->name . '::' . $case->short_name;
+		}
+		if ($missing) {
+			throw new diagnostic($match->source(), $match->byte_start(), 'Non-exhaustive match, missing enum cases: ' . implode(', ', $missing));
+		}
+	}
+
 	private function invalid_case_label(ast_expression $label, string $construct): diagnostic
 	{
 		return new diagnostic($label->source(), $label->byte_start(), $construct . ' label requires a literal, named constant or enum case');
@@ -1955,11 +1973,14 @@ final class Preparation
 				}
 				$this->selection_result($arm->result, $result, $initializing, 'Match');
 			}
-			if ($default === null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Match requires a default arm');
-			// Fallback runs after conditions, even when written first. Preserve reference-call invalidation.
-			$this->selection_result($default->result, $result, $initializing, 'Match');
-			if ($result === null) {
-				throw new diagnostic($default->source(), $default->byte_start(), 'Throwing match default requires a value arm');
+			if ($default === null) {
+				$this->require_exhaustive_enum_match($syntax, $seen);
+			} else {
+				// Fallback runs after conditions, even when written first. Preserve reference-call invalidation.
+				$this->selection_result($default->result, $result, $initializing, 'Match');
+				if ($result === null) {
+					throw new diagnostic($default->source(), $default->byte_start(), 'Throwing match default requires a value arm');
+				}
 			}
 			$syntax->settle_result($result);
 			return;

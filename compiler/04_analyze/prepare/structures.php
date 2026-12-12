@@ -18,6 +18,11 @@ final class seen_case_labels
 		return true;
 	}
 
+	public function has_string(string $value): bool
+	{
+		return isset($this->names[':' . $value]);
+	}
+
 	public function add_string(string $value): bool
 	{
 		// PHP coerces decimal array keys to integers. A fixed prefix preserves arbitrary bytes.

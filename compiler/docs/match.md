@@ -12,8 +12,11 @@ children through the existing source-local paths.
 
 Preparation resolves subject, labels and results once. A temporary label set and
 one temporary default-arm reference diagnose duplicates. Named constants and enum cases record the
-ordinary symbol dependencies. The result retains only the canonical value type;
-it does not claim a constant result or cheap/reorderable evaluation.
+ordinary symbol dependencies. A plain enum match without default watches the
+entire enum declaration, so edits to its case set recheck exhaustiveness. Shared
+IR lowering uses the last arm as the remaining branch after preparation proves
+coverage. The result retains its canonical value type and preserves ordinary
+evaluation order.
 
 Integer/enum C++ lowering emits a native switch. An identity-converted function return emits
 that switch directly. Other expression contexts use an immediately invoked lambda

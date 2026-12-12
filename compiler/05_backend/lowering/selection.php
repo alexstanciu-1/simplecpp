@@ -337,12 +337,19 @@ trait Lowered_Selection
 	private function write_match(ast_match_expression $e, lowered_label $end, \Closure $write): void
 	{
 		$conditional = ast_match_expression::is_condition_subject($e->subject);
-		$default = $this->label('match_default');
 		$targets = [];
-		foreach ($e->arms as $i => $arm) $targets[$i] = $arm->labels ? $this->label('match') : $default;
-		$this->scoped(function () use ($e, $conditional, $targets, $default) {
+		$fallback = null;
+		foreach ($e->arms as $i => $arm) {
+			$targets[$i] = $this->label($arm->labels ? 'match' : 'match_default');
+			if (!$arm->labels) $fallback = $i;
+		}
+		// Preparation proves the remaining cases select the last arm of a default-free match.
+		$fallback ??= array_key_last($e->arms);
+		$default = $targets[$fallback];
+		$this->scoped(function () use ($e, $conditional, $targets, $default, $fallback) {
 			$subject = $conditional ? 1 : $this->selection_subject($e->subject, count($e->arms) > 1 ? $default : null);
 			foreach ($e->arms as $i => $arm) {
+				if ($i === $fallback) continue;
 				foreach ($arm->labels as $label) {
 					$no = $this->label('check');
 					if ($conditional) $this->condition($label, $targets[$i], $no);
