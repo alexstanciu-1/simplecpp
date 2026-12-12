@@ -325,13 +325,15 @@ trait Lowered_Owners
 			$this->coalesce_hash_owner($slot, $e, $initialize);
 			return;
 		}
-		if ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce && $e->type_def() instanceof shared_record_type_definition) {
+		if ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce
+			&& ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof unique_record_type_definition)) {
 			if ($e->left instanceof ast_index_expression && $e->left->coalescing_lookup !== null) Scalar_Lowering::unsupported($e);
-			$this->write_owner_fallback($slot, $e->left, $e->right, value_conversion::identity, $initialize);
+			$this->write_owner_fallback($slot, $e->left, $e->right, $e->right_conversion, $initialize);
 			return;
 		}
-		if ($e instanceof ast_ternary_expression && $e->when_true === null && $e->condition->type_def() instanceof shared_record_type_definition
-			&& $e->type_def() instanceof shared_record_type_definition) {
+		if ($e instanceof ast_ternary_expression && $e->when_true === null
+			&& (($e->condition->type_def() instanceof shared_record_type_definition && $e->type_def() instanceof shared_record_type_definition)
+				|| $e->type_def() instanceof unique_record_type_definition)) {
 			$this->write_owner_fallback($slot, $e->condition, $e->when_false, $e->false_conversion, $initialize);
 			return;
 		}
@@ -532,7 +534,7 @@ trait Lowered_Owners
 		int $conversion /** uint16 */, bool $initialize): void
 	{
 		$this->begin_flow();
-		$selected = $this->owner_snapshot(builtin_drop::shared, $left);
+		$selected = $this->owner_snapshot(builtin_drop::from($slot->type), $left);
 		$absent = $this->label('absent');
 		$done = $this->label('coalesced');
 		$present = $this->function->define(scalar_opcode::owner_present, [$selected]);

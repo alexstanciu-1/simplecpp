@@ -258,6 +258,7 @@ final class Type_Resolution
 	public static function nullable_value(type_definition $target): ?type_definition
 	{
 		if ($target instanceof shared_record_type_definition) return $target->payload->shared;
+		if ($target instanceof type_exception) return $target->nullable_type();
 		if ($target instanceof enum_type_definition) return $target->nullable;
 		if ($target instanceof application_vector_type) return $target->optional_owner_collection($target->element_type);
 		if ($target instanceof application_hash_type && $target->key_type === type_string::instance()) {

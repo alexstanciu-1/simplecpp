@@ -19,6 +19,11 @@ supplied origin, including an empty file and line zero when unspecified.
 Forwarding or throwing preserves that origin. Default storage is absent. Ordinary shared copying retains the same object.
 The existing stable-receiver rules apply to instance calls.
 
+`?Exception` uses the same shared handle and accepts `null`, an Exception,
+or a shared source descendant. Default storage is absent. Use `isset` or
+a strict comparison with `null` to test presence. Throwing the handle uses the same checked
+transport as a bare Exception. Catch clauses select a non-nullable type.
+
 Source shared classes may extend the canonical registered `Exception`, directly or
 through source ancestors. Aliases preserve that identity. This is a bounded
 exception-root relationship, not permission to inherit arbitrary runtime types.

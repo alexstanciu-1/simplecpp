@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries'])
+parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks'])
 # The isolated three-path callable fixture took 4.9 s even at -O0 on WSL.
 # Keep the LLVM execution and unwind check in default CTest. The full comparison is on demand.
 parser.add_argument('--llvm-only', action='store_true')
@@ -30,7 +30,7 @@ def check(mode, work, case):
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         units += [root / 'compiler/05_backend/emit_llvm/native' / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
-        if case in ('dispatch', 'inherited_cleanup', 'unique_upcasts', 'owner_ternaries'):
+        if case in ('dispatch', 'inherited_cleanup', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/errors.cpp')
         if case == 'inherited_cleanup':
             units.append(root / 'compiler/05_backend/emit_llvm/native/packs.cpp')
@@ -90,6 +90,34 @@ def check(mode, work, case):
                  'Unsupported condition type: weak<Observed>'),
                 ('weak_coalesce', '$a weak<Observed>; $b weak<Observed>; $selected = $a ?? $b;',
                  'Coalescing requires a published nullable carrier or a shared class handle'),
+            ])
+    if case == 'unique_fallbacks':
+        cases = [([], (0, b'LSD2D3', b'')),
+                 (['elvis-empty'], (0, b'LRSD3', b'')),
+                 (['coalesce-present'] * 2, (0, b'LSD2D3', b'')),
+                 (['coalesce-empty'] * 3, (0, b'LRSD3', b'')),
+                 (['elvis-failure'] * 4, (1, b'LFV1D1', b'fallback failed\n')),
+                 (['coalesce-failure'] * 5, (1, b'LFV1D1', b'fallback failed\n')),
+                 (['throw-expression'] * 6, (1, b'LV1D1', b'fallback failed\n')),
+                 (['elvis-base-first'] * 7, (0, b'V7CB9', b'')),
+                 (['coalesce-base-first'] * 8, (0, b'V7CB9', b'')),
+                 (['elvis-child-first'] * 9, (0, b'V7CB9', b'')),
+                 (['coalesce-child-first'] * 10, (0, b'V7CB9', b'')),
+                 (['coalesce-base-fallback'] * 11, (0, b'V8B9', b'')),
+                 (['full-ternary-base-join'] * 12, (0, b'CB6', b'')),
+                 (['empty-fallback'] * 13, (0, b'LRLR', b''))]
+        if mode == 'cpp':
+            check_rejected_conversions(mode, work, source, [
+                ('named_elvis_left', '$a = make_ticket(1); $picked = $a ?: make_ticket(2);',
+                 'Transferring a named unique owner requires move'),
+                ('named_coalesce_right', '$a = make_ticket(1); $b = make_ticket(2); $picked = move($a) ?? $b;',
+                 'Transferring a named unique owner requires move'),
+                ('nonvirtual_fallback_join', 'struct Plain {} struct Leaf extends Plain {} '
+                 '$a unique<Leaf>; $b unique<Plain>; $picked = move($a) ?? move($b);',
+                 'conversion from unique<Leaf> to unique<Plain>'),
+                ('unsupplied_base', 'struct OtherChild extends ChoiceBase {} '
+                 '$a unique<ChoiceChild>; $b unique<OtherChild>; $picked unique<ChoiceBase> = move($a) ?: move($b);',
+                 'Unique selection requires matching handles or a supplied base type'),
             ])
     for argv, expected in cases:
         result = subprocess.run([exe, *argv], capture_output=True, timeout=5)

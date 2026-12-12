@@ -159,8 +159,10 @@ trait Lowered_Selection
 				return;
 			}
 			if ($e instanceof ast_binary_expression && ($predicate = self::predicate($e->operator)) !== null) {
-				if ((($e->left->type_def() instanceof shared_record_type_definition || $e->left->type_def() instanceof unique_record_type_definition) && $e->right->type_def() === type_null::instance())
-					|| (($e->right->type_def() instanceof shared_record_type_definition || $e->right->type_def() instanceof unique_record_type_definition) && $e->left->type_def() === type_null::instance())) {
+				if ((($e->left->type_def() instanceof type_exception
+					|| $e->left->type_def() instanceof shared_record_type_definition || $e->left->type_def() instanceof unique_record_type_definition) && $e->right->type_def() === type_null::instance())
+					|| (($e->right->type_def() instanceof type_exception
+					|| $e->right->type_def() instanceof shared_record_type_definition || $e->right->type_def() instanceof unique_record_type_definition) && $e->left->type_def() === type_null::instance())) {
 					$owner = $e->left->type_def() === type_null::instance() ? $e->right : $e->left;
 					if ($owner === $e->right) $this->value($e->left);
 					$borrow = $owner instanceof ast_name_expression || $owner instanceof ast_field_expression
