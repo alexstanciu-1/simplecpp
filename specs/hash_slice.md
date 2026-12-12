@@ -42,6 +42,10 @@ Hashing borrows key bytes rather than creating temporary strings. Public headers
 remain template-free. Generated src/hash.cpp is linked alongside src/runtime.cpp;
 private implementation templates never enter the public include closure.
 
+## MySQLi statement cache
+
+With the mysqli module selected, `hash<mysqli_stmt,string>` stores owning statement values under string keys. Inserting a handle and reading an entry both retain the same prepared statement. Removing or replacing an entry releases that entry’s ownership. A previously retrieved handle remains usable after removal while its statement and connection stay open. This specialization uses checked indexing and key presence. It has no nullable `find` result.
+
 ## API and states
 
 - Default construction is empty and allocation-free.

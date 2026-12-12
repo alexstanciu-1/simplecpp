@@ -101,7 +101,7 @@ final class cpp_bundle_snapshot implements cpp_bundle_prior
 final class Cpp_Bundle
 {
 	/** Compatibility identity for previously published IR C++ output. */
-	private const LOWERING = 'lowered-ir-cpp-v27';
+	private const LOWERING = 'lowered-ir-cpp-v28';
 
 	private const FORMAT = 'scpp-cpp-program-v3';
 

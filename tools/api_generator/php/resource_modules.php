@@ -14,7 +14,7 @@ function prepareResourceModules(object $publication, array &$plan): void {
     }
     foreach ($catalogs as $module => $catalog) {
         requireThat(in_array($module, ['io', 'process', 'curl', 'mysqli', 'ui', 'webview', 'fcgi', 'filesystem', 'boxed_php'], true), 'Unknown resource module');
-        fields($catalog, ['types', 'operations', 'constants']);
+        fields($catalog, ['types', 'operations', 'constants', 'hashes']);
         $base = match ($module) {
             'filesystem' => substr($plan['filesystem']['header'], 0, -4) . '/',
             'boxed_php' => 'scpp/php/',
@@ -43,6 +43,30 @@ function prepareResourceModules(object $publication, array &$plan): void {
                 $types[$carrier] = $base . $carrier . '.hpp';
                 $plan['resource_carriers'][$carrier] = ['name' => $carrier, 'payload' => $name, 'header' => $types[$carrier]] + $prototype;
             }
+        }
+        $hashes = [];
+        foreach (listValue($catalog->hashes ?? []) as $request) {
+            fields($request, ['value', 'key']);
+            $value = textValue(at($request, 'value'));
+            $key = textValue(at($request, 'key'));
+            requireThat(isset($plan['resource_types'][$value], $types[$value]) && !isset($plan['resource_types'][$value]['fields']),
+                'Hash value must be an owning handle from its resource module');
+            $prototype = null;
+            foreach ($plan['hashes']['specializations'] ?? [] as $hash) {
+                if ($hash['key'] === $key && $hash['value'] === 'int64') $prototype = $hash;
+            }
+            requireThat($prototype !== null && $key === 'string', 'Resource hashes require the published string-key baseline');
+            $name = 'hash_' . $value . '_' . $key;
+            requireThat(!isset($plan['resource_hashes'][$name]), 'Duplicate resource hash');
+            $methods = [];
+            foreach ($prototype['methods'] as $method) {
+                if ($method['name'] === 'find') continue;
+                if ($method['name'] === 'at') $method['result'] = $value;
+                if ($method['name'] === 'set') $method['arguments'][1] = $value;
+                $methods[] = $method;
+            }
+            $header = $base . $name . '.hpp';
+            $hashes[$name] = $plan['resource_hashes'][$name] = array_replace($prototype, compact('name', 'value', 'methods', 'header', 'module'));
         }
         $ops = [];
         foreach (listValue(at($catalog, 'operations')) as $row) {
@@ -126,7 +150,7 @@ function prepareResourceModules(object $publication, array &$plan): void {
             requireThat(preg_match('/^[A-Z][A-Z0-9_]*$/D', $name) && is_int($value), 'Invalid module constant or alias');
             $constants[$name] = $value;
         }
-        $plan['resource_modules'][$module] = compact('ops','types','constants');
+        $plan['resource_modules'][$module] = compact('ops','types','constants','hashes');
     }
 }
 
@@ -189,6 +213,13 @@ function renderResourceModules(array $plan, array &$files): void {
             }
             $files['public/' . $op['header']] = moduleHeaderBody($op['includes'], 'scpp::' . resourceNamespace($module), $decl);
             $bridge .= includeHeader($op['header']);
+        }
+        foreach ($catalog['hashes'] as $hash) {
+            $header = $hash['header'];
+            [$decl, $impl] = renderHashTypes($plan, [$hash], false);
+            $files['public/' . $header] = BANNER . "#pragma once\n"
+                . includeHeader($catalog['types'][$hash['value']]) . includeHeader($plan['hashes']['header']) . $decl;
+            $defs .= includeHeader($header) . includeHeader('scpp/detail/hash_storage.hpp') . $impl;
         }
         if ($module === 'boxed_php') continue;
         $prefix = $module === 'filesystem' ? 'filesystem_locks' : $module;

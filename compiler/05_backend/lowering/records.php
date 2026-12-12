@@ -21,8 +21,9 @@ trait Lowered_Records
 			else $this->scoped(fn() => $this->initialize_record_value($place, $local->initializer));
 			$this->complete_record($type, $place, $local->initializer instanceof ast_struct_default);
 			return;
-		} elseif ($record->fields || $drop === null) {
+		} elseif ($record->fields || $record->base_reference !== null || $drop === null) {
 			$layout = $this->declarations->layout($type, $this->function, $drop !== null);
+			if ($layout->owned_subobjects) Scalar_Lowering::unsupported($local);
 			if ($drop !== null && in_array('shared', $layout->fields, true)) Scalar_Lowering::unsupported($local);
 			$place = $this->locals[spl_object_id($local)] = $this->function->place($layout->name);
 			$init = $local->initializer;
@@ -71,6 +72,7 @@ trait Lowered_Records
 				$record = $p->type_def();
 				$destructible = isset($this->declarations->destructors[$record->declaration->name()]);
 				$layout = $this->declarations->layout($record, $this->function, $destructible || Lowered_Declarations::managed_record($record));
+				if ($layout->owned_subobjects && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
 				$snapshot = !$fn->is_async && $this->function->signature->inputs[$index] === 'snapshot';
 				if (!$snapshot && $layout->subobject_drops && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
 				if (!$snapshot && $destructible && !$layout->scalar_fields_only($this->function->layouts) && ($fn->is_async || !Lowered_Declarations::word_and_string_fields($record))) Scalar_Lowering::unsupported($p);
@@ -79,6 +81,7 @@ trait Lowered_Records
 		if (($result = $fn->return_type_def()) instanceof record_type_definition) {
 			$destructible = isset($this->declarations->destructors[$result->declaration->name()]);
 			$layout = $this->declarations->layout($result, $this->function, $destructible || Lowered_Declarations::managed_record($result));
+			if ($layout->owned_subobjects && !$fn->returns_reference) Scalar_Lowering::unsupported($fn);
 			if ($destructible && !$layout->scalar_fields_only($this->function->layouts)
 				&& !Lowered_Declarations::word_and_string_fields($result)) Scalar_Lowering::unsupported($fn);
 		}

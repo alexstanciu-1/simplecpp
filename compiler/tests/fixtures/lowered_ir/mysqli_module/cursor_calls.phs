@@ -102,3 +102,19 @@ function check_captured_statement(mysqli $db): bool {
     $value int = $row[0];
     return $value === 73;
 }
+
+function check_cached_statement(mysqli $db): bool {
+    $cache hash<mysqli_stmt,string> = [];
+    if (true) {
+        $prepared mysqli_stmt = $db->prepare("SELECT 73");
+        $cache["answer"] = $prepared;
+    }
+    // The cache is the only owner before the read. The local becomes the only owner after removal.
+    $statement mysqli_stmt = $cache["answer"];
+    if (!$cache->remove("answer") || count($cache) !== 0 || !$statement->execute()) { return false; }
+    $result mysqli_result = $statement->get_result();
+    $statement->close();
+    $row = $result->fetch_row();
+    $value int = $row[0];
+    return $value === 73;
+}

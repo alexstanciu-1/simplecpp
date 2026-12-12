@@ -889,11 +889,18 @@ final class unique_record_type_definition extends record_handle_definition
 	/** Owned temporaries can initialize a destination directly. Named sources require move. */
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int
 	{
-		if ($value->type_def() === $this && !($value instanceof ast_struct_default || $value instanceof ast_new_expression
+		$source = $value->type_def();
+		$view = ($context === conversion_context::assignment || $context === conversion_context::typed_destination)
+			&& $source instanceof self && $source !== $this
+			&& $source->payload->derives_from($this->payload) && $this->payload->polymorphic()
+			&& !$value instanceof ast_new_expression
+			&& !($value instanceof ast_call_expression && $value->constructed_record() !== null);
+		if (($source === $this || $view) && !($value instanceof ast_struct_default || $value instanceof ast_new_expression
 			|| ($value instanceof ast_ownership_expression && $value->operation === 'move')
 			|| ($value instanceof ast_call_expression && $value->reference_origin() === null))) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Transferring a named unique owner requires move');
 		}
+		if ($view) return value_conversion::owner_view;
 		return parent::prepare_scalar_conversion($value, $context);
 	}
 }

@@ -302,11 +302,36 @@ final class Type_Resolution
 		return $name === $type->name && $file->imported_type_target($name) === null ? $type : null;
 	}
 
+	/** Translate an explicit PHP root or import to a registered name, preserving nominal lookup precedence. */
+	private static function builtin_spelling(ast_type_reference $syntax, ?scope $symbols, ?dependency_watcher $watcher,
+		?Dependency_Watches $dependencies): string
+	{
+		$name = $syntax->name;
+		$file = $syntax->lexical_root();
+		$target = str_starts_with($name, '\\') ? substr($name, 1) : $file->imported_type_target($name);
+		if ($target === null || !self::registered_builtin($target)) return $name;
+		if ($symbols !== null) {
+			$entry = $symbols->entry('class:' . $target);
+			if ($watcher instanceof ast_function_declaration) $watcher->watch_signature($dependencies);
+			if ($watcher !== null) $dependencies?->watch($entry, $watcher);
+			if ($entry->declaration() !== null) return $name;
+		}
+		return $target;
+	}
+
+	/** Recognize registered concrete names and generic families without forming a specialization. */
+	public static function registered_builtin(string $name): bool
+	{
+		return type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null;
+	}
+
 	/** Preserve simple-name lookup; validate arity and resolve each argument once before specialization lookup. */
 	public static function resolve(ast_type_reference $syntax, bool $allow_void = false, ?scope $symbols = null,
 		?string $namespace = null, ?dependency_watcher $watcher = null, ?Dependency_Watches $dependencies = null): ?type_definition
 	{
-		$family = $syntax instanceof ast_variadic_type_reference ? self::VARIADIC_FAMILY : $syntax->name;
+		$family = $syntax->name;
+		if ($syntax instanceof ast_variadic_type_reference) $family = self::VARIADIC_FAMILY;
+		elseif ($syntax->source()->flavor === flavor::php) $family = self::builtin_spelling($syntax, $symbols, $watcher, $dependencies);
 		$arity = type_registry::generic_arity($family);
 		$child = $syntax->first_child;
 		if ($arity === null) {

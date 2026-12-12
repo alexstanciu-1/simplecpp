@@ -28,10 +28,12 @@ final readonly class lowered_destructor
 	/** Publish the identity before lowering the destructor body. */
 	public function __construct(ast_record_declaration $record)
 	{
-		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true) || ($record->base_reference !== null && $record->kind !== record_kind::class_type)
+		$polymorphic = $record->definition->polymorphic();
+		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)
+			|| ($record->base_reference !== null && $record->kind !== record_kind::class_type && !$polymorphic)
 			|| ($record->kind === record_kind::structure && $record->definition->constructor() !== null && !Lowered_Declarations::word_and_string_fields($record->definition))) Scalar_Lowering::unsupported($record);
 		$this->has_fields = (bool)$record->fields || $record->base_reference !== null;
-		$this->after_constructor = $record->kind === record_kind::class_type && $record->definition->constructor() !== null;
+		$this->after_constructor = ($record->kind === record_kind::class_type || $polymorphic) && $record->definition->constructor() !== null;
 		$this->record = 'r_' . Lowered_Declarations::symbol($record->name());
 	}
 
@@ -111,6 +113,7 @@ enum builtin_drop: string
 	case hash_nullable_string_string = 'hash_nullable_string_string';
 	case hash_regex_nullable_offset_capture_string = 'hash_regex_nullable_offset_capture_string';
 	case hash_regex_offset_capture_string = 'hash_regex_offset_capture_string';
+	case hash_mysqli_stmt_string = 'hash_mysqli_stmt_string';
 	case regex_offset_capture = 'regex_offset_capture';
 	case vector_regex_offset_capture = 'vector_regex_offset_capture';
 	case result_or_false_vector_regex_offset_capture = 'result_or_false_vector_regex_offset_capture';
