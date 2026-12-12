@@ -1,0 +1,44 @@
+$child ?ObservationChild = new ObservationChild();
+$source = weak($child);
+$base weak<ObservationBase> = $source;
+$readable weak<Readable> = $source;
+$detailed weak<Detailed> = $source;
+$observers = new Observers();
+$observers->base = $source;
+$observers->readable = $source;
+$absent ?ObservationChild = null;
+$empty = weak($absent);
+{
+    $expected_base ?ObservationBase = $child;
+    $expected_readable ?Readable = $child;
+    $child->value = 42;
+    if (!sees_base($source, $expected_base) || !sees_readable($source, $expected_readable)) { return 1; }
+    if (!sees_base($base, $expected_base) || !sees_readable($readable, $expected_readable)) { return 2; }
+    if (!sees_base($observers->base, $expected_base) || !sees_readable($observers->readable, $expected_readable)) { return 8; }
+    $base = $empty;
+    $readable = $empty;
+    if (lock($base) !== null || lock($readable) !== null) { return 9; }
+    $base = $source;
+    $readable = $source;
+    if (!sees_base($base, $expected_base) || !sees_readable($readable, $expected_readable)) { return 10; }
+    if (!sees_base(as_base_observer($source), $expected_base)
+        || !sees_readable(as_readable_observer($source), $expected_readable)
+        || !sees_readable(as_ancestor_observer($detailed), $expected_readable)) { return 3; }
+    echo $expected_readable->read();
+}
+$child = null;
+echo ":";
+
+if (lock($base) !== null || lock($readable) !== null
+    || lock($observers->base) !== null || lock($observers->readable) !== null) { return 4; }
+$expired_base weak<ObservationBase> = $source;
+$expired_interface weak<Readable> = $source;
+if (lock($expired_base) !== null || lock($expired_interface) !== null) { return 5; }
+if ($expired_base->is_empty() || $expired_interface->is_empty()) { return 11; }
+if (lock(as_base_observer($source)) !== null || lock(as_readable_observer($source)) !== null
+    || lock(as_ancestor_observer($detailed)) !== null) { return 6; }
+$base = $empty;
+$readable = $empty;
+if (!$base->is_empty() || !$readable->is_empty() || lock($base) !== null || lock($readable) !== null) { return 7; }
+echo "empty";
+return 0;

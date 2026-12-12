@@ -272,7 +272,7 @@ trait Lowered_Records
 				if (isset($values[$field->short_name])) {
 					$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
 				} elseif ($field->initializer !== null) {
-					if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);
+					if (!in_array($field->conversion, [value_conversion::identity, value_conversion::owner_view], true)) Scalar_Lowering::unsupported($field);
 					$this->scoped(fn() => $this->write_owner($place, $field->initializer, false));
 				}
 			} elseif ($place->type === 'shared') {

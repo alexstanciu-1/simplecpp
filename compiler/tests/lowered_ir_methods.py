@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup'])
+parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts'])
 # The isolated three-path callable fixture took 4.9 s even at -O0 on WSL.
 # Keep the LLVM execution and unwind check in default CTest. The full comparison is on demand.
 parser.add_argument('--llvm-only', action='store_true')
@@ -59,9 +59,38 @@ def check(mode, work, case):
                  (['child'], (1, b'bc241B3', b'child failed\n')),
                  (['base', 'failure'], (1, b'b3', b'base failed\n')),
                  (['member', 'construction', 'failure'], (1, b'b1B3', b'member failed\n'))]
+    if case == 'weak_upcasts':
+        cases = [([], (0, b'42D:empty', b''))]
+        check_rejected_weak_conversions(mode, work, source)
     for argv, expected in cases:
         result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
         assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)
+
+
+def check_rejected_weak_conversions(mode, work, source):
+    probes = [
+        ('downcast', '$source weak<ObservationBase>; $other weak<ObservationChild> = $source;',
+         'conversion from weak<ObservationBase> to weak<ObservationChild>'),
+        ('interface_downcast', '$source weak<Readable>; $other weak<Detailed> = $source;',
+         'conversion from weak<Readable> to weak<Detailed>'),
+        ('writable_reference', 'function borrow(weak<ObservationBase> &$slot): void {} '
+         '$source weak<ObservationChild>; borrow($source);',
+         'Reference argument requires exact storage type weak<ObservationBase>'),
+        ('readonly_reference', 'function borrow(const weak<Readable> &$slot): void {} '
+         '$source weak<ObservationChild>; borrow($source);',
+         'Reference argument requires exact storage type weak<Readable>'),
+        ('reference_return', 'function &borrow(weak<ObservationChild> &$slot): weak<ObservationBase> '
+         '{ return $slot; }',
+         'Reference return requires exactly one writable parameter of the return type'),
+    ]
+    for name, body, diagnostic in probes:
+        project = work / (mode + '-' + name)
+        project.mkdir()
+        (project / 'model.phs').write_text((source / 'model.phs').read_text())
+        (project / 'main.phs').write_text(body + ' return 0;')
+        result = subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, project, project / 'out'],
+                                cwd=root, env={**os.environ, 'XDEBUG_MODE': 'off'}, capture_output=True, text=True)
+        assert result.returncode == 1 and diagnostic in result.stderr, (mode, name, result.stderr)
 
 
 with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor(max_workers=3) as pool:

@@ -134,6 +134,8 @@ trait Lowered_Owners
 			&& !($type === type_bool::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity)
 				&& $statement->value->type_def() instanceof type_result_bool_t)
 			&& !($statement->conversion === value_conversion::empty_owner && $target->type_def() instanceof shared_record_type_definition)
+			&& !($statement->conversion === value_conversion::owner_view && $type instanceof weak_record_type_definition
+				&& $statement->value->type_def() instanceof weak_record_type_definition)
 			&& !(in_array($statement->conversion, [value_conversion::owner_view, value_conversion::require_owner, value_conversion::require_owner_view], true)
 			&& $target->type_def() instanceof shared_record_type_definition && $statement->value->type_def() instanceof shared_record_type_definition
 			&& in_array($target->type_def()->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true))) Scalar_Lowering::unsupported($statement);

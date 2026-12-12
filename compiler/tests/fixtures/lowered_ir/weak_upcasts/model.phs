@@ -1,0 +1,39 @@
+interface Readable {
+    public function read(): int;
+}
+
+interface Detailed extends Readable {}
+
+class ObservationBase {
+    public int $value = 7;
+}
+
+class ObservationChild extends ObservationBase implements Detailed {
+    public override function read(): int { return $this->value; }
+    public function __destruct() { echo "D"; }
+}
+
+class Observers {
+    public weak<ObservationBase> $base;
+    public weak<Readable> $readable;
+}
+
+function as_base_observer(weak<ObservationChild> $source): weak<ObservationBase> {
+    return $source;
+}
+
+function as_readable_observer(weak<ObservationChild> $source): weak<Readable> {
+    return $source;
+}
+
+function as_ancestor_observer(weak<Detailed> $source): weak<Readable> {
+    return $source;
+}
+
+function sees_base(weak<ObservationBase> $observer, ?ObservationBase $expected): bool {
+    return lock($observer) === $expected;
+}
+
+function sees_readable(weak<Readable> $observer, ?Readable $expected): bool {
+    return lock($observer) === $expected;
+}

@@ -7,10 +7,20 @@ class Fact { public int $value = 42; }
 
 class Positions { public vector<weak<ast_interface>> $slots = []; }
 function save_positions(Positions $p):void {
-    $n ast_interface = new SyntaxNode();
-    $p->slots[] = weak($n);
+    $node = new SyntaxNode();
+    $n ast_interface = $node;
+    $source = weak($node);
+    $p->slots[] = $source;
     $p->slots[] = weak($n);
     if (lock($p->slots[0]) !== $n || lock($p->slots[1]) !== $n) { throw new Exception("slot identity"); }
+    $vector vector<weak<ast_interface>> = [$source, weak($n)];
+    $vector[1] = $source;
+    $hash hash<weak<ast_interface>,string> = ["initial" => $source];
+    $hash["inserted"] = $source;
+    if (lock($vector[0]) !== $n || lock($vector[1]) !== $n
+        || lock($hash["initial"]) !== $n || lock($hash["inserted"]) !== $n) {
+        throw new Exception("upcast element identity");
+    }
 }
 function seed_interface(weak_hash<Fact,ast_interface> &$cache, Fact $fact):weak<SyntaxNode> {
     $node = new SyntaxNode();

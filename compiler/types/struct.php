@@ -898,7 +898,7 @@ final class unique_record_type_definition extends record_handle_definition
 	}
 }
 
-/** Observer of an exact struct allocation, e.g. weak<Point>. Only lock() exposes its payload. */
+/** Non-owning observer of a record allocation. Only lock() exposes its payload. */
 final class weak_record_type_definition extends record_handle_definition
 {
 	use collection_specializations;
@@ -913,6 +913,17 @@ final class weak_record_type_definition extends record_handle_definition
 	public function cpp_type(): string
 	{
 		return $this->payload->handle_name('weak');
+	}
+
+	/** A weak view retains the same control block even after the payload expires. */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		$source = $value->value_type();
+		if (($context === conversion_context::assignment || $context === conversion_context::typed_destination)
+			&& $source instanceof self && $source !== $this && $source->payload->derives_from($this->payload)) {
+			return value_conversion::owner_view;
+		}
+		return parent::prepare_scalar_conversion($value, $context);
 	}
 
 	/** Observe the handle's control block without attempting to lock the payload. */

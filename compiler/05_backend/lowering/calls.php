@@ -738,7 +738,9 @@ trait Scalar_Calls
 				$args[$slot] = $this->owner_snapshot(builtin_drop::shared, $operand);
 				continue;
 			}
-			if ($conversion !== value_conversion::identity) {
+			$weak_view = $conversion === value_conversion::owner_view && $type === 'weak'
+				&& $signature->inputs[$slot] === 'value' && $operand->type_def() instanceof weak_record_type_definition;
+			if ($conversion !== value_conversion::identity && !$weak_view) {
 				// Concrete base subobjects start at offset zero. The snapshot keeps the original allocation alive.
 				$source = Lowered_Declarations::owner($operand->type_def());
 				if (!in_array($conversion, [value_conversion::owner_view, value_conversion::require_owner_view, value_conversion::require_owner, value_conversion::intersection_base, value_conversion::intersection_capability, value_conversion::guarded_intersection], true) || !$source instanceof shared_record_type_definition

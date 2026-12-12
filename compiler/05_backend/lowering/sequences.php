@@ -163,8 +163,10 @@ trait Lowered_Sequences
 			$this->sequence_op($action, $type, $base, $item, $index);
 			return;
 		}
-		if ($conversion !== value_conversion::identity && !($type->element_type instanceof shared_record_type_definition && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner, value_conversion::owner_view, value_conversion::require_owner_view], true))) Scalar_Lowering::unsupported($value);
-		if (($handle = Lowered_Declarations::sequence_handle($type->element_type)) !== null) {
+		$handle = Lowered_Declarations::sequence_handle($type->element_type);
+		$weak_view = $handle === builtin_drop::weak && $conversion === value_conversion::owner_view;
+		if ($conversion !== value_conversion::identity && !$weak_view && !($type->element_type instanceof shared_record_type_definition && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner, value_conversion::owner_view, value_conversion::require_owner_view], true))) Scalar_Lowering::unsupported($value);
+		if ($handle !== null) {
 			// A checked write or a reallocating append must keep its argument alive independently.
 			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion, $handle) {
 				$item = $handle === builtin_drop::weak ? $this->owner_snapshot($handle, $value) : $this->shared_argument($value, $conversion);

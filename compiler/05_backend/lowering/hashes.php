@@ -506,9 +506,9 @@ trait Lowered_Hashes
 			$entry_lifetime = lowered_hash_storage::tryFrom($kind->value)?->entry_lifetime();
 			$entries = [];
 			foreach ($src->entries as $entry) {
-				$owner_view = $entry_lifetime === builtin_drop::shared && in_array($entry->conversion, [
+				$owner_view = ($entry_lifetime === builtin_drop::shared && in_array($entry->conversion, [
 					value_conversion::empty_owner, value_conversion::require_owner, value_conversion::owner_view, value_conversion::require_owner_view,
-				], true);
+				], true)) || ($weak !== null && $entry->conversion === value_conversion::owner_view);
 				if (!$owner_view && $entry_lifetime !== builtin_drop::nullable_string && !in_array($kind, [builtin_drop::hash_byte, builtin_drop::hash_int64, builtin_drop::hash_string], true) && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
 				$key = $this->hash_key($entry->key);
 				$expr = $entry->value;
@@ -696,7 +696,8 @@ trait Lowered_Hashes
 	{
 		$type = $s->receiver->type_def();
 		$conversion = $s->conversion();
-		$owner_conversion = self::owner_hash_kind($type) !== null && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner], true);
+		$owner_conversion = (self::owner_hash_kind($type) !== null && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner], true))
+			|| ($conversion === value_conversion::owner_view && lowered_weak_hash::from_type($type) !== null);
 		$text_conversion = self::string_hash($type) && $conversion === (value_conversion::EXTRACT | value_conversion::identity);
 		if (!$owner_conversion && !$text_conversion && self::application_hash_field($type) !== lowered_hash_storage::optional_text->value && !in_array($type->value_type, [type_uint8::instance(), type_int64::instance(), type_bool::instance()], true) && $conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$this->scoped(function () use ($s) {
