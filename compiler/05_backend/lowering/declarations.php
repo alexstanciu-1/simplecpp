@@ -666,6 +666,12 @@ final class Lowered_Declarations
 		return false;
 	}
 
+	/** Use a separate ABI name from every source record layout. */
+	public static function optional_record_name(nullable_record_type_definition $type): string
+	{
+		return 'ir_optional_record_' . self::symbol($type->payload_type->name);
+	}
+
 	/** Keep simple identifiers readable and encode all qualified names without collisions. */
 	public static function symbol(string $name): string
 	{

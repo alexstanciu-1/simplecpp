@@ -79,6 +79,10 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
+		if ($site->type_def() instanceof nullable_record_type_definition) {
+			$this->scoped(fn() => $this->optional_record_operand($site));
+			return;
+		}
 		if ($site->runtime_binding() instanceof dump_function) {
 			$this->dump_operand($site->arguments[0]);
 			return;
@@ -413,7 +417,10 @@ trait Scalar_Calls
 		}
 		if ($destination === null && $signature->output === 'nullable_string') return $this->nullable_string_operand($site);
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
-		if ($destination === null && $signature->record_result) return $this->record_source($site);
+		if ($destination === null && $signature->record_result) {
+			if ($site->type_def() instanceof nullable_record_type_definition) Scalar_Lowering::unsupported($site);
+			return $this->record_source($site);
+		}
 		if ($destination === null && $signature->sequence_element !== null) return $this->sequence_source($site);
 		if ($destination === null && $signature->output === 'vector_string' && $signature->return_origin === null) return $this->string_vector_operand($site, false);
 		if ($destination === null && $signature->output === 'vector' && $signature->return_origin === null) {

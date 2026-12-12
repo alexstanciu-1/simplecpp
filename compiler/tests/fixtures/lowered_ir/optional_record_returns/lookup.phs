@@ -1,0 +1,33 @@
+struct Point {
+	public int $x = 0;
+	public int $y = 0;
+}
+
+function find_point(int $id): ?Point {
+	if ($id !== 1) return null;
+	$point Point;
+	return $point;
+}
+
+data struct Tracked {
+	public int $id = 0;
+	public string $text = "";
+
+	public function __destruct() {
+		echo "D", $this->id, ":", $this->text, "\n";
+	}
+}
+
+function make_tracked(int $id): Tracked {
+	return ["id" => $id, "text" => "heap-backed text in the returned inline record"];
+}
+
+function find_tracked(int $id): nullable<Tracked> {
+	if ($id === 0) return null;
+	if ($id < 0) throw new Exception("lookup failed");
+	return make_tracked($id);
+}
+
+function forward_tracked(int $id): ?Tracked {
+	return find_tracked($id);
+}
