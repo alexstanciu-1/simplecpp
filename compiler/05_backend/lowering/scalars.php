@@ -26,7 +26,7 @@ final class Scalar_Lowering
 		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($result instanceof type_nullable_string || Scalar_Function_Lowering::native_payload_carrier($result) || Scalar_Function_Lowering::error_type($result) === 'result_int64');
 		$native_result = !$fn->returns_reference && ($task_carrier || (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::stored_native_handle($result))) || Scalar_Function_Lowering::string_result_carrier($result)
 			|| ($result instanceof carrier_type_definition && $result->family === 'result' && Scalar_Function_Lowering::boxed_carrier($result)));
-		$vector_result = !$fn->returns_reference && in_array($result, [type_vector_int64::instance(), type_vector_string::instance()], true);
+		$vector_result = Lowered_Declarations::native_vector_storage($result);
 		$sequence_result = !$fn->returns_reference && $result instanceof vector_type_definition
 			&& !Scalar_Function_Lowering::published_text_collection($result)
 			&& Scalar_Function_Lowering::sequence_result_element($result->element_type, !$fn->is_async);
@@ -41,7 +41,7 @@ final class Scalar_Lowering
 				|| Scalar_Function_Lowering::box_kind($result) !== null || Lowered_Declarations::native_member_record($result) || (Lowered_Declarations::nested_drop_value($result) && $result->declaration->method('__destruct') === null);
 			if ($fn->has_receiver() || $fn->returns_reference || !$native_result_type) self::unsupported($fn);
 		}
-		if (!$void && !$fn->is_implicit_entry && ($fn->returns_reference || $fn->is_async || Scalar_Function_Lowering::owner_optional($result) === null) && !Scalar_Function_Lowering::string_hash($result) && Scalar_Function_Lowering::word_hash_storage($result) === null && Scalar_Function_Lowering::box_kind($result) === null && !($result instanceof type_nullable_string && !$fn->returns_reference) && !$native_result && !$scalar_result && $record_hash === null && $owner_hash === null && !$vector_result && !$sequence_result && !Lowered_Declarations::integer($fn->return_type_def()) && $fn->return_type_def() !== type_string::instance() && !$result instanceof type_uint64 && $result !== type_segment_range::instance() && !$result instanceof record_type_definition && !$result instanceof record_handle_definition && Scalar_Function_Lowering::error_type($result) === null && Scalar_Function_Lowering::carrier_name($result) === null && !$result instanceof owned_callable_type) self::unsupported($fn);
+		if (!$void && !$fn->is_implicit_entry && ($fn->returns_reference || $fn->is_async || Scalar_Function_Lowering::owner_optional($result) === null) && !Scalar_Function_Lowering::string_hash($result) && Scalar_Function_Lowering::word_hash_storage($result) === null && Scalar_Function_Lowering::box_kind($result) === null && !($result instanceof type_nullable_string && !$fn->returns_reference) && !$native_result && !$scalar_result && $record_hash === null && $owner_hash === null && $vector_result === null && !$sequence_result && !Lowered_Declarations::integer($fn->return_type_def()) && $fn->return_type_def() !== type_string::instance() && !$result instanceof type_uint64 && $result !== type_segment_range::instance() && !$result instanceof record_type_definition && !$result instanceof record_handle_definition && Scalar_Function_Lowering::error_type($result) === null && Scalar_Function_Lowering::carrier_name($result) === null && !$result instanceof owned_callable_type) self::unsupported($fn);
 		$inputs = [];
 		$parameter_types = $owner_payloads = $callbacks = $native_headers = [];
 		$defaults = $default_symbols = [];
@@ -204,7 +204,7 @@ final class Scalar_Lowering
 			$owner_hash !== null => $owner_hash->value,
 			$record_hash !== null => $record_table?->name ?? $record_hash->value,
 			$sequence_result => 'sequence',
-			$vector_result => $result === type_vector_int64::instance() ? 'vector' : 'vector_string',
+			$vector_result !== null => $vector_result,
 			$native_result => substr(ltrim($result->cpp_type(), ':'), strlen('scpp::')),
 			$result instanceof type_nullable_string => 'nullable_string',
 			$result === type_string::instance() => 'string',

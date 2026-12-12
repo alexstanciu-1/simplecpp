@@ -1,0 +1,15 @@
+function &select_int(int &$slot): int {
+    return $slot;
+}
+
+function &select_vector(vector<int> &$slot): vector<int> {
+    return $slot;
+}
+
+function copy_vector(vector<int> $slot): vector<int> {
+    return $slot;
+}
+
+function &select_text_vector(vector<string> &$slot): vector<string> {
+    return $slot;
+}

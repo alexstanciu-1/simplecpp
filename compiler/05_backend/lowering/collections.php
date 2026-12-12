@@ -457,7 +457,8 @@ trait Lowered_Collections
 			$this->function->instructions[] = $this->runtime_call($fn, $argument, $slot);
 			return $slot;
 		}
-		if ($argument instanceof ast_call_expression && $argument->implementation() instanceof ast_function_declaration) {
+		if ($argument instanceof ast_call_expression && $argument->reference_origin() === null
+			&& $argument->implementation() instanceof ast_function_declaration) {
 			$slot = $this->string_vector_slot();
 			$this->call($argument, $slot);
 			return $slot;
@@ -526,7 +527,8 @@ trait Lowered_Collections
 	private function initialize_vector(scalar_place $place, ast_expression $source): void
 	{
 		$source = $this->awaited_operand($source);
-		$direct = $source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration;
+		$direct = $source instanceof ast_call_expression && $source->reference_origin() === null
+			&& $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration;
 		$hash_read = $source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition;
 		$join = $source instanceof ast_call_expression && $source->mt_operation === 'mt_join';
 		$transform = $source instanceof ast_call_expression && ($source->runtime_binding() instanceof collection_transform_function || $source->runtime_binding()?->name() === 'vector_filled')

@@ -34,6 +34,7 @@ parser.add_argument('--verify-calls-batch', action='store_true', help='compile a
 parser.add_argument('--measure-calls', action='store_true', help='measure prepared-to-output cost of a 128-function batch')
 parser.add_argument('--cross-reference', action='store_true', help='link independently compiled reference caller and provider')
 parser.add_argument('--reference-return', action='store_true', help='exercise writable i64 results')
+parser.add_argument('--vector-reference-return', action='store_true', help='verify writable vector aliases and copy controls')
 parser.add_argument('--reference', action='store_true', help='exercise writable i64 parameters')
 parser.add_argument('--mutable', action='store_true', help='exercise scalar slot operations')
 parser.add_argument('--benchmark', action='store_true')
@@ -62,7 +63,7 @@ def compare(work, source, exits):
             assert observed == expected, (mode, observed, expected)
 
 
-def compare_project(work, project, exits):
+def compare_project(work, project, exits, stdout=b''):
     for mode in modes:
         out = work / mode
         emit(mode, project, out)
@@ -71,7 +72,20 @@ def compare_project(work, project, exits):
         sources = sorted(out.rglob('*.cpp')) if mode != 'llvm' else sorted(out.glob('*.ll'))
         assert len(sources) == len(list(project.glob('*.phs'))), sources
         if mode == 'llvm':
+            if args.vector_reference_return:
+                for unit in sources:
+                    subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
+                provider = (out / 'provider.ll').read_text()
+                selector = provider.split('define ptr @fn_select_vector(ptr %p0) {', 1)[1].split('}', 1)[0].strip()
+                assert selector == 'ret ptr %p0', selector
+                main = (out / 'main.ll').read_text()
+                alias = main.split('define i64 @fn_write_through(', 1)[1].split('}', 1)[0]
+                assert 'call ptr @fn_select_vector(ptr %p0)' in alias and '@scpp_vec_copy' not in alias, alias
             sources.extend(llvm_helpers)
+            if args.vector_reference_return:
+                sources.append(native / 'cleanup.cpp')
+        elif args.vector_reference_return:
+            assert 'scpp::vector_int64& fn_select_vector(' in (out / 'provider.cpp').read_text()
         objects = []
         for i, unit in enumerate(sources):
             target = out / f'unit{i}.o'
@@ -82,7 +96,7 @@ def compare_project(work, project, exits):
         subprocess.run([args.clang, '-stdlib=libc++', *objects, args.archive, '-o', exe], check=True)
         for i, expected in enumerate(exits):
             run = subprocess.run([exe, *['arg'] * i], capture_output=True)
-            assert (run.returncode, run.stdout, run.stderr) == (expected, b'', b''), (mode, run)
+            assert (run.returncode, run.stdout, run.stderr) == (expected, stdout, b''), (mode, run)
 
 
 def benchmark(work, source):
@@ -246,6 +260,19 @@ with tempfile.TemporaryDirectory(prefix='scpp-lowered-ir-') as tmp:
         compare_project(work, project, (180, 104, 28) if args.function_calls else (3, 6, 9))
         if args.benchmark:
             benchmark(work, project)
+        raise SystemExit(0)
+    if args.vector_reference_return:
+        project = fixture.with_name('vector_reference_return')
+        compare_project(work, project, (0,), b'42|42:2:73|42:51|42:61|changed')
+        invalid = work / 'vector_escape.phs'
+        invalid.write_text("""function &escape(vector<int> &$slot): vector<int> {
+            $local vector<int> = [17]; return $local;
+        }
+        return 0;""")
+        for mode in modes:
+            output = work / ('invalid-' + mode)
+            run = subprocess.run([args.php, driver, mode, invalid, output], capture_output=True, env=env)
+            assert run.returncode and b'Reference return must originate' in run.stderr and not output.exists(), run
         raise SystemExit(0)
     if args.reference_return:
         source = fixture.with_name('reference_return.phs')

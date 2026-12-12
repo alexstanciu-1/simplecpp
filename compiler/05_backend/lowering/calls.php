@@ -11,12 +11,13 @@ trait Scalar_Calls
 	/** Select pack storage or materialize the vector used as the call argument. */
 	private function pack(ast_expression $source): string|scalar_place
 	{
-		if (($source instanceof ast_field_expression || ($source instanceof ast_name_expression && $source->declaration() instanceof ast_global_declaration))
+		if (($source instanceof ast_field_expression || ($source instanceof ast_name_expression && $source->declaration() instanceof ast_global_declaration)
+			|| ($source instanceof ast_call_expression && $source->reference_origin() !== null))
 			&& $source->type_def() === type_vector_int64::instance()) {
 			return $this->collection_place($source);
 		}
 		if (!$source instanceof ast_name_expression || $source->type_def() !== type_vector_int64::instance()) Scalar_Lowering::unsupported($source);
-		$slot = $this->locals[spl_object_id($source->local_def())] ?? null;
+		$slot = $this->aliases[$source->name] ?? $this->locals[spl_object_id($source->local_def())] ?? null;
 		if (!is_string($slot) && !($slot instanceof scalar_place && $slot->type === 'vector')) Scalar_Lowering::unsupported($source);
 		return $slot;
 	}
@@ -381,7 +382,9 @@ trait Scalar_Calls
 		$interface_receiver = $callee->has_receiver() && $callee->parent instanceof ast_record_declaration
 			&& $callee->parent->kind === record_kind::interface_type ? count($signature->inputs) - 1 : null;
 		foreach ($signature->parameter_types as $i => $type) if ($i !== $interface_receiver && $signature->inputs[$i] !== 'snapshot' && $type !== 'sequence' && !isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) && !in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) && !isset($this->function->record_tables[$type]) && !(isset($callee->parameters[$i]) && (self::text_result($callee->parameters[$i]->type_def()) || self::boxed_carrier($callee->parameters[$i]->type_def())) && !$callee->has_receiver()) && $type !== 'callback_view' && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'vector', 'vector_string', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i]) && !(isset($callee->parameters[$i]) && (self::published_text_collection($callee->parameters[$i]->type_def()) || self::stored_native_handle($callee->parameters[$i]->type_def())))) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
-		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null && !in_array($signature->output, ['i64', 'u64', 'string'], true) && !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
+		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null
+			&& !in_array($signature->output, ['i64', 'u64', 'string', 'vector', 'vector_string'], true)
+			&& !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
 		if ($destination === null && (self::string_hash($site->type_def()) || self::stored_native_handle($site->type_def()) || $site->type_def() instanceof text_builder_type) && $signature->indirect_result()) {
 			$slot = $this->opaque_slot($site->type_def());
 			$this->call($site, $slot);
@@ -396,8 +399,8 @@ trait Scalar_Calls
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
 		if ($destination === null && $signature->record_result) return $this->record_source($site);
 		if ($destination === null && $signature->sequence_element !== null) return $this->sequence_source($site);
-		if ($destination === null && $signature->output === 'vector_string') return $this->string_vector_operand($site, false);
-		if ($destination === null && $signature->output === 'vector') {
+		if ($destination === null && $signature->output === 'vector_string' && $signature->return_origin === null) return $this->string_vector_operand($site, false);
+		if ($destination === null && $signature->output === 'vector' && $signature->return_origin === null) {
 			$slot = $this->function->place('vector');
 			$this->initialize_vector($slot, $site);
 			return $slot;
