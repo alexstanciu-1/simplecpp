@@ -447,8 +447,10 @@ trait Scalar_Calls
 			});
 			return $this->function->load($result);
 		}
-		if ($source instanceof ast_index_expression && $source->type_def() === type_vector_int64::instance() && $source->receiver->type_def() instanceof hash_type_definition) {
-			return $this->function->define(scalar_opcode::vector_size, [$this->scalar_collection_operand($source)]);
+		if ($source instanceof ast_index_expression && $source->type_def() === type_vector_int64::instance()) {
+			$receiver = $source->receiver->type_def();
+			if ($receiver instanceof hash_type_definition) return $this->function->define(scalar_opcode::vector_size, [$this->scalar_collection_operand($source)]);
+			if ($receiver instanceof vector_type_definition) return $this->function->define(scalar_opcode::vector_size, [$this->sequence_source($source)]);
 		}
 		if ($source->type_def() === type_vector_string::instance()) return $this->function->define(scalar_opcode::vector_size, [$this->reference($source)]);
 		if ($source->type_def() instanceof segment_type) return $this->function->define(scalar_opcode::segment_size, [$this->reference($source)]);
@@ -468,7 +470,8 @@ trait Scalar_Calls
 			$this->scoped(fn() => $this->fixed_source($source));
 			return $type->extent;
 		}
-		if ($type instanceof vector_type_definition && (self::sequence_word_kind($type->element_type) !== null || $type->element_type instanceof record_type_definition || Lowered_Declarations::sequence_handle($type->element_type) !== null)) {
+		if ($type instanceof vector_type_definition && (self::nested_sequence($type) || self::sequence_word_kind($type->element_type) !== null
+			|| $type->element_type instanceof record_type_definition || Lowered_Declarations::sequence_handle($type->element_type) !== null)) {
 			return $this->function->define(scalar_opcode::sequence_size, [$this->sequence_source($source)]);
 		}
 		$slot = $this->pack($source);

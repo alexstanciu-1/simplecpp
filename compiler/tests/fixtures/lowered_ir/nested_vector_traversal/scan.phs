@@ -1,0 +1,22 @@
+function scan(vector<vector<int>> $rows): void {
+    echo count($rows), ":", count($rows[1]), "|";
+    foreach ($rows as $index => $row) {
+        echo $index, ":", first_value($row) ?? -1, ",";
+        $row[] = 9;
+        if ($index === 0) {
+            $rows[] = [99];
+            continue;
+        }
+    }
+    echo "|", count($rows), ":", count($rows[0]);
+
+    $last vector<int> = [17];
+    $empty vector<vector<int>> = [];
+    foreach ($empty as $last) {}
+    echo "|", $last[0];
+    foreach ($rows as $last) {
+        if (count($last) === 0) { continue; }
+        clean($rows);
+    }
+    echo "|", count($rows), ":", $last[0];
+}

@@ -1,0 +1,4 @@
+function first_value(vector<int> $row): ?int {
+    if (count($row) === 0) { return null; }
+    return $row[0];
+}

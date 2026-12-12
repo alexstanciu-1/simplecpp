@@ -305,12 +305,14 @@ trait Lowered_Sequences
 		return $this->function->load($out);
 	}
 
-	/** The published record survives successive advances and is destroyed once, even on break or throw. */
-	private function record_vector_loop(ast_foreach_statement $s): void
+	/** Walk the original extent against live storage and publish each selected element before entering the body. */
+	private function sequence_loop(ast_foreach_statement $s): void
 	{
 		$type = $s->source_value->type_def();
-		$record = $type->element_type;
-		if ((!$record instanceof record_type_definition && (Lowered_Declarations::sequence_handle($record) === null || $s->value instanceof ast_writable_element))
+		$element = $type->element_type;
+		$nested_vector = $element instanceof vector_type_definition && self::nested_sequence($type);
+		$handle = Lowered_Declarations::sequence_handle($element);
+		if ((!$element instanceof record_type_definition && (($handle === null && !$nested_vector) || $s->value instanceof ast_writable_element))
 			|| $s->keys_only || ($s->destination !== $s->value && $s->value instanceof ast_writable_element)
 			|| $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $this->sequence_source($s->source_value);
@@ -325,17 +327,20 @@ trait Lowered_Sequences
 		$end = $this->label('exhausted');
 		$this->function->instructions[] = new lowered_branch('ne', $limit, 0, $enter, $end);
 		$this->function->instructions[] = $enter;
-		$this->scoped(function () use ($s, $type, $record, $table, $limit, $position) {
+		$this->scoped(function () use ($s, $type, $element, $nested_vector, $handle, $table, $limit, $position) {
 			$id = spl_object_id($s);
 			$next = $this->continues[$id] = $this->label('advance');
 			$done = $this->breaks[$id] = $this->label('done');
 			$body = $this->label('item');
-			$output = Lowered_Declarations::managed_record($record) ? $this->record_slot($record) : $this->function->place($this->sequence_type($type));
-			$handle = Lowered_Declarations::sequence_handle($record);
-			$drop = $handle ?? ($this->declarations->destructors[$record->declaration->name()] ?? null);
+			$output = match (true) {
+				$nested_vector => $this->nested_vector_iteration_output($s, $type, $element),
+				Lowered_Declarations::managed_record($element) => $this->record_slot($element),
+				default => $this->function->place($this->sequence_type($type)),
+			};
+			$drop = $handle ?? ($element instanceof record_type_definition ? ($this->declarations->destructors[$element->declaration->name()] ?? null) : null);
 			if ($handle !== null) $this->function->instructions[] = new lowered_owner_write($output, owner_opcode::empty, null, null, true);
-			// The first checked selection precedes activation of the output lifetime.
-			$this->publish_record_element($type, $table, 0, $output);
+			// An authored destructor applies only after the first element is published.
+			$this->publish_sequence_element($type, $table, 0, $output);
 			if ($drop !== null) {
 				$this->function->instructions[] = new lowered_cleanup_local($drop, $output);
 				++$this->next_guard;
@@ -351,15 +356,15 @@ trait Lowered_Sequences
 				$size = $this->function->define(scalar_opcode::sequence_size, [$table]);
 				$this->function->instructions[] = new lowered_branch('slt', $index, $size, $select, $done);
 				$this->function->instructions[] = $select;
-				$this->publish_record_element($type, $table, $index, $output);
+				$this->publish_sequence_element($type, $table, $index, $output);
 			});
 			$this->jump($body);
 			$this->function->instructions[] = $body;
-			$this->scoped(function () use ($s, $position, $output) {
+			$this->scoped(function () use ($s, $position, $output, $nested_vector) {
 				$index = $this->function->load($position);
 				if ($s->key !== null) $this->initialize($s->key, $index);
 				$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
-				$this->publish_iteration_value($s, $output);
+				if (!$nested_vector) $this->publish_iteration_value($s, $output);
 				$this->locals[spl_object_id($s->value)] = $output;
 				$this->block_statements($s->body);
 			});
@@ -369,6 +374,24 @@ trait Lowered_Sequences
 		});
 		$this->jump($end);
 		$this->function->instructions[] = $end;
+	}
+
+	/** Assign copies to a reused local, or guard a new vector slot before the first copy. */
+	private function nested_vector_iteration_output(ast_foreach_statement $s, vector_type_definition $container,
+		vector_type_definition $element): scalar_place
+	{
+		$kind = $this->sequence_type($container);
+		if ($s->destination !== $s->value) {
+			$output = $this->locals[spl_object_id($s->destination)] ?? null;
+			if (!$output instanceof scalar_place || $output->type !== $kind) Scalar_Lowering::unsupported($s);
+			return $output;
+		}
+		$output = $this->function->place($kind);
+		if ($kind === 'sequence') $this->sequence_op(sequence_action::initialize, $element, $output);
+		else $this->function->define(scalar_opcode::vector_init, [$output]);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($kind), $output);
+		++$this->next_guard;
+		return $output;
 	}
 
 	/** Preparation protects the wrapper against relocation for the lifetime of this binding. */
@@ -396,12 +419,18 @@ trait Lowered_Sequences
 		unset($this->breaks[$id], $this->continues[$id]);
 	}
 
-	/** Bind the selected record element for access through its concrete layout. */
-	private function publish_record_element(vector_type_definition $type, scalar_place $table, int|string $index,
+	/** Copy a checked element into its iteration destination using the element storage contract. */
+	private function publish_sequence_element(vector_type_definition $type, scalar_place $table, int|string $index,
 		scalar_place $output): void
 	{
 		$slot = $this->function->temporary_place($output->type);
 		$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
+		if ($type->element_type instanceof vector_type_definition) {
+			if ($output->type === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy,
+				$this->sequence_type($type->element_type), $output, $slot);
+			else $this->function->define(scalar_opcode::collection_assign, [$output, $slot]);
+			return;
+		}
 		if (Lowered_Declarations::sequence_handle($type->element_type) !== null) {
 			$this->function->instructions[] = new lowered_owner_write($output, owner_opcode::retain, $slot, null, false);
 			return;
