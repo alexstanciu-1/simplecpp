@@ -2,9 +2,19 @@ function fail_vector(): vector<int> {
 	$discard vector<int> = [40, 50, 60];
 	throw new Exception("replacement failed");
 }
+
+function observed_index(int $index): int {
+	echo "I";
+	return $index;
+}
 $empty vector<int> = [];
 $original vector<int> = [10, 20];
 $slot ?vector<int> = null;
+if (cli_argc() > 2) {
+	$bounds vector<?vector<int>> = [];
+	$bounds[observed_index(0)] ??= fail_vector();
+	return 8;
+}
 if (cli_argc() > 1) {
 	$missing vector<int> = $slot;
 	return count($missing);
@@ -33,4 +43,36 @@ $slot = null;
 if ($slot !== null) return 5;
 $other vector<int> = $copy;
 echo $other[0], ":", $other[1];
+
+$rows vector<?vector<int>> = [null, $empty, $original];
+$rows->reserve(8);
+$rows->resize(4, null);
+$rows_copy = $rows;
+echo ";";
+$rows[observed_index(0)] ??= $other;
+$rows[observed_index(1)] ??= fail_vector();
+try {
+	$rows[observed_index(3)] ??= fail_vector();
+	return 6;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if ($rows[3] !== null || $rows_copy[0] !== null) return 7;
+$original[0] = 100;
+$row ?vector<int> = $rows[2];
+$unwrapped vector<int> = $row;
+$unwrapped[0] = 80;
+$rows[2] = $unwrapped;
+$replaced ?vector<int> = $rows[2];
+$replaced_value vector<int> = $replaced;
+echo $replaced_value[0], ";";
+foreach ($rows_copy as $item) {
+	if ($item === null) {
+		echo "null;";
+		continue;
+	}
+	$values vector<int> = $item;
+	if (count($values) === 0) echo "empty;";
+	else echo $values[0], ";";
+}
 return 0;

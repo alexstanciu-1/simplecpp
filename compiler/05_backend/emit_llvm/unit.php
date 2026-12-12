@@ -28,7 +28,7 @@ final class Scalar_Llvm
 	private array $defined = [];
 	/** @var array<string,scalar_signature> */
 	private array $called = [];
-	/** @var array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export> Published native calls requiring a C ABI adapter. */
+	/** @var array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Native_Sequence_Element> Published native calls requiring a C ABI adapter. */
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
@@ -365,7 +365,7 @@ final class Scalar_Llvm
 	/** STATIC METHODS */
 	/**
 	 * Emit each used adapter once across all source units.
-	 * @param array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export> $calls
+	 * @param array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Native_Sequence_Element> $calls
 	 */
 	public static function runtime_adapters(array $calls): string
 	{
@@ -375,6 +375,12 @@ final class Scalar_Llvm
 		$reader = false;
 		$native_values = [];
 		foreach ($calls as $symbol => $binding) {
+			if ($binding instanceof Llvm_Native_Sequence_Element) {
+				$headers[$binding->header] = "#include <$binding->header>\n";
+				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');
+				$bodies .= $binding->adapter();
+				continue;
+			}
 			if ($binding instanceof Llvm_Box_Export) {
 				$headers['box_export'] ??= "#include <scpp/boxed.hpp>\n#include <scpp/encoder.hpp>\n#include <scpp/string/type.hpp>\n";
 				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');

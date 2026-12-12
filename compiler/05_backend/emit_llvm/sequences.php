@@ -3,6 +3,35 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Bind a published native element to the existing sequence storage policy. */
+final class Llvm_Native_Sequence_Element
+{
+	public function __construct(public private(set) string $type, public private(set) string $header)
+	{
+	}
+
+	public function adapter(): string
+	{
+		$type = $this->type;
+		return <<<CPP
+static_assert(sizeof(scpp::$type) == sizeof(void*) && alignof(scpp::$type) <= alignof(void*));
+extern "C" const scpp_ir::sequence_layout* scpp_seq_{$type}_layout() noexcept {
+    return &scpp::detail::vector_element_layout<scpp::$type>;
+}
+extern "C" void* scpp_seq_at_$type(scpp_ir::sequence* values, int64_t index) {
+    return &scpp_ir::sequence_slot<scpp::$type>(*values, index);
+}
+extern "C" void scpp_seq_append_$type(scpp_ir::sequence* values, const scpp::$type* item) {
+    values->append_copy(item);
+}
+extern "C" void scpp_seq_set_$type(scpp_ir::sequence* values, int64_t index, const scpp::$type* item) {
+    scpp_ir::set_sequence(*values, index, *item);
+}
+
+CPP;
+	}
+}
+
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
@@ -127,8 +156,10 @@ trait Llvm_Sequences
 				return $flow->call("void @$symbol($args)", '', $actions);
 			}
 		} elseif ($s->managed_element) throw new \LogicException("LLVM vector element lifetime is unavailable for $type");
-		$kind = self::sequence_runtime_kind($type);
-		$ir_type = self::sequence_ir_type($type);
+		$native = lowered_layout::NATIVE_POINTER_FIELDS[$type] ?? null;
+		if ($native !== null) $this->runtime_calls['sequence_' . $type] ??= new Llvm_Native_Sequence_Element($type, $native);
+		$kind = $native === null ? self::sequence_runtime_kind($type) : $type;
+		$ir_type = $native !== null || $type === 'nullable_string' ? 'ptr' : self::sequence_ir_type($type);
 		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";
 		$drop = $s->drop === null ? 'null' : '@drop_' . $type;
 		$prefix = '';

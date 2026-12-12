@@ -26,15 +26,20 @@ trait Lowered_Carriers
 	{
 		if (!$type instanceof carrier_type_definition || $type->family !== 'nullable'
 			|| $type->concrete_storage_support('copy_constructible') !== true) return null;
+		if (self::nullable_native_vector($type)) return self::native_value_name($type);
 		return $type instanceof type_nullable_string ? 'nullable_string' : self::carrier_name($type);
 	}
 
 	/** Stage an owned element before a collection operation that may fail. */
-	private function optional_collection_value(string $storage, ast_expression $value, int $conversion): scalar_place
+	private function optional_collection_value(type_definition $type, ast_expression $value, int $conversion): scalar_place
 	{
+		$storage = self::optional_collection_element($type) ?? Scalar_Lowering::unsupported($value);
 		if ($storage === 'nullable_string') {
 			$slot = $this->native_value_slot($storage);
 			$this->write_nullable_string($slot, $value, $conversion);
+		} elseif (isset(lowered_layout::NATIVE_POINTER_FIELDS[$storage])) {
+			$slot = $this->opaque_slot($type);
+			$this->write_native_value($slot, $type, $value, $conversion);
 		} else {
 			$this->carrier_layout($storage);
 			$slot = $this->function->place($storage);
@@ -595,7 +600,7 @@ trait Lowered_Carriers
 		$this->begin_flow();
 		$absent = $this->label('absent');
 		$end = $this->label('assigned');
-		$present = in_array($slot->type, ['nullable_string', 'nullable_vector_string', 'nullable_vector_int64'], true)
+		$present = !lowered_layout::carrier_layout_name($slot->type)
 			? $this->function->define(scalar_opcode::result_present, [$slot]) : $this->carrier_presence($slot, true);
 		$this->function->instructions[] = new lowered_branch('ne', $present, 0, $end, $absent);
 		$this->function->instructions[] = $absent;

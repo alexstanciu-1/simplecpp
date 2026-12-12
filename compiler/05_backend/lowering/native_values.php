@@ -135,6 +135,8 @@ trait Lowered_Native_Values
 	{
 		$source = $this->awaited_operand($source);
 		$type = $source->type_def();
+		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof application_vector_type
+			&& self::nullable_native_vector($type) && self::optional_collection_element($type) !== null) return $this->sequence_source($source);
 		if (self::native_scalar_result($type)) {
 			if ($source instanceof ast_name_expression || $source instanceof ast_field_expression
 				|| ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return $this->reference($source);
@@ -338,6 +340,11 @@ trait Lowered_Native_Values
 		}
 		$extract = self::native_extract($target, $source, $conversion);
 		if (!$extract && ($conversion !== value_conversion::identity || $type !== $target)) Scalar_Lowering::unsupported($source);
+		if (!$extract && $source instanceof ast_index_expression && $source->receiver->type_def() instanceof application_vector_type
+			&& self::nullable_native_vector($target) && self::optional_collection_element($target) !== null) {
+			$this->function->define(scalar_opcode::error_assign, [$slot, $this->sequence_source($source)]);
+			return;
+		}
 		if (!$extract && $source instanceof ast_index_expression && self::nested_sequence($source->receiver->type_def()) && !self::native_collection($source->receiver->type_def())) {
 			$this->function->define(scalar_opcode::error_assign, [$slot, $this->sequence_source($source)]);
 			return;

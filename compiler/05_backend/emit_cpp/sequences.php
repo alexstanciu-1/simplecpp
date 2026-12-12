@@ -16,6 +16,8 @@ trait Cpp_Sequences
 	private function sequence_instruction(lowered_sequence_op|lowered_sequence_assignment $s): string
 	{
 		$this->uses_sequences = true;
+		$native = lowered_layout::NATIVE_POINTER_FIELDS[$s->element] ?? null;
+		if ($native !== null) $this->module_headers[$native] = "#include <$native>\n";
 		if (in_array($s->element, lowered_layout::APPLICATION_HASH_MEMBERS, true)) $this->uses_application_hashes = true;
 		if ($s instanceof lowered_sequence_assignment) {
 			$source = $s->source->name;
@@ -58,7 +60,7 @@ trait Cpp_Sequences
 		$type = match ($s->element) {
 			'hash_vector' => 'scpp_ir::vector_hash', 'hash_string' => 'scpp::hash_int64_string', 'sequence' => 'scpp_ir::sequence', 'vector' => 'scpp::vector_int64', default => self::result_type($s->element),
 		};
-		$typed_value = $type !== $s->element || $s->managed_element || $s->element === 'nullable_string';
+		$typed_value = $type !== $s->element || $s->managed_element || $s->element === 'nullable_string' || $native !== null;
 		$slot = $s->container->name;
 		$item = $s->item?->name;
 		$index = $this->value($s->index);

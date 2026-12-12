@@ -167,7 +167,7 @@ trait Lowered_Hashes
 		if ($type->key_type !== type_int64::instance()) Scalar_Lowering::unsupported($statement);
 		$table = $this->collection_place($statement->receiver);
 		if (self::optional_word_hash($type) !== null) {
-			$value = $this->optional_collection_value(self::optional_collection_element($type->value_type), $statement->value, $statement->conversion());
+			$value = $this->optional_collection_value($type->value_type, $statement->value, $statement->conversion());
 		} elseif (lowered_hash_storage::tryFrom($table->type)?->entry_lifetime() === builtin_drop::nullable_string) {
 			$value = $this->native_value_slot('nullable_string');
 			$this->write_nullable_string($value, $statement->value, $statement->conversion());
@@ -394,7 +394,7 @@ trait Lowered_Hashes
 	{
 		if (!$type instanceof hash_type_definition || $type->key_type !== type_int64::instance()) return null;
 		$kind = self::optional_collection_element($type->value_type);
-		return $kind !== null && $kind !== 'nullable_string' && !isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$kind]) ? $kind : null;
+		return $kind !== null && lowered_layout::carrier_layout_name($kind) && !isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$kind]) ? $kind : null;
 	}
 
 	private function optional_word_slot(type_definition $type): scalar_place
@@ -544,7 +544,7 @@ trait Lowered_Hashes
 				$key = $this->hash_key($entry->key);
 				$expr = $entry->value;
 				if ($optional_word) {
-					$value = $this->optional_collection_value(self::optional_collection_element($src->type_def()->value_type), $expr, $entry->conversion);
+					$value = $this->optional_collection_value($src->type_def()->value_type, $expr, $entry->conversion);
 				} elseif ($entry_lifetime === builtin_drop::shared) {
 					$value = $this->shared_argument($expr, $entry->conversion);
 				} elseif ($weak !== null) {
@@ -762,7 +762,7 @@ trait Lowered_Hashes
 				return;
 			}
 			$entry_lifetime = lowered_hash_storage::tryFrom($table->type)?->entry_lifetime();
-			if (self::optional_word_hash($type) !== null) $value = $this->optional_collection_value(self::optional_collection_element($type->value_type), $s->value, $s->conversion());
+			if (self::optional_word_hash($type) !== null) $value = $this->optional_collection_value($type->value_type, $s->value, $s->conversion());
 			elseif (self::word_hash_storage($type) !== null) $value = $this->word_operand($type->value_type, $s->value, $s->conversion());
 			elseif ($entry_lifetime === builtin_drop::shared) {
 				$value = $this->shared_argument($s->value, $s->conversion());

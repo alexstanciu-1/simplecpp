@@ -129,7 +129,7 @@ trait Lowered_Sequences
 		$element = $type->element_type;
 		if (($word = self::sequence_word_kind($element)) !== null) return $word;
 		if (($optional = self::optional_collection_element($element)) !== null) {
-			if ($optional !== 'nullable_string') $this->carrier_layout($optional);
+			if (lowered_layout::carrier_layout_name($optional)) $this->carrier_layout($optional);
 			return $optional;
 		}
 		if (($handle = Lowered_Declarations::sequence_handle($element)) !== null) return $handle->value;
@@ -161,9 +161,9 @@ trait Lowered_Sequences
 	private function write_sequence_item(sequence_action $action, vector_type_definition $type, scalar_place $base,
 		ast_expression $value, int|string $index = 0, int $conversion = value_conversion::identity): void
 	{
-		if (($optional = self::optional_collection_element($type->element_type)) !== null) {
-			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion, $optional) {
-				$item = $this->optional_collection_value($optional, $value, $conversion);
+		if (self::optional_collection_element($type->element_type) !== null) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion) {
+				$item = $this->optional_collection_value($type->element_type, $value, $conversion);
 				$this->sequence_op($action, $type, $base, $item, $index);
 			});
 			return;
@@ -349,6 +349,7 @@ trait Lowered_Sequences
 			$output = match (true) {
 				$nested_vector => $this->nested_vector_iteration_output($s, $type, $element),
 				$optional === 'nullable_string' => $this->native_value_slot('nullable_string'),
+				$optional !== null && self::nullable_native_vector($element) => $this->opaque_slot($element),
 				Lowered_Declarations::managed_record($element) => $this->record_slot($element),
 				default => $this->function->place($this->sequence_type($type)),
 			};
@@ -442,6 +443,10 @@ trait Lowered_Sequences
 		$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
 		if (self::optional_collection_element($type->element_type) === 'nullable_string') {
 			$this->function->instructions[] = new lowered_nullable_string_write($output, $slot);
+			return;
+		}
+		if (self::optional_collection_element($type->element_type) !== null && self::nullable_native_vector($type->element_type)) {
+			$this->function->define(scalar_opcode::error_assign, [$output, $slot]);
 			return;
 		}
 		if ($type->element_type instanceof vector_type_definition) {

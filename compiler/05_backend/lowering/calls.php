@@ -280,7 +280,8 @@ trait Scalar_Calls
 			}
 		}
 		if ($site->name === 'reserve' && ($type = $site->receiver?->type_def()) instanceof vector_type_definition
-			&& $type->element_type instanceof record_type_definition && $site->member_separator !== token_kind::scope
+			&& ($type->element_type instanceof record_type_definition || self::optional_collection_element($type->element_type) !== null)
+			&& $site->member_separator !== token_kind::scope
 			&& count($site->arguments) === 1 && $site->arguments[0]->type_def() === type_int64::instance()) {
 			$this->scoped(function () use ($site, $type) {
 				$slot = $this->sequence_source($site->receiver);

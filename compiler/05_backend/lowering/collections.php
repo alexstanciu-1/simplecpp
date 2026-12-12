@@ -59,7 +59,7 @@ trait Lowered_Collections
 	private function resize_sequence(vector_type_definition $type, scalar_place $slot, int|string $count, ast_expression $value, int $conversion): void
 	{
 		$element = $type->element_type;
-		if (Lowered_Declarations::sequence_handle($element) === null
+		if (Lowered_Declarations::sequence_handle($element) === null && self::optional_collection_element($element) === null
 			&& (!$element instanceof record_type_definition || Lowered_Declarations::managed_record($element) || $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($value);
 		$this->write_sequence_item(sequence_action::resize, $type, $slot, $value, $count, $conversion);
 	}
@@ -334,7 +334,7 @@ trait Lowered_Collections
 			$this->function->instructions[] = $write;
 			$this->scoped(function () use ($type, $site, $table, $key, $nullable_text, $optional_word) {
 				$value = $nullable_text || $optional_word
-					? $this->optional_collection_value(self::optional_collection_element($type->value_type), $site->value, $site->conversion())
+					? $this->optional_collection_value($type->value_type, $site->value, $site->conversion())
 					: $this->word_operand($type->value_type, $site->value, $site->conversion());
 				$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
 			});
