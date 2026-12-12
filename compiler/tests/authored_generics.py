@@ -99,7 +99,7 @@ def verify_record_retained(work, app, php):
     original = layout.read_text()
     main = app / 'main.phs'
     caller = main.read_text()
-    method_calls = re.compile(r'\$(?:updated|token_copy|word|label|kind)\b')
+    method_calls = re.compile(r'\$(?:updated|token_copy|word|label|kind|inferred_payload|forwarded_payload)\b')
     no_methods = '\n'.join(line for line in caller.splitlines() if not method_calls.search(line))
     selection = app / 'selection.phs'
     selection_source = selection.read_text()
@@ -114,8 +114,11 @@ def verify_record_retained(work, app, php):
         ('method body recovered', layout, original, None),
         ('method calls removed', main, no_methods, None),
         ('method calls restored', main, caller, None),
-        ('missing method type argument', main, caller.replace('with_payload<string>', 'with_payload', 1),
-         'Generic method requires an explicit type argument'),
+        ('switch explicit method call to inference', main, caller.replace('with_payload<string>', 'with_payload', 1), None),
+        ('method inference needs a value type', main, caller.replace('with_payload(read_payload())', 'with_payload(null)'),
+         'A null argument requires an explicit type argument'),
+        ('method inference needs a typed collection', main, caller.replace('with_payload(read_payload())', 'with_payload([])'),
+         'A collection literal requires an explicit type argument'),
         ('explicit method type argument restored', main, caller, None),
         ('explicit function body edit', selection, selection_source.replace('start: $start', 'start: $start + 1'), None),
         ('explicit function body restored', selection, selection_source, None),
@@ -170,6 +173,8 @@ echo same_payload($base, $derived);
             if label == 'method body edit':
                 assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/located.phs'), actual
                 assert generated != before, label
+            if label == 'switch explicit method call to inference':
+                assert not any(path.endswith('/located.phs') for path in actual['emitted_sources']), actual
             if label == 'switch explicit call to inference':
                 assert not any(path.endswith('/selection.phs') for path in actual['emitted_sources']), actual
             if label == 'explicit function body edit':
@@ -241,6 +246,6 @@ if __name__ == '__main__':
                 verify_retained(work, app, options.php)
             verify_recursive_rejection(work, options.php, options.records)
         else:
-            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier|10:11:from token|12:14:from message|10:11:identifier|15:17:identifier|19:21:expected a token|kind|end|22:24:same' if options.records
+            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier|10:11:from token|12:14:from message|10:11:identifier|15:17:identifier|19:21:expected a token|kind|end|22:24:same|payload|10:11:inferred|10:11:forwarded' if options.records
                         else b'41|same|73|two|0|1|missing|1|distinct|0|01')
             verify_native(work, app, options.mode, options.php, options.clang, options.archive, expected)

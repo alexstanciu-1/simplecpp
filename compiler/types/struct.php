@@ -672,7 +672,8 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** Follow settled ancestry while observing absent nearer methods as well as the selected contract. */
-	public function method_symbol(string $name, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, ?ast_node $call = null): ?symbol_entry
+	public function method_symbol(string $name, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, ?ast_node $call = null,
+		?ast_expression $inferred = null): ?symbol_entry
 	{
 		if (($origin = $this->declaration->generic_origin) !== null) {
 			$dependencies?->watch($symbols->entry($origin->symbol_key()), $watcher);
@@ -682,15 +683,19 @@ final class record_type_definition extends inheritable_type_definition implement
 			$element = null;
 			if ($method->generic_parameter !== null) {
 				if ($call === null) return null;
-				if ($argument === null) {
+				if ($argument === null && $inferred === null) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Generic method requires an explicit type argument: ' . $name);
 				}
-				$element = Type_Resolution::named($argument, $symbols, $call->lexical_root()->scope->namespace, $watcher, $dependencies);
+				$element = $inferred === null
+					? Type_Resolution::named($argument, $symbols, $call->lexical_root()->scope->namespace, $watcher, $dependencies)
+					: $inferred->type_def();
+				$site = $argument ?? $inferred;
+				$spelling = $argument?->spelling() ?? $element->name;
 				if ($element === null || !Generic_Capabilities::supports_copy($element)) {
-					throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic method argument must satisfy Copyable: ' . $argument->spelling());
+					throw new diagnostic($site->source(), $site->byte_start(), 'Generic method argument must satisfy Copyable: ' . $spelling);
 				}
 				if ($method->generic_equatable && !Generic_Capabilities::supports_equality($element)) {
-					throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic method argument must satisfy Equatable: ' . $argument->spelling());
+					throw new diagnostic($site->source(), $site->byte_start(), 'Generic method argument must satisfy Equatable: ' . $spelling);
 				}
 			} elseif ($argument !== null) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Type arguments require an authored generic method: ' . $name);

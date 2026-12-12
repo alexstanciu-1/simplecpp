@@ -3547,9 +3547,21 @@ final class Preparation
 					if ($call->source()->flavor === flavor::cpp && $call->member_separator === token_kind::dot) {
 						throw new diagnostic($call->source(), $call->byte_start(), 'Struct methods use -> in the C++ flavor');
 					}
-					$symbol = $record instanceof record_type_definition
-						? $record->method_symbol($name, $this->symbols, $this->owner, $this->dependencies, $call)
-						: $this->symbols->entry('method:' . $record->name . '::' . $name);
+					$inferred = null;
+					if ($record instanceof record_type_definition) {
+						$family = $record->declaration->generic_origin;
+						if (!$static && $call->generic_argument === null && $family !== null
+							&& ($template = $family->method($name))?->generic_parameter !== null) {
+							$this->dependencies?->watch($this->symbols->entry($family->symbol_key()), $this->owner);
+							if ($call instanceof ast_named_call || $call instanceof ast_unpacked_call) {
+								throw new diagnostic($call->source(), $call->byte_start(), 'Generic methods require positional arguments: ' . $name);
+							}
+							$inferred = $this->infer_first_generic_argument($call, $template, $initializing);
+						}
+						$symbol = $record->method_symbol($name, $this->symbols, $this->owner, $this->dependencies, $call, $inferred);
+					} else {
+						$symbol = $this->symbols->entry('method:' . $record->name . '::' . $name);
+					}
 					if ($symbol !== null) $this->dependencies?->watch($symbol, $this->owner,
 						$call instanceof ast_named_call ? Dependency_Watches::PARAMETER_NAMES : 0);
 					$method = $symbol?->declaration();
@@ -3576,7 +3588,8 @@ final class Preparation
 						Readonly_Access::write($receiver, true);
 						if ($receiver instanceof ast_this_expression) $this->constructor_initialization?->complete($call);
 					}
-					$this->source_call($call, $symbol, $method, $initializing, called: $static && !$static_interface ? $record->declaration : null);
+					$this->source_call($call, $symbol, $method, $initializing,
+						called: $static && !$static_interface ? $record->declaration : null, inferred: $inferred);
 					$call->interface_dispatch = $interface_dispatch;
 					return;
 				}
@@ -3835,20 +3848,8 @@ final class Preparation
 			$element = Type_Resolution::named($written, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies)
 				?? throw new diagnostic($written->source(), $written->byte_start(), 'Unknown or unsupported type: ' . $written->spelling());
 		} else {
-			$first = $template->parameters[0] ?? null;
-			if ($first?->mode !== passing_mode::value
-				|| !Generic_Functions::bare_type($first->type_reference, $template->generic_parameter)) {
-				throw new diagnostic($call->source(), $call->byte_start(), 'Generic function requires an explicit type argument: ' . $call->name);
-			}
-			$prepared = $call->arguments[0];
-			if ($prepared instanceof ast_collection_literal) {
-				throw new diagnostic($prepared->source(), $prepared->byte_start(), 'A collection literal requires an explicit type argument: ' . $call->name);
-			}
-			$this->value($prepared, $initializing);
+			$prepared = $this->infer_first_generic_argument($call, $template, $initializing);
 			$element = $prepared->type_def();
-			if ($element === type_null::instance()) {
-				throw new diagnostic($prepared->source(), $prepared->byte_start(), 'A null argument requires an explicit type argument: ' . $call->name);
-			}
 		}
 		$type_site = $prepared ?? $written;
 		$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
@@ -3864,17 +3865,43 @@ final class Preparation
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $element, $this->symbols, $this->dependencies);
 		$this->dependencies->watch($target, $this->owner);
 		$conversions = $this->bind_arguments($call, $target->declaration(), $initializing, $prepared);
-		if ($prepared !== null) {
-			foreach ($template->parameters as $index => $parameter) {
-				if (!Generic_Functions::bare_type($parameter->type_reference, $template->generic_parameter)) continue;
-				$operand = $call->arguments[$index];
-				if ($operand->type_def() !== $element) {
-					$expected = $from_vector ? 'exact vector element type ' : 'type inferred from the first argument, ';
-					throw new diagnostic($operand->source(), $operand->byte_start(), 'Generic argument must have the ' . $expected . $element->name);
-				}
+		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $element, $from_vector);
+		$call->settle_function($target, $conversions);
+	}
+
+	/** Prepare the first argument independently so binding can reuse the same expression facts. */
+	private function infer_first_generic_argument(ast_call_expression $call, ast_function_declaration $template,
+		?string $initializing): ast_expression
+	{
+		$first = $template->parameters[0] ?? null;
+		$argument = $call->arguments[0] ?? null;
+		if ($first?->mode !== passing_mode::value || $argument === null
+			|| !Generic_Functions::bare_type($first->type_reference, $template->generic_parameter)) {
+			$kind = $call->receiver === null ? 'function' : 'method';
+			throw new diagnostic($call->source(), $call->byte_start(), 'Generic ' . $kind . ' requires an explicit type argument: ' . $call->name);
+		}
+		if ($argument instanceof ast_collection_literal) {
+			throw new diagnostic($argument->source(), $argument->byte_start(), 'A collection literal requires an explicit type argument: ' . $call->name);
+		}
+		$this->value($argument, $initializing);
+		if ($argument->type_def() === type_null::instance()) {
+			throw new diagnostic($argument->source(), $argument->byte_start(), 'A null argument requires an explicit type argument: ' . $call->name);
+		}
+		return $argument;
+	}
+
+	/** Require bare binder inputs to have the inferred type even when a value conversion exists. */
+	private function require_inferred_arguments(ast_call_expression $call, ast_function_declaration $signature,
+		type_definition $element, bool $from_vector = false): void
+	{
+		foreach ($call->arguments as $index => $operand) {
+			$parameter = $signature->parameters[$index] ?? null;
+			if (!Generic_Functions::bare_type($parameter?->type_reference, $signature->generic_parameter)) continue;
+			if ($operand->type_def() !== $element) {
+				$expected = $from_vector ? 'exact vector element type ' : 'type inferred from the first argument, ';
+				throw new diagnostic($operand->source(), $operand->byte_start(), 'Generic argument must have the ' . $expected . $element->name);
 			}
 		}
-		$call->settle_function($target, $conversions);
 	}
 
 	/** Resolve declaration operands without preparing them as executable expressions. */
@@ -4043,9 +4070,11 @@ final class Preparation
 	}
 
 	/** Shared positional admission, conversions and reference invalidation for source calls. */
-	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?ast_method_owner $called = null, ?dependency_use $async_use = null): void
+	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?ast_method_owner $called = null, ?dependency_use $async_use = null, ?ast_expression $inferred = null): void
 	{
-		if ($function->is_generic_template()) throw new diagnostic($call->source(), $call->byte_start(), 'Generic functions require direct calls');
+		if ($function->is_generic_template() && $function->generic_method_source() === null) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Generic functions require direct calls');
+		}
 		if ($function->is_async && $async_use === null) throw new diagnostic($call->source(), $call->byte_start(), 'Async call requires await');
 		if ($function->is_destructor()) throw new diagnostic($call->source(), $call->byte_start(), 'Explicit destructor invocation is forbidden');
 		$context = $this->owner->parent->parent;
@@ -4060,7 +4089,8 @@ final class Preparation
 		if (($called !== null || $ancestor_dispatch) && $call instanceof ast_named_call) {
 			$this->dependencies?->watch($symbol, $this->owner, Dependency_Watches::PARAMETER_NAMES);
 		}
-		$conversions = $this->bind_arguments($call, $function, $initializing);
+		$conversions = $this->bind_arguments($call, $function, $initializing, $inferred);
+		if ($inferred !== null) $this->require_inferred_arguments($call, $function, $inferred->type_def());
 		if ($function->is_direct_final_method()) {
 			if ($this->enclosing_lambda === null) $this->dependencies?->watch_call($symbol, $this->owner);
 			else $this->dependencies?->closure_call($this->enclosing_lambda, $symbol);
