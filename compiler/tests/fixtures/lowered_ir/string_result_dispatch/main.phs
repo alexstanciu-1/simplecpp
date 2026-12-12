@@ -1,0 +1,23 @@
+for ($state = 0; $state < 5; $state++) {
+    $value = subject($state);
+    $matched = direct_match($value);
+    if ($matched !== take_match($value) || direct_switch($value) !== take_switch($value)
+        || $matched !== direct_switch($value)) { return 1; }
+    echo $matched, ",";
+}
+
+$matched = match (subject(0)) { "" => 42, default => -1 };
+if (take($text) = subject(0)) {
+    if ($matched !== match ($text) { "" => 42, default => -1 }) { return 2; }
+} else { return 3; }
+
+$fell_through = 0;
+switch (subject(3)) {
+    default: $fell_through = 10;
+    case "a": $fell_through += 2;
+}
+if ($fell_through !== 12) { return 4; }
+
+switch (subject(3)) { case "": return 5; }
+switch (subject(3)) {}
+return 0;

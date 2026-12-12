@@ -1,0 +1,39 @@
+function subject(int $state): result<string> {
+    echo "S";
+    if ($state === 0) { return ""; }
+    if ($state === 1) { return "a\0b"; }
+    if ($state === 2) { return "a"; }
+    if ($state === 3) { return new Exception("stored error"); }
+    return "a\0";
+}
+
+function direct_match(result<string> $value): int {
+    return match ($value) { "" => 42, "a\0b" => 13, "a" => 7, default => -1 };
+}
+
+function direct_switch(result<string> $value): int {
+    switch ($value) {
+        case "": return 42;
+        case "a\0b": return 13;
+        case "a": return 7;
+        default: return -1;
+    }
+}
+
+function take_match(result<string> $value): int {
+    if (take($text) = $value) {
+        return match ($text) { "" => 42, "a\0b" => 13, "a" => 7, default => -1 };
+    }
+    return -1;
+}
+
+function take_switch(result<string> $value): int {
+    if (take($text) = $value) {
+        switch ($text) {
+            case "": return 42;
+            case "a\0b": return 13;
+            case "a": return 7;
+        }
+    }
+    return -1;
+}
