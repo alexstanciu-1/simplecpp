@@ -265,4 +265,20 @@ if (isset($argv[1])) {
 		file_put_contents($dest, $text);
 	}
 }
+$layout_header = 'struct Header { public uint8 $tag; public int $length; }';
+$layout_entry = static fn(string $text) => (new Program_Frontend())->prepare_sources('main',
+	['main' => new source_file('main', $text, flavor::php)], new entry_target(31))->entry;
+$layout_cpp = Lowered_Cpp_Program::standalone($layout_entry($layout_header
+	. 'echo layout_sizeof(Header), layout_alignof(Header), layout_offsetof(Header, length), layout_field_sizeof(Header, tag);'));
+foreach (['sizeof(r_Header)', 'alignof(r_Header)', 'offsetof(r_Header, f_length)', 'sizeof(r_Header::f_tag)'] as $expression) {
+	verify(str_contains($layout_cpp, $expression), 'Missing target layout expression: ' . $expression);
+}
+rejects(fn() => $layout_entry($layout_header . 'echo layout_offsetof(Header, missing);'), 'direct public instance field');
+rejects(fn() => $layout_entry('struct Header { private int $tag; public int $length; } echo layout_offsetof(Header, length);'),
+	'public-field layout');
+rejects(fn() => $layout_entry($layout_header . '$name = "length"; echo layout_field_sizeof(Header, $name);'), 'direct public instance field');
+$shadowed_query = Lowered_Cpp_Program::standalone($layout_entry(
+	'function layout_offsetof(int $a, int $b): int { return $a + $b; } echo layout_offsetof(40, 2);'));
+verify(str_contains($shadowed_query, 'fn_layout_offsetof('), 'Source function must shadow the query');
+
 echo "Namespace identity, lookup, duplicates, flavor normalization and incremental watches passed\n";

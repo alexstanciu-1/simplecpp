@@ -329,6 +329,9 @@ final class Record_Syntax
 				$field = $c->name(token_kind::identifier);
 				$c->take(token_kind::colon, ':');
 				$type = $parser->named_type(allow_union: $readonly);
+			} elseif ($flavor === flavor::php && $c->is(token_kind::variable)) {
+				$field = $c->name(token_kind::variable);
+				$type = $parser->named_type(allow_union: $readonly);
 			} else {
 				$type = $parser->named_type(allow_union: $readonly);
 				$field = $c->name($flavor === flavor::php ? token_kind::variable : token_kind::identifier);

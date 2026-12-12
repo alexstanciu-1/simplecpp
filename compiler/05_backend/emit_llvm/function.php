@@ -242,6 +242,18 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("void @$name($args)", '', $actions);
 				continue;
 			}
+			if ($step instanceof lowered_layout_query) {
+				$layout = $step->layout;
+				$record = '%' . $layout->name;
+				$offset = match ($step->query) {
+					layout_query::size => "$record, ptr null, i32 1",
+					layout_query::alignment => "{ i8, $record }, ptr null, i32 0, i32 1",
+					layout_query::offset => "$record, ptr null, i32 0, i32 " . array_search($step->field, array_keys($layout->fields), true),
+					layout_query::field_size => self::layout_member_type($layout, $layout->fields[$step->field]) . ', ptr null, i32 1',
+				};
+				$text .= "  store i64 ptrtoint (ptr getelementptr ($offset) to i64), ptr " . self::operand($step->result) . "\n";
+				continue;
+			}
 			if ($step instanceof lowered_runtime_call) {
 				$this->uses_string_storage = true;
 				$symbol = 'scpp_runtime_' . $step->access->name . '_' . ($step->result?->type ?? 'void') . '_' . implode('_', array_column($step->arguments, 'kind')) . '_' . bin2hex($step->operation);

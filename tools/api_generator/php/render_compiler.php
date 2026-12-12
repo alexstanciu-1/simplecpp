@@ -1165,6 +1165,9 @@ CODE;
             $prepare[] = "\t\t\treturn value_conversion::$operation;";
             $expression = in_array($operation, ['integer_boolean', 'floating_boolean'], true) ? "'(' . \$value . ' != 0)'" : "'static_cast<' . \$this->cpp_type() . '>(' . \$value . ')'";
             $lower[] = "\t\t\tvalue_conversion::$operation => $expression,";
+            if ($operation === 'integer_widen') {
+                $headerCases[] = "\t\t\tvalue_conversion::$operation => \$this->cpp_headers(),";
+            }
         }
         $prepare[] = "\t\t}";
     }

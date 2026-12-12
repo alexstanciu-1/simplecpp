@@ -5,6 +5,31 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/stored_value.php';
 
+/** A target layout observation over a lowered record declaration. */
+final class lowered_layout_query implements lowered_operation
+{
+	/** PROPERTIES */
+	public private(set) layout_query $query;
+	public private(set) lowered_layout $layout;
+	public private(set) ?string $field;
+	public private(set) scalar_place $result;
+
+	/** CONSTRUCTOR */
+	public function __construct(layout_query $query, lowered_layout $layout, ?string $field, scalar_place $result)
+	{
+		$this->query = $query;
+		$this->layout = $layout;
+		$this->field = $field;
+		$this->result = $result;
+	}
+
+	/** METHODS */
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** One authored destructor in the construction order of an aggregate. */
 final readonly class lowered_subobject_drop
 {

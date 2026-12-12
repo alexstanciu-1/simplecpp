@@ -252,6 +252,19 @@ trait Scalar_Cpp_Function
 				};
 				continue;
 			}
+			if ($step instanceof lowered_layout_query) {
+				$layout = $step->layout->name;
+				$field = $step->field === null ? null : $this->projected_field($layout, $step->field);
+				if ($step->query === layout_query::offset) $this->module_headers['cstddef'] = "#include <cstddef>\n";
+				$expression = match ($step->query) {
+					layout_query::size => "sizeof($layout)",
+					layout_query::alignment => "alignof($layout)",
+					layout_query::offset => "offsetof($layout, $field)",
+					layout_query::field_size => "sizeof($layout::$field)",
+				};
+				$text .= "    {$step->result->name} = static_cast<int64_t>($expression);\n";
+				continue;
+			}
 			if ($step instanceof lowered_runtime_call) {
 				foreach ($step->adapter?->headers ?? [] as $header) $this->module_headers[$header] = "#include <$header>\n";
 				$this->module_headers[$step->header] = "#include <$step->header>\n";

@@ -548,6 +548,11 @@ final class scalar_function
 				$text .= '  write.nullable_string ' . $step->destination->name . ', ' . ($step->source?->name ?? 'null') . "\n";
 				continue;
 			}
+			if ($step instanceof lowered_layout_query) {
+				$member = $step->field === null ? '' : '.' . $step->field;
+				$text .= "  {$step->result->name} = {$step->query->value} {$step->layout->name}$member\n";
+				continue;
+			}
 			if ($step instanceof lowered_runtime_call) {
 				$text .= '  ' . ($step->result === null ? '' : $step->result->name . ' = ') . 'call.runtime.' . ($step->result?->type ?? 'void') . " $step->operation " . implode(', ', array_map(fn($arg) => $arg->kind . ' ' . ($arg->value instanceof scalar_place ? $arg->value->name : $arg->value), $step->arguments)) . "\n";
 				continue;
