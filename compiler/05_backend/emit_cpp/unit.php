@@ -217,6 +217,7 @@ final class Scalar_Cpp
 			}
 			foreach ($contract->callbacks as $callback) {
 				if (array_intersect(['vector', 'vector_string'], $callback->parameter_types)) $this->uses_pack = true;
+				foreach ($callback->native_headers as $header) $this->module_headers[$header] = "#include <$header>\n";
 			}
 			foreach ($contract->native_headers as $header) $this->module_headers[$header] = "#include <$header>\n";
 			if (in_array($contract->output, ['vector', 'vector_string'], true) || in_array('vector_string', $contract->parameter_types, true)) $this->uses_pack = true;

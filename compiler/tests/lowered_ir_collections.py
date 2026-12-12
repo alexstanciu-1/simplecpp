@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
+parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -49,6 +49,8 @@ def verify(work, mode):
             helpers.extend([native / 'errors.cpp', out / 'runtime_bindings.cpp'])
         if args.case in ('boxed_record_vectors', 'boxed_record_casts'):
             helpers.extend([native / 'errors.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
+        if args.case == 'borrowed_collection_callbacks':
+            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', native / 'owners.cpp'])
         if args.case == 'private_readers':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp'])
         if args.case == 'weak_hash':
@@ -67,6 +69,9 @@ def verify(work, mode):
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
     exe = out / 'app'
     run([*clang, *units, *helpers, archive, '-o', exe])
+    if args.case == 'borrowed_collection_callbacks':
+        assert run([exe]) == b'2:6|3:7|4:11|8:8|9:9|10:10', mode
+        return
     if args.case == 'nested_vector_traversal':
         assert run([exe]) == b'3:1|0:-1,1:42,2:0,|4:0|17|0:42|1:7|1:8|7', mode
         return

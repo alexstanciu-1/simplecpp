@@ -1,0 +1,16 @@
+function read_hash_value(const hash<int,string> &$view): int {
+    return $view["item"];
+}
+
+function write_and_read_hash(const hash<int,string> &$view, hash<int,string> &$writer): int {
+    $writer["item"] = 8;
+    return read_hash_value($view);
+}
+
+function call_hash_view(callback<int,const hash<int,string>&,hash<int,string>&> $op, hash<int,string> &$items): int {
+    return $op($items, $items);
+}
+
+function call_owned_hash_view(function<int(const hash<int,string>&,hash<int,string>&)> $op, hash<int,string> &$items): int {
+    return $op($items, $items);
+}

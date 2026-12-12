@@ -1,0 +1,16 @@
+function vector_width(const vector<int> &$view): int {
+    return count($view);
+}
+
+function append_and_read_vector(const vector<int> &$view, vector<int> &$writer): int {
+    $writer[] = 6;
+    return vector_width($view);
+}
+
+function call_vector_view(callback<int,const vector<int>&,vector<int>&> $op, vector<int> &$items): int {
+    return $op($items, $items);
+}
+
+function call_owned_vector_view(function<int(const vector<int>&,vector<int>&)> $op, vector<int> &$items): int {
+    return $op($items, $items);
+}

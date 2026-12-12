@@ -48,9 +48,10 @@ final class Lowered_Callables
 				$inputs[] = 'snapshot';
 				continue;
 			}
-			if ($closure && $type->input_mode($i) === passing_mode::readonly_reference && $input === type_vector_int64::instance()) {
-				$types[$i] = 'vector';
-				$inputs[] = 'view';
+			if (($borrow = Lowered_Declarations::collection_borrow($input, $type->input_mode($i))) !== null) {
+				[$types[$i], $mode] = $borrow;
+				$inputs[] = $mode;
+				if ($input instanceof hash_type_definition) array_push($native_headers, ...$input->cpp_headers());
 				continue;
 			}
 			if ($input instanceof shared_record_type_definition && !$input->payload->exception_descendant()
@@ -172,7 +173,8 @@ trait Lowered_Closures
 			$captures[] = $capture->by_reference ? $this->reference($capture->initializer) : $this->value($capture->initializer);
 		}
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
-		$entry = new scalar_signature($name, $inputs, $contract->return_origin, $contract->void, $types, $contract->output);
+		$entry = new scalar_signature($name, $inputs, $contract->return_origin, $contract->void, $types, $contract->output,
+			native_headers: $contract->native_headers);
 		$worker = new self($this->signatures, $this->declarations);
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
@@ -385,7 +387,7 @@ trait Lowered_Closures
 				|| self::stored_native_handle($binding->type_def()))) $this->locals[spl_object_id($binding)] = new scalar_place("p$i", $entry->parameter_types[$i]);
 			elseif (($entry->parameter_types[$i] ?? null) === 'segment') $this->locals[spl_object_id($binding)] = new scalar_place("p$i", 'segment');
 			elseif ($entry->inputs[$i] === 'value') $this->initialize($binding, "p$i");
-			else $this->locals[spl_object_id($binding)] = new scalar_place("p$i");
+			else $this->locals[spl_object_id($binding)] = new scalar_place("p$i", $entry->parameter_types[$i] ?? 'i64');
 		}
 		if ($e->body instanceof ast_block) {
 			$this->scoped(fn() => $this->block_statements($e->body));

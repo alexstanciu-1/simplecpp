@@ -1,0 +1,30 @@
+$vector vector<int> = [5];
+echo call_vector_view(append_and_read_vector(...), $vector), ":", $vector[1], "|";
+$local_vector = function(const vector<int> &$view, vector<int> &$writer): int {
+    $writer[] = 7;
+    return vector_width($view);
+};
+echo $local_vector($vector, $vector), ":", $vector[2], "|";
+$appended = 11;
+$owned_vector function<int(const vector<int>&,vector<int>&)> = function(const &$view, &$writer) use ($appended) {
+    $writer[] = $appended;
+    return vector_width($view);
+};
+$appended = 99;
+echo call_owned_vector_view($owned_vector, $vector), ":", $vector[3], "|";
+
+$hash hash<int,string> = ["item" => 3];
+echo call_hash_view(write_and_read_hash(...), $hash), ":", $hash["item"], "|";
+$local_hash = function(const hash<int,string> &$view, hash<int,string> &$writer): int {
+    $writer["item"] = 9;
+    return read_hash_value($view);
+};
+echo $local_hash($hash, $hash), ":", $hash["item"], "|";
+$replacement = 10;
+$owned_hash function<int(const hash<int,string>&,hash<int,string>&)> = function(const &$view, &$writer) use ($replacement) {
+    $writer["item"] = $replacement;
+    return read_hash_value($view);
+};
+$replacement = 99;
+echo call_owned_hash_view($owned_hash, $hash), ":", $hash["item"];
+return 0;

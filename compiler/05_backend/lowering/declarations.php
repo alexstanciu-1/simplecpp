@@ -535,6 +535,17 @@ final class Lowered_Declarations
 		};
 	}
 
+	/**
+	 * Bind the caller's slot for native vectors and integer-valued hashes.
+	 * @return array{string, 'view'|'place'}|null
+	 */
+	public static function collection_borrow(type_definition $type, passing_mode $mode): ?array
+	{
+		if ($mode === passing_mode::value) return null;
+		$storage = self::native_vector_storage($type) ?? Scalar_Function_Lowering::native_integer_hash($type)?->value;
+		return $storage === null ? null : [$storage, $mode === passing_mode::readonly_reference ? 'view' : 'place'];
+	}
+
 	/** Identify structures requiring managed storage for a field or base subobject. */
 	public static function managed_record(type_definition $type): bool
 	{
