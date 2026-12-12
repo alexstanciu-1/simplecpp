@@ -1,0 +1,5 @@
+function first_location_start(): int {
+    $items vector<string> = ["inferred"];
+    $first = locate_element($items, 0, 20, 21);
+    return $first->start;
+}

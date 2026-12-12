@@ -108,7 +108,7 @@ final class Lowering_Publication
 				if ($call->once) $this->file_slots[spl_object_id($call->function_def())] ??= count($this->file_slots);
 			}
 			$unit = $this->units[$path] = new structured_unit();
-			foreach ($file->declaration_nodes as $decl) {
+			foreach ([...$file->declaration_nodes, ...array_values($file->generic_methods())] as $decl) {
 				// Preparation publishes composed members on each consumer with their lexical bindings.
 				if ($decl instanceof ast_trait_declaration || $decl->parent instanceof ast_trait_declaration) continue;
 				if ($decl instanceof ast_function_declaration) {
@@ -181,6 +181,7 @@ final class Lowering_Publication
 						$this->pending[$path][$key] = $fn;
 					}
 				} elseif ($decl instanceof ast_record_declaration) {
+					if ($decl instanceof ast_generic_record_declaration) continue;
 					if ($decl->kind === record_kind::interface_type) {
 						// Interface handles carry the concrete owner; the contract has no instance storage.
 						$this->layouts->required_layouts['r_' . Lowered_Declarations::symbol($decl->name())] = [];

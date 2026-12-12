@@ -157,6 +157,7 @@ abstract class ast_node
 	{
 		$node = $this;
 		while (!($node instanceof ast_file_node)) {
+			if ($node instanceof ast_function_declaration && ($file = $node->generic_method_source()) !== null) return $file;
 			if (($node instanceof ast_function_declaration || $node instanceof ast_instance_field || $node instanceof ast_literal_declaration) && ($origin = $node->member_origin()) !== null) {
 				return $origin->root();
 			}

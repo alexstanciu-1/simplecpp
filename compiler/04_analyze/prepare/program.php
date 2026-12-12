@@ -62,7 +62,7 @@ final class Program_Preparation
 		}
 		Source_Frontend::prepare_core_interfaces($symbols, $files);
 		Literal_Declaration_Preparation::declarations($symbols, $dependencies);
-		self::declaration_contracts($files, $symbols, $dependencies, reflection: $session?->reflection ?? false);
+		$method_families = self::declaration_contracts($files, $symbols, $dependencies, reflection: $session?->reflection ?? false);
 		Import_Preparation::files($files, $symbols);
 		foreach ($files as $file) {
 			$main = $file->main();
@@ -86,7 +86,7 @@ final class Program_Preparation
 			diagnostic_group::collect($errors, $error);
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
-		$dependencies->generic_functions()?->prepare($symbols, $dependencies);
+		self::generic_implementations($method_families, $symbols, $dependencies);
 		$instances = $dependencies->called_methods();
 		if ($instances !== null) $instances->prepare($symbols, $dependencies);
 		$dependencies->validate_reference_calls();
@@ -101,15 +101,17 @@ final class Program_Preparation
 
 	/** Bind owners and collect field and signature errors before preparing dependent bodies. @param array<string,ast_file_node> $files */
 	public static function declaration_contracts(array $files /** array<string,ast_file_node> */, scope $symbols, Dependency_Watches $dependencies,
-		?preparation_work $work = null, bool $reflection = false): void
+		?preparation_work $work = null, bool $reflection = false): array /** list<ast_generic_record_declaration> */
 	{
 		$layouts = [];
+		$method_families = [];
 		foreach ($files as $key => $file) {
 			foreach ($file->declaration_nodes as $record) {
 				if ($record instanceof ast_enum_declaration) Enum_Preparation::declaration($record, $symbols, $dependencies);
 				if ($record instanceof ast_record_declaration) {
 					$record->definition->bind_layout((string) $key, $symbols->entry($record->symbol_key()), $dependencies);
-					$layouts[] = $record->definition;
+					if (!$record instanceof ast_generic_record_declaration) $layouts[] = $record->definition;
+					elseif ($record->methods !== []) $method_families[] = $record;
 				}
 			}
 		}
@@ -135,6 +137,25 @@ final class Program_Preparation
 			Reflection_Preparation::bind($files);
 		}
 		Function_Preparation::declarations($symbols, $dependencies, $errors);
+		return $method_families;
+	}
+
+	/** Complete requested bodies. @param list<ast_generic_record_declaration> $method_families */
+	public static function generic_implementations(array $method_families /** list<ast_generic_record_declaration> */, scope $symbols,
+		Dependency_Watches $dependencies, ?preparation_work $work = null): int /** uint32 */
+	{
+		Generic_Record_Methods::check_families($method_families, $symbols, $dependencies);
+		$total = 0;
+		do {
+			$functions = $dependencies->generic_functions();
+			$methods = $dependencies->generic_record_methods();
+			$previous_count = ($functions?->count() ?? 0) + ($methods?->count() ?? 0);
+			$prepared = ($functions?->prepare($symbols, $dependencies, $work) ?? 0)
+				+ ($dependencies->generic_record_methods()?->prepare($symbols, $dependencies, $work) ?? 0);
+			$total += $prepared;
+			$current_count = ($dependencies->generic_functions()?->count() ?? 0) + ($dependencies->generic_record_methods()?->count() ?? 0);
+		} while ($dependencies->generic_record_methods() !== null && ($prepared !== 0 || $previous_count !== $current_count));
+		return $total;
 	}
 
 	/** Only the explicitly selected entry may contain executable statements. */

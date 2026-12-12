@@ -58,11 +58,73 @@ vector parameter. Operations on the element require support from its declared
 capability. For example, adding an integer to the element does not follow from
 `Copyable`.
 
-The initial source slice is a synchronous free function with one required
-read-only vector parameter and an element return. Calls use a positional vector
-argument. Recursive generic calls keep the same type argument when returning
+A generic signature may declare additional required, non-variadic parameters
+and a return type using the ordinary signature rules. Preparation substitutes
+the element type for `T`. A parameter declared as bare `T` requires the exact
+element type, and concrete parameters use their ordinary argument rules.
+
+For example, `element_at<T>(const vector<T> &$items, int $index): T` takes
+an independent integer index. A generic search can take a needle of type `T`
+and return `?int`. A declaration with
+`where T: Copyable, Equatable` can compare two values of `T` with `===`.
+The concrete type supplies its existing same-type identity rule, including
+object identity for shared handles. A search can return zero for the first
+position and null for a miss.
+
+These synchronous free functions take positional arguments. Recursive generic
+calls keep the same type argument when returning
 to a family on the specialization path. Each reachable combination of family
 and concrete element has a separate prepared implementation. Callers with the same specialization share
 that implementation. Changes to implementation syntax invalidate the specialized
 body, and changes to the declaration contract also invalidate its observing
 callers.
+
+## Authored generic data structs
+
+PHP flavor supports a data struct family with one type parameter constrained
+by `Copyable`.
+
+```php
+data struct Located<T> where T: Copyable {
+    public int $start;
+    public int $end;
+    public T $value;
+}
+
+$message Located<string> = {start: 4, end: 9, value: "expected identifier"};
+```
+
+A type use supplies one concrete argument. The family and canonical argument
+identify one nominal record. Different arguments give distinct record types.
+The specialized fields follow ordinary data struct storage, construction,
+copying, and destruction rules. Typed keyed initializers use the written
+specialization as their destination.
+
+Generic data structs support instance fields with single storage types and
+ordinary public instance methods. The receiver supplies the method's `T` in
+its parameters, return type, and body. For example, a method
+`with_value(T $value): Located<T>` can return a copy with the same source
+span and a different value. Method contracts are checked against the abstract
+receiver, and calls select the concrete receiver's implementation.
+
+A method-body edit can reuse layouts and callers when the fields, method
+signatures, and imports remain equivalent. Changes to the record contract
+invalidate observing layouts and callers. This slice uses the receiver's type
+parameter and has no separate method type parameter or inheritance.
+
+An authored generic function can use its type parameter in an authored data
+struct, including in the function's return type. The declaration is checked
+against the abstract record's field types. For a concrete call, preparation
+uses the same nominal record as a direct use with the resolved argument.
+
+```php
+function locate_element<T>(
+    const vector<T> &$items, int $index, int $start, int $end
+): Located<T> where T: Copyable {
+    $located Located<T> = {start: $start, end: $end, value: $items[$index]};
+    return $located;
+}
+```
+
+The vector argument still determines `T`. A changed generic record contract
+invalidates dependent callable signatures and their observing callers.

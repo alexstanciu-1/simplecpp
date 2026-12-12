@@ -2,3 +2,14 @@ function last_element<T>(const vector<T> &$items): T where T: Copyable {
     $index = count($items) - 1;
     return $items[$index];
 }
+
+function find_index<T>(const vector<T> &$items, T $needle): ?int where T: Copyable, Equatable {
+    for ($i = 0; $i < count($items); $i += 1) {
+        if ($items[$i] === $needle) { return $i; }
+    }
+    return null;
+}
+
+function element_at<T>(const vector<T> &$items, int $index): T where T: Copyable {
+    return $items[$index];
+}

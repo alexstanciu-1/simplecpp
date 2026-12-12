@@ -1109,6 +1109,7 @@ final class Parser
 		if ($returns_reference) $this->cursor->take(token_kind::ampersand, '&');
 		$name = $method ? $this->cursor->method_name() : $this->cursor->name(token_kind::identifier);
 		$generic = null;
+		$equatable = false;
 		if ($this->cursor->tokens->source->flavor === flavor::php && !$method && $this->cursor->is(token_kind::less)) {
 			$this->cursor->take(token_kind::less, '<');
 			$generic = $this->cursor->name(token_kind::identifier);
@@ -1128,10 +1129,18 @@ final class Parser
 			if ($this->cursor->name(token_kind::identifier) !== 'Copyable') {
 				throw new diagnostic($this->cursor->tokens->source, $at, 'Expected Copyable generic capability');
 			}
+			if ($this->cursor->is(token_kind::comma)) {
+				$this->cursor->take(token_kind::comma, ',');
+				$at = $this->cursor->offset();
+				if ($this->cursor->name(token_kind::identifier) !== 'Equatable') {
+					throw new diagnostic($this->cursor->tokens->source, $at, 'Expected Equatable generic capability');
+				}
+				$equatable = true;
+			}
 		}
 		$function = new ast_function_declaration($alias ?? $name, $type,
 			$start, $this->cursor->position(), false, $this->required_root()->scope->namespace, $parameters, $static, $private, $protected, $returns_reference);
-		if ($generic !== null) $function->set_generic_parameter($generic);
+		if ($generic !== null) $function->set_generic_parameter($generic, $equatable);
 		return $function;
 	}
 
@@ -3021,6 +3030,18 @@ final class Parser
 		return $function;
 	}
 
+	/** Materialize private field syntax over the generic record's original source tokens. */
+	public static function generic_record_instance(ast_generic_record_declaration $origin, string $name): ast_record_declaration
+	{
+		$file = $origin->lexical_root();
+		$parser = self::for_file($file, $origin->start);
+		$parser->root = $file;
+		$members = [];
+		$record = Record_Syntax::read($parser, $parser->grammar(), $members, $name);
+		$record->attach($file);
+		return $record;
+	}
+
 	/** Read a concrete signature without touching the foreign executable body. */
 	public static function generic_instance(ast_function_declaration $origin, string $name, type_definition $element): ast_function_declaration
 	{
@@ -3034,13 +3055,27 @@ final class Parser
 		return $function;
 	}
 
+	/** Read a concrete method header from the authored family's token inventory. */
+	public static function generic_method_header(ast_record_declaration $record, ast_function_declaration $origin): ast_function_declaration
+	{
+		$file = $origin->root();
+		$parser = self::for_file($file, $origin->start);
+		$parser->root = $file;
+		$method = $parser->named_function_header(method: true);
+		$method->attach($record);
+		$method->bind_generic_method_origin($origin);
+		$method->bind_source_key($record->definition->dependency_source_key());
+		return $method;
+	}
+
 	/** Materialize a generic instance's private executable subtree from the defining unit. */
 	public static function generic_body(ast_function_declaration $function): void
 	{
 		$file = $function->lexical_root();
 		$parser = self::for_file($file, $function->header_end);
 		$parser->root = $file;
-		$parser->callable_body($parser->grammar(), $function);
+		$owner = $function->parent;
+		$parser->callable_body($parser->grammar(), $function, $owner instanceof ast_record_declaration ? '\\' . $owner->name() : null);
 	}
 
 	/** Parse only the demanded executable fragment, sharing the published signature and token inventory. */

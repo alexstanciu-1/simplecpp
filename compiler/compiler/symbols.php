@@ -143,6 +143,15 @@ final class Symbol_Publication implements declaration_sink
 				} elseif ($node instanceof ast_record_declaration) {
 					$dependencies->forget($node->definition);
 					$node->definition->detach_layout();
+					if ($node instanceof ast_generic_record_declaration) {
+						$next = $scope->declarations[$node->symbol_key()] ?? null;
+						if ($next instanceof ast_generic_record_declaration && $next !== $node && $next->duplicate_element() === null
+							&& $next->reuse_specializations($node)) continue;
+						foreach ($node->specialized_layouts() as $layout) {
+							$dependencies->forget($layout);
+							$layout->detach_layout();
+						}
+					}
 				}
 			}
 		}
@@ -203,6 +212,9 @@ final class Symbol_Publication implements declaration_sink
 			if ($head->duplicate_element() !== null) {
 				$contracts[$key] = null;
 			}
+			elseif ($head instanceof ast_generic_record_declaration) {
+				$contracts[$key] = 'generic-record:' . $head->layout_contract_identity();
+			}
 			elseif ($head instanceof ast_type_declaration) {
 				// Prepared locals link to the canonical type on this AST. Refresh them on any declaration replacement.
 				$contracts[$key] = 'type:' . spl_object_id($head);
@@ -222,7 +234,7 @@ final class Symbol_Publication implements declaration_sink
 				if ($collect_old_functions && $head->parameters !== []) $old_functions[$key] = $head;
 				// A generator return type retains its producer declaration.
 				$producer = $head->return_type_reference?->name === Iterator_Contract::NAME ? spl_object_id($head) : null;
-				$contracts[$key] = json_encode([$producer, $head->generic_parameter, $head->is_async, $head->is_private, $head->is_protected, $head->is_static, $head->is_virtual, $head->is_override, $head->is_final, $head->is_abstract, $head->returns_reference, self::signature_type($head->return_type_reference), array_map(
+				$contracts[$key] = json_encode([$producer, $head->generic_parameter, $head->generic_equatable, $head->is_async, $head->is_private, $head->is_protected, $head->is_static, $head->is_virtual, $head->is_override, $head->is_final, $head->is_abstract, $head->returns_reference, self::signature_type($head->return_type_reference), array_map(
 					static fn(ast_parameter_declaration $parameter): array => [self::signature_type($parameter instanceof ast_field_parameter ? $parameter->field()?->type_reference : $parameter->type_reference), $parameter->mode->value,
 						$parameter->effective_default()?->source_text()], $head->parameters)], \JSON_THROW_ON_ERROR);
 			}
@@ -267,6 +279,9 @@ final class Symbol_Publication implements declaration_sink
 					$watchers[] = $function;
 				} elseif ($function instanceof ast_record_declaration) {
 					$watchers[] = $function->definition;
+					if ($function instanceof ast_generic_record_declaration) {
+						foreach ($function->specialized_layouts() as $layout) $watchers[] = $layout;
+					}
 				}
 			}
 		}

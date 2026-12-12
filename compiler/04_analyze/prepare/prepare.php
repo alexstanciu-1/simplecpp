@@ -3808,8 +3808,8 @@ final class Preparation
 	/** Infer the type argument from the borrowed vector before requesting a concrete callable. */
 	private function generic_call(ast_call_expression $call, symbol_entry $family, ast_function_declaration $template, ?string $initializing): void
 	{
-		if (count($call->arguments) !== 1 || $call instanceof ast_named_call || $call instanceof ast_unpacked_call) {
-			throw new diagnostic($call->source(), $call->byte_start(), 'Generic function requires one positional vector argument');
+		if (count($call->arguments) !== count($template->parameters) || $call instanceof ast_named_call || $call instanceof ast_unpacked_call) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Incorrect positional arguments for generic function: ' . $call->name);
 		}
 		$argument = $call->arguments[0];
 		$this->value($argument, $initializing);
@@ -3828,11 +3828,23 @@ final class Preparation
 		if ($record instanceof record_type_definition) {
 			$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner);
 		}
-		if (!Generic_Functions::supports_copy($element)) {
+		if (!Generic_Capabilities::supports_copy($element)) {
 			throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic argument must satisfy Copyable: ' . $element->name);
 		}
+		if ($template->generic_equatable && !Generic_Capabilities::supports_equality($element)) {
+			throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic argument must satisfy Equatable: ' . $element->name);
+		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $element, $this->symbols, $this->dependencies);
-		$call->settle_function($target, $this->bind_arguments($call, $target->declaration(), $initializing, $argument));
+		$this->dependencies->watch($target, $this->owner);
+		$conversions = $this->bind_arguments($call, $target->declaration(), $initializing, $argument);
+		foreach ($template->parameters as $index => $parameter) {
+			if (!Generic_Functions::bare_type($parameter->type_reference, $template->generic_parameter)) continue;
+			$operand = $call->arguments[$index];
+			if ($operand->type_def() !== $element) {
+				throw new diagnostic($operand->source(), $operand->byte_start(), 'Generic argument must have the exact vector element type ' . $element->name);
+			}
+		}
+		$call->settle_function($target, $conversions);
 	}
 
 	/** Resolve declaration operands without preparing them as executable expressions. */
@@ -3848,7 +3860,8 @@ final class Preparation
 		$entry = $this->symbols->entry($call->lexical_root()->type_key($type_name->name));
 		$this->dependencies?->watch($entry, $this->owner);
 		$record = $entry->declaration();
-		if (!$record instanceof ast_record_declaration || $record->kind === record_kind::interface_type) {
+		if (!$record instanceof ast_record_declaration || $record instanceof ast_generic_record_declaration
+			|| $record->kind === record_kind::interface_type) {
 			throw new diagnostic($type_name->source(), $type_name->byte_start(), $query->value . ' requires a concrete record');
 		}
 		$field = null;

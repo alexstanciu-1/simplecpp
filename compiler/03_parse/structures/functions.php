@@ -881,6 +881,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** Stable logical source identity belongs to the callable, including declarations without a body. */
 	private string $source_key = '';
 	public private(set) ?string $generic_parameter = null;
+	public private(set) bool $generic_equatable = false;
 	public private(set) ?type_definition $generic_element = null;
 	public bool $is_override = false;
 	public bool $is_final = false;
@@ -896,6 +897,10 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	private ?ast_function_body $body = null;
 	/** Native non-owning coordinator for signatures that depend on application payload identities. */
 	private ?Dependency_Watches $signature_dependencies = null;
+	/** Private callable slot for a concrete generic signature. */
+	private ?symbol_entry $signature_symbol = null;
+	/** Original method syntax supplies tokens and imports for a receiver-bound implementation. */
+	private ?ast_function_declaration $generic_method_origin = null;
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning called-type identity of a private implementation. */
@@ -944,9 +949,10 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** METHODS */
 	/** Retain the single authored type parameter of a free-function family. */
-	public function set_generic_parameter(string $parameter): void
+	public function set_generic_parameter(string $parameter, bool $equatable): void
 	{
 		$this->generic_parameter = $parameter;
+		$this->generic_equatable = $equatable;
 	}
 
 	/** Associate the type binder with an abstract argument or a concrete specialization. */
@@ -958,6 +964,13 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function is_generic_template(): bool
 	{
 		return $this->generic_parameter !== null && ($this->generic_element === null || $this->generic_element instanceof generic_copyable_type);
+	}
+
+	/** Abstract contract checks do not request executable specializations. */
+	public function is_symbolic_generic(): bool
+	{
+		return $this->is_generic_template()
+			|| ($this->parent instanceof ast_record_declaration && $this->parent->generic_element instanceof generic_copyable_type);
 	}
 
 	/** Qualified callable identity for diagnostics and indexes; member names belong to their declaring type. */
@@ -1143,6 +1156,22 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->signature_dependencies = null;
 	}
 
+	public function bind_generic_method_origin(ast_function_declaration $origin): void
+	{
+		$this->generic_method_origin = $origin;
+	}
+
+	public function generic_method_source(): ?ast_file_node
+	{
+		return $this->generic_method_origin?->root();
+	}
+
+	/** Notify the callers of this instance when preparation retires its signature. */
+	public function bind_signature_symbol(symbol_entry $symbol): void
+	{
+		$this->signature_symbol = $symbol;
+	}
+
 	public function watch_signature(?Dependency_Watches $dependencies): void
 	{
 		$this->signature_dependencies = $dependencies;
@@ -1164,7 +1193,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->introduces_slot = false;
 		$this->body?->invalidate_dependencies();
 		$this->root()->begin_preparation();
-		$this->signature_dependencies?->changed($this->root()->scope->parent->entry($this->symbol_key()));
+		$this->signature_dependencies?->changed($this->signature_symbol ?? $this->root()->scope->parent->entry($this->symbol_key()));
 	}
 
 	public function return_type_ready(): bool

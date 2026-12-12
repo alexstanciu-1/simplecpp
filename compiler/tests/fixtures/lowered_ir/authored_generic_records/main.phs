@@ -1,0 +1,16 @@
+$token Located<LocatedTokenKind> = scanned_token();
+$message Located<string> = copy_ranged_message("expected identifier");
+echo $token->start, ":", $token->end, ":", $token->value === LocatedTokenKind::Identifier ? "identifier" : "wrong";
+echo "|", $message->start, ":", $message->end, ":", message_value($message);
+$kinds vector<LocatedTokenKind> = [LocatedTokenKind::Identifier];
+$messages vector<string> = ["from the vector"];
+$token = locate_element($kinds, 0, 10, 11);
+$message = locate_element<string>($messages, 0, 12, 14);
+echo "|", $token->start, ":", $token->end, ":", $token->value === LocatedTokenKind::Identifier ? "identifier" : "wrong";
+echo "|", $message->start, ":", $message->end, ":", message_value($message);
+echo "|", first_location_start();
+
+$updated = $message->with_value("updated");
+$token_copy = $token->with_value(LocatedTokenKind::Identifier);
+echo "|", $updated->start, ":", $updated->end, ":", $updated->value, ":", $message->value;
+echo "|", $token_copy->start, ":", $token_copy->end, ":", $token_copy->value === LocatedTokenKind::Identifier ? "identifier" : "wrong";

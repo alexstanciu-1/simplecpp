@@ -10,11 +10,11 @@ from app_namespace_native import artifacts, invoke
 from extends_native import source_edit
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = ROOT / 'compiler/tests/fixtures/lowered_ir/authored_generics'
+FIXTURES = ROOT / 'compiler/tests/fixtures/lowered_ir'
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 
 
-def verify_native(work, app, mode, php, clang, archive):
+def verify_native(work, app, mode, php, clang, archive, expected):
     out = work / mode
     subprocess.run([php, 'compiler/tools/lowered_ir.php', mode, app / 'module.json', out],
                    check=True, cwd=ROOT, env={**os.environ, 'XDEBUG_MODE': 'off'},
@@ -28,7 +28,7 @@ def verify_native(work, app, mode, php, clang, archive):
     executable = work / 'app-native'
     subprocess.run([clang, '-O0', '-std=c++23', '-stdlib=libc++', '-I', ROOT / 'runtime/generated/public',
                     *units, archive, '-o', executable], check=True)
-    assert subprocess.check_output([executable]) == b'41|same|73|two'
+    assert subprocess.check_output([executable]) == expected
 
 
 def service(php, app, output):
@@ -51,6 +51,8 @@ def verify_retained(work, app, php):
         ('body edit', generic, template.replace(' - 1', ' - 2'), None),
         ('bad abstract operation', generic, template.replace('[$index]', '[$index] + 1'), 'Unsupported binary operands'),
         ('body restored', generic, template, None),
+        ('missing equality capability', generic, template.replace(', Equatable', ''), 'Unsupported binary operands'),
+        ('equality capability restored', generic, template, None),
         ('bad explicit argument', main, caller.replace('last_element<CatchClause>', 'last_element<StatementNode>'), 'Explicit type argument must match'),
         ('caller restored', main, caller, None),
         ('last handler call removed', main, no_handler, None),
@@ -91,6 +93,65 @@ def verify_retained(work, app, php):
         resident.wait()
 
 
+def verify_record_retained(work, app, php):
+    layout = app / 'located.phs'
+    original = layout.read_text()
+    main = app / 'main.phs'
+    caller = main.read_text()
+    no_methods = '\n'.join(line for line in caller.splitlines()
+                           if 'with_value' not in line and '$updated' not in line and '$token_copy' not in line)
+    extended = original.replace('    public T $value;', '    public int $source_id = 7;\n    public T $value;')
+    output = work / 'retained'
+    resident = service(php, app, output)
+    revisions = [
+        ('initial', None, None, None),
+        ('no-op', None, None, None),
+        ('method body edit', layout, original.replace('start: $this->start', 'start: $this->start + 1'), None),
+        ('invalid method body', layout, original.replace('value: $value', 'value: $value + 1'), 'Unsupported binary operands'),
+        ('method body recovered', layout, original, None),
+        ('method calls removed', main, no_methods, None),
+        ('method calls restored', main, caller, None),
+        ('layout extended', layout, extended, None),
+        ('payload field renamed', layout, original.replace('$value', '$payload'), 'value'),
+        ('layout restored', layout, original, None),
+    ]
+    try:
+        for index, (label, path, text, error) in enumerate(revisions):
+            if path is not None:
+                source_edit(path, text)
+            before = artifacts(output)
+            actual = invoke(resident)
+            fresh_output = work / f'record-fresh-{index}'
+            fresh = service(php, app, fresh_output)
+            try:
+                expected = invoke(fresh)
+            finally:
+                fresh.stdin.close()
+                fresh.wait()
+            if error is not None:
+                assert error in actual.get('error', '') and actual['error'] == expected.get('error'), (label, actual, expected)
+                assert artifacts(output) == before, label
+                continue
+            assert 'error' not in actual and 'error' not in expected, (label, actual, expected)
+            generated = artifacts(output)
+            assert generated == artifacts(fresh_output), label
+            if label == 'no-op':
+                assert actual['preparation']['prepared'] == 0 and not actual['emitted_sources'], actual
+            if label == 'method body edit':
+                assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/located.phs'), actual
+                assert generated != before, label
+            if label == 'layout extended':
+                emitted = next(value for path, value in generated.items() if path.name == 'main.cpp')
+                # Both distinct specializations appear in the caller, with the added field in each.
+                assert emitted.count(b' f_source_id;') == 2, emitted
+                assert any(path.endswith('/selection.phs') for path in actual['emitted_sources']), actual
+                assert any(path.endswith('/main.phs') for path in actual['emitted_sources']), actual
+                assert any(path.endswith('/inferred_caller.phs') for path in actual['emitted_sources']), actual
+    finally:
+        resident.stdin.close()
+        resident.wait()
+
+
 def verify_recursive_rejection(work, php):
     source = work / 'recursive.phs'
     source.write_text('''
@@ -110,6 +171,7 @@ echo grow($numbers);
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=('cpp', 'llvm', 'incremental'))
+    parser.add_argument('--records', action='store_true')
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--archive', type=Path, default=ROOT / 'build/clang/libscpp_runtime.a')
@@ -117,10 +179,16 @@ if __name__ == '__main__':
     with TemporaryDirectory(prefix='scpp-authored-generics-') as name:
         work = Path(name)
         app = work / 'input'
-        shutil.copytree(FIXTURE, app)
+        fixture = 'authored_generic_records' if options.records else 'authored_generics'
+        shutil.copytree(FIXTURES / fixture, app)
         (app / 'module.json').write_text('{"entry":"main.phs"}')
         if options.mode == 'incremental':
-            verify_retained(work, app, options.php)
-            verify_recursive_rejection(work, options.php)
+            if options.records:
+                verify_record_retained(work, app, options.php)
+            else:
+                verify_retained(work, app, options.php)
+                verify_recursive_rejection(work, options.php)
         else:
-            verify_native(work, app, options.mode, options.php, options.clang, options.archive)
+            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier' if options.records
+                        else b'41|same|73|two|0|1|missing|1|distinct|0|01')
+            verify_native(work, app, options.mode, options.php, options.clang, options.archive, expected)

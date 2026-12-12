@@ -284,6 +284,7 @@ final class Lowered_Declarations
 		$name = 'r_' . self::symbol($type->declaration->name());
 		if (!$payload && !$type->declaration instanceof ast_payload_enum_declaration
 			&& ($type->declaration->method('__destruct') !== null || in_array('shared', $this->layouts[$name]->fields ?? [], true))) Scalar_Lowering::unsupported($type->declaration);
+		if ($type->declaration->generic_origin !== null) $this->require_generic_layout($type);
 		if (!isset($this->required_layouts[$name])) Scalar_Lowering::unsupported($type->declaration);
 		$fn->layouts += $this->required_layouts[$name];
 		foreach ($this->required_layouts[$name] as $layout) {
@@ -296,6 +297,17 @@ final class Lowered_Declarations
 			$fn->destructors[$drop->record] = $drop;
 		}
 		return $this->layouts[$name];
+	}
+
+	/** Materialize the layout of an already prepared generic record at its first lowered use. */
+	public function require_generic_layout(record_type_definition $type): void
+	{
+		$name = 'r_' . self::symbol($type->name);
+		if (isset($this->required_layouts[$name])) return;
+		if (!$type->layout_ready()) throw new \LogicException('Unprepared generic record layout');
+		$required = [];
+		$this->collect_layout($type, $required);
+		$this->required_layouts[$name] = $required;
 	}
 
 	/** Publish presence storage after the supported inline payload and its dependencies. */

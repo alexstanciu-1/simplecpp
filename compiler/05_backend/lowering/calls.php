@@ -394,6 +394,10 @@ trait Scalar_Calls
 			return $this->function->define(scalar_opcode::call, $args, $reader, $destination);
 		}
 		foreach ($callee->parameters as $parameter) {
+			$input = $parameter->type_def();
+			if ($input instanceof record_type_definition && $input->declaration->generic_origin !== null) {
+				$this->declarations->require_generic_layout($input);
+			}
 			if (($table = lowered_record_table::from($parameter->type_def())) !== null) {
 				$this->register_record_table($table, $parameter->type_def());
 			}
