@@ -320,20 +320,18 @@ trait Lowered_Collections
 			$this->function->instructions[] = $done;
 			return;
 		}
-		$optional_word = self::optional_word_hash($type) !== null;
+		$optional_entry = self::optional_hash_entry($type);
 		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce
-			&& (($nullable_text = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '')?->entry_lifetime() === builtin_drop::nullable_string)
-				|| $optional_word
-				|| self::native_integer_hash($type) !== null)) {
+			&& ($optional_entry || self::native_integer_hash($type) !== null)) {
 			$table = $this->collection_place($target->receiver);
 			$key = $this->hash_key($target->index);
 			$write = $this->label('absent');
 			$done = $this->label('present');
-			$probe = $nullable_text || $optional_word ? scalar_opcode::hash_has_value : scalar_opcode::hash_has;
+			$probe = $optional_entry ? scalar_opcode::hash_has_value : scalar_opcode::hash_has;
 			$this->function->instructions[] = new lowered_branch('ne', $this->function->define($probe, [$table, $key]), 0, $done, $write);
 			$this->function->instructions[] = $write;
-			$this->scoped(function () use ($type, $site, $table, $key, $nullable_text, $optional_word) {
-				$value = $nullable_text || $optional_word
+			$this->scoped(function () use ($type, $site, $table, $key, $optional_entry) {
+				$value = $optional_entry
 					? $this->optional_collection_value($type->value_type, $site->value, $site->conversion())
 					: $this->word_operand($type->value_type, $site->value, $site->conversion());
 				$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);

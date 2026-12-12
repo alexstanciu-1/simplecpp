@@ -28,7 +28,7 @@ final class Scalar_Llvm
 	private array $defined = [];
 	/** @var array<string,scalar_signature> */
 	private array $called = [];
-	/** @var array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Native_Sequence_Element> Published native calls requiring a C ABI adapter. */
+	/** @var array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
@@ -183,6 +183,7 @@ final class Scalar_Llvm
 						continue;
 					}
 					if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) || isset($layout->record_tables[$type]) || in_array($type, ['hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string', ...lowered_layout::APPLICATION_HASH_MEMBERS], true)) {
+						$this->bind_native_optional_hash($type);
 						$i = $layout->indices[$field];
 						$this->scalar_helpers["scpp_{$type}_init"] = "declare void @scpp_{$type}_init(ptr)\n";
 						$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr) nounwind\n";
@@ -365,7 +366,7 @@ final class Scalar_Llvm
 	/** STATIC METHODS */
 	/**
 	 * Emit each used adapter once across all source units.
-	 * @param array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Native_Sequence_Element> $calls
+	 * @param array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
 	 */
 	public static function runtime_adapters(array $calls): string
 	{
@@ -375,6 +376,12 @@ final class Scalar_Llvm
 		$reader = false;
 		$native_values = [];
 		foreach ($calls as $symbol => $binding) {
+			if ($binding instanceof Llvm_Native_Optional_Hash) {
+				$headers['record_table'] ??= file_get_contents(__DIR__ . '/../native/application_hash.hpp');
+				$headers['application_hash_bindings'] ??= file_get_contents(__DIR__ . '/../native/application_hash_bindings.hpp');
+				$bodies .= $binding->adapter();
+				continue;
+			}
 			if ($binding instanceof Llvm_Native_Sequence_Element) {
 				$headers[$binding->header] = "#include <$binding->header>\n";
 				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');

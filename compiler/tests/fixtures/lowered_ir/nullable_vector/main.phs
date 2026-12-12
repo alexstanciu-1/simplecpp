@@ -7,6 +7,11 @@ function observed_index(int $index): int {
 	echo "I";
 	return $index;
 }
+
+function observed_key(int $key): int {
+	echo "K";
+	return $key;
+}
 $empty vector<int> = [];
 $original vector<int> = [10, 20];
 $slot ?vector<int> = null;
@@ -74,5 +79,52 @@ foreach ($rows_copy as $item) {
 	$values vector<int> = $item;
 	if (count($values) === 0) echo "empty;";
 	else echo $values[0], ";";
+}
+
+$table hash<?vector<int>,int> = [0 => $empty, 1 => null, 3 => null, 5 => $original];
+$table_copy = $table;
+$table[observed_key(0)] ??= fail_vector();
+$table[observed_key(1)] ??= $other;
+$table[observed_key(2)] ??= $other;
+try {
+	$table[observed_key(3)] ??= fail_vector();
+	return 9;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+try {
+	$table[observed_key(4)] ??= fail_vector();
+	return 10;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if (!hash_contains($table, 3) || $table[3] !== null || hash_contains($table, 4)) return 11;
+if ($table_copy[1] !== null || hash_contains($table_copy, 2)) return 12;
+$original[0] = 110;
+$picked ?vector<int> = $table[5];
+$picked_value vector<int> = $picked;
+$picked_value[0] = 120;
+$before vector<int> = $table[5];
+$table[5] = $picked_value;
+$after vector<int> = $table[5];
+$snapshot vector<int> = $table_copy[5];
+$filled vector<int> = $table[1];
+$inserted vector<int> = $table[2];
+echo $before[0], ":", $after[0], ":", $snapshot[0], ":", $filled[0], ":", $inserted[0], ";";
+try {
+	$staged hash<?vector<int>,int> = [0 => $other, 1 => fail_vector()];
+	return 13;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+$table[] = $other;
+foreach ($table as $key => $entry) {
+	if ($entry === null) {
+		echo $key, "=null;";
+		continue;
+	}
+	$entry_values vector<int> = $entry;
+	if (count($entry_values) === 0) echo $key, "=empty;";
+	else echo $key, "=", $entry_values[0], ";";
 }
 return 0;

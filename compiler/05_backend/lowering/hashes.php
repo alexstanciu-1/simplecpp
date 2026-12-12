@@ -76,6 +76,7 @@ enum lowered_hash_storage: string
 	case string_text_tables = 'hash_string_text_table';
 	case optional_text = 'hash_optional_text';
 	case integer_optional_text = 'hash_integer_optional_text';
+	case integer_optional_vector = 'hash_integer_optional_vector';
 	case optional_text_tables = 'hash_optional_text_table';
 	case string_observer_tables = 'hash_string_observer_table';
 	case integer_owner_tables = 'hash_string_integer_owner_table';
@@ -118,6 +119,7 @@ enum lowered_hash_storage: string
 			self::string_integer_table_maps => builtin_drop::hash_nested_integer,
 			self::string_text_tables => builtin_drop::hash_string_string,
 			self::optional_text, self::integer_optional_text => builtin_drop::nullable_string,
+			self::integer_optional_vector => builtin_drop::nullable_vector_int64,
 			self::optional_text_tables => builtin_drop::hash_optional_text,
 			self::string_observer_tables => builtin_drop::hash_weak_string,
 			self::integer_owner_tables => builtin_drop::hash_integer_owner,
@@ -128,6 +130,19 @@ enum lowered_hash_storage: string
 			self::string_owner_tables => builtin_drop::hash_callable,
 			self::identity_owners, self::string_owners, self::integer_owners => builtin_drop::shared,
 		};
+	}
+
+	/** A native optional value can use the table's ordinary typed copy, move and destruction. */
+	public function native_optional_value(): ?string
+	{
+		$type = $this->entry_lifetime()->value;
+		return str_starts_with($type, 'nullable_') && isset(lowered_layout::NATIVE_POINTER_FIELDS[$type]) ? $type : null;
+	}
+
+	public function native_optional_table(): ?string
+	{
+		$type = $this->native_optional_value();
+		return $type === null ? null : "scpp_ir::application_hash<int64_t, scpp::$type, scpp_ir::integer_identity>";
 	}
 }
 
@@ -166,11 +181,8 @@ trait Lowered_Hashes
 		$type = $statement->receiver->type_def();
 		if ($type->key_type !== type_int64::instance()) Scalar_Lowering::unsupported($statement);
 		$table = $this->collection_place($statement->receiver);
-		if (self::optional_word_hash($type) !== null) {
+		if (self::optional_hash_entry($type)) {
 			$value = $this->optional_collection_value($type->value_type, $statement->value, $statement->conversion());
-		} elseif (lowered_hash_storage::tryFrom($table->type)?->entry_lifetime() === builtin_drop::nullable_string) {
-			$value = $this->native_value_slot('nullable_string');
-			$this->write_nullable_string($value, $statement->value, $statement->conversion());
 		} elseif (self::native_integer_hash($type) !== null) {
 			$value = $this->word_operand($type->value_type, $statement->value, $statement->conversion());
 		} elseif (self::string_hash($type) && $statement->conversion() === value_conversion::identity) {
@@ -397,6 +409,20 @@ trait Lowered_Hashes
 		return $kind !== null && lowered_layout::carrier_layout_name($kind) && !isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$kind]) ? $kind : null;
 	}
 
+	/** Project nullable presence separately from membership on any admitted optional table. */
+	private static function optional_hash_entry(type_definition $type): bool
+	{
+		if (self::optional_word_hash($type) !== null) return true;
+		$kind = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '');
+		return $kind?->entry_lifetime() === builtin_drop::nullable_string || $kind?->native_optional_value() !== null;
+	}
+
+	private static function native_optional_hash_read(ast_index_expression $source): bool
+	{
+		$table = lowered_hash_storage::tryFrom(self::application_hash_field($source->receiver->type_def()) ?? '');
+		return $table?->native_optional_value() !== null;
+	}
+
 	private function optional_word_slot(type_definition $type): scalar_place
 	{
 		$kind = self::optional_collection_element($type);
@@ -417,6 +443,9 @@ trait Lowered_Hashes
 		if ($type instanceof hash_type_definition && Lowered_Declarations::word_hash_key($type->key_type)) {
 			$inner = $type->value_type;
 			if ($type instanceof application_collection_type && $inner instanceof type_nullable_string) return lowered_hash_storage::integer_optional_text->value;
+			if ($type instanceof application_collection_type && self::optional_collection_element($inner) === builtin_drop::nullable_vector_int64->value) {
+				return lowered_hash_storage::integer_optional_vector->value;
+			}
 			if ($inner instanceof vector_type_definition && Lowered_Declarations::sequence_handle($inner->element_type) !== null) return lowered_hash_storage::word_sequences->value;
 			if (lowered_weak_hash::from_type($inner) === lowered_weak_hash::string_observers) return lowered_hash_storage::word_observer_tables->value;
 			if ($inner instanceof hash_type_definition && $inner->key_type === type_string::instance() && self::owner_hash_kind($inner->value_type) === builtin_drop::hash_integer_owner) return lowered_hash_storage::grouped_owner_tables->value;
@@ -534,16 +563,16 @@ trait Lowered_Hashes
 		if ($src instanceof ast_keyed_collection_expression) $this->scoped(function () use ($src, $slot, $kind) {
 			$weak = lowered_weak_hash::tryFrom($kind->value);
 			$entry_lifetime = lowered_hash_storage::tryFrom($kind->value)?->entry_lifetime();
-			$optional_word = self::optional_word_hash($src->type_def()) !== null;
+			$optional_entry = self::optional_hash_entry($src->type_def());
 			$entries = [];
 			foreach ($src->entries as $entry) {
 				$owner_view = ($entry_lifetime === builtin_drop::shared && in_array($entry->conversion, [
 					value_conversion::empty_owner, value_conversion::require_owner, value_conversion::owner_view, value_conversion::require_owner_view,
 				], true)) || ($weak !== null && $entry->conversion === value_conversion::owner_view);
-				if (!$owner_view && !$optional_word && $entry_lifetime !== builtin_drop::nullable_string && !in_array($kind, [builtin_drop::hash_byte, builtin_drop::hash_int64, builtin_drop::hash_string], true) && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
+				if (!$owner_view && !$optional_entry && !in_array($kind, [builtin_drop::hash_byte, builtin_drop::hash_int64, builtin_drop::hash_string], true) && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
 				$key = $this->hash_key($entry->key);
 				$expr = $entry->value;
-				if ($optional_word) {
+				if ($optional_entry) {
 					$value = $this->optional_collection_value($src->type_def()->value_type, $expr, $entry->conversion);
 				} elseif ($entry_lifetime === builtin_drop::shared) {
 					$value = $this->shared_argument($expr, $entry->conversion);
@@ -556,9 +585,6 @@ trait Lowered_Hashes
 					$this->initialize_vector($value, $expr);
 				} elseif ($entry_lifetime === builtin_drop::sequence) {
 					$value = $this->sequence_snapshot($src->type_def()->value_type, $expr);
-				} elseif ($entry_lifetime === builtin_drop::nullable_string) {
-					$value = $this->native_value_slot('nullable_string');
-					$this->write_nullable_string($value, $expr, $entry->conversion);
 				} elseif ($entry_lifetime === builtin_drop::hash_string_string) {
 					$value = $this->opaque_slot($expr->type_def());
 					$this->write_native_value($value, $expr->type_def(), $expr, $entry->conversion);
@@ -732,9 +758,9 @@ trait Lowered_Hashes
 		$owner_conversion = (self::owner_hash_kind($type) !== null && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner], true))
 			|| ($conversion === value_conversion::owner_view && lowered_weak_hash::from_type($type) !== null);
 		$text_conversion = self::string_hash($type) && $conversion === (value_conversion::EXTRACT | value_conversion::identity);
-		$optional_text = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '')?->entry_lifetime() === builtin_drop::nullable_string;
-		if (!$owner_conversion && !$text_conversion && !$optional_text && self::optional_word_hash($type) === null && !in_array($type->value_type, [type_uint8::instance(), type_int64::instance(), type_bool::instance()], true) && $conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
-		$this->scoped(function () use ($s) {
+		$optional_entry = self::optional_hash_entry($type);
+		if (!$owner_conversion && !$text_conversion && !$optional_entry && !in_array($type->value_type, [type_uint8::instance(), type_int64::instance(), type_bool::instance()], true) && $conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		$this->scoped(function () use ($s, $optional_entry) {
 			$table = $this->collection_place($s->receiver);
 			$key = $this->hash_key($s->index);
 			$type = $s->receiver->type_def();
@@ -762,7 +788,7 @@ trait Lowered_Hashes
 				return;
 			}
 			$entry_lifetime = lowered_hash_storage::tryFrom($table->type)?->entry_lifetime();
-			if (self::optional_word_hash($type) !== null) $value = $this->optional_collection_value($type->value_type, $s->value, $s->conversion());
+			if ($optional_entry) $value = $this->optional_collection_value($type->value_type, $s->value, $s->conversion());
 			elseif (self::word_hash_storage($type) !== null) $value = $this->word_operand($type->value_type, $s->value, $s->conversion());
 			elseif ($entry_lifetime === builtin_drop::shared) {
 				$value = $this->shared_argument($s->value, $s->conversion());
@@ -770,10 +796,7 @@ trait Lowered_Hashes
 			elseif ($entry_lifetime === builtin_drop::sequence) $value = $this->sequence_snapshot($s->value->type_def(), $s->value);
 			elseif ($entry_lifetime === builtin_drop::vector_string) $value = $this->string_vector_operand($s->value, true);
 			elseif ($entry_lifetime === builtin_drop::vector) $value = $this->scalar_collection_operand($s->value);
-			elseif ($entry_lifetime === builtin_drop::nullable_string) {
-				$value = $this->native_value_slot('nullable_string');
-				$this->write_nullable_string($value, $s->value, $s->conversion());
-			} elseif ($entry_lifetime === builtin_drop::hash_string_string) {
+			elseif ($entry_lifetime === builtin_drop::hash_string_string) {
 				$value = $this->opaque_slot($s->value->type_def());
 				$this->write_native_value($value, $s->value->type_def(), $s->value, $s->conversion());
 			} elseif ($entry_lifetime !== null) {
@@ -802,7 +825,8 @@ trait Lowered_Hashes
 		$weak = lowered_weak_hash::from_type($type);
 		$borrow = $application && $s->value instanceof ast_writable_element;
 		$optional_word = self::optional_word_hash($type);
-		if ((($weak !== null || $optional_word !== null) && $borrow) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		$native_optional = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '')?->native_optional_value();
+		if ((($weak !== null || $optional_word !== null || $native_optional !== null) && $borrow) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $this->scalar_collection_operand($s->source_value);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
@@ -827,12 +851,17 @@ trait Lowered_Hashes
 			$this->hash_key_loop($s, $table, $position, $limit, $key);
 			return;
 		}
-		$element_type = $optional_word ?? $nested_element ?? $weak?->iteration_slot()->value ?? match ($contract?->kind->value ?? $table->type) {
+		$element_type = $optional_word ?? $native_optional ?? $nested_element ?? $weak?->iteration_slot()->value ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_optional_text', 'hash_integer_optional_text' => 'nullable_string', 'hash_record', 'hash_record_string' => $this->declarations->layout($type->value_type, $this->function, true)->name,
 			'hash_string_string', 'hash_string_int64' => 'string', 'hash_callable', 'hash_integer_owner', 'hash_identity_owner' => 'shared', 'hash_byte' => 'u8', 'hash_vector' => 'vector', 'hash_nested' => 'hash_int64', default => 'i64',
 		};
 		if ($optional_word !== null) $this->carrier_layout($optional_word);
-		$out = $borrow ? $this->function->temporary_place($element_type) : ($contract === null ? $this->function->place($element_type) : $this->record_slot($type->value_type));
+		$out = match (true) {
+			$borrow => $this->function->temporary_place($element_type),
+			$native_optional !== null => $this->opaque_slot($type->value_type),
+			$contract !== null => $this->record_slot($type->value_type),
+			default => $this->function->place($element_type),
+		};
 		if ($out->type === 'nullable_string' && !$borrow) {
 			$this->function->define(scalar_opcode::error_init, [$out]);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::nullable_string, $out);

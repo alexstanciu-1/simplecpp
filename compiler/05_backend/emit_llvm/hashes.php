@@ -3,9 +3,45 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Bind an integer-keyed hash whose optional entry has a published native lifetime. */
+final class Llvm_Native_Optional_Hash
+{
+	public function __construct(public private(set) lowered_hash_storage $storage)
+	{
+	}
+
+	public function adapter(): string
+	{
+		$name = $this->storage->value;
+		$type = $this->storage->native_optional_table();
+		$value = $this->storage->native_optional_value();
+		$prefix = 'scpp_' . $name;
+		return <<<CPP
+namespace {$prefix}_abi {
+using entry_value = scpp::$value;
+using table_type = $type;
+SCPP_VALUE_TABLE($name, table_type, entry_value, int64_t, int64_t)
+extern "C" int64_t {$prefix}_has_value(const table_type* table, int64_t key) noexcept { return table->has_value(key); }
+extern "C" void {$prefix}_append(table_type* table, const entry_value* value) { table->append(*value); }
+extern "C" void {$prefix}_reserve(table_type* table, int64_t count) { table->reserve(count); }
+extern "C" void {$prefix}_move_replace(table_type* dst, table_type* src) noexcept { dst->move_replace(*src); }
+}
+
+CPP;
+	}
+}
+
 /** Emit operations over the two native integer-value hash specializations. */
 trait Llvm_Hashes
 {
+	private function bind_native_optional_hash(string $type): void
+	{
+		$storage = lowered_hash_storage::tryFrom($type);
+		if ($storage?->native_optional_value() !== null) {
+			$this->runtime_calls[$type] ??= new Llvm_Native_Optional_Hash($storage);
+		}
+	}
+
 	/** Register the same native value lifetime helpers used by addressable table locals. */
 	private function text_hash_constructor(string $type): string
 	{
@@ -23,6 +59,7 @@ trait Llvm_Hashes
 	private function hash_instruction(scalar_instruction $step, Llvm_Control $flow, array $actions): string
 	{
 		$table = $step->arguments[0]->type;
+		$this->bind_native_optional_hash($table);
 		$name = 'scpp_' . $table . '_' . explode('.', $step->op->value)[0];
 		$return = $step->result === '' ? 'void' : 'i64';
 		$types = $args = [];
