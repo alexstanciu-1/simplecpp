@@ -163,6 +163,12 @@ trait Lowered_Boxes
 	private function box_local(ast_local_declaration $local, builtin_drop $kind): void
 	{
 		$source = $local->initializer;
+		$source_type = $source->type_def();
+		if ($source_type instanceof carrier_type_definition && $source_type->family === 'result'
+			&& self::native_extract($local->type_def(), $source, $local->initialization())) {
+			$this->locals[spl_object_id($local)] = $this->converted_carrier_box($kind, $source, $local->initialization());
+			return;
+		}
 		if (($source instanceof ast_cast_expression || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
 			|| $source instanceof ast_call_expression && $source->has_direct_signature() || $source instanceof ast_binary_expression
 			|| $source instanceof ast_keyed_collection_expression && $source->entries) && $source->type_def() === $local->type_def()) {

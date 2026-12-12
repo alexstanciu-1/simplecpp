@@ -14,7 +14,7 @@ parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_
 parser.add_argument('--check-leaks', action='store_true')
 parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits',
                                        'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
-                                       'boxed_float_extraction', 'boxed_integer_operators', 'enum_presence', 'tagged_output'))
+                                       'boxed_float_extraction', 'boxed_result_extraction', 'boxed_integer_operators', 'enum_presence', 'tagged_output'))
 args = parser.parse_args()
 
 
@@ -42,7 +42,7 @@ def verify(mode, fixture, work, cases):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
-        if fixture in ('boxed_integer_operators', 'tagged_output'):
+        if fixture in ('boxed_result_extraction', 'boxed_integer_operators', 'tagged_output'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
     app = out / 'app'
     subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
@@ -61,6 +61,11 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
                                (['miss'], (1, b'F', b'missing\n'))],
         'boxed_float_extraction': [([], (0, b'1.25|-0|0|null|null|null|null|5', b'')),
                                    (['wrong-kind'], (1, b'7.5', b'boxed_scalar_kind\n'))],
+        'boxed_result_extraction': [
+            ([], (0, b'Mfalse:DNULL:1:2', b'')),
+            (['mixed'], (1, b'F', b'carrier_no_value\n')),
+            (['dynamic', 'failure'], (1, b'F', b'carrier_no_value\n')),
+        ],
         'boxed_integer_operators': [
             ([], (0, b'RLR28:LR2:275281-8:275281-8', b'')),
             *[(['kind'] * n, (1, b'LR', b'boxed_scalar_kind\n')) for n in (1, 2)],
