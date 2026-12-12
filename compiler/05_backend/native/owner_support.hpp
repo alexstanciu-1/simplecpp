@@ -65,16 +65,19 @@ struct model_storage {
     }
 };
 
-template<class Record, allocation::payload_destructor BeforeDrop>
+template<class Record, allocation::payload_destructor Drop, bool DropsNativeFields = false>
 inline control* default_record() {
     static_assert(alignof(Record) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
     return new allocation(nullptr, sizeof(Record),
         [](void* dst, const void*) { ::new (dst) Record(model_storage::fields<Record>()); },
         [](void* ptr) noexcept {
-            BeforeDrop(ptr);
-            static_cast<Record*>(ptr)->~Record();
+            Drop(ptr);
+            if constexpr (!DropsNativeFields) static_cast<Record*>(ptr)->~Record();
         });
 }
+
+template<class Field>
+inline void destroy_field(Field& field) noexcept { field.~Field(); }
 
 inline control* identify(control* c, const char* const* types, const method_entry* methods) noexcept {
     static_cast<allocation*>(c)->methods = methods;

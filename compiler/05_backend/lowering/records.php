@@ -173,9 +173,22 @@ trait Lowered_Records
 		if (($parent = $type->base()) !== null) {
 			$parent_slot = $this->function->field($base, lowered_layout::BASE);
 			$this->initialize_fields($parent_slot, $parent, $values);
-			$this->arm_record_destructor($parent, $parent_slot);
+			$this->complete_subobject($base, lowered_layout::BASE, $parent, $parent_slot);
 		}
 		$this->declared_fields($base, $type, $values);
+	}
+
+	private function mark_owned_subobject(scalar_place $base, string $field): bool
+	{
+		$flag = $this->function->layouts[$base->type]->owned_subobjects[$field] ?? null;
+		if ($flag === null) return false;
+		$this->function->store($this->function->field($base, $flag), 1);
+		return true;
+	}
+
+	private function complete_subobject(scalar_place $base, string $field, record_type_definition $type, scalar_place $slot): void
+	{
+		if (!$this->mark_owned_subobject($base, $field)) $this->arm_record_destructor($type, $slot);
 	}
 
 	/** Initialize only the declaring subobject after construction of its base. @param array<string,int|string|scalar_place> $values @param array<string,int|string|scalar_place> $parameters */
@@ -197,6 +210,7 @@ trait Lowered_Records
 				$from = $parameters[$field->short_name];
 				if ($from instanceof scalar_place) $this->copy_field($this->function->layouts[$base->type], $field->short_name, $place, $from);
 				else $this->function->store($place, $from);
+				$this->mark_owned_subobject($base, $field->short_name);
 				continue;
 			}
 			if ((self::string_hash($field->type_def()) || self::word_hash_storage($field->type_def()) !== null || self::application_hash_field($field->type_def()) !== null || self::record_hash($field->type_def()) !== null) && Lowered_Declarations::default_hash_storage($field) && !isset($values[$field->short_name])) continue;
@@ -288,9 +302,10 @@ trait Lowered_Records
 					$signature = $this->signatures[spl_object_id($constructor)];
 					$this->invoke_constructor($nested, $place, $signature, $this->default_constructor_arguments($constructor, $signature));
 				});
-				$this->arm_record_destructor($nested, $place);
+				$this->complete_subobject($base, $field->short_name, $nested, $place);
 			}
 			else $this->function->store($place, 0);
+			if (isset($values[$field->short_name])) $this->mark_owned_subobject($base, $field->short_name);
 		}
 	}
 }

@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['methods', 'dispatch', 'callables'])
+parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup'])
 # The isolated three-path callable fixture took 4.9 s even at -O0 on WSL.
 # Keep the LLVM execution and unwind check in default CTest. The full comparison is on demand.
 parser.add_argument('--llvm-only', action='store_true')
@@ -30,8 +30,10 @@ def check(mode, work, case):
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         units += [root / 'compiler/05_backend/emit_llvm/native' / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
-        if case == 'dispatch':
+        if case in ('dispatch', 'inherited_cleanup'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/errors.cpp')
+        if case == 'inherited_cleanup':
+            units.append(root / 'compiler/05_backend/emit_llvm/native/packs.cpp')
     exe = out / 'app'
     subprocess.run([args.clang, '-O2' if args.optimize else '-O0', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
                     *units, args.archive, '-o', exe], check=True)
@@ -52,6 +54,11 @@ def check(mode, work, case):
         cases = [([], (0, b'16:11:10:5:12:12:12:12:15:11:19DE', b'')),
                  (['empty'], (1, b'16:11:10:5:12:12:12:12:15:11A', b'std::exception\n')),
                  (['capture', 'failure'], (1, b'16:11:10:5:12:12:12:12:15:11:19D', b'rate failed\n'))]
+    if case == 'inherited_cleanup':
+        cases = [([], (0, b'bcSTC241B3Z', b'')),
+                 (['child'], (1, b'bc241B3', b'child failed\n')),
+                 (['base', 'failure'], (1, b'b3', b'base failed\n')),
+                 (['member', 'construction', 'failure'], (1, b'b1B3', b'member failed\n'))]
     for argv, expected in cases:
         result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
         assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)

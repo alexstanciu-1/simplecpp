@@ -149,6 +149,7 @@ trait Lowered_Methods
 	{
 		if ($type->declaration !== $type->constructor()->parent) {
 			$this->invoke_constructor($type->base(), $this->function->field($slot, lowered_layout::BASE), $signature, $args, $control);
+			$this->mark_owned_subobject($slot, lowered_layout::BASE);
 			$this->declared_fields($slot, $type, []);
 			return;
 		}
@@ -184,6 +185,7 @@ trait Lowered_Methods
 				if (count($args) !== count($constructor->parameters)) Scalar_Lowering::unsupported($constructor);
 				$this->invoke_constructor($parent, $base, $signature, $args, $this->receiver_control);
 			});
+			$this->mark_owned_subobject($this->receiver, lowered_layout::BASE);
 		}
 		$parameters = [];
 		foreach ($type->constructor()->parameters as $parameter) {

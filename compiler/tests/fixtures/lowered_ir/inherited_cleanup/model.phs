@@ -1,0 +1,46 @@
+struct FirstMember {
+    public int $id = 1;
+    public function __destruct() { echo $this->id; }
+}
+
+struct LastMember {
+    public int $id = 2;
+    public function __construct() {
+        if (cli_argc() === 4) { throw new Exception("member failed"); }
+    }
+    public function __destruct() { echo $this->id; }
+}
+
+struct BaseMember {
+    public int $id = 3;
+    public function __destruct() { echo $this->id; }
+}
+
+class CleanupBase {
+    public BaseMember $member;
+    public string $label = "B";
+    public function __construct(bool $fail) {
+        echo "b";
+        if ($fail) { throw new Exception("base failed"); }
+    }
+    public function __destruct() { echo $this->label; }
+}
+
+struct HeldMember {
+    public int $id = 4;
+    public function __destruct() { echo $this->id; }
+}
+
+class CleanupChild extends CleanupBase {
+    public FirstMember $first;
+    public vector<shared<HeldMember>> $held;
+    public LastMember $last;
+    public function __construct(bool $fail_base, bool $fail_child) {
+        parent::__construct($fail_base);
+        echo "c";
+        $held = new HeldMember();
+        $this->held[] = $held;
+        if ($fail_child) { throw new Exception("child failed"); }
+    }
+    public function __destruct() { echo "C"; }
+}

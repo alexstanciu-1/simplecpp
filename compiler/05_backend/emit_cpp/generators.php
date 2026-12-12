@@ -145,7 +145,7 @@ CPP;
 		if ($drop instanceof generator_iteration_pin) return 'scpp_ir::drop_shared(static_cast<scpp_ir::control*>(frame.iteration_owner)); frame.iteration_owner = nullptr;';
 		if ($drop instanceof generator_owner_slot) return "scpp_ir::drop_shared(scpp_ir::take(frame.owners[$drop->index]));";
 		if ($drop instanceof generator_text_slot) return "static_cast<scpp::string*>(frame.strings)[$drop->index] = scpp::string{};";
-		return "{$drop->record}::drop();";
+		return "cleanup_{$drop->record}::drop();";
 	}
 
 	/** Emit the producer resume dispatch and its idempotent close operation. */

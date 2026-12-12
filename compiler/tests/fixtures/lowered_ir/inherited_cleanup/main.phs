@@ -1,0 +1,12 @@
+function release_child(): void {
+    $owner = new CleanupChild(cli_argc() === 3, cli_argc() === 2);
+    {
+        $alias = $owner;
+        echo "S";
+    }
+    echo "T";
+}
+
+release_child();
+echo "Z";
+return 0;

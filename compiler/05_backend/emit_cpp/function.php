@@ -229,8 +229,9 @@ trait Scalar_Cpp_Function
 				$this->uses_owners = true;
 				$rhs = match ($step->op) {
 					owner_opcode::empty => 'nullptr',
-					owner_opcode::allocate => $step->default_layout !== null ? "scpp_ir::default_record<{$step->default_layout->name}, destroy_{$step->default_layout->name}>()"
-						: ($step->initial_value === null ? "new scpp_ir::allocation({$step->drop->record}::drop)"
+					owner_opcode::allocate => $step->default_layout !== null ? "scpp_ir::default_record<{$step->default_layout->name}, destroy_{$step->default_layout->name}"
+						. ($step->default_layout->owned_subobjects ? ', true>()' : '>()')
+						: ($step->initial_value === null ? "new scpp_ir::allocation(cleanup_{$step->drop->record}::drop)"
 						: "scpp_ir::own_record<{$step->initial_value->type}" . (isset($this->owned_layouts[$step->initial_value->type]) ? ", destroy_{$step->initial_value->type}" : '') . ">({$step->initial_value->name})"),
 					owner_opcode::take => "scpp_ir::take({$step->source->name})",
 					owner_opcode::retain => "scpp_ir::retain_{$step->slot->type}({$step->source->name})",
@@ -372,8 +373,8 @@ trait Scalar_Cpp_Function
 					$text .= "    scpp_ir::scope_drop guard_$step->name{{$step->name}, scpp_ir::drop_{$step->destructor->value}};\n";
 					continue;
 				}
-				$guard = ($step->finish_members ? 'finish_' : ($step->destructor->has_fields ? 'cleanup_' : '')) . $step->destructor->record;
-				$text .= $step->destructor->has_fields ? "    $guard guard_$step->name{&$step->name};\n" : "    $guard $step->name{};\n";
+				$guard = ($step->finish_members ? 'finish_' : 'cleanup_') . $step->destructor->record;
+				$text .= $step->destructor->has_fields ? "    $guard guard_$step->name{&$step->name};\n" : "    $guard guard_$step->name{};\n";
 				continue;
 			}
 			if ($step instanceof lowered_repeat_output) {

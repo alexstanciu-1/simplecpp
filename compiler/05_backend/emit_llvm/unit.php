@@ -167,7 +167,8 @@ final class Scalar_Llvm
 			if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
 				$text .= "define internal void @init_$layout->name(ptr %raw, ptr %unused) nounwind {\n  store %$layout->name zeroinitializer, ptr %raw\n";
 				foreach ($layout->fields as $field => $type) {
-					if (($this->owned_layouts[$type] ?? null)?->managed_value || ($field === lowered_layout::BASE && $layout->owned_base)) {
+					$nested = $this->owned_layouts[$type] ?? null;
+					if ($nested !== null && ($nested->has_native_fields() || in_array('shared', $nested->fields, true))) {
 						$i = $layout->indices[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @init_$type(ptr %f$i, ptr null)\n";
 						continue;
@@ -244,23 +245,35 @@ final class Scalar_Llvm
 				}
 				$text .= "  ret void\n}\n";
 			}
-			if (($this->defined_drops[$layout->name] ?? null)?->after_constructor) {
-				$text .= "define internal void @destroy_completed_$layout->name(ptr %raw) nounwind {\n  call void @drop_$layout->name(ptr %raw)\n  call void @destroy_$layout->name(ptr %raw)\n  ret void\n}\n";
-			}
-			$text .= "define internal void @destroy_$layout->name(ptr %raw) nounwind {\n";
-			if (isset($this->defined_drops[$layout->name]) && !$this->defined_drops[$layout->name]->after_constructor) $text .= "  call void @drop_$layout->name(ptr %raw)\n";
+			$name = $layout->name;
+			$drop = $this->defined_drops[$name] ?? null;
+			$call = $drop === null ? '' : "  call void @drop_$name(" . ($drop->has_fields ? 'ptr %raw' : '') . ")\n";
+			$split = $drop !== null && ($drop->after_constructor || $layout->owned_subobjects);
+			$finish = "  call void @destroy_fields_$name(ptr %raw)\n  ret void\n}\n";
+			$text .= "define internal void @destroy_$name(ptr %raw) nounwind {\n" . ($split ? '' : $call) . $finish;
+			if ($split) $text .= "define internal void @destroy_completed_$name(ptr %raw) nounwind {\n" . $call . $finish;
+			$text .= "define internal void @destroy_fields_$name(ptr %raw) nounwind {\n";
 			foreach (array_reverse($layout->fields, true) as $field => $type) {
-				if (($this->owned_layouts[$type] ?? null)?->managed_value || ($field === lowered_layout::BASE && $layout->owned_base)) {
-					$i = $layout->indices[$field];
-					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @destroy_$type(ptr %f$i)\n";
+				$i = $layout->indices[$field];
+				$flag = $layout->owned_subobjects[$field] ?? null;
+				if ($flag !== null || ($this->owned_layouts[$type] ?? null)?->managed_value || ($field === lowered_layout::BASE && $layout->owned_base)) {
+					$text .= "  %f$i = getelementptr %$name, ptr %raw, i32 0, i32 $i\n";
+					if ($flag !== null && ($member_drop = $this->defined_drops[$type] ?? null) !== null) {
+						$index = $layout->indices[$flag];
+						$text .= "  %flag$i = getelementptr %$name, ptr %raw, i32 0, i32 $index\n"
+							. "  %completed$i = load i64, ptr %flag$i\n  %live$i = icmp ne i64 %completed$i, 0\n"
+							. "  br i1 %live$i, label %drop$i, label %fields$i\ndrop$i:\n"
+							. "  call void @drop_$type(" . ($member_drop->has_fields ? "ptr %f$i" : '') . ")\n"
+							. "  br label %fields$i\nfields$i:\n";
+					}
+					$text .= "  call void @destroy_fields_$type(ptr %f$i)\n";
 					continue;
 				}
 				$typed_table = isset($layout->record_tables[$type]);
-				if (!$typed_table && !isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) && !isset(lowered_layout::NATIVE_POINTER_FIELDS[$type]) && !in_array($type, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', 'sequence', ...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
+				if (!$layout->native_field($field) && !in_array($type, ['shared', 'weak'], true)) continue;
 				$drop = $typed_table || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) || isset(lowered_layout::NATIVE_POINTER_FIELDS[$type]) || in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
 					'shared', 'weak' => "scpp_owner_drop_$type", 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'vector_bool_t', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
 				};
-				$i = $layout->indices[$field];
 				$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$drop(ptr %f$i)\n";
 			}
 			$text .= "  ret void\n}\n";

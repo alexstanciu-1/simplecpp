@@ -20,6 +20,7 @@ final readonly class lowered_layout
 	/** CONSTANTS */
 	/** Outside the source identifier alphabet; keeps a field named base independent. */
 	public const string BASE = '@base';
+	public const string COMPLETE = '@complete_';
 	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
 	/** Packed payloads use the same checked conversion and word load as their scalar type. */
 	public const array NARROW_NULLABLE_PAYLOADS = [
@@ -63,6 +64,8 @@ final readonly class lowered_layout
 	public array $indices;
 	/** @var array<string,lowered_record_table> */
 	public array $record_tables;
+	/** @var array<string,string> Heap subobject field to its construction-completion slot. */
+	public private(set) array $owned_subobjects;
 
 	/** CONSTRUCTOR */
 	/**
@@ -70,11 +73,13 @@ final readonly class lowered_layout
 	 * @param array<string,string> $sequence_elements @param list<lowered_subobject_drop> $subobject_drops
 	 * @param array<string,array<string,string>> $completed_members
 	 * @param array<string,lowered_record_table> $record_tables Storage contracts keyed by lowered table type.
+	 * @param array<string,string> $owned_subobjects Tracked heap subobjects and their completion slots.
 	 */
-	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [], public bool $owned_base = false, public bool $owned_member = false, public ?lowered_stored_value $stored_value = null, array $record_tables = [])
+	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [], public bool $owned_base = false, public bool $owned_member = false, public ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [])
 	{
 		$this->indices = array_flip(array_keys($fields));
 		$this->record_tables = $record_tables;
+		$this->owned_subobjects = $owned_subobjects;
 	}
 
 	/** METHODS */
@@ -95,6 +100,14 @@ final readonly class lowered_layout
 	public function has_native_fields(): bool
 	{
 		return $this->managed_value || $this->owned_base || $this->owned_member || $this->record_tables !== [] || array_intersect($this->fields, [...self::APPLICATION_HASH_MEMBERS, ...self::HASH_MEMBERS, ...self::BOX_MEMBERS, ...array_keys(self::OPTIONAL_COLLECTION_WORDS), ...array_keys(self::NATIVE_POINTER_FIELDS)]) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true) || in_array('vector_bool_t', $this->fields, true) || in_array('weak', $this->fields, true);
+	}
+
+	/** Storage with a native field destructor, excluding raw owner pointers. */
+	public function native_field(string $field): bool
+	{
+		$type = $this->fields[$field];
+		return isset($this->record_tables[$type]) || isset(self::OPTIONAL_COLLECTION_WORDS[$type]) || isset(self::NATIVE_POINTER_FIELDS[$type])
+			|| in_array($type, ['string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', 'sequence', ...self::HASH_MEMBERS, ...self::APPLICATION_HASH_MEMBERS, ...self::BOX_MEMBERS], true);
 	}
 
 	/** Inline collection slots copy the complete payload, including any embedded scalar-only records.
@@ -244,11 +257,16 @@ final class Lowered_Declarations
 		$drops = [];
 		$owned_base = false;
 		$owned_member = false;
+		$owned_subobjects = [];
 		if (($parent = $type->base()) !== null) {
 			$base = $this->collect_layout($parent, $layouts);
 			$authored_base_drop = $parent->declaration->method('__destruct') !== null;
 			$owned_base = $base->has_native_fields() || in_array('shared', $base->fields, true);
-			if (($owned_base && ($record->kind !== record_kind::class_type || $authored_base_drop || $base->subobject_drops))
+			$base_drops = $authored_base_drop || $base->subobject_drops;
+			if ($record->kind === record_kind::class_type && $base_drops) {
+				$owned_subobjects[lowered_layout::BASE] = lowered_layout::COMPLETE . 'base';
+				$owned_base = true;
+			} elseif (($owned_base && $record->kind !== record_kind::class_type)
 				|| ($authored_base_drop && ($parent->constructor() !== null || !$base->fields))) Scalar_Lowering::unsupported($record);
 			$fields[lowered_layout::BASE] = $base->name;
 			self::append_subobject_drops($drops, lowered_layout::BASE, $parent, $base);
@@ -395,6 +413,11 @@ final class Lowered_Declarations
 			}
 			if ($t instanceof record_type_definition) {
 				$nested = $this->collect_layout($t, $layouts);
+				if ($record->kind === record_kind::class_type && ($t->declaration->method('__destruct') !== null || $nested->subobject_drops)) {
+					if ($nested->subobject_drops) Scalar_Lowering::unsupported($field);
+					$owned_subobjects[$field->short_name] = lowered_layout::COMPLETE . 'member_' . $field->short_name;
+					$owned_member = true;
+				}
 				if ($nested->managed_value) {
 					if (!$managed && ($record->kind !== record_kind::class_type || $nested->has_raw_owner_members($layouts))) Scalar_Lowering::unsupported($field);
 					$owned_member = true;
@@ -405,10 +428,11 @@ final class Lowered_Declarations
 			}
 			$fields[$field->short_name] = (self::shared_slot($t)) ? 'shared' : ((self::integer($t) || self::narrow_integer($t) || $t === type_uint8::instance() || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field));
 		}
-		if ($drops && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
-		$completed = $drops ? self::subobject_cleanup($record, $fields, $layouts, $drops) : [];
+		if ($drops && !$owned_subobjects && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
+		$completed = $drops && !$owned_subobjects ? self::subobject_cleanup($record, $fields, $layouts, $drops) : [];
+		foreach ($owned_subobjects as $flag) $fields[$flag] = 'i64';
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed, $owned_base, $owned_member,
-			$managed ? lowered_stored_value::from($type) : null, $record_tables);
+			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects);
 	}
 
 	/** STATIC METHODS */

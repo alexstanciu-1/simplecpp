@@ -63,7 +63,9 @@ trait Lowered_Owners
 		if (isset($this->function->owned_layouts[$layout->name])) return;
 		foreach ($layout->fields as $field => $type) {
 			$nested = $this->function->layouts[$type] ?? null;
-			if ($nested?->managed_value || ($field === lowered_layout::BASE && $layout->owned_base)) $this->register_owned_layout($nested);
+			if ($nested !== null && ($nested->managed_value || isset($layout->owned_subobjects[$field]) || ($field === lowered_layout::BASE && $layout->owned_base))) {
+				$this->register_owned_layout($nested);
+			}
 		}
 		$this->function->owned_layouts[$layout->name] = $layout;
 	}
@@ -295,6 +297,10 @@ trait Lowered_Owners
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp);
 			++$this->next_guard;
 			$this->initialize_fields($this->function->require_owner($tmp, $layout), $type, $values);
+			if ($layout->owned_subobjects && ($drop = $this->declarations->destructors[$type->declaration->name()] ?? null) !== null) {
+				$this->function->destructors[$drop->record] = $drop;
+				$this->function->instructions[] = new lowered_owner_constructed($tmp, $drop);
+			}
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);
 		});
 	}

@@ -114,7 +114,7 @@ final class Scalar_Cpp
 		if (isset($this->defined_drops[$drop->record])) return;
 		$this->defined_drops[$drop->record] = $drop;
 		$this->layouts += $drop->receiver_layouts;
-		$guard = $drop->has_fields ? 'cleanup_' . $drop->record : $drop->record;
+		$guard = 'cleanup_' . $drop->record;
 		if ($drop->callable !== null) $this->cleanup_types .= self::signature($drop->callable) . ";\n";
 		$this->cleanup_types .= $drop->has_fields
 			? "struct $guard {\n    const void* receiver;\n    ~$guard() noexcept { if (receiver) drop(receiver); }\n    static void drop([[maybe_unused]] const void* self) noexcept {\n"
@@ -342,23 +342,7 @@ final class Scalar_Cpp
 			}
 			$text .= "using $table->name = " . Native_Record_Table::storage($table, $this->layouts, $drop) . ";\n";
 		}
-		foreach ($this->owned_layouts as $layout) {
-			$text .= "inline void destroy_$layout->name([[maybe_unused]] void* raw) noexcept {\n";
-			if (isset($this->defined_drops[$layout->name]) && !$this->defined_drops[$layout->name]->after_constructor) $text .= "    cleanup_{$layout->name}::drop(raw);\n";
-			foreach (array_reverse($layout->fields, true) as $field => $type) {
-				if ($field === lowered_layout::BASE && $layout->owned_base) {
-					$base = self::field_name($field);
-					$text .= "    destroy_$type(&static_cast<$layout->name*>(raw)->$base);\n";
-				}
-				if (in_array($type, ['shared', 'weak'], true) && !isset($this->native_models->names[$layout->name])) $text .= "    scpp_ir::drop_$type(static_cast<$layout->name*>(raw)->f_$field);\n";
-			}
-			$text .= "}\n";
-			if (($this->defined_drops[$layout->name] ?? null)?->after_constructor) {
-				$text .= "inline void destroy_completed_$layout->name(void* raw) noexcept {\n"
-					. "    cleanup_{$layout->name}::drop(raw);\n    destroy_$layout->name(raw);\n"
-					. "    static_cast<$layout->name*>(raw)->~$layout->name();\n}\n";
-			}
-		}
+		foreach ($this->owned_layouts as $layout) $text .= $this->owned_destruction($layout);
 		foreach (array_diff_key($this->imports, $this->storage) as $place) $text .= 'extern ' . self::result_type($place->type) . " $place->name;\n";
 		foreach ($this->storage as $global) {
 			$value = match ($global->type) {
@@ -369,6 +353,42 @@ final class Scalar_Cpp
 			if ($global->type === 'f64') $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
 			$text .= self::result_type($global->type) . " $global->name = $value;\n";
 			if ($global->type === 'shared') $text .= "scpp_ir::scope_drop guard_$global->name{{$global->name}, scpp_ir::drop_shared};\n";
+		}
+		return $text;
+	}
+
+	/** Drop completed authored subobjects and unwind their storage in field order. */
+	private function owned_destruction(lowered_layout $layout): string
+	{
+		$name = $layout->name;
+		$ordered = $layout->owned_subobjects ? 'true' : 'false';
+		$text = "inline void destroy_fields_$name(void* raw, [[maybe_unused]] bool ordered) noexcept {\n"
+			. "    [[maybe_unused]] auto* row = static_cast<$name*>(raw);\n";
+		foreach (array_reverse($layout->fields, true) as $field => $type) {
+			$slot = 'row->' . $this->projected_field($name, $field);
+			$flag = $layout->owned_subobjects[$field] ?? null;
+			$nested = $this->owned_layouts[$type] ?? null;
+			if ($flag !== null && ($drop = $this->defined_drops[$type] ?? null) !== null) {
+				$text .= '    if (row->' . self::field_name($flag) . ") cleanup_$type::drop(" . ($drop->has_fields ? "&$slot" : '') . ");\n";
+			}
+			if ($flag !== null || ($field === lowered_layout::BASE && $layout->owned_base)) {
+				$text .= "    destroy_fields_$type(&$slot, ordered);\n";
+			} elseif ($nested?->managed_value) {
+				$text .= "    if (ordered) destroy_fields_$type(&$slot, true);\n";
+			} elseif (in_array($type, ['shared', 'weak'], true) && !isset($this->native_models->names[$name])) {
+				$text .= "    scpp_ir::drop_$type($slot);\n";
+			} elseif ($layout->native_field($field)) {
+				$text .= "    if (ordered) scpp_ir::destroy_field($slot);\n";
+			}
+		}
+		$drop = $this->defined_drops[$name] ?? null;
+		$call = $drop === null ? '' : "    cleanup_$name::drop(" . ($drop->has_fields ? 'raw' : '') . ");\n";
+		$split = $drop !== null && ($drop->after_constructor || $layout->owned_subobjects);
+		$fields = "    destroy_fields_$name(raw, $ordered);\n";
+		$text .= "}\ninline void destroy_$name(void* raw) noexcept {\n" . ($split ? '' : $call) . $fields . "}\n";
+		if ($split) {
+			$native = $layout->owned_subobjects ? '' : "    static_cast<$name*>(raw)->~$name();\n";
+			$text .= "inline void destroy_completed_$name(void* raw) noexcept {\n" . $call . $fields . $native . "}\n";
 		}
 		return $text;
 	}
@@ -498,7 +518,7 @@ final class Scalar_Cpp
 	/** STATIC METHODS */
 	private static function field_name(string $field): string
 	{
-		if (str_starts_with($field, '@method_')) return substr($field, 1);
+		if (str_starts_with($field, '@method_') || str_starts_with($field, lowered_layout::COMPLETE)) return substr($field, 1);
 		return $field === lowered_layout::BASE ? 'base' : 'f_' . $field;
 	}
 
