@@ -253,6 +253,19 @@ trait Scalar_Cpp_Function
 				};
 				continue;
 			}
+			if ($step instanceof lowered_layout_query) {
+				$layout = $step->layout->name;
+				$field = $step->field === null ? null : $this->projected_field($layout, $step->field);
+				if ($step->query === layout_query::offset) $this->module_headers['cstddef'] = "#include <cstddef>\n";
+				$expression = match ($step->query) {
+					layout_query::size => "sizeof($layout)",
+					layout_query::alignment => "alignof($layout)",
+					layout_query::offset => "offsetof($layout, $field)",
+					layout_query::field_size => "sizeof($layout::$field)",
+				};
+				$text .= "    {$step->result->name} = static_cast<int64_t>($expression);\n";
+				continue;
+			}
 			if ($step instanceof lowered_runtime_call) {
 				foreach ($step->adapter?->headers ?? [] as $header) $this->module_headers[$header] = "#include <$header>\n";
 				$this->module_headers[$step->header] = "#include <$step->header>\n";
@@ -454,9 +467,21 @@ trait Scalar_Cpp_Function
 					: "    {$step->slot->type} {$step->slot->name}{};\n";
 				continue;
 			}
+			if ($step instanceof lowered_union_init) {
+				$this->module_headers['new'] = "#include <new>\n";
+				$payload = $step->slot->name . ".scpp_union_payload";
+				$text .= "    ::new (static_cast<void*>(&$payload)) decltype($payload){};\n"
+					. "    {$step->slot->name}.scpp_union_active = 0;\n";
+				continue;
+			}
 			if ($step instanceof lowered_member_init) continue;
 			if ($step instanceof lowered_projection) {
 				// Cleanup and record construction can use the enclosing object directly.
+				if ($step->activate) {
+					$this->module_headers['new'] = "#include <new>\n";
+					$member = $step->base->name . "." . $this->projected_field($step->layout->name, $step->field);
+					$text .= "    ::new (static_cast<void*>(&$member)) decltype($member){};\n";
+				}
 				$text .= "    [[maybe_unused]] auto& {$step->result->name} = {$step->base->name}." . $this->projected_field($step->layout->name, $step->field) . ";\n";
 				continue;
 			}
@@ -538,6 +563,11 @@ trait Scalar_Cpp_Function
 			}
 			if ($step->op->is_boxed()) {
 				$text .= $this->box_instruction($step, $args);
+				continue;
+			}
+			if ($step->op === scalar_opcode::union_require) {
+				$this->module_headers['stdexcept'] = "#include <stdexcept>\n";
+				$text .= "    if ($args[0] != $args[1]) throw std::domain_error(\"inactive_union_member\");\n";
 				continue;
 			}
 			if ($step->op === scalar_opcode::coalesce_checked) {

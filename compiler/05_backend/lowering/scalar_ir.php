@@ -43,6 +43,7 @@ enum scalar_opcode: string
 	case result_payload = 'payload.result';
 	case result_error = 'error.result';
 	case carrier_checked = 'extract.checked.carrier';
+	case union_require = 'union.require';
 	case coalesce_checked = 'coalesce.checked.fallback';
 	case box_append = 'append_integer.box';
 	case box_size = 'count.box';
@@ -155,7 +156,7 @@ enum scalar_opcode: string
 	public function may_throw(): bool
 	{
 		return match ($this) {
-			self::file_try, self::segment_string_key, self::segment_key, self::segment_value, self::each_bound, self::worker_limit, self::segment_read, self::segment_write, self::error_file, self::exit_check, self::pending_rethrow, self::error_assign, self::error_lock, self::error_make, self::error_throw, self::error_message, self::result_success, self::result_failure, self::result_copy_payload, self::result_payload, self::box_append, self::box_size, self::box_has_index, self::box_lookup, self::box_lookup_index, self::box_to_string, self::box_set_index, self::box_read_index, self::box_string, self::coalesce_checked, self::carrier_checked, self::box_container, self::box_set, self::box_extract, self::box_read, self::hash_begin_live, self::hash_next_live, self::hash_lock, self::hash_prune, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_probe, self::hash_append, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_read_string, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::view_at, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
+			self::file_try, self::segment_string_key, self::segment_key, self::segment_value, self::each_bound, self::worker_limit, self::segment_read, self::segment_write, self::error_file, self::exit_check, self::pending_rethrow, self::error_assign, self::error_lock, self::error_make, self::error_throw, self::error_message, self::result_success, self::result_failure, self::result_copy_payload, self::result_payload, self::box_append, self::box_size, self::box_has_index, self::box_lookup, self::box_lookup_index, self::box_to_string, self::box_set_index, self::box_read_index, self::box_string, self::coalesce_checked, self::union_require, self::carrier_checked, self::box_container, self::box_set, self::box_extract, self::box_read, self::hash_begin_live, self::hash_next_live, self::hash_lock, self::hash_prune, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_probe, self::hash_append, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_read_string, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::view_at, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
 			self::file_enter, self::file_finish, self::is_zero, self::segment_next, self::segment_size, self::error_line, self::error_present, self::pending_matches, self::error_same, self::error_owner_same, self::error_observe, self::error_init, self::result_present, self::result_error, self::box_floating, self::box_assign, self::collection_move_replace, self::box_boolean, self::box_null, self::box_copy, self::box_integer, self::hash_take, self::hash_has, self::hash_size, self::hash_init, self::hash_limit, self::bytes_contains, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::sequence_capacity, self::sequence_remove, self::vector_size, self::vector_next, self::owner_present, self::owner_same, self::byte_view, self::view_size, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::bit_or, self::bit_xor, self::multiply => false,
 		};
 	}
@@ -188,12 +189,22 @@ final readonly class scalar_instruction implements lowered_operation
 	}
 }
 
+/** An enclosing arm that must remain active when writing through an earlier projection. */
+final class lowered_union_selection
+{
+	public function __construct(public private(set) scalar_place $active, public private(set) int $member,
+		public private(set) ?self $parent)
+	{
+	}
+}
+
 /** Local or borrowed i64 storage. Only loads produce values that can be used as arithmetic operands. */
 final readonly class scalar_place
 {
 	public string $name;
 
-	public function __construct(string $name, public string $type = 'i64', public bool $global = false, public ?self $aggregate = null)
+	public function __construct(string $name, public string $type = 'i64', public bool $global = false, public ?self $aggregate = null,
+		public ?lowered_union_selection $union_selection = null)
 	{
 		$this->name = $name;
 	}
@@ -388,7 +399,7 @@ final class scalar_function
 	/** @param list<int|string|scalar_place> $arguments */
 	public function define(scalar_opcode $op, array $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null, ?scalar_place $indirect = null): string
 	{
-		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::file_enter, scalar_opcode::file_finish, scalar_opcode::segment_string_key, scalar_opcode::vector_read_string, scalar_opcode::result_copy_payload, scalar_opcode::segment_write, scalar_opcode::error_file, scalar_opcode::pending_rethrow, scalar_opcode::error_init, scalar_opcode::error_assign, scalar_opcode::error_observe, scalar_opcode::error_lock, scalar_opcode::error_make, scalar_opcode::error_throw, scalar_opcode::error_message, scalar_opcode::result_success, scalar_opcode::result_failure, scalar_opcode::result_error, scalar_opcode::box_append, scalar_opcode::box_floating, scalar_opcode::box_lookup, scalar_opcode::box_lookup_index, scalar_opcode::box_to_string, scalar_opcode::box_assign, scalar_opcode::box_string, scalar_opcode::box_boolean, scalar_opcode::box_null, scalar_opcode::box_container, scalar_opcode::box_integer, scalar_opcode::box_copy, scalar_opcode::box_set, scalar_opcode::box_set_index, scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::collection_move_replace, scalar_opcode::hash_begin_live, scalar_opcode::hash_lock, scalar_opcode::hash_read, scalar_opcode::hash_append, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
+		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::file_enter, scalar_opcode::file_finish, scalar_opcode::segment_string_key, scalar_opcode::vector_read_string, scalar_opcode::result_copy_payload, scalar_opcode::segment_write, scalar_opcode::error_file, scalar_opcode::pending_rethrow, scalar_opcode::error_init, scalar_opcode::union_require, scalar_opcode::error_assign, scalar_opcode::error_observe, scalar_opcode::error_lock, scalar_opcode::error_make, scalar_opcode::error_throw, scalar_opcode::error_message, scalar_opcode::result_success, scalar_opcode::result_failure, scalar_opcode::result_error, scalar_opcode::box_append, scalar_opcode::box_floating, scalar_opcode::box_lookup, scalar_opcode::box_lookup_index, scalar_opcode::box_to_string, scalar_opcode::box_assign, scalar_opcode::box_string, scalar_opcode::box_boolean, scalar_opcode::box_null, scalar_opcode::box_container, scalar_opcode::box_integer, scalar_opcode::box_copy, scalar_opcode::box_set, scalar_opcode::box_set_index, scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::collection_move_replace, scalar_opcode::hash_begin_live, scalar_opcode::hash_lock, scalar_opcode::hash_read, scalar_opcode::hash_append, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
 		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy || $op === scalar_opcode::vector_pack)) $this->region->allocates_pack = true;
 		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect,
 			in_array($op, [scalar_opcode::hash_set, scalar_opcode::hash_insert_record], true) && in_array($arguments[0]->type, ['hash_record', 'hash_record_string'], true) ? ($this->destructors[$arguments[2]->type] ?? null) : null);
@@ -423,7 +434,7 @@ final class scalar_function
 	}
 
 	/** Select the nearest declared field on an inline base chain. */
-	public function field(scalar_place $base, string $field): scalar_place
+	public function field(scalar_place $base, string $field, bool $activate = false): scalar_place
 	{
 		$layout = $this->layouts[$base->type];
 		if (!isset($layout->indices[$field]) && isset($layout->indices[lowered_layout::BASE])) {
@@ -431,9 +442,28 @@ final class scalar_function
 		}
 		$index = $layout->indices[$field] ?? null;
 		if ($index === null) throw new \LogicException("Unknown lowered field $field");
-		$result = new scalar_place('v' . $this->next_value++, $layout->fields[$field], aggregate: $base->aggregate ?? $base);
-		$this->instructions[] = new lowered_projection($base, $layout, $index, $field, $result);
+		$selection = $base->union_selection;
+		if ($layout->union_words !== 0 && $field !== lowered_layout::UNION_ACTIVE && !$activate) {
+			$active = $this->field($base, lowered_layout::UNION_ACTIVE);
+			$member = array_search($field, array_keys($layout->fields), true);
+			$this->define(scalar_opcode::union_require, [$this->load($active), $member]);
+			$selection = new lowered_union_selection($active, $member, $selection);
+		}
+		$result = new scalar_place('v' . $this->next_value++, $layout->fields[$field], aggregate: $base->aggregate ?? $base,
+			union_selection: $selection);
+		$this->instructions[] = new lowered_projection($base, $layout, $index, $field, $result, $activate);
 		return $result;
+	}
+
+	/** Publish the active member after storing the already evaluated replacement. */
+	public function write_union(scalar_place $base, string $field, int|string|scalar_place $value): void
+	{
+		$this->require_active_unions($base->union_selection);
+		$target = $this->field($base, $field, activate: true);
+		if ($value instanceof scalar_place) $this->define(scalar_opcode::bytes_copy, [$target, $value, (int)substr($value->type, 6)]);
+		else $this->store($target, $value);
+		$member = array_search($field, array_keys($this->layouts[$base->type]->fields), true);
+		$this->store($this->field($base, lowered_layout::UNION_ACTIVE), $member);
 	}
 
 	public function temporary_place(string $type): scalar_place
@@ -455,7 +485,15 @@ final class scalar_function
 
 	public function store(scalar_place $place, int|string $value): void
 	{
+		$this->require_active_unions($place->union_selection);
 		$this->instructions[] = new scalar_store($place, $value);
+	}
+
+	private function require_active_unions(?lowered_union_selection $selection): void
+	{
+		if ($selection === null) return;
+		$this->require_active_unions($selection->parent);
+		$this->define(scalar_opcode::union_require, [$this->load($selection->active), $selection->member]);
 	}
 
 	/** Render places, instructions and the terminator in evaluation order. */
@@ -546,6 +584,11 @@ final class scalar_function
 			}
 			if ($step instanceof lowered_nullable_string_write) {
 				$text .= '  write.nullable_string ' . $step->destination->name . ', ' . ($step->source?->name ?? 'null') . "\n";
+				continue;
+			}
+			if ($step instanceof lowered_layout_query) {
+				$member = $step->field === null ? '' : '.' . $step->field;
+				$text .= "  {$step->result->name} = {$step->query->value} {$step->layout->name}$member\n";
 				continue;
 			}
 			if ($step instanceof lowered_runtime_call) {

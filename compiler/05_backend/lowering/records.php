@@ -90,6 +90,11 @@ trait Lowered_Records
 	/** Construct in local storage or assign a previously snapshotted whole value. */
 	private function initialize_record(scalar_place $place, ast_expression $source): void
 	{
+		if ($source instanceof ast_new_expression && $source->type_def() instanceof record_type_definition
+			&& $source->type_def()->declaration->is_restricted_union) {
+			$this->declared_fields($place, $source->type_def(), []);
+			return;
+		}
 		$call = $source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression ? $source->record_call : null;
 		if ($call === null && !$source instanceof ast_struct_default) {
 			$this->function->store($place, $this->value($source));
@@ -197,6 +202,10 @@ trait Lowered_Records
 	/** Initialize only the declaring subobject after construction of its base. @param array<string,int|string|scalar_place> $values @param array<string,int|string|scalar_place> $parameters */
 	private function declared_fields(scalar_place $base, record_type_definition $type, array $values, array $parameters = []): void
 	{
+		if ($type->declaration->is_restricted_union) {
+			$this->function->instructions[] = new lowered_union_init($base);
+			return;
+		}
 		foreach ($type->declaration->methods as $method) {
 			if (!$method->has_virtual_dispatch()) continue;
 			$slot = $this->function->field($base, '@method_' . $method->short_name);

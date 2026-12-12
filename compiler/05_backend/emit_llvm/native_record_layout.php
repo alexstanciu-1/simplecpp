@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../cpp_support/restricted_union.php';
+
 /** Mirror the lowered record ABI for a native C++ adapter. */
 final class Llvm_Native_Record_Layout
 {
@@ -27,15 +29,14 @@ final class Llvm_Native_Record_Layout
 		if (isset($rows[$name])) return;
 		$layout = $layouts[$name];
 		foreach ($layout->fields as $kind) if (isset($layouts[$kind])) self::collect($kind, $layouts, $rows);
+		if ($layout->union_words !== 0) {
+			$rows[$name] = Cpp_Restricted_Union::declaration($layout, static fn(string $kind): string => self::member_type($kind, $layouts));
+			return;
+		}
 		$text = "struct $name {\n";
 		foreach ($layout->fields as $field => $kind) {
 			$member = lowered_stored_value::NATIVE_MEMBERS[$kind] ?? null;
-			$type = $member[0] ?? match ($kind) {
-				'i8', 'bool' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',
-				'i32' => 'int32_t', 'u32' => 'uint32_t', 'i64' => 'int64_t', 'u64' => 'uint64_t', 'f64' => 'double',
-				'weak', 'shared' => 'scpp::application_control*', 'sequence' => 'scpp_ir::sequence',
-				default => $layouts[$kind]->name,
-			};
+			$type = self::member_type($kind, $layouts);
 			$text .= "    $type f_$field;\n";
 			// LLVM reserves four aligned words for a vector field. Padding is never a copied member.
 			if ($member !== null) {
@@ -46,4 +47,13 @@ final class Llvm_Native_Record_Layout
 		$rows[$name] = $text . "};\n";
 	}
 
+	private static function member_type(string $kind, array $layouts): string
+	{
+		return lowered_stored_value::NATIVE_MEMBERS[$kind][0] ?? match ($kind) {
+			'i8', 'bool' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',
+			'i32' => 'int32_t', 'u32' => 'uint32_t', 'i64' => 'int64_t', 'u64' => 'uint64_t', 'f64' => 'double',
+			'weak', 'shared' => 'scpp::application_control*', 'sequence' => 'scpp_ir::sequence',
+			default => $layouts[$kind]->name,
+		};
+	}
 }

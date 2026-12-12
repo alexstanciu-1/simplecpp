@@ -45,12 +45,13 @@ final class Record_Syntax
 		if ($readonly_class && !$c->keyword('class')) throw new diagnostic($c->tokens->source, $c->offset(), 'Readonly requires a class');
 		if ($data && !($c->keyword('class') || $c->keyword('struct'))) throw new diagnostic($c->tokens->source, $c->offset(), 'Data requires a class or struct');
 		$trait = $c->keyword('trait');
+		$union = $c->keyword('union');
 		$kind = $c->keyword('interface') ? record_kind::interface_type
 			: ($c->keyword('class') ? record_kind::class_type : record_kind::structure);
 		$c->take_keyword($trait ? 'trait' : match ($kind) {
 			record_kind::interface_type => 'interface',
 			record_kind::class_type => 'class',
-			default => 'struct',
+			default => $union ? 'union' : 'struct',
 		});
 		if ($kind === record_kind::interface_type) $abstract = true;
 		$name_at = $c->position();
@@ -104,6 +105,10 @@ final class Record_Syntax
 		} finally {
 			$parser->enter_declaring_type($previous);
 		}
+		if ($union && ($abstract || $base !== null || $interfaces || $uses || $members || !$fields)) {
+			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$start]->offset,
+				'Restricted unions require a nonempty instance-field body');
+		}
 		if ($trait) return new ast_trait_declaration($name, $parser->source_namespace(), $start, $c->position(), $body_start, $fields, $members, $uses);
 		$hooks = [];
 		$parser->contribute($name, $uses, $adaptations_by_trait, $fields, $members, $hooks);
@@ -111,7 +116,7 @@ final class Record_Syntax
 		if ($flavor === flavor::python) {
 			while ($c->tokens->tokens[$end - 1]->kind === token_kind::dedent) --$end;
 		}
-		$record = new ast_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class);
+		$record = new ast_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class, $union);
 		foreach ($uses as $use) $use->attach($record);
 		return $record;
 	}

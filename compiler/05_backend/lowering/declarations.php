@@ -5,6 +5,31 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/stored_value.php';
 
+/** A target layout observation over a lowered record declaration. */
+final class lowered_layout_query implements lowered_operation
+{
+	/** PROPERTIES */
+	public private(set) layout_query $query;
+	public private(set) lowered_layout $layout;
+	public private(set) ?string $field;
+	public private(set) scalar_place $result;
+
+	/** CONSTRUCTOR */
+	public function __construct(layout_query $query, lowered_layout $layout, ?string $field, scalar_place $result)
+	{
+		$this->query = $query;
+		$this->layout = $layout;
+		$this->field = $field;
+		$this->result = $result;
+	}
+
+	/** METHODS */
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** One authored destructor in the construction order of an aggregate. */
 final readonly class lowered_subobject_drop
 {
@@ -21,6 +46,7 @@ final readonly class lowered_layout
 	/** Outside the source identifier alphabet; keeps a field named base independent. */
 	public const string BASE = '@base';
 	public const string COMPLETE = '@complete_';
+	public const string UNION_ACTIVE = '@union_active';
 	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
 	/** Packed payloads use the same checked conversion and word load as their scalar type. */
 	public const array NARROW_NULLABLE_PAYLOADS = [
@@ -75,9 +101,10 @@ final readonly class lowered_layout
 	 * @param array<string,lowered_record_table> $record_tables Storage contracts keyed by lowered table type.
 	 * @param array<string,string> $owned_subobjects Tracked heap subobjects and their completion slots.
 	 */
-	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [], public bool $owned_base = false, public bool $owned_member = false, public ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [])
+	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [], public bool $owned_base = false, public bool $owned_member = false, public ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [], public int $union_words = 0)
 	{
-		$this->indices = array_flip(array_keys($fields));
+		$this->indices = $union_words === 0 ? array_flip(array_keys($fields))
+			: [self::UNION_ACTIVE => 0] + array_fill_keys(array_keys($fields), 1);
 		$this->record_tables = $record_tables;
 		$this->owned_subobjects = $owned_subobjects;
 	}
@@ -176,7 +203,20 @@ final readonly class lowered_global
 /** Compute the address of a concrete field without reading its contents. */
 final readonly class lowered_projection implements lowered_operation
 {
-	public function __construct(public scalar_place $base, public lowered_layout $layout, public int $index, public string $field, public scalar_place $result)
+	public function __construct(public scalar_place $base, public lowered_layout $layout, public int $index, public string $field, public scalar_place $result, public bool $activate = false)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+/** Start restricted-union storage in its empty state. */
+final class lowered_union_init implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $slot)
 	{
 	}
 
@@ -429,11 +469,21 @@ final class Lowered_Declarations
 				self::append_subobject_drops($drops, $field->short_name, $t, $nested);
 				continue;
 			}
+			if ($record->kind === record_kind::structure && $t === type_uint8::instance()) {
+				$fields[$field->short_name] = 'u8';
+				continue;
+			}
 			$fields[$field->short_name] = (self::shared_slot($t)) ? 'shared' : ((self::integer($t) || self::narrow_integer($t) || $t === type_uint8::instance() || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field));
 		}
 		if ($drops && !$owned_subobjects && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
 		$completed = $drops && !$owned_subobjects ? self::subobject_cleanup($record, $fields, $layouts, $drops) : [];
 		foreach ($owned_subobjects as $flag) $fields[$flag] = 'i64';
+		if ($record->is_restricted_union) {
+			$bytes = 0;
+			foreach ($fields as $kind) $bytes = max($bytes, self::union_storage_size($kind, $layouts)[0]);
+			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
+				[lowered_layout::UNION_ACTIVE => 'i64'] + $fields, union_words: max(1, intdiv($bytes + 7, 8)));
+		}
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed, $owned_base, $owned_member,
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects);
 	}
@@ -443,6 +493,32 @@ final class Lowered_Declarations
 	public static function default_hash_storage(ast_instance_field $field): bool
 	{
 		return $field->initializer === null || ($field->initializer instanceof ast_collection_expression && !$field->initializer->elements);
+	}
+
+	/** @return array{int,int} Size and alignment in the scalar backend native ABI. */
+	private static function union_storage_size(string $kind, array $layouts): array
+	{
+		if (isset($layouts[$kind])) {
+			$layout = $layouts[$kind];
+			if ($layout->union_words !== 0) return [8 * (1 + $layout->union_words), 8];
+			$size = 0;
+			$align = 1;
+			foreach ($layout->fields as $field) {
+				[$member_size, $member_align] = self::union_storage_size($field, $layouts);
+				$size = intdiv($size + $member_align - 1, $member_align) * $member_align + $member_size;
+				$align = max($align, $member_align);
+			}
+			return [max(1, intdiv($size + $align - 1, $align) * $align), $align];
+		}
+		if (str_starts_with($kind, 'bytes_')) return [(int)substr($kind, 6), 1];
+		$width = match ($kind) {
+			'i64', 'u64', 'f64' => 8,
+			'i32', 'u32' => 4,
+			'i16', 'u16' => 2,
+			'i8', 'u8', 'bool' => 1,
+			default => throw new \LogicException("Unexpected restricted union storage: $kind"),
+		};
+		return [$width, $width];
 	}
 
 	/**
