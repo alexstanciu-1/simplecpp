@@ -44,6 +44,40 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 	}
 }
 
+/** An unbacked enum case with an optional typed payload, such as Formula(int $value). */
+final class ast_payload_enum_case extends ast_node
+{
+	public private(set) string $name;
+	public private(set) int $tag /** uint32 */;
+	public private(set) ?ast_type_reference $payload;
+
+	public function __construct(string $name, int $tag /** uint32 */, ?ast_type_reference $payload,
+		int $start /** uint32 */, int $end /** uint32 */)
+	{
+		parent::__construct($start, $end);
+		$this->name = $name;
+		$this->tag = $tag;
+		$this->payload = $payload;
+		$payload?->attach($this);
+	}
+}
+
+/** An unbacked enum uses inline value storage and owns a closed set of cases. */
+final class ast_payload_enum_declaration extends ast_record_declaration
+{
+	/** @var array<string,ast_payload_enum_case> */
+	public private(set) array $variants;
+
+	/** @param array<string,ast_payload_enum_case> $variants */
+	public function __construct(string $name, ?string $namespace, array $variants,
+		int $start /** uint32 */, int $end /** uint32 */)
+	{
+		parent::__construct($name, $namespace, [], $start, $end);
+		$this->variants = $variants;
+		foreach ($variants as $variant) $variant->attach($this);
+	}
+}
+
 /** Nominal backed enum; cases are owned here, never published as namespace constants. */
 class ast_enum_declaration extends ast_node implements ast_method_owner
 {

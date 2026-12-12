@@ -1,0 +1,18 @@
+enum State {
+    case Ready;
+    case Done;
+    case Formula(int $value);
+}
+
+function construct(int $value): State {
+    echo "S";
+    return State::Formula($value);
+}
+
+function describe(State $state): string {
+    return match ($state) {
+        State::Ready => "ready",
+        State::Done => "done",
+        State::Formula($value) => "formula: {$value}",
+    };
+}

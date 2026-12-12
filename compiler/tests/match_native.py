@@ -25,6 +25,8 @@ def prove(work, flavor, libraries, *, quick=False):
     textenum = 'enum Text:string {' + ('case One="a";case Two="b";' if flavor == 'php' else 'One="a",Two="b"') + '}'
     state = 'enum State {' + ('case Ready=1;case Done=2;' if flavor == 'php' else 'Ready=1,Done=2') + '}'
     extended = state[:-1] + ('case Cancelled=3;' if flavor == 'php' else ',Cancelled=3') + '}'
+    payload_enum = 'enum FormulaState {case Ready;case Formula(int $number);}' if flavor == 'php' else ''
+    payload_extended = payload_enum[:-1] + 'case Cancelled;}' if payload_enum else ''
     choose = fn('choose', 'int', [('x', 'int')], f'return match ({v}x) {{ 1 => 8, default => 9, }};')
     api = choose + fn('subject', 'int', [], 'echo "S";return 1;')
     api += fn('selected', 'int', [], 'echo "A";return 4;')
@@ -34,6 +36,9 @@ def prove(work, flavor, libraries, *, quick=False):
     api += fn('stateSubject', 'State', [], f'echo "E";return State{sep}Ready;')
     api += fn('stateName', 'string', [('state','State')],
               f'return match ({v}state) {{State{sep}Ready=>"ready",State{sep}Done=>"done"}};')
+    if payload_enum:
+        api += fn('formula', 'int', [('state','FormulaState')],
+                  'return match ($state) {FormulaState::Ready=>0, FormulaState::Formula($number)=>$number};')
     api += fn('textual', 'int', [('x','Text')], f'return match ({v}x) {{Text{sep}One=>3,default=>4}};')
     api += fn('labelled','int',[('x','int')],f'return match({v}x){{LABEL=>6,default=>0}};')
     api += fn('small','int',[('x','byte')],f'return match({v}x){{SMALL=>7,default=>0}};')
@@ -58,17 +63,23 @@ def prove(work, flavor, libraries, *, quick=False):
     main += 'echo labelled(1),small(255);'
     main += 'echo match (2) {default=>match(1){1=>5,default=>0},1=>0};'
     main += s['infer']('a','"a\\0b"')+s['infer']('b',f'copy({v}a)')+f'{v}a="changed";echo {v}b;echo selectText("a\\0b"),selectText("a"),selectText(""),selectText("01"),selectText("1"),selectText("a\\0c"),lazyText(),onlyDefault(),temporaryField();'
-    main += f'echo stateName(stateSubject()), stateName(State{sep}Done);return 8;'
+    main += f'echo stateName(stateSubject()), stateName(State{sep}Done);'
+    if payload_enum:
+        main += 'echo formula(FormulaState::Formula(42));'
+    main += 'return 8;'
     expected=b'SA4871214675a\0b123459TA4T7H2Ereadydone'
+    if payload_enum:
+        expected += b'42'
     app,out=work/flavor,work/(flavor+'-out')
-    sources = {'labels':labels,'types':enum+textenum+state,'holder':holder,'api':api,'main':main,'idle':fn('idle','int',[],'return 3;')}
+    sources = {'labels':labels,'types':enum+textenum+state+payload_enum,'holder':holder,'api':api,'main':main,'idle':fn('idle','int',[],'return 3;')}
     if quick:
         from collection_goal_native import revisions
         revisions(work, flavor, sources, [
             (None, None, expected),
-            ('types', enum + textenum + extended, 'State::Cancelled'),
+            ('types', enum + textenum + extended + payload_enum, 'State::Cancelled'),
+            ('types', enum + textenum + state + payload_extended, 'FormulaState::Cancelled'),
             ('types', None, 'State'),
-            ('types', enum + textenum + state, expected),
+            ('types', enum + textenum + state + payload_enum, expected),
             ('api', api.replace('default => 9','1 => 9'), 'Duplicate match label'),
             ('api', api.replace('1 => 8','1 => 6'), expected.replace(b'487',b'467')),
         ])

@@ -16,7 +16,7 @@ parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regi
                                        'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
                                        'boxed_float_extraction', 'boxed_result_extraction', 'falseable_mixed',
                                        'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
-                                       'boxed_scalar_crossing'))
+                                       'boxed_scalar_crossing', 'payload_enum'))
 args = parser.parse_args()
 
 
@@ -57,6 +57,7 @@ def verify(mode, fixture, work, cases):
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
+        'payload_enum': [([], (0, b'Sformula: 42|ready|done|-7', b''))],
         'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
         'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],

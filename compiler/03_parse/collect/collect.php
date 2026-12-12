@@ -194,7 +194,7 @@ final class Body_Collection
 		if ($value instanceof ast_match_expression) {
 			$this->expression($value->subject);
 			foreach ($value->arms as $arm) {
-				foreach ($arm->labels as $label) $this->expression($label);
+				foreach ($arm->labels as $label) if (!$label instanceof ast_payload_pattern) $this->expression($label);
 				$this->expression($arm->result);
 			}
 			return;

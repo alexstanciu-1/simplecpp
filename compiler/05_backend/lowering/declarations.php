@@ -293,6 +293,9 @@ final class Lowered_Declarations
 		$record = $type->declaration;
 		$name = 'r_' . self::symbol($record->name());
 		if (isset($layouts[$name])) return $layouts[$name];
+		if ($record instanceof ast_payload_enum_declaration) {
+			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, ['case_tag' => 'i64', 'case_value' => 'i64']);
+		}
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) Scalar_Lowering::unsupported($record);
 		$fields = [];
 		$drops = [];

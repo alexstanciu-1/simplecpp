@@ -1,0 +1,6 @@
+$state = construct(42);
+echo describe($state), "|", describe(State::Ready), "|", describe(State::Done), "|";
+echo match (State::Formula(-7)) {
+    State::Formula($bound) => $bound,
+    State::Ready, State::Done => 0,
+};

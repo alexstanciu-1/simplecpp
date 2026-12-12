@@ -720,6 +720,57 @@ final class Preparation
 		if (!$added) throw new diagnostic($label->source(), $label->byte_start(), 'Duplicate ' . strtolower($construct) . ' label');
 	}
 
+	/** Validate closed cases and introduce each payload binding only while preparing its result. */
+	private function prepare_payload_match(ast_match_expression $match, ast_payload_enum_declaration $enum, ?string $initializing): void
+	{
+		$this->dependencies?->watch($this->symbols->entry($enum->symbol_key()), $this->owner);
+		$remaining = $enum->variants;
+		$default = null;
+		$result = null;
+		foreach ($match->arms as $arm) {
+			if (!$arm->labels) {
+				if ($default !== null) throw new diagnostic($arm->source(), $arm->byte_start(), 'Duplicate match default');
+				$default = $arm;
+				continue;
+			}
+			$bindings = [];
+			foreach ($arm->labels as $label) {
+				$pattern = $label instanceof ast_payload_pattern;
+				if (!$pattern && !$label instanceof ast_name_expression) {
+					throw new diagnostic($label->source(), $label->byte_start(), 'Expected an enum case pattern');
+				}
+				$case = Enum_Preparation::payload_case($label, $label->name, $this->symbols, $this->owner, $this->dependencies);
+				if ($case === null || $case->parent !== $enum) {
+					throw new diagnostic($label->source(), $label->byte_start(), 'Match case must belong to ' . $enum->name());
+				}
+				if (!isset($remaining[$case->name])) throw new diagnostic($label->source(), $label->byte_start(), 'Duplicate match label');
+				unset($remaining[$case->name]);
+				if ($pattern) {
+					if ($case->payload === null || count($arm->labels) !== 1) {
+						throw new diagnostic($label->source(), $label->byte_start(), 'A payload binding requires one payload case in its arm');
+					}
+					$label->settle_variant($case, $enum->definition);
+					$label->binding->settle_type(type_int64::instance());
+					$bindings[$label->binding->declaration_key()] = $label->binding;
+				} else $label->settle_payload_case($case, $enum->definition);
+			}
+			$this->local_frames[] = $bindings;
+			try {
+				$this->selection_result($arm->result, $result, $initializing, 'Match');
+			} finally {
+				array_pop($this->local_frames);
+			}
+		}
+		if ($default !== null) {
+			$this->selection_result($default->result, $result, $initializing, 'Match');
+			if ($result === null) throw new diagnostic($default->source(), $default->byte_start(), 'Throwing match default requires a value arm');
+		} elseif ($remaining) {
+			$missing = array_map(fn(ast_payload_enum_case $case): string => $enum->name() . '::' . $case->name, $remaining);
+			throw new diagnostic($match->source(), $match->byte_start(), 'Non-exhaustive match, missing enum cases: ' . implode(', ', $missing));
+		}
+		$match->settle_result($result);
+	}
+
 	/** Watch the complete enum declaration, since a new case has no label dependency yet. */
 	private function require_exhaustive_enum_match(ast_match_expression $match, ?seen_case_labels $seen): void
 	{
@@ -1951,7 +2002,12 @@ final class Preparation
 		if ($syntax instanceof ast_match_expression) {
 			$syntax->suspends = false;
 			$this->value($syntax->subject, $initializing);
-			$type = $syntax->subject->type_def()->dispatch_label_type();
+			$subject = $syntax->subject->type_def();
+			if ($subject instanceof record_type_definition && $subject->declaration instanceof ast_payload_enum_declaration) {
+				$this->prepare_payload_match($syntax, $subject->declaration, $initializing);
+				return;
+			}
+			$type = $subject->dispatch_label_type();
 			$conditional = ast_match_expression::is_condition_subject($syntax->subject);
 			$dispatch = $type->constant_dispatch();
 			if (!$conditional && $dispatch === null) {
@@ -1967,6 +2023,9 @@ final class Preparation
 					continue;
 				}
 				foreach ($arm->labels as $label) {
+					if ($label instanceof ast_payload_pattern) {
+						throw new diagnostic($label->source(), $label->byte_start(), 'Payload case patterns require a payload enum subject');
+					}
 					$this->value($label, $initializing);
 					if ($seen !== null) $this->case_label($label, $type, $dispatch, $seen, 'Match');
 					elseif ($label->type_def() !== $type) throw new diagnostic($label->source(), $label->byte_start(), 'Match label type must equal subject type');
@@ -2589,6 +2648,11 @@ final class Preparation
 		if ($syntax->member_syntax && ($separator !== false)
 			&& ($this->find_local(substr($name, 0, $separator)) !== null)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Member reads are not supported in this slice');
+		}
+		if ($syntax->constant_only && ($case = Enum_Preparation::payload_case($syntax, $name, $this->symbols, $this->owner, $this->dependencies)) !== null) {
+			if ($case->payload !== null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Enum case requires a payload: ' . $name);
+			$syntax->settle_payload_case($case, $case->parent->definition);
+			return true;
 		}
 		if (Enum_Preparation::reference($syntax, $this->symbols, $this->owner, $this->dependencies)) return true;
 		$scope_separator = strrpos($name, '::');
@@ -3756,6 +3820,18 @@ final class Preparation
 				}
 			}
 		}
+		if ($record instanceof ast_payload_enum_declaration) {
+			$case = $record->variants[$name] ?? throw new diagnostic($call->source(), $call->byte_start(), 'Unknown enum case: ' . $qualified);
+			if ($case->payload === null || $call instanceof ast_named_call || $call instanceof ast_unpacked_call || count($call->arguments) !== 1) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'Incorrect payload arguments for ' . $qualified);
+			}
+			$payload = type_int64::instance();
+			$argument = $call->arguments[0];
+			$this->value($argument, $initializing, destination: $payload);
+			$conversion = $payload->prepare_conversion($argument, conversion_context::value_argument);
+			$call->settle_payload_case($case, $record->definition, [$conversion]);
+			return true;
+		}
 		if ($record instanceof ast_record_declaration) {
 			$symbol = $record->definition->method_symbol($name, $this->symbols, $this->owner, $this->dependencies, $call);
 		}
@@ -3889,6 +3965,9 @@ final class Preparation
 		$shared = $site instanceof ast_new_expression || $site instanceof ast_call_expression || ($site instanceof ast_data_construction && $type instanceof shared_record_type_definition);
 		$payload = $type instanceof record_handle_definition && $shared ? $type->payload : $type;
 		if ($payload instanceof record_type_definition && !($site instanceof ast_base_initialization)) $payload->require_complete_value($site, $shared);
+		if ($payload instanceof record_type_definition && $payload->declaration instanceof ast_payload_enum_declaration) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Construct a payload enum through a named case');
+		}
 		$constructor = $payload instanceof record_type_definition ? $payload->constructor() : null;
 		if ($constructor === null && $site instanceof ast_data_construction) {
 			$site->settle_construction($type, $this->bind_arguments($site, $payload->declaration->data_constructor, $initializing));

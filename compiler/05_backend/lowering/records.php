@@ -90,6 +90,17 @@ trait Lowered_Records
 		}
 	}
 
+	/** Materialize a prepared case after its sole payload has been evaluated. */
+	private function payload_enum_value(ast_payload_enum_case $case, ?ast_call_expression $call, ?scalar_place $destination = null): scalar_place
+	{
+		$payload = $case->payload === null ? 0
+			: $this->word_operand(type_int64::instance(), $call->arguments[0], $call->conversion(0));
+		$slot = $destination ?? $this->function->place($this->declarations->layout($case->parent->definition, $this->function)->name);
+		$this->function->store($this->function->field($slot, 'case_value'), $payload);
+		$this->function->store($this->function->field($slot, 'case_tag'), $case->tag);
+		return $slot;
+	}
+
 	/** Construct in local storage or assign a previously snapshotted whole value. */
 	private function initialize_record(scalar_place $place, ast_expression $source): void
 	{

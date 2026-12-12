@@ -18,6 +18,34 @@ A case is immutable. By-value arguments, returns, fields, declared case defaults
 
 `enum_name` returns the case name. `enum_value` returns its backing value. `enum_from_value` checks membership in the requested enum and throws for an unknown backing value. No implicit assignment conversion exists between an enum and its backing. See [compiler coverage and frontend spellings](../compiler/docs/enums.md).
 
+## Enum cases with payloads
+
+PHS admits an unbacked enum whose cases can carry a typed value.
+
+```php
+enum State {
+    case Ready;
+    case Done;
+    case Formula(int $value);
+}
+
+$state = State::Formula(42);
+echo match ($state) {
+    State::Ready => "ready",
+    State::Done => "done",
+    State::Formula($value) => "formula: {$value}",
+};
+```
+
+A payload case constructs a value from its argument. A case without a payload
+uses its qualified name as a value. A match arm can bind the payload to a fresh
+local whose scope is the result expression. The original enum value is copied
+by value. Default-free matching covers every case of the nominal enum.
+
+This slice accepts one `int` payload per case. These enums have no numeric
+backing values or authored methods and require construction through a named
+case.
+
 ## Restricted unions
 
 PHP flavor writes a restricted union as `union Name { public int $member; }`.

@@ -222,6 +222,13 @@ final class record_type_definition extends inheritable_type_definition implement
 	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */): record_layout_state
 	{
 		$this->dependencies->forget($this);
+		if ($this->declaration instanceof ast_payload_enum_declaration) {
+			foreach ($this->declaration->variants as $variant) {
+				if ($variant->payload !== null && Type_Resolution::resolve($variant->payload) !== type_int64::instance()) {
+					throw new diagnostic($variant->source(), $variant->byte_start(), 'Payload enum cases currently accept one int payload');
+				}
+			}
+		}
 		$this->base_type = null;
 		$this->select_iterator(null);
 		$this->interfaces = [];
@@ -245,6 +252,9 @@ final class record_type_definition extends inheritable_type_definition implement
 				if (!($base instanceof self) || $base->declaration->kind !== $this->declaration->kind) {
 					throw new diagnostic($written->source(), $written->byte_start(),
 						$this->declaration->kind === record_kind::structure ? 'Base must be a struct' : 'Base must be a class');
+				}
+				if ($base->declaration instanceof ast_payload_enum_declaration) {
+					throw new diagnostic($written->source(), $written->byte_start(), 'A payload enum cannot be extended');
 				}
 				if ($base->declaration->is_restricted_union) {
 					throw new diagnostic($written->source(), $written->byte_start(), 'Restricted unions cannot be extended');
@@ -572,6 +582,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Default construction must satisfy the effective authored or synthesized contract. */
 	public function requires_constructor_inputs(): bool
 	{
+		if ($this->declaration instanceof ast_payload_enum_declaration) return true;
 		$constructor = $this->constructor();
 		if ($constructor !== null) return !$constructor->accepts_argument_count(0);
 		foreach ($this->declaration->data_constructor?->parameters ?? [] as $field) {

@@ -26,7 +26,11 @@ values (including aliases) and duplicate defaults are errors.
 A match on a plain enum may omit default when its labels cover every declared
 case. An incomplete match without default names the missing cases. Adding a
 case invalidates dependent default-free matches, including across source files.
-Other subject types require a default.
+Other subject types require a default, subject to the same coverage rule for
+[PHS payload enums](compact_layout_types.md#enum-cases-with-payloads). A
+pattern such as `State::Formula($value)` binds that case's payload within
+its result expression. A case name without a binding matches the case
+regardless of its payload.
 
 With a one-layer nullable or result subject, the payload type supplies the label
 domain for both constant-label match and switch. It must itself support constant
