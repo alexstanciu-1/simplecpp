@@ -3,14 +3,19 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Abstract element used to check a generic body against the Copyable contract. */
+/** Abstract element checked against the declared Copyable and Equatable capabilities. */
 final class generic_copyable_type extends type_definition
 {
 	private ?application_vector_type $vector = null;
 
-	public function __construct(string $name)
+	public function __construct(string $name, public private(set) bool $equatable)
 	{
 		parent::__construct($name);
+	}
+
+	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
+	{
+		return $this->equatable && $right === $this && $operator === binary_operator::identical ? type_bool::instance() : null;
 	}
 
 	public function collection_type(string $family, ?type_definition $key): ?type_definition
@@ -185,14 +190,30 @@ final class Generic_Functions
 		$element = $vector?->first_child;
 		$result = $function->return_type_reference;
 		$name = $function->generic_parameter;
-		if ($function->is_async || $function->returns_reference || count($function->parameters) !== 1
+		$needle = $function->parameters[1] ?? null;
+		$reads_element = self::bare_type($result, $name) && count($function->parameters) === 1;
+		$finds_position = $result?->name === 'nullable' && self::bare_type($result->first_child, 'int') && $result->next_sibling === null
+			&& count($function->parameters) === 2 && $needle->mode === passing_mode::value
+			&& $needle->default_value === null && self::bare_type($needle->type_reference, $name);
+		if ($function->is_async || $function->returns_reference || !($reads_element || $finds_position)
 			|| $parameter->mode !== passing_mode::readonly_reference || $parameter->default_value !== null
-			|| $vector?->name !== 'vector' || $element?->name !== $name || $element->first_child !== null || $element->next_sibling !== null
-			|| $result?->name !== $name || $result->first_child !== null || $result->next_sibling !== null
+			|| $vector?->name !== 'vector' || !self::bare_type($element, $name)
 			|| type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null) {
-			throw new diagnostic($function->source(), $function->byte_start(), 'Generic free functions currently require (const vector<T> &$items): T where T: Copyable');
+			throw new diagnostic($function->source(), $function->byte_start(), 'Generic free functions require (const vector<T> &$items): T or (const vector<T> &$items, T $needle): ?int');
 		}
-		if ($function->generic_element === null) $function->bind_generic_element(new generic_copyable_type($name));
+		if ($function->generic_element === null) $function->bind_generic_element(new generic_copyable_type($name, $function->generic_equatable));
+	}
+
+	private static function bare_type(?ast_type_reference $type, string $name): bool
+	{
+		return $type?->name === $name && $type->first_child === null && $type->next_sibling === null;
+	}
+
+	/** Reuse published same-type identity and the ordinary shared-owner identity rule. */
+	public static function supports_equality(type_definition $element): bool
+	{
+		return $element instanceof shared_record_type_definition
+			|| $element->binary_result(binary_operator::identical, $element) === type_bool::instance();
 	}
 
 	/** Reuse published copy-construction evidence and the ordinary strong owner copy rule. */

@@ -5,3 +5,12 @@ $handlers vector<CatchClause> = [new CatchClause(), new CatchClause()];
 echo "|", last_element<CatchClause>($handlers)->end;
 $words vector<string> = ["one", "two"];
 echo "|", last_element($words);
+
+$slots vector<int> = [2, 0, 2];
+$labels vector<string> = ["01", "1", "01"];
+echo "|", find_index($slots, 2) ?? -1, "|", find_index<string>($labels, "1") ?? -1;
+echo "|", find_index($slots, 5) === null ? "missing" : "found";
+$another = new StatementNode();
+$owners vector<StatementNode> = [$another, $statement];
+echo "|", find_index($owners, $statement) ?? -1;
+echo "|", find_index($owners, new StatementNode()) === null ? "distinct" : "equal";

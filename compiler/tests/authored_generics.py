@@ -28,7 +28,7 @@ def verify_native(work, app, mode, php, clang, archive):
     executable = work / 'app-native'
     subprocess.run([clang, '-O0', '-std=c++23', '-stdlib=libc++', '-I', ROOT / 'runtime/generated/public',
                     *units, archive, '-o', executable], check=True)
-    assert subprocess.check_output([executable]) == b'41|same|73|two'
+    assert subprocess.check_output([executable]) == b'41|same|73|two|0|1|missing|1|distinct'
 
 
 def service(php, app, output):
@@ -51,6 +51,8 @@ def verify_retained(work, app, php):
         ('body edit', generic, template.replace(' - 1', ' - 2'), None),
         ('bad abstract operation', generic, template.replace('[$index]', '[$index] + 1'), 'Unsupported binary operands'),
         ('body restored', generic, template, None),
+        ('missing equality capability', generic, template.replace(', Equatable', ''), 'Unsupported binary operands'),
+        ('equality capability restored', generic, template, None),
         ('bad explicit argument', main, caller.replace('last_element<CatchClause>', 'last_element<StatementNode>'), 'Explicit type argument must match'),
         ('caller restored', main, caller, None),
         ('last handler call removed', main, no_handler, None),

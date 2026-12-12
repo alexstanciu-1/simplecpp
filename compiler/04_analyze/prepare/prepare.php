@@ -3798,8 +3798,8 @@ final class Preparation
 	/** Infer the type argument from the borrowed vector before requesting a concrete callable. */
 	private function generic_call(ast_call_expression $call, symbol_entry $family, ast_function_declaration $template, ?string $initializing): void
 	{
-		if (count($call->arguments) !== 1 || $call instanceof ast_named_call || $call instanceof ast_unpacked_call) {
-			throw new diagnostic($call->source(), $call->byte_start(), 'Generic function requires one positional vector argument');
+		if (count($call->arguments) !== count($template->parameters) || $call instanceof ast_named_call || $call instanceof ast_unpacked_call) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Incorrect positional arguments for generic function: ' . $call->name);
 		}
 		$argument = $call->arguments[0];
 		$this->value($argument, $initializing);
@@ -3821,8 +3821,16 @@ final class Preparation
 		if (!Generic_Functions::supports_copy($element)) {
 			throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic argument must satisfy Copyable: ' . $element->name);
 		}
+		if ($template->generic_equatable && !Generic_Functions::supports_equality($element)) {
+			throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic argument must satisfy Equatable: ' . $element->name);
+		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $element, $this->symbols, $this->dependencies);
-		$call->settle_function($target, $this->bind_arguments($call, $target->declaration(), $initializing, $argument));
+		$conversions = $this->bind_arguments($call, $target->declaration(), $initializing, $argument);
+		$needle = $call->arguments[1] ?? null;
+		if ($needle !== null && $needle->type_def() !== $element) {
+			throw new diagnostic($needle->source(), $needle->byte_start(), 'Needle must have the exact vector element type ' . $element->name);
+		}
+		$call->settle_function($target, $conversions);
 	}
 
 	/** Resolve declaration operands without preparing them as executable expressions. */

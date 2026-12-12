@@ -58,9 +58,15 @@ vector parameter. Operations on the element require support from its declared
 capability. For example, adding an integer to the element does not follow from
 `Copyable`.
 
-The initial source slice is a synchronous free function with one required
-read-only vector parameter and an element return. Calls use a positional vector
-argument. Recursive generic calls keep the same type argument when returning
+A generic search can also take a second, by-value parameter of type `T` and
+return `?int`. The needle must have the exact element type. A declaration with
+`where T: Copyable, Equatable` can compare two values of `T` with `===`.
+The concrete type supplies its existing same-type identity rule, including
+object identity for shared handles. A search can return zero for the first
+position and null for a miss.
+
+These synchronous free functions take positional arguments. Recursive generic
+calls keep the same type argument when returning
 to a family on the specialization path. Each reachable combination of family
 and concrete element has a separate prepared implementation. Callers with the same specialization share
 that implementation. Changes to implementation syntax invalidate the specialized

@@ -1109,6 +1109,7 @@ final class Parser
 		if ($returns_reference) $this->cursor->take(token_kind::ampersand, '&');
 		$name = $method ? $this->cursor->method_name() : $this->cursor->name(token_kind::identifier);
 		$generic = null;
+		$equatable = false;
 		if ($this->cursor->tokens->source->flavor === flavor::php && !$method && $this->cursor->is(token_kind::less)) {
 			$this->cursor->take(token_kind::less, '<');
 			$generic = $this->cursor->name(token_kind::identifier);
@@ -1128,10 +1129,18 @@ final class Parser
 			if ($this->cursor->name(token_kind::identifier) !== 'Copyable') {
 				throw new diagnostic($this->cursor->tokens->source, $at, 'Expected Copyable generic capability');
 			}
+			if ($this->cursor->is(token_kind::comma)) {
+				$this->cursor->take(token_kind::comma, ',');
+				$at = $this->cursor->offset();
+				if ($this->cursor->name(token_kind::identifier) !== 'Equatable') {
+					throw new diagnostic($this->cursor->tokens->source, $at, 'Expected Equatable generic capability');
+				}
+				$equatable = true;
+			}
 		}
 		$function = new ast_function_declaration($alias ?? $name, $type,
 			$start, $this->cursor->position(), false, $this->required_root()->scope->namespace, $parameters, $static, $private, $protected, $returns_reference);
-		if ($generic !== null) $function->set_generic_parameter($generic);
+		if ($generic !== null) $function->set_generic_parameter($generic, $equatable);
 		return $function;
 	}
 

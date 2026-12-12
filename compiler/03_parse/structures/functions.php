@@ -881,6 +881,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** Stable logical source identity belongs to the callable, including declarations without a body. */
 	private string $source_key = '';
 	public private(set) ?string $generic_parameter = null;
+	public private(set) bool $generic_equatable = false;
 	public private(set) ?type_definition $generic_element = null;
 	public bool $is_override = false;
 	public bool $is_final = false;
@@ -944,9 +945,10 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** METHODS */
 	/** Retain the single authored type parameter of a free-function family. */
-	public function set_generic_parameter(string $parameter): void
+	public function set_generic_parameter(string $parameter, bool $equatable): void
 	{
 		$this->generic_parameter = $parameter;
+		$this->generic_equatable = $equatable;
 	}
 
 	/** Associate the type binder with an abstract argument or a concrete specialization. */
