@@ -376,8 +376,10 @@ trait Lowered_Selection
 			$this->scoped(function () use ($arm, $value, $write) {
 				$pattern = $arm->labels[0] ?? null;
 				if ($pattern instanceof ast_payload_pattern) {
-					[$field] = Lowered_Declarations::payload_enum_field($pattern->binding->type_def());
-					$this->locals[spl_object_id($pattern->binding)] = $this->function->field($value, $field);
+					foreach ($pattern->bindings as $position => $binding) {
+						[$field] = Lowered_Declarations::payload_enum_field($binding->type_def(), $position);
+						$this->locals[spl_object_id($binding)] = $this->function->field($value, $field);
+					}
 				}
 				$write($arm->result, value_conversion::identity);
 			});

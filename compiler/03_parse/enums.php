@@ -75,18 +75,24 @@ final class Enum_Syntax
 			if ($flavor === flavor::php) $c->take_keyword('case');
 			$case_name = $c->enum_case_name();
 			if ($flavor === flavor::php && !$c->is(token_kind::assign)) {
-				$payload = null;
+				$payloads = [];
 				if ($c->is(token_kind::lparen)) {
 					$c->take(token_kind::lparen, '(');
-					$payload = $parser->named_type();
-					if ($c->is(token_kind::variable)) $c->binding_name(token_kind::variable);
-					$c->take(token_kind::rparen, ') after enum payload');
+					while (true) {
+						$written = $parser->named_type();
+						$payload_name = $c->is(token_kind::variable) ? $c->binding_name(token_kind::variable) : null;
+						$payloads[] = new ast_enum_payload($written, $payload_name, $c->position());
+						if (!$c->is(token_kind::comma)) break;
+						$c->take(token_kind::comma, ',');
+						if ($c->is(token_kind::rparen)) break;
+					}
+					$c->take(token_kind::rparen, ') after enum payloads');
 				}
 				$end = $c->take(token_kind::semicolon, ';') + 1;
 				if (isset($variants[$case_name])) {
 					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$at]->offset, 'Duplicate enum case: ' . $case_name);
 				}
-				$variants[$case_name] = new ast_payload_enum_case($case_name, count($variants), $payload, $at, $end);
+				$variants[$case_name] = new ast_payload_enum_case($case_name, count($variants), $payloads, $at, $end);
 				continue;
 			}
 			$c->take(token_kind::assign, '= (explicit enum value)');

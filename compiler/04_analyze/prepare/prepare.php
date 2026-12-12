@@ -746,12 +746,21 @@ final class Preparation
 				if (!isset($remaining[$case->name])) throw new diagnostic($label->source(), $label->byte_start(), 'Duplicate match label');
 				unset($remaining[$case->name]);
 				if ($pattern) {
-					if ($case->payload === null || count($arm->labels) !== 1) {
+					if (!$case->payloads || count($arm->labels) !== 1) {
 						throw new diagnostic($label->source(), $label->byte_start(), 'A payload binding requires one payload case in its arm');
 					}
+					if (count($label->bindings) !== count($case->payloads)) {
+						throw new diagnostic($label->source(), $label->byte_start(), 'Incorrect number of payload bindings for ' . $label->name);
+					}
 					$label->settle_variant($case, $enum->definition);
-					$label->binding->settle_type($case->payload_type);
-					$bindings[$label->binding->declaration_key()] = $label->binding;
+					foreach ($label->bindings as $position => $binding) {
+						$key = $binding->declaration_key();
+						if (isset($bindings[$key])) {
+							throw new diagnostic($binding->source(), $binding->byte_start(), 'Duplicate payload binding: $' . $key);
+						}
+						$binding->settle_type($case->payloads[$position]->type);
+						$bindings[$key] = $binding;
+					}
 				} else $label->settle_payload_case($case, $enum->definition);
 			}
 			$this->local_frames[] = $bindings;
@@ -2658,7 +2667,7 @@ final class Preparation
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Member reads are not supported in this slice');
 		}
 		if ($syntax->constant_only && ($case = Enum_Preparation::payload_case($syntax, $name, $this->symbols, $this->owner, $this->dependencies)) !== null) {
-			if ($case->payload !== null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Enum case requires a payload: ' . $name);
+			if ($case->payloads) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Enum case requires a payload: ' . $name);
 			$syntax->settle_payload_case($case, $case->parent->definition);
 			return true;
 		}
@@ -3830,14 +3839,16 @@ final class Preparation
 		}
 		if ($record instanceof ast_payload_enum_declaration) {
 			$case = $record->variants[$name] ?? throw new diagnostic($call->source(), $call->byte_start(), 'Unknown enum case: ' . $qualified);
-			if ($case->payload === null || $call instanceof ast_named_call || $call instanceof ast_unpacked_call || count($call->arguments) !== 1) {
+			if (!$case->payloads || $call instanceof ast_named_call || $call instanceof ast_unpacked_call || count($call->arguments) !== count($case->payloads)) {
 				throw new diagnostic($call->source(), $call->byte_start(), 'Incorrect payload arguments for ' . $qualified);
 			}
-			$payload = $case->payload_type;
-			$argument = $call->arguments[0];
-			$this->value($argument, $initializing, destination: $payload);
-			$conversion = $payload->prepare_conversion($argument, conversion_context::value_argument);
-			$call->settle_payload_case($case, $record->definition, [$conversion]);
+			$conversions = [];
+			foreach ($case->payloads as $position => $payload) {
+				$argument = $call->arguments[$position];
+				$this->value($argument, $initializing, destination: $payload->type);
+				$conversions[] = $payload->type->prepare_conversion($argument, conversion_context::value_argument);
+			}
+			$call->settle_payload_case($case, $record->definition, $conversions);
 			return true;
 		}
 		if ($record instanceof ast_record_declaration) {

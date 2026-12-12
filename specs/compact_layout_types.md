@@ -20,34 +20,34 @@ A case is immutable. By-value arguments, returns, fields, declared case defaults
 
 ## Enum cases with payloads
 
-PHS admits an unbacked enum whose cases can carry a typed value.
+PHS admits an unbacked enum whose cases can carry positional typed values.
 
 ```php
 enum State {
     case Ready;
     case Done;
-    case Formula(int);
+    case Formula(int, string $label);
 }
 
-$state = State::Formula(42);
+$state = State::Formula(42, "area");
 echo match ($state) {
     State::Ready => "ready",
     State::Done => "done",
-    State::Formula($value) => "formula: {$value}",
+    State::Formula($value, $caption) => "{$value}: {$caption}",
 };
 ```
 
-A payload case constructs a value from its argument. A case without a payload
-uses its qualified name as a value. A match arm can bind the payload to a fresh
-local whose scope is the result expression. The original enum value is copied
-by value. Default-free matching covers every case of the nominal enum.
+Construction takes one positional argument per declared payload and evaluates
+arguments in written order using ordinary checked argument conversions. A case
+without payloads uses its qualified name as a value. A binding pattern takes
+one distinct name per payload in declaration order. Each name denotes a fresh
+local of the declared type in that arm's result expression. Default-free
+matching covers every case of the nominal enum.
 
-A case accepts one payload of type `int`, `bool`, `float`, `string`, `byte`
-(the `uint8` alias), or `uint16` where the numeric module is enabled. An optional
-name in the declaration, as in `case Formula(int $number)`, adds no binding.
-The arm chooses the binding name and retains the declared type. Construction
-uses the type's ordinary checked argument conversions. String payloads own their
-text across copies and returns.
+Each payload may be `int`, `bool`, `float`, `string`, `byte` (the `uint8` alias),
+or `uint16` where the numeric module is enabled. An optional declaration name
+documents its position. The match arm chooses its own binding names. String
+payloads own their text across copies and returns.
 
 These enums have no numeric backing values or authored methods and require
 construction through a named case.

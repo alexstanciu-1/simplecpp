@@ -65,7 +65,7 @@ def verify(mode, fixture, work, cases):
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
-        'payload_enum': [([], (0, b'Sformula: 42|ready|done|-7|failed\0detail|false|1.25|255|65535', b''))],
+        'payload_enum': [([], (0, b'S42: area|ready|done|-7|failed\0detail|false|1.25|255|65535|before/after', b''))],
         'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
         'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],

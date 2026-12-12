@@ -44,27 +44,34 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 	}
 }
 
-/** An unbacked enum case with an optional typed payload, such as Formula(int $value). */
+/** One positional payload declaration, e.g. string $label. */
+final class ast_enum_payload extends ast_node
+{
+	/** Prepared binding and construction type. Null until the declaring layout resolves it. */
+	public private(set) ?type_definition $type = null;
+
+	public function __construct(public private(set) ast_type_reference $written, public private(set) ?string $name,
+		int $end /** uint32 */)
+	{
+		parent::__construct($written->start, $end);
+		$written->attach($this);
+	}
+
+	public function settle_type(type_definition $type): void
+	{
+		$this->type = $type;
+	}
+}
+
+/** An unbacked enum case with zero or more positional payloads, e.g. Formula(int, string). */
 final class ast_payload_enum_case extends ast_node
 {
-	public private(set) string $name;
-	public private(set) int $tag /** uint32 */;
-	public private(set) ?ast_type_reference $payload;
-	/** Prepared fact: exact binding and construction type for this case. */
-	public private(set) ?type_definition $payload_type = null;
-
-	public function __construct(string $name, int $tag /** uint32 */, ?ast_type_reference $payload,
-		int $start /** uint32 */, int $end /** uint32 */)
+	/** @param list<ast_enum_payload> $payloads */
+	public function __construct(public private(set) string $name, public private(set) int $tag /** uint32 */,
+		public private(set) array $payloads /** list<ast_enum_payload> */, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
-		$this->name = $name;
-		$this->tag = $tag;
-		$this->payload = $payload;
-		$payload?->attach($this);
-	}
-	public function settle_payload_type(type_definition $type): void
-	{
-		$this->payload_type = $type;
+		$this->attach_children($payloads);
 	}
 }
 

@@ -1,7 +1,8 @@
 enum State {
     case Ready;
     case Done;
-    case Formula(int $value);
+    case Formula(int, string $label);
+    case Pair(string $first, string);
     case Checked(bool);
     case Measured(float);
     case Failure(string);
@@ -11,7 +12,12 @@ enum State {
 
 function construct(int $value): State {
     echo "S";
-    return State::Formula($value);
+    $label string = "area";
+    $item = State::Formula($value, $label);
+    $copy = $item;
+    $item = State::Ready;
+    $label = "changed";
+    return $copy;
 }
 
 function make_failure(): State {
@@ -27,11 +33,17 @@ function describe(State $state): string {
     return match ($state) {
         State::Ready => "ready",
         State::Done => "done",
-        State::Formula($value) => "formula: {$value}",
+        State::Formula($value, $caption) => "{$value}: {$caption}",
+        State::Pair($left, $right) => "{$left}/{$right}",
         State::Checked($flag) => $flag ? "true" : "false",
         State::Measured($number) => (string)$number,
         State::Failure($message) => $message,
         State::Octet($number) => (string)(int)$number,
         State::Word($number) => (string)(int)$number,
     };
+}
+
+function change_text(string &$text): string {
+    $text = "after";
+    return $text;
 }

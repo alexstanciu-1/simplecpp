@@ -3,22 +3,27 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** A case pattern owns the arm's fresh payload binding, e.g. State::Formula($value). */
+/** A case pattern owns fresh positional bindings, e.g. State::Formula($value, $label). */
 final class ast_payload_pattern extends ast_expression
 {
+	/** PROPERTIES */
 	public private(set) string $name;
-	public private(set) ast_produced_binding $binding;
+	/** @var list<ast_produced_binding> */
+	public private(set) array $bindings /** list<ast_produced_binding> */;
 	public private(set) ?ast_payload_enum_case $variant = null;
 
-	public function __construct(string $name, ast_produced_binding $binding,
+	/** CONSTRUCTOR */
+	/** @param list<ast_produced_binding> $bindings */
+	public function __construct(string $name, array $bindings /** list<ast_produced_binding> */,
 		int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 		$this->name = $name;
-		$this->binding = $binding;
-		$binding->attach($this);
+		$this->bindings = $bindings;
+		$this->attach_children($bindings);
 	}
 
+	/** METHODS */
 	public function settle_variant(ast_payload_enum_case $case, type_definition $type): void
 	{
 		$this->variant = $case;
@@ -29,7 +34,7 @@ final class ast_payload_pattern extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->variant = null;
-		$this->binding->reset_preparation();
+		foreach ($this->bindings as $binding) $binding->reset_preparation();
 	}
 }
 

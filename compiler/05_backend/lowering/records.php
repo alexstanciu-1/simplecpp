@@ -90,28 +90,42 @@ trait Lowered_Records
 		}
 	}
 
-	/** Materialize a prepared case after its sole payload has been evaluated. */
+	/** Publish a prepared case after evaluating its payloads in written order. */
 	private function payload_enum_value(ast_payload_enum_case $case, ?ast_call_expression $call, ?scalar_place $destination = null): scalar_place
 	{
-		$type = $case->payload_type;
-		$field = $type === null ? null : Lowered_Declarations::payload_enum_field($type)[0];
-		$payload = match (true) {
-			$type === null => 0,
-			$type === type_string::instance() => $this->string_operand($call->arguments[0], $call->conversion(0)),
-			$type === type_uint8::instance() => $this->byte_operand($call->arguments[0], $call->conversion(0)),
-			self::narrow_integer($type) => $this->narrow_operand($type, $call->arguments[0], $call->conversion(0)),
-			default => $this->word_operand($type, $call->arguments[0], $call->conversion(0)),
-		};
+		$values = [];
+		$last = array_key_last($case->payloads);
+		foreach ($case->payloads as $position => $payload) {
+			$type = $payload->type;
+			$argument = $call->arguments[$position];
+			$conversion = $call->conversion($position);
+			[$field] = Lowered_Declarations::payload_enum_field($type, $position);
+			$values[$field] = match (true) {
+				$type === type_string::instance() && $position !== $last => $this->snapshot_payload_string($argument, $conversion),
+				$type === type_string::instance() => $this->string_operand($argument, $conversion),
+				$type === type_uint8::instance() => $this->byte_operand($argument, $conversion),
+				self::narrow_integer($type) => $this->narrow_operand($type, $argument, $conversion),
+				default => $this->word_operand($type, $argument, $conversion),
+			};
+		}
 		$layout = $this->declarations->layout($case->parent->definition, $this->function);
 		$slot = $destination ?? ($layout->managed_value ? $this->record_layout_slot($layout) : $this->function->place($layout->name));
 		foreach ($layout->fields as $name => $storage) {
 			$target = $this->function->field($slot, $name);
 			if ($storage === 'string') {
-				$text = $name === $field ? $payload : $this->string_literal_slot('');
+				$text = $values[$name] ?? $this->string_literal_slot('');
 				$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $target, $text);
-			} else $this->function->store($target, $name === 'case_tag' ? $case->tag : ($name === $field ? $payload : 0));
+			} else $this->function->store($target, $name === 'case_tag' ? $case->tag : ($values[$name] ?? 0));
 		}
 		return $slot;
+	}
+
+	/** A later payload expression can mutate the storage read by this argument. */
+	private function snapshot_payload_string(ast_expression $argument, int $conversion /** uint16 */): scalar_place
+	{
+		$value = $this->function->place('string');
+		$this->initialize_string($value, $argument, $conversion);
+		return $value;
 	}
 
 	/** Construct in local storage or assign a previously snapshotted whole value. */

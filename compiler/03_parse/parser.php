@@ -746,11 +746,15 @@ final class Parser
 	{
 		$label = $this->constant_label();
 		if ($label::class !== ast_call_expression::class || $this->cursor->tokens->source->flavor !== flavor::php
-			|| $label->member_separator !== token_kind::scope || count($label->arguments) !== 1) return $label;
-		$argument = $label->arguments[0];
-		if (!$argument instanceof ast_name_expression || $argument->constant_only) return $label;
-		$binding = $this->lexical->produced_binding($argument->name, $argument->start, false);
-		return new ast_payload_pattern($label->name, $binding, $label->start, $label->end);
+			|| $label->member_separator !== token_kind::scope || !$label->arguments) return $label;
+		foreach ($label->arguments as $argument) {
+			if (!$argument instanceof ast_name_expression || $argument->constant_only) return $label;
+		}
+		$bindings = [];
+		foreach ($label->arguments as $argument) {
+			$bindings[] = $this->lexical->produced_binding($argument->name, $argument->start, false);
+		}
+		return new ast_payload_pattern($label->name, $bindings, $label->start, $label->end);
 	}
 
 	/** Parse the protected region and the optional clauses in source order. */
