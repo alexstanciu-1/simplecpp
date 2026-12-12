@@ -9,7 +9,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 fixtures = root / 'compiler/tests/fixtures/lowered_ir/suspension'
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['generator', 'receiver', 'await', 'finally', 'finally_transfer', 'handler', 'keyed', 'keyed_text'])
+parser.add_argument('case', choices=['generator', 'generator_calls', 'generator_nested_foreach', 'receiver', 'await', 'finally', 'finally_transfer', 'handler', 'keyed', 'keyed_text'])
 parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
@@ -33,8 +33,10 @@ def check(mode, work):
         units += [native / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
         if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
             units.append(native / 'tasks.cpp')
-        if args.case in ('finally', 'finally_transfer', 'handler'):
+        if args.case in ('generator_calls', 'generator_nested_foreach', 'finally', 'finally_transfer', 'handler'):
             units.append(native / 'errors.cpp')
+        if args.case == 'generator_nested_foreach':
+            units.append(native / 'packs.cpp')
     flags = ['-fsanitize=leak'] if args.check_leaks else []
     if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
         # Observe the real scheduler edge separately from the language-visible trace.
@@ -72,6 +74,17 @@ def check(mode, work):
     if args.case == 'handler':
         cases = [(0, b'R17DsameF', b''), (0, b'R17DsameF', b'timer suspended\n'),
                  (1, b'RDF', b'timer suspended\ninstead\n')]
+    if args.case == 'generator_calls':
+        cases = [(0, b'AC', b''), (0, b'1BGC', b''), (0, b'1B23T32N611EGC', b''),
+                 (1, b'1B23T32GC', b'producer call failed\n')]
+    if args.case == 'generator_nested_foreach':
+        cases = [(0, b'23RI127RIEO1053RI1157RIEOCZ', b''),
+                 (0, b'23BRI127RIEO1053RI1157RIEOCZ', b''),
+                 (0, b'23BIOC', b''),
+                 (1, b'23RIOC', b'inner failed\n'),
+                 (0, b'23RIEO1053RIEOCZ', b''),
+                 (0, b'23RIOCZ', b''),
+                 (0, b'23RI127RSIEO1053RI1157RSIEOCZ', b'')]
     for n, expected in enumerate(cases):
         proc = subprocess.run([exe, *(['x'] * n)], capture_output=True, timeout=5)
         assert (proc.returncode, proc.stdout, proc.stderr) == expected, (mode, proc)

@@ -88,6 +88,11 @@ CPP;
 		}
 		if ($value instanceof generator_vector_read) {
 			$values = 'static_cast<scpp_ir::generator_vector*>(frame.capture)->values';
+			if (($field = $value->field) !== null) {
+				$this->uses_pack = true;
+				$member = $this->projected_field($field->layout->name, $field->field);
+				$values = "static_cast<{$field->layout->name}*>(scpp_ir::require(frame.owners[{$field->owner->index}]))->$member";
+			}
 			return $value->index === null ? "$values.size()" : "$values.at(" . $this->cursor_word($value->index, $text, $serial) . ')';
 		}
 		if ($value instanceof generator_word_slot && $value->parameter)
@@ -101,16 +106,7 @@ CPP;
 			$text .= "            const int64_t $result = scpp::boxed_{$value->kind}_{$op}_int64(static_cast<scpp_ir::generator_{$value->kind}*>($source)->current);\n";
 			return $result;
 		}
-		if ($value instanceof generator_word_call) {
-			$fn = $value->signature;
-			$this->declarations[$fn->name] = self::signature($fn) . ";\n";
-			$args = [];
-			foreach ($value->arguments as $position => $arg) $args[$position] = $this->cursor_word($arg, $text, $serial);
-			ksort($args);
-			$result = 'call' . ++$serial;
-			$text .= "            const int64_t $result = fn_$fn->name(" . implode(', ', $args) . ");\n";
-			return $result;
-		}
+		if ($value instanceof generator_word_call) return $this->cursor_call($value, $text, $serial);
 		if ($value instanceof generator_integer_division) {
 			$this->module_headers['scpp/arithmetic.hpp'] = "#include <scpp/arithmetic.hpp>\n";
 			$left = $this->cursor_word($value->left, $text, $serial);
@@ -121,6 +117,24 @@ CPP;
 			scalar_opcode::add => '+', scalar_opcode::subtract => '-', scalar_opcode::multiply => '*'
 		};
 		return '(' . $this->cursor_word($value->left, $text, $serial) . " $op " . $this->cursor_word($value->right, $text, $serial) . ')';
+	}
+
+	/** Materialize arguments in source order before calling with parameter order. */
+	private function cursor_call(generator_word_call $call, string &$text, int &$serial, bool $discard = false): string
+	{
+		$fn = $call->signature;
+		$this->declarations[$fn->name] = self::signature($fn) . ";\n";
+		$args = [];
+		foreach ($call->arguments as $position => $arg) {
+			$value = $this->cursor_word($arg, $text, $serial);
+			$args[$position] = $temporary = 'argument' . ++$serial;
+			$text .= "            const int64_t $temporary = $value;\n";
+		}
+		ksort($args);
+		$result = $discard ? '' : 'call' . ++$serial;
+		$text .= '            ' . ($discard ? '(void)' : "const int64_t $result = ")
+			. "fn_$fn->name(" . implode(', ', $args) . ");\n";
+		return $result;
 	}
 
 	private static function cursor_text(generator_string_value $value): string
@@ -221,6 +235,8 @@ CPP;
 					$text .= "            {$vector}->values = fn_$fn->name();\n";
 				} elseif ($step instanceof generator_iteration_write) {
 					$text .= '            ' . $this->cursor_word($step->slot, $text, $serial) . " = $current;\n";
+				} elseif ($step instanceof generator_call_statement) {
+					$this->cursor_call($step->call, $text, $serial, discard: true);
 				} elseif ($step instanceof generator_word_write) {
 					$value = $this->cursor_word($step->value, $text, $serial);
 					$text .= '            ' . $this->cursor_word($step->slot, $text, $serial) . ' = ' . $value . ";\n";
@@ -287,13 +303,6 @@ CPP;
 					$text .= self::cursor_record_start($step);
 				} elseif ($step instanceof generator_record_local) {
 					$text .= $this->cursor_record_local($step, $serial);
-				} elseif ($step instanceof generator_field_loop) {
-					++$active;
-					$this->uses_pack = true;
-					$field = $this->projected_field($step->layout->name, $step->field);
-					$text .= "            frame.vector = &static_cast<{$step->layout->name}*>(scpp_ir::require(static_cast<scpp_ir::control*>(frame.capture)))->$field;\n"
-						. "            frame.iteration_owner = scpp_ir::retain_shared(static_cast<scpp_ir::control*>(frame.capture)); frame.live = $step->live;\n"
-						. "            frame.position = 0; frame.limit = static_cast<scpp::vector_int64*>(frame.vector)->iteration_limit();\n";
 				} elseif ($step instanceof generator_field_end) {
 					$text .= '            ' . self::cursor_drop($step->loop) . " frame.live = {$step->loop->parent};\n";
 				} elseif ($step === generator_scalar_step::clear_owner) {

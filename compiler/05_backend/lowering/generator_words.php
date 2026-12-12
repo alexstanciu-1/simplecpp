@@ -7,10 +7,10 @@ namespace scpp\compiler;
 interface generator_word {
 }
 
-/** Read the captured vector at resume time. A missing index requests its current size. */
+/** Read the selected vector at resume time. A missing index requests its current size. */
 final readonly class generator_vector_read implements generator_word
 {
-	public function __construct(public int|generator_word|null $index = null)
+	public function __construct(public int|generator_word|null $index = null, public ?generator_vector_field $field = null)
 	{
 	}
 }
@@ -77,6 +77,14 @@ final readonly class generator_word_call implements generator_word
 	}
 }
 
+/** Invoke a direct call in the current resume state and discard its result. */
+final readonly class generator_call_statement
+{
+	public function __construct(public generator_word_call $call)
+	{
+	}
+}
+
 /** Assign a scalar result to its frame slot. */
 final readonly class generator_word_write
 {
@@ -137,17 +145,7 @@ trait Generator_Words
 			&& $e->type_def() === type_int64::instance() && $e->operand instanceof ast_name_expression
 			&& $e->operand->local_binding() === $this->boxed_element) return new generator_box_integer($e->operand->type_def()->name, false, $this->temporary_box);
 		if ($e instanceof ast_keyword_expression && $e->type_def() === type_bool::instance()) return (int)($e->word === 'true');
-		if ($e instanceof ast_call_expression && $e->has_direct_signature() && ($target = $e->implementation()) instanceof ast_function_declaration
-			&& !$target->has_receiver() && !$target->returns_reference && !$target->is_async && $target->variadic_slot() === null
-			&& count($target->parameters) === count($e->arguments)) {
-			$args = [];
-			foreach ($e->arguments as $i => $arg) {
-				$slot = $e->named->slots[$i] ?? $i;
-				if ($target->parameters[$slot]->mode !== passing_mode::value || $e->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($e);
-				$args[$slot] = $this->word_expression($arg, $capture);
-			}
-			return new generator_word_call(Scalar_Lowering::signature($target), $args);
-		}
+		if ($e instanceof ast_call_expression) return $this->word_call($e, $capture);
 		if ($e instanceof ast_integer_expression) return $e->integer();
 		if ($e instanceof ast_name_expression && ($binding = $e->local_binding()) !== null) return $this->word_binding($binding, $capture, $e);
 		if ($e instanceof ast_unary_expression && $e->operator === unary_operator::negative) {
@@ -159,6 +157,28 @@ trait Generator_Words
 			return new generator_word_binary(self::word_operator($e->operator, $e), $this->word_expression($e->left, $capture), $this->word_expression($e->right, $capture));
 		}
 		Scalar_Lowering::unsupported($e);
+	}
+
+	/** Resolve a direct call with scalar arguments that the suspended frame can supply. */
+	private function word_call(ast_call_expression $e, ?ast_parameter_declaration $capture): generator_word_call
+	{
+		if (!$e->has_direct_signature() || !($target = $e->implementation()) instanceof ast_function_declaration
+			|| $target->has_receiver() || $target->returns_reference || $target->is_async || $target->variadic_slot() !== null) Scalar_Lowering::unsupported($e);
+		$signature = Scalar_Lowering::signature($target);
+		$args = [];
+		foreach ($e->arguments as $i => $arg) {
+			$slot = $e->named->slots[$i] ?? $i;
+			if ($target->parameters[$slot]->mode !== passing_mode::value || $e->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($e);
+			$args[$slot] = $this->word_expression($arg, $capture);
+		}
+		foreach ($target->parameters as $slot => $parameter) {
+			if (isset($args[$slot])) continue;
+			$default = $signature->defaults[$slot] ?? null;
+			if ($parameter->mode !== passing_mode::value || !is_int($default)
+				|| !in_array($parameter->type_def(), [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($e);
+			$args[$slot] = $default;
+		}
+		return new generator_word_call($signature, $args);
 	}
 
 	/** Select the integer opcode for a prepared generator expression. */
@@ -201,7 +221,10 @@ trait Generator_Words
 		if ($v instanceof generator_checked_byte) return 'checked.u8(' . self::dump_word($v->operand) . ')';
 		if ($v instanceof generator_integer_division) return 'checked.divide(' . self::dump_word($v->left) . ', ' . self::dump_word($v->right) . ')';
 		if ($v instanceof generator_record_word) return ($v->slot === null ? 'iteration.record.' : "record.$v->slot.") . $v->field;
-		if ($v instanceof generator_vector_read) return $v->index === null ? 'capture.vector.size' : 'capture.vector.at(' . self::dump_word($v->index) . ')';
+		if ($v instanceof generator_vector_read) {
+			$vector = $v->field === null ? 'capture.vector' : "owner.{$v->field->owner->index}.{$v->field->field}";
+			return $v->index === null ? "$vector.size" : "$vector.at(" . self::dump_word($v->index) . ')';
+		}
 		if ($v instanceof generator_word_slot) return $v->name();
 		if (is_int($v)) return (string)$v;
 		if ($v instanceof generator_box_integer) return $v->kind . ($v->assignment ? '.assign.i64' : '.cast.i64');
