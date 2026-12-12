@@ -1,0 +1,36 @@
+function fail_vector(): vector<int> {
+	$discard vector<int> = [40, 50, 60];
+	throw new Exception("replacement failed");
+}
+$empty vector<int> = [];
+$original vector<int> = [10, 20];
+$slot ?vector<int> = null;
+if (cli_argc() > 1) {
+	$missing vector<int> = $slot;
+	return count($missing);
+}
+if ($slot !== null) return 1;
+$slot ??= $empty;
+$slot ??= fail_vector();
+if ($slot === null) return 2;
+$present vector<int> = $slot;
+if (count($present) !== 0) return 3;
+$slot = $original;
+$copy nullable<vector<int>> = $slot;
+$original[0] = 90;
+$copy_value vector<int> = $copy;
+$copy_value[0] = 70;
+try {
+	$slot = fail_vector();
+	return 4;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+$kept vector<int> = [];
+$kept = $slot;
+echo $kept[0], ":", $kept[1], ":", $original[0], ":", $copy_value[0], ";";
+$slot = null;
+if ($slot !== null) return 5;
+$other vector<int> = $copy;
+echo $other[0], ":", $other[1];
+return 0;

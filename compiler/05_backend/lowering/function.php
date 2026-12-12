@@ -338,7 +338,7 @@ final class Scalar_Function_Lowering
 			if ($statement::class === ast_assignment_statement::class && self::native_value($type = $statement->local_def()->type_def())) {
 				$slot = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
 				$write = fn() => $this->write_native_value($slot, $type, $statement->value, $statement->conversion());
-				if ($statement->operator === binary_operator::coalesce && $type instanceof type_nullable_vector_string) $this->write_absent_carrier($slot, $write);
+				if ($statement->operator === binary_operator::coalesce && self::nullable_native_vector($type)) $this->write_absent_carrier($slot, $write);
 				elseif ($statement->operator === null) $this->scoped($write);
 				else Scalar_Lowering::unsupported($statement);
 				continue;
@@ -712,6 +712,12 @@ final class Scalar_Function_Lowering
 				$this->string_assignment($statement);
 			} elseif ($statement::class === ast_assignment_statement::class) {
 				$place = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
+				if ($place instanceof scalar_place && $place->type === 'vector' && $statement->operator === null
+					&& self::native_extract(type_vector_int64::instance(), $statement->value, $statement->conversion())
+					&& self::nullable_native_vector($statement->value->type_def())) {
+					$this->scoped(fn() => $this->function->define(scalar_opcode::result_copy_payload, [$place, $this->runtime_carrier_operand($statement->value)]));
+					continue;
+				}
 				if ($place instanceof scalar_place && $place->type === 'sequence' && $statement->operator === null
 					&& $statement->conversion() === value_conversion::identity && $statement->value instanceof ast_call_expression
 					&& ($transform = $statement->value->runtime_binding()) instanceof collection_transform_function) {

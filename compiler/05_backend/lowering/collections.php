@@ -545,6 +545,13 @@ trait Lowered_Collections
 	private function initialize_vector(scalar_place $place, ast_expression $source): void
 	{
 		$source = $this->awaited_operand($source);
+		if (self::nullable_native_vector($type = $source->type_def()) && $type->payload_type === type_vector_int64::instance()) {
+			$this->function->define(scalar_opcode::vector_init, [$place]);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
+			++$this->next_guard;
+			$this->scoped(fn() => $this->function->define(scalar_opcode::result_copy_payload, [$place, $this->runtime_carrier_operand($source)]));
+			return;
+		}
 		$direct = $source instanceof ast_call_expression && $source->reference_origin() === null
 			&& $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration;
 		$hash_read = $source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition;

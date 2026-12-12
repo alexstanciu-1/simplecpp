@@ -82,8 +82,15 @@ trait Lowered_Native_Values
 	/** Runtime carriers constructed and copied by their published native operations. */
 	public static function native_payload_carrier(type_definition $type): bool
 	{
-		return self::nullable_hash($type) || $type instanceof type_nullable_process_channel
+		return self::nullable_hash($type) || $type instanceof type_nullable_process_channel || self::nullable_native_vector($type)
 			|| self::native_scalar_result($type) || self::text_result($type) || self::boxed_carrier($type);
+	}
+
+	/** Published nullable vectors copy the payload through the native vector ABI. */
+	public static function nullable_native_vector(type_definition $type): bool
+	{
+		return $type instanceof carrier_type_definition && $type->family === 'nullable'
+			&& ($type->payload_type === type_vector_int64::instance() || $type->payload_type === type_vector_string::instance());
 	}
 
 	/** Scalar result signatures that use the published native carrier storage. */
@@ -120,7 +127,7 @@ trait Lowered_Native_Values
 	{
 		$type = $source->type_def();
 		return $conversion === (value_conversion::EXTRACT | value_conversion::identity) && $type instanceof carrier_type_definition
-			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || $type instanceof type_nullable_vector_string || self::nullable_hash($type) || self::nullable_handle($type) || ($type instanceof type_nullable_json_parse_error && $target instanceof type_json_parse_error)) && $type->payload_type === $target;
+			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || self::nullable_native_vector($type) || self::nullable_hash($type) || self::nullable_handle($type) || ($type instanceof type_nullable_json_parse_error && $target instanceof type_json_parse_error)) && $type->payload_type === $target;
 	}
 
 	/** Materialize a native carrier for a runtime call. */
@@ -285,6 +292,9 @@ trait Lowered_Native_Values
 					}
 				}
 				elseif ($input === type_vector_string::instance()) $arg = new lowered_runtime_argument('vector_string', $this->string_vector_operand($source, false));
+				elseif ($input === type_vector_int64::instance() && self::nullable_native_vector($target)) {
+					$arg = new lowered_runtime_argument('vector_int64', $this->scalar_collection_operand($source));
+				}
 				else Scalar_Lowering::unsupported($source);
 				$parameters = [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)];
 				$args = [$arg];

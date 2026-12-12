@@ -401,7 +401,7 @@ trait Lowered_Carriers
 			return true;
 		}
 		$native_nullable = static fn(type_definition $type): bool =>
-			$type instanceof type_nullable_vector_string || $type instanceof type_nullable_json_parse_error || self::nullable_hash($type);
+			self::nullable_native_vector($type) || $type instanceof type_nullable_json_parse_error || self::nullable_hash($type);
 		if (($native_nullable($left) && $right === type_null::instance()) || ($native_nullable($right) && $left === type_null::instance())) {
 			$presence = fn(ast_expression $operand) => $native_nullable($operand->type_def())
 				? $this->native_carrier_presence($operand) : $this->value($operand);
@@ -595,7 +595,7 @@ trait Lowered_Carriers
 		$this->begin_flow();
 		$absent = $this->label('absent');
 		$end = $this->label('assigned');
-		$present = in_array($slot->type, ['nullable_string', 'nullable_vector_string'], true)
+		$present = in_array($slot->type, ['nullable_string', 'nullable_vector_string', 'nullable_vector_int64'], true)
 			? $this->function->define(scalar_opcode::result_present, [$slot]) : $this->carrier_presence($slot, true);
 		$this->function->instructions[] = new lowered_branch('ne', $present, 0, $end, $absent);
 		$this->function->instructions[] = $absent;

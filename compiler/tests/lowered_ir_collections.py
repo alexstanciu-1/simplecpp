@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_nullable_coalesce_store', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
+parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_nullable_coalesce_store', 'nullable_vector', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -48,6 +48,8 @@ def verify(work, mode):
             helpers.append(out / 'runtime_bindings.cpp')
         if args.case in ('hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
             helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
+        if args.case == 'nullable_vector':
+            helpers.extend([native / 'errors.cpp', out / 'runtime_bindings.cpp'])
         if args.case == 'sequence_stored_record':
             helpers.extend([native / 'errors.cpp', out / 'runtime_bindings.cpp'])
         if args.case in ('boxed_record_vectors', 'boxed_record_casts'):
@@ -91,6 +93,14 @@ def verify(work, mode):
                     b'IIWIW:0:42:42;IXinteger fallback failed;IXinteger fallback failed;'
                     b'0:42:-1:42:9:IIFIIFIF:filled:filled::filled')
         assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
+        return
+    if args.case == 'nullable_vector':
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        assert (result.returncode, result.stdout, result.stderr) == (
+            0, b'replacement failed;10:20:90:70;10:20', b''), (mode, result)
+        missing = subprocess.run([exe, 'absent'], capture_output=True, timeout=5)
+        assert (missing.returncode, missing.stdout, missing.stderr) == (
+            1, b'', b'carrier_no_value\n'), (mode, missing)
         return
     if args.case == 'borrowed_collection_callbacks':
         assert run([exe]) == b'2:6|3:7|4:11|8:8|9:9|10:10', mode

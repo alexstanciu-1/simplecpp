@@ -74,6 +74,7 @@ final readonly class lowered_layout
 		'file_lock_handle' => 'scpp/filesystem/file_lock_handle.hpp',
 		'nullable_process_channel' => 'scpp/process/nullable_process_channel.hpp',
 		'nullable_vector_string' => 'scpp/carriers.hpp',
+		'nullable_vector_int64' => 'scpp/carriers.hpp',
 		'result_bool_t' => 'scpp/carriers.hpp',
 		'result_float64' => 'scpp/carriers.hpp',
 		'result_or_false_float64' => 'scpp/carriers.hpp',

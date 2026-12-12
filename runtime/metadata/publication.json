@@ -778,6 +778,7 @@
       {"family": "nullable", "payload": "uint16", "instance_field": true},
       {"family": "nullable", "payload": "int32", "instance_field": true},
       {"family": "nullable", "payload": "uint32", "instance_field": true},
+      {"family": "nullable", "payload": "vector_int64"},
       {
         "family": "nullable",
         "payload": "uint8",
