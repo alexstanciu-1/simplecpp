@@ -1,0 +1,74 @@
+function select_ticket(bool $elvis, bool $present): int {
+    $a unique<Ticket>;
+    if ($present) { $a = make_ticket(2); }
+    $b = make_ticket(3);
+    $picked = $elvis
+        ? (left_ticket(move($a)) ?: right_ticket(move($b)))
+        : (left_ticket(move($a)) ?? right_ticket(move($b)));
+    if ($a !== null) { return 90; }
+    if ($present) {
+        if ($picked->id !== 2 || $b->id !== 3) { return 91; }
+    } else {
+        if ($picked->id !== 3 || $b !== null) { return 92; }
+    }
+    echo "S";
+    return 0;
+}
+
+function failing_selection(bool $elvis, bool $throw_expression): int {
+    $previous = make_ticket(1);
+    $a unique<Ticket>;
+    try {
+        if ($elvis) {
+            $previous = left_ticket(move($a)) ?: fail_ticket();
+        } elseif ($throw_expression) {
+            $previous = left_ticket(move($a)) ?? throw new Exception("fallback failed");
+        } else {
+            $previous = left_ticket(move($a)) ?? fail_ticket();
+        }
+    } finally {
+        if ($a === null) { echo "V", $previous->id; }
+    }
+    return 93;
+}
+
+function base_selection(bool $elvis, bool $base_first, bool $child_present): int {
+    $base unique<ChoiceBase>;
+    $child unique<ChoiceChild>;
+    if ($child_present) {
+        $child = new ChoiceChild();
+        $child->id = 7;
+    } else {
+        $base = new ChoiceBase();
+        $base->id = 8;
+    }
+    $picked unique<ChoiceBase>;
+    if ($base_first) {
+        $picked = $elvis ? (move($base) ?: move($child)) : (move($base) ?? move($child));
+    } else {
+        $picked = $elvis ? (move($child) ?: move($base)) : (move($child) ?? move($base));
+    }
+    if ($base !== null || $child !== null) { return 94; }
+    echo "V", $picked->id;
+    $picked->id = 9;
+    return 0;
+}
+
+$mode = cli_argc();
+if ($mode <= 4) { return select_ticket($mode <= 2, $mode === 1 || $mode === 3); }
+if ($mode <= 7) { return failing_selection($mode === 5, $mode === 7); }
+if ($mode <= 12) { return base_selection($mode === 8 || $mode === 10, $mode <= 9, $mode <= 11); }
+if ($mode === 13) {
+    $base unique<ChoiceBase>;
+    $child unique<ChoiceChild> = new ChoiceChild();
+    $chosen = $mode === 13 ? move($child) : move($base);
+    if ($child !== null) { return 95; }
+    $chosen->id = 6;
+    return 0;
+}
+$a unique<Ticket>;
+$b unique<Ticket>;
+$left = left_ticket(move($a)) ?: right_ticket(move($b));
+$right = left_ticket(move($a)) ?? right_ticket(move($b));
+if ($left !== null || $right !== null) { return 96; }
+return 0;

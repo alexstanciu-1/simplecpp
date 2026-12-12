@@ -1720,7 +1720,11 @@ final class Preparation
 	/** Prepare each lazy arm with the initialization facts available on its own path. */
 	private function ternary(ast_ternary_expression $value, ?string $initializing, ?type_definition $return_type = null): void
 	{
-		$this->condition($value->condition, $initializing);
+		$this->value($value->condition, $initializing);
+		$condition_type = $value->condition->type_def();
+		if ($value->when_true !== null || !$condition_type instanceof unique_record_type_definition) {
+			$condition_type->prepare_condition($value->condition);
+		}
 		$otherwise = $this->take_ready;
 		$status = $this->take_status;
 		$this->take_paths($value->condition, $otherwise);
@@ -1738,14 +1742,12 @@ final class Preparation
 		$left = $yes instanceof ast_throw_expression ? null : $yes->type_def();
 		$right = $no instanceof ast_throw_expression ? null : $no->type_def();
 		if ($left instanceof shared_record_type_definition && $right instanceof shared_record_type_definition) {
-			$payload = $this->shared_selection_payload($left, $right, $no);
+			$payload = $this->supplied_selection_payload($left, $right, $no);
 			$type = $left->required && $right->required ? $payload->required : $payload->shared;
 			$value->true_conversion = $type->prepare_conversion($yes, conversion_context::typed_destination);
 			$value->false_conversion = $type->prepare_conversion($no, conversion_context::typed_destination);
-		} elseif ($value->when_true !== null && ($left instanceof unique_record_type_definition || $right instanceof unique_record_type_definition)) {
-			$type = null;
-			$this->prepared_selection_result($yes, $type, 'Ternary');
-			$this->prepared_selection_result($no, $type, 'Ternary');
+		} elseif ($left instanceof unique_record_type_definition || $right instanceof unique_record_type_definition) {
+			$type = $this->unique_selection_type($yes, $no, 'Ternary');
 			$value->true_conversion = $left === null ? value_conversion::identity : $type->prepare_conversion($yes, conversion_context::typed_destination);
 			$value->false_conversion = $right === null ? value_conversion::identity : $type->prepare_conversion($no, conversion_context::typed_destination);
 		} else {
@@ -1774,7 +1776,7 @@ final class Preparation
 	}
 
 	/** Join to a supplied nominal payload and observe both operands for ancestry changes. */
-	private function shared_selection_payload(shared_record_type_definition $left, shared_record_type_definition $right,
+	private function supplied_selection_payload(record_handle_definition $left, record_handle_definition $right,
 		ast_expression $site): record_type_definition
 	{
 		if ($left->payload === $right->payload) return $left->payload;
@@ -1782,7 +1784,23 @@ final class Preparation
 		$this->dependencies?->watch($this->symbols->entry($right->payload->declaration->symbol_key()), $this->owner);
 		if ($left->payload->derives_from($right->payload)) return $right->payload;
 		if ($right->payload->derives_from($left->payload)) return $left->payload;
-		throw new diagnostic($site->source(), $site->byte_start(), 'Shared selection requires matching handles or a supplied base or interface type');
+		throw new diagnostic($site->source(), $site->byte_start(), $left instanceof unique_record_type_definition
+			? 'Unique selection requires matching handles or a supplied base type'
+			: 'Shared selection requires matching handles or a supplied base or interface type');
+	}
+
+	/** Resolve the result independently of the surrounding destination. */
+	private function unique_selection_type(ast_expression $left, ast_expression $right, string $construct): unique_record_type_definition
+	{
+		$a = $left instanceof ast_throw_expression ? null : $left->type_def();
+		$b = $right instanceof ast_throw_expression ? null : $right->type_def();
+		if ($a === null && $b instanceof unique_record_type_definition) return $b;
+		if ($b === null && $a instanceof unique_record_type_definition) return $a;
+		if (!$a instanceof unique_record_type_definition || !$b instanceof unique_record_type_definition) {
+			throw new diagnostic($right->source(), $right->byte_start(), $construct . ' requires unique owner alternatives');
+		}
+		$payload = $this->supplied_selection_payload($a, $b, $right);
+		return $payload === $a->payload ? $a : $b;
 	}
 
 	/** Check one lazy arm without retaining a second result-type or branch-fact structure. */
@@ -2243,6 +2261,12 @@ final class Preparation
 					? $entry->receiver->type_def() : null;
 				$left = $entry->type_def();
 				$right = $syntax->right instanceof ast_throw_expression ? null : $syntax->right->type_def();
+				if ($left instanceof unique_record_type_definition) {
+					$result = $this->unique_selection_type($entry, $syntax->right, 'Coalescing');
+					$syntax->settle_binary($result, left: $result->prepare_conversion($entry, conversion_context::typed_destination),
+						right: $right === null ? value_conversion::identity : $result->prepare_conversion($syntax->right, conversion_context::typed_destination));
+					return;
+				}
 				if ($left instanceof carrier_type_definition && $left === $right && $left->supports_homogeneous_coalescing()) {
 					$result = $left->payload_type;
 					$this->retain_member_place($entry);
@@ -2259,7 +2283,7 @@ final class Preparation
 					}
 					$result = $left;
 				} elseif ($left instanceof shared_record_type_definition && ($right === null || $right instanceof shared_record_type_definition)) {
-					$payload = $right === null ? $left->payload : $this->shared_selection_payload($left, $right, $syntax->right);
+					$payload = $right === null ? $left->payload : $this->supplied_selection_payload($left, $right, $syntax->right);
 					// The left supplies a result only when present. Absence can come only from the fallback.
 					$result = ($right === null || $right->required) ? $payload->required : $payload->shared;
 				} else {

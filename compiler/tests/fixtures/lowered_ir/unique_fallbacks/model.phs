@@ -1,0 +1,35 @@
+struct Ticket {
+    public int $id = 0;
+    public function __destruct() { echo "D", $this->id; }
+}
+
+struct ChoiceBase {
+    public int $id = 0;
+    public virtual function score(): int { return $this->id; }
+    public function __destruct() { echo "B", $this->id; }
+}
+
+struct ChoiceChild extends ChoiceBase {
+    public function __destruct() { echo "C"; }
+}
+
+function make_ticket(int $id): unique<Ticket> {
+    $ticket unique<Ticket> = new Ticket();
+    $ticket->id = $id;
+    return move($ticket);
+}
+
+function left_ticket(unique<Ticket> $value): unique<Ticket> {
+    echo "L";
+    return move($value);
+}
+
+function right_ticket(unique<Ticket> $value): unique<Ticket> {
+    echo "R";
+    return move($value);
+}
+
+function fail_ticket(): unique<Ticket> {
+    echo "F";
+    throw new Exception("fallback failed");
+}
