@@ -222,6 +222,25 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	abstract public function box_cpp(ast_expression $syntax, string $value): string;
 	abstract public function admits_pair(binary_operator $operator, type_definition $peer, bool $box_left): bool;
 
+	/** The provider may publish an explicit scalar-only conversion from the other family. */
+	protected function scalar_crossing_factory(boxed_type_definition $source): ?string
+	{
+		return null;
+	}
+
+	/** Reject a known container before requesting checked conversion of an unknown boxed kind. */
+	public function admits_scalar_crossing(ast_expression $value, boxed_type_definition $source): bool
+	{
+		if ($this->scalar_crossing_factory($source) === null) return false;
+		$operand = $value;
+		while ($operand instanceof ast_cast_expression && $operand->conversion() === value_conversion::identity) $operand = $operand->operand;
+		if ($operand instanceof ast_collection_literal || ($operand instanceof ast_cast_expression
+			&& in_array($operand->conversion(), [value_conversion::export_list, value_conversion::export_record], true))) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Cannot convert a boxed container to ' . $this->name);
+		}
+		return true;
+	}
+
 	/** Selected from the intersection of structural writes and this family's scalar factories. */
 	protected function export_factory(type_definition $element): ?string
 	{
@@ -238,9 +257,14 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return $this->export_factory($element) !== null;
 	}
 
-	/** Borrow the evaluated vector once and publish a fresh list after every element has been boxed. */
+	/** Adapt a selected boxed conversion at the native boundary. */
 	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
+		if ($conversion === value_conversion::box_family_scalar && $source instanceof boxed_type_definition) {
+			$factory = $this->scalar_crossing_factory($source) ?? throw new \LogicException('Scalar crossing factory was not published');
+			return new cpp_inline_adapter('box_family_scalar', [new cpp_adapter_parameter($source, 'source', cpp_adapter_mode::const_reference)],
+				$this, "return $factory(source);", false, headers: $this->cpp_headers());
+		}
 		if ($conversion === value_conversion::export_record && $source instanceof record_type_definition) {
 			$body = "\treturn " . $this->cpp_type() . '::from_record(&source, &' . $source->cpp_type() . "::scpp_escape_encode_fields);\n";
 			return new cpp_inline_adapter('export_record', [new cpp_adapter_parameter($source, 'source', cpp_adapter_mode::const_reference)],

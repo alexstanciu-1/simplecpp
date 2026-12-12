@@ -21,8 +21,9 @@ The existing stable-receiver rules apply to instance calls.
 
 `?Exception` uses the same shared handle and accepts `null`, an Exception,
 or a shared source descendant. Default storage is absent. Use `isset` or
-a strict comparison with `null` to test presence. Throwing the handle uses the same checked
-transport as a bare Exception. Catch clauses select a non-nullable type.
+a strict comparison with `null` to test presence. A class instance field of
+type `?Exception` starts absent and owns the handle assigned to it. Throwing
+the handle uses the same checked transport as a bare Exception. Catch clauses select a non-nullable type.
 
 Source shared classes may extend the canonical registered `Exception`, directly or
 through source ancestors. Aliases preserve that identity. This is a bounded

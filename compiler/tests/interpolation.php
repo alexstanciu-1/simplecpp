@@ -145,7 +145,7 @@ SCPP;
 		$fixtures['php-keys'] = ['cpp' => $emit($rows . "echo $template; " . '$copy = ' . "$template; echo " . '$copy;'),
 			'stdout_hex' => bin2hex($message . $message)];
 		foreach (['typed-miss' => ['$row hash<string,string> = ["ok"=>"good"];', 'catch_out_of_range'],
-			'mixed-miss' => ['$row mixed = ["ok"=>"good"];', 'catch_runtime_error'],
+			'mixed-miss' => ['$row mixed = ["ok"=>"good"];', 'catch_out_of_range'],
 			'mixed-null' => ['$row mixed = ["ok"=>"good", "bad"=>null];', 'catch_runtime_error'],
 			'mixed-table' => ['$row mixed = ["ok"=>"good", "bad"=>[]];', 'catch_runtime_error']] as $case => [$source, $exception]) {
 			$bad = <<<'SCPP'

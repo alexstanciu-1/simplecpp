@@ -128,6 +128,14 @@ trait Lowered_Owners
 			});
 			return;
 		}
+		if ($type instanceof type_exception && $target instanceof ast_field_expression) {
+			$this->scoped(function () use ($statement, $target, $retain) {
+				$selected = $retain ? $this->collection_place($target) : null;
+				$value = $this->error_value($statement->value, 'exception', $statement->conversion);
+				$this->function->define(scalar_opcode::error_assign, [$selected ?? $this->reference($target), $value]);
+			});
+			return;
+		}
 		if (self::stored_native_handle($type) || $type instanceof type_vector_bool_t || $type instanceof type_nullable_process_channel || $type instanceof type_nullable_vector_string || self::nullable_hash($type)) {
 			$this->scoped(function () use ($statement, $target, $type, $retain) {
 				$selected = $retain ? $this->collection_place($target) : null;
