@@ -270,7 +270,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	/** Written lexical qualifier, retained independently of the name used in lookup. */
 	public private(set) call_qualifier $qualifier;
 	public private(set) ?ast_payload_enum_case $payload_case = null;
-	public private(set) ?ast_type_reference $generic_argument = null;
+	/** @var ast_type_reference[] Written type arguments in source order. */
+	public private(set) array $generic_arguments /** list<ast_type_reference> */ = [];
 
 	/** PREP FACTS */
 	/** Prepared fact: fixed ancestor implementation on the current instance; false before preparation/reset. */
@@ -366,11 +367,11 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 			?? $this->constructed_record()?->name() ?? $this->function_def()->name();
 	}
 
-	/** Attach the one explicit type operand of a free-function call. */
-	public function set_generic_argument(ast_type_reference $argument): void
+	/** Attach explicit type operands in written order. @param ast_type_reference[] $arguments */
+	public function set_generic_arguments(array $arguments /** list<ast_type_reference> */): void
 	{
-		$argument->attach($this);
-		$this->generic_argument = $argument;
+		foreach ($arguments as $argument) $argument->attach($this);
+		$this->generic_arguments = $arguments;
 	}
 
 	/** A call-shaped construction watches the same stable class entry as type resolution. */
@@ -880,9 +881,10 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public bool $is_abstract = false;
 	/** Stable logical source identity belongs to the callable, including declarations without a body. */
 	private string $source_key = '';
-	public private(set) ?string $generic_parameter = null;
-	public private(set) bool $generic_equatable = false;
-	public private(set) ?type_definition $generic_element = null;
+	/** @var array<string,bool> Declared binders in written order, with true for an Equatable constraint. */
+	public private(set) array $generic_parameters /** array<string,bool> */ = [];
+	/** @var array<string,type_definition> Abstract or concrete bindings indexed by declared name. */
+	public private(set) array $generic_arguments /** array<string,type_definition> */ = [];
 	public bool $is_override = false;
 	public bool $is_final = false;
 	/** First callable modifier token, null for unmarked declarations. */
@@ -948,22 +950,22 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** METHODS */
-	/** Retain the single type parameter authored on this callable. */
-	public function set_generic_parameter(string $parameter, bool $equatable): void
+	/** Retain authored binders and their capabilities. @param array<string,bool> $parameters */
+	public function set_generic_parameters(array $parameters /** array<string,bool> */): void
 	{
-		$this->generic_parameter = $parameter;
-		$this->generic_equatable = $equatable;
+		$this->generic_parameters = $parameters;
 	}
 
-	/** Associate the type binder with an abstract argument or a concrete specialization. */
-	public function bind_generic_element(type_definition $element): void
+	/** Associate the binders with abstract or concrete types in declared order. @param type_definition[] $arguments */
+	public function bind_generic_arguments(array $arguments /** list<type_definition> */): void
 	{
-		$this->generic_element = $element;
+		$this->generic_arguments = array_combine(array_keys($this->generic_parameters), $arguments);
 	}
 
 	public function is_generic_template(): bool
 	{
-		return $this->generic_parameter !== null && ($this->generic_element === null || $this->generic_element instanceof generic_copyable_type);
+		return $this->generic_parameters !== [] && ($this->generic_arguments === []
+			|| array_any($this->generic_arguments, static fn(type_definition $type): bool => $type instanceof generic_copyable_type));
 	}
 
 	/** Abstract contract checks do not request executable specializations. */

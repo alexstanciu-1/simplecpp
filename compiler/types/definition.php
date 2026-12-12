@@ -734,6 +734,13 @@ abstract class type_definition
 		return null;
 	}
 
+	/** Check source value copying independently of concrete collection recipe requirements. */
+	public function supports_value_copy(): bool
+	{
+		return $this->concrete_storage_support('copy_constructible')
+			?? ($this->supports_inferred_local() && $this->copy_has_no_observable_effects());
+	}
+
 	/** Source storage identity; class declarations override this with their required shared value. */
 	public function default_type(): type_definition
 	{

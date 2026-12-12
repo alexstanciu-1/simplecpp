@@ -1108,40 +1108,65 @@ final class Parser
 		$returns_reference = $this->cursor->tokens->source->flavor === flavor::php && $this->cursor->is(token_kind::ampersand);
 		if ($returns_reference) $this->cursor->take(token_kind::ampersand, '&');
 		$name = $method ? $this->cursor->method_name() : $this->cursor->name(token_kind::identifier);
-		$generic = null;
-		$equatable = false;
-		if ($this->cursor->tokens->source->flavor === flavor::php && $this->cursor->is(token_kind::less)) {
-			$this->cursor->take(token_kind::less, '<');
-			$generic = $this->cursor->name(token_kind::identifier);
-			$this->cursor->close_type();
+		$generic = [];
+		$c = $this->cursor;
+		if ($c->tokens->source->flavor === flavor::php && $c->is(token_kind::less)) {
+			$c->take(token_kind::less, '<');
+			$generic[] = $c->name(token_kind::identifier);
+			if (!$method && $c->is(token_kind::comma)) {
+				$c->take(token_kind::comma, ',');
+				$at = $c->offset();
+				$second = $c->name(token_kind::identifier);
+				if ($second === $generic[0]) {
+					throw new diagnostic($c->tokens->source, $at, 'Duplicate generic type parameter: ' . $second);
+				}
+				$generic[] = $second;
+			}
+			$c->close_type();
 		}
 		$parameters = $this->parameters($python_receiver);
-		$this->cursor->take($python ? token_kind::member : token_kind::colon, $python ? '-> (explicit return type)' : ': (explicit return type)');
+		$c->take($python ? token_kind::member : token_kind::colon, $python ? '-> (explicit return type)' : ': (explicit return type)');
 		$type = $this->return_type(allow_union: true);
-		if ($generic !== null) {
-			$at = $this->cursor->offset();
-			if ($this->cursor->name(token_kind::identifier) !== 'where'
-				|| $this->cursor->name(token_kind::identifier) !== $generic) {
-				throw new diagnostic($this->cursor->tokens->source, $at, 'Expected where ' . $generic . ': Copyable');
-			}
-			$this->cursor->take(token_kind::colon, ':');
-			$at = $this->cursor->offset();
-			if ($this->cursor->name(token_kind::identifier) !== 'Copyable') {
-				throw new diagnostic($this->cursor->tokens->source, $at, 'Expected Copyable generic capability');
-			}
-			if ($this->cursor->is(token_kind::comma)) {
-				$this->cursor->take(token_kind::comma, ',');
-				$at = $this->cursor->offset();
-				if ($this->cursor->name(token_kind::identifier) !== 'Equatable') {
-					throw new diagnostic($this->cursor->tokens->source, $at, 'Expected Equatable generic capability');
-				}
-				$equatable = true;
-			}
-		}
+		$constraints = $generic === [] ? [] : $this->generic_function_constraints($generic);
 		$function = new ast_function_declaration($alias ?? $name, $type,
 			$start, $this->cursor->position(), false, $this->required_root()->scope->namespace, $parameters, $static, $private, $protected, $returns_reference);
-		if ($generic !== null) $function->set_generic_parameter($generic, $equatable);
+		if ($constraints !== []) $function->set_generic_parameters($constraints);
 		return $function;
+	}
+
+	/** Associate each Copyable clause and optional Equatable constraint with its declared binder.
+	 * @param string[] $parameters @return array<string,bool> */
+	private function generic_function_constraints(array $parameters /** list<string> */): array /** array<string,bool> */
+	{
+		$c = $this->cursor;
+		$at = $c->offset();
+		if ($c->name(token_kind::identifier) !== 'where') {
+			throw new diagnostic($c->tokens->source, $at, 'Generic functions require Copyable constraints');
+		}
+		$constraints = array_fill_keys($parameters, false);
+		$seen = [];
+		foreach ($parameters as $position => $_) {
+			if ($position > 0) $c->take(token_kind::comma, ', between type parameter constraints');
+			$at = $c->offset();
+			$name = $c->name(token_kind::identifier);
+			if (!array_key_exists($name, $constraints) || isset($seen[$name])) {
+				throw new diagnostic($c->tokens->source, $at, 'Expected one Copyable constraint for each type parameter: ' . $name);
+			}
+			$seen[$name] = true;
+			$c->take(token_kind::colon, ':');
+			$at = $c->offset();
+			if ($c->name(token_kind::identifier) !== 'Copyable') {
+				throw new diagnostic($c->tokens->source, $at, 'Expected Copyable generic capability');
+			}
+			if ($c->is(token_kind::comma) && ($c->tokens->tokens[$c->position() + 1]->kind ?? null) === token_kind::identifier
+				&& $c->tokens->text_at($c->position() + 1) === 'Equatable'
+				&& ($c->tokens->tokens[$c->position() + 2]->kind ?? null) !== token_kind::colon) {
+				$c->take(token_kind::comma, ',');
+				$c->name(token_kind::identifier);
+				$constraints[$name] = true;
+			}
+		}
+		return $constraints;
 	}
 
 	public function source_namespace(): ?string
@@ -1314,11 +1339,15 @@ final class Parser
 	{
 		if ($this->names->generic_call_follows($this->cursor->position())) {
 			$this->cursor->take(token_kind::less, '<');
-			$type = $this->named_type();
+			$types = [$this->named_type()];
+			while ($this->cursor->is(token_kind::comma)) {
+				$this->cursor->take(token_kind::comma, ',');
+				$types[] = $this->named_type();
+			}
 			$this->cursor->close_type();
 			$args = $this->arguments(allow_labels: false, allow_unpack: false);
 			$call = new ast_call_expression($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
-			$call->set_generic_argument($type);
+			$call->set_generic_arguments($types);
 			return $call;
 		}
 		if ($this->cursor->next_is(token_kind::ellipsis)
@@ -3043,8 +3072,9 @@ final class Parser
 		return $record;
 	}
 
-	/** Read a concrete signature without touching the foreign executable body. */
-	public static function generic_instance(ast_function_declaration $origin, string $name, type_definition $element): ast_function_declaration
+	/** Read a concrete signature without touching the foreign executable body. @param type_definition[] $arguments */
+	public static function generic_instance(ast_function_declaration $origin, string $name,
+		array $arguments /** list<type_definition> */): ast_function_declaration
 	{
 		$file = $origin->lexical_root();
 		$parser = self::for_file($file, $origin->start);
@@ -3052,7 +3082,7 @@ final class Parser
 		$function = $parser->named_function_header(alias: $name);
 		$function->attach($file);
 		$function->bind_source_key($origin->dependency_source_key());
-		$function->bind_generic_element($element);
+		$function->bind_generic_arguments($arguments);
 		return $function;
 	}
 
@@ -3065,7 +3095,7 @@ final class Parser
 		$parser->root = $file;
 		$name = $element === null ? null : ':generic_method:' . $origin->short_name . ':' . hash('sha256', $element->concrete_identity());
 		$method = $parser->named_function_header(alias: $name, method: true);
-		if ($element !== null) $method->bind_generic_element($element);
+		if ($element !== null) $method->bind_generic_arguments([$element]);
 		$method->attach($record);
 		$method->bind_generic_method_origin($origin);
 		$method->bind_source_key($record->definition->dependency_source_key());

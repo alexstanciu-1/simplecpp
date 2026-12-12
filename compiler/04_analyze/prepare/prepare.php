@@ -3540,7 +3540,7 @@ final class Preparation
 					$record = $receiver->member_type();
 					if ($record instanceof shared_record_type_definition) $record = $record->payload;
 				}
-				if ($call->generic_argument !== null && (!$record instanceof record_type_definition || $record->declaration->generic_origin === null)) {
+				if ($call->generic_arguments !== [] && (!$record instanceof record_type_definition || $record->declaration->generic_origin === null)) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic method: ' . $name);
 				}
 				if ($record instanceof record_type_definition || $record instanceof enum_type_definition) {
@@ -3550,8 +3550,8 @@ final class Preparation
 					$inferred = null;
 					if ($record instanceof record_type_definition) {
 						$family = $record->declaration->generic_origin;
-						if (!$static && $call->generic_argument === null && $family !== null
-							&& ($template = $family->method($name))?->generic_parameter !== null) {
+						if (!$static && $call->generic_arguments === [] && $family !== null
+							&& ($template = $family->method($name)) !== null && $template->generic_parameters !== []) {
 							$this->dependencies?->watch($this->symbols->entry($family->symbol_key()), $this->owner);
 							if ($call instanceof ast_named_call || $call instanceof ast_unpacked_call) {
 								throw new diagnostic($call->source(), $call->byte_start(), 'Generic methods require positional arguments: ' . $name);
@@ -3626,7 +3626,7 @@ final class Preparation
 			$this->generic_call($call, $symbol, $function, $initializing);
 			return;
 		}
-		if ($call->generic_argument !== null) {
+		if ($call->generic_arguments !== []) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic function: ' . $call->name);
 		}
 		if ($function instanceof ast_function_declaration && $this->enclosing_lambda === null) {
@@ -3824,15 +3824,19 @@ final class Preparation
 		$this->source_call($call, $symbol, $function, $initializing, async_use: $async_use);
 	}
 
-	/** Select the type argument before binding arguments against the concrete callable. */
+	/** Select type arguments before binding values against the concrete callable. */
 	private function generic_call(ast_call_expression $call, symbol_entry $family, ast_function_declaration $template, ?string $initializing): void
 	{
 		if (count($call->arguments) !== count($template->parameters) || $call instanceof ast_named_call || $call instanceof ast_unpacked_call) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Incorrect positional arguments for generic function: ' . $call->name);
 		}
-		$written = $call->generic_argument;
+		$written = $call->generic_arguments;
+		$arity = count($template->generic_parameters);
+		if ($written !== [] && count($written) !== $arity) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Incorrect type argument count for generic function: ' . $call->name);
+		}
 		$prepared = null;
-		$from_vector = Generic_Functions::infers_from_vector($template);
+		$from_vector = $arity === 1 && Generic_Functions::infers_from_vector($template);
 		if ($from_vector) {
 			$prepared = $call->arguments[0];
 			$this->value($prepared, $initializing);
@@ -3841,17 +3845,36 @@ final class Preparation
 				throw new diagnostic($prepared->source(), $prepared->byte_start(), 'Generic function requires a typed vector');
 			}
 			$element = $vector->element_type;
-			if ($written !== null && Type_Resolution::named($written, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies) !== $element) {
-				throw new diagnostic($written->source(), $written->byte_start(), 'Explicit type argument must match vector element type ' . $element->name);
+			if ($written !== [] && Type_Resolution::named($written[0], $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies) !== $element) {
+				throw new diagnostic($written[0]->source(), $written[0]->byte_start(), 'Explicit type argument must match vector element type ' . $element->name);
 			}
-		} elseif ($written !== null) {
-			$element = Type_Resolution::named($written, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies)
-				?? throw new diagnostic($written->source(), $written->byte_start(), 'Unknown or unsupported type: ' . $written->spelling());
+			$arguments = [$element];
+		} elseif ($written !== []) {
+			$arguments = [];
+			foreach ($written as $type) {
+				$arguments[] = Type_Resolution::named($type, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies)
+					?? throw new diagnostic($type->source(), $type->byte_start(), 'Unknown or unsupported type: ' . $type->spelling());
+			}
 		} else {
+			if ($arity !== 1) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'Generic function requires explicit type arguments: ' . $call->name);
+			}
 			$prepared = $this->infer_first_generic_argument($call, $template, $initializing);
-			$element = $prepared->type_def();
+			$arguments = [$prepared->type_def()];
 		}
-		$type_site = $prepared ?? $written;
+		foreach (array_values($template->generic_parameters) as $position => $equatable) {
+			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $equatable);
+		}
+		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $arguments, $this->symbols, $this->dependencies);
+		$this->dependencies->watch($target, $this->owner);
+		$conversions = $this->bind_arguments($call, $target->declaration(), $initializing, $prepared);
+		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $arguments[0], $from_vector);
+		$call->settle_function($target, $conversions);
+	}
+
+	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */
+	private function require_generic_capabilities(type_definition $element, ast_node $type_site, bool $equatable): void
+	{
 		$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
 		if ($record instanceof record_type_definition) {
 			$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner);
@@ -3859,14 +3882,9 @@ final class Preparation
 		if (!Generic_Capabilities::supports_copy($element)) {
 			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'Generic argument must satisfy Copyable: ' . $element->name);
 		}
-		if ($template->generic_equatable && !Generic_Capabilities::supports_equality($element)) {
+		if ($equatable && !Generic_Capabilities::supports_equality($element)) {
 			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'Generic argument must satisfy Equatable: ' . $element->name);
 		}
-		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $element, $this->symbols, $this->dependencies);
-		$this->dependencies->watch($target, $this->owner);
-		$conversions = $this->bind_arguments($call, $target->declaration(), $initializing, $prepared);
-		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $element, $from_vector);
-		$call->settle_function($target, $conversions);
 	}
 
 	/** Prepare the first argument independently so binding can reuse the same expression facts. */
@@ -3876,7 +3894,7 @@ final class Preparation
 		$first = $template->parameters[0] ?? null;
 		$argument = $call->arguments[0] ?? null;
 		if ($first?->mode !== passing_mode::value || $argument === null
-			|| !Generic_Functions::bare_type($first->type_reference, $template->generic_parameter)) {
+			|| !Generic_Functions::bare_type($first->type_reference, array_key_first($template->generic_parameters))) {
 			$kind = $call->receiver === null ? 'function' : 'method';
 			throw new diagnostic($call->source(), $call->byte_start(), 'Generic ' . $kind . ' requires an explicit type argument: ' . $call->name);
 		}
@@ -3896,7 +3914,7 @@ final class Preparation
 	{
 		foreach ($call->arguments as $index => $operand) {
 			$parameter = $signature->parameters[$index] ?? null;
-			if (!Generic_Functions::bare_type($parameter?->type_reference, $signature->generic_parameter)) continue;
+			if (!Generic_Functions::bare_type($parameter?->type_reference, array_key_first($signature->generic_parameters))) continue;
 			if ($operand->type_def() !== $element) {
 				$expected = $from_vector ? 'exact vector element type ' : 'type inferred from the first argument, ';
 				throw new diagnostic($operand->source(), $operand->byte_start(), 'Generic argument must have the ' . $expected . $element->name);

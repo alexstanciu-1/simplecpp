@@ -136,7 +136,7 @@ final class Record_Syntax
 					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset,
 						'Generic data structs support ordinary public instance methods');
 				}
-				if (($parameter = $member->generic_parameter) !== null
+				if (($parameter = array_key_first($member->generic_parameters)) !== null
 					&& (in_array($parameter, $generic, true) || Type_Resolution::registered_builtin($parameter))) {
 					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset,
 						'A method type parameter must differ from the receiver type parameter and runtime type names');

@@ -41,3 +41,25 @@ $indexed_copy PendingBinding<int, LocatedTokenKind> = $indexed->copy();
 echo "|", $enum_binding->key, ":", $enum_binding->value === LocatedTokenKind::Identifier ? "enum" : "wrong";
 echo "|", $text_copy->key, ":", binding_value($text_copy);
 echo "|", $indexed_copy->key, ":", $indexed_copy->value === LocatedTokenKind::Identifier ? "enum" : "wrong";
+
+$present ?int = 0;
+$absent ?int = null;
+echo copy_value(1.5) === 1.5 ? "|float" : "|wrong";
+echo "|", copy_value($present) ?? -1, ":", copy_value($absent) ?? -1;
+$float_location Located<float> = $token->with_payload(1.5);
+$optional_location Located<?int> = {start: 2, end: 4, value: $present};
+echo $float_location->value === 1.5 ? "|float-field" : "|wrong";
+echo "|", $optional_location->value ?? -1;
+$binding_a = make_binding<string, int>("identifier", 42);
+$binding_b = make_binding<int, int>(7, 42);
+$binding_c = swap_binding<string, int>($binding_a);
+echo "|", $binding_a->key, ":", $binding_a->value, "|", $binding_b->key, ":", $binding_b->value;
+echo "|", $binding_c->key, ":", $binding_c->value;
+echo key_matches<string, int>($binding_a, "identifier") ? "|key" : "|wrong";
+
+echo apply_value<int, bool>(42, fn($n) => $n === 42) ? "|applied" : "|wrong";
+$positions vector<int> = [42];
+echo apply_vector<int, bool>($positions, first_is_42(...)) ? "|borrowed" : "|wrong";
+$spans vector<TokenSpan> = [new TokenSpan(4), new TokenSpan(8)];
+$offsets = map_values<TokenSpan, int>($spans, token_offset(...));
+echo "|", $offsets[0], ":", $offsets[1], ":", count($spans);

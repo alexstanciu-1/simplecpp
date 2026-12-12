@@ -381,8 +381,8 @@ final class Type_Resolution
 			$type = ($allow_void && $family === 'void') ? type_void::instance() : type_registry::resolve($family);
 			if ($type === null) {
 				$function = $watcher instanceof ast_function_body ? $watcher->parent : $watcher;
-				if ($function instanceof ast_function_declaration && $function->generic_parameter === $syntax->name) {
-					return $function->generic_element;
+				if ($function instanceof ast_function_declaration && isset($function->generic_arguments[$syntax->name])) {
+					return $function->generic_arguments[$syntax->name];
 				}
 				$record = match (true) {
 					$watcher instanceof record_type_definition => $watcher->declaration,
