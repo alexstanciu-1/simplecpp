@@ -1,0 +1,46 @@
+class CompletionProbe {
+	private bool $active = true;
+	private vector<function<void(bool)>> $completion;
+
+	public function __construct() {
+		$this->completion = [];
+	}
+
+	public function on_finish(function<void(bool)> $callback): void {
+		if (!$this->active) throw new Exception("Inactive ORM transaction");
+		$this->completion[] = $callback;
+	}
+
+	public function finish(bool $committed): void {
+		$this->active = false;
+		foreach ($this->completion as $callback) {
+			$callback($committed);
+		}
+		$this->completion = [];
+	}
+}
+
+function run_callbacks(bool $committed, bool $fail): void {
+	$transaction = new CompletionProbe();
+	$transaction->on_finish(function(bool $ok) use ($fail): void {
+		echo $ok ? "first-commit;" : "first-rollback;";
+		if ($fail) throw new Exception("observer");
+	});
+	$transaction->on_finish(function(bool $ok): void {
+		echo $ok ? "second-commit;" : "second-rollback;";
+	});
+	try {
+		$transaction->finish($committed);
+	} catch (Exception $error) {
+		echo $error->get_message(), ";";
+	}
+	try {
+		$transaction->on_finish(function(bool $ok): void { echo $ok; });
+	} catch (Exception $error) {
+		echo $error->get_message(), ";";
+	}
+}
+
+function indexed_observer(bool $ok): void {
+	echo $ok ? "indexed-commit;" : "indexed-rollback;";
+}

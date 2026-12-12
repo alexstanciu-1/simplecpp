@@ -8,10 +8,12 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures'])
+parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures', 'openm3_callable_lifetimes'])
 # The isolated three-path callable fixture took 4.9 s even at -O0 on WSL.
 # Keep the LLVM execution and unwind check in default CTest. The full comparison is on demand.
-parser.add_argument('--llvm-only', action='store_true')
+backend = parser.add_mutually_exclusive_group()
+backend.add_argument('--llvm-only', action='store_true')
+backend.add_argument('--cpp-only', action='store_true')
 parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--optimize', action='store_true', help='Exercise optimizer-visible ownership fast paths at -O2')
@@ -21,6 +23,12 @@ fixtures = root / 'compiler/tests/fixtures/lowered_ir'
 
 def check(mode, work, case):
     source = fixtures / case
+    if case == 'openm3_callable_lifetimes' and args.cpp_only:
+        # Keep the default check in one translation unit. The on-demand comparison retains the source boundaries.
+        source = work / 'openm3-combined'
+        source.mkdir()
+        (source / 'main.phs').write_text('\n'.join(
+            (fixtures / case / name).read_text() for name in ('completion.phs', 'projection.phs', 'main.phs')))
     out = work / case / mode
     subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, source, out], cwd=root,
                    env={**os.environ, 'XDEBUG_MODE': 'off'}, check=True, stdout=subprocess.DEVNULL)
@@ -30,9 +38,9 @@ def check(mode, work, case):
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         units += [root / 'compiler/05_backend/emit_llvm/native' / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
-        if case in ('dispatch', 'inherited_cleanup', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures'):
+        if case in ('dispatch', 'inherited_cleanup', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures', 'openm3_callable_lifetimes'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/errors.cpp')
-        if case in ('inherited_cleanup', 'local_variadic_closures'):
+        if case in ('inherited_cleanup', 'local_variadic_closures', 'openm3_callable_lifetimes'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/packs.cpp')
     exe = out / 'app'
     subprocess.run([args.clang, '-O2' if args.optimize else '-O0', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
@@ -54,6 +62,9 @@ def check(mode, work, case):
         cases = [([], (0, b'16:11:10:5:12:12:12:12:15:11:19DE', b'')),
                  (['empty'], (1, b'16:11:10:5:12:12:12:12:15:11A', b'std::exception\n')),
                  (['capture', 'failure'], (1, b'16:11:10:5:12:12:12:12:15:11:19D', b'rate failed\n'))]
+    if case == 'openm3_callable_lifetimes':
+        cases = [([], (0, b'indexed-commit;indexed-rollback;first-commit;second-commit;Inactive ORM transaction;'
+                         b'first-rollback;observer;Inactive ORM transaction;same;7;drop;done;', b''))]
     if case == 'inherited_cleanup':
         cases = [([], (0, b'bcSTC241B3Z', b'')),
                  (['child'], (1, b'bc241B3', b'child failed\n')),
@@ -185,6 +196,11 @@ def check_rejected_conversions(mode, work, source, probes):
 
 
 with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor(max_workers=3) as pool:
-    jobs = [pool.submit(check, mode, Path(work), args.case) for mode in (('llvm',) if args.llvm_only else ('cpp', 'llvm'))]
+    modes = ['cpp', 'llvm']
+    if args.llvm_only:
+        modes = ['llvm']
+    elif args.cpp_only:
+        modes = ['cpp']
+    jobs = [pool.submit(check, mode, Path(work), args.case) for mode in modes]
     for job in jobs:
         job.result()

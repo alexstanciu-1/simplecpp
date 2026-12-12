@@ -862,6 +862,10 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py ${method_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
+  # On WSL the isolated multi-unit fixture took 4.5 s on both backends and 4.2 s on C++ alone at -O0.
+  add_test(NAME compiler_lowered_ir_openm3_callable_lifetimes COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py openm3_callable_lifetimes --cpp-only --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_lowered_ir_callables COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py callables --llvm-only --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -1670,6 +1674,9 @@ endif()
 if(BUILD_TESTING)
   option(SCPP_ON_DEMAND_TESTS "Register exhaustive regression matrices" OFF)
   if(SCPP_ON_DEMAND_TESTS)
+    add_test(NAME compiler_lowered_ir_openm3_callable_lifetimes_all_backends COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py openm3_callable_lifetimes --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
     add_test(NAME compiler_lowered_ir_callables_all_backends COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py callables --optimize --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)

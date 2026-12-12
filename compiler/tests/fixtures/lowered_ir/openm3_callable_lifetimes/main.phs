@@ -1,0 +1,13 @@
+$actions vector<function<void(bool)>> = [indexed_observer(...)];
+($actions[0])(true);
+$staged function<void(bool)> = $actions[0];
+$staged(false);
+run_callbacks(true, false);
+run_callbacks(false, true);
+
+{
+	$row = select_row();
+	echo $row->id, ";";
+}
+echo "done;";
+return 0;

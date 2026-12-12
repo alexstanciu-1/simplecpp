@@ -1,0 +1,29 @@
+class Row {
+	public int $id = 7;
+
+	public function __destruct() {
+		echo "drop;";
+	}
+}
+
+class Projection {
+	private function<Row()> $result;
+
+	public function __construct(Row $row) {
+		$this->result = fn() => $row;
+	}
+
+	public function read(): Row {
+		$get = $this->result;
+		$result = $get();
+		return $result;
+	}
+}
+
+function select_row(): Row {
+	$original = new Row();
+	$projection = new Projection($original);
+	$result = $projection->read();
+	if ($result === $original) echo "same;";
+	return $result;
+}
