@@ -171,6 +171,8 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_isset_expression && self::error_type($value->operand->type_def()) === 'result_int64')
 			return $this->observe_result($value->operand, scalar_opcode::result_present);
+		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof type_exception)
+			return $this->observe_result($value->operand, scalar_opcode::error_present, 'exception');
 		if ($value instanceof ast_isset_expression && (self::nullable_handle($value->operand->type_def()) || $value->operand->type_def() instanceof type_result_bool_t)) {
 			return $this->function->define(scalar_opcode::result_present, [$this->runtime_carrier_operand($value->operand)]);
 		}
