@@ -1,3 +1,25 @@
+if (cli_argc() >= 5) {
+    $incoming = items(new Capture());
+    if (cli_argc() === 5) {
+        $resumed = advance_and_return(move($incoming), false);
+        echo "returned;";
+        foreach ($resumed as $item) { echo $item, ";"; }
+    } elseif (cli_argc() === 6) {
+        try {
+            $failed = advance_and_return(move($incoming), true);
+            echo "unexpected;";
+        } catch (Exception $error) {
+            echo $error->get_message(), ";";
+        }
+    } else {
+        advance_and_return(move($incoming), false);
+        echo "discarded;";
+    }
+    foreach ($incoming as $item) { echo "unexpected;"; }
+    echo "after;";
+    return 0;
+}
+
 $cursor = items(new Capture());
 advance_one($cursor);
 if (cli_argc() === 1) {

@@ -306,6 +306,7 @@ final class Function_Preparation
 	{
 		$errors = [];
 		$type = null;
+		$is_producer = generator_type_definition::produces($declaration);
 		if (!$types_only || self::signature_layouts_ready($declaration->return_type_reference, $symbols)) {
 			try {
 				$type = $declaration->return_type_reference === null ? null
@@ -331,7 +332,7 @@ final class Function_Preparation
 				continue;
 			}
 			try {
-				if ($type instanceof generator_type_definition && $parameter->mode !== passing_mode::value) {
+				if ($is_producer && $parameter->mode !== passing_mode::value) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Yield producers require by-value parameters');
 				}
 				$parameter->reset_preparation();
@@ -348,7 +349,7 @@ final class Function_Preparation
 					$hash = in_array($parameter->type_reference->name, ['hash_segment', 'read_hash_segment'], true);
 					$key_syntax = $child->next_sibling;
 					if (($key_syntax !== null) !== $hash || $key_syntax?->next_sibling !== null || $parameter->mode !== passing_mode::value
-						|| $parameter->default_value !== null || $declaration->is_async || $type instanceof generator_type_definition || $declaration->parent instanceof ast_method_owner) {
+						|| $parameter->default_value !== null || $declaration->is_async || $is_producer || $declaration->parent instanceof ast_method_owner) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Segment requires an ordinary free-function parameter');
 					}
 					$element = Type_Resolution::signature($child, $symbols, $declaration, $dependencies, watcher: $watcher);
@@ -378,7 +379,7 @@ final class Function_Preparation
 					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
 				}
 				if ($parameter_type instanceof generator_type_definition && ($declaration->is_async || $declaration->returns_reference
-					|| $declaration->parent instanceof ast_method_owner || $type instanceof generator_type_definition
+					|| $declaration->parent instanceof ast_method_owner || $is_producer
 					|| $parameter->mode === passing_mode::readonly_reference || $parameter->default_value !== null
 					|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cursor parameters require an ordinary synchronous free function and a fixed owned or writable borrow parameter');
@@ -386,10 +387,10 @@ final class Function_Preparation
 				if ($declaration->is_async && ($parameter->mode !== passing_mode::value || !$parameter_type->supports_async_parameter())) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
 				}
-				if ($type instanceof generator_type_definition && $parameter_type instanceof callback_type_definition) {
+				if ($is_producer && $parameter_type instanceof callback_type_definition) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');
 				}
-				if (($parameter_type instanceof intersection_type_definition || $parameter_type instanceof class_union_type_definition) && ($parameter->mode !== passing_mode::value || $parameter->default_value !== null || $type instanceof generator_type_definition)) {
+				if (($parameter_type instanceof intersection_type_definition || $parameter_type instanceof class_union_type_definition) && ($parameter->mode !== passing_mode::value || $parameter->default_value !== null || $is_producer)) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), ($parameter_type instanceof class_union_type_definition ? 'Union' : 'Intersection') . ' requires an ordinary required by-value parameter');
 				}
 				if ($parameter_type instanceof record_type_definition && $parameter->mode === passing_mode::reference) {
@@ -397,7 +398,7 @@ final class Function_Preparation
 				}
 				if ($parameter->type_reference instanceof ast_variadic_type_reference) {
 					if (($declaration->parent instanceof ast_enum_declaration && !$declaration->is_static)
-						|| $declaration->is_destructor() || $declaration->is_async || $type instanceof generator_type_definition) {
+						|| $declaration->is_destructor() || $declaration->is_async || $is_producer) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Variadic parameters require a synchronous function or ordinary method with a supported vector element');
 					}
 					self::require_pack_type($parameter, $parameter_type);

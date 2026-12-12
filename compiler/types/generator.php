@@ -31,6 +31,12 @@ final class generator_type_definition extends type_definition implements iterabl
 	}
 
 	/** METHODS */
+	/** Only an Iterator annotation defines a producer. A cursor return uses an ordinary function body. */
+	public static function produces(statement_return_target $function): bool
+	{
+		return $function instanceof ast_function_declaration && $function->return_type_reference?->name === Iterator_Contract::NAME;
+	}
+
 	/** Return this generation's producer while its syntax is still available for lowering. */
 	public function producer(): ast_function_declaration
 	{

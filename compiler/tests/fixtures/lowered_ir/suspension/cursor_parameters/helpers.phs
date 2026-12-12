@@ -22,3 +22,9 @@ function fail_argument(): int {
 function consume_after(cursor<items> $cursor, int $later): void {
     echo "unexpected;";
 }
+
+function advance_and_return(cursor<items> $cursor, bool $fail): cursor<items> {
+    advance_one($cursor);
+    if ($fail) throw new Exception("return failed");
+    return move($cursor);
+}

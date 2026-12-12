@@ -711,13 +711,19 @@ trait Lowered_Cursors
 		return $held;
 	}
 
-	/** Bind the capture now and register the cursor for cleanup in its containing scope. */
+	/** Open a producer or receive a transferred frame, then own it in the current scope. */
 	private function open_cursor(ast_expression $call): scalar_place
 	{
-		if (!$call instanceof ast_call_expression) Scalar_Lowering::unsupported($call);
-		$contract = $this->declarations->cursors[$call->implementation()->symbol_key()] ?? Scalar_Lowering::unsupported($call);
-		if (count($call->arguments) !== count($contract->capture_types)) Scalar_Lowering::unsupported($call);
+		if (!$call instanceof ast_call_expression || !$call->implementation() instanceof ast_function_declaration) Scalar_Lowering::unsupported($call);
+		$contract = $this->cursor_contract($call->type_def());
 		$frame = $this->function->place('cursor_frame');
+		if (!generator_type_definition::produces($call->implementation())) {
+			$this->scoped(fn() => $this->call($call, $frame));
+			$this->function->instructions[] = new lowered_cleanup_local($contract, $frame);
+			++$this->next_guard;
+			return $frame;
+		}
+		if (count($call->arguments) !== count($contract->capture_types)) Scalar_Lowering::unsupported($call);
 		if ($contract->owns_capture_and_words()) {
 			$this->scoped(function () use ($call, $frame, $contract) {
 				$words = [];

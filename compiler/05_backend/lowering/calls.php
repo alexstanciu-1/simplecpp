@@ -79,6 +79,10 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
+		if ($site->type_def() instanceof generator_type_definition) {
+			$this->scoped(fn() => $this->open_cursor($site));
+			return;
+		}
 		if ($site->type_def() instanceof nullable_record_type_definition) {
 			$this->scoped(fn() => $this->optional_record_operand($site));
 			return;

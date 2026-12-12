@@ -181,7 +181,8 @@ final class Scalar_Cpp
 		$this->record_tables += $fn->record_tables;
 		if ($fn->record_tables) $this->uses_application_hashes = true;
 		foreach ([$fn->signature, ...$fn->signatures] as $contract) {
-			if (in_array('cursor_frame', $contract->parameter_types, true)) $this->uses_cursors = $this->uses_owners = true;
+			if ($contract->output === 'cursor_frame' || in_array('cursor_frame', $contract->parameter_types, true))
+				$this->uses_cursors = $this->uses_owners = true;
 			foreach ($contract->callbacks as $callback) {
 				if ($callback->owner_payloads || $callback->owner_result_payload !== null) $this->uses_owners = true;
 			}

@@ -113,7 +113,8 @@ final class Lowering_Publication
 				if ($decl instanceof ast_trait_declaration || $decl->parent instanceof ast_trait_declaration) continue;
 				if ($decl instanceof ast_function_declaration) {
 					if ($decl->is_destructor()) continue;
-					if (($type = $decl->return_type_def()) instanceof generator_type_definition) {
+					if (generator_type_definition::produces($decl)) {
+						$type = $decl->return_type_def();
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_int64::instance() => 'i64',
 							$type->iteration_value_type() === type_string::instance() => 'string',

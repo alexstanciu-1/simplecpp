@@ -46,7 +46,7 @@ final class Last_Use_Transfer
 	/** Consider straight-line parameter publications together, then walk the lexical indexes once. */
 	private static function parameter_assignments(ast_function_body $body): void
 	{
-		if ($body->parent->return_type_def() instanceof generator_type_definition) return;
+		if (generator_type_definition::produces($body->parent)) return;
 		$candidates = [];
 		foreach ($body->statements as $write) {
 			if (self::destination($write) === null) continue;

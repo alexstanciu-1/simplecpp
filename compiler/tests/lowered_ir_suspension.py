@@ -89,7 +89,10 @@ def check(mode, work):
         cases = [(0, b'start;7;resume;42;drained;drop;capture;after;', b''),
                  (0, b'start;7;resume;42;drop;capture;relay done;after;', b''),
                  (0, b'start;7;resume;42;drop;capture;helper failed;after;', b''),
-                 (0, b'start;7;drop;capture;argument failed;after;', b'')]
+                 (0, b'start;7;drop;capture;argument failed;after;', b''),
+                 (0, b'start;7;returned;resume;42;drained;drop;capture;after;', b''),
+                 (0, b'start;7;drop;capture;return failed;after;', b''),
+                 (0, b'start;7;drop;capture;discarded;after;', b'')]
         check_rejected_cursor_calls(mode, work, source)
     if args.case == 'generator_calls':
         cases = [(0, b'AC', b''), (0, b'1BGC', b''), (0, b'1B23T32N611EGC', b''),
@@ -115,6 +118,10 @@ def check_rejected_cursor_calls(mode, work, source):
          'Cursor move requires an owned named cursor'),
         ('wrong_producer', 'function other(): Iterator<int> { yield 11; } $cursor = other(); advance_one($cursor);',
          'Reference argument requires exact storage type'),
+        ('return_copy', 'function copy_cursor(cursor<items> $cursor): cursor<items> { return $cursor; }',
+         'Generator cursors are move-only'),
+        ('return_finally', 'function delay_cursor(cursor<items> $cursor): cursor<items> '
+         '{ try { return move($cursor); } finally {} }', 'Cursor returns across finally are deferred'),
     ]:
         invalid = work / f'{mode}-{name}.phs'
         invalid.write_text(definitions + '\n' + body + '\nreturn 0;')

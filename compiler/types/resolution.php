@@ -117,16 +117,18 @@ final class Type_Resolution
 		if ($syntax->name === 'cursor' && $syntax->first_child !== null && $syntax->source()->flavor === flavor::php) {
 			$parameter = $syntax->parent;
 			$name = $syntax->first_child;
-			if (!$parameter instanceof ast_parameter_declaration || $parameter->parent !== $function
-				|| $name->next_sibling !== null || $name->first_child !== null) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Expected cursor<producer> on a function parameter');
+			$is_parameter = $parameter instanceof ast_parameter_declaration && $parameter->parent === $function;
+			$is_result = $allow_void && $syntax === $function->return_type_reference;
+			if ((!$is_parameter && !$is_result) || $name->next_sibling !== null || $name->first_child !== null
+				|| ($is_result && ($function->is_async || $function->returns_reference || $function->parent instanceof ast_method_owner))) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'cursor<producer> requires a function parameter or a synchronous free-function value return');
 			}
 			$entry = $symbols->entry($name->lexical_root()->function_key($name->name));
 			if ($watcher === $function) $function->watch_signature($dependencies);
 			$dependencies?->watch($entry, $watcher);
 			$producer = $entry->declaration();
 			if (!$producer instanceof ast_function_declaration || $producer->is_async || $producer->is_generic_template()
-				|| $producer->return_type_reference?->name !== Iterator_Contract::NAME) {
+				|| !generator_type_definition::produces($producer)) {
 				throw new diagnostic($name->source(), $name->byte_start(), 'cursor requires a named synchronous yield producer');
 			}
 			return self::signature($producer->return_type_reference, $symbols, $producer, $dependencies, true, $watcher);

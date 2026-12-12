@@ -182,7 +182,7 @@ final class Preparation
 		$completion = $this->sequence($syntax, $source, $target, $function, $view);
 		if (($completion & statement_completion::fallthrough) !== 0) $this->constructor_initialization?->complete($owner);
 		if (($target === null) && ($completion & statement_completion::fallthrough) !== 0 && ($function->return_type_def() !== type_void::instance())
-			&& !($function->return_type_def() instanceof generator_type_definition)) {
+			&& !generator_type_definition::produces($function)) {
 			throw new diagnostic($source, $end, $function->return_type_def() instanceof type_never ? 'A never function cannot fall through' : 'Non-void function requires a value return');
 		}
 		$owner->implicit_zero_exit = $target !== null && ($completion & statement_completion::fallthrough) !== 0;
@@ -197,7 +197,7 @@ final class Preparation
 	private function sequence(array $syntax /** list<ast_statement> */, source_file $source,
 		?entry_target $target, statement_return_target $function, ?ast_parameter_declaration $view = null): int /** uint8 */
 	{
-		$generator = $function->return_type_def();
+		$generator = generator_type_definition::produces($function) ? $function->return_type_def() : null;
 		$completion = statement_completion::fallthrough;
 		foreach ($syntax as $statement)
 		{
@@ -498,10 +498,10 @@ final class Preparation
 				elseif ($target === null) {
 					$return_type = $function->return_type_def();
 					if ($statement->value === null) {
-						if ($return_type !== type_void::instance() && !($return_type instanceof generator_type_definition)) {
+						if ($return_type !== type_void::instance() && $generator === null) {
 							throw new diagnostic($source, $statement->byte_start(), 'Non-void function requires a value return');
 						}
-					} elseif ($return_type instanceof generator_type_definition) {
+					} elseif ($generator !== null) {
 						throw new diagnostic($source, $statement->byte_start(), 'Void function cannot return a value');
 					} else {
 						$statement->settle_conversion($this->return_conversion($statement->value, $return_type));
@@ -563,6 +563,9 @@ final class Preparation
 			$syntax->suspending_handlers = $before_handlers !== $this->suspension_count;
 			$syntax->protected_completion = $completion;
 			if ($syntax->finalizer !== null) {
+				if (($completion & statement_completion::returns) && $function->return_type_def() instanceof generator_type_definition) {
+					throw new diagnostic($source, $syntax->byte_start(), 'Cursor returns across finally are deferred');
+				}
 				if ($function->returns_reference && ($completion & statement_completion::returns)) {
 					throw new diagnostic($source, $syntax->byte_start(), 'Reference returns across finally are deferred');
 				}
@@ -1004,7 +1007,7 @@ final class Preparation
 	{
 		$test = $condition instanceof ast_not_expression ? $condition->operand : $condition;
 		if (!($test instanceof ast_object_access_expression) || !$test->test || !($test->operand instanceof ast_name_expression)
-			|| $function->return_type_def() instanceof generator_type_definition) return null;
+			|| generator_type_definition::produces($function)) return null;
 		$local = $test->operand->local_binding();
 		if ($local instanceof ast_parameter_declaration && $local->type_def() instanceof class_union_type_definition) {
 			return ($paired || $condition === $test) && $test->operand->type_def() === $local->type_def() ? $test : null;
@@ -1042,7 +1045,7 @@ final class Preparation
 		if ($statement->value instanceof ast_writable_element) {
 			$collection = $statement->source_value instanceof ast_name_expression ? $statement->source_value->local_binding() : null;
 			if (!($collection instanceof ast_local_declaration || $collection instanceof ast_parameter_declaration)
-				|| ast_writable_element::origin($collection) !== null || !($source_type instanceof writable_iteration_type) || $function->is_async || $function->return_type_def() instanceof generator_type_definition) {
+				|| ast_writable_element::origin($collection) !== null || !($source_type instanceof writable_iteration_type) || $function->is_async || generator_type_definition::produces($function)) {
 				throw new diagnostic($source, $statement->byte_start(), 'Writable foreach requires a named local or parameter of vector or hash type in a synchronous body');
 			}
 			Readonly_Access::require_writable($statement->source_value, $collection);
@@ -1062,7 +1065,7 @@ final class Preparation
 			throw new diagnostic($source, $statement->source_value->byte_start(), 'Python for requires a typed vector or hash, or a boxed collection');
 		}
 		if ($type === null && !$segment) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
-		if ($function->is_async || $function->return_type_def() instanceof generator_type_definition) {
+		if ($function->is_async || generator_type_definition::produces($function)) {
 			$receiver = $statement->source_value;
 			if ($source_type instanceof generator_type_definition) {
 				throw new diagnostic($source, $receiver->byte_start(), 'Nested cursor traversal is deferred');
@@ -1292,7 +1295,7 @@ final class Preparation
 	{
 		$name = $declaration->declaration_key();
 		$source = $declaration->source();
-		if (($this->enclosing_lambda !== null && !$this->enclosing_lambda->returns_reference) || $this->owner->parent->return_type_def() instanceof generator_type_definition) {
+		if (($this->enclosing_lambda !== null && !$this->enclosing_lambda->returns_reference) || generator_type_definition::produces($this->owner->parent)) {
 			throw new diagnostic($source, $declaration->byte_start(), 'Local aliases are deferred in lambdas and generators');
 		}
 		if ($this->find_local($name) !== null) {
@@ -1432,7 +1435,7 @@ final class Preparation
 	private function prepare_local_initialization(ast_local_declaration $declaration, type_definition $type): int /** uint16 */
 	{
 		if ($type instanceof fixed_array_type) {
-			if ($declaration instanceof ast_closure_capture || $declaration->parent instanceof ast_for_statement || $this->enclosing_lambda !== null || $this->owner->parent->return_type_def() instanceof generator_type_definition) {
+			if ($declaration instanceof ast_closure_capture || $declaration->parent instanceof ast_for_statement || $this->enclosing_lambda !== null || generator_type_definition::produces($this->owner->parent)) {
 				throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Declare fixed-array locals in an ordinary statement block');
 			}
 			if (!($declaration instanceof ast_destructure_source)) $this->reserve_array_bytes($type->bytes, $declaration);
@@ -1946,7 +1949,7 @@ final class Preparation
 				throw new diagnostic($take->source(), $take->byte_start(), 'Use take in the loop body');
 			}
 		}
-		if ($this->owner->parent->return_type_def() instanceof generator_type_definition) throw new diagnostic($take->source(), $take->byte_start(), 'take outputs across generator suspension are unsupported');
+		if (generator_type_definition::produces($this->owner->parent)) throw new diagnostic($take->source(), $take->byte_start(), 'take outputs across generator suspension are unsupported');
 		$this->value($take->input, $initializing);
 		$type = $take->input->type_def();
 		$count = count($take->outputs);
@@ -2090,7 +2093,7 @@ final class Preparation
 				if (!$destination instanceof generator_type_definition || !$cursor->matches($destination)
 					|| !(($source !== null && $source::class === ast_local_declaration::class)
 						|| ($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value))) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Cursor move requires an owned named cursor and a matching cursor parameter');
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Cursor move requires an owned named cursor and a matching cursor destination');
 				}
 				$syntax->prepare(cursor_move: true);
 				return;
@@ -2521,7 +2524,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_lambda_expression) {
-			if ((!$allow_callback && !($destination instanceof owned_callable_type)) || $this->owner->parent->return_type_def() instanceof generator_type_definition) {
+			if ((!$allow_callback && !($destination instanceof owned_callable_type)) || generator_type_definition::produces($this->owner->parent)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Lambda requires an inferred local initializer or typed callback argument, or an owned callable destination');
 			}
 			$signature = $destination instanceof owned_callable_type ? $destination->signature : $destination;
@@ -2741,7 +2744,7 @@ final class Preparation
 			if ($argument instanceof ast_field_expression && $target !== null
 				&& !$target->is_async && !$target->returns_reference && !$target->is_constructor()
 				&& !$target->has_virtual_dispatch()
-				&& !($target->return_type_def() instanceof generator_type_definition)) {
+				&& !generator_type_definition::produces($target)) {
 				$receiver = $argument->receiver;
 				if (($receiver instanceof ast_this_expression && $receiver->type_def() instanceof record_type_definition)
 					|| ($receiver instanceof ast_name_expression && $receiver->local_binding() !== null
@@ -2854,7 +2857,7 @@ final class Preparation
 		if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
 		if ($runtime instanceof json_decoder_contract) $runtime = $this->record_decoder($call, $runtime);
 		if ($runtime instanceof runtime_function && $runtime->retained_slot_types !== []) {
-			if ($this->enclosing_lambda !== null || $this->owner->parent->is_async || $this->owner->parent->return_type_def() instanceof generator_type_definition) {
+			if ($this->enclosing_lambda !== null || $this->owner->parent->is_async || generator_type_definition::produces($this->owner->parent)) {
 				throw new diagnostic($call->source(), $call->byte_start(), 'Bound parameter frame lifetime is unproven');
 			}
 			$tail = array_slice($call->arguments, count($runtime->parameters) - 1);
@@ -3680,7 +3683,7 @@ final class Preparation
 				$local = $call->parent;
 				if ($local::class !== ast_local_declaration::class || $local->initializer !== $call
 					|| !($local->parent instanceof ast_statement_block) || $this->enclosing_lambda !== null
-					|| $this->owner->parent->is_async || $this->owner->parent->return_type_def() instanceof generator_type_definition) {
+					|| $this->owner->parent->is_async || generator_type_definition::produces($this->owner->parent)) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Position index requires a synchronous local initializer');
 				}
 				if ($mode === 0 && !($ids instanceof ast_name_expression && $ids->local_binding() !== null
@@ -4201,7 +4204,7 @@ final class Preparation
 		}
 		if ($callback instanceof ast_callable_reference) {
 			$this->callback_reference($callback, null, $element);
-		} elseif ($callback instanceof ast_lambda_expression && !($this->owner->parent->return_type_def() instanceof generator_type_definition)) {
+		} elseif ($callback instanceof ast_lambda_expression && !generator_type_definition::produces($this->owner->parent)) {
 			$this->lambda($callback, $filter ? new callback_type_definition(type_bool::instance(), [$element]) : null, $element);
 		} else {
 			$this->value($callback, $initializing, allow_callback: true);
@@ -4404,7 +4407,7 @@ final class Preparation
 		$append = $body[0];
 		if (!($append->receiver instanceof ast_name_expression) || !($append->receiver->type_def() instanceof borrowed_append_cursor_type)
 			|| $append->conversion() !== value_conversion::identity || $function->is_async
-			|| $function->return_type_def() instanceof generator_type_definition) return null;
+			|| generator_type_definition::produces($function)) return null;
 		$local = $append->receiver->local_binding();
 		$read = $append->value;
 		$condition = $loop->condition;

@@ -17,7 +17,7 @@ final class Scoped_Byte_View
 				|| !($field->receiver instanceof ast_name_expression)
 				|| !($field->receiver->local_binding() instanceof ast_local_declaration)
 				|| !($field->receiver->type_def() instanceof record_type_definition)
-				|| $body->parent->return_type_def() instanceof generator_type_definition) continue;
+				|| generator_type_definition::produces($body->parent)) continue;
 			$loop_read = false;
 			if (self::stable($body, $field, false, $loop_read) && $loop_read) $body->byte_view_length = $local;
 			return;

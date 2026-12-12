@@ -135,6 +135,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_cursor_move) {
+				$this->uses_cursors = true;
 				$source = self::operand($step->source);
 				$destination = self::operand($step->destination);
 				$state = $flow->name('cursor_move');

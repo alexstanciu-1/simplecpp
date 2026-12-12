@@ -46,8 +46,15 @@ Two producers with equal output types still have distinct cursor types.
   call owns cleanup. Argument evaluation transfers the frame in written order.
   If a later argument throws, that frame is destroyed before unwinding continues.
 
-Cursor assignment, typed storage outside these parameters, passing fresh producer
-results as owned arguments, and forwarding returns are deferred.
+A synchronous free function can declare an ordinary `cursor<producer>` value
+return. Use `return move($cursor);` on an owned named cursor. The caller receives the
+same frame and resumes at its current position. If the function throws before
+returning, its owned cursor is closed during unwinding. Direct producer calls and
+transferred results both support inferred local initialization.
+
+Cursor assignment, typed storage outside parameter and return declarations,
+passing fresh producer results as owned arguments, and cursor returns across
+`finally` are deferred.
 User-authored Iterator structs remain copyable and retain their existing semantics.
 
 ## Current implementation boundary
