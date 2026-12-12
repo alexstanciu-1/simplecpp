@@ -1,0 +1,14 @@
+class StatementNode {
+    public int $end = 41;
+}
+
+class CatchClause {
+    public int $end = 73;
+}
+
+function saved_statement(weak<StatementNode> &$observer): StatementNode {
+    $statement = new StatementNode();
+    $observer = weak($statement);
+    $statements vector<StatementNode> = [$statement, $statement];
+    return last_element($statements);
+}

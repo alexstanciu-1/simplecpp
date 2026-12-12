@@ -1,0 +1,204 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Abstract element used to check a generic body against the Copyable contract. */
+final class generic_copyable_type extends type_definition
+{
+	private ?application_vector_type $vector = null;
+
+	public function __construct(string $name)
+	{
+		parent::__construct($name);
+	}
+
+	public function collection_type(string $family, ?type_definition $key): ?type_definition
+	{
+		if ($family !== 'vector') return null;
+		return $this->vector ??= new application_vector_type($this);
+	}
+
+	public function supports_inferred_local(): bool
+	{
+		return true;
+	}
+
+	public function cpp_type(): string
+	{
+		throw new \LogicException('An abstract generic argument has no native representation');
+	}
+}
+
+/** Stable callable slot and private implementation of one requested specialization. */
+final class generic_function_instance
+{
+	public private(set) symbol_entry $target;
+	public private(set) ?ast_function_declaration $origin = null;
+	public private(set) ?ast_function_declaration $function = null;
+
+	public function __construct(public private(set) symbol_entry $family, public private(set) type_definition $element,
+		public private(set) string $family_key)
+	{
+		$this->target = new symbol_entry();
+	}
+
+	/** Replace the callable only after its concrete signature is settled. */
+	public function replace(ast_function_declaration $origin, ast_function_declaration $function): void
+	{
+		$this->origin = $origin;
+		$this->function = $function;
+		$this->target->publish($function);
+	}
+}
+
+/** Own concrete generic instances and prepare only those demanded by current bodies. */
+final class Generic_Functions
+{
+	/** PROPERTIES */
+	/** @var array<string,generic_function_instance> Concrete argument identities joined with family identity. */
+	private array $instances /** array<string,generic_function_instance> */ = [];
+	/** @var array<int,array<string,bool>> Live caller edges to interned instances. */
+	private array $demands /** array<int,array<string,bool>> */ = [];
+	/** @var array<string,ast_function_declaration> Implementations published by the preceding successful preparation. */
+	private array $published /** array<string,ast_function_declaration> */ = [];
+
+	/** METHODS */
+	/** Give the caller a settled signature and defer executable preparation to the owning source. */
+	public function request(ast_function_body $caller, symbol_entry $family, ast_function_declaration $origin,
+		type_definition $element, scope $symbols, Dependency_Watches $dependencies): symbol_entry
+	{
+		$key = spl_object_id($family) . ':' . spl_object_id($element);
+		$item = $this->instances[$key] ?? new generic_function_instance($family, $element, $origin->symbol_key());
+		if ($item->origin !== $origin) $this->signature($item, $origin, $symbols, $dependencies);
+		$this->instances[$key] = $item;
+		if (!$caller->parent->is_generic_template()) $this->demands[spl_object_id($caller)][$key] = true;
+		return $item->target;
+	}
+
+	public function forget(dependency_watcher $caller): void
+	{
+		unset($this->demands[spl_object_id($caller)]);
+	}
+
+	/** Materialize a private instance with a canonical native name and concrete parameter bindings. */
+	private function signature(generic_function_instance $item, ast_function_declaration $origin, scope $symbols, Dependency_Watches $dependencies): void
+	{
+		$name = ':generic:' . $origin->short_name . ':' . hash('sha256', $item->element->concrete_identity());
+		$function = Parser::generic_instance($origin, $name, $item->element);
+		try {
+			Function_Preparation::signature($function, $symbols, $function, $dependencies);
+		} catch (diagnostic|diagnostic_group $error) {
+			$dependencies->forget($function);
+			throw $error;
+		}
+		if ($item->function !== null) $dependencies->forget($item->function);
+		$item->replace($origin, $function);
+	}
+
+	/** Reconcile the current demands with published implementations before lowering any unit. */
+	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work = null): int /** uint32 */
+	{
+		$private_bodies = [];
+		foreach ($this->instances as $item) {
+			$body = $item->function?->optional_body();
+			if ($body !== null) $private_bodies[spl_object_id($body)] = true;
+		}
+		foreach ($this->published as $previous) $private_bodies[spl_object_id($previous->body())] = true;
+		$pending = [];
+		foreach ($this->demands as $caller => $keys) {
+			if (!isset($private_bodies[$caller])) {
+				foreach ($keys as $key => $_) $pending[$key] = [];
+			}
+		}
+		$seen = [];
+		$prepared = 0;
+		while ($pending !== []) {
+			$key = array_key_first($pending);
+			$ancestors = $pending[$key];
+			unset($pending[$key]);
+			if (isset($seen[$key])) continue;
+			$seen[$key] = true;
+			$item = $this->instances[$key];
+			$origin = $item->family->declaration();
+			if (!$origin instanceof ast_function_declaration || !$origin->is_generic_template()) {
+				throw new \LogicException('Generic demand survived removal of its family');
+			}
+			if ($item->origin !== $origin) $this->signature($item, $origin, $symbols, $dependencies);
+			$function = $item->function;
+			if ($function->optional_body() === null) Parser::generic_body($function);
+			$body = $function->body();
+			if (!$body->is_prepared()) {
+				(new Preparation())->function_body($body, $symbols, null, $dependencies);
+				$work?->change_source($function->dependency_source_key());
+				++$prepared;
+			}
+			$ancestors[$item->family_key] = $key;
+			foreach ($this->demands[spl_object_id($body)] ?? [] as $callee => $_) {
+				$family = $this->instances[$callee]->family_key;
+				if (isset($ancestors[$family]) && $ancestors[$family] !== $callee) {
+					throw new diagnostic($origin->source(), $origin->byte_start(), 'Recursive generic calls cannot change the type argument: ' . $family);
+				}
+				$pending[$callee] ??= $ancestors;
+			}
+		}
+		foreach ($this->published as $key => $previous) {
+			if (!isset($seen[$key]) || $this->instances[$key]->function !== $previous) $this->retire($key, $dependencies, $work);
+		}
+		foreach ($this->instances as $key => $item) {
+			if (!isset($seen[$key])) {
+				$dependencies->forget($item->function);
+				$body = $item->function->optional_body();
+				if ($body !== null) $dependencies->forget($body);
+				unset($this->instances[$key]);
+				continue;
+			}
+			$item->function->root()->publish_generic($item->origin, $item->function);
+			$this->published[$key] = $item->function;
+		}
+		return $prepared;
+	}
+
+	/** Detach the prior implementation and emit its defining unit again if needed. */
+	private function retire(string $key, Dependency_Watches $dependencies, ?preparation_work $work): void
+	{
+		$previous = $this->published[$key] ?? null;
+		if ($previous === null) return;
+		$previous->root()->retire_generic($this->instances[$key]->family_key, $previous);
+		$dependencies->forget($previous->body());
+		$dependencies->forget($previous);
+		$work?->change_source($previous->dependency_source_key());
+		unset($this->published[$key]);
+	}
+
+	public function count(): int /** uint32 */
+	{
+		return count($this->published);
+	}
+
+	/** STATIC METHODS */
+	/** Check the signature supported by the initial indexed-read slice. */
+	public static function settle_template(ast_function_declaration $function): void
+	{
+		$parameter = $function->parameters[0] ?? null;
+		$vector = $parameter?->type_reference;
+		$element = $vector?->first_child;
+		$result = $function->return_type_reference;
+		$name = $function->generic_parameter;
+		if ($function->is_async || $function->returns_reference || count($function->parameters) !== 1
+			|| $parameter->mode !== passing_mode::readonly_reference || $parameter->default_value !== null
+			|| $vector?->name !== 'vector' || $element?->name !== $name || $element->first_child !== null || $element->next_sibling !== null
+			|| $result?->name !== $name || $result->first_child !== null || $result->next_sibling !== null
+			|| type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null) {
+			throw new diagnostic($function->source(), $function->byte_start(), 'Generic free functions currently require (const vector<T> &$items): T where T: Copyable');
+		}
+		if ($function->generic_element === null) $function->bind_generic_element(new generic_copyable_type($name));
+	}
+
+	/** Reuse published copy-construction evidence and the ordinary strong owner copy rule. */
+	public static function supports_copy(type_definition $element): bool
+	{
+		return $element instanceof generic_copyable_type || $element instanceof shared_record_type_definition
+			|| $element->concrete_storage_support('copy_constructible') === true;
+	}
+}

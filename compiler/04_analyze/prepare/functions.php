@@ -247,6 +247,7 @@ final class Function_Preparation
 			$types_only = $layout_errors !== [] && !self::independent_signature($declaration, $symbols);
 			if (!$types_only) $dependencies?->forget($declaration);
 			try {
+				if ($declaration->is_generic_template()) Generic_Functions::settle_template($declaration);
 				self::signature($declaration, $symbols, $declaration, $dependencies, $types_only);
 			} catch (diagnostic|diagnostic_group $error) {
 				diagnostic_group::collect($errors, $error);

@@ -3592,6 +3592,14 @@ final class Preparation
 		$symbol = $this->symbols->entry($key);
 		$function = $symbol->declaration();
 		$uses = $call instanceof ast_named_call ? Dependency_Watches::PARAMETER_NAMES : 0;
+		if ($function instanceof ast_function_declaration && $function->is_generic_template()) {
+			$this->dependencies?->watch($symbol, $this->owner, $uses);
+			$this->generic_call($call, $symbol, $function, $initializing);
+			return;
+		}
+		if ($call->generic_argument !== null) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic function: ' . $call->name);
+		}
 		if ($function instanceof ast_function_declaration && $this->enclosing_lambda === null) {
 			$this->dependencies?->watch_call($symbol, $this->owner, $uses);
 		} else {
@@ -3787,6 +3795,36 @@ final class Preparation
 		$this->source_call($call, $symbol, $function, $initializing, async_use: $async_use);
 	}
 
+	/** Infer the type argument from the borrowed vector before requesting a concrete callable. */
+	private function generic_call(ast_call_expression $call, symbol_entry $family, ast_function_declaration $template, ?string $initializing): void
+	{
+		if (count($call->arguments) !== 1 || $call instanceof ast_named_call || $call instanceof ast_unpacked_call) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Generic function requires one positional vector argument');
+		}
+		$argument = $call->arguments[0];
+		$this->value($argument, $initializing);
+		$vector = $argument->type_def();
+		if (!$vector instanceof vector_type_definition) {
+			throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic function requires a typed vector');
+		}
+		$element = $vector->element_type;
+		if ($call->generic_argument !== null) {
+			$written = Type_Resolution::named($call->generic_argument, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies);
+			if ($written !== $element) {
+				throw new diagnostic($call->source(), $call->generic_argument->byte_start(), 'Explicit type argument must match vector element type ' . $element->name);
+			}
+		}
+		$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
+		if ($record instanceof record_type_definition) {
+			$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner);
+		}
+		if (!Generic_Functions::supports_copy($element)) {
+			throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic argument must satisfy Copyable: ' . $element->name);
+		}
+		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $element, $this->symbols, $this->dependencies);
+		$call->settle_function($target, $this->bind_arguments($call, $target->declaration(), $initializing, $argument));
+	}
+
 	/** Resolve declaration operands without preparing them as executable expressions. */
 	private function prepare_layout_query(ast_call_expression $call, layout_query $query): void
 	{
@@ -3954,6 +3992,7 @@ final class Preparation
 	/** Shared positional admission, conversions and reference invalidation for source calls. */
 	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?ast_method_owner $called = null, ?dependency_use $async_use = null): void
 	{
+		if ($function->is_generic_template()) throw new diagnostic($call->source(), $call->byte_start(), 'Generic functions require direct calls');
 		if ($function->is_async && $async_use === null) throw new diagnostic($call->source(), $call->byte_start(), 'Async call requires await');
 		if ($function->is_destructor()) throw new diagnostic($call->source(), $call->byte_start(), 'Explicit destructor invocation is forbidden');
 		$context = $this->owner->parent->parent;
@@ -4208,7 +4247,8 @@ final class Preparation
 			}
 		}
 		if (!($target instanceof ast_function_declaration) || $target->has_receiver()
-			|| $target->is_abstract || $target->is_async || $target->is_implicit_entry || $target->is_constructor() || $target->is_destructor()) {
+			|| $target->is_abstract || $target->is_async || $target->is_implicit_entry || $target->is_constructor() || $target->is_destructor()
+			|| $target->is_generic_template()) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Callback requires a source free function or static method: ' . $site->name);
 		}
 		$target->require_access($this->owner->parent->parent, $site, null, $this->access_watcher());
@@ -4224,7 +4264,7 @@ final class Preparation
 
 	/** Share arity, conversions and reference effects between functions and constructors. @return int[] */
 	private function bind_arguments(ast_invocation_expression $call, ast_function_declaration|ast_lambda_expression|callback_type_definition|data_constructor_signature $function,
-		?string $initializing): array /** list<uint16> */
+		?string $initializing, ?ast_expression $prepared = null): array /** list<uint16> */
 	{
 		$supplied = count($call->arguments);
 		$callback = $function instanceof callback_type_definition;
@@ -4270,7 +4310,7 @@ final class Preparation
 				$conversions[] = value_conversion::identity;
 				continue;
 			}
-			$this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition, destination: $type);
+			if ($argument !== $prepared) $this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition, destination: $type);
 			if ($unpacked && $slot === $variadic && $argument->type_def() !== $type) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Unpacked argument requires ' . $type->name);
 			}

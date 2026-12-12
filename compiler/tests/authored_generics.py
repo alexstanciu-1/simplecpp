@@ -1,0 +1,126 @@
+"""Exercise authored generics through native lowering and retained preparation."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+from app_namespace_native import artifacts, invoke
+from extends_native import source_edit
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURE = ROOT / 'compiler/tests/fixtures/lowered_ir/authored_generics'
+NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
+
+
+def verify_native(work, app, mode, php, clang, archive):
+    out = work / mode
+    subprocess.run([php, 'compiler/tools/lowered_ir.php', mode, app / 'module.json', out],
+                   check=True, cwd=ROOT, env={**os.environ, 'XDEBUG_MODE': 'off'},
+                   stdout=subprocess.DEVNULL)
+    units = sorted(out.rglob('*.cpp'))
+    if mode == 'llvm':
+        llvm = sorted(out.rglob('*.ll'))
+        for unit in llvm:
+            subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
+        units += llvm + [NATIVE / (name + '.cpp') for name in ('entry', 'owners', 'cleanup', 'packs')]
+    executable = work / 'app-native'
+    subprocess.run([clang, '-O0', '-std=c++23', '-stdlib=libc++', '-I', ROOT / 'runtime/generated/public',
+                    *units, archive, '-o', executable], check=True)
+    assert subprocess.check_output([executable]) == b'41|same|73|two'
+
+
+def service(php, app, output):
+    return subprocess.Popen([php, ROOT / 'compiler/tests/incremental_executable.php', app, output],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                            env={**os.environ, 'XDEBUG_MODE': 'off'})
+
+
+def verify_retained(work, app, php):
+    generic = app / 'generic.phs'
+    main = app / 'main.phs'
+    template = generic.read_text()
+    caller = main.read_text()
+    no_handler = '\n'.join(line for line in caller.splitlines() if '$handlers' not in line)
+    output = work / 'retained'
+    resident = service(php, app, output)
+    revisions = [
+        ('initial', None, None, None),
+        ('no-op', None, None, None),
+        ('body edit', generic, template.replace(' - 1', ' - 2'), None),
+        ('bad abstract operation', generic, template.replace('[$index]', '[$index] + 1'), 'Unsupported binary operands'),
+        ('body restored', generic, template, None),
+        ('bad explicit argument', main, caller.replace('last_element<CatchClause>', 'last_element<StatementNode>'), 'Explicit type argument must match'),
+        ('caller restored', main, caller, None),
+        ('last handler call removed', main, no_handler, None),
+        ('handler call restored', main, caller, None),
+        ('family removed', generic, '', 'Unknown function: last_element'),
+        ('family restored', generic, template, None),
+    ]
+    try:
+        for index, (label, file, source, error) in enumerate(revisions):
+            if file is not None:
+                source_edit(file, source)
+            before = artifacts(output)
+            actual = invoke(resident)
+            fresh_output = work / f'fresh-{index}'
+            fresh = service(php, app, fresh_output)
+            try:
+                expected = invoke(fresh)
+            finally:
+                fresh.stdin.close()
+                fresh.wait()
+            if error is not None:
+                assert error in actual.get('error', '') and actual['error'] == expected.get('error'), (label, actual, expected)
+                assert artifacts(output) == before, label
+                continue
+            assert 'error' not in actual and 'error' not in expected, (label, actual, expected)
+            assert artifacts(output) == artifacts(fresh_output), label
+            if label == 'no-op':
+                assert actual['preparation']['prepared'] == 0 and not actual['emitted_sources'], actual
+            if label == 'body edit':
+                assert actual['preparation']['reused'] > 0, actual
+                assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/generic.phs'), actual
+                assert artifacts(output) != before, label
+            if label == 'last handler call removed':
+                emitted = [data for path, data in artifacts(output).items() if path.name == 'generic.cpp']
+                assert len(emitted) == 1 and b'CatchClause' not in emitted[0], emitted
+    finally:
+        resident.stdin.close()
+        resident.wait()
+
+
+def verify_recursive_rejection(work, php):
+    source = work / 'recursive.phs'
+    source.write_text('''
+function grow<T>(const vector<T> &$items): T where T: Copyable {
+    $nested vector<vector<T>> = [$items];
+    return grow($nested)[0];
+}
+$numbers vector<int> = [2, 42];
+echo grow($numbers);
+''')
+    run = subprocess.run([php, 'compiler/tools/lowered_ir.php', 'dump', source, work / 'recursive'],
+                         cwd=ROOT, capture_output=True, text=True, timeout=5,
+                         env={**os.environ, 'XDEBUG_MODE': 'off'})
+    assert run.returncode != 0 and 'Recursive generic calls cannot change the type argument' in run.stderr, run
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('mode', choices=('cpp', 'llvm', 'incremental'))
+    parser.add_argument('--php', default='php')
+    parser.add_argument('--clang', default='clang++-18')
+    parser.add_argument('--archive', type=Path, default=ROOT / 'build/clang/libscpp_runtime.a')
+    options = parser.parse_args()
+    with TemporaryDirectory(prefix='scpp-authored-generics-') as name:
+        work = Path(name)
+        app = work / 'input'
+        shutil.copytree(FIXTURE, app)
+        (app / 'module.json').write_text('{"entry":"main.phs"}')
+        if options.mode == 'incremental':
+            verify_retained(work, app, options.php)
+            verify_recursive_rejection(work, options.php)
+        else:
+            verify_native(work, app, options.mode, options.php, options.clang, options.archive)

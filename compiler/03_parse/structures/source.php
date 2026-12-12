@@ -146,6 +146,8 @@ final class ast_file_node extends ast_node
 
 	/** Prepared fact: source-owned executable implementations. @var array<string,array<int,ast_function_declaration>> */
 	private array $static_implementations /** array<string,array<uint64,ast_function_declaration>> */ = [];
+	/** Prepared fact: completed authored generic instances. @var array<string,array<string,ast_function_declaration>> */
+	private array $generic_bodies /** array<string,array<string,ast_function_declaration>> */ = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(token_list $tokens, ?string $namespace = null, type_availability $availability = new type_availability())
@@ -258,6 +260,25 @@ final class ast_file_node extends ast_node
 		return $functions;
 	}
 
+	public function publish_generic(ast_function_declaration $family, ast_function_declaration $implementation): void
+	{
+		$this->generic_bodies[$family->symbol_key()][$implementation->symbol_key()] = $implementation;
+	}
+
+	public function retire_generic(string $family, ast_function_declaration $implementation): void
+	{
+		unset($this->generic_bodies[$family][$implementation->symbol_key()]);
+		if (empty($this->generic_bodies[$family])) unset($this->generic_bodies[$family]);
+	}
+
+	/** @return array<string,ast_function_declaration> */
+	public function generic_implementations(ast_function_declaration $family): array
+	{
+		$bodies = $this->generic_bodies[$family->symbol_key()] ?? [];
+		ksort($bodies);
+		return $bodies;
+	}
+
 	/** Install one completed body in its defining unit. */
 	public function publish_implementation(ast_function_declaration $method): void
 	{
@@ -276,6 +297,7 @@ final class ast_file_node extends ast_node
 	public function reset_implementations(): void
 	{
 		$this->static_implementations = [];
+		$this->generic_bodies = [];
 	}
 
 	/** @return ast_function_declaration[] Published implementations of one static method. */
@@ -289,7 +311,9 @@ final class ast_file_node extends ast_node
 	{
 		foreach ($this->declaration_nodes as $method) {
 			if (!($method instanceof ast_function_declaration) || $method->is_implicit_entry) continue;
-			if ($method->is_static) {
+			if ($method->is_generic_template()) {
+				foreach ($this->generic_implementations($method) as $implementation) $visit($implementation);
+			} elseif ($method->is_static) {
 				foreach ($this->static_implementations[$method->symbol_key()] ?? [] as $implementation) $visit($implementation);
 			} else $visit($method);
 		}
