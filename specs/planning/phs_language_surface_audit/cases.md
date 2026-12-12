@@ -198,6 +198,9 @@ The Node 22.23.1 module probe used a source module with exported mutable state a
 
 The [parallel capture probe](probes/parallel-captures.phs) passed through `./scpp`, verifying cell results 7 and 8 and result entries 0 and 1. Editing both jobs to select the same exclusive segment returned exit 1 with “Overlapping exclusive segments”. The probe verifies the observable admission and output boundaries. It does not claim an observed worker count.
 
+A CT2 follow-up interleaved one marked scalar capture before its write grant and another after its write grant in a second job. Both grants selected the same slot. The marked inputs ran in order, and the finally observer read the original 42 after rejection. The trace `AB:42` ties the capture ordering and unchanged destination to the same rejected batch. [Parallel block contract](../../compiler_entry_v0_2.md#parallel-block-expressions).
+
+
 ## Interface result implementation choices
 
 The [interface boundary probe](probes/interface-boundary.phs) ran through `./scpp`, verifying outputs 7 and 9 from the two unrelated implementing classes. Returning an integer from the second branch produced “Unsupported explicit conversion from int64 to Reader” at the return. The Swift comparison is reference-based.
@@ -205,6 +208,10 @@ The [interface boundary probe](probes/interface-boundary.phs) ran through `./scp
 ## Constant evaluation
 
 The [constant dependency probe](probes/constant-evaluation.phs) passed through `./scpp`, verifying the computed match label and the fallback. Replacing the initializer with an ordinary function call returned “Unsupported integer constant expression”. Editing BASE to depend on WIDTH returned “Cyclic integer constant dependency: const:BASE -> const:WIDTH -> const:BASE”. These checks concern integer constant initialization in the current front end.
+
+### Reject overflow in an intermediate constant
+
+For RC8, branch-local PHS and PHP 8.5.7 rejected an initializer computing the signed maximum plus one and then subtracting one. An echo statement appearing before each declaration produced no output. PHS reported the out-of-range intermediate. PHP rejected the float as the final value of an integer-typed class constant. Reversing the operations in either program printed the initial marker followed by the signed maximum. The Rust illustration is reference-based. [PHS initializer probes](phs-reference-index.md#integer-constant-initializer-admission-and-arithmetic), [PHP integer overflow](https://www.php.net/manual/en/language.types.integer.php#language.types.integer.overflow), [Rust constant overflow](https://doc.rust-lang.org/reference/const_eval.html#constant-expressions).
 
 ## Callable file bodies
 
@@ -290,9 +297,23 @@ The PHS shorthand `0 < step($calls, 7) < 10` received “Unsupported binary oper
 
 A mixed comparison with an exclusive lower bound and an inclusive upper bound tested three effectful calls. The explicit PHS binding and conjunction produced `LMH1` for success at the upper boundary and `LM0` for failure at the lower boundary. A direct Python chain produced the same effect order and boolean results. PHS rejected both the unparenthesized chain and the explicitly nested bool-to-int ordering. PHP rejected the unparenthesized chain in parsing, but accepted `(10 < 5) < 1` and evaluated it to true.
 
+### Rejecting empty runtime intervals
+
+For CC3, PHS and CPython 3.12.3 accepted the inclusive lower endpoint, excluded the upper endpoint and signaled a recoverable failure for both equal and reversed bounds. The four input triples were `(0,0,7)`, `(7,0,7)`, `(7,7,7)` and `(5,7,0)` in value, lower, upper order. PHS returned 42 and −1 for the valid intervals and the caller caught both authored exceptions. An unvalidated PHS predicate selected the ordinary miss result for invalid intervals, which would hide an invalid configuration from the caller. The Rust sketch is reference-based. Its range value accepts runtime endpoints and the caller distinguishes an error from a miss through `Result<bool, EmptyInterval>`. [Rust Range checks](https://doc.rust-lang.org/std/ops/struct.Range.html#method.is_empty), [Rust pattern admission](systems-reference-index.md#rust-range-endpoints-and-admission).
+
 ## Fixed-capacity values
 
 The [fixed-array probe](probes/fixed-shape.phs) exited zero through `./scpp`, verifying named constant extent, copy isolation and a valid dynamic index. Appending a read of element 3 either directly or through an index parameter exited 1 with `sequence_index_out_of_range`. Adding a fourth value to the three-element initializer failed before native execution with “Fixed-array initializer must match extent 3”.
+
+### Computed extent edit and fixed-array initialization
+
+For FX3 the standalone baseline printed `3,42`. Changing only the folded width from 3 to 4 failed at the unchanged three-element initializer. Adding its fourth byte printed `4,42`. In a two-source project the provider defined the width, and the consumer imported it for the array type. The retained build and a fresh build reported the same extent diagnostic after the provider edit. The retained build preserved the prior native artifacts. Fixing the consumer emitted the same artifacts as a fresh build. The CPython 3.12.3 sketch accepted the baseline and reported the mismatch through an explicit runtime length check. The Rust illustration is reference-based. [PHS constant extent probe](systems-reference-index.md#rust-const-contexts-and-evaluated-forms), [Rust const contexts](https://doc.rust-lang.org/reference/const_eval.html#const-context).
+
+A zero-extent `fixed_array<byte,0>` admitted an empty literal, reported count zero and ran no loop body. Reading element zero in a separate run produced `sequence_index_out_of_range`. A string key `"0"` on a one-element array failed preparation with `Fixed-array index requires int64`. These branch-local controls distinguish logical bounds from the physical size used in generated storage. [PHS checked indexing](../../index_operator.md), [fixed-array implementation](../../../compiler/types/fixed_array.php).
+
+
+A two-dimensional `fixed_array<fixed_array<byte,2>,2>` retained both extents. A typed local initialized from row one could be changed to 42 while the original cell retained 3. The trace `2242` recorded the outer count, row count and changed cell. A ragged second row failed preparation with `Fixed-array initializer must match extent 2`. Reading column two in row zero failed at runtime with `sequence_index_out_of_range`. FX4 also ran on CPython 3.12.3 with a two-row list of bytearrays. The explicit bytearray copy kept the original cell at 3 and the edited one at 42. Python expresses the copy explicitly, and its list and bytearray lengths can change. The Rust illustration is reference-based. Its fixed arrays carry both extents and its byte array is copyable. [Python mutable sequences](https://docs.python.org/3/library/stdtypes.html#mutable-sequence-types), [Rust arrays](https://doc.rust-lang.org/reference/types/array.html), [Rust copy semantics](https://doc.rust-lang.org/std/marker/trait.Copy.html).
+
 
 ## Integer power
 
@@ -516,7 +537,7 @@ The branch-local PHS loop copied positive inputs through an effectful transform.
 
 ## Exact arity before unpacking
 
-The branch-local launcher ran a two-element count guard followed by positional assignment. It returned 42 for the exact pair and raised the authored exception before binding either a short or an oversized vector. Without the guard, an oversized vector supplied the first two slots and a short vector failed bounds checking. For boxed storage, the missing entry read as null when bound to a fresh local and failed integer extraction when assigned to an existing integer local. The PHS statement contract publishes each write as it is reached, so unpacking itself provides no rollback if a later conversion fails. Python raised `ValueError` for both arity mismatches. Rust’s dynamic slice pattern is reference-based. [PHS flat destructuring](../../array_semantics.md#php-flat-destructuring-assignment), [Python assignment](https://docs.python.org/3/reference/simple_stmts.html#assignment-statements), [Rust slice patterns](https://doc.rust-lang.org/reference/patterns.html#slice-patterns).
+The branch-local launcher ran a two-element count guard followed by positional assignment. It returned 42 for the exact pair and raised the authored exception before binding either a short or an oversized vector. Without the guard, an oversized vector supplied the first two slots and a short vector failed bounds checking. For boxed storage, the missing entry read as null when bound to a fresh local and failed integer extraction when assigned to an existing integer local. The PHS statement contract publishes each write as it is reached, so unpacking itself provides no rollback if a later conversion fails. In an unguarded short-vector run, a `finally` block observed `42:9` after the first write had published and the second read failed. In the guarded run, the authored exception reached the catch and both destinations remained `7:9`. Python raised `ValueError` for both arity mismatches. A short-list check on CPython 3.12.3 also confirmed that two previously bound names remained `7:9`. Rust’s dynamic slice pattern is reference-based. [PHS flat destructuring](../../array_semantics.md#php-flat-destructuring-assignment), [Python assignment](https://docs.python.org/3/reference/simple_stmts.html#assignment-statements), [Rust slice patterns](https://doc.rust-lang.org/reference/patterns.html#slice-patterns).
 
 
 ## Named fixed arguments before a spread
@@ -673,6 +694,10 @@ PHP 8.5.7 created a lazy ghost and took an alias. A type test and reflection sta
 
 PHP 8.5.7 ran a pipe with an effectful input and two stages, yielding `IAB42` for input, first stage, second stage, and result. The branch-local PHS launcher produced the same trace with written locals before the final call, and rejected the PHP pipe token sequence. A partial application placeholder was rejected by both installed compilers. A typed PHS closure captured a supplied argument at construction and returned 42 after the original local was changed. The PHP manual attributes placeholder partial application to 8.6, outside the installed 8.5 baseline.
 
+
+## Bind a fixed argument and a selected callable
+
+F6 ran on the branch-local PHS runner and PHP 8.5.7. Both printed `FA42,A7`. The construction evaluated the fixed argument once and captured the selected addition callable. The source variables were then rebound to 100 and subtraction. Calling the bound function twice still ran addition with 7 and received the uncaptured inputs 35 and zero at call time. The Rust illustration is reference-based. PHP placeholder syntax is outside the pinned 8.5 baseline. [PHP release-sensitive call syntax](script-reference-index.md#php-release-sensitive-call-syntax), [Rust closure capture](https://doc.rust-lang.org/reference/expressions/closure-expr.html).
 
 ## Immutable record edits and PHP clone-with
 
@@ -933,6 +958,56 @@ The [optional callback probe](probes/optional-stored-callback.phs) printed one `
 
 PHS rejected `unset($router->op)`, direct assignment of `null`, and the tested `?.(` spelling. Copying an empty value of the same callable type worked. The direct truthiness guard on a callable local failed lowering in a branch that invoked the callable. The `isset` guard worked in that shape. Node v22.23.1 verified `router.op?.(argument())` across absence, installation and deletion. The Swift optional-closure call is reference-based. [PHS optional callable selection](../../conditional_expression_matrix.md), [ECMAScript optional chains](https://262.ecma-international.org/16.0/#sec-optional-chains), [Swift chaining](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/LanguageGuide/OptionalChaining.md).
 
+## Guard and snapshot an indexed callback
+
+For OP13, branch-local PHS and Node 22.23.1 printed `P9PKXA0PKXB8`. An absent router ran only the receiver probe before fallback 9. On the first present router call, the key selected the original callback. The argument replaced the slot, and the original callback still ran and returned zero. The next call selected the replacement and returned 8. The missing-slot control printed only the receiver and key markers before failure. PHS exited with `sequence_index_out_of_range`, and the JavaScript sketch explicitly raised `RangeError`. The JavaScript bounds check assumes a dense array. The Rust sketch is reference-based and uses typed function pointers for these noncapturing callbacks. [PHS native observations](phs-reference-index.md#nullsafe-indexed-callable-selection), [Rust slice lookup](https://doc.rust-lang.org/std/primitive.slice.html#method.get).
+
+## Choose the first present boolean
+
+For OP14, the branch-local PHS runner and Node 22.23.1 followed the same source effects. A present false selected the first value with only the left marker. An absent first value and present true evaluated each producer once in order and returned true. Two absent values evaluated both producers once and signaled a recoverable failure. PHS used typed nullable locals and non-null checks. Rust is reference-based and represents two absences as a typed error. [PHS wrapper admission and recovery](phs-reference-index.md#homogeneous-scalar-wrapper-coalescing-on-the-branch), [Rust lazy Option choice](https://doc.rust-lang.org/std/option/enum.Option.html#method.or_else).
+
+## Conditional field write with receiver rebinding
+
+For OP15 the branch-local PHS runner and PHP 8.5.7 with an explicit receiver snapshot both printed `R42,-1,0,Fstop,7`. After rebinding the receiver variable, the original owner held 42 and the replacement's null field yielded the observation marker −1. A separate field set to zero skipped the fallback. A throwing fallback wrote 7 first, and the caller caught the exception and still read 7. A direct PHP version that used the rebound variable as the assignment receiver printed `R-1,42` in the first control. The Swift sketch is reference-based and uses a retained class reference and an explicit assignment after the potentially throwing call. [PHS field semantics](phs-reference-index.md#conditional-assignment-to-a-nullable-field), [Swift class references](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/LanguageGuide/ClassesAndStructures.md).
+
+## Bind endpoints and copy the middle
+
+B10 uses a dense sequence of integers. Branch-local PHS and CPython 3.12.3 accepted a pair with an empty middle and a four-element sequence with a two-element middle. Both preserved the first value zero and last value seven. For a singleton the PHS guard threw an authored exception before reading either endpoint, and Python raised `ValueError` before assigning the flat destinations. The PHS tests used a typed vector and did not verify arbitrary iterables. The Rust illustration is reference-based. Its rest pattern borrows the middle, so the subsequent copy supplies the same independent middle collection. [Python target and iterator controls](python-reference-index.md#python-starred-assignment-targets-and-iterator-completion), [Rust slice pattern controls](systems-reference-index.md#rust-fixed-and-borrowed-slice-patterns).
+
+## Test a record field and bind another
+
+For B11, the branch-local PHS runner and CPython 3.12.3 printed `42,-1,0` for `Move(42,0)`, `Move(42,1)` and `Move(0,0)`. The first and third records reached the payload read, including the zero payload. The comparison uses stored integer fields. Python class patterns can perform runtime attribute access, so these controls do not establish equivalent behavior for effectful properties. The PHS match arm with a nominal record pattern failed to parse. The Rust illustration is reference-based. [Python class patterns](https://docs.python.org/3.14/reference/compound_stmts.html#class-patterns), [Rust record pattern disposition](systems-reference-index.md#rust-pattern-grammar-reconciliation).
+
+## Fresh default storage and caller writeback
+
+For B12, branch-local PHS and PHP 8.5.7 both printed `8,8,1,1`. Two calls without a caller slot each incremented fresh storage initialized to 7. A call with a named slot incremented its initial zero and the caller read the new value 1. PHP used one signature with a writable reference default. PHS routed the omitted case through a separate function with a typed local. Both tested PHS entry modes rejected the direct reference default. The Rust illustration is reference-based and makes omission explicit through an optional mutable reference. [PHS reference-default admission](phs-reference-index.md#reference-parameter-default-admission), [Rust reference types](https://doc.rust-lang.org/reference/types/pointer.html#references--and-mut).
+
+## Invalidate a cached attribute by deleting it
+
+CPython 3.12.3 printed `R7,7,R42` for the first descriptor read, another read after changing the source, and a final read after deleting the attribute. The descriptor's deletion hook removed only the instance's cached value. The next read used the same class-level descriptor, recomputed and cached 42.
+
+The branch-local PHS runner printed the same trace through a private nullable integer cache, a typed `value()` method and a separate `invalidate()` method. The proof of the cache hit preserved a typed local. The invalidation method assigned null to the backing field. [Descriptor deletion controls](python-reference-index.md#python-descriptor-deletion-and-attribute-fallback).
+
+## Select a subclass-specific constant policy
+
+For RC7, branch-local PHS and PHP 8.5.7 printed `7,7,42` for the named base constant, a base instance through a base-typed caller, and a child instance through the same caller. PHP selected the redeclared constant via late-static access. PHS used an explicit virtual method override and a distinct child constant. The direct class constant redeclaration and the attempted `static::K` from an instance method each failed before caller execution. The Swift sketch is reference-based and uses an overridable computed type property for the runtime selection. [PHP object chapter probes](script-reference-index.md#php-classes-and-objects-chapter-reconciliation), [Swift overriding rules](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/LanguageGuide/Inheritance.md).
+
+## Catch a failure from a resumed generator
+
+For SG8 the branch-local PHS runner and Node 22.23.1 printed `S0BXDstopE`. The first advance yielded zero. After the caller printed the pause marker, the second advance ran the helper and raised “stop”. Cleanup ran before the consumer caught the exception. A further advance produced no item. PHS used an owned captured record and observed its destructor. JavaScript used explicit cleanup in the generator's finally body. The Rust sketch is reference-based and makes the failure an iterator item with an explicit finished state. A PHS typed local initialized from the throwing helper before the next yield produced the same trace. [PHS traversal and lowering controls](phs-reference-index.md#generator-traversal-cleanup-and-lowering), [Rust iterator state](https://doc.rust-lang.org/std/iter/fn.from_fn.html).
+
+## Lookup in a snapshot after a key effect
+
+For CV9 the branch-local PHS runner and PHP 8.5.7 printed `K7,0,Kmissing,42`. The first key call removed the entry from the source, while the snapshot still supplied 7. The second started from an empty source and inserted value 42. The entry remained missing from the snapshot, so the caller caught the authored error and read 42 from the source. The direct checked PHS lookup also reported a missing snapshot key. The Rust illustration is reference-based and uses an explicit clone and optional lookup without assuming any copy optimization. [PHS mutation and failure controls](phs-reference-index.md#collection-snapshots-through-aliased-effects), [Rust hash lookup](https://doc.rust-lang.org/std/collections/struct.HashMap.html#method.get).
+
+### Snapshot initialization and later alias writes
+
+The branch-local launcher ran two functions taking the same vector by writable reference. The first changed its first element to 7, initialized a local snapshot, saved its first element in a scalar local, and returned that scalar plus the snapshot’s second element. It returned 42. The second initialized its own snapshot, changed the shared source to 40, and returned the sum of the snapshot’s 7 and the source’s 40. The final trace was `42,47,40`. These results establish when the source became visible to each snapshot. Allocation elision was outside the observation. [Private local snapshot contract](../../native_reference_safety.md#private-local-collection-snapshots).
+
+## Keep the selected receiver across an awaited argument
+
+For S9, both the branch-local PHS runner and Node 22.23.1 invoked the reader holding 7 after the awaited argument replaced the owner's reader with one holding 42. A failed argument skipped the selected method, propagated “stop” and left the new reader published. The PHS trace additionally recorded the old reader's destructor after the successful call or before the catch on failure. The JavaScript probe checked only receiver identity and event order. The Swift sketch is reference-based and uses explicit staging within one isolation context. [PHS receiver and cleanup traces](phs-reference-index.md#async-expression-and-exit-dispositions), [Swift await semantics](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/LanguageGuide/Concurrency.md).
+
 ## Passing a checked field projection at runtime
 
 The [projection reader](probes/member-projection-callback.phs) printed 42 through checkout-local `./scpp -`. Renaming only the model field produced `Unknown field Row.amount` in the reader. Updating the reader restored the unchanged caller. A local assignment from `Row::{amount}` failed with `Selector requires a projection consumer`.
@@ -1004,6 +1079,10 @@ On CPython 3.14.11, an instance-level `__exit__` override was ignored. The manag
 
 CPython 3.12.3 raised `ExceptionGroup("batch", [ValueError("bad input"), ExceptionGroup("nested", [OSError("offline"), ValueError("bad format")])])`. The inner `except* ValueError` received both matching failures while keeping the nested group around the second one. The caller caught a remainder containing just the nested `OSError`. A separate two-handler example ran both `except*` handlers for disjoint sibling error types. Mixing ordinary and starred handlers on one try was rejected during compilation. [PEP 654](https://peps.python.org/pep-0654/).
 
+Three functions put an `except*` handler inside an enclosing loop. CPython rejected a handler return, break, or continue during compilation. A separate program raised `TypeError` when dispatch reached `except* ExceptionGroup`. [Starred handler rules](https://docs.python.org/3.14/reference/compound_stmts.html#except-star).
+
+A tagged `ExceptionGroup` subclass copied its batch tag in `derive`. Splitting a raised group on `ValueError` kept the subclass and tag in both halves. Both halves carried the original traceback, cause and context objects and the same note contents. In a separate propagation check, the first handler reraised the matching `ValueError` and the second raised a replacement `RuntimeError` from its matched `TypeError` subgroup. The outer catch received the replacement alongside the residual original group, which retained the `ValueError` and the unmatched `OSError` in original order. [Exception group methods](https://docs.python.org/3.14/library/exceptions.html#exception-groups), [PEP 654](https://peps.python.org/pep-0654/).
+
 The branch-local PHS launcher rejected `catch* (Exception $error)` with `Expected (` and rejected a declaration of `vector<Exception>` as an unavailable specialization. An explicit `vector<ItemFailure>` of shared records with a backed enum kind and a message compiled and ran. It consumed the invalid-input record and kept the offline record. This tested the flat partition only. The caller owns the work of representing nested grouping and forwarding the remainder.
 
 ## Class and mapping patterns
@@ -1013,6 +1092,32 @@ CPython 3.12.3 matched `Literal(payload=n)` on a dataclass instance and a subcla
 A Python mapping pattern `{"id": identifier, **extra}` preserved an identifier of zero and captured the remaining label. For a dictionary subclass with no identifier it failed without calling the subclass's `__missing__`. An OR pattern with inconsistent binding names failed compilation. An `as` pattern bound the successful whole subject. [PEP 634](https://peps.python.org/pep-0634/).
 
 The branch-local PHS K4 variant narrowed an interface value with `instanceof Literal`, read the payload into an explicit `int` local, and guarded the value. It preserved zero and rejected negative and unrelated cases. The attempted `match ($node) { Literal(payload: $value) => $value, default => -1 }` received `Match subject requires constant-label dispatch or literal true`. [PHS match contract](../../match_v0_2.md).
+
+### Partial bindings and guard completion
+
+A local initially held `"original"`. On CPython 3.12.3, `case (0, x, 1) if False` left that value in place for subject `(0, 7, 2)`. For `(0, 7, 1)`, the pattern bound `x` to 7, and the binding was still present after the false guard skipped the case body. The reference leaves partial binding on pattern failure unspecified. A separate guard saw the captured zero and raised a `ValueError`. The caller caught the same object and neither case body ran. [Match and guard semantics](https://peps.python.org/pep-0634/#match-semantics).
+
+### Literal comparisons and OR bindings
+
+CPython 3.12.3 tested `case True` without calling the subject's custom equality method. The next case, `case 0 | 1 | 2 as whole`, compared the subject to 0 and then 1, stopped at the first match, and bound the original subject as `whole`. A float equal to 1 matched the numeric alternative and retained its type. Two tuple alternatives bound the same name, and the bound zero remained accessible after the match statement. CPython rejected a wildcard before another OR alternative, a wildcard as the target of `as`, and an f-string used as a pattern. [Literal and OR rules](https://peps.python.org/pep-0634/#literal-patterns).
+
+### Class pattern metadata and attribute failures
+
+On CPython 3.12.3, `case Node(value)` raised `TypeError` on a `Node` subject when `__match_args__` was a list, a tuple containing an integer in the consumed slot, or an empty tuple. An unrelated subject fell through in each configuration. In a separate keyword pattern, a property raising `AttributeError` caused fallback, while a property raising `ValueError` propagated the same exception object. The built-in positional pattern `int(value)` bound the integer subject itself and rejected a string containing the same digits. [Class-pattern specification](https://peps.python.org/pep-0634/#class-patterns).
+
+### Value lookup and capture placement
+
+A CPython 3.12.3 subject recorded an equality call with the current value of `Codes.accepted` when matched against `case (Codes.accepted)`. Assignment to the class attribute changed the match on the next invocation. The reference permits reuse of a lookup within one execution of the same match statement. [Value patterns](https://docs.python.org/3.14/reference/compound_stmts.html#value-patterns).
+
+A tuple pattern captured its first element and left a preexisting local named `_` untouched. A guarded bare capture could fail its guard and allow the next case to run. The compiler rejected an unguarded bare capture, its parenthesized form, and an unguarded wildcard when followed by another case. It also rejected `[name, name]` with a multiple-assignment diagnostic. [Pattern matching specification](https://peps.python.org/pep-0634/).
+
+### Sequence pattern admission and rest capture
+
+On CPython 3.12.3, `case (first, last)` matched a user-defined class registered with `collections.abc.Sequence`. An unregistered class with the same length and indexing methods and a list iterator both fell through. `case [first, *middle, last]` bound the interior of `range(4)` as the list `[1, 2]`, bound an empty list for two endpoints, and fell through with only one input. A second star in the same pattern caused a syntax error. B7 verifies the PHS endpoint operation through a length check and indexed reads. This Python probe also observes what happens when the caller captures the interior. [Sequence-pattern specification](https://peps.python.org/pep-0634/#sequence-patterns).
+
+### Mapping pattern lookup and duplicate keys
+
+On CPython 3.12.3, a dictionary subclass recorded a two-argument `get` call for each of two distinct dotted keys. The pattern captured both a present zero and a present `None`. When both dotted keys resolved to the same string, a subject with two keys raised `ValueError`. A subject with only one key fell through before duplicate detection. Duplicate literal keys and the wildcard rest form `{**_}` were rejected at compile time. PHS HK2 verifies explicit boxed membership when the caller needs to distinguish absent and present keys. [Mapping-pattern specification](https://peps.python.org/pep-0634/#mapping-patterns).
 
 ## Resizable buffers and live views
 
@@ -1051,6 +1156,8 @@ PHP 8.5.7 executed the direct construction variant and ran only the selected con
 The branch-local project compiler independently rejected the supplied-type join for a required base and derived object in both arm orders. It also rejected an implementation/interface pair, an optional derived/required base pair, and an Elvis choice of related handles, all with `Ternary result types must be identical`. Coalescing an optional derived handle with a required base handle failed with `Coalescing requires identical shared class handle types`. A standalone coalescing control with optional and required handles of the same nominal class received that diagnostic as well. The project compiled, linked and printed 42 after both ordinary ternary arms were pretyped as the same base class.
 
 SW3 isolates the automatic join of compatible types already represented in an arm. Coalescing and Elvis now have separate supplied-ancestor controls in standalone and project mode. [Coalescing and Elvis ledger](phs-reference-index.md#supplied-ancestor-in-shared-coalescing-and-elvis). SW2 separately scores how to express lazy implementation choice with interface-returning factories. The negative observations describe the tested branch against its documented shared-handle policy. Rust 1.88.0 inferred a supplied trait-object reference from either arm and rejected coercing an already formed optional wrapper. [Rust coercion controls](systems-reference-index.md#rust-coercion-sites-and-common-result-types), [PHS shared-handle join contract](../../conditional_expression_matrix.md#v02-shared-handle-joins), [Rust coercion sites and common types](https://doc.rust-lang.org/reference/type-coercions.html).
+
+A PHP 8.5.7 control selected between a nullable leaf and a required root, staged the result in an ordinary local, and returned it from a function declaring `?Root`. It printed `42:1 7:1 -1:1 7:1`. The first component recorded the selected payload or absence. The second checked strict identity with the selected operand. This verifies runtime selection and the typed return boundary. PHP does not infer a static root type for the local. The [PHS destination-context controls](phs-reference-index.md#nullable-supplied-ancestor-ternary-across-destination-contexts) distinguish direct return lowering from local binding rejection.
 
 ## Selecting compatible providers per build
 
@@ -1334,6 +1441,9 @@ PHP 8.5 ran the same keyed spelling with both keys and preserved zero. Its missi
 
 The follow-up guarded both required integer keys before assigning through two reference parameters. For a read-only typed hash without limit, the helper returned false and left the caller's destinations at 7 and 9. With both keys present it returned true and assigned 42 and 0. The combined trace was `7,9;42,0`. The guard verifies the two presence conditions for this concrete integer hash. Other destination conversions can still require independent validation.
 
+The three-key variant used a read-only input hash and three writable integer reference parameters. A missing middle key threw before any write, even though the third key was present. A present zero passed the guard, and the complete read updated all destinations. The trace was `1:2:3,42:0:99`. The unguarded comparison instead begins publishing immediately. [Three-key failure evidence](phs-reference-index.md#flat-destructuring-failure-and-published-writes).
+
+
 ## Strong object keys
 
 The [retained PHS probe](probes/interface-view-hash-key.phs) prints `1:42` when passed to the checkout launcher.
@@ -1521,6 +1631,8 @@ function project(?int $slot): int {
 Deleting only `return -1;` compiled and started native execution. It printed `C0,M`, then exited 1 with `carrier_no_value` before the second consumer call. The typed local represents a checked extraction. In this form, it does not require the preparer to prove presence. PHP 8.5.7 with `declare(strict_types=1)` ran the analogous broken edit with the nullable slot passed directly to the typed consumer. Its caller caught `TypeError` on the second call. Swift 6.2.3 rejected the missing guard exit in both language modes. [Swift guard audit](systems-reference-index.md#swift-guard-and-conditional-binding).
 
 The reduced OpenM3 renderer confirms the caller-visible distinction: both finalizers run on failed extraction, the authored catch is bypassed, and a deliberately thrown alias diagnostic reaches that catch. [Renderer policy edit](workflows.md#edit-to-recover-from-a-missing-required-alias).
+
+A fresh two-file PHS project exercised another edit to the checked extraction. The entry verified that its nullable integer held 41, then called a separate function that printed `R` and cleared the slot through `?int &`. Leaving the required integer extraction after that call compiled and exited with status 1 after `R`, reporting `carrier_no_value`. Moving the extraction before the call saved the value and printed `R42`. Keeping the read after the call and using a fresh `?? -1` fallback printed `R-1`. Both successful alternatives exited zero. This corroborates the checked-value contract and identifies the timing of the read as part of the authored behavior. [Carrier contract](../../carrier_slice.md), [Python mutation comparison](python-reference-index.md#python-callable-and-narrowing-checker-rules).
 
 ## Publication after successful work
 
@@ -1913,3 +2025,47 @@ A two-file native PHS project reproduced the trace. One edit attempted indexed c
 The [PHS probe](probes/indexed-old-value-writeback.phs), CPython 3.14.11 and the explicit Rust 1.88.0 sequencing control printed `42:9`. The right operand wrote 100 to the destination and 9 to another slot before returning 35. Addition used the original 7, and the independent write of 9 survived. Primitive Rust `+=` on the same slot instead printed `135:9`.
 
 In a two-file native PHS project, moving the helper call into a statement before the compound update changed the trace to `135:9`. Restoring the original expression recovered `42:9`. Resident and fresh generated artifacts agreed at every revision. [PHS old-value contract](../../expression_evaluation.md#compound-updates--2026-10-10), [Python subscription writeback](python-reference-index.md#subscription-writeback-after-a-right-hand-side-edit), [Rust assignment order](systems-reference-index.md#rust-compound-assignment-evaluation-order).
+
+## Register a handler during Python class creation
+
+A CPython 3.12.3 probe used a handler class header with tag zero and a descriptor that saved its declared field name. The base's subclass hook checked the name before publishing the new handler in the registry. A second declaration with the same tag raised ValueError. Its name did not bind, and the registry still resolved zero to the first handler. This producer states its own registration policy. The class hooks supply timing and dispatch. [Python subclass hook evidence](python-reference-index.md#python-cooperative-subclass-hooks).
+
+## Remove a required parent constructor call
+
+The [PHS probe](probes/required-parent-constructor.phs) printed 42. A two-file project put both class declarations in one model unit and the caller in another. Removing the explicit parent call failed with an argument count mismatch in both resident and fresh builds and preserved the generated files. Restoring it recovered matching generated artifacts and native output 42.
+
+The same edit and recovery passed with the base and child in separate units. An earlier diagnostic came from the probe splitter cutting the base declaration at an internal blank line. Splitting at the class declaration boundary corrected the input. The equivalent PHP constructor edit succeeded at object construction and raised Error when reading the uninitialized property. The Swift comparison is reference-based. [PHS inheritance](../../inheritance_v0_2.md), [Swift initializer delegation](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/LanguageGuide/Initialization.md#initializer-delegation-for-class-types).
+
+## Checked cursor construction
+
+The [PHS factory probe](probes/nullable-cursor-factory.phs) and PHP 8.5.7 printed `C-1:0`. The construction marker ran only for the accepted index zero. The rejected negative index yielded absence before allocation. Returning null directly from a PHS constructor failed preparation with a void-return diagnostic.
+
+The Swift comparison is reference-based. A failable initializer creates an optional initialized value. Failable delegation propagates nil to the caller. A nonfailable override can strengthen a failable initializer, while an override cannot make a nonfailable parent initializer failable. [Swift failable initializers](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/LanguageGuide/Initialization.md#failable-initializers).
+
+## Remove a refined reader parent interface
+
+The [PHS probe](probes/refined-reader-upcast.phs) and PHP 8.5.7 printed 42 through a function taking the parent interface. The intermediate caller already held the refined interface.
+
+In a five-file PHS project an edit removed `extends Reader` from the refined interface and declared the same read signature directly. The implementation and caller stayed unchanged. Resident and fresh compilation both rejected the conversion at the consuming call in `api.phs`. The failed edit preserved prior artifacts. Restoring the declared ancestry recovered matching artifacts and native output 42. The edited PHP variant instead failed with TypeError when the typed consumer was called. The Rust supertrait coercion is reference-based. [PHS inheritance](../../inheritance_v0_2.md), [Rust trait upcasting](systems-reference-index.md#rust-trait-object-upcasting-and-erased-capabilities).
+
+## Rename only an interface implementation parameter
+
+The [PHS probe](probes/interface-label-edit.phs) kept a named call at an explicit zero and separate interface and concrete defaults. A four-file native project initially printed `0:7:42`. Renaming only the implementation parameter preserved that trace. Changing the concrete default to 99 produced `0:7:99`. Renaming the interface label rejected the unchanged caller during preparation and preserved prior artifacts. Reverting that label recovered the build. Fresh and resident outputs agreed throughout. PHP 8.5.7 admitted the implementation rename but rejected the unchanged named argument when called. The Swift argument-label comparison is reference-based. [PHP signature comparisons](script-reference-index.md#php-and-phs-interface-parameter-names-and-defaults), [Swift parameter names and labels](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/ReferenceManual/Declarations.md#parameter-names).
+
+
+A standalone follow-up added a named call on the concrete `Layout` value after the implementation parameter was renamed. The old label `slot:` still worked through the unchanged interface-typed caller, while the concrete call diagnosed `Unknown named argument: slot on Layout::read`. Changing only that concrete call to `index: 5` restored execution and printed `0:7:42:5`. The two call sites are checked against different declarations.
+
+
+Changing default availability had a different result from changing the default value. Removing the default only from the implementation rejected the override even after the concrete zero-argument call was removed. Removing it only from the interface produced the same override diagnostic. Removing both defaults and making both formerly omitted arguments explicit restored `0:7:42`. The PHS contract requires matching optional parameter positions while allowing selected default values to differ. PHP 8.5.7 admitted the variant with a required interface parameter and an optional implementation parameter. Its unchanged zero-argument call through the interface returned the implementation default. [PHP signature comparison](script-reference-index.md#php-and-phs-interface-parameter-names-and-defaults). [Override contract](../../inheritance_v0_2.md#abstract-types-and-overriding).
+
+
+The default-value selection was also visible through constructor effects. A `Rate` default logged `R`; the `Alternate` implementation default logged `A` after the PHS base constructor. On the same object, an interface-typed omission selected `Rate`, while a concrete-typed omission selected `Alternate`. PHP selected `Alternate` for both. Both runs skipped default construction when given an explicit object. The PHS variant spelling a constructor argument inside the default was rejected under the zero-argument default rule. [PHS object defaults](../../compiler_entry_v0_2.md), [PHP comparison](script-reference-index.md#php-and-phs-interface-parameter-names-and-defaults).
+
+
+## Promise rejection tracking and Node notification
+
+ECMA-262 invokes its rejection tracker when a promise rejects without a handler. The first reaction registered on a rejected promise that was still marked unhandled invokes the tracker with the handle operation. The host can decide how to report these transitions. In Node 22.23.1, a handler attached from a queued microtask ran without either process event. Another handler attached from `setImmediate` ran after `unhandledRejection` and before `rejectionHandled`. Both events identified the original late-handled promise. PHS S1 covers direct await and its effects. Node process notifications are host behavior outside the scored language comparison. [ECMA-262 rejection tracker](https://262.ecma-international.org/16.0/#sec-host-promise-rejection-tracker), [Node process events](https://nodejs.org/docs/latest-v22.x/api/process.html#event-unhandledrejection).
+
+## PHP dynamic function acquisition and label binding
+
+PHP 8.5.7 evaluated `$name(...)` to acquire a closure for a function with a parameter named `value`. Both a direct call by string name and a call through the closure accepted `value: mark($trace)` and returned 42. A call through the closure with the label `renamed` recorded the argument effect before raising an unknown named parameter error. Changing the string to a missing function name caused acquisition to raise immediately. A direct call using that missing name raised before the argument marker ran. The PHS indirect-call control documents positional binding to a typed callable and rejection of the explicit label. [PHP first-class callables](https://www.php.net/manual/en/functions.first_class_callable_syntax.php), [PHP named arguments](https://www.php.net/manual/en/functions.arguments.php#functions.named-arguments), [Indirect invocation comparison](script-reference-index.md#php-argument-unpacking-and-keyed-binding).

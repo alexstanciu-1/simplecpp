@@ -1,0 +1,15 @@
+function selected_integer(): int {
+    echo "A";
+    return 42;
+}
+
+function return_float(int $key): float {
+    return match ($key) { 0 => selected_integer(), default => 7 };
+}
+
+function accept_float(float $value): float { return $value; }
+
+echo return_float(0) / 4, ",";
+$local float = match (0) { 0 => selected_integer(), default => 7 };
+echo $local / 4, ",";
+echo accept_float(match (0) { 0 => selected_integer(), default => 7 }) / 4;

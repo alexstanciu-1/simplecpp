@@ -6,6 +6,8 @@ The Simple C++ comparison surface is PHS, its PHP flavor. JavaScript comparison 
 
 **Deliverable of this checkpoint:** a work list for six independent inventories and a common set of investigations. All actions below are open. The pilot supplies starting evidence for selected cases. Coverage is complete only after the inventories reconcile with the primary references.
 
+The [remaining-work proposal](remaining-backlog.md) sizes the outstanding work from the current evidence. The actions below retain the original audit scope.
+
 ## Establish six independent inventories
 
 For each action, pin the language edition/version, reference revision or retrieval date, compiler or interpreter version, and relevant modes. Walk the reference contents down to individual author-visible constructs and guarantees. Use one ledger entry per distinct feature, with fields for language, section link, feature, action ID, evidence, and disposition. Split headings that contain multiple features. Map synonymous constructs to a common case and retain all source entries. A feature found first in a comparator gets the same review as one found first in PHS.

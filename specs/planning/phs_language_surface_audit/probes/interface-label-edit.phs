@@ -1,0 +1,13 @@
+interface Reader {
+    public function read(int $slot = 7): int;
+}
+
+class Layout implements Reader {
+    public override function read(int $slot = 42): int { return $slot; }
+}
+
+function call_reader(Reader $reader): int { return $reader->read(slot: 0); }
+function read_default(Reader $reader): int { return $reader->read(); }
+
+$layout = new Layout();
+echo call_reader($layout), ":", read_default($layout), ":", $layout->read();

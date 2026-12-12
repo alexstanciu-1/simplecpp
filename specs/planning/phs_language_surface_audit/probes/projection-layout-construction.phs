@@ -1,0 +1,47 @@
+class ProjectionLayout {
+    private hash<int,string> $slots;
+    private string $kinds;
+    private function __construct(string $labels, string $kinds) {
+        $this->kinds = $kinds;
+        foreach (explode(",", $labels) as $index => $label) { $this->slots[$label] = $index; }
+    }
+    public static function checked(string $labels, string $kinds): ?ProjectionLayout {
+        if (count(explode(",", $labels)) !== strlen($kinds)) { return null; }
+        return new ProjectionLayout($labels, $kinds);
+    }
+    public function slot(string $alias): int {
+        if (!hash_contains($this->slots, $alias)) { throw new Exception("Unknown result alias " . $alias); }
+        return $this->slots[$alias];
+    }
+
+    public function integer_slot(string $alias): int {
+        $slot = $this->slot($alias);
+        if ($slot < 0 || $slot >= strlen($this->kinds) || substr($this->kinds, $slot, 1) !== "i") {
+            throw new Exception("Incorrect projection slot or result type");
+        }
+        return $slot;
+    }
+}
+$ok ?ProjectionLayout = ProjectionLayout::checked("Label,Size", "si");
+$bad ?ProjectionLayout = ProjectionLayout::checked("Label,Size", "s");
+echo $ok?->slot("Label") ?? -1, ":", $bad?->slot("Label") ?? -1;
+
+echo "\n";
+observe_integer_slot("si");
+observe_integer_slot("s");
+observe_integer_slot("ss");
+
+function observe_integer_slot(string $kinds): void {
+    $layout ?ProjectionLayout = ProjectionLayout::checked("Label,Size", $kinds);
+    if ($layout === null) {
+        echo "rejected layout\n";
+        return;
+    }
+    echo $layout->slot("Label"), ":";
+    try {
+        echo $layout->integer_slot("Size");
+    } catch (Exception $error) {
+        echo "rejected read";
+    }
+    echo "\n";
+}

@@ -30,3 +30,13 @@ if (address_action($invoice, 7) !== "clear") { return 2; }
 if (address_action($invoice, null) !== "keep") { return 3; }
 $invoice->set_address(new Address());
 if (address_action($invoice, 7) !== "new") { return 4; }
+
+// Direct writes leave the supplied bit at its previous value.
+$direct = new Invoice();
+$direct->address = new Address();
+if (address_action($direct, 7) !== "new" || $direct->has_address()) { return 5; }
+$direct->address = null;
+if (address_action($direct, 7) !== "keep") { return 6; }
+$direct->set_address(new Address());
+$direct->address = null;
+if (address_action($direct, 7) !== "clear") { return 7; }

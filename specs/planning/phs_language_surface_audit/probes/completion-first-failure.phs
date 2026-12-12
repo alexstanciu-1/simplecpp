@@ -1,0 +1,91 @@
+interface CompletionAction {
+    public function run(bool $committed): void;
+}
+
+class ObserverFailure extends Exception {
+    public int $code = 42;
+
+    public function __construct() {}
+}
+
+class FirstObserver implements CompletionAction {
+    public override function run(bool $committed): void {
+        echo "first,";
+        throw new ObserverFailure();
+    }
+}
+
+class OutcomeObserver implements CompletionAction {
+    public override function run(bool $committed): void {
+        echo $committed ? "commit," : "rollback,";
+    }
+}
+
+class LastObserver implements CompletionAction {
+    public override function run(bool $committed): void {
+        echo "last,";
+        throw new Exception("later");
+    }
+}
+
+function completion_success(): result<int> { return 0; }
+function completion_failure(Exception $failure): result<int> { return $failure; }
+
+class CompletionQueue {
+    private vector<CompletionAction> $pending = [];
+
+    public function add(CompletionAction $action): void {
+        $this->pending[] = $action;
+    }
+
+    public function size(): int { return count($this->pending); }
+
+    public function finish(bool $committed): void {
+        $outcome result<int> = completion_success();
+        $seen bool = false;
+        try {
+            foreach ($this->pending as $action) {
+                try {
+                    $action->run($committed);
+                } catch (Exception $failure) {
+                    if (!$seen) {
+                        $outcome = completion_failure($failure);
+                        $seen = true;
+                    }
+                }
+            }
+        } finally {
+            $this->pending = [];
+        }
+
+        ($ignored, $error) = $outcome;
+        if ($error) { throw $error; }
+    }
+}
+
+function verify_completion(bool $committed): int {
+    $queue = new CompletionQueue();
+    $queue->add(new FirstObserver());
+    $queue->add(new OutcomeObserver());
+    $queue->add(new LastObserver());
+
+    try {
+        $queue->finish($committed);
+    } catch (ObserverFailure $caught) {
+        echo $caught->code, ",", $queue->size(), "\n";
+        return $caught->code === 42 && $queue->size() === 0 ? 0 : 1;
+    } catch (Exception $caught) {
+        return 2;
+    }
+    return 3;
+}
+
+if (verify_completion(true) !== 0) { return 1; }
+if (verify_completion(false) !== 0) { return 2; }
+
+// A successful delivery clears the queue and reports no failure.
+$queue = new CompletionQueue();
+$queue->add(new OutcomeObserver());
+$queue->finish(true);
+echo $queue->size(), "\n";
+return $queue->size() === 0 ? 0 : 3;

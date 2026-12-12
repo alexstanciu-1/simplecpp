@@ -16,12 +16,35 @@ The Simple C++ comparison uses PHP flavor only. JavaScript comparisons use ES201
 
 - The branch-local `./scpp -` printed `42` for `echo 6 * 7;`. Recheck this first after resuming. Pause and work with the user if the branch launcher cannot run the heredoc.
 - The [report](report.md) has 327 scored comparisons and 52 unscored designs. The [case index](case-index.md) matches the scores. Local link validation passed 2,458 links before this checkpoint was added.
-- [Completion evidence](coverage.md#completion-evidence-by-backlog-gate) and [open checks by language](inventory.md#unresolved-feature-checks-by-language) describe outstanding work. The last user-facing estimate was about 80% of effort completed. Feature-level reconciliation is the largest remaining task.
-- [Workflow evidence](workflows.md) records real compiler and OpenM3 edits, including fresh and resident comparison. The full OpenM3 MariaDB application path remains unverified beyond the documented native-handle parameter lowering failure. [Project verdicts](findings.md) are interim.
+- [Completion evidence](coverage.md#completion-evidence-by-backlog-gate) and [open checks by language](inventory.md#unresolved-feature-checks-by-language) describe outstanding work. Feature-level reconciliation is the largest remaining task.
+- [Workflow evidence](workflows.md) records real compiler and OpenM3 edits, including fresh and resident comparison. The original OpenM3 blocker is documented there alongside the later repaired-branch results. [Project verdicts](findings.md) are interim.
 - If still present, `/tmp/phs-audit-counts.py` and `/tmp/phs-audit-links.py` check score parity, table widths and local links. They are temporary utilities. The audit Markdown files are authoritative.
 
-## First check on resume
+## Latest verified worktree state
 
-Reconcile the remaining ECMAScript regex grammar combinations in the [script index](script-reference-index.md#ecmascript-unicode-regex-folding-and-set-operations). A focused Node 22.23.1 probe ran immediately before the pause request, and the results have not been added to the reference ledger. It observed longest-first string-set matching with backtracking to shorter members, empty string membership, string intersection and subtraction, rejection of mixing intersection and subtraction at the same nesting level, rejection of negated multi-character sets, acceptance of a negated single-code-point set, and rejection of `uv`. It also verified that `RGI_Emoji` matched both 😀 and 🇷🇴 under `v`, while `u` and its negative property form were rejected. Recheck the primary grammar and add precise dispositions before counting those rows. The PHS `/[a&&b]/v` literal probe was rejected at the slash.
+The December 10 recovery commit is `0bf380838`. The current worktree is ahead of that backup and includes uncommitted audit documents, probe sources and score-dot assets. Use the current worktree when it is available. The backup restores the older counts above.
 
-Leave the goal active after resuming until the backlog's reference reconciliation, comparison, publication and workflow evidence gates are satisfied. Record remaining uncertainty at the owning gate.
+- The branch launcher again printed `42`. The inventory recount found 3,370 data rows across the six languages, with 45 PHP historical entries recorded separately.
+- The report and index agree on all 361 scored comparisons and their color bands. The report has 63 unscored magenta designs.
+- The [focused reconciliation checklist](inventory.md#feature-level-reconciliation-queue) has dispositions for all six checks. It covers PHS local snapshots, ECMAScript rejection tracking, Python patterns, PHP dynamic function calls, Rust reserved tokens, and Swift testing imports.
+- Feature-level review of the remaining reference groups is still the largest item. The earlier percentage was withdrawn because the remaining checks do not have a verified total. OpenM3 provider and invoice builds and the full MariaDB suite passed on the repaired branch with the database-suite commands and results checked into OpenM3 at `19364a6`. The local audit checkout still has the earlier compiler. [Repaired-branch follow-up](workflows.md#openm3-verification-on-the-repaired-compiler-branch).
+
+Recheck the branch-local launcher before advancing the [inventory closure checks](inventory.md#inventory-closure-checks). Then apply the remaining comparison, publication and verdict gates in the [completion ledger](coverage.md#completion-evidence-by-backlog-gate). If available, `/tmp/phs-audit-verify.py` checks score parity, color bands, table widths and local links.
+
+PH01 is complete at the document-disposition level. The [measured completion sweep and parallel estimate](remaining-backlog.md#ph01-completion-timing-and-handoff) record what was reused and what disagreed with the branch.
+
+The eight-batch PHS sweep mapped the remaining normative language contracts. [Document assignments and disposition links](inventory.md#phs-normative-document-sweep) account for all 56 documents and 418 indexed headings. The comparator and publication gates remain open.
+
+Comparator wave one mapped JS01, PY04, HP01 and SW03. [Wave results and revised estimate](remaining-backlog.md#comparator-wave-one-results) record the four-slot measurement. Sixteen comparator batches and both workflow closure and publication remain.
+
+Comparator wave two mapped JS02, PY02, HP02 and RS01. [Wave two results](remaining-backlog.md#comparator-wave-two-results) record the new estimate. Twelve comparator batches, workflow closure, and final publication remain.
+
+Comparator wave three mapped JS04, PY01, RS02 and SW01. [Wave three results](remaining-backlog.md#comparator-wave-three-results) record the new estimate. Eight comparator batches, workflow closure, and final publication remain.
+
+Comparator wave four mapped JS03, HP03, RS04 and SW02. [Wave four results](remaining-backlog.md#comparator-wave-four-results) record the new estimate. Four comparator batches, workflow closure, and final publication remain.
+
+Comparator wave five mapped PY03, HP04, RS03 and SW04. All twenty comparator batches are mapped. [Wave five results](remaining-backlog.md#comparator-wave-five-results) record the new estimate for workflow closure and final publication.
+
+## Completed audit
+
+The full language-surface audit has reached its publication gates. The [final tables](report.md), [workflow evidence closure](workflows.md#workflow-evidence-closure), [publication reconciliation](coverage.md#publication-reconciliation), and [project verdicts](findings.md) are the current record. The original and repaired compiler baselines are listed in the [inventory](inventory.md#publication-baselines). Remaining execution limits are documented there and in the workflow closure.

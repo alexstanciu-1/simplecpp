@@ -1,0 +1,17 @@
+class Cursor {
+    public private(set) int $index;
+
+    private function __construct(int $index) {
+        echo "C";
+        $this->index = $index;
+    }
+
+    public static function from_index(int $index): ?Cursor {
+        if ($index < 0) { return null; }
+        return new Cursor($index);
+    }
+}
+
+$miss ?Cursor = Cursor::from_index(-1);
+$zero ?Cursor = Cursor::from_index(0);
+echo $miss?->index ?? -1, ":", $zero?->index ?? -1;

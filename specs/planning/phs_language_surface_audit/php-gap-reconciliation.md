@@ -4,6 +4,8 @@ Doc Status: planning
 
 Each earlier capability row has a disposition and an owning audit action. “Historical” marks a case still awaiting a current probe. A diagnosis of one spelling describes the tested path. [Earlier audit](../php_missing_language_capabilities.md), [Current report](report.md).
 
+The [PHP 8.5 object spelling controls](script-reference-index.md#php-legacy-object-spellings-on-the-85-baseline) distinguish syntax still accepted on the baseline from removed behavior.
+
 | Capability | Action | Current evidence |
 |---|---|---|
 | [Left-biased keyed union](../php_missing_language_capabilities.md#L21) | A11, A14 | Ran through lowering and failed at runtime with boxed_scalar_kind. |

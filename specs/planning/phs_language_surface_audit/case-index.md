@@ -21,6 +21,9 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | B7 | Reject a short sequence and bind its endpoints | 90 | [Defaults and binding patterns](report.md#defaults-and-binding-patterns) |
 | B8 | Bind two required integer entries by key and preserve a present zero | 95 | [Defaults and binding patterns](report.md#defaults-and-binding-patterns) |
 | B9 | Check both values of a dense input pair before replacing either typed local | 85 | [Defaults and binding patterns](report.md#defaults-and-binding-patterns) |
+| B10 | Bind the endpoints and copy the middle of a dense integer sequence, rejecting inputs shorter than two | 85 | [Defaults and binding patterns](report.md#defaults-and-binding-patterns) |
+| B11 | Test a named record field and bind a second field only on success | 90 | [Defaults and binding patterns](report.md#defaults-and-binding-patterns) |
+| B12 | Give omitted updates fresh default storage and write back when caller storage is supplied | 85 | [Defaults and binding patterns](report.md#defaults-and-binding-patterns) |
 | BC1 | Copy a boxed table and isolate later changes to its entries | 95 | [Boxed container assignment](report.md#boxed-container-assignment) |
 | BC2 | Share a boxed table across bindings and retain that table after one binding is replaced | 95 | [Boxed container assignment](report.md#boxed-container-assignment) |
 | BC3 | Take a detached snapshot of a known field from a shared boxed table | 85 | [Boxed container assignment](report.md#boxed-container-assignment) |
@@ -36,6 +39,7 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | C6c | Label a recognized external tag and throw a recoverable diagnostic for an unknown tag | 85 | [Borrowing and change safety](report.md#borrowing-and-change-safety) |
 | CC1 | Read a middle value once and skip the upper expression if the lower comparison fails | 95 | [Ordered range checks](report.md#ordered-range-checks) |
 | CC2 | Express that operation using a direct comparison chain in a PHS condition | 0 | [Ordered range checks](report.md#ordered-range-checks) |
+| CC3 | Reject an empty runtime interval before classifying a value | 95 | [Ordered range checks](report.md#ordered-range-checks) |
 | CT1 | Run two jobs with exclusive write access to separate vector segments | 95 | [Parallel writes with explicit grants](report.md#parallel-writes-with-explicit-grants) |
 | CT2 | Reject overlapping write grants before dispatching any worker | 95 | [Parallel writes with explicit grants](report.md#parallel-writes-with-explicit-grants) |
 | CT3 | Atomically increment a shared counter and return each prior value | 0 | [Parallel writes with explicit grants](report.md#parallel-writes-with-explicit-grants) |
@@ -47,9 +51,11 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | CV6 | Traverse typed token rows without a parallel count | 65 | [Literal bases and dense index boundaries](report.md#literal-bases-and-dense-index-boundaries) |
 | CV7 | Replace a contiguous token window with a different number of values | 70 | [Literal bases and dense index boundaries](report.md#literal-bases-and-dense-index-boundaries) |
 | CV8 | Finish scanning the original batch after publishing a replacement | 90 | [Literal bases and dense index boundaries](report.md#literal-bases-and-dense-index-boundaries) |
+| CV9 | Resolve an effectful key against a snapshot while mutating the source | 95 | [Literal bases and dense index boundaries](report.md#literal-bases-and-dense-index-boundaries) |
 | DA1 | Add domain lengths and preserve the nominal result type | 95 | [Domain arithmetic](report.md#domain-arithmetic) |
 | EV4 | Increment a vector cell only after validating the indexed destination | 95 | [Invalid destinations and right-hand effects](report.md#invalid-destinations-and-right-hand-effects) |
 | EV5 | Read at the old cursor position and advance once | 95 | [Invalid destinations and right-hand effects](report.md#invalid-destinations-and-right-hand-effects) |
+| EV6 | Use the old scalar value even when computing a delta mutates its slot | 95 | [Invalid destinations and right-hand effects](report.md#invalid-destinations-and-right-hand-effects) |
 | CW1 | Update one indexed slot, evaluating its key and the right operand once | 100 | [Compound update effects](report.md#compound-update-effects) |
 | CW2 | Preserve a writable integer when division in its compound update fails | 95 | [Compound update effects](report.md#compound-update-effects) |
 | CW3 | Preserve a completed right-operand effect when the selected write fails | 100 | [Compound update effects](report.md#compound-update-effects) |
@@ -74,6 +80,7 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | ES1 | Add a required parameter in a provider and locate the stale imported call | 100 | [Editing a published signature](report.md#editing-a-published-signature) |
 | ES2 | Add and revise a defaulted dependency while preserving named calls | 100 | [Editing a published signature](report.md#editing-a-published-signature) |
 | ES3 | Keep a stored unary callable compatible after adding a defaulted target parameter | 0 | [Editing a published signature](report.md#editing-a-published-signature) |
+| ES4 | Rename an implementation parameter while preserving the interface named call | 100 | [Editing a published signature](report.md#editing-a-published-signature) |
 | EX1 | Rethrow the original failure even after the catch binding is reassigned | 100 | [Rethrow and replacement](report.md#rethrow-and-replacement) |
 | EX2 | Order specific and general handlers and diagnose shadowing | 100 | [Rethrow and replacement](report.md#rethrow-and-replacement) |
 | EX3 | Distinguish authored errors from failed runtime guards | 90 | [Rethrow and replacement](report.md#rethrow-and-replacement) |
@@ -84,11 +91,13 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | EX8 | Keep an existing local intact while binding an exception inside a handler | 100 | [Rethrow and replacement](report.md#rethrow-and-replacement) |
 | EX9 | Preserve a present zero and construct a failure only for an absent lookup | 100 | [Rethrow and replacement](report.md#rethrow-and-replacement) |
 | EX10 | Return the original shared object when present and construct a failure only on absence | 85 | [Rethrow and replacement](report.md#rethrow-and-replacement) |
+| EX11 | Declare a rejecting helper and diagnose loss of the nonreturning signature | 100 | [Rethrow and replacement](report.md#rethrow-and-replacement) |
 | F1 | Return a callable that adds a captured snapshot | 95 | [Callbacks and capture lifetime](report.md#callbacks-and-capture-lifetime) |
 | F2 | Let a callback observe a mutation while its local storage is live | 95 | [Callbacks and capture lifetime](report.md#callbacks-and-capture-lifetime) |
 | F3 | Pass a stored callback that updates two caller-owned slots | 95 | [Callbacks and capture lifetime](report.md#callbacks-and-capture-lifetime) |
 | F4 | Remove one of two equal-behaving callbacks from a registry | 80 | [Callbacks and capture lifetime](report.md#callbacks-and-capture-lifetime) |
 | F5 | Return two callbacks sharing one mutable state with independent factory calls | 85 | [Callbacks and capture lifetime](report.md#callbacks-and-capture-lifetime) |
+| F6 | Bind one computed argument and a selected callable for repeated later calls | 100 | [Callbacks and capture lifetime](report.md#callbacks-and-capture-lifetime) |
 | FB1 | Invoke a separate file with typed parameters and consume its typed result | 95 | [Calling a source file body](report.md#calling-a-source-file-body) |
 | FB2 | Retry failed initialization and skip the body and its arguments after success | 95 | [Retryable one-time initialization](report.md#retryable-one-time-initialization) |
 | FE1 | Recognize an unordered floating value and avoid manufacturing a three-way order | 95 | [Nonfinite numbers and checked truncation](report.md#nonfinite-numbers-and-checked-truncation) |
@@ -96,6 +105,8 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | FE3 | Preserve the sign of underflowed zero for reporting | 95 | [Nonfinite numbers and checked truncation](report.md#nonfinite-numbers-and-checked-truncation) |
 | FX1 | Store a fixed-size byte sequence and reject a literal with the wrong element count | 100 | [Fixed-capacity values](report.md#fixed-capacity-values) |
 | FX2 | Check access beyond a known fixed extent | 90 | [Fixed-capacity values](report.md#fixed-capacity-values) |
+| FX3 | Reject an unchanged byte-array initializer after a computed extent changes | 100 | [Fixed-capacity values](report.md#fixed-capacity-values) |
+| FX4 | Copy a fixed byte row from a matrix and edit it independently | 100 | [Fixed-capacity values](report.md#fixed-capacity-values) |
 | G1 | Keep a caller readable while selecting a default or overriding the rate | 95 | [Call boundaries and lazy traversal](report.md#call-boundaries-and-lazy-traversal) |
 | G2 | Consume one item without evaluating the rest of a producer | 95 | [Call boundaries and lazy traversal](report.md#call-boundaries-and-lazy-traversal) |
 | G3 | Suspend, resume or abandon a producer with active resources | 95 | [Call boundaries and lazy traversal](report.md#call-boundaries-and-lazy-traversal) |
@@ -119,12 +130,15 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | IC7 | Diagnose a reordered constructor that reads a scalar dependency before its intended assignment | 0 | [Constructor parameters bound to fields](report.md#constructor-parameters-bound-to-fields) |
 | IC8 | Initialize a public field from a required constructor argument and prevent descendant redeclaration | 95 | [Constructor parameters bound to fields](report.md#constructor-parameters-bound-to-fields) |
 | IC9 | Diagnose a stale named call after renaming an inherited constructor binding | 100 | [Constructor parameters bound to fields](report.md#constructor-parameters-bound-to-fields) |
+| IC10 | Reject an omitted required parent constructor argument | 95 | [Constructor parameters bound to fields](report.md#constructor-parameters-bound-to-fields) |
+| IC11 | Return a valid cursor or absence from checked construction | 90 | [Constructor parameters bound to fields](report.md#constructor-parameters-bound-to-fields) |
 | IX1 | Read a typed cell and enforce a model invariant before writing it | 95 | [Indexed model access](report.md#indexed-model-access) |
 | IX2 | Read a vector element from a nominal position through an exact integer offset | 95 | [Indexed model access](report.md#indexed-model-access) |
 | IX3 | Visit typed nullable cells in order and distinguish a missing cell value from empty text | 80 | [Indexed model access](report.md#indexed-model-access) |
 | DY1 | Update a runtime-selected counter in a dynamic record | 95 | [Computed property names](report.md#computed-property-names) |
 | ID1 | Divide in the signed integer domain with truncation toward zero and a remainder with the dividend's sign | 95 | [Signed quotient and remainder](report.md#signed-quotient-and-remainder) |
 | ID2 | Fail for a runtime zero divisor and for the signed minimum divided by −1 | 55 | [Signed quotient and remainder](report.md#signed-quotient-and-remainder) |
+| ID3 | Keep byte addition at byte width and widen mixed addition | 100 | [Signed quotient and remainder](report.md#signed-quotient-and-remainder) |
 | IP1 | Compute an exact integer power and detect a result beyond signed 64-bit range | 95 | [Checked integer power](report.md#checked-integer-power) |
 | IP2 | Recover from a failed compound power update in a source catch | 0 | [Checked integer power](report.md#checked-integer-power) |
 | J1 | Reuse an implementation for an interface and give its existing body a private local alias | 95 | [Composing implementations](report.md#composing-implementations) |
@@ -146,6 +160,7 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | K6 | Run a typed guard only when a nullable lookup returns a value | 80 | [Selection and loop exits](report.md#selection-and-loop-exits) |
 | K7 | Reject a missing failure exit before extracting a required integer from a nullable slot | 0 | [Selection and loop exits](report.md#selection-and-loop-exits) |
 | K8 | Leave a recovery scan with an index or absence | 85 | [Selection and loop exits](report.md#selection-and-loop-exits) |
+| K9 | Check a uniform integer selection before converting its result to a float | 100 | [Selection and loop exits](report.md#selection-and-loop-exits) |
 | L1 | Interpolate a name and a count while retaining a literal dollar sign | 95 | [Text literals and interpolation](report.md#text-literals-and-interpolation) |
 | L2 | Represent three logical parts as exact bytes, UTF-8 é, NUL and Z | 90 | [Text literals and interpolation](report.md#text-literals-and-interpolation) |
 | L3 | Write literal text over two source lines | 95 | [Text literals and interpolation](report.md#text-literals-and-interpolation) |
@@ -196,8 +211,10 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | NI4 | Resolve mutual source imports without re-exporting local aliases | 100 | [File-local imports of types, functions and constants](report.md#file-local-imports-of-types-functions-and-constants) |
 | NI5 | Publish a stable façade function over an internal provider | 85 | [File-local imports of types, functions and constants](report.md#file-local-imports-of-types-functions-and-constants) |
 | NI6 | Select a platform provider and its dependencies per build | 85 | [File-local imports of types, functions and constants](report.md#file-local-imports-of-types-functions-and-constants) |
+| NI7 | Diagnose a deleted import target before publication even when the import is unused | 100 | [File-local imports of types, functions and constants](report.md#file-local-imports-of-types-functions-and-constants) |
 | NR1 | Clear the payload while preserving the original storage and the view through an alias | 95 | [Resetting a nullable slot](report.md#resetting-a-nullable-slot) |
 | NR2 | Prevent reset through a non-owning native alias | 95 | [Resetting a nullable slot](report.md#resetting-a-nullable-slot) |
+| NR3 | Publish read access to nullable fields with owner-only writes and reset | 100 | [Resetting a nullable slot](report.md#resetting-a-nullable-slot) |
 | O1 | Return the caller's slot so it can opt into mutation through an alias | 95 | [Returning writable views](report.md#returning-writable-views) |
 | O2 | Prevent returning a reference to a temporary local | 100 | [Returning writable views](report.md#returning-writable-views) |
 | O3 | Accept two writable parameters of the return type and return one under a lifetime contract | 0 | [Returning writable views](report.md#returning-writable-views) |
@@ -206,6 +223,7 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | O6 | Pass a returned writable view to a second operation that updates the original slot | 90 | [Returning writable views](report.md#returning-writable-views) |
 | O7 | Complete cleanup before returning a writable alias to the original slot | 90 | [Returning writable views](report.md#returning-writable-views) |
 | O8 | Return a caller-owned writable slot through an instance method on a temporary helper | 0 | [Returning writable views](report.md#returning-writable-views) |
+| O9 | Return a caller's typed vector slot as a writable alias so an update changes the original | 0 | [Returning writable views](report.md#returning-writable-views) |
 | OP1 | Call through an optional receiver and skip argument effects on absence | 100 | [Lazy presence checks](report.md#lazy-presence-checks) |
 | OP2 | Initialize a missing typed hash slot while preserving a present zero | 100 | [Lazy presence checks](report.md#lazy-presence-checks) |
 | OP3 | Fill a missing cell after a fallback replaces the parent row | 95 | [Lazy presence checks](report.md#lazy-presence-checks) |
@@ -218,6 +236,10 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | OP10 | Initialize the originally selected key when the fallback changes the key variable | 100 | [Lazy presence checks](report.md#lazy-presence-checks) |
 | OP11 | Guard a call that updates a separate owner’s field and returns a value | 100 | [Lazy presence checks](report.md#lazy-presence-checks) |
 | OP12 | Lazily default a typed hash entry and publish a mutator result | 80 | [Lazy presence checks](report.md#lazy-presence-checks) |
+| OP13 | Skip lookup and arguments for an absent router, and keep the selected callback if its slot changes | 95 | [Lazy presence checks](report.md#lazy-presence-checks) |
+| OP14 | Choose the first present boolean from two lazy sources, with a recoverable failure if both are absent | 85 | [Lazy presence checks](report.md#lazy-presence-checks) |
+| OP15 | Lazily initialize a field on the selected owner even if the fallback replaces the receiver variable | 100 | [Lazy presence checks](report.md#lazy-presence-checks) |
+| OP16 | Invoke an optional enum case and keep it selected across argument mutation | 100 | [Lazy presence checks](report.md#lazy-presence-checks) |
 | P1 | Publish current state for readers and let the owner advance it repeatedly | 100 | [State owned by a record](report.md#state-owned-by-a-record) |
 | P2 | Publish an integer history and let callers edit a detached copy | 95 | [State owned by a record](report.md#state-owned-by-a-record) |
 | P3 | Expose a read-only derived measurement that reflects source updates | 95 | [State owned by a record](report.md#state-owned-by-a-record) |
@@ -256,6 +278,8 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | RC4 | State a general boolean invariant checked at compile time | 0 | [Constant evaluation](report.md#constant-evaluation) |
 | RC5 | Publish a callable value as a constant | 0 | [Constant evaluation](report.md#constant-evaluation) |
 | RC6 | Derive a named integer constant by converting a fractional constant | 0 | [Constant evaluation](report.md#constant-evaluation) |
+| RC7 | Select a subclass-specific integer policy through an existing base-typed caller | 85 | [Constant evaluation](report.md#constant-evaluation) |
+| RC8 | Reject an overflowing intermediate in a signed 64-bit constant before any source effect | 100 | [Constant evaluation](report.md#constant-evaluation) |
 | S1 | Suspend a child, then await its typed result | 95 | [Awaiting work](report.md#awaiting-work) |
 | S2 | Retain the pending call as a first-class local and await it later | 0 | [Awaiting work](report.md#awaiting-work) |
 | S3 | Cancel a started task and await its cleanup | 0 | [Awaiting work](report.md#awaiting-work) |
@@ -264,8 +288,10 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | S6 | Reject a registry update from a nonisolated caller when the required actor hop is missing | 0 | [Awaiting work](report.md#awaiting-work) |
 | S7 | Detect both stale call forms when a typed provider starts or stops suspending | 100 | [Awaiting work](report.md#awaiting-work) |
 | S8 | Hold a checked writable borrow of a caller slot across suspension | 0 | [Awaiting work](report.md#awaiting-work) |
+| S9 | Retain the selected method receiver while an awaited argument replaces it | 100 | [Awaiting work](report.md#awaiting-work) |
 | SC1 | Dispatch once on a nullable integer, distinguish absent from present zero, and retain ordered fallthrough | 95 | [Fallthrough and nullable selection](report.md#fallthrough-and-nullable-selection) |
 | SC2 | Share a switch tail while keeping state initialized on direct entry | 95 | [Fallthrough and nullable selection](report.md#fallthrough-and-nullable-selection) |
+| SC3 | Reject a read of a local declared only in an adjacent switch case | 100 | [Fallthrough and nullable selection](report.md#fallthrough-and-nullable-selection) |
 | SG1 | Produce typed key/value pairs lazily in an explicit order | 95 | [Keyed producers and delegation](report.md#keyed-producers-and-delegation) |
 | SG2 | Delegate from within one producer to another producer while retaining one external traversal | 0 | [Keyed producers and delegation](report.md#keyed-producers-and-delegation) |
 | SG3 | Publish and copy a typed custom cursor | 95 | [Keyed producers and delegation](report.md#keyed-producers-and-delegation) |
@@ -273,6 +299,7 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | SG5 | Pull items on demand with an await between items and stop without requesting another | 80 | [Keyed producers and delegation](report.md#keyed-producers-and-delegation) |
 | SG6 | Pass a suspended generated cursor through a typed function and continue from the same position | 0 | [Keyed producers and delegation](report.md#keyed-producers-and-delegation) |
 | SG7 | Distinguish a temporary cursor gap, item zero and permanent completion | 85 | [Keyed producers and delegation](report.md#keyed-producers-and-delegation) |
+| SG8 | Propagate a catchable failure from a resumed cursor, release its captured owner, and stay closed | 85 | [Keyed producers and delegation](report.md#keyed-producers-and-delegation) |
 | SR1 | Return either a successful boolean false or a failure sentinel, and preserve the prior output on failure | 95 | [Sentinels and successful false values](report.md#sentinels-and-successful-false-values) |
 | SR2 | Express a successful absent integer separately from a structured failure with a nested result | 0 | [Sentinels and successful false values](report.md#sentinels-and-successful-false-values) |
 | SR3 | Distinguish an integer payload from either of two boolean sentinels | 80 | [Sentinels and successful false values](report.md#sentinels-and-successful-false-values) |
@@ -281,6 +308,7 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | SR8 | Return checked zero or a fallback from protected work and run cleanup in both cases | 90 | [Sentinels and successful false values](report.md#sentinels-and-successful-false-values) |
 | SR6 | Match successful result payloads, use a fallback for a stored error and propagate a thrown error | 100 | [Sentinels and successful false values](report.md#sentinels-and-successful-false-values) |
 | SR7 | Forward a failure with its stage context and publish only after both typed operations succeed | 85 | [Sentinels and successful false values](report.md#sentinels-and-successful-false-values) |
+| SR9 | Return successful false or structured failure data across a file boundary | 85 | [Sentinels and successful false values](report.md#sentinels-and-successful-false-values) |
 | ST1 | Evaluate an effectful qualifier before an argument and call the method declared on the qualifier's static type | 90 | [Static methods qualified by a value](report.md#static-methods-qualified-by-a-value) |
 | ST2 | Observe an effectful qualifier before writing inherited static storage or reading a class constant | 90 | [Static data qualified by a value](report.md#static-data-qualified-by-a-value) |
 | ST3 | Forward the originally called class or reset it explicitly | 95 | [Static data qualified by a value](report.md#static-data-qualified-by-a-value) |
@@ -290,6 +318,8 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | SW1 | Return either of two unrelated implementing classes behind a single reader interface | 100 | [Selecting an implementation at runtime](report.md#selecting-an-implementation-at-runtime) |
 | SW2 | Select one unrelated implementation lazily in an interface-typed expression | 85 | [Selecting an implementation at runtime](report.md#selecting-an-implementation-at-runtime) |
 | SW3 | Infer the already-present base or interface type of related conditional arms | 0 | [Selecting an implementation at runtime](report.md#selecting-an-implementation-at-runtime) |
+| SW4 | Pass an already-erased refined interface to its declared parent consumer | 100 | [Selecting an implementation at runtime](report.md#selecting-an-implementation-at-runtime) |
+| SW5 | Lazily default an unpublished interface slot and preserve the installed object's identity | 85 | [Selecting an implementation at runtime](report.md#selecting-an-implementation-at-runtime) |
 | T1 | Read the first element of either of two typed sequence families with a checked return type | 45 | [Reusing type information](report.md#reusing-type-information) |
 | T2 | Declare the input element type and output type as the same author-defined type parameter in one free function | 0 | [Reusing type information](report.md#reusing-type-information) |
 | T3 | Name exactly the scalar alternatives integer and string in a function signature | 0 | [Reusing type information](report.md#reusing-type-information) |
@@ -304,6 +334,9 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | U5 | Hide expired weak values and reclaim stale slots | 95 | [Moving and observing owners](report.md#moving-and-observing-owners) |
 | U6 | Cache typed facts by weak object identity and release expired entries | 95 | [Moving and observing owners](report.md#moving-and-observing-owners) |
 | U7 | Declare a move-only authored inline record with copyable fields | 0 | [Moving and observing owners](report.md#moving-and-observing-owners) |
+| U8 | Transfer one of two resource owners to the caller and release the unselected resource | 85 | [Moving and observing owners](report.md#moving-and-observing-owners) |
+| U9 | Transfer a uniquely owned derived payload into a base-typed owner | 0 | [Moving and observing owners](report.md#moving-and-observing-owners) |
+| U10 | Widen an existing typed weak observation while preserving identity and expiry | 0 | [Moving and observing owners](report.md#moving-and-observing-owners) |
 | V1 | Publish typed configuration storage that functions can read while ordinary entry locals stay private | 95 | [Binding across function boundaries](report.md#binding-across-function-boundaries) |
 | V2 | Reject a local read when a branch might leave it uninitialized | 100 | [Binding across function boundaries](report.md#binding-across-function-boundaries) |
 | V3 | Choose a value in either branch and return it through one typed binding | 85 | [Binding across function boundaries](report.md#binding-across-function-boundaries) |
@@ -326,6 +359,7 @@ Each score applies to the operation shown. Follow the section link for the PHS a
 | X2 | Tell the caller about cleanup failure even if work already produced a value | 95 | [Cleanup across exits](report.md#cleanup-across-exits) |
 | X3 | Run rollback after a completion action fails and propagate the original write failure | 100 | [Cleanup across exits](report.md#cleanup-across-exits) |
 | X4 | Report separate write and rollback diagnostics when both operations fail | 90 | [Cleanup across exits](report.md#cleanup-across-exits) |
+| X5 | Deliver all completion actions, clear the queue, and propagate the first typed observer failure | 80 | [Cleanup across exits](report.md#cleanup-across-exits) |
 | Y1 | Release nested value resources in reverse scope order on early return | 95 | [Automatic destruction](report.md#automatic-destruction) |
 | Y2 | Prevent accidental explicit invocation of the automatic destructor body | 100 | [Automatic destruction](report.md#automatic-destruction) |
 | Y3 | Release completed resources on failed construction and preserve the destination | 100 | [Automatic destruction](report.md#automatic-destruction) |

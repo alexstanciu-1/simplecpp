@@ -1,0 +1,23 @@
+struct Point {
+    public int $value = 7;
+}
+
+function mark(string $label, shared<Point> $point): shared<Point> {
+    echo $label;
+    return $point;
+}
+
+function select_point(bool $first, shared<Point> $left, shared<Point> $right): shared<Point> {
+    return $first ? mark("L", $left) : mark("R", $right);
+}
+
+$left = new Point();
+$right = new Point();
+$right->value = 9;
+$selected = select_point(true, $left, $right);
+$selected->value = 42;
+if ($left->value !== 42 || $right->value !== 9) { return 1; }
+$selected = select_point(false, $left, $right);
+$selected->value = 43;
+if ($left->value !== 42 || $right->value !== 43) { return 2; }
+echo ":42,43";

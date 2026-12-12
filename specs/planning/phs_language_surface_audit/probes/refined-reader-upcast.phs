@@ -1,0 +1,17 @@
+interface Reader {
+    public function read(): int;
+}
+
+interface TokenReader extends Reader {
+    public function token(): int;
+}
+
+class Parser implements TokenReader {
+    public override function read(): int { return 42; }
+    public override function token(): int { return 7; }
+}
+
+function use_reader(Reader $reader): int { return $reader->read(); }
+function pass_reader(TokenReader $reader): int { return use_reader($reader); }
+
+echo pass_reader(new Parser());

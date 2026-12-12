@@ -1,0 +1,16 @@
+class Job {
+    public private(set) int $revision;
+
+    public function __construct(int $revision) {
+        $this->revision = $revision;
+    }
+}
+
+class ParseJob extends Job {
+    public function __construct(int $revision) {
+        parent::__construct($revision);
+    }
+}
+
+$job = new ParseJob(42);
+echo $job->revision;
