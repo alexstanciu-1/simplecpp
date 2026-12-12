@@ -351,6 +351,8 @@ final class record_type_definition extends inheritable_type_definition implement
 						throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 							'Inline field requires a zero-argument constructor: ' . $type->name);
 					}
+				} elseif ($type instanceof nullable_record_type_definition) {
+					$type->payload_type->prepare_layout($symbols, $active, $work, $failed);
 				} elseif (!($type instanceof record_handle_definition) && !$type?->supports_instance_field()) {
 					throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 						'Unsupported instance field type: ' . $field->type_reference->spelling());
@@ -385,7 +387,8 @@ final class record_type_definition extends inheritable_type_definition implement
 					}
 					$field->conversion = $type->prepare_declaration_conversion($field->initializer, conversion_context::typed_destination);
 				}
-				$field_bytes = $type instanceof self ? $type->array_bytes() : ($type instanceof fixed_array_type ? $type->bytes : 0);
+				$inline = $type instanceof nullable_record_type_definition ? $type->payload_type : $type;
+				$field_bytes = $inline instanceof self ? $inline->array_bytes() : ($inline instanceof fixed_array_type ? $inline->bytes : 0);
 				if ($field_bytes > fixed_array_type::PAYLOAD_LIMIT - $bytes) {
 					throw new diagnostic($field->source(), $field->byte_start(), 'Record fixed-array storage exceeds uint32 inline payload capacity');
 				}
@@ -812,6 +815,19 @@ final class record_type_definition extends inheritable_type_definition implement
 			$results[$this] = \WeakReference::create($result);
 		}
 		return $result;
+	}
+
+	/** Intern the optional for this nominal declaration without retaining old compiler generations. */
+	public function optional_value(): nullable_record_type_definition
+	{
+		/** @var \WeakMap<self,\WeakReference<nullable_record_type_definition>> $optionals */
+		static $optionals = new \WeakMap();
+		$type = ($optionals[$this] ?? null)?->get();
+		if ($type === null) {
+			$type = new nullable_record_type_definition($this);
+			$optionals[$this] = \WeakReference::create($type);
+		}
+		return $type;
 	}
 
 	/** Separate source records from synthesized functions, owners and variables in the enclosing app namespace. */

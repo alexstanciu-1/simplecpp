@@ -247,9 +247,10 @@ final class Type_Resolution
 		$child = $syntax->first_child;
 		$target = self::named($child, $symbols, $namespace, $watcher, $dependencies)
 			?? throw new diagnostic($child->source(), $child->byte_start(), 'Unknown or unsupported type: ' . $child->spelling());
-		if (($target instanceof record_handle_definition || $target instanceof record_type_definition)
-			&& !($target instanceof shared_record_type_definition && $target->required)) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Nullable record spelling requires a bare class type');
+		if ($target instanceof record_type_definition) {
+			$target->require_complete_value($child);
+		} elseif ($target instanceof record_handle_definition && !($target instanceof shared_record_type_definition && $target->required)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'An explicit record handle cannot be nullable');
 		}
 		return self::nullable_value($target) ?? throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
 	}
@@ -257,6 +258,7 @@ final class Type_Resolution
 	/** Select a resolved payload's published optional representation. */
 	public static function nullable_value(type_definition $target): ?type_definition
 	{
+		if ($target instanceof record_type_definition) return $target->optional_value();
 		if ($target instanceof shared_record_type_definition) return $target->payload->shared;
 		if ($target instanceof type_exception) return $target->nullable_type();
 		if ($target instanceof enum_type_definition) return $target->nullable;

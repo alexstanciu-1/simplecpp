@@ -21,7 +21,7 @@ def prove(work):
     revisions(work, 'php', dict(main=main, item=item, registry=registry), [
         (None, None, b'117'),
         ('item', item.replace('=7', '=9'), b'119'),
-        ('item', 'namespace Model { struct Item {public int $n=9;} }', 'Nullable record spelling requires a bare class type'),
+        ('item', 'namespace Model { struct Item {public int $n=9;} }', 'Unsupported static property type: nullable<Item>'),
         ('item', None, 'Unknown or unsupported type: Item'),
         ('item', item, b'117'),
         ('registry', registry.replace('?Item', '?int'), 'Unsupported static property type'),

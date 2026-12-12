@@ -128,7 +128,7 @@ def prove(work, flavor, libraries, memcheck):
              (None,None,'Required object cannot be null',None),
              ('api',optional_api,None,b'C'),('api',s['api'],'Required object cannot be null',None),
              ('main',s['main'],None,b'88819'),
-             ('node',s['node'].replace('class ','struct ',1),'Nullable record spelling requires a bare class type',None),
+             ('node',s['node'].replace('class ','struct ',1),'Unsupported explicit conversion from null_t to Node',None),
              ('node',s['node'],None,b'88819'),
              ('holder',s['holder'].replace('Node','Other'),'Unsupported implicit conversion',None),
              ('holder',s['holder'],None,b'88819'),
