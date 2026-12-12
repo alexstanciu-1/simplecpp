@@ -123,9 +123,10 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	public private(set) bool $is_readonly;
 	public private(set) bool $is_data;
 	public private(set) bool $is_restricted_union;
-	/** Concrete type parameter binding on an instantiated data struct. */
+	/** Source family of this instantiated data struct, if any. */
 	public private(set) ?ast_generic_record_declaration $generic_origin = null;
-	public private(set) ?type_definition $generic_element = null;
+	/** @var array<string,type_definition> Bound types in the order of the family's declarations. */
+	public private(set) array $generic_arguments /** array<string,type_definition> */ = [];
 	private int $name_at /** uint32 */;
 	/** Public typed inputs for synthesized keyed construction, in declaration order. */
 	public private(set) ?data_constructor_signature $data_constructor;
@@ -181,10 +182,11 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	}
 
 	/** METHODS */
-	public function bind_generic_record(ast_generic_record_declaration $origin, type_definition $element): void
+	/** Attach the family and the bindings that its prepared members reference. @param array<string,type_definition> $arguments */
+	public function bind_generic_record(ast_generic_record_declaration $origin, array $arguments /** array<string,type_definition> */): void
 	{
 		$this->generic_origin = $origin;
-		$this->generic_element = $element;
+		$this->generic_arguments = $arguments;
 	}
 
 	public function type_definition(): type_definition
@@ -211,35 +213,54 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 /** A source generic family owns its field syntax and interns the concrete records used by consumers. */
 final class ast_generic_record_declaration extends ast_record_declaration
 {
-	/** @var \WeakMap<type_definition,\WeakReference<ast_record_declaration>> */
+	/** @var \WeakMap<type_definition,\WeakMap<type_definition,\WeakReference<ast_record_declaration>>> */
 	private \WeakMap $specializations;
 
-	private ?generic_copyable_type $abstract_argument = null;
+	/** @var generic_copyable_type[] One abstract argument for each receiver binder. */
+	private array $abstract_arguments /** list<generic_copyable_type> */ = [];
 
-	/** @param array<string,ast_instance_field> $fields @param list<ast_record_member> $members */
+	/** @var string[] Source type parameter names in declaration order. */
+	public private(set) array $generic_parameters /** list<string> */;
+
+	/**
+	 * @param array<string,ast_instance_field> $fields
+	 * @param string[] $generic_parameters
+	 * @param list<ast_record_member> $members
+	 */
 	public function __construct(string $name, ?string $namespace, array $fields /** array<string,ast_instance_field> */,
-		int $start /** uint32 */, int $end /** uint32 */, public private(set) string $generic_parameter,
+		int $start /** uint32 */, int $end /** uint32 */, array $generic_parameters /** list<string> */,
 		int $name_at /** uint32 */, array $members /** list<ast_record_member> */)
 	{
 		parent::__construct($name, $namespace, $fields, $start, $end, $members, name_at: $name_at);
+		$this->generic_parameters = $generic_parameters;
 		$this->specializations = new \WeakMap();
 	}
 
-	/** Check receiver-bound methods with the declared abstract element capability. */
-	public function abstract_argument(): generic_copyable_type
+	/** Check receiver-bound methods with the declared abstract capabilities. @return generic_copyable_type[] */
+	public function abstract_arguments(): array /** list<generic_copyable_type> */
 	{
-		return $this->abstract_argument ??= new generic_copyable_type($this->generic_parameter, false);
+		if ($this->abstract_arguments === []) {
+			foreach ($this->generic_parameters as $name) $this->abstract_arguments[] = new generic_copyable_type($name, false);
+		}
+		return $this->abstract_arguments;
 	}
 
-	/** Resolve one canonical specialization without publishing its internal name as source syntax. */
-	public function specialize(type_definition $element, symbol_entry $family, Dependency_Watches $dependencies): ast_record_declaration
+	/** Intern the ordered arguments without publishing the internal name as source syntax. @param type_definition[] $arguments */
+	public function specialize(array $arguments /** list<type_definition> */, symbol_entry $family,
+		Dependency_Watches $dependencies): ast_record_declaration
 	{
-		$record = ($this->specializations[$element] ?? null)?->get();
+		$first = $arguments[0];
+		// The family has fixed arity. Unary families use the first argument in both weak indexes.
+		$last = $arguments[1] ?? $first;
+		$by_last = $this->specializations[$first] ??= new \WeakMap();
+		$record = ($by_last[$last] ?? null)?->get();
 		if ($record === null) {
-			$name = ':generic_record:' . $this->short_name . ':' . hash('sha256', $element->concrete_identity());
+			$identity = $first->concrete_identity();
+			if (isset($arguments[1])) $identity = strlen($identity) . ':' . $identity . $last->concrete_identity();
+			$name = ':generic_record:' . $this->short_name . ':' . hash('sha256', $identity);
 			$record = Parser::generic_record_instance($this, $name);
-			$record->bind_generic_record($this, $element);
-			$this->specializations[$element] = \WeakReference::create($record);
+			$record->bind_generic_record($this, array_combine($this->generic_parameters, $arguments));
+			$by_last[$last] = \WeakReference::create($record);
 		}
 		$record->definition->bind_layout($this->definition->dependency_source_key(), $family, $dependencies);
 		return $record;
@@ -254,15 +275,15 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	/** Reuse receiver identities only when a replacement has the same written contracts and imports. */
 	public function reuse_specializations(ast_generic_record_declaration $previous): bool
 	{
-		if ($this->generic_parameter !== $previous->generic_parameter
+		if ($this->generic_parameters !== $previous->generic_parameters
 			|| $this->root()->source()->path !== $previous->root()->source()->path
 			|| !$this->root()->same_import_bindings($previous->root())
 			|| $this->contract_syntax() !== $previous->contract_syntax()) return false;
-		$this->abstract_argument = $previous->abstract_argument;
+		$this->abstract_arguments = $previous->abstract_arguments;
 		$this->specializations = $previous->specializations;
 		foreach ($this->specialized_layouts() as $layout) {
 			$record = $layout->declaration;
-			$record->bind_generic_record($this, $record->generic_element);
+			$record->bind_generic_record($this, $record->generic_arguments);
 		}
 		return true;
 	}
@@ -283,9 +304,11 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	/** @return iterable<record_type_definition> Live specialized layouts for dependency retirement. */
 	public function specialized_layouts(): iterable
 	{
-		foreach ($this->specializations as $reference) {
-			$record = $reference->get();
-			if ($record !== null) yield $record->definition;
+		foreach ($this->specializations as $by_last) {
+			foreach ($by_last as $reference) {
+				$record = $reference->get();
+				if ($record !== null) yield $record->definition;
+			}
 		}
 	}
 }

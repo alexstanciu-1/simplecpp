@@ -1,0 +1,9 @@
+data struct PendingBinding<K, V> where K: Copyable, V: Copyable {
+    public K $key;
+    public V $value;
+
+    public function copy(): PendingBinding<K, V> {
+        $copy = $this;
+        return $copy;
+    }
+}

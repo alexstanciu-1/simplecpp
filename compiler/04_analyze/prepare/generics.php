@@ -396,7 +396,7 @@ final class Generic_Record_Methods
 		if ($cache === null) return;
 		$cache->templates = [];
 		foreach ($families as $family) {
-			$record = $family->specialize($family->abstract_argument(), $symbols->entry($family->symbol_key()), $dependencies);
+			$record = $family->specialize($family->abstract_arguments(), $symbols->entry($family->symbol_key()), $dependencies);
 			$active = $failed = [];
 			$record->definition->prepare_layout($symbols, $active, null, $failed);
 			foreach ($family->methods as $method) {

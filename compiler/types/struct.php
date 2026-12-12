@@ -89,7 +89,8 @@ final class record_type_definition extends inheritable_type_definition implement
 	{
 		$origin = $this->declaration->generic_origin;
 		return $origin === null ? $this->name
-			: $origin->name() . '<' . $this->declaration->generic_element->diagnostic_name() . '>';
+			: $origin->name() . '<' . implode(', ', array_map(static fn(type_definition $type): string => $type->diagnostic_name(),
+				$this->declaration->generic_arguments)) . '>';
 	}
 
 	public function unique(): unique_record_type_definition
@@ -378,10 +379,9 @@ final class record_type_definition extends inheritable_type_definition implement
 				}
 				if ($type instanceof self) {
 					$type->require_complete_value($field->type_reference);
-					// A stored T may already be a finite specialization of the same family.
-					$generic_argument = $type === $this->declaration->generic_element
-						&& $field->type_reference->name === $this->declaration->generic_origin?->generic_parameter
-						&& $field->type_reference->first_child === null;
+					// A bound type may already be a finite specialization of the same family.
+					$generic_argument = $field->type_reference->first_child === null
+						&& $type === ($this->declaration->generic_arguments[$field->type_reference->name] ?? null);
 					$type->prepare_layout($symbols, $active, $work, $failed, generic_argument: $generic_argument);
 					$constructor = $type->constructor();
 					if (!isset($field_inputs[$field->short_name])) $constructor?->require_access($this->declaration, $field->type_reference);

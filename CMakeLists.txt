@@ -853,8 +853,12 @@ if(BUILD_TESTING)
     add_test(NAME compiler_authored_generics_${generic_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/authored_generics.py ${generic_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+    set(generic_record_args)
+    if(generic_case STREQUAL "incremental")
+      set(generic_record_args --quick)
+    endif()
     add_test(NAME compiler_authored_generic_records_${generic_case} COMMAND ${Python3_EXECUTABLE} -B
-      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/authored_generics.py ${generic_case} --records --php ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/authored_generics.py ${generic_case} --records ${generic_record_args} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
   foreach(error_case IN ITEMS error_take error_result error_regions error_exits scalar_carrier_calls string_result_dispatch string_match_throw boxed_float_extraction boxed_result_extraction falseable_mixed boxed_integer_operators enum_presence tagged_output exception_field boxed_scalar_crossing boxed_key_coalesce braced_interpolation payload_enum bundle_reuse_enum runtime_guard_cleanup)
@@ -1694,6 +1698,10 @@ endif()
 if(BUILD_TESTING)
   option(SCPP_ON_DEMAND_TESTS "Register exhaustive regression matrices" OFF)
   if(SCPP_ON_DEMAND_TESTS)
+    add_test(NAME compiler_authored_generic_records_incremental_full COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/authored_generics.py incremental --records --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+    set_tests_properties(compiler_authored_generic_records_incremental_full PROPERTIES LABELS on_demand)
     add_test(NAME compiler_lowered_ir_openm3_callable_lifetimes_all_backends COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py openm3_callable_lifetimes --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)

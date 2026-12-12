@@ -93,8 +93,8 @@ callers.
 
 ## Authored generic data structs
 
-PHP flavor supports a data struct family with one type parameter constrained
-by `Copyable`.
+PHP flavor supports a data struct family with one or two type parameters,
+each constrained by `Copyable`.
 
 ```php
 data struct Located<T> where T: Copyable {
@@ -106,14 +106,25 @@ data struct Located<T> where T: Copyable {
 $message Located<string> = {start: 4, end: 9, value: "expected identifier"};
 ```
 
-A type use supplies one concrete argument. The family and canonical argument
-identify one nominal record. Different arguments give distinct record types.
+A type use supplies all arguments explicitly. The family and ordered concrete
+arguments identify one nominal record. Changing either argument gives a
+distinct record type.
+
+```php
+data struct PendingBinding<K, V> where K: Copyable, V: Copyable {
+    public K $key;
+    public V $value;
+}
+
+$binding PendingBinding<string, int> = {key: "identifier", value: 42};
+```
+
 The specialized fields follow ordinary data struct storage, construction,
 copying, and destruction rules. Typed keyed initializers use the written
 specialization as their destination.
 
 Generic data structs support instance fields with single storage types and
-ordinary public instance methods. The receiver supplies the method's `T` in
+ordinary public instance methods. The receiver supplies its type arguments in
 its parameters, return type, and body. For example, a method
 `with_value(T $value): Located<T>` can return a copy with the same source
 span and a different value. Method contracts are checked against the abstract
@@ -125,7 +136,7 @@ invalidate observing layouts and callers. Generic data structs in this slice
 have no inheritance.
 
 An ordinary public method on a generic data struct may declare one additional
-type parameter, with a different name from the receiver's parameter.
+type parameter, with a name distinct from the receiver's parameters.
 The receiver supplies its own type argument. A call may supply the method
 argument explicitly or infer it from the first value when the first parameter
 is declared directly as by-value `U`. In an inferred call, later bare `U`

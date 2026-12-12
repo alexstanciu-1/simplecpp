@@ -31,3 +31,12 @@ function read_payload(): string {
     echo "|payload";
     return "inferred";
 }
+
+function binding_for<V>(V $value): PendingBinding<string, V> where V: Copyable {
+    $binding PendingBinding<string, V> = {key: "identifier", value: $value};
+    return $binding->copy();
+}
+
+function binding_value(PendingBinding<string, string> $binding): string {
+    return $binding->value;
+}

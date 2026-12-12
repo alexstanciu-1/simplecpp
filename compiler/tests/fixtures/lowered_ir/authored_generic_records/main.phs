@@ -30,3 +30,14 @@ $inferred_payload Located<string> = $token->with_payload(read_payload());
 $forwarded_payload Located<string> = forward_payload("forwarded", $token);
 echo "|", $inferred_payload->start, ":", $inferred_payload->end, ":", $inferred_payload->value;
 echo "|", $forwarded_payload->start, ":", $forwarded_payload->end, ":", $forwarded_payload->value;
+
+$enum_binding PendingBinding<string, LocatedTokenKind> = binding_for(LocatedTokenKind::Identifier);
+$text_binding PendingBinding<string, string> = binding_for("forwarded value");
+$text_copy = $text_binding;
+$text_binding->key = "changed";
+$text_binding->value = "changed";
+$indexed PendingBinding<int, LocatedTokenKind> = {key: 42, value: LocatedTokenKind::Identifier};
+$indexed_copy PendingBinding<int, LocatedTokenKind> = $indexed->copy();
+echo "|", $enum_binding->key, ":", $enum_binding->value === LocatedTokenKind::Identifier ? "enum" : "wrong";
+echo "|", $text_copy->key, ":", binding_value($text_copy);
+echo "|", $indexed_copy->key, ":", $indexed_copy->value === LocatedTokenKind::Identifier ? "enum" : "wrong";
