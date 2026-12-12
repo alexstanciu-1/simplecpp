@@ -51,7 +51,9 @@ trait Lowered_Record_Values
 	{
 		foreach ($layout->fields as $field => $kind) {
 			if (($nested = $this->function->layouts[$kind] ?? null)?->managed_value) {
-				$this->begin_record_members($this->function->field($slot, $field), $nested);
+				$member = $this->function->field($slot, $field);
+				$this->begin_record_members($member, $nested);
+				if ($nested->optional_payload !== null) $this->arm_optional_record($this->optional_record_parts($member));
 				continue;
 			}
 			if ($kind === 'sequence') {
@@ -102,6 +104,9 @@ trait Lowered_Record_Values
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
 		elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind]) || $kind === 'nullable_string') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
 		elseif (isset(lowered_layout::NATIVE_POINTER_FIELDS[$kind]) || isset($this->function->record_tables[$kind]) || in_array($kind, ['vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
+		elseif (($this->function->layouts[$kind] ?? null)?->optional_payload !== null) {
+			$this->copy_optional_record($this->optional_record_parts($to), $this->optional_record_parts($from), $move_strings);
+		}
 		elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings);
 		else $this->function->store($to, $this->function->load($from));
 	}

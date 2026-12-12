@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Storage for a local optional value. The payload is live only while present is set. */
+/** Storage for an optional value. The payload is live only while present is set. */
 final class lowered_optional_record
 {
 	public private(set) scalar_place $storage;
@@ -20,7 +20,7 @@ final class lowered_optional_record
 	}
 }
 
-/** Lower optional locals and call boundaries using the existing record copy and cleanup operations. */
+/** Lower optional values using the existing record copy and cleanup operations. */
 trait Lowered_Optional_Records
 {
 	private ?lowered_layout $optional_record_result = null;
@@ -48,38 +48,37 @@ trait Lowered_Optional_Records
 	/** Resolve the concrete payload in both defining and calling units. */
 	private function optional_record_layout(nullable_record_type_definition $optional, ast_node $site): lowered_layout
 	{
-		$name = Lowered_Declarations::optional_record_name($optional);
-		if (isset($this->function->layouts[$name])) return $this->function->layouts[$name];
-		$type = $optional->payload_type;
-		$layout = $this->declarations->layout($type, $this->function, true);
-		if ($layout->owned_subobjects || $layout->union_words || $this->function->signature->async
-			|| (!$layout->scalar_fields_only($this->function->layouts)
-				&& ($type->base() !== null || !Lowered_Declarations::word_and_string_fields($type)))) {
-			Scalar_Lowering::unsupported($site);
-		}
-		return $this->function->layouts[$name] = new lowered_layout($name,
-			['present' => 'i64', 'payload' => $layout->name], managed_value: true);
+		if ($this->function->signature->async) Scalar_Lowering::unsupported($site);
+		$this->declarations->layout($optional->payload_type, $this->function, true);
+		return $this->declarations->collect_optional_record_layout($optional, $this->function->layouts, $site);
 	}
 
 	/** Initialize storage and arm cleanup before a callee can publish a result. */
 	private function optional_record_storage(nullable_record_type_definition $type, ast_node $site): lowered_optional_record
 	{
 		$storage = $this->record_layout_slot($this->optional_record_layout($type, $site));
-		$slot = $this->optional_record_parts($type, $storage);
+		$slot = $this->optional_record_parts($storage);
+		$this->arm_optional_record($slot);
+		return $slot;
+	}
+
+	/** Activate the presence guard after initializing the backing members. */
+	private function arm_optional_record(lowered_optional_record $slot): void
+	{
 		$this->function->store($slot->present, 0);
 		if ($slot->cleanup !== null) {
 			$this->function->instructions[] = $slot->cleanup;
 			++$this->next_guard;
 		}
-		return $slot;
 	}
 
-	/** Resolve the presence flag and the authored reset operation for owned or incoming storage. */
-	private function optional_record_parts(nullable_record_type_definition $type, scalar_place $storage): lowered_optional_record
+	/** Resolve the presence flag and authored reset operation for any initialized storage. */
+	private function optional_record_parts(scalar_place $storage): lowered_optional_record
 	{
 		$present = $this->function->field($storage, 'present');
 		$payload = $this->function->field($storage, 'payload');
-		$drop = $this->declarations->destructors[$type->payload_type->name] ?? null;
+		$source = $this->function->layouts[$storage->type]->optional_payload;
+		$drop = $this->declarations->destructors[$source] ?? null;
 		$cleanup = null;
 		if ($drop !== null) {
 			$this->function->destructors[$drop->record] = $drop;
@@ -94,7 +93,7 @@ trait Lowered_Optional_Records
 		$type = $parameter->type_def();
 		$layout = $this->optional_record_layout($type, $parameter);
 		$storage = new scalar_place("p$index", $layout->name);
-		$this->optional_records[spl_object_id($parameter)] = $this->optional_record_parts($type, $storage);
+		$this->optional_records[spl_object_id($parameter)] = $this->optional_record_parts($storage);
 	}
 
 	/** Finish the snapshot at the written argument position, before the next operand can change its source. */
@@ -118,6 +117,7 @@ trait Lowered_Optional_Records
 			$this->call_optional_record($source, $result->storage);
 			return $result;
 		}
+		if ($source instanceof ast_field_expression) return $this->optional_record_parts($this->reference($source));
 		if (!$source instanceof ast_name_expression || $source->local_binding() === null) {
 			Scalar_Lowering::unsupported($source);
 		}
@@ -185,28 +185,34 @@ trait Lowered_Optional_Records
 			}
 			if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($source);
 			$from = $this->optional_record_operand($source);
-			if ($from === $slot) return;
-			$this->begin_flow();
-			$copy = $this->label('optional_present');
-			$reset = $this->label('optional_absent');
-			$done = $this->label('optional_copied');
-			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($from->present), 0, $copy, $reset);
-			$this->function->instructions[] = $copy;
-			$this->scoped(function () use ($slot, $from, $source) {
-				if ($source instanceof ast_call_expression) {
-					$this->publish_optional_record($slot, $from->payload);
-					$this->function->store($from->present, 0);
-					return;
-				}
-				$stage = $this->record_layout_slot($this->function->layouts[$slot->payload->type]);
-				$this->copy_record($stage, $from->payload);
-				$this->publish_optional_record($slot, $stage);
-			});
-			$this->jump($done);
-			$this->function->instructions[] = $reset;
-			$this->scoped(fn() => $this->reset_optional_record($slot));
-			$this->function->instructions[] = $done;
+			$this->copy_optional_record($slot, $from, $source instanceof ast_call_expression);
 		});
+	}
+
+	/** Copy the live payload before retiring the target, or consume an already staged value. */
+	private function copy_optional_record(lowered_optional_record $slot, lowered_optional_record $from, bool $consume = false): void
+	{
+		if ($from === $slot) return;
+		$this->begin_flow();
+		$copy = $this->label('optional_present');
+		$reset = $this->label('optional_absent');
+		$done = $this->label('optional_copied');
+		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($from->present), 0, $copy, $reset);
+		$this->function->instructions[] = $copy;
+		$this->scoped(function () use ($slot, $from, $consume) {
+			if ($consume) {
+				$this->publish_optional_record($slot, $from->payload);
+				$this->function->store($from->present, 0);
+				return;
+			}
+			$stage = $this->record_layout_slot($this->function->layouts[$slot->payload->type]);
+			$this->copy_record($stage, $from->payload);
+			$this->publish_optional_record($slot, $stage);
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $reset;
+		$this->scoped(fn() => $this->reset_optional_record($slot));
+		$this->function->instructions[] = $done;
 	}
 
 	/** Commit using nonthrowing scalar copies and string moves. Staging owns no authored cleanup. */

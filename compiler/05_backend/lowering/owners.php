@@ -120,6 +120,15 @@ trait Lowered_Owners
 		while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
 		$retain = $statement->retain_selected_owner || ($this->function->signature->async && $base instanceof ast_field_expression
 			&& $base->receiver->type_def() instanceof shared_record_type_definition && $this->suspending_operand($statement->value));
+		if ($type instanceof nullable_record_type_definition) {
+			$this->scoped(function () use ($statement, $target, $type, $retain) {
+				$selected = $retain ? $this->collection_place($target) : null;
+				$value = $this->optional_record_storage($type, $statement);
+				$this->initialize_optional_record($value, $statement->value, $statement->conversion);
+				$this->copy_optional_record($this->optional_record_parts($selected ?? $this->reference($target)), $value, consume: true);
+			});
+			return;
+		}
 		if (($optional = self::owner_optional($type)) !== null) {
 			$this->scoped(function () use ($statement, $target, $optional, $retain) {
 				$selected = $retain ? $this->collection_place($target) : null;

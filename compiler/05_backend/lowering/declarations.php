@@ -101,8 +101,10 @@ final readonly class lowered_layout
 	 * @param array<string,array<string,string>> $completed_members
 	 * @param array<string,lowered_record_table> $record_tables Storage contracts keyed by lowered table type.
 	 * @param array<string,string> $owned_subobjects Tracked heap subobjects and their completion slots.
+	 * @param ?string $optional_payload Source record identity for presence-guarded destruction.
+	 * @param bool $has_optional_fields Whether nested field cleanup uses a presence guard.
 	 */
-	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [], public bool $owned_base = false, public bool $owned_member = false, public ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [], public int $union_words = 0)
+	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [], public bool $owned_base = false, public bool $owned_member = false, public ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [], public int $union_words = 0, public ?string $optional_payload = null, public bool $has_optional_fields = false)
 	{
 		$this->indices = $union_words === 0 ? array_flip(array_keys($fields))
 			: [self::UNION_ACTIVE => 0] + array_fill_keys(array_keys($fields), 1);
@@ -130,6 +132,12 @@ final readonly class lowered_layout
 		return $this->managed_value || $this->owned_base || $this->owned_member || $this->record_tables !== [] || array_intersect($this->fields, [...self::APPLICATION_HASH_MEMBERS, ...self::HASH_MEMBERS, ...self::BOX_MEMBERS, ...array_keys(self::OPTIONAL_COLLECTION_WORDS), ...array_keys(self::NATIVE_POINTER_FIELDS)]) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true) || in_array('vector_bool_t', $this->fields, true) || in_array('weak', $this->fields, true);
 	}
 
+	/** Heap fields with language-level cleanup must be destroyed in member order. */
+	public function ordered_owned_fields(): bool
+	{
+		return $this->owned_subobjects !== [] || $this->has_optional_fields;
+	}
+
 	/** Storage with a native field destructor, excluding raw owner pointers. */
 	public function native_field(string $field): bool
 	{
@@ -142,7 +150,7 @@ final readonly class lowered_layout
 	 * @param array<string,lowered_layout> $layouts */
 	public function scalar_fields_only(array $layouts): bool
 	{
-		if (!$this->fields || $this->subobject_drops) return false;
+		if (!$this->fields || $this->subobject_drops || $this->optional_payload !== null) return false;
 		foreach ($this->fields as $type) {
 			if (in_array($type, ['i64', 'u64', 'f64', ...self::NARROW_WORDS], true)) continue;
 			if (!isset($layouts[$type]) || !$layouts[$type]->scalar_fields_only($layouts)) return false;
@@ -280,15 +288,29 @@ final class Lowered_Declarations
 		$fn->layouts += $this->required_layouts[$name];
 		foreach ($this->required_layouts[$name] as $layout) {
 			$fn->record_tables += $layout->record_tables;
-			if ($layout->stored_value === null) continue;
-			$drop = $this->destructors[$layout->stored_value->source_name];
-			$fn->destructors[$drop->record] = $drop;
+			$source = $layout->optional_payload ?? $layout->stored_value?->source_name;
+			if ($source !== null && ($drop = $this->destructors[$source] ?? null) !== null) $fn->destructors[$drop->record] = $drop;
 		}
 		foreach ($this->layouts[$name]->subobject_drops as $step) {
 			$drop = $this->destructors[$step->record];
 			$fn->destructors[$drop->record] = $drop;
 		}
 		return $this->layouts[$name];
+	}
+
+	/** Publish presence storage after the supported inline payload and its dependencies. */
+	public function collect_optional_record_layout(nullable_record_type_definition $optional, array &$layouts, ast_node $site): lowered_layout
+	{
+		$name = self::optional_record_name($optional);
+		if (isset($layouts[$name])) return $layouts[$name];
+		$type = $optional->payload_type;
+		$payload = $this->collect_layout($type, $layouts);
+		if ($payload->owned_subobjects || $payload->union_words
+			|| (!$payload->scalar_fields_only($layouts) && ($type->base() !== null || !self::word_and_string_fields($type)))) {
+			Scalar_Lowering::unsupported($site);
+		}
+		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
+			['present' => 'i64', 'payload' => $payload->name], managed_value: true, optional_payload: $type->name);
 	}
 
 	/** @param array<string,lowered_layout> $layouts Collect the transitive layouts needed by a consumer in definition order. */
@@ -317,11 +339,13 @@ final class Lowered_Declarations
 		$drops = [];
 		$owned_base = false;
 		$owned_member = false;
+		$has_optional_fields = false;
 		$owned_subobjects = [];
 		$ordered_struct = $record->kind === record_kind::structure && $type->polymorphic() && self::nested_drop_value($type);
 		$track_subobjects = $record->kind === record_kind::class_type || $ordered_struct;
 		if (($parent = $type->base()) !== null) {
 			$base = $this->collect_layout($parent, $layouts);
+			$has_optional_fields = $base->has_optional_fields;
 			$authored_base_drop = $parent->declaration->method('__destruct') !== null;
 			$owned_base = $base->has_native_fields() || in_array('shared', $base->fields, true);
 			$base_drops = $authored_base_drop || $base->subobject_drops;
@@ -356,6 +380,12 @@ final class Lowered_Declarations
 		$managed = !$ordered_struct && self::managed_record($type);
 		foreach ($record->fields as $field) {
 			$t = $field->type_def();
+			if ($t instanceof nullable_record_type_definition) {
+				if ($record->is_restricted_union || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = $this->collect_optional_record_layout($t, $layouts, $field)->name;
+				$owned_member = $has_optional_fields = true;
+				continue;
+			}
 			if (($optional = Scalar_Function_Lowering::owner_optional($t)) !== null) {
 				if ($record->kind !== record_kind::class_type || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $optional;
@@ -491,6 +521,7 @@ final class Lowered_Declarations
 					$owned_member = true;
 				}
 				$fields[$field->short_name] = $nested->name;
+				$has_optional_fields = $has_optional_fields || $nested->has_optional_fields;
 				self::append_subobject_drops($drops, $field->short_name, $t, $nested);
 				continue;
 			}
@@ -510,7 +541,7 @@ final class Lowered_Declarations
 				[lowered_layout::UNION_ACTIVE => 'i64'] + $fields, union_words: max(1, intdiv($bytes + 7, 8)));
 		}
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed, $owned_base, $owned_member,
-			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects);
+			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects, has_optional_fields: $has_optional_fields);
 	}
 
 	/** STATIC METHODS */
@@ -587,7 +618,7 @@ final class Lowered_Declarations
 	private static function plain_subobject_storage(string $kind, array $layouts): bool
 	{
 		if (!isset($layouts[$kind])) return in_array($kind, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS], true) || str_starts_with($kind, 'bytes_');
-		if (!$layouts[$kind]->fields) return false;
+		if (!$layouts[$kind]->fields || $layouts[$kind]->optional_payload !== null) return false;
 		foreach ($layouts[$kind]->fields as $field) if (!self::plain_subobject_storage($field, $layouts)) return false;
 		return true;
 	}
@@ -703,7 +734,7 @@ final class Lowered_Declarations
 		if (($base = $type->base()) !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base))) return true;
 		foreach ($type->declaration->fields as $field) {
 			$field_type = $field->type_def();
-			if (($field_type instanceof vector_type_definition && ($field_type->element_type instanceof record_type_definition || self::sequence_handle($field_type->element_type) !== null || Scalar_Function_Lowering::sequence_word_kind($field_type->element_type) !== null)) || self::shared_slot($field_type) || $field_type instanceof weak_record_type_definition || $field_type instanceof type_nullable_string || Scalar_Function_Lowering::application_hash_field($field_type) !== null || Scalar_Function_Lowering::box_kind($field_type) !== null || Scalar_Function_Lowering::word_hash_storage($field_type) !== null || Scalar_Function_Lowering::record_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance(), type_vector_bool_t::instance()], true)
+			if ($field_type instanceof nullable_record_type_definition || ($field_type instanceof vector_type_definition && ($field_type->element_type instanceof record_type_definition || self::sequence_handle($field_type->element_type) !== null || Scalar_Function_Lowering::sequence_word_kind($field_type->element_type) !== null)) || self::shared_slot($field_type) || $field_type instanceof weak_record_type_definition || $field_type instanceof type_nullable_string || Scalar_Function_Lowering::application_hash_field($field_type) !== null || Scalar_Function_Lowering::box_kind($field_type) !== null || Scalar_Function_Lowering::word_hash_storage($field_type) !== null || Scalar_Function_Lowering::record_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance(), type_vector_bool_t::instance()], true)
 				|| ($field_type instanceof record_type_definition && (self::managed_record($field_type) || $field_type->declaration->method('__destruct') !== null))) return true;
 		}
 		return false;

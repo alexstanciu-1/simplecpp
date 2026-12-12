@@ -194,6 +194,8 @@ trait Lowered_Records
 			} elseif ($field_type instanceof vector_type_definition) {
 				if ($storage !== 'sequence' || !$field_type->element_type instanceof record_type_definition || $construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
 				$values[$field->short_name] = $this->sequence_snapshot($field_type, $argument);
+			} elseif ($field_type instanceof nullable_record_type_definition) {
+				$values[$field->short_name] = $this->optional_record_argument($field_type, $argument, $construction->conversion($i));
 			} elseif ($field->type_def() === type_string::instance()) {
 				$value = $this->function->place('string');
 				$this->initialize_string($value, $argument, $construction->conversion($i));
@@ -279,6 +281,13 @@ trait Lowered_Records
 			if ((self::string_hash($field->type_def()) || self::word_hash_storage($field->type_def()) !== null || self::application_hash_field($field->type_def()) !== null || self::record_hash($field->type_def()) !== null) && Lowered_Declarations::default_hash_storage($field) && !isset($values[$field->short_name])) continue;
 			if ($field->initializer === null && !isset($values[$field->short_name]) && in_array($field->type_def(), [type_string::instance(), type_vector_string::instance(), type_vector_int64::instance()], true)) continue;
 			$place = $this->function->field($base, $field->short_name);
+			if ($field->type_def() instanceof nullable_record_type_definition) {
+				if (isset($values[$field->short_name])) {
+					$this->copy_optional_record($this->optional_record_parts($place),
+						$this->optional_record_parts($values[$field->short_name]), consume: true);
+				}
+				continue;
+			}
 			if ($field->type_def() instanceof fixed_array_type) {
 				if (isset($values[$field->short_name])) Scalar_Lowering::unsupported($field);
 				if ($field->initializer !== null) $this->fixed_initialize($place, $field->type_def(), $field->initializer);

@@ -256,6 +256,14 @@ final class Scalar_Llvm
 			$text .= "define internal void @destroy_$name(ptr %raw) nounwind {\n" . ($split ? '' : $call) . $finish;
 			if ($split) $text .= "define internal void @destroy_completed_$name(ptr %raw) nounwind {\n" . $call . $finish;
 			$text .= "define internal void @destroy_fields_$name(ptr %raw) nounwind {\n";
+			if ($layout->optional_payload !== null && ($payload_drop = $this->defined_drops[$layout->fields['payload']] ?? null) !== null) {
+				$text .= "  %present = getelementptr %$name, ptr %raw, i32 0, i32 {$layout->indices['present']}\n"
+					. "  %flag = load i64, ptr %present\n  %live = icmp ne i64 %flag, 0\n"
+					. "  br i1 %live, label %drop_payload, label %members\ndrop_payload:\n  store i64 0, ptr %present\n";
+				if ($payload_drop->has_fields) $text .= "  %payload = getelementptr %$name, ptr %raw, i32 0, i32 {$layout->indices['payload']}\n";
+				$text .= "  call void @drop_{$payload_drop->record}(" . ($payload_drop->has_fields ? 'ptr %payload' : '') . ")\n"
+					. "  br label %members\nmembers:\n";
+			}
 			foreach (array_reverse($layout->fields, true) as $field => $type) {
 				$i = $layout->indices[$field];
 				$flag = $layout->owned_subobjects[$field] ?? null;

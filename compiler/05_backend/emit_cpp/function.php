@@ -230,7 +230,7 @@ trait Scalar_Cpp_Function
 				$rhs = match ($step->op) {
 					owner_opcode::empty => 'nullptr',
 					owner_opcode::allocate => $step->default_layout !== null ? "scpp_ir::default_record<{$step->default_layout->name}, destroy_{$step->default_layout->name}"
-						. ($step->default_layout->owned_subobjects ? ', true>()' : '>()')
+						. ($step->default_layout->ordered_owned_fields() ? ', true>()' : '>()')
 						: ($step->initial_value === null ? "new scpp_ir::allocation(cleanup_{$step->drop->record}::drop)"
 						: "scpp_ir::own_record<{$step->initial_value->type}" . (isset($this->owned_layouts[$step->initial_value->type]) ? ", destroy_{$step->initial_value->type}" : '') . ">({$step->initial_value->name})"),
 					owner_opcode::take => "scpp_ir::take({$step->source->name})",
@@ -396,7 +396,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_optional_record_reset) {
 				$cleanup = $step->cleanup;
-				$text .= '    ' . self::optional_record_drop($cleanup, $cleanup->present->name, '&' . $cleanup->name) . "\n";
+				$text .= '    ' . self::optional_record_drop($cleanup->destructor, $cleanup->present->name, '&' . $cleanup->name) . "\n";
 				continue;
 			}
 			if ($step instanceof lowered_repeat_output) {
@@ -719,14 +719,14 @@ trait Scalar_Cpp_Function
 		$guard = 'optional_guard_' . $step->name;
 		return "    struct $guard {\n"
 			. "        int64_t& present;\n        const void* payload;\n"
-			. "        ~$guard() noexcept { " . self::optional_record_drop($step, 'present', 'payload') . " }\n"
+			. "        ~$guard() noexcept { " . self::optional_record_drop($step->destructor, 'present', 'payload') . " }\n"
 			. "    } guard_$step->name{{$step->present->name}, &$step->name};\n";
 	}
 
-	private static function optional_record_drop(lowered_cleanup_local $step, string $present, string $payload): string
+	private static function optional_record_drop(lowered_destructor $drop, string $present, string $payload): string
 	{
-		$receiver = $step->destructor->has_fields ? $payload : '';
-		return "if ($present) { $present = 0; cleanup_{$step->destructor->record}::drop($receiver); }";
+		$receiver = $drop->has_fields ? $payload : '';
+		return "if ($present) { $present = 0; cleanup_{$drop->record}::drop($receiver); }";
 	}
 
 	/** @param array<string,string> $local Expressions scoped to this comparison. */

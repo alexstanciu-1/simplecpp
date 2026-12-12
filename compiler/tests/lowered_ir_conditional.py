@@ -22,11 +22,15 @@ records.add_argument('--inline-records', action='store_true', help='Verify inlin
 records.add_argument('--optional-records', action='store_true', help='Verify local optional record storage and cleanup')
 records.add_argument('--optional-record-returns', action='store_true', help='Verify cross-file optional record returns')
 records.add_argument('--optional-record-parameters', action='store_true', help='Verify cross-file optional record parameters')
+records.add_argument('--optional-record-fields', action='store_true', help='Verify inline and shared optional record fields')
 parser.add_argument('--check-leaks', action='store_true')
 options = parser.parse_args()
-if (options.inline_records or options.optional_records or options.optional_record_returns or options.optional_record_parameters) and options.benchmark:
+if options.benchmark and any((options.inline_records, options.optional_records, options.optional_record_returns,
+                              options.optional_record_parameters, options.optional_record_fields)):
     parser.error('--benchmark requires the conditional values fixture')
-if options.optional_record_parameters:
+if options.optional_record_fields:
+    fixture_name = 'optional_record_fields'
+elif options.optional_record_parameters:
     fixture_name = 'optional_record_parameters'
 elif options.optional_record_returns:
     fixture_name = 'optional_record_returns'
@@ -48,7 +52,6 @@ def run(cmd):
 def verify(work, mode):
     out = work / mode
     stats = json.loads(run([options.php, 'compiler/tools/lowered_ir.php', mode, fixture, out]))
-    objects = []
     providers = {}
     helpers = []
     units = sorted(out.rglob('*.ll' if mode == 'llvm' else '*.cpp'))
@@ -56,22 +59,43 @@ def verify(work, mode):
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helper_names = ['entry.cpp', 'cleanup.cpp']
+        if options.optional_record_fields:
+            helper_names.append('owners.cpp')
         if fixture_name != 'conditional_values':
             helper_names.append('errors.cpp')
         if not options.inline_records:
             helper_names.append('boxed.cpp')
         helpers = [native / name for name in helper_names]
-    for i, unit in enumerate(units + helpers):
+    def compile_unit(item):
+        i, unit = item
         obj = out / f'unit{i}.o'
         run([*clang, '-c', unit, '-o', obj])
-        objects.append(obj)
-        if options.benchmark and unit in units:
+        return obj
+
+    inputs = list(enumerate(units + helpers))
+    if options.optional_record_fields:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            objects = list(pool.map(compile_unit, inputs))
+    else:
+        objects = list(map(compile_unit, inputs))
+    for unit, obj in zip(units, objects):
+        if options.benchmark:
             for line in run(['nm', '--defined-only', obj]).decode().splitlines():
                 for workload in ('category_cycles', 'nullable_cycles'):
                     if ' T ' in line and workload in line:
                         providers[workload] = obj, line.split()[-1]
     exe = out / 'app'
     run([*clang, *objects, archive, *(['-fsanitize=leak'] if options.check_leaks else []), '-o', exe])
+    if options.optional_record_fields:
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        def drop(sample_id):
+            return f'D{sample_id}:heap-backed reading payload;'.encode()
+
+        expected = (b'rhs;replacement failed;' + drop(1) + drop(2) + b'inline done;'
+                    + b'reading present;' + drop(1) + b'reading empty;alias alive;owner present;'
+                    + drop(4) + drop(3) + b'released;' + drop(3) + b'construction failed;')
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
+        return stats
     if options.optional_record_parameters:
         result = subprocess.run([exe], capture_output=True, timeout=5)
         drop = b'drop:heap-backed record passed to a by-value optional parameter;'

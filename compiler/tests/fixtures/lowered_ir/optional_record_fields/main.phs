@@ -1,0 +1,48 @@
+$zero Point;
+$default PositionedReading = {position: $zero};
+if (!$default->position) return 9;
+
+{
+	$reading Reading;
+	if ($reading->position || isset($reading->sample)) return 1;
+
+	$reading->position = $default->position;
+	if (!$reading->position || !isset($reading->position)) return 2;
+	$reading->sample = make_sample(1);
+	$copy Reading = $reading;
+	$reading->position = null;
+	if ($reading->position || !$copy->position) return 3;
+	$point Point = $copy->position;
+	if ($point->x !== 0 || $point->y !== 0) return 4;
+
+	try {
+		$reading->sample = fail_sample();
+	} catch (Exception $error) {
+		echo $error->get_message(), ";";
+	}
+	if (!$reading->sample) return 5;
+	$reading->sample = make_sample(2);
+	$reading->sample = null;
+	if (isset($reading->sample) || !isset($copy->sample)) return 6;
+	echo "inline done;";
+	$positioned PositionedReading = {position: null};
+	if ($positioned->position) return 10;
+}
+
+{
+	$owner ?SharedReading = new SharedReading(false);
+	$alias ?SharedReading = $owner;
+	$owner = null;
+	if (!$alias->first || !$alias->second) return 7;
+	echo "alias alive;";
+	$alias = null;
+	echo "released;";
+}
+
+try {
+	$failed ?SharedReading = new SharedReading(true);
+	return 8;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+return 0;

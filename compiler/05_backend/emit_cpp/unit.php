@@ -366,9 +366,12 @@ final class Scalar_Cpp
 	private function owned_destruction(lowered_layout $layout): string
 	{
 		$name = $layout->name;
-		$ordered = $layout->owned_subobjects ? 'true' : 'false';
+		$ordered = $layout->ordered_owned_fields() ? 'true' : 'false';
 		$text = "inline void destroy_fields_$name(void* raw, [[maybe_unused]] bool ordered) noexcept {\n"
 			. "    [[maybe_unused]] auto* row = static_cast<$name*>(raw);\n";
+		if ($layout->optional_payload !== null && ($drop = $this->defined_drops[$layout->fields['payload']] ?? null) !== null) {
+			$text .= '    ' . self::optional_record_drop($drop, 'row->f_present', '&row->f_payload') . "\n";
+		}
 		foreach (array_reverse($layout->fields, true) as $field => $type) {
 			$slot = 'row->' . $this->projected_field($name, $field);
 			$flag = $layout->owned_subobjects[$field] ?? null;
@@ -392,7 +395,7 @@ final class Scalar_Cpp
 		$fields = "    destroy_fields_$name(raw, $ordered);\n";
 		$text .= "}\ninline void destroy_$name(void* raw) noexcept {\n" . ($split ? '' : $call) . $fields . "}\n";
 		if ($split) {
-			$native = $layout->owned_subobjects ? '' : "    static_cast<$name*>(raw)->~$name();\n";
+			$native = $layout->ordered_owned_fields() ? '' : "    static_cast<$name*>(raw)->~$name();\n";
 			$text .= "inline void destroy_completed_$name(void* raw) noexcept {\n" . $call . $fields . $native . "}\n";
 		}
 		return $text;
