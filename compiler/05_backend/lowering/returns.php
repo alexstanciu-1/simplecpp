@@ -25,6 +25,11 @@ trait Lowered_Returns
 	/** Select the return slot and transfer the result through active cleanup scopes. */
 	private function return_value(ast_return_statement $statement): void
 	{
+		if ($this->function->signature->void && $statement->value instanceof ast_call_expression) {
+			$this->scoped_call_statement($statement->value);
+			$this->function->return_kind = scalar_return::absent;
+			return;
+		}
 		if ($this->function->signature->async && $this->function->signature->record_result) {
 			$this->function->return_value = $this->record_source($statement->value);
 			$this->function->return_kind = scalar_return::result;

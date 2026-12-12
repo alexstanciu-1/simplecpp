@@ -200,6 +200,21 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$fresh->run();
 		verify(artifacts($directory . '/out') === artifacts($directory . '/fresh'), 'Module recovery differs from fresh');
 		verify(!$disabled->session()->type_availability->allows('runtime-numeric'), 'Independent session changed');
+		if ($flavor === flavor::php) {
+			// Widening narrow operands names the core alias even without a core-typed operand.
+			$main = $directory . '/main.phs';
+			file_put_contents($main, '$left int16=4;$right int32=6;echo $left+$right;return 8;');
+			touch($main, ++$stamp);
+			$project->run();
+			$fresh->run();
+			$widened = artifacts($directory . '/out');
+			verify($widened === artifacts($directory . '/fresh'), 'Widening edit differs from fresh');
+			$units = array_filter($widened, static fn(string $path): bool => str_ends_with($path, '/main.cpp'), ARRAY_FILTER_USE_KEY);
+			verify(count($units) === 1, 'Expected one emitted main unit');
+			$unit = reset($units);
+			verify(str_contains($unit, '#include <scpp/core/scalars.hpp>'), 'Widening must include the core scalar alias');
+			$fixtures['php_widening_include'] = ['files' => $widened, 'stdout_hex' => bin2hex('10')];
+		}
 	} finally {
 		remove_tree($directory);
 	}
