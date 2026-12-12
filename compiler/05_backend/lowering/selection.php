@@ -289,11 +289,11 @@ trait Lowered_Selection
 			return $slot;
 		}
 		if ($labels === $type) return $this->value($source);
-		if ($type instanceof type_nullable_string || self::error_type($type) === 'result_int64') {
-			$string = $type instanceof type_nullable_string;
-			$carrier = $string ? $this->nullable_string_operand($source) : $this->error_value($source, 'result_int64');
+		$result = self::string_result_carrier($type) ? 'result_string' : self::error_type($type);
+		if ($type instanceof type_nullable_string || in_array($result, ['result_int64', 'result_string'], true)) {
+			$carrier = $result === null ? $this->nullable_string_operand($source) : $this->error_value($source, $result);
 			if ($default === null) return 0;
-			$payload = $string ? $this->string_literal_slot('') : null;
+			$payload = $labels === type_string::instance() ? $this->string_literal_slot('') : null;
 			$present = $this->label('dispatch_payload');
 			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::result_present, [$carrier]), 0, $present, $default);
 			$this->function->instructions[] = $present;
