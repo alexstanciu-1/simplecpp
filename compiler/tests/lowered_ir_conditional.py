@@ -10,7 +10,6 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-fixture = root / 'compiler/tests/fixtures/lowered_ir/conditional_values'
 native = root / 'compiler/05_backend/emit_llvm/native'
 modes = ['cpp', 'llvm']
 parser = argparse.ArgumentParser(description=__doc__)
@@ -18,8 +17,12 @@ parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
+parser.add_argument('--inline-records', action='store_true', help='Verify inline record truth and cleanup')
 parser.add_argument('--check-leaks', action='store_true')
 options = parser.parse_args()
+if options.inline_records and options.benchmark:
+    parser.error('--benchmark requires the conditional values fixture')
+fixture = root / 'compiler/tests/fixtures/lowered_ir' / ('inline_record_conditions' if options.inline_records else 'conditional_values')
 clang = [options.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
 archive = options.archive
 
@@ -38,7 +41,7 @@ def verify(work, mode):
     if mode == 'llvm':
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
-        helpers = [native / n for n in ('entry.cpp', 'cleanup.cpp', 'boxed.cpp')]
+        helpers = [native / n for n in ('entry.cpp', 'cleanup.cpp', 'errors.cpp' if options.inline_records else 'boxed.cpp')]
     for i, unit in enumerate(units + helpers):
         obj = out / f'unit{i}.o'
         run([*clang, '-c', unit, '-o', obj])
@@ -50,6 +53,11 @@ def verify(work, mode):
                         providers[workload] = obj, line.split()[-1]
     exe = out / 'app'
     run([*clang, *objects, archive, *(['-fsanitize=leak'] if options.check_leaks else []), '-o', exe])
+    if options.inline_records:
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        assert (result.returncode, result.stdout, result.stderr) == (
+            0, b'INT|M1D1IM2D2NM3D3T7|FDxproducer failed|D', b''), (mode, result)
+        return stats
     prefix = b'0:0;17:1;7:1;10:31:3899:42:1:2610:8:A\0B:17:0'
     for argv, status, error in [([], 0, b''), (['key'], 1, b'boxed_scalar_kind\n'),
                                 (['false', 'sentinel'], 1, b'carrier_no_value\n'),

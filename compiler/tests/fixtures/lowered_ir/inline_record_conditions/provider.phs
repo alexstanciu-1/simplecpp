@@ -1,0 +1,23 @@
+data struct Point {
+    public string $tag = "";
+
+    public function __destruct() {
+        echo "D", $this->tag;
+    }
+}
+
+function make_point(string $tag): Point {
+    echo "M", $tag;
+    return ["tag" => $tag];
+}
+
+function fail_point(): Point {
+    $local Point = ["tag" => "x"];
+    echo "F";
+    throw new Exception("producer failed");
+}
+
+function branch_value(string $tag, int $result): int {
+    echo $tag;
+    return $result;
+}

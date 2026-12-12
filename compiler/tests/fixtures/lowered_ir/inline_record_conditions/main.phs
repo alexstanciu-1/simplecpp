@@ -1,0 +1,20 @@
+$point Point;
+if ($point) { echo "I"; }
+$negated = !$point;
+echo $negated ? "bad" : "N";
+echo $point ? "T" : "bad";
+echo "|";
+
+if (make_point("1")) { echo "I"; }
+$negated = !make_point("2");
+echo $negated ? "bad" : "N";
+echo make_point("3") ? branch_value("T", 7) : branch_value("bad", 0);
+echo "|";
+
+try {
+    echo fail_point() ? branch_value("bad", 1) : branch_value("bad", 0);
+} catch (Exception $error) {
+    echo $error->get_message();
+}
+echo "|";
+return 0;

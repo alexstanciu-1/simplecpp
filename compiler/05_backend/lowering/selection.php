@@ -118,6 +118,13 @@ trait Lowered_Selection
 		}
 		$this->scoped(function () use ($e, $yes, $no) {
 			$type = $e->type_def();
+			if ($type instanceof record_type_definition && $type->declaration->kind === record_kind::structure) {
+				// The condition does not copy an lvalue. A produced value still owns its normal cleanup.
+				if ($e instanceof ast_call_expression && $e->reference_origin() !== null) $this->reference($e);
+				else $this->record_source($e);
+				$this->jump($yes);
+				return;
+			}
 			if (self::opaque_falseable($type) && $type->payload_type instanceof runtime_handle_type && $e->source()->flavor === flavor::php) {
 				$this->function->instructions[] = new lowered_branch('ne', $this->native_carrier_presence($e), 0, $yes, $no);
 				return;

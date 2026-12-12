@@ -704,6 +704,12 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->async_task() !== null;
 	}
 
+	/** A live inline struct is truthy regardless of its fields. */
+	public function prepare_condition(ast_expression $value): void
+	{
+		if ($this->declaration->kind !== record_kind::structure) parent::prepare_condition($value);
+	}
+
 	/** Check ownership of every base and embedded field before publishing its task binding. */
 	protected function supports_async_storage(): bool
 	{
