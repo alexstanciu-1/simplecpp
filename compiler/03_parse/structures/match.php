@@ -42,8 +42,9 @@ final class ast_ternary_expression extends ast_selection_expression
 	/** Between xor and coalescing in the common expression grammar. */
 	public const int PRECEDENCE = 1;
 
-	/** Prepared arm conversions. Ordinary inferred selections use identity for both arms. */
+	/** Prepared fact: conversion from the selected true arm or saved Elvis operand to the result type. */
 	public int $true_conversion /** uint16 */ = value_conversion::identity;
+	/** Prepared fact: conversion from the selected false arm to the result type. */
 	public int $false_conversion /** uint16 */ = value_conversion::identity;
 
 	public function __construct(public private(set) ast_expression $condition, public private(set) ?ast_expression $when_true,
@@ -51,6 +52,13 @@ final class ast_ternary_expression extends ast_selection_expression
 	{
 		parent::__construct($start, $end);
 		$this->attach_children([$condition, $when_true, $when_false]);
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->true_conversion = value_conversion::identity;
+		$this->false_conversion = value_conversion::identity;
 	}
 }
 

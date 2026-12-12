@@ -125,7 +125,7 @@ def pair(work, flavor, case):
         main += f'if ({v}empty !== null) {{return 2;}}echo {v}a{field}x,{v}b{field}x;return 8;'
         wrong = fn('invalid', '?Node', [('a', '?Node'), ('b', '?Other')], f'return {v}a ?? {v}b;')
         revisions(work, flavor, {'api': api, 'main': main}, [
-            ('api', api + wrong, 'identical shared class handle types'), ('api', api, b'LLRLR79')])
+            ('api', api + wrong, 'Shared selection requires matching handles'), ('api', api, b'LLRLR79')])
         return
 
     api = fn('number', 'nullable<int>', [('present', 'bool')], f'echo "L";if ({v}present) {{return 0;}}return null;')

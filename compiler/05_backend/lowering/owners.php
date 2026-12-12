@@ -317,30 +317,19 @@ trait Lowered_Owners
 			$this->coalesce_hash_owner($slot, $e, $initialize);
 			return;
 		}
-		if ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce && $e->left->type_def() instanceof shared_record_type_definition) {
+		if ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce && $e->type_def() instanceof shared_record_type_definition) {
 			if ($e->left instanceof ast_index_expression && $e->left->coalescing_lookup !== null) Scalar_Lowering::unsupported($e);
-			$this->begin_flow();
-			$selected = $this->owner_snapshot(builtin_drop::shared, $e->left);
-			$absent = $this->label('absent');
-			$done = $this->label('coalesced');
-			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $done, $absent);
-			$this->function->instructions[] = $absent;
-			$this->scoped(function () use ($e, $selected) {
-				if ($e->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($e->right->operand, 'exception')]);
-				else $this->write_owner($selected, $e->right, false);
-			});
-			$this->jump($done);
-			$this->function->instructions[] = $done;
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, $initialize);
+			$this->write_owner_fallback($slot, $e->left, $e->right, value_conversion::identity, $initialize);
+			return;
+		}
+		if ($e instanceof ast_ternary_expression && $e->when_true === null && $e->condition->type_def() instanceof shared_record_type_definition
+			&& $e->type_def() instanceof shared_record_type_definition) {
+			$this->write_owner_fallback($slot, $e->condition, $e->when_false, $e->false_conversion, $initialize);
 			return;
 		}
 		if (($e instanceof ast_match_expression || $e instanceof ast_ternary_expression) && Lowered_Declarations::shared_slot($e->type_def())) {
 			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-			$this->write_conditional($e, function (ast_expression $arm, int $conversion) use ($slot) {
-				if ($arm instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($arm->operand, 'exception')]);
-				elseif ($conversion === value_conversion::identity || $conversion === value_conversion::empty_owner) $this->write_owner($slot, $arm, false);
-				else Scalar_Lowering::unsupported($arm);
-			});
+			$this->write_conditional($e, fn(ast_expression $arm, int $conversion) => $this->write_owner_arm($slot, $arm, $conversion));
 			return;
 		}
 		if ($e instanceof ast_nullsafe_member && ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof owned_callable_type)) {
@@ -523,5 +512,35 @@ trait Lowered_Owners
 		} elseif ($e instanceof ast_struct_default) $op = owner_opcode::empty;
 		else Scalar_Lowering::unsupported($e);
 		$this->function->instructions[] = new lowered_owner_write($slot, $op, $source, $drop, $initialize, $initial, $allocated);
+	}
+
+	/** Preserve the observed left owner until a needed fallback has completed. */
+	private function write_owner_fallback(scalar_place $slot, ast_expression $left, ast_expression $right,
+		int $conversion /** uint16 */, bool $initialize): void
+	{
+		$this->begin_flow();
+		$selected = $this->owner_snapshot(builtin_drop::shared, $left);
+		$absent = $this->label('absent');
+		$done = $this->label('coalesced');
+		$present = $this->function->define(scalar_opcode::owner_present, [$selected]);
+		$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $absent);
+		$this->function->instructions[] = $absent;
+		$this->scoped(fn() => $this->write_owner_arm($selected, $right, $conversion));
+		$this->jump($done);
+		$this->function->instructions[] = $done;
+		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, $initialize);
+	}
+
+	/** An admitted shared view keeps the erased control pointer. Check required conversions before writing. */
+	private function write_owner_arm(scalar_place $slot, ast_expression $arm, int $conversion /** uint16 */): void
+	{
+		if ($arm instanceof ast_throw_expression) {
+			$this->function->define(scalar_opcode::error_throw, [$this->error_value($arm->operand, 'exception')]);
+		} elseif (in_array($conversion, [value_conversion::require_owner, value_conversion::require_owner_view], true)) {
+			$acquired = $this->shared_argument($arm, $conversion);
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $acquired, null, false);
+		} elseif (in_array($conversion, [value_conversion::identity, value_conversion::empty_owner, value_conversion::owner_view], true)) {
+			$this->write_owner($slot, $arm, false);
+		} else Scalar_Lowering::unsupported($arm);
 	}
 }

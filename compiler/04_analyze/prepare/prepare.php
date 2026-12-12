@@ -1724,30 +1724,59 @@ final class Preparation
 		$otherwise = $this->take_ready;
 		$status = $this->take_status;
 		$this->take_paths($value->condition, $otherwise);
-		$type = $return_type;
-		if ($value->when_true !== null) {
-			$value->true_conversion = $this->ternary_arm($value->when_true, $return_type, $type, $initializing);
-		} elseif ($return_type !== null) {
-			$value->true_conversion = $this->prepared_return_conversion($value->condition, $return_type);
-		} else {
-			$this->prepared_selection_result($value->condition, $type, 'Ternary');
-		}
+		$yes = $value->when_true ?? $value->condition;
+		$no = $value->when_false;
+		if ($value->when_true !== null) $this->prepare_ternary_arm($yes, $initializing, $return_type);
 		$yes_ready = $this->take_ready;
 		$yes_status = $this->take_status;
 		$this->take_ready = $otherwise;
 		$this->take_status = $status;
-		$value->false_conversion = $this->ternary_arm($value->when_false, $return_type, $type, $initializing);
+		$this->prepare_ternary_arm($no, $initializing, $return_type);
 		$this->take_ready = array_intersect_key($yes_ready, $this->take_ready);
 		$this->take_status = array_intersect_assoc($yes_status, $this->take_status);
+
+		$left = $yes instanceof ast_throw_expression ? null : $yes->type_def();
+		$right = $no instanceof ast_throw_expression ? null : $no->type_def();
+		if ($left instanceof shared_record_type_definition && $right instanceof shared_record_type_definition) {
+			$payload = $this->shared_selection_payload($left, $right, $no);
+			$type = $left->required && $right->required ? $payload->required : $payload->shared;
+			$value->true_conversion = $type->prepare_conversion($yes, conversion_context::typed_destination);
+			$value->false_conversion = $type->prepare_conversion($no, conversion_context::typed_destination);
+		} else {
+			$type = $return_type;
+			$value->true_conversion = $this->ternary_arm_conversion($yes, $return_type, $type);
+			$value->false_conversion = $this->ternary_arm_conversion($no, $return_type, $type);
+		}
 		$value->settle_result($type);
 	}
 
-	/** Each arm of a PHP value return has the ordinary return destination. */
-	private function ternary_arm(ast_expression $arm, ?type_definition $return_type, ?type_definition &$type, ?string $initializing): int /** uint16 */
+	/** Preserve the PHP return context for nested alternatives while preparing each operand once. */
+	private function prepare_ternary_arm(ast_expression $arm, ?string $initializing, ?type_definition $return_type): void
 	{
-		if ($return_type !== null && !$arm instanceof ast_throw_expression) return $this->return_conversion($arm, $return_type);
-		$this->selection_result($arm, $type, $initializing, 'Ternary');
+		if ($return_type !== null && $arm instanceof ast_ternary_expression) {
+			++$this->expression_visits;
+			$this->ternary($arm, $initializing, $return_type);
+		} else $this->value($arm, $initializing, destination: $return_type);
+	}
+
+	/** Apply the existing scalar and contextual return rules after preparing the alternative. */
+	private function ternary_arm_conversion(ast_expression $arm, ?type_definition $return_type, ?type_definition &$type): int /** uint16 */
+	{
+		if ($return_type !== null && !$arm instanceof ast_throw_expression) return $this->prepared_return_conversion($arm, $return_type);
+		$this->prepared_selection_result($arm, $type, 'Ternary');
 		return value_conversion::identity;
+	}
+
+	/** Join to a supplied nominal payload and observe both operands for ancestry changes. */
+	private function shared_selection_payload(shared_record_type_definition $left, shared_record_type_definition $right,
+		ast_expression $site): record_type_definition
+	{
+		if ($left->payload === $right->payload) return $left->payload;
+		$this->dependencies?->watch($this->symbols->entry($left->payload->declaration->symbol_key()), $this->owner);
+		$this->dependencies?->watch($this->symbols->entry($right->payload->declaration->symbol_key()), $this->owner);
+		if ($left->payload->derives_from($right->payload)) return $right->payload;
+		if ($right->payload->derives_from($left->payload)) return $left->payload;
+		throw new diagnostic($site->source(), $site->byte_start(), 'Shared selection requires matching handles or a supplied base or interface type');
 	}
 
 	/** Check one lazy arm without retaining a second result-type or branch-fact structure. */
@@ -2220,9 +2249,10 @@ final class Preparation
 						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Indexed coalescing fallback requires the entry value type');
 					}
 					$result = $left;
-				} elseif ($left instanceof shared_record_type_definition && $left->payload->declaration->kind === record_kind::class_type) {
-					if ($right !== $left) throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Coalescing requires identical shared class handle types');
-					$result = $left;
+				} elseif ($left instanceof shared_record_type_definition && ($right === null || $right instanceof shared_record_type_definition)) {
+					$payload = $right === null ? $left->payload : $this->shared_selection_payload($left, $right, $syntax->right);
+					// The left supplies a result only when present. Absence can come only from the fallback.
+					$result = ($right === null || $right->required) ? $payload->required : $payload->shared;
 				} else {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a published nullable carrier or a shared class handle');
 				}
@@ -2997,7 +3027,7 @@ final class Preparation
 		if ($value instanceof ast_ternary_expression && $value->source()->flavor === flavor::php && $result !== type_void::instance()) {
 			++$this->expression_visits;
 			$this->ternary($value, null, $result);
-			return value_conversion::identity;
+			return $this->prepared_return_conversion($value, $result);
 		}
 		$this->value($value, destination: $result);
 		return $this->prepared_return_conversion($value, $result);
