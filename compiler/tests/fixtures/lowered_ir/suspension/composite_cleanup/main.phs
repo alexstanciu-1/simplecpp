@@ -1,0 +1,20 @@
+$owner ?CleanupChild = new CleanupChild();
+$cursor = items($owner);
+if (cli_argc() !== 3) $owner = null;
+
+foreach ($cursor as $item) {
+    echo $item, ";";
+    break;
+}
+try {
+    finish(move($cursor), cli_argc() === 2);
+    echo "returned;";
+} catch (Exception $error) {
+    echo "caught:", $error->get_message(), ";";
+}
+if ($owner) echo "alias-alive;";
+$owner = null;
+
+foreach ($cursor as $item) { echo "unexpected-item;"; }
+echo "after;";
+return 0;

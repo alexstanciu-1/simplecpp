@@ -1,0 +1,20 @@
+struct CursorLocal {
+    public function __destruct() { echo "cursor-local;"; }
+}
+
+function items(CleanupChild $owner): Iterator<int> {
+    $local CursorLocal;
+    echo "start;";
+    yield 7;
+    echo "resume;";
+    yield 42;
+    echo "unexpected-drain;";
+}
+
+function finish(cursor<items> $cursor, bool $fail): void {
+    foreach ($cursor as $item) {
+        echo $item, ";";
+        if ($fail) throw new Exception("helper failed");
+        return;
+    }
+}

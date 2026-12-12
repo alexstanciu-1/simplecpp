@@ -1,0 +1,29 @@
+struct BaseMember {
+    public string $label = "base-member;";
+    public function __destruct() { echo $this->label; }
+}
+
+struct FirstMember {
+    public string $label = "first;";
+    public function __destruct() { echo $this->label; }
+}
+
+struct SecondMember {
+    public string $label = "second;";
+    public string $buffer = "heap-backed payload owned by the second member";
+    public function __destruct() { echo $this->label; }
+}
+
+class CleanupBase {
+    public BaseMember $base_member;
+    public function __construct() {}
+    public function __destruct() { echo "base;"; }
+}
+
+class CleanupChild extends CleanupBase {
+    public FirstMember $first;
+    public SecondMember $second;
+
+    public function __construct() { parent::__construct(); }
+    public function __destruct() { echo "child;"; }
+}

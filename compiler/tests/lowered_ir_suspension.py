@@ -9,7 +9,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 fixtures = root / 'compiler/tests/fixtures/lowered_ir/suspension'
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['generator', 'cursor_parameters', 'generator_calls', 'generator_nested_foreach', 'receiver', 'await', 'finally', 'finally_transfer', 'handler', 'keyed', 'keyed_text'])
+parser.add_argument('case', choices=['generator', 'cursor_parameters', 'composite_cleanup', 'generator_calls', 'generator_nested_foreach', 'receiver', 'await', 'finally', 'finally_transfer', 'handler', 'keyed', 'keyed_text'])
 parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
@@ -20,13 +20,14 @@ env = {**os.environ, 'XDEBUG_MODE': 'off'}
 def check(mode, work):
     source = fixtures / (args.case + '.phs')
     code = work / (mode + ('.ll' if mode == 'llvm' else '.cpp'))
-    if args.case == 'cursor_parameters':
-        source = fixtures / 'cursor_parameters'
+    cross_file = args.case in ('cursor_parameters', 'composite_cleanup')
+    if cross_file:
+        source = fixtures / args.case
         code = work / (mode + '-project')
     exe = work / mode
     subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, source, code], cwd=root,
                    env=env, check=True, stdout=subprocess.DEVNULL)
-    units = sorted(code.iterdir()) if args.case == 'cursor_parameters' else [code]
+    units = sorted(code.iterdir()) if cross_file else [code]
     if mode == 'llvm':
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
@@ -37,7 +38,7 @@ def check(mode, work):
         units += [native / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
         if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
             units.append(native / 'tasks.cpp')
-        if args.case in ('cursor_parameters', 'generator_calls', 'generator_nested_foreach', 'finally', 'finally_transfer', 'handler'):
+        if args.case in ('cursor_parameters', 'composite_cleanup', 'generator_calls', 'generator_nested_foreach', 'finally', 'finally_transfer', 'handler'):
             units.append(native / 'errors.cpp')
         if args.case == 'generator_nested_foreach':
             units.append(native / 'packs.cpp')
@@ -55,7 +56,7 @@ def check(mode, work):
         units.append(probe)
         flags.append('-Wl,--wrap=' + timer)
     clang = [args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
-    if args.case == 'cursor_parameters':
+    if cross_file:
         # Compile independent source units concurrently for the default cross-file check.
         objects = [code / f'unit{i}.o' for i in range(len(units))]
         with ThreadPoolExecutor(max_workers=3) as pool:
@@ -94,6 +95,12 @@ def check(mode, work):
                  (0, b'start;7;drop;capture;return failed;after;', b''),
                  (0, b'start;7;drop;capture;discarded;after;', b'')]
         check_rejected_cursor_calls(mode, work, source)
+    if args.case == 'composite_cleanup':
+        prefix = b'start;7;resume;42;cursor-local;'
+        drop = b'child;second;first;base;base-member;'
+        cases = [(0, prefix + drop + b'returned;after;', b''),
+                 (0, prefix + drop + b'caught:helper failed;after;', b''),
+                 (0, prefix + b'returned;alias-alive;' + drop + b'after;', b'')]
     if args.case == 'generator_calls':
         cases = [(0, b'AC', b''), (0, b'1BGC', b''), (0, b'1B23T32N611EGC', b''),
                  (1, b'1B23T32GC', b'producer call failed\n')]
