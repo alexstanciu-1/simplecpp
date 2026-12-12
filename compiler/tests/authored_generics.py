@@ -10,11 +10,11 @@ from app_namespace_native import artifacts, invoke
 from extends_native import source_edit
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = ROOT / 'compiler/tests/fixtures/lowered_ir/authored_generics'
+FIXTURES = ROOT / 'compiler/tests/fixtures/lowered_ir'
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 
 
-def verify_native(work, app, mode, php, clang, archive):
+def verify_native(work, app, mode, php, clang, archive, expected):
     out = work / mode
     subprocess.run([php, 'compiler/tools/lowered_ir.php', mode, app / 'module.json', out],
                    check=True, cwd=ROOT, env={**os.environ, 'XDEBUG_MODE': 'off'},
@@ -28,7 +28,7 @@ def verify_native(work, app, mode, php, clang, archive):
     executable = work / 'app-native'
     subprocess.run([clang, '-O0', '-std=c++23', '-stdlib=libc++', '-I', ROOT / 'runtime/generated/public',
                     *units, archive, '-o', executable], check=True)
-    assert subprocess.check_output([executable]) == b'41|same|73|two|0|1|missing|1|distinct|0|01'
+    assert subprocess.check_output([executable]) == expected
 
 
 def service(php, app, output):
@@ -93,6 +93,50 @@ def verify_retained(work, app, php):
         resident.wait()
 
 
+def verify_record_retained(work, app, php):
+    layout = app / 'located.phs'
+    original = layout.read_text()
+    extended = original.replace('    public T $value;', '    public int $source_id = 7;\n    public T $value;')
+    output = work / 'retained'
+    resident = service(php, app, output)
+    revisions = [
+        ('initial', original, None),
+        ('no-op', None, None),
+        ('layout extended', extended, None),
+        ('payload field renamed', original.replace('$value', '$payload'), 'value'),
+        ('layout restored', original, None),
+    ]
+    try:
+        for index, (label, text, error) in enumerate(revisions):
+            if text is not None:
+                source_edit(layout, text)
+            before = artifacts(output)
+            actual = invoke(resident)
+            fresh_output = work / f'record-fresh-{index}'
+            fresh = service(php, app, fresh_output)
+            try:
+                expected = invoke(fresh)
+            finally:
+                fresh.stdin.close()
+                fresh.wait()
+            if error is not None:
+                assert error in actual.get('error', '') and actual['error'] == expected.get('error'), (label, actual, expected)
+                assert artifacts(output) == before, label
+                continue
+            assert 'error' not in actual and 'error' not in expected, (label, actual, expected)
+            generated = artifacts(output)
+            assert generated == artifacts(fresh_output), label
+            if label == 'no-op':
+                assert actual['preparation']['prepared'] == 0 and not actual['emitted_sources'], actual
+            if label == 'layout extended':
+                emitted = next(value for path, value in generated.items() if path.name == 'main.cpp')
+                # Both distinct specializations appear in the caller, with the added field in each.
+                assert emitted.count(b' f_source_id;') == 2, emitted
+    finally:
+        resident.stdin.close()
+        resident.wait()
+
+
 def verify_recursive_rejection(work, php):
     source = work / 'recursive.phs'
     source.write_text('''
@@ -112,6 +156,7 @@ echo grow($numbers);
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=('cpp', 'llvm', 'incremental'))
+    parser.add_argument('--records', action='store_true')
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--archive', type=Path, default=ROOT / 'build/clang/libscpp_runtime.a')
@@ -119,10 +164,16 @@ if __name__ == '__main__':
     with TemporaryDirectory(prefix='scpp-authored-generics-') as name:
         work = Path(name)
         app = work / 'input'
-        shutil.copytree(FIXTURE, app)
+        fixture = 'authored_generic_records' if options.records else 'authored_generics'
+        shutil.copytree(FIXTURES / fixture, app)
         (app / 'module.json').write_text('{"entry":"main.phs"}')
         if options.mode == 'incremental':
-            verify_retained(work, app, options.php)
-            verify_recursive_rejection(work, options.php)
+            if options.records:
+                verify_record_retained(work, app, options.php)
+            else:
+                verify_retained(work, app, options.php)
+                verify_recursive_rejection(work, options.php)
         else:
-            verify_native(work, app, options.mode, options.php, options.clang, options.archive)
+            expected = (b'4:9:identifier|4:9:expected identifier' if options.records
+                        else b'41|same|73|two|0|1|missing|1|distinct|0|01')
+            verify_native(work, app, options.mode, options.php, options.clang, options.archive, expected)

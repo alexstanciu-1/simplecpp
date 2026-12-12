@@ -78,3 +78,27 @@ and concrete element has a separate prepared implementation. Callers with the sa
 that implementation. Changes to implementation syntax invalidate the specialized
 body, and changes to the declaration contract also invalidate its observing
 callers.
+
+## Authored generic data structs
+
+PHP flavor supports a data struct family with one type parameter constrained
+by `Copyable`.
+
+```php
+data struct Located<T> where T: Copyable {
+    public int $start;
+    public int $end;
+    public T $value;
+}
+
+$message Located<string> = {start: 4, end: 9, value: "expected identifier"};
+```
+
+A type use supplies one concrete argument. The family and canonical argument
+identify one nominal record. Different arguments give distinct record types.
+The specialized fields follow ordinary data struct storage, construction,
+copying, and destruction rules. Typed keyed initializers use the written
+specialization as their destination.
+
+This slice covers instance fields with single storage types. Generic data
+structs have no inheritance or authored methods in this slice.

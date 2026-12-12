@@ -286,6 +286,9 @@ final class Type_Resolution
 		$entry = $symbols->entry($key);
 		$dependencies?->watch($entry, $watcher);
 		$record = $entry->declaration();
+		if ($record instanceof ast_generic_record_declaration) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type requires exactly one argument: ' . $syntax->name);
+		}
 		if ($record instanceof ast_type_declaration) return $record->type_definition();
 		$name = Stringable_Contract::NAME;
 		if ($symbols->stringable !== null && ($key === 'class:' . $name
@@ -337,6 +340,17 @@ final class Type_Resolution
 		elseif ($syntax->source()->flavor === flavor::php) $family = self::builtin_spelling($syntax, $symbols, $watcher, $dependencies);
 		$arity = type_registry::generic_arity($family);
 		$child = $syntax->first_child;
+		$record_family = null;
+		if ($arity === null && $child !== null && !$child->next_sibling instanceof ast_extent_reference
+			&& $symbols !== null && $watcher !== null && $syntax->source()->flavor === flavor::php) {
+			$family_symbol = $symbols->entry($syntax->lexical_root()->type_key($family));
+			$dependencies?->watch($family_symbol, $watcher);
+			$origin = $family_symbol->declaration();
+			if ($origin instanceof ast_generic_record_declaration) {
+				$record_family = $origin;
+				$arity = 1;
+			}
+		}
 		if ($arity === null) {
 			if ($child?->next_sibling instanceof ast_extent_reference) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Fixed arrays require inline local or instance-field storage');
@@ -349,6 +363,10 @@ final class Type_Resolution
 				$function = $watcher instanceof ast_function_body ? $watcher->parent : $watcher;
 				if ($function instanceof ast_function_declaration && $function->generic_parameter === $syntax->name) {
 					return $function->generic_element;
+				}
+				if ($watcher instanceof record_type_definition
+					&& $watcher->declaration->generic_origin?->generic_parameter === $syntax->name) {
+					return $watcher->declaration->generic_element;
 				}
 			}
 			$module = type_registry::required_module($family);
@@ -369,6 +387,18 @@ final class Type_Resolution
 			? callable_signature_index::element(self::callback_signature($child, $symbols, $namespace, $watcher, $dependencies))
 			: self::argument($child, $symbols, $namespace, $watcher, $dependencies);
 		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
+		if ($record_family !== null) {
+			if ($element instanceof generic_copyable_type || !Generic_Capabilities::supports_copy($element)) {
+				throw new diagnostic($child->source(), $child->byte_start(), 'Generic record argument must be a concrete Copyable type: ' . $element->name);
+			}
+			$record = $record_family->specialize($element, $family_symbol, $dependencies ?? new Dependency_Watches());
+			$type = $record->definition;
+			if (!$watcher instanceof record_type_definition && !$type->layout_ready()) {
+				$active = $failed = [];
+				$type->prepare_layout($symbols, $active, null, $failed);
+			}
+			return $type;
+		}
 		if ($family === 'result') {
 			$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
 			if ($record instanceof record_type_definition && $record->default_type() === $element && $record->declaration->is_data

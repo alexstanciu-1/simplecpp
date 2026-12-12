@@ -181,6 +181,7 @@ final class Lowering_Publication
 						$this->pending[$path][$key] = $fn;
 					}
 				} elseif ($decl instanceof ast_record_declaration) {
+					if ($decl instanceof ast_generic_record_declaration) continue;
 					if ($decl->kind === record_kind::interface_type) {
 						// Interface handles carry the concrete owner; the contract has no instance storage.
 						$this->layouts->required_layouts['r_' . Lowered_Declarations::symbol($decl->name())] = [];

@@ -1,0 +1,17 @@
+enum LocatedTokenKind { case Identifier = 1; }
+
+function scanned_token(): Located<LocatedTokenKind> {
+    $token Located<LocatedTokenKind> = {start: 4, end: 9, value: LocatedTokenKind::Identifier};
+    return $token;
+}
+
+function copy_ranged_message(string $text): Located<string> {
+    $message Located<string> = {start: 4, end: 9, value: $text};
+    $copy = $message;
+    $message->value = "changed";
+    return $copy;
+}
+
+function message_value(Located<string> $message): string {
+    return $message->value;
+}

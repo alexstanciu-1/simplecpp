@@ -143,6 +143,12 @@ final class Symbol_Publication implements declaration_sink
 				} elseif ($node instanceof ast_record_declaration) {
 					$dependencies->forget($node->definition);
 					$node->definition->detach_layout();
+					if ($node instanceof ast_generic_record_declaration) {
+						foreach ($node->specialized_layouts() as $layout) {
+							$dependencies->forget($layout);
+							$layout->detach_layout();
+						}
+					}
 				}
 			}
 		}
@@ -267,6 +273,9 @@ final class Symbol_Publication implements declaration_sink
 					$watchers[] = $function;
 				} elseif ($function instanceof ast_record_declaration) {
 					$watchers[] = $function->definition;
+					if ($function instanceof ast_generic_record_declaration) {
+						foreach ($function->specialized_layouts() as $layout) $watchers[] = $layout;
+					}
 				}
 			}
 		}

@@ -22,7 +22,7 @@ final class trait_method_adaptation
 final class Record_Syntax
 {
 	/** Parse members in source order. @param ast_record_member[] $members */
-	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_record_member> */): ast_field_owner
+	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_record_member> */, ?string $specialized_name = null): ast_field_owner
 	{
 		$c = $parser->cursor;
 		$flavor = $c->tokens->source->flavor;
@@ -64,6 +64,24 @@ final class Record_Syntax
 		if ($final && ($abstract || $kind !== record_kind::class_type)) throw new diagnostic($c->tokens->source, $c->offset(), 'Final requires a non-abstract class');
 		if (type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null || $name === 'void' || ($flavor === flavor::php && $name === 'never') || $name === Iterator_Contract::NAME) {
 			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$start + 1]->offset, 'Reserved type name: ' . $name);
+		}
+		$generic = null;
+		if ($c->is(token_kind::less) && $flavor === flavor::php) {
+			if (!$data || $kind !== record_kind::structure || $trait || $union || $abstract) {
+				throw new diagnostic($c->tokens->source, $c->offset(), 'Authored generic records require a data struct');
+			}
+			$c->take(token_kind::less, '<');
+			$generic = $c->name(token_kind::identifier);
+			$c->close_type();
+			$at = $c->offset();
+			if ($c->name(token_kind::identifier) !== 'where' || $c->name(token_kind::identifier) !== $generic) {
+				throw new diagnostic($c->tokens->source, $at, 'Expected where ' . $generic . ': Copyable');
+			}
+			$c->take(token_kind::colon, ':');
+			$at = $c->offset();
+			if ($c->name(token_kind::identifier) !== 'Copyable' || Type_Resolution::registered_builtin($generic) || $generic === $name) {
+				throw new diagnostic($c->tokens->source, $at, 'Generic data structs require a distinct type parameter constrained by Copyable');
+			}
 		}
 		$base = null;
 		if ($flavor === flavor::python && $c->is(token_kind::lparen)) {
@@ -116,7 +134,22 @@ final class Record_Syntax
 		if ($flavor === flavor::python) {
 			while ($c->tokens->tokens[$end - 1]->kind === token_kind::dedent) --$end;
 		}
-		$record = new ast_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class, $union);
+		if ($generic !== null && ($base !== null || $interfaces !== [] || $uses !== [] || $members !== [])) {
+			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$name_at]->offset,
+				'Generic data structs currently support instance fields without methods or inheritance');
+		}
+		if ($generic !== null) {
+			foreach ($fields as $field) {
+				if ($field->type_reference instanceof ast_compound_type_reference) {
+					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$field->start]->offset,
+						'Generic data struct fields require a single storage type');
+				}
+			}
+		}
+		if ($generic !== null && $specialized_name === null) {
+			return new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at);
+		}
+		$record = new ast_record_declaration($specialized_name ?? $name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class, $union);
 		foreach ($uses as $use) $use->attach($record);
 		return $record;
 	}

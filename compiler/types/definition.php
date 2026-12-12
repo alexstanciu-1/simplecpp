@@ -670,6 +670,12 @@ abstract class type_definition
 		return $this === $other;
 	}
 
+	/** Source-facing spelling for diagnostics. */
+	public function diagnostic_name(): string
+	{
+		return $this->name;
+	}
+
 	/** Stable identity for concrete recipes, including resolved specialization arguments. */
 	public function concrete_identity(): string
 	{
@@ -1211,7 +1217,7 @@ abstract class type_definition
 		}
 		throw new diagnostic($value->source(), $value->byte_start(),
 			'Unsupported ' . (in_array($context, [conversion_context::explicit_cast, conversion_context::typed_destination], true) ? 'explicit' : 'implicit') . ' conversion from '
-			. $value->value_type()->name . ' to ' . $this->name);
+			. $value->value_type()->diagnostic_name() . ' to ' . $this->diagnostic_name());
 	}
 
 	public function lower_scalar_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string

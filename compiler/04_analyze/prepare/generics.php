@@ -6,13 +6,16 @@ namespace scpp\compiler;
 /** Abstract element checked against the declared Copyable and Equatable capabilities. */
 final class generic_copyable_type extends type_definition
 {
+	/** PROPERTIES */
 	private ?application_vector_type $vector = null;
 
+	/** CONSTRUCTOR */
 	public function __construct(string $name, public private(set) bool $equatable)
 	{
 		parent::__construct($name);
 	}
 
+	/** METHODS */
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
 		return $this->equatable && $right === $this && $operator === binary_operator::identical ? type_bool::instance() : null;
@@ -209,6 +212,11 @@ final class Generic_Functions
 		return $type?->name === $name && $type->first_child === null && $type->next_sibling === null;
 	}
 
+}
+
+/** Capability admission shared by authored generic functions and value types. */
+final class Generic_Capabilities
+{
 	/** Reuse published same-type identity and the ordinary shared-owner identity rule. */
 	public static function supports_equality(type_definition $element): bool
 	{

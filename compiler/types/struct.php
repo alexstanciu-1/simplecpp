@@ -85,6 +85,13 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** METHODS */
+	public function diagnostic_name(): string
+	{
+		$origin = $this->declaration->generic_origin;
+		return $origin === null ? $this->name
+			: $origin->name() . '<' . $this->declaration->generic_element->diagnostic_name() . '>';
+	}
+
 	public function unique(): unique_record_type_definition
 	{
 		return $this->unique ??= new unique_record_type_definition($this);
@@ -190,7 +197,8 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** Resolve children first; diagnose inline cycles and the deferred recursive concrete-field boundary.
 	 * @param bool[] $active @param array<string,compiler_diagnostic> $failed */
-	public function prepare_layout(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */, bool $concrete_field = false): record_layout_state
+	public function prepare_layout(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */, bool $concrete_field = false,
+		bool $generic_argument = false): record_layout_state
 	{
 		if ($this->layout_state !== record_layout_state::pending) return $this->layout_state;
 		if (isset($failed[$this->name])) throw $failed[$this->name];
@@ -200,11 +208,20 @@ final class record_type_definition extends inheritable_type_definition implement
 			// Anchor a cycle consistently even when a retained generation visits it from another root.
 			$index = array_search(min($cycle), $cycle, true);
 			$cycle = array_merge(array_slice($cycle, $index), array_slice($cycle, 0, $index));
-			$node = $symbols->resolve('class:' . $cycle[0]);
+			$node = $symbols->resolve('class:' . $cycle[0]) ?? $this->declaration;
 			$cycle[] = $cycle[0];
 			$message = $node->kind === record_kind::interface_type ? 'Recursive interface inheritance: ' : 'Recursive inline layout: ';
 			if (in_array(true, $active, true) || $concrete_field) $message = 'Recursive concrete collection fields are deferred: ';
 			throw new diagnostic($node->source(), $node->byte_start(), $message . implode(' -> ', $cycle));
+		}
+		$origin = $this->declaration->generic_origin;
+		if ($origin !== null && !$generic_argument) {
+			$prefix = ($origin->namespace === null ? '' : $origin->namespace . '\\') . ':generic_record:' . $origin->short_name . ':';
+			foreach ($active as $name => $_) {
+				if (str_starts_with($name, $prefix)) {
+					throw new diagnostic($origin->source(), $origin->byte_start(), 'Recursive generic record layout: ' . $origin->name());
+				}
+			}
 		}
 		$active[$this->name] = $concrete_field;
 		try {
@@ -361,7 +378,11 @@ final class record_type_definition extends inheritable_type_definition implement
 				}
 				if ($type instanceof self) {
 					$type->require_complete_value($field->type_reference);
-					$type->prepare_layout($symbols, $active, $work, $failed);
+					// A stored T may already be a finite specialization of the same family.
+					$generic_argument = $type === $this->declaration->generic_element
+						&& $field->type_reference->name === $this->declaration->generic_origin?->generic_parameter
+						&& $field->type_reference->first_child === null;
+					$type->prepare_layout($symbols, $active, $work, $failed, generic_argument: $generic_argument);
 					$constructor = $type->constructor();
 					if (!isset($field_inputs[$field->short_name])) $constructor?->require_access($this->declaration, $field->type_reference);
 					if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_constructor_inputs()) {
@@ -777,6 +798,9 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** A base subobject or handle may name an abstract record; standalone inline storage requires a concrete value. */
 	public function require_complete_value(ast_node $site, bool $runtime_owned = false): void
 	{
+		if ($this->declaration instanceof ast_generic_record_declaration) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Type requires exactly one argument: ' . $this->name);
+		}
 		$this->require_destruction($site, $runtime_owned);
 		if (!$this->declaration->is_abstract) return;
 		throw new diagnostic($site->source(), $site->byte_start(), $this->declaration->kind === record_kind::structure

@@ -263,7 +263,7 @@ final class Function_Preparation
 			}
 		}
 		foreach ($symbols->declarations as $declaration) {
-			if (!($declaration instanceof ast_record_declaration)) continue;
+			if (!($declaration instanceof ast_record_declaration) || $declaration instanceof ast_generic_record_declaration) continue;
 			try {
 				Method_Preparation::record_contract($declaration->definition, $symbols, $dependencies);
 			} catch (diagnostic|diagnostic_group $error) {

@@ -3030,6 +3030,18 @@ final class Parser
 		return $function;
 	}
 
+	/** Materialize private field syntax over the generic record's original source tokens. */
+	public static function generic_record_instance(ast_generic_record_declaration $origin, string $name): ast_record_declaration
+	{
+		$file = $origin->lexical_root();
+		$parser = self::for_file($file, $origin->start);
+		$parser->root = $file;
+		$members = [];
+		$record = Record_Syntax::read($parser, $parser->grammar(), $members, $name);
+		$record->attach($file);
+		return $record;
+	}
+
 	/** Read a concrete signature without touching the foreign executable body. */
 	public static function generic_instance(ast_function_declaration $origin, string $name, type_definition $element): ast_function_declaration
 	{

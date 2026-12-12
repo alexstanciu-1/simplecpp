@@ -3818,10 +3818,10 @@ final class Preparation
 		if ($record instanceof record_type_definition) {
 			$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner);
 		}
-		if (!Generic_Functions::supports_copy($element)) {
+		if (!Generic_Capabilities::supports_copy($element)) {
 			throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic argument must satisfy Copyable: ' . $element->name);
 		}
-		if ($template->generic_equatable && !Generic_Functions::supports_equality($element)) {
+		if ($template->generic_equatable && !Generic_Capabilities::supports_equality($element)) {
 			throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic argument must satisfy Equatable: ' . $element->name);
 		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $element, $this->symbols, $this->dependencies);
@@ -3849,7 +3849,8 @@ final class Preparation
 		$entry = $this->symbols->entry($call->lexical_root()->type_key($type_name->name));
 		$this->dependencies?->watch($entry, $this->owner);
 		$record = $entry->declaration();
-		if (!$record instanceof ast_record_declaration || $record->kind === record_kind::interface_type) {
+		if (!$record instanceof ast_record_declaration || $record instanceof ast_generic_record_declaration
+			|| $record->kind === record_kind::interface_type) {
 			throw new diagnostic($type_name->source(), $type_name->byte_start(), $query->value . ' requires a concrete record');
 		}
 		$field = null;

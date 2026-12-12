@@ -109,7 +109,7 @@ final class Program_Preparation
 				if ($record instanceof ast_enum_declaration) Enum_Preparation::declaration($record, $symbols, $dependencies);
 				if ($record instanceof ast_record_declaration) {
 					$record->definition->bind_layout((string) $key, $symbols->entry($record->symbol_key()), $dependencies);
-					$layouts[] = $record->definition;
+					if (!$record instanceof ast_generic_record_declaration) $layouts[] = $record->definition;
 				}
 			}
 		}

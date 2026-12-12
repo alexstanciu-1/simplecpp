@@ -123,6 +123,9 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	public private(set) bool $is_readonly;
 	public private(set) bool $is_data;
 	public private(set) bool $is_restricted_union;
+	/** Concrete type parameter binding on an instantiated data struct. */
+	public private(set) ?ast_generic_record_declaration $generic_origin = null;
+	public private(set) ?type_definition $generic_element = null;
 	private int $name_at /** uint32 */;
 	/** Public typed inputs for synthesized keyed construction, in declaration order. */
 	public private(set) ?data_constructor_signature $data_constructor;
@@ -178,6 +181,12 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	}
 
 	/** METHODS */
+	public function bind_generic_record(ast_generic_record_declaration $origin, type_definition $element): void
+	{
+		$this->generic_origin = $origin;
+		$this->generic_element = $element;
+	}
+
 	public function type_definition(): type_definition
 	{
 		return $this->definition->default_type();
@@ -196,6 +205,44 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	public function name_position(): int /** uint32 */
 	{
 		return $this->name_at;
+	}
+}
+
+/** A source generic family owns its field syntax and interns the concrete records used by consumers. */
+final class ast_generic_record_declaration extends ast_record_declaration
+{
+	/** @var \WeakMap<type_definition,\WeakReference<ast_record_declaration>> */
+	private \WeakMap $specializations;
+
+	/** @param array<string,ast_instance_field> $fields */
+	public function __construct(string $name, ?string $namespace, array $fields /** array<string,ast_instance_field> */,
+		int $start /** uint32 */, int $end /** uint32 */, public private(set) string $generic_parameter, int $name_at /** uint32 */)
+	{
+		parent::__construct($name, $namespace, $fields, $start, $end, name_at: $name_at);
+		$this->specializations = new \WeakMap();
+	}
+
+	/** Resolve one canonical specialization without publishing its internal name as source syntax. */
+	public function specialize(type_definition $element, symbol_entry $family, Dependency_Watches $dependencies): ast_record_declaration
+	{
+		$record = ($this->specializations[$element] ?? null)?->get();
+		if ($record === null) {
+			$name = ':generic_record:' . $this->short_name . ':' . hash('sha256', $element->concrete_identity());
+			$record = Parser::generic_record_instance($this, $name);
+			$record->bind_generic_record($this, $element);
+			$this->specializations[$element] = \WeakReference::create($record);
+		}
+		$record->definition->bind_layout($this->definition->dependency_source_key(), $family, $dependencies);
+		return $record;
+	}
+
+	/** @return iterable<record_type_definition> Live specialized layouts for dependency retirement. */
+	public function specialized_layouts(): iterable
+	{
+		foreach ($this->specializations as $reference) {
+			$record = $reference->get();
+			if ($record !== null) yield $record->definition;
+		}
 	}
 }
 
