@@ -34,7 +34,7 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 		return ['@header@'];
 	}
 
-@export_factory@	public function accepts_scalar(type_definition $source): bool
+@export_factory@@scalar_crossing@	public function accepts_scalar(type_definition $source): bool
 	{
 		return match ($source->name) { @sources@ => true, default => false };
 	}

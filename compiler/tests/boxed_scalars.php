@@ -124,6 +124,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$peer = $family === 'mixed' ? 'dynamic' : 'mixed';
 		rejects(fn() => $prepare($decl($family, 'x', '[]') . $decl($peer, 'y', '8')
 			. $index('x', '0') . " = $y;"), 'Unsupported boxed conversion');
+		rejects(fn() => $prepare($infer('x', "($peer)($family)[]") . 'return 8;'), 'Cannot convert a boxed container');
 		foreach (['true', '1.5', 'null', $x] as $key) {
 			rejects(fn() => $prepare($decl($family, 'x', '[]') . $index('x', $key) . ' = 1;'), 'key requires int or string');
 		}

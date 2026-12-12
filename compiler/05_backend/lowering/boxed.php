@@ -557,6 +557,16 @@ trait Lowered_Boxes
 			$type = $source->type_def();
 			if ($operand->conversion() === value_conversion::identity && self::box_kind($type) === $kind)
 				return $this->box_operand($source);
+			if ($operand->conversion() === value_conversion::box_scalar) return $this->boxed_input($kind, $source);
+			if ($operand->conversion() === value_conversion::box_family_scalar) {
+				$out = $this->empty_box($kind);
+				$recipe = $operand->type_def()->cpp_conversion_adapter($operand->conversion(), $type);
+				$this->scoped(function () use ($source, $recipe, $out) {
+					$box = $this->box_operand($source);
+					$this->numeric_recipe($recipe, [new lowered_runtime_argument($box->type, $box)], $out);
+				});
+				return $out;
+			}
 			if ($operand->conversion() === value_conversion::export_record) return $this->box_export($source, $kind);
 			if ($operand->conversion() === value_conversion::export_list && in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true)) {
 				$out = $this->empty_box($kind);

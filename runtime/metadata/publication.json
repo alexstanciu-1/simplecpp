@@ -12,7 +12,7 @@
     "constants": {"PHP_QUERY_RFC1738": 1, "PHP_QUERY_RFC3986": 2}
   }, "php_operations": [
     {"native": "parse_str", "php": ["parse_str"], "parameters": ["string", "mixed"], "mutable_parameters": [1], "result": "void"}
-  ], "mixed_predicates": ["is_bool", "is_int", "is_float", "is_string", "is_array", "is_null"], "header": "scpp/boxed.hpp", "families": ["mixed", "dynamic"], "scalar_conversions": false, "scalar_dispatch": true},
+  ], "mixed_predicates": ["is_bool", "is_int", "is_float", "is_string", "is_array", "is_null"], "header": "scpp/boxed.hpp", "families": ["mixed", "dynamic"], "scalar_conversions": true, "scalar_dispatch": true},
   "namespace": "scpp",
   "types": [
     "int64",

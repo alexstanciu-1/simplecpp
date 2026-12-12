@@ -164,6 +164,7 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
     $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n// Generated from boxed kinds and validated scalar plans.\n";
     foreach ($runtime['boxed']['families'] as $family) {
         $name = $family['name'];
+        $peer = $name === 'mixed' ? 'dynamic' : 'mixed';
         $access = compilerAccessInterfaces($provider, runtimeKind: true, familyContracts: listValue($provider->family_access_contracts->$name ?? []));
         $cases[] = "\t\t\t'$name' => type_$name::instance(),";
         $header = providerHeader($runtime['submodules'], typeExport($runtime['submodules'], $name)['provider']);
@@ -224,6 +225,9 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
         $flavorCode = '';
         foreach (['php', 'cpp', 'js'] as $flavor) $flavorCode .= "flavor::$flavor => " . boxedFlavorMask([$flavor]) . ', ';
         $code .= strtr(readFile(__DIR__ . '/../templates/boxed/compiler_boxed.php.tpl'), [
+            '@scalar_crossing@' => $runtime['boxed']['scalar_conversions']
+                ? "\tprotected function scalar_crossing_factory(boxed_type_definition \$source): ?string\n\t{\n"
+                    . "\t\treturn \$source instanceof type_$peer ? 'scpp::$name::from_{$peer}_scalar' : null;\n\t}\n\n" : '',
             '@compounds@' => implode(', ', $compounds), '@updates@' => implode(', ', $updateCases), '@results@' => $resultCode, '@flavor_mask@' => $flavorCode,
             '@export_factory@' => $exportFactories === '' ? '' : "\tpublic function supports_record_export(): bool { return true; }\n\n\tprotected function export_factory(type_definition \$element): ?string\n\t{\n"
                 . "\t\treturn match (\$element->name) {\n" . $exportFactories . "\t\t\tdefault => null,\n\t\t};\n\t}\n\n",

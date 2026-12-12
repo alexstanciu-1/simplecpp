@@ -1091,6 +1091,8 @@ abstract class type_definition
 			return $this->prepare_construction($value, $context);
 		}
 		if ($source instanceof boxed_type_definition && $source !== $this) {
+			if ($this instanceof boxed_type_definition && $transport === 0 && $context === conversion_context::explicit_cast
+				&& $this->admits_scalar_crossing($value, $source)) return value_conversion::box_family_scalar;
 			if (!$source->admits_extraction($this, $context)) {
 				throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported boxed conversion to ' . $this->name);
 			}

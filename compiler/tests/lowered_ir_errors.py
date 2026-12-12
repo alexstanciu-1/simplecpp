@@ -14,7 +14,8 @@ parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_
 parser.add_argument('--check-leaks', action='store_true')
 parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits',
                                        'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
-                                       'boxed_float_extraction', 'boxed_integer_operators', 'enum_presence', 'tagged_output'))
+                                       'boxed_float_extraction', 'boxed_integer_operators', 'enum_presence', 'tagged_output',
+                                       'boxed_scalar_crossing'))
 args = parser.parse_args()
 
 
@@ -42,7 +43,7 @@ def verify(mode, fixture, work, cases):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
-        if fixture in ('boxed_integer_operators', 'tagged_output'):
+        if fixture in ('boxed_integer_operators', 'tagged_output', 'boxed_scalar_crossing'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
     app = out / 'app'
     subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
@@ -71,6 +72,9 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
                           (['fail'], (1, b'X', b'enum operand failed\n'))],
         'tagged_output': [([], (0, b'[]Array|Object|1|-17|1.25|Ma\0b|[N]0|text\0|0.5|0[]011|2.5|ok|Estored\0error', b'')),
                           (['fail'], (1, b'0|F', b'boxed_scalar_kind\n'))],
+        'boxed_scalar_crossing': [([], (0, b'D-9223372036854775808|-0:-0|Ma\0b', b'')),
+                                  (['mixed'], (1, b'm23', b'boxed_container_family_conversion\n')),
+                                  (['dynamic', 'table'], (1, b'd31', b'boxed_container_family_conversion\n'))],
         'error_exits': [([], (0, b'DIO' + b'A\0B' * 24 + b':0117', b'')),
                         (['guard'], (1, b'DF', b'sequence_index_out_of_range\n')),
                         (['saved'] * 2, (0, b'DIOinstead', b'')),

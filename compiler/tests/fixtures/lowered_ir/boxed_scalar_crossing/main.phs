@@ -1,0 +1,44 @@
+function source_mixed(): mixed { echo "M"; return "a\0b"; }
+function source_dynamic(): dynamic { echo "D"; return false; }
+function mixed_table(): mixed { echo "m"; return []; }
+function dynamic_table(): dynamic { echo "d"; return [7]; }
+
+if (cli_argc() === 2) {
+    $target dynamic = [17];
+    $alias = $target;
+    try { $target = (dynamic)mixed_table(); }
+    finally { $alias[0] = 23; echo (int)$target[0]; }
+    return 99;
+}
+if (cli_argc() === 3) {
+    $saved mixed = [31];
+    try { $saved = (mixed)dynamic_table(); }
+    finally { echo (int)$saved[0]; }
+    return 99;
+}
+
+$null mixed = null;
+$dynamic_null = (dynamic)$null;
+$mixed_null = (mixed)$dynamic_null;
+if ($dynamic_null !== null || $mixed_null !== null) { return 1; }
+
+$flag = (mixed)source_dynamic();
+$flag_roundtrip = (dynamic)$flag;
+if (!is_bool($flag) || !is_bool($flag_roundtrip) || (bool)$flag || (bool)$flag_roundtrip) { return 2; }
+
+$integer = (dynamic)(mixed)(-9223372036854775807 - 1);
+$integer_roundtrip = (mixed)$integer;
+if (!is_int($integer) || !is_int($integer_roundtrip) || (int)$integer !== (int)$integer_roundtrip) { return 3; }
+echo (int)$integer_roundtrip, "|";
+
+$floating dynamic = -0.0;
+$signed_zero = (mixed)$floating;
+$zero_roundtrip = (dynamic)$signed_zero;
+if (!is_float($signed_zero) || !is_float($zero_roundtrip)) { return 4; }
+echo (float)$signed_zero, ":", (float)$zero_roundtrip, "|";
+
+$text = (dynamic)source_mixed();
+$text_roundtrip = (mixed)$text;
+if (!is_string($text) || !is_string($text_roundtrip) || (string)$text !== (string)$text_roundtrip) { return 5; }
+echo (string)$text_roundtrip;
+return 0;
