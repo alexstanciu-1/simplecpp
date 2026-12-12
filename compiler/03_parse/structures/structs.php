@@ -122,6 +122,7 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 	public private(set) bool $is_final;
 	public private(set) bool $is_readonly;
 	public private(set) bool $is_data;
+	public private(set) bool $is_restricted_union;
 	private int $name_at /** uint32 */;
 	/** Public typed inputs for synthesized keyed construction, in declaration order. */
 	public private(set) ?data_constructor_signature $data_constructor;
@@ -139,7 +140,7 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 	 */
 	public function __construct(string $name, ?string $namespace, array $fields /** array<string,ast_instance_field> */,
 		int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_record_member> */ = [],
-		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, array $interface_references /** list<ast_type_reference> */ = [], bool $final = false, array $hooks /** array<string,list<ast_function_declaration>> */ = [], bool $data = false, ?int $name_at = null, bool $readonly_class = false)
+		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, array $interface_references /** list<ast_type_reference> */ = [], bool $final = false, array $hooks /** array<string,list<ast_function_declaration>> */ = [], bool $data = false, ?int $name_at = null, bool $readonly_class = false, bool $restricted_union = false)
 	{
 		parent::__construct($start, $end, $fields);
 		$this->short_name = $name;
@@ -170,6 +171,7 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 		$this->is_final = $final;
 		$this->is_readonly = $readonly_class;
 		$this->is_data = $data;
+		$this->is_restricted_union = $restricted_union;
 		$this->name_at = $name_at ?? $start + 1;
 		$this->data_constructor = $data && !isset($methods['__construct']) ? new data_constructor_signature($this->name()) : null;
 		$this->definition = new record_type_definition($this);
@@ -334,6 +336,12 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	public function is_dynamic_key(): bool
 	{
 		return $this->receiver->type_def() instanceof type_dynamic;
+	}
+
+	public function is_restricted_union_member(): bool
+	{
+		$receiver = $this->receiver->type_def();
+		return $receiver instanceof record_type_definition && $receiver->declaration->is_restricted_union;
 	}
 
 	/** Inline fields share the lifetime of their receiver up to the nearest owner or runtime getter. */

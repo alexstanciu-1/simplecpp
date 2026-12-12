@@ -20,9 +20,12 @@ A case is immutable. By-value arguments, returns, fields, declared case defaults
 
 ## Restricted unions
 
-A restricted union has overlapping member storage. Payloads must support trivial lifetime management throughout their representation. Strings, object handles and containers are excluded even inside a nested struct payload. A union member cannot declare a default initializer.
+PHP flavor writes a restricted union as `union Name { public int $member; }`.
+Its members share a payload region. The native layout includes the state used
+to check which member is active. Payloads must support trivial lifetime management throughout their representation. Strings, object handles and containers are excluded even inside a nested struct payload. A union member cannot declare a default initializer.
 
-No-argument construction leaves the union without an active member. Whole-member assignment evaluates and converts the replacement before installing it. A failure preserves the old payload. Copying a union copies its active value. A read, nested write or reference requires the corresponding member to be active and initialized. The application maintains a tag when it needs one.
+No-argument construction leaves the union without an active member. Whole-member assignment evaluates and converts the replacement before installing it. A failure preserves the old payload. Copying a union copies its active value. A read, nested write or reference requires the corresponding member to be active and initialized. An inactive access fails with `inactive_union_member`. The application maintains
+a tag when it needs to inspect which member it last selected.
 
 ## Layout queries
 

@@ -7,6 +7,7 @@ require_once __DIR__ . '/../native/box_export.php';
 require_once __DIR__ . '/dump.php';
 require_once __DIR__ . '/../native/record_table.php';
 require_once __DIR__ . '/../cpp_support/partitions.php';
+require_once __DIR__ . '/../cpp_support/restricted_union.php';
 
 require_once __DIR__ . '/function.php';
 require_once __DIR__ . '/packs.php';
@@ -286,6 +287,10 @@ final class Scalar_Cpp
 					$declared[$type] = true;
 				}
 			}
+			if ($layout->union_words !== 0) {
+				$text .= Cpp_Restricted_Union::declaration($layout, self::result_type(...));
+				continue;
+			}
 			$text .= "struct $layout->name {\n";
 			foreach ($layout->fields as $field => $type) {
 				if (str_starts_with($type, 'bytes_')) {
@@ -519,7 +524,11 @@ final class Scalar_Cpp
 	private static function field_name(string $field): string
 	{
 		if (str_starts_with($field, '@method_') || str_starts_with($field, lowered_layout::COMPLETE)) return substr($field, 1);
-		return $field === lowered_layout::BASE ? 'base' : 'f_' . $field;
+		return match ($field) {
+			lowered_layout::BASE => 'base',
+			lowered_layout::UNION_ACTIVE => 'scpp_union_active',
+			default => 'f_' . $field,
+		};
 	}
 
 	/** Encode arbitrary prepared bytes as fixed-width octal escapes. */

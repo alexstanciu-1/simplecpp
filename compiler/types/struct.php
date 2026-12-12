@@ -246,6 +246,9 @@ final class record_type_definition extends inheritable_type_definition implement
 					throw new diagnostic($written->source(), $written->byte_start(),
 						$this->declaration->kind === record_kind::structure ? 'Base must be a struct' : 'Base must be a class');
 				}
+				if ($base->declaration->is_restricted_union) {
+					throw new diagnostic($written->source(), $written->byte_start(), 'Restricted unions cannot be extended');
+				}
 				if ($base->declaration->is_final) throw new diagnostic($written->source(), $written->byte_start(), 'Cannot extend final class: ' . $base->name);
 				$base->prepare_layout($symbols, $active, $work, $failed);
 				$this->base_type = $base;
@@ -318,6 +321,10 @@ final class record_type_definition extends inheritable_type_definition implement
 				if (!$data_input && $field->is_readonly && $field->initializer === null && !isset($this->declaration->methods['__construct'])) {
 					throw new diagnostic($field->source(), $field->byte_start(), 'Readonly property requires a default or constructor: ' . $field->short_name);
 				}
+				if ($this->declaration->is_restricted_union && ($field->initializer !== null || $field->is_readonly
+					|| $field->type_reference instanceof ast_compound_type_reference)) {
+					throw new diagnostic($field->source(), $field->byte_start(), 'Restricted union members require a writable payload without a default');
+				}
 				if ($field->type_reference instanceof ast_compound_type_reference) {
 					if ($field->initializer !== null) throw new diagnostic($field->source(), $field->initializer->byte_start(), 'Readonly union field requires constructor initialization');
 					$state = record_layout_state::awaiting_union_fields;
@@ -348,13 +355,17 @@ final class record_type_definition extends inheritable_type_definition implement
 					throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 						'Unsupported instance field type: ' . $field->type_reference->spelling());
 				}
+				if ($this->declaration->is_restricted_union && !self::trivial_union_payload($type)) {
+					throw new diagnostic($field->source(), $field->type_reference->byte_start(), 'Restricted union payload requires trivial storage');
+				}
 				if ($type instanceof application_collection_type) {
 					self::prepare_collection_records($type, $symbols, $active, $work, $failed);
 				}
 				if ($data_input && $type instanceof fixed_array_type) {
 					throw new diagnostic($field->source(), $field->byte_start(), 'An inline fixed array cannot be passed as a data constructor input');
 				}
-				if ($type instanceof enum_type_definition && !($field->initializer instanceof ast_name_expression) && !$field->is_readonly) {
+				if ($type instanceof enum_type_definition && !$this->declaration->is_restricted_union
+					&& !($field->initializer instanceof ast_name_expression) && !$field->is_readonly) {
 					$owner_initializes = ($field->is_private_set || $field->is_private) && $field->source()->flavor === flavor::php
 						&& isset($this->declaration->methods['__construct']);
 					if ($field->initializer !== null || !($owner_initializes || $data_input || isset($field_inputs[$field->short_name]))) {
@@ -390,6 +401,20 @@ final class record_type_definition extends inheritable_type_definition implement
 		// A declaration-only unit may emit dependent constructor or owner declarations.
 		$work?->change_source($this->source_key);
 		return $state;
+	}
+
+	/** Walk prepared inline storage, including fields inherited by a nested payload. */
+	private static function trivial_union_payload(?type_definition $type): bool
+	{
+		if ($type instanceof self) {
+			if ($type->declaration->kind !== record_kind::structure || $type->polymorphic()
+				|| $type->declaration->method('__destruct') !== null) return false;
+			if ($type->base() !== null && !self::trivial_union_payload($type->base())) return false;
+			return array_all($type->declaration->fields,
+				static fn(ast_instance_field $member): bool => self::trivial_union_payload($member->type_def()));
+		}
+		return $type instanceof fixed_array_type || $type instanceof enum_type_definition
+			|| $type === type_bool::instance() || ($type !== null && type_registry::is_numeric_scalar($type));
 	}
 
 	/** Finish only dirty holders. A failed resolution remains pending for the next generation. */

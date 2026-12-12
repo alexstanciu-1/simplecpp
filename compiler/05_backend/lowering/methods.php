@@ -136,10 +136,14 @@ trait Lowered_Methods
 	/** Supply initialized bytes to the plain payload allocator before invoking authored code. */
 	private function zero_payload(scalar_place $place): void
 	{
+		if ($this->function->layouts[$place->type]->union_words !== 0) {
+			$this->function->instructions[] = new lowered_union_init($place);
+			return;
+		}
 		foreach ($this->function->layouts[$place->type]->fields as $name => $type) {
 			$field = $this->function->field($place, $name);
 			if ($type === 'method') $this->function->instructions[] = new lowered_empty_field($field);
-			elseif (in_array($type, ['i64', 'u64', 'bool', 'f64'], true)) $this->function->store($field, 0);
+			elseif (in_array($type, ['i64', 'u64', 'bool', 'f64', ...lowered_layout::NARROW_WORDS], true)) $this->function->store($field, 0);
 			else $this->zero_payload($field);
 		}
 	}

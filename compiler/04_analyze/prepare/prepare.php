@@ -2050,6 +2050,10 @@ final class Preparation
 			if (!($payload instanceof record_type_definition)) {
 				throw new diagnostic($syntax->source(), $syntax->target->byte_start(), 'Shared construction requires a record: ' . $syntax->target->name);
 			}
+			if ($payload->declaration->is_restricted_union) {
+				$this->construction($syntax, $payload, $initializing);
+				return;
+			}
 			$this->construction($syntax, $destination instanceof unique_record_type_definition && $destination->payload === $payload ? $destination : $payload->required, $initializing);
 			return;
 		}
@@ -3511,6 +3515,11 @@ final class Preparation
 			}
 			if ($call instanceof ast_named_call && $class === null) throw new diagnostic($call->source(), $call->byte_start(), ast_named_call::UNSUPPORTED_TARGET);
 			$builtin = $file->imported_function_target($call->name) === null ? ltrim($call->name, '\\') : null;
+			if ($builtin !== null && ($query = layout_query::tryFrom($builtin)) !== null) {
+				if ($class !== null) $this->ambiguous_construction($call);
+				$this->prepare_layout_query($call, $query);
+				return;
+			}
 			if ($builtin === 'index_positions' && in_array($file->source()->flavor, [flavor::cpp, flavor::php], true)) {
 				if ($class !== null) $this->ambiguous_construction($call);
 				$ids = $call->arguments[0] ?? null;
@@ -3653,6 +3662,37 @@ final class Preparation
 			return;
 		}
 		$this->source_call($call, $symbol, $function, $initializing, async_use: $async_use);
+	}
+
+	/** Resolve declaration operands without preparing them as executable expressions. */
+	private function prepare_layout_query(ast_call_expression $call, layout_query $query): void
+	{
+		$type_name = $call->arguments[0] ?? null;
+		$php = $call->source()->flavor === flavor::php;
+		if (count($call->arguments) !== ($query->takes_field() ? 2 : 1)
+			|| !($type_name instanceof ast_type_marker || ($type_name instanceof ast_name_expression && (!$php || $type_name->constant_only)))) {
+			throw new diagnostic($call->source(), $call->byte_start(), $query->value . ' requires a record type name'
+				. ($query->takes_field() ? ' and a field name' : ''));
+		}
+		$entry = $this->symbols->entry($call->lexical_root()->type_key($type_name->name));
+		$this->dependencies?->watch($entry, $this->owner);
+		$record = $entry->declaration();
+		if (!$record instanceof ast_record_declaration || $record->kind === record_kind::interface_type) {
+			throw new diagnostic($type_name->source(), $type_name->byte_start(), $query->value . ' requires a concrete record');
+		}
+		$field = null;
+		if ($query->takes_field()) {
+			$name = $call->arguments[1];
+			if ($name instanceof ast_name_expression && (!$php || $name->constant_only)) $field = $record->fields[$name->name] ?? null;
+			if ($field === null || $field->is_private || $field->is_protected) {
+				throw new diagnostic($name->source(), $name->byte_start(), $query->value . ' requires a direct public instance field');
+			}
+		}
+		if ($query === layout_query::offset && ($record->base_reference !== null || $record->definition->polymorphic()
+			|| array_any($record->fields, static fn(ast_instance_field $member): bool => $member->is_private || $member->is_protected))) {
+			throw new diagnostic($type_name->source(), $type_name->byte_start(), 'layout_offsetof requires a public-field layout without inheritance or polymorphism');
+		}
+		$call->settle_runtime(new layout_query_function($query, $record->definition, $field));
 	}
 
 	private function ambiguous_construction(ast_call_expression $call): never

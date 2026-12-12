@@ -174,11 +174,13 @@ final class fixed_array_type extends type_definition implements iterable_type, c
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$parent = $value->parent;
-		$local_copy = ($parent instanceof ast_local_declaration && !($parent->parent instanceof ast_for_statement))
-			|| ($parent instanceof ast_assignment_statement && !$parent->calculates_value());
+		$storage_copy = ($parent instanceof ast_local_declaration && !($parent->parent instanceof ast_for_statement))
+			|| ($parent instanceof ast_assignment_statement && !$parent->calculates_value())
+			|| ($parent instanceof ast_field_assignment && $parent->target instanceof ast_field_expression
+				&& $parent->target->is_restricted_union_member());
 		if ($value->type_def() === $this && ($value instanceof ast_struct_default || $value instanceof ast_collection_expression
 			|| ($parent instanceof ast_foreach_statement && $parent->value === $value)
-			|| ($local_copy && ($value instanceof ast_name_expression || $value instanceof ast_index_expression || $value instanceof ast_field_expression)))) {
+			|| ($storage_copy && ($value instanceof ast_name_expression || $value instanceof ast_index_expression || $value instanceof ast_field_expression)))) {
 			return value_conversion::identity;
 		}
 		throw new diagnostic($value->source(), $value->byte_start(), 'Fixed-array value requires initialization in inline storage');

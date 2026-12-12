@@ -285,6 +285,10 @@ trait Scalar_Expressions
 			});
 			return $this->function->load($result);
 		}
+		if ($value instanceof ast_new_expression && $value->type_def() instanceof record_type_definition
+			&& $value->type_def()->declaration->is_restricted_union) {
+			return $this->function->load($this->record_source($value));
+		}
 		if ($value->type_def() instanceof record_type_definition || $value instanceof ast_field_expression) {
 			return $this->function->load($this->reference($value));
 		}
