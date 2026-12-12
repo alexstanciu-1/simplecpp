@@ -215,7 +215,13 @@ trait Lowered_Native_Values
 			return;
 		}
 		if ($target instanceof carrier_type_definition && $target->family === 'result' && self::error_type($source->type_def()) === 'exception') {
-			$this->function->define(scalar_opcode::result_failure, [$slot, $this->error_value($source, 'exception')]);
+			$error = $this->error_value($source, 'exception');
+			if (self::boxed_carrier($target)) {
+				$recipe = new cpp_inline_adapter('fail_' . $slot->type,
+					[new cpp_adapter_parameter(type_registry::exception(), 'error', cpp_adapter_mode::const_reference)],
+					$target, "return {$target->cpp_type()}(error);", false, headers: $target->cpp_headers());
+				$this->numeric_recipe($recipe, [new lowered_runtime_argument('exception', $error)], $slot);
+			} else $this->function->define(scalar_opcode::result_failure, [$slot, $error]);
 			return;
 		}
 		if (self::boxed_carrier($target) && ($conversion & value_conversion::EXTRACT)) {
