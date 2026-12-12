@@ -105,6 +105,15 @@ def verify_record_retained(work, app, php, quick):
     selection_source = selection.read_text()
     binding = app / 'binding.phs'
     binding_source = binding.read_text()
+    generic_calls = app / 'generic_calls.phs'
+    generic_source = generic_calls.read_text()
+    binding_end = generic_source.index('\nfunction swap_binding')
+    make_binding = generic_source[generic_source.index('function make_binding'):binding_end]
+    narrowed_binding = (make_binding.replace('make_binding<K, V>', 'make_binding<K>')
+                        .replace('V $value', 'int $value').replace('PendingBinding<K, V>', 'PendingBinding<K, int>')
+                        .replace(', V: Copyable', ''))
+    callback_targets = app / 'callback_targets.phs'
+    callback_source = callback_targets.read_text()
     extended = original.replace('    public T $value;', '    public int $source_id = 7;\n    public T $value;')
     output = work / 'retained'
     resident = service(php, app, output)
@@ -161,6 +170,27 @@ $bad PendingBinding<string, unique<BindingOwner>>;
         ('two-parameter use restored', main, caller, None),
         ('two-parameter fields changed', binding, binding_source.replace('    public V $value;', '    public V $value;\n    public int $source_id = 7;'), None),
         ('two-parameter fields restored', binding, binding_source, None),
+        ('two-binder body edit', generic_calls, generic_source.replace('return $binding;', '$copy = $binding; return $copy;', 1), None),
+        ('two-binder arity changed', generic_calls, generic_source.replace(make_binding, narrowed_binding),
+         'Incorrect type argument count for generic function: make_binding'),
+        ('two-binder function restored', generic_calls, generic_source, None),
+        ('one type pair loses its last caller', main, '\n'.join(line for line in caller.splitlines() if '$binding_b' not in line), None),
+        ('type pair demand restored', main, caller, None),
+        ('noncopyable second binder', main, caller + '''
+struct GenericOwner { public int $id; }
+make_binding<int, unique<GenericOwner>>(1, 2);
+''', 'Generic argument must satisfy Copyable: unique<GenericOwner>'),
+        ('noncopyable first binder', main, caller + '''
+struct GenericOwner { public int $id; }
+make_binding<unique<GenericOwner>, int>(1, 2);
+''', 'Generic argument must satisfy Copyable: unique<GenericOwner>'),
+        ('two-binder call restored', main, caller, None),
+        ('generic callback target body edit', callback_targets, callback_source.replace('return $span->start;', 'return $span->start + 1;'), None),
+        ('generic callback target signature edit', callback_targets,
+         callback_source.replace('function first_is_42(const vector<int> &$items): bool', 'function first_is_42(const vector<int> &$items): int')
+         .replace('return $items[0] === 42;', 'return $items[0];'),
+         'Callback target signature mismatch: first_is_42'),
+        ('generic callback target restored', callback_targets, callback_source, None),
         ('layout extended', layout, extended, None),
         ('payload field renamed', layout, original.replace('$value', '$payload'), 'value'),
         ('layout restored', layout, original, None),
@@ -171,6 +201,7 @@ $bad PendingBinding<string, unique<BindingOwner>>;
     if quick:
         default_checks = {
             'initial', 'no-op', 'two-parameter arity error', 'two-parameter use restored',
+            'generic callback target signature edit', 'generic callback target restored',
             'two-parameter fields changed', 'two-parameter fields restored',
         }
         revisions = [revision for revision in revisions if revision[0] in default_checks]
@@ -209,14 +240,28 @@ $bad PendingBinding<string, unique<BindingOwner>>;
             if label == 'two-parameter method body edit':
                 assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/binding.phs'), actual
                 assert generated != before, label
+            if label == 'two-binder body edit':
+                assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/generic_calls.phs'), actual
+                assert generated != before, label
+            if label == 'one type pair loses its last caller':
+                definitions = re.compile(rb'^\w+ (fn_\w*make_binding\w*)\(', re.MULTILINE)
+                previous = next(value for path, value in before.items() if path.name == 'generic_calls.cpp')
+                current = next(value for path, value in generated.items() if path.name == 'generic_calls.cpp')
+                old_instances, new_instances = set(definitions.findall(previous)), set(definitions.findall(current))
+                assert new_instances < old_instances and len(old_instances - new_instances) == 1, (old_instances, new_instances)
+            if label == 'generic callback target body edit':
+                assert any(path.endswith('/callback_targets.phs') for path in actual['emitted_sources']), actual
+                assert generated != before, label
             if label == 'two-parameter fields changed':
                 emitted = next(value for path, value in generated.items() if path.name == 'main.cpp')
-                assert emitted.count(b' f_source_id;') == 3, emitted
+                updated_layouts = emitted.count(b' f_source_id;')
+                assert updated_layouts == 6, updated_layouts
                 assert any(path.endswith('/selection.phs') for path in actual['emitted_sources']), actual
             if label == 'layout extended':
                 emitted = next(value for path, value in generated.items() if path.name == 'main.cpp')
-                # Both distinct specializations appear in the caller, with the added field in each.
-                assert emitted.count(b' f_source_id;') == 2, emitted
+                # The caller materializes the enum, string, float, and optional record layouts.
+                updated_layouts = emitted.count(b' f_source_id;')
+                assert updated_layouts == 4, updated_layouts
                 assert any(path.endswith('/selection.phs') for path in actual['emitted_sources']), actual
                 assert any(path.endswith('/main.phs') for path in actual['emitted_sources']), actual
                 assert any(path.endswith('/inferred_caller.phs') for path in actual['emitted_sources']), actual
@@ -280,6 +325,6 @@ if __name__ == '__main__':
                 verify_retained(work, app, options.php)
             verify_recursive_rejection(work, options.php, options.records)
         else:
-            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier|10:11:from token|12:14:from message|10:11:identifier|15:17:identifier|19:21:expected a token|kind|end|22:24:same|payload|10:11:inferred|10:11:forwarded|identifier:enum|identifier:forwarded value|42:enum' if options.records
+            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier|10:11:from token|12:14:from message|10:11:identifier|15:17:identifier|19:21:expected a token|kind|end|22:24:same|payload|10:11:inferred|10:11:forwarded|identifier:enum|identifier:forwarded value|42:enum|float|0:-1|float-field|0|identifier:42|7:42|42:identifier|key|applied|borrowed|4|8|4:8:2' if options.records
                         else b'41|same|73|two|0|1|missing|1|distinct|0|01')
             verify_native(work, app, options.mode, options.php, options.clang, options.archive, expected)

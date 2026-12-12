@@ -50,8 +50,9 @@ final class generic_function_instance
 	public private(set) ?ast_function_declaration $origin = null;
 	public private(set) ?ast_function_declaration $function = null;
 
-	public function __construct(public private(set) symbol_entry $family, public private(set) type_definition $element,
-		public private(set) string $family_key)
+	/** @param type_definition[] $arguments Ordered concrete bindings for this specialization. */
+	public function __construct(public private(set) symbol_entry $family,
+		public private(set) array $arguments /** list<type_definition> */, public private(set) string $family_key)
 	{
 		$this->target = new symbol_entry();
 	}
@@ -77,12 +78,12 @@ final class Generic_Functions
 	private array $published /** array<string,ast_function_declaration> */ = [];
 
 	/** METHODS */
-	/** Give the caller a settled signature and defer executable preparation to the owning source. */
+	/** Give the caller a settled signature and defer body work to its owning source. @param type_definition[] $arguments */
 	public function request(ast_function_body $caller, symbol_entry $family, ast_function_declaration $origin,
-		type_definition $element, scope $symbols, Dependency_Watches $dependencies): symbol_entry
+		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies): symbol_entry
 	{
-		$key = spl_object_id($family) . ':' . spl_object_id($element);
-		$item = $this->instances[$key] ?? new generic_function_instance($family, $element, $origin->symbol_key());
+		$key = spl_object_id($family) . ':' . implode(':', array_map(spl_object_id(...), $arguments));
+		$item = $this->instances[$key] ?? new generic_function_instance($family, $arguments, $origin->symbol_key());
 		if ($item->origin !== $origin || !$item->function->return_type_ready()) {
 			$this->signature($item, $origin, $symbols, $dependencies);
 		}
@@ -99,8 +100,10 @@ final class Generic_Functions
 	/** Materialize a private instance with a canonical native name and concrete parameter bindings. */
 	private function signature(generic_function_instance $item, ast_function_declaration $origin, scope $symbols, Dependency_Watches $dependencies): void
 	{
-		$name = ':generic:' . $origin->short_name . ':' . hash('sha256', $item->element->concrete_identity());
-		$function = Parser::generic_instance($origin, $name, $item->element);
+		$identity = $item->arguments[0]->concrete_identity();
+		if (isset($item->arguments[1])) $identity = strlen($identity) . ':' . $identity . $item->arguments[1]->concrete_identity();
+		$name = ':generic:' . $origin->short_name . ':' . hash('sha256', $identity);
+		$function = Parser::generic_instance($origin, $name, $item->arguments);
 		$function->bind_signature_symbol($item->target);
 		try {
 			Function_Preparation::signature($function, $symbols, $function, $dependencies);
@@ -198,22 +201,25 @@ final class Generic_Functions
 	/** Check the declaration contract and bind its abstract type argument. */
 	public static function settle_template(ast_function_declaration $function): void
 	{
-		$name = $function->generic_parameter;
 		if ($function->parent instanceof ast_method_owner) {
 			throw new diagnostic($function->source(), $function->byte_start(), 'Method type parameters require an authored generic data struct');
 		}
 		if ($function->is_async || $function->returns_reference) {
 			throw new diagnostic($function->source(), $function->byte_start(), 'Generic free functions are synchronous and cannot return by reference');
 		}
-		if (Type_Resolution::registered_builtin($name)) {
-			throw new diagnostic($function->source(), $function->byte_start(), 'A type parameter cannot use a runtime type name: ' . $name);
+		$abstract = [];
+		foreach ($function->generic_parameters as $name => $equatable) {
+			if (Type_Resolution::registered_builtin($name)) {
+				throw new diagnostic($function->source(), $function->byte_start(), 'A type parameter cannot use a runtime type name: ' . $name);
+			}
+			$abstract[] = $function->generic_arguments[$name] ?? new generic_copyable_type($name, $equatable);
 		}
 		foreach ($function->parameters as $input) {
 			if ($input->default_value !== null || $input->type_reference instanceof ast_variadic_type_reference) {
 				throw new diagnostic($input->source(), $input->byte_start(), 'Generic free functions require fixed parameters without defaults');
 			}
 		}
-		if ($function->generic_element === null) $function->bind_generic_element(new generic_copyable_type($name, $function->generic_equatable));
+		if ($function->generic_arguments === []) $function->bind_generic_arguments($abstract);
 	}
 
 	/** Inference uses only a first parameter declared as a read-only borrowed vector of the binder. */
@@ -222,7 +228,7 @@ final class Generic_Functions
 		$parameter = $function->parameters[0] ?? null;
 		$vector = $parameter?->type_reference;
 		return $parameter?->mode === passing_mode::readonly_reference
-			&& $vector?->name === 'vector' && self::bare_type($vector->first_child, $function->generic_parameter);
+			&& $vector?->name === 'vector' && self::bare_type($vector->first_child, array_key_first($function->generic_parameters));
 	}
 
 	/** Identify a reference to the binder itself, including when nested in a vector. */
@@ -248,7 +254,7 @@ final class Generic_Capabilities
 	public static function supports_copy(type_definition $element): bool
 	{
 		return $element instanceof generic_copyable_type || $element instanceof shared_record_type_definition
-			|| $element->concrete_storage_support('copy_constructible') === true;
+			|| $element->supports_value_copy();
 	}
 }
 
@@ -401,9 +407,10 @@ final class Generic_Record_Methods
 			$record->definition->prepare_layout($symbols, $active, null, $failed);
 			foreach ($family->methods as $method) {
 				$element = null;
-				if ($method->generic_parameter !== null) {
-					$element = $method->generic_element ?? new generic_copyable_type($method->generic_parameter, $method->generic_equatable);
-					$method->bind_generic_element($element);
+				$name = array_key_first($method->generic_parameters);
+				if ($name !== null) {
+					$element = $method->generic_arguments[$name] ?? new generic_copyable_type($name, $method->generic_parameters[$name]);
+					$method->bind_generic_arguments([$element]);
 				}
 				$cache->request($record, $method, $symbols, $dependencies, null, $element);
 			}

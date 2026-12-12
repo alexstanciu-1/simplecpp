@@ -36,14 +36,22 @@ The [native ownership slice](ownership_slice.md) records its concrete runtime ty
 
 ## Authored generic free functions
 
-A PHS free function can declare one type parameter. A call can write the argument
-directly after the function name, as in `locate<string>($text, $start, $end)`.
-Preparation substitutes the explicit type before checking the call's values
-against the specialized signature. The argument must satisfy the declaration's
-capabilities.
+A PHS free function can declare one or two type parameters. A call can write the
+arguments directly after the function name, as in
+`locate<string>($text, $start, $end)` or `make_binding<string, int>($name, $id)`.
+A two-parameter function requires both arguments explicitly. Each type
+argument satisfies the capability constraints of its corresponding parameter.
+Preparation substitutes the types before checking call values against the
+specialized signature.
 
-A first parameter declared as a read-only borrowed `vector<T>` lets the caller
-omit the type argument:
+`Copyable` uses source-level copy evidence. It includes ordinary copyable
+values such as `float`, retains shared owners when copied, and admits
+nullable storage when its payload can be copied. Move-only values are
+ineligible. Collection recipes additionally apply their own storage
+requirements.
+
+For a function with one type parameter, a first parameter declared as a
+read-only borrowed `vector<T>` lets the caller omit the type argument:
 
 ```php
 function last_element<T>(const vector<T> &$items): T where T: Copyable {
@@ -59,7 +67,7 @@ signatures. The element must support copy construction or shared-owner copying.
 A returned shared owner retains the same object independently of the borrow.
 An indexed read retains the ordinary bounds check.
 
-When the first parameter is declared directly as by-value `T`, an omitted type
+For a one-parameter family with a first parameter declared as by-value `T`, an omitted type
 argument comes from the first value's own type. For example, `locate($kind, 15, 17)`
 selects the same specialization as `locate<LocatedTokenKind>($kind, 15, 17)`
 when `$kind` has type `LocatedTokenKind`. A bare `null` or collection literal
@@ -83,11 +91,23 @@ The concrete type supplies its existing same-type identity rule, including
 object identity for shared handles. A search can return zero for the first
 position and null for a miss.
 
+A typed callback can reference the function's type parameters in its inputs
+and result. Once the type arguments are bound, the callback uses the ordinary
+exact signature and synchronous function-pointer rules. For example:
+
+```php
+function apply_value<A, B>(A $value, callback<B, A> $op): B where A: Copyable, B: Copyable {
+    return $op($value);
+}
+
+$answer = apply_value<int, bool>(42, fn($n) => $n === 42);
+```
+
 These synchronous free functions take positional arguments. Recursive generic
-calls keep the same type argument when returning
-to a family on the specialization path. Each reachable combination of family
-and concrete element has a separate prepared implementation. Callers with the same specialization share
-that implementation. Changes to implementation syntax invalidate the specialized
+calls keep the same ordered type arguments when returning to a family on the
+specialization path. Each reachable combination of family and ordered concrete
+arguments has a separate prepared implementation. Callers with the same
+specialization share that implementation. Changes to implementation syntax invalidate the specialized
 body, and changes to the declaration contract also invalidate its observing
 callers.
 

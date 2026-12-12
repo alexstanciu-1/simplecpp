@@ -1,0 +1,32 @@
+function copy_value<T>(T $value): T where T: Copyable {
+    return $value;
+}
+
+function make_binding<K, V>(K $key, V $value): PendingBinding<K, V> where K: Copyable, V: Copyable {
+    $binding PendingBinding<K, V> = {key: $key, value: $value};
+    return $binding;
+}
+
+function swap_binding<K, V>(PendingBinding<K, V> $binding): PendingBinding<V, K> where K: Copyable, V: Copyable {
+    return make_binding<V, K>($binding->value, $binding->key);
+}
+
+function key_matches<K, V>(PendingBinding<K, V> $binding, K $key): bool where K: Copyable, Equatable, V: Copyable {
+    return $binding->key === $key;
+}
+
+function apply_value<A, B>(A $value, callback<B, A> $op): B where A: Copyable, B: Copyable {
+    return $op($value);
+}
+
+function apply_vector<A, B>(const vector<A> &$items, callback<B, const vector<A>&> $op): B where A: Copyable, B: Copyable {
+    return $op($items);
+}
+
+function map_values<A, B>(const vector<A> &$items, callback<B, A> $project): vector<B> where A: Copyable, B: Copyable {
+    $out vector<B> = [];
+    foreach ($items as $item) {
+        $out[] = $project($item);
+    }
+    return $out;
+}

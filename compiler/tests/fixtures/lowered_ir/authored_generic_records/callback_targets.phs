@@ -1,0 +1,16 @@
+class TokenSpan {
+    public int $start;
+
+    public function __construct(int $start) {
+        $this->start = $start;
+    }
+}
+
+function token_offset(TokenSpan $span): int {
+    echo "|", $span->start;
+    return $span->start;
+}
+
+function first_is_42(const vector<int> &$items): bool {
+    return $items[0] === 42;
+}

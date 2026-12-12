@@ -679,10 +679,15 @@ final class record_type_definition extends inheritable_type_definition implement
 			$dependencies?->watch($symbols->entry($origin->symbol_key()), $watcher);
 			$method = $origin->method($name);
 			if ($method === null || $dependencies === null) return null;
-			$argument = $call instanceof ast_call_expression ? $call->generic_argument : null;
+			$arguments = $call instanceof ast_call_expression ? $call->generic_arguments : [];
+			$argument = $arguments[0] ?? null;
 			$element = null;
-			if ($method->generic_parameter !== null) {
+			$binder = array_key_first($method->generic_parameters);
+			if ($binder !== null) {
 				if ($call === null) return null;
+				if (count($arguments) > 1) {
+					throw new diagnostic($call->source(), $call->byte_start(), 'Generic method takes one type argument: ' . $name);
+				}
 				if ($argument === null && $inferred === null) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Generic method requires an explicit type argument: ' . $name);
 				}
@@ -694,7 +699,7 @@ final class record_type_definition extends inheritable_type_definition implement
 				if ($element === null || !Generic_Capabilities::supports_copy($element)) {
 					throw new diagnostic($site->source(), $site->byte_start(), 'Generic method argument must satisfy Copyable: ' . $spelling);
 				}
-				if ($method->generic_equatable && !Generic_Capabilities::supports_equality($element)) {
+				if ($method->generic_parameters[$binder] && !Generic_Capabilities::supports_equality($element)) {
 					throw new diagnostic($site->source(), $site->byte_start(), 'Generic method argument must satisfy Equatable: ' . $spelling);
 				}
 			} elseif ($argument !== null) {
