@@ -1,0 +1,12 @@
+function load(bool $missing): result_or_false<mixed> {
+    if ($missing) {
+        echo "M";
+        return false_sentinel;
+    }
+    echo "V";
+    return false;
+}
+
+function forward(result_or_false<mixed> $input): result_or_false<mixed> {
+    return $input;
+}

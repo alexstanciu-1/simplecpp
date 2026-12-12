@@ -238,6 +238,12 @@ trait Lowered_Native_Values
 				$pattern .= '_' . $input->state;
 				$parameters = [];
 				$args = [];
+			} elseif (self::boxed_carrier($target) && $conversion === (value_conversion::WRAP | value_conversion::box_scalar)) {
+				$input = $target->payload_type;
+				$kind = self::box_kind($input);
+				$parameters = [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)];
+				$args = [new lowered_runtime_argument($kind->value, $this->boxed_input($kind, $source))];
+				$conversion = value_conversion::WRAP | value_conversion::identity;
 			} elseif (($conversion & value_conversion::WRAP) && self::native_scalar_result($target)) {
 				$input = $target->payload_type;
 				$payload_conversion = $conversion & ~value_conversion::WRAP;
