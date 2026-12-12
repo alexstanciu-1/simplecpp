@@ -3819,7 +3819,8 @@ final class Preparation
 		}
 		$written = $call->generic_argument;
 		$prepared = null;
-		if (Generic_Functions::infers_from_vector($template)) {
+		$from_vector = Generic_Functions::infers_from_vector($template);
+		if ($from_vector) {
 			$prepared = $call->arguments[0];
 			$this->value($prepared, $initializing);
 			$vector = $prepared->type_def();
@@ -3830,12 +3831,24 @@ final class Preparation
 			if ($written !== null && Type_Resolution::named($written, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies) !== $element) {
 				throw new diagnostic($written->source(), $written->byte_start(), 'Explicit type argument must match vector element type ' . $element->name);
 			}
-		} else {
-			if ($written === null) {
-				throw new diagnostic($call->source(), $call->byte_start(), 'Generic function requires an explicit type argument: ' . $call->name);
-			}
+		} elseif ($written !== null) {
 			$element = Type_Resolution::named($written, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies)
 				?? throw new diagnostic($written->source(), $written->byte_start(), 'Unknown or unsupported type: ' . $written->spelling());
+		} else {
+			$first = $template->parameters[0] ?? null;
+			if ($first?->mode !== passing_mode::value
+				|| !Generic_Functions::bare_type($first->type_reference, $template->generic_parameter)) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'Generic function requires an explicit type argument: ' . $call->name);
+			}
+			$prepared = $call->arguments[0];
+			if ($prepared instanceof ast_collection_literal) {
+				throw new diagnostic($prepared->source(), $prepared->byte_start(), 'A collection literal requires an explicit type argument: ' . $call->name);
+			}
+			$this->value($prepared, $initializing);
+			$element = $prepared->type_def();
+			if ($element === type_null::instance()) {
+				throw new diagnostic($prepared->source(), $prepared->byte_start(), 'A null argument requires an explicit type argument: ' . $call->name);
+			}
 		}
 		$type_site = $prepared ?? $written;
 		$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
@@ -3856,7 +3869,8 @@ final class Preparation
 				if (!Generic_Functions::bare_type($parameter->type_reference, $template->generic_parameter)) continue;
 				$operand = $call->arguments[$index];
 				if ($operand->type_def() !== $element) {
-					throw new diagnostic($operand->source(), $operand->byte_start(), 'Generic argument must have the exact vector element type ' . $element->name);
+					$expected = $from_vector ? 'exact vector element type ' : 'type inferred from the first argument, ';
+					throw new diagnostic($operand->source(), $operand->byte_start(), 'Generic argument must have the ' . $expected . $element->name);
 				}
 			}
 		}

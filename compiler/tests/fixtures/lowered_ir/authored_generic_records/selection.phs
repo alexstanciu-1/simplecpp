@@ -8,3 +8,17 @@ function locate_element<T>(
 ): Located<T> where T: Copyable {
     return locate<T>($items[$index], $start, $end);
 }
+
+function same_payload<T>(T $actual, T $expected): bool where T: Copyable, Equatable {
+    return $actual === $expected;
+}
+
+function read_kind(): LocatedTokenKind {
+    echo "|kind";
+    return LocatedTokenKind::Identifier;
+}
+
+function read_end(): int {
+    echo "|end";
+    return 24;
+}

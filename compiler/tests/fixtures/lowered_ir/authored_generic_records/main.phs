@@ -23,3 +23,6 @@ $placed_token Located<LocatedTokenKind> = locate<LocatedTokenKind>(LocatedTokenK
 $placed_text Located<string> = locate<string>("expected a token", 19, 21);
 echo "|", $placed_token->start, ":", $placed_token->end, ":", $placed_token->value === LocatedTokenKind::Identifier ? "identifier" : "wrong";
 echo "|", $placed_text->start, ":", $placed_text->end, ":", $placed_text->value;
+$inferred_token Located<LocatedTokenKind> = locate(read_kind(), 22, read_end());
+echo "|", $inferred_token->start, ":", $inferred_token->end, ":";
+echo same_payload($inferred_token->value, LocatedTokenKind::Identifier) ? "same" : "different";

@@ -119,13 +119,27 @@ def verify_record_retained(work, app, php):
         ('explicit method type argument restored', main, caller, None),
         ('explicit function body edit', selection, selection_source.replace('start: $start', 'start: $start + 1'), None),
         ('explicit function body restored', selection, selection_source, None),
-        ('missing function type argument', main, caller.replace('locate<LocatedTokenKind>', 'locate'),
-         'Generic function requires an explicit type argument'),
+        ('switch explicit call to inference', main, caller.replace('locate<LocatedTokenKind>', 'locate'), None),
+        ('inference needs a value type', main, caller.replace('locate(read_kind()', 'locate(null'),
+         'A null argument requires an explicit type argument'),
+        ('collection needs a written type', main, caller.replace('locate(read_kind()', 'locate([]'),
+         'A collection literal requires an explicit type argument'),
+        ('mismatched second generic argument', main,
+         caller.replace('same_payload($inferred_token->value, LocatedTokenKind::Identifier)',
+                        'same_payload($inferred_token->value, "wrong")'),
+         'conversion from string to LocatedTokenKind'),
         ('unknown function type argument', main, caller.replace('locate<LocatedTokenKind>', 'locate<MissingKind>'),
          'Unknown or unsupported type: MissingKind'),
         ('incompatible value for function type argument', main,
          caller.replace('locate<LocatedTokenKind>(LocatedTokenKind::Identifier,', 'locate<LocatedTokenKind>("wrong",'),
          'conversion from string to LocatedTokenKind'),
+        ('second generic argument must match before conversion', main, caller + '''
+class PayloadBase {}
+class PayloadDerived extends PayloadBase {}
+$base PayloadBase = new PayloadBase();
+$derived PayloadDerived = new PayloadDerived();
+echo same_payload($base, $derived);
+''', 'Generic argument must have the type inferred from the first argument, PayloadBase'),
         ('explicit function type argument restored', main, caller, None),
         ('layout extended', layout, extended, None),
         ('payload field renamed', layout, original.replace('$value', '$payload'), 'value'),
@@ -156,6 +170,8 @@ def verify_record_retained(work, app, php):
             if label == 'method body edit':
                 assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/located.phs'), actual
                 assert generated != before, label
+            if label == 'switch explicit call to inference':
+                assert not any(path.endswith('/selection.phs') for path in actual['emitted_sources']), actual
             if label == 'explicit function body edit':
                 assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/selection.phs'), actual
                 assert generated != before, label
@@ -225,6 +241,6 @@ if __name__ == '__main__':
                 verify_retained(work, app, options.php)
             verify_recursive_rejection(work, options.php, options.records)
         else:
-            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier|10:11:from token|12:14:from message|10:11:identifier|15:17:identifier|19:21:expected a token' if options.records
+            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20|12:14:updated:from the vector|10:11:identifier|10:11:from token|12:14:from message|10:11:identifier|15:17:identifier|19:21:expected a token|kind|end|22:24:same' if options.records
                         else b'41|same|73|two|0|1|missing|1|distinct|0|01')
             verify_native(work, app, options.mode, options.php, options.clang, options.archive, expected)

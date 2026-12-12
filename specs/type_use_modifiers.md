@@ -36,7 +36,7 @@ The [native ownership slice](ownership_slice.md) records its concrete runtime ty
 
 ## Authored generic free functions
 
-A PHS free function can declare one type parameter. A call writes the argument
+A PHS free function can declare one type parameter. A call can write the argument
 directly after the function name, as in `locate<string>($text, $start, $end)`.
 Preparation substitutes the explicit type before checking the call's values
 against the specialized signature. The argument must satisfy the declaration's
@@ -59,14 +59,21 @@ signatures. The element must support copy construction or shared-owner copying.
 A returned shared owner retains the same object independently of the borrow.
 An indexed read retains the ordinary bounds check.
 
-A declaration is checked with an abstract element. Operations on the element require support from its declared
-capability. For example, adding an integer to the element does not follow from
+When the first parameter is declared directly as by-value `T`, an omitted type
+argument comes from the first value's own type. For example, `locate($kind, 15, 17)`
+selects the same specialization as `locate<LocatedTokenKind>($kind, 15, 17)`
+when `$kind` has type `LocatedTokenKind`. A bare `null` or collection literal
+needs a written type argument in this position.
+
+A declaration is checked with an abstract element. Operations on the element
+require support from its declared capability. For example, adding an integer to the element does not follow from
 `Copyable`.
 
 Generic signatures use the ordinary type rules for required, non-variadic
-parameters and the return type. In the borrowed-vector form, an additional
-parameter declared as bare `T` requires the vector's exact element type.
-Concrete parameters use their ordinary argument rules.
+parameters and the return type. In the borrowed-vector form and when the type
+is inferred from a by-value argument, each additional parameter declared as
+bare `T` requires the same type. Concrete parameters use their ordinary argument
+rules.
 
 For example, `element_at<T>(const vector<T> &$items, int $index): T` takes
 an independent integer index. A generic search can take a needle of type `T`
