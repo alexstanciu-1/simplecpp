@@ -126,8 +126,11 @@ have no inheritance.
 
 An ordinary public method on a generic data struct may declare one additional
 type parameter, with a different name from the receiver's parameter.
-The method call supplies this argument explicitly. The receiver continues to
-supply its own type argument.
+The receiver supplies its own type argument. A call may supply the method
+argument explicitly or infer it from the first value when the first parameter
+is declared directly as by-value `U`. In an inferred call, later bare `U`
+arguments must have the same type. A bare `null` or collection literal still
+needs a written method type argument.
 
 ```php
 public function with_payload<U>(U $value): Located<U> where U: Copyable {
@@ -136,10 +139,11 @@ public function with_payload<U>(U $value): Located<U> where U: Copyable {
 }
 ```
 
-For example, `$token->with_payload<string>("identifier")` returns the same
-nominal `Located<string>` as a direct type use. Preparation selects the
-method implementation using the receiver specialization, the authored
-method, and the explicit method type argument.
+For example, `$token->with_payload<string>($label)` and
+`$token->with_payload($label)` select the same implementation when `$label`
+has type `string`. Both calls return `Located<string>`. Preparation identifies
+the implementation by the receiver specialization, the authored method,
+and the resolved method type argument.
 
 An authored generic function can use its type parameter in an authored data
 struct, including in the function's return type. The declaration is checked
