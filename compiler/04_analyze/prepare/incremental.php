@@ -83,6 +83,12 @@ final class Incremental_Preparation
 		if ($errors !== []) {
 			throw new diagnostic_group(Declaration_Diagnostics::ordered(array_values($errors)));
 		}
+		$generics = $session->dependency_watches->generic_functions();
+		if ($generics !== null) {
+			$prepared_generics = $generics->prepare($symbols, $session->dependency_watches, $work);
+			$prepared += $prepared_generics;
+			$reused += $generics->count() - $prepared_generics;
+		}
 		$instances = $session->dependency_watches->called_methods();
 		if ($instances !== null) {
 			$prepared_instances = $instances->prepare($symbols, $session->dependency_watches, $work);

@@ -33,3 +33,36 @@ Construction uses the declared storage. An admitted local shortcut can infer its
 An admitted explicit move transfers a named unique handle immediately, leaving its source empty and valid. Aliases observe the empty state. Self-transfer preserves ownership. Consuming calls and returns require explicit transfer from named storage. An owning temporary can pass directly to an admitted consuming boundary. Deriving a weak handle preserves observation without extending the object's lifetime. Explicit locking returns strong ownership on success and an empty handle after expiry.
 
 The [native ownership slice](ownership_slice.md) records its concrete runtime types. Frontend admission is specific to the operation and source flavor.
+
+## Authored generic vector functions
+
+A PHS free function can declare one type parameter for a checked read from a
+read-only borrowed vector:
+
+```php
+function last_element<T>(const vector<T> &$items): T where T: Copyable {
+    return $items[count($items) - 1];
+}
+```
+
+The vector argument determines the exact element type. A call may supply one
+explicit type argument directly after the function name, as in
+`last_element<string>($items)`. It must match the vector's element type. Preparation
+resolves the vector through the same specialization lookup used in ordinary
+signatures. The element must support copy construction or shared-owner copying.
+A returned shared owner retains the same object independently of the borrow.
+An indexed read retains the ordinary bounds check.
+
+The declaration is checked with an abstract copyable element and a read-only
+vector parameter. Operations on the element require support from its declared
+capability. For example, adding an integer to the element does not follow from
+`Copyable`.
+
+The initial source slice is a synchronous free function with one required
+read-only vector parameter and an element return. Calls use a positional vector
+argument. Recursive generic calls keep the same type argument when returning
+to a family on the specialization path. Each reachable combination of family
+and concrete element has a separate prepared implementation. Callers with the same specialization share
+that implementation. Changes to implementation syntax invalidate the specialized
+body, and changes to the declaration contract also invalidate its observing
+callers.

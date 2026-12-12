@@ -270,6 +270,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	/** Written lexical qualifier, retained independently of the name used in lookup. */
 	public private(set) call_qualifier $qualifier;
 	public private(set) ?ast_payload_enum_case $payload_case = null;
+	public private(set) ?ast_type_reference $generic_argument = null;
 
 	/** PREP FACTS */
 	/** Prepared fact: fixed ancestor implementation on the current instance; false before preparation/reset. */
@@ -363,6 +364,13 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		if ($this->blocking_producer() !== null) return 'async_wait';
 		return $this->mt_operation ?? $this->cardinality?->name ?? $this->callable_binding()?->name()
 			?? $this->constructed_record()?->name() ?? $this->function_def()->name();
+	}
+
+	/** Attach the one explicit type operand of a free-function call. */
+	public function set_generic_argument(ast_type_reference $argument): void
+	{
+		$argument->attach($this);
+		$this->generic_argument = $argument;
 	}
 
 	/** A call-shaped construction watches the same stable class entry as type resolution. */
@@ -872,6 +880,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public bool $is_abstract = false;
 	/** Stable logical source identity belongs to the callable, including declarations without a body. */
 	private string $source_key = '';
+	public private(set) ?string $generic_parameter = null;
+	public private(set) ?type_definition $generic_element = null;
 	public bool $is_override = false;
 	public bool $is_final = false;
 	/** First callable modifier token, null for unmarked declarations. */
@@ -933,6 +943,23 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** METHODS */
+	/** Retain the single authored type parameter of a free-function family. */
+	public function set_generic_parameter(string $parameter): void
+	{
+		$this->generic_parameter = $parameter;
+	}
+
+	/** Associate the type binder with an abstract argument or a concrete specialization. */
+	public function bind_generic_element(type_definition $element): void
+	{
+		$this->generic_element = $element;
+	}
+
+	public function is_generic_template(): bool
+	{
+		return $this->generic_parameter !== null && ($this->generic_element === null || $this->generic_element instanceof generic_copyable_type);
+	}
+
 	/** Qualified callable identity for diagnostics and indexes; member names belong to their declaring type. */
 	public function name(): string
 	{

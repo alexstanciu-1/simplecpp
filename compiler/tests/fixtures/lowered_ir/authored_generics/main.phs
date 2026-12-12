@@ -1,0 +1,7 @@
+$observer weak<StatementNode>;
+$statement = saved_statement($observer);
+echo $statement->end, "|", $statement === lock($observer) ? "same" : "different";
+$handlers vector<CatchClause> = [new CatchClause(), new CatchClause()];
+echo "|", last_element<CatchClause>($handlers)->end;
+$words vector<string> = ["one", "two"];
+echo "|", last_element($words);

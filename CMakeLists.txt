@@ -849,6 +849,11 @@ if(BUILD_TESTING)
   add_test(NAME compiler_lowered_ir_optional_record_fields COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --optional-record-fields --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  foreach(generic_case IN ITEMS cpp llvm incremental)
+    add_test(NAME compiler_authored_generics_${generic_case} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/authored_generics.py ${generic_case} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
   foreach(error_case IN ITEMS error_take error_result error_regions error_exits scalar_carrier_calls string_result_dispatch string_match_throw boxed_float_extraction boxed_result_extraction falseable_mixed boxed_integer_operators enum_presence tagged_output exception_field boxed_scalar_crossing boxed_key_coalesce braced_interpolation payload_enum)
     # This fixture needs both boxed Result specializations from the JSON publication.
     if(error_case STREQUAL "boxed_result_extraction" AND NOT SCPP_ENABLE_JSON)

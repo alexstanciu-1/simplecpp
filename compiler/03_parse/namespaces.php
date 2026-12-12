@@ -75,6 +75,10 @@ final class Namespace_Syntax
 			if (($tokens[$index]->kind ?? null) === token_kind::lparen) {
 				return true;
 			}
+			if ($this->cursor->tokens->source->flavor === flavor::php && ($tokens[$index]->kind ?? null) === token_kind::less) {
+				$name = $tokens[$index - 1];
+				return $name->offset + $name->length === $tokens[$index]->offset && $this->generic_call_follows($index);
+			}
 			if ($this->cursor->tokens->source->flavor === flavor::php && ($tokens[$index]->kind ?? null) === token_kind::scope) {
 				return ($tokens[$index + 2]->kind ?? null) === token_kind::lparen
 					&& ($tokens[$index + 1]->kind === token_kind::identifier || ($tokens[$index + 1]->kind === token_kind::keyword
@@ -108,6 +112,21 @@ final class Namespace_Syntax
 			if ($next !== $this->separator) return false;
 			$qualified = true;
 			$i++;
+		}
+		return false;
+	}
+
+	/** A type argument list is a call only when immediately followed by an argument list. */
+	private function generic_call_follows(int $index /** uint32 */): bool
+	{
+		$tokens = $this->cursor->tokens->tokens;
+		$depth = 1;
+		while (($kind = $tokens[++$index]->kind ?? null) !== null) {
+			if ($kind === token_kind::less) ++$depth;
+			elseif ($kind === token_kind::greater) {
+				if (--$depth === 0) return ($tokens[$index + 1]->kind ?? null) === token_kind::lparen;
+			} elseif (!in_array($kind, [token_kind::identifier, token_kind::keyword, token_kind::backslash,
+				token_kind::question, token_kind::comma], true)) return false;
 		}
 		return false;
 	}

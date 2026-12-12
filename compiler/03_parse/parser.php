@@ -1108,11 +1108,31 @@ final class Parser
 		$returns_reference = $this->cursor->tokens->source->flavor === flavor::php && $this->cursor->is(token_kind::ampersand);
 		if ($returns_reference) $this->cursor->take(token_kind::ampersand, '&');
 		$name = $method ? $this->cursor->method_name() : $this->cursor->name(token_kind::identifier);
+		$generic = null;
+		if ($this->cursor->tokens->source->flavor === flavor::php && !$method && $this->cursor->is(token_kind::less)) {
+			$this->cursor->take(token_kind::less, '<');
+			$generic = $this->cursor->name(token_kind::identifier);
+			$this->cursor->close_type();
+		}
 		$parameters = $this->parameters($python_receiver);
 		$this->cursor->take($python ? token_kind::member : token_kind::colon, $python ? '-> (explicit return type)' : ': (explicit return type)');
 		$type = $this->return_type(allow_union: true);
-		return new ast_function_declaration($alias ?? $name, $type,
+		if ($generic !== null) {
+			$at = $this->cursor->offset();
+			if ($this->cursor->name(token_kind::identifier) !== 'where'
+				|| $this->cursor->name(token_kind::identifier) !== $generic) {
+				throw new diagnostic($this->cursor->tokens->source, $at, 'Expected where ' . $generic . ': Copyable');
+			}
+			$this->cursor->take(token_kind::colon, ':');
+			$at = $this->cursor->offset();
+			if ($this->cursor->name(token_kind::identifier) !== 'Copyable') {
+				throw new diagnostic($this->cursor->tokens->source, $at, 'Expected Copyable generic capability');
+			}
+		}
+		$function = new ast_function_declaration($alias ?? $name, $type,
 			$start, $this->cursor->position(), false, $this->required_root()->scope->namespace, $parameters, $static, $private, $protected, $returns_reference);
+		if ($generic !== null) $function->set_generic_parameter($generic);
+		return $function;
 	}
 
 	public function source_namespace(): ?string
@@ -1276,6 +1296,15 @@ final class Parser
 		if ($member) {
 			$prefix = substr($name, 0, strrpos($name, '\\'));
 			$receiver = new ast_name_expression($prefix, $start, $this->cursor->position() - 2, str_contains($prefix, '\\'));
+		}
+		if ($this->cursor->tokens->source->flavor === flavor::php && $this->cursor->is(token_kind::less)) {
+			$this->cursor->take(token_kind::less, '<');
+			$type = $this->named_type();
+			$this->cursor->close_type();
+			$args = $this->arguments(allow_labels: false, allow_unpack: false);
+			$call = new ast_call_expression($start, $this->cursor->position(), $name, null, $args->operands);
+			$call->set_generic_argument($type);
+			return $call;
 		}
 		return $this->call_arguments($start, $name, $member ? token_kind::dot : null, $receiver);
 	}
@@ -2990,6 +3019,28 @@ final class Parser
 		$function = $parser->lambda_expression(block: true);
 		$function->attach($root);
 		return $function;
+	}
+
+	/** Read a concrete signature without touching the foreign executable body. */
+	public static function generic_instance(ast_function_declaration $origin, string $name, type_definition $element): ast_function_declaration
+	{
+		$file = $origin->lexical_root();
+		$parser = self::for_file($file, $origin->start);
+		$parser->root = $file;
+		$function = $parser->named_function_header(alias: $name);
+		$function->attach($file);
+		$function->bind_source_key($origin->dependency_source_key());
+		$function->bind_generic_element($element);
+		return $function;
+	}
+
+	/** Materialize a generic instance's private executable subtree from the defining unit. */
+	public static function generic_body(ast_function_declaration $function): void
+	{
+		$file = $function->lexical_root();
+		$parser = self::for_file($file, $function->header_end);
+		$parser->root = $file;
+		$parser->callable_body($parser->grammar(), $function);
 	}
 
 	/** Parse only the demanded executable fragment, sharing the published signature and token inventory. */

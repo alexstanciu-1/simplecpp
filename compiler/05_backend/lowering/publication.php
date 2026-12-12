@@ -164,7 +164,12 @@ final class Lowering_Publication
 						if (!$decl->parent instanceof ast_record_declaration
 							|| ($decl->has_virtual_dispatch() && !$result instanceof type_never && !Lowered_Declarations::dispatch_result($result))) Scalar_Lowering::unsupported($decl);
 					}
-					foreach ($decl->is_static ? $file->static_implementations($decl) : [$decl] as $fn) {
+					$implementations = match (true) {
+						$decl->is_generic_template() => $file->generic_implementations($decl),
+						$decl->is_static => $file->static_implementations($decl),
+						default => [$decl],
+					};
+					foreach ($implementations as $fn) {
 						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn);
 						if (($reader = Lowered_Private_Readers::signature($fn, $signature)) !== null) {
 							$this->layouts->private_readers[spl_object_id($fn)] = $reader;

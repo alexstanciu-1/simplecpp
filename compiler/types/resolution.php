@@ -345,6 +345,12 @@ final class Type_Resolution
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type does not accept arguments: ' . $family);
 			}
 			$type = ($allow_void && $family === 'void') ? type_void::instance() : type_registry::resolve($family);
+			if ($type === null) {
+				$function = $watcher instanceof ast_function_body ? $watcher->parent : $watcher;
+				if ($function instanceof ast_function_declaration && $function->generic_parameter === $syntax->name) {
+					return $function->generic_element;
+				}
+			}
 			$module = type_registry::required_module($family);
 			if ($type !== null && $module !== null && !$syntax->root()->type_availability->allows($module)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type ' . $family . ' requires module ' . $module);
