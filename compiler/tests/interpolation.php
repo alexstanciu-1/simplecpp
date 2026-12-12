@@ -167,7 +167,8 @@ SCPP;
 	$single = $decl('v', 'string', '"abc"') . $decl('copy', 'string', $quote($field('v')))
 		. $var('v') . ' = "changed"; echo ' . $var('copy') . '; return 8;';
 	$fixtures[$flavor->name . '-single'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($single)), 'stdout_hex' => bin2hex('abc')];
-	rejects(fn() => $prepare('global ' . $decl('v', 'int', '1') . 'echo ' . $quote($field('v')) . '; return 8;'), 'Unknown interpolation local');
+	$legacy_name = $flavor === flavor::php ? '$v' : $field('v');
+	rejects(fn() => $prepare('global ' . $decl('v', 'int', '1') . 'echo ' . $quote($legacy_name) . '; return 8;'), 'Unknown interpolation local');
 	$nonfinite = $decl('v', 'float', '1e300 * 1e300') . 'echo ' . $quote($field('v')) . '; return 8;';
 	$fixtures[$flavor->name . '-nonfinite'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($nonfinite)),
 		'stdout_hex' => '', 'catch_out_of_range' => 'nonfinite_decimal_text'];
@@ -177,10 +178,12 @@ SCPP;
 		throw new RuntimeException('Unknown interpolation accepted');
 	}
 	catch (diagnostic $error) {
-		verify($error->offset === strpos($unknown, 'missing'), 'Wrong in-token diagnostic position');
+		verify($error->offset === strpos($unknown, $flavor === flavor::php ? '$missing' : 'missing'), 'Wrong interpolation diagnostic position');
 	}
-	foreach (['x[0]', 'x()', 'x + 1', 'x.y'] as $unsupported) {
-		rejects(fn() => $prepare('echo ' . $quote($field($unsupported)) . '; return 8;'), 'interpolation');
+	if ($flavor !== flavor::php) {
+		foreach (['x[0]', 'x()', 'x + 1', 'x.y'] as $unsupported) {
+			rejects(fn() => $prepare('echo ' . $quote($field($unsupported)) . '; return 8;'), 'interpolation');
+		}
 	}
 	$function = static fn(string $type, string $name, string $body) => ($flavor === flavor::cpp
 		? "$type $name()" : "function $name(): $type") . '{' . $body . '}';

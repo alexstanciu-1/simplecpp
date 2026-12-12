@@ -122,7 +122,8 @@ final class Tokenizer
 			}
 			$start_offset = 5;
 		}
-		if ($source->expressions !== null && ($source->flavor === flavor::php || $source->flavor === flavor::js)) return $this->registered_tokens($start_offset);
+		if (($source->expressions !== null && ($source->flavor === flavor::php || $source->flavor === flavor::js))
+			|| ($source->flavor === flavor::php && str_contains($source->content, '{$'))) return $this->segmented_tokens($start_offset);
 		$result = preg_match_all($pattern, $source->content, $matches, 0, $start_offset);
 		if ($result === false) {
 			if (preg_last_error() === \PREG_BAD_UTF8_ERROR) {
@@ -134,24 +135,50 @@ final class Tokenizer
 		return $this->classified_tokens($matches[0], $start_offset, strlen($source->content));
 	}
 
-	/** Scan host lexemes up to a registered opener, then resume at the byte returned by its grammar. */
-	private function registered_tokens(int $start): token_list
+	/** Use the segmented scanner for provider blocks and braced PHP string expressions. */
+	private function segmented_tokens(int $start /** uint32 */): token_list
 	{
 		$source = $this->source;
 		$text = $source->content;
 		if (preg_match('//u', $text) !== 1) throw new diagnostic($source, self::invalid_utf8_offset($text), 'Invalid UTF-8 source');
-		$providers = $source->expressions->providers;
+		$tokens = $blocks = [];
+		$end = $this->scan_host($start, $tokens, $blocks);
+		return new token_list($source, $tokens, $end, $blocks);
+	}
+
+	/** Scan ordinary source, optionally stopping after the closing brace of an insertion.
+	 * @param token[] $tokens
+	 * @param array<int,provider_syntax> $blocks
+	 */
+	private function scan_host(int $start /** uint32 */, array &$tokens /** list<token> */, array &$blocks /** array<int,provider_syntax> */,
+		bool $in_interpolation = false): int /** uint32 */
+	{
+		$source = $this->source;
+		$text = $source->content;
+		$providers = $source->expressions?->providers ?? [];
 		$pattern = self::pattern($source->flavor) . 'A';
 		$size = strlen($text);
 		$segment = $at = $start;
-		$words = $tokens = $blocks = [];
+		$words = [];
 		$pending = null;
+		$braces = 0;
 		$scan = new scanned_word();
 		while ($at < $size) {
 			if (!$scan->read($pattern, $text, $at)) throw new diagnostic($source, $at, 'Tokenizer regular expression failed');
 			$word = $scan->text;
+			if ($source->flavor === flavor::php && $word[0] === '"' && str_contains($word, '{$')) {
+				$boundary = $this->php_string_boundary($at + 1);
+				if (($text[$boundary] ?? '') === '{') {
+					foreach ($this->classified_tokens($words, $segment, $at)->tokens as $token) $tokens[] = $token;
+					$words = [];
+					$segment = $at = $this->scan_php_string($at, $boundary, $tokens, $blocks);
+					$pending = null;
+					continue;
+				}
+			}
 			$words[] = $word;
 			$at += strlen($word);
+			$provider_block = false;
 			if ($word === '{' && $pending !== null) {
 				foreach ($this->classified_tokens($words,$segment,$at)->tokens as $token) $tokens[] = $token;
 				$words = [];
@@ -176,15 +203,59 @@ final class Tokenizer
 					}
 					$at = $parsed->end;
 					$tokens[] = new token($at - 1,1,token_kind::rbrace);
+					$provider_block = true;
 				}
 				$segment = $at;
+			}
+			if ($in_interpolation) {
+				if ($word === '{' && !$provider_block) ++$braces;
+				if ($word === '}' && $braces-- === 0) {
+					foreach ($this->classified_tokens($words, $segment, $at)->tokens as $token) $tokens[] = $token;
+					return $at;
+				}
 			}
 			if (str_contains(" \t\r\n",$word[0]) || str_starts_with($word,'//') || str_starts_with($word,'/*')
 				|| ($source->flavor === flavor::php && $word[0] === '#' && $word !== '#[')) continue;
 			$pending = isset($providers[$word]) ? $word : null;
 		}
+		if ($in_interpolation) throw new diagnostic($source, $start - 1, 'Expected closing interpolation brace');
 		foreach ($this->classified_tokens($words,$segment,$at)->tokens as $token) $tokens[] = $token;
-		return new token_list($source,$tokens,$at,$blocks);
+		return $at;
+	}
+
+	/** Find the end of one PHP string text run, skipping escaped bytes. */
+	private function php_string_boundary(int $start /** uint32 */): int /** uint32 */
+	{
+		$text = $this->source->content;
+		$end = strlen($text);
+		for ($at = $start; $at < $end; ++$at) {
+			if ($text[$at] === '\\') ++$at;
+			elseif ($text[$at] === '"' || ($text[$at] === '{' && ($text[$at + 1] ?? '') === '$')) return $at;
+		}
+		return $end;
+	}
+
+	/** Alternate between string segments and ordinary PHP tokens in the same source generation.
+	 * @param token[] $tokens
+	 * @param array<int,provider_syntax> $blocks
+	 */
+	private function scan_php_string(int $start /** uint32 */, int $boundary /** uint32 */, array &$tokens /** list<token> */,
+		array &$blocks /** array<int,provider_syntax> */): int /** uint32 */
+	{
+		$tokens[] = new token($start, 1, token_kind::interpolated_string_start);
+		$text = $this->source->content;
+		$segment = $start + 1;
+		while ($boundary < strlen($text)) {
+			if ($boundary > $segment) $tokens[] = new token($segment, $boundary - $segment, token_kind::interpolated_string_text);
+			if ($text[$boundary] === '"') {
+				$tokens[] = new token($boundary, 1, token_kind::interpolated_string_end);
+				return $boundary + 1;
+			}
+			$tokens[] = new token($boundary, 1, token_kind::lbrace);
+			$segment = $this->scan_host($boundary + 1, $tokens, $blocks, in_interpolation: true);
+			$boundary = $this->php_string_boundary($segment);
+		}
+		throw new diagnostic($this->source, $start, 'Unterminated interpolated string');
 	}
 
 	/** Scan one embedded JS fn block at a byte offset; host text surrounding it follows its own grammar. */

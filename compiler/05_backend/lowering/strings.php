@@ -189,12 +189,15 @@ trait Lowered_String_Output
 	}
 
 	/** Use the conversion selected for a typed destination, cast or interpolation. */
-	private function converted_text(scalar_place $place, ast_expression $input, int $conversion): lowered_runtime_call
+	private function converted_text(scalar_place $place, ast_expression $input, int $conversion, bool $interpolation = false): lowered_runtime_call
 	{
 		$type = $input->type_def();
 		$boxed = self::box_kind($type) !== null;
-		$arg = $boxed ? new lowered_runtime_argument($type->name, $this->box_operand($input))
-			: new lowered_runtime_argument('float64_bits', $this->float_operand($input));
+		if ($boxed) {
+			$box = $interpolation && $type instanceof type_mixed && $input instanceof ast_index_expression && $input->index instanceof ast_string_expression
+				? $this->boxed_interpolation_entry($input, $type) : $this->box_operand($input);
+			$arg = new lowered_runtime_argument($type->name, $box);
+		} else $arg = new lowered_runtime_argument('float64_bits', $this->float_operand($input));
 		$text = type_string::instance();
 		$recipe = new cpp_inline_adapter('convert_text', [new cpp_adapter_parameter($type, 'input', $boxed ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value)],
 			$text, 'return ' . $text->lower_cpp_conversion($conversion, 'input', source_type: $type) . ';', false, headers: array_merge($text->cpp_headers(), $type->cpp_headers(), $text->conversion_headers($conversion)));
@@ -218,6 +221,32 @@ trait Lowered_String_Output
 		return new lowered_runtime_call($recipe->pattern, 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place, adapter: new lowered_native_adapter($recipe));
 	}
 
+	/** Evaluate the insertion once and apply the formatting selected during preparation. */
+	private function initialize_interpolation(scalar_place $place, ast_interpolation_expression|ast_interpolation_name $part): void
+	{
+		$value = $part instanceof ast_interpolation_expression ? $part->operand : $part;
+		if ($part->text_formatter !== null) {
+			$this->format_string($place, $value, $part->text_formatter);
+			return;
+		}
+		$conversion = $part->conversion();
+		if ($conversion === value_conversion::identity && $part instanceof ast_interpolation_expression) {
+			$this->initialize_string($place, $value);
+			return;
+		}
+		$init = match ($conversion) {
+			value_conversion::identity => new lowered_string_transfer(string_transfer::copy, $place, $this->reference($value)),
+			value_conversion::format_float64, value_conversion::unbox_explicit => $this->converted_text($place, $value, $conversion, interpolation: true),
+			value_conversion::format_uint8 => new lowered_string_format($place, 'uint8', $this->value($value)),
+			value_conversion::format_int64 => new lowered_string_format($place, 'int64', $this->value($value)),
+			value_conversion::format_bool_t => new lowered_string_format($place, 'bool', $this->value($value)),
+			default => Scalar_Lowering::unsupported($part),
+		};
+		$this->function->instructions[] = $init;
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+		++$this->next_guard;
+	}
+
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
 	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
 	{
@@ -226,9 +255,8 @@ trait Lowered_String_Output
 			$this->format_string($place, $expr->operand, $expr->text_formatter);
 			return;
 		}
-		if (($expr instanceof ast_interpolation_name || $expr instanceof ast_interpolation_field || $expr instanceof ast_interpolation_index)
-			&& $expr->text_formatter !== null) {
-			$this->format_string($place, $expr, $expr->text_formatter);
+		if ($expr instanceof ast_interpolation_expression || $expr instanceof ast_interpolation_name) {
+			$this->initialize_interpolation($place, $expr);
 			return;
 		}
 		if ($expr instanceof ast_call_expression && $expr->receiver !== null && $expr->runtime_binding() !== null
@@ -313,9 +341,6 @@ trait Lowered_String_Output
 			$init = $this->converted_text($place, $expr, $conversion);
 		} elseif ($expr instanceof ast_cast_expression && $expr->conversion() === value_conversion::format_float64) {
 			$init = $this->converted_text($place, $expr->operand, $expr->conversion());
-		} elseif (($expr instanceof ast_interpolation_name || $expr instanceof ast_interpolation_field || $expr instanceof ast_interpolation_index)
-			&& ($expr->conversion() === value_conversion::format_float64 || $expr->conversion() === value_conversion::unbox_explicit)) {
-			$init = $this->converted_text($place, $expr, $expr->conversion());
 		} elseif ($expr instanceof ast_call_expression && in_array($expr->runtime_binding()?->name(), ['enum_name', 'enum_value'], true)) {
 			$operand = $expr->runtime_operands()[0];
 			$type = $operand->type_def();
@@ -362,14 +387,6 @@ trait Lowered_String_Output
 				else $this->scoped(fn() => $this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $place, $this->string_operand($part)));
 			}
 			return;
-		} elseif (($expr instanceof ast_interpolation_name || $expr instanceof ast_interpolation_field || $expr instanceof ast_interpolation_index) && $expr->type_def() !== type_string::instance()) {
-			$formatter = match ($expr->conversion()) {
-				value_conversion::format_uint8 => 'uint8',
-				value_conversion::format_int64 => 'int64',
-				value_conversion::format_bool_t => 'bool',
-				default => Scalar_Lowering::unsupported($expr),
-			};
-			$init = new lowered_string_format($place, $formatter, $this->value($expr));
 		} elseif ($this->borrowed_string($expr)) $init = new lowered_string_transfer(string_transfer::copy, $place, $this->reference($expr));
 		elseif ($expr instanceof ast_binary_expression && ($expr->operator === binary_operator::concatenate
 			|| ($expr->operator === binary_operator::add && $expr->left->type_def() === type_string::instance() && $expr->right->type_def() === type_string::instance()))

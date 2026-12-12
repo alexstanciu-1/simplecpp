@@ -81,6 +81,9 @@ enum token_kind: int /** uint8 */
 	case at_sign = 68;
 	case double_slash = 69;
 	case nullsafe_member = 70;
+	case interpolated_string_start = 71;
+	case interpolated_string_text = 72;
+	case interpolated_string_end = 73;
 
 	/** Keep presentation and punctuation spellings independent of the numeric IDs. */
 	public function label(): string
@@ -94,6 +97,9 @@ enum token_kind: int /** uint8 */
 				self::single_string => 'single_string',
 				self::double_string => 'double_string',
 				self::template_string => 'template_string',
+				self::interpolated_string_start => 'interpolated_string_start',
+				self::interpolated_string_text => 'interpolated_string_text',
+				self::interpolated_string_end => 'interpolated_string_end',
 				self::ellipsis => '...',
 				self::power_assign => '**=',
 				self::left_assign => '<<=',

@@ -1,0 +1,18 @@
+function fallback_name(): string { echo "F"; return "(unknown)"; }
+
+$qty = 3;
+$price = 4;
+$name = "Ada";
+$data mixed = ["false" => false, "zero" => 0, "empty" => "", "nil" => null];
+
+if (cli_argc() > 1) {
+    echo "prior:", "unused {$data['missing']}";
+    return 99;
+}
+
+echo "literal={2 + 3} \$name $name total={$qty * $price}|";
+echo "{$data['false'] ?? fallback_name()}:{$data["zero"] ?? fallback_name()}:[{$data['empty'] ?? fallback_name()}]|";
+echo "null={$data['nil'] ?? fallback_name()}|";
+echo "missing={$data['missing'] ?? fallback_name()}|";
+echo "quoted={$data['missing'] ?? "inner {$qty + 1} }"}";
+return 0;

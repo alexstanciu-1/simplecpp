@@ -2167,18 +2167,20 @@ final class Preparation
 		if ($syntax instanceof ast_interpolated_string) {
 			$string = type_registry::string();
 			foreach ($syntax->parts as $part) {
-				$this->value($part, $initializing);
-				if ($part instanceof ast_interpolation_index && !($part->receiver->type_def() instanceof literal_key_interpolation_type)) {
-					throw new diagnostic($part->source(), $part->receiver->byte_start(), 'Keyed interpolation requires a hash or mixed row');
-				}
-				if ($part instanceof ast_interpolation_field) {
-					$receiver = $part->receiver->member_type();
-					if (!($receiver instanceof record_type_definition || $receiver instanceof shared_record_type_definition)) {
-						throw new diagnostic($part->source(), $part->byte_start(), 'Field interpolation requires a declared record field');
+				$value = $part instanceof ast_interpolation_expression ? $part->operand : $part;
+				$this->value($value, $initializing);
+				if ($part instanceof ast_interpolation_expression) {
+					if ($value instanceof ast_index_expression && $value->index instanceof ast_string_expression
+						&& !($value->receiver->type_def() instanceof literal_key_interpolation_type)) {
+						throw new diagnostic($value->source(), $value->receiver->byte_start(), 'Keyed interpolation requires a hash or mixed row');
 					}
+					if ($value instanceof ast_field_expression && $value->is_dynamic_key()) {
+						throw new diagnostic($value->source(), $value->byte_start(), 'Field interpolation requires a declared record field');
+					}
+					$part->settle_operand();
 				}
 				if (!($part instanceof ast_interpolation_text)) {
-					$part->text_formatter = $this->prepare_formatter($part);
+					$part->text_formatter = $this->prepare_formatter($value);
 					$part->prepare_text($string);
 				}
 			}
@@ -2277,6 +2279,12 @@ final class Preparation
 					? $entry->receiver->type_def() : null;
 				$left = $entry->type_def();
 				$right = $syntax->right instanceof ast_throw_expression ? null : $syntax->right->type_def();
+				if ($provider instanceof boxed_type_definition) {
+					$fallback = $right === null ? value_conversion::identity
+						: $provider->prepare_scalar_conversion($syntax->right, conversion_context::typed_destination);
+					$syntax->settle_binary($provider, right: $fallback);
+					return;
+				}
 				if ($left instanceof unique_record_type_definition) {
 					$result = $this->unique_selection_type($entry, $syntax->right, 'Coalescing');
 					$syntax->settle_binary($result, left: $result->prepare_conversion($entry, conversion_context::typed_destination),

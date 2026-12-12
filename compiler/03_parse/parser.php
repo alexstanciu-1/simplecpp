@@ -1620,7 +1620,7 @@ final class Parser
 			return false;
 		}
 		$has_operand = in_array($kind, [token_kind::identifier, token_kind::variable, token_kind::keyword,
-			token_kind::integer, token_kind::floating, token_kind::single_string, token_kind::double_string, token_kind::template_string,
+			token_kind::integer, token_kind::floating, token_kind::single_string, token_kind::double_string, token_kind::template_string, token_kind::interpolated_string_start,
 			token_kind::lparen, token_kind::bang, token_kind::tilde, token_kind::backslash, token_kind::scope], true)
 			|| (!$historical_cast && (($kind === token_kind::minus) || ($kind === token_kind::plus))
 				&& in_array($tokens->tokens[$start + 4]->kind ?? null, [token_kind::integer, token_kind::floating], true));
@@ -2628,6 +2628,7 @@ final class Parser
 			return $this->call();
 		}
 		$start = $this->cursor->position();
+		if ($this->cursor->is(token_kind::interpolated_string_start)) return Interpolation::php_expression_string($this, $this->arrow);
 		if ($this->cursor->is(token_kind::single_string) || $this->cursor->is(token_kind::double_string)
 			|| $this->cursor->is(token_kind::template_string)) {
 			$kind = $this->cursor->tokens->tokens[$start]->kind;

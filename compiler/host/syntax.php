@@ -169,6 +169,7 @@ final class Syntax_Inspection
 			return new inspection_writer(['kind' => 'interpolated_string', 'parts' => array_map(self::expression(...), $expression->parts),
 				'span' => self::span($expression)->fields]);
 		}
+		if ($expression instanceof ast_interpolation_expression) return self::expression_row($expression->operand);
 		if ($expression instanceof ast_cast_expression) {
 			return new inspection_writer(['kind' => 'cast', 'type_name' => $expression->type_reference->spelling(),
 				'operand' => self::expression($expression->operand), 'span' => self::span($expression)->fields]);
