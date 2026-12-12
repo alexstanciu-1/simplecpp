@@ -94,6 +94,7 @@ enum scalar_opcode: string
 	case hash_prune = 'prune.hash';
 	case hash_size = 'size.hash';
 	case hash_has = 'has.hash';
+	case hash_has_value = 'has_value.hash';
 	case hash_at = 'at.hash';
 	case hash_insert_record = 'insert.hash';
 	case hash_reserve = 'reserve.hash';
@@ -148,7 +149,7 @@ enum scalar_opcode: string
 	public function is_hash(): bool
 	{
 		return match ($this) {
-			self::hash_take, self::hash_init, self::hash_copy, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_probe, self::hash_append, self::hash_remove, self::hash_begin_live, self::hash_next_live, self::hash_lock, self::hash_prune, self::hash_size, self::hash_has, self::hash_at, self::hash_absent, self::hash_set, self::hash_limit, self::hash_next_value, self::hash_next => true,
+			self::hash_take, self::hash_init, self::hash_copy, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_probe, self::hash_append, self::hash_remove, self::hash_begin_live, self::hash_next_live, self::hash_lock, self::hash_prune, self::hash_size, self::hash_has, self::hash_has_value, self::hash_at, self::hash_absent, self::hash_set, self::hash_limit, self::hash_next_value, self::hash_next => true,
 			default => false,
 		};
 	}
@@ -157,7 +158,7 @@ enum scalar_opcode: string
 	{
 		return match ($this) {
 			self::file_try, self::segment_string_key, self::segment_key, self::segment_value, self::each_bound, self::worker_limit, self::segment_read, self::segment_write, self::error_file, self::exit_check, self::pending_rethrow, self::error_assign, self::error_lock, self::error_make, self::error_throw, self::error_message, self::result_success, self::result_failure, self::result_copy_payload, self::result_payload, self::box_append, self::box_size, self::box_has_index, self::box_lookup, self::box_lookup_index, self::box_to_string, self::box_set_index, self::box_read_index, self::box_string, self::coalesce_checked, self::union_require, self::carrier_checked, self::box_container, self::box_set, self::box_extract, self::box_read, self::hash_begin_live, self::hash_next_live, self::hash_lock, self::hash_prune, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_probe, self::hash_append, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_read_string, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::view_at, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
-			self::file_enter, self::file_finish, self::is_zero, self::segment_next, self::segment_size, self::error_line, self::error_present, self::pending_matches, self::error_same, self::error_owner_same, self::error_observe, self::error_init, self::result_present, self::result_error, self::box_floating, self::box_assign, self::collection_move_replace, self::box_boolean, self::box_null, self::box_copy, self::box_integer, self::hash_take, self::hash_has, self::hash_size, self::hash_init, self::hash_limit, self::bytes_contains, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::sequence_capacity, self::sequence_remove, self::vector_size, self::vector_next, self::owner_present, self::owner_same, self::byte_view, self::view_size, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::bit_or, self::bit_xor, self::multiply => false,
+			self::file_enter, self::file_finish, self::is_zero, self::segment_next, self::segment_size, self::error_line, self::error_present, self::pending_matches, self::error_same, self::error_owner_same, self::error_observe, self::error_init, self::result_present, self::result_error, self::box_floating, self::box_assign, self::collection_move_replace, self::box_boolean, self::box_null, self::box_copy, self::box_integer, self::hash_take, self::hash_has, self::hash_has_value, self::hash_size, self::hash_init, self::hash_limit, self::bytes_contains, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::sequence_capacity, self::sequence_remove, self::vector_size, self::vector_next, self::owner_present, self::owner_same, self::byte_view, self::view_size, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::bit_or, self::bit_xor, self::multiply => false,
 		};
 	}
 }

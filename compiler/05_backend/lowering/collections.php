@@ -309,15 +309,21 @@ trait Lowered_Collections
 			$this->function->instructions[] = $done;
 			return;
 		}
-		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce && self::native_integer_hash($type) !== null) {
+		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce
+			&& (($nullable_text = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '')?->entry_lifetime() === builtin_drop::nullable_string)
+				|| self::native_integer_hash($type) !== null)) {
 			$table = $this->collection_place($target->receiver);
 			$key = $this->hash_key($target->index);
 			$write = $this->label('absent');
 			$done = $this->label('present');
-			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::hash_has, [$table, $key]), 0, $done, $write);
+			$probe = $nullable_text ? scalar_opcode::hash_has_value : scalar_opcode::hash_has;
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->define($probe, [$table, $key]), 0, $done, $write);
 			$this->function->instructions[] = $write;
-			$this->scoped(function () use ($type, $site, $table, $key) {
-				$value = $this->word_operand($type->value_type, $site->value, $site->conversion());
+			$this->scoped(function () use ($type, $site, $table, $key, $nullable_text) {
+				if ($nullable_text) {
+					$value = $this->native_value_slot('nullable_string');
+					$this->write_nullable_string($value, $site->value, $site->conversion());
+				} else $value = $this->word_operand($type->value_type, $site->value, $site->conversion());
 				$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
 			});
 			$this->jump($done);

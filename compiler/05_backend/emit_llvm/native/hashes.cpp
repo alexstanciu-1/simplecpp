@@ -333,6 +333,9 @@ SCPP_VALUE_TABLE(hash_nested_integer, integer_keyed_hash_table, scpp::hash_int64
 SCPP_VALUE_TABLE(hash_string_integer_table_map, string_integer_table_map, integer_keyed_hash_table, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_string_text_table, string_text_table, scpp::hash_string_string, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_optional_text, optional_text_hash, scpp::nullable_string, scpp::string, const scpp::string*)
+extern "C" int64_t scpp_hash_optional_text_has_value(const optional_text_hash* table, const scpp::string* key) noexcept {
+    return table->has_value(*key);
+}
 SCPP_VALUE_TABLE(hash_optional_text_table, optional_text_table, optional_text_hash, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_string_observer_table, string_observer_table, hash_weak_string, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_string_integer_owner_table, string_integer_owner_table, integer_owner_hash, scpp::string, const scpp::string*)

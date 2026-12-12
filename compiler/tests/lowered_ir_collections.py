@@ -10,14 +10,17 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
+parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_nullable_coalesce_store', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 args = parser.parse_args()
 env = dict(os.environ, XDEBUG_MODE='off')
-clang = [args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
+# This default regression checks behavior. The standalone LLVM hash adapter took
+# the isolated test over seven seconds at -O2 and 3.7 seconds at -O0 serially.
+optimization = '-O0' if args.case == 'hash_nullable_coalesce_store' else '-O2'
+clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
 archive = args.archive
 modes = ['cpp', 'llvm']
 fixture = root / 'compiler/tests/fixtures/lowered_ir' / args.case
@@ -51,6 +54,8 @@ def verify(work, mode):
             helpers.extend([native / 'errors.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
         if args.case == 'borrowed_collection_callbacks':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', native / 'owners.cpp'])
+        if args.case == 'hash_nullable_coalesce_store':
+            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp'])
         if args.case == 'private_readers':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp'])
         if args.case == 'weak_hash':
@@ -68,7 +73,22 @@ def verify(work, mode):
         if mode == 'llvm':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
     exe = out / 'app'
-    run([*clang, *units, *helpers, archive, '-o', exe])
+    if args.case == 'hash_nullable_coalesce_store' and mode == 'llvm':
+        # Compile independent native adapters concurrently to keep the default test short.
+        sources = units + helpers
+        objects = [out / f'unit{i}.o' for i in range(len(sources))]
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            commands = ([*clang, '-c', source, '-o', obj] for source, obj in zip(sources, objects))
+            list(pool.map(run, commands))
+        run([*clang, *objects, archive, '-o', exe])
+    else:
+        run([*clang, *units, *helpers, archive, '-o', exe])
+    if args.case == 'hash_nullable_coalesce_store':
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        expected = (b'KFKFKK:filled:filled::original;Rother:kept:untouched;'
+                    b'KXfallback failed;KXfallback failed;KNW:0:42')
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
+        return
     if args.case == 'borrowed_collection_callbacks':
         assert run([exe]) == b'2:6|3:7|4:11|8:8|9:9|10:10', mode
         return

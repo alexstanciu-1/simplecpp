@@ -1,0 +1,66 @@
+function observed_key(string $key): string {
+	echo "K";
+	return $key;
+}
+
+function fill_text(): string {
+	echo "F";
+	return "filled";
+}
+
+function switch_key(string &$key): string {
+	echo "R";
+	$key = "other";
+	return "kept";
+}
+
+function fail_text(): string {
+	echo "X";
+	throw new Exception("fallback failed");
+}
+
+function null_text(): ?string {
+	echo "N";
+	return null;
+}
+
+function fill_word(): int {
+	echo "W";
+	return 42;
+}
+
+$items hash<?string,string> = ["null" => null, "empty" => "", "present" => "original", "other" => "untouched", "fail-null" => null];
+$items[observed_key("missing")] ??= fill_text();
+$items[observed_key("null")] ??= fill_text();
+$items[observed_key("empty")] ??= fill_text();
+$items[observed_key("present")] ??= fill_text();
+echo ":", $items["missing"] ?? "absent", ":", $items["null"] ?? "absent";
+echo ":", $items["empty"] ?? "absent", ":", $items["present"] ?? "absent", ";";
+
+$key string = "original-key";
+$items[$key] ??= switch_key($key);
+echo $key, ":", $items["original-key"] ?? "absent", ":", $items["other"] ?? "absent", ";";
+
+try {
+	$items[observed_key("fail-missing")] ??= fail_text();
+	return 1;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if (hash_contains($items, "fail-missing")) return 2;
+try {
+	$items[observed_key("fail-null")] ??= fail_text();
+	return 3;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if (!hash_contains($items, "fail-null") || $items["fail-null"] !== null) return 4;
+
+$items[observed_key("still-null")] ??= null_text();
+if (!hash_contains($items, "still-null") || $items["still-null"] !== null) return 5;
+
+$numbers hash<int,int> = [0 => 0];
+$numbers[0] ??= fill_word();
+$numbers[1] ??= fill_word();
+echo ":", $numbers[0], ":", $numbers[1];
+return 0;

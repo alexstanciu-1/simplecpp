@@ -256,6 +256,11 @@ public:
     }
     V& current(int64_t pos) { return table_type::iteration_reference(table, pos); }
     bool has(const K& key) const { return table && table->find(key); }
+    // Test nullable entry presence without copying its payload.
+    bool has_value(const K& key) const noexcept requires requires (const V& value) { value.has_value(); } {
+        const auto* found = table ? table->find(key) : nullptr;
+        return found && found->has_value();
+    }
     bool remove(const K& key) { return table && table->remove(key); }
     int64_t size() const { return table ? table->size() : 0; }
 };

@@ -89,6 +89,7 @@ trait Cpp_Hashes
 			scalar_opcode::hash_absent => "    scpp_ir::require_absent($args[0], $args[1]);\n",
 			scalar_opcode::hash_set, scalar_opcode::hash_insert_record => "    $args[0].set($args[1], $args[2]);\n",
 			scalar_opcode::hash_has => "    const bool $step->result = $args[0].has($args[1]);\n",
+			scalar_opcode::hash_has_value => "    const bool $step->result = $args[0].has_value($args[1]);\n",
 			scalar_opcode::hash_at => "    [[maybe_unused]] const int64_t $step->result = $args[0].at($args[1]);\n",
 			scalar_opcode::hash_remove => "    [[maybe_unused]] const bool $step->result = $args[0].remove($args[1]);\n",
 			scalar_opcode::hash_size => "    const int64_t $step->result = $args[0].size();\n",
