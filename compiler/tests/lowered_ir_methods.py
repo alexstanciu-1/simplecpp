@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks'])
+parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures'])
 # The isolated three-path callable fixture took 4.9 s even at -O0 on WSL.
 # Keep the LLVM execution and unwind check in default CTest. The full comparison is on demand.
 parser.add_argument('--llvm-only', action='store_true')
@@ -30,9 +30,9 @@ def check(mode, work, case):
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         units += [root / 'compiler/05_backend/emit_llvm/native' / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
-        if case in ('dispatch', 'inherited_cleanup', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks'):
+        if case in ('dispatch', 'inherited_cleanup', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/errors.cpp')
-        if case == 'inherited_cleanup':
+        if case in ('inherited_cleanup', 'local_variadic_closures'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/packs.cpp')
     exe = out / 'app'
     subprocess.run([args.clang, '-O2' if args.optimize else '-O0', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
@@ -119,6 +119,15 @@ def check(mode, work, case):
                  '$a unique<ChoiceChild>; $b unique<OtherChild>; $picked unique<ChoiceBase> = move($a) ?: move($b);',
                  'Unique selection requires matching handles or a supplied base type'),
             ])
+    if case == 'local_variadic_closures':
+        cases = [([], (0, b'13:123239:45:8:2:0:2:3', b'')),
+                 (['fail'], (1, b'13:123239::8:2', b'closure failed\n'))]
+        if mode == 'cpp':
+            check_rejected_conversions(mode, work, source, [
+                ('readonly_pack_write', '$closure = function(int &...$items): int { '
+                 '$items[0] = 4; return count($items); }; echo $closure(1);',
+                 'read-only variadic pack'),
+            ])
     for argv, expected in cases:
         result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
         assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)
@@ -166,7 +175,9 @@ def check_rejected_conversions(mode, work, source, probes):
     for name, body, diagnostic in probes:
         project = work / (mode + '-' + name)
         project.mkdir()
-        (project / 'model.phs').write_text((source / 'model.phs').read_text())
+        model = source / 'model.phs'
+        if model.exists():
+            (project / 'model.phs').write_text(model.read_text())
         (project / 'main.phs').write_text(body + ' return 0;')
         result = subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, project, project / 'out'],
                                 cwd=root, env={**os.environ, 'XDEBUG_MODE': 'off'}, capture_output=True, text=True)

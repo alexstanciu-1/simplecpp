@@ -1,0 +1,30 @@
+function mark(int $value): int {
+    echo $value;
+    return $value;
+}
+
+$offset = 6;
+$count = function(int $prefix = 7, int ...$values) use ($offset): int {
+    foreach ($values as $value) { echo $value; }
+    return $prefix + $offset + count($values);
+};
+$offset = 9;
+echo $count(), ":", $count(mark(1), mark(2), mark(3)), ":";
+
+$edit = function(int ...$values): int {
+    $values[0] = 42;
+    $values[] = 17;
+    if (cli_argc() > 1) { throw new Exception("closure failed"); }
+    return $values[0] + count($values);
+};
+$original vector<int> = [8, 9];
+try {
+    echo $edit(...$original);
+} finally {
+    echo ":", $original[0], ":", count($original);
+}
+
+$arrow = fn(int ...$values): int => count($values);
+$readonly = fn(int &...$values): int => count($values);
+echo ":", $arrow(), ":", $arrow(1, 2), ":", $readonly(1, 2, 3);
+return 0;

@@ -207,12 +207,7 @@ final class Scalar_Function_Lowering
 					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::file_invocation, $prior);
 					++$this->next_guard;
 				}
-				if ($mutable_pack) {
-					$place = $this->locals[spl_object_id($fn->parameters[$pack_index])] = $this->function->place('vector');
-					$this->function->define(scalar_opcode::vector_copy, [$place, 'p' . $pack_index]);
-					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
-					++$this->next_guard;
-				}
+				if ($mutable_pack) $this->copy_mutable_pack($fn->parameters[$pack_index], $pack_index);
 				foreach ($parameter_drops as $guard) {
 					$this->function->instructions[] = $guard;
 					++$this->next_guard;
