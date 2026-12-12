@@ -7,4 +7,9 @@ data struct Located<T> where T: Copyable {
         $copy Located<T> = {start: $this->start, end: $this->end, value: $value};
         return $copy;
     }
+
+    public function with_payload<U>(U $value): Located<U> where U: Copyable {
+        $copy Located<U> = {start: $this->start, end: $this->end, value: $value};
+        return $copy;
+    }
 }

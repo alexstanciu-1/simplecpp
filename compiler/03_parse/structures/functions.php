@@ -948,7 +948,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** METHODS */
-	/** Retain the single authored type parameter of a free-function family. */
+	/** Retain the single type parameter authored on this callable. */
 	public function set_generic_parameter(string $parameter, bool $equatable): void
 	{
 		$this->generic_parameter = $parameter;

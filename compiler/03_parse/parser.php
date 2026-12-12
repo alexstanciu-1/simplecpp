@@ -1110,7 +1110,7 @@ final class Parser
 		$name = $method ? $this->cursor->method_name() : $this->cursor->name(token_kind::identifier);
 		$generic = null;
 		$equatable = false;
-		if ($this->cursor->tokens->source->flavor === flavor::php && !$method && $this->cursor->is(token_kind::less)) {
+		if ($this->cursor->tokens->source->flavor === flavor::php && $this->cursor->is(token_kind::less)) {
 			$this->cursor->take(token_kind::less, '<');
 			$generic = $this->cursor->name(token_kind::identifier);
 			$this->cursor->close_type();
@@ -1306,21 +1306,21 @@ final class Parser
 			$prefix = substr($name, 0, strrpos($name, '\\'));
 			$receiver = new ast_name_expression($prefix, $start, $this->cursor->position() - 2, str_contains($prefix, '\\'));
 		}
-		if ($this->cursor->tokens->source->flavor === flavor::php && $this->cursor->is(token_kind::less)) {
-			$this->cursor->take(token_kind::less, '<');
-			$type = $this->named_type();
-			$this->cursor->close_type();
-			$args = $this->arguments(allow_labels: false, allow_unpack: false);
-			$call = new ast_call_expression($start, $this->cursor->position(), $name, null, $args->operands);
-			$call->set_generic_argument($type);
-			return $call;
-		}
 		return $this->call_arguments($start, $name, $member ? token_kind::dot : null, $receiver);
 	}
 
 	/** Parse the common argument list after a function path or member name. */
 	private function call_arguments(int $start /** uint32 */, string $name, ?token_kind $separator, ?ast_expression $receiver, call_qualifier $qualifier = call_qualifier::ordinary): ast_expression
 	{
+		if ($this->names->generic_call_follows($this->cursor->position())) {
+			$this->cursor->take(token_kind::less, '<');
+			$type = $this->named_type();
+			$this->cursor->close_type();
+			$args = $this->arguments(allow_labels: false, allow_unpack: false);
+			$call = new ast_call_expression($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
+			$call->set_generic_argument($type);
+			return $call;
+		}
 		if ($this->cursor->next_is(token_kind::ellipsis)
 			&& ($this->cursor->tokens->tokens[$this->cursor->position() + 2]->kind ?? null) === token_kind::rparen) {
 			$this->cursor->take(token_kind::lparen, '(');
@@ -1977,7 +1977,8 @@ final class Parser
 			$c->tokens->source->flavor === flavor::php && ($c->keyword('namespace') || $c->keyword('weak')) => $c->name(token_kind::keyword),
 			default => $c->name(token_kind::identifier),
 		};
-		return $this->cursor->is(token_kind::lparen) ? $this->call_arguments($receiver->start, $name, token_kind::member, $receiver)
+		return ($c->is(token_kind::lparen) || $this->names->generic_call_follows($c->position()))
+			? $this->call_arguments($receiver->start, $name, token_kind::member, $receiver)
 			: new ast_field_expression($receiver, $name, $this->cursor->position());
 	}
 
@@ -3056,12 +3057,15 @@ final class Parser
 	}
 
 	/** Read a concrete method header from the authored family's token inventory. */
-	public static function generic_method_header(ast_record_declaration $record, ast_function_declaration $origin): ast_function_declaration
+	public static function generic_method_header(ast_record_declaration $record, ast_function_declaration $origin,
+		?type_definition $element): ast_function_declaration
 	{
 		$file = $origin->root();
 		$parser = self::for_file($file, $origin->start);
 		$parser->root = $file;
-		$method = $parser->named_function_header(method: true);
+		$name = $element === null ? null : ':generic_method:' . $origin->short_name . ':' . hash('sha256', $element->concrete_identity());
+		$method = $parser->named_function_header(alias: $name, method: true);
+		if ($element !== null) $method->bind_generic_element($element);
 		$method->attach($record);
 		$method->bind_generic_method_origin($origin);
 		$method->bind_source_key($record->definition->dependency_source_key());

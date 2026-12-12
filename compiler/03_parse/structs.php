@@ -147,6 +147,11 @@ final class Record_Syntax
 					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset,
 						'Generic data structs support ordinary public instance methods');
 				}
+				if (($parameter = $member->generic_parameter) !== null
+					&& ($parameter === $generic || Type_Resolution::registered_builtin($parameter))) {
+					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset,
+						'A method type parameter must differ from the receiver type parameter and runtime type names');
+				}
 				if (isset($names[$member->short_name])) {
 					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset,
 						'Duplicate generic record method: ' . $member->short_name);

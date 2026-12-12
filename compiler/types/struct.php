@@ -677,8 +677,25 @@ final class record_type_definition extends inheritable_type_definition implement
 		if (($origin = $this->declaration->generic_origin) !== null) {
 			$dependencies?->watch($symbols->entry($origin->symbol_key()), $watcher);
 			$method = $origin->method($name);
-			return $method === null || $dependencies === null ? null
-				: $dependencies->generic_record_methods(true)->request($this->declaration, $method, $symbols, $dependencies, $watcher);
+			if ($method === null || $dependencies === null) return null;
+			$argument = $call instanceof ast_call_expression ? $call->generic_argument : null;
+			$element = null;
+			if ($method->generic_parameter !== null) {
+				if ($call === null) return null;
+				if ($argument === null) {
+					throw new diagnostic($call->source(), $call->byte_start(), 'Generic method requires an explicit type argument: ' . $name);
+				}
+				$element = Type_Resolution::named($argument, $symbols, $call->lexical_root()->scope->namespace, $watcher, $dependencies);
+				if ($element === null || !Generic_Capabilities::supports_copy($element)) {
+					throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic method argument must satisfy Copyable: ' . $argument->spelling());
+				}
+				if ($method->generic_equatable && !Generic_Capabilities::supports_equality($element)) {
+					throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic method argument must satisfy Equatable: ' . $argument->spelling());
+				}
+			} elseif ($argument !== null) {
+				throw new diagnostic($argument->source(), $argument->byte_start(), 'Type arguments require an authored generic method: ' . $name);
+			}
+			return $dependencies->generic_record_methods(true)->request($this->declaration, $method, $symbols, $dependencies, $watcher, $element);
 		}
 		for ($type = $this; $type !== null; $type = $type->base()) {
 			$dependencies?->watch($symbols->entry($type->declaration->symbol_key()), $watcher);

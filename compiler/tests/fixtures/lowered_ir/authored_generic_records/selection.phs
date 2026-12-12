@@ -1,6 +1,24 @@
+function locate<T>(T $value, int $start, int $end): Located<T> where T: Copyable {
+    $location Located<T> = {start: $start, end: $end, value: $value};
+    return $location;
+}
+
 function locate_element<T>(
     const vector<T> &$items, int $index, int $start, int $end
 ): Located<T> where T: Copyable {
-    $located Located<T> = {start: $start, end: $end, value: $items[$index]};
-    return $located;
+    return locate<T>($items[$index], $start, $end);
+}
+
+function same_payload<T>(T $actual, T $expected): bool where T: Copyable, Equatable {
+    return $actual === $expected;
+}
+
+function read_kind(): LocatedTokenKind {
+    echo "|kind";
+    return LocatedTokenKind::Identifier;
+}
+
+function read_end(): int {
+    echo "|end";
+    return 24;
 }

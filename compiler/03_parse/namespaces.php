@@ -75,10 +75,7 @@ final class Namespace_Syntax
 			if (($tokens[$index]->kind ?? null) === token_kind::lparen) {
 				return true;
 			}
-			if ($this->cursor->tokens->source->flavor === flavor::php && ($tokens[$index]->kind ?? null) === token_kind::less) {
-				$name = $tokens[$index - 1];
-				return $name->offset + $name->length === $tokens[$index]->offset && $this->generic_call_follows($index);
-			}
+			if (($tokens[$index]->kind ?? null) === token_kind::less) return $this->generic_call_follows($index);
 			if ($this->cursor->tokens->source->flavor === flavor::php && ($tokens[$index]->kind ?? null) === token_kind::scope) {
 				return ($tokens[$index + 2]->kind ?? null) === token_kind::lparen
 					&& ($tokens[$index + 1]->kind === token_kind::identifier || ($tokens[$index + 1]->kind === token_kind::keyword
@@ -117,9 +114,12 @@ final class Namespace_Syntax
 	}
 
 	/** A type argument list is a call only when immediately followed by an argument list. */
-	private function generic_call_follows(int $index /** uint32 */): bool
+	public function generic_call_follows(int $index /** uint32 */): bool
 	{
 		$tokens = $this->cursor->tokens->tokens;
+		if ($this->cursor->tokens->source->flavor !== flavor::php || ($tokens[$index]->kind ?? null) !== token_kind::less) return false;
+		$name = $tokens[$index - 1];
+		if ($name->offset + $name->length !== $tokens[$index]->offset) return false;
 		$depth = 1;
 		while (($kind = $tokens[++$index]->kind ?? null) !== null) {
 			if ($kind === token_kind::less) ++$depth;
