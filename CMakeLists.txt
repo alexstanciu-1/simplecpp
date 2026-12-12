@@ -834,7 +834,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_lowered_ir_inline_record_conditions COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --inline-records --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
-  foreach(error_case IN ITEMS error_take error_result error_regions error_exits scalar_carrier_calls string_result_dispatch string_match_throw)
+  foreach(error_case IN ITEMS error_take error_result error_regions error_exits scalar_carrier_calls string_result_dispatch string_match_throw boxed_float_extraction)
     add_test(NAME compiler_lowered_ir_${error_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_errors.py --case ${error_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)

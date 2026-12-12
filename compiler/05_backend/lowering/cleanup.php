@@ -113,6 +113,7 @@ enum builtin_drop: string
 	case hash_nullable_string_string = 'hash_nullable_string_string';
 	case hash_regex_nullable_offset_capture_string = 'hash_regex_nullable_offset_capture_string';
 	case hash_regex_offset_capture_string = 'hash_regex_offset_capture_string';
+	case hash_mysqli_stmt_string = 'hash_mysqli_stmt_string';
 	case regex_offset_capture = 'regex_offset_capture';
 	case vector_regex_offset_capture = 'vector_regex_offset_capture';
 	case result_or_false_vector_regex_offset_capture = 'result_or_false_vector_regex_offset_capture';

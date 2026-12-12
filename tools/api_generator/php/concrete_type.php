@@ -37,6 +37,14 @@ final readonly class RuntimeConcreteType implements ConcreteType, ConcreteHashKe
 
     public function __construct(array $plan, string $identity) {
         $identity = object($plan['aliases'])[$identity] ?? $identity;
+        if (isset($plan['resource_types'][$identity]) && !isset($plan['resource_types'][$identity]['fields'])) {
+            $this->identity = $identity;
+            $this->symbol = 'scpp::' . $identity;
+            $this->header = $plan['resource_types'][$identity]['header'];
+            $this->lifecycle = 'owned_copy_noexcept_move';
+            $this->keyContract = null;
+            return;
+        }
         $export = typeExport($plan['submodules'], $identity);
         $provider = $export['provider'];
         requireThat(in_array($provider, $plan['submodules']['published'], true), 'Concrete type provider is not published: ' . $identity);

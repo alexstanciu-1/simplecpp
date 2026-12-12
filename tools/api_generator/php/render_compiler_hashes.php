@@ -28,7 +28,8 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
     foreach ($runtime['vectors'] ?? [] as $vector) $definitions[$vector['name']] = ['class' => $vector['name']];
     foreach (array_keys($runtime['regex_shapes'] ?? []) as $type) $definitions[$type] = ['class' => $type];
     foreach ($runtime['regex_modes'] ?? [] as $mode) $definitions[$mode['cell']] = ['class' => $mode['cell']];
-    foreach ([...($runtime['hashes']['specializations'] ?? []), ...($runtime['regex_mode_hashes'] ?? [])] as $hash) {
+    foreach ($runtime['resource_types'] ?? [] as $identity => $_) $definitions[$identity] ??= ['class' => $identity];
+    foreach ([...($runtime['hashes']['specializations'] ?? []), ...($runtime['regex_mode_hashes'] ?? []), ...($runtime['resource_hashes'] ?? [])] as $hash) {
         if (!isset($definitions[$hash['value']], $definitions[$hash['key']])) continue;
         $value = 'type_' . $definitions[$hash['value']]['class'];
         $key = 'type_' . $definitions[$hash['key']]['class'];
@@ -64,7 +65,8 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
                 . $carrier['name'] . "::instance(), " . var_export($find['name'], true)
                 . ", \$this->cpp_headers()[0], const_reference_mask: 3, receiver_method: true, php_exact_inputs: 2);\n";
         }
-        $export = typeExport($runtime['submodules'], $hash['name']);
+        $export = isset($hash['module']) ? ['symbol' => 'scpp::' . $hash['name']] : typeExport($runtime['submodules'], $hash['name']);
+        $header = $hash['header'] ?? providerHeader($runtime['submodules'], $export['provider']);
         $initialization = '';
         $initializationSetup = '';
         if ($hash['initialization'] !== null) {
@@ -110,7 +112,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             '@lookup@' => $lookup === '' ? '' : "\tpublic function lookup_function(): runtime_function\n\t{\n\t\treturn \$this->lookup_binding;\n\t}\n",
 
             '@cpp@' => var_export($export['symbol'], true),
-            '@header@' => var_export(providerHeader($runtime['submodules'], $export['provider']), true),
+            '@header@' => var_export($header, true),
             '@interfaces@' => ' implements key_iterable_type, key_presence_type' . ($publishedProbe ? ', indexed_presence_type' : '') . $writableInterface . $storeInterfaces . $access . ($lookup === '' ? '' : ', key_lookup_type') . $transfer . ($initialization !== '' ? ', keyed_initializer_type' : '') . ($appendMethod !== '' ? ', appendable_collection_type' : ''),
             '@identity@' => "\tprivate static ?self \$instance = null;\n\n\tprivate function __construct()\n\t{\n\t\tparent::__construct(" . var_export($hash['source_family'], true) . " . '<' . $value::instance()->name . ',' . $key::instance()->name . '>', $value::instance(), $key::instance());\n" . $presence . $lookup . $initializationSetup . "\t}\n",
             '@factory@' => "\tpublic static function instance(): self { return self::\$instance ??= new self(); }",
