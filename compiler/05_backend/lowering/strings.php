@@ -270,6 +270,10 @@ trait Lowered_String_Output
 				return;
 			}
 			$this->write_conditional($expr, function (ast_expression $arm, int $convert) use ($place) {
+				if ($arm instanceof ast_throw_expression) {
+					$this->write_selected_value($place, $arm);
+					return;
+				}
 				if ($convert === value_conversion::identity) $source = $this->string_operand($arm);
 				else {
 					$source = $this->function->place('string');
