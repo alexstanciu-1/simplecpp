@@ -425,14 +425,7 @@ snapshot/extraction/write-back protocol. Negative exponent and overflow errors
 prevent compound write-back while preserving earlier RHS effects. The returned
 value is a snapshot of the updated destination.
 
-String-carrier `.` and `.=` use text conversion: present strings preserve complete
-bytes; empty nullable, false sentinels and both result_or_bool sentinel states
-convert to empty string; structured Result failure throws. Convert the saved left
-operand before evaluating/converting the RHS. On successful `.=` write-back the
-original destination receives a string payload, including when it was previously
-empty or a sentinel. Failed conversion/computation causes no compound write-back;
-earlier source effects remain. Indexed and wider payload capabilities must be
-verified through their existing owners and are not implied by these signatures.
+PHP string-carrier concatenation follows the [checked extraction rules below](#bounded-scalar-and-carrier-text-contexts--2026-10-20).
 
 
 ## Canonical scalar float strict identity — 2026-10-20
@@ -453,35 +446,22 @@ other payload capabilities are not expanded by this amendment.
 
 ## Bounded scalar and carrier text contexts — 2026-10-20
 
-For `.` and `.=` only, the ready plain integer text domain comprises canonical
-int, signed 8/16/32/64-bit integers and unsigned 8/16/32-bit integers. Canonical
-float, bool and string and literal null retain their scalar text rules. All pairs
-in this domain, including the four carriers (`nullable`, `result`,
-`result_or_false`, `result_or_bool`) of canonical int/float/bool/string, admit
-concatenation and produce plain string.
+PHP `.` and `.=` operate on strings, including present string payloads of eligible
+carriers under the [PHP scalar contract](compiler_scalars_v0_2.md#php-carrier-operands-and-writes).
+Present strings retain all bytes, including embedded NUL. An empty string counts
+as present. An absent nullable, either boolean sentinel, or a structured Result
+failure raises `carrier_no_value` during extraction.
 
-A present carrier payload renders exactly as its corresponding plain scalar in
-this text context. In particular, carrier float text uses the scalar text helper's
-formatting, not the distinct explicit float-to-string cast formatting. Present
-bool true produces `"1"` and false produces empty text. Empty nullable and both
-boolean sentinel states produce empty text; a true sentinel is distinct from a
-present true bool payload. Structured Result error throws during required payload
-extraction, preserving its message, line and file. Strings preserve all bytes,
-including embedded NUL and non-ASCII bytes.
+For `.=` capture the destination once and extract and snapshot its old payload
+before evaluating the right operand. If that first extraction fails, skip the
+right operand and the store. A later failure also skips the final store and
+preserves earlier effects. A successful compound write stores the new string in
+the captured destination, wrapping it in the destination's original carrier family
+when applicable. For binary `.` use the [eager operand order](#current-eager-operand-order-2026-11-08).
 
-Convert the saved left value before evaluating/converting the right value. A left
-conversion failure suppresses RHS evaluation. A right failure preserves earlier
-source effects and performs no compound write-back. `.=` admits string and the
-four string-carrier destinations with any RHS in the bounded domain. Success
-stores one string payload into the captured destination and returns its value
-snapshot. Local, property and static destinations retain their established
-receiver capture and once-only write-back rules.
-
-This amendment adds no boxed/carrier combinations, indexed capabilities, uint64
-text, fixed-width carrier payloads, nested carriers or object/container text.
-Existing boxed and indexed text contracts remain separate. Assignment, argument
-passing, equality, explicit casts, echo and interpolation do not acquire these
-text-context conversions.
+Use `$s ??= "";` before `$s .= $suffix;` to initialize an absent nullable string
+explicitly. A fallback inside the right operand leaves the destination's payload
+requirement in effect.
 
 ## v0.2 shared object identity — 2026-10-23
 
