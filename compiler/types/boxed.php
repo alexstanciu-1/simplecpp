@@ -277,7 +277,17 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		if (!$this->admits_pair($value->operator, $peer, $box_left)) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported boxed binary operands or operator');
 		}
-		$value->settle_binary($this->boxed_result($value->operator) ?? throw new \LogicException('Missing boxed result'), $this);
+		$result = $peer === $this && in_array($value->operator, [binary_operator::bit_and, binary_operator::bit_or,
+			binary_operator::bit_xor, binary_operator::shift_left, binary_operator::shift_right], true)
+			? type_int64::instance() : ($this->boxed_result($value->operator) ?? throw new \LogicException('Missing boxed result'));
+		$value->settle_binary($result, $this);
+	}
+
+	/** Complement produces an integer after checking the stored kind. */
+	public function prepare_unary(ast_unary_expression $value): void
+	{
+		if ($value->operator !== unary_operator::bit_not) parent::prepare_unary($value);
+		$value->settle_unary(type_int64::instance());
 	}
 
 	private function python_equality(ast_binary_expression $value): bool
@@ -300,8 +310,9 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 				return '((' . $operand . ').kind() ' . ($expr->operator === binary_operator::identical ? '==' : '!=') . ' scpp::boxed_kind::null)';
 			}
 		}
-		return 'scpp::boxed_' . $expr->operator->name . '_' . $expr->left->type_def()->name . '_'
+		$call = 'scpp::boxed_' . $expr->operator->name . '_' . $expr->left->type_def()->name . '_'
 			. $expr->right->type_def()->name . '(' . $left . ', ' . $right . ', ' . $this->flavor_mask($expr) . ')';
+		return $expr->type_def() === type_int64::instance() ? $call . '.get_integer()' : $call;
 	}
 
 	abstract protected function boxed_result(binary_operator $operator): ?type_definition;
