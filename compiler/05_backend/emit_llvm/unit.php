@@ -215,6 +215,13 @@ final class Scalar_Llvm
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$init(ptr %f$i)\n";
 						continue;
 					}
+					if ($type === 'exception') {
+						$i = $layout->indices[$field];
+						$this->scalar_helpers['scpp_exception_init'] = "declare void @scpp_exception_init(ptr)\n";
+						$this->scalar_helpers['exception'] = "declare void @scpp_exception_drop(ptr)\n";
+						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @scpp_exception_init(ptr %f$i)\n";
+						continue;
+					}
 					if (($header = lowered_layout::NATIVE_POINTER_FIELDS[$type] ?? null) !== null) {
 						$i = $layout->indices[$field];
 						$init = "scpp_{$type}_default_field";
@@ -535,7 +542,7 @@ final class Scalar_Llvm
 	private static function layout_member_type(lowered_layout $layout, string $type): string
 	{
 		if (isset(lowered_stored_value::NATIVE_MEMBERS[$type])) return '[' . lowered_stored_value::NATIVE_MEMBERS[$type][1] . ' x i64]';
-		if ($type === 'json_node') return '[2 x ptr]';
+		if ($type === 'json_node' || $type === 'exception') return '[2 x ptr]';
 		if (isset(lowered_layout::NATIVE_POINTER_FIELDS[$type]) || isset($layout->record_tables[$type])
 			|| in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) return 'ptr';
 		return match ($type) {

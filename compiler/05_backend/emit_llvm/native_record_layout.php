@@ -53,6 +53,7 @@ final class Llvm_Native_Record_Layout
 			'i8', 'bool' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',
 			'i32' => 'int32_t', 'u32' => 'uint32_t', 'i64' => 'int64_t', 'u64' => 'uint64_t', 'f64' => 'double',
 			'weak', 'shared' => 'scpp::application_control*', 'sequence' => 'scpp_ir::sequence',
+			'exception' => 'scpp::exception',
 			default => $layouts[$kind]->name,
 		};
 	}

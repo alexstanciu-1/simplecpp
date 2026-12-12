@@ -60,6 +60,7 @@ final readonly class lowered_layout
 	public const array NATIVE_POINTER_FIELDS = [
 		'json_document' => 'scpp/json/document.hpp',
 		'json_node' => 'scpp/json/document.hpp',
+		'exception' => 'scpp/exception.hpp',
 		'fragment_session' => 'scpp/process/fragment_session.hpp',
 		'mysqli' => 'scpp/mysqli/mysqli.hpp',
 		'mysqli_batch' => 'scpp/mysqli/mysqli_batch.hpp',
@@ -339,6 +340,11 @@ final class Lowered_Declarations
 			if (($optional = Scalar_Function_Lowering::owner_optional($t)) !== null) {
 				if ($record->kind !== record_kind::class_type || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $optional;
+				continue;
+			}
+			if ($t instanceof type_exception) {
+				if ($record->kind !== record_kind::class_type || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = 'exception';
 				continue;
 			}
 			if (Scalar_Function_Lowering::stored_native_handle($t) || $t instanceof type_nullable_process_channel || $t instanceof type_nullable_vector_string || Scalar_Function_Lowering::nullable_hash($t)) {

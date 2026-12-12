@@ -1,0 +1,28 @@
+class Job {
+    public ?Exception $failure;
+}
+
+function fail_replacement(): Exception {
+    throw new Exception("replacement");
+}
+
+function copy_failure(): ?Exception {
+    $job = new Job();
+    $job->failure = new Exception("copied");
+    return $job->failure;
+}
+
+$job = new Job();
+echo isset($job->failure) ? "bad:" : "empty:";
+$job->failure = new Exception("failed");
+echo $job->failure->get_message(), ":";
+try {
+    $job->failure = fail_replacement();
+} catch (Exception $error) {
+    echo isset($job->failure) ? "retained:" : "bad:";
+    echo $job->failure->get_message(), ":";
+}
+$job->failure = null;
+echo $job->failure === null ? "cleared:" : "bad:";
+$saved ?Exception = copy_failure();
+echo $saved->get_message();

@@ -14,7 +14,7 @@ parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_
 parser.add_argument('--check-leaks', action='store_true')
 parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits',
                                        'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
-                                       'boxed_float_extraction', 'boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'enum_presence', 'tagged_output'))
+                                       'boxed_float_extraction', 'boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field'))
 args = parser.parse_args()
 
 
@@ -36,7 +36,7 @@ def verify(mode, fixture, work, cases):
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         native = root / 'compiler/05_backend/emit_llvm/native'
         units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
-        if fixture == 'error_result':
+        if fixture in ('error_result', 'exception_field'):
             units.append(native / 'owners.cpp')
         if fixture in ('scalar_carrier_calls', 'string_result_dispatch'):
             units.append(out / 'runtime_bindings.cpp')
@@ -54,6 +54,7 @@ def verify(mode, fixture, work, cases):
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
+        'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
         'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],
         'string_result_dispatch': [([], (0, b'S42,S13,S7,S-1,S-1,SSSSS', b''))],

@@ -137,6 +137,10 @@ trait Lowered_Records
 				// Hold an owned snapshot until every written argument has finished evaluating.
 				if ($construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
 				$values[$field->short_name] = $this->string_vector_operand($argument, true);
+			} elseif ($storage === 'exception') {
+				$value = $this->native_value_slot('exception');
+				$this->function->define(scalar_opcode::error_assign, [$value, $this->error_value($argument, 'exception', $construction->conversion($i))]);
+				$values[$field->short_name] = $value;
 			} elseif ($storage === 'vector_bool_t' || isset(lowered_layout::NATIVE_POINTER_FIELDS[$storage])) {
 				$value = $this->opaque_slot($field_type);
 				$this->write_native_value($value, $field_type, $argument, $construction->conversion($i));
@@ -237,6 +241,10 @@ trait Lowered_Records
 			}
 			if (in_array($place->type, lowered_layout::BOX_MEMBERS, true)) {
 				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::box_assign, [$place, $values[$field->short_name]]);
+				continue;
+			}
+			if ($place->type === 'exception') {
+				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::error_assign, [$place, $values[$field->short_name]]);
 				continue;
 			}
 			if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type]) || isset(lowered_layout::NATIVE_POINTER_FIELDS[$place->type]) || $place->type === 'vector_bool_t' || ($place->type === 'vector' && isset($values[$field->short_name]))) {
