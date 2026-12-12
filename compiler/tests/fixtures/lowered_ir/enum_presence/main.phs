@@ -1,0 +1,16 @@
+enum Shape: int { case Zero = 0; case Full = 2; case Negative = -1; }
+
+function zero_case(): Shape { echo "Z"; return Shape::Zero; }
+function full_case(): Shape { echo "F"; return Shape::Full; }
+function failing_case(): Shape { echo "X"; throw new Exception("enum operand failed"); }
+
+if (cli_argc() > 1) {
+    echo (int)isset(failing_case());
+    return 99;
+}
+
+$zero = Shape::Zero;
+$full = Shape::Full;
+echo (int)isset($zero), (int)isset($full), (int)isset(Shape::Negative), "|";
+echo (int)isset(zero_case()), (int)isset(full_case());
+return 0;

@@ -2193,7 +2193,7 @@ final class Preparation
 				$syntax->settle_presence($entry);
 				return;
 			}
-			if (!($type instanceof presence_test_type)) {
+			if (!($type instanceof presence_test_type) && !($type instanceof enum_type_definition && !$entry instanceof ast_index_expression)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'This isset slice requires a carrier or owned callable');
 			}
 			$syntax->settle_presence();

@@ -253,13 +253,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			flavor::php => '\\', flavor::cpp => '::', flavor::js => '.',
 		};
 		$main = 'use Lib' . $sep . 'Kind; use function Lib' . $sep . 'pick;'
-			. $decl('Kind', 'x', 'pick()') . 'echo (int)enum_value(' . $var('x') . '),":",(int)(' . $var('x') . '===' . $case_ref('Kind', 'Second') . ');return 8;';
+			. $decl('Kind', 'x', 'pick()') . 'echo (int)enum_value(' . $var('x') . '),":",(int)(' . $var('x') . '===' . $case_ref('Kind', 'Second') . ');'
+			. 'echo (int)isset(' . $var('x') . '),(int)isset(pick());return 8;';
 		file_put_contents($directory . '/main.' . $flavor->source_extension(), $main);
 		$path = $directory . '/provider.' . $flavor->source_extension();
 		$stamp = time();
 		$project = new Incremental_Project($directory, $directory . '/out', new entry_target(31));
 		$caller = null;
-		foreach ([300, 70000, -1, 1, null, 'missing_case', 256] as $index => $value) {
+		foreach ([300, 70000, 0, -1, 1, null, 'missing_case', 256] as $index => $value) {
 			$provider = $value === null ? '' : 'namespace Lib {' . $enum('Kind', null, ['First' => 1, 'Second' => $value])
 				. $fn('pick', 'Kind', 'return ' . $case_ref('Kind', 'Second') . ';') . '}';
 			if ($value === 'missing_case') $provider = 'namespace Lib {' . $enum('Kind', null, ['First' => 1])
@@ -279,7 +280,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$caller ??= $project->session()->entry->entry->ast;
 			verify($project->session()->entry->entry->ast === $caller, 'Unchanged caller AST was replaced');
 			verify(artifacts($directory . '/out') === artifacts($directory . '/fresh'), 'Enum incremental recovery differs from fresh');
-			$fixtures[$flavor->name . '_recovery_' . $index] = ['files' => artifacts($directory . '/out'), 'stdout_hex' => bin2hex($value . ':1')];
+			$fixtures[$flavor->name . '_recovery_' . $index] = ['files' => artifacts($directory . '/out'), 'stdout_hex' => bin2hex($value . ':111')];
 			verify($project->run()['preparation']['prepared'] === 0, 'No-op prepared bodies');
 		}
 		// Header publication can change while the declaring unit's AST stays untouched.

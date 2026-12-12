@@ -149,6 +149,10 @@ trait Scalar_Expressions
 		if ($value instanceof ast_take_expression) return $this->take_scalar($value);
 		if ($value instanceof ast_isset_expression && $value->indexed_entry !== null && $value->indexed_entry->receiver->type_def() instanceof hash_type_definition)
 			return $this->hash_entry_presence($value->indexed_entry);
+		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof enum_type_definition) {
+			$this->scoped(fn() => $this->value($value->operand));
+			return 1;
+		}
 		if ($value instanceof ast_isset_expression && (self::text_result($type = $value->operand->type_def()) || ($type instanceof carrier_type_definition && $type->family === 'result' && self::native_handle($type->payload_type)))) return $this->native_carrier_presence($value->operand);
 		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
 			&& $value->operand->type_def() instanceof owned_callable_type) {
