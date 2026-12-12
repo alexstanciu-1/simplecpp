@@ -31,3 +31,39 @@ function find_tracked(int $id): nullable<Tracked> {
 function forward_tracked(int $id): ?Tracked {
 	return find_tracked($id);
 }
+
+function point_through_finally(bool $omit): ?Point {
+	$source ?Point = find_point(1);
+	try {
+		if ($omit) return null;
+		return $source;
+	} finally {
+		$source = null;
+		echo "point reset\n";
+	}
+}
+
+function tracked_through_finally(int $id, bool $cancel): ?Tracked {
+	try {
+		try {
+			return find_tracked($id);
+		} finally {
+			echo "inner finally\n";
+		}
+	} finally {
+		echo "outer finally\n";
+		if ($cancel) throw new Exception("return cancelled");
+	}
+}
+
+function cancelled_in_inner_finally(): ?Tracked {
+	try {
+		try {
+			return find_tracked(7);
+		} finally {
+			throw new Exception("inner cancelled");
+		}
+	} finally {
+		echo "outer after cancellation\n";
+	}
+}

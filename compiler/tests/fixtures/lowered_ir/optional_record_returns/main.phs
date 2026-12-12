@@ -30,5 +30,35 @@ echo $selected->x, ",", $selected->y, "\n";
 	echo "discarded\n";
 }
 if (find_tracked(4)) echo "condition present\n";
+$saved ?Point = point_through_finally(false);
+if (!$saved) return 3;
+$zero Point = $saved;
+echo "saved ", $zero->x, ",", $zero->y, "\n";
+if (point_through_finally(true)) return 4;
+echo "absent\n";
+
+{
+	$result ?Tracked = tracked_through_finally(5, false);
+	if (!$result) return 5;
+	echo "received\n";
+}
+try {
+	$discarded ?Tracked = tracked_through_finally(6, true);
+	return 6;
+} catch (Exception $error) {
+	echo $error->get_message(), "\n";
+}
+try {
+	$failed ?Tracked = tracked_through_finally(-1, false);
+	return 7;
+} catch (Exception $error) {
+	echo $error->get_message(), "\n";
+}
+try {
+	$cancelled ?Tracked = cancelled_in_inner_finally();
+	return 8;
+} catch (Exception $error) {
+	echo $error->get_message(), "\n";
+}
 echo "done\n";
 return 0;

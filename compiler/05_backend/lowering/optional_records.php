@@ -56,8 +56,12 @@ trait Lowered_Optional_Records
 	/** Initialize storage and arm cleanup before a callee can publish a result. */
 	private function optional_record_storage(nullable_record_type_definition $type, ast_node $site): lowered_optional_record
 	{
-		$storage = $this->record_layout_slot($this->optional_record_layout($type, $site));
-		$slot = $this->optional_record_parts($storage);
+		return $this->new_optional_record($this->optional_record_layout($type, $site));
+	}
+
+	private function new_optional_record(lowered_layout $layout): lowered_optional_record
+	{
+		$slot = $this->optional_record_parts($this->record_layout_slot($layout));
 		$this->arm_optional_record($slot);
 		return $slot;
 	}
@@ -133,10 +137,13 @@ trait Lowered_Optional_Records
 		$this->call($source, $result);
 	}
 
-	/** Publish into the caller's initialized result storage at a successful return. */
+	/** Save the return value before leaving its lexical scope. */
 	private function return_optional_record(ast_return_statement $statement): void
 	{
-		if ($this->finalizers) Scalar_Lowering::unsupported($statement);
+		if (($frame = end($this->finalizers)) !== false) {
+			$this->initialize_optional_record($this->optional_record_parts($frame->saved), $statement->value, $statement->conversion());
+			return;
+		}
 		if ($statement->conversion() === value_conversion::empty_carrier && $statement->value instanceof ast_keyword_expression) return;
 		$result = new scalar_place('result', $this->optional_record_result->name);
 		if ($statement->value instanceof ast_call_expression && $statement->conversion() === value_conversion::identity) {
@@ -147,6 +154,25 @@ trait Lowered_Optional_Records
 		$present = $this->function->field($result, 'present');
 		$this->write_optional_record(new lowered_optional_record($result, $payload, $present, null),
 			$statement->value, $statement->conversion());
+	}
+
+	/** Transfer the saved value into an empty slot after successful finalization. */
+	private function resume_optional_record(scalar_place $saved): void
+	{
+		$outer = end($this->finalizers);
+		$result = $outer ? $outer->saved : new scalar_place('result', $this->optional_record_result->name);
+		$from = $this->optional_record_parts($saved);
+		$target = $this->optional_record_parts($result);
+		$transfer = $this->label('optional_return_present');
+		$done = $this->label('optional_return_ready');
+		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($from->present), 0, $transfer, $done);
+		$this->function->instructions[] = $transfer;
+		$this->scoped(function () use ($from, $target) {
+			$this->copy_record($target->payload, $from->payload, move_strings: true);
+			$this->function->store($target->present, 1);
+			$this->function->store($from->present, 0);
+		});
+		$this->function->instructions[] = $done;
 	}
 
 	/** Clear an old value after evaluating its replacement, or handle assignment of null. */

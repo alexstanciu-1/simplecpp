@@ -108,7 +108,11 @@ def verify(work, mode):
         payload = b':heap-backed text in the returned inline record\n'
         expected = (b'0,0\nfallback ran\n9,0\nheld\nlookup failed\nD1' + payload
                     + b'replaced\nD3' + payload + b'discarded\nD2' + payload
-                    + b'D4' + payload + b'condition present\ndone\n')
+                    + b'D4' + payload + b'condition present\npoint reset\nsaved 0,0\npoint reset\nabsent\n'
+                    + b'inner finally\nouter finally\nreceived\nD5' + payload
+                    + b'inner finally\nouter finally\nD6' + payload + b'return cancelled\n'
+                    + b'inner finally\nouter finally\nlookup failed\nD7' + payload
+                    + b'outer after cancellation\ninner cancelled\ndone\n')
         assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
         return stats
     if options.optional_records:

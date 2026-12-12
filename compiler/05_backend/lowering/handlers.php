@@ -63,6 +63,7 @@ trait Lowered_Handlers
 	/** Reserve the slot that holds a return value across finalization. */
 	private function saved_result(): scalar_place
 	{
+		if ($this->optional_record_result !== null) return $this->new_optional_record($this->optional_record_result)->storage;
 		$type = $this->function->signature->output;
 		if (($table = $this->function->signature->record_table) !== null) {
 			$slot = $this->function->place($table->name);
@@ -132,6 +133,17 @@ trait Lowered_Handlers
 		$this->jump($frame->entry);
 	}
 
+	/** Replay a saved return after the finalizer and its locals have finished. */
+	private function resume_return(finalizer_exits $frame): void
+	{
+		if ($this->optional_record_result !== null) $this->resume_optional_record($frame->saved);
+		$this->route_return($frame->return_kind, match ($frame->return_kind) {
+			scalar_return::absent => 0,
+			scalar_return::owner, scalar_return::string, scalar_return::result => $frame->saved,
+			default => $this->function->load($frame->saved),
+		});
+	}
+
 	/** Lower the catch dispatch and its enclosing cleanup boundaries. */
 	private function handlers(ast_try_statement $s): void
 	{
@@ -191,11 +203,9 @@ trait Lowered_Handlers
 			$this->scoped(fn() => $this->block_statements($s->finalizer));
 			$reason = $this->function->load($frame->reason);
 			$routes = [1 => fn() => $this->function->define(scalar_opcode::pending_rethrow, [$pending])];
-			if ($frame->return_kind !== null) $routes[2] = fn() => $this->route_return($frame->return_kind, match ($frame->return_kind) {
-				scalar_return::absent => 0,
-				scalar_return::owner, scalar_return::string, scalar_return::result => $frame->saved,
-				default => $this->function->load($frame->saved),
-			});
+			if ($frame->return_kind !== null && ($s->completion & statement_completion::returns)) {
+				$routes[2] = fn() => $this->resume_return($frame);
+			}
 			foreach ($frame->jumps as $i => $target) $routes[$i] = fn() => $this->route_transfer($target);
 			foreach ($routes as $i => $resume) {
 				$yes = $this->label('resume_exit');
