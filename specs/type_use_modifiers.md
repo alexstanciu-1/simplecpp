@@ -10,9 +10,11 @@ Required class fields must be initialized on every normal constructor exit. A th
 
 In PHP flavor, `readonly class` makes every declared instance field readonly under the same constructor rules. Base and derived classes must agree on the class modifier. Static methods and constants are allowed. Static properties and mutable fields contributed by traits are rejected.
 
-### Temporary field storage exceptions
+### Shared-object instance fields in structs
 
-A nominal shared-object instance field of a struct may start empty and later be reset to null, even when spelled without a question mark. Reading it through a required boundary checks presence. A required static field may have empty initial storage or a null initializer. Subsequent assignment to it follows the required-value rule.
+A nominal shared-object instance field of a struct may start empty and later be reset to null, even when spelled without a question mark. Reading it through a required boundary checks presence.
+
+A required static object field must have a supported initializer that supplies a present value. A declaration with an omitted initializer or an explicit `null` is rejected. Use a nullable static object field when initialization must happen in executable code. See [type-owned properties](static_members_v0_2.md#type-owned-properties).
 
 ## Required locals
 
