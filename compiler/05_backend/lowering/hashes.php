@@ -703,7 +703,17 @@ trait Lowered_Hashes
 		$this->scoped(function () use ($s) {
 			$table = $this->collection_place($s->receiver);
 			$key = $this->hash_key($s->index);
-			if (self::published_text_collection($type = $s->receiver->type_def())) {
+			$type = $s->receiver->type_def();
+			if ($type instanceof type_hash_mysqli_stmt_string) {
+				$value = $this->opaque_slot($type->value_type);
+				$this->write_native_value($value, $type->value_type, $s->value, $s->conversion());
+				$this->function->instructions[] = new lowered_runtime_call('set', $type->cpp_headers()[0], [
+					new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument('string', $key),
+					new lowered_runtime_argument($value->type, $value),
+				], null, native_access::method);
+				return;
+			}
+			if (self::published_text_collection($type)) {
 				$value = $this->string_vector_operand($s->value, true);
 				$this->function->instructions[] = new lowered_runtime_call('set', $type->cpp_headers()[0], [
 					new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument('string', $key),

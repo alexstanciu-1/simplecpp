@@ -48,7 +48,7 @@ trait Lowered_Native_Values
 	/** Collections exposed by the native capture API have published element and copy operations. */
 	private static function native_collection(type_definition $type): bool
 	{
-		if (self::string_hash($type)) return true;
+		if (self::string_hash($type) || $type instanceof type_hash_mysqli_stmt_string) return true;
 		if ($type instanceof application_collection_type) return false;
 		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance()) $element = $type->value_type;
 		elseif ($type instanceof vector_type_definition) $element = $type->element_type;
@@ -164,7 +164,7 @@ trait Lowered_Native_Values
 	/** Recognize literals that can use the prepared runtime hash initializer. */
 	private static function native_hash_literal(type_definition $type, ast_expression $source): bool
 	{
-		return $type instanceof hash_type_definition && (self::string_hash($type) || self::published_text_collection($type))
+		return $type instanceof hash_type_definition && (self::string_hash($type) || self::published_text_collection($type) || $type instanceof type_hash_mysqli_stmt_string)
 			&& ($source instanceof ast_keyed_collection_expression || ($source instanceof ast_collection_expression && !$source->elements));
 	}
 
@@ -184,7 +184,10 @@ trait Lowered_Native_Values
 			$args[] = new lowered_runtime_argument($text_key ? 'string' : 'int', $this->hash_key($entry->key));
 			$parameters[] = new cpp_adapter_parameter($type->value_type, "v$i", cpp_adapter_mode::const_reference);
 			if ($type->value_type === type_vector_string::instance()) $value = $this->string_vector_operand($entry->value, true);
-			else {
+			elseif ($type instanceof type_hash_mysqli_stmt_string) {
+				$value = $this->opaque_slot($type->value_type);
+				$this->write_native_value($value, $type->value_type, $entry->value, $entry->conversion);
+			} else {
 				$value = $this->function->place('string');
 				$this->initialize_string($value, $entry->value);
 			}
