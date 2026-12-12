@@ -111,6 +111,10 @@ trait Lowered_Record_Values
 	{
 		$source = $this->awaited_operand($source);
 		if ($this->initialize_from_optional_record($slot, $source)) return;
+		if (($source instanceof ast_call_expression || $source instanceof ast_name_expression) && $source->payload_case !== null) {
+			$this->payload_enum_value($source->payload_case, $source instanceof ast_call_expression ? $source : null, $slot);
+			return;
+		}
 		if ($source instanceof ast_ternary_expression) {
 			$this->write_conditional($source, function ($arm, $conversion) use ($slot) {
 				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
@@ -134,9 +138,10 @@ trait Lowered_Record_Values
 			$this->coalesce_hash_record($slot, $source);
 			return $slot;
 		}
+		if ($source instanceof ast_name_expression && $source->payload_case !== null) return $this->payload_enum_value($source->payload_case, null);
 		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_this_expression || $source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition) return $this->reference($source);
 		$type = $source->type_def();
-		$slot = $type->declaration->is_restricted_union
+		$slot = $type->declaration->is_restricted_union || ($type->declaration instanceof ast_payload_enum_declaration && !Lowered_Declarations::managed_record($type))
 			? $this->function->place($this->declarations->layout($type, $this->function)->name)
 			: $this->record_slot($type);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);

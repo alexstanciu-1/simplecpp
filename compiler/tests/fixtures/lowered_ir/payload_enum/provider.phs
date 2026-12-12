@@ -1,0 +1,37 @@
+enum State {
+    case Ready;
+    case Done;
+    case Formula(int $value);
+    case Checked(bool);
+    case Measured(float);
+    case Failure(string);
+    case Octet(byte);
+    case Word(uint16);
+}
+
+function construct(int $value): State {
+    echo "S";
+    return State::Formula($value);
+}
+
+function make_failure(): State {
+    $message string = "failed\0detail";
+    $item = State::Failure($message);
+    $copy = $item;
+    $item = State::Ready;
+    $message = "changed";
+    return $copy;
+}
+
+function describe(State $state): string {
+    return match ($state) {
+        State::Ready => "ready",
+        State::Done => "done",
+        State::Formula($value) => "formula: {$value}",
+        State::Checked($flag) => $flag ? "true" : "false",
+        State::Measured($number) => (string)$number,
+        State::Failure($message) => $message,
+        State::Octet($number) => (string)(int)$number,
+        State::Word($number) => (string)(int)$number,
+    };
+}

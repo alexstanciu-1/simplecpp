@@ -741,6 +741,18 @@ final class Parser
 			? $this->literal_initializer('Expected integer label', true) : $this->value();
 	}
 
+	/** Calls are not constant labels; recognize the PHS payload binding in that position. */
+	private function match_label(): ast_expression
+	{
+		$label = $this->constant_label();
+		if ($label::class !== ast_call_expression::class || $this->cursor->tokens->source->flavor !== flavor::php
+			|| $label->member_separator !== token_kind::scope || count($label->arguments) !== 1) return $label;
+		$argument = $label->arguments[0];
+		if (!$argument instanceof ast_name_expression || $argument->constant_only) return $label;
+		$binding = $this->lexical->produced_binding($argument->name, $argument->start, false);
+		return new ast_payload_pattern($label->name, $binding, $label->start, $label->end);
+	}
+
 	/** Parse the protected region and the optional clauses in source order. */
 	private function try_statement(statement_grammar $grammar, Body_Collection $collector): ast_try_statement
 	{
@@ -2469,10 +2481,10 @@ final class Parser
 				if ($c->keyword('default')) $c->take_keyword('default');
 				elseif (ast_match_expression::is_condition_subject($subject)) $labels[] = $this->value();
 				else {
-					$labels[] = $this->constant_label();
+					$labels[] = $this->match_label();
 					while ($c->is(token_kind::comma)) {
 						$c->take(token_kind::comma, ',');
-						$labels[] = $this->constant_label();
+						$labels[] = $this->match_label();
 					}
 				}
 				$c->take(token_kind::arrow, '=>');

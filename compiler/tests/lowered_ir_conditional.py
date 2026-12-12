@@ -20,12 +20,19 @@ parser.add_argument('--benchmark', action='store_true')
 records = parser.add_mutually_exclusive_group()
 records.add_argument('--inline-records', action='store_true', help='Verify inline record truth and cleanup')
 records.add_argument('--optional-records', action='store_true', help='Verify local optional record storage and cleanup')
+records.add_argument('--optional-record-returns', action='store_true', help='Verify cross-file optional record returns')
 parser.add_argument('--check-leaks', action='store_true')
 options = parser.parse_args()
-if (options.inline_records or options.optional_records) and options.benchmark:
+if (options.inline_records or options.optional_records or options.optional_record_returns) and options.benchmark:
     parser.error('--benchmark requires the conditional values fixture')
-fixture_name = 'local_optional_records' if options.optional_records else (
-    'inline_record_conditions' if options.inline_records else 'conditional_values')
+if options.optional_record_returns:
+    fixture_name = 'optional_record_returns'
+elif options.optional_records:
+    fixture_name = 'local_optional_records'
+elif options.inline_records:
+    fixture_name = 'inline_record_conditions'
+else:
+    fixture_name = 'conditional_values'
 fixture = root / 'compiler/tests/fixtures/lowered_ir' / fixture_name
 clang = [options.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
 archive = options.archive
@@ -46,7 +53,7 @@ def verify(work, mode):
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helper_names = ['entry.cpp', 'cleanup.cpp']
-        if options.inline_records or options.optional_records:
+        if options.inline_records or options.optional_records or options.optional_record_returns:
             helper_names.append('errors.cpp')
         if not options.inline_records:
             helper_names.append('boxed.cpp')
@@ -62,6 +69,14 @@ def verify(work, mode):
                         providers[workload] = obj, line.split()[-1]
     exe = out / 'app'
     run([*clang, *objects, archive, *(['-fsanitize=leak'] if options.check_leaks else []), '-o', exe])
+    if options.optional_record_returns:
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        payload = b':heap-backed text in the returned inline record\n'
+        expected = (b'0,0\nfallback ran\n9,0\nheld\nlookup failed\nD1' + payload
+                    + b'replaced\nD3' + payload + b'discarded\nD2' + payload
+                    + b'D4' + payload + b'condition present\ndone\n')
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
+        return stats
     if options.optional_records:
         result = subprocess.run([exe], capture_output=True, timeout=5)
         assert (result.returncode, result.stdout, result.stderr) == (

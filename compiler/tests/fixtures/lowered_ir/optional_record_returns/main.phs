@@ -1,0 +1,34 @@
+function fallback_point(): Point {
+	echo "fallback ran\n";
+	$point Point;
+	$point->x = 9;
+	return $point;
+}
+
+$found ?Point = find_point(1);
+if ($found) {
+	$point Point = $found;
+	echo $point->x, ",", $point->y, "\n";
+}
+$missing nullable<Point> = find_point(2);
+$selected Point = $missing ?? fallback_point();
+echo $selected->x, ",", $selected->y, "\n";
+
+{
+	$held ?Tracked = forward_tracked(1);
+	if (!$held || find_tracked(0)) return 1;
+	echo "held\n";
+	try {
+		$held = forward_tracked(-1);
+	} catch (Exception $error) {
+		echo $error->get_message(), "\n";
+	}
+	if (!$held) return 2;
+	$held = forward_tracked(2);
+	echo "replaced\n";
+	find_tracked(3);
+	echo "discarded\n";
+}
+if (find_tracked(4)) echo "condition present\n";
+echo "done\n";
+return 0;

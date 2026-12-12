@@ -293,6 +293,18 @@ final class Lowered_Declarations
 		$record = $type->declaration;
 		$name = 'r_' . self::symbol($record->name());
 		if (isset($layouts[$name])) return $layouts[$name];
+		if ($record instanceof ast_payload_enum_declaration) {
+			$fields = [];
+			foreach ($record->variants as $variant) {
+				if ($variant->payload_type === null) continue;
+				[$field, $storage] = self::payload_enum_field($variant->payload_type);
+				$fields[$field] = $storage;
+			}
+			// Copy the owning slot before publishing the nonthrowing scalar fields and tag.
+			if (isset($fields['case_text'])) $fields = ['case_text' => 'string'] + $fields;
+			$fields['case_tag'] = 'i64';
+			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, managed_value: isset($fields['case_text']));
+		}
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) Scalar_Lowering::unsupported($record);
 		$fields = [];
 		$drops = [];
@@ -659,10 +671,24 @@ final class Lowered_Declarations
 		return $storage === null ? null : [$storage, $mode === passing_mode::readonly_reference ? 'view' : 'place'];
 	}
 
+	/** @return array{string,string} Internal field and native storage for a prepared payload. */
+	public static function payload_enum_field(type_definition $type): array
+	{
+		return match ($type) {
+			type_string::instance() => ['case_text', 'string'],
+			type_float64::instance() => ['case_float', 'f64'],
+			default => ['case_word', 'i64'],
+		};
+	}
+
 	/** Identify structures requiring managed storage for a field or base subobject. */
 	public static function managed_record(type_definition $type): bool
 	{
 		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure) return false;
+		if ($type->declaration instanceof ast_payload_enum_declaration) {
+			return array_any($type->declaration->variants,
+				static fn(ast_payload_enum_case $case): bool => $case->payload_type === type_string::instance());
+		}
 		if (($base = $type->base()) !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base))) return true;
 		foreach ($type->declaration->fields as $field) {
 			$field_type = $field->type_def();
@@ -670,6 +696,12 @@ final class Lowered_Declarations
 				|| ($field_type instanceof record_type_definition && (self::managed_record($field_type) || $field_type->declaration->method('__destruct') !== null))) return true;
 		}
 		return false;
+	}
+
+	/** Use a separate ABI name from every source record layout. */
+	public static function optional_record_name(nullable_record_type_definition $type): string
+	{
+		return 'ir_optional_record_' . self::symbol($type->payload_type->name);
 	}
 
 	/** Keep simple identifiers readable and encode all qualified names without collisions. */
