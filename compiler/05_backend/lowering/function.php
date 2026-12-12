@@ -254,6 +254,7 @@ final class Scalar_Function_Lowering
 				++$this->next_guard;
 			} elseif ($binding->type_def() === type_vector_string::instance()) $slot = $this->string_vector_slot();
 			elseif ($binding->type_def() === type_string::instance()) $slot = $this->string_literal_slot('');
+			elseif ($binding->type_def() === type_float64::instance()) $slot = $this->function->place('f64');
 			else {
 				if (!in_array($binding->type_def(), [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($binding);
 				$slot = $this->function->place();

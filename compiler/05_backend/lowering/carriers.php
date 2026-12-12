@@ -456,12 +456,14 @@ trait Lowered_Carriers
 	{
 		$input = $take->input;
 		$type = $input->type_def();
-		$binding_call = $input instanceof ast_call_expression && $type instanceof carrier_type_definition
-			&& (self::opaque_falseable($type) || ($type->family === 'result' && ($type->payload_type === type_vector_string::instance() || $type->payload_type === type_bool::instance() || self::box_kind($type->payload_type) !== null))
+		$scalar_result = self::native_scalar_result($type);
+		$binding_call = !$scalar_result && $input instanceof ast_call_expression && $type instanceof carrier_type_definition
+			&& (self::opaque_falseable($type) || ($type->family === 'result' && ($type->payload_type === type_vector_string::instance() || self::box_kind($type->payload_type) !== null))
 				|| (in_array($type->family, ['result', 'result_or_false'], true) && ($type->payload_type === type_string::instance() || self::native_handle($type->payload_type)))) ? $this->runtime_binding($input, $type) : null;
 		$text_result = self::string_result_carrier($type);
 		$stored = $input instanceof ast_name_expression && self::opaque_falseable($type);
-		$result = $text_result || $stored || $binding_call !== null || self::error_type($type) === 'result_int64';
+		$native_payload = $scalar_result || $text_result || $stored || $binding_call !== null;
+		$result = $native_payload || self::error_type($type) === 'result_int64';
 		if (!$result && self::carrier_name($take->input->type_def()) === null) Scalar_Lowering::unsupported($take);
 		$this->begin_flow();
 		$slots = [];
@@ -471,20 +473,22 @@ trait Lowered_Carriers
 			$slots[] = $slot;
 		}
 		$status = $this->function->place();
-		$this->scoped(function () use ($take, $type, $result, $slots, $status, $binding_call, $stored, $text_result) {
-			if ($binding_call !== null) {
-				$source = (self::opaque_falseable($type) || self::native_handle($type->payload_type)) ? $this->opaque_slot($type) : $this->native_value_slot($type->payload_type === type_bool::instance() ? 'result_bool_t' : $type->family . '_' . $slots[0]->type);
-				$this->function->instructions[] = $this->runtime_call($binding_call, $take->input, $source);
-			} elseif ($text_result) $source = $this->error_value($take->input, 'result_string');
-			elseif ($stored) $source = $this->reference($take->input);
-			else $source = $result ? $this->error_value($take->input, 'result_int64') : $this->carrier_operand($take->input);
+		$this->scoped(function () use ($input, $type, $result, $slots, $status,
+			$binding_call, $stored, $text_result, $scalar_result, $native_payload) {
+			if ($scalar_result) $source = $this->runtime_carrier_operand($input);
+			elseif ($binding_call !== null) {
+				$source = (self::opaque_falseable($type) || self::native_handle($type->payload_type)) ? $this->opaque_slot($type) : $this->native_value_slot($type->family . '_' . $slots[0]->type);
+				$this->function->instructions[] = $this->runtime_call($binding_call, $input, $source);
+			} elseif ($text_result) $source = $this->error_value($input, 'result_string');
+			elseif ($stored) $source = $this->reference($input);
+			else $source = $result ? $this->error_value($input, 'result_int64') : $this->carrier_operand($input);
 			$present = $result ? $this->function->define(scalar_opcode::result_present, [$source]) : $this->function->load($this->function->field($source, 'present'));
 			$this->function->store($status, $present);
 			$write = $this->label('take_value');
 			$done = $this->label('take_status');
 			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $write, $done);
 			$this->function->instructions[] = $write;
-			if ($text_result || $stored || $binding_call !== null) $this->function->define(scalar_opcode::result_copy_payload, [$slots[0], $source]);
+			if ($native_payload) $this->function->define(scalar_opcode::result_copy_payload, [$slots[0], $source]);
 			else $this->scoped(fn() => $this->function->store($slots[0], $result ? $this->function->define(scalar_opcode::result_payload, [$source]) : $this->function->load($this->function->field($source, 'payload'))));
 			$this->jump($done);
 			$this->function->instructions[] = $done;

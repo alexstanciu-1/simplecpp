@@ -1,0 +1,20 @@
+function boolean_reply(bool $success, Exception $reason): result<bool> {
+    echo "B";
+    if ($success) { return false; }
+    return $reason;
+}
+
+function forward_boolean(result<bool> $reply): result<bool> {
+    return $reply;
+}
+
+function text_reply(int $state): result_or_false<string> {
+    echo "T";
+    if ($state === 0) { return false_sentinel; }
+    if ($state === 1) { return ""; }
+    return "a\0b";
+}
+
+function forward_text(result_or_false<string> $reply): result_or_false<string> {
+    return $reply;
+}

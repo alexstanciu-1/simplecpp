@@ -1,0 +1,28 @@
+$reason = new Exception("failure");
+$boolean bool = true;
+$failed = forward_boolean(boolean_reply(false, $reason));
+take($boolean, $error, $ok) = $failed;
+if ($ok || !$boolean || !$error || $error->get_message() !== $reason->get_message()
+    || $error->get_file() !== $reason->get_file() || $error->get_line() !== $reason->get_line()) { return 1; }
+echo $error->get_message();
+
+take($boolean, $error, $ok) = forward_boolean(boolean_reply(true, $reason));
+if (!$ok || $boolean || $error) { return 2; }
+echo ":false";
+
+$text string = "saved";
+$missing = forward_text(text_reply(0));
+take($text, $present) = $missing;
+if ($present || $text !== "saved") { return 3; }
+echo ":sentinel";
+
+if (take($empty) = forward_text(text_reply(1))) {
+    if ($empty !== "") { return 4; }
+    echo ":[", $empty, "]";
+} else { return 5; }
+
+if (take($bytes) = forward_text(text_reply(2))) {
+    if ($bytes !== "a\0b") { return 6; }
+    echo ":", $bytes;
+} else { return 7; }
+return 0;

@@ -12,7 +12,7 @@ parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--check-leaks', action='store_true')
-parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits'))
+parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits', 'scalar_carrier_calls'))
 args = parser.parse_args()
 
 
@@ -36,6 +36,8 @@ def verify(mode, fixture, work, cases):
         units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
         if fixture == 'error_result':
             units.append(native / 'owners.cpp')
+        if fixture == 'scalar_carrier_calls':
+            units.append(out / 'runtime_bindings.cpp')
     app = out / 'app'
     subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
                     *units, args.archive, *(['-fsanitize=leak'] if args.check_leaks else []), '-o', app], check=True)
@@ -47,6 +49,7 @@ def verify(mode, fixture, work, cases):
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
         'error_take': [([], (0, b'101:02', b''))],
+        'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],
         'error_exits': [([], (0, b'DIO' + b'A\0B' * 24 + b':0117', b'')),
                         (['guard'], (1, b'DF', b'sequence_index_out_of_range\n')),
                         (['saved'] * 2, (0, b'DIOinstead', b'')),

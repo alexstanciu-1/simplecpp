@@ -34,6 +34,7 @@ void scpp_result_float64_assign(scpp::result_float64* dst, const scpp::result_fl
 scpp::int64 scpp_result_float64_present(const scpp::result_float64* src) { return src->has_value(); }
 void scpp_result_float64_copy_payload(scpp::float64* dst, const scpp::result_float64* src) { *dst = src->value(); }
 void scpp_result_float64_failure(scpp::result_float64* dst, const scpp::exception* error) { *dst = scpp::result_float64(*error); }
+void scpp_result_float64_error(scpp::exception* dst, const scpp::result_float64* src) { *dst = src->has_value() ? scpp::exception{} : src->error(); }
 void scpp_result_or_false_float64_drop(scpp::result_or_false_float64* p) { p->~result_or_false_float64(); }
 void scpp_result_or_false_float64_assign(scpp::result_or_false_float64* dst, const scpp::result_or_false_float64* src) { *dst = *src; }
 scpp::int64 scpp_result_or_false_float64_present(const scpp::result_or_false_float64* src) { return src->has_value(); }
