@@ -243,6 +243,9 @@ final readonly class lowered_empty_field implements lowered_operation
 /** Translate prepared declaration identities and memoize concrete layouts for this lowering pass. */
 final class Lowered_Declarations
 {
+	/** CONSTANTS */
+	public const string OPTIONAL_RECORD_PREFIX = 'ir_optional_record_';
+
 	/** PROPERTIES */
 	/** @var array<string,lowered_layout> */
 	private array $layouts = [];
@@ -709,7 +712,7 @@ final class Lowered_Declarations
 	/** Use a separate ABI name from every source record layout. */
 	public static function optional_record_name(nullable_record_type_definition $type): string
 	{
-		return 'ir_optional_record_' . self::symbol($type->payload_type->name);
+		return self::OPTIONAL_RECORD_PREFIX . self::symbol($type->payload_type->name);
 	}
 
 	/** Keep simple identifiers readable and encode all qualified names without collisions. */

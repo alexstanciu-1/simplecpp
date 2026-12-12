@@ -395,7 +395,8 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_optional_record_reset) {
-				$text .= "    guard_{$step->cleanup->name}.reset();\n";
+				$cleanup = $step->cleanup;
+				$text .= '    ' . self::optional_record_drop($cleanup, $cleanup->present->name, '&' . $cleanup->name) . "\n";
 				continue;
 			}
 			if ($step instanceof lowered_repeat_output) {
@@ -715,15 +716,17 @@ trait Scalar_Cpp_Function
 	/** Use the same nonthrowing drop for an explicit reset and for lexical unwinding. */
 	private function optional_record_guard(lowered_cleanup_local $step): string
 	{
-		$type = $step->destructor->record;
 		$guard = 'optional_guard_' . $step->name;
-		$receiver = $step->destructor->has_fields ? 'payload' : '';
 		return "    struct $guard {\n"
 			. "        int64_t& present;\n        const void* payload;\n"
-			. "        void reset() noexcept {\n"
-			. "            if (present) { present = 0; cleanup_$type::drop($receiver); }\n"
-			. "        }\n        ~$guard() noexcept { reset(); }\n"
+			. "        ~$guard() noexcept { " . self::optional_record_drop($step, 'present', 'payload') . " }\n"
 			. "    } guard_$step->name{{$step->present->name}, &$step->name};\n";
+	}
+
+	private static function optional_record_drop(lowered_cleanup_local $step, string $present, string $payload): string
+	{
+		$receiver = $step->destructor->has_fields ? $payload : '';
+		return "if ($present) { $present = 0; cleanup_{$step->destructor->record}::drop($receiver); }";
 	}
 
 	/** @param array<string,string> $local Expressions scoped to this comparison. */
@@ -840,7 +843,7 @@ trait Scalar_Cpp_Function
 		if ($type === 'callback_view') return 'const callback_view& ';
 		if (str_starts_with($type, 'bytes_')) return $kind === 'view' ? 'const unsigned char* ' : 'unsigned char* ';
 		if (in_array($type, ['hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string', 'mixed', 'dynamic', 'vector', 'vector_string'], true)) return ($kind === 'view' ? 'const ' : '') . self::result_type($type) . '& ';
-		if ($kind === 'snapshot') return str_starts_with($type, 'r_') ? "$type& " : "scpp::$type& ";
+		if ($kind === 'snapshot') return str_starts_with($type, 'r_') || str_starts_with($type, Lowered_Declarations::OPTIONAL_RECORD_PREFIX) ? "$type& " : "scpp::$type& ";
 		if (in_array($type, ['shared', 'weak', 'unique'], true)) return $kind === 'view' ? 'scpp_ir::control* const& ' : 'scpp_ir::control*& ';
 		if (Lowered_Callables::capture_row($type) || in_array($type, ['text_builder', 'string_parts_builder', 'exception', 'result_int64'], true)) return ($kind === 'view' ? 'const ' : '') . "scpp::$type& ";
 		if ($type === 'segment') return 'const void* ';

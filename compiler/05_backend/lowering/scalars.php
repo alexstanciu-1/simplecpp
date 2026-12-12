@@ -59,6 +59,16 @@ final class Scalar_Lowering
 				$inputs[] = 'view';
 				continue;
 			}
+			if ($p->type_def() instanceof nullable_record_type_definition) {
+				if ($p->mode !== passing_mode::value || $fn->is_async || $fn->has_receiver() || $fn->is_static) self::unsupported($p);
+				if ($default !== null) {
+					if ($p->default_conversion() !== value_conversion::empty_carrier) self::unsupported($p);
+					$defaults[$i] = null;
+				}
+				$parameter_types[$i] = Lowered_Declarations::optional_record_name($p->type_def());
+				$inputs[] = 'snapshot';
+				continue;
+			}
 			if (!$p->type_reference instanceof ast_variadic_type_reference
 				&& ($borrow = Lowered_Declarations::collection_borrow($p->type_def(), $p->mode)) !== null) {
 				[$parameter_types[$i], $mode] = $borrow;

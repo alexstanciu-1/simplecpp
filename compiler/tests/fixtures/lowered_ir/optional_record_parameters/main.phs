@@ -1,0 +1,24 @@
+$origin Point;
+$present ?Point = $origin;
+if (reset_point($present) !== 0 || !$present) return 1;
+if (reset_point($origin) !== 0 || reset_point(null) !== -1 || reset_point() !== -1) return 2;
+echo "origin;";
+
+$tracked nullable<Tracked> = tracked_value();
+consume_tracked($tracked, 0);
+if (!$tracked) return 3;
+try {
+	consume_tracked($tracked, fail_later());
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if (!$tracked) return 4;
+try {
+	consume_tracked($tracked, 1);
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if (!$tracked) return 5;
+echo "caller;";
+$tracked = null;
+return 0;

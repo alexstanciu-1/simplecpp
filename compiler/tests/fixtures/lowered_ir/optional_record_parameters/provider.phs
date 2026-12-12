@@ -1,0 +1,37 @@
+struct Point {
+	public int $x = 0;
+	public int $y = 0;
+}
+
+function reset_point(nullable<Point> $point = null): int {
+	if (!isset($point)) return -1;
+	$origin Point = $point;
+	$point = null;
+	if ($point) return -2;
+	return $origin->x + $origin->y;
+}
+
+data struct Tracked {
+	public string $label = "";
+
+	public function __destruct() {
+		echo "drop:", $this->label, ";";
+	}
+}
+
+function tracked_value(): Tracked {
+	return ["label" => "heap-backed record passed to a by-value optional parameter"];
+}
+
+function consume_tracked(?Tracked $value, int $mode): void {
+	if (!$value) throw new Exception("missing value");
+	echo "callee;";
+	$value = null;
+	if ($mode === 1) throw new Exception("callee threw");
+	echo "reset;";
+}
+
+function fail_later(): int {
+	echo "later;";
+	throw new Exception("later argument threw");
+}

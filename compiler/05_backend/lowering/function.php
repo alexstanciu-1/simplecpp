@@ -112,6 +112,10 @@ final class Scalar_Function_Lowering
 			} else $this->receiver = new scalar_place('p' . $index, $layout->name);
 		}
 		foreach ($fn->parameters as $i => $p) {
+			if ($p->type_def() instanceof nullable_record_type_definition) {
+				$this->bind_optional_record_parameter($p, $i);
+				continue;
+			}
 			if (isset($this->function->signature->callbacks[$i])) {
 				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'callback');
 				continue;

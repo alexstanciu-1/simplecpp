@@ -599,6 +599,10 @@ trait Scalar_Calls
 			$conversion = $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
+			if ($parameter?->type_def() instanceof nullable_record_type_definition) {
+				$args[$slot] = $this->optional_record_argument($parameter->type_def(), $operand, $conversion);
+				continue;
+			}
 			if ($operand instanceof ast_field_expression && $parameter !== null && $parameter->mode !== passing_mode::value
 				&& $conversion === value_conversion::identity && in_array($signature->inputs[$slot] ?? null, ['place', 'view'], true)) {
 				$args[$slot] = $this->collection_place($operand);
@@ -821,6 +825,9 @@ trait Scalar_Calls
 	private function default_operand(scalar_signature $signature, int $slot, ?ast_parameter_declaration $parameter = null): int|string|scalar_place
 	{
 		$value = $signature->defaults[$slot];
+		if ($parameter?->type_def() instanceof nullable_record_type_definition) {
+			return $this->optional_record_storage($parameter->type_def(), $parameter)->storage;
+		}
 		if ($parameter !== null && ($kind = self::box_kind($parameter->type_def())) !== null
 			&& ($default = $parameter->effective_default()) instanceof ast_string_expression) {
 			return $this->boxed_input($kind, $default, $parameter->default_conversion());

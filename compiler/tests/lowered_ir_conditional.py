@@ -21,11 +21,14 @@ records = parser.add_mutually_exclusive_group()
 records.add_argument('--inline-records', action='store_true', help='Verify inline record truth and cleanup')
 records.add_argument('--optional-records', action='store_true', help='Verify local optional record storage and cleanup')
 records.add_argument('--optional-record-returns', action='store_true', help='Verify cross-file optional record returns')
+records.add_argument('--optional-record-parameters', action='store_true', help='Verify cross-file optional record parameters')
 parser.add_argument('--check-leaks', action='store_true')
 options = parser.parse_args()
-if (options.inline_records or options.optional_records or options.optional_record_returns) and options.benchmark:
+if (options.inline_records or options.optional_records or options.optional_record_returns or options.optional_record_parameters) and options.benchmark:
     parser.error('--benchmark requires the conditional values fixture')
-if options.optional_record_returns:
+if options.optional_record_parameters:
+    fixture_name = 'optional_record_parameters'
+elif options.optional_record_returns:
     fixture_name = 'optional_record_returns'
 elif options.optional_records:
     fixture_name = 'local_optional_records'
@@ -53,7 +56,7 @@ def verify(work, mode):
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helper_names = ['entry.cpp', 'cleanup.cpp']
-        if options.inline_records or options.optional_records or options.optional_record_returns:
+        if fixture_name != 'conditional_values':
             helper_names.append('errors.cpp')
         if not options.inline_records:
             helper_names.append('boxed.cpp')
@@ -69,6 +72,13 @@ def verify(work, mode):
                         providers[workload] = obj, line.split()[-1]
     exe = out / 'app'
     run([*clang, *objects, archive, *(['-fsanitize=leak'] if options.check_leaks else []), '-o', exe])
+    if options.optional_record_parameters:
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        drop = b'drop:heap-backed record passed to a by-value optional parameter;'
+        expected = (b'origin;callee;' + drop + b'reset;later;' + drop + b'later argument threw;'
+                    + b'callee;' + drop + b'callee threw;caller;' + drop)
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
+        return stats
     if options.optional_record_returns:
         result = subprocess.run([exe], capture_output=True, timeout=5)
         payload = b':heap-backed text in the returned inline record\n'

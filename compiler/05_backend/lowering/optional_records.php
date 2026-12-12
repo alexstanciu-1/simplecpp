@@ -20,7 +20,7 @@ final class lowered_optional_record
 	}
 }
 
-/** Lower optional locals and results using the existing record copy and cleanup operations. */
+/** Lower optional locals and call boundaries using the existing record copy and cleanup operations. */
 trait Lowered_Optional_Records
 {
 	private ?lowered_layout $optional_record_result = null;
@@ -31,11 +31,17 @@ trait Lowered_Optional_Records
 	private function optional_record_local(ast_local_declaration $local): void
 	{
 		$slot = $this->optional_records[spl_object_id($local)] = $this->optional_record_storage($local->type_def(), $local);
-		$source = $local->initializer;
-		if ($source instanceof ast_call_expression && $source->type_def() === $local->type_def()) {
+		$this->initialize_optional_record($slot, $local->initializer, $local->initialization());
+	}
+
+	/** Give a direct call the fresh slot, or initialize it with the prepared conversion. */
+	private function initialize_optional_record(lowered_optional_record $slot, ast_expression $source, int $conversion /** uint16 */): void
+	{
+		if ($source instanceof ast_call_expression && $source->type_def() instanceof nullable_record_type_definition
+			&& $conversion === value_conversion::identity) {
 			$this->scoped(fn() => $this->call_optional_record($source, $slot->storage));
-		} elseif ($local->initialization() !== value_conversion::empty_carrier || !$source instanceof ast_keyword_expression) {
-			$this->write_optional_record($slot, $source, $local->initialization());
+		} elseif ($conversion !== value_conversion::empty_carrier || !$source instanceof ast_keyword_expression) {
+			$this->write_optional_record($slot, $source, $conversion);
 		}
 	}
 
@@ -59,21 +65,47 @@ trait Lowered_Optional_Records
 	private function optional_record_storage(nullable_record_type_definition $type, ast_node $site): lowered_optional_record
 	{
 		$storage = $this->record_layout_slot($this->optional_record_layout($type, $site));
+		$slot = $this->optional_record_parts($type, $storage);
+		$this->function->store($slot->present, 0);
+		if ($slot->cleanup !== null) {
+			$this->function->instructions[] = $slot->cleanup;
+			++$this->next_guard;
+		}
+		return $slot;
+	}
+
+	/** Resolve the presence flag and the authored reset operation for owned or incoming storage. */
+	private function optional_record_parts(nullable_record_type_definition $type, scalar_place $storage): lowered_optional_record
+	{
 		$present = $this->function->field($storage, 'present');
 		$payload = $this->function->field($storage, 'payload');
-		$this->function->store($present, 0);
 		$drop = $this->declarations->destructors[$type->payload_type->name] ?? null;
 		$cleanup = null;
 		if ($drop !== null) {
 			$this->function->destructors[$drop->record] = $drop;
 			$cleanup = new lowered_cleanup_local($drop, $payload, present: $present);
-			$this->function->instructions[] = $cleanup;
-			++$this->next_guard;
 		}
 		return new lowered_optional_record($storage, $payload, $present, $cleanup);
 	}
 
-	private function optional_record_binding(ast_local_declaration $local): lowered_optional_record
+	/** Bind the private caller snapshot. Explicit writes can reset it, but scope exit belongs to the caller. */
+	private function bind_optional_record_parameter(ast_parameter_declaration $parameter, int $index /** uint32 */): void
+	{
+		$type = $parameter->type_def();
+		$layout = $this->optional_record_layout($type, $parameter);
+		$storage = new scalar_place("p$index", $layout->name);
+		$this->optional_records[spl_object_id($parameter)] = $this->optional_record_parts($type, $storage);
+	}
+
+	/** Finish the snapshot at the written argument position, before the next operand can change its source. */
+	private function optional_record_argument(nullable_record_type_definition $type, ast_expression $source, int $conversion /** uint16 */): scalar_place
+	{
+		$slot = $this->optional_record_storage($type, $source);
+		$this->initialize_optional_record($slot, $source, $conversion);
+		return $slot->storage;
+	}
+
+	private function optional_record_binding(ast_local_binding $local): lowered_optional_record
 	{
 		return $this->optional_records[spl_object_id($local)] ?? Scalar_Lowering::unsupported($local);
 	}
@@ -86,7 +118,7 @@ trait Lowered_Optional_Records
 			$this->call_optional_record($source, $result->storage);
 			return $result;
 		}
-		if (!$source instanceof ast_name_expression || !$source->local_binding() instanceof ast_local_declaration) {
+		if (!$source instanceof ast_name_expression || $source->local_binding() === null) {
 			Scalar_Lowering::unsupported($source);
 		}
 		return $this->optional_record_binding($source->local_binding());
