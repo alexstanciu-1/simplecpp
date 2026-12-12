@@ -32,6 +32,11 @@ final class generic_copyable_type extends type_definition
 		return true;
 	}
 
+	public function supports_instance_field(): bool
+	{
+		return true;
+	}
+
 	public function cpp_type(): string
 	{
 		throw new \LogicException('An abstract generic argument has no native representation');
@@ -78,7 +83,9 @@ final class Generic_Functions
 	{
 		$key = spl_object_id($family) . ':' . spl_object_id($element);
 		$item = $this->instances[$key] ?? new generic_function_instance($family, $element, $origin->symbol_key());
-		if ($item->origin !== $origin) $this->signature($item, $origin, $symbols, $dependencies);
+		if ($item->origin !== $origin || !$item->function->return_type_ready()) {
+			$this->signature($item, $origin, $symbols, $dependencies);
+		}
 		$this->instances[$key] = $item;
 		if (!$caller->parent->is_generic_template()) $this->demands[spl_object_id($caller)][$key] = true;
 		return $item->target;
@@ -94,6 +101,7 @@ final class Generic_Functions
 	{
 		$name = ':generic:' . $origin->short_name . ':' . hash('sha256', $item->element->concrete_identity());
 		$function = Parser::generic_instance($origin, $name, $item->element);
+		$function->bind_signature_symbol($item->target);
 		try {
 			Function_Preparation::signature($function, $symbols, $function, $dependencies);
 		} catch (diagnostic|diagnostic_group $error) {
@@ -132,7 +140,9 @@ final class Generic_Functions
 			if (!$origin instanceof ast_function_declaration || !$origin->is_generic_template()) {
 				throw new \LogicException('Generic demand survived removal of its family');
 			}
-			if ($item->origin !== $origin) $this->signature($item, $origin, $symbols, $dependencies);
+			if ($item->origin !== $origin || !$item->function->return_type_ready()) {
+				$this->signature($item, $origin, $symbols, $dependencies);
+			}
 			$function = $item->function;
 			if ($function->optional_body() === null) Parser::generic_body($function);
 			$body = $function->body();

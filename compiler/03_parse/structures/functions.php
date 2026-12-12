@@ -897,6 +897,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	private ?ast_function_body $body = null;
 	/** Native non-owning coordinator for signatures that depend on application payload identities. */
 	private ?Dependency_Watches $signature_dependencies = null;
+	/** Private callable slot for a concrete generic signature. */
+	private ?symbol_entry $signature_symbol = null;
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning called-type identity of a private implementation. */
@@ -1145,6 +1147,12 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->signature_dependencies = null;
 	}
 
+	/** Notify the callers of this instance when preparation retires its signature. */
+	public function bind_signature_symbol(symbol_entry $symbol): void
+	{
+		$this->signature_symbol = $symbol;
+	}
+
 	public function watch_signature(?Dependency_Watches $dependencies): void
 	{
 		$this->signature_dependencies = $dependencies;
@@ -1166,7 +1174,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->introduces_slot = false;
 		$this->body?->invalidate_dependencies();
 		$this->root()->begin_preparation();
-		$this->signature_dependencies?->changed($this->root()->scope->parent->entry($this->symbol_key()));
+		$this->signature_dependencies?->changed($this->signature_symbol ?? $this->root()->scope->parent->entry($this->symbol_key()));
 	}
 
 	public function return_type_ready(): bool

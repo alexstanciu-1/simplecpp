@@ -102,3 +102,20 @@ specialization as their destination.
 
 This slice covers instance fields with single storage types. Generic data
 structs have no inheritance or authored methods in this slice.
+
+An authored generic function can use its type parameter in an authored data
+struct, including in the function's return type. The declaration is checked
+against the abstract record's field types. For a concrete call, preparation
+uses the same nominal record as a direct use with the resolved argument.
+
+```php
+function locate_element<T>(
+    const vector<T> &$items, int $index, int $start, int $end
+): Located<T> where T: Copyable {
+    $located Located<T> = {start: $start, end: $end, value: $items[$index]};
+    return $located;
+}
+```
+
+The vector argument still determines `T`. A changed generic record contract
+invalidates dependent callable signatures and their observing callers.

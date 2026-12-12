@@ -388,8 +388,8 @@ final class Type_Resolution
 			: self::argument($child, $symbols, $namespace, $watcher, $dependencies);
 		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
 		if ($record_family !== null) {
-			if ($element instanceof generic_copyable_type || !Generic_Capabilities::supports_copy($element)) {
-				throw new diagnostic($child->source(), $child->byte_start(), 'Generic record argument must be a concrete Copyable type: ' . $element->name);
+			if (!Generic_Capabilities::supports_copy($element)) {
+				throw new diagnostic($child->source(), $child->byte_start(), 'Generic record argument must satisfy Copyable: ' . $element->name);
 			}
 			$record = $record_family->specialize($element, $family_symbol, $dependencies ?? new Dependency_Watches());
 			$type = $record->definition;

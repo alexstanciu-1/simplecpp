@@ -132,6 +132,9 @@ def verify_record_retained(work, app, php):
                 emitted = next(value for path, value in generated.items() if path.name == 'main.cpp')
                 # Both distinct specializations appear in the caller, with the added field in each.
                 assert emitted.count(b' f_source_id;') == 2, emitted
+                assert any(path.endswith('/selection.phs') for path in actual['emitted_sources']), actual
+                assert any(path.endswith('/main.phs') for path in actual['emitted_sources']), actual
+                assert any(path.endswith('/inferred_caller.phs') for path in actual['emitted_sources']), actual
     finally:
         resident.stdin.close()
         resident.wait()
@@ -174,6 +177,6 @@ if __name__ == '__main__':
                 verify_retained(work, app, options.php)
                 verify_recursive_rejection(work, options.php)
         else:
-            expected = (b'4:9:identifier|4:9:expected identifier' if options.records
+            expected = (b'4:9:identifier|4:9:expected identifier|10:11:identifier|12:14:from the vector|20' if options.records
                         else b'41|same|73|two|0|1|missing|1|distinct|0|01')
             verify_native(work, app, options.mode, options.php, options.clang, options.archive, expected)

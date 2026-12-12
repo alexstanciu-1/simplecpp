@@ -3825,6 +3825,7 @@ final class Preparation
 			throw new diagnostic($argument->source(), $argument->byte_start(), 'Generic argument must satisfy Equatable: ' . $element->name);
 		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $element, $this->symbols, $this->dependencies);
+		$this->dependencies->watch($target, $this->owner);
 		$conversions = $this->bind_arguments($call, $target->declaration(), $initializing, $argument);
 		foreach ($template->parameters as $index => $parameter) {
 			if (!Generic_Functions::bare_type($parameter->type_reference, $template->generic_parameter)) continue;
