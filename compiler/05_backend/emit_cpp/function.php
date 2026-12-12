@@ -364,6 +364,10 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {
+				if ($step->present !== null) {
+					$text .= $this->optional_record_guard($step);
+					continue;
+				}
 				if ($step->destructor === builtin_drop::file_invocation || $step->destructor === builtin_drop::file_attempt) {
 					$text .= "    scpp_ir::file_guard guard_$step->name{{$step->name}, scpp_ir::{$step->destructor->value}};\n";
 					continue;
@@ -388,6 +392,10 @@ trait Scalar_Cpp_Function
 				}
 				$guard = ($step->finish_members ? 'finish_' : 'cleanup_') . $step->destructor->record;
 				$text .= $step->destructor->has_fields ? "    $guard guard_$step->name{&$step->name};\n" : "    $guard guard_$step->name{};\n";
+				continue;
+			}
+			if ($step instanceof lowered_optional_record_reset) {
+				$text .= "    guard_{$step->cleanup->name}.reset();\n";
 				continue;
 			}
 			if ($step instanceof lowered_repeat_output) {
@@ -702,6 +710,20 @@ trait Scalar_Cpp_Function
 			$text .= $step->result === '' ? "    $rhs;\n" : "    {$this->uses->result_attribute($step->result)}$type $step->result = $rhs;\n";
 		}
 		return $text;
+	}
+
+	/** Use the same nonthrowing drop for an explicit reset and for lexical unwinding. */
+	private function optional_record_guard(lowered_cleanup_local $step): string
+	{
+		$type = $step->destructor->record;
+		$guard = 'optional_guard_' . $step->name;
+		$receiver = $step->destructor->has_fields ? 'payload' : '';
+		return "    struct $guard {\n"
+			. "        int64_t& present;\n        const void* payload;\n"
+			. "        void reset() noexcept {\n"
+			. "            if (present) { present = 0; cleanup_$type::drop($receiver); }\n"
+			. "        }\n        ~$guard() noexcept { reset(); }\n"
+			. "    } guard_$step->name{{$step->present->name}, &$step->name};\n";
 	}
 
 	/** @param array<string,string> $local Expressions scoped to this comparison. */

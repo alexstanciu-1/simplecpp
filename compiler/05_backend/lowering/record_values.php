@@ -109,13 +109,15 @@ trait Lowered_Record_Values
 	private function initialize_record_value(scalar_place $slot, ast_expression $source): void
 	{
 		$source = $this->awaited_operand($source);
+		if ($this->initialize_from_optional_record($slot, $source)) return;
 		if ($source instanceof ast_ternary_expression) {
 			$this->write_conditional($source, function ($arm, $conversion) use ($slot) {
 				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
 				$this->initialize_record_value($slot, $arm);
 			});
 		} elseif ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference) {
-			$this->call($source, $slot);
+			if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
+			else $this->function->store($slot, $this->call($source));
 		} elseif ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
 		elseif ($source instanceof ast_struct_default || (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression) && $source->record_call !== null)) $this->initialize_record($slot, $source);
 		else $this->copy_record($slot, $this->record_source($source));

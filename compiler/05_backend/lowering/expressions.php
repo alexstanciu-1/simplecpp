@@ -74,6 +74,9 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof nullable_record_type_definition) {
+			return $this->function->load($this->optional_record_operand($value->operand)->present);
+		}
 		if ($value instanceof ast_key_comparison && $value->tests_key()) return $this->boxed_key_comparison($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
 			&& $value->left instanceof ast_index_expression && $value->left->coalescing_lookup !== null

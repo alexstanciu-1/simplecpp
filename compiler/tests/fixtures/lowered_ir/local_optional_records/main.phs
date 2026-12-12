@@ -1,0 +1,55 @@
+$point Point;
+$slot nullable<Point> = null;
+$alias ?Point = null;
+if ($slot || $alias) return 1;
+$slot = $point;
+$alias = $slot;
+$point->x = 8;
+if (!$slot || !isset($alias)) return 2;
+$extract Point = $alias;
+if ($extract->x !== 0) return 3;
+$slot = null;
+if ($slot || !$alias) return 4;
+$selected Point = $alias ?? fallback_point();
+$fallback Point = $slot ?? fallback_point();
+if ($selected->x !== 0 || $fallback->x !== 9) return 5;
+if (cli_argc() > 1) {
+	$missing Point = $slot;
+	return $missing->x;
+}
+echo "P;";
+
+{
+	$original Tracked = {id: 1, text: "a"};
+	$saved nullable<Tracked> = $original;
+	$original->text .= "b";
+	$copy ?Tracked = $saved;
+	$saved = $saved;
+	$saved = $original;
+	try {
+		$saved = fail_tracked();
+	} catch (Exception $error) {
+		echo $error->get_message(), ";";
+	}
+	$saved = null;
+	$absent ?Tracked = null;
+	$copy = $absent;
+	echo "end;";
+}
+
+try {
+	$record Tracked = {id: 2, text: "x"};
+	$during ?Tracked = $record;
+	throw new Exception("unwind");
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+
+$unbuilt ?ConstructionProbe = null;
+try {
+	$unbuilt = fail_construction();
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if ($unbuilt) return 6;
+return 0;

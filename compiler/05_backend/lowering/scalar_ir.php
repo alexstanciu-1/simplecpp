@@ -579,7 +579,12 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {
-				$text .= "  live $step->name drop " . $step->type_name() . " at scope exit\n";
+				$condition = $step->present === null ? '' : " if {$step->present->name}";
+				$text .= "  live $step->name drop " . $step->type_name() . " at scope exit$condition\n";
+				continue;
+			}
+			if ($step instanceof lowered_optional_record_reset) {
+				$text .= "  reset.optional {$step->cleanup->name} if {$step->cleanup->present->name}\n";
 				continue;
 			}
 			if ($step instanceof lowered_nullable_string_write) {

@@ -17,12 +17,16 @@ parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
-parser.add_argument('--inline-records', action='store_true', help='Verify inline record truth and cleanup')
+records = parser.add_mutually_exclusive_group()
+records.add_argument('--inline-records', action='store_true', help='Verify inline record truth and cleanup')
+records.add_argument('--optional-records', action='store_true', help='Verify local optional record storage and cleanup')
 parser.add_argument('--check-leaks', action='store_true')
 options = parser.parse_args()
-if options.inline_records and options.benchmark:
+if (options.inline_records or options.optional_records) and options.benchmark:
     parser.error('--benchmark requires the conditional values fixture')
-fixture = root / 'compiler/tests/fixtures/lowered_ir' / ('inline_record_conditions' if options.inline_records else 'conditional_values')
+fixture_name = 'local_optional_records' if options.optional_records else (
+    'inline_record_conditions' if options.inline_records else 'conditional_values')
+fixture = root / 'compiler/tests/fixtures/lowered_ir' / fixture_name
 clang = [options.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
 archive = options.archive
 
@@ -41,7 +45,12 @@ def verify(work, mode):
     if mode == 'llvm':
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
-        helpers = [native / n for n in ('entry.cpp', 'cleanup.cpp', 'errors.cpp' if options.inline_records else 'boxed.cpp')]
+        helper_names = ['entry.cpp', 'cleanup.cpp']
+        if options.inline_records or options.optional_records:
+            helper_names.append('errors.cpp')
+        if not options.inline_records:
+            helper_names.append('boxed.cpp')
+        helpers = [native / name for name in helper_names]
     for i, unit in enumerate(units + helpers):
         obj = out / f'unit{i}.o'
         run([*clang, '-c', unit, '-o', obj])
@@ -53,6 +62,14 @@ def verify(work, mode):
                         providers[workload] = obj, line.split()[-1]
     exe = out / 'app'
     run([*clang, *objects, archive, *(['-fsanitize=leak'] if options.check_leaks else []), '-o', exe])
+    if options.optional_records:
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        assert (result.returncode, result.stdout, result.stderr) == (
+            0, b'fallback;P;D1a;F;failed;D1ab;D1a;end;D1ab;D2x;D2x;unwind;C;construction failed;', b''), (mode, result)
+        result = subprocess.run([exe, 'absent'], capture_output=True, timeout=5)
+        assert (result.returncode, result.stdout, result.stderr) == (
+            1, b'fallback;', b'carrier_no_value\n'), (mode, result)
+        return stats
     if options.inline_records:
         result = subprocess.run([exe], capture_output=True, timeout=5)
         assert (result.returncode, result.stdout, result.stderr) == (

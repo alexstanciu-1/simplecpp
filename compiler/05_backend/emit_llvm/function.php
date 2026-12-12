@@ -403,6 +403,10 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_record_begin) continue;
+			if ($step instanceof lowered_optional_record_reset) {
+				$text .= $flow->drops([$step->cleanup]);
+				continue;
+			}
 			if ($step instanceof lowered_member_init) {
 				$kind = $step->slot->type;
 				if ($step->element !== null) {

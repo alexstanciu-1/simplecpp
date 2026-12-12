@@ -90,6 +90,7 @@ trait Lowered_Records
 	/** Construct in local storage or assign a previously snapshotted whole value. */
 	private function initialize_record(scalar_place $place, ast_expression $source): void
 	{
+		if ($this->initialize_from_optional_record($place, $source)) return;
 		if ($source instanceof ast_new_expression && $source->type_def() instanceof record_type_definition
 			&& $source->type_def()->declaration->is_restricted_union) {
 			$this->declared_fields($place, $source->type_def(), []);

@@ -41,6 +41,11 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
+		if ($e->type_def() instanceof nullable_record_type_definition) {
+			$slot = $this->optional_record_operand($e);
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($slot->present), 0, $yes, $no);
+			return;
+		}
 		if ($e instanceof ast_key_comparison && $e->tests_key()) {
 			$this->function->instructions[] = new lowered_branch('ne', $this->boxed_key_comparison($e), 0, $yes, $no);
 			return;

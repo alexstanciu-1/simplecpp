@@ -9,6 +9,7 @@ require_once __DIR__ . '/scalar_ir.php';
 require_once __DIR__ . '/expressions.php';
 require_once __DIR__ . '/declarations.php';
 require_once __DIR__ . '/records.php';
+require_once __DIR__ . '/optional_records.php';
 require_once __DIR__ . '/returns.php';
 require_once __DIR__ . '/carriers.php';
 require_once __DIR__ . '/errors.php';
@@ -43,6 +44,7 @@ final class Scalar_Function_Lowering
 	use Structured_Lowering, Lowered_Parallel, Lowered_Foreach;
 	use Lowered_Control, Lowered_Cursors, Lowered_Collections, Lowered_Hashes, Lowered_Sequences, Lowered_Fixed_Arrays;
 	use Lowered_Returns, Lowered_Records, Lowered_Carriers, Lowered_Errors, Lowered_Handlers, Lowered_Boxes;
+	use Lowered_Optional_Records;
 	use Lowered_Storage, Lowered_Dumps;
 
 	/** PROPERTIES */
@@ -129,6 +131,7 @@ final class Scalar_Function_Lowering
 		foreach ($body->statements as $statement) {
 			if ($statement::class !== ast_assignment_statement::class || self::error_type($statement->local_def()->type_def()) !== null || self::native_value($statement->local_def()->type_def()) || $statement->local_def()->type_def() === type_vector_string::instance() || $statement->local_def()->type_def() instanceof type_nullable_string || self::carrier_name($statement->local_def()->type_def()) !== null || self::box_kind($statement->local_def()->type_def()) !== null || $statement->local_def()->type_def() === type_string::instance() || Lowered_Declarations::handle($statement->local_def()->type_def()) || $statement->local_def()->type_def() instanceof fixed_array_type) continue;
 			if ($statement->local_def()->type_def() instanceof vector_type_definition || $statement->local_def()->type_def() instanceof hash_type_definition) continue;
+			if ($statement->local_def()->type_def() instanceof nullable_record_type_definition) continue;
 			if ($statement->local_def()->type_def() instanceof type_uint64) {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place('u64');
 				continue;
@@ -176,7 +179,7 @@ final class Scalar_Function_Lowering
 			}
 			if ($s::class !== ast_local_declaration::class) continue;
 			$type = $s->type_def();
-			if (self::owner_optional($type) !== null || Lowered_Declarations::managed_record($type) || self::native_value($type) || $type instanceof type_nullable_json_parse_error || $type instanceof type_json_pull_reader || $type instanceof type_nullable_string || self::error_type($type) !== null || self::box_kind($type) !== null || $type instanceof hash_type_definition || $type instanceof generator_type_definition || $type instanceof vector_type_definition || $type === type_string::instance() || Lowered_Declarations::handle($type)
+			if ($type instanceof nullable_record_type_definition || self::owner_optional($type) !== null || Lowered_Declarations::managed_record($type) || self::native_value($type) || $type instanceof type_nullable_json_parse_error || $type instanceof type_json_pull_reader || $type instanceof type_nullable_string || self::error_type($type) !== null || self::box_kind($type) !== null || $type instanceof hash_type_definition || $type instanceof generator_type_definition || $type instanceof vector_type_definition || $type === type_string::instance() || Lowered_Declarations::handle($type)
 				|| ($type instanceof record_type_definition && isset($this->declarations->destructors[$type->declaration->name()]))) {
 				$owned_root = true;
 				break;
@@ -296,6 +299,16 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement instanceof ast_foreach_statement) {
 				$this->foreach_statement($statement);
+				continue;
+			}
+			if ($statement instanceof ast_local_declaration && $statement->type_def() instanceof nullable_record_type_definition) {
+				$this->optional_record_local($statement);
+				continue;
+			}
+			if ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() instanceof nullable_record_type_definition) {
+				if ($statement->operator !== null) Scalar_Lowering::unsupported($statement);
+				$this->write_optional_record($this->optional_record_binding($statement->local_def()),
+					$statement->value, $statement->conversion());
 				continue;
 			}
 			if ($statement instanceof ast_local_declaration && self::native_value($type = $statement->type_def())) {
