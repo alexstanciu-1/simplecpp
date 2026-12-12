@@ -28,7 +28,7 @@ def verify_native(work, app, mode, php, clang, archive):
     executable = work / 'app-native'
     subprocess.run([clang, '-O0', '-std=c++23', '-stdlib=libc++', '-I', ROOT / 'runtime/generated/public',
                     *units, archive, '-o', executable], check=True)
-    assert subprocess.check_output([executable]) == b'41|same|73|two|0|1|missing|1|distinct'
+    assert subprocess.check_output([executable]) == b'41|same|73|two|0|1|missing|1|distinct|0|01'
 
 
 def service(php, app, output):

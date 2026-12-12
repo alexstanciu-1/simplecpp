@@ -9,3 +9,7 @@ function find_index<T>(const vector<T> &$items, T $needle): ?int where T: Copyab
     }
     return null;
 }
+
+function element_at<T>(const vector<T> &$items, int $index): T where T: Copyable {
+    return $items[$index];
+}

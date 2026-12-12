@@ -14,3 +14,4 @@ $another = new StatementNode();
 $owners vector<StatementNode> = [$another, $statement];
 echo "|", find_index($owners, $statement) ?? -1;
 echo "|", find_index($owners, new StatementNode()) === null ? "distinct" : "equal";
+echo "|", element_at($slots, 1), "|", element_at<string>($labels, 2);

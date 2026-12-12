@@ -58,8 +58,14 @@ vector parameter. Operations on the element require support from its declared
 capability. For example, adding an integer to the element does not follow from
 `Copyable`.
 
-A generic search can also take a second, by-value parameter of type `T` and
-return `?int`. The needle must have the exact element type. A declaration with
+A generic signature may declare additional required, non-variadic parameters
+and a return type using the ordinary signature rules. Preparation substitutes
+the element type for `T`. A parameter declared as bare `T` requires the exact
+element type, and concrete parameters use their ordinary argument rules.
+
+For example, `element_at<T>(const vector<T> &$items, int $index): T` takes
+an independent integer index. A generic search can take a needle of type `T`
+and return `?int`. A declaration with
 `where T: Copyable, Equatable` can compare two values of `T` with `===`.
 The concrete type supplies its existing same-type identity rule, including
 object identity for shared handles. A search can return zero for the first

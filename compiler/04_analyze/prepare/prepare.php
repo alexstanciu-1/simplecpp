@@ -3826,9 +3826,12 @@ final class Preparation
 		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $element, $this->symbols, $this->dependencies);
 		$conversions = $this->bind_arguments($call, $target->declaration(), $initializing, $argument);
-		$needle = $call->arguments[1] ?? null;
-		if ($needle !== null && $needle->type_def() !== $element) {
-			throw new diagnostic($needle->source(), $needle->byte_start(), 'Needle must have the exact vector element type ' . $element->name);
+		foreach ($template->parameters as $index => $parameter) {
+			if (!Generic_Functions::bare_type($parameter->type_reference, $template->generic_parameter)) continue;
+			$operand = $call->arguments[$index];
+			if ($operand->type_def() !== $element) {
+				throw new diagnostic($operand->source(), $operand->byte_start(), 'Generic argument must have the exact vector element type ' . $element->name);
+			}
 		}
 		$call->settle_function($target, $conversions);
 	}

@@ -182,30 +182,30 @@ final class Generic_Functions
 	}
 
 	/** STATIC METHODS */
-	/** Check the signature supported by the initial indexed-read slice. */
+	/** The first parameter supplies the sole inference source. Other types settle normally. */
 	public static function settle_template(ast_function_declaration $function): void
 	{
 		$parameter = $function->parameters[0] ?? null;
 		$vector = $parameter?->type_reference;
-		$element = $vector?->first_child;
-		$result = $function->return_type_reference;
 		$name = $function->generic_parameter;
-		$needle = $function->parameters[1] ?? null;
-		$reads_element = self::bare_type($result, $name) && count($function->parameters) === 1;
-		$finds_position = $result?->name === 'nullable' && self::bare_type($result->first_child, 'int') && $result->next_sibling === null
-			&& count($function->parameters) === 2 && $needle->mode === passing_mode::value
-			&& $needle->default_value === null && self::bare_type($needle->type_reference, $name);
-		if ($function->is_async || $function->returns_reference || !($reads_element || $finds_position)
-			|| $parameter->mode !== passing_mode::readonly_reference || $parameter->default_value !== null
-			|| $vector?->name !== 'vector' || !self::bare_type($element, $name)
+		if ($function->is_async || $function->returns_reference
+			|| $parameter?->mode !== passing_mode::readonly_reference
+			|| $vector?->name !== 'vector' || !self::bare_type($vector->first_child, $name)
 			|| type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null) {
-			throw new diagnostic($function->source(), $function->byte_start(), 'Generic free functions require (const vector<T> &$items): T or (const vector<T> &$items, T $needle): ?int');
+			throw new diagnostic($function->source(), $function->byte_start(), 'Generic free functions require a first parameter of type const vector<T> &');
+		}
+		foreach ($function->parameters as $input) {
+			if ($input->default_value !== null || $input->type_reference instanceof ast_variadic_type_reference) {
+				throw new diagnostic($input->source(), $input->byte_start(), 'Generic free functions require fixed parameters without defaults');
+			}
 		}
 		if ($function->generic_element === null) $function->bind_generic_element(new generic_copyable_type($name, $function->generic_equatable));
 	}
 
-	private static function bare_type(?ast_type_reference $type, string $name): bool
+	/** Identify a reference to the binder itself, including when nested in a vector. */
+	public static function bare_type(?ast_type_reference $type, string $name): bool
 	{
+		// A sibling is another type argument in the same list, as in hash<T, K>.
 		return $type?->name === $name && $type->first_child === null && $type->next_sibling === null;
 	}
 
