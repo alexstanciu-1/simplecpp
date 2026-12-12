@@ -1,0 +1,26 @@
+class Helper {
+	public int $marker = 1;
+
+	public final function &select(int &$slot): int {
+		echo "select;";
+		return $slot;
+	}
+
+	public final function &select_vector(vector<int> &$slot): vector<int> {
+		return $slot;
+	}
+
+	public function __destruct() {
+		echo "drop", $this->marker, ";";
+	}
+}
+
+function &forward(int &$slot): int {
+	$helper Helper = new Helper();
+	return $helper->select($slot);
+}
+
+function &forward_vector(vector<int> &$slot): vector<int> {
+	$helper Helper = new Helper();
+	return $helper->select_vector($slot);
+}

@@ -1,0 +1,15 @@
+$value int = 7;
+$copy int = forward($value);
+$alias =& forward($value);
+$alias = 42;
+echo $copy, ":", $value, ";";
+
+$direct =& (new Helper())->select($value);
+$direct = 51;
+echo $value, ";";
+
+$values vector<int> = [17];
+$vector_alias =& forward_vector($values);
+$vector_alias[0] = 73;
+echo $values[0];
+return 0;

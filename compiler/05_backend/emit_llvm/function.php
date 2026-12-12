@@ -773,7 +773,7 @@ trait Scalar_Llvm_Function
 	private static function storage_type(scalar_place $place): string
 	{
 		if (str_starts_with($place->type, 'callback_frame_')) return '[' . (1 + (int)substr($place->type, 15)) . ' x i64], align 8';
-		if (in_array($place->type, ['file_link', 'shared', 'weak', 'unique', 'ref_i64', 'ref_string'], true)) return 'ptr';
+		if (str_starts_with($place->type, 'ref_') || in_array($place->type, ['file_link', 'shared', 'weak', 'unique'], true)) return 'ptr';
 		if (str_starts_with($place->type, 'bytes_')) return '[' . substr($place->type, 6) . ' x i8]';
 		if (str_starts_with($place->type, 'hash_')) return 'ptr';
 		if (in_array($place->type, ['regex_offset_capture', 'regex_nullable_offset_capture'], true)) return '[4 x i64], align 8';

@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures', 'openm3_callable_lifetimes'])
+parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures', 'openm3_callable_lifetimes', 'method_reference_return'])
 # The isolated three-path callable fixture took 4.9 s even at -O0 on WSL.
 # Keep the LLVM execution and unwind check in default CTest. The full comparison is on demand.
 backend = parser.add_mutually_exclusive_group()
@@ -40,7 +40,7 @@ def check(mode, work, case):
         units += [root / 'compiler/05_backend/emit_llvm/native' / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
         if case in ('dispatch', 'inherited_cleanup', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures', 'openm3_callable_lifetimes'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/errors.cpp')
-        if case in ('inherited_cleanup', 'local_variadic_closures', 'openm3_callable_lifetimes'):
+        if case in ('inherited_cleanup', 'local_variadic_closures', 'openm3_callable_lifetimes', 'method_reference_return'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/packs.cpp')
     exe = out / 'app'
     subprocess.run([args.clang, '-O2' if args.optimize else '-O0', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
@@ -62,6 +62,23 @@ def check(mode, work, case):
         cases = [([], (0, b'16:11:10:5:12:12:12:12:15:11:19DE', b'')),
                  (['empty'], (1, b'16:11:10:5:12:12:12:12:15:11A', b'std::exception\n')),
                  (['capture', 'failure'], (1, b'16:11:10:5:12:12:12:12:15:11:19D', b'rate failed\n'))]
+    if case == 'method_reference_return':
+        cases = [([], (0, b'select;drop1;select;drop1;7:42;select;drop1;51;drop1;73', b''))]
+        check_rejected_conversions(mode, work, source, [
+            ('temporary_field_reference', """
+                class TemporaryHelper {
+                    public int $field = 17;
+                    public final function &select(int &$slot): int { return $this->field; }
+                }
+                function &escape(int &$slot): int {
+                    $helper TemporaryHelper = new TemporaryHelper();
+                    return $helper->select($slot);
+                }
+                $value int = 7;
+                $alias =& escape($value);
+                $alias = 42;
+            """, 'Reference return must originate in its writable parameter'),
+        ])
     if case == 'openm3_callable_lifetimes':
         cases = [([], (0, b'indexed-commit;indexed-rollback;first-commit;second-commit;Inactive ORM transaction;'
                          b'first-rollback;observer;Inactive ORM transaction;same;7;drop;done;', b''))]

@@ -530,14 +530,14 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof scalar_store) {
 				$value = $this->value($step->value);
-				if (in_array($step->place->type, ['ref_i64', 'ref_string'], true)) $value = '&' . $value;
+				if (str_starts_with($step->place->type, 'ref_')) $value = '&' . $value;
 				if ($step->place->type === 'f64') $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
 				if ($value === $step->place->name) continue;
 				$text .= "    {$step->place->name} = $value;\n";
 				continue;
 			}
 			if ($step instanceof scalar_load) {
-				if (in_array($step->place->type, ['ref_i64', 'ref_string'], true)) {
+				if (str_starts_with($step->place->type, 'ref_')) {
 					$text .= "    [[maybe_unused]] auto& $step->result = *{$step->place->name};\n";
 					continue;
 				}
@@ -758,6 +758,7 @@ trait Scalar_Cpp_Function
 	/** Spell the lowered result identically at its definition and each call. */
 	private static function result_type(string $output): string
 	{
+		if (str_starts_with($output, 'ref_')) return self::result_type(substr($output, 4)) . '*';
 		if (isset(lowered_layout::NATIVE_POINTER_FIELDS[$output]) || $output === 'process_channel') return 'scpp::' . $output;
 		if (lowered_weak_hash::tryFrom($output) !== null) return 'scpp_ir::' . $output;
 		return match ($output) {
@@ -766,7 +767,6 @@ trait Scalar_Cpp_Function
 			'hash_int64' => 'scpp::hash_int64_int64', 'hash_string' => 'scpp::hash_int64_string', 'hash_byte' => 'scpp::hash_uint8_int64',
 			'vector' => 'scpp::vector_int64',
 			'file_link' => 'unsigned char*',
-			'ref_i64' => 'int64_t*', 'ref_string' => 'scpp::string*',
 			'i64' => 'int64_t',
 			'u64' => 'uint64_t',
 			'i8' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',

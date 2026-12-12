@@ -60,7 +60,9 @@ trait Lowered_Methods
 			return $this->bound_call($site, $signature, $destination, $payload);
 		}
 		$receiver = $site->receiver ?? Scalar_Lowering::unsupported($site);
-		$result = $signature->void || $destination !== null ? null : $this->function->place($signature->output);
+		// A proven reference result belongs to an argument and can outlive the receiver borrow.
+		$result = $signature->void || $destination !== null ? null : $this->function->place(
+			$signature->return_origin === null ? $signature->output : 'ref_' . $signature->output);
 		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner) {
 			$type = $receiver->type_def();
 			if ($type instanceof shared_record_type_definition) {
@@ -87,9 +89,11 @@ trait Lowered_Methods
 			$method = $site->implementation();
 			$slot = $method->has_virtual_dispatch() ? $this->function->field($payload, '@method_' . $method->short_name) : null;
 			$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $selected ?? null);
-			if ($result !== null) $this->function->store($result, $value);
+			if ($result !== null) $this->function->store($result, $value instanceof scalar_place ? $value->name : $value);
 		});
-		return $result === null ? '' : $this->function->load($result);
+		if ($result === null) return '';
+		$value = $this->function->load($result);
+		return $signature->return_origin === null ? $value : new scalar_place($value, $signature->output);
 	}
 
 	/** Construct in private heap storage, then publish the owner after the constructor succeeds. */
