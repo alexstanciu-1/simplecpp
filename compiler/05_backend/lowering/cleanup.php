@@ -28,10 +28,12 @@ final readonly class lowered_destructor
 	/** Publish the identity before lowering the destructor body. */
 	public function __construct(ast_record_declaration $record)
 	{
-		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true) || ($record->base_reference !== null && $record->kind !== record_kind::class_type)
+		$polymorphic = $record->definition->polymorphic();
+		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)
+			|| ($record->base_reference !== null && $record->kind !== record_kind::class_type && !$polymorphic)
 			|| ($record->kind === record_kind::structure && $record->definition->constructor() !== null && !Lowered_Declarations::word_and_string_fields($record->definition))) Scalar_Lowering::unsupported($record);
 		$this->has_fields = (bool)$record->fields || $record->base_reference !== null;
-		$this->after_constructor = $record->kind === record_kind::class_type && $record->definition->constructor() !== null;
+		$this->after_constructor = ($record->kind === record_kind::class_type || $polymorphic) && $record->definition->constructor() !== null;
 		$this->record = 'r_' . Lowered_Declarations::symbol($record->name());
 	}
 

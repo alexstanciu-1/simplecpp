@@ -39,6 +39,7 @@ trait Lowered_Record_Values
 
 	private function record_layout_slot(lowered_layout $layout): scalar_place
 	{
+		if ($layout->owned_subobjects) throw new \RuntimeException("Inline record storage is unavailable for {$layout->name}'s owned subobjects");
 		$slot = $this->function->place($layout->name);
 		$this->function->instructions[] = new lowered_record_begin($slot);
 		$this->begin_record_members($slot, $layout);

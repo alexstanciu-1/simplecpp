@@ -1,0 +1,50 @@
+struct Part {
+    public int $id = 3;
+    public function __destruct() { echo "M", $this->id; }
+}
+
+struct OwnerBase {
+    public int $id = 1;
+    public virtual function score(): int { return $this->id; }
+    public function __destruct() { echo "B", $this->id; }
+}
+
+struct OwnerChild extends OwnerBase {
+    public Part $part;
+    public int $tag = 2;
+    public override function score(): int { return $this->tag; }
+    public function __destruct() { echo "D", $this->tag; }
+}
+
+struct ConstructedChild extends OwnerBase {
+    public int $tag = 7;
+    public function __construct(bool $fail) {
+        echo "c";
+        if ($fail) { throw new Exception("incomplete child"); }
+    }
+    public function __destruct() { echo "D", $this->tag; }
+}
+
+function make_child(int $tag): unique<OwnerChild> {
+    $child unique<OwnerChild> = new OwnerChild();
+    $child->tag = $tag;
+    return move($child);
+}
+
+function as_base(unique<OwnerChild> $owner): unique<OwnerBase> {
+    return move($owner);
+}
+
+function child_as_base(): unique<OwnerBase> {
+    return make_child(8);
+}
+
+function consume_base(unique<OwnerBase> $owner, int $later): int {
+    echo "C", $owner->id;
+    return $later;
+}
+
+function fail_later(): int {
+    echo "F";
+    throw new Exception("later argument");
+}

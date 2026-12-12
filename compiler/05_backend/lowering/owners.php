@@ -457,7 +457,12 @@ trait Lowered_Owners
 		if (($e instanceof ast_new_expression || $e instanceof ast_call_expression && $e->constructed_record() !== null)
 			&& ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof unique_record_type_definition)) {
 			$record = $e->type_def()->payload->declaration;
-			if (Lowered_Declarations::nested_drop_value($record->definition)) Scalar_Lowering::unsupported($e);
+			$type = $e->type_def()->payload;
+			$layout = null;
+			if (Lowered_Declarations::nested_drop_value($type)) {
+				$layout = $this->declarations->layout($type, $this->function, true);
+				if (!$layout->owned_subobjects) Scalar_Lowering::unsupported($e);
+			}
 			if (($constructor = $record->definition->constructor()) !== null) {
 				$this->construct_owner($slot, $e, $constructor, $initialize);
 				return;
@@ -465,8 +470,7 @@ trait Lowered_Owners
 			$drop = $this->declarations->destructors[$record->name()] ?? null;
 			if ($drop !== null) $this->function->destructors[$drop->record] = $drop;
 			if ($drop === null || $drop->has_fields) {
-				$type = $e->type_def()->payload;
-				$layout = $this->declarations->layout($type, $this->function, true);
+				$layout ??= $this->declarations->layout($type, $this->function, true);
 				if ($layout->has_native_fields()) {
 					$this->initialize_owned_fields($slot, $type, $layout, $initialize);
 					return;

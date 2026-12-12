@@ -258,12 +258,14 @@ final class Lowered_Declarations
 		$owned_base = false;
 		$owned_member = false;
 		$owned_subobjects = [];
+		$ordered_struct = $record->kind === record_kind::structure && $type->polymorphic() && self::nested_drop_value($type);
+		$track_subobjects = $record->kind === record_kind::class_type || $ordered_struct;
 		if (($parent = $type->base()) !== null) {
 			$base = $this->collect_layout($parent, $layouts);
 			$authored_base_drop = $parent->declaration->method('__destruct') !== null;
 			$owned_base = $base->has_native_fields() || in_array('shared', $base->fields, true);
 			$base_drops = $authored_base_drop || $base->subobject_drops;
-			if ($record->kind === record_kind::class_type && $base_drops) {
+			if ($track_subobjects && $base_drops) {
 				$owned_subobjects[lowered_layout::BASE] = lowered_layout::COMPLETE . 'base';
 				$owned_base = true;
 			} elseif (($owned_base && $record->kind !== record_kind::class_type)
@@ -291,7 +293,7 @@ final class Lowered_Declarations
 				$layouts[$output] = $this->layouts[$output] ??= lowered_layout::scalar_carrier($output);
 			}
 		}
-		$managed = self::managed_record($type);
+		$managed = !$ordered_struct && self::managed_record($type);
 		foreach ($record->fields as $field) {
 			$t = $field->type_def();
 			if (($optional = Scalar_Function_Lowering::owner_optional($t)) !== null) {
@@ -413,7 +415,8 @@ final class Lowered_Declarations
 			}
 			if ($t instanceof record_type_definition) {
 				$nested = $this->collect_layout($t, $layouts);
-				if ($record->kind === record_kind::class_type && ($t->declaration->method('__destruct') !== null || $nested->subobject_drops)) {
+				if ($nested->owned_subobjects) Scalar_Lowering::unsupported($field);
+				if ($track_subobjects && ($t->declaration->method('__destruct') !== null || $nested->subobject_drops)) {
 					if ($nested->subobject_drops) Scalar_Lowering::unsupported($field);
 					$owned_subobjects[$field->short_name] = lowered_layout::COMPLETE . 'member_' . $field->short_name;
 					$owned_member = true;

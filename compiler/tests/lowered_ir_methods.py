@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts'])
+parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts'])
 # The isolated three-path callable fixture took 4.9 s even at -O0 on WSL.
 # Keep the LLVM execution and unwind check in default CTest. The full comparison is on demand.
 parser.add_argument('--llvm-only', action='store_true')
@@ -30,7 +30,7 @@ def check(mode, work, case):
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
         units += [root / 'compiler/05_backend/emit_llvm/native' / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
-        if case in ('dispatch', 'inherited_cleanup'):
+        if case in ('dispatch', 'inherited_cleanup', 'unique_upcasts'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/errors.cpp')
         if case == 'inherited_cleanup':
             units.append(root / 'compiler/05_backend/emit_llvm/native/packs.cpp')
@@ -62,13 +62,25 @@ def check(mode, work, case):
     if case == 'weak_upcasts':
         cases = [([], (0, b'42D:empty', b''))]
         check_rejected_weak_conversions(mode, work, source)
+    if case == 'unique_upcasts':
+        cases = [([], (0, b'ED7M3B1', b'')),
+                 (['init'], (0, b'ID4M3B6', b'')),
+                 (['replace'] * 2, (0, b'PB5RD6M3B1', b'')),
+                 (['return'] * 3, (0, b'TD8M3B9D5M3B1', b'')),
+                 (['argument'] * 4, (19, b'C1D9M3B1S', b'')),
+                 (['throw'] * 5, (1, b'FD9M3B1Z', b'later argument\n')),
+                 (['constructor'] * 6, (0, b'cSD7B1', b'')),
+                 (['constructor'] * 7, (1, b'cB1', b'incomplete child\n'))]
+        # These diagnostics precede emission. Run them once while LLVM builds.
+        if mode == 'cpp':
+            check_rejected_unique_conversions(mode, work, source)
     for argv, expected in cases:
         result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
         assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)
 
 
 def check_rejected_weak_conversions(mode, work, source):
-    probes = [
+    check_rejected_conversions(mode, work, source, [
         ('downcast', '$source weak<ObservationBase>; $other weak<ObservationChild> = $source;',
          'conversion from weak<ObservationBase> to weak<ObservationChild>'),
         ('interface_downcast', '$source weak<Readable>; $other weak<Detailed> = $source;',
@@ -82,7 +94,30 @@ def check_rejected_weak_conversions(mode, work, source):
         ('reference_return', 'function &borrow(weak<ObservationChild> &$slot): weak<ObservationBase> '
          '{ return $slot; }',
          'Reference return requires exactly one writable parameter of the return type'),
-    ]
+    ])
+
+
+def check_rejected_unique_conversions(mode, work, source):
+    check_rejected_conversions(mode, work, source, [
+        ('nonvirtual_base', 'struct Plain {} struct Leaf extends Plain {} '
+         '$source unique<Leaf>; $base unique<Plain> = move($source);',
+         'conversion from unique<Leaf> to unique<Plain>'),
+        ('downcast', '$source unique<OwnerBase>; $child unique<OwnerChild> = move($source);',
+         'conversion from unique<OwnerBase> to unique<OwnerChild>'),
+        ('missing_move', '$source = make_child(1); $base unique<OwnerBase> = $source;',
+         'Transferring a named unique owner requires move'),
+        ('direct_new', '$base unique<OwnerBase> = new OwnerChild();',
+         'unique<OwnerBase>'),
+        ('writable_reference', 'function borrow(unique<OwnerBase> &$slot): void {} '
+         '$source unique<OwnerChild>; borrow($source);',
+         'Reference argument requires exact storage type unique<OwnerBase>'),
+        ('readonly_reference', 'function borrow(const unique<OwnerBase> &$slot): void {} '
+         '$source unique<OwnerChild>; borrow($source);',
+         'Reference argument requires exact storage type unique<OwnerBase>'),
+    ])
+
+
+def check_rejected_conversions(mode, work, source, probes):
     for name, body, diagnostic in probes:
         project = work / (mode + '-' + name)
         project.mkdir()

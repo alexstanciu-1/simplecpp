@@ -1,0 +1,64 @@
+function exact_move(): int {
+    $source unique<OwnerChild> = new OwnerChild();
+    $source->tag = 7;
+    $destination unique<OwnerChild> = move($source);
+    if ($source !== null || $destination->tag !== 7) { return 90; }
+    echo "E";
+    return 0;
+}
+
+function initialize_base(): int {
+    $empty unique<OwnerChild>;
+    $empty_base unique<OwnerBase> = move($empty);
+    if ($empty_base !== null) { return 95; }
+    $source = make_child(4);
+    $destination unique<OwnerBase> = move($source);
+    if ($source !== null || $destination->id !== 1) { return 91; }
+    $destination->id = 6;
+    echo "I";
+    return 0;
+}
+
+function replace_base(): int {
+    $destination unique<OwnerBase> = new OwnerBase();
+    $destination->id = 5;
+    $source = make_child(6);
+    echo "P";
+    $destination = move($source);
+    if ($source !== null || $destination->id !== 1) { return 92; }
+    echo "R";
+    return 0;
+}
+
+function returns_base(): int {
+    $source = make_child(5);
+    $named = as_base(move($source));
+    if ($source !== null || $named->id !== 1) { return 93; }
+    $computed = child_as_base();
+    $computed->id = 9;
+    echo "T";
+    return 0;
+}
+
+if (cli_argc() === 1) { return exact_move(); }
+if (cli_argc() === 2) { return initialize_base(); }
+if (cli_argc() === 3) { return replace_base(); }
+if (cli_argc() === 4) { return returns_base(); }
+if (cli_argc() >= 7) {
+    $child unique<ConstructedChild> = new ConstructedChild(cli_argc() === 8);
+    $base unique<OwnerBase> = move($child);
+    echo "S";
+    return 0;
+}
+$source = make_child(9);
+if (cli_argc() === 5) {
+    $result = consume_base(move($source), 19);
+    if ($source !== null) { return 94; }
+    echo "S";
+    return $result;
+}
+try {
+    return consume_base(move($source), fail_later());
+} finally {
+    if ($source === null) { echo "Z"; }
+}
