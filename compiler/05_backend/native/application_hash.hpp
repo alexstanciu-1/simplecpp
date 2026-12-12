@@ -214,7 +214,8 @@ public:
     template<class Row> bool probe(const K& key, Row* out) const {
         const auto* found = table ? table->find(key) : nullptr;
         if (!found) return false;
-        publish_hash_value(out, *found);
+        if constexpr (__is_same(Row, V)) *out = *found;
+        else publish_hash_value(out, *found);
         return true;
     }
     V& checked_slot(const K& key) { return const_cast<V&>(at(key)); }
@@ -276,6 +277,17 @@ using integer_owner_hash = application_hash<int64_t, strong_key, integer_identit
 using callable_hash = application_hash<scpp::string, strong_key, string_identity>;
 using string_text_table = application_hash<scpp::string, scpp::hash_string_string, string_identity>;
 using optional_text_hash = application_hash<scpp::string, scpp::nullable_string, string_identity>;
+using integer_optional_text_hash = application_hash<int64_t, scpp::nullable_string, integer_identity>;
+// Matches the two-word lowered scalar carrier. The payload is transported as bits.
+struct optional_word {
+    int64_t present, payload;
+    bool has_value() const noexcept { return present != 0; }
+};
+static_assert(sizeof(optional_word) == 16 && alignof(optional_word) == 8);
+template<class T> void publish_hash_value(T* out, const optional_word& value) noexcept {
+    *out = {value.present, value.payload};
+}
+using optional_word_hash = application_hash<int64_t, optional_word, integer_identity>;
 using optional_text_table = application_hash<scpp::string, optional_text_hash, string_identity>;
 using string_integer_owner_table = application_hash<scpp::string, integer_owner_hash, string_identity>;
 using integer_grouped_owner_table = application_hash<int64_t, string_integer_owner_table, integer_identity>;

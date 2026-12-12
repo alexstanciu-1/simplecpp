@@ -272,6 +272,17 @@ trait Lowered_Collections
 	{
 		$target = $site->target;
 		$type = $target->receiver->type_def();
+		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce
+			&& $type instanceof application_vector_type
+			&& ($optional = self::optional_collection_element($type->element_type)) !== null) {
+			$table = $this->sequence_source($target->receiver);
+			$index = $this->value($target->index);
+			$element = $this->function->temporary_place($optional);
+			$this->sequence_op(sequence_action::select, $type, $table, $element, $index);
+			$this->write_absent_carrier($element, fn() => $this->write_sequence_item(sequence_action::set,
+				$type, $table, $site->value, $index, $site->conversion()));
+			return;
+		}
 		if ($type instanceof boxed_type_definition && ($site instanceof ast_index_update || !$site->operator->lazy())) {
 			$this->box_path_write($site, $site->prepared_root ?? $target->receiver, $target->receiver, $target->index);
 			return;
@@ -309,21 +320,22 @@ trait Lowered_Collections
 			$this->function->instructions[] = $done;
 			return;
 		}
+		$optional_word = self::optional_word_hash($type) !== null;
 		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce
 			&& (($nullable_text = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '')?->entry_lifetime() === builtin_drop::nullable_string)
+				|| $optional_word
 				|| self::native_integer_hash($type) !== null)) {
 			$table = $this->collection_place($target->receiver);
 			$key = $this->hash_key($target->index);
 			$write = $this->label('absent');
 			$done = $this->label('present');
-			$probe = $nullable_text ? scalar_opcode::hash_has_value : scalar_opcode::hash_has;
+			$probe = $nullable_text || $optional_word ? scalar_opcode::hash_has_value : scalar_opcode::hash_has;
 			$this->function->instructions[] = new lowered_branch('ne', $this->function->define($probe, [$table, $key]), 0, $done, $write);
 			$this->function->instructions[] = $write;
-			$this->scoped(function () use ($type, $site, $table, $key, $nullable_text) {
-				if ($nullable_text) {
-					$value = $this->native_value_slot('nullable_string');
-					$this->write_nullable_string($value, $site->value, $site->conversion());
-				} else $value = $this->word_operand($type->value_type, $site->value, $site->conversion());
+			$this->scoped(function () use ($type, $site, $table, $key, $nullable_text, $optional_word) {
+				$value = $nullable_text || $optional_word
+					? $this->optional_collection_value(self::optional_collection_element($type->value_type), $site->value, $site->conversion())
+					: $this->word_operand($type->value_type, $site->value, $site->conversion());
 				$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
 			});
 			$this->jump($done);

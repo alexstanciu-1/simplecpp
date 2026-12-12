@@ -56,9 +56,11 @@ function compilerCarrierTypes(?array $runtime, array $definitions): array {
         } elseif (isset($carrier['states']['error'])) {
             $peerEquality = readFile(__DIR__ . '/../templates/carriers/error_equality.php.tpl');
         }
+        $vectorElement = isset($runtime['vectors']) && in_array($carrier['name'], concreteRecipe('collections/vector')->application_scalar_elements, true);
+        $hashValue = isset($runtime['hashes']) && in_array($carrier['name'], concreteRecipe('collections/hash')->application_scalar_values, true);
         $code .= strtr(readFile(__DIR__ . '/../templates/carriers/carrier_type.php.tpl'), [
-            '@storage_traits@' => isset($runtime['hashes']) && in_array($carrier['name'], concreteRecipe('collections/hash')->application_scalar_values, true)
-                ? "\tuse concrete_value_storage;\n\n" : '',
+            '@storage_traits@' => ($vectorElement ? "\tuse collection_specializations;\n" : '')
+                . ($vectorElement || $hashValue ? "\tuse concrete_value_storage;\n\n" : ''),
             '@instance_field@' => $carrier['instance_field'] ? 'true' : 'false',
             '@sentinel_cases@' => implode("\n", $sentinelCases),
             '@presence_expression@' => $presenceExpression,

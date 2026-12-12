@@ -374,7 +374,9 @@ trait Scalar_Calls
 			return $this->function->load($result);
 		}
 		if ($callee instanceof runtime_function && in_array($callee->name(), ['hash_contains', 'has'], true) && isset($site->arguments[0])
-			&& (self::word_hash_storage($site->arguments[0]->type_def()) !== null || self::application_hash_result($site->arguments[0]->type_def()) !== null || lowered_weak_hash::from_type($site->arguments[0]->type_def()) !== null || self::string_hash($site->arguments[0]->type_def()) || self::record_hash($site->arguments[0]->type_def()) !== null)) {
+			&& (self::word_hash_storage($site->arguments[0]->type_def()) !== null || self::application_hash_result($site->arguments[0]->type_def()) !== null
+				|| self::optional_word_hash($site->arguments[0]->type_def()) !== null || lowered_weak_hash::from_type($site->arguments[0]->type_def()) !== null
+				|| self::string_hash($site->arguments[0]->type_def()) || self::record_hash($site->arguments[0]->type_def()) !== null)) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site) {
 				$source = $site->arguments[0];
@@ -509,7 +511,8 @@ trait Scalar_Calls
 			return $type->extent;
 		}
 		if ($type instanceof vector_type_definition && (self::nested_sequence($type) || self::sequence_word_kind($type->element_type) !== null
-			|| $type->element_type instanceof record_type_definition || Lowered_Declarations::sequence_handle($type->element_type) !== null)) {
+			|| $type->element_type instanceof record_type_definition || Lowered_Declarations::sequence_handle($type->element_type) !== null
+			|| self::optional_collection_element($type->element_type) !== null)) {
 			return $this->function->define(scalar_opcode::sequence_size, [$this->sequence_source($source)]);
 		}
 		$slot = $this->pack($source);

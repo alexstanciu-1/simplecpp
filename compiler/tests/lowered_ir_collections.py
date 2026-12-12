@@ -86,7 +86,10 @@ def verify(work, mode):
     if args.case == 'hash_nullable_coalesce_store':
         result = subprocess.run([exe], capture_output=True, timeout=5)
         expected = (b'KFKFKK:filled:filled::original;Rother:kept:untouched;'
-                    b'KXfallback failed;KXfallback failed;KNW:0:42')
+                    b'KXfallback failed;KXfallback failed;KNW:0:42;'
+                    b'IIWIXinteger fallback failed;3:-1;0:42:-1:;'
+                    b'IIWIW:0:42:42;IXinteger fallback failed;IXinteger fallback failed;'
+                    b'0:42:-1:42:9:IIFIIFIF:filled:filled::filled')
         assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
         return
     if args.case == 'borrowed_collection_callbacks':

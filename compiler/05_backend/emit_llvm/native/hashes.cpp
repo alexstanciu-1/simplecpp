@@ -104,6 +104,8 @@ SCPP_APPLICATION_HASH_REPLACE(hash_nested_integer, integer_keyed_hash_table)
 SCPP_APPLICATION_HASH_REPLACE(hash_string_integer_table_map, string_integer_table_map)
 SCPP_APPLICATION_HASH_REPLACE(hash_string_text_table, string_text_table)
 SCPP_APPLICATION_HASH_REPLACE(hash_optional_text, optional_text_hash)
+SCPP_APPLICATION_HASH_REPLACE(hash_integer_optional_text, integer_optional_text_hash)
+SCPP_APPLICATION_HASH_REPLACE(hash_optional_word, optional_word_hash)
 SCPP_APPLICATION_HASH_REPLACE(hash_optional_text_table, optional_text_table)
 SCPP_APPLICATION_HASH_REPLACE(hash_string_observer_table, string_observer_table)
 SCPP_APPLICATION_HASH_REPLACE(hash_string_integer_owner_table, string_integer_owner_table)
@@ -333,6 +335,22 @@ SCPP_VALUE_TABLE(hash_nested_integer, integer_keyed_hash_table, scpp::hash_int64
 SCPP_VALUE_TABLE(hash_string_integer_table_map, string_integer_table_map, integer_keyed_hash_table, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_string_text_table, string_text_table, scpp::hash_string_string, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_optional_text, optional_text_hash, scpp::nullable_string, scpp::string, const scpp::string*)
+SCPP_VALUE_TABLE(hash_integer_optional_text, integer_optional_text_hash, scpp::nullable_string, int64_t, int64_t)
+extern "C" void scpp_hash_integer_optional_text_append(integer_optional_text_hash* table, const scpp::nullable_string* value) {
+    table->append(*value);
+}
+extern "C" int64_t scpp_hash_integer_optional_text_has_value(const integer_optional_text_hash* table, int64_t key) noexcept {
+    return table->has_value(key);
+}
+SCPP_VALUE_TABLE(hash_optional_word, optional_word_hash, optional_word, int64_t, int64_t)
+extern "C" void scpp_hash_optional_word_append(optional_word_hash* table, const optional_word* value) { table->append(*value); }
+extern "C" int64_t scpp_hash_optional_word_probe(const optional_word_hash* table, int64_t key, optional_word* out) {
+    *out = {};
+    return table->probe(key, out);
+}
+extern "C" int64_t scpp_hash_optional_word_has_value(const optional_word_hash* table, int64_t key) noexcept {
+    return table->has_value(key);
+}
 extern "C" int64_t scpp_hash_optional_text_has_value(const optional_text_hash* table, const scpp::string* key) noexcept {
     return table->has_value(*key);
 }

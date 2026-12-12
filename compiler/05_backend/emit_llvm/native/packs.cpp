@@ -9,6 +9,7 @@ extern "C" int64_t* scpp_scalar_element(int64_t* data, int64_t size, int64_t ind
 #include <new>
 #include <scpp/vectors.hpp>
 #include <scpp/string.hpp>
+#include <scpp/carriers.hpp>
 
 static_assert(sizeof(scpp::vector_bool_t) == 3 * sizeof(int64_t) && alignof(scpp::vector_bool_t) <= alignof(int64_t));
 extern "C" void scpp_vector_bool_t_init(void* slot) noexcept { new (slot) scpp::vector_bool_t(); }
@@ -99,6 +100,10 @@ extern "C" void scpp_seq_append_weak(sequence* v, const scpp_ir::sequence_owner*
 extern "C" void scpp_seq_set_weak(sequence* v, int64_t i, const scpp_ir::sequence_owner* src) { scpp_ir::set_owner<true>(*v, i, *src); }
 extern "C" scpp_ir::sequence_owner* scpp_seq_at_weak(sequence* v, int64_t i) { return &scpp_ir::owner_slot(*v, i); }
 extern "C" const sequence_layout* scpp_seq_vector_string_layout() noexcept { return &scpp::detail::vector_element_layout<scpp::vector_string>; }
+extern "C" const sequence_layout* scpp_seq_nullable_string_layout() noexcept { return &scpp::detail::vector_element_layout<scpp::nullable_string>; }
+extern "C" void scpp_seq_append_nullable_string(sequence* v, const scpp::nullable_string* value) { scpp_ir::append_sequence(*v, *value); }
+extern "C" void scpp_seq_set_nullable_string(sequence* v, int64_t i, const scpp::nullable_string* value) { scpp_ir::set_sequence(*v, i, *value); }
+extern "C" void* scpp_seq_at_nullable_string(sequence* v, int64_t i) { return v->slot(i, sizeof(scpp::nullable_string)); }
 extern "C" void scpp_seq_append_vector_string(sequence* v, const scpp::vector_string* src) { scpp_ir::append_sequence(*v, *src); }
 extern "C" void scpp_seq_set_vector_string(sequence* v, int64_t i, const scpp::vector_string* src) { scpp_ir::set_sequence(*v, i, *src); }
 extern "C" void* scpp_seq_at_vector_string(sequence* v, int64_t i) { return v->slot(i, sizeof(scpp::vector_string)); }

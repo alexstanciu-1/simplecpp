@@ -17,11 +17,25 @@ trait Cpp_Hashes
 		$table = $this->record_tables[$kind] ?? null;
 		$weak = lowered_weak_hash::tryFrom($kind);
 		$type = $table?->name ?? ($weak !== null ? self::result_type($kind) : match ($kind) {
+			'hash_optional_word' => 'scpp_ir::optional_word_hash', 'hash_integer_optional_text' => 'scpp_ir::integer_optional_text_hash',
 			'hash_string_vector_string' => 'scpp_ir::string_text_vector_hash', 'hash_nested_string' => 'scpp_ir::string_keyed_hash_table', 'hash_nested_integer' => 'scpp_ir::integer_keyed_hash_table', 'hash_string_integer_table_map' => 'scpp_ir::string_integer_table_map', 'hash_string_text_table' => 'scpp_ir::string_text_table', 'hash_optional_text' => 'scpp_ir::optional_text_hash', 'hash_optional_text_table' => 'scpp_ir::optional_text_table', 'hash_string_observer_table' => 'scpp_ir::string_observer_table', 'hash_string_integer_owner_table' => 'scpp_ir::string_integer_owner_table', 'hash_integer_observer_table' => 'scpp_ir::integer_observer_table', 'hash_integer_grouped_owner_table' => 'scpp_ir::integer_grouped_owner_table', 'hash_integer_name_owner_table' => 'scpp_ir::integer_name_owner_table', 'hash_integer_flag_table' => 'scpp_ir::integer_flag_table', 'weak_identity_flags' => 'scpp_ir::weak_identity_flags', 'weak_identity_owners' => 'scpp_ir::weak_identity_owners', 'hash_string_owner_table' => 'scpp_ir::string_owner_table', 'hash_string_vector_table' => 'scpp_ir::string_vector_table', 'hash_integer_sequence' => 'scpp_ir::integer_sequence_hash', 'hash_string_sequence' => 'scpp_ir::string_sequence_hash', 'hash_string_vector' => 'scpp_ir::string_vector_hash', 'hash_identity_owner' => 'scpp_ir::identity_owner_hash', 'hash_integer_owner' => 'scpp_ir::integer_owner_hash', 'hash_callable' => 'scpp_ir::callable_hash', 'hash_nested' => 'scpp_ir::nested_hash', 'hash_owner' => 'scpp_ir::owner_hash', 'hash_record' => 'scpp_ir::record_hash', 'hash_record_string' => 'scpp_ir::string_record_hash', 'hash_vector' => 'scpp_ir::vector_hash',
 			'hash_vector_string_string', 'hash_string_int64', 'hash_string_string' => 'scpp::' . $kind,
 			'hash_byte' => 'scpp::hash_uint8_int64', 'hash_string' => 'scpp::hash_int64_string', 'hash_int64' => 'scpp::hash_int64_int64',
 		});
 		if ($step->op === scalar_opcode::hash_absent || str_starts_with($type, 'scpp_ir::')) $this->uses_application_hashes = true;
+		if ($kind === 'hash_optional_word') {
+			if ($step->op === scalar_opcode::hash_set) $args[2] = "{ $args[2].f_present, $args[2].f_payload }";
+			if ($step->op === scalar_opcode::hash_append) $args[1] = "{ $args[1].f_present, $args[1].f_payload }";
+			if ($step->op === scalar_opcode::hash_read) {
+				return "    { const auto selected = $args[0].at($args[1]); $args[2] = { selected.present, selected.payload }; }\n";
+			}
+			if ($step->op === scalar_opcode::hash_probe) {
+				$value = $step->result . '_value';
+				return "    scpp_ir::optional_word $value{};\n"
+					. "    [[maybe_unused]] const bool $step->result = $args[0].probe($args[1], &$value);\n"
+					. "    $args[2] = { $value.present, $value.payload };\n";
+			}
+		}
 		if (lowered_weak_hash::uses_storage($kind)) $this->uses_weak_hashes = true;
 		if ($step->op === scalar_opcode::hash_begin_live) return "    auto $args[1] = scpp_ir::open_identity_cursor($args[0]);\n";
 		if ($step->op === scalar_opcode::hash_next_live) {

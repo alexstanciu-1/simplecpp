@@ -128,6 +128,10 @@ trait Lowered_Sequences
 	{
 		$element = $type->element_type;
 		if (($word = self::sequence_word_kind($element)) !== null) return $word;
+		if (($optional = self::optional_collection_element($element)) !== null) {
+			if ($optional !== 'nullable_string') $this->carrier_layout($optional);
+			return $optional;
+		}
 		if (($handle = Lowered_Declarations::sequence_handle($element)) !== null) return $handle->value;
 		if (self::integer_vector_hash($element)) return 'hash_vector';
 		if (($kind = self::sequence_collection_element($element)) !== null) return $kind;
@@ -157,6 +161,13 @@ trait Lowered_Sequences
 	private function write_sequence_item(sequence_action $action, vector_type_definition $type, scalar_place $base,
 		ast_expression $value, int|string $index = 0, int $conversion = value_conversion::identity): void
 	{
+		if (($optional = self::optional_collection_element($type->element_type)) !== null) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion, $optional) {
+				$item = $this->optional_collection_value($optional, $value, $conversion);
+				$this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
 		if (($word = self::sequence_word_kind($type->element_type)) !== null) {
 			$item = $this->function->place($word);
 			$this->function->store($item, $this->word_operand($type->element_type, $value, $conversion));
@@ -314,7 +325,8 @@ trait Lowered_Sequences
 		$element = $type->element_type;
 		$nested_vector = $element instanceof vector_type_definition && self::nested_sequence($type);
 		$handle = Lowered_Declarations::sequence_handle($element);
-		if ((!$element instanceof record_type_definition && (($handle === null && !$nested_vector) || $s->value instanceof ast_writable_element))
+		$optional = self::optional_collection_element($element);
+		if ((!$element instanceof record_type_definition && (($handle === null && !$nested_vector && $optional === null) || $s->value instanceof ast_writable_element))
 			|| $s->keys_only || ($s->destination !== $s->value && $s->value instanceof ast_writable_element)
 			|| $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $this->sequence_source($s->source_value);
@@ -329,13 +341,14 @@ trait Lowered_Sequences
 		$end = $this->label('exhausted');
 		$this->function->instructions[] = new lowered_branch('ne', $limit, 0, $enter, $end);
 		$this->function->instructions[] = $enter;
-		$this->scoped(function () use ($s, $type, $element, $nested_vector, $handle, $table, $limit, $position) {
+		$this->scoped(function () use ($s, $type, $element, $nested_vector, $optional, $handle, $table, $limit, $position) {
 			$id = spl_object_id($s);
 			$next = $this->continues[$id] = $this->label('advance');
 			$done = $this->breaks[$id] = $this->label('done');
 			$body = $this->label('item');
 			$output = match (true) {
 				$nested_vector => $this->nested_vector_iteration_output($s, $type, $element),
+				$optional === 'nullable_string' => $this->native_value_slot('nullable_string'),
 				Lowered_Declarations::managed_record($element) => $this->record_slot($element),
 				default => $this->function->place($this->sequence_type($type)),
 			};
@@ -427,6 +440,10 @@ trait Lowered_Sequences
 	{
 		$slot = $this->function->temporary_place($output->type);
 		$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
+		if (self::optional_collection_element($type->element_type) === 'nullable_string') {
+			$this->function->instructions[] = new lowered_nullable_string_write($output, $slot);
+			return;
+		}
 		if ($type->element_type instanceof vector_type_definition) {
 			if ($output->type === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy,
 				$this->sequence_type($type->element_type), $output, $slot);

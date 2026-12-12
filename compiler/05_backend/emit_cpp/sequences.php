@@ -58,7 +58,7 @@ trait Cpp_Sequences
 		$type = match ($s->element) {
 			'hash_vector' => 'scpp_ir::vector_hash', 'hash_string' => 'scpp::hash_int64_string', 'sequence' => 'scpp_ir::sequence', 'vector' => 'scpp::vector_int64', default => self::result_type($s->element),
 		};
-		$typed_value = $type !== $s->element || $s->managed_element;
+		$typed_value = $type !== $s->element || $s->managed_element || $s->element === 'nullable_string';
 		$slot = $s->container->name;
 		$item = $s->item?->name;
 		$index = $this->value($s->index);

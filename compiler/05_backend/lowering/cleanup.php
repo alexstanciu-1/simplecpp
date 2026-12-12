@@ -213,6 +213,8 @@ enum builtin_drop: string
 	case hash_string_integer_table_map = 'hash_string_integer_table_map';
 	case hash_string_text_table = 'hash_string_text_table';
 	case hash_optional_text = 'hash_optional_text';
+	case hash_integer_optional_text = 'hash_integer_optional_text';
+	case hash_optional_word = 'hash_optional_word';
 	case hash_optional_text_table = 'hash_optional_text_table';
 	case hash_string_observer_table = 'hash_string_observer_table';
 	case hash_string_integer_owner_table = 'hash_string_integer_owner_table';

@@ -40,6 +40,7 @@ trait Llvm_Sequences
 	private static function sequence_runtime_kind(string $type): string
 	{
 		return match ($type) {
+			'nullable_string' => $type,
 			'vector_string', 'hash_string_string', 'hash_string_int64', 'hash_string', 'hash_vector', 'hash_callable', 'hash_nested_string', 'hash_nested_integer' => $type, 'shared' => 'owner', 'weak' => 'weak', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
 		};
 	}

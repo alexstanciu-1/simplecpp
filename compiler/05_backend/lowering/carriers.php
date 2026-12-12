@@ -21,6 +21,28 @@ final readonly class lowered_nullable_string_write implements lowered_operation
 /** Inline scalar carriers have no cleanup obligations. Their presence is independent of their payload. */
 trait Lowered_Carriers
 {
+	/** Storage shared by vectors and hashes of published nullable values. */
+	public static function optional_collection_element(type_definition $type): ?string
+	{
+		if (!$type instanceof carrier_type_definition || $type->family !== 'nullable'
+			|| $type->concrete_storage_support('copy_constructible') !== true) return null;
+		return $type instanceof type_nullable_string ? 'nullable_string' : self::carrier_name($type);
+	}
+
+	/** Stage an owned element before a collection operation that may fail. */
+	private function optional_collection_value(string $storage, ast_expression $value, int $conversion): scalar_place
+	{
+		if ($storage === 'nullable_string') {
+			$slot = $this->native_value_slot($storage);
+			$this->write_nullable_string($slot, $value, $conversion);
+		} else {
+			$this->carrier_layout($storage);
+			$slot = $this->function->place($storage);
+			$this->function->store($slot, $this->carrier_value($storage, $value, $conversion));
+		}
+		return $slot;
+	}
+
 	/** The optional owns an inline vector or table snapshot, including an empty one. */
 	public static function owner_optional(type_definition $type): ?string
 	{
@@ -159,12 +181,18 @@ trait Lowered_Carriers
 				$this->call($source, $destination);
 				return;
 			}
-			if ($source instanceof ast_index_expression && self::application_hash_field($source->receiver->type_def()) === lowered_hash_storage::optional_text->value) {
+			if ($source instanceof ast_index_expression
+				&& lowered_hash_storage::tryFrom(self::application_hash_field($source->receiver->type_def()) ?? '')?->entry_lifetime() === builtin_drop::nullable_string) {
 				$this->hash_read_into($source, $destination);
 				return;
 			}
 			if ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
 				$this->function->instructions[] = $this->native_collection_call($source->receiver, 'at', $source->index, $destination);
+				return;
+			}
+			if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition
+				&& self::optional_collection_element($source->type_def()) === 'nullable_string') {
+				$this->function->instructions[] = new lowered_nullable_string_write($destination, $this->sequence_source($source));
 				return;
 			}
 			if ($source instanceof ast_field_expression && self::published_field($source)) {
@@ -257,6 +285,13 @@ trait Lowered_Carriers
 	private function carrier_operand(ast_expression $source): scalar_place
 	{
 		$source = $this->awaited_operand($source);
+		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition
+			&& self::optional_collection_element($source->type_def()) !== null) return $this->sequence_source($source);
+		if ($source instanceof ast_index_expression && self::optional_word_hash($source->receiver->type_def()) !== null) {
+			$slot = $this->optional_word_slot($source->type_def());
+			$this->hash_read_into($source, $slot);
+			return $slot;
+		}
 		if ($source instanceof ast_nullsafe_member) {
 			$name = self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 			$this->carrier_layout($name);

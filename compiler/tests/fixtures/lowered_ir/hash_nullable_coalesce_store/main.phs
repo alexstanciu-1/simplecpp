@@ -29,6 +29,16 @@ function fill_word(): int {
 	return 42;
 }
 
+function observed_index(int $index): int {
+	echo "I";
+	return $index;
+}
+
+function fail_word(): int {
+	echo "X";
+	throw new Exception("integer fallback failed");
+}
+
 $items hash<?string,string> = ["null" => null, "empty" => "", "present" => "original", "other" => "untouched", "fail-null" => null];
 $items[observed_key("missing")] ??= fill_text();
 $items[observed_key("null")] ??= fill_text();
@@ -63,4 +73,60 @@ $numbers hash<int,int> = [0 => 0];
 $numbers[0] ??= fill_word();
 $numbers[1] ??= fill_word();
 echo ":", $numbers[0], ":", $numbers[1];
+$slots vector<?int> = [0, null];
+$slots[] = null;
+$copy = $slots;
+echo ";";
+$slots[observed_index(0)] ??= fill_word();
+$slots[observed_index(1)] ??= fill_word();
+try {
+	$slots[observed_index(2)] ??= fail_word();
+	return 6;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+echo count($slots), ":", $copy[1] ?? -1, ";";
+foreach ($slots as $slot) {
+	echo $slot ?? -1, ":";
+}
+
+$optional_numbers hash<?int,int> = [0 => 0, 1 => null, 3 => null];
+echo ";";
+$optional_numbers[observed_index(0)] ??= fill_word();
+$optional_numbers[observed_index(1)] ??= fill_word();
+$optional_numbers[observed_index(2)] ??= fill_word();
+echo ":", $optional_numbers[0] ?? -1, ":", $optional_numbers[1] ?? -1, ":", $optional_numbers[2] ?? -1, ";";
+try {
+	$optional_numbers[observed_index(3)] ??= fail_word();
+	return 7;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if (!hash_contains($optional_numbers, 3) || $optional_numbers[3] !== null) return 8;
+try {
+	$optional_numbers[observed_index(4)] ??= fail_word();
+	return 9;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if (hash_contains($optional_numbers, 4) || ($optional_numbers[4] ?? 73) !== 73) return 10;
+$optional_numbers[] = 9;
+foreach ($optional_numbers as $number) {
+	echo $number ?? -1, ":";
+}
+
+$text_slots vector<?string> = ["", null];
+$text_table hash<?string,int> = [0 => "", 1 => null];
+$text_slots[observed_index(0)] ??= fill_text();
+$text_slots[observed_index(1)] ??= fill_text();
+$text_table[observed_index(0)] ??= fill_text();
+$text_table[observed_index(1)] ??= fill_text();
+$text_table[observed_index(2)] ??= fill_text();
+$text_table[] = "tail";
+$selected_slot ?string = $text_slots[1];
+$selected_entry ?string = $text_table[2];
+echo ":", $selected_slot ?? "absent", ":", $selected_entry ?? "absent";
+foreach ($text_slots as $text_slot) {
+	echo ":", $text_slot ?? "absent";
+}
 return 0;
