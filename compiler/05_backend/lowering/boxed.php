@@ -634,6 +634,9 @@ trait Lowered_Boxes
 			} else $this->function->instructions[] = $this->runtime_call($binding, $operand, $slot);
 			return $slot;
 		}
+		if ($operand instanceof ast_interpolation_index && ($type = $operand->receiver->type_def()) instanceof type_mixed) {
+			return $this->boxed_interpolation_entry($operand, $type);
+		}
 		if (!$operand instanceof ast_index_expression) return $this->reference($operand);
 		$source = $this->box_operand($operand->receiver);
 		$value = $this->function->place($kind->value);
@@ -642,6 +645,26 @@ trait Lowered_Boxes
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $value);
 		++$this->next_guard;
 		return $value;
+	}
+
+	/** Read the literal key before formatting, preserving missing and stored-null as distinct states. */
+	private function boxed_interpolation_entry(ast_interpolation_index $operand, type_mixed $type): scalar_place
+	{
+		$out = $this->empty_box(builtin_drop::mixed);
+		$this->scoped(function () use ($operand, $type, $out) {
+			$source = $this->box_operand($operand->receiver);
+			$key = $this->hash_key($operand->index);
+			$signature = [
+				new cpp_adapter_parameter($type, 'row', cpp_adapter_mode::const_reference),
+				new cpp_adapter_parameter(type_string::instance(), 'key', cpp_adapter_mode::const_reference),
+			];
+			$normalized = $type->lower_cpp_key($operand->index, 'key');
+			$lookup = new cpp_inline_adapter('boxed_interpolation_entry', $signature, $type,
+				"return row.source_require($normalized);", false, headers: $type->cpp_headers());
+			$this->numeric_recipe($lookup, [new lowered_runtime_argument('mixed', $source),
+				new lowered_runtime_argument('string', $key)], $out);
+		});
+		return $out;
 	}
 
 	/** Evaluate both operands before invoking the prepared boxed operation; the RHS may replace the LHS. */

@@ -1214,7 +1214,7 @@ if(BUILD_TESTING)
     add_test(NAME compiler_interpolation_php_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/interpolation_field_native.py ${case})
   endforeach()
-  scpp_fixture_test(interpolation php php-keys php-typed-miss php-mixed-miss)
+  scpp_fixture_test(interpolation php php-keys php-typed-miss php-mixed-miss php-mixed-null)
   add_test(NAME compiler_shared_upcasts_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/shared_upcasts_quick.py)
   set_tests_properties(compiler_shared_upcasts_native PROPERTIES TIMEOUT 300)
   scpp_fixture_test(required_object_locals present initialize replace)
