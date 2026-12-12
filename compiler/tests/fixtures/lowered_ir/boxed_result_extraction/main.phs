@@ -41,3 +41,26 @@ $dynamic_copy dynamic = $dynamic_result;
 $dynamic_copy["key"] = 2;
 $dynamic_again dynamic = $dynamic_result;
 echo (int)$dynamic_again["key"];
+
+echo "|";
+$selected mixed = "previous";
+if (take($selected) = load_mixed(false)) {
+    echo "{$selected}:";
+}
+$miss result<mixed> = load_mixed(true);
+$ok = true;
+$failure Exception;
+take($selected, $failure, $ok) = $miss;
+if (!$ok) {
+    echo "{$selected}:", $failure->get_message(), ":";
+}
+
+$staged result<dynamic> = load_dynamic(false);
+$target dynamic = "previous";
+if (take($target) = $staged) {
+    echo is_null($target) ? "NULL:" : "bad:";
+}
+$target = "saved";
+if (!(take($target) = load_dynamic(true))) {
+    echo (string)$target;
+}

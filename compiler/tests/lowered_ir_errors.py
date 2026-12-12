@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
         'boxed_float_extraction': [([], (0, b'1.25|-0|0|null|null|null|null|5', b'')),
                                    (['wrong-kind'], (1, b'7.5', b'boxed_scalar_kind\n'))],
         'boxed_result_extraction': [
-            ([], (0, b'Mfalse:DNULL:1:2', b'')),
+            ([], (0, b'Mfalse:DNULL:1:2|Mfalse:Ffalse:boxed extraction failed:DNULL:Fsaved', b'')),
             (['mixed'], (1, b'F', b'carrier_no_value\n')),
             (['dynamic', 'failure'], (1, b'F', b'carrier_no_value\n')),
         ],

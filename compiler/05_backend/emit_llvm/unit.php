@@ -445,6 +445,7 @@ final class Scalar_Llvm
 				[$type, $value] = match ($arg->kind) {
 					'fixed_bytes' => ['const unsigned char*', "value$i"],
 					'string' => ['const scpp::string*', "*value$i"],
+					'exception' => ['const scpp::exception*', "*value$i"],
 					'nullable_int64' => ['const void*', "(words{$i}[0] ? scpp::nullable_int64(words{$i}[1]) : scpp::nullable_int64{})"],
 					'nullable_bool_t' => ['const void*', "(words{$i}[0] ? scpp::nullable_bool_t(bool(words{$i}[1])) : scpp::nullable_bool_t{})"],
 					'nullable_float64' => ['const void*', "(words{$i}[0] ? scpp::nullable_float64(__builtin_bit_cast(double, words{$i}[1])) : scpp::nullable_float64{})"],
