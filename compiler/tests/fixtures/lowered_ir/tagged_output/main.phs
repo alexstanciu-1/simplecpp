@@ -1,0 +1,41 @@
+function mixed_value(): mixed { echo "M"; return "a\0b"; }
+function bad_box(): mixed { echo "F"; return []; }
+function late(): string { echo "L"; return "late"; }
+function failure(): result<int> { echo "E"; return new Exception("stored\0error"); }
+function missing_integer(): ?int { echo "N"; return null; }
+
+$zero ?int = 0;
+if (cli_argc() > 1) {
+    echo $zero, "|", (int)bad_box(), late();
+    return 99;
+}
+
+$m mixed = false;
+$empty dynamic = null;
+$array mixed = [];
+$object dynamic = [];
+$truth dynamic = true;
+$number mixed = -17;
+$decimal dynamic = 1.25;
+echo "[", $m, $empty, "]", $array, "|", $object, "|", $truth, "|", $number, "|", $decimal, "|", mixed_value();
+
+$absent ?string = null;
+$text ?string = "text\0";
+$fraction ?float = 0.5;
+$false ?bool = false;
+echo "|[", missing_integer(), $absent, $false, "]", $zero, "|", $text, "|", $fraction;
+
+$ok result<int> = 0;
+$bool_result result<bool> = false;
+$float_result result<float> = 2.5;
+$text_result result<string> = "ok";
+$false_result result_or_false<int> = false_sentinel;
+$falseable_zero result_or_false<int> = 0;
+$false_text result_or_false<string> = false_sentinel;
+$true_result result_or_bool<int> = true_sentinel;
+$true_text result_or_bool<string> = true_sentinel;
+$bool_sentinel result_or_bool<bool> = false;
+$false_sentinel_result result_or_bool<bool> = false_sentinel;
+echo "|", $ok, "[", $bool_result, $false_result, $false_text, $bool_sentinel, $false_sentinel_result, "]", $falseable_zero,
+    $true_result, $true_text, "|", $float_result, "|", $text_result, "|", failure();
+return 0;

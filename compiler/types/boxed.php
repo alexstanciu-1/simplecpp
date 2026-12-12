@@ -31,6 +31,32 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return encoding_shape::leaf;
 	}
 
+	/** PHP echo renders the stored kind without applying a string cast. */
+	public function supports_output(flavor $flavor): bool
+	{
+		return $flavor === flavor::php;
+	}
+
+	/** @return string[] */
+	public function output_headers(): array /** list<string> */
+	{
+		return ['scpp/output.hpp', ...$this->cpp_headers(), ...type_string::instance()->cpp_headers()];
+	}
+
+	/** Use the shared scalar writers and the label for this boxed family. */
+	public function lower_cpp_output(ast_expression $value, ?string $operand): string
+	{
+		$label = $this instanceof type_mixed ? 'Array' : 'Object';
+		return "switch (($operand).kind()) {\n"
+			. "case scpp::boxed_kind::null: break;\n"
+			. "case scpp::boxed_kind::boolean: scpp::echo_php_bool(($operand).get_boolean()); break;\n"
+			. "case scpp::boxed_kind::integer: scpp::echo_int(($operand).get_integer()); break;\n"
+			. "case scpp::boxed_kind::floating: scpp::echo_float(($operand).get_floating()); break;\n"
+			. "case scpp::boxed_kind::string: scpp::echo_string(($operand).get_string()); break;\n"
+			. "case scpp::boxed_kind::tuple:\n"
+			. 'case scpp::boxed_kind::container: scpp::echo_bytes("' . $label . '", ' . strlen($label) . '); break; }';
+	}
+
 	public function lower_cpp_kind_test(string $operand, value_kind $kind): string
 	{
 		return "(($operand).kind() == scpp::boxed_kind::{$kind->name})";

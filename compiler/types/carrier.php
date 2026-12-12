@@ -25,6 +25,34 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return $this->family === 'nullable' ? encoding_shape::optional : null;
 	}
 
+	/** A published carrier can print when its payload has a direct output contract. */
+	public function supports_output(flavor $flavor): bool
+	{
+		return $flavor === flavor::php && $this->payload_type->supports_output($flavor);
+	}
+
+	/** @return string[] */
+	public function output_headers(): array /** list<string> */
+	{
+		$headers = [...$this->payload_type->output_headers(), ...$this->cpp_headers()];
+		if ($this->family === 'result') $headers[] = 'scpp/exception.hpp';
+		return array_values(array_unique($headers));
+	}
+
+	/** Print the present payload, the true sentinel or the stored error message. */
+	public function lower_cpp_output(ast_expression $value, ?string $operand): string
+	{
+		$reference = "($operand).checked_ref()";
+		$payload = $this->payload_type === type_string::instance() ? "scpp::echo_string($reference);"
+			: $this->payload_type->lower_cpp_output($value, $reference);
+		$alternate = match ($this->family) {
+			'result' => " else if (($operand).has_error()) scpp::echo_string(($operand).error().get_message());",
+			'result_or_bool' => " else scpp::echo_php_bool(($operand).is_true());",
+			default => '',
+		};
+		return "if (($operand).has_value()) { $payload }$alternate";
+	}
+
 	/** Metadata-generated alternate-state admission and checked extraction binding. */
 	abstract public function accepts_empty(): bool;
 	/** Generated admission for a plain-payload or throwing fallback. */
