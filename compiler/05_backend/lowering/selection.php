@@ -347,11 +347,14 @@ trait Lowered_Selection
 		$fallback ??= array_key_last($e->arms);
 		$default = $targets[$fallback];
 		$type = $e->subject->type_def();
-		$value = $type instanceof record_type_definition && $type->declaration instanceof ast_payload_enum_declaration
-			? $this->function->place($this->declarations->layout($type, $this->function)->name) : null;
+		$value = null;
+		if ($type instanceof record_type_definition && $type->declaration instanceof ast_payload_enum_declaration) {
+			$layout = $this->declarations->layout($type, $this->function);
+			$value = $layout->managed_value ? $this->record_layout_slot($layout) : $this->function->place($layout->name);
+		}
 		$this->scoped(function () use ($e, $conditional, $targets, $default, $fallback, $value) {
 			if ($value !== null) {
-				$this->function->store($value, $this->value($e->subject));
+				$this->initialize_record_value($value, $e->subject);
 				$subject = $this->function->load($this->function->field($value, 'case_tag'));
 			} else $subject = $conditional ? 1 : $this->selection_subject($e->subject, count($e->arms) > 1 ? $default : null);
 			foreach ($e->arms as $i => $arm) {
@@ -373,9 +376,8 @@ trait Lowered_Selection
 			$this->scoped(function () use ($arm, $value, $write) {
 				$pattern = $arm->labels[0] ?? null;
 				if ($pattern instanceof ast_payload_pattern) {
-					$binding = $this->function->place();
-					$this->function->store($binding, $this->function->load($this->function->field($value, 'case_value')));
-					$this->locals[spl_object_id($pattern->binding)] = $binding;
+					[$field] = Lowered_Declarations::payload_enum_field($pattern->binding->type_def());
+					$this->locals[spl_object_id($pattern->binding)] = $this->function->field($value, $field);
 				}
 				$write($arm->result, value_conversion::identity);
 			});

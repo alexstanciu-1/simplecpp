@@ -50,6 +50,8 @@ final class ast_payload_enum_case extends ast_node
 	public private(set) string $name;
 	public private(set) int $tag /** uint32 */;
 	public private(set) ?ast_type_reference $payload;
+	/** Prepared fact: exact binding and construction type for this case. */
+	public private(set) ?type_definition $payload_type = null;
 
 	public function __construct(string $name, int $tag /** uint32 */, ?ast_type_reference $payload,
 		int $start /** uint32 */, int $end /** uint32 */)
@@ -59,6 +61,10 @@ final class ast_payload_enum_case extends ast_node
 		$this->tag = $tag;
 		$this->payload = $payload;
 		$payload?->attach($this);
+	}
+	public function settle_payload_type(type_definition $type): void
+	{
+		$this->payload_type = $type;
 	}
 }
 

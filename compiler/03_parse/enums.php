@@ -79,7 +79,7 @@ final class Enum_Syntax
 				if ($c->is(token_kind::lparen)) {
 					$c->take(token_kind::lparen, '(');
 					$payload = $parser->named_type();
-					$c->binding_name(token_kind::variable);
+					if ($c->is(token_kind::variable)) $c->binding_name(token_kind::variable);
 					$c->take(token_kind::rparen, ') after enum payload');
 				}
 				$end = $c->take(token_kind::semicolon, ';') + 1;

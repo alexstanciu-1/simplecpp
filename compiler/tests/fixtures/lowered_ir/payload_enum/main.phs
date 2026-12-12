@@ -2,5 +2,12 @@ $state = construct(42);
 echo describe($state), "|", describe(State::Ready), "|", describe(State::Done), "|";
 echo match (State::Formula(-7)) {
     State::Formula($bound) => $bound,
-    State::Ready, State::Done => 0,
+    State::Ready, State::Done, State::Checked, State::Measured,
+    State::Failure, State::Octet, State::Word => 0,
 };
+
+$error = make_failure();
+$copy = $error;
+$error = State::Ready;
+echo "|", describe($copy), "|", describe(State::Checked(false)), "|", describe(State::Measured(1.25));
+echo "|", describe(State::Octet((byte)255)), "|", describe(State::Word((uint16)65535));

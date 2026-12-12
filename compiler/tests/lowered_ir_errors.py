@@ -3,6 +3,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -23,6 +24,11 @@ args = parser.parse_args()
 def verify(mode, fixture, work, cases):
     out = work / fixture / mode
     source = root / 'compiler/tests/fixtures/lowered_ir' / fixture
+    if fixture == 'payload_enum':
+        # Module loading publishes its source manifest beside the inputs.
+        scratch_source = work / fixture / (mode + '-source')
+        shutil.copytree(source, scratch_source)
+        source = scratch_source / 'module.json'
     subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, source, out], cwd=root,
                    env={**os.environ, 'XDEBUG_MODE': 'off'}, check=True, stdout=subprocess.DEVNULL)
     units = sorted(out.rglob('*.ll' if mode == 'llvm' else '*.cpp'))
@@ -44,6 +50,8 @@ def verify(mode, fixture, work, cases):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
+        if fixture == 'payload_enum':
+            units.append(out / 'runtime_bindings.cpp')
         if fixture in ('boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'tagged_output',
                        'boxed_scalar_crossing'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
@@ -57,7 +65,7 @@ def verify(mode, fixture, work, cases):
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
-        'payload_enum': [([], (0, b'Sformula: 42|ready|done|-7', b''))],
+        'payload_enum': [([], (0, b'Sformula: 42|ready|done|-7|failed\0detail|false|1.25|255|65535', b''))],
         'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
         'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],

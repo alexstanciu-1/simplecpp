@@ -26,7 +26,7 @@ PHS admits an unbacked enum whose cases can carry a typed value.
 enum State {
     case Ready;
     case Done;
-    case Formula(int $value);
+    case Formula(int);
 }
 
 $state = State::Formula(42);
@@ -42,9 +42,15 @@ uses its qualified name as a value. A match arm can bind the payload to a fresh
 local whose scope is the result expression. The original enum value is copied
 by value. Default-free matching covers every case of the nominal enum.
 
-This slice accepts one `int` payload per case. These enums have no numeric
-backing values or authored methods and require construction through a named
-case.
+A case accepts one payload of type `int`, `bool`, `float`, `string`, `byte`
+(the `uint8` alias), or `uint16` where the numeric module is enabled. An optional
+name in the declaration, as in `case Formula(int $number)`, adds no binding.
+The arm chooses the binding name and retains the declared type. Construction
+uses the type's ordinary checked argument conversions. String payloads own their
+text across copies and returns.
+
+These enums have no numeric backing values or authored methods and require
+construction through a named case.
 
 ## Restricted unions
 

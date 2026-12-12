@@ -93,11 +93,24 @@ trait Lowered_Records
 	/** Materialize a prepared case after its sole payload has been evaluated. */
 	private function payload_enum_value(ast_payload_enum_case $case, ?ast_call_expression $call, ?scalar_place $destination = null): scalar_place
 	{
-		$payload = $case->payload === null ? 0
-			: $this->word_operand(type_int64::instance(), $call->arguments[0], $call->conversion(0));
-		$slot = $destination ?? $this->function->place($this->declarations->layout($case->parent->definition, $this->function)->name);
-		$this->function->store($this->function->field($slot, 'case_value'), $payload);
-		$this->function->store($this->function->field($slot, 'case_tag'), $case->tag);
+		$type = $case->payload_type;
+		$field = $type === null ? null : Lowered_Declarations::payload_enum_field($type)[0];
+		$payload = match (true) {
+			$type === null => 0,
+			$type === type_string::instance() => $this->string_operand($call->arguments[0], $call->conversion(0)),
+			$type === type_uint8::instance() => $this->byte_operand($call->arguments[0], $call->conversion(0)),
+			self::narrow_integer($type) => $this->narrow_operand($type, $call->arguments[0], $call->conversion(0)),
+			default => $this->word_operand($type, $call->arguments[0], $call->conversion(0)),
+		};
+		$layout = $this->declarations->layout($case->parent->definition, $this->function);
+		$slot = $destination ?? ($layout->managed_value ? $this->record_layout_slot($layout) : $this->function->place($layout->name));
+		foreach ($layout->fields as $name => $storage) {
+			$target = $this->function->field($slot, $name);
+			if ($storage === 'string') {
+				$text = $name === $field ? $payload : $this->string_literal_slot('');
+				$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $target, $text);
+			} else $this->function->store($target, $name === 'case_tag' ? $case->tag : ($name === $field ? $payload : 0));
+		}
 		return $slot;
 	}
 

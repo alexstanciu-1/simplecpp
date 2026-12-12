@@ -750,7 +750,7 @@ final class Preparation
 						throw new diagnostic($label->source(), $label->byte_start(), 'A payload binding requires one payload case in its arm');
 					}
 					$label->settle_variant($case, $enum->definition);
-					$label->binding->settle_type(type_int64::instance());
+					$label->binding->settle_type($case->payload_type);
 					$bindings[$label->binding->declaration_key()] = $label->binding;
 				} else $label->settle_payload_case($case, $enum->definition);
 			}
@@ -3825,7 +3825,7 @@ final class Preparation
 			if ($case->payload === null || $call instanceof ast_named_call || $call instanceof ast_unpacked_call || count($call->arguments) !== 1) {
 				throw new diagnostic($call->source(), $call->byte_start(), 'Incorrect payload arguments for ' . $qualified);
 			}
-			$payload = type_int64::instance();
+			$payload = $case->payload_type;
 			$argument = $call->arguments[0];
 			$this->value($argument, $initializing, destination: $payload);
 			$conversion = $payload->prepare_conversion($argument, conversion_context::value_argument);

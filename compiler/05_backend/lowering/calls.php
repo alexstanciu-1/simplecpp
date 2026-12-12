@@ -154,7 +154,7 @@ trait Scalar_Calls
 	{
 		if ($site->payload_case !== null) {
 			$slot = $this->payload_enum_value($site->payload_case, $site, $destination);
-			return $destination === null ? $this->function->load($slot) : $slot;
+			return $destination === null && !Lowered_Declarations::managed_record($site->type_def()) ? $this->function->load($slot) : $slot;
 		}
 		if (($query = $site->runtime_binding()) instanceof layout_query_function) {
 			$layout = $this->declarations->layout($query->record, $this->function, payload: true);
