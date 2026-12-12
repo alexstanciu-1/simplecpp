@@ -119,10 +119,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$rows = <<<'SCPP'
 $names hash<string,string> = ["name"=>"Ada"];
 $nums hash<int,string> = ["year"=>2026];
-$row mixed = ["ok"=>false, "n"=>1.5, "empty"=>"", "name"=>"Ada"];
+$row mixed = ["ok"=>false, "n"=>1.5, "zero"=>0, "empty"=>"", "name"=>"Ada"];
 SCPP;
 		$template = <<<'SCPP'
-"Hello {$names['name']} {$nums['year']} {$row['ok']}/{$row['n']}/{$row['empty']}/{$row['name']}"
+"Hello {$names['name']} {$nums['year']} {$row['ok']}/{$row['n']}/{$row['zero']}/{$row['empty']}/{$row['name']}"
 SCPP;
 		$emit = static fn(string $body) => Lowered_Cpp_Program::standalone($prepare($body . 'return 8;'));
 		$insertion = <<<'SCPP'
@@ -139,9 +139,9 @@ SCPP;
 				'Expected ordinary key diagnostic at the interpolation key');
 		}
 		$stream = $emit($rows . "echo $template;");
-		verify(substr_count($stream, '.at(') === 2 && substr_count($stream, '.source_read(') === 4
-			&& strrpos($stream, '.source_read(') < strpos($stream, 'scpp::echo_string('), 'Echo repeated or delayed a lookup');
-		$message = 'Hello Ada 2026 false/1.5//Ada';
+		verify(substr_count($stream, '.at(') === 2 && substr_count($stream, '.source_require(') === 5
+			&& strrpos($stream, '.source_require(') < strpos($stream, 'scpp::echo_string('), 'Echo repeated or delayed a lookup');
+		$message = 'Hello Ada 2026 false/1.5/0//Ada';
 		$fixtures['php-keys'] = ['cpp' => $emit($rows . "echo $template; " . '$copy = ' . "$template; echo " . '$copy;'),
 			'stdout_hex' => bin2hex($message . $message)];
 		foreach (['typed-miss' => ['$row hash<string,string> = ["ok"=>"good"];', 'catch_out_of_range'],
@@ -152,7 +152,11 @@ SCPP;
 echo "prefix {$row['ok']} middle {$row['bad']}";
 SCPP;
 			$fixtures['php-' . $case] = ['cpp' => $emit($source . $bad), 'stdout_hex' => '',
-				$exception => $case === 'typed-miss' ? 'hash_missing_key' : 'boxed_scalar_kind'];
+				$exception => match ($case) {
+					'typed-miss' => 'hash_missing_key',
+					'mixed-miss' => 'boxed_missing_key',
+					default => 'boxed_scalar_kind',
+				}];
 		}
 	}
 	$plain = match ($flavor) {

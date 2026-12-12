@@ -147,6 +147,10 @@ trait Scalar_Expressions
 			&& (self::narrow_integer($value->execution_type()) || $value->execution_type() === type_int64::instance())
 			&& (self::narrow_integer($value->type_def()) || $value->type_def() === type_int64::instance())) return $this->numeric_binary($value);
 		if ($value instanceof ast_take_expression) return $this->take_scalar($value);
+		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null
+			&& ($receiver = $entry->receiver->type_def()) instanceof boxed_type_definition) {
+			return $this->boxed_entry_isset($entry, $receiver);
+		}
 		if ($value instanceof ast_isset_expression && $value->indexed_entry !== null && $value->indexed_entry->receiver->type_def() instanceof hash_type_definition)
 			return $this->hash_entry_presence($value->indexed_entry);
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof enum_type_definition) {
