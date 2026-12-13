@@ -1,3 +1,25 @@
+enum ManagedValue {
+    case Text(string);
+    case Number(int);
+}
+
+abstract class ValueProvider {
+    public abstract function value(): ManagedValue;
+}
+
+final class TextProvider extends ValueProvider {
+    public override function value(): ManagedValue { return $this->direct(); }
+    public final function direct(): ManagedValue { return ManagedValue::Text("managed payload"); }
+}
+
+function read_value(ValueProvider $provider): string {
+    $value = $provider->value();
+    return match ($value) {
+        ManagedValue::Text($text) => $text,
+        ManagedValue::Number($number) => (string)$number,
+    };
+}
+
 $base = new Rate();
 $holiday = new HolidayRate();
 echo quoted($base), ":", quoted($holiday), ":", $holiday->price();
@@ -43,4 +65,11 @@ $facts = make_facts();
 $first = interface_fact($facts);
 $second = base_fact($facts);
 if ($first->first !== 3 || $second->last !== 4) { return 94; }
+$provider = new TextProvider();
+$direct = $provider->direct();
+$text = match ($direct) {
+    ManagedValue::Text($bytes) => $bytes,
+    ManagedValue::Number($number) => (string)$number,
+};
+if (read_value($provider) !== $text || $text !== "managed payload") return 95;
 return 0;

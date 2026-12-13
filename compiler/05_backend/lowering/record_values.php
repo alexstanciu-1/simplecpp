@@ -120,7 +120,8 @@ trait Lowered_Record_Values
 			$this->payload_enum_value($source->payload_case, $source instanceof ast_call_expression ? $source : null, $slot);
 			return;
 		}
-		if ($source instanceof ast_ternary_expression) {
+		if ($source instanceof ast_ternary_expression || ($source instanceof ast_match_expression
+			&& $source->type_def()->declaration instanceof ast_payload_enum_declaration)) {
 			$this->write_conditional($source, function ($arm, $conversion) use ($slot) {
 				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
 				$this->initialize_record_value($slot, $arm);

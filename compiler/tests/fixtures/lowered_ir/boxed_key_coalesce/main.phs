@@ -38,4 +38,15 @@ $copy_root mixed = ["child" => (mixed)["value" => 31]];
 $copy = $copy_root["child"] ?? fallback();
 $copy["value"] = 32;
 echo (int)$dynamic["child"]["value"], ":", (int)$copy_root["child"]["value"];
+$absent ?string = null;
+$present ?string = "";
+$bytes ?string = "a\0b";
+$direct mixed = ["absent" => $absent, "empty" => $present, "bytes" => $bytes];
+$staged_null mixed = null;
+$staged_empty mixed = $present ?? "wrong";
+$staged_bytes mixed = $bytes ?? "wrong";
+$staged mixed = ["absent" => $staged_null, "empty" => $staged_empty, "bytes" => $staged_bytes];
+if ($direct["absent"] !== null || $staged["absent"] !== null
+    || !is_string($direct["empty"]) || (string)$direct["empty"] !== (string)$staged["empty"]
+    || (string)$direct["bytes"] !== (string)$staged["bytes"]) return 4;
 return 0;

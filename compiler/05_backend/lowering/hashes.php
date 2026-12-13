@@ -313,6 +313,17 @@ trait Lowered_Hashes
 			$this->copy_optional_hash_fields($out, $transport);
 			return $out;
 		}
+		if ($index->coalescing_lookup !== null && self::word_hash_storage($type) === builtin_drop::hash_owner) {
+			$this->carrier_layout('ir_nullable_int64');
+			$out = $this->function->place('ir_nullable_int64');
+			$payload = $this->function->field($out, 'payload');
+			$this->function->store($payload, 0);
+			$table = $this->collection_place($index->receiver);
+			$key = $this->hash_key($index->index);
+			$present = $this->function->define(scalar_opcode::hash_probe, [$table, $key, $payload]);
+			$this->function->store($this->function->field($out, 'present'), $present);
+			return $out;
+		}
 		if ($index->coalescing_lookup === null || (self::word_hash_storage($type) === null && !self::string_hash($type))) Scalar_Lowering::unsupported($index);
 		if (self::string_hash($type)) $out = $this->native_value_slot('nullable_string');
 		else {

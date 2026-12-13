@@ -706,7 +706,7 @@ trait Scalar_Calls
 					? $this->string_vector_operand($operand, true) : $this->reference($operand);
 				continue;
 			}
-			if ($conversion === value_conversion::boxed_nullable_argument && in_array($type, ['nullable_string', 'ir_nullable_int64'], true)) {
+			if ($conversion === value_conversion::boxed_nullable_argument && in_array($type, ['nullable_string', 'ir_nullable_int64', 'ir_nullable_bool_t'], true)) {
 				$recipe = $parameter?->type_def()->cpp_conversion_adapter($conversion, $operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
 				$box = $this->box_operand($operand);
 				if ($type === 'nullable_string') $out = $this->native_value_slot($type);
@@ -852,6 +852,7 @@ trait Scalar_Calls
 			$type = $parameter->type_def();
 			$kind = $signature->parameter_types[$slot];
 			if ($kind === 'sequence') return $this->sequence_snapshot($type, $default);
+			if ($kind === 'vector_string') return $this->string_vector_operand($default, true);
 			if ($kind === 'vector') {
 				$place = $this->function->place('vector');
 				$this->initialize_vector($place, $default);

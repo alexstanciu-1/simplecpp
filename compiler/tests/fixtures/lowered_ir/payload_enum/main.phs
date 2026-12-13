@@ -1,3 +1,13 @@
+function translate_pair(State $source): State {
+    return match ($source) {
+        State::Formula($bound, $label) => State::Pair($label, $label),
+        default => State::Ready,
+    };
+}
+
+if (describe(translate_pair(State::Formula(1, "sample"))) !== describe(State::Pair("sample", "sample"))
+    || describe(translate_pair(State::Formula(1, ""))) !== describe(State::Pair("", ""))
+    || describe(translate_pair(State::Done)) !== describe(State::Ready)) return 10;
 $state = construct(42);
 echo describe($state), "|", describe(State::Ready), "|", describe(State::Done), "|";
 echo match (State::Formula(-7, "offset")) {
@@ -19,6 +29,7 @@ $observer weak<Address>;
 $edit = save_edit($observer);
 echo "|", describe_edit($edit);
 $updated = apply_edit(null, $edit);
+if (apply_null_first($edit) !== $updated || apply_null_first(AddressEdit::Clear) !== null) return 11;
 echo $updated === null ? "|absent" : "|present";
 echo $updated === lock($observer) ? "|same" : "|different";
 echo apply_edit($updated, AddressEdit::Keep) === $updated ? "|kept" : "|lost";

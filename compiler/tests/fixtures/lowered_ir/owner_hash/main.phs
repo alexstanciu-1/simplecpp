@@ -12,6 +12,7 @@ class OwnerFields {
     public hash<Entry,string> $names;
 }
 function duplicate_name(string $key): string { return $key; }
+function missing_entry(int &$calls): int { ++$calls; return -1; }
 if (cli_argc() >= 3) {
     $fields = new OwnerFields();
     if (cli_argc() === 3) {
@@ -32,6 +33,10 @@ $watch weak<Ticket>;
     $table[$ticket] = 17;
     $table[$alias] = 19;
     $other = new Ticket();
+    $calls int = 0;
+    $staged = hash_contains($table, $alias) ? $table[$alias] : missing_entry($calls);
+    if (($table[$alias] ?? missing_entry($calls)) !== $staged
+        || ($table[$other] ?? missing_entry($calls)) !== -1 || $calls !== 1) return 80;
     $table[$other] = 23;
     echo count($table), ":", $table[$alias], "/", $table[$other], "|";
     $other->id = 7;

@@ -53,6 +53,7 @@ void scpp_result_or_bool_string_assign(scpp::result_or_bool_string* dst, const s
 scpp::int64 scpp_result_or_bool_string_present(const scpp::result_or_bool_string* src) { return src->has_value(); }
 void scpp_result_or_bool_string_copy_payload(scpp::string* dst, const scpp::result_or_bool_string* src) { *dst = src->value(); }
 static_assert(sizeof(scpp::nullable_vector_string) == sizeof(void*) && alignof(scpp::nullable_vector_string) <= alignof(void*));
+void scpp_nullable_vector_string_init(void* p) { new(p) scpp::nullable_vector_string(); }
 void scpp_nullable_vector_string_drop(scpp::nullable_vector_string* src) { src->~nullable_vector_string(); }
 void scpp_nullable_vector_string_assign(scpp::nullable_vector_string* dst, const scpp::nullable_vector_string* src) { *dst = *src; }
 scpp::int64 scpp_nullable_vector_string_present(const scpp::nullable_vector_string* src) { return src->has_value(); }

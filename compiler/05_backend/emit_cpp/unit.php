@@ -309,7 +309,7 @@ final class Scalar_Cpp
 					$text .= '    scpp_ir::sequence ' . self::field_name($field) . "{{$descriptor}};\n";
 				} elseif ($type === 'method') {
 					$slot = $layout->slots[$field];
-					$text .= '    ' . ($slot->void ? 'void' : self::result_type($slot->output) . ($slot->return_origin !== null ? '&' : '')) . ' (*' . self::field_name($field) . ')(' . self::method_parameters($slot, false) . "void*);\n";
+					$text .= '    ' . self::method_result($slot) . ' (*' . self::field_name($field) . ')(' . self::method_parameters($slot, false) . "void*);\n";
 				} else {
 					$table = $layout->record_tables[$type] ?? null;
 					$storage = $table === null ? self::result_type($type) : Native_Record_Table::storage($table, $this->layouts, 'nullptr');

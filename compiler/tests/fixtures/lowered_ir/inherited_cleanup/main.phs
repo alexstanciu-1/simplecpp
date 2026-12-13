@@ -7,6 +7,23 @@ function release_child(): void {
     echo "T";
 }
 
+$inherited = new CursorHeaders();
+if (header_count() !== header_count([]) || count($inherited->headers) !== 0) return 80;
 release_child();
 echo "Z";
 return 0;
+class HeaderSet {
+    public private(set) vector<string> $headers;
+
+    public function __construct(vector<string> $headers = []) {
+        $this->headers = $headers;
+    }
+}
+
+final class CursorHeaders extends HeaderSet {
+    public function __construct() { parent::__construct(); }
+}
+
+function header_count(vector<string> $headers = []): int {
+    return count($headers);
+}

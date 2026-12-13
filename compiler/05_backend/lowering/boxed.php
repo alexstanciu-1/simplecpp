@@ -148,7 +148,11 @@ trait Lowered_Boxes
 				} else {
 					$operand = 'item' . count($args);
 					$params[] = new cpp_adapter_parameter($type, $operand, cpp_adapter_mode::const_reference);
-					$args[] = new lowered_runtime_argument($kind->value, $this->boxed_input($kind, $value, $entry->conversion));
+				$item = $value->type_def() instanceof type_nullable_string
+					&& $entry->conversion === (value_conversion::EXTRACT | value_conversion::box_scalar)
+					? $this->box_nullable_text_field($kind, $value)
+					: $this->boxed_input($kind, $value, $entry->conversion);
+				$args[] = new lowered_runtime_argument($kind->value, $item);
 				}
 				$entries[] = '{' . $type->lower_cpp_key($key, $key->type_def()->lower_cpp_literal($key)) . ', ' . $operand . '}';
 			}
@@ -156,6 +160,22 @@ trait Lowered_Boxes
 			$this->numeric_recipe(new cpp_inline_adapter('initialize_box', $params, $type, 'return ' . $expression . ';',
 				false, headers: array_values(array_unique($headers))), $args, $out);
 		});
+		return $out;
+	}
+
+	/** Preserve an absent string as a null entry when building a boxed record. */
+	private function box_nullable_text_field(builtin_drop $kind, ast_expression $source): scalar_place
+	{
+		$type = $source->type_def();
+		$snapshot = $this->nullable_string_operand($source);
+		$out = $this->empty_box($kind);
+		$target = $kind === builtin_drop::mixed ? type_mixed::instance() : type_dynamic::instance();
+		$value = $target->box_cpp($source, $type->lower_cpp_extract('input'));
+		$present = $type->lower_cpp_presence('input');
+		$recipe = new cpp_inline_adapter('box_nullable_text_field',
+			[new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)], $target,
+			"return $present ? $value : {$target->cpp_type()}{};", false, headers: [...$type->cpp_headers(), ...$target->cpp_headers()]);
+		$this->numeric_recipe($recipe, [new lowered_runtime_argument($snapshot->type, $snapshot)], $out);
 		return $out;
 	}
 

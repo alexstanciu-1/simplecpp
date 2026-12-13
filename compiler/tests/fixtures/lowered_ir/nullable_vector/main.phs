@@ -1,3 +1,19 @@
+function vector_choice(bool $present, int &$checks): bool { ++$checks; return $present; }
+function produce_text(int &$calls): vector<string> { ++$calls; return ["a\0b"]; }
+
+function verify_text_choice(bool $present, int &$checks, int &$calls): bool {
+	$direct ?vector<string> = vector_choice($present, $checks) ? produce_text($calls) : null;
+	$reversed ?vector<string> = vector_choice(!$present, $checks) ? null : produce_text($calls);
+	$staged ?vector<string> = null;
+	if (vector_choice($present, $checks)) $staged = produce_text($calls);
+	if ($direct === null || $reversed === null || $staged === null)
+		return $direct === null && $reversed === null && $staged === null;
+	$actual vector<string> = $direct;
+	$other vector<string> = $reversed;
+	$expected vector<string> = $staged;
+	return count($actual) === 1 && $actual[0] === $expected[0] && $other[0] === $expected[0];
+}
+
 function fail_vector(): vector<int> {
 	$discard vector<int> = [40, 50, 60];
 	throw new Exception("replacement failed");
@@ -168,4 +184,18 @@ foreach ($by_name as $name => $entry) {
 	if (count($entry_values) === 0) echo $name, "=empty;";
 	else echo $name, "=", $entry_values[0], ";";
 }
+$text_source vector<string> = ["retained"];
+$text nullable<vector<string>> = $text_source;
+$control nullable<vector<string>> = $text_source;
+unset($text);
+unset($text);
+$control = null;
+if ($text !== null || $control !== null) return 18;
+$text = $text_source;
+if ($text === null) return 19;
+echo "reset:", count($text_source), ";";
+$checks int = 0;
+$calls int = 0;
+if (!verify_text_choice(true, $checks, $calls) || !verify_text_choice(false, $checks, $calls)
+	|| $checks !== 6 || $calls !== 3) return 20;
 return 0;

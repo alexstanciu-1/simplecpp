@@ -226,6 +226,9 @@ extern "C" int64_t scpp_hash_owner_has(const owner_hash* table, scpp::applicatio
 extern "C" int64_t scpp_hash_owner_at(const owner_hash* table, scpp::application_control* const* key) {
     return table->at(strong_key(*key));
 }
+extern "C" int64_t scpp_hash_owner_probe(const owner_hash* table, scpp::application_control* const* key, int64_t* out) {
+    return table->probe(strong_key(*key), out);
+}
 extern "C" int64_t scpp_hash_owner_remove(owner_hash* table, scpp::application_control* const* key) {
     return table->remove(strong_key(*key));
 }

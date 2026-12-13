@@ -49,6 +49,8 @@ def verify(mode, fixture, work, cases):
             units.append(native / 'owners.cpp')
         if fixture in ('scalar_carrier_calls', 'string_result_dispatch'):
             units.append(out / 'runtime_bindings.cpp')
+        if fixture == 'scalar_carrier_calls':
+            units.append(native / 'boxed.cpp')
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
         if fixture in ('payload_enum', 'runtime_guard_cleanup'):
@@ -106,7 +108,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
         ],
         'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
-        'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b', b''))],
+        'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b.......', b''))],
         'string_result_dispatch': [([], (0, b'S42,S13,S7,S-1,S-1,SSSSS', b''))],
         'string_match_throw': [([], (0, b'Vitem;GVitem;Vitem;echo:Fmissing;GFmissing:item;Fmissing', b'')),
                                (['miss'], (1, b'F', b'missing\n'))],

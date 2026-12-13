@@ -83,6 +83,14 @@ function apply_edit(?Address $current, AddressEdit $edit): ?Address {
     };
 }
 
+function apply_null_first(AddressEdit $edit): ?Address {
+    return match ($edit) {
+        AddressEdit::Clear => null,
+        AddressEdit::Replace($replacement) => $replacement,
+        AddressEdit::Keep => null,
+    };
+}
+
 function required_city(Address $address): string {
     return $address->city;
 }

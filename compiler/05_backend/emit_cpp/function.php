@@ -184,7 +184,7 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_interface_lookup) {
 				$sig = $step->contract;
 				$type = $sig->static_method ? str_replace(' fn_' . $sig->name . '(', ' (*)(', self::signature($sig))
-					: ($sig->void ? 'void' : self::result_type($sig->output)) . '(*)(' . self::method_parameters($sig, false) . 'void*)';
+					: self::method_result($sig) . '(*)(' . self::method_parameters($sig, false) . 'void*)';
 				$text .= "    auto {$step->result->name} = reinterpret_cast<$type>(*scpp_ir::lookup({$step->owner->name}, &slot_$sig->name));\n";
 				continue;
 			}
@@ -317,7 +317,7 @@ trait Scalar_Cpp_Function
 					$text .= "    auto& {$step->result->name} = *$call;\n";
 					continue;
 				}
-				if (in_array($step->result?->type, ['ir_false_int64', 'ir_nullable_int64'], true)) {
+				if (in_array($step->result?->type, ['ir_false_int64', 'ir_nullable_int64', 'ir_nullable_bool_t'], true)) {
 					$text .= "    { const auto selected = $call; {$step->result->name} = {selected.has_value(), selected.has_value() ? selected.value() : 0}; }\n";
 				} elseif ($step->result?->type === 'ir_segment_range') {
 					$text .= "    { const auto range = $call; {$step->result->name} = {range.offset, range.length}; }\n";
@@ -640,7 +640,9 @@ trait Scalar_Cpp_Function
 			if (in_array($step->op, [scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true)) $this->uses_output = true;
 			if ($step->callee?->record_result && !$step->callee->async) {
 				array_unshift($args, $step->result);
-				$text .= "    fn_{$step->callee->name}(" . implode(', ', $args) . ");\n";
+				if ($step->indirect?->type === 'method' && !$step->callee->static_method) $args[array_key_last($args)] = '&' . end($args);
+				$target = $step->indirect?->name ?? 'fn_' . $step->callee->name;
+				$text .= "    $target(" . implode(', ', $args) . ");\n";
 				continue;
 			}
 			if ($step->indirect?->type === 'method' && !$step->callee->static_method) $args[array_key_last($args)] = '&' . end($args);
@@ -786,7 +788,7 @@ trait Scalar_Cpp_Function
 	/** Erased receiver thunks preserve the argument modes of the original contract. */
 	private static function method_parameters(scalar_signature $signature, bool $named): string
 	{
-		$text = '';
+		$text = $signature->record_result ? self::result_type($signature->output) . '&' . ($named ? ' result' : '') . ', ' : '';
 		foreach (array_slice($signature->inputs, 0, -1) as $i => $mode) {
 			$text .= isset($signature->parameter_types[$i]) ? rtrim(self::record_parameter($mode, $signature->parameter_types[$i])) : match ($mode) {
 				'value' => 'int64_t',
@@ -798,11 +800,18 @@ trait Scalar_Cpp_Function
 		return $text;
 	}
 
+	/** Match the result convention of the implementation at an erased dispatch slot. */
+	private static function method_result(scalar_signature $signature): string
+	{
+		if ($signature->void || $signature->record_result) return 'void';
+		return self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '');
+	}
+
 	/** Adapt the opaque receiver to the implementation signature. */
 	private static function method_thunk(scalar_signature $signature): string
 	{
 		if ($signature->static_method) return '&fn_' . $signature->name;
-		$args = [];
+		$args = $signature->record_result ? ['result'] : [];
 		$last = count($signature->inputs) - 1;
 		for ($i = 0; $i < $last; ++$i) {
 			$args[] = "p$i";

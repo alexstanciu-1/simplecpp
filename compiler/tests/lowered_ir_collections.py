@@ -123,7 +123,7 @@ def verify(work, mode):
             b'KKKKreplacement failed;Kreplacement failed;100:120:100:10:10;replacement failed;'
             b'0=empty;1=10;3=null;5=120;2=10;6=10;'
             b'SSSSreplacement failed;Sreplacement failed;110:110;'
-            b'A=141;A\0B=empty;A\0C=10;A\0E=null;A\0D=10;', b''), (mode, result)
+            b'A=141;A\0B=empty;A\0C=10;A\0E=null;A\0D=10;reset:1;', b''), (mode, result)
         missing = subprocess.run([exe, 'absent'], capture_output=True, timeout=5)
         assert (missing.returncode, missing.stdout, missing.stderr) == (
             1, b'', b'carrier_no_value\n'), (mode, missing)

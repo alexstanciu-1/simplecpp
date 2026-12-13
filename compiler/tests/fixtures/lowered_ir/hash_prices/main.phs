@@ -15,6 +15,9 @@ class DerivedFlagWriter extends BaseFlagWriter {
 function apply_flags(FlagWriter $writer, hash<bool,string> &$flags): void { $writer->apply($flags); }
 function apply_base(BaseFlagWriter $writer, hash<bool,string> &$flags): void { $writer->apply($flags); }
 class FlagState { public hash<bool,string> $flags = []; }
+class PriceState { public hash<int,string> $prices = ["zero" => 0]; }
+function observed_state(PriceState $state, int &$calls): PriceState { ++$calls; return $state; }
+function observed_price_key(string $key, int &$calls): string { ++$calls; return $key; }
 function mark(hash<bool,string> &$flags): void { $flags["ready"] = true; }
 function changed(hash<bool,string> $flags): hash<bool,string> {
     $flags["ready"] = false;
@@ -50,5 +53,11 @@ foreach ($rates as $key => &$rate) {
 $copy hash<int,string> = $tax;
 $copy["A"] = 31;
 echo $tax["A"], "/", $copy["A"], ":";
+$price_state = new PriceState();
+$local_prices = $price_state->prices;
+$calls int = 0;
+if (isset(observed_state($price_state, $calls)->prices[observed_price_key("zero", $calls)]) !== isset($local_prices["zero"])
+    || isset($price_state->prices[observed_price_key("miss", $calls)]) !== isset($local_prices["miss"])
+    || $calls !== 3) return 65;
 if (cli_argc() > 1) { echo $tax["absent"]; }
 return 0;

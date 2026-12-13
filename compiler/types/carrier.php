@@ -281,7 +281,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 		$payload = $this->payload_type->lower_cpp_conversion(value_conversion::unbox_typed, 'box', source_type: $source);
 		$body = "\tif (box.kind() == scpp::boxed_kind::null) return {};\n\treturn " . $this->cpp_type() . '{' . $payload . "};\n";
 		return new cpp_inline_adapter('boxed_nullable_argument', [new cpp_adapter_parameter($source, 'box', cpp_adapter_mode::const_reference)],
-			$this, $body, false);
+			$this, $body, false, headers: [...$this->cpp_headers(), ...$source->cpp_headers()]);
 	}
 
 	/** Wrap only an admitted payload conversion, or the metadata-authorized empty state. */

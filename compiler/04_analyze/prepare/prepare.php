@@ -724,7 +724,7 @@ final class Preparation
 	}
 
 	/** Validate closed cases and introduce each payload binding only while preparing its result. */
-	private function prepare_payload_match(ast_match_expression $match, ast_payload_enum_declaration $enum, ?string $initializing): void
+	private function prepare_payload_match(ast_match_expression $match, ast_payload_enum_declaration $enum, ?string $initializing, ?type_definition $destination): void
 	{
 		$this->dependencies?->watch($this->symbols->entry($enum->symbol_key()), $this->owner);
 		$remaining = $enum->variants;
@@ -768,13 +768,13 @@ final class Preparation
 			}
 			$this->local_frames[] = $bindings;
 			try {
-				$this->payload_match_result($arm->result, $result, $initializing);
+				$this->payload_match_result($arm->result, $result, $initializing, $destination);
 			} finally {
 				array_pop($this->local_frames);
 			}
 		}
 		if ($default !== null) {
-			$this->payload_match_result($default->result, $result, $initializing);
+			$this->payload_match_result($default->result, $result, $initializing, $destination);
 			if ($result === null) throw new diagnostic($default->source(), $default->byte_start(), 'Throwing match default requires a value arm');
 		} elseif ($remaining) {
 			$missing = array_map(fn(ast_payload_enum_case $case): string => $enum->name() . '::' . $case->name, $remaining);
@@ -784,12 +784,14 @@ final class Preparation
 	}
 
 	/** Join a present object with an optional view or null in a payload match. */
-	private function payload_match_result(ast_expression $branch, ?type_definition &$result, ?string $initializing): void
+	private function payload_match_result(ast_expression $branch, ?type_definition &$result, ?string $initializing, ?type_definition $destination): void
 	{
 		$this->value($branch, $initializing);
 		if ($branch instanceof ast_throw_expression) return;
 		$type = $branch->type_def();
-		if ($result instanceof shared_record_type_definition && $type === type_null::instance()) {
+		if ($result === null && $type === type_null::instance() && $destination instanceof shared_record_type_definition && !$destination->required) {
+			$result = $destination;
+		} elseif ($result instanceof shared_record_type_definition && $type === type_null::instance()) {
 			$result = $result->payload->shared;
 		} elseif ($result === type_null::instance() && $type instanceof shared_record_type_definition) {
 			$result = $type->payload->shared;
@@ -978,6 +980,21 @@ final class Preparation
 		if ($proof === null) return;
 		if ($positive) $this->take_ready[$proof] = true;
 		else $otherwise[$proof] = true;
+	}
+
+	/** The RHS can borrow an initialized take output on its reachable edge only. */
+	private function prepare_lazy_operand(ast_binary_expression $condition, ?string $initializing): void
+	{
+		$skipped_ready = $this->take_ready;
+		$skipped_status = $this->take_status;
+		$positive = true;
+		$proof = $this->take_guard($condition->left, $positive);
+		if ($proof !== null && $positive === ($condition->operator === binary_operator::logical_and)) {
+			$this->take_ready[$proof] = true;
+		}
+		$this->value($condition->right, $initializing);
+		$this->take_ready = array_intersect_key($skipped_ready, $this->take_ready);
+		$this->take_status = array_intersect_assoc($skipped_status, $this->take_status);
 	}
 
 	/** Follow a status test to the payload initialized on its success edge. */
@@ -2026,7 +2043,9 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_ternary_expression) {
-			$this->ternary($syntax, $initializing);
+			$vector_context = $destination instanceof carrier_type_definition && $destination->family === 'nullable'
+				&& $destination->payload_type instanceof vector_type_definition && $syntax->when_true !== null;
+			$this->ternary($syntax, $initializing, $vector_context ? $destination : null);
 			return;
 		}
 		if ($syntax instanceof ast_match_expression) {
@@ -2034,7 +2053,7 @@ final class Preparation
 			$this->value($syntax->subject, $initializing);
 			$subject = $syntax->subject->type_def();
 			if ($subject instanceof record_type_definition && $subject->declaration instanceof ast_payload_enum_declaration) {
-				$this->prepare_payload_match($syntax, $subject->declaration, $initializing);
+				$this->prepare_payload_match($syntax, $subject->declaration, $initializing, $destination);
 				return;
 			}
 			$type = $subject->dispatch_label_type();
@@ -2349,7 +2368,8 @@ final class Preparation
 				return;
 			}
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
-				&& $entry->receiver instanceof ast_name_expression && $entry->receiver->local_binding() !== null
+				&& ($entry->receiver instanceof ast_field_expression
+					|| ($entry->receiver instanceof ast_name_expression && $entry->receiver->local_binding() !== null))
 				&& ($provider = $entry->receiver->type_def()) instanceof indexed_presence_type
 				&& $provider->supports_indexed_presence()) {
 				$syntax->settle_presence($entry);
@@ -2390,6 +2410,8 @@ final class Preparation
 					$syntax->settle_key_test();
 					return;
 				}
+			} elseif ($syntax->operator->lazy()) {
+				$this->prepare_lazy_operand($syntax, $initializing);
 			} else {
 				$this->value($syntax->right, $initializing);
 			}
