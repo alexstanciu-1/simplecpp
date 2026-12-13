@@ -69,7 +69,7 @@ contract to record the agreed semantics.
 | --- | --- | --- |
 | Typed assignment, arguments and returns | Verified | Checked extraction at admitted by-value boundaries, including scalar, string-vector, boxed and supported authored inline record values. Inferred locals and exact Result transport retain the wrapper. |
 | Arithmetic, ordering, casts, concatenation and compounds | Verified | Admitted scalar payload operations retain the established evaluation rules. Checked left extraction can skip later operands. Failed compound assignment preserves its destination. |
-| Fields and methods | Verified | Covered string-vector methods, native process/curl fields and authored inline data records. The source form and decoder bridge for `json_decode_as` are deferred for discussion after this goal. |
+| Fields and methods | Verified | Covered string-vector methods, native process/curl fields and authored inline data records. The subsequent typed JSON decoder uses the same checked Result member path. |
 | Indexed reads and `count` | Verified for strings, string vectors and boxed payloads | Evaluate the Result once. A failed receiver skips the index expression. Retain a snapshot of the selected payload through index evaluation, including replacement of the source Result. Count applies to vectors and boxed collections. |
 | By-value `foreach` | Verified for string vectors and boxed payloads | Retain the original payload for the loop even if the body replaces the Result. Preserve the underlying collection's ordinary traversal rules within that payload. |
 | References and collection writes | Verified boundary | Keep exact storage binding. Indexed writes through the wrapper and by-reference traversal would need a separate mutation, aliasing and lifetime contract. |
@@ -158,15 +158,13 @@ Record any new semantics before implementing the corresponding design item.
   recovery, matching fresh C++ emission in each successful state.
   [Inline record fixture](../../compiler/tests/fixtures/lowered_ir/record_result_fields/main.phs)
 
-### Deferred source JSON decoder
+### Typed source JSON decoder
 
-The source type-marker form of `json_decode_as` will be discussed after the
-Result goal. Both the packed field read and the explicit typed extraction
-still stop during lowering at the source decoder path. Authored record
-transport is independently verified. The native structural codec decodes
-into an owned staging record. The source bridge needs to publish the record
-or the original diagnostic once the full document has been checked.
-The JSON contract also admits data classes with shared ownership.
+After the Result goal, PHP adopted `json_decode_as<Packet>($text)` and
+retired its value-position type marker. The source bridge stages the decoded
+fields and publishes either the live record or the original reader diagnostic.
+The JSON module fixture verifies packed field reads, typed extraction,
+shared ownership for data classes, and malformed input on C++ and LLVM.
 [JSON record contract](../json_module.md) · [Native codec](../../compiler/05_backend/emit_cpp/record_decoder.php)
 
 ## Verification when revisiting T02

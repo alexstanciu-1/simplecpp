@@ -140,6 +140,7 @@ final class Lowered_Cpp_Program
 			if ($symbol instanceof lowered_global || $symbol instanceof lowered_generator) return false;
 			if (!$symbol instanceof structured_function_symbol || $symbol->abstract) continue;
 			if ($symbol->body->signature->async || $symbol->body->closures) return false;
+			if (array_any($symbol->body->instructions, static fn($step): bool => $step instanceof lowered_json_record_decode)) return false;
 			++$count;
 		}
 		return $count >= 4;

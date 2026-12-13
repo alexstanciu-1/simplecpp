@@ -96,11 +96,11 @@ $borrowed->version=replacePacket($borrowed);
 if($borrowed->version!==4){return 56;}
 $read Packet=readPacket("{\"data\":[8,-2,7]}");
 if($read->version!==1 || $read->data[1]!==-2){return 25;}
-$reversed Packet=json_decode_as("{\"version\":9,\"data\":[]}",Packet::class);
+$reversed Packet=json_decode_as<Packet>("{\"version\":9,\"data\":[]}");
 if($reversed->version!==9 || !empty($reversed->data)){return 26;}
 $middle=readPacket("{\"data\":[10,false,30]}"); if(isset($middle)){return 27;}
 $tail=readPacket("{\"data\":[1]} garbage"); if(isset($tail)){return 28;}
-$env Envelope=json_decode_as("{\"packet\":{\"data\":[2,7]},\"box\":{\"label\":\"nested\"},\"tag\":5}",Envelope::class);
+$env Envelope=json_decode_as<Envelope>("{\"packet\":{\"data\":[2,7]},\"box\":{\"label\":\"nested\"},\"tag\":5}");
 if($env->box->label!=="nested" || $env->tag!==5 || $env->packet->version!==1 || $env->packet->data[1]!==7){return 34;}
 $nested string=json_encode($env);
 if($nested!=="{\"packet\":{\"data\":[2,7],\"version\":1},\"box\":{\"label\":\"nested\"},\"tag\":5}"){return 40;}
@@ -110,18 +110,18 @@ if($pairText!=="{\"a\":{\"label\":\"a\\u0000b\"},\"b\":{\"label\":\"a\\u0000b\"}
 $link Link={id:3}; $link->next=$link;
 $cycle=json_encode($link); $link->next=null; if(isset($cycle)){return 42;}
 $recovered string=json_encode($link); if($recovered!=="{\"id\":3,\"next\":null}"){return 43;}
-$missing=json_decode_as("{\"packet\":{}}",Envelope::class); if(isset($missing)){return 39;}
+$missing=json_decode_as<Envelope>("{\"packet\":{}}"); if(isset($missing)){return 39;}
 $opened=json_pull_reader_create(); $started bool=$opened->start("{\"version\":4,\"data\":[9]}","",128);
 $direct Packet=Packet::decode($opened);
 if(!$started || $direct->version!==4 || $direct->data[0]!==9){return 35;}
-$badRoot=json_decode_as("{\"packet\":{\"data\":[3]}} garbage",Tracked::class);
+$badRoot=json_decode_as<Tracked>("{\"packet\":{\"data\":[3]}} garbage");
 if(isset($badRoot)){return 36;}
-$goodRoot=json_decode_as("{\"packet\":{\"data\":[3]}}",Tracked::class);
+$goodRoot=json_decode_as<Tracked>("{\"packet\":{\"data\":[3]}}");
 if(!isset($goodRoot)){return 37;}
-$decodedBox Box=json_decode_as("{\"label\":\"hello\"}",Box::class);
+$decodedBox Box=json_decode_as<Box>("{\"label\":\"hello\"}");
 if($decodedBox->label!=="hello"){return 29;}
 $wire="{\"label\":\"a plain string that exceeds inline storage\",\"words\":[\"x\\u0000y\",\"\\uD83D\\uDE03\"]}";
-$typedTextFixture Text=json_decode_as($wire,Text::class); $wire="replaced";
+$typedTextFixture Text=json_decode_as<Text>($wire); $wire="replaced";
 if($typedTextFixture->label!=="a plain string that exceeds inline storage" || $typedTextFixture->words[0]!=="x\0y" || $typedTextFixture->words[1]!=="😃"){return 52;}
 
 return 0;
@@ -145,9 +145,9 @@ with tempfile.TemporaryDirectory(prefix='json-source-') as tmp:
                    'data class Tracked { public Packet $packet; public function __destruct(){echo "root destroyed";} }')
     definitions += 'data struct Wide {' + ''.join(f'public int $f{i}=0;' for i in range(65)) + '}'
     source = source.replace('return 0;', r"""
-$wide Wide=json_decode_as("{\"f0\":1,\"f63\":2,\"f64\":3}",Wide::class);
+$wide Wide=json_decode_as<Wide>("{\"f0\":1,\"f63\":2,\"f64\":3}");
 if($wide->f0!==1 || $wide->f63!==2 || $wide->f64!==3){return 48;}
-$dup=json_decode_as("{\"f64\":1,\"f64\":2}",Wide::class);if(isset($dup)){return 49;}
+$dup=json_decode_as<Wide>("{\"f64\":1,\"f64\":2}");if(isset($dup)){return 49;}
 $wire="{\"words\":[\"x\\u0000y\"]}";
 $cwords CppWords=readCppWords($wire); $jwords JsWords=readJsWords($wire); $pwords PyWords=readPyWords($wire);
 if($cwords->words[0]!=="x\0y" || $jwords->words[0]!=="x\0y" || $pwords->words[0]!=="x\0y"){return 53;}
@@ -165,7 +165,7 @@ return 0;""")
     for name, body in flavor_sources.items():
         (app/name).write_text(body)
     reader = app/'reader.phs'
-    decoder = ('function readPacket(string $text):result<Packet> {return json_decode_as($text,Packet::class);}'
+    decoder = ('function readPacket(string $text):result<Packet> {return json_decode_as<Packet>($text);}'
                r'function replacePacket(result<Packet> &$r):int { $r=readPacket("{\"data\":[],\"version\":70}"); return 4; }'
                'function replaceIndex(result<Packet> &$r):int { replacePacket($r); return 0; }'
                'function snapshot(result<Packet> &$saved):Packet { $copy Packet=$saved; return $copy; }')
@@ -252,9 +252,10 @@ return 0;""")
         finally:
             cold.stdin.close()
             cold.wait()
-        for target, diagnostic in [('Reading::class', 'No JSON decoder for Reading::$value'),
-                                   ('UnknownRecord::class', 'concrete data record'), ('"Packet"', 'type marker')]:
-            main.write_text('json_decode_as("{}",' + target + '); return 0;')
+        for expression, diagnostic in [('json_decode_as<Reading>("{}")', 'No JSON decoder for Reading::$value'),
+                                       ('json_decode_as<UnknownRecord>("{}")', 'concrete data record'),
+                                       ('json_decode_as("{}",Packet::class)', 'Use json_decode_as<Record>(text)')]:
+            main.write_text(expression + '; return 0;')
             failure = invoke(proc)
             assert diagnostic in failure.get('error', ''), failure
         main.write_text(source)

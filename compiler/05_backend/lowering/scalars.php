@@ -19,8 +19,7 @@ final class Scalar_Lowering
 	{
 		$result = Lowered_Declarations::owner($fn->return_type_def()) ?? $fn->return_type_def();
 		$void = !$fn->is_implicit_entry && ($result === type_void::instance() || $result instanceof type_never);
-		$optional_record = $result instanceof nullable_record_type_definition
-			|| ($result instanceof record_result_type_definition && $result->payload_type instanceof record_type_definition);
+		$optional_record = $result instanceof nullable_record_type_definition || $result instanceof record_result_type_definition;
 		if ($optional_record && ($fn->returns_reference || $fn->is_async || $fn->has_receiver() || $fn->is_static)) self::unsupported($fn);
 		$owner_hash = $fn->returns_reference ? null : (Scalar_Function_Lowering::application_hash_result($result)
 			?? (!$fn->is_async ? lowered_weak_hash::from_type($result)?->drop() : null));

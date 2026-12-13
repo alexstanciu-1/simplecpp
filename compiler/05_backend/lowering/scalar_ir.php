@@ -643,6 +643,10 @@ final class scalar_function
 				$text .= "  resolve.source_path {$step->place->name} bytes " . bin2hex($step->path) . "\n";
 				continue;
 			}
+			if ($step instanceof lowered_json_record_decode) {
+				$text .= "  decode.json {$step->record} {$step->text->name} -> {$step->payload->name}\n";
+				continue;
+			}
 			if ($step instanceof lowered_box_export) {
 				$text .= "  {$step->destination->name} = export.{$step->destination->type}<{$step->shape->storage}> {$step->source->name}\n";
 				continue;

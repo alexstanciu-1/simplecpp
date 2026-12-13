@@ -2027,7 +2027,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_field_selector) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Selector requires a projection consumer');
-		if ($syntax instanceof ast_type_marker) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type marker is only valid as an enum lookup, object_cast or json_decode_as target');
+		if ($syntax instanceof ast_type_marker) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type marker is only valid as an enum lookup or object_cast target');
 		$this->expression_visits++;
 		if ($syntax instanceof ast_throw_expression) {
 			$this->prepare_throw($syntax, $initializing);
@@ -3062,27 +3062,41 @@ final class Preparation
 		}
 	}
 
-	/** Resolve the marker without evaluating it and watch the schema used by the native reader. */
+	/** Resolve an explicit type and watch the schema used by the native reader. */
 	private function record_decoder(ast_call_expression $call, json_decoder_contract $contract): runtime_function
 	{
-		$marker = $call->arguments[1] ?? null;
-		$python_type_name = $call->source()->flavor === flavor::python && $marker instanceof ast_name_expression
-			&& !$this->resolve_value_name($marker, null, false);
-		if (count($call->arguments) !== 2 || !($marker instanceof ast_type_marker || $python_type_name)) {
-			throw new diagnostic($call->source(), $call->byte_start(), 'json_decode_as requires text and a data record type marker');
+		if ($call->source()->flavor !== flavor::php) {
+			$marker = $call->arguments[1] ?? null;
+			$python_name = $call->source()->flavor === flavor::python && $marker instanceof ast_name_expression
+				&& !$this->resolve_value_name($marker, null, false);
+			if (count($call->arguments) !== 2 || !($marker instanceof ast_type_marker || $python_name)) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'json_decode_as requires text and a data record type marker');
+			}
+			$entry = $this->symbols->entry($marker->lexical_root()->type_key($marker->name));
+			$this->dependencies?->watch($entry, $this->owner);
+			$node = $entry->declaration();
+			if (!$node instanceof ast_record_declaration) {
+				throw new diagnostic($marker->source(), $marker->byte_start(), 'json_decode_as requires a concrete data record type');
+			}
+			return $this->decode_binding($node, $contract, $marker, false);
 		}
-		$entry = $this->symbols->entry($marker->lexical_root()->type_key($marker->name));
-		$this->dependencies?->watch($entry, $this->owner);
-		$node = $entry->declaration();
-		if (!($node instanceof ast_record_declaration)) throw new diagnostic($marker->source(), $marker->byte_start(), 'json_decode_as requires a concrete data record');
-		return $this->decode_binding($node, $contract, $marker, false);
+		if (count($call->generic_arguments) !== 1 || count($call->arguments) !== 1) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Use json_decode_as<Record>(text) with one type argument and one text argument');
+		}
+		$type_site = $call->generic_arguments[0];
+		$type = Type_Resolution::named($type_site, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies);
+		$record = $type instanceof shared_record_type_definition ? $type->payload : $type;
+		if (!$record instanceof record_type_definition || $record->default_type() !== $type) {
+			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'json_decode_as requires a concrete data record type');
+		}
+		return $this->decode_binding($record->declaration, $contract, $type_site, false);
 	}
 
 	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor): runtime_function
 	{
 		$records = [];
 		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records, json: true);
-		return new record_decode_function($node->definition, $contract, $cursor);
+		return new record_decode_function($node->definition, $contract, $cursor, $records);
 	}
 
 	/** Request the shared field walk and recheck casts/calls when a contributing layout changes. */
@@ -3668,7 +3682,7 @@ final class Preparation
 			$this->generic_call($call, $symbol, $function, $initializing);
 			return;
 		}
-		if ($call->generic_arguments !== []) {
+		if ($call->generic_arguments !== [] && $function instanceof ast_function_declaration) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic function: ' . $call->name);
 		}
 		if ($function instanceof ast_function_declaration && $this->enclosing_lambda === null) {
@@ -3690,6 +3704,9 @@ final class Preparation
 				$this->ambiguous_construction($call);
 			}
 			if ($runtime !== null && $class === null) {
+				if ($call->generic_arguments !== [] && !$runtime instanceof json_decoder_contract) {
+					throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic function: ' . $call->name);
+				}
 				if (!($runtime instanceof inferred_runtime_factory) && !$file->type_availability->allows($runtime->required_module)) {
 					throw new diagnostic($call->source(), $call->byte_start(),
 						'Function ' . $call->name . ' requires module ' . $runtime->required_module);
@@ -3714,6 +3731,9 @@ final class Preparation
 				}
 				$this->runtime_call($call, $runtime);
 				return;
+			}
+			if ($call->generic_arguments !== []) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic function: ' . $call->name);
 			}
 			if ($call instanceof ast_named_call && $class === null) throw new diagnostic($call->source(), $call->byte_start(), ast_named_call::UNSUPPORTED_TARGET);
 			$builtin = $file->imported_function_target($call->name) === null ? ltrim($call->name, '\\') : null;

@@ -212,7 +212,9 @@ final class json_decoder_contract extends runtime_overloads
 /** Nominal target used both for source typing and its concrete C++ declaration. */
 final class record_decode_function extends runtime_function
 {
-	public function __construct(public private(set) record_type_definition $target, json_decoder_contract $contract, bool $cursor)
+	/** @param array<string,record_type_definition> $schemas */
+	public function __construct(public private(set) record_type_definition $target, json_decoder_contract $contract, bool $cursor,
+		public private(set) array $schemas)
 	{
 		$result = $target->record_result();
 		parent::__construct($cursor ? 'decode' : 'json_decode_as', [$cursor ? type_json_pull_reader::instance() : type_string::instance()],

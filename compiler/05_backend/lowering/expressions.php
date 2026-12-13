@@ -36,8 +36,8 @@ trait Scalar_Expressions
 		}
 		if ($argument instanceof ast_this_expression) return $this->receiver ?? Scalar_Lowering::unsupported($argument);
 		if ($argument instanceof ast_field_expression && $argument->receiver->member_borrow instanceof record_result_type_definition
-			&& self::inline_record_carrier($argument->receiver->type_def())) {
-			return $this->function->field($this->checked_record_payload($argument->receiver), $argument->field);
+			&& self::record_carrier($argument->receiver->type_def())) {
+			return $this->function->field($this->record_result_receiver($argument->receiver), $argument->field);
 		}
 		if ($argument instanceof ast_field_expression && (($owner = Lowered_Declarations::owner($argument->receiver->type_def())) instanceof shared_record_type_definition || $owner instanceof unique_record_type_definition)) {
 			$source = ($owner instanceof shared_record_type_definition && ($argument->receiver instanceof ast_nullsafe_member || $argument->receiver instanceof ast_new_expression
@@ -78,7 +78,7 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
-		if ($value instanceof ast_isset_expression && self::inline_record_carrier($value->operand->type_def())) {
+		if ($value instanceof ast_isset_expression && self::record_carrier($value->operand->type_def())) {
 			return $this->function->load($this->optional_record_operand($value->operand)->present);
 		}
 		if ($value instanceof ast_name_expression && $value->payload_case !== null) {

@@ -357,6 +357,12 @@ trait Lowered_Owners
 			return;
 		}
 		$e = $this->awaited_operand($e);
+		if ($slot->type === 'shared' && $e->type_def() instanceof record_result_type_definition
+			&& $e->type_def()->payload_type instanceof shared_record_type_definition) {
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain,
+				$this->checked_record_payload($e), null, $initialize);
+			return;
+		}
 		if ($slot->type === 'shared' && $e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce
 			&& $e->left instanceof ast_index_expression && $e->left->coalescing_lookup !== null && self::owner_hash_kind($e->left->receiver->type_def()) !== null) {
 			$this->begin_flow();

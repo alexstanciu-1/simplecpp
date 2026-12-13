@@ -275,6 +275,15 @@ trait Scalar_Llvm_Function
 				$text .= "  store i64 ptrtoint (ptr getelementptr ($offset) to i64), ptr " . self::operand($step->result) . "\n";
 				continue;
 			}
+			if ($step instanceof lowered_json_record_decode) {
+				$symbol = $step->symbol();
+				$this->runtime_calls[$symbol] ??= $step;
+				$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr, ptr, ptr)\n";
+				$args = array_map(static fn(scalar_place $place): string => 'ptr ' . self::operand($place),
+					[$step->text, $step->payload, $step->present, $step->error]);
+				$text .= $flow->call("void @$symbol(" . implode(', ', $args) . ')', '', $actions);
+				continue;
+			}
 			if ($step instanceof lowered_runtime_call) {
 				$this->uses_string_storage = true;
 				$symbol = 'scpp_runtime_' . $step->access->name . '_' . ($step->result?->type ?? 'void') . '_' . implode('_', array_column($step->arguments, 'kind')) . '_' . bin2hex($step->operation);

@@ -366,7 +366,7 @@ final class Scalar_Llvm
 	/** STATIC METHODS */
 	/**
 	 * Emit each used adapter once across all source units.
-	 * @param array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
+	 * @param array<string,lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
 	 */
 	public static function runtime_adapters(array $calls): string
 	{
@@ -376,6 +376,12 @@ final class Scalar_Llvm
 		$reader = false;
 		$native_values = [];
 		foreach ($calls as $symbol => $binding) {
+			if ($binding instanceof lowered_json_record_decode) {
+				require_once __DIR__ . '/../emit_cpp/unit.php';
+				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');
+				$bodies .= (new Scalar_Cpp())->finish_json_adapter($binding);
+				continue;
+			}
 			if ($binding instanceof Llvm_Native_Optional_Hash) {
 				$headers['record_table'] ??= file_get_contents(__DIR__ . '/../native/application_hash.hpp');
 				$headers['application_hash_bindings'] ??= file_get_contents(__DIR__ . '/../native/application_hash_bindings.hpp');

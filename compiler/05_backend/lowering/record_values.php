@@ -73,7 +73,8 @@ trait Lowered_Record_Values
 	}
 
 	/** Populate initialized storage. A proven last-use sequence transfers after all field copies succeed. */
-	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false, ?string $move_sequence = null): void
+	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false,
+		?string $move_sequence = null, bool $move_collections = false): void
 	{
 		if ($this->function->layouts[$target->type]->union_words !== 0) {
 			$this->function->store($target, $this->function->load($source));
@@ -83,7 +84,7 @@ trait Lowered_Record_Values
 			if ($field === $move_sequence) continue;
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($source, $field);
-			$this->copy_field($this->function->layouts[$target->type], $field, $to, $from, $move_strings);
+			$this->copy_field($this->function->layouts[$target->type], $field, $to, $from, $move_strings, $move_collections);
 		}
 		// Commit the nonthrowing transfer only after every potentially throwing copy succeeded.
 		if ($move_sequence !== null) {
@@ -94,20 +95,22 @@ trait Lowered_Record_Values
 	}
 
 	/** Copy into an initialized field using its published storage and element contract. */
-	private function copy_field(lowered_layout $layout, string $field, scalar_place $to, scalar_place $from, bool $move_strings = false): void
+	private function copy_field(lowered_layout $layout, string $field, scalar_place $to, scalar_place $from,
+		bool $move_strings = false, bool $move_collections = false): void
 	{
 		$kind = $to->type;
 		if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, owner_opcode::retain, $from, null, false);
 		elseif (in_array($kind, lowered_layout::BOX_MEMBERS, true)) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
 		elseif ($kind === 'exception') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
-		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy, $layout->sequence_elements[$field], $to, $from);
+		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment($move_collections ? sequence_assignment::move : sequence_assignment::copy, $layout->sequence_elements[$field], $to, $from);
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
+		elseif ($move_collections && in_array($kind, ['vector', 'vector_string'], true)) $this->function->define(scalar_opcode::collection_move_replace, [$to, $from]);
 		elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind]) || $kind === 'nullable_string') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
 		elseif (isset(lowered_layout::NATIVE_POINTER_FIELDS[$kind]) || isset($this->function->record_tables[$kind]) || in_array($kind, ['vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
 		elseif (($this->function->layouts[$kind] ?? null)?->optional_payload !== null) {
 			$this->copy_optional_record($this->optional_record_parts($to), $this->optional_record_parts($from), $move_strings);
 		}
-		elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings);
+		elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings, move_collections: $move_collections);
 		else $this->function->store($to, $this->function->load($from));
 	}
 

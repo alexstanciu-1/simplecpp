@@ -317,15 +317,34 @@ final class Lowered_Declarations
 		$name = self::optional_record_name($optional);
 		if (isset($layouts[$name])) return $layouts[$name];
 		$type = $optional->payload_type;
+		if ($type instanceof shared_record_type_definition) {
+			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
+				['present' => 'i64', 'payload' => 'shared', 'error' => 'exception'], managed_value: true);
+		}
 		$payload = $this->collect_layout($type, $layouts);
-		if ($payload->owned_subobjects || $payload->union_words
-			|| (!$payload->scalar_fields_only($layouts) && ($type->base() !== null || !self::word_and_string_fields($type)))) {
+		$supported = $optional instanceof record_result_type_definition
+			? self::result_record_members($payload, $layouts)
+			: !$payload->owned_subobjects && !$payload->union_words
+				&& ($payload->scalar_fields_only($layouts) || ($type->base() === null && self::word_and_string_fields($type)));
+		if (!$supported) {
 			Scalar_Lowering::unsupported($site);
 		}
 		$fields = ['present' => 'i64', 'payload' => $payload->name];
 		if ($optional instanceof record_result_type_definition) $fields['error'] = 'exception';
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
 			$fields, managed_value: true, optional_payload: $type->name);
+	}
+
+	/** @param array<string,lowered_layout> $layouts Validate the field-wise copy and nonthrowing commit. */
+	private static function result_record_members(lowered_layout $layout, array $layouts): bool
+	{
+		if ($layout->owned_subobjects || $layout->union_words || $layout->subobject_drops) return false;
+		if ($layout->scalar_fields_only($layouts)) return true;
+		foreach ($layout->fields as $kind) {
+			if (in_array($kind, ['i64', 'bool', 'f64', 'string', 'vector', 'vector_string', 'sequence'], true)) continue;
+			if (!isset($layouts[$kind]) || !self::result_record_members($layouts[$kind], $layouts)) return false;
+		}
+		return true;
 	}
 
 	/** @param array<string,lowered_layout> $layouts Collect the transitive layouts needed by a consumer in definition order. */

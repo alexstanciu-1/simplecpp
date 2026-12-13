@@ -161,10 +161,18 @@ string with the ordinary result value accessor retains its value-copy semantics.
 See [data record
 construction and codecs](data_initialization.md#native-codec-adapters-for-field-derived-signatures).
 
-With the decode operation selected, PHP and the general API expose
-`json_decode_as($text, Packet::class)` returning `result<Packet>`. The marker
-in Python flavor is the bare schema name, as in `json_decode_as(text, Packet)`.
-A value binding shadowing that name is rejected. The marker must resolve to a concrete data class or struct with a generated data constructor.
+With the decode operation selected, PHP uses
+`json_decode_as<Packet>($text)` returning `result<Packet>`. The compiler resolves
+the explicit type argument in the current type scope. The JSON text is the
+sole runtime argument and is evaluated once. The general API uses a type
+marker. Python uses the bare schema name, as in `json_decode_as(text, Packet)`,
+and rejects a value binding that shadows it. The target must resolve to a
+concrete data class or struct with a generated data constructor.
+The source IR bridge supports inline data structs and data classes with
+layouts supported by the structural decoder. The bridge publishes a live
+record or shared owner after the document is validated. It retains the
+reader's exception on failure. Inherited class layouts and embedded shared
+class fields still need source IR support.
 Supported leaves are published signed int64, boolean and string values, including
 vector elements. The root must be one complete JSON object. Members may arrive
 in any order. Unknown members, duplicates, missing required inputs, malformed

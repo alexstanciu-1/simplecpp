@@ -2,6 +2,56 @@ class JsonBoxedProbe {
     public dynamic $values;
 }
 
+data struct PacketMeta {
+    public bool $active;
+}
+
+data struct Packet {
+    public vector<int> $data;
+    public PacketMeta $meta;
+    public string $label;
+    public int $version = 7;
+}
+
+data class PacketOwner {
+    public int $id;
+    public string $label;
+}
+
+function decode_packet(string $text): result<Packet> {
+    return json_decode_as<Packet>($text);
+}
+
+function packet_text(int &$calls): string {
+    $calls++;
+    return '{"meta":{"active":false},"label":"A\u0000B","data":[2,9]}';
+}
+
+function check_typed_json(): int {
+    $calls = 0;
+    $result = json_decode_as<Packet>(packet_text($calls));
+    if ($calls !== 1 || !$result || $result->version !== 7 || $result->meta->active || $result->data[1] !== 9) { return 85; }
+    if (!(take($value) = $result)) { return 86; }
+    if ($value->label !== "A\0B") { return 89; }
+    $result = json_decode_as<Packet>('{"meta":{"active":true},"label":"changed","data":[2,false]}');
+    take($value, $error, $ok) = $result;
+    if ($ok || isset($result) || !$error || !str_contains($error->get_message(), '$["data"][1]')
+        || $value->label !== "A\0B" || $value->data[1] !== 9) { return 87; }
+    $trailing = decode_packet('{"meta":{"active":true},"label":"changed","data":[]} trailing');
+    take($value, $error, $ok) = $trailing;
+    if ($ok || !$error || !str_contains($error->get_message(), "trailing") || $value->label !== "A\0B") { return 88; }
+
+    $owned = json_decode_as<PacketOwner>('{"id":2,"label":"original"}');
+    $alias PacketOwner = $owned;
+    $alias->id = 7;
+    if ($owned->id !== 7 || $owned->label !== "original") { return 90; }
+    $owned = json_decode_as<PacketOwner>('{"id":"invalid","label":"discard"}');
+    take($alias, $error, $ok) = $owned;
+    if ($ok || !$error || $alias->id !== 7 || $alias->label !== "original") { return 91; }
+
+    return 0;
+}
+
 function check_boxed_default(dynamic $value = "merge"): bool {
     return is_string($value);
 }
