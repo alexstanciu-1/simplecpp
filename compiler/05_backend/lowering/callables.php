@@ -157,6 +157,14 @@ trait Lowered_Closures
 				$captures[] = $this->reference($capture->initializer);
 				continue;
 			}
+			$type = $capture->type_def();
+			if (!$capture->by_reference && self::string_hash($type) && $type->key_type === type_string::instance()) {
+				$kind = builtin_drop::hash_string_string;
+				$types[count($inputs)] = $kind->value;
+				$inputs[] = 'value';
+				$captures[] = $this->hash_snapshot($type, $kind, $capture->initializer);
+				continue;
+			}
 			if ($capture->type_def() === type_string::instance()) {
 				$types[count($inputs)] = 'string';
 				$inputs[] = $capture->by_reference ? 'place' : 'value';

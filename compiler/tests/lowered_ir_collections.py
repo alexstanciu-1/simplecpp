@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
+parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_callback_capture', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -18,7 +18,7 @@ parser.add_argument('--clang', default='clang++-18')
 args = parser.parse_args()
 env = dict(os.environ, XDEBUG_MODE='off')
 # These regressions check behavior and compile native hash adapters in the test.
-optimization = '-O0' if args.case in ('hash_staging', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick') else '-O2'
+optimization = '-O0' if args.case in ('hash_callback_capture', 'hash_staging', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick') else '-O2'
 clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
 archive = args.archive
 modes = ['cpp', 'llvm']
@@ -59,6 +59,8 @@ def verify(work, mode):
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', native / 'owners.cpp'])
         if args.case == 'hash_nullable_coalesce_store':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp'])
+        if args.case == 'hash_callback_capture':
+            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
         if args.case == 'private_readers':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp'])
         if args.case == 'weak_hash':
@@ -607,6 +609,12 @@ def verify(work, mode):
             for argv in (['duplicate', 'integer'], ['duplicate', 'string', 'key']):
                 p = subprocess.run([exe, *argv], capture_output=True, timeout=5)
                 assert (p.returncode, p.stdout, p.stderr) == (1, b'D3D4D2', b'duplicate_initializer_key\n'), (mode, p)
+        return
+    if args.case == 'hash_callback_capture':
+        prefix = b'parser.cpp\nemitter.cpp\nparser.cpp\n'
+        assert run([exe]) == prefix + b'parser.cpp:changed.cpp\n', mode
+        missing = subprocess.run([exe, 'missing'], capture_output=True, timeout=5)
+        assert (missing.returncode, missing.stdout, missing.stderr) == (1, prefix, b'hash_missing_key\n'), (mode, missing)
         return
     if args.case == 'hash_prices':
         for argv, status, error in [([], 0, b''), (['missing'], 1, b'hash_missing_key\n')]:

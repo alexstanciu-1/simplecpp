@@ -455,8 +455,14 @@ final class Scalar_Llvm
 					$bound = [];
 					foreach ($arg->captures as $j => $capture) {
 						$name = "capture{$i}_$j";
+						if ($capture instanceof scalar_place && $capture->type === 'hash_string_string') {
+							$headers['scpp/hashes.hpp'] = "#include <scpp/hashes.hpp>\n";
+						}
 						$type = $capture instanceof scalar_place ? match ($capture->type) {
-							'string' => 'scpp::string*', 'shared' => 'void*', default => 'std::int64_t*'
+							'string' => 'scpp::string*',
+							'hash_string_string' => 'scpp::hash_string_string*',
+							'shared' => 'void*',
+							default => 'std::int64_t*',
 						} : 'std::int64_t';
 						$types[] = $type;
 						$actuals[] = $name;
