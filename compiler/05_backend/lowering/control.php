@@ -133,13 +133,23 @@ trait Lowered_Control
 			$place = $this->reference($s->target);
 			$this->function->store($place, $this->updated_word($s->operator, $this->function->load($place)));
 		} elseif ($s::class === ast_update_statement::class) {
-			if (self::error_type($s->local_def()->type_def()) === 'result_int64') {
-				$slot = $this->aliases[$s->name] ?? $this->locals[spl_object_id($s->local_def())];
-				$value = $this->function->define(scalar_opcode::result_payload, [$slot]);
-				$this->function->define(scalar_opcode::result_success, [$slot, $this->updated_word($s->operator, $value)]);
+			$type = $s->local_def()->type_def();
+			if ($type instanceof type_result_int64 || $type instanceof type_result_float64) {
+				$this->update_numeric_result($s, $type);
 			} else $this->update_local($s);
 		} else return false;
 		return true;
+	}
+
+	/** Store a packed update and optionally capture its independent prefix or postfix value. */
+	private function update_numeric_result(ast_update_statement $site, carrier_type_definition $type, ?scalar_place $output = null): void
+	{
+		$slot = $this->aliases[$site->name] ?? $this->locals[spl_object_id($site->local_def())];
+		$old = $this->result_numeric_payload($slot, $type);
+		if ($output !== null && $site->postfix) $this->function->define(scalar_opcode::error_assign, [$output, $slot]);
+		$updated = $type instanceof type_result_int64 ? $this->updated_word($site->operator, $old) : $this->scalar_update($site, $old, $type->payload_type);
+		$this->write_result_numeric_payload($slot, $type, $updated);
+		if ($output !== null && !$site->postfix) $this->function->define(scalar_opcode::error_assign, [$output, $slot]);
 	}
 
 	/** Publish the new local value once and select the snapshot required by prefix or postfix use. */

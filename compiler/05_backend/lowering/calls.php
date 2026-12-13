@@ -83,7 +83,7 @@ trait Scalar_Calls
 			$this->scoped(fn() => $this->open_cursor($site));
 			return;
 		}
-		if ($site->type_def() instanceof nullable_record_type_definition) {
+		if (self::inline_record_carrier($site->type_def())) {
 			$this->scoped(fn() => $this->optional_record_operand($site));
 			return;
 		}
@@ -216,8 +216,11 @@ trait Scalar_Calls
 			});
 			return 0;
 		}
+		if ($method?->receiver_method && $site->receiver?->member_borrow instanceof type_result_vector_string) {
+			return $this->vector_member_call($site, type_vector_string::instance());
+		}
 		if ($method?->receiver_method && ($vector = $site->receiver?->type_def()) instanceof vector_type_definition
-			&& in_array($site->name, ['resize', 'compact', 'capacity'], true)) return $this->vector_capacity_call($site, $vector);
+			&& in_array($site->name, ['resize', 'compact', 'capacity'], true)) return $this->vector_member_call($site, $vector);
 		if ($method?->receiver_method && ($method->parameters[0] ?? null) instanceof weak_record_type_definition
 			&& $method === $method->parameters[0]->runtime_method('is_empty')) {
 			$receiver = $site->receiver;
@@ -321,6 +324,24 @@ trait Scalar_Calls
 		if ($site->cardinality !== null) {
 			$source = $site->arguments[0];
 			$type = $source->type_def();
+			if ($site->conversion(0) & value_conversion::EXTRACT) {
+				$out = $this->function->place();
+				$this->scoped(function () use ($source, $out) {
+					if (($kind = self::box_kind($source->type_def()->payload_type)) !== null) {
+						$box = $this->converted_carrier_box($kind, $source, value_conversion::EXTRACT | value_conversion::identity);
+						$this->function->store($out, $this->function->define(scalar_opcode::box_size, [$box]));
+						return;
+					}
+					$carrier = $this->runtime_carrier_operand($source);
+					$type = $source->type_def();
+					$payload = $type->lower_cpp_borrow('input');
+					$recipe = new cpp_inline_adapter('count_result', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
+						type_int64::instance(), 'return ' . $type->payload_type->lower_cpp_cardinality(collection_cardinality::count, $payload) . ';',
+						false, headers: $type->cpp_headers());
+					$this->numeric_recipe($recipe, [new lowered_runtime_argument($carrier->type, $carrier)], $out);
+				});
+				return $this->function->load($out);
+			}
 			if ($site->cardinality === collection_cardinality::empty && ($type === type_string::instance() || self::box_kind($type) !== null)) {
 				$out = $this->function->place();
 				$this->scoped(function () use ($out, $type, $source, $site) {
@@ -432,7 +453,7 @@ trait Scalar_Calls
 		if ($destination === null && $signature->output === 'nullable_string') return $this->nullable_string_operand($site);
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
 		if ($destination === null && $signature->record_result) {
-			if ($site->type_def() instanceof nullable_record_type_definition) Scalar_Lowering::unsupported($site);
+			if (self::inline_record_carrier($site->type_def())) Scalar_Lowering::unsupported($site);
 			return $this->record_source($site);
 		}
 		if ($destination === null && $signature->sequence_element !== null) return $this->sequence_source($site);
@@ -641,6 +662,11 @@ trait Scalar_Calls
 				} else $args[$slot] = $this->collection_place($operand);
 				continue;
 			}
+			if ($type === 'vector_string' && $conversion === (value_conversion::EXTRACT | value_conversion::identity)
+				&& $operand->type_def() instanceof type_result_vector_string) {
+				$args[$slot] = $this->checked_string_vector($operand);
+				continue;
+			}
 			if ($parameter !== null && (self::published_text_collection($parameter->type_def()) || self::stored_native_handle($parameter->type_def())
 				|| self::native_scalar_result($parameter->type_def()))) {
 				if ($parameter->mode === passing_mode::value) {
@@ -681,18 +707,24 @@ trait Scalar_Calls
 				continue;
 			}
 			if (str_starts_with($type, 'r_') && ($signature->inputs[$slot] ?? null) === 'snapshot') {
-				if ($last_effect !== null && $this->observable_staging_copy($operand->type_def())) {
-					$staged = $this->record_slot($operand->type_def());
+				$record = $parameter?->type_def() ?? $operand->type_def();
+				if ($last_effect !== null && $this->observable_staging_copy($record)) {
+					$staged = $this->record_slot($record);
 					if ($operand instanceof ast_struct_default) $this->initialize_record($staged, $operand);
 					else $this->scoped(fn() => $this->initialize_record_value($staged, $operand));
-					$this->complete_record($operand->type_def(), $staged, $operand instanceof ast_struct_default);
-					$staged_records[$slot] = [$operand->type_def(), $staged];
+					$this->complete_record($record, $staged, $operand instanceof ast_struct_default);
+					$staged_records[$slot] = [$record, $staged];
 					continue;
 				}
-				$args[$slot] = $this->record_slot($operand->type_def());
+				$args[$slot] = $this->record_slot($record);
 				if ($operand instanceof ast_struct_default) $this->initialize_record($args[$slot], $operand);
 				else $this->scoped(fn() => $this->initialize_record_value($args[$slot], $operand));
-				$this->complete_record($operand->type_def(), $args[$slot], $operand instanceof ast_struct_default);
+				$this->complete_record($record, $args[$slot], $operand instanceof ast_struct_default);
+				continue;
+			}
+			if ($parameter?->type_def() instanceof record_type_definition && $operand->type_def() instanceof record_result_type_definition
+				&& $conversion === (value_conversion::EXTRACT | value_conversion::identity)) {
+				$args[$slot] = $this->function->load($this->checked_record_payload($operand));
 				continue;
 			}
 			if ($type === 'vector' && ($signature->inputs[$slot] ?? null) === 'snapshot') {

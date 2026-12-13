@@ -73,6 +73,17 @@ storage and copying a materialized carrier allocate as in existing carriers; thi
 slice adds no new per-boxed-value allocation. Copying the boxed payload itself remains
 cheap. Error strings are independently owned under the error contract.
 
+## PHP indexed reads, presence and count
+
+PHP permits a bracket read, an indexed `isset`, and `count` on a published
+`result<mixed>` or `result<dynamic>`. Each operation checks and captures the
+payload once before any key expression. A stored failure raises
+`carrier_no_value` and skips the key. A successful payload follows its boxed
+family's ordinary rules. A bracket read of a missing table key yields boxed null.
+An indexed `isset` is false for a missing key or stored null. Literal keyed
+interpolation on mixed retains the strict missing-key error. The captured
+mixed value has copy-on-write semantics, and dynamic retains shared identity.
+
 ## JSON boundary and non-goals
 
 The existing JSON contract requires successful null/false decoding to be distinguishable

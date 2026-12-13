@@ -233,6 +233,27 @@ operation finishes on the originally selected payload. A plain field store
 evaluates its RHS before selecting the destination. These rules also apply
 when the receiver comes from a call or a nested field.
 
+With the nominal record Result publication, a synchronous authored
+`result<T>` for an inline data struct with scalar or string fields carries
+the constructed record or the original Exception across source units.
+Checked field reads and method calls use the live payload. A failed method
+receiver raises `carrier_no_value` before argument evaluation. Typed by-value
+extraction and `take` copy the record using its ordinary field ownership.
+Only a live payload runs its authored cleanup when the Result is replaced or
+leaves scope.
+
+## PHP indexed reads on string and string-vector Results
+
+A published `result<vector<string>>` supports `count($result)` and
+`$result[$index]` in PHP. A published `result<string>` supports an indexed
+byte read. Evaluate the Result once and require a present payload. A stored
+failure raises `carrier_no_value`. Counting borrows the vector for the
+duration of the operation and an empty vector counts as zero. An indexed
+read takes an owned payload snapshot before evaluating the index, so
+replacement of the Result by the index expression cannot change the
+selection. Failed extraction skips the index. The payload's ordinary
+index type and bounds checks apply.
+
 ## Nullable scalar instance fields
 
 The default publication admits nullable int64, float64, bool and string as

@@ -1,3 +1,40 @@
+if (cli_argc() === 2) {
+    $missing_items = vector_reply(0);
+    echo $missing_items[replace_vector_reply($missing_items)];
+    return 14;
+}
+if (cli_argc() === 3) {
+    echo count(vector_reply(0));
+    return 15;
+}
+if (cli_argc() === 4) {
+    echo vector_reply(1)[0];
+    return 16;
+}
+if (cli_argc() === 5) {
+    $failed_float = float_reply(0.0, false);
+    $failed_float += replace_float_reply($failed_float);
+    return 28;
+}
+if (cli_argc() === 6) {
+    $failed_vector = vector_reply(0);
+    $failed_vector->resize(replace_vector_reply($failed_vector), "unused");
+    return 36;
+}
+if (cli_argc() === 7) {
+    $failed_float = float_reply(0.0, false);
+    echo -$failed_float, "unreachable";
+    return 44;
+}
+if (cli_argc() === 8) {
+    echo vector_size_from_value(vector_reply(0));
+    return 47;
+}
+if (cli_argc() === 9) {
+    foreach (vector_reply(0) as $unused) { echo "unexpected"; }
+    return 51;
+}
+
 $reason = new Exception("failure");
 $boolean bool = true;
 $failed = forward_boolean(boolean_reply(false, $reason));
@@ -25,6 +62,107 @@ if (take($bytes) = forward_text(text_reply(2))) {
     if ($bytes !== "a\0b") { return 6; }
     echo ":", $bytes;
 } else { return 7; }
+
+$packed_true result<bool> = true;
+$packed_false result<bool> = false;
+if (!compare_boolean_reply($packed_true, true) || !compare_boolean_reply($packed_false, true)
+    || !compare_boolean_reply($failed, false)) { return 8; }
+$selected = select_boolean_reply($packed_true, $failed);
+if (!(take($picked) = $selected)) { return 11; }
+if (!$picked) { return 12; }
+$selected = select_boolean_reply($packed_false, $failed);
+take($picked, $error, $ok) = $selected;
+if ($ok || !$picked || !$error || $error->get_message() !== "failure") { return 13; }
+if ($packed_true == $packed_false || $packed_true === $packed_false || $packed_false == $failed) { return 23; }
+if ($packed_false !== replace_boolean_reply($packed_false, $reason) || isset($packed_false)) { return 9; }
+if ($packed_false !== $failed) { return 24; }
+$other_failure = boolean_reply(false, new Exception("different failure"));
+if ($other_failure != $failed || $other_failure === $failed) { return 25; }
+if (observed_bool("L", true) !== boolean_reply(true, $reason)) { return 10; }
+$items_reply = vector_reply(2);
+echo ":", count($items_reply), ":", $items_reply[replace_vector_reply($items_reply)], ":", $items_reply[0];
+echo ":", count(vector_reply(1)), ":", vector_reply(2)[1];
+
+$zero_float = float_reply(0.0, true);
+$bad_float = float_reply(1.0, false);
+if (!isset($zero_float) || $zero_float || isset($bad_float) || $bad_float) { return 17; }
+if ($zero_float !== true || $bad_float !== false) { return 18; }
+if ($zero_float !== $zero_float || $bad_float !== $bad_float || $zero_float == $bad_float) { return 26; }
+$zero_int result<int> = 0;
+if ($zero_float != $zero_int || $zero_float === $zero_int) { return 27; }
+if (float_reply(0.0, true) && observed_bool("bad float fallback", true)) { return 19; }
+if (!(float_reply(1.0, true) && observed_bool("T", true))) { return 20; }
+$empty_text = truth_text("", true);
+$bad_text = truth_text("x", false);
+if (!isset($empty_text) || $empty_text || isset($bad_text) || $bad_text) { return 21; }
+if (truth_text("0", true) || !truth_text("x", true)) { return 22; }
+$real result<float> = 1.25;
+$value float = $real;
+$value = $value + $real;
+if ($value !== 2.5 || float_arg($real) !== 1.25 || float_return($real) !== 1.25 || $real >= 1.5) { return 29; }
+$value = $real;
+if ($value !== 1.25 || -$real !== -1.25 || +$real !== 1.25 || +$zero_float !== 0.0) { return 30; }
+$real += replace_float_reply($real);
+$before = $real++;
+$after = ++$real;
+if (float_arg($before) !== 1.75 || float_arg($after) !== 3.75 || float_arg($real) !== 3.75) { return 31; }
+$real = $real++;
+if (float_arg($real) !== 3.75) { return 32; }
+$zero_int += 2;
+$int_before = $zero_int++;
+$int_after = ++$zero_int;
+if ((int)$int_before !== 2 || (int)$int_after !== 4 || (int)$zero_int !== 4) { return 33; }
+$real_as_int int = $real;
+$int_as_real float = $zero_int;
+if ($real_as_int !== 3 || $int_as_real !== 4.0 || float_arg($zero_int) !== 4.0) { return 34; }
+$real_before = increment_float_reply($real);
+$int_original = increment_int_reply($zero_int);
+if (float_arg($real_before) !== 3.75 || float_arg($real) !== 4.75
+    || (int)$int_original !== 4 || (int)$zero_int !== 5) { return 35; }
+
+$members = vector_reply(2);
+if (!$members->has(replace_vector_and_select_second($members)) || count($members) !== 1) { return 37; }
+$members = vector_reply(2);
+if (!$members->remove(replace_vector_and_select_second($members)) || $members[0] !== "replacement") { return 38; }
+$members->reserve(4);
+if ($members->capacity() < 4) { return 39; }
+try {
+    $members->resize(throw_vector_argument(), "unused");
+    return 40;
+} catch (Exception $member_error) {
+    if ($member_error->get_message() !== "vector argument failed" || count($members) !== 1) { return 41; }
+}
+$members->resize(2, "filled");
+if ($members[1] !== "filled" || !vector_contains_second($members) || !vector_reply(2)->has(1)) { return 42; }
+$members->compact();
+$members->clear();
+if (count($members) !== 0) { return 43; }
+$selected_float = observed_bool("Y", true) ? float_reply(0.0, true) : float_reply(1.0, false);
+if (!isset($selected_float) || $selected_float) { return 45; }
+$selected_float = observed_bool("N", false) ? float_reply(1.0, true) : float_reply(0.0, false);
+if (isset($selected_float)) { return 46; }
+
+$copy vector<string> = $members;
+if (count($copy) !== 0) { return 48; }
+$copy = vector_reply(2);
+if ($copy[0] !== "first") { return 49; }
+$source_result = vector_reply(2);
+$returned_copy = vector_from_reply($source_result);
+$returned_copy[0] = "changed";
+if ($source_result[0] !== "first" || vector_size_from_value(vector_reply(2)) !== 2) { return 50; }
+
+$original = "";
+foreach ($source_result as $key => $item) {
+    if ($key === 0) { $source_result = vector_reply(1); }
+    $original .= $item;
+}
+if ($original !== "firstsecond" || count($source_result) !== 0) { return 52; }
+foreach ($source_result as $empty_item) { return 53; }
+foreach (vector_reply(2) as $first_item) {
+    if ($first_item !== "first") { return 54; }
+    break;
+}
+
 function boxed_argument(int $kind): mixed {
     echo ".";
     if ($kind === 1) return 0;

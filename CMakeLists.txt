@@ -861,9 +861,8 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/authored_generics.py ${generic_case} --records ${generic_record_args} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
-  foreach(error_case IN ITEMS error_take error_result error_regions error_exits scalar_carrier_calls string_result_dispatch string_match_throw boxed_float_extraction boxed_result_extraction falseable_mixed boxed_integer_operators enum_presence tagged_output exception_field boxed_scalar_crossing boxed_key_coalesce braced_interpolation payload_enum bundle_reuse_enum runtime_guard_cleanup published_collection_returns)
-    # This fixture needs both boxed Result specializations from the JSON publication.
-    if(error_case STREQUAL "boxed_result_extraction" AND NOT SCPP_ENABLE_JSON)
+  foreach(error_case IN ITEMS error_take error_result error_regions error_exits scalar_carrier_calls string_result_dispatch string_match_throw boxed_float_extraction boxed_result_extraction record_result_fields falseable_mixed boxed_integer_operators enum_presence tagged_output exception_field boxed_scalar_crossing boxed_key_coalesce braced_interpolation payload_enum bundle_reuse_enum runtime_guard_cleanup)
+    if(NOT SCPP_ENABLE_JSON AND error_case MATCHES "^(boxed_result_extraction|record_result_fields)$")
       continue()
     endif()
     add_test(NAME compiler_lowered_ir_${error_case} COMMAND ${Python3_EXECUTABLE} -B

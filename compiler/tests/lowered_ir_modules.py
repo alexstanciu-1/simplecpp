@@ -244,12 +244,16 @@ def check(mode, work):
         (out / 'receipt.bin').write_bytes(b'A\0B')
         run = subprocess.run([exe], cwd=out, capture_output=True, timeout=5)
         assert (run.returncode, run.stdout, run.stderr) == (0, b'A\0B|0|A\0B', b''), (mode, run)
+        failed = subprocess.run([exe, 'closed-handle'], cwd=out, capture_output=True, timeout=5)
+        assert (failed.returncode, failed.stdout, failed.stderr) == (1, b'A\0B|0', b'carrier_no_value\n'), (mode, failed)
         return
     if args.process:
         (out / 'fixture-php').symlink_to(shutil.which(args.php))
         (out / 'worker.php').symlink_to(root / 'compiler/host/fragment_worker.php')
         run = subprocess.run([exe], cwd=out, capture_output=True, timeout=10)
         assert (run.returncode, run.stdout, run.stderr) == (0, b'A\0B|a b;*|problem|127', b''), (mode, run)
+        failed = subprocess.run([exe, 'closed-child'], cwd=out, capture_output=True, timeout=5)
+        assert (failed.returncode, failed.stdout, failed.stderr) == (1, b'', b'carrier_no_value\n'), (mode, failed)
         return
     if args.io:
         run = subprocess.run([exe], cwd=out, input=b'in', capture_output=True, timeout=5)

@@ -1,0 +1,44 @@
+data struct Row {
+    public int $version;
+    public string $label;
+
+    public function version_plus(int $amount): int {
+        return $this->version + $amount;
+    }
+}
+
+function row_reply(bool $present, Exception $error): result<Row> {
+    echo "R";
+    if (!$present) { return $error; }
+    $row Row = ["version" => 7, "label" => "heap-backed label with a \0 byte"];
+    return $row;
+}
+
+function forward_row(bool $present, Exception $error): result<Row> {
+    return row_reply($present, $error);
+}
+
+function row_value(Exception $error): Row {
+    return row_reply(true, $error);
+}
+
+function row_version(Row $row): int {
+    echo "V";
+    return $row->version;
+}
+
+function row_increment(): int {
+    echo "I";
+    return 2;
+}
+
+data struct TrackedRow {
+    public string $label;
+    public function __destruct() { echo "D", $this->label; }
+}
+
+function tracked_row(bool $present, Exception $error): result<TrackedRow> {
+    if (!$present) { return $error; }
+    $row TrackedRow = ["label" => "x"];
+    return $row;
+}

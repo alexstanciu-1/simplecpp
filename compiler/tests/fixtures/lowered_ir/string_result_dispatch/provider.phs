@@ -37,3 +37,50 @@ function take_switch(result<string> $value): int {
     }
     return -1;
 }
+
+function packed_match(int $state): result<string> {
+    return match ($state) { 0 => subject(0), default => subject(3) };
+}
+
+function replace_for_byte(result<string> &$slot): int {
+    echo "X";
+    $slot = "z";
+    return 0;
+}
+
+function replace_for_append(result<string> &$slot): result<string> {
+    echo "R";
+    $slot = "replacement";
+    return "x\0";
+}
+
+function throw_after_replacement(result<string> &$slot): string {
+    echo "E";
+    $slot = "side effect";
+    throw new Exception("append operand failed");
+}
+
+function number_result(string $tag, bool $success): result<int> {
+    echo $tag;
+    if ($success) { return 0; }
+    return new Exception("stored number error");
+}
+
+function packed_number_match(int $state): result<int> {
+    return match ($state) {
+        0 => number_result("V", true),
+        1 => number_result("E", false),
+        default => throw new Exception("match throw"),
+    };
+}
+
+function elvis_left(int $state): result<int> {
+    echo "L";
+    if ($state === 0) { return 7; }
+    if ($state === 1) { return 0; }
+    return new Exception("left error");
+}
+
+function packed_elvis(int $state): result<int> {
+    return elvis_left($state) ?: number_result("F", false);
+}

@@ -32,8 +32,13 @@ captures its text before the next user formatter can modify its source.
 PHP accepts `mixed` insertions using the explicit boxed-to-string cast.
 For example, a boxed false formats as `false` in both a stored string and an
 echoed string. Boxed null and containers raise `boxed_scalar_kind`.
-Other boxed types, statically null values, carriers and collections require
-separate handling by the caller.
+PHP shorthand and braced insertions also admit a published `result<T>` with
+implicit extraction for `T` equal to string, bool, int64, float64 or mixed. Read
+the payload once and use its ordinary interpolation conversion. A stored
+failure raises `carrier_no_value` before emitting any part of that interpolated
+echo operand.
+Other boxed types, statically null values, other carriers and collections
+require separate handling by the caller.
 
 The provider grant `literal_key_interpolation` admits a bare literal-string-key
 insertion such as `"{$row['name']}"`. The receiver validates the key and the result must support formatting.

@@ -65,7 +65,9 @@ trait Lowered_Methods
 			$signature->return_origin === null ? $signature->output : 'ref_' . $signature->output);
 		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner) {
 			$type = $receiver->type_def();
-			if ($type instanceof shared_record_type_definition) {
+			if ($receiver->member_borrow instanceof record_result_type_definition && self::inline_record_carrier($type)) {
+				$payload = $this->checked_record_payload($receiver);
+			} elseif ($type instanceof shared_record_type_definition) {
 				$selected = $this->owner_snapshot(builtin_drop::shared, $receiver);
 				if ($site->implementation()->parent->kind === record_kind::interface_type) {
 					$payload = $this->function->require_owner($selected, null);

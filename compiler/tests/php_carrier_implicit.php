@@ -8,6 +8,10 @@ use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, s
 $functions = <<<'SCPP'
 function init(?int &$v): mixed { $x mixed = $v; return $x; }
 function store(result<int> &$v, mixed &$x): void { $x = $v; }
+function store_float(result<float> &$v, float &$x): void { $x = $v; }
+function store_vector(result<vector<string>> &$v, vector<string> &$x): void { $x = $v; }
+function accept_float(float $value, int &$calls): float { $calls++; return $value; }
+function pass_float(result<float> &$value, int &$calls): float { return accept_float($value, $calls); }
 function consume(mixed $v): int { return $v; }
 function send(result_or_bool<int> &$v): int { return consume($v); }
 function box_return(result_or_false<int> &$v): dynamic { return $v; }
@@ -123,6 +127,19 @@ int check_implicit() {
     if (!missing([&] { scpp_scalar::fn_pass_error(failed, out); }) || !missing([&] { scpp_scalar::fn_pass_miss(miss, out); }) || out != 23) return 90;
     if (!missing([] { scpp_scalar::fn_pass_flag(scpp_scalar::ir_bool_sentinel_bool{0, 1}); })
         || !missing([] { scpp_scalar::fn_pass_flag(scpp_scalar::ir_bool_sentinel_bool{0, 0}); })) return 91;
+    scpp::result_float64 failed_float{info};
+    scpp::float64 float_out{23.5};
+    scpp::int64 float_calls{};
+    if (!missing([&] { scpp_scalar::fn_store_float(failed_float, float_out); }) || float_out != 23.5) return 100;
+    if (!missing([&] { scpp_scalar::fn_pass_float(failed_float, float_calls); }) || float_calls != 0) return 101;
+    scpp::result_float64 zero{0.0};
+    scpp_scalar::fn_store_float(zero, float_out);
+    if (float_out != 0.0 || scpp_scalar::fn_pass_float(zero, float_calls) != 0.0 || float_calls != 1) return 102;
+    scpp::result_vector_string failed_vector{info};
+    scpp::vector_string vector_out;
+    vector_out.append(scpp::string{"saved"});
+    if (!missing([&] { scpp_scalar::fn_store_vector(failed_vector, vector_out); })) return 103;
+    if (vector_out.size() != 1 || vector_out.at(0) != scpp::string{"saved"}) return 104;
 CPP;
 $cpp .= "\n" . $native . "\n    return scpp_scalar::entry();\n}\n";
 file_put_contents($argv[1], json_encode(['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex('X7X7P0-17301')]], JSON_THROW_ON_ERROR));

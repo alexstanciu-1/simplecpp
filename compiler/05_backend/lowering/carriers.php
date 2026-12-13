@@ -108,7 +108,7 @@ trait Lowered_Carriers
 			$slot = match (true) {
 				self::error_type($type) === 'result_int64' => $this->error_value($source, 'result_int64'),
 				$type instanceof type_nullable_string => $this->nullable_string_operand($source),
-				self::text_result($type), self::boxed_carrier($type) => $this->runtime_carrier_operand($source),
+				self::native_scalar_result($type), self::text_result($type), self::boxed_carrier($type) => $this->runtime_carrier_operand($source),
 				default => Scalar_Lowering::unsupported($source),
 			};
 			$argument = new lowered_runtime_argument($slot->type, $slot);
@@ -367,7 +367,7 @@ trait Lowered_Carriers
 				$from = match (true) {
 					self::error_type($type) === 'result_int64' => $this->error_value($operand, 'result_int64'),
 					$type instanceof type_nullable_string => $this->nullable_string_operand($operand),
-					self::text_result($type), self::opaque_falseable($type) => $this->runtime_carrier_operand($operand),
+					self::native_structured_scalar_result($type), self::text_result($type), self::opaque_falseable($type), self::boxed_carrier($type) => $this->runtime_carrier_operand($operand),
 					default => Scalar_Lowering::unsupported($operand),
 				};
 				// Reading a local or a literal cannot replace the left carrier before comparison.
@@ -418,6 +418,15 @@ trait Lowered_Carriers
 				? $this->function->define(scalar_opcode::result_present, [$this->nullable_string_operand($operand)]) : $this->value($operand);
 			$lhs = $presence($e->left);
 			$rhs = $presence($e->right);
+			$this->function->instructions[] = new lowered_branch($predicate, $lhs, $rhs, $yes, $no);
+			return true;
+		}
+		if ($e->peer_equality?->observation === result_observation::success
+			&& (self::native_structured_scalar_result($left) || self::native_structured_scalar_result($right))) {
+			$observe = fn(ast_expression $operand) => self::native_structured_scalar_result($operand->type_def())
+				? $this->native_carrier_presence($operand) : $this->value($operand);
+			$lhs = $observe($e->left);
+			$rhs = $observe($e->right);
 			$this->function->instructions[] = new lowered_branch($predicate, $lhs, $rhs, $yes, $no);
 			return true;
 		}
@@ -496,6 +505,7 @@ trait Lowered_Carriers
 	{
 		$input = $take->input;
 		$type = $input->type_def();
+		if ($type instanceof record_result_type_definition && self::inline_record_carrier($type)) return $this->take_record_result($take);
 		$materialized_result = self::native_scalar_result($type) || self::boxed_carrier($type);
 		$binding_call = !$materialized_result && $input instanceof ast_call_expression && $type instanceof carrier_type_definition
 			&& (self::opaque_falseable($type) || ($type->family === 'result' && $type->payload_type === type_vector_string::instance())
@@ -586,8 +596,10 @@ trait Lowered_Carriers
 				$present = $this->function->define(scalar_opcode::result_present, [$fallback]);
 				$this->function->define(scalar_opcode::coalesce_checked, [$present, 0]);
 				$this->function->define(scalar_opcode::result_copy_payload, [$result, $fallback]);
-			} else {
+			} elseif ($source->type_def() === type_string::instance()) {
 				$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $result, $this->string_operand($right));
+			} else {
+				$this->function->store($result, $this->word_operand($source->type_def(), $right, value_conversion::identity));
 			}
 		});
 		$this->jump($end);

@@ -242,6 +242,13 @@ wrapper pairs, widening, fixed-width payloads, records and ownership joins are n
 added by this slice. The earlier nullable-record fallback exclusion below remains
 applicable to record payloads.
 
+PHP also permits a structured `result<T>` on the left with a plain fallback of
+exactly the same canonical scalar type `T`. Preparation checks the fallback
+even when the left is known to succeed. A throwing fallback is also admitted.
+The expression evaluates the Result once and selects its payload on success.
+On failure it evaluates the fallback once, returning its value or propagating
+its exception. Successful zero, false and empty string skip the fallback.
+
 ## v0.2 nullable inline-record selections — 2026-10-07
 
 For an exact inline-record payload `T` (a struct or `value<Class>`), ternary and

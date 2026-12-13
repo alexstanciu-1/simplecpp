@@ -10,7 +10,7 @@ trait Lowered_Foreach
 	private function foreach_statement(ast_foreach_statement $s): void
 	{
 		$source = $s->source_value;
-		$type = $source->type_def();
+		$type = $s->result_payload_type ?? $source->type_def();
 		$this->begin_flow();
 		$borrowed = $source instanceof ast_name_expression && ($type === type_vector_int64::instance()
 			|| ($type instanceof segment_type && $type->key !== null)

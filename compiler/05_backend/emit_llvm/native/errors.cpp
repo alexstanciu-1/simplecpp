@@ -8,6 +8,10 @@ static_assert(sizeof(scpp::result_or_false_float64) == sizeof(void*) && alignof(
 static_assert(sizeof(scpp::result_string) == sizeof(void*) && alignof(scpp::result_string) <= alignof(void*));
 static_assert(sizeof(scpp::result_or_false_string) == sizeof(void*) && alignof(scpp::result_or_false_string) <= alignof(void*));
 static_assert(sizeof(scpp::result_vector_string) == sizeof(void*) && alignof(scpp::result_vector_string) <= alignof(void*));
+using result_vector_borrow = scpp::result_vector_string::borrow_guard;
+using result_vector_writable_borrow = scpp::result_vector_string::writable_borrow;
+static_assert(sizeof(result_vector_borrow) <= 2 * sizeof(void*) && alignof(result_vector_borrow) <= alignof(void*));
+static_assert(sizeof(result_vector_writable_borrow) <= 2 * sizeof(void*) && alignof(result_vector_writable_borrow) <= alignof(void*));
 static_assert(sizeof(scpp_ir::pending) == sizeof(void*) && alignof(scpp_ir::pending) <= alignof(void*));
 
 static_assert(sizeof(scpp::nullable_string) == sizeof(void*) && alignof(scpp::nullable_string) <= alignof(void*));
@@ -60,6 +64,18 @@ scpp::int64 scpp_nullable_vector_string_present(const scpp::nullable_vector_stri
 void scpp_nullable_vector_string_copy_payload(scpp::vector_string* dst, const scpp::nullable_vector_string* src) { *dst = src->value(); }
 void scpp_result_vector_string_init(void* p) { new(p) scpp::result_vector_string(); }
 void scpp_result_vector_string_drop(scpp::result_vector_string* p) { p->~result_vector_string(); }
+const scpp::vector_string* scpp_result_vector_borrow_open(void* storage, const scpp::result_vector_string* source) {
+    auto* guard = new (storage) result_vector_borrow(source->pin());
+    return &**guard;
+}
+void scpp_result_vector_borrow_drop(result_vector_borrow* guard) noexcept { guard->~result_vector_borrow(); }
+scpp::vector_string* scpp_result_vector_writable_borrow_open(void* storage, scpp::result_vector_string* source) {
+    auto* guard = new (storage) result_vector_writable_borrow(source->pin());
+    return &**guard;
+}
+void scpp_result_vector_writable_borrow_drop(result_vector_writable_borrow* guard) noexcept { guard->~result_vector_writable_borrow(); }
+void scpp_result_vector_string_assign(scpp::result_vector_string* dst, const scpp::result_vector_string* src) { *dst = *src; }
+void scpp_result_vector_string_failure(scpp::result_vector_string* dst, const scpp::exception* src) { *dst = scpp::result_vector_string(*src); }
 scpp::int64 scpp_result_vector_string_present(const scpp::result_vector_string* src) { return src->has_value(); }
 void scpp_result_vector_string_copy_payload(scpp::vector_string* dst, const scpp::result_vector_string* src) { *dst = src->value(); }
 void scpp_result_vector_string_error(scpp::exception* dst, const scpp::result_vector_string* src) { *dst = src->has_value() ? scpp::exception{} : src->error(); }

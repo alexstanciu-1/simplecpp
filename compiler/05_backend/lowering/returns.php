@@ -64,6 +64,12 @@ trait Lowered_Returns
 			$this->function->return_value = $this->reference($statement->value);
 			return;
 		}
+		if ($statement->value->type_def() instanceof record_result_type_definition
+			&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) {
+			$this->function->return_value = $this->function->load($this->checked_record_payload($statement->value));
+			$this->function->return_kind = scalar_return::integer;
+			return;
+		}
 		if ($this->word_result !== null && ($this->word_result !== type_int64::instance() || self::word_scalar($statement->value->type_def()) || ($statement->conversion() & value_conversion::EXTRACT) || $statement->conversion() === value_conversion::unbox_typed)) {
 			$this->function->return_value = $this->word_operand($this->word_result, $statement->value, $statement->conversion());
 			$this->function->return_kind = scalar_return::integer;
@@ -147,7 +153,10 @@ trait Lowered_Returns
 			return;
 		}
 		if (in_array($this->function->signature->output, ['vector', 'vector_string'], true)) {
-			if ($this->function->signature->output === 'vector_string') $source = $this->string_vector_operand($statement->value, false);
+			if ($this->function->signature->output === 'vector_string' && $statement->value->type_def() instanceof type_result_vector_string) {
+				$source = $this->string_vector_slot();
+				$this->write_string_vector($source, $statement->value, $statement->conversion());
+			} elseif ($this->function->signature->output === 'vector_string') $source = $this->string_vector_operand($statement->value, false);
 			elseif ($statement->value instanceof ast_name_expression && ($slot = $this->pack($statement->value)) instanceof scalar_place) $source = $slot;
 			else {
 				$source = $this->function->place('vector');

@@ -312,7 +312,7 @@ final class Lowered_Declarations
 	}
 
 	/** Publish presence storage after the supported inline payload and its dependencies. */
-	public function collect_optional_record_layout(nullable_record_type_definition $optional, array &$layouts, ast_node $site): lowered_layout
+	public function collect_optional_record_layout(nullable_record_type_definition|record_result_type_definition $optional, array &$layouts, ast_node $site): lowered_layout
 	{
 		$name = self::optional_record_name($optional);
 		if (isset($layouts[$name])) return $layouts[$name];
@@ -322,8 +322,10 @@ final class Lowered_Declarations
 			|| (!$payload->scalar_fields_only($layouts) && ($type->base() !== null || !self::word_and_string_fields($type)))) {
 			Scalar_Lowering::unsupported($site);
 		}
+		$fields = ['present' => 'i64', 'payload' => $payload->name];
+		if ($optional instanceof record_result_type_definition) $fields['error'] = 'exception';
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
-			['present' => 'i64', 'payload' => $payload->name], managed_value: true, optional_payload: $type->name);
+			$fields, managed_value: true, optional_payload: $type->name);
 	}
 
 	/** @param array<string,lowered_layout> $layouts Collect the transitive layouts needed by a consumer in definition order. */
@@ -755,9 +757,10 @@ final class Lowered_Declarations
 	}
 
 	/** Use a separate ABI name from every source record layout. */
-	public static function optional_record_name(nullable_record_type_definition $type): string
+	public static function optional_record_name(nullable_record_type_definition|record_result_type_definition $type): string
 	{
-		return self::OPTIONAL_RECORD_PREFIX . self::symbol($type->payload_type->name);
+		$prefix = $type instanceof record_result_type_definition ? 'ir_result_record_' : self::OPTIONAL_RECORD_PREFIX;
+		return $prefix . self::symbol($type->payload_type->name);
 	}
 
 	/** Keep simple identifiers readable and encode all qualified names without collisions. */

@@ -41,7 +41,7 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
-		if ($e->type_def() instanceof nullable_record_type_definition) {
+		if (self::inline_record_carrier($e->type_def())) {
 			$this->scoped(function () use ($e, $yes, $no) {
 				$slot = $this->optional_record_operand($e);
 				$this->function->instructions[] = new lowered_branch('ne', $this->function->load($slot->present), 0, $yes, $no);
@@ -136,7 +136,7 @@ trait Lowered_Selection
 				$this->function->instructions[] = new lowered_branch('ne', $this->native_carrier_presence($e), 0, $yes, $no);
 				return;
 			}
-			if ($type instanceof type_result_bool_t) {
+			if (self::native_structured_scalar_result($type)) {
 				$value = $this->runtime_carrier_operand($e);
 				$truth = $this->native_truth($type, new lowered_runtime_argument($value->type, $value), cpp_adapter_mode::const_reference);
 				$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
@@ -395,6 +395,43 @@ trait Lowered_Selection
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$operand], $out);
 		return $this->function->load($out);
+	}
+
+	/** Use the same selected Result for the Elvis truth test and the true arm. */
+	private function write_result_elvis(scalar_place $slot, ast_ternary_expression $site): void
+	{
+		$type = $site->type_def();
+		if (!$type instanceof carrier_type_definition || $type->family !== 'result'
+			|| $site->condition->type_def() !== $type || $site->true_conversion !== value_conversion::identity) {
+			Scalar_Lowering::unsupported($site);
+		}
+		$this->begin_flow();
+		$this->scoped(function () use ($slot, $site, $type) {
+			$storage = self::string_result_carrier($type) ? 'result_string' : self::error_type($type);
+			if ($storage !== null) $left = $this->error_value($site->condition, $storage);
+			else {
+				$left = $this->opaque_slot($type);
+				$this->write_native_value($left, $type, $site->condition, value_conversion::identity);
+			}
+			$truth = $this->native_truth($type, new lowered_runtime_argument($left->type, $left), cpp_adapter_mode::const_reference);
+			$yes = $this->label('yes');
+			$no = $this->label('no');
+			$done = $this->label('selected');
+			$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
+			$this->function->instructions[] = $yes;
+			$this->function->define(scalar_opcode::error_assign, [$slot, $left]);
+			$this->jump($done);
+			$this->function->instructions[] = $no;
+			$this->scoped(function () use ($slot, $site, $storage, $type) {
+				$fallback = $site->when_false;
+				if ($fallback instanceof ast_throw_expression) $this->write_selected_value($slot, $fallback);
+				elseif ($storage !== null) {
+					$value = $this->error_value($fallback, $storage, $site->false_conversion);
+					$this->function->define(scalar_opcode::error_assign, [$slot, $value]);
+				} else $this->write_native_value($slot, $type, $fallback, $site->false_conversion);
+			});
+			$this->function->instructions[] = $done;
+		});
 	}
 
 	/** Each selected arm writes the destination before releasing its temporaries. */

@@ -1,3 +1,19 @@
+if (cli_argc() === 2) {
+    $missing = subject(3);
+    echo (int)$missing[replace_for_byte($missing)];
+    return 13;
+}
+if (cli_argc() === 3) {
+    $missing = subject(3);
+    $missing .= replace_for_append($missing);
+    return 15;
+}
+if (cli_argc() === 4) {
+    $missing = subject(3);
+    echo $missing . replace_for_append($missing);
+    return 16;
+}
+
 for ($state = 0; $state < 5; $state++) {
     $value = subject($state);
     $matched = direct_match($value);
@@ -20,4 +36,33 @@ if ($fell_through !== 12) { return 4; }
 
 switch (subject(3)) { case "": return 5; }
 switch (subject(3)) {}
+if (!isset(packed_match(0)) || isset(packed_match(1))) { return 6; }
+$selected = packed_number_match(0);
+if (!(take($number) = $selected)) { return 7; }
+if ($number !== 0) { return 7; }
+take($number, $error) = packed_number_match(1);
+if (!$error || $error->get_message() !== "stored number error" || $number !== 0) { return 8; }
+try {
+    $selected = packed_number_match(2);
+    return 9;
+} catch (Exception $thrown) {
+    echo $thrown->get_message();
+}
+if (!(take($kept) = packed_elvis(0))) { return 10; }
+if ($kept !== 7) { return 11; }
+for ($state = 1; $state <= 2; $state++) {
+    take($kept, $error) = packed_elvis($state);
+    if (!$error || $error->get_message() !== "stored number error" || $kept !== 7) { return 12; }
+}
+$indexed = subject(2);
+if ((int)$indexed[replace_for_byte($indexed)] !== 97 || $indexed . "" !== "z") { return 14; }
+$append = subject(0);
+$append .= replace_for_append($append);
+if (($append . "!") !== "x\0!") { return 17; }
+try {
+    $append .= throw_after_replacement($append);
+    return 18;
+} catch (Exception $failure) {
+    if ($failure->get_message() !== "append operand failed" || ($append . "") !== "side effect") { return 19; }
+}
 return 0;

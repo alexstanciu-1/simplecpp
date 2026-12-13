@@ -35,6 +35,10 @@ trait Scalar_Expressions
 			return $this->function->field($this->range_place($argument->receiver), $argument->field);
 		}
 		if ($argument instanceof ast_this_expression) return $this->receiver ?? Scalar_Lowering::unsupported($argument);
+		if ($argument instanceof ast_field_expression && $argument->receiver->member_borrow instanceof record_result_type_definition
+			&& self::inline_record_carrier($argument->receiver->type_def())) {
+			return $this->function->field($this->checked_record_payload($argument->receiver), $argument->field);
+		}
 		if ($argument instanceof ast_field_expression && (($owner = Lowered_Declarations::owner($argument->receiver->type_def())) instanceof shared_record_type_definition || $owner instanceof unique_record_type_definition)) {
 			$source = ($owner instanceof shared_record_type_definition && ($argument->receiver instanceof ast_nullsafe_member || $argument->receiver instanceof ast_new_expression
 					|| $argument->receiver instanceof ast_object_access_expression
@@ -74,7 +78,7 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
-		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof nullable_record_type_definition) {
+		if ($value instanceof ast_isset_expression && self::inline_record_carrier($value->operand->type_def())) {
 			return $this->function->load($this->optional_record_operand($value->operand)->present);
 		}
 		if ($value instanceof ast_name_expression && $value->payload_case !== null) {
@@ -154,7 +158,7 @@ trait Scalar_Expressions
 			&& (self::narrow_integer($value->type_def()) || $value->type_def() === type_int64::instance())) return $this->numeric_binary($value);
 		if ($value instanceof ast_take_expression) return $this->take_scalar($value);
 		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null
-			&& ($receiver = $entry->receiver->type_def()) instanceof boxed_type_definition) {
+			&& ($receiver = $entry->read_receiver_type()) instanceof boxed_type_definition) {
 			return $this->boxed_entry_isset($entry, $receiver);
 		}
 		if ($value instanceof ast_isset_expression && $value->indexed_entry !== null && $value->indexed_entry->receiver->type_def() instanceof hash_type_definition)
@@ -163,7 +167,10 @@ trait Scalar_Expressions
 			$this->scoped(fn() => $this->value($value->operand));
 			return 1;
 		}
-		if ($value instanceof ast_isset_expression && (self::text_result($type = $value->operand->type_def()) || ($type instanceof carrier_type_definition && $type->family === 'result' && self::native_handle($type->payload_type)))) return $this->native_carrier_presence($value->operand);
+		if ($value instanceof ast_isset_expression && (self::text_result($type = $value->operand->type_def())
+			|| ($type instanceof carrier_type_definition && $type->family === 'result' && (self::native_handle($type->payload_type) || self::boxed_carrier($type))))) {
+			return $this->native_carrier_presence($value->operand);
+		}
 		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
 			&& $value->operand->type_def() instanceof owned_callable_type) {
 			$entry = $value->operand;
@@ -183,7 +190,8 @@ trait Scalar_Expressions
 			return $this->observe_result($value->operand, scalar_opcode::result_present);
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof type_exception)
 			return $this->observe_result($value->operand, scalar_opcode::error_present, 'exception');
-		if ($value instanceof ast_isset_expression && (self::nullable_handle($value->operand->type_def()) || $value->operand->type_def() instanceof type_result_bool_t)) {
+		if ($value instanceof ast_isset_expression && (self::nullable_handle($value->operand->type_def())
+			|| self::native_structured_scalar_result($value->operand->type_def()) || $value->operand->type_def() instanceof type_result_vector_string)) {
 			return $this->function->define(scalar_opcode::result_present, [$this->runtime_carrier_operand($value->operand)]);
 		}
 		if ($value instanceof ast_isset_expression && ($value->operand->type_def() instanceof type_nullable_string || self::opaque_falseable($value->operand->type_def()) || $value->operand->type_def() instanceof type_nullable_json_parse_error)) {
@@ -216,7 +224,8 @@ trait Scalar_Expressions
 			$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::byte_load, [$this->fixed_source($value)])));
 			return $this->function->load($result);
 		}
-		if ($value instanceof ast_index_expression && $value->receiver->type_def() === type_string::instance()) return $this->string_byte($value);
+		if ($value instanceof ast_index_expression && ($value->receiver->type_def() === type_string::instance()
+			|| ($value->extract_receiver && self::string_result_carrier($value->receiver->type_def())))) return $this->string_byte($value);
 		if ($value instanceof ast_name_expression && self::narrow_integer($value->type_def()) && ($binding = $value->local_binding()) !== null) {
 			$local = $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($value);
 			return $local instanceof scalar_place ? $this->function->load($local) : $local;

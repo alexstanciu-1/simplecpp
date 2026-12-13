@@ -96,10 +96,17 @@ trait ast_interpolation_conversion
 			$this->conversion = value_conversion::stringable_text;
 			return;
 		}
-		if ($this->type_def() instanceof carrier_type_definition) {
-			throw new diagnostic($this->source(), $this->byte_start(), 'Interpolation requires a scalar local or parameter');
+		$type = $this->type_def();
+		if ($type instanceof carrier_type_definition) {
+			if ($this->source()->flavor !== flavor::php || $type->family !== 'result'
+				|| !in_array($type->payload_type, [$string, type_bool::instance(), type_int64::instance(), type_float64::instance(), type_mixed::instance()], true)) {
+				throw new diagnostic($this->source(), $this->byte_start(), 'Interpolation requires a scalar local or parameter');
+			}
+			$type->require_extraction($this, conversion_context::assignment);
+			$this->conversion = $string->prepare_conversion($this, conversion_context::explicit_cast);
+			return;
 		}
-		if ($this->source()->flavor === flavor::php && $this->type_def() instanceof type_mixed) {
+		if ($this->source()->flavor === flavor::php && $type instanceof type_mixed) {
 			$this->conversion = $string->prepare_conversion($this, conversion_context::explicit_cast);
 			return;
 		}
