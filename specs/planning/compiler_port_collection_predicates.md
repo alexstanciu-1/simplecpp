@@ -148,3 +148,42 @@ compiles that class against minimal declaration and scope types on both
 backends. It checks ties across runs, unchanged entry identity and
 order after a comparator throws, retry, and zero comparisons for
 inventories of size zero and one.
+
+## CP-H04 · Typed key ordering
+
+Verified on WSL at `76353bd9f`. The PHS port probes below matched
+fresh outputs from the production PHP oracles on IR → C++ and
+IR → LLVM.
+
+| Production use | Ordering needed |
+| --- | --- |
+| [Module availability](../../compiler/types/availability.php#L15) | Set equality and membership only. The typed hash matched all 290 observations with a cardinality and membership check. |
+| [Cursor constructor operands](../../compiler/05_backend/emit_cpp/generators.php#L372) and cursor word calls | Evaluate and stage the operands in source order. Visit the staged slots in ascending integer order when assembling the call. The constructor and word emitter replays matched their generated C++ text and serials. |
+| [C++ bundle assembly](../../compiler/05_backend/cpp_bundle_assembly.php#L32) | Sort path keys bytewise, then look up each original body. Both modes matched the unit order, generated filenames and exact output bytes. Manifest and input snapshots use the same string order. |
+
+Direct PHS `ksort` on both integer- and string-keyed hashes failed as
+an unknown function. A separate typed key-vector probe preserved the
+key/value associations and the original hash traversal. Ordered
+integer keys included negative numbers, both signed extrema and
+adjacent keys near the maximum. String keys included `02`, `10`,
+`2`, the empty key, an embedded NUL, and UTF-8 bytes. The two
+backends matched the PHP ordering oracle. The minimum integer in
+the probe was written as `(-9223372036854775807 - 1)`.
+
+The [compiler-local PHS helper](../../compiler-scpp/compiler/sorted_keys.phs)
+sorts key vectors independently of table storage:
+
+```php
+$keys vector<string> = [];
+foreach ($bodies as $path => $body) { $keys[] = $path; }
+foreach (sorted_string_keys($keys) as $path) {
+    emit_unit($path, $bodies[$path]);
+}
+```
+
+`sorted_integer_keys` and `sorted_string_keys` share a merge sort.
+The comparator uses signed arithmetic order or bytewise `strcmp`
+according to the entry point. The
+[regression](../../compiler/tests/fixtures/lowered_ir/sorted_key_vectors/main.phs)
+compiles the helper on both backends and checks both sorted lookups
+and subsequent traversal of the original hashes.
