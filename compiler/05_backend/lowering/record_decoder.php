@@ -73,22 +73,26 @@ final readonly class lowered_record_decoder
 final class Record_Decode_Publication
 {
 	/** Check that the data schema can be staged and construct the field contracts in storage order. */
-	public static function publish(record_type_definition $type, Lowered_Declarations $declarations): lowered_record_decoder
+	public static function publish(record_type_definition $type, Lowered_Declarations $declarations,
+		bool $stage_inherited_inputs = false): lowered_record_decoder
 	{
 		$record = $type->declaration;
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)
-			|| $type->base() !== null || $record->data_constructor === null
+			|| ($type->base() !== null && !$stage_inherited_inputs) || $record->data_constructor === null
 			|| $type->constructor() !== null) Scalar_Lowering::unsupported($record);
 		$layouts = [];
 		$layout = $declarations->collect_layout($type, $layouts);
-		$fields = [];
+		$fields = $input_fields = $input_sequences = [];
 		foreach ($record->data_constructor->parameters as $field) {
-			$storage = $layout->fields[$field->short_name] ?? Scalar_Lowering::unsupported($field);
+			$name = $field->short_name;
+			$owner = $layouts['r_' . Lowered_Declarations::symbol($field->parent->name())] ?? Scalar_Lowering::unsupported($field);
+			if (isset($input_fields[$name])) Scalar_Lowering::unsupported($field);
+			$storage = $owner->fields[$name] ?? Scalar_Lowering::unsupported($field);
 			$input = $field->storage_type();
 			$sequence = $input instanceof native_sequence_type;
 			$leaf = $sequence ? $input->write_type() : $input;
 			$reader = $leaf->structural_reader();
-			$record_element = $layout->sequence_elements[$field->short_name] ?? null;
+			$record_element = $owner->sequence_elements[$name] ?? null;
 			if ($leaf instanceof record_type_definition && !$sequence && str_starts_with($storage, 'r_')) {
 				$reader = null;
 			} elseif ($leaf instanceof record_type_definition && $sequence && $storage === 'sequence' && $record_element !== null
@@ -107,10 +111,17 @@ final class Record_Decode_Publication
 					if ($default instanceof constant_evaluation || is_float($default)) Scalar_Lowering::unsupported($field);
 				}
 			}
-			$fields[] = new lowered_decode_field($field->short_name, $storage, $reader, $sequence,
+			$fields[] = new lowered_decode_field($name, $storage, $reader, $sequence,
 				$field->required_data_input(), $default, $record_element);
+			$input_fields[$name] = $storage;
+			if ($record_element !== null) $input_sequences[$name] = $record_element;
 		}
-		if (array_keys($layout->fields) !== array_map(static fn(lowered_decode_field $field): string => $field->name, $fields)) {
+		if ($stage_inherited_inputs) {
+			$name = 'json_inputs_' . $layout->name;
+			$staging = $layouts[$name] = new lowered_layout($name, $input_fields, sequence_elements: $input_sequences, managed_value: true);
+			return new lowered_record_decoder($staging, $layouts, $fields, false);
+		}
+		if (array_keys($layout->fields) !== array_keys($input_fields)) {
 			Scalar_Lowering::unsupported($record);
 		}
 		return new lowered_record_decoder($layout, $layouts, $fields, $record->method('__destruct') !== null);

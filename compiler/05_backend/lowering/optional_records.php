@@ -188,17 +188,21 @@ trait Lowered_Optional_Records
 	private function decode_json_record(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
 	{
 		$schemas = $drops = [];
+		$root = null;
 		foreach ($binding->schemas as $type) {
-			$schema = Record_Decode_Publication::publish($type, $this->declarations);
+			$inherited = $type === $binding->target && $type->base() !== null
+				&& $type->declaration->kind === record_kind::class_type;
+			$schema = Record_Decode_Publication::publish($type, $this->declarations, $inherited);
+			if ($type === $binding->target) $root = $schema;
 			$schemas[$schema->layout->name] = $schema;
-			if (($drop = $this->declarations->destructors[$type->name] ?? null) !== null) {
+			if (!$inherited && ($drop = $this->declarations->destructors[$type->name] ?? null) !== null) {
 				$drops[$schema->layout->name] = $drop;
 			}
 		}
 		$slot = $this->optional_record_parts($result);
 		$text = $this->string_operand($source->arguments[0], $source->conversion(0));
 		if ($slot->payload->type === 'shared') {
-			$this->decode_json_owner($binding, $slot, $text, $schemas, $drops);
+			$this->decode_json_owner($binding, $slot, $text, $root ?? Scalar_Lowering::unsupported($source), $schemas, $drops);
 			return;
 		}
 		$this->function->instructions[] = new lowered_json_record_decode($slot->payload->type, $schemas, $drops,
@@ -207,29 +211,35 @@ trait Lowered_Optional_Records
 
 	/** @param array<string,lowered_record_decoder> $schemas @param array<string,lowered_destructor> $drops */
 	private function decode_json_owner(record_decode_function $binding, lowered_optional_record $slot, scalar_place $text,
-		array $schemas, array $drops): void
+		lowered_record_decoder $schema, array $schemas, array $drops): void
 	{
 		$type = $binding->target;
 		$layout = $this->declarations->layout($type, $this->function, true);
 		$this->register_owned_layout($layout);
-		$stage = $this->record_layout_slot($layout);
+		$this->function->layouts += $schema->layouts;
+		$stage = $this->record_layout_slot($schema->layout);
 		$decoded = $this->function->place();
 		$this->function->store($decoded, 0);
-		$this->function->instructions[] = new lowered_json_record_decode($layout->name, $schemas, $drops,
+		$this->function->instructions[] = new lowered_json_record_decode($stage->type, $schemas, $drops,
 			$text, $stage, $decoded, $slot->error);
 		$this->begin_flow();
 		$commit = $this->label('decode_owner');
 		$done = $this->label('decode_done');
 		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($decoded), 0, $commit, $done);
 		$this->function->instructions[] = $commit;
-		$this->scoped(function () use ($slot, $stage, $type, $layout, $drops) {
+		$this->scoped(function () use ($slot, $stage, $type, $layout, $schema) {
 			$owner = $this->function->place('shared');
 			$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::allocate, null, null, true,
 				allocated_type: $this->allocated_type($type), default_layout: $layout);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
 			++$this->next_guard;
-			$this->copy_record($this->function->require_owner($owner, $layout), $stage, move_strings: true, move_collections: true);
-			if (($drop = $drops[$layout->name] ?? null) !== null) {
+			$receiver = $this->function->require_owner($owner, $layout);
+			if ($stage->type === $layout->name) {
+				$this->copy_record($receiver, $stage, move_strings: true, move_collections: true);
+			} else {
+				$this->initialize_fields($receiver, $type, $this->decoded_constructor_inputs($stage, $schema));
+			}
+			if (($drop = $this->declarations->destructors[$type->name] ?? null) !== null) {
 				$this->function->destructors[$drop->record] = $drop;
 				if ($drop->after_constructor || $layout->owned_subobjects) {
 					$this->function->instructions[] = new lowered_owner_constructed($owner, $drop);
@@ -239,6 +249,19 @@ trait Lowered_Optional_Records
 		});
 		$this->jump($done);
 		$this->function->instructions[] = $done;
+	}
+
+	/** @return array<string,int|string|scalar_place> Operands in the ordinary generated constructor's representation. */
+	private function decoded_constructor_inputs(scalar_place $stage, lowered_record_decoder $schema): array
+	{
+		$values = [];
+		foreach ($schema->fields as $field) {
+			$place = $this->function->field($stage, $field->name);
+			$layout = $this->function->layouts[$place->type] ?? null;
+			$values[$field->name] = $field->sequence || $place->type === 'string' || $layout?->managed_value
+				? $place : $this->function->load($place);
+		}
+		return $values;
 	}
 
 	/** Save the return value before leaving its lexical scope. */
