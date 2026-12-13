@@ -95,10 +95,7 @@ final class Scalar_Function_Lowering
 		$body = $fn->body();
 		$body->require_prepared();
 		$this->function = new scalar_function($signature ?? $this->signatures[spl_object_id($fn)]);
-		$result = $fn->return_type_def();
-		if (self::boxed_carrier($result) || in_array($this->function->signature->output, ['text_builder', 'string_parts_builder'], true)
-			|| self::stored_native_handle($result) || self::native_scalar_result($result)
-			|| ($this->function->signature->native_task_carrier && self::native_payload_carrier($result))) $this->native_return_storage = $result;
+		$this->native_return_storage = $this->function->signature->native_result_storage;
 		if (!$fn->is_implicit_entry && !$fn->returns_reference && (self::word_scalar($fn->return_type_def()) || in_array($fn->return_type_def(), [type_int64::instance(), type_null::instance()], true))) $this->word_result = $fn->return_type_def();
 		$this->signature_layouts($fn);
 		if ($fn->has_receiver() && $fn->parent instanceof ast_enum_declaration) $this->receiver = new scalar_place('p' . count($fn->parameters));

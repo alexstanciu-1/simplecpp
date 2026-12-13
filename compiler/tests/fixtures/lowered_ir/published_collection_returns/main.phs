@@ -1,0 +1,29 @@
+if (select_words(0) !== null) return 1;
+$empty ?vector<string> = select_words(1);
+if ($empty === null) return 2;
+$empty_values vector<string> = $empty;
+if (count($empty_values) !== 0) return 3;
+$held = select_words(2);
+$copy vector<string> = $held;
+$copy[1] = "changed";
+try {
+    $held = select_words(3);
+    return 4;
+} catch (Exception $error) {
+    echo $error->get_message(), ";";
+}
+$kept vector<string> = $held;
+echo $kept[1], "/", $copy[1], ";";
+if (select_names(false) !== null) return 5;
+$names ?hash<int,string> = select_names(true);
+$table hash<int,string> = $names;
+$table["one"] = 9;
+$original hash<int,string> = $names;
+echo $original["one"], "/", $table["one"], ";";
+if (select_box(false)) return 6;
+$held_box ?Box<string> = select_box(true);
+$box Box<string> = $held_box;
+$box->value = "changed";
+$saved Box<string> = $held_box;
+echo $saved->value, "/", $box->value;
+return 0;

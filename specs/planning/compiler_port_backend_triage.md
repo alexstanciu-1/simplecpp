@@ -174,3 +174,37 @@ if ($proof !== null && $positive === ($condition->operator === binary_operator::
 	$this->take_ready[$proof] = true;
 }
 ```
+
+## CP-B14 · Published result storage
+
+The callable signature publishes both the concrete output name and the
+native storage definition when ordinary native value operations handle
+the result. The body, calls that need their own result slot, and saved
+returns through `finally` use that publication. The existing native
+storage capability admits nullable vectors and nullable hashes here.
+Nullable application records use their already-published record layout
+and presence guard.
+
+The original direct and output-reference probes both print
+`CV:2:two` and `C:absent` using IR → C++ and IR → LLVM. The
+[cross-file fixture](../../compiler/tests/fixtures/lowered_ir/published_collection_returns)
+also distinguishes an absent vector from a present empty vector, verifies
+copy independence for `?vector<string>`, `?hash<int,string>` and
+`?Box<string>`, and preserves a saved result when the finalizer clears the
+source. When the finalizer throws, the caller retains its previous value
+and LeakSanitizer reports no leaked result on either backend. The generic
+record uses its supported condition form for the absence check.
+
+The [publication test](../../compiler/tests/lowered_ir_publication.php)
+checks that the caller uses the same published signatures while all
+three provider bodies remain unloaded. It emits the caller through both
+targets after releasing the preparation context. No parser or preparation
+changes were needed for this slice.
+
+The compiler patch adds 51 lines and removes 22. Test sources and
+registration add 123 lines and remove five. For example, named function
+bodies start from the storage selected during publication.
+
+```php
+$this->native_return_storage = $this->function->signature->native_result_storage;
+```

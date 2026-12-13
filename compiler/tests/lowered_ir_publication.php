@@ -43,3 +43,31 @@ try {
 	throw new \RuntimeException('Deleted provider resolved');
 } catch (diagnostic) {
 }
+
+$sources = [];
+foreach (['main.phs', 'provider.phs'] as $name) {
+	$sources[$name] = new source_file($name, file_get_contents(__DIR__ . '/fixtures/lowered_ir/published_collection_returns/' . $name), flavor::php);
+}
+$prepared = (new Program_Frontend())->prepare_sources('main.phs', $sources, new entry_target(31));
+$publication = new Lowering_Publication($prepared);
+$provider = $publication->units['provider.phs'];
+$caller = $publication->body('main.phs', 'func:main');
+foreach (['select_words' => 'nullable_vector_string', 'select_names' => 'nullable_hash_int64_string', 'select_box' => null] as $name => $storage) {
+	$symbol = $provider->symbols['func:' . $name];
+	$contract = $symbol->contract;
+	if (isset($symbol->body) || $caller->signatures[$name] !== $contract) {
+		throw new \RuntimeException("Expected signature-only use of $name");
+	}
+	if ($storage === null ? !$contract->record_result
+		: $contract->output !== $storage || $contract->native_result_storage === null || !$contract->indirect_result()) {
+		throw new \RuntimeException("Missing published storage for $name");
+	}
+}
+unset($publication, $prepared);
+foreach ([new Scalar_Cpp(true), new Scalar_Llvm(true)] as $emitter) {
+	$emitter->function($caller);
+	$output = $emitter->finish();
+	if (!str_contains($output, 'fn_select_words') || !str_contains($output, 'fn_select_names') || !str_contains($output, 'fn_select_box')) {
+		throw new \RuntimeException('Missing imported collection result call after detachment');
+	}
+}

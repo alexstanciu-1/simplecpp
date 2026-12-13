@@ -265,29 +265,46 @@ enum scalar_return: string
 }
 
 /** The callee and its users share the same lowered positional signature. */
-final readonly class scalar_signature
+final class scalar_signature
 {
 	/** PROPERTIES */
-	public string $name;
+	public private(set) string $name;
 	/** @var list<string> Value, writable place, readonly place, caller-owned native snapshot, or pack. */
-	public array $inputs;
-	public ?int $return_origin;
-	public bool $void;
+	public private(set) array $inputs;
+	public private(set) ?int $return_origin;
+	public private(set) bool $void;
 	/** @var array<int,string> Concrete record parameters indexed by position. */
-	public array $parameter_types;
+	public private(set) array $parameter_types;
 	/** @var array<int,string> Payload identities of erased owner parameters. */
-	public array $owner_payloads;
-	public string $output;
+	public private(set) array $owner_payloads;
+	public private(set) string $output;
 	/** @var array<int,int|string|null> Scalar words, string bytes or empty values keyed by parameter index. */
-	public array $defaults;
-	public ?int $variadic;
+	public private(set) array $defaults;
+	public private(set) ?int $variadic;
+
+	public private(set) ?string $owner_result_payload;
+	public private(set) bool $async;
+	/** @var array<int,scalar_signature> */
+	public private(set) array $callbacks;
+	/** @var list<string> */
+	public private(set) array $native_headers;
+	public private(set) bool $record_result;
+	/** @var array<int,string> */
+	public private(set) array $default_symbols;
+	public private(set) ?string $sequence_element;
+	public private(set) ?lowered_record_table $record_table;
+	public private(set) bool $native_task_carrier;
+	public private(set) bool $noreturn;
+	public private(set) bool $static_method;
+	/** Published native storage for a result written using ordinary native value operations. */
+	public private(set) ?type_definition $native_result_storage;
 
 	/** CONSTRUCTOR */
 	/**
 	 * @param list<string> $inputs @param array<int,string> $parameter_types @param array<int,int|string|null> $defaults @param array<int,string> $owner_payloads @param array<int,scalar_signature> $callbacks @param string[] $native_headers
 	 * @param array<int,string> $default_symbols
 	 */
-	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], public ?string $owner_result_payload = null, public bool $async = false, public array $callbacks = [], public array $native_headers = [], public bool $record_result = false, public array $default_symbols = [], public ?string $sequence_element = null, public ?lowered_record_table $record_table = null, public bool $native_task_carrier = false, public bool $noreturn = false, public bool $static_method = false)
+	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], ?string $owner_result_payload = null, bool $async = false, array $callbacks = [], array $native_headers = [], bool $record_result = false, array $default_symbols = [], ?string $sequence_element = null, ?lowered_record_table $record_table = null, bool $native_task_carrier = false, bool $noreturn = false, bool $static_method = false, ?type_definition $native_result_storage = null)
 	{
 		$this->name = $name;
 		$this->inputs = $inputs;
@@ -298,6 +315,18 @@ final readonly class scalar_signature
 		$this->output = $output;
 		$this->defaults = $defaults;
 		$this->variadic = $variadic;
+		$this->owner_result_payload = $owner_result_payload;
+		$this->async = $async;
+		$this->callbacks = $callbacks;
+		$this->native_headers = $native_headers;
+		$this->record_result = $record_result;
+		$this->default_symbols = $default_symbols;
+		$this->sequence_element = $sequence_element;
+		$this->record_table = $record_table;
+		$this->native_task_carrier = $native_task_carrier;
+		$this->noreturn = $noreturn;
+		$this->static_method = $static_method;
+		$this->native_result_storage = $native_result_storage;
 	}
 
 	/** METHODS */

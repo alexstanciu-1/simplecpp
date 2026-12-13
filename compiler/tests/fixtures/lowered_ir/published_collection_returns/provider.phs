@@ -1,0 +1,46 @@
+function select_words(int $mode): ?vector<string> {
+    $words ?vector<string> = null;
+    if ($mode === 1) {
+        $empty vector<string> = [];
+        $words = $empty;
+    }
+    if ($mode >= 2) {
+        $text vector<string> = ["one", "two"];
+        $words = $text;
+    }
+    try {
+        return $words;
+    } finally {
+        $words = null;
+        echo "clear;";
+        if ($mode === 3) throw new Exception("cancelled");
+    }
+}
+
+function select_names(bool $present): ?hash<int,string> {
+    $names ?hash<int,string> = null;
+    if ($present) {
+        $table hash<int,string> = ["one" => 1];
+        $names = $table;
+    }
+    try {
+        return $names;
+    } finally {
+        $names = null;
+    }
+}
+
+data struct Box<T> where T: Copyable {
+    public T $value;
+}
+
+function select_box(bool $present): ?Box<string> {
+    $value Box<string> = {value: "stored"};
+    $result ?Box<string> = null;
+    if ($present) $result = $value;
+    try {
+        return $result;
+    } finally {
+        $result = null;
+    }
+}

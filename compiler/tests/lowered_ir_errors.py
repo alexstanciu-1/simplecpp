@@ -18,7 +18,8 @@ parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regi
                                        'boxed_float_extraction', 'boxed_result_extraction', 'falseable_mixed',
                                        'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
                                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation',
-                                       'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup'))
+                                       'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup',
+                                       'published_collection_returns'))
 args = parser.parse_args()
 
 
@@ -53,14 +54,27 @@ def verify(mode, fixture, work, cases):
             units.append(native / 'boxed.cpp')
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
-        if fixture in ('payload_enum', 'runtime_guard_cleanup'):
+        if fixture in ('payload_enum', 'runtime_guard_cleanup', 'published_collection_returns'):
             units.append(out / 'runtime_bindings.cpp')
+        if fixture == 'published_collection_returns':
+            units += [native / 'packs.cpp', native / 'hashes.cpp', native / 'boxed.cpp']
         if fixture in ('boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'tagged_output',
                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
     app = out / 'app'
-    subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
-                    *units, args.archive, *(['-fsanitize=leak'] if args.check_leaks else []), '-o', app], check=True)
+    optimization = '-O0' if fixture == 'published_collection_returns' else '-O2'
+    clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
+    if fixture == 'published_collection_returns' and mode == 'llvm':
+        # Compiling the helpers serially took over four seconds in isolation at -O0.
+        # Parallel compilation keeps the cross-file execution close to three seconds.
+        objects = [out / f'unit{i}.o' for i in range(len(units))]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            jobs = [pool.submit(subprocess.run, [*clang, '-c', unit, '-o', obj], check=True)
+                    for unit, obj in zip(units, objects)]
+            for job in jobs:
+                job.result()
+        units = objects
+    subprocess.run([*clang, *units, args.archive, *(['-fsanitize=leak'] if args.check_leaks else []), '-o', app], check=True)
     for argv, expected in cases:
         run = subprocess.run([app, *argv], capture_output=True, timeout=5)
         assert (run.returncode, run.stdout, run.stderr) == expected, (fixture, mode, run)
@@ -91,6 +105,7 @@ guard_trace = b'body;second;first;finally:19:17;finally-local;outer;'
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
+        'published_collection_returns': [([], (0, b'clear;clear;clear;clear;cancelled;two/changed;1/9;stored/changed', b''))],
         'payload_enum': [([], (0, payload_enum_output, b'')),
                          (['absent'], (1, payload_enum_output, b'ownership_empty_access\n'))],
         'bundle_reuse_enum': [([], (0, b'lookup;reuse:12:8;', b'')),

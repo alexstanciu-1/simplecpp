@@ -64,6 +64,7 @@ trait Lowered_Handlers
 	private function saved_result(): scalar_place
 	{
 		if ($this->optional_record_result !== null) return $this->new_optional_record($this->optional_record_result)->storage;
+		if ($this->native_return_storage !== null) return $this->opaque_slot($this->native_return_storage);
 		$type = $this->function->signature->output;
 		if (($table = $this->function->signature->record_table) !== null) {
 			$slot = $this->function->place($table->name);

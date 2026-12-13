@@ -419,9 +419,8 @@ trait Scalar_Calls
 		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null
 			&& !in_array($signature->output, ['i64', 'u64', 'string', 'vector', 'vector_string'], true)
 			&& !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
-		if ($destination === null && (self::string_hash($site->type_def()) || self::stored_native_handle($site->type_def())
-			|| self::native_scalar_result($site->type_def()) || $site->type_def() instanceof text_builder_type) && $signature->indirect_result()) {
-			$slot = $this->opaque_slot($site->type_def());
+		if ($destination === null && ($signature->native_result_storage !== null || self::string_hash($site->type_def())) && $signature->indirect_result()) {
+			$slot = $this->opaque_slot($signature->native_result_storage ?? $site->type_def());
 			$this->call($site, $slot);
 			return $slot;
 		}
