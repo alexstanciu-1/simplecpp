@@ -277,6 +277,13 @@ trait Scalar_Cpp_Function
 				$text .= "    {$step->result->name} = static_cast<int64_t>($expression);\n";
 				continue;
 			}
+			if ($step instanceof lowered_json_record_decode) {
+				$this->json_record_bridge($step);
+				$args = array_map(fn(scalar_place $place): string => '&' . $this->value($place),
+					[$step->text, $step->payload, $step->present, $step->error]);
+				$text .= '    ' . $step->symbol() . '(' . implode(', ', $args) . ");\n";
+				continue;
+			}
 			if ($step instanceof lowered_runtime_call) {
 				foreach ($step->adapter?->headers ?? [] as $header) $this->module_headers[$header] = "#include <$header>\n";
 				$this->module_headers[$step->header] = "#include <$step->header>\n";

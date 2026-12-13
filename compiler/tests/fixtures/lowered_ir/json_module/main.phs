@@ -66,4 +66,6 @@ take($text, $error, $ok) = json_encode($saved);
 if ($ok) { echo "|", $text; } else { return 18; }
 $reader_status int = check_pull_reader();
 if ($reader_status !== 0) { return $reader_status; }
+$typed_status = check_typed_json();
+if ($typed_status !== 0) { return $typed_status; }
 return check_document();

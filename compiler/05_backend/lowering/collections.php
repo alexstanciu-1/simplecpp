@@ -139,7 +139,9 @@ trait Lowered_Collections
 		}
 		if (!$source instanceof ast_field_expression) return $this->reference($source);
 		$base_type = $source->receiver->type_def();
-		if ($base_type instanceof shared_record_type_definition) {
+		if ($source->receiver->member_borrow instanceof record_result_type_definition && self::record_carrier($base_type)) {
+			$base = $this->record_result_receiver($source->receiver);
+		} elseif ($base_type instanceof shared_record_type_definition) {
 			$owner = $this->owner_snapshot(builtin_drop::shared, $source->receiver);
 			$base = $this->function->require_owner($owner, $this->declarations->layout($base_type->payload, $this->function, true));
 		} elseif ($base_type instanceof record_type_definition) {

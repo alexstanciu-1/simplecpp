@@ -88,7 +88,7 @@ trait Scalar_Calls
 			$this->scoped(fn() => $this->open_cursor($site));
 			return;
 		}
-		if (self::inline_record_carrier($site->type_def())) {
+		if (self::record_carrier($site->type_def())) {
 			$this->scoped(fn() => $this->optional_record_operand($site));
 			return;
 		}
@@ -458,7 +458,7 @@ trait Scalar_Calls
 		if ($destination === null && $signature->output === 'nullable_string') return $this->nullable_string_operand($site);
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
 		if ($destination === null && $signature->record_result) {
-			if (self::inline_record_carrier($site->type_def())) Scalar_Lowering::unsupported($site);
+			if (self::record_carrier($site->type_def())) Scalar_Lowering::unsupported($site);
 			return $this->record_source($site);
 		}
 		if ($destination === null && $signature->sequence_element !== null) return $this->sequence_source($site);
@@ -730,6 +730,11 @@ trait Scalar_Calls
 			if ($parameter?->type_def() instanceof record_type_definition && $operand->type_def() instanceof record_result_type_definition
 				&& $conversion === (value_conversion::EXTRACT | value_conversion::identity)) {
 				$args[$slot] = $this->function->load($this->checked_record_payload($operand));
+				continue;
+			}
+			if ($parameter?->type_def() instanceof shared_record_type_definition && $operand->type_def() instanceof record_result_type_definition
+				&& ($conversion & value_conversion::EXTRACT)) {
+				$args[$slot] = $this->shared_argument($operand, $conversion);
 				continue;
 			}
 			if ($type === 'vector' && ($signature->inputs[$slot] ?? null) === 'snapshot') {

@@ -898,6 +898,9 @@ if(BUILD_TESTING)
   set(selector_json_args)
   if(TARGET scpp_json)
     set(selector_json_args --json $<TARGET_FILE:scpp_json>)
+    add_test(NAME compiler_lowered_ir_json_module COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_modules.py --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime> --json $<TARGET_FILE:scpp_json>)
   endif()
   add_test(NAME compiler_lowered_ir_selector_handle COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_selector_handle.py --quick --php ${PHP_EXECUTABLE}

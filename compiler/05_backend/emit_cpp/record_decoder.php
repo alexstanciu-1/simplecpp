@@ -8,12 +8,19 @@ require_once __DIR__ . '/../cpp_support/record_fields.php';
 /** Render an ordered structural read into native staging storage and publish only completed records. */
 trait Scalar_Cpp_Record_Decoder
 {
+	/** @var array<string,bool> Structural readers emitted in this translation unit. */
+	private array $decoded_records = [];
+	/** @var array<string,bool> Source JSON entry points emitted in this translation unit. */
+	private array $json_record_bridges = [];
+
 	/** Emit staging, validation and cleanup for the requested native decoder. */
-	public function record_decoder(lowered_record_decoder $schema): void
+	public function record_decoder(lowered_record_decoder $schema, ?string $authored_cleanup = null): void
 	{
 		$this->layouts += $schema->layouts;
 		$this->module_headers['decoded_record'] ??= file_get_contents(__DIR__ . '/../native/decoded_record.hpp');
 		$name = $schema->layout->name;
+		if (isset($this->decoded_records[$name])) return;
+		$this->decoded_records[$name] = true;
 		$lookup = $cases = $locals = $checks = $finish = $members = $defaults = $default_locals = $cleanup = [];
 		foreach ($schema->fields as $index => $field) {
 			$key = Cpp_String_Literals::bytes($field->name);
@@ -65,15 +72,15 @@ trait Scalar_Cpp_Record_Decoder
 			}
 		}
 		$cleanup = array_reverse($cleanup);
-		if ($schema->authored_drop) array_unshift($cleanup, "cleanup_$name::drop(&value);");
+		if ($schema->authored_drop) array_unshift($cleanup, $authored_cleanup ?? "cleanup_$name::drop(&value);");
 		$default_body = implode("\n    ", $default_locals);
 		$body = implode("\n    ", [...$locals, ...Record_Field_Loop::emit($lookup, $cases), ...$checks, ...$finish]);
-		$this->definitions .= "void drop_decoded_$name([[maybe_unused]] $name& value) noexcept {\n    "
+		$this->definitions .= "inline void drop_decoded_$name([[maybe_unused]] $name& value) noexcept {\n    "
 			. implode("\n    ", $cleanup) . "\n}\n"
 			. "using decoded_$name = scpp_ir::decoded_record<$name, drop_decoded_$name>;\n"
-			. ($checks ? '' : "decoded_$name default_$name() {\n    $default_body\n"
+			. ($checks ? '' : "inline decoded_$name default_$name() {\n    $default_body\n"
 				. "    return decoded_$name($name{" . implode(', ', $defaults) . "});\n}\n")
-			. "decoded_$name decode_$name(scpp::Decoder& d) {\n    $body\n"
+			. "inline decoded_$name decode_$name(scpp::Decoder& d) {\n    $body\n"
 			. "    return decoded_$name($name{" . implode(', ', $members) . "});\n}\n";
 	}
 
@@ -82,14 +89,6 @@ trait Scalar_Cpp_Record_Decoder
 	{
 		$this->module_headers['nominal_json'] = "#include <expected>\n#include <scpp/json/encode_fields.hpp>\n#include <scpp/json/decode_record.hpp>\n";
 		$name = $schema->layout->name;
-		$reader = $schema->authored_drop ? 'read_record' : 'read_leaf_record';
-		if (!$schema->authored_drop) {
-			foreach ($schema->fields as $field) {
-				if ($field->reader !== null) continue;
-				$reader = 'read_record';
-				break;
-			}
-		}
 		$body = "    out.begin_object();\n";
 		foreach ($schema->fields as $field) {
 			$member = 'value.' . self::field_name($field->name);
@@ -110,12 +109,85 @@ trait Scalar_Cpp_Record_Decoder
 		$this->definitions .= "inline void write_json_$name(scpp::Encoder& out, [[maybe_unused]] const $name& value) {\n$body    out.end_object();\n}\n"
 			. "inline auto encode_json_$name(const $name& value) {\n"
 			. "    return scpp::json::encode_fields(&value, [](const void* input, scpp::Encoder& out) {\n"
-			. "        write_json_$name(out, *static_cast<const $name*>(input));\n    });\n}\n"
-			. "inline std::expected<decoded_$name, scpp::exception> decode_json_$name(const scpp::string& text) {\n"
+			. "        write_json_$name(out, *static_cast<const $name*>(input));\n    });\n}\n";
+		$this->nominal_json_reader($schema);
+	}
+
+	/** A complete document is required before the source bridge can publish success. */
+	private function nominal_json_reader(lowered_record_decoder $schema): void
+	{
+		$this->module_headers['nominal_json_read'] ??= "#include <expected>\n#include <scpp/json/decode_record.hpp>\n";
+		$name = $schema->layout->name;
+		$reader = $schema->authored_drop ? 'read_record' : 'read_leaf_record';
+		if (!$schema->authored_drop) {
+			foreach ($schema->fields as $field) {
+				if ($field->reader !== null) continue;
+				$reader = 'read_record';
+				break;
+			}
+		}
+		$this->definitions .= "inline std::expected<decoded_$name, scpp::exception> decode_json_$name(const scpp::string& text) {\n"
 			. "    std::optional<decoded_$name> record;\n"
 			. "    auto error = scpp::json::$reader(text, &record, [](void* output, scpp::Decoder& fields) {\n"
 			. "        static_cast<std::optional<decoded_$name>*>(output)->emplace(decode_$name(fields));\n    });\n"
 			. "    if (error.has_error()) return std::unexpected(std::move(error));\n"
 			. "    return std::move(*record);\n}\n";
+	}
+
+	/** Emit each nested reader before its users and publish the selected Result state. */
+	public function json_record_bridge(lowered_json_record_decode $decode, bool $llvm = false): void
+	{
+		$name = $decode->record;
+		if (isset($this->json_record_bridges[$name])) return;
+		$this->json_record_bridges[$name] = true;
+		$pending = $decode->schemas;
+		while ($pending) {
+			$previous_count = count($pending);
+			foreach ($pending as $schema_name => $schema) {
+				foreach ($schema->fields as $field) {
+					if ($field->reader === null && !isset($this->decoded_records[$field->record_element ?? $field->storage])) continue 2;
+				}
+				$drop = $decode->drops[$schema_name] ?? null;
+				if ($drop !== null && !$llvm) $this->destructor($drop);
+				$cleanup = $drop === null ? null : ($llvm ? $this->llvm_json_drop($drop)
+					: "cleanup_$schema_name::drop(" . ($drop->has_fields ? '&value' : '') . ");");
+				$this->record_decoder($schema, $cleanup);
+				unset($pending[$schema_name]);
+			}
+			if (count($pending) === $previous_count) throw new \LogicException('Unresolved embedded structural decoder');
+		}
+		$this->nominal_json_reader($decode->schemas[$name]);
+		$linkage = $llvm ? 'extern "C"' : 'inline';
+		$this->definitions .= "$linkage void {$decode->symbol()}(const scpp::string* text, $name* out, int64_t* present, scpp::exception* error) {\n"
+			. "    auto decoded = decode_json_$name(*text);\n"
+			. "    if (!decoded) { *error = std::move(decoded.error()); return; }\n"
+			. "    *out = decoded->take();\n    *present = 1;\n}\n";
+	}
+
+	/** Reuse the authored destructor symbol published by the LLVM unit. */
+	private function llvm_json_drop(lowered_destructor $drop): string
+	{
+		$body = '';
+		$this->module_headers['decoder_cleanup'] ??= "#include <scpp/output.hpp>\n";
+		if ($drop->callable !== null) {
+			$name = 'fn_' . $drop->callable->name;
+			$this->definitions .= "extern \"C\" void $name(void*);\n";
+			$body .= "$name(&value); ";
+		}
+		foreach ($drop->outputs as $out) {
+			$body .= $out instanceof lowered_drop_field ? 'scpp::echo_int(value.' . self::field_name($out->field) . '); '
+				: 'scpp::echo_bytes(' . self::literal($out) . ', ' . strlen($out) . '); ';
+		}
+		return $body;
+	}
+
+	/** Assemble the LLVM adapter using LLVM's companion C++ record layouts. */
+	public function finish_json_adapter(lowered_json_record_decode $decode): string
+	{
+		$this->json_record_bridge($decode, llvm: true);
+		$symbol = $decode->symbol();
+		return implode('', $this->module_headers) . "\nnamespace {$symbol}_abi {\n"
+			. Llvm_Native_Record_Layout::declarations(array_keys($decode->schemas), $this->layouts)
+			. $this->definitions . "}\n";
 	}
 }

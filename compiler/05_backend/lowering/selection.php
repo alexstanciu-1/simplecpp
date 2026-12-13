@@ -41,7 +41,7 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
-		if (self::inline_record_carrier($e->type_def())) {
+		if (self::record_carrier($e->type_def())) {
 			$this->scoped(function () use ($e, $yes, $no) {
 				$slot = $this->optional_record_operand($e);
 				$this->function->instructions[] = new lowered_branch('ne', $this->function->load($slot->present), 0, $yes, $no);

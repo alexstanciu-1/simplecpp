@@ -263,6 +263,13 @@ def check(mode, work):
         assert (failed.returncode, failed.stdout, failed.stderr) == (1, run.stdout, b'errstream is closed\n'), (mode, failed)
         return
     if args.json:
+        old_syntax = work / (mode + '-old-marker')
+        old_syntax.mkdir()
+        (old_syntax / 'module.json').write_text('{"entry":"main.phs","dependencies":{"runtime":{"modules":["json"]}}}')
+        (old_syntax / 'main.phs').write_text('data struct Packet { public int $id; } json_decode_as("{}", Packet::class);')
+        rejected = subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, old_syntax / 'module.json', old_syntax / 'out'],
+                                  cwd=root, capture_output=True)
+        assert rejected.returncode and b'Use json_decode_as<Record>(text)' in rejected.stderr, rejected.stderr
         run = subprocess.run([exe], cwd=out, capture_output=True, timeout=5)
         assert (run.returncode, run.stdout, run.stderr) == (0, br'{"n":0,"s":"A\u0000B"}|[false,7]|false|17|null|"A\u0000B"|1.25|local:0.125:-3.25:-3.25|false|null|0.125|null|""|null|replacement failed|"long enough to allocate: A\u0000B"|object|lines|1e9999|row|42' + b'|A\0B|duplicate object key "\xc3\xa9"', b''), (mode, run)
         failed = subprocess.run([exe, 'bad-document'], cwd=out, capture_output=True, timeout=5)

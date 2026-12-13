@@ -55,8 +55,7 @@ trait Lowered_Records
 	/** Register the layouts used by this definition or direct call. */
 	private function signature_layouts(ast_function_declaration $fn): void
 	{
-		if (($result = $fn->return_type_def()) instanceof nullable_record_type_definition
-			|| ($result instanceof record_result_type_definition && $result->payload_type instanceof record_type_definition)) {
+		if (self::record_carrier($result = $fn->return_type_def())) {
 			$this->optional_record_result = $this->optional_record_layout($result, $fn);
 		}
 		if (($table = $this->function->signature->record_table) !== null) {

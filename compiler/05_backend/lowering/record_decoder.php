@@ -3,6 +3,27 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Decode text into initialized payload, presence and error storage. */
+final class lowered_json_record_decode implements lowered_operation
+{
+	/** @param array<string,lowered_record_decoder> $schemas @param array<string,lowered_destructor> $drops */
+	public function __construct(public private(set) string $record, public private(set) array $schemas,
+		public private(set) array $drops, public private(set) scalar_place $text, public private(set) scalar_place $payload,
+		public private(set) scalar_place $present, public private(set) scalar_place $error)
+	{
+	}
+
+	public function symbol(): string
+	{
+		return 'scpp_json_decode_' . $this->record;
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Prepared input for one field of a native structural decoder. */
 final readonly class lowered_decode_field
 {
@@ -55,7 +76,8 @@ final class Record_Decode_Publication
 	public static function publish(record_type_definition $type, Lowered_Declarations $declarations): lowered_record_decoder
 	{
 		$record = $type->declaration;
-		if ($record->kind !== record_kind::structure || $type->base() !== null || $record->data_constructor === null
+		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)
+			|| $type->base() !== null || $record->data_constructor === null
 			|| $type->constructor() !== null) Scalar_Lowering::unsupported($record);
 		$layouts = [];
 		$layout = $declarations->collect_layout($type, $layouts);
