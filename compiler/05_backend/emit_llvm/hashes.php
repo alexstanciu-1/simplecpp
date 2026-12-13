@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Bind an integer-keyed hash whose optional entry has a published native lifetime. */
+/** Bind the selected key transport and published optional entry to native hash storage. */
 final class Llvm_Native_Optional_Hash
 {
 	public function __construct(public private(set) lowered_hash_storage $storage)
@@ -15,19 +15,24 @@ final class Llvm_Native_Optional_Hash
 		$name = $this->storage->value;
 		$type = $this->storage->native_optional_table();
 		$value = $this->storage->native_optional_value();
+		$key = $this->storage->native_optional_key();
+		$key_type = $key->native_type();
+		$input = $key === lowered_nullable_hash_key::text ? "const $key_type*" : $key_type;
 		$prefix = 'scpp_' . $name;
-		return <<<CPP
+		$text = <<<CPP
 namespace {$prefix}_abi {
 using entry_value = scpp::$value;
 using table_type = $type;
-SCPP_VALUE_TABLE($name, table_type, entry_value, int64_t, int64_t)
-extern "C" int64_t {$prefix}_has_value(const table_type* table, int64_t key) noexcept { return table->has_value(key); }
-extern "C" void {$prefix}_append(table_type* table, const entry_value* value) { table->append(*value); }
+SCPP_VALUE_TABLE($name, table_type, entry_value, $key_type, $input)
+extern "C" int64_t {$prefix}_has_value(const table_type* table, $input key) noexcept { return table->has_value(scpp_ir::hash_binding_key(key)); }
 extern "C" void {$prefix}_reserve(table_type* table, int64_t count) { table->reserve(count); }
 extern "C" void {$prefix}_move_replace(table_type* dst, table_type* src) noexcept { dst->move_replace(*src); }
-}
 
 CPP;
+		if ($key === lowered_nullable_hash_key::integer) {
+			$text .= "extern \"C\" void {$prefix}_append(table_type* table, const entry_value* value) { table->append(*value); }\n";
+		}
+		return $text . "}\n\n";
 	}
 }
 

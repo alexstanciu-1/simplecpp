@@ -17,9 +17,8 @@ parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 args = parser.parse_args()
 env = dict(os.environ, XDEBUG_MODE='off')
-# This default regression checks behavior. The standalone LLVM hash adapter took
-# the isolated test over seven seconds at -O2 and 3.7 seconds at -O0 serially.
-optimization = '-O0' if args.case == 'hash_nullable_coalesce_store' else '-O2'
+# These regressions check behavior and compile native hash adapters in the test.
+optimization = '-O0' if args.case in ('hash_nullable_coalesce_store', 'nullable_vector') else '-O2'
 clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
 archive = args.archive
 modes = ['cpp', 'llvm']
@@ -101,7 +100,9 @@ def verify(work, mode):
         assert (result.returncode, result.stdout, result.stderr) == (
             0, b'replacement failed;10:20:90:70;10:20;IIIreplacement failed;80;null;empty;90;null;'
             b'KKKKreplacement failed;Kreplacement failed;100:120:100:10:10;replacement failed;'
-            b'0=empty;1=10;3=null;5=120;2=10;6=10;', b''), (mode, result)
+            b'0=empty;1=10;3=null;5=120;2=10;6=10;'
+            b'SSSSreplacement failed;Sreplacement failed;110:110;'
+            b'A=141;A\0B=empty;A\0C=10;A\0E=null;A\0D=10;', b''), (mode, result)
         missing = subprocess.run([exe, 'absent'], capture_output=True, timeout=5)
         assert (missing.returncode, missing.stdout, missing.stderr) == (
             1, b'', b'carrier_no_value\n'), (mode, missing)

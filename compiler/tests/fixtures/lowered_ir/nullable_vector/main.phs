@@ -12,6 +12,11 @@ function observed_key(int $key): int {
 	echo "K";
 	return $key;
 }
+
+function observed_name(string $key): string {
+	echo "S";
+	return $key;
+}
 $empty vector<int> = [];
 $original vector<int> = [10, 20];
 $slot ?vector<int> = null;
@@ -126,5 +131,41 @@ foreach ($table as $key => $entry) {
 	$entry_values vector<int> = $entry;
 	if (count($entry_values) === 0) echo $key, "=empty;";
 	else echo $key, "=", $entry_values[0], ";";
+}
+
+$by_name hash<?vector<int>,string> = ["A" => $original, "A\0B" => $empty, "A\0C" => null, "A\0E" => null];
+$names_copy = $by_name;
+$by_name[observed_name("A\0B")] ??= fail_vector();
+$by_name[observed_name("A\0C")] ??= $other;
+$by_name[observed_name("A\0D")] ??= $other;
+try {
+	$by_name[observed_name("A\0E")] ??= fail_vector();
+	return 14;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+try {
+	$by_name[observed_name("A\0G")] ??= fail_vector();
+	return 15;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if (!hash_contains($by_name, "A\0E") || $by_name["A\0E"] !== null || hash_contains($by_name, "A\0G")) return 16;
+if ($names_copy["A\0C"] !== null || hash_contains($names_copy, "A\0D")) return 17;
+$original[0] = 130;
+$named_value vector<int> = $by_name["A"];
+$named_value[0] = 141;
+$before_named_write vector<int> = $by_name["A"];
+$by_name["A"] = $named_value;
+$copied_named_value vector<int> = $names_copy["A"];
+echo $before_named_write[0], ":", $copied_named_value[0], ";";
+foreach ($by_name as $name => $entry) {
+	if ($entry === null) {
+		echo $name, "=null;";
+		continue;
+	}
+	$entry_values vector<int> = $entry;
+	if (count($entry_values) === 0) echo $name, "=empty;";
+	else echo $name, "=", $entry_values[0], ";";
 }
 return 0;

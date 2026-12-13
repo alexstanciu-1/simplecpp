@@ -62,6 +62,33 @@ final readonly class lowered_record_table
 }
 
 
+/** Key transports shared by nullable scalar and managed entries. */
+enum lowered_nullable_hash_key: string
+{
+	case integer = 'i64';
+	case text = 'string';
+
+	public static function for_type(type_definition $key): ?self
+	{
+		if (!$key->hash_key_supported()) return null;
+		return match ($key) {
+			type_int64::instance() => self::integer,
+			type_string::instance() => self::text,
+			default => null,
+		};
+	}
+
+	public function native_type(): string
+	{
+		return $this === self::text ? 'scpp::string' : 'int64_t';
+	}
+
+	public function native_policy(): string
+	{
+		return $this === self::text ? 'scpp_ir::string_identity' : 'scpp_ir::integer_identity';
+	}
+}
+
 /** Owning application tables whose whole field can take a fully constructed replacement. */
 enum lowered_hash_storage: string
 {
@@ -77,6 +104,7 @@ enum lowered_hash_storage: string
 	case optional_text = 'hash_optional_text';
 	case integer_optional_text = 'hash_integer_optional_text';
 	case integer_optional_vector = 'hash_integer_optional_vector';
+	case string_optional_vector = 'hash_string_optional_vector';
 	case optional_text_tables = 'hash_optional_text_table';
 	case string_observer_tables = 'hash_string_observer_table';
 	case integer_owner_tables = 'hash_string_integer_owner_table';
@@ -119,7 +147,7 @@ enum lowered_hash_storage: string
 			self::string_integer_table_maps => builtin_drop::hash_nested_integer,
 			self::string_text_tables => builtin_drop::hash_string_string,
 			self::optional_text, self::integer_optional_text => builtin_drop::nullable_string,
-			self::integer_optional_vector => builtin_drop::nullable_vector_int64,
+			self::integer_optional_vector, self::string_optional_vector => builtin_drop::nullable_vector_int64,
 			self::optional_text_tables => builtin_drop::hash_optional_text,
 			self::string_observer_tables => builtin_drop::hash_weak_string,
 			self::integer_owner_tables => builtin_drop::hash_integer_owner,
@@ -139,10 +167,21 @@ enum lowered_hash_storage: string
 		return str_starts_with($type, 'nullable_') && isset(lowered_layout::NATIVE_POINTER_FIELDS[$type]) ? $type : null;
 	}
 
+	public function native_optional_key(): ?lowered_nullable_hash_key
+	{
+		return match ($this) {
+			self::integer_optional_vector => lowered_nullable_hash_key::integer,
+			self::string_optional_vector => lowered_nullable_hash_key::text,
+			default => null,
+		};
+	}
+
 	public function native_optional_table(): ?string
 	{
 		$type = $this->native_optional_value();
-		return $type === null ? null : "scpp_ir::application_hash<int64_t, scpp::$type, scpp_ir::integer_identity>";
+		$key = $this->native_optional_key();
+		return $type === null || $key === null ? null
+			: "scpp_ir::application_hash<{$key->native_type()}, scpp::$type, {$key->native_policy()}>";
 	}
 }
 
@@ -154,17 +193,16 @@ enum lowered_optional_word_table: string
 
 	public static function for_key(type_definition $key): ?self
 	{
-		if (!$key->hash_key_supported()) return null;
-		return match ($key) {
-			type_int64::instance() => self::integer,
-			type_string::instance() => self::text,
+		return match (lowered_nullable_hash_key::for_type($key)) {
+			lowered_nullable_hash_key::integer => self::integer,
+			lowered_nullable_hash_key::text => self::text,
 			default => null,
 		};
 	}
 
 	public function key_slot(): string
 	{
-		return $this === self::text ? 'string' : 'i64';
+		return ($this === self::text ? lowered_nullable_hash_key::text : lowered_nullable_hash_key::integer)->value;
 	}
 
 	public function native_type(): string
@@ -467,6 +505,12 @@ trait Lowered_Hashes
 	public static function application_hash_field(type_definition $type): ?string
 	{
 		if (($optional_word = self::optional_word_hash($type)) !== null) return $optional_word->value;
+		if ($type instanceof hash_type_definition && $type instanceof application_collection_type
+			&& self::optional_collection_element($type->value_type) === builtin_drop::nullable_vector_int64->value) {
+			$key = lowered_nullable_hash_key::for_type($type->key_type);
+			if ($key === lowered_nullable_hash_key::text) return lowered_hash_storage::string_optional_vector->value;
+			if (Lowered_Declarations::word_hash_key($type->key_type)) return lowered_hash_storage::integer_optional_vector->value;
+		}
 		if ($type instanceof weak_key_map_type) {
 			$value = $type->iteration_value_type();
 			if ($value === type_bool::instance()) return 'weak_identity_flags';
@@ -476,9 +520,6 @@ trait Lowered_Hashes
 		if ($type instanceof hash_type_definition && Lowered_Declarations::word_hash_key($type->key_type)) {
 			$inner = $type->value_type;
 			if ($type instanceof application_collection_type && $inner instanceof type_nullable_string) return lowered_hash_storage::integer_optional_text->value;
-			if ($type instanceof application_collection_type && self::optional_collection_element($inner) === builtin_drop::nullable_vector_int64->value) {
-				return lowered_hash_storage::integer_optional_vector->value;
-			}
 			if ($inner instanceof vector_type_definition && Lowered_Declarations::sequence_handle($inner->element_type) !== null) return lowered_hash_storage::word_sequences->value;
 			if (lowered_weak_hash::from_type($inner) === lowered_weak_hash::string_observers) return lowered_hash_storage::word_observer_tables->value;
 			if ($inner instanceof hash_type_definition && $inner->key_type === type_string::instance() && self::owner_hash_kind($inner->value_type) === builtin_drop::hash_integer_owner) return lowered_hash_storage::grouped_owner_tables->value;
@@ -867,7 +908,7 @@ trait Lowered_Hashes
 		$contract = $this->function->record_tables[$table->type] ?? null;
 		$nested = lowered_hash_storage::tryFrom($table->type);
 		$nested_element = $nested?->nested_table() ? $nested->entry_lifetime()->value : null;
-		$key = $this->function->place($nested_element !== null ? $nested->nested_key() : ($optional_word?->key_slot() ?? $weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
+		$key = $this->function->place($nested_element !== null ? $nested->nested_key() : ($optional_word?->key_slot() ?? $nested?->native_optional_key()?->value ?? $weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_string', 'hash_optional_text', 'hash_string_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner', 'hash_identity_owner' => 'shared', default => 'i64'
 		}));
 		if ($key->type === 'shared' && ($s->key !== null || $s->keys_only)) {

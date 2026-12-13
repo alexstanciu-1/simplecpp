@@ -216,6 +216,7 @@ enum builtin_drop: string
 	case hash_optional_text = 'hash_optional_text';
 	case hash_integer_optional_text = 'hash_integer_optional_text';
 	case hash_integer_optional_vector = 'hash_integer_optional_vector';
+	case hash_string_optional_vector = 'hash_string_optional_vector';
 	case hash_optional_word = 'hash_optional_word';
 	case hash_string_optional_word = 'hash_string_optional_word';
 	case hash_optional_text_table = 'hash_optional_text_table';
