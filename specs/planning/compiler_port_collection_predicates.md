@@ -187,3 +187,46 @@ according to the entry point. The
 [regression](../../compiler/tests/fixtures/lowered_ir/sorted_key_vectors/main.phs)
 compiles the helper on both backends and checks both sorted lookups
 and subsequent traversal of the original hashes.
+
+## CP-H05 · Fill string keys with flags
+
+Verified on WSL at `c86fd0f46`. The module-selection replay matched
+290 observations from the current PHP constructor and queries on both
+IR → C++ and IR → LLVM. A separate probe ran the actual PHS constructor
+and membership method with nominal registry stand-ins and without the
+legacy PHP file preamble. Empty, duplicate and unusual names matched
+the expected membership results.
+
+The direct PHS `array_fill_keys` call remains unknown on both
+backends. A typed fill loop matched PHP for true and false fills,
+first-occurrence order, duplicate keys, value replacement and empty
+input, including empty, numeric-looking, embedded-NUL and UTF-8 keys.
+The comparison prints key bytes. PHP normalizes `"0"` to an integer
+array key while `hash<bool,string>` retains the string key type.
+
+```php
+$flags hash<bool,string> = [];
+foreach ($names as $name) {
+    $flags[$name] = $fill;
+}
+```
+
+Module selection, native model requests and prior bundle outputs
+already have vectors of names to fill. Generic parameter parsing
+uses the same boolean map shape, including initial false entries.
+Manifest and bundle input protection can combine normalization and
+insertion in the same loop. The other production shapes use integer
+layout indices or empty work lists, with their own initialization
+rules. The layout construction replay matched all 29 current PHP
+oracle lines on both backends, including precedence for the reserved
+union tag.
+
+The [compiler-local helper](../../compiler-scpp/compiler/string_flags.phs)
+now fills an ordered flag table from a string vector.
+[Module selection](../../compiler-scpp/types/availability.phs)
+uses it to initialize the membership table. The
+[regression](../../compiler/tests/fixtures/lowered_ir/string_flags/main.phs)
+compiles the same helper on both backends and covers first insertion
+order across duplicates, false and true fills, updating a flag without
+moving it, and an empty input. Module-selection membership was also
+verified on both backends after switching the constructor to the helper.

@@ -20,12 +20,13 @@ parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regi
                                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation',
                                        'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup',
                                        'published_collection_returns', 'typed_predicate_scans', 'scope_inventory_order',
-                                       'sorted_key_vectors'))
+                                       'sorted_key_vectors', 'string_flags'))
 args = parser.parse_args()
 
 mirror_sources = {
     'scope_inventory_order': '03_parse/collect/scope.phs',
     'sorted_key_vectors': 'compiler/sorted_keys.phs',
+    'string_flags': 'compiler/string_flags.phs',
 }
 
 
@@ -75,11 +76,14 @@ def verify(mode, fixture, work, cases):
             units += [native / 'packs.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
         if fixture == 'sorted_key_vectors':
             units.append(native / 'hashes.cpp')
+        if fixture == 'string_flags':
+            units += [native / 'packs.cpp', native / 'hashes.cpp']
         if fixture in ('boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'tagged_output',
                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
     app = out / 'app'
-    parallel_helpers = fixture in ('published_collection_returns', 'scope_inventory_order', 'sorted_key_vectors')
+    parallel_helpers = fixture in ('published_collection_returns', 'scope_inventory_order', 'sorted_key_vectors',
+                                   'string_flags')
     optimization = '-O0' if parallel_helpers else '-O2'
     clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
     if parallel_helpers and mode == 'llvm':
@@ -127,9 +131,16 @@ sorted_key_trace = (
     b'-9223372036854775808=min|9223372036854775806=near max|\n'
     b'2=two|10=ten|02=leading zero|a\0b=nul b|a=prefix|a\0a=nul a|=empty|\xc3\xa9=utf8|Z=upper|\n'
 )
+string_flags_trace = (
+    b'7|0:=0|1:0=0|2:00=0|13:runtime-regex=0|3:A\0B=0|15:runtime-numeric=0|2:\xc3\xa9=0|\n'
+    b'7|0:=0|1:0=0|2:00=0|13:runtime-regex=1|3:A\0B=0|15:runtime-numeric=0|2:\xc3\xa9=0|\n'
+    b'7|0:=1|1:0=1|2:00=1|13:runtime-regex=1|3:A\0B=1|15:runtime-numeric=1|2:\xc3\xa9=1|\n'
+    b'0|\n'
+)
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
+        'string_flags': [([], (0, string_flags_trace, b''))],
         'sorted_key_vectors': [([], (0, sorted_key_trace, b''))],
         'scope_inventory_order': [([], (0, b'BEIDHFACG|ACGFDHBEI|4:1;3:2;1:2;comparison failed|ABCD|BDCA||S|', b''))],
         'typed_predicate_scans': [([], (0, b'[model.phs][--future]Y|02Y|00N|N|0-1predicate failed|', b''))],

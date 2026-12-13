@@ -1,0 +1,11 @@
+namespace scpp\compiler;
+
+/** Fill a flag table in first-occurrence order, including keys whose flag is false. */
+function string_flags(const vector<string> &$keys, bool $fill): hash<bool,string>
+{
+	$flags hash<bool,string> = [];
+	foreach ($keys as $key) {
+		$flags[$key] = $fill;
+	}
+	return $flags;
+}
