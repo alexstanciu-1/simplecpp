@@ -343,13 +343,28 @@ final class Pipe_Provider implements expression_provider
 		return hash('sha256', serialize([$request, $signature]));
 	}
 
+	/** Find a pipe expression without opening the provider or scanning later blocks. */
+	public static function has_sites(ast_file_node $file): bool
+	{
+		foreach ($file->tokens->expression_blocks as $syntax) {
+			if ($syntax instanceof pipe_syntax) return true;
+		}
+		return false;
+	}
+
 	/** Discover signatures with ordinary host inference, then parse each companion as one ordinary source. @return array<string,ast_file_node> */
 	public static function companions(compilation_session $session, entry_target $target): array /** array<string,ast_file_node> */
 	{
 		$providers = array_filter($session->entry->expressions->providers,static fn($p): bool => $p instanceof self);
 		if ($providers === []) return [];
 		$files = $session->files();
-		if (!array_any($files,static fn(ast_file_node $file): bool => array_any($file->tokens->expression_blocks,static fn($syntax): bool => $syntax instanceof pipe_syntax))) return [];
+		$has_sites = false;
+		foreach ($files as $file) {
+			if (!self::has_sites($file)) continue;
+			$has_sites = true;
+			break;
+		}
+		if (!$has_sites) return [];
 		foreach ($providers as $provider) {
 			$provider->pending_sites = [];
 			$provider->collecting = true;

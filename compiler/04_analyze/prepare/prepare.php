@@ -3971,9 +3971,16 @@ final class Preparation
 				throw new diagnostic($name->source(), $name->byte_start(), $query->value . ' requires a direct public instance field');
 			}
 		}
-		if ($query === layout_query::offset && ($record->base_reference !== null || $record->definition->polymorphic()
-			|| array_any($record->fields, static fn(ast_instance_field $member): bool => $member->is_private || $member->is_protected))) {
-			throw new diagnostic($type_name->source(), $type_name->byte_start(), 'layout_offsetof requires a public-field layout without inheritance or polymorphism');
+		if ($query === layout_query::offset) {
+			$restricted = $record->base_reference !== null || $record->definition->polymorphic();
+			if (!$restricted) {
+				foreach ($record->fields as $member) {
+					if (!$member->is_private && !$member->is_protected) continue;
+					$restricted = true;
+					break;
+				}
+			}
+			if ($restricted) throw new diagnostic($type_name->source(), $type_name->byte_start(), 'layout_offsetof requires a public-field layout without inheritance or polymorphism');
 		}
 		$call->settle_runtime(new layout_query_function($query, $record->definition, $field));
 	}

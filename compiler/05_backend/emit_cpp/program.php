@@ -36,8 +36,13 @@ final class Lowered_Cpp_Program
 		}
 		$published = [];
 		while ($pending) {
-			$ready = array_filter($pending, static fn(lowered_record_decoder $schema): bool => !array_any($schema->fields,
-				static fn(lowered_decode_field $field): bool => $field->reader === null && !isset($published[$field->record_element ?? $field->storage])));
+			$ready = [];
+			foreach ($pending as $name => $schema) {
+				foreach ($schema->fields as $field) {
+					if ($field->reader === null && !isset($published[$field->record_element ?? $field->storage])) continue 2;
+				}
+				$ready[$name] = $schema;
+			}
 			if (!$ready) throw new \LogicException('Unresolved embedded structural decoder');
 			foreach ($ready as $name => $schema) {
 				$emitter->record_decoder($schema);

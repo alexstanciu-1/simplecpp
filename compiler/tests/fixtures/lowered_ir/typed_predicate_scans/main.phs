@@ -1,0 +1,37 @@
+function has_flag(const vector<string> &$paths): bool {
+	foreach ($paths as $path) {
+		echo "[", $path, "]";
+		if (str_starts_with($path, "--")) return true;
+	}
+	return false;
+}
+
+function is_positive(int $value): bool {
+	echo $value;
+	if ($value < 0) throw new Exception("predicate failed");
+	return $value > 0;
+}
+
+function has_positive(const vector<int> &$values): bool {
+	foreach ($values as $value) {
+		if (is_positive($value)) return true;
+	}
+	return false;
+}
+
+$paths vector<string> = ["model.phs", "--future", "--unvisited"];
+$hit vector<int> = [0, 2, -1];
+$miss vector<int> = [0, 0];
+$empty vector<int> = [];
+$failure vector<int> = [0, -1, 3];
+echo has_flag($paths) ? "Y|" : "N|";
+echo has_positive($hit) ? "Y|" : "N|";
+echo has_positive($miss) ? "Y|" : "N|";
+echo has_positive($empty) ? "Y|" : "N|";
+try {
+	has_positive($failure);
+	return 3;
+} catch (Exception $error) {
+	echo $error->get_message(), "|";
+}
+return 0;

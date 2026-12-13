@@ -116,10 +116,13 @@ trait Lowered_Errors
 				$layout = $this->declarations->layout($record, $this->function, true);
 				$fields = $layout->fields;
 				unset($fields[lowered_layout::BASE]);
-				if ($record->declaration->method('__destruct') !== null
-					|| (!$layout->scalar_fields_only($this->function->layouts)
-						&& array_any($fields, static fn(string $field): bool => !in_array($field, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'shared'], true)
-							&& !lowered_layout::carrier_layout_name($field)))) Scalar_Lowering::unsupported($e);
+				if ($record->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($e);
+				if (!$layout->scalar_fields_only($this->function->layouts)) {
+					$word_fields = ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'shared'];
+					foreach ($fields as $field) {
+						if (!in_array($field, $word_fields, true) && !lowered_layout::carrier_layout_name($field)) Scalar_Lowering::unsupported($e);
+					}
+				}
 				$constructor = $record->constructor();
 				if ($constructor === null && $e->arguments) Scalar_Lowering::unsupported($e);
 				$signature = $constructor === null ? null : ($this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($e));

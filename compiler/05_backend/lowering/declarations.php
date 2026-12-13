@@ -740,10 +740,12 @@ final class Lowered_Declarations
 	{
 		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure) return false;
 		if ($type->declaration instanceof ast_payload_enum_declaration) {
-			return array_any($type->declaration->variants,
-				static fn(ast_payload_enum_case $case): bool => array_any($case->payloads,
-					static fn(ast_enum_payload $payload): bool => $payload->type === type_string::instance()
-						|| $payload->type instanceof shared_record_type_definition));
+			foreach ($type->declaration->variants as $case) {
+				foreach ($case->payloads as $payload) {
+					if ($payload->type === type_string::instance() || $payload->type instanceof shared_record_type_definition) return true;
+				}
+			}
+			return false;
 		}
 		if (($base = $type->base()) !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base))) return true;
 		foreach ($type->declaration->fields as $field) {

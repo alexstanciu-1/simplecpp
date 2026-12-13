@@ -19,7 +19,7 @@ parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regi
                                        'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
                                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation',
                                        'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup',
-                                       'published_collection_returns'))
+                                       'published_collection_returns', 'typed_predicate_scans'))
 args = parser.parse_args()
 
 
@@ -58,6 +58,8 @@ def verify(mode, fixture, work, cases):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'published_collection_returns':
             units += [native / 'packs.cpp', native / 'hashes.cpp', native / 'boxed.cpp']
+        if fixture == 'typed_predicate_scans':
+            units += [native / 'packs.cpp', out / 'runtime_bindings.cpp']
         if fixture in ('boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'tagged_output',
                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
@@ -105,6 +107,7 @@ guard_trace = b'body;second;first;finally:19:17;finally-local;outer;'
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
+        'typed_predicate_scans': [([], (0, b'[model.phs][--future]Y|02Y|00N|N|0-1predicate failed|', b''))],
         'published_collection_returns': [([], (0, b'clear;clear;clear;clear;cancelled;two/changed;1/9;stored/changed', b''))],
         'payload_enum': [([], (0, payload_enum_output, b'')),
                          (['absent'], (1, payload_enum_output, b'ownership_empty_access\n'))],

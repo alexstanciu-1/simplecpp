@@ -82,8 +82,14 @@ trait Scalar_Cpp_Record_Decoder
 	{
 		$this->module_headers['nominal_json'] = "#include <expected>\n#include <scpp/json/encode_fields.hpp>\n#include <scpp/json/decode_record.hpp>\n";
 		$name = $schema->layout->name;
-		$reader = $schema->authored_drop || array_any($schema->fields, static fn(lowered_decode_field $field): bool => $field->reader === null)
-			? 'read_record' : 'read_leaf_record';
+		$reader = $schema->authored_drop ? 'read_record' : 'read_leaf_record';
+		if (!$schema->authored_drop) {
+			foreach ($schema->fields as $field) {
+				if ($field->reader !== null) continue;
+				$reader = 'read_record';
+				break;
+			}
+		}
 		$body = "    out.begin_object();\n";
 		foreach ($schema->fields as $field) {
 			$member = 'value.' . self::field_name($field->name);

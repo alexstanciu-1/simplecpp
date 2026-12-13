@@ -56,8 +56,14 @@ final class Selector_Command
 	public static function run(array $args /** list<string> */): int
 	{
 		$flavor = flavor::tryFrom($args[2] ?? '');
-		if (count($args) < 7 || ($flavor === null && $args[2] !== 'project')
-			|| array_any(array_slice($args, 6), static fn(string $path): bool => str_starts_with($path, '--'))) {
+		$valid = count($args) >= 7 && ($flavor !== null || $args[2] === 'project');
+		$paths = $valid ? array_slice($args, 6) : [];
+		foreach ($paths as $path) {
+			if (!str_starts_with($path, '--')) continue;
+			$valid = false;
+			break;
+		}
+		if (!$valid) {
 			fwrite(\STDERR, "Usage: php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n");
 			return 2;
 		}
@@ -74,7 +80,7 @@ final class Selector_Command
 		$name = $args[5];
 		if (!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $name)) throw new \RuntimeException('Invalid selector catalog name');
 		$selections = [];
-		foreach (array_slice($args, 6) as $path) {
+		foreach ($paths as $path) {
 			$alias = pathinfo($path, PATHINFO_FILENAME);
 			if (isset($selections[$alias])) throw new \RuntimeException('Duplicate selector name: ' . $alias);
 			$file = $frontend->parse(File_Loader::load($path, flavor::php));

@@ -180,7 +180,11 @@ final class Scalar_Cpp
 	{
 		foreach ($fn->closures as $closure) $this->function($closure);
 		$this->record_tables += $fn->record_tables;
-		if (array_any($fn->record_tables, static fn(lowered_record_table $table) => $table->optional)) $this->uses_stored_optional = true;
+		foreach ($fn->record_tables as $table) {
+			if (!$table->optional) continue;
+			$this->uses_stored_optional = true;
+			break;
+		}
 		if ($fn->record_tables) $this->uses_application_hashes = true;
 		foreach ([$fn->signature, ...$fn->signatures] as $contract) {
 			if ($contract->output === 'cursor_frame' || in_array('cursor_frame', $contract->parameter_types, true))
@@ -524,7 +528,11 @@ final class Scalar_Cpp
 			if (lowered_weak_hash::uses_storage($global->type)) $this->uses_weak_hashes = true;
 		}
 		if ($stored_header !== '') $this->uses_repeat = true;
-		if (array_any($this->storage, static fn(lowered_global $global) => $global->type === 'shared')) $this->uses_owners = true;
+		foreach ($this->storage as $global) {
+			if ($global->type !== 'shared') continue;
+			$this->uses_owners = true;
+			break;
+		}
 		$scope = $this->cross_unit ? $this->application_scope : '';
 		$string_headers = $this->uses_string_library ? "#include <scpp/string.hpp>\n" : '';
 		if ($this->uses_repeat && !$this->uses_string_library) {

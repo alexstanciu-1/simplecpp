@@ -964,15 +964,14 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	public function is_generic_template(): bool
 	{
-		return $this->generic_parameters !== [] && ($this->generic_arguments === []
-			|| array_any($this->generic_arguments, static fn(type_definition $type): bool => $type instanceof generic_copyable_type));
+		return $this->generic_parameters !== [] && ($this->generic_arguments === [] || self::has_symbolic_argument($this->generic_arguments));
 	}
 
 	/** Abstract contract checks do not request executable specializations. */
 	public function is_symbolic_generic(): bool
 	{
 		return $this->is_generic_template() || ($this->parent instanceof ast_record_declaration
-			&& array_any($this->parent->generic_arguments, static fn(type_definition $type): bool => $type instanceof generic_copyable_type));
+			&& self::has_symbolic_argument($this->parent->generic_arguments));
 	}
 
 	/** Qualified callable identity for diagnostics and indexes; member names belong to their declaring type. */
@@ -1222,6 +1221,16 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function return_type_position(): int /** uint32 */
 	{
 		return $this->return_type_reference?->start ?? $this->start;
+	}
+
+	/** STATIC METHODS */
+	/** Test whether the bound types still include a placeholder. @param type_definition[] $arguments */
+	private static function has_symbolic_argument(array $arguments /** array<string,type_definition> */): bool
+	{
+		foreach ($arguments as $type) {
+			if ($type instanceof generic_copyable_type) return true;
+		}
+		return false;
 	}
 }
 

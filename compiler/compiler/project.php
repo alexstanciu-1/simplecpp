@@ -44,7 +44,7 @@ final class Project_Compiler
 		// After failed discovery, retained tokens may still refer to the failed process.
 		if ($previous?->entry->expressions !== null && $previous->companions === []) {
 			foreach ($previous->entry->sources as $unit) {
-				if ($unit->ast !== null && array_any($unit->ast->tokens->expression_blocks,static fn($s): bool => $s instanceof pipe_syntax)) {
+				if ($unit->ast !== null && Pipe_Provider::has_sites($unit->ast)) {
 					$selection_changed = true;
 					break;
 				}
