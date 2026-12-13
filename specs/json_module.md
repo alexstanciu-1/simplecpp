@@ -14,6 +14,7 @@ The PHP API generator publishes the following concrete operations on request:
 | `decode` | `result_dynamic decode(const string&)` |
 | `decode_mixed` | `result_mixed decode_mixed(const string&)` |
 | `encode_mixed` | `result_string encode(const mixed&)` |
+| `encode_publication` | `result_string encode_publication(const mixed&)` |
 | `encode_dynamic` | `result_string encode(const dynamic&)` |
 | `encode_int64` | `result_string encode(const int64&)` |
 | `encode_float64` | `result_string encode(const float64&)` |
@@ -43,7 +44,7 @@ archive contains boxed and packed storage. A separate proof publication links
 
 ## Production build profile
 
-`SCPP_ENABLE_JSON=ON` publishes both families, their result carriers, the four nullable scalar types and all twelve
+`SCPP_ENABLE_JSON=ON` publishes both families, their result carriers, the four nullable scalar types and all thirteen
 JSON operations, then builds `scpp_json` and `scpp_json_demo`. Scalar family crossing
 is not requested. `cmake/RuntimePublication.cmake` composes explicit build demand
 from the default core and module requests; PHP remains the admission authority.
@@ -143,6 +144,17 @@ and json_encode(value) → result<string>. The general surface adds
 json_decode_mixed(string) → result<mixed> and publishes the same decode and
 encode contracts. Exact argument type selects each of the ten encode overloads,
 including nullable scalars. General names follow project visibility.
+
+The general `json_encode_publication(mixed)` operation writes
+four-space indentation in stored member order and preserves explicit
+JSON object and list shape. It escapes slashes and uses lowercase
+Unicode escapes, including surrogate pairs for supplementary code
+points. Invalid UTF-8 in a key or value produces a checked error.
+Finite floats use the shortest round-trip digits with PHP
+`serialize_precision=-1` spelling. Scientific notation uses an
+explicit exponent sign and applies outside decimal exponents −4
+through 16. Signed zero is preserved as `-0`, and nonfinite numbers
+produce a checked error. The caller supplies any final newline.
 
 For a field-derived data record, `json_encode($packet)` borrows the value and
 calls its concrete `encode(Encoder&) const` method. Preparation checks the

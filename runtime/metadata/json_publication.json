@@ -15,6 +15,7 @@
       "decode",
       "decode_mixed",
       "encode_mixed",
+      "encode_publication",
       "encode_dynamic",
       "encode_int64",
       "encode_float64",

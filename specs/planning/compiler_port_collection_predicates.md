@@ -329,3 +329,35 @@ Both backends accepted the stamp from a regular file and an empty
 file. They rejected a saved stamp after replacing the file and
 accepted a fresh stamp. The default lowered IR runtime module fixture
 now covers this behavior.
+
+## CP-H09 · JSON publication formatting
+
+Verified on WSL at `5c66ea0a2`. The PHS formatting probe matched
+PHP's pretty manifest bytes on IR → C++ and IR → LLVM for a nested
+bundle record, slash escaping, lowercase escapes, a supplementary
+Unicode character, a control byte, and the final newline. Both
+backends rejected a second argument to the current `json_encode`.
+The native writer preserves explicit JSON object and array shape,
+but its compact output uses raw Unicode and unescaped slashes.
+
+The current native and PHP writers differ on finite float wire
+spelling. The PHP oracle used `serialize_precision=-1`.
+
+| Input | PHP | Both PHS backends |
+| --- | --- | --- |
+| `0.1` | `0.1` | `0.10000000000000001` |
+| `1e20` | `1.0e+20` | `1e+20` |
+| `-0.0` | `-0` | `-0` |
+| `5e-324` | `5.0e-324` | `4.9406564584124654e-324` |
+
+The [bundle writer](../../compiler/05_backend/cpp_support/bundle.php)
+and [source inventory writer](../../compiler/01_prepare_inputs/manifest.php#L432)
+use PHP pretty output with default escaping and append one newline.
+`json_encode_publication(mixed)` now uses a dedicated mode on the
+existing native writer. The module regression compares PHP bytes
+for nested bundle layout, member order, explicit object/list shape,
+escaping, exponent thresholds, signed zero and subnormals on both
+backends. Invalid UTF-8 in keys and values and nonfinite floats use
+the checked error channel. A native differential also matched PHP
+on 10,082 finite binary64 inputs, including adjacent values around
+powers of ten. The caller supplies the final newline.

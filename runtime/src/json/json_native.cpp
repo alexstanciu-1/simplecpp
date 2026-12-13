@@ -5,6 +5,7 @@
 #include "number.hpp"
 #include "boxed_inspection.hpp"
 #include "source_key.hpp"
+#include "../sequence/utf8_codepoints.hpp"
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
@@ -168,40 +169,102 @@ public:
 	}
 };
 
-void json_escape_string(std::string_view value, std::string &out) {
+struct encode_failure { const char* message; };
+
+void unicode_escape(std::string& out, std::uint32_t unit, const char* hex) {
+    out += "\\u";
+    for (int shift = 12; shift >= 0; shift -= 4) out.push_back(hex[(unit >> shift) & 15]);
+}
+
+void json_escape_string(std::string_view value, std::string &out, bool publication) {
 	out.push_back('"');
-	const auto prefix = reader_detail::plain_string_prefix(value);
+	const auto prefix = publication ? 0 : reader_detail::plain_string_prefix(value);
 	out.append(value.substr(0, prefix));
+	const char* hex = publication ? "0123456789abcdef" : "0123456789ABCDEF";
 	for (std::size_t i = prefix; i < value.size(); ++i) {
 		const auto byte = static_cast<unsigned char>(value[i]);
+		if (publication && byte >= 0x80) {
+			std::uint32_t scalar;
+			const auto width = utf8::decode(value.substr(i), scalar);
+			if (width == 0) throw encode_failure{"json_encode_publication: invalid UTF-8"};
+			if (scalar <= 0xffff) unicode_escape(out, scalar, hex);
+			else {
+				scalar -= 0x10000;
+				unicode_escape(out, 0xd800 + (scalar >> 10), hex);
+				unicode_escape(out, 0xdc00 + (scalar & 0x3ff), hex);
+			}
+			i += width - 1;
+			continue;
+		}
 		switch (byte) {
 			case '"': out += "\\\""; break;
 			case '\\': out += "\\\\"; break;
+			case '/': if (publication) out.push_back('\\'); out.push_back('/'); break;
 			case '\b': out += "\\b"; break;
 			case '\f': out += "\\f"; break;
 			case '\n': out += "\\n"; break;
 			case '\r': out += "\\r"; break;
 			case '\t': out += "\\t"; break;
 			default: {
-				if (byte >= 0x20) {
+				if (byte < 0x20) unicode_escape(out, byte, hex);
+				else if (publication) out.push_back(value[i]);
+				else {
 					const auto run = 1 + reader_detail::plain_string_prefix(value.substr(i + 1));
 					if (run == 1) out.push_back(value[i]);
 					else out.append(value.substr(i, run));
 					i += run - 1;
-					break;
 				}
-				constexpr char hex[] = "0123456789ABCDEF";
-				out += "\\u00";
-				out.push_back(hex[byte >> 4]);
-				out.push_back(hex[byte & 15]);
 			}
 		}
 	}
 	out.push_back('"');
 }
 
-struct encode_failure { const char* message; };
+// Match PHP's shortest round-trip publication spelling with serialize_precision=-1.
+void publication_float(std::string& out, double value) {
+    char buffer[32];
+    const auto number = std::to_chars(buffer, buffer + sizeof(buffer), std::abs(value), std::chars_format::scientific);
+    if (number.ec != std::errc{}) throw encode_failure{"json_encode_publication: cannot format float"};
+    const std::string_view scientific(buffer, number.ptr);
+    const auto marker = scientific.find('e');
+    const auto mantissa = scientific.substr(0, marker);
+    const auto* exponent_start = buffer + marker + 2;
+    int magnitude = 0;
+    const auto exponent = std::from_chars(exponent_start, number.ptr, magnitude);
+    if (exponent.ec != std::errc{}) throw encode_failure{"json_encode_publication: cannot format exponent"};
+    const int power = scientific[marker + 1] == '-' ? -magnitude : magnitude;
+    if (std::signbit(value)) out.push_back('-');
+    if (power < -4 || power >= 17) {
+        out.append(mantissa);
+        if (mantissa.size() == 1) out += ".0";
+        out += power < 0 ? "e-" : "e+";
+        out += std::to_string(magnitude);
+        return;
+    }
+
+    std::string digits(1, mantissa.front());
+    if (mantissa.size() > 1) digits.append(mantissa.substr(2));
+    const int point = power + 1;
+    if (point <= 0) {
+        out += "0.";
+        out.append(-point, '0');
+        out += digits;
+    } else if (static_cast<std::size_t>(point) >= digits.size()) {
+        out += digits;
+        out.append(point - digits.size(), '0');
+    } else {
+        out.append(digits, 0, point);
+        out.push_back('.');
+        out.append(digits, point, std::string::npos);
+    }
+}
+
 } // namespace
+void writer::indent() {
+    output_.push_back('\n');
+    output_.append(depth_ * 4, ' ');
+}
+
 template<class Value> void writer::table(const Value& value) {
     const auto& table = boxed_inspection::table(value);
     if (!active_.insert(&table).second) throw encode_failure{"json_encode: cyclic container is not supported"};
@@ -211,18 +274,25 @@ template<class Value> void writer::table(const Value& value) {
         ~guard() { active.erase(identity); }
     } path{active_, &table};
     const bool array = value.is_json_array() || (!value.is_json_object() && table.is_packed());
+    const bool publication = mode_ == writer_mode::publication;
     output_.push_back(array ? '[' : '{');
+    if (publication) ++depth_;
     bool first = true;
     table.visit_entries([&](std::uint32_t code, const Value& entry) {
         if (!first) output_.push_back(',');
         first = false;
+        if (publication) indent();
         if (!array) {
-            if (packed_key::is_string(code)) json_escape_string(packed_string_pool::instance().resolve(code), output_);
-            else json_escape_string(std::to_string(code), output_);
-            output_.push_back(':');
+            if (packed_key::is_string(code)) write(packed_string_pool::instance().resolve(code));
+            else write(std::string_view{std::to_string(code)});
+            output_ += publication ? ": " : ":";
         }
         write(entry);
     });
+    if (publication) {
+        --depth_;
+        if (!first) indent();
+    }
     output_.push_back(array ? ']' : '}');
 }
 void writer::write(std::nullptr_t) { output_ += "null"; }
@@ -230,13 +300,17 @@ void writer::write(bool value) { output_ += value ? "true" : "false"; }
 void writer::write(std::int64_t value) { output_ += std::to_string(value); }
 void writer::write(double value) {
     if (!std::isfinite(value)) throw encode_failure{"json_encode: non-finite float is not supported"};
+    if (mode_ == writer_mode::publication) {
+        publication_float(output_, value);
+        return;
+    }
     std::ostringstream stream;
     stream.exceptions(std::ios::badbit | std::ios::failbit);
     stream.imbue(std::locale::classic());
     stream << std::setprecision(std::numeric_limits<double>::max_digits10) << value;
     output_ += stream.str();
 }
-void writer::write(std::string_view value) { json_escape_string(value, output_); }
+void writer::write(std::string_view value) { json_escape_string(value, output_, mode_ == writer_mode::publication); }
 template<boxed_family Family> void writer::write(const boxed_value<Family>& value) {
     using kind = typename boxed_value<Family>::kind;
     switch (value.type()) {
@@ -253,8 +327,8 @@ template void writer::write(const mixed_value&);
 template void writer::write(const dynamic_value&);
 
 namespace {
-template<class Write> outcome<std::string> encode_with(Write write) {
-    try { writer output; write(output); return {std::move(output).finish(), {}}; }
+template<class Write> outcome<std::string> encode_with(Write write, writer_mode mode = writer_mode::compact) {
+    try { writer output{mode}; write(output); return {std::move(output).finish(), {}}; }
     catch (const encode_failure& failure) { return {{}, failure.message}; }
 }
 template<class Value> outcome<Value> decode_family(std::string_view input) {
@@ -273,6 +347,9 @@ outcome<std::string> encode_record(const void* value, void (*visit)(const void*,
 outcome<dynamic_value> decode(std::string_view input) { return decode_family<dynamic_value>(input); }
 outcome<mixed_value> decode_mixed(std::string_view input) { return decode_family<mixed_value>(input); }
 outcome<std::string> encode(const mixed_value& value) { return encode_value(value); }
+outcome<std::string> encode_publication(const mixed_value& value) {
+    return encode_with([&](writer& output) { output.write(value); }, writer_mode::publication);
+}
 outcome<std::string> encode(const dynamic_value& value) { return encode_value(value); }
 outcome<std::string> encode_null() { return encode_value(nullptr); }
 outcome<std::string> encode(std::int64_t value) { return encode_value(value); }
