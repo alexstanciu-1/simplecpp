@@ -332,7 +332,7 @@ trait Lowered_Collections
 			$this->function->instructions[] = $write;
 			$this->scoped(function () use ($type, $site, $table, $key, $optional_entry) {
 				$value = $optional_entry
-					? $this->optional_collection_value($type->value_type, $site->value, $site->conversion())
+					? $this->optional_hash_value($type->value_type, $site->value, $site->conversion())
 					: $this->word_operand($type->value_type, $site->value, $site->conversion());
 				$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
 			});

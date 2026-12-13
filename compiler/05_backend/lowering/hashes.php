@@ -247,7 +247,7 @@ trait Lowered_Hashes
 		if ($type->key_type !== type_int64::instance()) Scalar_Lowering::unsupported($statement);
 		$table = $this->collection_place($statement->receiver);
 		if (self::optional_hash_entry($type)) {
-			$value = $this->optional_collection_value($type->value_type, $statement->value, $statement->conversion());
+			$value = $this->optional_hash_value($type->value_type, $statement->value, $statement->conversion());
 		} elseif (self::native_integer_hash($type) !== null) {
 			$value = $this->word_operand($type->value_type, $statement->value, $statement->conversion());
 		} elseif (self::string_hash($type) && $statement->conversion() === value_conversion::identity) {
@@ -298,7 +298,9 @@ trait Lowered_Hashes
 		if (self::optional_word_hash($type) !== null) {
 			$out = $this->optional_word_slot($type->value_type);
 			$table = $this->collection_place($index->receiver);
-			$this->function->define(scalar_opcode::hash_probe, [$table, $this->hash_key($index->index), $out]);
+			$transport = $this->optional_hash_transport($out);
+			$this->function->define(scalar_opcode::hash_probe, [$table, $this->hash_key($index->index), $transport]);
+			$this->copy_optional_hash_fields($out, $transport);
 			return $out;
 		}
 		if ($index->coalescing_lookup === null || (self::word_hash_storage($type) === null && !self::string_hash($type))) Scalar_Lowering::unsupported($index);
@@ -473,11 +475,36 @@ trait Lowered_Hashes
 		return lowered_optional_word_table::for_key($type->key_type);
 	}
 
-	/** The native two-word transport accepts optional values with this exact layout. */
+	/** Scalar carriers can transfer their presence and payload through the table's word ABI. */
 	private static function optional_word_layout(type_definition $type): ?string
 	{
 		$kind = self::optional_collection_element($type);
-		return $kind !== null && lowered_layout::carrier_layout_name($kind) && !isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$kind]) ? $kind : null;
+		return $kind !== null && lowered_layout::carrier_layout_name($kind) ? $kind : null;
+	}
+
+	/** Packed carriers keep their source layout outside the native hash boundary. */
+	private function optional_hash_transport(scalar_place $value): scalar_place
+	{
+		if (!isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$value->type])) return $value;
+		$this->carrier_layout('ir_nullable_int64');
+		return $this->function->place('ir_nullable_int64');
+	}
+
+	private function copy_optional_hash_fields(scalar_place $destination, scalar_place $source): void
+	{
+		if ($destination === $source) return;
+		foreach (['present', 'payload'] as $field) {
+			$value = $this->function->load($this->function->field($source, $field));
+			$this->function->store($this->function->field($destination, $field), $value);
+		}
+	}
+
+	private function optional_hash_value(type_definition $type, ast_expression $value, int $conversion): scalar_place
+	{
+		$item = $this->optional_collection_value($type, $value, $conversion);
+		$transport = $this->optional_hash_transport($item);
+		$this->copy_optional_hash_fields($transport, $item);
+		return $transport;
 	}
 
 	/** Project nullable presence separately from membership on any admitted optional table. */
@@ -647,7 +674,7 @@ trait Lowered_Hashes
 				$key = $this->hash_key($entry->key);
 				$expr = $entry->value;
 				if ($optional_entry) {
-					$value = $this->optional_collection_value($src->type_def()->value_type, $expr, $entry->conversion);
+					$value = $this->optional_hash_value($src->type_def()->value_type, $expr, $entry->conversion);
 				} elseif ($entry_lifetime === builtin_drop::shared) {
 					$value = $this->shared_argument($expr, $entry->conversion);
 				} elseif ($weak !== null) {
@@ -767,7 +794,9 @@ trait Lowered_Hashes
 				$table = $this->collection_place($row);
 				$key = $this->hash_key($e->index);
 			}
-			$this->function->define(scalar_opcode::hash_read, [$table, $key, $out]);
+			$transport = $this->optional_hash_transport($out);
+			$this->function->define(scalar_opcode::hash_read, [$table, $key, $transport]);
+			$this->copy_optional_hash_fields($out, $transport);
 		});
 	}
 
@@ -862,7 +891,7 @@ trait Lowered_Hashes
 				return;
 			}
 			$entry_lifetime = lowered_hash_storage::tryFrom($table->type)?->entry_lifetime();
-			if ($optional_entry) $value = $this->optional_collection_value($type->value_type, $s->value, $s->conversion());
+			if ($optional_entry) $value = $this->optional_hash_value($type->value_type, $s->value, $s->conversion());
 			elseif (self::word_hash_storage($type) !== null) $value = $this->word_operand($type->value_type, $s->value, $s->conversion());
 			elseif ($entry_lifetime === builtin_drop::shared) {
 				$value = $this->shared_argument($s->value, $s->conversion());
@@ -959,14 +988,15 @@ trait Lowered_Hashes
 			++$this->next_guard;
 		}
 		$id = spl_object_id($s);
-		$advance = function ($hit, $miss) use ($borrow, $application, $s, $table, $position, $limit, $out, $key) {
+		$transport = $this->optional_hash_transport($out);
+		$advance = function ($hit, $miss) use ($borrow, $application, $s, $table, $position, $limit, $transport, $key) {
 			if ($borrow) {
 				$args = [$table, $position, $limit];
 				if ($s->key !== null) $args[] = $key;
 				$ready = $this->function->define(scalar_opcode::hash_select, $args);
 			} elseif ($application && $s->key === null) {
-				$ready = $this->function->define(scalar_opcode::hash_next_value, [$table, $position, $limit, $out]);
-			} else $ready = $this->function->define(scalar_opcode::hash_next, [$table, $position, $limit, $key, $out]);
+				$ready = $this->function->define(scalar_opcode::hash_next_value, [$table, $position, $limit, $transport]);
+			} else $ready = $this->function->define(scalar_opcode::hash_next, [$table, $position, $limit, $key, $transport]);
 			$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $hit, $miss);
 		};
 		$drop = !$borrow ? ($this->function->destructors[$element_type] ?? null) : null;
@@ -976,7 +1006,7 @@ trait Lowered_Hashes
 			$this->scoped(fn() => $advance($first, $empty));
 			$this->function->instructions[] = $first;
 		}
-		$this->scoped(function () use ($drop, $out, $advance, $id, $s, $table, $key, $borrow, $position) {
+		$this->scoped(function () use ($drop, $out, $transport, $advance, $id, $s, $table, $key, $borrow, $position) {
 			$test = $this->continues[$id] = $this->label('next');
 			$body = $this->label('item');
 			$end = $this->breaks[$id] = $this->label('exhausted');
@@ -988,7 +1018,7 @@ trait Lowered_Hashes
 			$this->function->instructions[] = $test;
 			$this->scoped(fn() => $advance($body, $end));
 			$this->function->instructions[] = $body;
-			$this->scoped(function () use ($s, $table, $key, $out, $borrow, $position) {
+			$this->scoped(function () use ($s, $table, $key, $out, $transport, $borrow, $position) {
 				if ($s->key !== null) {
 					if ($key->type === 'string') {
 						$copy = $this->function->place('string');
@@ -999,6 +1029,7 @@ trait Lowered_Hashes
 					} elseif ($key->type === 'shared') $this->locals[spl_object_id($s->key)] = $key;
 					else $this->initialize($s->key, $this->function->load($key));
 				}
+				$this->copy_optional_hash_fields($out, $transport);
 				$this->publish_iteration_value($s, $out);
 				$id = spl_object_id($s->value);
 				$this->locals[$id] = $out;

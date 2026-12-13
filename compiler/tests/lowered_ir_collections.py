@@ -92,7 +92,8 @@ def verify(work, mode):
                     b'IIWIW:0:42:42;IXinteger fallback failed;IXinteger fallback failed;'
                     b'0:42:-1:42:9:IIFIIFIF:filled:filled::filled;'
                     b'KKWKWRKXinteger fallback failed;KXinteger fallback failed;'
-                    b'A=99;A\0B=0;A\0C=42;A\0E=-1;A\0D=42;A\0F=8;')
+                    b'A=99;A\0B=0;A\0C=42;A\0E=-1;A\0D=42;A\0F=8;'
+                    b'IITIIBIBIXbyte fallback failed;0:0;1:255;3:9;2:255;')
         assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
         return
     if args.case == 'nullable_vector':

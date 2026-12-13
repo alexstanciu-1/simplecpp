@@ -61,12 +61,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$frontend->prepare(new source_file('carrier-values', $returning . 'return 8;', $flavor), new entry_target(31));
 		if ($family === 'nullable') {
 			verify($resolve('nullable<byte>')->payload_type === type_registry::resolve('byte'), 'Byte hash lookup payload missing');
+			verify($resolve('nullable<vector<int>>')->payload_type === $resolve('vector<int>'), 'Integer vector payload is not canonical');
 		} else {
 			rejects(fn() => $resolve($family . '<byte>'), 'Unavailable runtime specialization');
+			rejects(fn() => $resolve($family . '<vector<int>>'), 'Unavailable runtime specialization');
 		}
 		foreach ([$family => 'exactly one', $family . '<int,string>' => 'exactly one',
 			$family . '<null>' => 'Unavailable runtime specialization',
-			$family . '<vector<int>>' => 'Unavailable runtime specialization',
 			$family . '<nullable<int>>' => 'Unavailable runtime specialization', $family . '<Missing>' => 'Unknown or unsupported type'] as $text => $message) {
 			rejects(fn() => $resolve($text), $message);
 		}

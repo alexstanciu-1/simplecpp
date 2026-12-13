@@ -45,6 +45,21 @@ function change_string_key(string &$key): int {
 	return 8;
 }
 
+function fill_flag(): bool {
+	echo "T";
+	return true;
+}
+
+function fill_byte(): byte {
+	echo "B";
+	return (byte)255;
+}
+
+function fail_byte(): byte {
+	echo "X";
+	throw new Exception("byte fallback failed");
+}
+
 $items hash<?string,string> = ["null" => null, "empty" => "", "present" => "original", "other" => "untouched", "fail-null" => null];
 $items[observed_key("missing")] ??= fill_text();
 $items[observed_key("null")] ??= fill_text();
@@ -160,5 +175,29 @@ if (!hash_contains($by_name, "A\0E") || $by_name["A\0E"] !== null || hash_contai
 if (($by_name["A\0G"] ?? 73) !== 73) return 15;
 foreach ($by_name as $name => $number) {
 	echo $name, "=", $number ?? -1, ";";
+}
+
+$flags vector<?bool> = [false, null];
+$flags[observed_index(0)] ??= fill_flag();
+$flags[observed_index(1)] ??= fill_flag();
+if ($flags[0] === null || ($flags[0] ?? true)) return 16;
+if (!($flags[1] ?? false)) return 17;
+
+$bytes hash<?byte,int> = [0 => (byte)0, 1 => null, 3 => null];
+$bytes[observed_index(0)] ??= fill_byte();
+$bytes[observed_index(1)] ??= fill_byte();
+$bytes[observed_index(2)] ??= fill_byte();
+try {
+	$bytes[observed_index(3)] ??= fail_byte();
+	return 18;
+} catch (Exception $error) {
+	echo $error->get_message(), ";";
+}
+if (!hash_contains($bytes, 3) || $bytes[3] !== null) return 19;
+if (($bytes[4] ?? (byte)9) !== (byte)9) return 20;
+$max ?byte = $bytes[1];
+if (($max ?? (byte)0) !== (byte)255) return 21;
+foreach ($bytes as $key => $entry) {
+	echo $key, ":", $entry ?? (byte)9, ";";
 }
 return 0;

@@ -620,7 +620,8 @@ trait Lowered_Carriers
 		}
 		$throws = $source->right instanceof ast_throw_expression;
 		$same_carrier = !$throws && $source->left->type_def() === $source->right->type_def();
-		if ((!$floating && !Lowered_Declarations::integer($source->type_def()) && !self::narrow_integer($source->type_def()) && $source->type_def() !== type_bool::instance())
+		if ((!$floating && !Lowered_Declarations::integer($source->type_def()) && !self::narrow_integer($source->type_def())
+				&& !in_array($source->type_def(), [type_bool::instance(), type_uint8::instance()], true))
 			|| (!$throws && !$same_carrier && $source->right->type_def() !== $source->type_def())) Scalar_Lowering::unsupported($source);
 		$this->begin_flow();
 		$value = $this->carrier_operand($source->left);
