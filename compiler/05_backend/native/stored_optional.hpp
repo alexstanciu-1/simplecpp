@@ -7,6 +7,7 @@ namespace scpp_ir {
 template<class Optional, void (*Drop)(const void*) noexcept = nullptr>
 struct stored_optional {
     Optional value{};
+    bool armed = true;
     using payload = decltype(Optional::f_payload);
     static_assert(__is_constructible(payload, const payload&));
     static_assert(__is_nothrow_assignable(payload&, payload&&));
@@ -19,7 +20,9 @@ struct stored_optional {
         if (this != &source) source.move_into(value);
         return *this;
     }
-    ~stored_optional() { retire(value); }
+    ~stored_optional() {
+        if (armed) retire(value);
+    }
 
     bool has_value() const noexcept { return value.f_present != 0; }
 
@@ -45,6 +48,10 @@ struct stored_optional {
         return stored_optional(source, transfer{});
     }
 
+    static stored_optional stage_hash_entry(Optional& source) noexcept {
+        return stored_optional(source, transfer{}, false);
+    }
+
 private:
     struct transfer {};
 
@@ -55,7 +62,7 @@ private:
         }
     }
 
-    stored_optional(Optional& source, transfer) noexcept {
+    stored_optional(Optional& source, transfer, bool live = true) noexcept : armed(live) {
         if (source.f_present) {
             value.f_payload = static_cast<payload&&>(source.f_payload);
             value.f_present = 1;

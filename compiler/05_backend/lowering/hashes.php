@@ -699,7 +699,7 @@ trait Lowered_Hashes
 				$key = $this->hash_key($entry->key);
 				$expr = $entry->value;
 				if ($optional_record) {
-					$value = $this->optional_record_argument($src->type_def()->value_type, $expr, $entry->conversion);
+					$value = $this->stage_optional_hash_record($src->type_def()->value_type, $expr, $entry->conversion);
 				} elseif ($optional_entry) {
 					$value = $this->optional_hash_value($src->type_def()->value_type, $expr, $entry->conversion);
 				} elseif ($entry_lifetime === builtin_drop::shared) {
@@ -723,16 +723,9 @@ trait Lowered_Hashes
 					$value = $this->function->place('hash_int64');
 					$this->initialize_hash($value, builtin_drop::hash_int64, $expr);
 				} elseif (isset($this->function->record_tables[$slot->type])) {
-					$value = $this->record_slot($expr->type_def());
-					$this->initialize_record_value($value, $expr);
-					$this->complete_record($expr->type_def(), $value, $expr instanceof ast_struct_default);
+					$value = $this->stage_hash_record($expr);
 				} elseif (in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true)) {
-					$value = $this->function->place($this->declarations->layout($expr->type_def(), $this->function, true)->name);
-					$this->initialize_record($value, $expr);
-					if (isset($this->function->destructors[$value->type])) {
-						$this->function->instructions[] = new lowered_cleanup_local($this->function->destructors[$value->type], $value);
-						++$this->next_guard;
-					}
+					$value = $this->stage_hash_record($expr);
 				} elseif (self::word_hash_storage($src->type_def()) !== null) $value = $this->word_operand($src->type_def()->value_type, $expr, $entry->conversion);
 				else $value = $this->word_operand(type_int64::instance(), $expr, $entry->conversion);
 				$entries[] = [$slot, $key, $value];
@@ -880,6 +873,36 @@ trait Lowered_Hashes
 		$this->function->store($out, $this->function->define(scalar_opcode::owner_present, [$slot]));
 	}
 
+	/** Snapshot a source place, keeping authored cleanup for actual expression results. */
+	private function stage_hash_record(ast_expression $source): scalar_place
+	{
+		$type = $source->type_def();
+		$value = $this->record_slot($type);
+		$this->initialize_record_value($value, $source);
+		if (!($source instanceof ast_name_expression && $source->local_binding() !== null)
+			&& !$source instanceof ast_field_expression && !$source instanceof ast_this_expression
+			&& !($source instanceof ast_call_expression && $source->reference_origin() !== null)) {
+			$this->complete_record($type, $value, $source instanceof ast_struct_default);
+		}
+		return $value;
+	}
+
+	/** Keep presence and member cleanup in staging without an authored payload guard. */
+	private function stage_optional_hash_record(nullable_record_type_definition $type, ast_expression $source, int $conversion /** uint16 */): scalar_place
+	{
+		$layout = $this->optional_record_layout($type, $source);
+		$slot = $this->optional_record_parts($this->record_layout_slot($layout));
+		$stage = new lowered_optional_record($slot->storage, $slot->payload, $slot->present, null);
+		$this->arm_optional_record($stage);
+		if ($conversion === (value_conversion::WRAP | value_conversion::identity)) {
+			$this->copy_record($stage->payload, $this->stage_hash_record($source));
+			$this->function->store($stage->present, 1);
+		} elseif ($conversion === value_conversion::identity) {
+			$this->copy_optional_record($stage, $this->optional_record_operand($source));
+		} else $this->initialize_optional_record($stage, $source, $conversion);
+		return $stage->storage;
+	}
+
 	/** Evaluate the indexed assignment and publish the replacement value. */
 	private function hash_store(ast_index_assignment $s): void
 	{
@@ -918,7 +941,7 @@ trait Lowered_Hashes
 				return;
 			}
 			$entry_lifetime = lowered_hash_storage::tryFrom($table->type)?->entry_lifetime();
-			if ($type->value_type instanceof nullable_record_type_definition) $value = $this->optional_record_argument($type->value_type, $s->value, $s->conversion());
+			if ($type->value_type instanceof nullable_record_type_definition) $value = $this->stage_optional_hash_record($type->value_type, $s->value, $s->conversion());
 			elseif ($optional_entry) $value = $this->optional_hash_value($type->value_type, $s->value, $s->conversion());
 			elseif (self::word_hash_storage($type) !== null) $value = $this->word_operand($type->value_type, $s->value, $s->conversion());
 			elseif ($entry_lifetime === builtin_drop::shared) {
@@ -936,13 +959,10 @@ trait Lowered_Hashes
 			}
 			elseif ($table->type === 'hash_nested') $value = $this->reference($s->value);
 			elseif (($this->function->record_tables[$table->type] ?? null)?->authored_drop) {
-				$value = $this->record_slot($s->value->type_def());
-				$this->initialize_record_value($value, $s->value);
-				$this->complete_record($s->value->type_def(), $value, $s->value instanceof ast_struct_default);
+				$value = $this->stage_hash_record($s->value);
 			} elseif (isset($this->function->record_tables[$table->type])) $value = $this->record_source($s->value);
 			elseif (in_array($table->type, ['hash_record', 'hash_record_string'], true)) {
-				$value = $this->function->place($this->declarations->layout($s->value->type_def(), $this->function, true)->name);
-				$this->initialize_record($value, $s->value);
+				$value = $this->stage_hash_record($s->value);
 			} else $value = $this->word_operand(type_int64::instance(), $s->value, $s->conversion());
 			$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
 		});

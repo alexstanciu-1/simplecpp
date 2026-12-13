@@ -1,0 +1,81 @@
+class Token {
+    public int $id;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() { echo "P", $this->id, ";"; }
+}
+
+struct Row {
+    public string $text;
+    public int $id;
+    public function __destruct() { echo "R", $this->id, ";"; }
+}
+
+struct Held {
+    public ?Token $owner;
+    public int $id;
+    public function __destruct() { echo "H", $this->id, ";"; }
+}
+
+function make_row(int $id = 2, bool $fail = false): Row {
+    $row Row;
+    $row->id = $id;
+    $row->text = "long enough to own a heap allocation ";
+    $row->text .= "payload";
+    if ($fail) throw new Exception("row failed");
+    return $row;
+}
+
+function fail_key(): int {
+    echo "key;";
+    throw new Exception("key failed");
+}
+
+function successful_writes(): void {
+    $rows hash<Row,int> = [];
+    $named Row;
+    $named->id = 1;
+    echo "named:";
+    $rows[1] = $named;
+    echo "|call:";
+    $rows[1] = make_row();
+    echo "|failed rhs:";
+    try {
+        $rows[1] = make_row(5, true);
+        throw new Exception("expected failure");
+    } catch (Exception $error) {
+        echo $error->get_message(), ";";
+    }
+    echo "|remove:";
+
+    $rows->remove(1);
+    echo "|scope:";
+}
+
+function failed_write(): void {
+    $rows hash<Held,int> = [];
+    $saved Held;
+    $saved->id = 4;
+    $rows[1] = $saved;
+    $watch weak<Token>;
+    echo "|failed write:";
+    try {
+        $pending Held;
+        $pending->id = 3;
+        {
+            $owner = new Token(3);
+            $watch = weak($owner);
+            $pending->owner = $owner;
+        }
+        $rows = [1 => $pending, fail_key() => $saved];
+        throw new Exception("expected failure");
+    } catch (Exception $error) {
+        echo $error->get_message(), ";";
+    }
+    if (lock($watch) !== null || count($rows) !== 1) throw new Exception("unexpected state");
+    echo "|remove old:";
+    $rows->remove(1);
+    echo "|scope:";
+}
+
+successful_writes();
+failed_write();

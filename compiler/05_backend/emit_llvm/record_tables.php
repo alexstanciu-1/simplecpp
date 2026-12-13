@@ -33,7 +33,7 @@ final readonly class Llvm_Record_Table
 		}
 		$text .= "using table_type = scpp_ir::application_hash<key_type, $value, scpp_ir::$policy>;\n"
 			. "static_assert(sizeof(table_type) == sizeof(void*) && alignof(table_type) == alignof(void*));\n";
-		$set = $table->optional ? "set($k, $value::take(*v))" : ($table->authored_drop ? "set_value($k, *v)" : "set($k, *v)");
+		$set = $table->optional ? "set_optional_value($k, *v)" : ($table->authored_drop ? "set_value($k, *v)" : "set($k, *v)");
 		$read = $table->optional ? "at($k).copy_into(*v)" : "read_value($k, *v)";
 		$input_value = $table->optional ? 'row* v' : 'const row* v';
 		$text .= <<<CPP

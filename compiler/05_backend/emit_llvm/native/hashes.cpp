@@ -398,7 +398,7 @@ extern "C" void scpp_hash_record_copy(void* dst, const record_hash* src) { new (
 extern "C" void scpp_hash_record_drop(record_hash* table) noexcept { table->~record_hash(); }
 extern "C" void scpp_hash_record_append(record_hash* table, const void* src, int64_t width) { table->append(record_bytes(src, width)); }
 extern "C" void scpp_hash_record_set(record_hash* table, int64_t key, const void* src, int64_t width, record_bytes::destructor drop) {
-    table->set(key, record_bytes(src, width, drop));
+    table->set_record(key, src, width, drop);
 }
 extern "C" void scpp_hash_record_read(const record_hash* table, int64_t key, void* dst) {
     const auto& value = table->at(key);
@@ -531,7 +531,7 @@ extern "C" void scpp_hash_record_string_assign(string_record_hash* dst, const st
 extern "C" void scpp_hash_record_string_copy(void* dst, const string_record_hash* src) { new (dst) string_record_hash(*src); }
 extern "C" void scpp_hash_record_string_drop(string_record_hash* table) noexcept { table->~string_record_hash(); }
 extern "C" void scpp_hash_record_string_set(string_record_hash* table, const scpp::string* key, const void* src, int64_t width, record_bytes::destructor drop) {
-    table->set(*key, record_bytes(src, width, drop));
+    table->set_record(*key, src, width, drop);
 }
 extern "C" void scpp_hash_record_string_read(const string_record_hash* table, const scpp::string* key, void* dst) {
     const auto& value = table->at(*key);

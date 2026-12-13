@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'foreach_object_guard', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
+parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'foreach_object_guard', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -18,7 +18,7 @@ parser.add_argument('--clang', default='clang++-18')
 args = parser.parse_args()
 env = dict(os.environ, XDEBUG_MODE='off')
 # These regressions check behavior and compile native hash adapters in the test.
-optimization = '-O0' if args.case in ('hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'foreach_object_guard') else '-O2'
+optimization = '-O0' if args.case in ('hash_staging', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'foreach_object_guard') else '-O2'
 clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
 archive = args.archive
 modes = ['cpp', 'llvm']
@@ -43,9 +43,9 @@ def verify(work, mode):
         helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
         if args.case in ('lowering_audit', 'vector_shared_slots', 'record_filter', 'record_map', 'record_transforms', 'sequence_snapshot', 'named_vector_callback'):
             helpers.append(native / 'errors.cpp')
-        if args.case in ('narrow_vector_fields', 'hash_nested_fields', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
+        if args.case in ('hash_staging', 'narrow_vector_fields', 'hash_nested_fields', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
             helpers.append(out / 'runtime_bindings.cpp')
-        if args.case in ('hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
+        if args.case in ('hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
             helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
         if args.case == 'optional_record_collections':
             helpers.extend([native / 'errors.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
@@ -78,7 +78,7 @@ def verify(work, mode):
         if mode == 'llvm':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
     exe = out / 'app'
-    if args.case == 'hash_nullable_coalesce_store' and mode == 'llvm':
+    if args.case in ('hash_nullable_coalesce_store', 'hash_staging') and mode == 'llvm':
         # Compile independent native adapters concurrently to keep the default test short.
         sources = units + helpers
         objects = [out / f'unit{i}.o' for i in range(len(sources))]
@@ -336,16 +336,16 @@ def verify(work, mode):
         return
     if args.case == 'hash_named_record_values':
         for count, result in enumerate([
-            (0, b'D7D4|room\0suite=4suite=7D9|47D7|D4D7D7D4', b''),
-            (1, b'D4D7D4D7D4', b'duplicate_initializer_key\n'),
-            (0, b'D7D4|room\0suite=4D9|47D7|D4D7D7D4', b''),
+            (0, b'|room\0suite=4suite=7D9|47D7|D4D7D7D4', b''),
+            (1, b'D4D7D4', b'duplicate_initializer_key\n'),
+            (0, b'|room\0suite=4D9|47D7|D4D7D7D4', b''),
         ]):
             p = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
             assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
         return
     if args.case == 'hash_record_values':
-        for argv, result in [([], (0, b'D7D4|rD3D3|D4|D3D3D4D7|D7D4', b'')),
-                             (['duplicate'], (1, b'D4D7D4D7D4', b'duplicate_initializer_key\n'))]:
+        for argv, result in [([], (0, b'|r|D4|D3D3D4D7|D7D4', b'')),
+                             (['duplicate'], (1, b'D4D7D4', b'duplicate_initializer_key\n'))]:
             p = subprocess.run([exe, *argv], capture_output=True)
             assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
         return
@@ -358,8 +358,8 @@ def verify(work, mode):
         cases = [(0, b'D4D7|0=41=7D9|D7D4D7', b''), (0, b'D4D7|0=4D9|D7D4D7', b''),
                  (1, b'D4D7|0=4D9D7D4D7', b'iteration failed\n')]
         if args.case == 'hash_record_cleanup':
-            cases = [(0, b'D4D4D7D7|1=42=7D9|D4D7D7', b''), (0, b'D4D4D7D7|1=4D9|D4D7D7', b''),
-                     (1, b'D4D4D7D7|1=4D9D4D7D7', b'iteration failed\n'), (0, b'D4D4D7D7|D4D7||D7', b'')]
+            cases = [(0, b'|1=42=7D9|D4D7D7', b''), (0, b'|1=4D9|D4D7D7', b''),
+                     (1, b'|1=4D9D4D7D7', b'iteration failed\n'), (0, b'|D4D7||D7', b'')]
         for count, result in enumerate(cases):
             p = subprocess.run([exe, *(['arg'] * count)], capture_output=True)
             assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
@@ -367,15 +367,15 @@ def verify(work, mode):
     if args.case == 'hash_record_siblings':
         label = b'invoice-0123456789-abcdefghijklmno'
         original, edited = b'E1D3D1', b'E2D4D2'
-        before = original * 3 + b'|4right/6|2' + label + b'/7|' + original * 2
-        written = edited * 2 + b'4right/6right?|2' + label + b'/7|9' + label + b'!/'
+        before = original + b'|4right/6|2' + label + b'/7|' + original * 2
+        written = b'4right/6right?|2' + label + b'/7|9' + label + b'!/'
         last_original = b'E1D3P6D1P7'
         local = b'E9D3P6D1P7'
         cases = [
             (0, before + written + b'8|' + edited + original + edited + b'RE1D3D1P7|E2D4P6D2P8|', b''),
             (1, before + written + b'7|' + edited + original + edited * 2 + last_original, b'after write\n'),
-            (1, before + edited * 2 + original + last_original, b'key failed\n'),
-            (1, before + edited * 4 + original + last_original, b'duplicate_initializer_key\n'),
+            (1, before + edited + original + last_original, b'key failed\n'),
+            (1, before + edited * 2 + original + last_original, b'duplicate_initializer_key\n'),
             (0, local, b''),
             (1, local, b'siblings live\n'),
         ]
@@ -385,13 +385,13 @@ def verify(work, mode):
         return
     if args.case in ('hash_record_mixed', 'hash_record_embedded'):
         label = b'invoice-0123456789-abcdefghijklmno'
-        prefix = b'D1D1D1|2' + label + b'/7|D1D1'
-        written = b'D2D22' + label + b'/7|9' + label + b'!/'
+        prefix = b'D1|2' + label + b'/7|D1D1'
+        written = b'2' + label + b'/7|9' + label + b'!/'
         cases = [
             (0, prefix + written + b'8|D2D1D2RD1P7|D2P8|', b''),
             (1, prefix + written + b'7|D2D1D2D2D1P7', b'after write\n'),
-            (1, prefix + b'D2D2D1D1P7', b'key failed\n'),
-            (1, prefix + b'D2D2D2D2D1D1P7', b'duplicate_initializer_key\n'),
+            (1, prefix + b'D2D1D1P7', b'key failed\n'),
+            (1, prefix + b'D2D2D1D1P7', b'duplicate_initializer_key\n'),
         ]
         if args.case == 'hash_record_embedded':
             # Each logical Row destruction is preceded by its enclosing Envelope.
@@ -402,14 +402,14 @@ def verify(work, mode):
             assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
         return
     if args.case == 'hash_record_two_shared':
-        prefix = b'D1D1D1|alias7'
+        prefix = b'D1|alias7D2'
         cases = [
-            (0, prefix + b'D2D2D2|77/87|D2D1RD1|D2P7P8|', b''),
-            (0, prefix + b'D2D2D2|77/78|D2D1RD1|D2P8P7|', b''),
-            (1, prefix + b'D2D2D2|77/87|D2D1D2P8D1P7', b'after replacement\n'),
-            (0, prefix + b'D2D2D2|77/77|D2D1RD1|D2P7|', b''),
-            (1, prefix + b'D2D2D2D2D1D1P7', b'duplicate_initializer_key\n'),
-            (0, prefix + b'D2D2D2|77/88|D2D1RD1P7|D2P8|', b''),
+            (0, prefix + b'|77/87|D2D1RD1|D2P7P8|', b''),
+            (0, prefix + b'|77/78|D2D1RD1|D2P8P7|', b''),
+            (1, prefix + b'|77/87|D2D1D2P8D1P7', b'after replacement\n'),
+            (0, prefix + b'|77/77|D2D1RD1|D2P7|', b''),
+            (1, prefix + b'D2D1D1P7', b'duplicate_initializer_key\n'),
+            (0, prefix + b'|77/88|D2D1RD1P7|D2P8|', b''),
         ]
         for count, expected in enumerate(cases):
             result = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
@@ -419,11 +419,11 @@ def verify(work, mode):
         # The final scenario removes the last two table references separately.
         authored = args.case == 'hash_record_shared_drop'
         cases = [
-            (0, b'D2D1|7D9D911/7/8|D9|D9D1D1D9P8D2D1D2D2P5D1P7' if authored else b'|711/7/8||P8P5P7', b''),
-            (1, b'D1D2P5D1P4' if authored else b'P5P4', b'key failed\n'),
-            (1, b'D1D2D1D2P5D1P4' if authored else b'P5P4', b'duplicate_initializer_key\n'),
-            (1, b'D2D1|7D9D911/7/8|D9D1D1D9D9P8D2D1D2D2P5D1P7' if authored else b'|711/7/8|P8P5P7', b'after write\n'),
-            (0, b'D3D3D3|D3|D3P6|' if authored else b'||P6|', b''),
+            (0, b'|711/7/8|D9|D9D1D1D9P8D2D1D2D2P5D1P7' if authored else b'|711/7/8||P8P5P7', b''),
+            (1, b'D2P5D1P4' if authored else b'P5P4', b'key failed\n'),
+            (1, b'D1D2P5D1P4' if authored else b'P5P4', b'duplicate_initializer_key\n'),
+            (1, b'|711/7/8|D9D1D1D9D9P8D2D1D2D2P5D1P7' if authored else b'|711/7/8|P8P5P7', b'after write\n'),
+            (0, b'D3|D3|D3P6|' if authored else b'||P6|', b''),
         ]
         for count, expected in enumerate(cases):
             result = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
@@ -432,22 +432,30 @@ def verify(work, mode):
     if args.case in ('hash_record_string', 'hash_record_vector'):
         original = b'alpha-0123456789-0123456789-0123456789' if args.case == 'hash_record_string' else b'1'
         changed = original + b'!' if args.case == 'hash_record_string' else b'9'
-        phases = b'D2D1|' + original + b'/D9D9' + original + b'/' + changed + b'|'
+        phases = b'|' + original + b'/' + original + b'/' + changed + b'|'
         for count, expected in enumerate([
             (0, phases + b'D9|D9D1D1D9D2D1D2D2D1', b''),
-            (1, b'D1D2D1', b'key failed\n'),
-            (1, b'D1D2D1D2D1', b'duplicate_initializer_key\n'),
+            (1, b'D2D1', b'key failed\n'),
+            (1, b'D1D2D1', b'duplicate_initializer_key\n'),
             (1, phases + b'D9D1D1D9D9D2D1D2D2D1', b'after write\n'),
         ]):
             result = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
             assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
         return
+    if args.case == 'hash_staging':
+        # The call result is a source value. The later key failure releases an
+        # internal snapshot and the original local while preserving entry 4.
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        expected = (b'named:|call:R2;|failed rhs:R5;row failed;|remove:R2;|scope:R1;'
+                    b'|failed write:key;H3;P3;key failed;|remove old:H4;|scope:H4;')
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
+        return
     if args.case == 'hash_authored_cleanup':
-        phases = b'KD2D1|12D2|D9D912D2|92D2|'
+        phases = b'K|12D2|12D2|92D2|'
         for count, expected in enumerate([
             (0, phases + b'D9|D9D2D1D2D2D1', b''),
-            (1, b'KD1D2D1', b'key failed\n'),
-            (1, b'KD1D2D1D2D1', b'duplicate_initializer_key\n'),
+            (1, b'KD2D1', b'key failed\n'),
+            (1, b'KD1D2D1', b'duplicate_initializer_key\n'),
             (1, phases + b'D9D9D2D1D2D2D1', b'after write\n'),
         ]):
             result = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)

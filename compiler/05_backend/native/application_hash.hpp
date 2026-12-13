@@ -35,27 +35,29 @@ struct integer_identity {
     static bool equal_key(int64_t a, int64_t b) noexcept { return a == b; }
 };
 
-// These layouts contain scalar fields, possibly inside embedded records. Moving an inline source record keeps
-// its fields readable by its destructor. Share the immutable move snapshot
-// until the transient source is destroyed; ordinary copies own separate bytes.
+// A byte snapshot becomes an authored value when moved into an entry.
 struct record_bytes {
     using destructor = void (*)(const void*) noexcept;
     size_t width;
     unsigned char* data;
     destructor drop;
+    bool armed = false;
     record_bytes(const void* src, size_t size, destructor cleanup = nullptr)
         : width(size), data(new unsigned char[sizeof(size_t) + size] + sizeof(size_t)), drop(cleanup) {
         ::new (scpp::detail::collection_slot{data - sizeof(size_t)}) size_t(1);
         __builtin_memcpy(data, src, width);
     }
-    record_bytes(const record_bytes& other) : record_bytes(other.data, other.width, other.drop) {}
-    record_bytes(record_bytes&& other) noexcept : width(other.width), data(other.data), drop(other.drop) { ++references(); }
+    record_bytes(const record_bytes& other) : record_bytes(other.data, other.width, other.drop) { armed = other.armed; }
+    record_bytes(record_bytes&& other) noexcept : width(other.width), data(other.data), drop(other.drop), armed(true) {
+        ++references();
+        other.armed = false;
+    }
     record_bytes& operator=(record_bytes&& other) noexcept {
         __builtin_memmove(data, other.data, width);
         return *this;
     }
     ~record_bytes() {
-        if (drop) drop(data);
+        if (armed && drop) drop(data);
         if (!--references()) delete[] (data - sizeof(size_t));
     }
 private:
@@ -88,8 +90,8 @@ struct member_path {
     }
 };
 
-// Stored values and ordinary moves preserve authored destruction. The
-// temporary used only to insert a staged initializer has no source lifetime.
+// Moving into an entry arms the destination and releases the previous
+// wrapper without authored teardown. Overwrite keeps the destination armed.
 template<class Record, void (*Drop)(const void*) noexcept, auto... Owners>
 struct stored_record : Record {
     static constexpr bool has_shared_fields = sizeof...(Owners) != 0;
@@ -101,6 +103,7 @@ struct stored_record : Record {
     stored_record(const stored_record& other) : stored_record(static_cast<const Record&>(other)) {}
     stored_record(stored_record&& other) noexcept : Record(static_cast<Record&&>(other)), armed(true) {
         ((Owners(other) = nullptr), ...);
+        other.armed = false;
     }
     stored_record& operator=(stored_record&& other) noexcept {
         if (this != &other) other.transfer_into(*this);
@@ -171,9 +174,12 @@ public:
         delete previous;
     }
     void insert_record(K key, const void* src, size_t width, record_bytes::destructor drop) {
-        record_bytes input(src, width);
+        record_bytes input(src, width, drop);
         table->insert_new(static_cast<K&&>(key), static_cast<V&&>(input));
-        table->at_slot(table->used - 1).value.drop = drop;
+    }
+    void set_record(K key, const void* src, size_t width, record_bytes::destructor drop) {
+        if (!table) table = new table_type();
+        table->set(static_cast<K&&>(key), record_bytes(src, width, drop));
     }
     template<class Record> void insert_value(K key, const Record& value) {
         V input(value, false);
@@ -181,7 +187,11 @@ public:
     }
     template<class Record> void set_value(K key, const Record& value) {
         if (!table) table = new table_type();
-        table->set(static_cast<K&&>(key), V(value));
+        table->set(static_cast<K&&>(key), V(value, false));
+    }
+    template<class Optional> void set_optional_value(K key, Optional& value) {
+        if (!table) table = new table_type();
+        table->set(static_cast<K&&>(key), V::stage_hash_entry(value));
     }
     void set(K key, V value) {
         if (!table) table = new table_type();

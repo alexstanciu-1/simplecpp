@@ -68,11 +68,11 @@ trait Cpp_Hashes
 		if (in_array($kind, ['hash_record', 'hash_record_string'], true) && in_array($step->op, [scalar_opcode::hash_insert_record, scalar_opcode::hash_set], true)) {
 			$drop = $step->record_drop === null ? 'nullptr' : 'cleanup_' . $step->record_drop->record . '::drop';
 			if ($step->op === scalar_opcode::hash_insert_record) return "    $args[0].insert_record($args[1], &$args[2], sizeof($args[2]), $drop);\n";
-			$args[2] = "scpp_ir::record_bytes(&$args[2], sizeof($args[2]), $drop)";
+			return "    $args[0].set_record($args[1], &$args[2], sizeof($args[2]), $drop);\n";
 		}
 		if ($table !== null && $step->op === scalar_opcode::hash_read) return $table->optional
 			? "    $args[0].at($args[1]).copy_into($args[2]);\n" : "    $args[0].read_value($args[1], $args[2]);\n";
-		if ($table?->optional && $step->op === scalar_opcode::hash_set) return "    $args[0].set($args[1], stored_$table->element::take($args[2]));\n";
+		if ($table?->optional && $step->op === scalar_opcode::hash_set) return "    $args[0].set_optional_value($args[1], $args[2]);\n";
 		if ($table !== null && $table->authored_drop) {
 			if ($step->op === scalar_opcode::hash_insert_record) return "    $args[0].insert_value($args[1], $args[2]);\n";
 			if ($step->op === scalar_opcode::hash_set) return "    $args[0].set_value($args[1], $args[2]);\n";

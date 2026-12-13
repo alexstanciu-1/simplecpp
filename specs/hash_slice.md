@@ -75,6 +75,14 @@ Moves transfer storage and leave empty reusable sources; self-copy/self-move pre
 the value. Strings copied out cannot mutate stored values. Materializing a hash adds
 one private storage-owner allocation beyond the table's arrays/index allocations.
 
+For inline record values, an occupied-key store assigns into the live entry.
+Removing the entry ends its lifetime. A successfully inserted record has its own
+authored destruction. Internal snapshots and storage transfers release their
+members and resources without invoking authored record destructors. Source values,
+including by-value function results used in a store, retain their ordinary cleanup
+rules. Failure before publication releases pending resources. Side effects of
+evaluating the operands follow the ordinary evaluation rules.
+
 ## Append and ordering
 
 Top-level array semantics and runtime/specs/hash_t.md require the next existing

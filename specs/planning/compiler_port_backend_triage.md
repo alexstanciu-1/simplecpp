@@ -27,7 +27,7 @@ direct probe and control ran independently through both emitters.
 | CP-B09 | Both reset spellings print `1:1`. | `unset` emits and verifies but fails to link on `scpp_nullable_vector_string_init`. Explicit null prints `1:1`. | The retained source vector stays length one. **Ready.** |
 | CP-B10 | Direct payload-enum result fails shared lowering at the match expression. | Same. | Staged scalar matches and branch returns print `[sample]`, `[]`, and `-`. **Ready.** |
 | CP-B11 | C++ virtual thunk calls the managed-result function without its result slot. | Prints `managed payload`. | Word-only virtual control prints `42` on both. **Ready.** |
-| CP-B12 | Saved observation reproduced. No old `EaLa` during replacement. | Same. | `literal:EaLa\|replace:ELEbLb\|remove:EbLb\|locals:EbLbEaLa`. The `EaLa` at scope exit belongs to the source local. **Confirm occupied-entry lifetime contract before changing cleanup.** |
+| CP-B12 | Overwrite assigns into the live record. Removal destroys it immediately. | Same. | **Resolved as expected behavior.** See the [comparison below](#cp-b12--occupied-entry-assignment). |
 | CP-B13 | Mixed vector/null arms fail preparation at the null arm. | Same. | Explicit branch prints `CV:2:two` then `C:absent`. Two already typed carrier arms print `C:2:two` then `C:absent`. **Ready for an explicitly typed destination.** |
 | CP-B14 | Direct return and return of an already typed nullable-vector local both fail callable lowering. | Same. | Output-reference workaround prints `CV:2:two` then `C:absent`. **Trace result publication, caller storage and cleanup before batching.** |
 | CP-B15 | Pass. | Generated bindings fail native compilation because the nullable integer and string types are unavailable in that translation unit. | Direct C++ and both staged controls print `I0:-1`, `I1:0`, `I0:[null]`, and `I2:[]`. **Ready for admitted kinds.** |
@@ -42,18 +42,6 @@ full disk fixture. Its comparison uses sentinel value 1 for every stored
 entry. A focused repair fixture should also store zero and check simple
 membership. CP-B06 replaces the staged value in the saved JSON literal
 with the nullable string itself.
-
-For CP-B12 the saved expected bytes describe the old implementation.
-The trace alone does not establish a language failure. The [destructor
-contract](../destructors_v0_2.md#ownership-and-ordering) preserves
-memberwise assignment to live inline objects. The [hash
-contract](../hash_slice.md#api-and-states) also describes replacement
-and a nonthrowing move-assignment requirement. The typed hash engine
-move-assigns an occupied slot, and the managed stored-record wrapper
-transfers members into it. Compare that with indexed assignment to a
-plain inline record and with removal followed by insertion before
-deciding whether hash replacement ends the old value's lifetime.
-Keep the incoming staging callbacks separate from that decision.
 
 Boxed wrong-kind catchability stays open. The direct integer/string
 probe on C++ prints `I0:` and exits 1 with `boxed_scalar_kind` before
@@ -101,12 +89,10 @@ before selecting arms, with reversed arms, staged controls and
 condition/producer traces. Keep these changes bounded to the
 explicitly typed cases.
 
-**Investigate separately.** CP-B14 needs a check of the existing
-caller-owned result and cleanup paths across files. CP-B02 needs the
-scope of the owner-valued optional lookup publication settled,
-separately from ordinary identity-key probing. CP-B12 needs the
-lifetime distinction above resolved. CP-B05 has no reproduced
-failure in the tested shapes.
+**Investigate separately.** CP-B02 needs the scope of the owner-valued
+optional lookup publication settled. CP-B05 has no reproduced failure
+in the tested shapes. The CP-B12 comparison and CP-B14 repair are recorded
+below.
 
 ## Reproduction
 
@@ -154,7 +140,7 @@ Boxed wrong-kind catchability remains open. With the adapter now
 available on LLVM, the direct integer/string and Boolean probes
 terminate with status 1 and `boxed_scalar_kind` on both backends.
 The guarded staged controls still catch and report the rejected
-inputs. CP-B02, CP-B12 and CP-B14 retain their triage dispositions.
+inputs.
 
 The applied patch adds 87 and removes 19 lines in compiler sources.
 The regression patch adds 174 and removes 2 test lines. The report
@@ -208,3 +194,47 @@ bodies start from the storage selected during publication.
 ```php
 $this->native_return_storage = $this->function->signature->native_result_storage;
 ```
+
+## CP-B12 · Occupied-entry assignment
+
+Resolved as expected behavior. Assignment to an occupied key updates the
+live inline record memberwise. Removal ends that record's lifetime
+immediately. A subsequent insert starts a new entry lifetime.
+[Destructor contract](../destructors_v0_2.md#ownership-and-ordering) ·
+[Hash storage implementation](../../runtime/src/hash/hash_storage.hpp#L99)
+
+IR → C++ and IR → LLVM produced the same exact traces on WSL at
+`5c552d30d`. `E` marks the destructor of the enclosing record and `L`
+marks the destructor of its nested record. The original value has text
+`a` and the incoming value has text `b`.
+
+```text
+inline setup:|assign:|local exit:E(b)L(b)|incoming exit:E(b)L(b)
+overwrite setup:E(a)L(a)|overwrite:E()L()E(b)L(b)|table exit:E(b)L(b)|incoming then original exit:E(b)L(b)E(a)L(a)
+reinsert setup:E(a)L(a)|remove:E(a)L(a)|insert:E()L()E(b)L(b)|table exit:E(b)L(b)|incoming then original exit:E(b)L(b)E(a)L(a)
+```
+
+The `E()L()E(b)L(b)` pairs during overwrite and insertion come from
+incoming staging in that revision. The follow-up gives internal hash copies
+member cleanup without authored guards. Native wrappers arm authored cleanup
+when the record enters table storage. An occupied-key overwrite still assigns
+the current entry.
+
+The [hash staging fixture](../../compiler/tests/fixtures/lowered_ir/hash_staging/main.phs)
+compares a named local and `make_row()`, then checks failure in an indexed
+write and after staging the first value of a replacement table. Both
+backends produce this trace:
+
+```text
+named:|call:R2;|failed rhs:R5;row failed;|remove:R2;|scope:R1;|failed write:key;H3;P3;key failed;|remove old:H4;|scope:H4;
+```
+
+`R2` at the call is the source result. The second `R2` is the surviving
+entry after the failed indexed write. In the failed replacement, `H3` is
+the named source and `P3` is the pointee released on unwind. Its weak handle
+expires before the handler returns. The existing entry still emits `H4`
+when explicitly removed.
+
+All 17 focused WSL checks passed, including the existing duplicate-key,
+record traversal, and nullable-record collection probes. LeakSanitizer
+also passed the new failure fixture through both backends.
