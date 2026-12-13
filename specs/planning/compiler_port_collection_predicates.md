@@ -105,3 +105,46 @@ list shape before scanning offsets. Union preparation checks the base
 first and returns at the first nontrivial field. The provider replay,
 typed scans, native union test, nested and inherited rejection probes,
 and disk and resident provider reuse checks all passed after the change.
+
+## CP-H03 · Stable comparator ordering
+
+Verified on WSL at `c1d5d76a5`. The two
+[scope publication paths](../../compiler/compiler/symbols.php) order
+declarations by source path and token position. They keep separate
+registrations even when their symbol keys match. The
+[scope inventory](../../compiler/03_parse/collect/scope.php#L55) uses
+`uasort` to retain the object-ID keys. The tested PHS port keeps the
+identity lookup in a hash and orders the inventory in a vector.
+
+Both PHS backends matched the current PHP scope oracle byte for byte
+for eight lines. The nine-row case kept the registration order within
+each tied rank in both ascending and descending order. The three-row
+case also checked duplicate registration, snapshot isolation, the
+first published head and the existing duplicate link. The adjacent
+source implementation visitor matched its PHP oracle on both
+backends. A direct PHS `uasort` on a typed hash still failed name
+resolution.
+
+The tested source form takes a typed comparator:
+
+```php
+$collection->order(fn(Declaration $a, Declaration $b): int =>
+    $a->rank <=> $b->rank);
+```
+
+In the bottom-up merge, choosing the left run when
+`$compare($left, $right) <= 0` preserves ties even across runs.
+Empty and single-element inventories did not invoke the comparator.
+On a throw after the first merge pass, both backends kept the original
+pending sequence and a retry published the expected head. In the
+separate PHP oracle a throw on the third comparison left the pending
+array partially reordered with all identity keys still present. The
+production scope comparators inspect prepared declarations.
+
+The [PHS scope inventory](../../compiler-scpp/03_parse/collect/scope.phs#L34)
+now owns this merge. The
+[regression](../../compiler/tests/fixtures/lowered_ir/scope_inventory_order/main.phs)
+compiles that class against minimal declaration and scope types on both
+backends. It checks ties across runs, unchanged entry identity and
+order after a comparator throws, retry, and zero comparisons for
+inventories of size zero and one.

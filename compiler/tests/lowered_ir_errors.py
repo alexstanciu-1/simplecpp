@@ -19,17 +19,19 @@ parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regi
                                        'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
                                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation',
                                        'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup',
-                                       'published_collection_returns', 'typed_predicate_scans'))
+                                       'published_collection_returns', 'typed_predicate_scans', 'scope_inventory_order'))
 args = parser.parse_args()
 
 
 def verify(mode, fixture, work, cases):
     out = work / fixture / mode
     source = root / 'compiler/tests/fixtures/lowered_ir' / fixture
-    if fixture in ('payload_enum', 'record_result_fields'):
+    if fixture in ('payload_enum', 'record_result_fields', 'scope_inventory_order'):
         # Module loading publishes its source manifest beside the inputs.
         scratch_source = work / fixture / (mode + '-source')
         shutil.copytree(source, scratch_source)
+        if fixture == 'scope_inventory_order':
+            shutil.copyfile(root / 'compiler-scpp/03_parse/collect/scope.phs', scratch_source / 'scope.phs')
         source = scratch_source / 'module.json'
     subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, source, out], cwd=root,
                    env={**os.environ, 'XDEBUG_MODE': 'off'}, check=True, stdout=subprocess.DEVNULL)
@@ -62,15 +64,17 @@ def verify(mode, fixture, work, cases):
             units += [native / 'packs.cpp', native / 'hashes.cpp', native / 'boxed.cpp']
         if fixture == 'typed_predicate_scans':
             units += [native / 'packs.cpp', out / 'runtime_bindings.cpp']
+        if fixture == 'scope_inventory_order':
+            units += [native / 'packs.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
         if fixture in ('boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'tagged_output',
                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
     app = out / 'app'
-    optimization = '-O0' if fixture == 'published_collection_returns' else '-O2'
+    parallel_helpers = fixture in ('published_collection_returns', 'scope_inventory_order')
+    optimization = '-O0' if parallel_helpers else '-O2'
     clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
-    if fixture == 'published_collection_returns' and mode == 'llvm':
-        # Compiling the helpers serially took over four seconds in isolation at -O0.
-        # Parallel compilation keeps the cross-file execution close to three seconds.
+    if parallel_helpers and mode == 'llvm':
+        # Compile independent native adapters concurrently to keep these checks short.
         objects = [out / f'unit{i}.o' for i in range(len(units))]
         with ThreadPoolExecutor(max_workers=4) as pool:
             jobs = [pool.submit(subprocess.run, [*clang, '-c', unit, '-o', obj], check=True)
@@ -109,6 +113,7 @@ guard_trace = b'body;second;first;finally:19:17;finally-local;outer;'
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
+        'scope_inventory_order': [([], (0, b'BEIDHFACG|ACGFDHBEI|4:1;3:2;1:2;comparison failed|ABCD|BDCA||S|', b''))],
         'typed_predicate_scans': [([], (0, b'[model.phs][--future]Y|02Y|00N|N|0-1predicate failed|', b''))],
         'published_collection_returns': [([], (0, b'clear;clear;clear;clear;cancelled;two/changed;1/9;stored/changed', b''))],
         'payload_enum': [([], (0, payload_enum_output, b'')),

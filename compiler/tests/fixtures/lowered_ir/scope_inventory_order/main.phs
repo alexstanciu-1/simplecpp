@@ -1,0 +1,59 @@
+use scpp\compiler\ast_node;
+use scpp\compiler\scope;
+use scpp\compiler\Scope_Collection;
+use scpp\compiler\Test_Declaration;
+
+function report(Scope_Collection $collection): void {
+    foreach ($collection->inventory() as $row) { echo $row->name(); }
+    echo "|";
+}
+
+$inventory = new Scope_Collection(new scope());
+$inventory->declare(new Test_Declaration("A", 4));
+$inventory->declare(new Test_Declaration("B", 1));
+$inventory->declare(new Test_Declaration("C", 4));
+$inventory->declare(new Test_Declaration("D", 2));
+$inventory->declare(new Test_Declaration("E", 1));
+$inventory->declare(new Test_Declaration("F", 3));
+$inventory->declare(new Test_Declaration("G", 4));
+$inventory->declare(new Test_Declaration("H", 2));
+$inventory->declare(new Test_Declaration("I", 1));
+$inventory->order(fn(ast_node $a, ast_node $b): int => $a->rank <=> $b->rank);
+report($inventory);
+$inventory->order(fn(ast_node $a, ast_node $b): int => $b->rank <=> $a->rank);
+report($inventory);
+
+function compare_or_throw(ast_node $a, ast_node $b): int {
+    echo $a->rank, ":", $b->rank, ";";
+    if ($a->rank === 1 && $b->rank === 2) throw new Exception("comparison failed");
+    return $a->rank <=> $b->rank;
+}
+$retry = new Scope_Collection(new scope());
+$retry->declare(new Test_Declaration("A", 4));
+$retry->declare(new Test_Declaration("B", 1));
+$retry->declare(new Test_Declaration("C", 3));
+$retry->declare(new Test_Declaration("D", 2));
+$before = $retry->inventory();
+try {
+    $retry->order(fn(ast_node $a, ast_node $b): int => compare_or_throw($a, $b));
+    return 3;
+} catch (Exception $error) {
+    echo $error->get_message(), "|";
+}
+foreach ($retry->inventory() as $index => $row) {
+    if ($row !== $before[$index]) { return 4; }
+}
+report($retry);
+$retry->order(fn(ast_node $a, ast_node $b): int => $a->rank <=> $b->rank);
+report($retry);
+
+function unexpected_comparison(ast_node $a, ast_node $b): int {
+    throw new Exception("unexpected comparison");
+}
+$small = new Scope_Collection(new scope());
+$small->order(fn(ast_node $a, ast_node $b): int => unexpected_comparison($a, $b));
+report($small);
+$small->declare(new Test_Declaration("S", 0));
+$small->order(fn(ast_node $a, ast_node $b): int => unexpected_comparison($a, $b));
+report($small);
+return 0;

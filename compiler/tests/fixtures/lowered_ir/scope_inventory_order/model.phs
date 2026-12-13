@@ -1,0 +1,21 @@
+namespace scpp\compiler {
+// Minimal declaration and scope types for compiling the actual inventory class.
+interface ast_declaration_interface {
+    public function name(): string;
+}
+abstract class ast_node {
+    public int $rank;
+    public function __construct(int $rank) { $this->rank = $rank; }
+}
+final class Test_Declaration extends ast_node implements ast_declaration_interface {
+    private string $name;
+    public function __construct(string $name, int $rank) {
+        parent::__construct($rank);
+        $this->name = $name;
+    }
+    public override function name(): string { return $this->name; }
+}
+final class scope {
+    public function publish(const vector<ast_declaration_interface> &$nodes): void {}
+}
+}

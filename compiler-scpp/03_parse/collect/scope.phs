@@ -30,10 +30,41 @@ final class Scope_Collection
 		return $this->pending;
 	}
 
-	/** Coordinator selects deterministic publication order without grouping declarations into per-key lists. */
-	###:migration_stub:class:Scope_Collection:method:order
+	/** Stably order the candidate inventory and install it only after every comparison succeeds. */
 	public function order(function<int(ast_node,ast_node)> $compare): void
 	{
+		$this->require_open();
+		$count = count($this->pending);
+		if ($count < 2) { return; }
+		$rows = $this->pending;
+		for ($width = 1; $width < $count; $width *= 2) {
+			$merged vector<ast_declaration_interface> = [];
+			for ($start = 0; $start < $count; $start += 2 * $width) {
+				$middle = $start + $width;
+				if ($middle > $count) { $middle = $count; }
+				$end = $middle + $width;
+				if ($end > $count) { $end = $count; }
+				$left = $start;
+				$right = $middle;
+				while ($left < $middle && $right < $end) {
+					$first = $rows[$left];
+					$second = $rows[$right];
+					if (!($first instanceof ast_node)) { throw new Exception("Scope ordering requires AST declarations"); }
+					if (!($second instanceof ast_node)) { throw new Exception("Scope ordering requires AST declarations"); }
+					if ($compare($first, $second) <= 0) {
+						$merged[] = $rows[$left];
+						$left += 1;
+					} else {
+						$merged[] = $rows[$right];
+						$right += 1;
+					}
+				}
+				for (; $left < $middle; $left += 1) { $merged[] = $rows[$left]; }
+				for (; $right < $end; $right += 1) { $merged[] = $rows[$right]; }
+			}
+			$rows = $merged;
+		}
+		$this->pending = $rows;
 	}
 
 	/** File indexes retain their own first reference, but do not own a second duplicate chain. */
