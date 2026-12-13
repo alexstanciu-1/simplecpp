@@ -399,3 +399,33 @@ If porting the
 [IR emitter's bit extraction](../../compiler/05_backend/lowering/expressions.php#L12)
 later requires a raw word, that consumer can use a separate exact
 binary64-to-word operation.
+
+## CP-H11 · Integer quotients in the compiler port
+
+The [PHS record field emitter](../../compiler-scpp/05_backend/cpp_support/record_fields.phs)
+uses integer `(field_count + 63) / 64` for the decoder's seen-field
+mask. It borrows both fragment lists and emits the lookup and dispatch
+fragments in order.
+
+On WSL at `8831d5c14` plus this change, the actual PHS method matched the
+[PHP emitter](../../compiler/05_backend/cpp_support/record_fields.php)
+byte for byte at 0, 1, 63, 64, 65, 127, 128 and 129 lookup fragments
+on IR → C++ and IR → LLVM. The corresponding word counts were
+0, 1, 1, 1, 2, 2, 2 and 3. The empty case uses an empty mask and emits
+no word array.
+
+The other active compiler `intdiv` uses have the following porting
+requirements.
+
+| Use | PHS equivalent |
+| --- | --- |
+| Selector slots and restricted-union layout | Integer division with positive word widths and member alignments. |
+| Fixed-array payload check | Keep the division before multiplication to preserve the overflow guard. Element storage width is positive. |
+| Parser exit-depth saturation | Keep the threshold and saturation branch. The quotient uses a positive divisor of 10. |
+| Process wait timeout | Keep the positive remaining-time check and the split into seconds and microseconds. Both divisors are positive constants. |
+| File stamp conversion | Keep the negative-remainder adjustment that turns truncation into floor for dates before the epoch. |
+| Integer constant evaluation | Keep both AST diagnostics before arithmetic. They catch a zero divisor and `INT64_MIN / -1`, so only a representable quotient reaches integer division. |
+
+These call sites have no need for a general quotient helper.
+The [source arithmetic contract](../numeric_module.md#integer-arithmetic-and-comparison)
+already specifies truncation toward zero.
