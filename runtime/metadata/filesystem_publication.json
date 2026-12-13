@@ -1,7 +1,12 @@
 {
   "resources": {
-    "types": {"file_lock_handle": {"carriers": ["result"]}, "file_pin_handle": {"carriers": ["result"]}},
+    "types": {
+      "file_lock_handle": {"carriers": ["result"]},
+      "file_pin_handle": {"carriers": ["result"]},
+      "file_stamp": {"fields": {"mtime": "int64", "size": "int64"}, "carriers": ["result"]}
+    },
     "operations": [
+      {"native":"stamp","general":["fs_file_stamp"],"parameters":["string"],"result":"result_file_stamp"},
       {"native":"pin_open","general":["fs_pin_open"],"parameters":["string"],"result":"result_file_pin_handle"},
       {"native":"pin_present","general":["fs_pin_present"],"parameters":["file_pin_handle"],"result":"bool_t"},
       {"native":"pin_read","general":["fs_pin_read"],"parameters":["file_pin_handle"],"result":"result_string"},

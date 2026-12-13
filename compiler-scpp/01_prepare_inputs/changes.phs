@@ -82,5 +82,9 @@ final class Project_Changes
 	 */
 	private static function file(string $path, hash<file_stat,string> &$files): void
 	{
+		if (hash_contains($files, $path)) { return; }
+		$stat = file_stat::read($path);
+		if ($stat === null) { throw Exception::make("Cannot stat project input: " . $path); }
+		$files[$path] = $stat;
 	}
 }

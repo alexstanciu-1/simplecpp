@@ -248,10 +248,10 @@ final class Project_Changes
 		if (isset($files[$path])) {
 			return;
 		}
-		$stat = @stat($path);
-		if ($stat === false) {
+		$stat = file_stat::read($path);
+		if ($stat === null) {
 			throw new \RuntimeException('Cannot stat project input: ' . $path);
 		}
-		$files[$path] = new file_stat($stat['mtime'], $stat['size']);
+		$files[$path] = $stat;
 	}
 }

@@ -35,7 +35,9 @@ $calls = [];
 foreach ($program->files as $file) {
 	$syntax = $file->source()->flavor;
 	if ($file->main() !== null) record_core_calls($file->main()->body(), $syntax, $calls);
-	foreach ($file->implementations() as $fn) record_core_calls($fn->body(), $syntax, $calls);
+	$file->visit_implementations(static function ($fn) use ($syntax, &$calls): void {
+		record_core_calls($fn->body(), $syntax, $calls);
+	});
 }
 $publication = json_decode(file_get_contents(__DIR__ . '/../../runtime/generated/prepared.json'), true, flags: JSON_THROW_ON_ERROR);
 foreach ($publication['string_functions'] as $name => $entry) {

@@ -292,3 +292,40 @@ paths matching the requested suffix. A fixture with the actual method
 bodies and a minimal file-table constructor matched the PHP output
 byte for byte on both backends. The loop emits paired hash traversal
 and materializes the unused body.
+
+## CP-H08 · Combined filesystem stamp
+
+Verified on WSL at `dc2068fcf`. The project input scan and capture
+replay matched all 16 lines from the current PHP oracle on IR → C++
+and IR → LLVM. The bundle reuse slice matched all eight admission
+decisions, including changed artifact bytes and a missing manifest.
+The encompassing bundle fixture requires `preg_match`, which is
+unavailable in this local publication. The reuse slice needs only
+JSON and filesystem.
+
+On both backends, the checked read accepted normal and zero-byte
+files and rejected size-only and mtime-only mismatches and a final
+symlink. Both stamp queries failed for missing paths, dangling
+symlinks and embedded NULs. They followed a symlink to a valid file.
+Replacing a file between the two calls produced an old mtime of
+`1111111100` paired with the new size of `6`. The checked read rejected
+that pair and accepted the replacement's own pair `1222222200:6`.
+
+The [filesystem module](../filesystem_module.md) now publishes
+`fs_file_stamp(path): result<file_stamp>`. Its two fields come from
+one OS call. A native link-wrapper probe counted one `stat` for a
+valid or missing path and zero for a path containing NUL.
+
+The active PHP [input scanner](../../compiler/01_prepare_inputs/changes.php#L246)
+and [bundle artifact checks](../../compiler/05_backend/cpp_support/bundle.php#L258)
+share the equivalent PHP one-stat operation. Their existing scan and
+bundle oracles produced identical output after the change. The PHS
+input capture uses the new runtime operation, as do the port's
+artifact reuse predicate and staged-artifact stamp collector. These
+PHS bundle operations were tested in isolation because the mirror's
+full reuse and publication entry points are still stubs.
+
+Both backends accepted the stamp from a regular file and an empty
+file. They rejected a saved stamp after replacing the file and
+accepted a fresh stamp. The default lowered IR runtime module fixture
+now covers this behavior.

@@ -20,6 +20,13 @@ final class file_stat
 	{
 		return ['mtime' => $this->mtime, 'size' => $this->size];
 	}
+
+	/** Capture both fields from the same observation. */
+	public static function read(string $path): ?self
+	{
+		$stat = @stat($path);
+		return $stat === false ? null : new self($stat['mtime'], $stat['size']);
+	}
 }
 
 /**
@@ -172,10 +179,10 @@ final class Incremental_Frontend
 
 	private static function stat(string $path): file_stat
 	{
-		$stat = @stat($path);
-		if ($stat === false) {
+		$stat = file_stat::read($path);
+		if ($stat === null) {
 			throw new \RuntimeException('Cannot stat frontend source: ' . $path);
 		}
-		return new file_stat($stat['mtime'], $stat['size']);
+		return $stat;
 	}
 }

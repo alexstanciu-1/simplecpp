@@ -7,7 +7,8 @@ namespace scpp\compiler;
 final class file_stat
 {
 	public private(set) int64 $mtime;
-	public private(set) uint64 $size;
+	/** Nonnegative byte size within the checked read's signed range. */
+	public private(set) int64 $size;
 
 	public function __construct(set:$mtime, set:$size)
 	{
@@ -16,7 +17,15 @@ final class file_stat
 	/** @return int[] */
 	public function fields(): hash<int,string>
 	{
-		return [];
+		return ["mtime" => $this->mtime, "size" => $this->size];
+	}
+
+	/** Capture both fields from the same observation. */
+	public static function read(string $path): ?file_stat
+	{
+		take($stamp, $error, $ok) = fs_file_stamp($path);
+		if ($ok) { return new file_stat($stamp->mtime, $stamp->size); }
+		return null;
 	}
 }
 
@@ -34,9 +43,10 @@ final class Incremental_Frontend
 	}
 
 	/** @return mixed[] */
-	###:migration_stub:class:Incremental_Frontend:method:stat
 	private static function stat(string $path): file_stat
 	{
-		throw new \Exception("Declaration stub");
+		$stat = file_stat::read($path);
+		if ($stat === null) { throw Exception::make("Cannot stat frontend source: " . $path); }
+		return $stat;
 	}
 }

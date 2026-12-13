@@ -21,6 +21,7 @@ Each path and byte buffer below is a `string`. Each offset, size and timestamp i
 | `fs_basename(path)`, `fs_dirname(path)` | `basename`, `dirname` | `string`. Lexical filename or parent under host path rules. On POSIX, basename of `a/` and dirname of `leaf` are empty. |
 | `fs_realpath(path)` | `realpath` | `result<string>`. Canonical absolute path of an existing target. |
 | `fs_size(path)`, `fs_mtime(path)` | `filesize`, `filemtime` | `result<int>`. File size in bytes and modification time in whole Unix seconds, respectively. |
+| `fs_file_stamp(path)` | — | `result<file_stamp>`. The `mtime` and `size` fields hold whole Unix seconds and a nonnegative byte size from one OS metadata call. The call follows symlinks. |
 | `fs_scan(path)` | `scandir` | `result<vector<string>>`. Actual child names in ascending byte order, omitting the synthetic dot entries. Enumeration failure discards the partial listing. |
 | `fs_stage(directory)` | — | `result<string>`. Exclusively reserves an empty file on POSIX. The caller owns cleanup. Other targets report an error. |
 | `fs_is_windows()` | — | `bool`. Reports Windows path semantics on the compiled target. |
@@ -29,6 +30,9 @@ Each path and byte buffer below is a `string`. Each offset, size and timestamp i
 These signatures give the supported arities. OS path operations reject embedded NUL through their declared failure channel. Lexical filename and parent operations accept the full path string including embedded NUL. Predicates return false on lookup failure.
 
 On Linux a snapshot requires a regular file, a nonnegative representable size and a matching whole-second modification time. The final path component must not be a symlink. The read checks device, inode, size and modification time across the initial path lookup, opened descriptor, and final descriptor and path observations. It reads at most one byte beyond the expected size to detect growth. It closes the descriptor on success and failure. Edits preserving identity, size and whole-second modification time can pass these checks.
+
+Use the fields from one `fs_file_stamp` result as the expected metadata
+for a checked read. A stamp can become stale before the read starts.
 
 ## Read-only file pins
 
