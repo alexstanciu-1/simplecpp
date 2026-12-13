@@ -462,3 +462,40 @@ and each of the three literal methods matched the current PHP code
 on 276 inputs. These included each single byte, all bytes in one
 string, NUL followed by digits, trigraphs, and UTF-8. Clang
 compiled size and byte assertions for each emitted literal.
+
+## CP-H13 · Private frontend directory mode
+
+On WSL at `e8e0be759`, the existing private `host_directory()` binding
+created `.scpp` with mode `0700` under inherited masks `0000`, `0022`,
+and `0077` on IR → C++ and IR → LLVM. A second call succeeded. Both
+executables rejected a pre-existing regular file, symlink, and
+`0755` directory and left the entries intact.
+
+The [public filesystem API](../filesystem_module.md) still rejects a
+second argument to `fs_mkdir`. The path-only call created a directory
+with mode `0777` under mask `0000` on both backends.
+
+The [native server binding](../../compiler/examples/retained_frontend/socket/host.cpp)
+sets the daemon's process mask to `0077` and validates the existing
+directory's owner and permissions. The [PHP frontend
+directory method](../../compiler/host/frontend_service.php#L315)
+requests `0700` under the inherited mask and separately checks service
+paths for symlinks. The PHP probe produced mode `0000` under mask
+`0700`, consistent with the OS applying the mask.
+
+The [private client binding](../../compiler/examples/retained_frontend/socket/host.cpp)
+now requests `0700` at creation under the inherited mask. The native
+client calls this binding before launching the daemon. The server
+continues to call `host_directory()`, which sets mask `0077` before
+using the same creation and validation logic. The PHS directory method
+also uses the client binding and checks each service path for symlinks.
+
+On WSL, both backends passed a probe of the PHS directory method with
+inherited masks `0000`, `0022`, `0077`, and `0200`. The latter
+produced mode `0500` on creation. A subsequent directory creation
+confirmed that the client retained its mask and the server selected
+`0077`. Both backends rejected symlinks at the directory, socket, lock,
+and log paths. A separate socket check exercised actual
+`host_exchange()` launches under the first three masks. The detached
+daemon responded and used mode `0700` for its marker directory, while
+the caller's marker reflected its original mask.

@@ -15,6 +15,7 @@ scpp::string host_include_tree_(scpp::string path);
 scpp::string host_probe_command_(scpp::string args, bool want_stderr);
 scpp::string host_probe_words_(scpp::string text);
 bool host_executable_(scpp::string path);
+void host_client_directory_();
 void host_directory_();
 void host_listen_();
 scpp::string host_request_();

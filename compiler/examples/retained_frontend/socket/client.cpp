@@ -81,7 +81,7 @@ scpp::string host_exchange_(scpp::string app, scpp::string command) {
     Descriptor server{connect_once()};
     if (server.fd < 0) {
         if (cmd != "frontend") return scpp::string("{\"running\":false}\n");
-        host_directory_();
+        host_client_directory_();
         launch();
         auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
         while ((server.fd = connect_once()) < 0) {
