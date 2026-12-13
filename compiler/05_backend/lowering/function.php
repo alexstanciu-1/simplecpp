@@ -96,7 +96,7 @@ final class Scalar_Function_Lowering
 		$body->require_prepared();
 		$this->function = new scalar_function($signature ?? $this->signatures[spl_object_id($fn)]);
 		$this->native_return_storage = $this->function->signature->native_result_storage;
-		if (!$fn->is_implicit_entry && !$fn->returns_reference && (self::word_scalar($fn->return_type_def()) || in_array($fn->return_type_def(), [type_int64::instance(), type_null::instance()], true))) $this->word_result = $fn->return_type_def();
+		if (!$fn->is_implicit_entry && !$fn->returns_reference && (self::word_scalar($fn->return_type_def()) || Lowered_Declarations::integer($fn->return_type_def()) || $fn->return_type_def() === type_null::instance())) $this->word_result = $fn->return_type_def();
 		$this->signature_layouts($fn);
 		if ($fn->has_receiver() && $fn->parent instanceof ast_enum_declaration) $this->receiver = new scalar_place('p' . count($fn->parameters));
 		elseif ($fn->has_receiver()) {
@@ -136,7 +136,7 @@ final class Scalar_Function_Lowering
 		foreach ($body->statements as $statement) {
 			if ($statement::class !== ast_assignment_statement::class || self::error_type($statement->local_def()->type_def()) !== null || self::native_value($statement->local_def()->type_def()) || $statement->local_def()->type_def() === type_vector_string::instance() || $statement->local_def()->type_def() instanceof type_nullable_string || self::carrier_name($statement->local_def()->type_def()) !== null || self::box_kind($statement->local_def()->type_def()) !== null || $statement->local_def()->type_def() === type_string::instance() || Lowered_Declarations::handle($statement->local_def()->type_def()) || $statement->local_def()->type_def() instanceof fixed_array_type) continue;
 			if ($statement->local_def()->type_def() instanceof vector_type_definition || $statement->local_def()->type_def() instanceof hash_type_definition) continue;
-			if (self::record_carrier($statement->local_def()->type_def())) continue;
+			if (self::record_carrier($statement->local_def()->type_def()) || self::owner_optional($statement->local_def()->type_def()) !== null) continue;
 			if ($statement->local_def()->type_def() instanceof record_type_definition
 				&& $statement->value->type_def() instanceof record_result_type_definition
 				&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) continue;
@@ -442,6 +442,11 @@ final class Scalar_Function_Lowering
 				$this->reset_local($statement);
 				continue;
 			}
+			if (($statement::class === ast_index_assignment::class || $statement instanceof ast_append_statement)
+				&& $statement->receiver->member_borrow !== null) {
+				$this->scoped(fn() => $this->nullable_collection_write($statement));
+				continue;
+			}
 			if (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement || $statement instanceof ast_index_update || $statement instanceof ast_index_compound)
 				&& $statement->prepared_root !== null && (self::published_text_collection($root = $statement->prepared_root->type_def()) || self::nested_sequence($root) || ($root instanceof vector_type_definition && (self::integer_vector_hash($root->element_type)
 					|| self::native_integer_hash($root->element_type) === builtin_drop::hash_string
@@ -610,6 +615,9 @@ final class Scalar_Function_Lowering
 			} elseif ($statement instanceof ast_local_declaration && $statement->type_def() === type_bool::instance()
 				&& $statement->initialization() === (value_conversion::EXTRACT | value_conversion::identity) && $statement->initializer->type_def() instanceof type_result_bool_t) {
 				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
+			} elseif ($plain_local && $statement->type_def() instanceof enum_type_definition
+				&& ($statement->initialization() & value_conversion::EXTRACT)) {
+				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
 			} elseif ($statement::class === ast_local_declaration::class && self::narrow_integer($statement->type_def())) {
 				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_uint8::instance()) {
@@ -738,10 +746,10 @@ final class Scalar_Function_Lowering
 				$this->string_assignment($statement);
 			} elseif ($statement::class === ast_assignment_statement::class) {
 				$place = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
-				if ($place instanceof scalar_place && $place->type === 'vector' && $statement->operator === null
-					&& self::native_extract(type_vector_int64::instance(), $statement->value, $statement->conversion())
-					&& self::nullable_native_vector($statement->value->type_def())) {
-					$this->scoped(fn() => $this->function->define(scalar_opcode::result_copy_payload, [$place, $this->runtime_carrier_operand($statement->value)]));
+				if ($place instanceof scalar_place && in_array($place->type, ['vector', 'vector_string'], true) && $statement->operator === null
+					&& self::nullable_native_vector($statement->value->type_def())
+					&& self::native_extract($statement->local_def()->type_def(), $statement->value, $statement->conversion())) {
+					$this->copy_nullable_vector_payload($place, $statement->value);
 					continue;
 				}
 				if ($place instanceof scalar_place && $place->type === 'sequence' && $statement->operator === null
@@ -810,6 +818,11 @@ final class Scalar_Function_Lowering
 				if ($statement->local_def()->type_def() === type_bool::instance() && $statement->operator === null
 					&& $statement->conversion() !== value_conversion::identity) {
 					$this->scoped(fn() => $this->function->store($place, $this->word_operand(type_bool::instance(), $statement->value, $statement->conversion())));
+					continue;
+				}
+				if ($statement->local_def()->type_def() instanceof enum_type_definition
+					&& ($statement->conversion() & value_conversion::EXTRACT)) {
+					$this->function->store($place, $this->word_operand($statement->local_def()->type_def(), $statement->value, $statement->conversion()));
 					continue;
 				}
 				if (self::narrow_integer($statement->local_def()->type_def())) {

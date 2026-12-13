@@ -525,7 +525,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if ($identity === 'string' && isset($runtime['string_index_write'])) {
             $write = $runtime['string_index_write'];
             requireThat(isset($definitions[$write['key']], $definitions[$write['value']]), 'Compiler string store requires key and byte types');
-            $indexInterface .= $indexInterface === '' ? ' implements index_write_type' : ', index_write_type';
+            $indexInterface .= $indexInterface === '' ? ' implements index_replace_type' : ', index_replace_type';
             $methods .= "\n" . strtr(readFile(__DIR__ . '/../templates/strings/string_index_write.php.tpl'), [
                 '@key@' => 'type_' . $definitions[$write['key']]['class'], '@value@' => 'type_' . $definitions[$write['value']]['class'],
                 '@method@' => $write['name'],

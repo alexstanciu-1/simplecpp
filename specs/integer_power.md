@@ -4,10 +4,14 @@ Doc Status: normative
 
 ## Source and result
 
-`int ** int` returns canonical signed 64-bit `int`. Both operands must have that
-exact canonical type; other integer widths, floats, bools, strings, mixed values
-and nullable/sentinel carriers require a separately agreed operation. No implicit
-promotion or value-dependent result type is introduced.
+Power uses exact canonical signed 64-bit `int` payloads and returns `int`.
+An implicitly extractable nullable `int` operand supplies its checked
+payload through the ordinary required-value rule. Absence fails
+extraction. Other integer widths, floats, bools, strings and mixed
+values have no implicit promotion to the integer power operation.
+Result and sentinel carriers retain their separate operand policies.
+For a nullable destination, `**=` writes the present integer result
+back through the ordinary carrier write-back rule.
 
 Power associates right-to-left and binds more tightly than prefix unary operators:
 `2 ** 3 ** 2` is `2 ** (3 ** 2)`; `-2 ** 2` is `-(2 ** 2)`; `(-2) ** 2` is `4`.

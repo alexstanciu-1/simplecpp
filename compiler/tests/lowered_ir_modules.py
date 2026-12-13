@@ -87,6 +87,8 @@ def check_fcgi(exe, out):
     assert not sock.exists()
     missing = subprocess.run([exe, 'idle', 'extract'], cwd=out, capture_output=True, timeout=5)
     assert (missing.returncode, missing.stdout, missing.stderr) == (1, b'', b'carrier_no_value\n'), missing
+    missing_argument = subprocess.run([exe, 'idle', 'extract', 'argument'], cwd=out, capture_output=True, timeout=5)
+    assert (missing_argument.returncode, missing_argument.stdout, missing_argument.stderr) == (1, b'', b'carrier_no_value\n'), missing_argument
     assert not sock.exists()
     server = subprocess.Popen([exe], cwd=out, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
@@ -208,6 +210,14 @@ def check(mode, work):
         floating = subprocess.run([exe, 'float', 'past', 'signed', 'byte', 'upper', 'bound'], cwd=out, capture_output=True, timeout=5)
         assert (floating.returncode, floating.stdout, floating.stderr) == (
             1, expected + b'|retained:127', b'integer_cast_out_of_range\n'), (mode, floating)
+        for count, result in enumerate([
+            (0, b'-9:65535:4294967295', b''),
+            (1, b'', b'carrier_no_value\n'),
+            (1, b'-9:', b'carrier_no_value\n'),
+            (1, b'-9:65535:', b'carrier_no_value\n'),
+        ]):
+            observed = subprocess.run([exe, *['arg'] * (7 + count)], cwd=out, capture_output=True, timeout=5)
+            assert (observed.returncode, observed.stdout, observed.stderr) == result, (mode, count, observed)
         return
     if args.rewrite_subject:
         run = subprocess.run([exe], cwd=out, capture_output=True, timeout=10)
@@ -254,6 +264,8 @@ def check(mode, work):
         assert (run.returncode, run.stdout, run.stderr) == (0, b'A\0B|a b;*|problem|127', b''), (mode, run)
         failed = subprocess.run([exe, 'closed-child'], cwd=out, capture_output=True, timeout=5)
         assert (failed.returncode, failed.stdout, failed.stderr) == (1, b'', b'carrier_no_value\n'), (mode, failed)
+        absent = subprocess.run([exe, 'absent-channel', 'extra'], cwd=out, capture_output=True, timeout=5)
+        assert (absent.returncode, absent.stdout, absent.stderr) == (1, b'', b'carrier_no_value\n'), (mode, absent)
         return
     if args.io:
         run = subprocess.run([exe], cwd=out, input=b'in', capture_output=True, timeout=5)

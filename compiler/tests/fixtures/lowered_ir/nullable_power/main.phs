@@ -1,0 +1,24 @@
+function input(int $mode): ?int {
+    echo 'E';
+    if ($mode === 0) { return 3; }
+    if ($mode === 1) { return null; }
+    if ($mode === 2) { return -1; }
+    return 63;
+}
+function compound(?int $base, int $mode): void {
+    try {
+        $base **= input($mode);
+    } finally {
+        echo '[', $base ?? -1, ']';
+    }
+}
+$mode = cli_argc() - 1;
+if ($mode === 0) {
+    $base ?int = 2;
+    echo $base ** input(0), ':';
+    compound($base, 0);
+} elseif ($mode === 4) {
+    compound(null, 0);
+} else {
+    compound(2, $mode);
+}

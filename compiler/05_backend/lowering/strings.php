@@ -356,6 +356,9 @@ trait Lowered_String_Output
 			$init = $this->native_field($expr, $place);
 		} elseif ($expr instanceof ast_index_expression && $expr->receiver->type_def() instanceof constant_table_type) {
 			$init = $this->constant_table_read($this->constant_table_source($expr->receiver), $this->value($expr->index), $place);
+		} elseif ($expr instanceof ast_index_expression && $expr->receiver->member_borrow !== null) {
+			$this->nullable_collection_read($expr, $place);
+			$init = null;
 		} elseif ($expr instanceof ast_index_expression && self::string_hash($expr->receiver->type_def())) {
 			$init = $this->native_collection_call($expr->receiver, 'at', $expr->index, $place);
 		} elseif ($expr instanceof ast_index_expression && ($expr->receiver->type_def() === type_vector_string::instance()

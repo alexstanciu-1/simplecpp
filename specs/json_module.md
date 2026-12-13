@@ -171,8 +171,11 @@ concrete data class or struct with a generated data constructor.
 The source IR bridge supports inline data structs and data classes with
 layouts supported by the structural decoder. The bridge publishes a live
 record or shared owner after the document is validated. It retains the
-reader's exception on failure. Inherited class layouts and embedded shared
-class fields still need source IR support.
+reader's exception on failure. An inherited data class reads its base and
+derived inputs from the same JSON object and uses the defaults from each
+field's declaring class. After validation, the generated data initializer
+constructs the base before the derived fields. Embedded shared class fields
+still need source IR support.
 Supported leaves are published signed int64, boolean and string values, including
 vector elements. The root must be one complete JSON object. Members may arrive
 in any order. Unknown members, duplicates, missing required inputs, malformed

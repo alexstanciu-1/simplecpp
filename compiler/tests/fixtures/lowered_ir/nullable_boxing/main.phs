@@ -1,0 +1,33 @@
+function text(bool $present): ?string {
+    echo 'S';
+    if ($present) { return ""; }
+    return null;
+}
+function flag(bool $present): ?bool {
+    echo 'B';
+    if ($present) { return false; }
+    return null;
+}
+function as_mixed(?int $input): mixed { return $input; }
+function observe(dynamic $input): void { echo is_null($input) ? 'N' : (is_bool($input) && !(bool)$input ? 'B' : 'X'); }
+$payload mixed = text(false);
+echo is_null($payload) ? 'N' : 'X';
+$payload = text(true);
+echo is_string($payload) ? 'S' : 'X';
+$row mixed = [];
+$row["present"] = text(true);
+$row["absent"] = text(false);
+echo is_string($row["present"]) ? 'S' : 'X';
+echo is_null($row["absent"]) ? 'N' : 'X';
+observe(flag(true));
+observe(flag(false));
+echo is_int(as_mixed(0)) ? 'I' : 'X';
+echo is_null(as_mixed(null)) ? 'N' : 'X';
+$word ?float = 1.5;
+$box = (mixed)$word;
+echo is_float($box) ? (int)((float)$box * 2.0) : 0;
+$small ?byte = (byte)7;
+$box = (mixed)$small;
+echo is_int($box) ? (int)$box : 0;
+
+if (empty(text(true))) { echo 'E'; }

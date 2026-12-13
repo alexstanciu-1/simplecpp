@@ -869,7 +869,7 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_errors.py --case ${error_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
-  foreach(collection_case IN ITEMS narrow_vector_fields vector_prices fixed_bytes record_filter record_map record_transforms record_vectors record_vector_drop_order sequence_snapshot sequence_stored_record named_vector_callback borrowed_collection_callbacks private_readers weak_hash boxed_record_vectors boxed_record_casts hash_prices hash_nullable_coalesce_store nullable_vector optional_record_collections owner_hash value_hash hash_literals hash_nested_fields hash_staging hash_authored_cleanup hash_record_string hash_record_vector hash_record_shared hash_record_shared_drop hash_record_two_shared hash_record_mixed hash_record_embedded hash_record_siblings lowering_audit traverse_records hash_named_record_values hash_record_values hash_record_cleanup writable_records writable_vector nested_vector_traversal foreach_object_guard await_vector yield_vector yield_key_vector parallel_segments)
+  foreach(collection_case IN ITEMS narrow_vector_fields vector_prices fixed_bytes record_filter record_map record_transforms record_vectors record_vector_drop_order sequence_snapshot sequence_stored_record named_vector_callback borrowed_collection_callbacks private_readers weak_hash boxed_record_vectors boxed_record_casts hash_prices hash_nullable_coalesce_store nullable_vector optional_record_collections owner_hash value_hash hash_literals hash_nested_fields hash_staging hash_authored_cleanup hash_record_string hash_record_vector hash_record_shared hash_record_shared_drop hash_record_two_shared hash_record_mixed hash_record_embedded hash_record_siblings lowering_audit traverse_records hash_named_record_values hash_record_values hash_record_cleanup writable_records writable_vector nested_vector_traversal foreach_object_guard nullable_keys nullable_boxing nullable_power nullable_collection_quick await_vector yield_vector yield_key_vector parallel_segments)
     add_test(NAME compiler_lowered_ir_${collection_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_collections.py --case ${collection_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -1700,6 +1700,12 @@ endif()
 if(BUILD_TESTING)
   option(SCPP_ON_DEMAND_TESTS "Register exhaustive regression matrices" OFF)
   if(SCPP_ON_DEMAND_TESTS)
+    # The full nullable collection matrix took 3.18 s and 3.19 s on dev002
+    # in isolated runs with -O0 and concurrent C++ and LLVM builds.
+    add_test(NAME compiler_lowered_ir_nullable_collection_places COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_collections.py --case nullable_collection_places
+      --php ${PHP_EXECUTABLE} --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+    set_tests_properties(compiler_lowered_ir_nullable_collection_places PROPERTIES LABELS on_demand)
     add_test(NAME compiler_authored_generic_records_incremental_full COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/authored_generics.py incremental --records --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)

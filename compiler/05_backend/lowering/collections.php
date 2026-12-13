@@ -152,13 +152,265 @@ trait Lowered_Collections
 		return $this->function->field($base, $source->field);
 	}
 
-	/** Evaluate keys once, then resolve the destination anew at each read or write. */
-	private function nested_collection_mutation(ast_index_assignment|ast_append_statement|ast_index_update|ast_index_compound $site, ast_expression $row): void
+	/**
+	 * Evaluate a nullable collection and its key once, before the native use.
+	 * @return array{list<cpp_adapter_parameter>,list<lowered_runtime_argument>}
+	 */
+	private function nullable_collection_operands(ast_expression $source, ?ast_expression $key, bool $write, ?\Closure $select = null, bool $defer = false): array
 	{
-		$leaf = $row->type_def();
-		$hash_leaf = $leaf instanceof hash_type_definition;
+		$carrier = $source->member_borrow;
+		$slot = $select === null
+			? ($write || $source instanceof ast_field_expression ? $this->collection_place($source) : ($carrier instanceof type_nullable_string ? $this->nullable_string_operand($source) : $this->runtime_carrier_operand($source)))
+			: null;
+		$mode = $write ? cpp_adapter_mode::reference : cpp_adapter_mode::const_reference;
+		$parameters = [new cpp_adapter_parameter($carrier, 'receiver', $mode)];
+		$args = [];
+		if ($key !== null) {
+			$index = $this->hash_key($key);
+			$parameters[] = new cpp_adapter_parameter($key->operand_type(), 'key', cpp_adapter_mode::const_reference);
+			$args[] = new lowered_runtime_argument($index instanceof scalar_place ? 'string' : 'exact_int', $index);
+		}
+		if ($select !== null && !$defer) $slot = $select();
+		if ($slot !== null) array_unshift($args, new lowered_runtime_argument($write ? 'nullable_collection_ref' : $slot->type, $slot));
+		return [$parameters, $args];
+	}
+
+	/** Select the internal collection layout after checking its stored optional. */
+	private function optional_collection_payload(scalar_place $optional): scalar_place
+	{
+		$kind = $optional->type === 'optional_sequence' ? 'sequence' : builtin_drop::hash_callable->value;
+		$payload = $this->function->temporary_place($kind);
+		$this->function->define(scalar_opcode::optional_collection_payload, [$optional], destination: $payload);
+		return $payload;
+	}
+
+	/** Observe required collection cardinality through the payload's native recipe. */
+	private function nullable_cardinality(ast_call_expression $site, ast_expression $source): string
+	{
+		$carrier = $source->member_borrow;
+		$type = $source->member_type();
+		if (($kind = self::owner_optional($source->type_def())) !== null) {
+			$payload = $this->optional_collection_payload($this->optional_operand($source, $kind, value_conversion::identity));
+			$count = $this->function->define($type instanceof vector_type_definition ? scalar_opcode::sequence_size : scalar_opcode::hash_size, [$payload]);
+			return $site->cardinality === collection_cardinality::count ? $count : $this->function->define(scalar_opcode::is_zero, [$count]);
+		}
+		[$parameters, $args] = $this->nullable_collection_operands($source, null, false);
+		$count = $type->lower_cpp_cardinality($site->cardinality, $carrier->lower_cpp_borrow('receiver'));
+		$recipe = new cpp_inline_adapter('nullable_collection_cardinality', $parameters, $site->type_def(),
+			"return $count;", false, headers: [...$carrier->cpp_headers(), ...$type->cpp_headers()]);
+		$out = $this->function->place();
+		$this->numeric_recipe($recipe, $args, $out);
+		return $this->function->load($out);
+	}
+
+	/** Skip the key if the receiver is absent, and recheck after evaluating a reached key. */
+	private function nullable_collection_entry_presence(ast_index_expression $entry): string
+	{
+		$source = $entry->receiver;
+		$carrier = $source->member_borrow;
+		$type = $source->member_type();
+		$out = $this->function->place();
+		$this->function->store($out, 0);
+		$this->begin_flow();
+		$this->scoped(function () use ($entry, $source, $carrier, $type, $out) {
+			$kind = self::owner_optional($source->type_def());
+			$slot = $kind === null
+				? ($source instanceof ast_field_expression ? $this->collection_place($source) : $this->runtime_carrier_operand($source))
+				: $this->optional_operand($source, $kind, value_conversion::identity);
+			$probe = $this->label('probe_entry');
+			$done = $this->label('entry_tested');
+			$present = $kind === null ? $this->native_carrier_presence($source, $slot)
+				: $this->function->define(scalar_opcode::result_present, [$slot]);
+			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $probe, $done);
+			$this->function->instructions[] = $probe;
+			$this->scoped(function () use ($entry, $source, $carrier, $type, $out, $slot, $kind, $done) {
+				if ($kind !== null) {
+					$key = $this->hash_key($entry->index);
+					$lookup = $this->label('lookup_entry');
+					$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+					$this->function->instructions[] = new lowered_branch('ne', $present, 0, $lookup, $done);
+					$this->function->instructions[] = $lookup;
+					$this->scoped(fn() => $this->probe_hash_entry($this->optional_collection_payload($slot), $key, $out, true));
+					return;
+				}
+				[$parameters, $args] = $this->nullable_collection_operands($source, $entry->index, false, fn() => $slot);
+				$present = $carrier->lower_cpp_presence('receiver');
+				$payload = $carrier->lower_cpp_borrow('receiver');
+				$key = $type->lower_cpp_key($entry->index, 'key');
+				$entry_present = $type->lower_cpp_entry_presence($payload, $key);
+				$recipe = new cpp_inline_adapter('nullable_collection_entry_present', $parameters, type_bool::instance(),
+					"return $present && ($entry_present);", false, headers: [...$carrier->cpp_headers(), ...$type->cpp_headers()]);
+				$this->numeric_recipe($recipe, $args, $out);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+		});
+		return $this->function->load($out);
+	}
+
+	/** Read through the payload's existing index recipe. */
+	private function nullable_collection_read(ast_index_expression $site, scalar_place $out): void
+	{
+		$source = $site->receiver;
+		$carrier = $source->member_borrow;
+		$type = $source->member_type();
+		[$parameters, $args] = $this->nullable_collection_operands($source, $site->index, false);
+		$read = $type->lower_cpp_index($site->index, $carrier->lower_cpp_borrow('receiver'), 'key');
+		$recipe = new cpp_inline_adapter('nullable_collection_read', $parameters, $site->type_def(), "return $read;", false,
+			headers: [...$carrier->cpp_headers(), ...$type->cpp_headers()]);
+		$this->numeric_recipe($recipe, $args, $out, $site->type_def() === type_float64::instance());
+	}
+
+	/** Evaluate a store's operands before borrowing the stored collection for the native operation. */
+	private function nullable_collection_write(ast_index_assignment|ast_append_statement $site): void
+	{
+		$source = $site->receiver;
+		$carrier = $source->member_borrow;
+		$type = $source->member_type();
+		if (($kind = self::owner_optional($source->type_def())) !== null) {
+			$optional = $this->optional_operand($source, $kind, value_conversion::identity);
+			$index = $site instanceof ast_index_assignment ? $this->hash_key($site->index) : null;
+			$value = $this->shared_argument($site->value, $site->conversion());
+			$payload = $this->optional_collection_payload($optional);
+			if ($type instanceof vector_type_definition) {
+				$this->sequence_op($index === null ? sequence_action::append : sequence_action::set, $type, $payload, $value, $index ?? 0);
+			} else $this->function->define(scalar_opcode::hash_set, [$payload, $index, $value]);
+			return;
+		}
+		$key = $site instanceof ast_index_assignment ? $site->index : null;
+		$select = $source instanceof ast_index_expression
+			? $this->nested_collection_selector($source, $site->prepared_root) : null;
+		[$parameters, $args] = $this->nullable_collection_operands($source, $key, true, $select, defer: true);
+		$value_type = $type->write_type();
+		[$kind, $value] = $this->nullable_collection_value($site, $value_type);
+		if ($select !== null) array_unshift($args, new lowered_runtime_argument('nullable_collection_ref', $select()));
+		$receiver = $carrier->lower_cpp_borrow('receiver');
+		$write = $site instanceof ast_index_assignment
+			? $type->lower_cpp_replace($site->index, $receiver, 'key', 'value')
+			: $type->lower_cpp_append_value($receiver, 'value') . ';';
+		$this->nullable_collection_store($carrier, $type, $parameters, $args, $value_type, $kind, $value, $write);
+	}
+
+	/**
+	 * Convert the RHS before opening a writable native payload.
+	 * @return array{string,scalar_place|int|string}
+	 */
+	private function nullable_collection_value(ast_index_assignment|ast_append_statement|ast_index_compound $site, type_definition $type): array
+	{
+		if ($type === type_string::instance()) return ['string', $this->string_operand($site->value, $site->conversion())];
+		$kind = $type === type_float64::instance() ? 'float64_bits' : ($type === type_bool::instance() ? 'bool' : 'exact_int');
+		return [$kind, $this->word_operand($type, $site->value, $site->conversion())];
+	}
+
+	/**
+	 * Emit a write that resolves the stored payload at the use site.
+	 * @param list<cpp_adapter_parameter> $parameters
+	 * @param list<lowered_runtime_argument> $args
+	 */
+	private function nullable_collection_store(carrier_type_definition $carrier, index_replace_type|appendable_collection_type $type, array $parameters, array $args,
+		type_definition $value_type, string $kind, scalar_place|int|string $value, string $write): void
+	{
+		$parameters[] = new cpp_adapter_parameter($value_type, 'value', cpp_adapter_mode::const_reference);
+		$args[] = new lowered_runtime_argument($kind, $value);
+		$recipe = new cpp_inline_adapter('nullable_collection_write', $parameters, type_void::instance(), $write, false,
+			headers: [...$carrier->cpp_headers(), ...$type->cpp_headers()]);
+		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+			$args, null, adapter: new lowered_native_adapter($recipe));
+	}
+
+	/** Probe the key before the fallback and reacquire authored storage only at publication. */
+	private function optional_owner_hash_coalesce(ast_index_compound $site): void
+	{
+		$target = $site->target;
+		$optional = $this->optional_operand($target->receiver, 'optional_owner_hash', value_conversion::identity);
+		$key = $this->hash_key($target->index);
+		$present = $this->function->place();
+		$this->scoped(fn() => $this->probe_hash_entry($this->optional_collection_payload($optional), $key, $present, true));
+		$write = $this->label('absent');
+		$done = $this->label('present');
+		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($present), 0, $done, $write);
+		$this->function->instructions[] = $write;
+		$this->scoped(function () use ($site, $optional, $key) {
+			$owner = $this->shared_argument($site->value, $site->conversion());
+			$this->function->define(scalar_opcode::hash_set, [$this->optional_collection_payload($optional), $key, $owner]);
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $done;
+	}
+
+	/** Save the key and old value, then resolve the payload again after the RHS. */
+	private function nullable_collection_mutation(ast_index_compound|ast_index_update $site): void
+	{
+		$target = $site->target;
+		$source = $target->receiver;
+		$carrier = $source->member_borrow;
+		$type = $source->member_type();
+		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce
+			&& self::owner_optional($source->type_def()) === 'optional_owner_hash') {
+			$this->optional_owner_hash_coalesce($site);
+			return;
+		}
+		$value_type = $target->type_def();
+		$select = $source instanceof ast_index_expression
+			? $this->nested_collection_selector($source, $site->prepared_root) : null;
+		[$parameters, $args] = $this->nullable_collection_operands($source, $target->index, true, $select);
+		$headers = [...$carrier->cpp_headers(), ...$type->cpp_headers()];
+		$receiver = $carrier->lower_cpp_borrow('receiver');
+		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce && $type instanceof conditional_index_store_type) {
+			$key = $type->lower_cpp_key($target->index, 'key');
+			$presence = $type->lower_cpp_entry_presence($receiver, $key);
+			$recipe = new cpp_inline_adapter('nullable_collection_entry_presence', $parameters, type_bool::instance(), "return $presence;", false, headers: $headers);
+			$present = $this->function->place();
+			$this->numeric_recipe($recipe, $args, $present);
+			$write = $this->label('absent');
+			$done = $this->label('present');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($present), 0, $done, $write);
+			$this->function->instructions[] = $write;
+			$this->scoped(function () use ($site, $type, $carrier, $parameters, $args, $receiver, $key, $select) {
+				$value_type = $type->write_type();
+				[$kind, $value] = $this->nullable_collection_value($site, $value_type);
+				$store = $type->lower_cpp_write($receiver, $key, 'value') . ';';
+				if ($select !== null) $args[0] = new lowered_runtime_argument('nullable_collection_ref', $select());
+				$this->nullable_collection_store($carrier, $type, $parameters, $args, $value_type, $kind, $value, $store);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+			return;
+		}
+		$read = $type->lower_cpp_mutation_read($target->index, $receiver, 'key');
+		$recipe = new cpp_inline_adapter('nullable_collection_mutation_read', $parameters, $value_type, "return $read;", false, headers: $headers);
+		$float = $value_type === type_float64::instance();
+		if ($value_type === type_string::instance()) {
+			if (!$site instanceof ast_index_compound || !in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true)
+				|| $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
+			$item = $this->function->place('string');
+			$this->numeric_recipe($recipe, $args, $item);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
+			++$this->next_guard;
+			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $item, $this->string_operand($site->value));
+			$kind = 'string';
+		} else {
+			$slot = $this->function->place();
+			$this->numeric_recipe($recipe, $args, $slot, $float);
+			if ($site instanceof ast_index_update) $item = $this->updated_word($site->operator, $this->function->load($slot));
+			else {
+				$this->scalar_compound($site, $slot, $value_type);
+				$item = $this->function->load($slot);
+			}
+			$kind = $float ? 'float64_bits' : 'exact_int';
+		}
+		$read = $type->lower_cpp_mutation_read($target->index, 'payload', 'key');
+		$replace = $type->lower_cpp_replace($target->index, 'payload', 'key', 'value');
+		$write = "auto& payload = $receiver; (void)($read); $replace";
+		if ($select !== null) $args[0] = new lowered_runtime_argument('nullable_collection_ref', $select());
+		$this->nullable_collection_store($carrier, $type, $parameters, $args, $value_type, $kind, $item, $write);
+	}
+
+	/** Capture the root and keys while leaving checked slot selection deferred. */
+	private function nested_collection_selector(ast_expression $row, ast_storage_root $prepared_root): \Closure
+	{
 		$keys = [];
-		while ($row !== $site->prepared_root) {
+		while ($row !== $prepared_root) {
 			if (!$row instanceof ast_index_expression || !$row->receiver->type_def() instanceof nested_index_storage_type) Scalar_Lowering::unsupported($row);
 			$keys[] = [$row->receiver->type_def(), $row->index];
 			$row = $row->receiver;
@@ -166,7 +418,7 @@ trait Lowered_Collections
 		$root = $this->collection_place($row);
 		$keys = array_reverse($keys);
 		foreach ($keys as $i => [$type, $key]) $keys[$i][1] = $type instanceof vector_type_definition ? $this->value($key) : $this->hash_key($key);
-		$select = function () use ($root, $keys) {
+		return function () use ($root, $keys) {
 			$table = $root;
 			foreach ($keys as [$type, $key]) {
 				if (self::published_text_collection($type)) {
@@ -186,6 +438,14 @@ trait Lowered_Collections
 			}
 			return $table;
 		};
+	}
+
+	/** Evaluate keys once, then resolve the destination anew at each read or write. */
+	private function nested_collection_mutation(ast_index_assignment|ast_append_statement|ast_index_update|ast_index_compound $site, ast_expression $row): void
+	{
+		$leaf = $row->type_def();
+		$hash_leaf = $leaf instanceof hash_type_definition;
+		$select = $this->nested_collection_selector($row, $site->prepared_root);
 		$compound = $site instanceof ast_index_update || $site instanceof ast_index_compound;
 		$index = null;
 		if (!$site instanceof ast_append_statement) {
@@ -313,6 +573,10 @@ trait Lowered_Collections
 	private function indexed_mutation(ast_index_compound|ast_index_update $site): void
 	{
 		$target = $site->target;
+		if ($target->receiver->member_borrow !== null) {
+			$this->nullable_collection_mutation($site);
+			return;
+		}
 		$type = $target->receiver->type_def();
 		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce
 			&& $type instanceof application_vector_type
@@ -508,6 +772,11 @@ trait Lowered_Collections
 	/** Keep a native call result alive through its consumer, or snapshot an earlier local argument. */
 	private function string_vector_operand(ast_expression $argument, bool $copy): scalar_place
 	{
+		if ($argument->type_def() instanceof type_nullable_vector_string) {
+			$slot = $this->string_vector_slot();
+			$this->copy_nullable_vector_payload($slot, $argument);
+			return $slot;
+		}
 		if ($argument instanceof ast_field_expression && self::published_field($argument)) {
 			$slot = $this->string_vector_slot();
 			$this->function->instructions[] = $this->native_field($argument, $slot);
@@ -590,6 +859,12 @@ trait Lowered_Collections
 		$this->locals[spl_object_id($local)] = $place;
 	}
 
+	/** Copy a checked payload into initialized vector storage. */
+	private function copy_nullable_vector_payload(scalar_place $place, ast_expression $source): void
+	{
+		$this->scoped(fn() => $this->function->define(scalar_opcode::result_copy_payload, [$place, $this->runtime_carrier_operand($source)]));
+	}
+
 	/** Establish vector contents from the prepared initializer. */
 	private function initialize_vector(scalar_place $place, ast_expression $source): void
 	{
@@ -598,7 +873,7 @@ trait Lowered_Collections
 			$this->function->define(scalar_opcode::vector_init, [$place]);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
 			++$this->next_guard;
-			$this->scoped(fn() => $this->function->define(scalar_opcode::result_copy_payload, [$place, $this->runtime_carrier_operand($source)]));
+			$this->copy_nullable_vector_payload($place, $source);
 			return;
 		}
 		$direct = $source instanceof ast_call_expression && $source->reference_origin() === null
@@ -649,11 +924,29 @@ trait Lowered_Collections
 		$this->function->store($dest, $this->function->load($out));
 	}
 
+	/** Reborrow only for the next native iteration operation. */
+	private function nullable_vector_selector(ast_expression $source): \Closure
+	{
+		$carrier = $source->member_borrow;
+		$type = $source->member_type();
+		[$parameters, $args] = $this->nullable_collection_operands($source, null, false);
+		$recipe = new cpp_inline_adapter('nullable_iteration_payload', $parameters, $type,
+			'return const_cast<' . $type->cpp_type() . '*>(&' . $carrier->lower_cpp_borrow('receiver') . ');',
+			false, headers: $carrier->cpp_headers());
+		$kind = $type === type_vector_int64::instance() ? 'vector' : 'vector_string';
+		return function () use ($recipe, $args, $kind) {
+			$slot = $this->function->temporary_place($kind);
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+				$args, $slot, native_access::borrow, new lowered_native_adapter($recipe));
+			return $slot;
+		};
+	}
+
 	/** Iterate a live string vector up to its original extent and copy each element. */
-	private function string_vector_loop(ast_foreach_statement $s): void
+	private function string_vector_loop(ast_foreach_statement $s, ?scalar_place $table = null, ?\Closure $select = null): void
 	{
 		if ($s->keys_only || $s->value instanceof ast_writable_element || $s->destination !== $s->value || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
-		$table = $s->result_payload_type === null ? $this->string_vector_operand($s->source_value, false)
+		$table ??= $s->result_payload_type === null ? $this->string_vector_operand($s->source_value, false)
 			: $this->borrow_result_vector($s->source_value, false);
 		$limit = $this->function->define(scalar_opcode::vector_size, [$table]);
 		$position = $this->function->place();
@@ -665,12 +958,16 @@ trait Lowered_Collections
 		$end = $this->breaks[$id] = $this->label('exhausted');
 		$this->function->instructions[] = $test;
 		$index = $this->function->load($position);
-		$size = $this->function->define(scalar_opcode::vector_size, [$table]);
 		$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $check, $end);
 		$this->function->instructions[] = $check;
-		$this->function->instructions[] = new lowered_branch('slt', $index, $size, $body, $end);
+		$size = $this->function->place();
+		$this->scoped(function () use ($select, $table, $size) {
+			$this->function->store($size, $this->function->define(scalar_opcode::vector_size, [$select === null ? $table : $select()]));
+		});
+		$this->function->instructions[] = new lowered_branch('slt', $index, $this->function->load($size), $body, $end);
 		$this->function->instructions[] = $body;
-		$this->scoped(function () use ($s, $table, $index, $position) {
+		$this->scoped(function () use ($s, $table, $index, $position, $select) {
+			if ($select !== null) $table = $select();
 			$item = $this->locals[spl_object_id($s->value)] = $this->function->place('string');
 			$this->function->define(scalar_opcode::vector_read_string, [$table, $index, $item]);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
@@ -685,7 +982,7 @@ trait Lowered_Collections
 	}
 
 	/** Lower indexed traversal while preserving its transfer destinations. */
-	private function scalar_vector_loop(ast_foreach_statement $s, string|scalar_place $source): void
+	private function scalar_vector_loop(ast_foreach_statement $s, string|scalar_place $source, ?\Closure $select = null): void
 	{
 		if ($s->keys_only || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$writable = $s->value instanceof ast_writable_element;
@@ -699,7 +996,15 @@ trait Lowered_Collections
 		$this->function->instructions[] = $test;
 		$out = $this->locals[spl_object_id($s->value)] = $this->function->place();
 		if ($source instanceof scalar_place) {
-			$ready = $this->function->define(scalar_opcode::vector_next, [$source, $position, $limit, $out]);
+			if ($select !== null) {
+				$check = $this->label('live_source');
+				$this->function->instructions[] = new lowered_branch('slt', $this->function->load($position), $limit, $check, $end);
+				$this->function->instructions[] = $check;
+				$selected = $this->function->place();
+				$this->scoped(fn() => $this->function->store($selected,
+					$this->function->define(scalar_opcode::vector_next, [$select(), $position, $limit, $out])));
+				$ready = $this->function->load($selected);
+			} else $ready = $this->function->define(scalar_opcode::vector_next, [$source, $position, $limit, $out]);
 			$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $body, $end);
 		} else {
 			$index = $this->function->load($position);

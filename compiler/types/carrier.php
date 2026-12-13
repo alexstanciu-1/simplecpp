@@ -72,6 +72,12 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	abstract public function sentinel_factory(string $state): ?string;
 	abstract public function implicit_extraction(): bool;
+
+	/** Nullable participation in an exact, required value use. */
+	public function implicit_nullable_payload(): ?type_definition
+	{
+		return $this->family === 'nullable' && $this->implicit_extraction() ? $this->payload_type : null;
+	}
 	abstract public function lower_cpp_extract(string $value): string;
 	abstract public function lower_cpp_presence(string $value): string;
 
@@ -304,6 +310,10 @@ abstract class carrier_type_definition extends type_definition implements presen
 				| ($value->type_def() instanceof carrier_type_definition ? value_conversion::EXTRACT : 0);
 		}
 		$conversion = $this->payload_type->prepare_conversion($value, $context);
+		if ($conversion === value_conversion::box_nullable) {
+			// Constructing a different carrier still requires a present source payload.
+			$conversion = value_conversion::EXTRACT | value_conversion::box_scalar;
+		}
 		return $conversion | value_conversion::WRAP;
 	}
 }

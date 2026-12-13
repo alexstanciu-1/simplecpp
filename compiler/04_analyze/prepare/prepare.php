@@ -55,8 +55,8 @@ final class Preparation
 	 * @var (local_scalar_fact|null)[]
 	 */
 	private array $latest_writes /** array<uint32,local_scalar_fact|null> */ = [];
-	/** Dominating test or remaining union arm by local storage ID. @var narrowed_record_view[] */
-	private array $guards /** array<uint32,narrowed_record_view> */ = [];
+	/** Dominating test or remaining union arm by local storage ID. @var (narrowed_record_view|ast_expression)[] */
+	private array $guards /** array<uint32,narrowed_record_view|ast_expression> */ = [];
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
 	private array $guard_reads /** array<uint32,uint32> */ = [];
 	private int $statement_visits /** uint32 */ = 0;
@@ -327,7 +327,7 @@ final class Preparation
 			elseif ($statement instanceof ast_index_compound) {
 				$receiver = $statement->target->receiver;
 				$prepared_root = $this->prepare_index_mutation($statement);
-				$collection = $receiver->type_def();
+				$collection = $receiver->member_type();
 				if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php
 					&& $collection instanceof conditional_index_store_type) {
 					$root = $prepared_root ?? $receiver;
@@ -342,7 +342,7 @@ final class Preparation
 					$statement->prepare_conditional_store($element);
 					if ($root instanceof ast_name_expression) $this->latest_writes[$root->local_binding()->storage_id()] = null;
 				} else {
-					if (!($receiver->type_def() instanceof indexed_mutation_type)) {
+					if (!($receiver->member_type() instanceof indexed_mutation_type)) {
 						throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed compounds require a mutable collection');
 					}
 					if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php) {
@@ -360,6 +360,7 @@ final class Preparation
 				$receiver = $statement->receiver;
 				if ($receiver instanceof ast_index_expression) {
 					$this->value($receiver);
+					$receiver->prepare_collection_borrow();
 					$prepared_root = $source->flavor === flavor::python ? null : ast_index_expression::nested_collection_root($receiver);
 					$prepared_root ??= ast_index_expression::boxed_path_root($receiver, $statement instanceof ast_computed_member_assignment);
 					$binding = $prepared_root instanceof ast_name_expression ? $prepared_root->local_binding() : null;
@@ -389,20 +390,20 @@ final class Preparation
 					if ($statement instanceof ast_computed_member_assignment && $binding instanceof ast_global_declaration) {
 						$prepared_root = ast_index_expression::boxed_path_root($receiver, true);
 					}
-					$this->require_index_write_available($receiver);
 					Readonly_Access::write($receiver, true);
 					if (!($binding instanceof ast_local_binding)
 						&& !($binding instanceof ast_global_declaration && $binding->parent instanceof ast_record_declaration)) {
 						throw new diagnostic($statement->source(), $statement->byte_start(), 'Keyed write requires writable local storage');
 					}
 				}
-				$type = $statement->receiver->type_def();
+				$type = $receiver->prepare_collection_borrow();
+				$this->require_index_write_available($receiver);
 				if ($statement instanceof ast_computed_member_assignment && (!($type instanceof type_dynamic)
 					|| ($receiver instanceof ast_index_expression && !($prepared_root?->type_def() instanceof boxed_type_definition))
 					|| ($receiver instanceof ast_name_expression && $prepared_root === null && !($binding instanceof ast_local_binding)))) {
 					throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Computed member assignment requires a dynamic local, writable instance field or named static property');
 				}
-				if (!($type instanceof index_write_type)) {
+				if (!($type instanceof index_write_type) || ($receiver->member_borrow !== null && !$type instanceof index_replace_type)) {
 					throw new diagnostic($statement->source(), $statement->byte_start(), 'Keyed write requires a string, vector, hash or boxed container');
 				}
 				if (!($type instanceof vector_type_definition || $type instanceof hash_type_definition || $type instanceof segment_type || $type instanceof boxed_type_definition) && $source->flavor === flavor::python) {
@@ -427,6 +428,7 @@ final class Preparation
 					$this->value($statement->receiver);
 					$root = $statement->receiver;
 					if ($root instanceof ast_index_expression) {
+						$root->prepare_collection_borrow();
 						$prepared_root = ast_index_expression::boxed_path_root($root) ?? ast_index_expression::nested_collection_root($root);
 						$root = $prepared_root;
 					}
@@ -437,7 +439,7 @@ final class Preparation
 					$this->require_collection_available($statement, $binding);
 					Readonly_Access::write($root, true);
 				}
-				$type = $statement->receiver->type_def();
+				$type = $statement->receiver->prepare_collection_borrow();
 				if (!($type instanceof appendable_collection_type)) {
 					throw new diagnostic($statement->source(), $statement->byte_start(), 'Append requires an appendable collection');
 				}
@@ -539,6 +541,7 @@ final class Preparation
 		if (array_filter($this->constructor_initialization?->states ?? [], static fn(int $state): bool => $state !== 1) !== []) {
 			throw new diagnostic($source, $syntax->byte_start(), 'Try during field initialization is deferred');
 		}
+		$this->guards = array_filter($this->guards, static fn($guard): bool => $guard instanceof narrowed_record_view);
 		$outer_finalizer = $this->finalizer_block;
 		$in_finalizer = $this->in_finalizer;
 		$outer_catch = $this->in_catch;
@@ -910,7 +913,7 @@ final class Preparation
 			$this->guards = $remaining;
 			$this->take_ready = $remaining_ready;
 			$this->take_status = $remaining_status;
-			$guard = null;
+			$guard = $presence = null;
 			if ($arm->condition !== null) {
 				$this->guard_reads = [];
 				$this->condition($arm->condition);
@@ -931,6 +934,13 @@ final class Preparation
 					$remaining[$id] = $guard === $arm->condition ? $other : $guard;
 				} elseif ($guard !== null && $guard === $arm->condition) {
 					$this->guards[$guard->operand->local_def()->storage_id()] = $guard;
+				}
+				$positive_presence = true;
+				$presence = $this->nullable_presence_guard($arm->condition, $positive_presence);
+				if ($presence !== null) {
+					$id = $presence->storage_id();
+					if ($positive_presence) $this->guards[$id] = $arm->condition;
+					else $remaining[$id] = $arm->condition;
 				}
 			}
 			else {
@@ -953,6 +963,10 @@ final class Preparation
 				elseif (($union = $guard->operand->type_def()) instanceof class_union_type_definition) {
 					$surviving[$id] = $union->remaining_arm($guard->target_type()->payload);
 				}
+			}
+			if ($presence !== null && !$positive_presence && count($statement->arms) === 1
+				&& ($arm_completion & ~(statement_completion::returns | statement_completion::throws)) === 0) {
+				$surviving[$presence->storage_id()] = $arm->condition;
 			}
 			if ($before !== null && ($arm_completion & statement_completion::fallthrough) !== 0) {
 				$states = $this->constructor_initialization->states;
@@ -1036,6 +1050,30 @@ final class Preparation
 			&& $local->parent instanceof ast_foreach_statement && $local->parent->value === $local ? $test : null;
 	}
 
+	/** Recognize a presence test on a slot that cannot change through an alias. */
+	private function nullable_presence_guard(ast_expression $condition, bool &$positive): ?ast_local_binding
+	{
+		$test = $condition instanceof ast_not_expression ? $condition->operand : $condition;
+		$positive = $test === $condition;
+		if ($test instanceof ast_isset_expression) $operand = $test->operand;
+		elseif ($test instanceof ast_binary_expression && in_array($test->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
+			$left_null = $test->left instanceof ast_keyword_expression && $test->left->word === 'null';
+			$right_null = $test->right instanceof ast_keyword_expression && $test->right->word === 'null';
+			if (!$left_null && !$right_null) return null;
+			$operand = $left_null ? $test->right : $test->left;
+			$positive = $positive === ($test->operator === binary_operator::not_identical);
+		} else return null;
+		if (!$operand instanceof ast_name_expression) return null;
+		$type = $operand->type_def();
+		if (!$type instanceof carrier_type_definition || $type->implicit_nullable_payload() === null) return null;
+		$local = $operand->local_binding();
+		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return null;
+		if ($local instanceof ast_parameter_declaration && $local->mode === passing_mode::value) return $local;
+		if ($local instanceof ast_local_declaration) return $local;
+		return $local instanceof ast_produced_binding && !$local instanceof ast_writable_element
+			&& $local->parent instanceof ast_foreach_statement && $local->parent->value === $local ? $local : null;
+	}
+
 	/** Shared generated condition admission; preparation evaluates no runtime condition. */
 	private function condition(ast_expression $condition, ?string $initializing = null): void
 	{
@@ -1060,6 +1098,14 @@ final class Preparation
 		$this->value($statement->source_value);
 		$this->retain_member_place($statement->source_value);
 		$source_type = $statement->source_value->type_def();
+		if ($source->flavor === flavor::php && !$statement->value instanceof ast_writable_element
+			&& $source_type instanceof carrier_type_definition
+			&& (($payload = $source_type->implicit_nullable_payload()) instanceof native_sequence_type
+				|| ($source_type instanceof nullable_owner_collection_type && $payload?->iteration() !== null)
+				|| ($payload instanceof hash_type_definition && !$payload instanceof application_collection_type && $payload instanceof iterable_type))) {
+			$statement->source_value->prepare_member_borrow();
+			$source_type = $statement->source_value->member_type();
+		}
 		$collection = null;
 		if ($statement->value instanceof ast_writable_element) {
 			$collection = $statement->source_value instanceof ast_name_expression ? $statement->source_value->local_binding() : null;
@@ -1286,6 +1332,10 @@ final class Preparation
 			&& $receiver->receiver->type_def() instanceof indexed_mutation_type) {
 			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Nested indexed update requires a writable local or instance-field vector/hash path');
 		}
+		if ($receiver->member_borrow !== null && !($receiver instanceof ast_name_expression && $receiver->local_binding() !== null)
+			&& !$receiver instanceof ast_field_expression) {
+			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Nullable indexed mutation requires writable local or instance-field storage');
+		}
 		$this->require_index_write_available($receiver);
 		Readonly_Access::write($receiver, true);
 		return null;
@@ -1294,7 +1344,7 @@ final class Preparation
 	/** A separate indexed store could insert a key while the loop holds a selection. */
 	private function require_index_write_available(ast_expression $receiver): void
 	{
-		if ($receiver instanceof ast_name_expression && $receiver->type_def() instanceof inserting_index_store_type) {
+		if ($receiver instanceof ast_name_expression && $receiver->member_type() instanceof inserting_index_store_type) {
 			$this->require_collection_available($receiver, $receiver->local_binding());
 		}
 	}
@@ -1631,7 +1681,7 @@ final class Preparation
 		if ($statement instanceof ast_index_update) {
 			$root = $this->prepare_index_mutation($statement);
 			$this->retain_member_place($statement->target->receiver);
-			if (!($statement->target->receiver->type_def() instanceof indexed_mutation_type)) {
+			if (!($statement->target->receiver->member_type() instanceof indexed_mutation_type)) {
 				throw new diagnostic($statement->source(), $statement->byte_start(), 'Indexed updates require a mutable collection');
 			}
 			$statement->require_update_type($statement->target->type_def());
@@ -1771,6 +1821,9 @@ final class Preparation
 	{
 		$syntax->suspends = false;
 		$syntax->record_call = null;
+		if ($type instanceof carrier_type_definition && $type->family === 'nullable' && $type->payload_type instanceof indexed_collection_type) {
+			$type = $type->payload_type;
+		}
 		$record = $type instanceof shared_record_type_definition ? $type->payload : $type;
 		if ($record instanceof record_type_definition && $record->declaration->is_data) {
 			$this->record_literal($syntax, $record, $type, $initializing);
@@ -2293,7 +2346,8 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_index_expression) {
 			$this->value($syntax->receiver, $initializing);
-			$type = $syntax->receiver->type_def();
+			$type = $syntax->receiver instanceof ast_nullsafe_member ? $syntax->receiver->type_def()
+				: $syntax->receiver->prepare_collection_borrow();
 			if ($syntax instanceof ast_computed_member_read) {
 				if (!($type instanceof type_dynamic)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
 			}
@@ -2389,6 +2443,13 @@ final class Preparation
 					|| ($entry->receiver instanceof ast_name_expression && $entry->receiver->local_binding() !== null))
 				&& ($provider = $entry->receiver->type_def()) instanceof indexed_presence_type
 				&& $provider->supports_indexed_presence()) {
+				$syntax->settle_presence($entry);
+				return;
+			}
+			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
+				&& $entry->receiver->member_borrow !== null
+				&& ($provider = $entry->receiver->member_type()) instanceof indexed_presence_type
+				&& $provider instanceof conditional_index_store_type && $provider->supports_indexed_presence()) {
 				$syntax->settle_presence($entry);
 				return;
 			}
@@ -2726,6 +2787,8 @@ final class Preparation
 				$view = $guard?->target_type() ?? $type->receiver_view($syntax);
 			}
 			$syntax->settle_local($binding, $write, $unknown, $view);
+			$proof = $this->guards[$id] ?? null;
+			$syntax->nullable_present = $proof !== null && !$proof instanceof narrowed_record_view && !isset($this->take_borrowed[$id]);
 			return true;
 		}
 		if ($syntax->parent instanceof ast_closure_capture) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Capture requires an initialized local: ' . $name);
@@ -2964,13 +3027,7 @@ final class Preparation
 					$this->value($selected, destination: $selected instanceof ast_collection_expression ? $runtime->list_context : null);
 					$prepared = $selected;
 				}
-				$selector = $runtime->project_selector ? $selected->value_type() : $selected->type_def();
-				if ($php && $selector instanceof carrier_type_definition && !isset($variants[$selector::class]) && ($payload = carrier_operand_payload($selector)) !== null) {
-					$candidate = $variants[$payload::class] ?? null;
-					if ($candidate?->php_value_input($selection_index) || ($candidate === null && $runtime instanceof json_encoder_overloads)) {
-						$selector = $payload;
-					}
-				}
+				$selector = $runtime->selector_type($selected->type_def(), $variants, $call->source()->flavor);
 				$runtime = $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
 					? $this->record_encoder($runtime, $selector, $selected) : null);
 				if ($runtime === null) {
@@ -3881,6 +3938,9 @@ final class Preparation
 				$type->require_extraction($receiver, conversion_context::assignment);
 				$type = $type->payload_type;
 				$conversion |= value_conversion::EXTRACT;
+			} elseif ($type instanceof carrier_type_definition && $type->implicit_nullable_payload() instanceof counted_collection_type) {
+				$receiver->prepare_member_borrow();
+				$type = $receiver->member_type();
 			}
 			$result = $type instanceof counted_collection_type ? $type->cardinality_result($operation) : null;
 			if ($result === null) {
@@ -4518,7 +4578,7 @@ final class Preparation
 			$id = $local->storage_id();
 			$guard = $this->guards[$id];
 			$from = $local->type_def();
-			if ($from instanceof shared_record_type_definition && $from->payload->derives_from($type->base->payload)
+			if ($guard instanceof narrowed_record_view && $from instanceof shared_record_type_definition && $from->payload->derives_from($type->base->payload)
 				&& $guard->target_type()->payload->derives_from($type->capability->payload)
 				&& (!$from->required || !$from->payload->derives_from($type->capability->payload))) {
 				$argument->settle_guard($guard);

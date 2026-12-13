@@ -1,0 +1,9 @@
+function key(): int { echo 'K'; return 0; }
+function value(): int { echo 'V'; return 20; }
+$rows ?vector<int> = [10];
+$names ?hash<int,string> = ["name" => 1];
+if (cli_argc() > 1) { $rows = null; }
+$rows[key()] = value();
+$rows[] = 30;
+$names["name"] += 4;
+echo $rows[0], ':', $rows[1], ':', $names["name"];

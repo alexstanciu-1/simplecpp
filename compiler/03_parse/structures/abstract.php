@@ -403,6 +403,12 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Prepared fact: the selected payload must stay alive after its carrier can change or expire. */
 	public bool $retain_member_borrow = false;
 
+	/** Prepared fact: exact payload requested by a required operand use. */
+	private ?type_definition $required_payload = null;
+
+	/** Prepared fact: a dominating presence test still applies to this occurrence's storage. */
+	public bool $nullable_present = false;
+
 	/** Prepared fact: canonical value type; null until preparation succeeds. */
 	protected ?type_definition $type_def = null;
 	/** Prepared fact: scalar payload; constant_known distinguishes a known null from an unknown value. */
@@ -424,6 +430,38 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	{
 		$type = $this->type_def();
 		if ($type instanceof carrier_type_definition) $this->member_borrow = $type;
+	}
+
+	/** Select a checked collection view without changing the receiver's storage type. */
+	public function prepare_collection_borrow(): type_definition
+	{
+		$type = $this->type_def();
+		if ($type instanceof carrier_type_definition && $type->implicit_nullable_payload() instanceof index_read_type) {
+			$this->prepare_member_borrow();
+		}
+		return $this->member_type();
+	}
+
+	/** Admit an exact value while preserving the original type for storage and extraction. */
+	public function prepare_exact_operand(type_definition $required): bool
+	{
+		$type = $this->type_def();
+		if ($type === $required) return true;
+		if (!$type instanceof carrier_type_definition || $type->implicit_nullable_payload() !== $required) return false;
+		$this->required_payload = $required;
+		return true;
+	}
+
+	/** Type seen by an operation after its prepared value read. */
+	public function operand_type(): type_definition
+	{
+		return $this->required_payload ?? $this->type_def();
+	}
+
+	/** Transport for an exact operand use. */
+	public function operand_conversion(): int /** uint16 */
+	{
+		return value_conversion::identity | ($this->required_payload === null ? 0 : value_conversion::EXTRACT);
 	}
 
 	/** A literal of a type whose plain value can be copied and destroyed without effects. */
@@ -464,10 +502,13 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		$this->constant_known = $constant !== constant_evaluation::unavailable && ($known || ($constant !== null));
 	}
 
+	/** Clear operand-use and value facts before preparing this expression again. */
 	public function reset_preparation(): void
 	{
 		$this->member_borrow = null;
 		$this->retain_member_borrow = false;
+		$this->required_payload = null;
+		$this->nullable_present = false;
 		$this->type_def = null;
 		$this->constant = null;
 		$this->constant_known = false;

@@ -196,7 +196,7 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		if (!($row instanceof ast_index_expression)) return null;
 		$root = $row;
 		do {
-			if (!($root->type_def() instanceof nested_index_storage_type)) return null;
+			if (!($root->member_type() instanceof nested_index_storage_type)) return null;
 			$root = $root->receiver;
 		} while ($root instanceof ast_index_expression);
 		if (!($root->type_def() instanceof nested_index_storage_type)) return null;
@@ -206,7 +206,9 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	/** Keep inline paths rooted in local storage or in a retainable receiver. */
 	public static function collection_storage_root(ast_expression $root): ?ast_storage_root
 	{
-		$base = $root;
+		$base = $root instanceof ast_field_expression && $root->member_borrow !== null
+			&& $root->member_type() instanceof indexed_collection_type && !$root->receiver->member_type() instanceof runtime_field_type
+			? $root->receiver : $root;
 		while ($base instanceof ast_field_expression && $base->shares_receiver_storage()) {
 			$base = $base->receiver;
 		}

@@ -17,6 +17,7 @@ trait Cpp_Errors
 		$optional = in_array($type, ['optional_sequence', 'optional_owner_hash'], true);
 		if ($type === 'optional_sequence') $this->uses_sequences = true;
 		if ($type === 'optional_owner_hash') $this->uses_application_hashes = true;
+		if ($step->op === scalar_opcode::optional_collection_payload) return "    auto& $step->result = $a[0].value();\n";
 		$text = match ($step->op) {
 			scalar_opcode::pending_matches => "scpp_ir::matches($a[0], $a[1], $a[2])",
 			scalar_opcode::pending_rethrow => "std::rethrow_exception($a[0])",

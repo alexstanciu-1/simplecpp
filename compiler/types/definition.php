@@ -515,11 +515,16 @@ interface inserting_index_store_type extends index_write_type
 {
 }
 
+/** A prepared key and value can replace an element without repeating conversion. */
+interface index_replace_type extends index_write_type
+{
+	public function lower_cpp_replace(ast_expression $key, string $receiver, string $index, string $value): string;
+}
+
 /** Read/modify/write collections replace an approved element value without exposing an element reference. */
-interface indexed_mutation_type extends indexed_collection_type, index_write_type
+interface indexed_mutation_type extends indexed_collection_type, index_replace_type
 {
 	public function lower_cpp_mutation_read(ast_expression $key, string $receiver, string $index): string;
-	public function lower_cpp_replace(ast_expression $key, string $receiver, string $index, string $value): string;
 }
 
 /** A keyed write can descend through an existing slot, rechecking its saved key after user code. */
@@ -591,6 +596,11 @@ trait ordered_keyed_store
 	abstract public function write_type(): type_definition;
 	abstract public function lower_cpp_key(ast_expression $syntax, string $key): string;
 	abstract public function lower_cpp_write(string $receiver, string $key, string $value): string;
+
+	public function lower_cpp_replace(ast_expression $key, string $receiver, string $index, string $value): string
+	{
+		return $this->lower_cpp_write($receiver, $this->lower_cpp_key($key, $index), $value) . ';';
+	}
 
 	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?string $rhs_steps = null): string
 	{
@@ -1077,6 +1087,10 @@ abstract class type_definition
 		$transport = 0;
 		if ($source instanceof carrier_type_definition) {
 			if ($source === $this) return value_conversion::identity;
+			if ($value->source()->flavor === flavor::php && $this instanceof boxed_type_definition
+				&& ($payload = $source->implicit_nullable_payload()) !== null && $this->accepts_scalar($payload)) {
+				return value_conversion::box_nullable;
+			}
 			$source->require_extraction($value, $context);
 			$transport = value_conversion::EXTRACT;
 			if ($source instanceof record_result_type_definition && $source->payload_type === $this) return $transport | value_conversion::identity;
@@ -1155,6 +1169,12 @@ abstract class type_definition
 		if ($conversion === value_conversion::decimal_literal) {
 			$integer = (int)constant_dispatch::string_label_bytes($syntax);
 			return $integer === \PHP_INT_MIN ? '(-9223372036854775807LL - 1LL)' : $integer . 'LL';
+		}
+		if ($conversion === value_conversion::box_nullable && $this instanceof boxed_type_definition
+			&& $source instanceof carrier_type_definition && $syntax !== null) {
+			$present = $source->lower_cpp_presence('slot');
+			$boxed = $this->box_cpp($syntax, $source->lower_cpp_borrow('slot'));
+			return '([](const auto& slot) { return ' . $present . ' ? ' . $boxed . ' : ' . $this->cpp_type() . '{}; }(' . $value . '))';
 		}
 		if ($conversion === value_conversion::box_scalar && $this instanceof boxed_type_definition && $syntax !== null) {
 			return $this->box_cpp($syntax, $value);

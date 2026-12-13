@@ -1,0 +1,119 @@
+function key_text(int $mode): ?string {
+    echo 'S';
+    if ($mode === 0) { return ""; }
+    return null;
+}
+function key_int(int $mode): ?int {
+    echo 'I';
+    if ($mode === 0) { return 0; }
+    return null;
+}
+function guarded_read(?int $key, vector<int> $numbers, bool $clear): int {
+    if (isset($key)) {
+        echo $numbers[$key], ':';
+        if ($clear) { $key = null; }
+        return $numbers[$key];
+    }
+    return -1;
+}
+function clear(?int &$key): void { $key = null; }
+function guarded_ref(?int $key, vector<int> $numbers): int {
+    if (!isset($key)) { return -1; }
+    echo $numbers[$key], ':';
+    clear($key);
+    return $numbers[$key];
+}
+function guarded_foreach(vector<int> $numbers, bool $clear): void {
+    $keys vector<?int> = [null, 0];
+    foreach ($keys as $candidate) {
+        if (null !== $candidate) {
+            echo $numbers[$candidate], ':';
+            if ($clear) { $candidate = null; }
+            echo $numbers[$candidate];
+        }
+    }
+}
+enum State { case Ready = 1; case Done = 2; }
+function state_code(State $value): int {
+    return match ($value) { State::Ready => 10, State::Done => 20 };
+}
+function required_state(?State $value): State { return $value; }
+function check_state(bool $absent): void {
+    $value ?State = State::Ready;
+    if ($absent) { $value = null; }
+    $copy State = State::Done;
+    try {
+        $copy = $value;
+        $fresh State = $value;
+        echo state_code($fresh), ':', state_code($value), ':', state_code(required_state($value)), ':';
+    } finally {
+        echo state_code($copy);
+    }
+}
+struct Point { public int $x; }
+function point_value(Point $point): int { return $point->x; }
+function required_point(?Point $point): Point { return $point; }
+function check_point(bool $absent): void {
+    $plain Point;
+    $plain->x = 42;
+    $point ?Point = $plain;
+    if ($absent) { $point = null; }
+    echo point_value($point), ':', point_value(required_point($point));
+}
+class Job { public int $id = 4; }
+function required_job(Job $job): Job { return $job; }
+function required_error(Exception $error): Exception { return $error; }
+function check_handles(int $mode): void {
+    $job = new Job();
+    $optional ?Job = $job;
+    $error ?Exception = new Exception("failed");
+    if ($mode === 1) { $optional = null; }
+    if ($mode === 2) { $error = null; }
+    $again = required_job($optional);
+    $again->id = 42;
+    echo $job->id, ':';
+    $required = required_error($error);
+    echo $required->get_message();
+}
+function dispatch(callback<int,int> $op, ?int $value): int { return $op($value); }
+function doubled(int $value): int { echo 'C'; return $value * 2; }
+function check_callback(bool $absent): void {
+    $x ?int = 21;
+    if ($absent) { $x = null; }
+    echo dispatch(doubled(...), $x);
+}
+function by_match(bool $choose, ?int $value): int {
+    $fallback ?int = 7;
+    return match (true) { $choose => $value, default => $fallback };
+}
+function by_ternary(bool $choose, ?int $value): int {
+    return $choose ? $value : 7;
+}
+function check_selection(int $mode): void {
+    $value ?int = 6;
+    if ($mode > 0) { $value = null; }
+    echo by_match(false, $value), ':', by_ternary(false, $value), ':';
+    if ($mode === 2) { echo by_ternary(true, $value); }
+    else { echo by_match(true, $value); }
+}
+$labels hash<string,string> = ["" => "empty"];
+$words hash<int,int> = [0 => 10];
+$numbers vector<int> = [4];
+if (cli_argc() === 2) { echo $labels[key_text(1)]; }
+elseif (cli_argc() === 3) { echo $numbers[key_int(1)]; }
+elseif (cli_argc() === 4) { echo guarded_read(0, $numbers, true); }
+elseif (cli_argc() === 5) { echo guarded_read(null, $numbers, false); }
+elseif (cli_argc() === 6) { echo guarded_read(0, $numbers, false); }
+elseif (cli_argc() === 7) { echo guarded_ref(0, $numbers); }
+elseif (cli_argc() === 8) { guarded_foreach($numbers, false); }
+elseif (cli_argc() === 9) { guarded_foreach($numbers, true); }
+elseif (cli_argc() === 10) { check_state(false); }
+elseif (cli_argc() === 11) { check_state(true); }
+elseif (cli_argc() === 12) { check_point(false); }
+elseif (cli_argc() === 13) { check_point(true); }
+elseif (cli_argc() >= 14 && cli_argc() < 17) { check_handles(cli_argc() - 14); }
+elseif (cli_argc() >= 19) { check_selection(cli_argc() - 19); }
+elseif (cli_argc() >= 17) { check_callback(cli_argc() > 17); }
+else {
+    echo $labels[key_text(0)], ':', $words[key_int(0)], ':', $numbers[key_int(0)], "\n";
+}

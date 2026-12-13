@@ -473,22 +473,30 @@ trait Lowered_Selection
 		$this->begin_flow();
 		$type = $e->type_def();
 		$place = $this->function->place($type instanceof record_type_definition ? $this->declarations->layout($type, $this->function)->name : 'i64');
+		if ($e instanceof ast_ternary_expression && $e->when_true !== null) {
+			$this->write_conditional($e, function (ast_expression $arm, int $conversion) use ($place, $type) {
+				if ($conversion === value_conversion::identity || $arm instanceof ast_throw_expression) {
+					$this->write_selected_value($place, $arm);
+					return;
+				}
+				$this->function->store($place, $this->word_operand($type, $arm, $conversion));
+			});
+			return $this->function->load($place);
+		}
 		$end = $this->label('selected');
 		if ($e instanceof ast_match_expression) {
 			$this->write_match($e, $end, fn(ast_expression $arm) => $this->write_selected_value($place, $arm));
 		} else {
 			$yes = $this->label('yes');
 			$no = $this->label('no');
-			if ($e instanceof ast_ternary_expression && $e->when_true !== null
-				&& ($e->true_conversion | $e->false_conversion) !== value_conversion::identity) Scalar_Lowering::unsupported($e);
-			if ($e instanceof ast_ternary_expression && $e->when_true === null) {
+			if ($e instanceof ast_ternary_expression) {
 				if ((!self::word_scalar($e->condition->type_def()) && $e->condition->type_def() !== type_int64::instance())
 					|| !in_array($e->true_conversion, [value_conversion::identity, value_conversion::boolean_integer], true)) Scalar_Lowering::unsupported($e);
 				$saved = $this->value($e->condition);
 				$this->function->instructions[] = new lowered_branch('ne', $saved, 0, $yes, $no);
-			} else $this->condition($e instanceof ast_ternary_expression ? $e->condition : $e, $yes, $no);
+			} else $this->condition($e, $yes, $no);
 			$this->function->instructions[] = $yes;
-			$this->scoped(fn() => $this->function->store($place, $e instanceof ast_ternary_expression ? ($saved ?? $this->value($e->when_true)) : 1));
+			$this->scoped(fn() => $this->function->store($place, $e instanceof ast_ternary_expression ? $saved : 1));
 			$this->jump($end);
 			$this->function->instructions[] = $no;
 			$this->scoped(fn() => $this->function->store($place, $e instanceof ast_ternary_expression ? ($e->false_conversion === value_conversion::identity

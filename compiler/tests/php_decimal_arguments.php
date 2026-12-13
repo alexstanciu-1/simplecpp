@@ -30,6 +30,22 @@ foreach ($bad as $source => $message) {
 	}
 	throw new RuntimeException('Unexpected decimal admission: ' . $source);
 }
+$word = \scpp\compiler\type_int64::instance();
+$optional = \scpp\compiler\type_nullable_int64::instance();
+$plain = new \scpp\compiler\runtime_function('probe', [$word], $word, 'plain', '');
+$nullable = new \scpp\compiler\runtime_function('probe', [$optional], $word, 'nullable', '');
+$exact = new \scpp\compiler\runtime_function('probe', [$word], $word, 'exact', '', php_exact_inputs: 1);
+foreach ([
+	[[$word::class => $plain, $optional::class => $nullable], $optional],
+	[[$word::class => $plain], $word],
+	[[$word::class => $exact], $optional],
+] as [$variants, $expected]) {
+	$overloads = new \scpp\compiler\runtime_overloads([1 => $variants], project_selector: true);
+	if ($overloads->selector_type($optional, $variants, flavor::php) !== $expected) {
+		throw new RuntimeException('Nullable runtime overload lost its exact or checked-value priority');
+	}
+}
+
 $folded = compile_decimal('const string INPUT = "+007"; $n int = "-9223372036854775808"; echo $n, (int)INPUT; return 8;');
 if (str_contains($folded, 'parse_decimal_int64') || !str_contains($folded, 'INT64_C(7)')) throw new RuntimeException('Decimal literal was not folded');
 

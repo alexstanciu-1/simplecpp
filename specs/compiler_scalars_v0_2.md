@@ -781,6 +781,33 @@ raises `carrier_no_value`. A present boxed payload uses its family's conversion
 and can still fail its tag or range check. Failed reassignment leaves the final
 store unexecuted. A by-value conversion creates no reference to the payload.
 
+### Nullable required values and boxed destinations
+
+A required operation can use one layer of a nullable value when the
+published extraction policy and the payload's existing operation both
+admit it. The expression retains its declared type. A stable presence
+proof can satisfy the check for that occurrence. Reassignment and access
+that can replace the storage through a writable reference end the proof.
+Truthiness, null comparisons, presence, coalescing and nullsafe access
+use their own state-aware rules.
+
+When the destination admits the payload's scalar boxing, conversion
+from a nullable to `mixed` or `dynamic` boxes an absent value as null
+and boxes a present payload using the ordinary payload conversion.
+This rule applies to implicit conversion and explicit boxed casts.
+Present false, zero and empty text retain their kinds. Result and
+sentinel carriers keep their existing extraction rules. Constructing a
+different carrier with a boxed payload still extracts the source before
+constructing the destination. For example, an absent `?int` fails when
+supplying the required payload of `result<mixed>`.
+
+Indexed replacement and append can project a writable nullable payload
+when the provider admits the operation and the carrier has writable
+storage. The operation checks and updates that storage at the write.
+A compound read checks the old value, then checks the slot again before
+write-back. Passing the carrier as a reference still requires the
+declared storage type.
+
 ## PHP builtin argument admission
 
 A published PHP typed input uses the same typed-destination conversion as a

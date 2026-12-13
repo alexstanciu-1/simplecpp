@@ -61,6 +61,7 @@ final class value_conversion
 
 	public const int stringable_text /** uint16 */ = 34;
 	public const int box_family_scalar /** uint16 */ = 35;
+	public const int box_nullable /** uint16 */ = 36;
 	public const int forwarded_error /** uint16 */ = 33;
 	public const int export_record /** uint16 */ = 32;
 	public const int export_list /** uint16 */ = 31;
@@ -93,6 +94,7 @@ final class value_conversion
 			self::format_int64 => 'format_int64',
 			self::format_float64 => 'format_float64',
 			self::box_scalar => 'box_scalar',
+			self::box_nullable => 'box_nullable',
 			self::unbox_explicit => 'boxed_explicit_cast',
 			self::unbox_typed => 'boxed_typed_destination',
 			self::unbox_assignment => 'boxed_assignment',

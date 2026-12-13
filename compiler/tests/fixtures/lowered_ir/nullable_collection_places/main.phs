@@ -1,0 +1,278 @@
+function key(): int { echo 'K'; return 0; }
+function make_value(): int { echo 'V'; return 20; }
+function missing_value(): ?int { echo 'M'; return null; }
+class Bucket {
+    public ?hash<int,string> $items = null;
+}
+function clear(Bucket $bucket): int {
+    echo 'C';
+    $bucket->items = null;
+    return 7;
+}
+function take_words(vector<string> $words): string {
+    $words[0] = "changed";
+    return $words[0];
+}
+function required_words(?vector<string> $words): vector<string> { return $words; }
+function required_table(?hash<int,string> $table): hash<int,string> { return $table; }
+function collection_boundaries(int $mode): void {
+    $words ?vector<string> = ["original"];
+    $table ?hash<int,string> = ["k" => 42];
+    if ($mode === 1) { $words = null; }
+    if ($mode === 2) { $table = null; }
+    $copy vector<string> = ["old"];
+    try {
+        $copy = $words;
+        echo take_words($words), ':', $words[0], ':';
+        $copy = required_words($words);
+        $plain = required_table($table);
+        echo $plain["k"], ':';
+    } finally {
+        echo $copy[0];
+    }
+}
+function collection_queries(bool $absent): void {
+    $numbers ?vector<int> = [1];
+    $word ?hash<int,string> = ["k" => 2];
+    if ($absent) { $numbers = null; $word = null; }
+    if (isset($numbers)) { echo $numbers[0]; }
+    if (isset($word)) { echo $word["k"]; }
+    if ($numbers === null) { echo 'N'; }
+    if ($word === null) { echo 'H'; }
+    echo ':', count($numbers), ':', count($word), ':';
+    $empty ?vector<string> = [];
+    if (empty($empty)) { echo 'E'; }
+}
+function index(): ?int { echo "I"; return 0; }
+function replace(): byte { echo "V"; return (byte)90; }
+function get_text(): ?string { echo "T"; return "abc"; }
+function string_slots(bool $absent): void {
+    $text ?string = "abc";
+    if ($absent) { $text = null; }
+    $text[index()] = replace();
+    echo (int)$text[index()], ':', (int)get_text()[0];
+    $plain string = "ab";
+    $plain[index()] = replace();
+    echo ':', (int)$plain[index()];
+}
+function mark_key(string $key): ?string { echo 'K'; return $key; }
+function clear_key(Bucket $bucket): string {
+    clear($bucket);
+    return "k";
+}
+function entry_queries(bool $absent): void {
+    $word ?hash<int,string> = ["k" => 0];
+    if ($absent) { $word = null; }
+    echo isset($word[mark_key("k")]) ? 'T' : 'F';
+    echo isset($word[mark_key("other")]) ? 'T' : 'F';
+    $bucket = new Bucket();
+    $bucket->items = ["k" => 0];
+    echo isset($bucket->items[clear_key($bucket)]) ? 'T' : 'F';
+}
+function traverse_vectors(int $mode): void {
+    $rows ?vector<int> = [0, 3];
+    $words ?vector<string> = ["w", "z"];
+    if ($mode === 1) { $rows = null; }
+    foreach ($rows as $i => $item) {
+        echo $i, $item;
+        if ($i === 0) {
+            if ($mode === 2) { $rows = null; }
+            else { $rows[1] = 4; $rows[] = 9; }
+        }
+    }
+    foreach ($words as $i => $item) {
+        echo $i, $item;
+        if ($i === 0) { $words[1] = "x"; }
+    }
+}
+function traverse_hashes(int $mode): void {
+    $rows ?hash<int,string> = ["a" => 0, "b" => 3];
+    $words ?hash<string,string> = ["c" => "x"];
+    $flags ?hash<bool,string> = ["a" => false, "b" => true];
+    if ($mode === 1) { $rows = null; }
+    foreach ($rows as $key => $item) {
+        echo $key, $item;
+        if ($key === "a") {
+            if ($mode === 2) { $rows = null; }
+            else { $rows["b"] = 4; $rows["c"] = 9; }
+        }
+    }
+    foreach ($words as $key => $item) { echo $key, $item; }
+    foreach ($flags as $item) { echo $item ? 'T' : 'F'; }
+    $widths ?hash<uint16,string> = ["w" => (uint16)65535];
+    foreach ($widths as $item) { echo (int)$item; }
+}
+class OwnerRow { public int $id = 4; }
+function make_owner(): OwnerRow { echo 'O'; return new OwnerRow(); }
+function owner_places(int $mode): void {
+    $job = new OwnerRow();
+    $base vector<OwnerRow> = [$job];
+    $rows ?vector<OwnerRow> = $base;
+    $plain hash<OwnerRow,string> = ["k" => $job];
+    $table ?hash<OwnerRow,string> = $plain;
+    if ($mode === 1) { $rows = null; }
+    if ($mode === 2) { $table = null; }
+    $rows[] = $job;
+    $rows[1] = make_owner();
+    $table[mark_key("k")] = $rows[1];
+    $retained = $table["k"];
+    echo count($rows), count($table);
+    if (isset($table[mark_key("k")])) { echo "P"; }
+    $table = null;
+    if (!isset($table) && !isset($table[mark_key("k")])) { echo "N"; }
+    $retained->id = 42;
+    echo $rows[0]->id, ':', $rows[1]->id, ':', $base[0]->id;
+}
+function traverse_owners(int $mode): void {
+    $job = new OwnerRow();
+    $base vector<OwnerRow> = [$job, $job];
+    $rows ?vector<OwnerRow> = $base;
+    $plain hash<OwnerRow,string> = ["k" => $job, "l" => $job];
+    $table ?hash<OwnerRow,string> = $plain;
+    foreach ($rows as $i => $owner) {
+        $owner->id += 1;
+        echo $i, $owner->id;
+        if ($mode === 1) { $rows = null; }
+    }
+    foreach ($table as $k => $owner) {
+        echo $k, $owner->id;
+        if ($mode === 2) { $table = null; }
+    }
+    echo $job->id;
+}
+function row_id(vector<OwnerRow> $rows): int { return $rows[0]->id; }
+function table_id(hash<OwnerRow,string> $table): int { return $table["k"]->id; }
+function rows_out(?vector<OwnerRow> $rows): vector<OwnerRow> { return $rows; }
+function table_out(?hash<OwnerRow,string> $table): hash<OwnerRow,string> { return $table; }
+function owner_boundaries(): void {
+    $job = new OwnerRow();
+    $base vector<OwnerRow> = [$job];
+    $rows ?vector<OwnerRow> = $base;
+    $plain hash<OwnerRow,string> = ["k" => $job];
+    $table ?hash<OwnerRow,string> = $plain;
+    echo row_id($rows), table_id($table), row_id(rows_out($rows)), table_id(table_out($table));
+}
+function accept_rows(vector<int> $rows): int { return $rows[0]; }
+function required_rows(?vector<int> $rows): vector<int> { return $rows; }
+function make_rows(): ?vector<int> { echo 'M'; return [42]; }
+function clear_rows(?vector<int> &$slot): void { $slot = null; }
+function make_table(): ?hash<int,string> { return ["v" => 7]; }
+function native_boundaries(bool $absent): void {
+    $rows ?vector<int> = make_rows();
+    if ($absent) { clear_rows($rows); }
+    echo accept_rows($rows), ':', accept_rows(required_rows($rows)), ':';
+    clear_rows($rows);
+    if (!isset($rows)) { echo 'N'; }
+    $table = make_table();
+    echo $table["v"];
+}
+class OwnerBucket { public ?hash<OwnerRow,string> $items = null; }
+function make_job(): OwnerRow {
+    echo 'M';
+    return new OwnerRow();
+}
+function clear_owners(OwnerBucket $bucket): OwnerRow {
+    echo 'C';
+    $bucket->items = null;
+    return new OwnerRow();
+}
+function owner_coalesce(bool $clear): void {
+    $bucket = new OwnerBucket();
+    $job = new OwnerRow();
+    $base hash<OwnerRow,string> = ["k" => $job];
+    $bucket->items = $base;
+    $bucket->items["k"] ??= make_job();
+    if ($clear) {
+        try { $bucket->items["missing"] ??= clear_owners($bucket); }
+        finally { if (!isset($bucket->items)) echo 'N'; }
+    } else {
+        $bucket->items["missing"] ??= make_job();
+        echo $bucket->items["missing"]->id;
+    }
+}
+$items ?vector<int> = [10];
+$names ?hash<int,string> = ["name" => 1];
+$words ?vector<string> = ["old"];
+$mode = cli_argc() - 1;
+if ($mode === 0) {
+    $items[key()] = make_value();
+    $items[] = 30;
+    $names["name"] = 5;
+    $words[] = "new";
+    echo $items[0], ':', $items[1], ':', $names["name"], ':', $words[1];
+} elseif ($mode === 1) {
+    $items = null;
+    $items[key()] = make_value();
+} elseif ($mode === 2) {
+    $items = null;
+    $items[] = 40;
+} elseif ($mode === 3) {
+    try {
+        $items[9] = make_value();
+    } finally {
+        echo $items[0];
+    }
+} elseif ($mode === 4) {
+    $items[key()] += make_value();
+    $items[0]++;
+    $names["name"] += 4;
+    $names["name"] ??= make_value();
+    $names["missing"] ??= make_value();
+    $words[0] .= "-new";
+    echo $items[0], ':', $names["name"], ':', $words[0], ':', $names["missing"];
+} elseif ($mode === 5) {
+    $items = null;
+    $items[key()] += make_value();
+} elseif ($mode < 8) {
+    $bucket = new Bucket();
+    $bucket->items = ["k" => 10];
+    $alias = $bucket;
+    if ($mode === 6) {
+        $bucket->items["k"] += 7;
+        echo $alias->items["k"];
+    } else {
+        try {
+            $bucket->items["k"] += clear($alias);
+        } finally {
+            if ($alias->items === null) { echo 'N'; }
+        }
+    }
+} elseif ($mode < 10) {
+    $original vector<int> = [10];
+    $rows vector<?vector<int>> = [$original, null];
+    $table hash<?vector<int>,string> = ["k" => $original];
+    $rows[0][0] = 20;
+    $rows[0][] = 30;
+    $rows[0][0] += 2;
+    $table["k"][0] += 3;
+    echo $rows[0][0], ':', $rows[0][1], ':', $table["k"][0], ':', $original[0];
+    if ($mode === 9) { $rows[1][key()] = make_value(); }
+} elseif ($mode === 10) {
+    try {
+        $items[key()] = missing_value();
+    } finally {
+        echo $items[0];
+    }
+} elseif ($mode < 14) {
+    collection_boundaries($mode - 11);
+} elseif ($mode < 16) {
+    collection_queries($mode === 15);
+} elseif ($mode < 18) {
+    string_slots($mode === 17);
+} elseif ($mode < 20) {
+    entry_queries($mode === 19);
+} elseif ($mode < 23) {
+    traverse_vectors($mode - 20);
+} elseif ($mode < 26) {
+    traverse_hashes($mode - 23);
+} elseif ($mode < 29) {
+    owner_places($mode - 26);
+} elseif ($mode < 32) {
+    traverse_owners($mode - 29);
+} elseif ($mode === 32) {
+    owner_boundaries();
+} elseif ($mode < 35) {
+    native_boundaries($mode === 34);
+} else {
+    owner_coalesce($mode === 36);
+}

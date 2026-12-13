@@ -65,6 +65,7 @@ function extract(result<mixed> &$v, int &$out): void { $out = $v; }
 function into_nullable(result<mixed> &$v): ?int { return $v; }
 SCPP;
 	$native .= <<<'CPP'
+    if (!missing([&] { scpp_scalar::fn_from_scalar(empty); })) return 85;
     auto boxed = scpp_scalar::fn_from_scalar(seven);
     auto payload = scpp_scalar::fn_into_nullable(boxed);
     if (!payload.f_present || payload.f_payload != 7) return 85;
@@ -119,7 +120,7 @@ int check_implicit() {
     scpp::result_int64 failed{info};
     auto sentinel = scpp_scalar::ir_bool_sentinel_int64{0, 1};
     auto miss = scpp_scalar::ir_false_int64{0, 0};
-    if (!missing([&] { scpp_scalar::fn_init(empty); }) || !missing([&] { scpp_scalar::fn_send(sentinel); })) return 81;
+    if (scpp_scalar::fn_init(empty).kind() != scpp::boxed_kind::null || !missing([&] { scpp_scalar::fn_send(sentinel); })) return 81;
     if (!missing([&] { scpp_scalar::fn_box_return(miss); }) || !missing([&] { scpp_scalar::fn_store(failed, slot); })) return 82;
     if (scpp_scalar::fn_consume(slot) != out || scpp_scalar::fn_copy_state(failed).error().get_line() != out) return 83;
     auto present = scpp_scalar::fn_init(seven);

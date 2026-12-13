@@ -72,6 +72,7 @@ final readonly class lowered_layout
 		'unix_connection' => 'scpp/io/unix_connection.hpp',
 		'file_pin_handle' => 'scpp/filesystem/file_pin_handle.hpp',
 		'file_lock_handle' => 'scpp/filesystem/file_lock_handle.hpp',
+		'process_channel' => 'scpp/process/process_channel.hpp',
 		'nullable_process_channel' => 'scpp/process/nullable_process_channel.hpp',
 		'nullable_vector_string' => 'scpp/carriers.hpp',
 		'nullable_vector_int64' => 'scpp/carriers.hpp',

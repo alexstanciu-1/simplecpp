@@ -14,6 +14,13 @@ is above prefix operators and it associates rightward. Prefix operands parse thr
 the power level; parentheses still require no retained grouping node. Preparation
 visits operands once and does not constant-fold power.
 
+Nullable integer operands reuse the shared checked payload conversion
+and the generated int64 power binding. Compound power checks the
+current payload and uses the existing carrier write-back policy.
+The `nullable_power` fixture exercises execution through both
+IR backends, including unchanged destinations from `finally`
+after absent, negative-exponent, and overflow failures.
+
 Compound admission now receives the operator. Generated per-operator permissions
 allow power and ordinary arithmetic to be enabled independently. Existing compound
 snapshots and write-back perform calculation before storage; reference RHS effects

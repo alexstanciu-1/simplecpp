@@ -18,6 +18,20 @@ data class PacketOwner {
     public string $label;
 }
 
+data class PacketBase {
+    public readonly int $id;
+    public string $origin = "base";
+    public static int $base_drops = 0;
+    public function __destruct() { self::$base_drops++; }
+}
+
+data class InheritedPacket extends PacketBase {
+    public string $label;
+    public int $revision = 7;
+    public static int $derived_drops = 0;
+    public function __destruct() { self::$derived_drops++; }
+}
+
 function decode_packet(string $text): result<Packet> {
     return json_decode_as<Packet>($text);
 }
@@ -49,6 +63,31 @@ function check_typed_json(): int {
     take($alias, $error, $ok) = $owned;
     if ($ok || !$error || $alias->id !== 7 || $alias->label !== "original") { return 91; }
 
+    return 0;
+}
+
+function check_inherited_json(): int {
+    {
+        $decoded = json_decode_as<InheritedPacket>('{"label":"ready","id":9}');
+        if (!$decoded || $decoded->id !== 9 || $decoded->origin !== "base"
+            || $decoded->label !== "ready" || $decoded->revision !== 7) { return 92; }
+        $saved InheritedPacket = $decoded;
+        $override = json_decode_as<InheritedPacket>('{"revision":8,"label":"changed","origin":"wire","id":3}');
+        if (!$override || $override->id !== 3 || $override->origin !== "wire"
+            || $override->label !== "changed" || $override->revision !== 8) { return 93; }
+        take($saved, $error, $ok) = json_decode_as<InheritedPacket>('{"id":false,"label":"bad"}');
+        if ($ok || !$error || !str_contains($error->get_message(), '$["id"]') || $saved->id !== 9) { return 94; }
+        take($saved, $error, $ok) = json_decode_as<InheritedPacket>('{"id":4,"label":false}');
+        if ($ok || !$error || !str_contains($error->get_message(), '$["label"]') || $saved->label !== "ready") { return 95; }
+        take($saved, $error, $ok) = json_decode_as<InheritedPacket>('{"label":"no ID"}');
+        if ($ok || !$error || !str_contains($error->get_message(), "missing required field: id")) { return 96; }
+        take($saved, $error, $ok) = json_decode_as<InheritedPacket>('{"id":4,"label":"extra"} trailing');
+        if ($ok || !$error || !str_contains($error->get_message(), "trailing")) { return 97; }
+        take($saved, $error, $ok) = json_decode_as<InheritedPacket>('{"id":4,"label":"duplicate","id":5}');
+        if ($ok || !$error || !str_contains($error->get_message(), 'duplicate object key "id"')) { return 100; }
+        if (PacketBase::$base_drops !== 0 || InheritedPacket::$derived_drops !== 0) { return 98; }
+    }
+    if (PacketBase::$base_drops !== 2 || InheritedPacket::$derived_drops !== 2) { return 99; }
     return 0;
 }
 

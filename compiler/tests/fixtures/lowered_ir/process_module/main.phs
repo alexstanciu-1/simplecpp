@@ -1,3 +1,11 @@
+function required_channel(?process_channel $input): process_channel { return $input; }
+function close_channel(process_channel $channel): void { $channel->close(); }
+$channel ?process_channel = null;
+if (cli_argc() <= 2) {
+    $channel = process_channel_open("/bin/true", [], "");
+}
+close_channel(required_channel($channel));
+
 if (memory_get_usage() <= 0 || memory_get_peak_usage(true) <= 0) { return 1; }
 $word string = "";
 take($word, $ok) = shell_exec("printf x");

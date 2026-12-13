@@ -132,6 +132,23 @@ class runtime_overloads implements published_runtime_call
 		$this->argument_index = $argument_index;
 		$this->receiver_method = $receiver_method;
 	}
+
+	/** Rank an exact selector before its published payload projection. @param array<class-string<type_definition>,runtime_function> $variants */
+	public function selector_type(type_definition $source, array $variants /** array<class-string<type_definition>,runtime_function> */, flavor $flavor): type_definition
+	{
+		if (isset($variants[$source::class]) || !$source instanceof carrier_type_definition) return $source;
+		if ($flavor !== flavor::php || ($this->project_selector && $source->family !== 'nullable')) {
+			return $this->project_selector ? $source->payload_type : $source;
+		}
+
+		$payload = $source->family === 'nullable' ? $source->implicit_nullable_payload() : carrier_operand_payload($source);
+		if ($payload === null) return $source;
+		$candidate = $variants[$payload::class] ?? null;
+		if ($candidate?->php_value_input($this->argument_index) || ($candidate === null && $this instanceof json_encoder_overloads)) {
+			return $payload;
+		}
+		return $source;
+	}
 }
 
 /** A subject overload can also take ordered pattern and replacement collections. */

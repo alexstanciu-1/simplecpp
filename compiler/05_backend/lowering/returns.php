@@ -116,6 +116,24 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::owner;
 			return;
 		}
+		if ($this->function->signature->output === builtin_drop::hash_callable->value
+			&& ($statement->conversion() & value_conversion::EXTRACT) && self::owner_optional($statement->value->type_def()) === 'optional_owner_hash') {
+			$slot = $this->function->place(builtin_drop::hash_callable->value);
+			$this->initialize_hash($slot, builtin_drop::hash_callable, $statement->value);
+			$this->function->return_value = $slot;
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+
+		if ($this->function->signature->output === 'hash_string'
+			&& ($statement->conversion() & value_conversion::EXTRACT) && self::nullable_hash($statement->value->type_def())) {
+			$slot = $this->function->place('hash_string');
+			$this->initialize_hash($slot, builtin_drop::hash_string, $statement->value);
+			$this->function->return_value = $slot;
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+
 		if (self::string_hash($statement->value->type_def()) && in_array($this->function->signature->output, ['hash_string_int64', 'hash_string_string'], true)) {
 			$type = $statement->value->type_def();
 			$value = $this->opaque_slot($type);
@@ -140,8 +158,11 @@ trait Lowered_Returns
 		}
 		if (($element = $this->function->signature->sequence_element) !== null) {
 			$source = $statement->value;
-			$slot = $source instanceof ast_collection_expression
-				? $this->sequence_snapshot($source->type_def(), $source) : $this->sequence_source($source);
+			$type = $source->type_def();
+			if (($statement->conversion() & value_conversion::EXTRACT) && self::owner_optional($type) === 'optional_sequence') {
+				$slot = $this->sequence_snapshot($type->payload_type, $source);
+			} else $slot = $source instanceof ast_collection_expression
+				? $this->sequence_snapshot($type, $source) : $this->sequence_source($source);
 			$this->function->return_value = $slot;
 			// A top-level return of owned storage can transfer it before the local cleanup runs.
 			$local = $source instanceof ast_name_expression ? $source->local_binding() : null;
@@ -157,7 +178,8 @@ trait Lowered_Returns
 				$source = $this->string_vector_slot();
 				$this->write_string_vector($source, $statement->value, $statement->conversion());
 			} elseif ($this->function->signature->output === 'vector_string') $source = $this->string_vector_operand($statement->value, false);
-			elseif ($statement->value instanceof ast_name_expression && ($slot = $this->pack($statement->value)) instanceof scalar_place) $source = $slot;
+			elseif ($statement->value instanceof ast_name_expression && $statement->value->type_def() === type_vector_int64::instance()
+				&& ($slot = $this->pack($statement->value)) instanceof scalar_place) $source = $slot;
 			else {
 				$source = $this->function->place('vector');
 				$this->initialize_vector($source, $statement->value);
@@ -176,6 +198,13 @@ trait Lowered_Returns
 		if ($this->function->signature->string_result()) {
 			$this->function->return_value = $this->string_operand($statement->value, $statement->conversion());
 			$this->function->return_kind = scalar_return::string;
+			return;
+		}
+		if (($statement->conversion() & value_conversion::EXTRACT) && $statement->value->type_def() instanceof nullable_record_type_definition) {
+			$slot = $this->record_slot($statement->value->type_def()->payload_type);
+			$this->initialize_record_value($slot, $statement->value);
+			$this->function->return_value = $this->function->load($slot);
+			$this->function->return_kind = scalar_return::integer;
 			return;
 		}
 		$this->function->return_value = $this->value($statement->value);
