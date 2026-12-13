@@ -117,6 +117,16 @@ trait Lowered_Optional_Records
 		return $this->optional_records[spl_object_id($local)] ?? Scalar_Lowering::unsupported($local);
 	}
 
+	/** Reuse an existing destination, or own one output for this traversal. */
+	private function optional_iteration_slot(ast_foreach_statement $s, nullable_record_type_definition $type): lowered_optional_record
+	{
+		$slot = $s->destination === $s->value
+			? $this->optional_record_storage($type, $s)
+			: $this->optional_record_binding($s->destination);
+		$this->optional_records[spl_object_id($s->value)] = $slot;
+		return $slot;
+	}
+
 	/** Borrow a local or give a direct call an initialized result slot in the current scope. */
 	private function optional_record_operand(ast_expression $source): lowered_optional_record
 	{
@@ -229,7 +239,7 @@ trait Lowered_Optional_Records
 	}
 
 	/** Copy the live payload before retiring the target, or consume an already staged value. */
-	private function copy_optional_record(lowered_optional_record $slot, lowered_optional_record $from, bool $consume = false): void
+	private function copy_optional_record(lowered_optional_record $slot, lowered_optional_record $from, bool $consume = false, bool $assign_payload = false): void
 	{
 		if ($from === $slot) return;
 		$this->begin_flow();
@@ -238,7 +248,7 @@ trait Lowered_Optional_Records
 		$done = $this->label('optional_copied');
 		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($from->present), 0, $copy, $reset);
 		$this->function->instructions[] = $copy;
-		$this->scoped(function () use ($slot, $from, $consume) {
+		$this->scoped(function () use ($slot, $from, $consume, $assign_payload) {
 			if ($consume) {
 				$this->publish_optional_record($slot, $from->payload);
 				$this->function->store($from->present, 0);
@@ -246,7 +256,7 @@ trait Lowered_Optional_Records
 			}
 			$stage = $this->record_layout_slot($this->function->layouts[$slot->payload->type]);
 			$this->copy_record($stage, $from->payload);
-			$this->publish_optional_record($slot, $stage);
+			$this->publish_optional_record($slot, $stage, $assign_payload);
 		});
 		$this->jump($done);
 		$this->function->instructions[] = $reset;
@@ -255,9 +265,9 @@ trait Lowered_Optional_Records
 	}
 
 	/** Commit using nonthrowing scalar copies and string moves. Staging owns no authored cleanup. */
-	private function publish_optional_record(lowered_optional_record $slot, scalar_place $stage): void
+	private function publish_optional_record(lowered_optional_record $slot, scalar_place $stage, bool $assign_payload = false): void
 	{
-		$this->retire_optional_record($slot);
+		if (!$assign_payload) $this->retire_optional_record($slot);
 		$this->copy_record($slot->payload, $stage, move_strings: true);
 		$this->function->store($slot->present, 1);
 	}

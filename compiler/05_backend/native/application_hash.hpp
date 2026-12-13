@@ -238,6 +238,10 @@ public:
             V selected(entry->value, false);
             if (key) publish_hash_key(*key, entry->key);
             selected.transfer_into(*out);
+        } else if constexpr (requires { entry->value.iteration_snapshot(); }) {
+            auto selected = entry->value.iteration_snapshot();
+            if (key) publish_hash_key(*key, entry->key);
+            V::publish_iteration(*out, selected);
         } else {
             auto selected = entry->value;
             if (key) publish_hash_key(*key, entry->key);

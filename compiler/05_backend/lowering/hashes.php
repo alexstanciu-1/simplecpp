@@ -941,13 +941,13 @@ trait Lowered_Hashes
 	private function hash_loop(ast_foreach_statement $s): void
 	{
 		$type = $s->source_value->type_def();
-		if ($type->value_type instanceof nullable_record_type_definition && !$s->keys_only) Scalar_Lowering::unsupported($s);
+		$optional_record = $type->value_type instanceof nullable_record_type_definition;
 		$application = $type->key_type instanceof shared_record_type_definition || self::word_hash_storage($type) === null;
 		$weak = lowered_weak_hash::from_type($type);
 		$borrow = $application && $s->value instanceof ast_writable_element;
 		$optional_word = self::optional_word_hash($type);
 		$native_optional = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '')?->native_optional_value();
-		if ((($weak !== null || $optional_word !== null || $native_optional !== null) && $borrow) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if ((($weak !== null || $optional_word !== null || $native_optional !== null || $optional_record) && $borrow) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $this->scalar_collection_operand($s->source_value);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
@@ -973,12 +973,13 @@ trait Lowered_Hashes
 			return;
 		}
 		$optional_layout = $optional_word === null ? null : self::optional_word_layout($type->value_type);
-		$element_type = $optional_layout ?? $native_optional ?? $nested_element ?? $weak?->iteration_slot()->value ?? match ($contract?->kind->value ?? $table->type) {
+		$record_output = $optional_record ? $this->optional_iteration_slot($s, $type->value_type) : null;
+		$element_type = $record_output?->storage->type ?? $optional_layout ?? $native_optional ?? $nested_element ?? $weak?->iteration_slot()->value ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_optional_text', 'hash_integer_optional_text' => 'nullable_string', 'hash_record', 'hash_record_string' => $this->declarations->layout($type->value_type, $this->function, true)->name,
 			'hash_string_string', 'hash_string_int64' => 'string', 'hash_callable', 'hash_integer_owner', 'hash_identity_owner' => 'shared', 'hash_byte' => 'u8', 'hash_vector' => 'vector', 'hash_nested' => 'hash_int64', default => 'i64',
 		};
 		if ($optional_layout !== null) $this->carrier_layout($optional_layout);
-		$out = match (true) {
+		$out = $record_output?->storage ?? match (true) {
 			$borrow => $this->function->temporary_place($element_type),
 			$native_optional !== null => $this->opaque_slot($type->value_type),
 			$contract !== null => $this->record_slot($type->value_type),
@@ -1024,7 +1025,7 @@ trait Lowered_Hashes
 			$this->scoped(fn() => $advance($first, $empty));
 			$this->function->instructions[] = $first;
 		}
-		$this->scoped(function () use ($drop, $out, $transport, $advance, $id, $s, $table, $key, $borrow, $position) {
+		$this->scoped(function () use ($drop, $out, $transport, $advance, $id, $s, $table, $key, $borrow, $position, $optional_record) {
 			$test = $this->continues[$id] = $this->label('next');
 			$body = $this->label('item');
 			$end = $this->breaks[$id] = $this->label('exhausted');
@@ -1036,7 +1037,7 @@ trait Lowered_Hashes
 			$this->function->instructions[] = $test;
 			$this->scoped(fn() => $advance($body, $end));
 			$this->function->instructions[] = $body;
-			$this->scoped(function () use ($s, $table, $key, $out, $transport, $borrow, $position) {
+			$this->scoped(function () use ($s, $table, $key, $out, $transport, $borrow, $position, $optional_record) {
 				if ($s->key !== null) {
 					if ($key->type === 'string') {
 						$copy = $this->function->place('string');
@@ -1048,7 +1049,7 @@ trait Lowered_Hashes
 					else $this->initialize($s->key, $this->function->load($key));
 				}
 				$this->copy_optional_hash_fields($out, $transport);
-				$this->publish_iteration_value($s, $out);
+				if (!$optional_record) $this->publish_iteration_value($s, $out);
 				$id = spl_object_id($s->value);
 				$this->locals[$id] = $out;
 				if ($borrow) $this->function->instructions[] = new lowered_hash_binding($table, $position, $out);

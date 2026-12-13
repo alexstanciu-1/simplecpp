@@ -28,4 +28,90 @@ function exercise(bool $fail): void {
 exercise(false);
 echo ";";
 try { exercise(true); } catch (Exception $error) { echo "|", $error->get_message(); }
+
+function walk_rows(int $mode): void {
+	$first Point;
+	$first->id = 1;
+	$first->label = "a";
+	$second Point;
+	$second->id = 2;
+	$second->label = "b";
+	$last Point;
+	$last->id = 3;
+	$last->label = "c";
+	$rows vector<?Point> = [$first, $second, null, $last];
+	foreach ($rows as $index => $item) {
+		echo "v", $index, ":";
+		if (!$item) {
+			echo "null;";
+			continue;
+		}
+		if ($index === 0) $rows[0] = $last;
+		$selected Point = $item;
+		echo $selected->label, ";";
+		$selected->id = $selected->id + 10;
+		if ($mode === 1) break;
+		if ($mode === 2) throw new Exception("vector walk");
+	}
+	echo "v-end;";
+}
+
+function walk_table(int $mode): void {
+	$first Point;
+	$first->id = 1;
+	$first->label = "a";
+	$second Point;
+	$second->id = 2;
+	$second->label = "b";
+	$last Point;
+	$last->id = 3;
+	$last->label = "c";
+	$table hash<?Point,string> = ["0" => $first, "1" => $second, "2" => null, "3" => $last];
+	foreach ($table as $key => $item) {
+		echo "h", $key, ":";
+		if (!$item) {
+			echo "null;";
+			continue;
+		}
+		if ($key === "0") $table["0"] = $last;
+		$selected Point = $item;
+		echo $selected->label, ";";
+		$selected->id = $selected->id + 10;
+		if ($mode === 1) break;
+		if ($mode === 2) throw new Exception("hash walk");
+	}
+	echo "h-end;";
+}
+
+echo "|";
+walk_rows(0);
+echo "|";
+walk_table(0);
+echo "|";
+walk_rows(1);
+echo "|";
+walk_table(1);
+echo "|";
+try { walk_rows(2); } catch (Exception $error) { echo $error->get_message(), ";"; }
+echo "|";
+try { walk_table(2); } catch (Exception $error) { echo $error->get_message(), ";"; }
+
+function reuse_destination(): void {
+	$point Point;
+	$point->id = 4;
+	$item ?Point = $point;
+	$rows vector<?Point> = [];
+	$table hash<?Point,string> = [];
+	foreach ($rows as $item) { throw new Exception("unexpected row"); }
+	foreach ($table as $item) { throw new Exception("unexpected entry"); }
+	if (!$item) { throw new Exception("empty traversal reset the destination"); }
+	$rows = [null];
+	foreach ($rows as $item) { if ($item) { throw new Exception("expected absent row"); } }
+	$table["point"] = $point;
+	foreach ($table as $item) { if (!$item) { throw new Exception("expected present entry"); } }
+	if (!$item) { throw new Exception("traversal lost the destination"); }
+	echo "end;";
+}
+echo "|reuse:";
+reuse_destination();
 return 0;

@@ -102,8 +102,19 @@ def verify(work, mode):
         return
     if args.case == 'optional_record_collections':
         trace = b'D1D1D1D1D3|original:original:vector:hash|D3D2D1D1D3D2D1D1D3D2D1'
+        # Replacement drops the old source entry. The loop output survives a present
+        # advance, then drops on null or exit. Each body-local copy drops first.
+        storage_drop = b'D3D2D3D3D2D1'
+        traversal = (
+            b'|v0:D1a;D11v1:b;D12D2v2:null;v3:c;D13D3v-end;' + storage_drop
+            + b'|h0:D1a;D11h1:b;D12D2h2:null;h3:c;D13D3h-end;' + storage_drop
+            + b'|v0:D1a;D11D1v-end;' + storage_drop
+            + b'|h0:D1a;D11D1h-end;' + storage_drop
+            + b'|v0:D1a;D11D1' + storage_drop + b'vector walk;'
+            + b'|h0:D1a;D11D1' + storage_drop + b'hash walk;'
+            + b'|reuse:D4end;D4D4D4')
         result = subprocess.run([exe], capture_output=True, timeout=5)
-        assert (result.returncode, result.stdout, result.stderr) == (0, trace + b';' + trace + b'|unwind', b''), (mode, result)
+        assert (result.returncode, result.stdout, result.stderr) == (0, trace + b';' + trace + b'|unwind' + traversal, b''), (mode, result)
         return
     if args.case == 'nullable_vector':
         result = subprocess.run([exe], capture_output=True, timeout=5)

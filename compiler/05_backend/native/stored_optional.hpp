@@ -12,12 +12,7 @@ struct stored_optional {
     static_assert(__is_nothrow_assignable(payload&, payload&&));
     static_assert(__is_nothrow_destructible(payload));
 
-    explicit stored_optional(const Optional& source) {
-        if (source.f_present) {
-            value.f_payload = source.f_payload;
-            value.f_present = 1;
-        }
-    }
+    explicit stored_optional(const Optional& source) { copy_present(value, source); }
     stored_optional(const stored_optional& source) : stored_optional(source.value) {}
     stored_optional(stored_optional&& source) noexcept { source.move_into(value); }
     stored_optional& operator=(stored_optional&& source) noexcept {
@@ -33,12 +28,32 @@ struct stored_optional {
         staged.move_into(destination);
     }
 
+    Optional iteration_snapshot() const {
+        Optional snapshot{};
+        copy_present(snapshot, value);
+        return snapshot;
+    }
+
+    // A present advance assigns the live output. An absent advance ends its payload lifetime.
+    static void publish_iteration(Optional& destination, Optional& snapshot) noexcept {
+        if (!snapshot.f_present) retire(destination);
+        destination.f_payload = static_cast<payload&&>(snapshot.f_payload);
+        destination.f_present = snapshot.f_present;
+    }
+
     static stored_optional take(Optional& source) noexcept {
         return stored_optional(source, transfer{});
     }
 
 private:
     struct transfer {};
+
+    static void copy_present(Optional& destination, const Optional& source) {
+        if (source.f_present) {
+            destination.f_payload = source.f_payload;
+            destination.f_present = 1;
+        }
+    }
 
     stored_optional(Optional& source, transfer) noexcept {
         if (source.f_present) {

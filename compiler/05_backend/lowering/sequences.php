@@ -334,7 +334,8 @@ trait Lowered_Sequences
 		$nested_vector = $element instanceof vector_type_definition && self::nested_sequence($type);
 		$handle = Lowered_Declarations::sequence_handle($element);
 		$optional = self::optional_collection_element($element);
-		if ((!$element instanceof record_type_definition && (($handle === null && !$nested_vector && $optional === null) || $s->value instanceof ast_writable_element))
+		$optional_record = $element instanceof nullable_record_type_definition;
+		if ((!$element instanceof record_type_definition && (($handle === null && !$nested_vector && $optional === null && !$optional_record) || $s->value instanceof ast_writable_element))
 			|| $s->keys_only || ($s->destination !== $s->value && $s->value instanceof ast_writable_element)
 			|| $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $this->sequence_source($s->source_value);
@@ -349,12 +350,13 @@ trait Lowered_Sequences
 		$end = $this->label('exhausted');
 		$this->function->instructions[] = new lowered_branch('ne', $limit, 0, $enter, $end);
 		$this->function->instructions[] = $enter;
-		$this->scoped(function () use ($s, $type, $element, $nested_vector, $optional, $handle, $table, $limit, $position) {
+		$this->scoped(function () use ($s, $type, $element, $nested_vector, $optional_record, $optional, $handle, $table, $limit, $position) {
 			$id = spl_object_id($s);
 			$next = $this->continues[$id] = $this->label('advance');
 			$done = $this->breaks[$id] = $this->label('done');
 			$body = $this->label('item');
 			$output = match (true) {
+				$optional_record => $this->optional_iteration_slot($s, $element)->storage,
 				$nested_vector => $this->nested_vector_iteration_output($s, $type, $element),
 				$optional === 'nullable_string' => $this->native_value_slot('nullable_string'),
 				$optional !== null && self::nullable_native_vector($element) => $this->opaque_slot($element),
@@ -384,11 +386,11 @@ trait Lowered_Sequences
 			});
 			$this->jump($body);
 			$this->function->instructions[] = $body;
-			$this->scoped(function () use ($s, $position, $output, $nested_vector) {
+			$this->scoped(function () use ($s, $position, $output, $nested_vector, $optional_record) {
 				$index = $this->function->load($position);
 				if ($s->key !== null) $this->initialize($s->key, $index);
 				$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
-				if (!$nested_vector) $this->publish_iteration_value($s, $output);
+				if (!$nested_vector && !$optional_record) $this->publish_iteration_value($s, $output);
 				$this->locals[spl_object_id($s->value)] = $output;
 				$this->block_statements($s->body);
 			});
@@ -449,6 +451,10 @@ trait Lowered_Sequences
 	{
 		$slot = $this->function->temporary_place($output->type);
 		$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
+		if ($type->element_type instanceof nullable_record_type_definition) {
+			$this->copy_optional_record($this->optional_record_parts($output), $this->optional_record_parts($slot), assign_payload: true);
+			return;
+		}
 		if (self::optional_collection_element($type->element_type) === 'nullable_string') {
 			$this->function->instructions[] = new lowered_nullable_string_write($output, $slot);
 			return;
