@@ -53,6 +53,26 @@ if (implicit_body('result<int>', '?float', 'arg') !== null || implicit_body('res
 	throw new RuntimeException('Call accepted a different carrier payload type');
 }
 
+foreach ([
+	['$r result<int> = 0; is_int($r);', 'is_int requires a type with a PHP kind'],
+	['function sink(int &$value): void {} $r result<int> = 0; sink($r);', 'Reference argument requires exact storage type'],
+	['function sink(const vector<string> &$value): void {} $v vector<string> = []; $r result<vector<string>> = $v; sink($r);',
+		'Reference argument requires exact storage type'],
+	['$r result<float> = 0.0; $x = $r ?? 1;', 'Coalescing fallback requires the exact payload type'],
+	['$r result<int> = 0; $n nullable<int> = 1; $x = $r ?? $n;', 'Coalescing fallback requires the exact payload type'],
+	['$r result_or_false<int> = false_sentinel; $x = $r ?? 1;', 'Coalescing requires a published nullable carrier'],
+	['$v vector<string> = []; $r result<vector<string>> = $v; foreach ($r as &$item) {}',
+		'Writable foreach requires a named local or parameter of vector or hash type'],
+] as [$source, $expected]) {
+	try {
+		(new Source_Frontend())->prepare(new source_file('result-boundary', $source . ' return 8;', flavor::php), new entry_target(31));
+	} catch (diagnostic|diagnostic_group $error) {
+		if (!str_contains($error->getMessage(), $expected)) throw $error;
+		continue;
+	}
+	throw new RuntimeException('Expected Result boundary diagnostic: ' . $expected);
+}
+
 foreach (['int', 'bool', 'string', 'float', 'mixed', 'dynamic'] as $payload) {
 	foreach (['nullable', 'result', 'result_or_false', 'result_or_bool'] as $family) {
 		$carrier = type_registry::specialize($family, type_registry::resolve($payload));

@@ -1,0 +1,58 @@
+$reason = new Exception("stored row failure");
+
+if (cli_argc() === 2) {
+    echo forward_row(false, $reason)->version, "unreachable";
+    return 90;
+}
+if (cli_argc() === 3) {
+    $failure Row = forward_row(false, $reason);
+    echo "unreachable";
+    return 91;
+}
+if (cli_argc() === 4) {
+    echo row_version(forward_row(false, $reason));
+    return 92;
+}
+if (cli_argc() === 5) {
+    echo forward_row(false, $reason)->version_plus(row_increment());
+    return 93;
+}
+if (cli_argc() === 6) {
+    $cleared Exception;
+    $value = forward_row(false, $cleared);
+    return 94;
+}
+
+$packed = forward_row(true, $reason);
+$copy Row = $packed;
+$copy->label = "changed";
+if ($packed->version !== 7 || $packed->label !== "heap-backed label with a \0 byte") { return 1; }
+if (forward_row(true, $reason)->version !== $copy->version) { return 2; }
+
+$packed_copy = $packed;
+$packed = forward_row(false, $reason);
+$failed_copy = $packed;
+if ($failed_copy || isset($failed_copy) || !$packed_copy || !isset($packed_copy)) { return 3; }
+take($copy, $error, $ok) = $failed_copy;
+if ($ok || !$error || $error->get_message() !== $reason->get_message()
+    || $error->get_line() !== $reason->get_line() || $copy->label !== "changed") { return 4; }
+take($copy, $error, $ok) = $packed_copy;
+if (!$ok || $error || $copy->label !== "heap-backed label with a \0 byte") { return 5; }
+$copy = $packed_copy;
+if (row_version($packed_copy) !== $copy->version || row_value($reason)->label !== $copy->label) { return 6; }
+if ($packed_copy->version_plus(row_increment()) !== 9) { return 9; }
+{
+    $tracked = tracked_row(true, $reason);
+    if ($tracked->label !== "x") { return 7; }
+    $tracked = tracked_row(false, $reason);
+    if (isset($tracked)) { return 8; }
+}
+$selected = true ? $packed_copy : forward_row(false, $reason);
+if ($selected->version !== 7) { return 10; }
+$selected = match (0) { 1 => forward_row(true, $reason), default => $failed_copy };
+if (isset($selected)) { return 11; }
+$selected = forward_row(false, $reason) ?: $packed_copy;
+if ($selected->version !== 7) { return 12; }
+$selected = forward_row(true, $reason) ?: forward_row(false, $reason);
+if ($selected->version !== 7) { return 13; }
+echo "ok";

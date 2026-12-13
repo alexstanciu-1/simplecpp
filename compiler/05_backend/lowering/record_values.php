@@ -64,7 +64,7 @@ trait Lowered_Record_Values
 				continue;
 			}
 			$record_table = $layout->record_tables[$kind] ?? null;
-			if ($record_table === null && !in_array($kind, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
+			if ($record_table === null && !in_array($kind, ['shared', 'weak', 'string', 'nullable_string', 'exception', 'vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
 			$member = $this->function->field($slot, $field);
 			$this->function->instructions[] = in_array($kind, ['shared', 'weak'], true) ? new lowered_empty_field($member) : new lowered_member_init($member);
 			$this->function->instructions[] = new lowered_cleanup_local($record_table?->kind ?? builtin_drop::from($kind), $member);

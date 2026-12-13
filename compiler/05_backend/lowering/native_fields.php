@@ -36,6 +36,17 @@ trait Lowered_Native_Fields
 				[new lowered_runtime_argument($from->type, $from)], $out);
 		}
 		if ($type->runtime_field($field->field) !== $field->type_def()) Scalar_Lowering::unsupported($field);
+		$carrier = $source->member_borrow;
+		if ($carrier?->family === 'result') {
+			$from = $this->runtime_carrier_operand($source);
+			$member = $field->field . ($type instanceof runtime_field_getters ? '()' : '');
+			$payload = $carrier->lower_cpp_borrow('input');
+			$recipe = new cpp_inline_adapter('result_field_' . $field->field,
+				[new cpp_adapter_parameter($carrier, 'input', cpp_adapter_mode::const_reference)],
+				$field->type_def(), "return $payload.$member;", false, headers: $carrier->cpp_headers());
+			return new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+				[new lowered_runtime_argument($from->type, $from)], $out, adapter: new lowered_native_adapter($recipe));
+		}
 		if ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
 			$from = $this->opaque_slot($type);
 			$this->function->instructions[] = $this->native_collection_call($source->receiver, 'at', $source->index, $from);

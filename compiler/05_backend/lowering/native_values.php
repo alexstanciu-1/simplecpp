@@ -100,6 +100,12 @@ trait Lowered_Native_Values
 			|| $type instanceof type_result_or_false_float64 || $type instanceof type_result_or_false_string;
 	}
 
+	/** Scalar structured Results observed through their native carrier operations. */
+	private static function native_structured_scalar_result(type_definition $type): bool
+	{
+		return $type instanceof type_result_bool_t || $type instanceof type_result_float64 || self::string_result_carrier($type);
+	}
+
 	private static function falseable_string_vector(type_definition $type): bool
 	{
 		return $type instanceof carrier_type_definition && $type->family === 'result_or_false' && $type->payload_type === type_vector_string::instance();
@@ -142,12 +148,15 @@ trait Lowered_Native_Values
 			$this->hash_read_into($source, $slot);
 			return $slot;
 		}
-		if (self::native_scalar_result($type)) {
+		if (self::native_scalar_result($type) || $type instanceof type_result_vector_string) {
 			if ($source instanceof ast_name_expression || $source instanceof ast_field_expression
 				|| ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return $this->reference($source);
 			$slot = $this->opaque_slot($type);
 			$this->write_native_value($slot, $type, $source, value_conversion::identity);
 			return $slot;
+		}
+		if (($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) && self::string_result_carrier($type)) {
+			return $this->error_value($source, 'result_string');
 		}
 		if (!$source instanceof ast_call_expression) return $this->reference($source);
 		if (self::string_result_carrier($type) && $source->implementation() instanceof ast_function_declaration) return $this->error_value($source, 'result_string');
@@ -220,9 +229,17 @@ trait Lowered_Native_Values
 	private function write_native_value(scalar_place $slot, type_definition $target, ast_expression $source, int $conversion): void
 	{
 		$source = $this->awaited_operand($source);
+		if ($target instanceof type_result_float64 && $source instanceof ast_update_expression
+			&& $source->type_def() === $target && $source->update::class === ast_update_statement::class && $conversion === value_conversion::identity) {
+			$snapshot = $this->opaque_slot($target);
+			$this->update_numeric_result($source->update, $target, $snapshot);
+			$this->function->define(scalar_opcode::error_assign, [$slot, $snapshot]);
+			return;
+		}
 		if ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) {
 			if ($conversion !== value_conversion::identity || $source->type_def() !== $target) Scalar_Lowering::unsupported($source);
-			$this->write_conditional($source, function (ast_expression $arm, int $convert) use ($slot, $target) {
+			if ($source instanceof ast_ternary_expression && $source->when_true === null) $this->write_result_elvis($slot, $source);
+			else $this->write_conditional($source, function (ast_expression $arm, int $convert) use ($slot, $target) {
 				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
 				else $this->write_native_value($slot, $target, $arm, $convert);
 			});
@@ -352,6 +369,10 @@ trait Lowered_Native_Values
 		if (!$extract && $source instanceof ast_index_expression && $source->receiver->type_def() instanceof application_vector_type
 			&& self::nullable_native_vector($target) && self::optional_collection_element($target) !== null) {
 			$this->function->define(scalar_opcode::error_assign, [$slot, $this->sequence_source($source)]);
+			return;
+		}
+		if ($extract && $type instanceof type_result_vector_string) {
+			$this->function->define(scalar_opcode::result_copy_payload, [$slot, $this->runtime_carrier_operand($source)]);
 			return;
 		}
 		if (!$extract && $source instanceof ast_index_expression && self::nested_sequence($source->receiver->type_def()) && !self::native_collection($source->receiver->type_def())) {

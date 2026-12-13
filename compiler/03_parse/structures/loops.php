@@ -132,6 +132,8 @@ final class ast_foreach_statement extends ast_repeating_statement implements ast
 	public private(set) scope $scope;
 
 	/** PREP FACTS */
+	/** Prepared fact: the collection type selected by a checked Result extraction. */
+	public private(set) ?type_definition $result_payload_type = null;
 	/** Prepared fact: non-owning existing local/parameter or this header's value; null until prepared. */
 	public ?ast_local_binding $destination = null;
 	/** Prepared fact: approved per-element assignment; null until prepared. */
@@ -151,5 +153,12 @@ final class ast_foreach_statement extends ast_repeating_statement implements ast
 		$this->value = $value;
 		$this->scope = $scope;
 		$this->attach_children([$body, $source, $key, $value]);
+	}
+
+	/** METHODS */
+	/** Record a checked source conversion, or clear it before preparation. */
+	public function prepare_result_payload(?type_definition $type): void
+	{
+		$this->result_payload_type = $type;
 	}
 }

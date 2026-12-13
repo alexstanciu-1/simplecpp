@@ -87,8 +87,14 @@ trait Lowered_Errors
 		}
 		if ($type === 'exception' && $e instanceof ast_ownership_expression && $e->operation === 'lock') {
 			$this->function->define(scalar_opcode::error_lock, [$slot, $this->reference($e->operand)]);
-		} elseif ($e instanceof ast_ternary_expression && $same && $conversion === value_conversion::identity) {
-			$this->write_conditional($e, fn(ast_expression $arm, int $convert) => $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]));
+		} elseif ($e instanceof ast_update_expression && $e->update::class === ast_update_statement::class && $source instanceof type_result_int64 && $same) {
+			$this->update_numeric_result($e->update, $source, $slot);
+		} elseif (($e instanceof ast_ternary_expression || $e instanceof ast_match_expression) && $same && $conversion === value_conversion::identity) {
+			if ($e instanceof ast_ternary_expression && $e->when_true === null) $this->write_result_elvis($slot, $e);
+			else $this->write_conditional($e, function (ast_expression $arm, int $convert) use ($slot, $type) {
+				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
+				else $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]);
+			});
 		} elseif ($e instanceof ast_call_expression && $e->has_direct_signature() && $e->implementation() instanceof ast_function_declaration && $same) $this->call($e, $slot);
 		elseif (in_array($type, ['result_int64', 'result_string'], true)) {
 			if ($e instanceof ast_call_expression && $same && ($binding = $this->runtime_binding($e, $source)) !== null) {

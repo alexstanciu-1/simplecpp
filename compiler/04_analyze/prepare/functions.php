@@ -46,6 +46,7 @@ final class Function_Preparation
 				$statement->destination = null;
 				$statement->conversion = null;
 				$statement->keys_only = false;
+				$statement->prepare_result_payload(null);
 				$statement->key?->reset_preparation();
 				$statement->value->reset_preparation();
 				self::expression($statement->source_value);

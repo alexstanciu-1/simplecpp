@@ -6,6 +6,15 @@ Doc Status: normative
 
 Value iteration visits the elements of the admitted receiver in encounter order. The [traversal contract](collection_traversal.md) defines ownership, mutation and lifetime for each supported receiver. Vectors have dense integer positions. Hashes retain key type, key identity and live insertion order. Removing a key and reinserting it puts the new entry at the end.
 
+PHP by-value `foreach` admits published `result<vector<string>>`,
+`result<mixed>` and `result<dynamic>` sources. Evaluate the Result once and
+check it before entering the loop. Failure raises the ordinary checked
+extraction error. On success, the loop retains the original payload through
+exit, even if the body replaces the source Result. The retained payload
+follows its collection's ordinary traversal rules, including mixed
+copy-on-write and dynamic shared mutations. A Result cannot supply a
+by-reference foreach source.
+
 ## PHP flat destructuring assignment
 
 A standalone `[$x, $y] = expression;` reads integer keys 0 and 1. A keyed form such as

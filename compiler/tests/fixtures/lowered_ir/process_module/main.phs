@@ -10,8 +10,15 @@ while (!$done) {
     if (!$ok) { return 3; }
 }
 $out process_output = process_result($child);
+$packed = process_result($child);
+if ($packed->stdout_text !== $out->stdout_text || $packed->exit_code !== $out->exit_code
+    || $packed->timed_out || process_result($child)->stderr_text !== $out->stderr_text) { return 18; }
 take($done, $error, $ok) = process_close($alias);
 if (!$ok || !$done) { return 4; }
+if (cli_argc() > 1) {
+    echo process_result($alias)->stdout_text, "unreachable";
+    return 19;
+}
 take($done, $error, $ok) = process_poll($child);
 if ($ok || !$error) { return 5; }
 take($done, $error, $ok) = process_close($child);

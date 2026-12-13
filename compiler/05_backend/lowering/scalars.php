@@ -19,7 +19,8 @@ final class Scalar_Lowering
 	{
 		$result = Lowered_Declarations::owner($fn->return_type_def()) ?? $fn->return_type_def();
 		$void = !$fn->is_implicit_entry && ($result === type_void::instance() || $result instanceof type_never);
-		$optional_record = $result instanceof nullable_record_type_definition;
+		$optional_record = $result instanceof nullable_record_type_definition
+			|| ($result instanceof record_result_type_definition && $result->payload_type instanceof record_type_definition);
 		if ($optional_record && ($fn->returns_reference || $fn->is_async || $fn->has_receiver() || $fn->is_static)) self::unsupported($fn);
 		$owner_hash = $fn->returns_reference ? null : (Scalar_Function_Lowering::application_hash_result($result)
 			?? (!$fn->is_async ? lowered_weak_hash::from_type($result)?->drop() : null));
@@ -27,6 +28,7 @@ final class Scalar_Lowering
 		$record_table = $record_hash === null ? null : lowered_record_table::from($result);
 		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($result instanceof type_nullable_string || Scalar_Function_Lowering::native_payload_carrier($result) || Scalar_Function_Lowering::error_type($result) === 'result_int64');
 		$native_value_result = !$fn->returns_reference && (Scalar_Function_Lowering::native_scalar_result($result)
+			|| ($result instanceof type_result_vector_string && !$fn->is_async)
 			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
 			|| (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::stored_native_handle($result)
 				|| Scalar_Function_Lowering::nullable_native_vector($result) || Scalar_Function_Lowering::nullable_hash($result))));

@@ -15,7 +15,7 @@ parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_
 parser.add_argument('--check-leaks', action='store_true')
 parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits',
                                        'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
-                                       'boxed_float_extraction', 'boxed_result_extraction', 'falseable_mixed',
+                                       'boxed_float_extraction', 'boxed_result_extraction', 'record_result_fields', 'falseable_mixed',
                                        'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
                                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation',
                                        'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup',
@@ -26,7 +26,7 @@ args = parser.parse_args()
 def verify(mode, fixture, work, cases):
     out = work / fixture / mode
     source = root / 'compiler/tests/fixtures/lowered_ir' / fixture
-    if fixture == 'payload_enum':
+    if fixture in ('payload_enum', 'record_result_fields'):
         # Module loading publishes its source manifest beside the inputs.
         scratch_source = work / fixture / (mode + '-source')
         shutil.copytree(source, scratch_source)
@@ -51,7 +51,9 @@ def verify(mode, fixture, work, cases):
         if fixture in ('scalar_carrier_calls', 'string_result_dispatch'):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'scalar_carrier_calls':
-            units.append(native / 'boxed.cpp')
+            units += [native / 'packs.cpp', native / 'boxed.cpp']
+        if fixture == 'record_result_fields':
+            units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
         if fixture in ('payload_enum', 'runtime_guard_cleanup', 'published_collection_returns'):
@@ -126,16 +128,48 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
         ],
         'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
-        'scalar_carrier_calls': [([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0b.......', b''))],
-        'string_result_dispatch': [([], (0, b'S42,S13,S7,S-1,S-1,SSSSS', b''))],
+        'scalar_carrier_calls': [
+            ([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0bRBBLBV:2:Ifirst:replacement:V0:Vsecond'
+                  b'FFFFTSSSSRVIVIXVYFNFVVVCVV.......', b'')),
+            (['index'], (1, b'V', b'carrier_no_value\n')),
+            (['count', 'failure'], (1, b'V', b'carrier_no_value\n')),
+            (['index', 'empty', 'vector'], (1, b'V', b'sequence_index_out_of_range\n')),
+            (['compound'] * 4, (1, b'F', b'carrier_no_value\n')),
+            (['receiver'] * 5, (1, b'V', b'carrier_no_value\n')),
+            (['unary'] * 6, (1, b'F', b'carrier_no_value\n')),
+            (['vector', 'argument'] + ['failure'] * 5, (1, b'V', b'carrier_no_value\n')),
+            (['foreach'] * 8, (1, b'V', b'carrier_no_value\n')),
+        ],
+        'string_result_dispatch': [
+            ([], (0, b'S42,S13,S7,S-1,S-1,SSSSSSSVEmatch throwLLFLFSXSRE', b'')),
+            (['index'], (1, b'S', b'carrier_no_value\n')),
+            (['append', 'failed-destination'], (1, b'S', b'carrier_no_value\n')),
+            (['concatenate', 'failed', 'left'], (1, b'S', b'carrier_no_value\n')),
+        ],
         'string_match_throw': [([], (0, b'Vitem;GVitem;Vitem;echo:Fmissing;GFmissing:item;Fmissing', b'')),
                                (['miss'], (1, b'F', b'missing\n'))],
+        'record_result_fields': [
+            ([], (0, b'RRRVRIDxDxRRok', b'')),
+            (['field'], (1, b'R', b'carrier_no_value\n')),
+            (['plain', 'extraction'], (1, b'R', b'carrier_no_value\n')),
+            (['failed', 'value', 'argument'], (1, b'R', b'carrier_no_value\n')),
+            (['failed', 'method', 'skips', 'argument'], (1, b'R', b'carrier_no_value\n')),
+            (['reject', 'cleared', 'record', 'result', 'error'], (1, b'R', b'result_requires_real_error\n')),
+        ],
         'boxed_float_extraction': [([], (0, b'1.25|-0|0|null|null|null|null|5', b'')),
                                    (['wrong-kind'], (1, b'7.5', b'boxed_scalar_kind\n'))],
         'boxed_result_extraction': [
-            ([], (0, b'Mfalse:DNULL:1:2|Mfalse:Ffalse:boxed extraction failed:DNULL:Fsaved', b'')),
+            ([], (0, b'Mfalse:DNULL:1:2|Mfalse:Ffalse:boxed extraction failed:DNULL:FsavedKMD', b'')),
             (['mixed'], (1, b'F', b'carrier_no_value\n')),
             (['dynamic', 'failure'], (1, b'F', b'carrier_no_value\n')),
+            (['mixed', 'interpolation', 'failure'], (1, b'Fprior:', b'carrier_no_value\n')),
+            (['mixed', 'interpolation', 'successful', 'null'], (1, b'prior:', b'boxed_scalar_kind\n')),
+            (['mixed-index-failure'] * 5, (1, b'F', b'carrier_no_value\n')),
+            (['strict-key'] * 6, (1, b'prior:', b'boxed_missing_key\n')),
+            (['scalar-index'] * 7, (1, b'MK', b'boxed_expected_container\n')),
+            (['count-failure'] * 8, (1, b'F', b'carrier_no_value\n')),
+            (['isset-failure'] * 9, (1, b'F', b'carrier_no_value\n')),
+            (['foreach-failure'] * 10, (1, b'F', b'carrier_no_value\n')),
         ],
         'falseable_mixed': [([], (0, b'Vpresent:false:Msentinel:Mfalse:NULL', b''))],
         'boxed_integer_operators': [
@@ -155,8 +189,9 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
                                (['bad-receiver'], (1, b'K', b'boxed_expected_container\n')),
                                (['miss', 'throws'], (1, b'K', b'missing\n'))],
         'braced_interpolation': [([], (0, b'literal={2 + 3} $name Ada total=12|false:0:[]|Fnull=(unknown)|'
-                                    b'Fmissing=(unknown)|quoted=inner 4 }', b'')),
-                                 (['strict'], (1, b'prior:', b'boxed_missing_key\n'))],
+                                    b'Fmissing=(unknown)|quoted=inner 4 }|[]:0:false:1.25', b'')),
+                                 (['strict'], (1, b'prior:', b'boxed_missing_key\n')),
+                                 (['strict', 'result'], (1, b'prior:', b'carrier_no_value\n'))],
         'error_exits': [([], (0, b'DIO' + b'A\0B' * 24 + b':0117', b'')),
                         (['guard'], (1, b'DF', b'sequence_index_out_of_range\n')),
                         (['saved'] * 2, (0, b'DIOinstead', b'')),

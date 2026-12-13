@@ -1,9 +1,16 @@
 function fallback_name(): string { echo "F"; return "(unknown)"; }
+function missing_result_text(): result<string> { return new Exception("stored error"); }
 
 $qty = 3;
 $price = 4;
 $name = "Ada";
 $data mixed = ["false" => false, "zero" => 0, "empty" => "", "nil" => null];
+
+if (cli_argc() > 2) {
+    $failure = missing_result_text();
+    echo "prior:", "unused {$failure}";
+    return 99;
+}
 
 if (cli_argc() > 1) {
     echo "prior:", "unused {$data['missing']}";
@@ -15,4 +22,9 @@ echo "{$data['false'] ?? fallback_name()}:{$data["zero"] ?? fallback_name()}:[{$
 echo "null={$data['nil'] ?? fallback_name()}|";
 echo "missing={$data['missing'] ?? fallback_name()}|";
 echo "quoted={$data['missing'] ?? "inner {$qty + 1} }"}";
+$wrapped_text result<string> = "";
+$wrapped_count result<int> = 0;
+$wrapped_flag result<bool> = false;
+$wrapped_ratio result<float> = 1.25;
+echo "|[$wrapped_text]:{$wrapped_count}:$wrapped_flag:{$wrapped_ratio}";
 return 0;

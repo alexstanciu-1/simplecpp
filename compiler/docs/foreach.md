@@ -32,7 +32,8 @@ invent a condition AST. `ast_iteration_binding` represents the produced value at
 its authored name token. Its existing expression facts provide the unknown incoming
 type for conversion; its declaration identity supplies storage only when introducing
 a new local. Existing value destinations are referenced, not redeclared in the scope.
-The statement retains only its resolved destination and packed conversion code.
+The statement retains its resolved destination, packed element conversion and
+the selected payload type for a checked Result source.
 There is no prepared statement list, cursor object or per-element analysis.
 
 `Body_Collection` uses its existing scope owner and function-local storage-ID allocator.
@@ -57,7 +58,8 @@ value-only dynamic traversal; keyed traversal receives an explicit provider diag
 
 The emitter evaluates the source once. A named wrapper is borrowed, a temporary's
 lifetime is extended, and the existing retained-place helper keeps the nearest shared
-field owner alive. Generated collection bindings capture the initial physical limit;
+field owner alive. A checked Result source retains its vector or boxed payload
+for the loop. Generated collection bindings capture the initial physical limit;
 custom Iterator methods need no extent. Both use native while.
 For built-in collections, identity assignments write directly into the destination
 through iteration_next, avoiding a second element copy. Conversion requires a separate

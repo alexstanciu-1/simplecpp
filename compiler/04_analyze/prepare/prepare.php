@@ -1069,6 +1069,11 @@ final class Preparation
 			}
 			Readonly_Access::require_writable($statement->source_value, $collection);
 			$this->require_collection_available($statement, $collection);
+		} elseif ($source->flavor === flavor::php && $source_type instanceof carrier_type_definition && $source_type->family === 'result'
+			&& ($source_type instanceof type_result_vector_string || $source_type->payload_type instanceof boxed_type_definition)) {
+			$source_type->require_extraction($statement->source_value, conversion_context::assignment);
+			$source_type = $source_type->payload_type;
+			$statement->prepare_result_payload($source_type);
 		}
 		$segment = $source_type instanceof segment_type && $source_type->key !== null;
 		$type = $source_type->iteration();
@@ -1647,7 +1652,11 @@ final class Preparation
 		$type = $local->type_def();
 		if ($statement instanceof ast_update_statement) {
 			$payload = $type instanceof carrier_type_definition ? carrier_write_payload($type, $statement->source()->flavor) : $type;
-			if ($consumes_result && ($local instanceof ast_parameter_declaration || $payload !== type_registry::integer())) {
+			$float_result = $type instanceof type_result_float64 && $statement->source()->flavor === flavor::php;
+			$numeric_result_reference = $local instanceof ast_parameter_declaration && $local->mode === passing_mode::reference
+				&& ($float_result || ($type instanceof type_result_int64 && $statement->source()->flavor === flavor::php));
+			if ($consumes_result && (($local instanceof ast_parameter_declaration && !$numeric_result_reference)
+				|| ($payload !== type_registry::integer() && !$float_result))) {
 				throw new diagnostic($statement->source(), $statement->byte_start(), 'Update RHS requires an initialized int64 local');
 			}
 			$statement->require_update_type($type);
@@ -2288,6 +2297,12 @@ final class Preparation
 			if ($syntax instanceof ast_computed_member_read) {
 				if (!($type instanceof type_dynamic)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
 			}
+			if ($syntax->source()->flavor === flavor::php && ($type instanceof type_result_vector_string || $type instanceof type_result_string
+				|| ($type instanceof carrier_type_definition && $type->family === 'result' && $type->payload_type instanceof boxed_type_definition))) {
+				$type->require_extraction($syntax->receiver, conversion_context::assignment);
+				$type = $type->payload_type;
+				$syntax->extract_receiver_payload();
+			}
 			if (!($type instanceof index_read_type)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Indexed read requires a vector, hash, boxed container or readable string');
 			}
@@ -2309,9 +2324,11 @@ final class Preparation
 				$value = $part instanceof ast_interpolation_expression ? $part->operand : $part;
 				$this->value($value, $initializing);
 				if ($part instanceof ast_interpolation_expression) {
-					if ($value instanceof ast_index_expression && $value->index instanceof ast_string_expression
-						&& !($value->receiver->type_def() instanceof literal_key_interpolation_type)) {
-						throw new diagnostic($value->source(), $value->receiver->byte_start(), 'Keyed interpolation requires a hash or mixed row');
+					if ($value instanceof ast_index_expression && $value->index instanceof ast_string_expression) {
+						$receiver = $value->read_receiver_type();
+						if (!$receiver instanceof literal_key_interpolation_type) {
+							throw new diagnostic($value->source(), $value->receiver->byte_start(), 'Keyed interpolation requires a hash or mixed row');
+						}
 					}
 					if ($value instanceof ast_field_expression && $value->is_dynamic_key()) {
 						throw new diagnostic($value->source(), $value->byte_start(), 'Field interpolation requires a declared record field');
@@ -2363,7 +2380,7 @@ final class Preparation
 			$entry = $syntax->operand;
 			if ($entry instanceof ast_index_expression && $type instanceof owned_callable_type) $this->retain_member_place($entry);
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
-				&& $entry->receiver->type_def() instanceof boxed_type_definition) {
+				&& $entry->read_receiver_type() instanceof boxed_type_definition) {
 				$syntax->settle_presence($entry);
 				return;
 			}
@@ -2436,7 +2453,8 @@ final class Preparation
 				if ($left instanceof carrier_type_definition && $left === $right && $left->supports_homogeneous_coalescing()) {
 					$result = $left->payload_type;
 					$this->retain_member_place($entry);
-				} elseif ($left instanceof carrier_type_definition && $left->supports_coalescing()) {
+				} elseif ($left instanceof carrier_type_definition && ($left->supports_coalescing()
+					|| ($syntax->source()->flavor === flavor::php && $left->family === 'result' && $left->supports_homogeneous_coalescing()))) {
 					$result = $left->payload_type;
 					if ($right !== null && $right !== $result) {
 						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Coalescing fallback requires the exact payload type or a matching supported wrapper');
@@ -3836,13 +3854,21 @@ final class Preparation
 			$receiver = $call->arguments[0];
 			$this->value($receiver, $initializing);
 			$type = $receiver->type_def();
+			$conversion = value_conversion::identity;
+			if ($operation === collection_cardinality::count && $call->source()->flavor === flavor::php
+				&& $type instanceof carrier_type_definition && $type->family === 'result'
+				&& ($type instanceof type_result_vector_string || $type->payload_type instanceof boxed_type_definition)) {
+				$type->require_extraction($receiver, conversion_context::assignment);
+				$type = $type->payload_type;
+				$conversion |= value_conversion::EXTRACT;
+			}
 			$result = $type instanceof counted_collection_type ? $type->cardinality_result($operation) : null;
 			if ($result === null) {
 				$message = $operation === collection_cardinality::empty
 					? 'empty requires a string or collection' : 'count requires a type that supports counting';
 				throw new diagnostic($receiver->source(), $receiver->byte_start(), $message);
 			}
-			$call->settle_cardinality($operation, $result);
+			$call->settle_cardinality($operation, $result, $conversion);
 			return;
 		}
 		$this->source_call($call, $symbol, $function, $initializing, async_use: $async_use);

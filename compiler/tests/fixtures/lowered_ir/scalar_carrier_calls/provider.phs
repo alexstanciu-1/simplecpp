@@ -8,6 +8,102 @@ function forward_boolean(result<bool> $reply): result<bool> {
     return $reply;
 }
 
+function compare_boolean_reply(result<bool> &$reply, bool $expected): bool {
+    $other = !$expected;
+    return ($reply == $expected) && ($expected == $reply)
+        && ($reply === $expected) && ($expected === $reply)
+        && !($reply != $expected) && !($expected != $reply)
+        && !($reply !== $expected) && !($expected !== $reply)
+        && !($reply == $other) && !($other == $reply)
+        && !($reply === $other) && !($other === $reply)
+        && ($reply != $other) && ($other != $reply)
+        && ($reply !== $other) && ($other !== $reply);
+}
+
+function observed_bool(string $tag, bool $value): bool {
+    echo $tag;
+    return $value;
+}
+
+function replace_boolean_reply(result<bool> &$reply, Exception $reason): bool {
+    echo "R";
+    $reply = boolean_reply(false, $reason);
+    return true;
+}
+
+function select_boolean_reply(result<bool> $left, result<bool> $right): result<bool> {
+    return $left ?: $right;
+}
+
+function float_reply(float $value, bool $success): result<float> {
+    echo "F";
+    if ($success) { return $value; }
+    return new Exception("stored float error");
+}
+
+function float_arg(float $value): float { return $value; }
+function float_return(result<float> $value): float { return $value; }
+
+function replace_float_reply(result<float> &$reply): float {
+    echo "R";
+    $reply = 99.0;
+    return 0.5;
+}
+
+function increment_float_reply(result<float> &$reply): result<float> {
+    $previous = $reply++;
+    return $previous;
+}
+
+function increment_int_reply(result<int> &$reply): result<int> {
+    $previous = $reply++;
+    return $previous;
+}
+
+function truth_text(string $value, bool $success): result<string> {
+    echo "S";
+    if ($success) { return $value; }
+    return new Exception("stored string error");
+}
+
+function vector_reply(int $state): result<vector<string>> {
+    echo "V";
+    if ($state === 0) { return new Exception("stored vector error"); }
+    $values vector<string> = [];
+    if ($state === 2) { $values = ["first", "second"]; }
+    return $values;
+}
+
+function replace_vector_reply(result<vector<string>> &$reply): int {
+    echo "I";
+    $values vector<string> = ["replacement"];
+    $reply = $values;
+    return 0;
+}
+
+function replace_vector_and_select_second(result<vector<string>> &$reply): int {
+    replace_vector_reply($reply);
+    return 1;
+}
+
+function throw_vector_argument(): int {
+    echo "X";
+    throw new Exception("vector argument failed");
+}
+
+function vector_contains_second(const result<vector<string>> &$reply): bool {
+    return $reply->has(1);
+}
+
+function vector_from_reply(result<vector<string>> &$reply): vector<string> {
+    return $reply;
+}
+
+function vector_size_from_value(vector<string> $items): int {
+    echo "C";
+    return count($items);
+}
+
 function text_reply(int $state): result_or_false<string> {
     echo "T";
     if ($state === 0) { return false_sentinel; }

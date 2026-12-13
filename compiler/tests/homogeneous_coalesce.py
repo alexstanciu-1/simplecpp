@@ -48,6 +48,20 @@ if (!same_{scalar}($left_{name}, {zero}) || !same_{scalar}($right_{name}, {fallb
 if (select_{name}(make_{name}("", 0), make_{name}("", 2)) !== {fallback}) {{ return 91; }}
 echo "|";
 """)
+            if family == 'result':
+                producers.append(f"""
+function plain_{scalar}(string $label): {scalar} {{
+    echo $label;
+    return {fallback};
+}}
+""")
+                successes.append(f"""
+$plain_hit_{scalar} = make_{name}("P", 1) ?? plain_{scalar}("unexpected");
+$plain_miss_{scalar} = make_{name}("P", 0) ?? plain_{scalar}("F");
+if (!same_{scalar}($plain_hit_{scalar}, {zero}) || !same_{scalar}($plain_miss_{scalar}, {fallback})) {{ return 93; }}
+$throw_hit_{scalar} = make_{name}("T", 1) ?? throw new Exception("unexpected");
+if (!same_{scalar}($throw_hit_{scalar}, {zero})) {{ return 94; }}
+""")
             failures.append(f"""
 if (cli_argc() === {len(failures) + 2}) {{
     $failure_{name} {scalar} = make_{name}("L", 0) ?? make_{name}("R", 0);
@@ -60,7 +74,13 @@ if (cli_argc() === {len(failures) + 2}) {{
     ]
     (project / 'module.json').write_text('{"entry":"main.phs"}')
     (project / 'producers.phs').write_text(''.join(producers))
-    (project / 'main.phs').write_text('\n'.join([*checks, *failures, *successes, 'return 0;']))
+    throw_miss = f"""
+if (cli_argc() === {len(failures) + 2}) {{
+    $value = make_result_int("L", 0) ?? throw new Exception(plain_string("R"));
+    return 95;
+}}
+"""
+    (project / 'main.phs').write_text('\n'.join([*checks, *failures, throw_miss, *successes, 'return 0;']))
     return len(failures)
 
 
@@ -81,11 +101,14 @@ def verify(work, mode, php, clang, archive):
     subprocess.run([clang, '-O0', '-std=c++23', '-stdlib=libc++', '-I', ROOT / 'runtime/generated/public',
                     *units, archive, '-o', exe], check=True)
     result = subprocess.run([exe], capture_output=True, timeout=5)
-    assert (result.returncode, result.stdout, result.stderr) == (0, b'LLR|' * cases, b''), result
+    expected_output = b'LLR|' * 4 + b'LLR|PPFT' * 4 + b'LLR|' * 4
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected_output, b''), result
     for index in range(1, cases + 1):
         result = subprocess.run([exe, *['arg'] * index], capture_output=True, timeout=5)
         expected = (1, b'LR', b'coalesce_selected_branch_has_no_usable_value_domain\n')
         assert (result.returncode, result.stdout, result.stderr) == expected, (index, result)
+    result = subprocess.run([exe, *['arg'] * (cases + 1)], capture_output=True, timeout=5)
+    assert (result.returncode, result.stdout, result.stderr) == (1, b'LR', b'fallback\n'), result
 
 
 if __name__ == '__main__':

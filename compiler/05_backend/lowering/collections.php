@@ -16,21 +16,48 @@ final readonly class lowered_vector_binding implements lowered_operation
 	}
 }
 
+/** Keep a checked string vector alive while a method consumes its receiver. */
+final class lowered_vector_result_borrow implements lowered_operation
+{
+	/** PROPERTIES */
+	public private(set) scalar_place $source;
+	public private(set) scalar_place $guard;
+	public private(set) scalar_place $payload;
+	public private(set) bool $writable;
+
+	/** CONSTRUCTOR */
+	public function __construct(scalar_place $source, scalar_place $guard, scalar_place $payload, bool $writable)
+	{
+		$this->source = $source;
+		$this->guard = $guard;
+		$this->payload = $payload;
+		$this->writable = $writable;
+	}
+
+	/** METHODS */
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Select and copy the current element before entering a by-value traversal body. */
 trait Lowered_Collections
 {
-	/** Apply native vector capacity operations after evaluating the receiver, count and fill in order. */
-	private function vector_capacity_call(ast_call_expression $site, vector_type_definition $type): int|string
+	/** Apply the prepared vector operation after evaluating the receiver and arguments in order. */
+	private function vector_member_call(ast_call_expression $site, vector_type_definition $type): int|string
 	{
-		$out = $site->name === 'capacity' ? $this->function->place() : null;
+		$out = $site->type_def() === type_void::instance() ? null : $this->function->place();
 		$this->scoped(function () use ($site, $type, $out) {
 			$native = in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true);
-			$receiver = match ($type) {
-				type_vector_int64::instance() => $this->scalar_collection_operand($site->receiver),
-				type_vector_string::instance() => $this->string_vector_operand($site->receiver, false),
+			$writable = $site->runtime_binding()->is_reference(0);
+			$receiver = match (true) {
+				$site->receiver->member_borrow instanceof type_result_vector_string => $this->borrow_result_vector($site->receiver, $writable),
+				$type === type_vector_int64::instance() => $this->scalar_collection_operand($site->receiver),
+				$type === type_vector_string::instance() => $this->string_vector_operand($site->receiver, false),
 				default => $this->sequence_source($site->receiver),
 			};
-			$count = $site->arguments ? $this->value($site->arguments[0]) : null;
+			$count = $site->arguments ? $this->word_operand(type_int64::instance(), $site->arguments[0], $site->conversion(1)) : null;
 			if (!$native) {
 				if ($site->name === 'capacity') {
 					$this->function->store($out, $this->function->define(scalar_opcode::sequence_capacity, [$receiver]));
@@ -40,7 +67,7 @@ trait Lowered_Collections
 				return;
 			}
 			$kind = $type === type_vector_int64::instance() ? 'vector_int64' : 'vector_string';
-			$args = [new lowered_runtime_argument($site->name === 'capacity' ? $kind : $kind . '_ref', $receiver)];
+			$args = [new lowered_runtime_argument($writable ? $kind . '_ref' : $kind, $receiver)];
 			if ($count !== null) $args[] = new lowered_runtime_argument('exact_int', $count);
 			if ($site->name === 'resize') {
 				$value = $site->arguments[1];
@@ -53,6 +80,19 @@ trait Lowered_Collections
 			$this->function->instructions[] = new lowered_runtime_call($site->name, $type->cpp_headers()[0], $args, $out, native_access::method);
 		});
 		return $out === null ? 0 : $this->function->load($out);
+	}
+
+	/** Pin the selected payload before any argument can replace the source Result. */
+	private function borrow_result_vector(ast_expression $source, bool $writable): scalar_place
+	{
+		$carrier = $this->runtime_carrier_operand($source);
+		$destructor = $writable ? builtin_drop::result_vector_writable_borrow : builtin_drop::result_vector_borrow;
+		$guard = $this->function->place($destructor->value);
+		$payload = $this->function->temporary_place('vector_string');
+		$this->function->instructions[] = new lowered_vector_result_borrow($carrier, $guard, $payload, $writable);
+		$this->function->instructions[] = new lowered_cleanup_local($destructor, $guard);
+		++$this->next_guard;
+		return $payload;
 	}
 
 	/** Trivial record and shared-owner fills reuse the typed sequence copy rules. */
@@ -419,10 +459,19 @@ trait Lowered_Collections
 		return $place;
 	}
 
+	/** Keep the checked vector alive independently of replacement of its source Result. */
+	private function checked_string_vector(ast_expression $source): scalar_place
+	{
+		$vector = $this->string_vector_slot();
+		$this->write_string_vector($vector, $source, value_conversion::EXTRACT | value_conversion::identity);
+		return $vector;
+	}
+
 	/** Extract a checked vector before replacement, preserving the destination on failure. */
 	private function write_string_vector(scalar_place $slot, ast_expression $source, int $conversion): void
 	{
-		if ($source->type_def() instanceof type_nullable_vector_string || self::falseable_string_vector($source->type_def()) || ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def()))) {
+		if ($source->type_def() instanceof type_result_vector_string || $source->type_def() instanceof type_nullable_vector_string
+			|| self::falseable_string_vector($source->type_def()) || ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def()))) {
 			$this->write_native_value($slot, type_vector_string::instance(), $source, $conversion);
 			return;
 		}
@@ -602,7 +651,8 @@ trait Lowered_Collections
 	private function string_vector_loop(ast_foreach_statement $s): void
 	{
 		if ($s->keys_only || $s->value instanceof ast_writable_element || $s->destination !== $s->value || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
-		$table = $this->string_vector_operand($s->source_value, false);
+		$table = $s->result_payload_type === null ? $this->string_vector_operand($s->source_value, false)
+			: $this->borrow_result_vector($s->source_value, false);
 		$limit = $this->function->define(scalar_opcode::vector_size, [$table]);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
