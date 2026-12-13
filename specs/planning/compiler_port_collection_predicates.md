@@ -361,3 +361,41 @@ backends. Invalid UTF-8 in keys and values and nonfinite floats use
 the checked error channel. A native differential also matched PHP
 on 10,082 finite binary64 inputs, including adjacent values around
 powers of ten. The caller supplies the final newline.
+
+## CP-H10 · Exact binary64 inspection
+
+Verified on WSL at `7f9af6ff6`. The PHS inspection replay matched
+all ten lines from the current PHP oracle on IR → C++ and IR → LLVM.
+The replay's bit strings are fixture inputs. The direct PHS
+`pack("E", 1.25)` probe still fails name resolution.
+
+A separate native observer checked the emitted functions at
+`-O2`. Both backends carried signed zero, signed underflow to zero,
+the smallest and largest subnormal, the smallest normal, and the
+largest finite value as the exact words produced by PHP. An
+identity function also carried twelve supplied patterns verbatim,
+including infinities and NaN payloads.
+
+The existing [private host binding](../../compiler/examples/retained_frontend/socket/bindings.php)
+`host_cpp_binary64(float64)` accepted actual PHS float arguments on
+both backends. It matched the inspection spelling for 1.25,
+negative zero, and the subnormal/normal boundary.
+
+The [PHS global inspection row](../../compiler-scpp/host/compilation.phs)
+now passes the prepared floating fact to that binding. The binding
+translates the [formatter's](../../compiler/06_native/binary64_literal.cpp#L70)
+`nonfinite` domain error into the existing inspection diagnostic
+`Nonfinite floating constant has no admitted source literal`.
+
+A WSL probe compiled the PHS inspection and writer bodies on both
+backends with prepared-fact stand-ins for the surrounding compiler
+types. Both executables matched PHP inspection byte for byte across
+12 rows and two diagnostics. The cases included both signed zeros,
+positive and negative smallest subnormals, the largest subnormal,
+the smallest normal, an ordinary finite float, and rejection of
+infinity and NaN.
+
+If porting the
+[IR emitter's bit extraction](../../compiler/05_backend/lowering/expressions.php#L12)
+later requires a raw word, that consumer can use a separate exact
+binary64-to-word operation.

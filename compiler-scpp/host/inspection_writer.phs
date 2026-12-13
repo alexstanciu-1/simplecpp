@@ -12,10 +12,12 @@ final class inspection_writer
 	###:migration_map:class:inspection_writer:method:__construct:parameter:fields:from:array:to:mixed Initial inspection fields.
 	public function __construct(mixed $fields)
 	{
+		$this->fields = $fields;
 	}
 
 	public function field(string $key, mixed $value): void
 	{
+		$this->fields[$key] = $value;
 	}
 
 	public function append(string $key, mixed $value): void
