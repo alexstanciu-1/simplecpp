@@ -1,0 +1,19 @@
+class Declaration {
+    public virtual function kind(): int { return 0; }
+}
+final class FunctionDeclaration extends Declaration {
+    public private(set) int $arity = 2;
+}
+$original = new FunctionDeclaration();
+$replacement = new Declaration();
+$nodes vector<Declaration> = [$original, $replacement, $original];
+$functions vector<FunctionDeclaration> = [];
+foreach ($nodes as $node) {
+    if ($node instanceof FunctionDeclaration) {
+        echo $node->arity, ':';
+        $functions[] = $node;
+        $node = $replacement;
+        if ($node === $replacement) { echo 'rebound:'; }
+    }
+}
+echo count($functions), ':', $functions[0] === $original ? 1 : 0, ':', $functions[1] === $original ? 1 : 0, "\n";

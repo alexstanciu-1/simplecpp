@@ -582,10 +582,12 @@ existing portability helper without exposing its reserved generator binding.
 
 `$value instanceof Target` uses the same static relationship admission and evaluates
 its input once. It returns false for an empty or incompatible handle and true for a
-compatible present object. A successful test on a stable local or by-value parameter
-allows a typed value read to use the tested class or interface, including an ancestor
-of that target. For example, `if ($node instanceof Leaf) { return $node; }` can
-return `?Leaf`. A member absent from the declared view can use the tested view.
+compatible present object. A successful test on a stable local, by-value parameter,
+or by-value foreach element binding allows a typed value read to use the tested
+class or interface, including an ancestor of that target. For a foreach element,
+the proof applies to the current iteration's binding. For example,
+`if ($node instanceof Leaf) { return $node; }` can return `?Leaf`. A member
+absent from the declared view can use the tested view.
 Ordinary base reads and the exact type of a reference argument keep their declared
 contract. The guard stores a borrowed adjusted pointer. Returning or copying the
 narrowed handle retains the same allocation at the value use.

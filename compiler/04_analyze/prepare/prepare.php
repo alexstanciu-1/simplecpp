@@ -1014,7 +1014,9 @@ final class Preparation
 		}
 		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return null;
 		if ($local instanceof ast_parameter_declaration && $local->mode === passing_mode::value) return $test;
-		return $local instanceof ast_local_declaration ? $test : null;
+		if ($local instanceof ast_local_declaration) return $test;
+		return $local instanceof ast_produced_binding && !($local instanceof ast_writable_element)
+			&& $local->parent instanceof ast_foreach_statement && $local->parent->value === $local ? $test : null;
 	}
 
 	/** Shared generated condition admission; preparation evaluates no runtime condition. */
