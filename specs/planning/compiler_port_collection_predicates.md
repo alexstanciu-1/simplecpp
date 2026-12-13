@@ -70,3 +70,38 @@ checks a string prefix and a throwing predicate on IR → C++ and
 IR → LLVM. Its exact trace confirms the first match skips later
 values, missing and empty inputs return false, and a failure on a
 visited value reaches the caller.
+
+## CP-H02 · Every value matches
+
+Verified on WSL at `e95a23820`. Both production uses of `array_all`
+have working PHS equivalents or coverage through the actual preparation
+path on IR → C++ and IR → LLVM.
+
+| Production use | Evidence on both backends |
+| --- | --- |
+| [Provider capture validation](../../compiler/01_prepare_inputs/provider_records.php#L459) | The PHS bundle-reader reduction matched the current PHP production reader for all 16 output lines. It accepted empty captures and the inclusive bounds, and rejected non-list captures, negative values, values above the upper bound, and booleans. |
+| [Restricted union payloads](../../compiler/types/struct.php#L448) | The existing native test accepted a nested scalar record and a fixed array. Two focused probes with a string in a nested field or in an inherited field rejected with `Restricted union payload requires trivial storage` before emission. |
+
+The direct PHS form `array_all($offsets, valid_offset(...))` fails name
+resolution on both backends. The authored scan works:
+
+```php
+function all_valid_offsets(const vector<int> &$offsets): bool {
+    foreach ($offsets as $offset) {
+        if ($offset < 0 || $offset > 4294967295) return false;
+    }
+    return true;
+}
+```
+
+An instrumented version produced
+`0;4294967295;Y|Y|0;-1;N|4294967296;N|0;77;visited failure`.
+It checked left-to-right traversal, true on empty input, early
+failure before an unvisited throw, and propagation of a visited throw.
+The original named integer callback control also matched `02Y|0N|N|Y`.
+
+Both production sites now use explicit loops. The provider checks the
+list shape before scanning offsets. Union preparation checks the base
+first and returns at the first nontrivial field. The provider replay,
+typed scans, native union test, nested and inherited rejection probes,
+and disk and resident provider reuse checks all passed after the change.

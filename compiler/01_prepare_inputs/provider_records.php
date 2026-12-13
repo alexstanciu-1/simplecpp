@@ -457,12 +457,17 @@ final class provider_bundle_reader
 		return $file;
 	}
 
+	/** Accept cached syntax only when its types and capture offsets match the wire format. */
 	private static function valid_syntax(mixed $row): bool
 	{
-		return is_string($row['root_type'] ?? null) && array_key_exists('property', $row)
-			&& ($row['property'] === null || is_string($row['property']))
-			&& is_array($row['captures'] ?? null) && array_is_list($row['captures'])
-			&& array_all($row['captures'], static fn($at): bool => is_int($at) && $at >= 0 && $at <= 0xffffffff);
+		if (!is_string($row['root_type'] ?? null) || !array_key_exists('property', $row)
+			|| ($row['property'] !== null && !is_string($row['property']))) return false;
+		$captures = $row['captures'] ?? null;
+		if (!is_array($captures) || !array_is_list($captures)) return false;
+		foreach ($captures as $offset) {
+			if (!is_int($offset) || $offset < 0 || $offset > 0xffffffff) return false;
+		}
+		return true;
 	}
 
 	private static function read_sites(provider_source_cache $file, mixed $rows): void

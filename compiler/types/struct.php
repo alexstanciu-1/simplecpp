@@ -451,8 +451,10 @@ final class record_type_definition extends inheritable_type_definition implement
 			if ($type->declaration->kind !== record_kind::structure || $type->polymorphic()
 				|| $type->declaration->method('__destruct') !== null) return false;
 			if ($type->base() !== null && !self::trivial_union_payload($type->base())) return false;
-			return array_all($type->declaration->fields,
-				static fn(ast_instance_field $member): bool => self::trivial_union_payload($member->type_def()));
+			foreach ($type->declaration->fields as $member) {
+				if (!self::trivial_union_payload($member->type_def())) return false;
+			}
+			return true;
 		}
 		return $type instanceof fixed_array_type || $type instanceof enum_type_definition
 			|| $type === type_bool::instance() || ($type !== null && type_registry::is_numeric_scalar($type));
