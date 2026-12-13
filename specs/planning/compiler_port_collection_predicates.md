@@ -230,3 +230,48 @@ compiles the same helper on both backends and covers first insertion
 order across duplicates, false and true fills, updating a flag without
 moving it, and an empty input. Module-selection membership was also
 verified on both backends after switching the constructor to the helper.
+
+## CP-H06 · Dense value extraction
+
+Verified on WSL at `92db976a0`. The PHS port probes matched fresh
+outputs from the following production PHP oracles on IR → C++ and
+IR → LLVM.
+
+| Production use | Observed contract |
+| --- | --- |
+| [Arrow captures](../../compiler/03_parse/collect/collect.php#L295) | Seven output lines matched, including first-use order, ordinals, repeated reads and interpolation offsets. The port appends values from the capture hash. |
+| [File declaration inventory](../../compiler/03_parse/structures/source.php#L344) | Sixteen output lines matched. The port filters and appends in one pass, retaining declaration identity and source order. |
+| [Carrier headers](../../compiler/types/carrier.php#L46) | Five output lines matched. The port appends each distinct header on its first occurrence. Deduplication and dense indexing are distinct requirements. |
+
+A typed sparse integer probe matched PHP for ordered predicate calls,
+duplicate selected values, dense indices, empty input, an all-rejected
+input, and unchanged source count. A shared-object probe kept both
+aliases to the same declaration. A reduction of
+[pending provider requests](../../compiler/01_prepare_inputs/pipe_provider.php#L311)
+omitted null entries while preserving request order and identity.
+
+```php
+$pending vector<Pending_Site> = [];
+foreach ($sites as $site) {
+    if ($site !== null) { $pending[] = $site; }
+}
+```
+
+Direct `array_values` remains unknown on both backends. With
+`general_api` enabled, `sequence_map` still rejects a typed hash as
+input. Authored generic projections with both `hash<V,K>` and
+`hash<V,string>` fail specialization. Keep the typed loops for now.
+The selective cases can append during filtering or deduplication
+without building a temporary hash. A shared projection would be
+worth revisiting when generic hash traversal is available and a
+second caller needs the same unconditional value projection.
+
+The PHS port now uses typed loops in arrow capture extraction,
+file declaration projections, carrier output headers, and provider
+generation batching. Both backends ran the ported method bodies with
+typed AST, header and provider fixtures. The checks covered dense
+indices, original declaration and capture identity, first-occurrence
+header order, and ordered requests for both grouped and per-site
+companions. The provider fixture substitutes for the process exchange.
+Companion updates write the completed inner hash back to its outer
+slot, preserving any previously collected bodies.

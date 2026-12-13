@@ -178,10 +178,11 @@ final class Arrow_Captures
 	}
 
 	/** @return ast_closure_capture[] */
-	###:migration_stub:class:Arrow_Captures:method:captures
 	###:migration_map:class:Arrow_Captures:method:captures:return:from:array:to:vector<ast_closure_capture> Preserve occurrence order.
 	public function captures(): vector<ast_closure_capture>
 	{
-		return [];
+		$captures vector<ast_closure_capture> = [];
+		foreach ($this->captures as $capture) { $captures[] = $capture; }
+		return $captures;
 	}
 }

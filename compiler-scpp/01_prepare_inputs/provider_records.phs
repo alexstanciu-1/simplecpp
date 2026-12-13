@@ -60,10 +60,10 @@ final class provider_site_destination
 	public private(set) string $source;
 	public private(set) string $owner;
 	public private(set) string $companion;
-	public private(set) string $function;
+	public private(set) string $function_name;
 
 	/** CONSTRUCTOR */
-	public function __construct(set:$site, set:$source, set:$owner, set:$companion, set:$function)
+	public function __construct(set:$site, set:$source, set:$owner, set:$companion, set:$function_name)
 	{
 	}
 

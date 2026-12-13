@@ -20,6 +20,25 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 
 	/** METHODS */
+	/** Preserve the first occurrence of each required output header. */
+	public override function output_headers(): vector<string>
+	{
+		$groups vector<vector<string>> = [$this->payload_type->output_headers(), $this->cpp_headers()];
+		$seen hash<bool,string> = [];
+		$headers vector<string> = [];
+		foreach ($groups as $group) {
+			foreach ($group as $header) {
+				if (hash_contains($seen, $header)) { continue; }
+				$seen[$header] = true;
+				$headers[] = $header;
+			}
+		}
+		if ($this->family === 'result' && !hash_contains($seen, 'scpp/exception.hpp')) {
+			$headers[] = 'scpp/exception.hpp';
+		}
+		return $headers;
+	}
+
 	###:migration_stub:class:carrier_type_definition:method:structural_encoding
 	public override function structural_encoding(): ?encoding_shape
 	{
