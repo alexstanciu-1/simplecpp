@@ -275,3 +275,20 @@ header order, and ordered requests for both grouped and per-site
 companions. The provider fixture substitutes for the process exchange.
 Companion updates write the completed inner hash back to its outer
 slot, preserving any previously collected bodies.
+
+## CP-H07 · Generated file paths
+
+Verified on WSL at `0212b9b23`. A typed suffix-scan probe matched the
+current PHP [bundle selectors](../../compiler/05_backend/cpp_support/structures.php#L116)
+on IR → C++ and IR → LLVM. It kept the file table's insertion order,
+returned dense indices, matched suffixes case-sensitively, skipped
+`.cpp.old`, and returned empty vectors for empty input and no match.
+Replacing a file body kept its position. Removing and reinserting a
+file moved it to the end of the corresponding list.
+
+Both [PHS selectors](../../compiler-scpp/05_backend/cpp_support/structures.phs#L110)
+now call one private method on `cpp_program_output` that appends
+paths matching the requested suffix. A fixture with the actual method
+bodies and a minimal file-table constructor matched the PHP output
+byte for byte on both backends. The loop emits paired hash traversal
+and materializes the unused body.
