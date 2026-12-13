@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'foreach_object_guard', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
+parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -18,7 +18,7 @@ parser.add_argument('--clang', default='clang++-18')
 args = parser.parse_args()
 env = dict(os.environ, XDEBUG_MODE='off')
 # These regressions check behavior and compile native hash adapters in the test.
-optimization = '-O0' if args.case in ('hash_staging', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'foreach_object_guard') else '-O2'
+optimization = '-O0' if args.case in ('hash_staging', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick') else '-O2'
 clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
 archive = args.archive
 modes = ['cpp', 'llvm']
@@ -34,7 +34,7 @@ def run(cmd):
 
 def verify(work, mode):
     out = work / mode
-    run([args.php, 'compiler/tools/lowered_ir.php', mode, fixture / 'module.json' if args.case in ('hash_nested_fields', 'narrow_vector_fields', 'parallel_numeric', 'record_filter', 'record_map', 'record_transforms', 'boxed_record_casts', 'weak_hash') else fixture, out])
+    run([args.php, 'compiler/tools/lowered_ir.php', mode, fixture / 'module.json' if args.case in ('hash_nested_fields', 'narrow_vector_fields', 'parallel_numeric', 'record_filter', 'record_map', 'record_transforms', 'boxed_record_casts', 'weak_hash', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick') else fixture, out])
     units = sorted(out.rglob('*.ll' if mode == 'llvm' else '*.cpp'))
     helpers = []
     if mode == 'llvm':
@@ -67,6 +67,12 @@ def verify(work, mode):
             helpers.append(native / 'boxed.cpp')
         if args.case == 'foreach_object_guard':
             helpers.append(native / 'owners.cpp')
+        if args.case == 'nullable_power':
+            helpers.extend([native / 'boxed.cpp', native / 'errors.cpp', out / 'runtime_bindings.cpp'])
+        if args.case in ('nullable_collection_places', 'nullable_keys'):
+            helpers.append(native / 'owners.cpp')
+        if args.case in ('nullable_keys', 'nullable_boxing', 'nullable_collection_places', 'nullable_collection_quick'):
+            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
         if args.case == 'await_vector':
             helpers.append(native / 'tasks.cpp')
         if args.case in ('boxed_record_casts', 'hash_prices', 'narrow_vector_fields', 'vector_returns', 'owner_hash', 'vector_shared_slots', 'record_map', 'yield_vector', 'yield_key_vector'):
@@ -146,6 +152,103 @@ def verify(work, mode):
             cwd=root, env=env, capture_output=True, timeout=5,
         )
         assert rejected.returncode == 1 and b'Unknown field Declaration.arity' in rejected.stderr, rejected
+        return
+    if args.case == 'nullable_keys':
+        # The default test builds this fixture once per backend and reuses the
+        # binaries for every case. Two isolated dev002 runs took 3.15 and
+        # 3.19 seconds for both builds and all present and absent checks.
+        emitted = next(unit.read_text() for unit in units if unit.stem == 'main')
+        check = 'scpp::nullable_int64{}.value()' if mode == 'cpp' else '@scpp_carrier_checked('
+        for symbol in ('fn_guarded_read', 'fn_guarded_ref', 'fn_guarded_foreach'):
+            definition = emitted.rsplit(symbol + '(', 1)[1].split('\n}', 1)[0]
+            assert definition.count(check) == 1, (mode, symbol, definition)
+        for argv, expected in [
+            ([], (0, b'Sempty:I10:I4\n', b'')),
+            (['absent'], (1, b'S', b'carrier_no_value\n')),
+            (['absent', 'index'], (1, b'I', b'carrier_no_value\n')),
+            (['arg'] * 3, (1, b'4:', b'carrier_no_value\n')),
+            (['arg'] * 4, (0, b'-1', b'')),
+            (['arg'] * 5, (0, b'4:4', b'')),
+            (['arg'] * 6, (1, b'4:', b'carrier_no_value\n')),
+            (['arg'] * 7, (0, b'4:4', b'')),
+            (['arg'] * 8, (1, b'4:', b'carrier_no_value\n')),
+            (['arg'] * 9, (0, b'10:10:10:10', b'')),
+            (['arg'] * 10, (1, b'20', b'carrier_no_value\n')),
+            (['arg'] * 11, (0, b'42:42', b'')),
+            (['arg'] * 12, (1, b'', b'carrier_no_value\n')),
+            (['arg'] * 13, (0, b'42:failed', b'')),
+            (['arg'] * 14, (1, b'', b'ownership_empty_access\n')),
+            (['arg'] * 15, (1, b'42:', b'ownership_empty_access\n')),
+            (['arg'] * 16, (0, b'C42', b'')),
+            (['arg'] * 17, (1, b'', b'carrier_no_value\n')),
+            (['arg'] * 18, (0, b'7:7:6', b'')),
+            (['arg'] * 19, (1, b'7:7:', b'carrier_no_value\n')),
+            (['arg'] * 20, (1, b'7:7:', b'carrier_no_value\n')),
+        ]:
+            result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)
+        return
+    if args.case == 'nullable_boxing':
+        assert run([exe]) == b'SNSSSSSNBBBNIN37SE', mode
+        return
+    if args.case == 'nullable_collection_quick':
+        assert run([exe]) == b'KV20:30:5', mode
+        result = subprocess.run([exe, 'absent'], capture_output=True, timeout=5)
+        assert (result.returncode, result.stdout, result.stderr) == (1, b'KV', b'carrier_no_value\n'), (mode, result)
+        return
+    if args.case == 'nullable_collection_places':
+        for count, expected in enumerate([
+            (0, b'KV20:30:5:new', b''),
+            (1, b'KV', b'carrier_no_value\n'),
+            (1, b'', b'carrier_no_value\n'),
+            (1, b'V10', b'sequence_index_out_of_range\n'),
+            (0, b'KVV31:5:old-new:20', b''),
+            (1, b'K', b'carrier_no_value\n'),
+            (0, b'17', b''),
+            (1, b'CN', b'carrier_no_value\n'),
+            (0, b'22:30:13:10', b''),
+            (1, b'22:30:13:10KV', b'carrier_no_value\n'),
+            (1, b'KM10', b'carrier_no_value\n'),
+            (0, b'changed:original:42:original', b''),
+            (1, b'old', b'carrier_no_value\n'),
+            (1, b'changed:original:original', b'carrier_no_value\n'),
+            (0, b'12:1:1:E', b''),
+            (1, b'NH:', b'carrier_no_value\n'),
+            (0, b'IVI90:T97IV:I90', b''),
+            (1, b'IV', b'carrier_no_value\n'),
+            (0, b'KTKFCF', b''),
+            (0, b'FFCF', b''),
+            (0, b'00140w1x', b''),
+            (1, b'', b'carrier_no_value\n'),
+            (1, b'00', b'carrier_no_value\n'),
+            (0, b'a0b4cxFT65535', b''),
+            (1, b'', b'carrier_no_value\n'),
+            (1, b'a0', b'carrier_no_value\n'),
+            (0, b'OK21KPN4:42:4', b''),
+            (1, b'', b'bad optional access\n'),
+            (1, b'OK', b'bad optional access\n'),
+            (0, b'0516k6l66', b''),
+            (1, b'05', b'bad optional access\n'),
+            (1, b'0516k6', b'bad optional access\n'),
+            (0, b'4444', b''),
+            (0, b'M42:42:N7', b''),
+            (1, b'M', b'carrier_no_value\n'),
+            (0, b'M4', b''),
+            (1, b'CN', b'bad optional access\n'),
+        ]):
+            result = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
+        return
+    if args.case == 'nullable_power':
+        for count, expected in enumerate([
+            (0, b'E8:E[8]', b''),
+            (1, b'E[2]', b'carrier_no_value\n'),
+            (1, b'E[2]', b'power_negative_exponent\n'),
+            (1, b'E[2]', b'power_overflow\n'),
+            (1, b'[-1]', b'carrier_no_value\n'),
+        ]):
+            result = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
         return
     if args.case == 'nested_vector_traversal':
         assert run([exe]) == b'3:1|0:-1,1:42,2:0,|4:0|17|0:42|1:7|1:8|7', mode

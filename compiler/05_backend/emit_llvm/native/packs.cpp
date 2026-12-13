@@ -162,4 +162,5 @@ extern "C" void scpp_optional_sequence_drop(scpp_ir::optional_sequence* p) noexc
 extern "C" void scpp_optional_sequence_assign(scpp_ir::optional_sequence* dst, const scpp_ir::optional_sequence* src) { *dst = *src; }
 extern "C" int64_t scpp_optional_sequence_present(const scpp_ir::optional_sequence* p) noexcept { return p->has_value(); }
 extern "C" void scpp_optional_sequence_success(scpp_ir::optional_sequence* dst, const scpp_ir::sequence* src) { *dst = *src; }
+extern "C" scpp_ir::sequence* scpp_optional_sequence_payload(scpp_ir::optional_sequence* src) { return &src->value(); }
 extern "C" void scpp_optional_sequence_copy_payload(scpp_ir::sequence* dst, const scpp_ir::optional_sequence* src) { *dst = src->value(); }

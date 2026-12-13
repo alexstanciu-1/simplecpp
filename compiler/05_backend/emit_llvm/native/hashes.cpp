@@ -632,4 +632,5 @@ extern "C" void scpp_optional_owner_hash_drop(scpp_ir::optional_owner_hash* p) n
 extern "C" void scpp_optional_owner_hash_assign(scpp_ir::optional_owner_hash* dst, const scpp_ir::optional_owner_hash* src) { *dst = *src; }
 extern "C" int64_t scpp_optional_owner_hash_present(const scpp_ir::optional_owner_hash* p) noexcept { return p->has_value(); }
 extern "C" void scpp_optional_owner_hash_success(scpp_ir::optional_owner_hash* dst, const scpp_ir::callable_hash* src) { *dst = *src; }
+extern "C" scpp_ir::callable_hash* scpp_optional_owner_hash_payload(scpp_ir::optional_owner_hash* src) { return &src->value(); }
 extern "C" void scpp_optional_owner_hash_copy_payload(scpp_ir::callable_hash* dst, const scpp_ir::optional_owner_hash* src) { *dst = src->value(); }

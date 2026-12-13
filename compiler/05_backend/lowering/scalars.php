@@ -30,6 +30,7 @@ final class Scalar_Lowering
 			|| ($result instanceof type_result_vector_string && !$fn->is_async)
 			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
 			|| (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::stored_native_handle($result)
+				|| Scalar_Function_Lowering::native_nullable_handle_signature($result)
 				|| Scalar_Function_Lowering::nullable_native_vector($result) || Scalar_Function_Lowering::nullable_hash($result))));
 		$native_result = $native_value_result || !$fn->returns_reference && ($task_carrier || Scalar_Function_Lowering::string_result_carrier($result));
 		$vector_result = Lowered_Declarations::native_vector_storage($result);
@@ -85,7 +86,7 @@ final class Scalar_Lowering
 				if ($p->type_def() instanceof hash_type_definition) array_push($native_headers, ...$p->type_def()->cpp_headers());
 				continue;
 			}
-			if (($optional = Scalar_Function_Lowering::owner_optional($p->type_def())) !== null || $p->type_def() instanceof type_nullable_vector_string || Scalar_Function_Lowering::nullable_hash($p->type_def()) || $p->type_def() instanceof type_nullable_string || Scalar_Function_Lowering::string_hash($p->type_def())) {
+			if (($optional = Scalar_Function_Lowering::owner_optional($p->type_def())) !== null || Scalar_Function_Lowering::nullable_native_vector($p->type_def()) || Scalar_Function_Lowering::native_nullable_handle_signature($p->type_def()) || Scalar_Function_Lowering::nullable_hash($p->type_def()) || $p->type_def() instanceof type_nullable_string || Scalar_Function_Lowering::string_hash($p->type_def())) {
 				if ($p->effective_default() !== null && $p->default_conversion() === value_conversion::empty_carrier) $defaults[$i] = null;
 				$parameter_types[$i] = $optional ?? Scalar_Function_Lowering::native_value_name($p->type_def());
 				$inputs[] = match ($p->mode) {

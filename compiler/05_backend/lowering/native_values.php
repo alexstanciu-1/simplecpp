@@ -82,7 +82,7 @@ trait Lowered_Native_Values
 	/** Runtime carriers constructed and copied by their published native operations. */
 	public static function native_payload_carrier(type_definition $type): bool
 	{
-		return self::nullable_hash($type) || $type instanceof type_nullable_process_channel || self::nullable_native_vector($type)
+		return self::nullable_hash($type) || self::nullable_handle($type) || self::nullable_native_vector($type)
 			|| self::native_scalar_result($type) || self::text_result($type) || self::boxed_carrier($type);
 	}
 
@@ -118,10 +118,17 @@ trait Lowered_Native_Values
 			&& ($type->payload_type instanceof type_mixed || in_array($type->payload_type, [type_string::instance(), type_vector_string::instance()], true) || self::native_handle($type->payload_type));
 	}
 
+	/** Resource publications mark their concrete payloads as runtime handles. */
 	private static function nullable_handle(type_definition $type): bool
 	{
-		return $type instanceof type_nullable_process_channel || $type instanceof type_nullable_fcgi_exchange || $type instanceof type_nullable_ui_event
-			|| $type instanceof type_nullable_ui_window || $type instanceof type_nullable_webview;
+		return $type instanceof carrier_type_definition && $type->family === 'nullable'
+			&& $type->payload_type instanceof runtime_handle_type && self::native_handle($type->payload_type);
+	}
+
+	/** Published nullable handles with the same stable slot ABI as their required form. */
+	public static function native_nullable_handle_signature(type_definition $type): bool
+	{
+		return self::nullable_handle($type) && isset(lowered_layout::NATIVE_POINTER_FIELDS[self::native_value_name($type)]);
 	}
 
 	private static function native_value(type_definition $type): bool

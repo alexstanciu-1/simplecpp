@@ -264,12 +264,12 @@ trait Lowered_Carriers
 	}
 
 	/** Ask the published carrier whether its state counts as present, including true sentinels. */
-	private function native_carrier_presence(ast_expression $source): string
+	private function native_carrier_presence(ast_expression $source, ?scalar_place $slot = null): string
 	{
 		$type = $source->type_def();
 		$out = $this->function->place();
-		$this->scoped(function () use ($source, $type, $out) {
-			$slot = $this->runtime_carrier_operand($source);
+		$this->scoped(function () use ($source, $type, $out, $slot) {
+			$slot ??= $this->runtime_carrier_operand($source);
 			$recipe = Native_Carrier_Recipes::presence($type);
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
 				[new lowered_runtime_argument($slot->type, $slot)], $out, adapter: new lowered_native_adapter($recipe));
@@ -320,6 +320,19 @@ trait Lowered_Carriers
 		if ($source instanceof ast_update_expression && $source->update::class === ast_update_statement::class) {
 			$place = $this->function->place(self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source));
 			$this->function->store($place, $this->update_local($source->update));
+			return $place;
+		}
+		if ($source instanceof ast_match_expression || ($source instanceof ast_ternary_expression && $source->when_true !== null)) {
+			$name = self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
+			$this->carrier_layout($name);
+			$place = $this->function->place($name);
+			$this->write_conditional($source, function (ast_expression $arm, int $conversion) use ($place, $name) {
+				if ($arm instanceof ast_throw_expression) {
+					$this->write_selected_value($place, $arm);
+					return;
+				}
+				$this->function->store($place, $this->carrier_value($name, $arm, $conversion));
+			});
 			return $place;
 		}
 		if (!$source instanceof ast_call_expression) Scalar_Lowering::unsupported($source);
@@ -551,7 +564,8 @@ trait Lowered_Carriers
 
 	private function carrier_extract(ast_expression $source): string
 	{
-		return $this->checked_payload($this->carrier_operand($source));
+		$place = $this->carrier_operand($source);
+		return $source->nullable_present ? $this->function->load($this->function->field($place, 'payload')) : $this->checked_payload($place);
 	}
 
 	private function checked_payload(scalar_place $place, scalar_opcode $check = scalar_opcode::carrier_checked): string

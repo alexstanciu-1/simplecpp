@@ -3,6 +3,10 @@ $alias = $listener;
 if (cli_argc() > 1) {
     $idle = fcgi_accept($listener, 0);
     if (isset($idle)) { return 1; }
+    if (cli_argc() > 3) {
+        fcgi_abandon($idle);
+        return 4;
+    }
     if (cli_argc() > 2) {
         $missing fcgi_exchange = $idle;
         return 3;
@@ -13,13 +17,13 @@ if (cli_argc() > 1) {
 }
 $oversized = fcgi_accept($alias, 5000);
 if (isset($oversized)) { return 2; }
-$x fcgi_exchange = fcgi_accept($listener, 5000);
+$x ?fcgi_exchange = fcgi_accept($listener, 5000);
 $snapshot = fcgi_request_read($x);
 $saved = $x;
 fcgi_response_header($x, "Set-Cookie", "first=1");
 fcgi_response_header($x, "Set-Cookie", "second=2");
 fcgi_reply($saved, 201, $snapshot->body);
-$next fcgi_exchange = fcgi_accept($alias, 5000);
+$next ?fcgi_exchange = fcgi_accept($alias, 5000);
 fcgi_abandon($next);
 fcgi_close($alias);
 $names = $snapshot->header_names;

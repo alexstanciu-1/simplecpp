@@ -397,6 +397,22 @@ trait Lowered_Owners
 			return;
 		}
 		$source = $drop = $initial = $allocated = null;
+		if ($e instanceof ast_index_expression && $e->receiver->member_borrow !== null
+			&& ($kind = self::owner_optional($e->receiver->type_def())) !== null) {
+			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			$this->scoped(function () use ($e, $slot, $kind) {
+				$optional = $this->optional_operand($e->receiver, $kind, value_conversion::identity);
+				$key = $this->hash_key($e->index);
+				$payload = $this->optional_collection_payload($optional);
+				$type = $e->receiver->member_type();
+				if ($type instanceof vector_type_definition) {
+					$element = $this->function->temporary_place('shared');
+					$this->sequence_op(sequence_action::select, $type, $payload, $element, $key);
+					$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain, $element, null, false);
+				} else $this->function->define(scalar_opcode::hash_read, [$payload, $key, $slot]);
+			});
+			return;
+		}
 		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof vector_type_definition && Lowered_Declarations::shared_slot($e->type_def())) {
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain, $this->sequence_source($e), null, $initialize);
 			return;

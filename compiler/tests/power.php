@@ -144,11 +144,24 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			}
 			verify($project->session()->entry->entry->ast === $caller, 'Power caller AST replaced');
 		}
+		if ($flavor === flavor::php) {
+			$write('?int', '2');
+			$project->run();
+			$write('?float', '2.0');
+			rejects(fn() => $project->run(), 'Unsupported binary');
+			$fresh = new Incremental_Project($directory, $directory . '/fresh', new entry_target(31));
+			rejects(fn() => $fresh->run(), 'Unsupported binary');
+			$write('?int', '3');
+			$project->run();
+			$fresh->run();
+			verify(artifacts($directory . '/out') === artifacts($directory . '/fresh'), 'Nullable power recovery differs');
+			verify($project->session()->entry->entry->ast === $caller, 'Nullable power caller AST replaced');
+		}
 		file_put_contents($path, '');
 		touch($path, ++$stamp);
 		rejects(fn() => $project->run(), 'value');
 		rejects(fn() => $project->run(), 'value');
-		$write('int', '2');
+		$write($flavor === flavor::php ? '?int' : 'int', '2');
 		$project->run();
 		$fresh = new Incremental_Project($directory, $directory . '/fresh', new entry_target(31));
 		$fresh->run();

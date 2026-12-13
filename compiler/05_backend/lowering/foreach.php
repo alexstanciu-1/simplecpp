@@ -10,9 +10,9 @@ trait Lowered_Foreach
 	private function foreach_statement(ast_foreach_statement $s): void
 	{
 		$source = $s->source_value;
-		$type = $s->result_payload_type ?? $source->type_def();
+		$type = $s->result_payload_type ?? $source->member_type();
 		$this->begin_flow();
-		$borrowed = $source instanceof ast_name_expression && ($type === type_vector_int64::instance()
+		$borrowed = $source->member_borrow === null && $source instanceof ast_name_expression && ($type === type_vector_int64::instance()
 			|| ($type instanceof segment_type && $type->key !== null)
 			|| ($type instanceof generator_type_definition && $type->iteration_key_type() !== type_string::instance()
 				&& $type->iteration_value_type() === type_int64::instance()));
@@ -24,7 +24,19 @@ trait Lowered_Foreach
 	private function traverse(ast_foreach_statement $s, type_definition $type): void
 	{
 		$source = $s->source_value;
-		if ($type instanceof generator_type_definition) $this->cursor_loop($s);
+		if ($source->member_borrow !== null && self::nullable_native_vector($source->type_def())) {
+			$select = $this->nullable_vector_selector($source);
+			$table = $select();
+			if ($type === type_vector_int64::instance()) $this->scalar_vector_loop($s, $table, $select);
+			else $this->string_vector_loop($s, $table, $select);
+		} elseif ($source->member_borrow !== null && self::nullable_hash($source->type_def())) {
+			$this->nullable_hash_loop($s);
+		} elseif ($source->member_borrow !== null && ($kind = self::owner_optional($source->type_def())) !== null) {
+			$slot = $this->optional_operand($source, $kind, value_conversion::identity);
+			$select = fn() => $this->optional_collection_payload($slot);
+			if ($type instanceof vector_type_definition) $this->sequence_loop($s, $select);
+			else $this->hash_loop($s, $select);
+		} elseif ($type instanceof generator_type_definition) $this->cursor_loop($s);
 		elseif (($next = $type->iteration()?->iteration_method()) !== null) $this->iterator_method_loop($s, $next);
 		elseif ($type instanceof segment_type && $type->key !== null) $this->hash_segment_loop($s, $type);
 		elseif (self::box_kind($type) !== null) $this->box_loop($s);

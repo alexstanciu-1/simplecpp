@@ -45,7 +45,8 @@ trait Scalar_Expressions
 				|| $argument->receiver instanceof ast_ternary_expression
 				|| ($argument->receiver instanceof ast_binary_expression && $argument->receiver->operator === binary_operator::coalesce)
 					|| ($argument->receiver instanceof ast_call_expression && $argument->receiver->reference_origin() === null)))
-				|| ($argument->receiver instanceof ast_index_expression && self::owner_hash_kind($argument->receiver->receiver->type_def()) !== null)
+				|| ($argument->receiver instanceof ast_index_expression && (self::owner_hash_kind($argument->receiver->receiver->type_def()) !== null
+					|| self::owner_optional($argument->receiver->receiver->type_def()) !== null))
 				? $this->owner_snapshot(builtin_drop::shared, $argument->receiver) : $this->reference($argument->receiver);
 			$base = $this->function->require_owner($source, $this->declarations->layout($owner->payload, $this->function, true));
 			return $this->function->field($base, $argument->field);
@@ -78,6 +79,9 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($value->operand_conversion() & value_conversion::EXTRACT) {
+			return $this->word_operand($value->operand_type(), $value, $value->operand_conversion());
+		}
 		if ($value instanceof ast_isset_expression && self::record_carrier($value->operand->type_def())) {
 			return $this->function->load($this->optional_record_operand($value->operand)->present);
 		}
@@ -161,13 +165,20 @@ trait Scalar_Expressions
 			&& ($receiver = $entry->read_receiver_type()) instanceof boxed_type_definition) {
 			return $this->boxed_entry_isset($entry, $receiver);
 		}
+		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null && $entry->receiver->member_borrow !== null) {
+			return $this->nullable_collection_entry_presence($entry);
+		}
 		if ($value instanceof ast_isset_expression && $value->indexed_entry !== null && $value->indexed_entry->receiver->type_def() instanceof hash_type_definition)
 			return $this->hash_entry_presence($value->indexed_entry);
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof enum_type_definition) {
 			$this->scoped(fn() => $this->value($value->operand));
 			return 1;
 		}
+		if ($value instanceof ast_isset_expression && ($kind = self::owner_optional($value->operand->type_def())) !== null) {
+			return $this->function->define(scalar_opcode::result_present, [$this->optional_operand($value->operand, $kind, value_conversion::identity)]);
+		}
 		if ($value instanceof ast_isset_expression && (self::text_result($type = $value->operand->type_def())
+			|| self::nullable_native_vector($type) || self::nullable_hash($type)
 			|| ($type instanceof carrier_type_definition && $type->family === 'result' && (self::native_handle($type->payload_type) || self::boxed_carrier($type))))) {
 			return $this->native_carrier_presence($value->operand);
 		}
@@ -205,6 +216,11 @@ trait Scalar_Expressions
 			$result = $this->function->place();
 			$this->scoped(fn() => $this->object_access($value, $this->owner_snapshot(builtin_drop::shared, $value->operand), $result));
 			return $this->function->load($result);
+		}
+		if ($value instanceof ast_index_expression && $value->receiver->member_borrow !== null) {
+			$out = $this->function->place();
+			$this->scoped(fn() => $this->nullable_collection_read($value, $out));
+			return $this->function->load($out);
 		}
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof constant_table_type) {
 			$out = $this->function->place();

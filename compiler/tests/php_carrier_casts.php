@@ -37,7 +37,9 @@ foreach ($carriers as $carrier => $name) {
 	foreach ($targets as $target) {
 		$fn = $name . '_' . $target;
 		$functions .= "function $fn($carrier &\$v): $target { return ($target)\$v; }";
-		$checks .= "    if (!throws_missing([&] { scpp_scalar::fn_{$fn}($name); })) return 81;\n";
+		if ($name === 'empty' && in_array($target, ['mixed', 'dynamic'], true)) {
+			$checks .= "    if (scpp_scalar::fn_{$fn}($name).kind() != scpp::boxed_kind::null) return 81;\n";
+		} else $checks .= "    if (!throws_missing([&] { scpp_scalar::fn_{$fn}($name); })) return 81;\n";
 		if ($name === 'sentinel') $checks .= "    if (!throws_missing([&] { scpp_scalar::fn_{$fn}(positive); })) return 82;\n";
 	}
 }

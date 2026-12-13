@@ -93,6 +93,9 @@ final class type_exception extends inheritable_type_definition implements presen
 		if ($this->nullable && ($source === type_registry::exception() || $source === type_null::instance())) {
 			return value_conversion::identity;
 		}
+		if (!$this->nullable && $source instanceof self && $source->nullable) {
+			return value_conversion::require_owner;
+		}
 		if ($source instanceof shared_record_type_definition && $source->payload->exception_descendant()) {
 			return value_conversion::owner_view;
 		}
@@ -102,6 +105,26 @@ final class type_exception extends inheritable_type_definition implements presen
 	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return $conversion === value_conversion::owner_view ? Cpp_Shared_View::request($source, $this, false) : null;
+	}
+
+	/** The required and nullable forms share the same retained exception handle. */
+	public function lower_scalar_conversion(int $conversion, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	{
+		if ($conversion === value_conversion::require_owner) {
+			return '([](const auto& error) { ' . $this->lower_cpp_require('error') . ' return error; }(' . $value . '))';
+		}
+		return parent::lower_scalar_conversion($conversion, $value, $syntax, $source_type);
+	}
+
+	/** Check this native view before a required handle escapes. */
+	public function lower_cpp_require(string $value): string
+	{
+		return 'if (!' . $this->lower_cpp_presence($value) . ') throw std::runtime_error("ownership_empty_access");';
+	}
+
+	public function scalar_conversion_headers(int $conversion): array
+	{
+		return $conversion === value_conversion::require_owner ? [...$this->cpp_headers(), 'stdexcept'] : parent::scalar_conversion_headers($conversion);
 	}
 
 	/** STATIC METHODS */

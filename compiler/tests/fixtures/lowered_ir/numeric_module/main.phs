@@ -1,3 +1,19 @@
+function narrow(?int32 $n): int32 { return $n; }
+function dec(?uint16 $n): uint16 { return $n; }
+function word(?uint32 $n): uint32 { return $n; }
+function exercise_nullable_widths(int $mode): void {
+    $n ?int32 = (int32)(-9);
+    $d ?uint16 = (uint16)65535;
+    $w ?uint32 = (uint32)4294967295;
+    if ($mode === 1) { $n = null; }
+    if ($mode === 2) { $d = null; }
+    if ($mode === 3) { $w = null; }
+    echo (int)narrow($n), ':', (int)dec($d), ':', (int)word($w);
+}
+if (cli_argc() >= 8) {
+    exercise_nullable_widths(cli_argc() - 8);
+    return 0;
+}
 function runtime_value(int $n): int { return $n; }
 $a int8 = runtime_value(-128);
 $b int16 = runtime_value(-32768);

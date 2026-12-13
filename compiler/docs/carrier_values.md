@@ -33,6 +33,12 @@ Both operands are evaluated once, and a left carrier's presence is observed befo
 any effects from the right operand. This comparison uses the existing presence
 binding without extracting or copying the payload.
 
+In PHS, conversion of an implicitly extractable nullable scalar to
+`mixed` or `dynamic` keeps absence as boxed null. A present payload uses
+the destination's ordinary boxing capability, including false, zero
+and empty strings. The source is evaluated once. An explicit cast
+to the payload type still performs checked extraction.
+
 PHP equality compares the two states before consulting the scalar payload comparator.
 Arithmetic, ordering, unary signs and bitwise operations use checked one-layer
 extraction and the scalar type handlers in both operand orders.
@@ -159,3 +165,52 @@ Frontend/LLVM trace totals and link-command work are distinct from wall time. PH
 generation (including all flavor/incremental/fresh checks) took 145.08 ms; that is harness
 work, not one application's compile time. Full results and generated fixtures are retained
 in `/tmp/scpp-packed-carrier-native-complete/results.json` and its adjacent directories.
+
+## Indexed collection payloads
+
+A nullable collection with an admitted indexed payload uses the payload's
+existing key, element and operation types. A keyed write or append
+requires writable storage for the carrier. It resolves that storage
+before evaluating the key and value, then checks presence when writing.
+The native operation borrows the stored payload and updates it in place.
+
+A compound write evaluates the key once and reads the old element before
+the right-hand side. Write-back reacquires the payload in the same slot
+and revalidates the element before replacing it. This keeps an instance
+field attached to its original owner and prevents a payload borrow from
+surviving a call that can clear the field. A conditional store uses the
+payload's entry-presence operation to decide whether to evaluate the
+fallback.
+
+For a nullable collection stored as an element of a writable vector or
+hash, the compiler saves the root and path keys. A write resolves that
+path at the store. A compound operation resolves it for the old-value
+read and again for the store. Failure to convert the new value leaves
+the stored element unchanged.
+
+## Proven scalar presence
+
+Preparation preserves a dominating `isset` or strict null-comparison proof on a stable nullable
+local, by-value parameter, or by-value foreach binding. The proof is
+an occurrence fact, so the declared nullable type still governs
+overload selection and boxing. A split scalar payload can be loaded
+directly at an occurrence with that proof. A reassignment or access
+that can write the storage through a reference invalidates the proof
+for later reads. Other occurrences use the carrier's checked extraction.
+
+Nullable strings use the same checked receiver projection for byte
+reads and replacement. The string provider supplies the exact index
+and byte types. A nullable index is checked as an ordinary required
+operand, whether the string receiver is nullable or required.
+
+By-value traversal of a nullable native vector or hash checks presence
+when it obtains the original iteration bound. A subsequent cursor step
+within that bound reacquires the live collection and copies the selected
+element into the loop binding. Replacing an unvisited element remains
+visible. Clearing the carrier causes the next reached selection to fail.
+
+Authored owner collections use the checked payload borrow of their
+internal optional layout. A read retains the selected owner. Replacement
+and append stage the required owner before mutating the stored
+collection. Clearing or replacing the collection leaves independently
+retained owners alive.

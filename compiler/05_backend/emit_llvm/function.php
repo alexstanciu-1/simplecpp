@@ -572,13 +572,14 @@ trait Scalar_Llvm_Function
 				$symbol = 'scpp_' . match ($step->op) {
 					scalar_opcode::result_success, scalar_opcode::result_failure => in_array($type, ['result_string', 'result_bool_t', 'result_float64', 'result_vector_string', 'optional_sequence', 'optional_owner_hash'], true) ? $type . '_' . ($step->op === scalar_opcode::result_success ? 'success' : 'failure') : $step->op->name,
 					scalar_opcode::result_present => $type . '_present',
+					scalar_opcode::optional_collection_payload => $type . '_payload',
 					scalar_opcode::result_copy_payload => $step->arguments[1]->type . '_copy_payload',
 					scalar_opcode::result_error => $step->arguments[1]->type . '_error',
 					scalar_opcode::error_init => $type . '_init',
 					scalar_opcode::error_assign => $type . (in_array($type, lowered_layout::BOX_MEMBERS, true) ? '_box_assign' : '_assign'),
 					default => $step->op->name,
 				};
-				$ret = $step->result === '' ? 'void' : 'i64';
+				$ret = $step->result === '' ? 'void' : ($step->op === scalar_opcode::optional_collection_payload ? 'ptr' : 'i64');
 				$args = $types = [];
 				foreach ($step->arguments as $v) {
 					$types[] = $t = $v instanceof scalar_place ? 'ptr' : 'i64';

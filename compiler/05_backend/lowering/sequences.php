@@ -327,9 +327,9 @@ trait Lowered_Sequences
 	}
 
 	/** Walk the original extent against live storage and publish each selected element before entering the body. */
-	private function sequence_loop(ast_foreach_statement $s): void
+	private function sequence_loop(ast_foreach_statement $s, ?\Closure $source = null): void
 	{
-		$type = $s->source_value->type_def();
+		$type = $s->source_value->member_type();
 		$element = $type->element_type;
 		$nested_vector = $element instanceof vector_type_definition && self::nested_sequence($type);
 		$handle = Lowered_Declarations::sequence_handle($element);
@@ -338,7 +338,7 @@ trait Lowered_Sequences
 		if ((!$element instanceof record_type_definition && (($handle === null && !$nested_vector && $optional === null && !$optional_record) || $s->value instanceof ast_writable_element))
 			|| $s->keys_only || ($s->destination !== $s->value && $s->value instanceof ast_writable_element)
 			|| $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
-		$table = $this->sequence_source($s->source_value);
+		$table = $source === null ? $this->sequence_source($s->source_value) : $source();
 		$limit = $this->function->define(scalar_opcode::sequence_size, [$table]);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
@@ -350,7 +350,7 @@ trait Lowered_Sequences
 		$end = $this->label('exhausted');
 		$this->function->instructions[] = new lowered_branch('ne', $limit, 0, $enter, $end);
 		$this->function->instructions[] = $enter;
-		$this->scoped(function () use ($s, $type, $element, $nested_vector, $optional_record, $optional, $handle, $table, $limit, $position) {
+		$this->scoped(function () use ($s, $type, $element, $nested_vector, $optional_record, $optional, $handle, $table, $limit, $position, $source) {
 			$id = spl_object_id($s);
 			$next = $this->continues[$id] = $this->label('advance');
 			$done = $this->breaks[$id] = $this->label('done');
@@ -373,12 +373,13 @@ trait Lowered_Sequences
 			}
 			$this->jump($body);
 			$this->function->instructions[] = $next;
-			$this->scoped(function () use ($position, $limit, $table, $done, $type, $output) {
+			$this->scoped(function () use ($position, $limit, $table, $done, $type, $output, $source) {
 				$index = $this->function->load($position);
 				$check = $this->label('check_size');
 				$select = $this->label('select');
 				$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $check, $done);
 				$this->function->instructions[] = $check;
+				if ($source !== null) $table = $source();
 				$size = $this->function->define(scalar_opcode::sequence_size, [$table]);
 				$this->function->instructions[] = new lowered_branch('slt', $index, $size, $select, $done);
 				$this->function->instructions[] = $select;
@@ -650,14 +651,6 @@ trait Lowered_Sequences
 	{
 		$type = $local->type_def();
 		$src = $local->initializer;
-		if (self::owner_optional($src->type_def()) === 'optional_sequence' && $local->initialization() === (value_conversion::EXTRACT | value_conversion::identity)) {
-			$slot = $this->locals[spl_object_id($local)] = $this->function->place('sequence');
-			$this->sequence_op(sequence_action::initialize, $type, $slot);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
-			++$this->next_guard;
-			$this->scoped(fn() => $this->function->define(scalar_opcode::result_copy_payload, [$slot, $this->optional_operand($src, 'optional_sequence', value_conversion::identity)]));
-			return;
-		}
 		$direct = $src instanceof ast_call_expression && $src->has_direct_signature() && $src->reference_origin() === null;
 		if (($direct || $src instanceof ast_await_expression)
 			&& self::sequence_result_element($type->element_type, $direct && $src->runtime_binding() === null)) {
@@ -670,6 +663,14 @@ trait Lowered_Sequences
 	/** Initialize and guard the destination before populating elements that may throw. */
 	private function sequence_snapshot(vector_type_definition $type, ast_expression $src): scalar_place
 	{
+		if (self::owner_optional($src->type_def()) === 'optional_sequence') {
+			$slot = $this->function->place('sequence');
+			$this->sequence_op(sequence_action::initialize, $type, $slot);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			$this->scoped(fn() => $this->function->define(scalar_opcode::result_copy_payload, [$slot, $this->optional_operand($src, 'optional_sequence', value_conversion::identity)]));
+			return $slot;
+		}
 		if ($src instanceof ast_index_expression && lowered_hash_storage::tryFrom(self::application_hash_field($src->receiver->type_def()) ?? '')?->entry_lifetime() === builtin_drop::sequence) {
 			return $this->sequence_source($src);
 		}

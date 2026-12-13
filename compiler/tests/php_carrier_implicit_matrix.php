@@ -3,7 +3,7 @@
 declare(strict_types=1);
 require_once ($argv[1] ?? __DIR__ . '/../boot.php');
 require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
-use scpp\compiler\{Lowered_Cpp_Program, value_conversion, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group, type_registry};
+use scpp\compiler\{Lowered_Cpp_Program, value_conversion, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group, type_registry, Incremental_Project};
 
 /** Compare admission and the selected checked conversion on the complete source path for this storage context. */
 function implicit_body(string $source, string $target, string $context): ?int
@@ -99,10 +99,80 @@ foreach (['int', 'bool', 'string', 'float', 'mixed', 'dynamic'] as $payload) {
 			foreach (['init', 'assign', 'arg', 'return'] as $context) {
 				$expected = $carrier->implicit_extraction() && implicit_body($payload, $target, $context) !== null;
 				$conversion = implicit_body("$family<$payload>", $target, $context);
-				if (($conversion !== null) !== $expected || ($conversion !== null && !($conversion & value_conversion::EXTRACT))) {
+				$box_nullable = $family === 'nullable' && in_array($target, ['mixed', 'dynamic'], true);
+				$wrong_transport = $conversion !== null && ($box_nullable
+					? $conversion !== value_conversion::box_nullable
+					: !($conversion & value_conversion::EXTRACT));
+				if (($conversion !== null) !== $expected || $wrong_transport) {
 					throw new RuntimeException("Unexpected implicit $context from $family<$payload> to $target");
 				}
 			}
 		}
 	}
 }
+
+/** Compare a retained nullable-key use with a fresh project after a provider change. */
+function verify_nullable_key_recovery(): void
+{
+	$root = sys_get_temp_dir() . '/scpp-nullable-key-' . bin2hex(random_bytes(8));
+	mkdir($root);
+	try {
+		file_put_contents("$root/module.json", '{"sources":["main.phs","provider.phs"]}');
+		file_put_contents("$root/main.phs", <<<'PHS'
+$names hash<int,string> = ["" => 42];
+$key = lookup_key();
+if ($key !== null) { echo $names[$key]; }
+PHS);
+		$stamp = time();
+		$provider = static function (string $body) use ($root, &$stamp): void {
+			file_put_contents("$root/provider.phs", $body);
+			touch("$root/provider.phs", ++$stamp);
+		};
+		$provider('function lookup_key(): ?string { return ""; }');
+		$retained = new Incremental_Project($root, "$root/out", new entry_target(31));
+		$nullable_string = type_registry::specialize('nullable', type_registry::resolve('string'));
+		if (!$nullable_string->implicit_extraction()) {
+			try {
+				$retained->run();
+			} catch (diagnostic|diagnostic_group $error) {
+				if (!str_contains($error->getMessage(), 'Hash key requires string')) throw $error;
+				return;
+			}
+			throw new RuntimeException('Nullable key accepted with explicit-only extraction metadata');
+		}
+		$retained->run();
+		$entry = $retained->session()->entry->entry->ast;
+		$provider('function lookup_key(): ?int { return 0; }');
+		$fresh = new Incremental_Project($root, "$root/fresh", new entry_target(31));
+		foreach ([$retained, $fresh] as $project) {
+			try {
+				$project->run();
+				throw new RuntimeException('Nullable key accepted after its provider changed to int');
+			} catch (diagnostic|diagnostic_group $error) {
+				if (!str_contains($error->getMessage(), 'Hash key requires string')) throw $error;
+			}
+		}
+		$provider('function lookup_key(): ?string { return null; }');
+		$retained->run();
+		$fresh->run();
+		foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/out", FilesystemIterator::SKIP_DOTS)) as $file) {
+			if (!in_array($file->getExtension(), ['hpp', 'cpp'], true)) continue;
+			$suffix = substr($file->getPathname(), strlen("$root/out"));
+			if (file_get_contents($file->getPathname()) !== file_get_contents("$root/fresh$suffix")) {
+				throw new RuntimeException("Nullable key recovery differs for $suffix");
+			}
+		}
+		if ($retained->session()->entry->entry->ast !== $entry || $retained->run()['preparation']['prepared'] !== 0) {
+			throw new RuntimeException('Nullable key recovery did not retain and reuse the caller');
+		}
+	} finally {
+		$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+		foreach ($files as $item) {
+			if ($item->isDir()) rmdir($item->getPathname());
+			else unlink($item->getPathname());
+		}
+		rmdir($root);
+	}
+}
+
+verify_nullable_key_recovery();

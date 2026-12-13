@@ -11,7 +11,7 @@
 
 	public function prepare_key(ast_expression $key): void
 	{
-		if ($key->type_def() !== @key@) {
+		if (!$key->prepare_exact_operand(@key@)) {
 			throw new diagnostic($key->source(), $key->byte_start(), @key_diagnostic@ . @key@->name);
 		}
 	}
