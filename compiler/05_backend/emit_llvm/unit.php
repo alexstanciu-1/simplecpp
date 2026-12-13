@@ -396,12 +396,14 @@ final class Scalar_Llvm
 			}
 			if ($binding instanceof Llvm_Stored_Value) {
 				$headers['stored_value'] ??= "#include <scpp/string/type.hpp>\n" . file_get_contents(__DIR__ . '/../native/stored_value.hpp');
+				if ($binding->layout->optional_payload !== null) $headers['stored_optional'] ??= file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
 				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');
 				$bodies .= $binding->adapter();
 				continue;
 			}
 			if ($binding instanceof Llvm_Record_Table) {
 				$headers['record_table'] = file_get_contents(__DIR__ . '/../native/application_hash.hpp');
+				if ($binding->table->optional) $headers['stored_optional'] ??= file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
 				$bodies .= $binding->adapter();
 				continue;
 			}

@@ -439,6 +439,7 @@ final class Lowered_Declarations
 				continue;
 			}
 			if (($hash = Scalar_Function_Lowering::record_hash($t)) !== null) {
+				if ($t->value_type instanceof nullable_record_type_definition) Scalar_Lowering::unsupported($field);
 				if (!self::default_hash_storage($field) || ($record->kind !== record_kind::class_type && ($type->constructor() !== null || $parent !== null || $slots))) Scalar_Lowering::unsupported($field);
 				if (self::managed_record($t->value_type)) {
 					$table = lowered_record_table::from($t);

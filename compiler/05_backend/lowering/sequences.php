@@ -127,6 +127,7 @@ trait Lowered_Sequences
 	private function sequence_type(vector_type_definition $type): string
 	{
 		$element = $type->element_type;
+		if ($element instanceof nullable_record_type_definition) return $this->optional_record_layout($element, $element->payload_type->declaration)->name;
 		if (($word = self::sequence_word_kind($element)) !== null) return $word;
 		if (($optional = self::optional_collection_element($element)) !== null) {
 			if (lowered_layout::carrier_layout_name($optional)) $this->carrier_layout($optional);
@@ -161,6 +162,13 @@ trait Lowered_Sequences
 	private function write_sequence_item(sequence_action $action, vector_type_definition $type, scalar_place $base,
 		ast_expression $value, int|string $index = 0, int $conversion = value_conversion::identity): void
 	{
+		if ($type->element_type instanceof nullable_record_type_definition) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion) {
+				$item = $this->optional_record_argument($type->element_type, $value, $conversion);
+				$this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
 		if (self::optional_collection_element($type->element_type) !== null) {
 			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion) {
 				$item = $this->optional_collection_value($type->element_type, $value, $conversion);

@@ -1,0 +1,31 @@
+struct Point {
+	public int $id = 1;
+	public string $label = "original";
+	public function __destruct() { echo "D", $this->id; }
+}
+function exercise(bool $fail): void {
+	$point Point;
+	$rows vector<?Point> = [null, $point];
+	$table hash<?Point,string> = ["absent" => null, "point" => $point];
+	$rows_copy = $rows;
+	$table_copy = $table;
+	$from_rows Point = $rows[1];
+	$from_table Point = $table["point"];
+	$from_rows->id = 2;
+	$from_rows->label = "vector";
+	$from_table->id = 3;
+	$from_table->label = "hash";
+	$rows[1] = $from_rows;
+	$table["point"] = $from_table;
+	$original_row Point = $rows_copy[1];
+	$original_entry Point = $table_copy["point"];
+	$updated_row Point = $rows[1];
+	$updated_entry Point = $table["point"];
+	if ($rows[0] || $table["absent"]) { throw new Exception("unexpected present value"); }
+	echo "|", $original_row->label, ":", $original_entry->label, ":", $updated_row->label, ":", $updated_entry->label, "|";
+	if ($fail) { throw new Exception("unwind"); }
+}
+exercise(false);
+echo ";";
+try { exercise(true); } catch (Exception $error) { echo "|", $error->get_message(); }
+return 0;

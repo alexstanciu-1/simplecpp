@@ -13,16 +13,18 @@ final readonly class lowered_record_table
 	public string $element;
 	public string $name;
 	public bool $authored_drop;
+	public bool $optional;
 
 	/** CONSTRUCTOR */
 	/** @param list<list<string>> $shared_fields Paths in declaration order.
 	 * @param list<lowered_subobject_drop> $drops Authored callbacks in destruction order. */
-	private function __construct(builtin_drop $kind, string $element, public array $shared_fields, public array $drops)
+	private function __construct(builtin_drop $kind, string $element, public array $shared_fields, public array $drops, bool $optional = false)
 	{
 		$this->kind = $kind;
 		$this->element = $element;
 		$this->name = $kind->value . '_' . $element;
 		$this->authored_drop = (bool)$drops;
+		$this->optional = $optional;
 	}
 
 	/** STATIC METHODS */
@@ -30,6 +32,14 @@ final readonly class lowered_record_table
 	public static function from(type_definition $type): ?self
 	{
 		$kind = Scalar_Function_Lowering::record_hash($type);
+		if ($kind !== null && $type->value_type instanceof nullable_record_type_definition) {
+			$optional = $type->value_type;
+			$payload = $optional->payload_type;
+			$drop = $payload->declaration->method('__destruct') === null ? [] : [
+				new lowered_subobject_drop(['payload'], $payload->name, 'r_' . Lowered_Declarations::symbol($payload->name)),
+			];
+			return new self($kind, Lowered_Declarations::optional_record_name($optional), [], $drop, true);
+		}
 		if ($kind === null || !Lowered_Declarations::managed_record($type->value_type)) return null;
 		$owners = [];
 		$drops = [];
@@ -404,8 +414,10 @@ trait Lowered_Hashes
 	/** Select the builtin storage kind for an admitted record hash. */
 	public static function record_hash(type_definition $type): ?builtin_drop
 	{
-		if (!$type instanceof hash_type_definition || !$type->value_type instanceof record_type_definition
-			|| $type->value_type->declaration->kind !== record_kind::structure) return null;
+		if (!$type instanceof hash_type_definition) return null;
+		$value = $type->value_type;
+		if ($value instanceof nullable_record_type_definition && $value->concrete_storage_support('copy_constructible') === true) $value = $value->payload_type;
+		if (!$value instanceof record_type_definition || $value->declaration->kind !== record_kind::structure) return null;
 		return match ($type->key_type) {
 			type_string::instance() => builtin_drop::hash_record_string,
 			type_int64::instance() => builtin_drop::hash_record,
@@ -416,7 +428,8 @@ trait Lowered_Hashes
 	private function register_record_table(lowered_record_table $table, hash_type_definition $type): void
 	{
 		$this->function->record_tables[$table->name] = $table;
-		$this->declarations->layout($type->value_type, $this->function, true);
+		if ($type->value_type instanceof nullable_record_type_definition) $this->optional_record_layout($type->value_type, $type->value_type->payload_type->declaration);
+		else $this->declarations->layout($type->value_type, $this->function, true);
 		foreach ($table->drops as $step) $this->function->destructors[$step->layout] = $this->declarations->destructors[$step->record];
 	}
 
@@ -598,7 +611,7 @@ trait Lowered_Hashes
 				&& $value->key_type === type_int64::instance() && $value->value_type === type_int64::instance() => builtin_drop::hash_nested,
 			default => self::word_hash_storage($type) ?? Scalar_Lowering::unsupported($local),
 		};
-		if (in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true)) {
+		if (!$value instanceof nullable_record_type_definition && in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true)) {
 			$layout = $this->declarations->layout($value, $this->function, true);
 			$drop = $this->declarations->destructors[$value->declaration->name()] ?? null;
 			if ($drop !== null) $this->function->destructors[$layout->name] = $drop;
@@ -665,15 +678,18 @@ trait Lowered_Hashes
 			$weak = lowered_weak_hash::tryFrom($kind->value);
 			$entry_lifetime = lowered_hash_storage::tryFrom($kind->value)?->entry_lifetime();
 			$optional_entry = self::optional_hash_entry($src->type_def());
+			$optional_record = $src->type_def()->value_type instanceof nullable_record_type_definition;
 			$entries = [];
 			foreach ($src->entries as $entry) {
 				$owner_view = ($entry_lifetime === builtin_drop::shared && in_array($entry->conversion, [
 					value_conversion::empty_owner, value_conversion::require_owner, value_conversion::owner_view, value_conversion::require_owner_view,
 				], true)) || ($weak !== null && $entry->conversion === value_conversion::owner_view);
-				if (!$owner_view && !$optional_entry && !in_array($kind, [builtin_drop::hash_byte, builtin_drop::hash_int64, builtin_drop::hash_string], true) && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
+				if (!$owner_view && !$optional_entry && !$optional_record && !in_array($kind, [builtin_drop::hash_byte, builtin_drop::hash_int64, builtin_drop::hash_string], true) && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
 				$key = $this->hash_key($entry->key);
 				$expr = $entry->value;
-				if ($optional_entry) {
+				if ($optional_record) {
+					$value = $this->optional_record_argument($src->type_def()->value_type, $expr, $entry->conversion);
+				} elseif ($optional_entry) {
 					$value = $this->optional_hash_value($src->type_def()->value_type, $expr, $entry->conversion);
 				} elseif ($entry_lifetime === builtin_drop::shared) {
 					$value = $this->shared_argument($expr, $entry->conversion);
@@ -711,7 +727,7 @@ trait Lowered_Hashes
 				$entries[] = [$slot, $key, $value];
 			}
 			$owner_entries = $entry_lifetime === builtin_drop::shared;
-			if ($owner_entries || ($this->function->record_tables[$slot->type] ?? null)?->authored_drop || (in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true) && isset($this->function->destructors[$entries[0][2]->type]))) {
+			if (!$optional_record && ($owner_entries || ($this->function->record_tables[$slot->type] ?? null)?->authored_drop || (in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true) && isset($this->function->destructors[$entries[0][2]->type])))) {
 				// Build after staging so partial destination entries unwind before the input.
 				$building = $this->function->place($slot->type);
 				$this->function->define(scalar_opcode::hash_init, [$building]);
@@ -862,7 +878,7 @@ trait Lowered_Hashes
 			|| ($conversion === value_conversion::owner_view && lowered_weak_hash::from_type($type) !== null);
 		$text_conversion = self::string_hash($type) && $conversion === (value_conversion::EXTRACT | value_conversion::identity);
 		$optional_entry = self::optional_hash_entry($type);
-		if (!$owner_conversion && !$text_conversion && !$optional_entry && !in_array($type->value_type, [type_uint8::instance(), type_int64::instance(), type_bool::instance()], true) && $conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if (!$owner_conversion && !$text_conversion && !$optional_entry && !$type->value_type instanceof nullable_record_type_definition && !in_array($type->value_type, [type_uint8::instance(), type_int64::instance(), type_bool::instance()], true) && $conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$this->scoped(function () use ($s, $optional_entry) {
 			$table = $this->collection_place($s->receiver);
 			$key = $this->hash_key($s->index);
@@ -891,7 +907,8 @@ trait Lowered_Hashes
 				return;
 			}
 			$entry_lifetime = lowered_hash_storage::tryFrom($table->type)?->entry_lifetime();
-			if ($optional_entry) $value = $this->optional_hash_value($type->value_type, $s->value, $s->conversion());
+			if ($type->value_type instanceof nullable_record_type_definition) $value = $this->optional_record_argument($type->value_type, $s->value, $s->conversion());
+			elseif ($optional_entry) $value = $this->optional_hash_value($type->value_type, $s->value, $s->conversion());
 			elseif (self::word_hash_storage($type) !== null) $value = $this->word_operand($type->value_type, $s->value, $s->conversion());
 			elseif ($entry_lifetime === builtin_drop::shared) {
 				$value = $this->shared_argument($s->value, $s->conversion());
@@ -924,6 +941,7 @@ trait Lowered_Hashes
 	private function hash_loop(ast_foreach_statement $s): void
 	{
 		$type = $s->source_value->type_def();
+		if ($type->value_type instanceof nullable_record_type_definition && !$s->keys_only) Scalar_Lowering::unsupported($s);
 		$application = $type->key_type instanceof shared_record_type_definition || self::word_hash_storage($type) === null;
 		$weak = lowered_weak_hash::from_type($type);
 		$borrow = $application && $s->value instanceof ast_writable_element;

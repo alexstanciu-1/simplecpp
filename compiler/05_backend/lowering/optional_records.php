@@ -50,7 +50,11 @@ trait Lowered_Optional_Records
 	{
 		if ($this->function->signature->async) Scalar_Lowering::unsupported($site);
 		$this->declarations->layout($optional->payload_type, $this->function, true);
-		return $this->declarations->collect_optional_record_layout($optional, $this->function->layouts, $site);
+		$layout = $this->declarations->collect_optional_record_layout($optional, $this->function->layouts, $site);
+		if (($drop = $this->declarations->destructors[$optional->payload_type->name] ?? null) !== null) {
+			$this->function->destructors[$drop->record] = $drop;
+		}
+		return $layout;
 	}
 
 	/** Initialize storage and arm cleanup before a callee can publish a result. */
@@ -116,6 +120,15 @@ trait Lowered_Optional_Records
 	/** Borrow a local or give a direct call an initialized result slot in the current scope. */
 	private function optional_record_operand(ast_expression $source): lowered_optional_record
 	{
+		if ($source instanceof ast_index_expression && $source->type_def() instanceof nullable_record_type_definition) {
+			$type = $source->receiver->type_def();
+			if ($type instanceof vector_type_definition) return $this->optional_record_parts($this->sequence_source($source));
+			if ($type instanceof hash_type_definition) {
+				$result = $this->optional_record_storage($source->type_def(), $source);
+				$this->hash_read_into($source, $result->storage);
+				return $result;
+			}
+		}
 		if ($source instanceof ast_call_expression && $source->type_def() instanceof nullable_record_type_definition) {
 			$result = $this->optional_record_storage($source->type_def(), $source);
 			$this->call_optional_record($source, $result->storage);

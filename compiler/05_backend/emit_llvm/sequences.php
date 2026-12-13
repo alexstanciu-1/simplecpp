@@ -38,15 +38,21 @@ trait Llvm_Sequences
 	private function uses_native_sequence_policy(string $type): bool
 	{
 		$layout = $this->layouts[$type] ?? null;
-		return $layout !== null && ($layout->stored_value !== null || $layout->owner_element_type() !== null);
+		return $layout !== null && ($layout->optional_payload !== null || $layout->stored_value !== null || $layout->owner_element_type() !== null);
 	}
 
 	/** Request one adapter per layout and publish the authored cleanup entry it calls. */
 	private function stored_value_functions(string $type): string
 	{
 		$prefix = 'scpp_stored_' . $type;
-		$this->runtime_calls[$prefix] ??= new Llvm_Stored_Value($this->layouts[$type], $this->layouts);
+		$layout = $this->layouts[$type];
+		$drop = $layout->optional_payload === null ? null : ($this->defined_drops[$layout->fields['payload']] ?? null);
+		$this->runtime_calls[$prefix] ??= new Llvm_Stored_Value($layout, $this->layouts, $drop);
 		if ($this->layouts[$type]->stored_value !== null) $this->scalar_helpers[$prefix] = "define weak_odr void @${prefix}_drop(ptr %value) nounwind {\n  call void @drop_$type(ptr %value)\n  ret void\n}\n";
+		if ($drop !== null) {
+			$argument = $drop->has_fields ? 'ptr %value' : '';
+			$this->scalar_helpers[$prefix] = "define weak_odr void @{$prefix}_drop(ptr %value) nounwind {\n  call void @drop_$drop->record($argument)\n  ret void\n}\n";
+		}
 		return $prefix;
 	}
 
@@ -148,6 +154,11 @@ trait Llvm_Sequences
 		$index = self::operand($s->index);
 		if ($this->uses_native_sequence_policy($type)) {
 			if ($s->action === sequence_action::initialize) return $this->initialize_stored_sequence($type, $slot);
+			if ($s->action === sequence_action::select && $this->layouts[$type]->optional_payload !== null) {
+				$symbol = $this->stored_value_functions($type) . '_slot';
+				$this->scalar_helpers[$symbol] = "declare ptr @$symbol(ptr, i64)\n";
+				return $flow->call("ptr @$symbol(ptr $slot, i64 $index)", $s->item?->name ?? '', $actions);
+			}
 			if (in_array($s->action, [sequence_action::append, sequence_action::set], true)) {
 				$symbol = $this->stored_value_functions($type) . '_' . $s->action->value;
 				$indexed = $s->action === sequence_action::set;

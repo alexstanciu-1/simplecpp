@@ -37,6 +37,7 @@ final class Scalar_Cpp
 	private array $task_payloads = [];
 	/** @var array<string,lowered_record_table> */
 	private array $record_tables = [];
+	private bool $uses_stored_optional = false;
 	/** @var array<string,lowered_destructor> */
 	private array $defined_drops = [];
 	private string $definitions = '';
@@ -179,6 +180,7 @@ final class Scalar_Cpp
 	{
 		foreach ($fn->closures as $closure) $this->function($closure);
 		$this->record_tables += $fn->record_tables;
+		if (array_any($fn->record_tables, static fn(lowered_record_table $table) => $table->optional)) $this->uses_stored_optional = true;
 		if ($fn->record_tables) $this->uses_application_hashes = true;
 		foreach ([$fn->signature, ...$fn->signatures] as $contract) {
 			if ($contract->output === 'cursor_frame' || in_array('cursor_frame', $contract->parameter_types, true))
@@ -317,6 +319,18 @@ final class Scalar_Cpp
 			$text .= "};\n";
 		}
 		$text .= $this->cleanup_types;
+		if ($this->uses_stored_optional) foreach ($this->layouts as $layout) {
+			if ($layout->optional_payload === null) continue;
+			$drop = $this->defined_drops[$layout->fields['payload']] ?? null;
+			$callback = 'nullptr';
+			if ($drop !== null) {
+				$callback = "drop_stored_$layout->name";
+				$parameter = $drop->has_fields ? 'const void* value' : 'const void*';
+				$argument = $drop->has_fields ? 'value' : '';
+				$text .= "inline void $callback($parameter) noexcept { cleanup_$drop->record::drop($argument); }\n";
+			}
+			$text .= "using stored_$layout->name = scpp_ir::stored_optional<$layout->name, $callback>;\n";
+		}
 		foreach ($this->layouts as $layout) if ($layout->stored_value !== null) {
 			$text .= "inline void destroy_stored_$layout->name(const void* value) noexcept { cleanup_$layout->name::drop(value); }\n";
 		}
@@ -334,6 +348,11 @@ final class Scalar_Cpp
 		}
 		foreach ($this->task_payloads as $layout) $text .= $this->task_payload($layout);
 		foreach ($this->record_tables as $table) {
+			if ($table->optional) {
+				$key = $table->kind === builtin_drop::hash_record_string ? lowered_nullable_hash_key::text : lowered_nullable_hash_key::integer;
+				$text .= "using $table->name = scpp_ir::application_hash<{$key->native_type()}, stored_$table->element, {$key->native_policy()}>;\n";
+				continue;
+			}
 			$drop = 'nullptr';
 			if ($table->authored_drop) {
 				$drop = "drop_$table->name";
@@ -474,6 +493,7 @@ final class Scalar_Cpp
 	private function preamble(): string
 	{
 		$stored_header = '';
+		if ($this->uses_stored_optional) $this->module_headers['stored_optional'] = file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
 		foreach ($this->layouts as $layout) {
 			if (array_intersect(['shared', 'weak'], $layout->fields)) $this->uses_owners = true;
 			foreach ($layout->slots as $slot) {

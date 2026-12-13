@@ -395,6 +395,8 @@ final class nullable_owner_collection_type extends application_optional_type
 /** An optional inline record, e.g. nullable<Point>, owns its payload when present. */
 final class nullable_record_type_definition extends application_optional_type
 {
+	use collection_specializations;
+
 	public function __construct(record_type_definition $payload)
 	{
 		parent::__construct($payload);

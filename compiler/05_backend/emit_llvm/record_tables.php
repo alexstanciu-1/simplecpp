@@ -27,9 +27,15 @@ final readonly class Llvm_Record_Table
 		$text = "namespace {$prefix}_abi {\n" . Llvm_Native_Record_Layout::declarations([$table->element], $this->layouts) . "using row = $table->element;\nusing key_type = $key;\n";
 		if ($table->authored_drop) $text .= "extern \"C\" void {$prefix}_destruct(const void*) noexcept;\n";
 		$value = Native_Record_Table::value($table, $this->layouts, $table->authored_drop ? "{$prefix}_destruct" : 'nullptr');
+		if ($table->optional && $table->authored_drop) {
+			$text .= "extern \"C\" void {$prefix}_payload_drop(const void*) noexcept;\n";
+			$value = Native_Record_Table::value($table, $this->layouts, "{$prefix}_payload_drop");
+		}
 		$text .= "using table_type = scpp_ir::application_hash<key_type, $value, scpp_ir::$policy>;\n"
 			. "static_assert(sizeof(table_type) == sizeof(void*) && alignof(table_type) == alignof(void*));\n";
-		$set = $table->authored_drop ? 'set_value' : 'set';
+		$set = $table->optional ? "set($k, $value::take(*v))" : ($table->authored_drop ? "set_value($k, *v)" : "set($k, *v)");
+		$read = $table->optional ? "at($k).copy_into(*v)" : "read_value($k, *v)";
+		$input_value = $table->optional ? 'row* v' : 'const row* v';
 		$text .= <<<CPP
 extern "C" void {$prefix}_init(void* p) { new(p) table_type(); }
 extern "C" void {$prefix}_copy(void* p, const table_type* s) { new(p) table_type(*s); }
@@ -39,8 +45,8 @@ extern "C" void {$prefix}_move_replace(table_type* p, table_type* s) noexcept { 
 extern "C" void {$prefix}_drop(table_type* p) { p->~table_type(); }
 extern "C" void {$prefix}_reserve(table_type* p, int64_t n) { p->reserve(n); }
 extern "C" void {$prefix}_require_absent(const table_type* p, $input) { scpp_ir::require_absent(*p, $k); }
-extern "C" void {$prefix}_set(table_type* p, $input, const row* v) { p->$set($k, *v); }
-extern "C" void {$prefix}_read(const table_type* p, $input, row* v) { p->read_value($k, *v); }
+extern "C" void {$prefix}_set(table_type* p, $input, $input_value) { p->$set; }
+extern "C" void {$prefix}_read(const table_type* p, $input, row* v) { p->$read; }
 extern "C" int64_t {$prefix}_remove(table_type* p, $input) { return p->remove($k); }
 extern "C" int64_t {$prefix}_has(const table_type* p, $input) { return p->has($k); }
 extern "C" int64_t {$prefix}_size(const table_type* p) { return p->size(); }
@@ -48,10 +54,10 @@ extern "C" int64_t {$prefix}_iteration_limit(const table_type* p) { return p->it
 extern "C" int64_t {$prefix}_iteration_next(table_type* p, int64_t* pos, int64_t end, key_type* k, row* v) { return p->advance(*pos, end, k, v); }
 extern "C" int64_t {$prefix}_iteration_value(table_type* p, int64_t* pos, int64_t end, row* v) { return p->advance(*pos, end, static_cast<key_type*>(nullptr), v); }
 extern "C" int64_t {$prefix}_select(table_type* p, int64_t* pos, int64_t end, key_type* k) { return p->select(*pos, end, k); }
-extern "C" row* {$prefix}_current(table_type* p, const int64_t* pos) { return &p->current(*pos); }
 
 CPP;
-		if ($table->authored_drop) $text .= "extern \"C\" void {$prefix}_insert(table_type* p, $input, const row* v) { p->insert_value($k, *v); }\n";
+		if (!$table->optional) $text .= "extern \"C\" row* {$prefix}_current(table_type* p, const int64_t* pos) { return &p->current(*pos); }\n";
+		if ($table->authored_drop && !$table->optional) $text .= "extern \"C\" void {$prefix}_insert(table_type* p, $input, const row* v) { p->insert_value($k, *v); }\n";
 		return $text . "}\n";
 	}
 
@@ -59,6 +65,12 @@ CPP;
 	public function destructor(): string
 	{
 		$table = $this->table;
+		if ($table->optional) {
+			$step = $table->drops[0];
+			$arguments = $this->layouts[$step->layout]->fields ? 'ptr %record' : '';
+			return "define weak_odr void @scpp_{$table->name}_payload_drop(ptr %record) nounwind {\n"
+				. "  call void @drop_$step->layout($arguments)\n  ret void\n}\n";
+		}
 		$text = "define weak_odr void @scpp_{$table->name}_destruct(ptr %record) nounwind {\n";
 		foreach ($table->drops as $i => $step) {
 			$type = $table->element;

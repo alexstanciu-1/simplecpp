@@ -60,14 +60,16 @@ trait Cpp_Sequences
 		$type = match ($s->element) {
 			'hash_vector' => 'scpp_ir::vector_hash', 'hash_string' => 'scpp::hash_int64_string', 'sequence' => 'scpp_ir::sequence', 'vector' => 'scpp::vector_int64', default => self::result_type($s->element),
 		};
+		$optional = ($this->layouts[$s->element] ?? null)?->optional_payload !== null;
+		if ($optional) $this->uses_stored_optional = true;
 		$typed_value = $type !== $s->element || $s->managed_element || $s->element === 'nullable_string' || $native !== null;
 		$slot = $s->container->name;
 		$item = $s->item?->name;
 		$index = $this->value($s->index);
 		$drop = $s->drop === null ? 'nullptr' : "cleanup_$type::drop";
-		$element = $s->managed_element ? $this->sequence_record_type($type) : $type;
+		$element = $optional ? 'stored_' . $type : ($s->managed_element ? $this->sequence_record_type($type) : $type);
 		$projection = $element === $type ? '' : '.value';
-		$argument = $element === $type ? $item : "$element($item)";
+		$argument = $optional ? "$element::take($item)" : ($element === $type ? $item : "$element($item)");
 		$layout = "scpp::detail::vector_element_layout<$element>";
 		if ($s->action === sequence_action::initialize && $s->drop !== null) {
 			$layout = 'elements_' . $type;

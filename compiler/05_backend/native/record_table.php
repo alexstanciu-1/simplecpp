@@ -18,6 +18,7 @@ final class Native_Record_Table
 	/** @param array<string,lowered_layout> $layouts */
 	public static function value(lowered_record_table $table, array $layouts, string $drop): string
 	{
+		if ($table->optional) return "scpp_ir::stored_optional<$table->element, $drop>";
 		if (!$table->shared_fields && !$table->authored_drop) return $table->element;
 		$args = [$table->element, $drop];
 		foreach ($table->shared_fields as $path) {
