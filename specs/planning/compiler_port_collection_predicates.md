@@ -429,3 +429,36 @@ requirements.
 These call sites have no need for a general quotient helper.
 The [source arithmetic contract](../numeric_module.md#integer-arithmetic-and-comparison)
 already specifies truncation toward zero.
+
+## CP-H12 · Three-digit octal byte escapes
+
+On WSL at `a42b7d9b3`, both backends matched PHP's
+`sprintf('\\%03o', $code)` for all 256 byte values with this PHS spelling:
+
+```php
+function octal_byte_escape(byte $value): string {
+    $code = (int)$value;
+    return "\\" . chr(48 + ($code >> 6)) . chr(48 + (($code >> 3) & 7)) . chr(48 + ($code & 7));
+}
+```
+
+The existing string probe also matched 274 observations from the
+[PHP string emitter](../../compiler/05_backend/cpp_support/strings.php),
+including NUL before octal digits, trigraphs, and UTF-8 bytes. Clang
+accepted compile-time size and byte checks for the emitted literals
+from both backends. Direct PHS `sprintf` still reports an unknown function.
+
+The compiler has three users of the exact escape spelling. The
+[string literal emitter](../../compiler/05_backend/cpp_support/strings.php),
+[C++ unit emitter](../../compiler/05_backend/emit_cpp/unit.php),
+and [boxed exports](../../compiler/05_backend/native/box_export.php)
+each choose different bytes to leave unescaped. The PHS port shares
+`octal_byte_escape(byte)` and keeps each emitter's original policy.
+
+The WSL implementation probe ran the actual PHS string emitter and
+the two private literal methods in test shells on IR → C++ and
+IR → LLVM. On each backend, all 256 formatter outputs matched PHP
+and each of the three literal methods matched the current PHP code
+on 276 inputs. These included each single byte, all bytes in one
+string, NUL followed by digits, trigraphs, and UTF-8. Clang
+compiled size and byte assertions for each emitted literal.

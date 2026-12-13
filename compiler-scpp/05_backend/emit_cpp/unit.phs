@@ -170,9 +170,17 @@ final class Scalar_Cpp
 		return "";
 	}
 
-	###:migration_stub:Scalar_Cpp:method:literal
+	/** Preserve ASCII letters, digits, spaces and the unit's safe punctuation. */
 	private static function literal(string $bytes): string
 	{
-		return "";
+		$literal = '"';
+		$length = strlen($bytes);
+		for ($index = 0; $index < $length; ++$index) {
+			$value = $bytes[$index];
+			$character = chr((int)$value);
+			$literal .= str_contains("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._/-", $character)
+				? $character : octal_byte_escape($value);
+		}
+		return $literal . '"';
 	}
 }
