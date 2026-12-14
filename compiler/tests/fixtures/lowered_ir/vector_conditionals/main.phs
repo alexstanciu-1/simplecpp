@@ -1,0 +1,78 @@
+final class Row {
+    public private(set) int $id;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() { echo 'D', $this->id, ';'; }
+}
+
+function row_arm(Row $row, string $label): vector<Row> {
+    echo $label;
+    return [$row];
+}
+
+function select_rows(bool $left, Row $a, Row $b): void {
+    $inferred = choose($left) ? row_arm($a, 'L') : row_arm($b, 'R');
+    echo ':', $inferred[0]->id, ':', (int)($inferred[0] === $a), (int)($inferred[0] === $b), "\n";
+    $typed vector<Row> = choose($left) ? row_arm($a, 'L') : row_arm($b, 'R');
+    echo ':', $typed[0]->id, ':', (int)($typed[0] === $a), (int)($typed[0] === $b), "\n";
+}
+
+function int_arm(int $value, string $label): vector<int> {
+    echo $label;
+    return [$value];
+}
+
+function select_ints(bool $left): void {
+    $words vector<int> = choose($left) ? int_arm(7, 'L') : int_arm(9, 'R');
+    echo ':', $words[0], "\n";
+}
+
+function select_strings(bool $left): void {
+    $source vector<string> = ["A\0B"];
+    $other vector<string> = ['other'];
+    $picked = choose($left) ? $source : $other;
+    echo $picked[0], ':';
+    $picked[0] = 'new';
+    echo $source[0], "\n";
+}
+
+function check_calls(): void {
+    $a = new Row(7);
+    $b = new Row(9);
+    select_rows(true, $a, $b);
+    select_rows(false, $a, $b);
+}
+
+function choose(bool $left): bool {
+    echo 'C;';
+    return $left;
+}
+
+function fail_rows(): vector<Row> {
+    $rows vector<Row> = [new Row(3)];
+    echo 'F;';
+    throw new Exception('stop');
+}
+
+function check(bool $left): void {
+    $source vector<Row> = [new Row(7)];
+    try {
+        $picked vector<Row> = choose($left) ? $source : fail_rows();
+        echo 'same:', (int)($picked[0] === $source[0]), ';';
+        $picked[0] = new Row(9);
+        echo 'source:', $source[0]->id, ';';
+    } catch (Exception $error) {
+        echo 'caught;';
+    }
+    echo 'end;';
+}
+
+check_calls();
+echo "\n";
+select_ints(true);
+select_ints(false);
+select_strings(true);
+select_strings(false);
+check(true);
+echo "\n";
+check(false);
+echo "\n";
