@@ -151,11 +151,12 @@ final class prepared_peer_equality
 	}
 }
 
-/** Shared execution strategies for prepared plain numeric addition, subtraction and multiplication. */
-enum eager_arithmetic
+/** Shared execution strategies for prepared numeric binary operations. */
+enum numeric_execution
 {
 	case integer_word;
-	case native_integer;
+	case integer_predicate;
+	case native_word;
 	case native_floating;
 }
 
@@ -172,8 +173,8 @@ class ast_binary_expression extends ast_expression
 	/** PREP FACTS */
 	/** Prepared fact: ordinary binary settlement retains the execution descriptor until reset; key tests leave it absent. */
 	protected ?type_definition $execution_type = null;
-	/** Prepared fact: selected execution for plain eager arithmetic; null for other operations. */
-	public private(set) ?eager_arithmetic $arithmetic = null;
+	/** Prepared fact: selected numeric execution; null for operations owned by another path. */
+	public private(set) ?numeric_execution $numeric_execution = null;
 	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
 	public ?prepared_peer_equality $peer_equality = null;
 	/** Prepared fact: approved left conversion; identity before settlement or after reset. */
@@ -209,10 +210,15 @@ class ast_binary_expression extends ast_expression
 			$this->right_conversion |= value_conversion::EXTRACT;
 		}
 		$conversions = $this->left_conversion | $this->right_conversion;
-		if ($folded === null && $result === $this->execution_type && !($conversions & value_conversion::EXTRACT)) {
-			$this->arithmetic = $this->execution_type->eager_arithmetic_strategy($this->operator);
-			if ($this->arithmetic === eager_arithmetic::integer_word && $conversions !== value_conversion::identity) {
-				$this->arithmetic = eager_arithmetic::native_integer;
+		if ($folded === null && $peer_equality === null && !($conversions & value_conversion::EXTRACT)) {
+			$this->numeric_execution = $this->execution_type->numeric_execution_strategy($this->operator);
+			if ($this->numeric_execution === numeric_execution::integer_word && $conversions !== value_conversion::identity) {
+				$this->numeric_execution = numeric_execution::native_word;
+			}
+			if ($this->numeric_execution === numeric_execution::integer_predicate
+				&& (!in_array($left, [value_conversion::identity, value_conversion::integer_widen], true)
+					|| !in_array($right, [value_conversion::identity, value_conversion::integer_widen], true))) {
+				$this->numeric_execution = numeric_execution::native_word;
 			}
 		}
 	}
@@ -226,7 +232,7 @@ class ast_binary_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->execution_type = null;
-		$this->arithmetic = null;
+		$this->numeric_execution = null;
 		$this->peer_equality = null;
 		$this->left_conversion = value_conversion::identity;
 		$this->right_conversion = value_conversion::identity;

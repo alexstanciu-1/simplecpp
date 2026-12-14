@@ -82,7 +82,9 @@ trait Scalar_Expressions
 		if ($value->operand_conversion() & value_conversion::EXTRACT) {
 			return $this->word_operand($value->operand_type(), $value, $value->operand_conversion());
 		}
-		if ($value instanceof ast_binary_expression && $value->arithmetic !== null) return $this->numeric_binary($value);
+		if ($value instanceof ast_binary_expression && $value->numeric_execution !== null) {
+			return $value->numeric_execution === numeric_execution::integer_predicate ? $this->truth_word($value) : $this->numeric_binary($value);
+		}
 		if ($value instanceof ast_isset_expression && self::record_carrier($value->operand->type_def())) {
 			return $this->function->load($this->optional_record_operand($value->operand)->present);
 		}
@@ -121,9 +123,6 @@ trait Scalar_Expressions
 			&& $value->type_def() === type_int64::instance()
 			&& (($value->left_conversion | $value->right_conversion) & value_conversion::EXTRACT)
 			&& !$value->operator->lazy()) return $this->numeric_binary($value);
-		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::compare
-			&& ($value->left->type_def() === type_int64::instance() || self::word_scalar($value->left->type_def()))
-			&& ($value->right->type_def() === type_int64::instance() || self::word_scalar($value->right->type_def()))) return $this->numeric_binary($value);
 		if ($value instanceof ast_condition_assignment) {
 			$type = $value->target->type_def();
 			if ($type !== type_int64::instance() && !self::word_scalar($type)) Scalar_Lowering::unsupported($value);
@@ -131,36 +130,11 @@ trait Scalar_Expressions
 			$this->function->store($this->reference($value->target), $next);
 			return $next;
 		}
-		if ($value instanceof ast_unary_expression && (self::narrow_integer($value->type_def()) || $value->type_def() === type_uint8::instance()) && $value->operand->type_def() === $value->type_def()) {
-			return $this->narrow_unary($value);
+		if ($value instanceof ast_unary_expression) {
+			$operand = $value->operand->type_def();
+			if ($operand instanceof boxed_type_definition && $value->operator === unary_operator::bit_not) return $this->boxed_complement($value->operand);
+			if (type_registry::is_numeric_scalar($value->type_def())) return $this->numeric_unary($value);
 		}
-		if ($value instanceof ast_unary_expression && $value->type_def() === type_int64::instance()
-			&& ($type = $value->operand->type_def()) instanceof carrier_type_definition && $type->payload_type === type_int64::instance()) {
-			$payload = $this->word_operand(type_int64::instance(), $value->operand, value_conversion::EXTRACT | value_conversion::identity);
-			return match ($value->operator) {
-				unary_operator::positive => $payload,
-				unary_operator::negative => $this->function->define(scalar_opcode::subtract, [0, $payload]),
-				unary_operator::bit_not => $this->function->define(scalar_opcode::bit_xor, [$payload, -1]),
-				default => Scalar_Lowering::unsupported($value),
-			};
-		}
-		if ($value instanceof ast_unary_expression && $value->operator === unary_operator::bit_not
-			&& $value->type_def() === type_int64::instance()) {
-			$type = $value->operand->type_def();
-			if ($type instanceof boxed_type_definition) return $this->boxed_complement($value->operand);
-			if ($type === type_int64::instance()) return $this->function->define(scalar_opcode::bit_xor, [$this->value($value->operand), -1]);
-		}
-		if ($value instanceof ast_unary_expression && $value->type_def() === type_int64::instance() && $value->operand->type_def() === type_int64::instance()) {
-			if ($value->operator === unary_operator::positive) return $this->value($value->operand);
-			if ($value->operator === unary_operator::negative) return $this->function->define(scalar_opcode::subtract, [0, $this->value($value->operand)]);
-		}
-		if ($value::class === ast_binary_expression::class && $value->execution_type() === type_uint8::instance()
-			&& $value->type_def() === type_uint8::instance()) return $this->numeric_binary($value);
-		if ($value::class === ast_binary_expression::class && !$value->operator->lazy()
-			&& (self::narrow_integer($value->left->type_def()) || self::narrow_integer($value->right->type_def())
-				|| $value->left->type_def() === type_uint8::instance() || $value->right->type_def() === type_uint8::instance())
-			&& (self::narrow_integer($value->execution_type()) || $value->execution_type() === type_int64::instance())
-			&& (self::narrow_integer($value->type_def()) || $value->type_def() === type_int64::instance())) return $this->numeric_binary($value);
 		if ($value instanceof ast_take_expression) return $this->take_scalar($value);
 		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null
 			&& ($receiver = $entry->read_receiver_type()) instanceof boxed_type_definition) {
@@ -361,13 +335,6 @@ trait Scalar_Expressions
 			}
 			if ($decl instanceof runtime_integer_constant) return $this->function->constants[$decl->symbol_key()] = $decl->value;
 		}
-		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::bit_or && $value->type_def() === type_int64::instance()
-			&& ($value->left_conversion | $value->right_conversion) === value_conversion::identity) {
-			return $this->function->define(scalar_opcode::bit_or, [$this->value($value->left), $this->value($value->right)]);
-		}
-		if ($value::class === ast_binary_expression::class && $value->execution_type() === type_int64::instance()
-			&& $value->type_def() === type_int64::instance() && $value->left->type_def() === type_int64::instance()
-			&& $value->right->type_def() === type_int64::instance() && !$value->operator->lazy()) return $this->numeric_binary($value);
 		if ($value instanceof ast_call_expression) {
 			$result = $this->call($value);
 			return $result instanceof scalar_place ? $this->function->load($result) : $result;

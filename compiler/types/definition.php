@@ -892,7 +892,7 @@ abstract class type_definition
 	}
 
 	/** Execution strategy for an already admitted plain arithmetic operation. */
-	public function eager_arithmetic_strategy(binary_operator $operator): ?eager_arithmetic
+	public function numeric_execution_strategy(binary_operator $operator): ?numeric_execution
 	{
 		return null;
 	}

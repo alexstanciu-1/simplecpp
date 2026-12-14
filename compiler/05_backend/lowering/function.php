@@ -820,7 +820,7 @@ final class Scalar_Function_Lowering
 					continue;
 				}
 				if (Lowered_Declarations::subword_integer($type = $statement->local_def()->type_def())) {
-					if ($statement->operator !== null) $this->narrow_compound($statement, $place);
+					if ($statement->operator !== null) $this->scalar_compound($statement, $place, $statement->local_def()->type_def());
 					else {
 						$value = $type === type_uint8::instance() ? $this->byte_operand($statement->value, $statement->conversion())
 							: $this->word_operand($type, $statement->value, $statement->conversion());

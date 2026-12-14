@@ -259,8 +259,8 @@ PHS;
 		$name = 'field_' . $type;
 		$target = $var('meter') . $access . $name;
 		$fields .= $field($type, $name);
-		$field_compounds .= "$target+=5;$target^=3;$target<<=1;echo (int)$target,\"|\";";
-		$field_results .= '30|';
+		$field_compounds .= "$target+=5;$target^=3;$target<<=1;$target++;echo (int)$target,\"|\";";
+		$field_results .= '31|';
 	}
 	$fixtures[$flavor->name . '_instance_compounds'] = [
 		'cpp' => Lowered_Cpp_Program::standalone($prepare('struct Meter {' . $fields . '} ' . $meter . $field_compounds . 'return 8;')),

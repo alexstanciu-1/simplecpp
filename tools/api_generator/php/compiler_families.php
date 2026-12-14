@@ -2,8 +2,6 @@
 declare(strict_types=1);
 namespace Scpp\Api;
 
-const EAGER_ARITHMETIC_OPERATORS = ['add', 'subtract', 'multiply'];
-
 /** Expand mixed numeric families before conversions derive their operator permissions. */
 function compilerMixedNumericOperations(object $compiler, array $definitions): object {
     if (!isset($compiler->mixed_numeric_operators)) return $compiler;
@@ -226,8 +224,8 @@ function compilerPromotionPermissions(object $compiler, array $requirements): vo
     }
 }
 
-/** Replace a cell only when validated rows cover every distinct pair in both operand orders. */
-function compilerEagerPromotions(array $promotions, array $definitions, array $types): array {
+/** Replace complete validated family groups, preserving the writable side of compound promotion. */
+function compilerNumericPromotions(array $promotions, array $definitions, array $types, array $binary): array {
     $families = [];
     $members = [];
     foreach ($definitions as $name => $definition) {
@@ -241,24 +239,99 @@ function compilerEagerPromotions(array $promotions, array $definitions, array $t
         $members[$family][] = 'type_' . $definition['class'] . '::instance()';
     }
     $sizes = array_map('count', $members);
-    $expected = [];
+    $expected = $expectedCompound = [];
     foreach ($sizes as $left => $l) foreach ($sizes as $right => $r) {
         $expected[$left | $right] = $left === $right ? $l * ($l - 1) : 2 * $l * $r;
+        $expectedCompound[($left << 3) | $right] = $left === $right ? $l * ($l - 1) : $l * $r;
     }
-    $cells = [];
+    $cells = $compoundCells = [];
     foreach ($promotions as $left => $rows) foreach ($rows as $index => $row) {
         $right = $row['right'];
         $execution = $row['execution'];
-        if ($row['result'] !== $execution || !isset($families[$left], $families[$right], $families[$execution])) continue;
+        if (!isset($families[$left], $families[$right], $families[$execution])) continue;
         $conversion = $families[$execution] === 4 ? 'numeric_floating' : 'integer_widen';
         if ($row['left_conversion'] !== ($left === $execution ? 'identity' : $conversion)
             || $row['right_conversion'] !== ($right === $execution ? 'identity' : $conversion)) continue;
-        foreach (array_intersect(EAGER_ARITHMETIC_OPERATORS, $row['operators']) as $operator) {
+        foreach ($row['operators'] as $operator) {
+            $operation = $binary[$execution][$operator];
+            if (isset($operation['identity_peers']) || isset($operation['counts']) || isset($operation['flavors'])) continue;
             $cells[$operator][$families[$left] | $families[$right]][$execution][] = [$left, $index];
         }
+        if ($row['write_back'] === ($left === $execution ? 'identity' : 'integer_checked')) {
+            foreach ($row['compound_operators'] as $operator) {
+                $compoundCells[$operator][($families[$left] << 3) | $families[$right]][$execution][] = [$left, $index];
+            }
+        }
     }
-    $replaced = [];
-    $rules = [];
+    [$binaryDispatch, $binaryRows] = compilerNumericPromotionCases($cells, $expected, $definitions, "\t\t\t");
+    [$compoundDispatch, $compoundRows] = compilerNumericPromotionCases($compoundCells, $expectedCompound, $definitions, "\t\t\t\t");
+    if ($binaryRows === [] && $compoundRows === []) return ['', [], []];
+    $familyCases = '';
+    foreach ($members as $family => $types) $familyCases .= "\t\t\t" . implode(', ', $types) . " => $family,\n";
+    $method = <<<'PHP'
+	/** Group active numeric identities by signed integer, unsigned integer or floating domain. */
+	private static function numeric_promotion_family(type_definition $type): int
+	{
+		return match ($type) {
+@families@			default => 0,
+		};
+	}
+
+	/** Choose execution from a complete family group validated during generation. */
+	private static function numeric_promotion_execution(type_definition $left, type_definition $right, binary_operator $operator, bool $compound): ?type_definition
+	{
+		if ($left === $right) return null;
+		$left_family = self::numeric_promotion_family($left);
+		$right_family = self::numeric_promotion_family($right);
+		if ($left_family === 0 || $right_family === 0) return null;
+		if ($compound) {
+			$mask = ($left_family << 3) | $right_family;
+			return match ($operator) {
+@compounds@				default => null,
+			};
+		}
+		$mask = $left_family | $right_family;
+		return match ($operator) {
+@binary@			default => null,
+		};
+	}
+
+	/** Settle the binary execution, conversion and result selected by the numeric family. */
+	public static function promote_numeric_binary(type_definition $left, ast_binary_expression $value): bool
+	{
+		if ($value->left->value_type() !== $left) return false;
+		$right = $value->right->value_type();
+		$execution = self::numeric_promotion_execution($left, $right, $value->operator, false);
+		if ($execution === null) return false;
+		$result = $execution->binary_result($value->operator, $execution)
+			?? throw new \LogicException('Missing result for a generated numeric promotion');
+		$conversion = $execution->scalar_kind() === value_kind::floating ? value_conversion::numeric_floating : value_conversion::integer_widen;
+		$value->settle_binary($result, $execution, $left === $execution ? value_conversion::identity : $conversion,
+			$right === $execution ? value_conversion::identity : $conversion);
+		return true;
+	}
+
+	/** Settle the numeric calculation and the independently checked compound write-back. */
+	public static function promote_numeric_compound(type_definition $left, type_definition $right, ast_assignment_statement $value): bool
+	{
+		if (!$left->supports_compound($value->operator)) return false;
+		$execution = self::numeric_promotion_execution($left, $right, $value->operator, true);
+		if ($execution === null) return false;
+		$conversion = $execution->scalar_kind() === value_kind::floating ? value_conversion::numeric_floating : value_conversion::integer_widen;
+		$value->settle_compound($execution, $left === $execution ? value_conversion::identity : $conversion,
+			$right === $execution ? value_conversion::identity : $conversion,
+			$left === $execution ? value_conversion::identity : value_conversion::integer_checked);
+		return true;
+	}
+
+PHP;
+    return [strtr($method, ['@families@' => $familyCases, '@binary@' => $binaryDispatch, '@compounds@' => $compoundDispatch]),
+        $binaryRows, $compoundRows];
+}
+
+/** Emit one group only when every admitted family combination has the same execution. */
+function compilerNumericPromotionCases(array $cells, array $expected, array $definitions, string $indent): array {
+    $replaced = $rules = [];
     foreach ($cells as $operator => $byFamily) {
         $masks = [];
         foreach ($byFamily as $mask => $choices) foreach ($choices as $execution => $rows) {
@@ -276,41 +349,9 @@ function compilerEagerPromotions(array $promotions, array $definitions, array $t
         sort($arms);
         $rules[implode(', ', $arms)][] = "binary_operator::$operator";
     }
-    if ($rules === []) return ['', []];
     $dispatch = '';
     foreach ($rules as $arms => $operators) {
-        $dispatch .= "\t\t\t" . implode(', ', $operators) . " => match (\$left_family | \$right_family) { $arms, default => null },\n";
+        $dispatch .= $indent . implode(', ', $operators) . " => match (\$mask) { $arms, default => null },\n";
     }
-    $familyCases = '';
-    foreach ($members as $family => $types) $familyCases .= "\t\t\t" . implode(', ', $types) . " => $family,\n";
-    $method = <<<'PHP'
-	/** Group active numeric identities by signed integer, unsigned integer or floating domain. */
-	private static function eager_numeric_family(type_definition $type): int
-	{
-		return match ($type) {
-@families@			default => 0,
-		};
-	}
-
-	/** Settle complete numeric family rules validated during generation. */
-	public static function promote_eager_arithmetic(type_definition $left, ast_binary_expression $value): bool
-	{
-		if ($value->left->value_type() !== $left) return false;
-		$right = $value->right->value_type();
-		if ($left === $right) return false;
-		$left_family = self::eager_numeric_family($left);
-		$right_family = self::eager_numeric_family($right);
-		if ($left_family === 0 || $right_family === 0) return false;
-		$execution = match ($value->operator) {
-@dispatch@			default => null,
-		};
-		if ($execution === null) return false;
-		$conversion = $execution->scalar_kind() === value_kind::floating ? value_conversion::numeric_floating : value_conversion::integer_widen;
-		$value->settle_binary($execution, $execution, $left === $execution ? value_conversion::identity : $conversion,
-			$right === $execution ? value_conversion::identity : $conversion);
-		return true;
-	}
-
-PHP;
-    return [strtr($method, ['@families@' => $familyCases, '@dispatch@' => $dispatch]), $replaced];
+    return [$dispatch, $replaced];
 }

@@ -81,7 +81,15 @@ final class type_registry
 		};
 	}
 
-@eager_arithmetic_promotion@
+@numeric_promotion@
+	/** Admitted scalar identities for strict equality independently of numeric promotion. */
+	public static function strict_scalar_identity_peer(type_definition $type): bool
+	{
+		return match ($type) {
+@identity_peers@			default => false,
+		};
+	}
+
 	/** Syntactic argument contract, available before names and storage providers resolve. */
 	public const array EXTENT_FAMILIES = [@extent_families@];
 

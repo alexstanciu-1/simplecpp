@@ -26,17 +26,20 @@ retain their specified checks. Future handlers needing temporaries/statements mu
 preserve evaluation order and evaluate each operand once. No generic expression
 result framework is introduced until an implemented operation needs it.
 
-For plain numeric addition, subtraction and multiplication, the generator derives
-an execution strategy from the admitted operator group and the execution type's
-representation. It also checks whether the validated mixed-operand promotion
-rows cover a complete pair of numeric families with common execution and
-conversion behavior. Complete groups use a shared preparation rule. Partial
-groups retain their explicit permissions. Preparation retains the selected
-strategy alongside the result, execution
-type and operand conversions. Shared lowering sequences the operands once and
-uses the chosen word instruction or native adapter. This branch's sequencing
-describes the backend implementation. The source evaluation contract still
-governs portable operand order.
+For numeric binary operators, the generator derives execution strategies from the
+admitted operator, execution type, and result representation. It replaces
+complete groups of validated promotion rows with shared family rules. Partial
+groups retain explicit permissions. Compound rules keep the writable side and
+its write-back conversion. Shift counts and strict-identity peers use their
+own admission capabilities.
+
+Preparation retains the strategy alongside the result, execution type, and
+operand conversions. Shared lowering evaluates operands once and emits the
+selected word instruction, numeric predicate, or native adapter. A comparison
+chain reuses its middle operand's original snapshot across links. A write
+owner retains the destination and stores only after the prepared calculation
+and conversion succeed. The source evaluation contract governs portable
+operand order.
 
 The goal is simpler emitted C++ and reduced header/overload work for Clang. Removing
 wrappers is not itself proof of faster executables: optimized native_value accessors

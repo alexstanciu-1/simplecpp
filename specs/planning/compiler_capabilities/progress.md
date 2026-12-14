@@ -12,6 +12,8 @@ records verified and proposed work. Optional integer globals, static fields,
 instance-field compounds, shared representation for locals, casts, ordinary
 by-value arguments and returns, and family promotion and prepared execution for plain numeric
 addition, subtraction and multiplication are verified locally.
+The [numeric operator audit](numeric_operators_audit.md) records the baseline at
+`f92b05f66`, the shared strategy implementation, and local verification.
 
 **Queued** means the area has no dedicated audit yet. **Partial** means the
 linked work covered a stated subset of that area. **Audited** means the listed
@@ -30,12 +32,12 @@ audit link and reviewed revision.
 | | Keyed collections | **Partial.** Integer keys, publication and transport were traced. Audit key equality, missing entries, insertion, replacement and traversal order. |
 | | Carriers and dynamic values | **Partial.** Integer payloads and boxed boundaries were traced. Audit presence, failure states, extraction and runtime kind checks. |
 | | Callable and runtime types | **Partial.** Integer-facing signatures and transport were reviewed. Audit callbacks, generator and async results, and resource handles. |
-| **2. Operators** | Arithmetic and unary signs | **Partial.** Integer arithmetic, power, mixed integer/float promotion and flavor division were audited. Audit other arithmetic and remaining flavor/provider cases. |
-| | Bitwise and shifts | **Partial.** Integer family admission and checked shift counts were audited. Trace boxed and carrier paths across flavors. |
-| | Comparison | **Partial.** Integer equality, strict identity, ordering and three-way comparison were audited. Trace other comparison domains and their result policies. |
+| **2. Operators** | Arithmetic and unary signs | **Audited** for active numeric scalars, including power, mixed integer/float promotion, and flavor division. [Numeric operator audit](numeric_operators_audit.md#audit-by-operator-group) |
+| | Bitwise and shifts | **Audited** for active numeric scalars and count admission. Boxed and carrier paths remain provider-specific regression boundaries. [Numeric operator audit](numeric_operators_audit.md#audit-by-operator-group) |
+| | Comparison | **Partial.** Numeric equality, strict identity, ordering, three-way comparison, and Python chains were audited. Other comparison domains remain open. [Numeric operator audit](numeric_operators_audit.md#confirmed-admission-and-lowering-gaps) |
 | | Logic and selection | **Partial.** Integer truthiness and the Python bool-only logical boundary were covered. Audit short-circuiting, coalescing and conditional result selection. |
 | | Text and collection operations | **Partial.** Integer index, key and membership boundaries were identified. Audit concatenation, lookup, membership and presence across providers. |
-| | Updates | **Partial.** Integer compounds and increment/decrement were audited in their supported integer contexts. Trace other families and writable places. |
+| | Updates | **Partial.** Numeric compounds and increment/decrement were audited across preparation and storage routes. [Numeric operator audit](numeric_operators_audit.md#audit-by-operator-group) |
 | **3. Casts and conversions** | Value conversions | **Partial.** Integer identity, widening, checked narrowing, numeric rounding and text boundaries were traced. Audit the other family pairs and formatting/parsing strategies. |
 | | Representation and state conversions | **Partial.** Integer extraction and boxing/unboxing were traced. Audit wrapping, state preservation and nominal conversions such as upcasts. |
 | | Conversion contexts | **Partial.** Integer casts, typed destinations, assignment, promotion and compound write-back were reviewed. Compare context permissions across the remaining families. |

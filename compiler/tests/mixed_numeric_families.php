@@ -5,7 +5,7 @@ require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{eager_arithmetic, flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+use scpp\compiler\{numeric_execution, flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -81,20 +81,20 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$binary = $entry->body()->statements[0]->value->operand;
 			verify($binary->execution_type() === \scpp\compiler\type_float64::instance(), 'Wrong execution representation');
 			verify($binary->type_def() === ($result === 'float' ? \scpp\compiler\type_float64::instance() : \scpp\compiler\type_bool::instance()), 'Wrong result identity');
-			$strategy = in_array($operator, ['+', '-', '*'], true) ? eager_arithmetic::native_floating : null;
-			verify($binary->arithmetic === $strategy, 'Wrong prepared arithmetic strategy');
+			$strategy = $result === 'float' ? numeric_execution::native_floating : numeric_execution::native_word;
+			verify($binary->numeric_execution === $strategy, 'Wrong prepared arithmetic strategy');
 			verify(!$binary->constant_known(), 'Introduced binary folding');
 			$before = Lowered_Cpp_Program::standalone($entry);
 			$binary->reset_preparation();
-			verify($binary->arithmetic === null, 'Reset kept the previous arithmetic strategy');
+			verify($binary->numeric_execution === null, 'Reset kept the previous arithmetic strategy');
 			$binary->left->type_def()->prepare_binary($binary);
 			verify(Lowered_Cpp_Program::standalone($entry) === $before, 'Reset/reprepare changed mixed output');
 		}
 	}
-	foreach (['8+2' => eager_arithmetic::integer_word, '(byte)8-(byte)2' => eager_arithmetic::native_integer,
-		'8*(byte)2' => eager_arithmetic::native_integer, '8.0+2.0' => eager_arithmetic::native_floating] as $expression => $strategy) {
+	foreach (['8+2' => numeric_execution::integer_word, '(byte)8-(byte)2' => numeric_execution::native_word,
+		'8*(byte)2' => numeric_execution::native_word, '8.0+2.0' => numeric_execution::native_floating] as $expression => $strategy) {
 		$entry = $prepare('return (int)(' . $expression . ');');
-		verify($entry->body()->statements[0]->value->operand->arithmetic === $strategy, 'Wrong strategy for ' . $expression);
+		verify($entry->body()->statements[0]->value->operand->numeric_execution === $strategy, 'Wrong strategy for ' . $expression);
 	}
 	$ref = match ($flavor) {
 		flavor::php => 'float &$v', flavor::cpp => 'float &v', flavor::js => '&v: float',

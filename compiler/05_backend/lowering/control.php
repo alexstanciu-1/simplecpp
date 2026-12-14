@@ -123,8 +123,7 @@ trait Lowered_Control
 			&& type_registry::is_numeric_scalar($type = $s->target->type_def())) {
 			$place = $this->reference($s->target);
 			$old = $this->function->load($place);
-			$result = $type === type_int64::instance() ? $this->updated_word($s->operator, $old) : $this->scalar_update($s, $old, $type);
-			$this->function->store($place, $result);
+			$this->function->store($place, $this->numeric_update($s, $old, $type));
 		} elseif ($s instanceof ast_property_compound && $s->target instanceof ast_field_expression
 			&& $s->target->key_write_root === null && $s->calculates_value()
 			&& type_registry::is_numeric_scalar($type = $s->target->type_def())) {
@@ -133,9 +132,9 @@ trait Lowered_Control
 				$this->scalar_compound($s, $slot, $type);
 			});
 		} elseif ($s instanceof ast_property_update && $s->target instanceof ast_field_expression
-			&& $s->target->key_write_root === null && $s->target->type_def() === type_int64::instance()) {
+			&& $s->target->key_write_root === null && type_registry::is_numeric_scalar($type = $s->target->type_def())) {
 			$place = $this->reference($s->target);
-			$this->function->store($place, $this->updated_word($s->operator, $this->function->load($place)));
+			$this->function->store($place, $this->numeric_update($s, $this->function->load($place), $type));
 		} elseif ($s::class === ast_update_statement::class) {
 			$type = $s->local_def()->type_def();
 			if ($type instanceof type_result_int64 || $type instanceof type_result_float64) {
@@ -151,7 +150,7 @@ trait Lowered_Control
 		$slot = $this->aliases[$site->name] ?? $this->locals[spl_object_id($site->local_def())];
 		$old = $this->result_numeric_payload($slot, $type);
 		if ($output !== null && $site->postfix) $this->function->define(scalar_opcode::error_assign, [$output, $slot]);
-		$updated = $type instanceof type_result_int64 ? $this->updated_word($site->operator, $old) : $this->scalar_update($site, $old, $type->payload_type);
+		$updated = $this->numeric_update($site, $old, $type->payload_type);
 		$this->write_result_numeric_payload($slot, $type, $updated);
 		if ($output !== null && !$site->postfix) $this->function->define(scalar_opcode::error_assign, [$output, $slot]);
 	}
@@ -165,15 +164,14 @@ trait Lowered_Control
 			$slot = $this->aliases[$s->name] ?? $this->locals[$id];
 			$old = $this->checked_payload($slot);
 			$previous = $s->postfix ? $this->function->load($slot) : null;
-			$new = $type->payload_type === type_int64::instance() ? $this->updated_word($s->operator, $old) : $this->scalar_update($s, $old, $type->payload_type);
+			$new = $this->numeric_update($s, $old, $type->payload_type);
 			$this->function->store($this->function->field($slot, 'payload'), $new);
 			return $previous ?? $this->function->load($slot);
 		}
-		$narrow = self::narrow_integer($s->local_def()->type_def()) || in_array($s->local_def()->type_def(), [type_uint8::instance(), type_float64::instance()], true);
-		if (!$narrow && $s->local_def()->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($s);
+		if (!type_registry::is_numeric_scalar($type)) Scalar_Lowering::unsupported($s);
 		$place = $this->aliases[$s->name] ?? $this->locals[$id];
 		$value = $place instanceof scalar_place ? $this->function->load($place) : $place;
-		$result = $narrow ? $this->scalar_update($s, $value) : $this->updated_word($s->operator, $value);
+		$result = $this->numeric_update($s, $value, $type);
 		if ($place instanceof scalar_place) $this->function->store($place, $result);
 		else $this->locals[$id] = $result;
 		return $s->postfix ? $value : $result;

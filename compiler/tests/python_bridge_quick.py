@@ -1,4 +1,5 @@
 """Python traversal, comparison-chain effects and a cross-flavor call after a provider edit."""
+import json
 from pathlib import Path
 import tempfile
 
@@ -13,13 +14,16 @@ MAIN = """values: hash<int,int> = {3: 8, 5: 9}
 total: int = 0
 for k, v in values.items():
     total += k + v
-if not 0 < mark(total) < 30:
+if not 1 < 2 < 3:
+    return 3
+start: int16 = 0
+if not start < mark(total) < 30:
     return 1
 if 30 < mark(total) < mark(999):
     return 2
 return 8
 """
-PEER = 'function mark(int $value):int { echo "M", $value; return $value; }'
+PEER = 'function mark(int16 $value):int16 { echo "M", (int)$value; return $value; }'
 
 
 if __name__ == '__main__':
@@ -27,13 +31,16 @@ if __name__ == '__main__':
         work = Path(tmp)
         app, out = work / 'app', work / 'out'
         write_app(app, 'py', {'main': MAIN})
+        (app / 'module.json').write_text(json.dumps({
+            'entry': 'main.py', 'dependencies': {'runtime': {'modules': ['numeric']}},
+        }))
         peer = app / 'peer.phs'
         source_edit(peer, PEER)
         resident = service(app, out)
         try:
             for revision, (body, expected) in enumerate([
                 (PEER, b'M25M25'),
-                (PEER.replace('int $value', 'int $value,int $extra'), None),
+                (PEER.replace('int16 $value', 'int16 $value,int $extra'), None),
                 (PEER.replace('"M"', '"N"'), b'N25N25'),
             ]):
                 before = artifacts(out)

@@ -356,7 +356,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     $updates = compilerUpdatePlan($compiler, $definitions);
     $unary = compilerUnaryPlan($compiler, $definitions);
     $promotions = compilerPromotionPlan($compiler, $conversions, $definitions, $binary);
-    [$eagerPromotion, $eagerRows] = compilerEagerPromotions($promotions, $definitions, $types);
+    [$numericPromotion, $numericRows, $numericCompounds] = compilerNumericPromotions($promotions, $definitions, $types, $binary);
     // Transport types participate in declarations and identity passing only. In particular
     // the PHP host never needs to represent UINT64_MAX or fold a uint64 operation.
     $optionalRequires = '';
@@ -397,7 +397,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             $output[$identity] = ['header' => $output['int64']['header'], 'php' => true,
                 'symbol' => $phpOutput === 'discard' ? 'static_cast<void>' : "scpp::$phpOutput"];
         }
-        $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $safety, $binary, $types) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? [], $identity, $safety, $definitions, $types) . compilerPromotions($promotions[$identity] ?? [], $definitions, $eagerRows[$identity] ?? []);
+        $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $safety, $binary, $types) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? [], $identity, $safety, $definitions, $types)
+            . compilerPromotions($promotions[$identity] ?? [], $definitions, $numericRows[$identity] ?? [], $numericCompounds[$identity] ?? []);
         if ($contract !== null && (isset($runtime['explicit_formatters'][$identity]) || $identity === 'string'
             || isset($contract['integers'][$identity]) || isset($contract['builders'][$identity]))) {
             $builder = isset($contract['builders'][$identity]);
@@ -911,7 +912,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             . implode(', ', array_map(static fn($value) => var_export($value, true), $exception)) . ')',
         '@scalar_source_spellings@' => implode("\n", $sourceSpellings),
         '@numeric_scalar_cases@' => $numericScalars === [] ? '' : "\t\t\t" . implode(', ', $numericScalars) . ' => true,',
-        '@eager_arithmetic_promotion@' => $eagerPromotion,
+        '@numeric_promotion@' => $numericPromotion,
+        '@identity_peers@' => !isset($compiler->strict_identity->types) || $compiler->strict_identity->types === [] ? ''
+            : "\t\t\t" . implode(', ', array_map(static fn(string $identity): string => 'type_' . $definitions[$identity]['class'] . '::instance()',
+                $compiler->strict_identity->types)) . " => true,\n",
         '@module_cases@' => implode("\n", $moduleCases),
         '@cpp_type_aliases@' => $shortTypes === '' ? '' : "\t\t\t$shortTypes => true,",
         '@integer_constants@' => implode("\n", $constantCases), '@runtime_cases@' => implode("\n", $runtimeCases), '@family_cases@' => $families['cases'], '@family_accessors@' => $families['accessors'],
@@ -1276,7 +1280,7 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
     $operations = $binary[$identity] ?? [];
     if ($operations === []) return '';
     $results = '';
-    $rightCases = '';
+    $rightCases = [];
     $flavorCases = '';
     $compoundEnabled = isset($compiler->arithmetic->$identity) && $compiler->arithmetic->$identity->compound;
     $compoundOperators = [];
@@ -1288,10 +1292,21 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
     $directCases = [];
     $valueHelpers = [];
     $stringValueOps = [];
-    $eagerOperators = [];
+    $numericOperators = [];
     $family = $definitions[$identity]['strategy'];
+    $integerTypes = array_keys(array_filter($definitions, static fn(array $definition): bool => $definition['strategy'] === 'integer'));
     foreach ($operations as $op => $operation) {
         $result = 'type_' . $definitions[$operation['result']]['class'];
+        if (in_array($family, ['integer', 'floating'], true) && !isset($operation['identity_peers'])) {
+            $strategy = match (true) {
+                $definitions[$operation['result']]['strategy'] === 'floating' => 'native_floating',
+                $family === 'integer' && in_array($op, COMPARISONS, true) => 'integer_predicate',
+                $family === 'integer' && $types[$identity]['signed'] && $types[$identity]['bits'] === 64
+                    && in_array($op, ['add', 'subtract', 'multiply', 'bit_or', 'bit_xor'], true) => 'integer_word',
+                default => 'native_word',
+            };
+            $numericOperators[$strategy][] = "binary_operator::$op";
+        }
         if (($operation['compound'] ?? $compoundEnabled) && $operation['result'] === $identity) {
             $compoundOperators[] = "binary_operator::$op";
             if ($operation['lowering'] === 'native' && $definitions[$identity]['strategy'] === 'integer'
@@ -1305,8 +1320,14 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
         }
         $rightTypes = $operation['counts'] ?? $operation['identity_peers'] ?? null;
         if ($rightTypes !== null) {
-            $admission = implode(' || ', array_map(static fn(string $name): string => '$right === type_' . $definitions[$name]['class'] . '::instance()', $rightTypes));
-            $rightCases .= "\t\tif (\$operator === binary_operator::$op) {\n\t\t\treturn (" . ($admission === '' ? 'false' : $admission) . ") ? $result::instance() : null;\n\t\t}\n";
+            $admission = match (true) {
+                isset($operation['identity_peers']) => 'type_registry::strict_scalar_identity_peer($right)',
+                array_diff($rightTypes, $integerTypes) === [] && array_diff($integerTypes, $rightTypes) === []
+                    => 'type_registry::is_numeric_scalar($right) && $right->integer_value_bits() !== null',
+                $rightTypes === [] => 'false',
+                default => implode(' || ', array_map(static fn(string $name): string => '$right === type_' . $definitions[$name]['class'] . '::instance()', $rightTypes)),
+            };
+            $rightCases["($admission) ? $result::instance() : null"][] = "binary_operator::$op";
         } else {
             $results .= "\t\t\tbinary_operator::$op => $result::instance(),\n";
         }
@@ -1335,8 +1356,6 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
             $stringValueOps[] = "binary_operator::$op";
         }
         if ($operation['lowering'] === 'native') {
-            if ($operation['result'] === $identity && in_array($family, ['integer', 'floating'], true)
-                && in_array($op, EAGER_ARITHMETIC_OPERATORS, true)) $eagerOperators[] = "binary_operator::$op";
             $expression = "'(' . \$left . ' " . $operation['spelling'] . " ' . \$right . ')'";
             // Narrow unsigned multiplication must not overflow C++'s promoted signed int.
             if ($op === 'multiply' && $definitions[$identity]['strategy'] === 'integer'
@@ -1453,19 +1472,26 @@ $headerCases\t\t\tdefault => [],
 \t}
 ";
     }
-    $eagerMethod = '';
-    if ($eagerOperators !== []) {
-        $strategy = $family === 'floating' ? 'native_floating' : 'native_integer';
-        if ($family === 'integer' && $types[$identity]['signed'] && $types[$identity]['bits'] === 64) $strategy = 'integer_word';
-        $operators = implode(', ', $eagerOperators);
-        $eagerMethod = "
-\tpublic function eager_arithmetic_strategy(binary_operator \$operator): ?eager_arithmetic
+    $numericMethod = '';
+    if ($numericOperators !== []) {
+        $arms = '';
+        foreach ($numericOperators as $strategy => $operators) {
+            $arms .= "\t\t\t" . implode(', ', $operators) . " => numeric_execution::$strategy,\n";
+        }
+        $numericMethod = "
+\tpublic function numeric_execution_strategy(binary_operator \$operator): ?numeric_execution
 \t{
-\t\treturn match (\$operator) { $operators => eager_arithmetic::$strategy, default => null };
+\t\treturn match (\$operator) {
+$arms\t\t\tdefault => null,
+\t\t};
 \t}
 ";
     }
-    return "$syntaxMethod$nativeCompoundMethod$exactMethod$eagerMethod
+    $rightAdmission = '';
+    foreach ($rightCases as $admission => $operators) {
+        $rightAdmission .= "\t\tif (match (\$operator) { " . implode(', ', $operators) . " => true, default => false }) return $admission;\n";
+    }
+    return "$syntaxMethod$nativeCompoundMethod$exactMethod$numericMethod
 \t/** Compound syntax admission is separate from ordinary arithmetic capability. */
 \tpublic function supports_compound(binary_operator \$operator): bool
 \t{
@@ -1475,7 +1501,7 @@ $headerCases\t\t\tdefault => [],
 \t/** Generated same-type admission; result identity follows the selected metadata operation. */
 \tpublic function binary_result(binary_operator \$operator, type_definition \$right): ?type_definition
 \t{
-$rightCases\t\tif (\$right !== \$this) {
+$rightAdmission\t\tif (\$right !== \$this) {
 \t\t\treturn null;
 \t\t}
 \t\treturn match (\$operator) {
@@ -1579,20 +1605,21 @@ $safeCases\t\t\tdefault => false,
 }
 
 /** Emit promotion handlers from the validated rows belonging to one left-hand type. */
-function compilerPromotions(array $rows, array $definitions, array $eagerRows): string {
+function compilerPromotions(array $rows, array $definitions, array $numericRows, array $numericCompounds): string {
     $cases = '';
     $compounds = '';
-    $remaining = [];
+    $remaining = $remainingCompound = [];
     foreach ($rows as $index => $row) {
         $rightClass = 'type_' . $definitions[$row['right']]['class'];
         $executionClass = 'type_' . $definitions[$row['execution']]['class'];
         $resultClass = 'type_' . $definitions[$row['result']]['class'];
-        $operators = array_diff($row['operators'], $eagerRows[$index] ?? []);
-        $compoundOperators = $row['compound_operators'];
+        $operators = array_diff($row['operators'], $numericRows[$index] ?? []);
+        $compoundOperators = array_diff($row['compound_operators'], $numericCompounds[$index] ?? []);
         $lc = $row['left_conversion'];
         $rc = $row['right_conversion'];
         $writeBack = $row['write_back'];
         if ($compoundOperators !== []) {
+            $remainingCompound = array_merge($remainingCompound, $compoundOperators);
             $compoundCases = implode(', ', array_map(static fn(string $op): string => 'binary_operator::' . $op, $compoundOperators));
             $compounds .= "\t\tif (\$this->supports_compound(\$value->operator) && (\$right === $rightClass::instance()) && match (\$value->operator) {\n"
                 . "\t\t\t$compoundCases => true,\n\t\t\tdefault => false,\n\t\t}) {\n\t\t\t\$value->settle_compound($executionClass::instance(), value_conversion::$lc, value_conversion::$rc, value_conversion::$writeBack);\n\t\t\treturn;\n\t\t}\n";
@@ -1604,24 +1631,31 @@ function compilerPromotions(array $rows, array $definitions, array $eagerRows): 
             . "\t\t\t$operatorCases => true,\n\t\t\tdefault => false,\n\t\t}) {\n"
             . "\t\t\t\$value->settle_binary($resultClass::instance(), $executionClass::instance(), value_conversion::$lc, value_conversion::$rc);\n\t\t\treturn;\n\t\t}\n";
     }
+    $compounds = compilerPromotionFamilyEntry($numericCompounds, $remainingCompound, 'compound', '$value, $right') . $compounds;
     $compoundMethod = $compounds === '' ? '' : "\n\t/** Attach generated operand conversions, execution identity and checked result write-back. */\n"
         . "\tpublic function prepare_compound(ast_assignment_statement \$value, type_definition \$right): void\n\t{\n$compounds\t\tparent::prepare_compound(\$value, \$right);\n\t}\n";
-    if ($eagerRows !== []) {
-        $eager = array_unique(array_merge(...array_values($eagerRows)));
-        $complete = array_diff($eager, $remaining);
-        $partial = array_intersect($eager, $remaining);
-        $operatorCases = static fn(array $operators): string => implode(', ', array_map(static fn(string $op): string => "binary_operator::$op", $operators));
-        if ($partial !== []) {
-            $cases = "\t\tif (match (\$value->operator) { " . $operatorCases($partial) . " => true, default => false }\n"
-                . "\t\t\t&& type_registry::promote_eager_arithmetic(\$this, \$value)) return;\n" . $cases;
-        }
-        if ($complete !== []) {
-            $cases = "\t\tif (match (\$value->operator) { " . $operatorCases($complete) . " => true, default => false }) {\n"
-                . "\t\t\tif (!type_registry::promote_eager_arithmetic(\$this, \$value)) parent::prepare_binary(\$value);\n"
-                . "\t\t\treturn;\n\t\t}\n" . $cases;
-        }
-    }
+    $cases = compilerPromotionFamilyEntry($numericRows, $remaining, 'binary', '$value') . $cases;
     if ($cases === '') return $compoundMethod;
     return $compoundMethod . "\n\t/** Metadata-authorized promotion; operands are already prepared and conversion behavior is reused. */\n"
         . "\tpublic function prepare_binary(ast_binary_expression \$value): void\n\t{\n$cases\t\tparent::prepare_binary(\$value);\n\t}\n";
+}
+
+/** Call the family rule first, and skip concrete branches for operations it completely replaced. */
+function compilerPromotionFamilyEntry(array $rows, array $remaining, string $mode, string $prepareInputs): string {
+    if ($rows === []) return '';
+    $operators = array_unique(array_merge(...array_values($rows)));
+    $complete = array_diff($operators, $remaining);
+    $partial = array_intersect($operators, $remaining);
+    $operatorCases = static fn(array $group): string => implode(', ', array_map(static fn(string $op): string => "binary_operator::$op", $group));
+    $inputs = $mode === 'compound' ? '$this, $right, $value' : '$this, $value';
+    $call = "type_registry::promote_numeric_$mode($inputs)";
+    $entry = '';
+    if ($complete !== []) {
+        $entry .= "\t\tif (match (\$value->operator) { " . $operatorCases($complete) . " => true, default => false }) {\n"
+            . "\t\t\tif (!$call) parent::prepare_$mode($prepareInputs);\n\t\t\treturn;\n\t\t}\n";
+    }
+    if ($partial !== []) {
+        $entry .= "\t\tif (match (\$value->operator) { " . $operatorCases($partial) . " => true, default => false } && $call) return;\n";
+    }
+    return $entry;
 }
