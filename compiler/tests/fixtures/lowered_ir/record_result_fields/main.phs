@@ -26,6 +26,11 @@ if (cli_argc() === 7) {
     owned_row(7, $reason)->error();
     return 95;
 }
+if (cli_argc() === 8) {
+    var_dump(forward_row(true, $reason));
+    var_dump(make_dump_record());
+    return 0;
+}
 
 $packed = forward_row(true, $reason);
 $copy Row = $packed;

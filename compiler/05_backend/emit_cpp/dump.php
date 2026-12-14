@@ -9,6 +9,37 @@ trait Cpp_Dumps
 	/** Declare record visitors once per unit, then render the observation in operand order. */
 	private function structural_dump(lowered_dump $dump): string
 	{
+		$this->declare_dump_visitors($dump);
+		$value = $this->value($dump->value);
+		$type = $dump->shape->storage === 'bool' ? 'bool' : self::result_type($dump->shape->storage);
+		if ($dump->shape->storage === 'f64' && !$dump->value instanceof scalar_place) $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
+		return $this->dump_call($dump->shape, $type, $value);
+	}
+
+	/** The LLVM adapter borrows the lowered Result through its native layout. @param array<string,lowered_layout> $layouts */
+	public function finish_result_dump_adapter(lowered_dump $dump, array $layouts, string $symbol): string
+	{
+		$this->declare_dump_visitors($dump);
+		$storage = $dump->shape->storage;
+		$type = self::result_type($storage);
+		$call = $this->dump_call($dump->shape, $type, '*input');
+		$names = array_keys($dump->records);
+		if (isset($layouts[$storage])) $names[] = $storage;
+		$records = Llvm_Native_Record_Layout::declarations($names, $layouts);
+		$native = __DIR__ . '/../native/';
+		return implode('', $this->module_headers) . file_get_contents($native . 'errors.hpp')
+			. ($this->box_types ? "#include <scpp/boxed.hpp>\n" : '')
+			. ($this->uses_owners ? file_get_contents($native . 'owner_support.hpp') : '')
+			. ($this->uses_sequences ? file_get_contents($native . 'sequence.hpp') : '')
+			. ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : '')
+			. ($this->uses_application_hashes ? file_get_contents($native . 'application_hash.hpp') : '')
+			. "namespace {$symbol}_abi {\n" . $records . implode('', $this->declarations) . implode('', $this->dump_visitors)
+			. "extern \"C\" void $symbol(const $type* input) {\n$call}\n}\n";
+	}
+
+	/** Publish one visitor for each reachable record, including shared recursive records. */
+	private function declare_dump_visitors(lowered_dump $dump): void
+	{
 		$this->module_headers['scpp/encoder.hpp'] = "#include <scpp/encoder.hpp>\n";
 		foreach ($dump->records as $name => $record) {
 			$this->declarations["dump:$name"] = "inline void dump_$name(const void*, scpp::Encoder&);\n";
@@ -25,10 +56,12 @@ trait Cpp_Dumps
 			$this->dump_visitors[$name] = "inline void dump_$name(const void* raw, scpp::Encoder& out) {\n"
 				. "    [[maybe_unused]] const auto& item = *static_cast<const $type*>(raw);\n$body    out.end_object();\n}\n";
 		}
-		$value = $this->value($dump->value);
-		$type = $dump->shape->storage === 'bool' ? 'bool' : self::result_type($dump->shape->storage);
-		if ($dump->shape->storage === 'f64' && !$dump->value instanceof scalar_place) $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
-		$body = $this->dump_visit($dump->shape, 'item');
+	}
+
+	/** Give both native callers the same encoder traversal over a borrowed operand. */
+	private function dump_call(lowered_structural_shape $shape, string $type, string $value): string
+	{
+		$body = $this->dump_visit($shape, 'item');
 		return "    scpp::dump_value($value, +[]([[maybe_unused]] $type const& item, scpp::Encoder& out) { $body });\n";
 	}
 

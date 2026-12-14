@@ -47,13 +47,16 @@ final class Llvm_Native_Record_Layout
 		$rows[$name] = $text . "};\n";
 	}
 
+	/** Spell each lowered member as the native type used by the adapter. @param array<string,lowered_layout> $layouts */
 	private static function member_type(string $kind, array $layouts): string
 	{
 		return lowered_stored_value::NATIVE_MEMBERS[$kind][0] ?? match ($kind) {
 			'i8', 'bool' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',
 			'i32' => 'int32_t', 'u32' => 'uint32_t', 'i64' => 'int64_t', 'u64' => 'uint64_t', 'f64' => 'double',
 			'weak', 'shared' => 'scpp::application_control*', 'sequence' => 'scpp_ir::sequence',
-			'exception' => 'scpp::exception',
+			'exception', 'mixed', 'dynamic', 'nullable_string', 'nullable_vector_string', 'hash_string_int64', 'hash_string_string' => 'scpp::' . $kind,
+			'hash_int64' => 'scpp::hash_int64_int64', 'hash_string' => 'scpp::hash_int64_string', 'hash_byte' => 'scpp::hash_uint8_int64',
+			'hash_record' => 'scpp_ir::record_hash', 'hash_record_string' => 'scpp_ir::string_record_hash',
 			default => $layouts[$kind]->name,
 		};
 	}

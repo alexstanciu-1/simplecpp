@@ -193,6 +193,18 @@ data class ResultEnvelope {
     public function __destruct() { self::$drops++; }
 }
 
+data class DumpRecord {
+    public mixed $details;
+    public ?string $label;
+}
+
+function make_dump_record(): result<DumpRecord> {
+    $item = new DumpRecord();
+    $item->details = ["active" => false];
+    $item->label = "ok";
+    return $item;
+}
+
 class EnvelopeFailure extends Exception {}
 
 function make_envelope(int $value, EnvelopeFailure $reason): result<ResultEnvelope> {
