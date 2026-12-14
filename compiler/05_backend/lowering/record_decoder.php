@@ -36,10 +36,11 @@ final class lowered_decode_field
 	public private(set) bool $required;
 	public private(set) int|bool|string|null $default;
 	public private(set) ?string $owner_record;
+	public private(set) bool $nullable_owner;
 
 	/** Capture the field's native reader and missing-input policy. */
 	public function __construct(string $name, string $storage, ?string $reader, bool $sequence, bool $required,
-		int|bool|string|null $default, ?string $record_element = null, ?string $owner_record = null)
+		int|bool|string|null $default, ?string $record_element, ?string $owner_record, bool $nullable_owner)
 	{
 		$this->name = $name;
 		$this->storage = $storage;
@@ -47,6 +48,7 @@ final class lowered_decode_field
 		$this->sequence = $sequence;
 		$this->record_element = $record_element;
 		$this->owner_record = $owner_record;
+		$this->nullable_owner = $nullable_owner;
 		$this->required = $required;
 		$this->default = $default;
 	}
@@ -102,8 +104,10 @@ final class Record_Decode_Publication
 			$reader = $leaf->structural_reader();
 			$record_element = $owner->sequence_elements[$name] ?? null;
 			$owner_record = null;
-			if ($source_json && $storage === 'shared' && $input instanceof shared_record_type_definition && $input->required) {
+			$nullable_owner = false;
+			if ($source_json && $storage === 'shared' && $input instanceof shared_record_type_definition) {
 				$owner_record = self::inputs_name($input->payload);
+				$nullable_owner = !$input->required;
 				$reader = null;
 			} elseif ($leaf instanceof record_type_definition && !$sequence && str_starts_with($storage, 'r_')) {
 				$reader = null;
@@ -115,7 +119,8 @@ final class Record_Decode_Publication
 				Scalar_Lowering::unsupported($field);
 			}
 			$default = null;
-			if (($initializer = $field->initializer) !== null) {
+			if (($initializer = $field->initializer) !== null
+				&& !($nullable_owner && $initializer->type_def() === type_null::instance())) {
 				if ($initializer instanceof ast_string_expression && $field->conversion === value_conversion::identity) {
 					$default = $initializer->bytes();
 				} else {
@@ -124,7 +129,7 @@ final class Record_Decode_Publication
 				}
 			}
 			$fields[] = new lowered_decode_field($name, $storage, $reader, $sequence,
-				$field->required_data_input(), $default, $record_element, $owner_record);
+				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner);
 			$input_fields[$name] = $storage;
 			if ($record_element !== null) $input_sequences[$name] = $record_element;
 		}
