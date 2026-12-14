@@ -9,6 +9,9 @@ Doc Status: planning
 | Integer scalars | [Integer scalars](integer.md) |
 | Floating-point scalars | [Floating-point scalars](floating_point.md) |
 | Boolean scalars | [Boolean scalars](boolean.md) |
+| Null | [Null](null.md) |
+| Void | [Void](void.md) |
+| Never | [Never](never.md) |
 
 Use the [area and compiler stage checklist](../audit_checklist.md) to expand
 the template when a family enters the audit. Split a row when the

@@ -76,3 +76,24 @@ behavior as a grouped capability regression in the correction slice.
 | Positional and keyed collections | Available scalar elements and keys, bounds, key identity, traversal and typed mutation. Reuse the indexed tests above where they apply. |
 | Carriers and dynamic values | Present false and zero, boxing and extraction, conversion of saved numeric payloads, and failure or sentinel states. |
 | Callable and runtime types | Exact scalar bindings for callbacks, generators, async and joined workers, including transport ABI and values live across execution boundaries. |
+
+## Null and carrier presence
+
+**Verified for the plain null and nullable bool boundary.** A null literal may
+construct an absent optional, and a present false value must survive coalescing.
+`compiler_capabilities_null_presence` exercises both routes and counts the
+fallback calls on C++ and LLVM. The carrier and dynamic family pass owns the
+remaining wrapping, extraction, sentinel and stored-error states. [Fixture](../../../compiler/tests/compiler_capabilities/null_presence.phs)
+
+## Void and nonreturning control flow
+
+**Verified for the plain void and direct PHP never call contracts.** A void
+call can complete normally, including when forwarded through a return and
+finally. A never call cuts off normal continuation but may throw through
+catch and finally. `compiler_capabilities_void_never` checks the different
+control flow and the shared native void result shape on C++ and LLVM.
+`compiler_never_native` covers direct methods and resident recovery after
+signature and body edits. Callback, async, generator, and virtual return
+contracts remain with the callable and runtime family pass.
+[Grouped fixture](../../../compiler/tests/compiler_capabilities/void_never.phs) ·
+[Recovery fixture](../../../compiler/tests/never_native.py)

@@ -17,7 +17,7 @@ change admission, conversions, representation, or evaluation. Reuse existing
 test runners and registrations where they fit. Measure focused tests in
 isolation and follow the repository's dev002 and default-suite validation rules.
 
-Run the Basic Types fixtures with
+Run the Basic and Special Types fixtures with
 `ctest --preset default -R '^compiler_capabilities_'` after configuring and
 building the default preset. The driver also accepts an individual fixture
 name, for example `python3 -B compiler/tests/compiler_capabilities/run.py integer_control`.

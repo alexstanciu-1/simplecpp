@@ -1,0 +1,3 @@
+function stop_now(): never {
+    throw new Exception("stop");
+}

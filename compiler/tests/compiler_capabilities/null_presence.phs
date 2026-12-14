@@ -1,0 +1,40 @@
+global $empty null = null;
+
+function inspect_null(null $value, int &$calls): null {
+    ++$calls;
+    return (null)$value;
+}
+
+function fallback(int &$calls): bool {
+    ++$calls;
+    return true;
+}
+
+function consume_null(null $value): bool {
+    return $value == null;
+}
+
+function echo_null_reference(null &$value): null {
+    $value = null;
+    return $value;
+}
+
+function nullable_flag(bool $present): ?bool {
+    if ($present) { return false; }
+    return null;
+}
+
+$calls = 0;
+$value null = inspect_null($empty, $calls);
+if ($calls !== 1 || !consume_null($value)) { return 11; }
+if (inspect_null($value, $calls) === false) { return 12; }
+if ($calls !== 2) { return 13; }
+if ((nullable_flag(true) ?? fallback($calls)) !== false) { return 14; }
+if ($calls !== 2) { return 15; }
+if ((nullable_flag(false) ?? fallback($calls)) !== true) { return 16; }
+if ($calls !== 3) { return 17; }
+$through_reference null = echo_null_reference($value);
+if ($through_reference !== null) { return 18; }
+echo inspect_null($through_reference, $calls);
+if ($calls !== 4) { return 19; }
+return 0;

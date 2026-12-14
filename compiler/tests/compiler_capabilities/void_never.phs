@@ -1,0 +1,43 @@
+function step_void(int &$value): void {
+    ++$value;
+}
+
+function finish_void(int &$value): void {
+    try { return step_void($value); }
+    finally { $value *= 2; }
+}
+
+function leave_void(int &$value): void {
+    $value += 3;
+    return;
+}
+
+function checked_flag(?bool $value): bool {
+    if ($value === null) { stop_now(); }
+    return $value;
+}
+
+function require_stop(): int {
+    stop_now();
+}
+
+$trace = 1;
+finish_void($trace);
+leave_void($trace);
+if ($trace !== 7) { return 11; }
+if (checked_flag(false)) { return 12; }
+try {
+    checked_flag(null);
+    return 13;
+} catch (Exception $error) {
+    $trace += 5;
+} finally {
+    $trace *= 2;
+}
+if ($trace !== 24) { return 14; }
+try {
+    require_stop();
+    return 15;
+} catch (Exception $error) {
+    return 0;
+}

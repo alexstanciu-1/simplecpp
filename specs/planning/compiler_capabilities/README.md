@@ -12,7 +12,7 @@ Lowering uses those facts and the backend representation to emit code.
 |---|---|
 | [Program progress](progress.md) | Coverage and next work across the seven groups |
 | [Conformance baseline](baseline.md) | What counts as metadata-driven, how to judge a deviation, and the evidence expected |
-| [Family matrices](matrices/README.md) | Reusable family matrix and the initial integer, floating-point, and boolean matrices |
+| [Family matrices](matrices/README.md) | Reusable matrices for basic scalars and the null, void, and never audit |
 | [Audit checklist](audit_checklist.md) | Capability breakdown for each area and checks for every compiler stage |
 | [Cross-family ledger](cross_family_ledger.md) | Shared interactions, evidence, and which audit will review each open item |
 | [Basic Types audit walk](basic_types_walk.md) | Proposed order and stopping rules for the next audit pass |

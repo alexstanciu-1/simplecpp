@@ -20,6 +20,13 @@ rejections. Local verification passed 15 distinct focused CTest checks,
 including the two new tests, plus the Python frontend regression. The full
 dev002 suite remains unverified because the host did not resolve.
 
+The Special Types pass added `compiler_capabilities_null_presence` and
+`compiler_capabilities_void_never`. Both execute PHP-flavor source on C++
+and LLVM, check preparation diagnostics, and validate emitted LLVM IR.
+The return fixture checks the cross-file nonreturning ABI on both backends.
+All four capability fixtures and seven related existing checks passed
+locally. The full dev002 suite remains unverified.
+
 The [integer scalar audit](integer_scalar_audit.md) is complete for the reviewed
 snapshot `3f648f945`. The [integer correction tracker](integer_scalar_progress.md)
 records verified and proposed work. Optional integer globals, static fields,
@@ -40,7 +47,7 @@ audit link and reviewed revision.
 | **1. Types** | Integer scalars | **Audited** for the PHP branch snapshot. Core widths, optional widths and transport-only `uint64` have recorded dispositions. [Matrix](matrices/integer.md) |
 | | Floating-point scalars | **Audited** for the plain scalar surface. Indexed float updates have a recorded preparation/lowering gap. [Matrix](matrices/floating_point.md) |
 | | Boolean scalars | **Audited** for the plain scalar surface, including numeric boundaries and flavor-specific logic. [Matrix](matrices/boolean.md) |
-| | Special types | **Queued.** Trace `null`, `void` and `never` through absence, results and control flow. |
+| | Special types | **Audited** for plain null, ordinary void, and the direct PHP never slice at `4473a1b87`. [Null](matrices/null.md) · [Void](matrices/void.md) · [Never](matrices/never.md) |
 | | Records and enums | **Partial.** Integer fields and enum backing/layout have findings. Compact enum storage now uses the generated integer inventory and is verified locally. Audit nominal identity, members, payload cases and other record representations. [Enum guide](../../../compiler/docs/enums.md#ownership-and-preparation) |
 | | Strings and allocation-backed values | **Partial.** Integer parsing and formatting were traced. Audit string identity, text capabilities, allocation and ownership. |
 | | Positional collections | **Partial.** Integer elements, extents, indices, and narrow indexed updates were traced. Audit vectors, fixed arrays and segment bounds, traversal and mutation. [Indexed update evidence](cross_family_ledger.md#narrow-indexed-numeric-updates) · [Float vector gap](cross_family_ledger.md#floating-point-vector-indexed-updates) |
@@ -53,7 +60,7 @@ audit link and reviewed revision.
 | | Logic and selection | **Partial.** Integer truthiness and the Python bool-only logical boundary were covered. Audit short-circuiting, coalescing and conditional result selection. |
 | | Text and collection operations | **Partial.** Integer index, key and membership boundaries were identified. Audit concatenation, lookup, membership and presence across providers. |
 | | Updates | **Partial.** Numeric compounds and increment/decrement were audited across preparation and storage routes. [Numeric operator audit](numeric_operators_audit.md#audit-by-operator-group) |
-| **3. Casts and conversions** | Value conversions | **Partial.** Integer identity, widening, checked narrowing, numeric rounding and text boundaries were traced. Audit the other family pairs and formatting/parsing strategies. |
+| **3. Casts and conversions** | Value conversions | **Partial.** Integer identity, widening, checked narrowing, numeric rounding and text boundaries were traced. Null identity and optional presence have focused evidence. Audit the other family pairs and formatting/parsing strategies. |
 | | Representation and state conversions | **Partial.** Integer extraction and boxing/unboxing were traced. Audit wrapping, state preservation and nominal conversions such as upcasts. |
 | | Conversion contexts | **Partial.** Integer casts, typed destinations, assignment, promotion and compound write-back were reviewed. Compare context permissions across the remaining families. |
 | **4. Calls** | Targets and binding | **Partial.** Integer arguments, results, defaults, references and native binding were reviewed. Audit free, member, constructor, callback and runtime targets, plus overloads, generics, receiver requirements and move modes. |
@@ -61,7 +68,7 @@ audit link and reviewed revision.
 | **5. Storage, access, and lifetime** | Places and access | **Partial.** Integer locals, parameters, globals, fields and indexed uses were reviewed. Audit temporaries, reads, initialization, replacement, insertion, borrowing and ownership transfer across families. |
 | | Lifetime | **Queued** for a dedicated audit of construction, copying, moves, reset, destruction, cleanup, mutability and borrow validity. The integer field findings provide an initial receiver-lifetime case. |
 | **6. Control structures** | Branching, selection, loops and traversal | **Partial.** Integer conditions, switch dispatch, loop participation and traversal boundaries were reviewed. Audit `if`, `switch`, `match`, exhaustiveness, bindings and writable traversal across families. |
-| | Control transfer and failure | **Partial.** Integer entry and return boundaries were reviewed. Audit `break`, `continue`, `return`, `throw`, handlers and cleanup. |
+| | Control transfer and failure | **Partial.** Integer entry and special return boundaries were reviewed. Void forwarding and direct never calls have catch/finally evidence. Audit the remaining value-return, loop-transfer, handler and cleanup surfaces. [Special control flow](cross_family_ledger.md#void-and-nonreturning-control-flow) |
 | | Suspension and concurrency | **Partial.** Integer frame and joined-worker transport were mapped. Audit `yield`, `await`, joined workers and retained storage. |
 | **7. Declarations and binding** | Names, scopes, modules, imports and visibility | **Partial.** Canonical integer aliases and optional module availability were reviewed. Audit the remaining lookup and publication paths. |
 | | Type and member contracts | **Partial.** Integer declaration capabilities, fields and enum backing were reviewed. Audit generics, interfaces, inheritance and source-language traits. |

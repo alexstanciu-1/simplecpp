@@ -1,6 +1,7 @@
 """Compile grouped capability fixtures on the C++ and LLVM backends."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,21 @@ REJECTED_SOURCE = {
         ('$value += $delta;', '$value %= $delta;', 'Unsupported compound operands'),
         ('++$calls;\n    return $value;', '++$calls;\n    return $value + true;', 'Unsupported binary operands'),
     ],
+    'null_presence': [
+        ('return (null)$value;', 'return (null)1;', 'conversion'),
+        ('return $value == null;', 'return $value == false;', 'Unsupported binary operands'),
+        ('    if ($present) { return false; }', '    $inferred = null;\n    if ($present) { return false; }', 'infer'),
+    ],
+    'void_never': [
+        ('return step_void($value);', '$bad = step_void($value); return;', 'Void call cannot be used as a value'),
+        ('$value += 3;\n    return;', '$value += 3;\n    return null;', 'Void function cannot return a value'),
+        ('function require_stop(): int {\n    stop_now();', 'function require_stop(): int {\n    return stop_now();',
+         'Use a never call as a standalone statement'),
+    ],
+}
+LLVM_SUPPORT = {
+    'floating_boolean': ('owners.cpp',),
+    'void_never': ('errors.cpp', 'owners.cpp'),
 }
 
 
@@ -36,36 +52,64 @@ def lower(php, mode, manifest, output, **options):
     return run([php, 'compiler/tools/lowered_ir.php', mode, manifest, output], **options)
 
 
+def verify_return_contract(mode, units):
+    authored = '\n'.join(unit.read_text() for unit in units if unit.name in (
+        'main.cpp', 'provider.cpp', 'main.ll', 'provider.ll'))
+    if mode == 'cpp':
+        assert '[[noreturn]] void fn_stop_now();' in authored
+        assert '[[noreturn]] void fn_stop_now() {' in authored
+        assert '[[noreturn]] void fn_step_void' not in authored
+    else:
+        assert 'declare void @fn_stop_now() noreturn' in authored
+        assert 'define void @fn_stop_now() noreturn' in authored
+        assert 'call void @fn_stop_now()\n  unreachable' in authored
+        assert 'define void @fn_step_void(ptr %p0) {' in authored
+
+
+def execute_backend(args, mode, output, clang):
+    if mode == 'cpp':
+        units = sorted(output.rglob('*.cpp'))
+    else:
+        units = sorted(output.rglob('*.ll'))
+        for unit in units:
+            run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
+        units += sorted(output.rglob('*.cpp')) + [NATIVE / 'entry.cpp', NATIVE / 'cleanup.cpp']
+        units += [NATIVE / helper for helper in LLVM_SUPPORT.get(args.fixture, ())]
+    if args.fixture == 'void_never':
+        verify_return_contract(mode, units)
+    executable = output / 'app'
+    run([*clang, *units, args.archive, '-o', executable], check=True)
+    result = run([executable], capture_output=True)
+    assert (result.returncode, result.stdout, result.stderr) == (0, b'', b''), (mode, result)
+    for argc, message in RUNTIME_FAILURES.get(args.fixture, ()):
+        failure = run([executable, *(['arg'] * argc)], capture_output=True)
+        assert (failure.returncode, failure.stdout, failure.stderr) == (1, b'', message), (mode, failure)
+
+
 def verify(args, work):
     source = work / 'main.phs'
     shutil.copyfile(FIXTURES / f'{args.fixture}.phs', source)
+    sources = [source.name]
+    provider = FIXTURES / f'{args.fixture}_provider.phs'
+    if provider.exists():
+        shutil.copyfile(provider, work / 'provider.phs')
+        sources.append('provider.phs')
     manifest = work / 'module.json'
     manifest.write_text(json.dumps({
         'entry': source.name,
-        'sources': [source.name],
+        'sources': sources,
         'dependencies': {'runtime': {'modules': ['numeric']}},
     }))
     clang = [args.clang, '-O0', '-std=c++23', '-stdlib=libc++',
              '-I', ROOT / 'runtime/generated/public']
-    for mode in ('cpp', 'llvm'):
-        output = work / mode
-        lower(args.php, mode, manifest, output, check=True, stdout=subprocess.PIPE)
-        if mode == 'cpp':
-            units = sorted(output.rglob('*.cpp'))
-        else:
-            units = sorted(output.rglob('*.ll'))
-            for unit in units:
-                run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
-            units += sorted(output.rglob('*.cpp')) + [NATIVE / 'entry.cpp', NATIVE / 'cleanup.cpp']
-            if args.fixture == 'floating_boolean':
-                units.append(NATIVE / 'owners.cpp')
-        executable = output / 'app'
-        run([*clang, *units, args.archive, '-o', executable], check=True)
-        result = run([executable], capture_output=True)
-        assert (result.returncode, result.stdout, result.stderr) == (0, b'', b''), (mode, result)
-        for argc, message in RUNTIME_FAILURES.get(args.fixture, ()):
-            failure = run([executable, *(['arg'] * argc)], capture_output=True)
-            assert (failure.returncode, failure.stdout, failure.stderr) == (1, b'', message), (mode, failure)
+    modes = ('cpp', 'llvm')
+    for mode in modes:
+        lower(args.php, mode, manifest, work / mode, check=True, stdout=subprocess.PIPE)
+    # Lowering shares the manifest cache. Native builds have independent outputs.
+    with ThreadPoolExecutor(max_workers=len(modes)) as pool:
+        checks = [pool.submit(execute_backend, args, mode, work / mode, clang) for mode in modes]
+        for check in checks:
+            check.result()
     if cases := REJECTED_SOURCE.get(args.fixture):
         edited = source.read_text()
         for old, new, _ in cases:
@@ -80,7 +124,7 @@ def verify(args, work):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('fixture', choices=['integer_control', 'floating_boolean'])
+    parser.add_argument('fixture', choices=['integer_control', 'floating_boolean', 'null_presence', 'void_never'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')
