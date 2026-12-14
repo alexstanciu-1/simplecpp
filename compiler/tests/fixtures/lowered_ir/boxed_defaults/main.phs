@@ -1,0 +1,12 @@
+$fact = new Fact();
+$explicit = new Fact(false, null, 0, 1.25, "A\0B");
+$truth mixed = $fact->truth;
+$absent mixed = $fact->absent;
+$number mixed = $fact->number;
+$fraction mixed = $fact->fraction;
+$text mixed = $fact->text;
+$supplied mixed = $explicit->truth;
+
+if (!is_bool($truth) || !is_null($absent) || !is_int($number) || !is_float($fraction) || !is_string($text)) return 1;
+if (!is_bool($supplied) || (bool)$supplied) return 2;
+echo (int)$truth, ':', (int)$number, ':', (float)$fraction, ':', (string)$text, '|', (int)$supplied, "\n";

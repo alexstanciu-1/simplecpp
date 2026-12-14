@@ -6,7 +6,7 @@ namespace scpp::json {
 // A projected JSON record can validate and discard unselected values without building them.
 class projection_decoder : public Decoder {
 public:
-    virtual bool take_null() = 0;
+    bool take_null() override = 0;
     virtual void skip_value() = 0;
     virtual std::uint64_t read_unsigned() = 0;
     virtual double read_floating() = 0;

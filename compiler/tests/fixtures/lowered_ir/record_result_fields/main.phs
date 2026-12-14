@@ -22,6 +22,15 @@ if (cli_argc() === 6) {
     $value = forward_row(false, $cleared);
     return 94;
 }
+if (cli_argc() === 7) {
+    owned_row(7, $reason)->error();
+    return 95;
+}
+if (cli_argc() === 8) {
+    var_dump(forward_row(true, $reason));
+    var_dump(make_dump_record());
+    return 0;
+}
 
 $packed = forward_row(true, $reason);
 $copy Row = $packed;
@@ -33,6 +42,7 @@ $packed_copy = $packed;
 $packed = forward_row(false, $reason);
 $failed_copy = $packed;
 if ($failed_copy || isset($failed_copy) || !$packed_copy || !isset($packed_copy)) { return 3; }
+if ($failed_copy->error()->get_line() !== $reason->get_line() || $copy->error() !== -1) { return 43; }
 take($copy, $error, $ok) = $failed_copy;
 if ($ok || !$error || $error->get_message() !== $reason->get_message()
     || $error->get_line() !== $reason->get_line() || $copy->label !== "changed") { return 4; }
@@ -55,4 +65,12 @@ $selected = forward_row(false, $reason) ?: $packed_copy;
 if ($selected->version !== 7) { return 12; }
 $selected = forward_row(true, $reason) ?: forward_row(false, $reason);
 if ($selected->version !== 7) { return 13; }
+$owned_status = check_owned_rows($reason);
+if ($owned_status !== 0) { return $owned_status; }
+$argument_status = check_result_arguments($reason);
+if ($argument_status !== 0) { return $argument_status; }
+$forwarded_owned = pass_owned_result(owned_row(12, $reason));
+if (!$forwarded_owned || $forwarded_owned->child->value !== 12) { return 40; }
+$envelope_status = check_envelope_arguments();
+if ($envelope_status !== 0) { return $envelope_status; }
 echo "ok";

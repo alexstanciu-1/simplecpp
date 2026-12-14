@@ -121,7 +121,8 @@ trait Lowered_Optional_Records
 	}
 
 	/** Finish the snapshot at the written argument position, before the next operand can change its source. */
-	private function optional_record_argument(nullable_record_type_definition $type, ast_expression $source, int $conversion /** uint16 */): scalar_place
+	private function optional_record_argument(nullable_record_type_definition|record_result_type_definition $type,
+		ast_expression $source, int $conversion /** uint16 */): scalar_place
 	{
 		$slot = $this->optional_record_storage($type, $source);
 		$this->initialize_optional_record($slot, $source, $conversion);
@@ -189,25 +190,36 @@ trait Lowered_Optional_Records
 	/** Lower the prepared schema and publish only a completed decoder result. */
 	private function decode_json_record(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
 	{
-		$schemas = $drops = $owned_children = $owner_inputs = $factories = [];
+		$schemas = $drops = $owned_children = $owner_inputs = $inline_inputs = $factories = [];
+		if ($binding->target->declaration->kind === record_kind::structure) $inline_inputs[$binding->target->name] = true;
 		foreach ($binding->schemas as $type) {
 			foreach ($type->declaration->data_constructor->parameters as $field) {
 				$input = $field->storage_type();
-				if (!$input instanceof shared_record_type_definition || !$input->required) continue;
-				$owned_children[$input->payload->name] = true;
-				$owner_inputs[$type->name] = true;
+				if ($input instanceof shared_record_type_definition) {
+					$owned_children[$input->payload->name] = true;
+					$owner_inputs[$type->name] = true;
+				} else {
+					$leaf = $input instanceof native_sequence_type ? $input->write_type() : $input;
+					if ($leaf instanceof record_type_definition) $inline_inputs[$leaf->name] = true;
+				}
 			}
 		}
 		$root = null;
 		foreach ($binding->schemas as $type) {
-			$stage = $type->declaration->kind === record_kind::class_type
-				&& ($type->base() !== null || isset($owned_children[$type->name]) || isset($owner_inputs[$type->name]));
+			$stage = isset($owned_children[$type->name]) || ($type->declaration->kind === record_kind::class_type
+				&& ($type->base() !== null || isset($owner_inputs[$type->name])));
 			$schema = Record_Decode_Publication::publish($type, $this->declarations, $stage, source_json: true);
-			if ($type === $binding->target) $root = $schema;
 			$schemas[$schema->layout->name] = $schema;
 			if (isset($owned_children[$type->name])) {
 				$factories[$schema->layout->name] = $this->decoded_owner_factory($type, $schema);
 			}
+			if ($stage && isset($inline_inputs[$type->name])) {
+				// An inline use needs the actual struct layout as well as the factory's inputs.
+				$stage = false;
+				$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true);
+				$schemas[$schema->layout->name] = $schema;
+			}
+			if ($type === $binding->target) $root = $schema;
 			if (!$stage && ($drop = $this->declarations->destructors[$type->name] ?? null) !== null) {
 				$drops[$schema->layout->name] = $drop;
 			}
@@ -355,7 +367,7 @@ trait Lowered_Optional_Records
 		else $this->function->instructions[] = new lowered_optional_record_reset($slot->cleanup);
 	}
 
-	/** Reset releases owned string buffers without allocating a new payload. */
+	/** Reset releases owned payload members without constructing a new source value. */
 	private function reset_optional_record(lowered_optional_record $slot): void
 	{
 		if ($slot->payload->type === 'shared') {
@@ -384,7 +396,7 @@ trait Lowered_Optional_Records
 		$layout = $this->function->layouts[$target->type];
 		foreach ($layout->fields as $field => $kind) {
 			$nested = $this->function->layouts[$kind] ?? null;
-			if (!$nested?->managed_value && !in_array($kind, ['string', 'vector', 'vector_string', 'sequence'], true)) continue;
+			if (!$nested?->managed_value && !in_array($kind, ['shared', 'string', 'vector', 'vector_string', 'sequence'], true)) continue;
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($empty, $field);
 			if ($nested !== null) $this->reset_record_members($to, $from);

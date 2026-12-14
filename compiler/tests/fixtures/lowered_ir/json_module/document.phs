@@ -55,6 +55,93 @@ function check_required_header(): int {
     return 0;
 }
 
+data class NullableEnvelope {
+    public ?RequiredHeader $header = null;
+    public int $version = 7;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+
+function check_nullable_header(): int {
+    $drops = RequiredHeader::$drops;
+    {
+        $decoded = json_decode_as<NullableEnvelope>('{"header":{"label":"ready"}}');
+        if (!$decoded || $decoded->version !== 7) { return 111; }
+        $saved NullableEnvelope = $decoded;
+        $header = $saved->header;
+        if (!$header || $header->label !== "ready") { return 112; }
+        $header->label = "alias";
+        $alias = $saved->header;
+        if (!$alias || $alias->label !== "alias") { return 113; }
+
+        $missing = json_decode_as<NullableEnvelope>('{}');
+        if (!$missing || $missing->version !== 7 || $missing->header) { return 114; }
+        $empty = json_decode_as<NullableEnvelope>('{"header":null,"version":3}');
+        if (!$empty || $empty->version !== 3 || $empty->header) { return 115; }
+        if (RequiredHeader::$drops !== $drops || NullableEnvelope::$drops !== 0) { return 116; }
+
+        take($saved, $error, $ok) = json_decode_as<NullableEnvelope>('{"header":{"label":"discard"},"version":false}');
+        if ($ok || !$error || !str_contains($error->get_message(), '$["version"]')) { return 117; }
+        if (RequiredHeader::$drops !== $drops + 1 || NullableEnvelope::$drops !== 0) { return 118; }
+        take($saved, $error, $ok) = json_decode_as<NullableEnvelope>('{"header":false}');
+        if ($ok || !$error || !str_contains($error->get_message(), '$["header"]')) { return 119; }
+        if (RequiredHeader::$drops !== $drops + 1 || NullableEnvelope::$drops !== 0) { return 120; }
+        take($saved, $error, $ok) = json_decode_as<NullableEnvelope>('{"header":{"label":"discard"}} trailing');
+        if ($ok || !$error || !str_contains($error->get_message(), "trailing")) { return 127; }
+        if (RequiredHeader::$drops !== $drops + 2 || NullableEnvelope::$drops !== 0) { return 128; }
+    }
+    if (RequiredHeader::$drops !== $drops + 3 || NullableEnvelope::$drops !== 3) { return 121; }
+    return 0;
+}
+
+data struct HeaderData {
+    public string $label = "default";
+}
+
+data class SharedStructEnvelope {
+    public shared<HeaderData> $shared;
+    public HeaderData $inline;
+    public readonly ?RequiredHeader $explicit;
+}
+
+function check_json_shared_struct(): int {
+    $result = json_decode_as<SharedStructEnvelope>('{"shared":{"label":"shared"},"inline":{"label":"inline"},"explicit":null}');
+    if (!$result || $result->inline->label !== "inline" || $result->explicit) { return 122; }
+    $shared = $result->shared;
+    if (!$shared || $shared->label !== "shared") { return 123; }
+    $empty = json_decode_as<SharedStructEnvelope>('{"explicit":null}');
+    if (!$empty || $empty->shared || $empty->inline->label !== "default") { return 124; }
+    $empty = json_decode_as<SharedStructEnvelope>('{"shared":null,"explicit":null}');
+    if (!$empty || $empty->shared) { return 125; }
+    take($saved, $error, $ok) = json_decode_as<SharedStructEnvelope>('{}');
+    if ($ok || !$error || !str_contains($error->get_message(), "missing required field: explicit")) { return 126; }
+    return 0;
+}
+
+data struct InlineEnvelope {
+    public ?RequiredHeader $header;
+    public int $version = 7;
+}
+
+function check_inline_envelope(): int {
+    $drops = RequiredHeader::$drops;
+    {
+        $decoded = json_decode_as<InlineEnvelope>('{"header":{"label":"ready"}}');
+        if (!$decoded || $decoded->version !== 7) { return 129; }
+        $saved InlineEnvelope = $decoded;
+        $header = $saved->header;
+        if (!$header || $header->label !== "ready") { return 130; }
+        $empty = json_decode_as<InlineEnvelope>('{"header":null}');
+        if (!$empty || $empty->header) { return 131; }
+        take($saved, $error, $ok) = json_decode_as<InlineEnvelope>('{"header":{"label":"discard"},"version":false}');
+        if ($ok || !$error || !str_contains($error->get_message(), '$["version"]')) { return 132; }
+        $selected = $saved->header;
+        if (!$selected || $selected->label !== "ready" || RequiredHeader::$drops !== $drops + 1) { return 133; }
+    }
+    if (RequiredHeader::$drops !== $drops + 2) { return 134; }
+    return 0;
+}
+
 data class PacketBase {
     public readonly int $id;
     public string $origin = "base";
@@ -71,6 +158,10 @@ data class InheritedPacket extends PacketBase {
 
 function decode_packet(string $text): result<Packet> {
     return json_decode_as<Packet>($text);
+}
+
+function pass_decoded_owner(result<PacketOwner> $input): result<PacketOwner> {
+    return $input;
 }
 
 function packet_text(int &$calls): string {
@@ -92,11 +183,11 @@ function check_typed_json(): int {
     take($value, $error, $ok) = $trailing;
     if ($ok || !$error || !str_contains($error->get_message(), "trailing") || $value->label !== "A\0B") { return 88; }
 
-    $owned = json_decode_as<PacketOwner>('{"id":2,"label":"original"}');
+    $owned = pass_decoded_owner(json_decode_as<PacketOwner>('{"id":2,"label":"original"}'));
     $alias PacketOwner = $owned;
     $alias->id = 7;
     if ($owned->id !== 7 || $owned->label !== "original") { return 90; }
-    $owned = json_decode_as<PacketOwner>('{"id":"invalid","label":"discard"}');
+    $owned = pass_decoded_owner(json_decode_as<PacketOwner>('{"id":"invalid","label":"discard"}'));
     take($alias, $error, $ok) = $owned;
     if ($ok || !$error || $alias->id !== 7 || $alias->label !== "original") { return 91; }
 

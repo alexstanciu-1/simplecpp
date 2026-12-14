@@ -40,9 +40,11 @@ trait Scalar_Cpp_Record_Decoder
 			if ($field->owner_record !== null) {
 				$child = $field->owner_record;
 				$locals[] = "scpp_ir::json_owner_input $slot;";
-				$cases[] = "    case $index: { {$mark}auto child = decode_$child(d, factories); "
+				$null = $field->nullable_owner ? 'if (d.take_null()) break; ' : '';
+				$cases[] = "    case $index: { $mark{$null}auto child = decode_$child(d, factories); "
 					. "$slot.owner = scpp_ir::construct_json_owner(factories, \"$child\", &child.value); break; }";
 				$members[] = "$slot.take()";
+				$defaults[] = 'nullptr';
 				$cleanup[] = 'scpp_ir::release_json_owner(value.' . self::field_name($field->name) . ');';
 			} elseif ($field->record_element !== null) {
 				$child = $field->record_element;

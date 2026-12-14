@@ -69,13 +69,14 @@ final class Scalar_Lowering
 				$inputs[] = 'view';
 				continue;
 			}
-			if ($p->type_def() instanceof nullable_record_type_definition) {
+			$type = $p->type_def();
+			if ($type instanceof nullable_record_type_definition || $type instanceof record_result_type_definition) {
 				if ($p->mode !== passing_mode::value || $fn->is_async || $fn->has_receiver() || $fn->is_static) self::unsupported($p);
 				if ($default !== null) {
-					if ($p->default_conversion() !== value_conversion::empty_carrier) self::unsupported($p);
+					if (!$type instanceof nullable_record_type_definition || $p->default_conversion() !== value_conversion::empty_carrier) self::unsupported($p);
 					$defaults[$i] = null;
 				}
-				$parameter_types[$i] = Lowered_Declarations::optional_record_name($p->type_def());
+				$parameter_types[$i] = Lowered_Declarations::optional_record_name($type);
 				$inputs[] = 'snapshot';
 				continue;
 			}
@@ -98,7 +99,8 @@ final class Scalar_Lowering
 				continue;
 			}
 			if (($box = Scalar_Function_Lowering::box_kind($p->type_def()) ?? Scalar_Function_Lowering::word_hash_storage($p->type_def())) !== null) {
-				if ($default instanceof ast_string_expression && $p->default_conversion() === value_conversion::box_scalar) $defaults[$i] = $default->bytes();
+				// The caller materializes the prepared default in boxed storage.
+				if ($default !== null && $p->default_conversion() === value_conversion::box_scalar) $defaults[$i] = null;
 				$parameter_types[$i] = $box->value;
 				$inputs[] = match ($p->mode) {
 					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view'

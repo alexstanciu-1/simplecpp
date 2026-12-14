@@ -320,10 +320,11 @@ Casts of signed integer expressions use grouping, e.g. `(int)(-8)`; `-(int)3.5`
 is also supported. Existing cast/grouping lookahead is unchanged. The existing
 signed floating-literal path, including signed zero, is unchanged.
 
-Unary expressions prepare their positive integer literal child under the existing
-int64 bound. Thus `-9223372036854775808` in an execution expression is rejected;
-`-9223372036854775807 - 1` constructs the minimum without an oversized literal.
-Existing signed-literal handling at literal-only declaration boundaries is unchanged.
+When the operand of the minus sign is the single decimal token with magnitude
+`9223372036854775808`, including leading zeros, the sign and digits form a
+signed int64 literal. This admits `-9223372036854775808` in execution expressions.
+Positive literals still must fit in int64. A grouped magnitude such as
+`-(9223372036854775808)` requires the positive literal to fit first.
 Negating an already minimum-valued integer preserves native signed-overflow
 limitations; no checked, wrapping or saturating semantics are introduced.
 
@@ -755,7 +756,12 @@ family. If extraction, conversion or computation fails, skip the final store.
 Effects already performed by the RHS remain observable, including changes it
 made to that same slot. Numeric updates follow the scalar update domain. A consumed
 update of an admitted integer carrier local produces the old carrier value for
-postfix and the new carrier value for prefix.
+postfix and the new carrier value for prefix. The same rule applies to an
+initialized `?float` local when the update is the entire RHS of a PHP local
+initializer or plain local assignment. For example, given `$value ?float = 1.5`,
+`$old = $value--` yields a present carrier containing `1.5` and leaves
+`$value` containing `0.5`. An absent operand reports `carrier_no_value`
+before either the operand or the assignment destination is written.
 
 ## PHP explicit casts of carrier operands
 

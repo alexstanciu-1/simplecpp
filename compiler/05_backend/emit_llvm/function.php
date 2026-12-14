@@ -323,6 +323,14 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("void @$symbol(ptr %{$step->destination->name}, ptr " . self::operand($step->source) . ')', '', $actions);
 				continue;
 			}
+			if ($step instanceof lowered_dump && $step->shape->shape === encoding_shape::result && $step->value instanceof scalar_place) {
+				$adapter = new Llvm_Result_Dump($step, $this->layouts);
+				$symbol = $adapter->symbol();
+				$this->runtime_calls[$symbol] ??= $adapter;
+				$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr)\n";
+				$text .= $flow->call("void @$symbol(ptr " . self::operand($step->value) . ')', '', $actions);
+				continue;
+			}
 			if ($step instanceof lowered_dump || $step instanceof lowered_source_path || $step instanceof lowered_position_index || $step instanceof lowered_position_lookup) {
 				throw new \LogicException('LLVM emission is unavailable for ' . $step::class);
 			}

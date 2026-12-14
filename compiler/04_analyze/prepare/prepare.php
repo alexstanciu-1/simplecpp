@@ -1702,11 +1702,13 @@ final class Preparation
 		$type = $local->type_def();
 		if ($statement instanceof ast_update_statement) {
 			$payload = $type instanceof carrier_type_definition ? carrier_write_payload($type, $statement->source()->flavor) : $type;
-			$float_result = $type instanceof type_result_float64 && $statement->source()->flavor === flavor::php;
+			$php_update = $statement->source()->flavor === flavor::php;
+			$float_result = $type instanceof type_result_float64 && $php_update;
+			$nullable_float = $type instanceof type_nullable_float64 && $php_update;
 			$numeric_result_reference = $local instanceof ast_parameter_declaration && $local->mode === passing_mode::reference
-				&& ($float_result || ($type instanceof type_result_int64 && $statement->source()->flavor === flavor::php));
+				&& ($float_result || ($type instanceof type_result_int64 && $php_update));
 			if ($consumes_result && (($local instanceof ast_parameter_declaration && !$numeric_result_reference)
-				|| ($payload !== type_registry::integer() && !$float_result))) {
+				|| ($payload !== type_registry::integer() && !$float_result && !$nullable_float))) {
 				throw new diagnostic($statement->source(), $statement->byte_start(), 'Update RHS requires an initialized int64 local');
 			}
 			$statement->require_update_type($type);
@@ -2521,6 +2523,9 @@ final class Preparation
 						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Coalescing fallback requires the exact payload type or a matching supported wrapper');
 					}
 					$this->retain_member_place($syntax->left);
+				} elseif ($provider instanceof coalescing_index_read_type && $left instanceof shared_record_type_definition
+					&& $right === type_null::instance()) {
+					$result = $left->payload->shared;
 				} elseif ($provider instanceof coalescing_index_read_type) {
 					if ($right !== null && $right !== $left && !($left instanceof shared_record_type_definition
 						&& $right instanceof shared_record_type_definition && $right->payload === $left->payload && !$left->required)) {
@@ -2998,8 +3003,9 @@ final class Preparation
 			$arg = $operands[0];
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? $runtime->list_context : null);
 			$type = $arg->type_def();
+			$payload = $type instanceof carrier_type_definition && $type->family === 'result' ? $type->payload_type : $type;
 			$seen = [];
-			$this->require_encoding($type, $arg, $seen);
+			$this->require_encoding($payload, $arg, $seen);
 			$call->settle_runtime(new dump_function($type));
 			return;
 		}
@@ -3649,7 +3655,11 @@ final class Preparation
 				if ($static) $record = $this->static_qualifier($receiver, $initializing, $call->source()->flavor === flavor::php);
 				else {
 					$this->value($receiver, $initializing);
-					if ($call->member_separator === token_kind::member) $receiver->prepare_member_borrow();
+					$type = $receiver->type_def();
+					if ($call->member_separator === token_kind::member
+						&& !($name === 'error' && $type instanceof carrier_type_definition && $type->family === 'result')) {
+						$receiver->prepare_member_borrow();
+					}
 					$record = $receiver->member_type();
 					if ($record instanceof shared_record_type_definition) $record = $record->payload;
 				}
@@ -4669,7 +4679,8 @@ final class Preparation
 		foreach ($node->data_constructor->parameters as $field) {
 			$type = $field->storage_type();
 			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
-			$nested = $leaf instanceof shared_record_type_definition && $leaf->required ? $leaf->payload : $leaf;
+			$nested = $leaf instanceof shared_record_type_definition && ($leaf->required || ($json && $type === $leaf))
+				? $leaf->payload : $leaf;
 			if ($nested instanceof record_type_definition) {
 				if ($type === $leaf && !$json) {
 					if (type_registry::RECORD_RESULT_HEADER === null) {

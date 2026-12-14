@@ -14,6 +14,7 @@
     {"native": "shell_exec", "php": ["shell_exec"], "parameters": ["string"], "result": "result_or_false_string"},
     {"native": "start", "general": ["process_start"], "parameters": ["string", "vector_string", "string", "int64", "string"], "result": "result_process_handle", "required": 4},
     {"native": "poll", "general": ["process_poll"], "parameters": ["process_handle"], "result": "result_bool_t"},
+    {"native": "wait", "general": ["process_wait"], "parameters": ["process_handle"], "result": "result_bool_t"},
     {"native": "stop", "general": ["process_stop"], "parameters": ["process_handle"], "result": "result_bool_t"},
     {"native": "collect", "general": ["process_result"], "parameters": ["process_handle"], "result": "result_process_output"},
     {"native": "close", "general": ["process_close"], "parameters": ["process_handle"], "result": "result_bool_t"}

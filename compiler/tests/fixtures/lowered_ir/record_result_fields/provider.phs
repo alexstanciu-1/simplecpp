@@ -2,6 +2,8 @@ data struct Row {
     public int $version;
     public string $label;
 
+    public function error(): int { return -1; }
+
     public function version_plus(int $amount): int {
         return $this->version + $amount;
     }
@@ -41,4 +43,223 @@ function tracked_row(bool $present, Exception $error): result<TrackedRow> {
     if (!$present) { return $error; }
     $row TrackedRow = ["label" => "x"];
     return $row;
+}
+
+class RowChild {
+    public int $value;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+
+data struct OwnedRow {
+    public int $version;
+    public RowChild $child;
+}
+
+function owned_row(int $version, Exception $error): result<OwnedRow> {
+    if ($version < 0) { return $error; }
+    $child = new RowChild();
+    $child->value = $version;
+    $row OwnedRow = ["version" => $version, "child" => $child];
+    return $row;
+}
+
+function forward_owned_row(int $version, Exception $error): result<OwnedRow> {
+    return owned_row($version, $error);
+}
+
+function check_owned_rows(Exception $reason): int {
+    {
+        $packed = forward_owned_row(1, $reason);
+        {
+            $wrapped_copy = $packed;
+            $copy OwnedRow = $wrapped_copy;
+            $copy->version = 100;
+            $copy->child->value = 101;
+            if ($packed->version !== 1 || $packed->child->value !== 101 || $wrapped_copy->child->value !== 101) { return 20; }
+        }
+        if (RowChild::$drops !== 0) { return 21; }
+
+        $packed = owned_row(2, $reason);
+        if ($packed->child->value !== 2 || RowChild::$drops !== 1) { return 22; }
+
+        $saved OwnedRow = owned_row(3, $reason);
+        $failure = forward_owned_row(-1, $reason);
+        {
+            $prior = $saved->child;
+            take($saved, $error, $ok) = $failure;
+            $prior->value = 103;
+            if ($ok || !$error || $error->get_message() !== $reason->get_message()
+                || $saved->version !== 3 || $saved->child->value !== 103 || RowChild::$drops !== 1) { return 23; }
+        }
+        take($saved, $error, $ok) = $packed;
+        if (!$ok || $error || $saved->version !== 2 || RowChild::$drops !== 2) { return 24; }
+        $saved->child->value = 102;
+        if ($packed->child->value !== 102) { return 25; }
+
+        $packed = owned_row(4, $reason);
+        $packed = $failure;
+        if ($packed || $saved->child->value !== 102 || RowChild::$drops !== 3) { return 26; }
+    }
+    if (RowChild::$drops !== 4) { return 27; }
+    return 0;
+}
+
+function pass_owned_result(result<OwnedRow> $row): result<OwnedRow> {
+    return $row;
+}
+
+function replace_owned_result(result<OwnedRow> $row, Exception $reason): result<OwnedRow> {
+    if ($row) { $row->child->value = 109; }
+    $row = owned_row(-1, $reason);
+    return $row;
+}
+
+function snapshot_owned_result(result<OwnedRow> $row, int $later): int {
+    if (!$row) { return -1; }
+    return $row->version + $later;
+}
+
+function throw_after_result_snapshot(int $drops): int {
+    if (RowChild::$drops !== $drops) { throw new Exception("early Result cleanup"); }
+    throw new Exception("later argument failed");
+}
+
+data struct ArgumentProbe {
+    public int $value;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+
+function make_argument_probe(): result<ArgumentProbe> {
+    $probe ArgumentProbe = ["value" => 10];
+    return $probe;
+}
+
+function inspect_argument_probe(result<ArgumentProbe> $probe, int $later): int {
+    return $probe->value + $later;
+}
+
+function throw_after_probe_snapshot(int $drops): int {
+    if (ArgumentProbe::$drops !== $drops) { throw new Exception("early probe cleanup"); }
+    throw new Exception("probe argument failed");
+}
+
+function check_result_arguments(Exception $reason): int {
+    $drops = RowChild::$drops;
+    {
+        $source = owned_row(8, $reason);
+        $passed = pass_owned_result($source);
+        if (!$passed || $passed->version !== 8 || $passed->child->value !== 8) { return 30; }
+
+        $failed = pass_owned_result(owned_row(-1, $reason));
+        $saved OwnedRow = $passed;
+        take($saved, $error, $ok) = $failed;
+        if ($ok || !$error || $error->get_message() !== $reason->get_message()
+            || $error->get_line() !== $reason->get_line() || $saved->child->value !== 8) { return 31; }
+
+        $replaced = replace_owned_result($source, $reason);
+        if ($replaced || !$source || $source->version !== 8 || $source->child->value !== 109
+            || $passed->child->value !== 109 || RowChild::$drops !== $drops) { return 32; }
+        if (snapshot_owned_result($source, 3) !== 11) { return 33; }
+
+        try {
+            snapshot_owned_result(owned_row(9, $reason), throw_after_result_snapshot($drops));
+            return 34;
+        } catch (Exception $failure) {
+            if ($failure->get_message() !== "later argument failed" || RowChild::$drops !== $drops + 1) { return 35; }
+        }
+    }
+    if (RowChild::$drops !== $drops + 2) { return 36; }
+    $probe_drops = 0;
+    {
+        $probe = make_argument_probe();
+        $probe_drops = ArgumentProbe::$drops;
+        try {
+            inspect_argument_probe($probe, throw_after_probe_snapshot($probe_drops));
+            return 37;
+        } catch (Exception $failure) {
+            if ($failure->get_message() !== "probe argument failed" || ArgumentProbe::$drops !== $probe_drops + 1
+                || !$probe || $probe->value !== 10) { return 38; }
+        }
+    }
+    if (ArgumentProbe::$drops !== $probe_drops + 2) { return 39; }
+    return 0;
+}
+
+data class ResultEnvelope {
+    public int $value;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+
+data class DumpRecord {
+    public mixed $details;
+    public ?string $label;
+}
+
+function make_dump_record(): result<DumpRecord> {
+    $item = new DumpRecord();
+    $item->details = ["active" => false];
+    $item->label = "ok";
+    return $item;
+}
+
+class EnvelopeFailure extends Exception {}
+
+function make_envelope(int $value, EnvelopeFailure $reason): result<ResultEnvelope> {
+    if ($value < 0) { return $reason; }
+    $envelope = new ResultEnvelope();
+    $envelope->value = $value;
+    return $envelope;
+}
+
+function pass_envelope(result<ResultEnvelope> $input, int $later = 0): result<ResultEnvelope> {
+    return $input;
+}
+
+function replace_envelope_argument(result<ResultEnvelope> $input, EnvelopeFailure $reason): result<ResultEnvelope> {
+    $alias ResultEnvelope = $input;
+    $alias->value = 109;
+    $input = make_envelope(-1, $reason);
+    return $input;
+}
+
+function throw_after_envelope_snapshot(): int {
+    if (ResultEnvelope::$drops !== 0) { throw new Exception("early envelope cleanup"); }
+    throw new Exception("later envelope argument failed");
+}
+
+function check_envelope_arguments(): int {
+    $reason = new EnvelopeFailure();
+    {
+        $source = make_envelope(8, $reason);
+        $passed = pass_envelope($source);
+        if (!$passed || $passed->value !== 8) { return 44; }
+        $original ResultEnvelope = $source;
+        $copy ResultEnvelope = $passed;
+        if ($copy !== $original) { return 45; }
+
+        $failed = pass_envelope(make_envelope(-1, $reason));
+        if (isset($failed)) { return 46; }
+        try { throw $failed->error(); }
+        catch (EnvelopeFailure $error) {
+            if ($error !== $reason) { return 47; }
+        } catch (Exception $wrong_type) { return 48; }
+
+        $replaced = replace_envelope_argument($source, $reason);
+        if (isset($replaced) || !isset($source) || $source->value !== 109 || $passed->value !== 109
+            || ResultEnvelope::$drops !== 0) { return 49; }
+        $after ResultEnvelope = $source;
+        if ($after !== $original) { return 50; }
+
+        try {
+            pass_envelope(make_envelope(9, $reason), throw_after_envelope_snapshot());
+            return 51;
+        } catch (Exception $failure) {
+            if ($failure->get_message() !== "later envelope argument failed" || ResultEnvelope::$drops !== 1) { return 52; }
+        }
+    }
+    if (ResultEnvelope::$drops !== 2) { return 53; }
+    return 0;
 }

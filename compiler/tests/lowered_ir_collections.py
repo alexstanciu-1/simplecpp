@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_callback_capture', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
+parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'float_vector_traversal', 'vector_conditionals', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_callback_capture', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -41,8 +41,12 @@ def verify(work, mode):
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
-        if args.case in ('lowering_audit', 'vector_shared_slots', 'record_filter', 'record_map', 'record_transforms', 'sequence_snapshot', 'named_vector_callback'):
+        if args.case in ('lowering_audit', 'vector_shared_slots', 'record_filter', 'record_map', 'record_transforms', 'sequence_snapshot', 'named_vector_callback', 'float_vector_traversal'):
             helpers.append(native / 'errors.cpp')
+        if args.case == 'vector_conditionals':
+            helpers.extend([native / 'owners.cpp', native / 'errors.cpp'])
+        if args.case == 'float_vector_traversal':
+            helpers.append(out / 'runtime_bindings.cpp')
         if args.case in ('hash_staging', 'narrow_vector_fields', 'hash_nested_fields', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
             helpers.append(out / 'runtime_bindings.cpp')
         if args.case in ('hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
@@ -86,7 +90,7 @@ def verify(work, mode):
         if mode == 'llvm':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
     exe = out / 'app'
-    if args.case in ('hash_nullable_coalesce_store', 'hash_staging') and mode == 'llvm':
+    if args.case in ('hash_nullable_coalesce_store', 'hash_staging', 'vector_conditionals') and mode == 'llvm':
         # Compile independent native adapters concurrently to keep the default test short.
         sources = units + helpers
         objects = [out / f'unit{i}.o' for i in range(len(sources))]
@@ -96,6 +100,18 @@ def verify(work, mode):
         run([*clang, *objects, archive, '-o', exe])
     else:
         run([*clang, *units, *helpers, archive, '-o', exe])
+    if args.case == 'vector_conditionals':
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        expected = (b'C;L:7:10\nC;L:7:10\nC;R:9:01\nC;R:9:01\nD9;D7;\n'
+                    b'C;L:7\nC;R:9\nC;A\0B:A\0B\nC;other:A\0B\n'
+                    b'C;same:1;source:7;D9;end;D7;\nC;F;D3;caught;end;D7;\n')
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
+        return
+    if args.case == 'float_vector_traversal':
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        expected = b'0:-0;1:-2.5;body;2:1.5;|-0:-2.5:1.5|2.5;3.25;|3.25|0:0;1:-2;2:1;'
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, result)
+        return
     if args.case == 'hash_nullable_coalesce_store':
         result = subprocess.run([exe], capture_output=True, timeout=5)
         expected = (b'KFKFKK:filled:filled::original;Rother:kept:untouched;'

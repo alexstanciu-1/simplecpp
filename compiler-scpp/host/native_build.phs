@@ -90,10 +90,13 @@ final class Native_Build
 	}
 
 	/** @param string[] $arguments */
-	###:migration_stub:class:Native_Build:method:shell
-	private static function shell(vector<string> $arguments /** list<string> */): string
+	private static function shell(const vector<string> &$arguments): string
 	{
-		return "";
+		$quoted vector<string> = [];
+		foreach ($arguments as $argument) {
+			$quoted[] = host_shell_quote($argument);
+		}
+		return str_replace('$', '$$', implode(' ', $quoted));
 	}
 
 	/** Escape literal dollars first so Ninja interprets the prefixes on spaces and colons exactly once. */

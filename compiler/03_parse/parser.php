@@ -2633,9 +2633,12 @@ final class Parser
 			$operand = $this->value(binary_operator::power->precedence());
 			// Keep the sign on a single integer token when its range must include the signed minimum.
 			if ($kind !== token_kind::tilde && $operand instanceof ast_integer_expression
-				&& $operand->start === $start + 1 && $operand->end === $start + 2 && $operand->end === $this->cursor->position()
-				&& ($this->integer_initializer || preg_match('/^0[xXoO]/', $this->cursor->tokens->text_at($operand->start)) === 1)) {
-				return new ast_integer_expression($start, $operand->end);
+				&& $operand->start === $start + 1 && $operand->end === $start + 2 && $operand->end === $this->cursor->position()) {
+				$digits = $this->cursor->tokens->text_at($operand->start);
+				if ($this->integer_initializer || preg_match('/^0[xXoO]/', $digits) === 1
+					|| ($kind === token_kind::minus && ltrim($digits, '0') === '9223372036854775808')) {
+					return new ast_integer_expression($start, $operand->end);
+				}
 			}
 			return new ast_unary_expression($start, $this->cursor->position(), $operator, $operand);
 		}

@@ -18,6 +18,8 @@ public:
     }
     virtual void begin_array() = 0;
     virtual bool next_element() = 0;
+    // Consume a pending null. Leave every other value available for its typed reader.
+    virtual bool take_null() { return false; }
 @declarations@    [[noreturn]] virtual void reject(const char* message) = 0;
 protected:
     ~Decoder() = default;

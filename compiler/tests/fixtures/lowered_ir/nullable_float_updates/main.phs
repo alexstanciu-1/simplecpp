@@ -1,0 +1,32 @@
+if (cli_argc() > 1) {
+    $absent ?float = null;
+    $saved float = 42.0;
+    try {
+        if (cli_argc() === 2) {
+            $saved = $absent--;
+        } else {
+            $saved = ++$absent;
+        }
+        echo "unreachable";
+    } finally {
+        echo $saved, ":", (int)($absent === null), "\n";
+    }
+    return 99;
+}
+
+$value ?float = 1.5;
+$staged ?float = $value;
+$staged_old float = $staged;
+$staged--;
+$old = $value--;
+if ($old !== $staged_old || $value !== $staged) return 1;
+echo $old, ":", $value, "|";
+
+$old = $value++;
+echo $old, ":", $value, "|";
+$new = ++$value;
+echo $new, ":", $value, "|";
+$new = --$value;
+echo $new, ":", $value, "|";
+$value = $value--;
+echo $value, "\n";

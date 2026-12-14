@@ -55,10 +55,10 @@ lookahead and signed floating literals remain unchanged. General unary float
 expressions, bitwise operators, value-producing updates, wider constant evaluation
 and evaluation-order debt remain outside this slice.
 
-Positive literal magnitudes stay within int64. Consequently an execution expression
-`-9223372036854775808` rejects, while `-9223372036854775807 - 1` can produce the
-minimum. Literal-only global/constant/default parsing keeps its existing signed
-literal rules. Negating an already-minimum value has no new overflow guarantee.
+Positive literals must fit in int64. A minus sign directly applied to the
+decimal token of magnitude `9223372036854775808` forms the signed minimum
+literal, as in the signed-literal path for declarations. Negating an
+already-minimum value has no new overflow guarantee.
 
 ## Verification — 2026-11-05
 

@@ -113,7 +113,7 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'cursor_frame');
 				continue;
 			}
-			if ($p->type_def() instanceof nullable_record_type_definition) {
+			if (self::record_carrier($p->type_def())) {
 				$this->bind_optional_record_parameter($p, $i);
 				continue;
 			}
@@ -148,12 +148,12 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place($statement->local_def()->type_def() === type_float64::instance() ? 'f64' : 'i64');
 				continue;
 			}
-			if ($statement->local_def()->type_def() === type_int64::instance()) {
+			if (in_array($statement->local_def()->type_def(), [type_int64::instance(), type_bool::instance()], true)) {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place();
 				continue;
 			}
 			if ($statement->conversion() !== value_conversion::identity
-				|| (!Lowered_Declarations::integer($statement->local_def()->type_def()) && !in_array($statement->local_def()->type_def(), [type_bool::instance(), type_null::instance()], true) && !($statement->local_def()->type_def() instanceof record_type_definition))) Scalar_Lowering::unsupported($statement);
+				|| (!Lowered_Declarations::integer($statement->local_def()->type_def()) && $statement->local_def()->type_def() !== type_null::instance() && !($statement->local_def()->type_def() instanceof record_type_definition))) Scalar_Lowering::unsupported($statement);
 			if (!($statement->local_def()->type_def() instanceof record_type_definition)) $this->locals[spl_object_id($statement->local_def())] ??= $this->function->place();
 		}
 		foreach ($fn->parameters as $i => $p) {

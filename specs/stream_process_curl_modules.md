@@ -80,6 +80,11 @@ preserves collectability. Close reaps as needed, releases capture storage and
 succeeds on repeated close. Child exit status, including 127, is observable
 separately from an error starting the executable.
 
+`process_wait(handle)` returns `result<bool>`. It blocks until the managed
+process is complete and returns true, or returns a checked error. It enforces
+the timeout selected at launch, with zero meaning unlimited. It leaves the
+handle open for `process_result`, including after timeout or explicit stop.
+
 process_result requires an open, completed process and returns result<process_output>.
 Its read-only fields are stdout_text, stderr_text, exit_code, signal, timed_out and
 stopped. A signal exit has exit_code −1. A snapshot retains its contents after

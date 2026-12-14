@@ -13,10 +13,8 @@ if (!$ok || $word !== "x") { return 2; }
 $child process_handle = process_start("/bin/sh", ["-c", 'cat; printf "|%s" "$1"; printf problem >&2; exit 127', "child", "a b;*"], "A\0B", 0, "/tmp");
 $alias = $child;
 $done bool = false;
-while (!$done) {
-    take($done, $error, $ok) = process_poll($alias);
-    if (!$ok) { return 3; }
-}
+take($done, $error, $ok) = process_wait($alias);
+if (!$ok || !$done) { return 3; }
 $out process_output = process_result($child);
 $packed = process_result($child);
 if ($packed->stdout_text !== $out->stdout_text || $packed->exit_code !== $out->exit_code
@@ -29,6 +27,8 @@ if (cli_argc() > 1) {
 }
 take($done, $error, $ok) = process_poll($child);
 if ($ok || !$error) { return 5; }
+take($done, $error, $ok) = process_wait($child);
+if ($ok || !$error) { return 20; }
 take($done, $error, $ok) = process_close($child);
 if (!$ok || !$done || $out->signal !== 0 || $out->stopped || $out->timed_out) { return 6; }
 echo $out->stdout_text, "|", $out->stderr_text, "|", $out->exit_code;
@@ -41,19 +41,13 @@ take($out, $error, $ok) = process_result($child);
 if ($ok || !$error || $out->exit_code !== 127) { return 9; }
 take($done, $error, $ok) = process_stop($child);
 if (!$ok || !$done) { return 10; }
-$done = false;
-while (!$done) {
-    take($done, $error, $ok) = process_poll($child);
-    if (!$ok) { return 11; }
-}
+take($done, $error, $ok) = process_wait($child);
+if (!$ok || !$done) { return 11; }
 $out = process_result($child);
 if (!$out->stopped || $out->timed_out || $out->signal === 0) { return 12; }
 $child = process_start("/bin/sleep", ["10"], "", 1);
-$done = false;
-while (!$done) {
-    take($done, $error, $ok) = process_poll($child);
-    if (!$ok) { return 13; }
-}
+take($done, $error, $ok) = process_wait($child);
+if (!$ok || !$done) { return 13; }
 $out = process_result($child);
 if (!$out->timed_out || $out->stopped) { return 14; }
 class FragmentHolder { public fragment_session $session; }
