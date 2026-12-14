@@ -22,7 +22,7 @@ RUNTIME_FAILURES = {
     ],
     'scalar_payload_enums': [(1, b'12:12', b'integer_cast_out_of_range\n')],
     'inline_structs': [
-        (1, b'7', b'integer_cast_out_of_range\n'),
+        (1, b'7:99', b'integer_cast_out_of_range\n'),
         (2, b'12:213:256', b'integer_cast_out_of_range\n'),
         (3, b'11:214', b'integer_cast_out_of_range\n'),
     ],

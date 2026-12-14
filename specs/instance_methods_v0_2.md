@@ -55,6 +55,14 @@ shared owner, the write finishes on the original object. An empty receiver fails
 before the RHS runs. A simple literal update can use native compound assignment
 where the type handler permits it.
 
+Numeric instance fields also accept `**=` where their type admits exponentiation
+assignment. In PHP, C++, and JS flavors, a parenthesized numeric field compound
+produces the updated value. A bare prefix or postfix field update can supply the
+complete RHS of a plain local declaration or assignment. Prefix yields the new
+value, and postfix yields the old value. These results are independent scalar
+snapshots; field access, evaluation order, and checked write-back retain their
+ordinary rules.
+
 ## Fixed instance calls
 
 ### Shared class self values — 2026-10-23

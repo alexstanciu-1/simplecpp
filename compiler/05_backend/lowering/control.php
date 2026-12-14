@@ -126,15 +126,11 @@ trait Lowered_Control
 			$this->function->store($place, $this->numeric_update($s, $old, $type));
 		} elseif ($s instanceof ast_property_compound && $s->target instanceof ast_field_expression
 			&& $s->target->key_write_root === null && $s->calculates_value()
-			&& type_registry::is_numeric_scalar($type = $s->target->type_def())) {
-			$this->scoped(function () use ($s, $type) {
-				$slot = $s->simple_compound_rhs() ? $this->reference($s->target) : $this->collection_place($s->target);
-				$this->scalar_compound($s, $slot, $type);
-			});
+			&& type_registry::is_numeric_scalar($s->target->type_def())) {
+			$this->numeric_field_compound($s);
 		} elseif ($s instanceof ast_property_update && $s->target instanceof ast_field_expression
-			&& $s->target->key_write_root === null && type_registry::is_numeric_scalar($type = $s->target->type_def())) {
-			$place = $this->reference($s->target);
-			$this->function->store($place, $this->numeric_update($s, $this->function->load($place), $type));
+			&& $s->target->key_write_root === null && type_registry::is_numeric_scalar($s->target->type_def())) {
+			$this->numeric_field_update($s);
 		} elseif ($s::class === ast_update_statement::class) {
 			$type = $s->local_def()->type_def();
 			if ($type instanceof type_result_int64 || $type instanceof type_result_float64) {
@@ -142,6 +138,36 @@ trait Lowered_Control
 			} else $this->update_local($s);
 		} else return false;
 		return true;
+	}
+
+	/** Retain the selected field through RHS evaluation and optionally publish its updated value. */
+	private function numeric_field_compound(ast_property_compound $site, ?scalar_place $result = null): void
+	{
+		$this->scoped(function () use ($site, $result) {
+			$slot = $site->simple_compound_rhs() ? $this->reference($site->target) : $this->collection_place($site->target);
+			$this->scalar_compound($site, $slot, $site->target->type_def());
+			if ($result !== null) $this->function->store($result, $this->function->load($slot));
+		});
+	}
+
+	/** Update the selected field and optionally carry the independent prefix or postfix snapshot. */
+	private function numeric_field_update(ast_property_update $site, ?scalar_place $result = null): void
+	{
+		$place = $this->reference($site->target);
+		$old = $this->function->load($place);
+		$value = $this->numeric_update($site, $old, $site->target->type_def());
+		$this->function->store($place, $value);
+		if ($result !== null) $this->function->store($result, $site->postfix ? $old : $value);
+	}
+
+	/** Keep the value snapshot outside the receiver's temporary lifetime. */
+	private function numeric_field_write_value(ast_property_write_expression $site): string
+	{
+		$result = $this->function->place();
+		$write = $site->write;
+		if ($write instanceof ast_property_compound) $this->numeric_field_compound($write, $result);
+		else $this->scoped(fn() => $this->numeric_field_update($write, $result));
+		return $this->function->load($result);
 	}
 
 	/** Store a packed update and optionally capture its independent prefix or postfix value. */

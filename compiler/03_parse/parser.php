@@ -1724,16 +1724,27 @@ final class Parser
 		return $value;
 	}
 
-	/** A bare prefix or postfix update is allowed only as the complete RHS of a plain local statement. */
+	/** Allow a bare prefix or postfix update as the complete RHS of a plain local statement. */
 	private function local_assignment_value(): ast_expression
 	{
 		$cursor = $this->cursor;
 		$name = $cursor->tokens->source->flavor === flavor::php ? token_kind::variable : token_kind::identifier;
 		if ($cursor->is(token_kind::increment) || $cursor->is(token_kind::decrement)
 			|| ($cursor->is($name) && ($cursor->next_is(token_kind::increment) || $cursor->next_is(token_kind::decrement)))) {
-			return new ast_update_expression($this->update_statement(null));
+			$update = $this->update_statement(null, allow_property: true);
+			if ($update::class === ast_update_statement::class) return new ast_update_expression($update);
+			if ($update instanceof ast_property_update && $update->target instanceof ast_field_expression) {
+				return new ast_property_write_expression($update, $update->start, $update->end);
+			}
+			throw new diagnostic($cursor->tokens->source, $update->byte_start(), 'Expected a local or instance-field update');
 		}
-		return $this->assignment_value();
+		$value = $this->assignment_value();
+		if ($value instanceof ast_field_expression && ($cursor->is(token_kind::increment) || $cursor->is(token_kind::decrement))) {
+			$this->check_write_receiver($value);
+			$update = $this->property_update($value->start, $value, $this->take_update_operator(), true, null);
+			return new ast_property_write_expression($update, $update->start, $update->end);
+		}
+		return $value;
 	}
 
 	/** Install the lexical type while reading member signatures and their defaults. */
@@ -1815,17 +1826,20 @@ final class Parser
 		}
 		$operator = $this->compound_operator();
 		if ($operator !== null) {
-			if ($operator === binary_operator::power) {
-				throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Unsupported property compound operator');
-			}
-			$this->cursor->take($this->cursor->tokens->tokens[$this->cursor->position()]->kind, 'compound assignment');
-			$value = $this->assignment_value();
-			return new ast_property_compound($target, $value, $operator, $this->cursor->take(token_kind::semicolon, ';') + 1);
+			return $this->property_compound($target, $operator, token_kind::semicolon);
 		}
 		$this->cursor->take(token_kind::assign, '=');
 		$value = $this->assignment_value();
 		$end = $this->cursor->take(token_kind::semicolon, ';') + 1;
 		return new ast_field_assignment($target, $value, $end);
+	}
+
+	/** Read a compound field write at a statement or grouped-expression boundary. */
+	private function property_compound(ast_storage_root $target, binary_operator $operator, ?token_kind $terminator): ast_property_compound
+	{
+		$this->cursor->take($this->cursor->tokens->tokens[$this->cursor->position()]->kind, 'compound assignment');
+		$value = $this->assignment_value();
+		return new ast_property_compound($target, $value, $operator, $this->statement_end($terminator));
 	}
 
 	/** Parse ordered bracket entries, Python dictionary keys or PHP/JS brace property names. */
@@ -2671,6 +2685,11 @@ final class Parser
 			$python = $c->tokens->source->flavor === flavor::python;
 			if ($python && $c->is(token_kind::rparen)) return new ast_tuple_expression($start, $c->take(token_kind::rparen, ')') + 1);
 			$value = $this->value(argument_operand: $argument_operand);
+			if (!$python && $value instanceof ast_field_expression && ($operator = $this->compound_operator()) !== null && !$operator->lazy()) {
+				$this->check_write_receiver($value);
+				$write = $this->property_compound($value, $operator, null);
+				return new ast_property_write_expression($write, $start, $c->take(token_kind::rparen, ') after compound assignment') + 1);
+			}
 			if ($python && $c->is(token_kind::comma)) {
 				$elements = [$value];
 				while ($c->is(token_kind::comma)) {

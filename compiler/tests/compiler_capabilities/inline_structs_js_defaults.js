@@ -8,6 +8,11 @@ struct JsScalarDefaults {
 
 function js_scalar_defaults(): bool {
     let value: JsScalarDefaults;
-    return value.literal === 1.25 && value.integer === 2.0 && value.rounded === 9007199254740992.0
-        && value.whole === 3 && value.ready;
+    if (value.literal !== 1.25 || value.integer !== 2.0 || value.rounded !== 9007199254740992.0
+        || value.whole !== 3 || !value.ready) return false;
+    let post = value.whole--;
+    let pre = ++value.whole;
+    value.whole **= 2;
+    let compound = (value.whole += 2);
+    return post === 3 && pre === 3 && compound === 11 && value.whole === 11;
 }

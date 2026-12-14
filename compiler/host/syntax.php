@@ -185,6 +185,10 @@ final class Syntax_Inspection
 				'name' => self::name($update, $update->name, $name_position)->fields,
 				'operator' => $update->operator->name, 'span' => self::span($expression)->fields]);
 		}
+		if ($expression instanceof ast_property_write_expression) {
+			return new inspection_writer(['kind' => 'property_write_value', 'write' => self::statement($expression->write),
+				'span' => self::span($expression)->fields]);
+		}
 		if ($expression instanceof ast_condition_assignment) {
 			return new inspection_writer(['kind' => 'condition_assignment', 'target' => $expression->target->name, 'value' => self::expression($expression->value),
 				'span' => self::span($expression)->fields]);

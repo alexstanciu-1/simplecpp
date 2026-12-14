@@ -283,6 +283,10 @@ final class Compilation_Inspection
 			$row->field('id', $value->update->local_def()->storage_id());
 			$row->field('operator', $value->update->operator->name);
 		}
+		if ($value instanceof ast_property_write_expression) {
+			$row->field('kind', 'property_write_value');
+			$row->field('write', self::binding($value->write));
+		}
 		if ($value instanceof ast_condition_assignment) {
 			$row->field('kind', 'condition_assignment');
 			$row->field('target', $value->target->local_def()->storage_id());

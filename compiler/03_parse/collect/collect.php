@@ -220,6 +220,10 @@ final class Body_Collection
 			|| ($value instanceof ast_nullsafe_member) || ($value instanceof ast_unary_expression) || ($value instanceof ast_throw_expression)) {
 			$this->expression($value->operand);
 		}
+		if ($value instanceof ast_property_write_expression) {
+			$this->statement($value->write, 0);
+			return;
+		}
 		if ($value instanceof ast_field_expression || $value instanceof ast_qualified_data) {
 			$this->expression($value->receiver);
 		}

@@ -38,8 +38,10 @@ have separate boundaries. [Struct contract](../../../compact_layout_types.md#str
 | `struct Gauge { public float $scale = 2; } $gauge Gauge;` prepared a `numeric_floating` conversion that default-field lowering rejected. | Complete. A destination with `f64` storage uses the prepared conversion through the ordinary scalar operand path. The grouped native test checks literal identity, integer conversion, and binary64 rounding in PHP, C++, and JS on both backends. [Default lowering](../../../../compiler/05_backend/lowering/records.php#L363) |
 | Scalar defaults, explicit data inputs, and ordinary field assignments selected overlapping scalar storage and conversion routes. | Complete for the Basic scalar path. The three callers use the normalized scalar storage query and one field operand helper. Caller dispatch fell from nine scalar arms to three, with a single shared byte specialization. The scalar store or publication stays in its original caller. |
 | Optional-width integer fields such as `uint16` currently use private signed-word storage, while byte and integer-backed enum fields can be physically narrow. | Recorded representation boundary. Range and write-back remain governed by the source type. Any storage change needs explicit layout and ABI review because layout queries expose the physical size. |
+| The field inventory found a parser rejection for `**=` and no value-producing numeric field forms. | Complete for the reviewed instance-field cases. Admitted `**=` uses ordinary compound preparation. Parenthesized numeric field compounds yield the new value. Bare numeric field prefix and postfix updates yield independent snapshots as complete local RHS values. [Field inventory](../inline_struct_field_inventory.md#numeric-operator-and-result-inventory) |
 
-[Grouped fixture](../../../../compiler/tests/compiler_capabilities/inline_structs.phs)
+[Field inventory](../inline_struct_field_inventory.md)
+· [Grouped fixture](../../../../compiler/tests/compiler_capabilities/inline_structs.phs)
 · [Cross-family ledger](../cross_family_ledger.md#plain-inline-structs)
 
 ## Verification

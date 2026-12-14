@@ -300,27 +300,19 @@ final class Preparation
 					throw new diagnostic($source, $statement->target->byte_start(), 'Field unset requires a weak instance field');
 				}
 			}
-			elseif ($statement instanceof ast_field_assignment || $statement instanceof ast_property_compound) {
-				$conditional_field = $statement instanceof ast_property_compound && $statement->operator === binary_operator::coalesce
-					&& $source->flavor === flavor::php && $statement->target instanceof ast_field_expression;
-				$initializing_field = $this->writable_property($statement->target, $statement instanceof ast_field_assignment ? $statement : null, conditional_field: $conditional_field);
+			elseif ($statement instanceof ast_property_compound) $this->prepare_property_compound($statement);
+			elseif ($statement instanceof ast_field_assignment) {
+				$initializing_field = $this->writable_property($statement->target, $statement);
 				$type = $statement->target->type_def();
 				$before = $this->suspension_count;
-				if ($statement instanceof ast_field_assignment && $statement->target instanceof ast_field_expression && $statement->target->key_write_root !== null) {
+				if ($statement->target instanceof ast_field_expression && $statement->target->key_write_root !== null) {
 					$this->collection_element($statement->value, $type, null);
 					$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::typed_destination);
 				} else {
-					$this->value($statement->value, destination: $statement instanceof ast_field_assignment || $conditional_field ? $type : null);
-					if ($statement instanceof ast_property_compound) {
-						if ($conditional_field) $statement->prepare_coalescing_assignment($type);
-						else $statement->prepare_storage_compound($type);
-						if (!$statement->simple_compound_rhs() || $type instanceof carrier_type_definition) $this->retain_member_place($statement->target);
-					}
-					else {
-						if ($before !== $this->suspension_count && $statement->target instanceof ast_field_expression) $this->retain_member_place($statement->target->receiver);
-						if ($type instanceof class_union_type_definition) $this->watch_union_source($statement->value);
-						$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
-					}
+					$this->value($statement->value, destination: $type);
+					if ($before !== $this->suspension_count && $statement->target instanceof ast_field_expression) $this->retain_member_place($statement->target->receiver);
+					if ($type instanceof class_union_type_definition) $this->watch_union_source($statement->value);
+					$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
 				}
 				if ($initializing_field !== null) $this->constructor_initialization->states[$initializing_field->short_name] = 1;
 			}
@@ -1608,7 +1600,8 @@ final class Preparation
 	}
 
 	/** Check writable instance paths and qualified static members for all property writes. */
-	private function writable_property(ast_storage_root $root, ?ast_field_assignment $assignment = null, bool $payload = false, bool $conditional_field = false): ?ast_instance_field
+	private function writable_property(ast_storage_root $root, ?ast_field_assignment $assignment = null, bool $payload = false,
+		bool $conditional_field = false, ?string $initializing = null): ?ast_instance_field
 	{
 		if ($root instanceof ast_name_expression) {
 			if ($root instanceof ast_called_type_name && $payload) throw new diagnostic($root->source(), $root->byte_start(), 'Indexed late-static property writes are deferred');
@@ -1616,7 +1609,7 @@ final class Preparation
 			$this->static_destination($root);
 			return null;
 		}
-		$this->value($root);
+		$this->value($root, $initializing);
 		if ($root->is_dynamic_key()) {
 			$place = ast_index_expression::boxed_path_root($root);
 			if ($place === null) throw new diagnostic($root->source(), $root->byte_start(), 'Dynamic key write requires local or instance-field storage');
@@ -1643,6 +1636,37 @@ final class Preparation
 			throw new diagnostic($root->source(), $root->byte_start(), 'Field assignment requires writable local storage');
 		}
 		return $field;
+	}
+
+	/** Prepare the receiver and compound calculation for both value and statement uses. */
+	private function prepare_property_compound(ast_property_compound $site, ?string $initializing = null, bool $consumes_result = false): void
+	{
+		$conditional = $site->operator === binary_operator::coalesce && $site->source()->flavor === flavor::php
+			&& $site->target instanceof ast_field_expression;
+		$this->writable_property($site->target, conditional_field: $conditional, initializing: $initializing);
+		$type = $site->target->type_def();
+		if ($consumes_result) $this->require_numeric_field_result($site);
+		$this->value($site->value, $initializing, destination: $conditional ? $type : null);
+		if ($conditional) $site->prepare_coalescing_assignment($type);
+		else $site->prepare_storage_compound($type);
+		if (!$site->simple_compound_rhs() || $type instanceof carrier_type_definition) $this->retain_member_place($site->target);
+	}
+
+	/** Prepare one property increment or decrement against its selected field. */
+	private function prepare_property_update(ast_property_update $site, ?string $initializing = null, bool $consumes_result = false): void
+	{
+		$this->writable_property($site->target, initializing: $initializing);
+		if ($consumes_result) $this->require_numeric_field_result($site);
+		$site->require_update_type($site->target->type_def());
+	}
+
+	/** The value-producing form publishes the snapshot of an ordinary numeric instance field. */
+	private function require_numeric_field_result(ast_property_update|ast_property_compound $site): void
+	{
+		if (!$site->target instanceof ast_field_expression || $site->target->key_write_root !== null
+			|| !type_registry::is_numeric_scalar($site->target->type_def())) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Value-producing property updates require a numeric instance field');
+		}
 	}
 
 	/** Resolve a local write without introducing a binding or applying a read-time narrowed type. */
@@ -1689,8 +1713,7 @@ final class Preparation
 			return;
 		}
 		if ($statement instanceof ast_property_update) {
-			$this->writable_property($statement->target);
-			$statement->require_update_type($statement->target->type_def());
+			$this->prepare_property_update($statement);
 			return;
 		}
 		$local = $this->assignment_local($statement, $statement->name);
@@ -2095,6 +2118,13 @@ final class Preparation
 		if ($syntax instanceof ast_update_expression) {
 			$this->write($syntax->update, consumes_result: true);
 			$syntax->settle_update();
+			return;
+		}
+		if ($syntax instanceof ast_property_write_expression) {
+			$write = $syntax->write;
+			if ($write instanceof ast_property_compound) $this->prepare_property_compound($write, $initializing, consumes_result: true);
+			else $this->prepare_property_update($write, $initializing, consumes_result: true);
+			$syntax->settle_write();
 			return;
 		}
 		if ($syntax instanceof ast_condition_assignment) {

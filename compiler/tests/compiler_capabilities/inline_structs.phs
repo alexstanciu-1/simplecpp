@@ -50,10 +50,32 @@ if (observe_gauge($gauge, $calls)) {
     if ($calls !== 1) { return 15; }
 } else { return 16; }
 
+$updated Gauge;
+$updated->ticks = 2;
+$updated->ticks **= 3;
+$post_increment = $updated->ticks++;
+$pre_decrement = --$updated->ticks;
+$pre_increment = ++$updated->ticks;
+$post_decrement = $updated->ticks--;
+if ($post_increment !== 8 || $pre_decrement !== 8 || $pre_increment !== 9
+    || $post_decrement !== 9 || $updated->ticks !== 8) { return 19; }
+
+$compound = ($updated->ticks += ($updated->ticks *= 10));
+$powered = ($updated->ticks **= 2);
+$float_compound = ($updated->scale += 2);
+$float_postfix = $updated->scale--;
+if ($compound !== 88 || $powered !== 7744 || $updated->ticks !== 7744
+    || $float_compound !== 3.25 || $float_postfix !== 3.25 || $updated->scale !== 2.25) { return 20; }
+
+$updated->code = (byte)255;
+$old_byte = $updated->code++;
+if ($old_byte !== (byte)255 || $updated->code !== (byte)0) { return 21; }
+
 if (cli_argc() === 2) {
     $delta = cli_argc() + 65535;
-    try { $copy->count += $delta; }
-    finally { echo (int)$copy->count; }
+    $snapshot uint16 = 99;
+    try { $snapshot = ($copy->count += $delta); }
+    finally { echo (int)$copy->count, ":", (int)$snapshot; }
 }
 if (cli_argc() === 3) {
     $wide = cli_argc() + 65534;

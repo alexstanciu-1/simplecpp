@@ -438,6 +438,24 @@ final class ast_update_expression extends ast_expression
 	}
 }
 
+/** A numeric field write whose result is a detached value, e.g. ($point->x += 2). */
+final class ast_property_write_expression extends ast_expression
+{
+	public private(set) ast_property_compound|ast_property_update $write;
+
+	public function __construct(ast_property_compound|ast_property_update $write, int $start /** uint32 */, int $end /** uint32 */)
+	{
+		parent::__construct($start, $end);
+		$this->write = $write;
+		$this->attach_children([$write]);
+	}
+
+	public function settle_write(): void
+	{
+		$this->settle_value($this->write->target->type_def(), null);
+	}
+}
+
 /** A parenthesized assignment tested by a control statement, e.g. while ((n = read()) >= 0). */
 final class ast_condition_assignment extends ast_expression
 {

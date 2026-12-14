@@ -138,6 +138,12 @@ final class Function_Preparation
 	private static function expression(ast_expression $value): void
 	{
 		$value->reset_preparation();
+		if ($value instanceof ast_property_write_expression) {
+			$value->write->reset_preparation();
+			self::expression($value->write->target);
+			if ($value->write instanceof ast_property_compound) self::expression($value->write->value);
+			return;
+		}
 		if ($value instanceof ast_take_expression) {
 			$value->slots = [];
 			foreach ($value->outputs as $output) $output->reset_preparation();
