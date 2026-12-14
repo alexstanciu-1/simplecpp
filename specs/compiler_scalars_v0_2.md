@@ -742,6 +742,14 @@ pairs below 64 bits keep that table. Explicit conversions, strict canonical iden
 and shifts (whose count is checked independently) retain their separate contracts.
 This is a temporary bootstrap restriction, not a change to uint64's eventual semantics.
 
+Writable scalar instance fields of active integer types, including byte and the
+optional widths, accept the same arithmetic, bitwise and shift compounds as
+integer locals, subject to the field's access and mutability rules. Preserve the
+selected destination and its old value through RHS evaluation. Apply the
+prepared write-back conversion before storing into the selected field. A failed
+check leaves earlier RHS effects in place. See the [compound evaluation
+contract](expression_evaluation.md#compound-updates--2026-10-10).
+
 ## PHP carrier operands and writes
 
 Project one participating carrier layer to select the scalar operation. For a

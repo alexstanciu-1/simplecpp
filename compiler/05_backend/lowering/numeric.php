@@ -285,10 +285,10 @@ trait Lowered_Numeric
 			$value = $this->function->place();
 			$this->numeric_recipe($recipe, [$old, $rhs], $value, $target === $float);
 			$this->write_result_numeric_payload($slot, $native_result, $this->function->load($value));
-		} elseif ($target === $float) {
-			$bits = $this->function->place();
-			$this->numeric_recipe($recipe, [$old, $rhs], $bits, true);
-			$this->function->store($slot, $this->function->load($bits));
+		} elseif ($target === $float || in_array($slot->type, lowered_layout::NARROW_WORDS, true)) {
+			$result_slot = $this->function->place();
+			$this->numeric_recipe($recipe, [$old, $rhs], $result_slot, $target === $float);
+			$this->function->store($slot, $this->function->load($result_slot));
 		} else $this->numeric_recipe($recipe, [$old, $rhs], $slot);
 	}
 

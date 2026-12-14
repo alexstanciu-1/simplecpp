@@ -662,13 +662,6 @@ final class Scalar_Function_Lowering
 			} elseif ($statement instanceof ast_property_compound && $statement->target instanceof ast_field_expression && $statement->target->key_write_root === null
 				&& $statement->target->type_def() === type_string::instance()) {
 				$this->scoped(fn() => $this->append_string_field($statement));
-			} elseif ($statement instanceof ast_property_compound && $statement->target instanceof ast_field_expression && $statement->target->key_write_root === null
-				&& in_array($statement->target->type_def(), [type_int64::instance(), type_float64::instance()], true)) {
-				$this->scoped(function () use ($statement) {
-					$target = $statement->target;
-					$slot = $statement->simple_compound_rhs() ? $this->reference($target) : $this->collection_place($target);
-					$this->scalar_compound($statement, $slot, $target->type_def());
-				});
 			} elseif ($statement instanceof ast_field_unset) {
 				$this->scoped(function () use ($statement) {
 					$slot = $this->reference($statement->target);

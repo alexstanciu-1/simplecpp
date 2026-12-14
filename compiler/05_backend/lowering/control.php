@@ -126,8 +126,12 @@ trait Lowered_Control
 			$result = $type === type_int64::instance() ? $this->updated_word($s->operator, $old) : $this->scalar_update($s, $old, $type);
 			$this->function->store($place, $result);
 		} elseif ($s instanceof ast_property_compound && $s->target instanceof ast_field_expression
-			&& $s->target->key_write_root === null && $s->target->type_def() === type_int64::instance()) {
-			$this->scoped(fn() => $this->scalar_compound($s, $this->collection_place($s->target), $s->target->type_def()));
+			&& $s->target->key_write_root === null && $s->calculates_value()
+			&& type_registry::is_numeric_scalar($type = $s->target->type_def())) {
+			$this->scoped(function () use ($s, $type) {
+				$slot = $s->simple_compound_rhs() ? $this->reference($s->target) : $this->collection_place($s->target);
+				$this->scalar_compound($s, $slot, $type);
+			});
 		} elseif ($s instanceof ast_property_update && $s->target instanceof ast_field_expression
 			&& $s->target->key_write_root === null && $s->target->type_def() === type_int64::instance()) {
 			$place = $this->reference($s->target);

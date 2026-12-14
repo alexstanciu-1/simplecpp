@@ -8,8 +8,9 @@ Last reviewed: 2026-12-14
 
 The [integer scalar audit](integer_scalar_audit.md) is complete for the reviewed
 snapshot `3f648f945`. The [integer correction tracker](integer_scalar_progress.md)
-records verified and proposed work. Optional integer globals and static fields
-are verified locally. Instance-field compounds are the next scope decision.
+records verified and proposed work. Optional integer globals, static fields and
+integer instance-field compounds are verified locally. The next proposed slice
+is shared integer representation and transport.
 
 **Queued** means the area has no dedicated audit yet. **Partial** means the
 linked work covered a stated subset of that area. **Audited** means the listed

@@ -587,6 +587,8 @@ if(BUILD_TESTING)
   set_tests_properties(compiler_optional_integers compiler_optional_integers_native PROPERTIES TIMEOUT 120)
   add_test(NAME compiler_optional_integer_static_overflow COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strings_native.py --fixture optional_integers.php --cases php_static_overflow)
+  add_test(NAME compiler_integer_instance_compound_lifetime COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strings_native.py --fixture optional_integers.php --cases php_instance_compound_lifetime)
   add_test(NAME compiler_enums COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/enums.php)
   scpp_fixture_test(enums php)
   set_tests_properties(compiler_enums compiler_enums_native PROPERTIES TIMEOUT 120)

@@ -194,6 +194,75 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		'stdout_hex' => bin2hex('rhs|32767'), 'catch_out_of_range' => true,
 	];
 
+	$field = static fn(string $type, string $name): string => match ($flavor) {
+		flavor::cpp => "$type $name = 7;",
+		flavor::php => 'public ' . $type . ' $' . "$name = 7;",
+		flavor::js => "$name: $type = 7;",
+	};
+	$meter = match ($flavor) {
+		flavor::cpp => 'Meter meter;',
+		flavor::php => '$meter Meter;',
+		flavor::js => 'let meter: Meter;',
+	};
+	$access = $flavor === flavor::js ? '.' : '->';
+	$fields = '';
+	$field_compounds = '';
+	$field_results = '';
+	foreach (['byte', ...array_keys($widths)] as $type) {
+		$name = 'field_' . $type;
+		$target = $var('meter') . $access . $name;
+		$fields .= $field($type, $name);
+		$field_compounds .= "$target+=5;$target^=3;$target<<=1;echo (int)$target,\"|\";";
+		$field_results .= '30|';
+	}
+	$fixtures[$flavor->name . '_instance_compounds'] = [
+		'cpp' => Lowered_Cpp_Program::standalone($prepare('struct Meter {' . $fields . '} ' . $meter . $field_compounds . 'return 8;')),
+		'stdout_hex' => bin2hex($field_results),
+	];
+	if ($flavor === flavor::php) {
+		$replace_receiver = <<<'PHS'
+class OwnedMeter {
+	public int16 $level = 7;
+	public function __destruct() { echo "drop=", (int)$this->level, "|"; }
+}
+function replace_owned_meter(OwnedMeter &$meter): int {
+	echo "replace|";
+	$meter = new OwnedMeter();
+	return 5;
+}
+class Meter {
+	public int16 $level = 7;
+}
+function mutate_meter(Meter &$meter, int $delta, bool $write_old): int {
+	echo "rhs|";
+	if ($write_old) { $meter->level = (int16)100; }
+	$meter = new Meter();
+	return $delta;
+}
+{
+	$owned = new OwnedMeter();
+	$owned->level += replace_owned_meter($owned);
+}
+$meter = new Meter();
+$saved = $meter;
+$meter->level += mutate_meter($meter, 5, true);
+echo (int)$saved->level, ":", (int)$meter->level, "|";
+$saved = $meter;
+$saved->level = (int16)32767;
+try {
+	$meter->level += mutate_meter($meter, 1, false);
+} finally {
+	echo (int)$saved->level, ":", (int)$meter->level;
+}
+return 8;
+PHS;
+		$fixtures['php_instance_compound_lifetime'] = [
+			'cpp' => Lowered_Cpp_Program::standalone($prepare($replace_receiver)),
+			'stdout_hex' => bin2hex('replace|drop=12|drop=7|rhs|12:7|rhs|32767:7'),
+			'catch_out_of_range' => true,
+		];
+	}
+
 	// Independent retained projects, signature edits, deletion, failure retries and module changes.
 	$directory = sys_get_temp_dir() . '/scpp-widths-' . bin2hex(random_bytes(8));
 	mkdir($directory);
@@ -323,6 +392,27 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		verify($recovered_static !== $good_static && $recovered_static === artifacts($directory . '/fresh'), 'Static property edit recovery differs from fresh');
 		$fixtures[$flavor->name . '_static_recovery'] = ['files' => $recovered_static,
 			'stdout_hex' => bin2hex(str_replace('-32768', '-32767', $static_expected) . '32:0')];
+
+		$target = $var('meter') . $access . 'level';
+		file_put_contents($main, $meter . "$target+=5;echo (int)$target;return 8;");
+		touch($main, ++$stamp);
+		file_put_contents($path, 'struct Meter {' . $field('int16', 'level') . '}');
+		touch($path, ++$stamp);
+		$project->run();
+		$good_field = artifacts($directory . '/out');
+		foreach ([['bool', 'Unsupported compound'], [null, 'Unknown field']] as [$type, $message]) {
+			$member = $type === null ? '' : str_replace('= 7', '= false', $field($type, 'level'));
+			file_put_contents($path, 'struct Meter {' . $member . '}');
+			touch($path, ++$stamp);
+			rejects(fn() => $project->run(), $message);
+			verify(artifacts($directory . '/out') === $good_field, 'Invalid instance compound replaced the successful output');
+		}
+		file_put_contents($path, 'struct Meter {' . $field('int32', 'level') . '}');
+		touch($path, ++$stamp);
+		$project->run();
+		$fresh->run();
+		$recovered_field = artifacts($directory . '/out');
+		verify($recovered_field !== $good_field && $recovered_field === artifacts($directory . '/fresh'), 'Instance compound recovery differs from fresh');
 	} finally {
 		remove_tree($directory);
 	}
