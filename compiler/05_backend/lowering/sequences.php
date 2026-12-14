@@ -649,20 +649,35 @@ trait Lowered_Sequences
 	/** Bind a produced sequence directly or make an owned snapshot for the local. */
 	private function sequence_local(ast_local_declaration $local): void
 	{
-		$type = $local->type_def();
-		$src = $local->initializer;
+		$this->locals[spl_object_id($local)] = $this->owned_sequence_value($local->type_def(), $local->initializer);
+	}
+
+	/** Use a by-value result slot directly. Snapshot inputs that could still belong to another binding. */
+	private function owned_sequence_value(vector_type_definition $type, ast_expression $src): scalar_place
+	{
 		$direct = $src instanceof ast_call_expression && $src->has_direct_signature() && $src->reference_origin() === null;
 		if (($direct || $src instanceof ast_await_expression)
 			&& self::sequence_result_element($type->element_type, $direct && $src->runtime_binding() === null)) {
-			$this->locals[spl_object_id($local)] = $this->sequence_source($src);
-			return;
+			return $this->sequence_source($src);
 		}
-		$this->locals[spl_object_id($local)] = $this->sequence_snapshot($type, $src);
+		return $this->sequence_snapshot($type, $src);
 	}
 
 	/** Initialize and guard the destination before populating elements that may throw. */
 	private function sequence_snapshot(vector_type_definition $type, ast_expression $src): scalar_place
 	{
+		if ($src instanceof ast_ternary_expression && $src->when_true !== null && $src->type_def() === $type) {
+			$slot = $this->function->place('sequence');
+			$this->sequence_op(sequence_action::initialize, $type, $slot);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			$element = $this->sequence_type($type);
+			$this->write_vector_conditional($src, function (ast_expression $arm) use ($type, $slot, $element) {
+				$selected = $this->owned_sequence_value($type, $arm);
+				$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $element, $slot, $selected);
+			});
+			return $slot;
+		}
 		if (self::owner_optional($src->type_def()) === 'optional_sequence') {
 			$slot = $this->function->place('sequence');
 			$this->sequence_op(sequence_action::initialize, $type, $slot);

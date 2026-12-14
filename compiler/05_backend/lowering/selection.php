@@ -463,6 +463,17 @@ trait Lowered_Selection
 		$this->function->instructions[] = $done;
 	}
 
+	/** Write required vector arms using their already resolved, identical value type.
+	 * @param \Closure(ast_expression): void $write
+	 */
+	private function write_vector_conditional(ast_ternary_expression $source, \Closure $write): void
+	{
+		$this->write_conditional($source, function (ast_expression $arm, int $conversion) use ($write) {
+			if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
+			$write($arm);
+		});
+	}
+
 	/** A throwing arm has no value type and never writes the destination. */
 	private function write_selected_value(scalar_place $place, ast_expression $value): void
 	{

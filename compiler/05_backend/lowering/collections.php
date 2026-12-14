@@ -772,6 +772,15 @@ trait Lowered_Collections
 	/** Keep a native call result alive through its consumer, or snapshot an earlier local argument. */
 	private function string_vector_operand(ast_expression $argument, bool $copy): scalar_place
 	{
+		if ($argument instanceof ast_ternary_expression && $argument->when_true !== null
+			&& $argument->type_def() === type_vector_string::instance()) {
+			$slot = $this->string_vector_slot();
+			$this->write_vector_conditional($argument, function (ast_expression $arm) use ($slot) {
+				$selected = $this->string_vector_operand($arm, true);
+				$this->function->define(scalar_opcode::collection_move_replace, [$slot, $selected]);
+			});
+			return $slot;
+		}
 		if ($argument->type_def() instanceof type_nullable_vector_string) {
 			$slot = $this->string_vector_slot();
 			$this->copy_nullable_vector_payload($slot, $argument);
@@ -869,6 +878,18 @@ trait Lowered_Collections
 	private function initialize_vector(scalar_place $place, ast_expression $source): void
 	{
 		$source = $this->awaited_operand($source);
+		if ($source instanceof ast_ternary_expression && $source->when_true !== null
+			&& $source->type_def() === type_vector_int64::instance()) {
+			$this->function->define(scalar_opcode::vector_init, [$place]);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
+			++$this->next_guard;
+			$this->write_vector_conditional($source, function (ast_expression $arm) use ($place) {
+				$selected = $this->function->place('vector');
+				$this->initialize_vector($selected, $arm);
+				$this->function->define(scalar_opcode::collection_move_replace, [$place, $selected]);
+			});
+			return;
+		}
 		if (self::nullable_native_vector($type = $source->type_def()) && $type->payload_type === type_vector_int64::instance()) {
 			$this->function->define(scalar_opcode::vector_init, [$place]);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
