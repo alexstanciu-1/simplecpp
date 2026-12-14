@@ -24,6 +24,7 @@ RUNTIME_FAILURES = {
     'inline_structs': [
         (1, b'7', b'integer_cast_out_of_range\n'),
         (2, b'12:213:256', b'integer_cast_out_of_range\n'),
+        (3, b'11:214', b'integer_cast_out_of_range\n'),
     ],
     'scalar_local_writes': [(1, b'9', b'integer_cast_out_of_range\n'), (2, b'unchanged', b'division_by_zero\n'),
                             (3, b'-8', b'integer_cast_out_of_range\n')],

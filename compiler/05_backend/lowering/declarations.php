@@ -959,8 +959,8 @@ final class Lowered_Declarations
 		return $type->integer_value_bits() === null ? null : 'u64';
 	}
 
-	/** Private storage for plain scalar local writes, including the null placeholder. */
-	public static function scalar_local_storage(type_definition $type): ?string
+	/** Normalized scalar storage, including the null placeholder. Field layout may use narrower slots. */
+	public static function scalar_storage(type_definition $type): ?string
 	{
 		return match ($type->scalar_kind()) {
 			value_kind::integer => self::integer_word_storage($type),

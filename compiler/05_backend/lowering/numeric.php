@@ -107,6 +107,14 @@ trait Lowered_Numeric
 		return Lowered_Declarations::narrow_integer($type);
 	}
 
+	/** Evaluate a field input with its prepared conversion. The caller owns the destination and store. */
+	private function scalar_field_operand(type_definition $target, ast_expression $source, int $conversion): int|string
+	{
+		return Lowered_Declarations::integer_layout_kind($target) === 'u8'
+			? $this->byte_operand($source, $conversion)
+			: $this->word_operand($target, $source, $conversion);
+	}
+
 	/**
 	 * Publish the selected native recipe after its scalar operands have been evaluated.
 	 * @param list<int|string|lowered_runtime_argument> $operands

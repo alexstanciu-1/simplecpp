@@ -15,7 +15,7 @@ have separate boundaries. [Struct contract](../../../compact_layout_types.md#str
 |---|---|---|
 | Types | Nominal identity, field admission, and inline layout | Preparation resolves scalar field types through their generated declaration capabilities and checks enum defaults by nominal case. The same source field type carries through access and conversion. Plain integer and bool fields commonly use a private word, byte fields use compact storage, binary64 has its own representation, and enum fields use the enum's selected layout. |
 | Operators | Field reads, writes, unary updates, and compounds | Field operands use the scalar's ordinary rules. Grouped cases cover int and narrow updates, checked compound write-back, bool mutation, and exact enum assignment. Preparation rejects bool increment and direct struct arithmetic. Existing integer field fixtures cover arithmetic, bitwise, and shift families across supported source flavors. |
-| Casts and conversions | Field defaults, data arguments, assignment, and nominal boundaries | A structurally identical record cannot substitute for a different declared type. Keyed construction, ordinary writes, and floating field defaults use their prepared conversions. |
+| Casts and conversions | Field defaults, data arguments, assignment, and nominal boundaries | A structurally identical record cannot substitute for a different declared type. Keyed construction, plain assignment, and Basic scalar field defaults share operand lowering and use the conversion selected for their own context. |
 | Calls | Named construction, cross-file value arguments and returns, and references | Field-derived keyed inputs reuse the call binder. Free functions take and return the inline aggregate by value. Passing a field of an ordinary inline local as a writable reference is rejected under the published stable-reference boundary. [Reference contract](../../../native_reference_safety.md#explicit-whole-field-borrows) |
 | Storage, access, and lifetime | Default initialization, projection, value copy, and checked replacement | Declared and ordinary defaults supply values; required enum inputs need a case or keyed argument. Scalar-only copies use the lowered aggregate. Narrow writes preserve the slot on conversion failure. Failed keyed replacement preserves the previous record and skips remaining written inputs. Namespace and static storage, managed fields, and escaping field borrows are separate intersections. |
 | Control structures | Field conditions, inline truthiness, enum selection, and failure | A field read keeps its scalar condition or enum selection rules. The inline value is always truthy and evaluating its operand preserves effects. The group observes a struct-valued call once, matches an enum field, and reads the old value in `finally` after two kinds of checked failure. [Inline-record condition contract](../../../conditional_expression_matrix.md#v02-inline-record-conditions--2026-10-07) |
@@ -36,7 +36,7 @@ have separate boundaries. [Struct contract](../../../compact_layout_types.md#str
 | Finding | Disposition |
 |---|---|
 | `struct Gauge { public float $scale = 2; } $gauge Gauge;` prepared a `numeric_floating` conversion that default-field lowering rejected. | Complete. A destination with `f64` storage uses the prepared conversion through the ordinary scalar operand path. The grouped native test checks literal identity, integer conversion, and binary64 rounding in PHP, C++, and JS on both backends. [Default lowering](../../../../compiler/05_backend/lowering/records.php#L363) |
-| Scalar defaults, explicit data inputs, and ordinary field assignments select overlapping scalar storage and conversion routes. | Use the existing representation and prepared conversion queries when those routes express the same contract. |
+| Scalar defaults, explicit data inputs, and ordinary field assignments selected overlapping scalar storage and conversion routes. | Complete for the Basic scalar path. The three callers use the normalized scalar storage query and one field operand helper. Caller dispatch fell from nine scalar arms to three, with a single shared byte specialization. The scalar store or publication stays in its original caller. |
 | Optional-width integer fields such as `uint16` currently use private signed-word storage, while byte and integer-backed enum fields can be physically narrow. | Recorded representation boundary. Range and write-back remain governed by the source type. Any storage change needs explicit layout and ABI review because layout queries expose the physical size. |
 
 [Grouped fixture](../../../../compiler/tests/compiler_capabilities/inline_structs.phs)
@@ -56,3 +56,8 @@ Eight focused checks passed for the floating-default correction. The grouped
 test took 2.15 seconds in isolation. It also checks resident recompilation
 after editing the integer default, preparation failure for a string default,
 and fresh-equivalent recovery in all three source flavors.
+
+The shared field operand refactor produced byte-identical lowered IR, C++ and
+LLVM from the original grouped fixture. Its expanded fixture verifies prepared
+float-to-integer and integer-to-bool defaults in all three source flavors,
+converted keyed inputs, and destination preservation on failed plain writes.

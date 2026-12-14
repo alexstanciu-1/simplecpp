@@ -143,7 +143,7 @@ final class Scalar_Function_Lowering
 				&& $statement->value->type_def() instanceof record_result_type_definition
 				&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			$type = $statement->local_def()->type_def();
-			if (($storage = Lowered_Declarations::scalar_local_storage($type)) !== null) {
+			if (($storage = Lowered_Declarations::scalar_storage($type)) !== null) {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place($storage);
 				continue;
 			}
@@ -782,7 +782,7 @@ final class Scalar_Function_Lowering
 					});
 					continue;
 				}
-				if (Lowered_Declarations::scalar_local_storage($type = $statement->local_def()->type_def()) !== null) {
+				if (Lowered_Declarations::scalar_storage($type = $statement->local_def()->type_def()) !== null) {
 					$this->write_scalar_local($statement, $place, $type);
 					continue;
 				}

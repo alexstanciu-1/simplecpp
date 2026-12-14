@@ -20,25 +20,30 @@ function observe_gauge(Gauge $value, int &$calls): Gauge {
 }
 
 $gauge Gauge;
-if ($gauge->ticks !== 7 || $gauge->enabled || $gauge->scale !== 1.25
+if ($gauge->ticks !== 7 || $gauge->enabled || !$gauge->ready || $gauge->whole !== 3 || $gauge->scale !== 1.25
     || $gauge->count !== (uint16)5 || read_gauge($gauge) !== 7) { return 11; }
 if ($gauge->integer_scale !== 2.0 || $gauge->rounded_scale !== 9007199254740992.0
-    || !cpp_float_defaults() || !js_float_defaults()) { return 17; }
+    || !cpp_scalar_defaults() || !js_scalar_defaults()) { return 17; }
 if (layout_field_sizeof(Gauge, code) !== 1 || layout_field_sizeof(Gauge, stage) !== 2) { return 12; }
 
 $copy = changed_gauge($gauge);
+$assignment_effects = 0;
+$copy->count = (uint16)pulse(5, $assignment_effects);
 $copy->count += 3;
 --$copy->count;
 ++$copy->ticks;
 $copy->code += 2;
 if (read_gauge($copy) !== 20 || !$copy->enabled || $copy->scale !== 2.5
     || $copy->count !== (uint16)7 || $gauge->count !== (uint16)5 || $copy->code !== (byte)11
-    || read_gauge($gauge) !== 7) { return 13; }
+    || $assignment_effects !== 5 || read_gauge($gauge) !== 7) { return 13; }
+$copy->scale = (float)3;
+if ($copy->scale !== 3.0 || $gauge->scale !== 1.25) { return 18; }
 
 $effects = 0;
-$sample Sample = {second:pulse(2, $effects), first:pulse(1, $effects), stage:Stage::Warm};
+$sample Sample = {second:pulse(2, $effects), first:pulse(1, $effects), stage:Stage::Warm, ratio:2, code:7};
 if (sum_sample($sample) !== 12 || $effects !== 21
-    || $sample->stage !== Stage::Warm || $sample->count !== (uint16)9) { return 14; }
+    || $sample->stage !== Stage::Warm || $sample->count !== (uint16)9
+    || $sample->ratio !== 2.0 || $sample->code !== (byte)7) { return 14; }
 
 $calls = 0;
 if (observe_gauge($gauge, $calls)) {
@@ -54,5 +59,9 @@ if (cli_argc() === 3) {
     $wide = cli_argc() + 65534;
     try { $sample = {first:pulse(3, $effects), count:$wide, second:pulse(4, $effects), stage:Stage::Cold}; }
     finally { echo sum_sample($sample), ":", $effects, ":", enum_value($sample->stage); }
+}
+if (cli_argc() === 4) {
+    try { $copy->code = (byte)(pulse(4, $effects) + 252); }
+    finally { echo (int)$copy->code, ":", $effects; }
 }
 return 0;

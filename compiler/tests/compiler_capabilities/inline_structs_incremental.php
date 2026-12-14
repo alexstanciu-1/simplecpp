@@ -51,6 +51,7 @@ foreach ([
 	'struct A { public int $n; } $a A; echo $a + $a;' => 'Unsupported binary operands',
 	'struct A { public int $n; } function fill(int &$x):void { $x=1; } $a A; fill($a->n);' => 'Reference argument requires stable variable storage',
 	'struct A { public bool $ok; } $a A; ++$a->ok;' => 'Unsupported update type',
+	'struct A { public float $scale; } $a A; $a->scale = 2;' => 'Unsupported implicit conversion from int64 to float64',
 	'enum Mode { case Ready = 0; } data struct A { public Mode $mode; public int $n = 0; } $a A = {n:1};' => 'Missing required argument: mode',
 ] as $text => $message) {
 	$source = new source_file('main', $text . ' return 0;', flavor::php);
@@ -71,7 +72,8 @@ $manifest['sources'][] = 'stage.phs';
 file_put_contents($manifest_path, json_encode($manifest, JSON_THROW_ON_ERROR));
 $compact = str_replace('case Warm = 256;', 'case Warm = 255;', $enum);
 $float_sources = [$provider => $record, $cpp_defaults_file => $cpp_defaults, $js_defaults_file => $js_defaults];
-$changed_defaults = array_map(fn(string $text): string => str_replace('9007199254740993;', '9007199254740995;', $text), $float_sources);
+$changed_defaults = array_map(fn(string $text): string => str_replace(
+	['9007199254740993;', '3.75;'], ['9007199254740995;', '4.25;'], $text), $float_sources);
 $private = str_replace('public int $ticks', 'private int $ticks', $record);
 $missing = str_replace('case Cold = 0;', 'case Idle = 0;', $compact);
 $output = $directory . '/resident';

@@ -6,6 +6,8 @@ enum Stage {
 struct Gauge {
     public int $ticks = 7;
     public bool $enabled;
+    public bool $ready = 1;
+    public int $whole = 3.75;
     public float $scale = 1.25;
     public float $integer_scale = 2;
     public float $rounded_scale = 9007199254740993;
@@ -19,6 +21,8 @@ data struct Sample {
     public int $second = 0;
     public Stage $stage;
     public uint16 $count = 9;
+    public float $ratio = 1.25;
+    public byte $code = 17;
 }
 
 function changed_gauge(Gauge $value): Gauge {

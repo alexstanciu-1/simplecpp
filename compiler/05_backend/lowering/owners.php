@@ -163,14 +163,11 @@ trait Lowered_Owners
 			return;
 		}
 		$carrier = self::carrier_name($target->type_def());
-		if ($carrier === null && !$target->type_def() instanceof type_nullable_string && !self::narrow_integer($target->type_def()) && $target->type_def() !== type_uint8::instance() && $statement->conversion !== value_conversion::identity
+		$scalar = Lowered_Declarations::scalar_storage($type) !== null;
+		if ($carrier === null && !$target->type_def() instanceof type_nullable_string && !$scalar && $statement->conversion !== value_conversion::identity
 			&& !($type === type_string::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity))
-			&& !(in_array($type, [type_string::instance(), type_float64::instance()], true) && self::box_kind($statement->value->type_def()) !== null
+			&& !($type === type_string::instance() && self::box_kind($statement->value->type_def()) !== null
 				&& in_array($statement->conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true))
-			&& !($type === type_int64::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity)
-				&& self::error_type($statement->value->type_def()) === 'result_int64')
-			&& !($type === type_bool::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity)
-				&& $statement->value->type_def() instanceof type_result_bool_t)
 			&& !($statement->conversion === value_conversion::empty_owner && $target->type_def() instanceof shared_record_type_definition)
 			&& !($statement->conversion === value_conversion::owner_view && $type instanceof weak_record_type_definition
 				&& $statement->value->type_def() instanceof weak_record_type_definition)
@@ -253,11 +250,7 @@ trait Lowered_Owners
 		}
 		$rhs = fn() => match (true) {
 			$carrier !== null => $this->carrier_value($carrier, $statement->value, $statement->conversion),
-			self::narrow_integer($target->type_def()) => $this->word_operand($target->type_def(), $statement->value, $statement->conversion),
-			$target->type_def() === type_uint8::instance() => $this->byte_operand($statement->value, $statement->conversion),
-			$type === type_float64::instance() => $this->word_operand($type, $statement->value, $statement->conversion),
-			in_array($type, [type_int64::instance(), type_bool::instance()], true) && $statement->conversion !== value_conversion::identity
-				=> $this->word_operand($type, $statement->value, $statement->conversion),
+			$scalar => $this->scalar_field_operand($type, $statement->value, $statement->conversion),
 			default => $this->value($statement->value),
 		};
 		if (!$retain) {

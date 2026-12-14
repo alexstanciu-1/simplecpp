@@ -225,8 +225,8 @@ trait Scalar_Expressions
 			if (self::narrow_integer($value->type_def()) && $value->has_direct_signature()) return $this->call($value);
 		}
 		if ($value instanceof ast_cast_expression) {
-			if (Lowered_Declarations::scalar_local_storage($value->type_def()) !== null
-				&& Lowered_Declarations::scalar_local_storage($value->operand->type_def()) !== null) {
+			if (Lowered_Declarations::scalar_storage($value->type_def()) !== null
+				&& Lowered_Declarations::scalar_storage($value->operand->type_def()) !== null) {
 				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
 			}
 			if ($value->type_def() === type_bool::instance() && self::box_kind($value->operand->type_def()) !== null && $value->conversion() === value_conversion::unbox_explicit) {

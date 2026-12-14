@@ -214,12 +214,13 @@ trait Lowered_Records
 				$value = $this->function->place($this->declarations->layout($field_type, $this->function)->name);
 				$this->initialize_record($value, $argument);
 				$values[$field->short_name] = $this->function->load($value);
-			} elseif (($carrier = self::carrier_name($field->type_def())) !== null) $values[$field->short_name] = $this->carrier_value($carrier, $argument, $construction->conversion($i));
-			elseif (self::narrow_integer($field->type_def())) $values[$field->short_name] = $this->word_operand($field->type_def(), $argument, $construction->conversion($i));
-			elseif ($field->type_def() === type_uint8::instance()) $values[$field->short_name] = $this->byte_operand($argument, $construction->conversion($i));
-			elseif (in_array($field->type_def(), [type_float64::instance(), type_int64::instance(), type_bool::instance()], true)) $values[$field->short_name] = $this->word_operand($field->type_def(), $argument, $construction->conversion($i));
-			elseif ($construction->conversion($i) === value_conversion::identity) $values[$field->short_name] = $this->value($argument);
-			else Scalar_Lowering::unsupported($argument);
+			} elseif (($carrier = self::carrier_name($field_type)) !== null) {
+				$values[$field->short_name] = $this->carrier_value($carrier, $argument, $construction->conversion($i));
+			} elseif (Lowered_Declarations::scalar_storage($field_type) !== null) {
+				$values[$field->short_name] = $this->scalar_field_operand($field_type, $argument, $construction->conversion($i));
+			} elseif ($construction->conversion($i) === value_conversion::identity) {
+				$values[$field->short_name] = $this->value($argument);
+			} else Scalar_Lowering::unsupported($argument);
 		}
 		return $values;
 	}
@@ -360,10 +361,8 @@ trait Lowered_Records
 					$this->function->store($this->function->field($place, 'present'), 0);
 					$this->function->store($this->function->field($place, 'payload'), 0);
 				}
-			} elseif ($field->initializer !== null && ($place->type === 'f64' || self::narrow_integer($field->type_def()))) {
-				$this->function->store($place, $this->word_operand($field->type_def(), $field->initializer, $field->conversion));
-			} elseif ($field->initializer !== null && $field->type_def() === type_uint8::instance()) {
-				$this->function->store($place, $this->byte_operand($field->initializer, $field->conversion));
+			} elseif ($field->initializer !== null && Lowered_Declarations::scalar_storage($field->type_def()) !== null) {
+				$this->function->store($place, $this->scalar_field_operand($field->type_def(), $field->initializer, $field->conversion));
 			} elseif ($field->initializer !== null) {
 				if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);
 				$this->function->store($place, $this->value($field->initializer));
