@@ -810,6 +810,12 @@ abstract class type_definition
 		return false;
 	}
 
+	/** Built-in admission as the declared type of an enum case payload. */
+	public function supports_enum_payload(): bool
+	{
+		return false;
+	}
+
 	/** Static storage admission is independent from instance initialization. */
 	public function supports_static_property(): bool
 	{

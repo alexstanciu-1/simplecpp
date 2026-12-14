@@ -81,9 +81,12 @@ function compilerTypePlan(mixed $metadata, array $facts, array $types, ?array $p
         fields($row, ['default_reset', 'class', 'source_names', 'cpp_type', 'literals', 'storage_binding', 'copy_semantics', 'declarations', 'literal_family', 'member_visibility', 'constant_dispatch']);
         $family = at($row, 'literal_family');
         requireThat($family === null || in_array($family, ['integer', 'floating', 'string', 'keyword'], true), 'Unsupported literal family');
-        $declarations = fields(at($row, 'declarations'), ['inferred_local', 'global_storage', 'instance_field']);
+        $declarations = fields(at($row, 'declarations'), ['inferred_local', 'global_storage', 'instance_field', 'enum_payload']);
         foreach (['inferred_local', 'global_storage', 'instance_field'] as $capability) {
             $declarations[$capability] = boolean(at(at($row, 'declarations'), $capability));
+        }
+        if (array_key_exists('enum_payload', $declarations)) {
+            $declarations['enum_payload'] = boolean($declarations['enum_payload']);
         }
         // Descriptive metadata only; source-member enforcement is deferred.
         $visibility = isset($row->member_visibility) ? object($row->member_visibility) : [];

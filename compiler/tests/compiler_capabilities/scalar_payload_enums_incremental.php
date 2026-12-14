@@ -39,6 +39,11 @@ $reordered = str_replace("    case Idle;\n    case Sample(int", "    case Sample
 $reordered = str_replace("bool, float, byte, uint16);\n", "bool, float, byte, uint16);\n    case Idle;\n", $reordered);
 $widened = str_replace('bool, float, byte, uint16);', 'bool, float, uint16, uint16);', $reordered);
 $expanded = preg_replace('/case Discarded;/', 'case Discarded; case Missing;', $widened, 1);
+$ineligible = [];
+foreach (['int8', 'uint32'] as $type) {
+	$ineligible[] = [str_replace('bool, float, byte, uint16);', "bool, float, byte, $type);", $original),
+		'Unsupported enum payload type: ' . $type];
+}
 $output = $directory . '/resident';
 $target = new entry_target(31);
 $frontend = new Program_Frontend();
@@ -63,7 +68,7 @@ $initial = [];
 $caller = null;
 $stamp = time();
 foreach ([[$original, null], [$reordered, null], [$widened, null], [$expanded, 'Non-exhaustive match, missing enum cases: Reading::Missing'],
-	['', 'Reading'], [$original, null]] as $index => [$source, $diagnostic]) {
+	...$ineligible, ['', 'Reading'], [$original, null]] as $index => [$source, $diagnostic]) {
 	file_put_contents($provider, $source);
 	touch($provider, ++$stamp);
 	$fresh_output = $directory . '/fresh-' . $index;

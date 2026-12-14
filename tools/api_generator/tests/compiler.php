@@ -881,6 +881,20 @@ foreach (['inferred_local', 'global_storage', 'instance_field'] as $capability) 
         }
     }
 }
+$payloadPolicy = unserialize(serialize($metadata));
+unset($payloadPolicy->compiler->value_types->int64->declarations->enum_payload);
+$payloadPolicy->compiler->value_types->null_t->declarations->enum_payload = true;
+$payloadFiles = renderCompiler($payloadPolicy, $facts);
+requireThat(!str_contains($payloadFiles['types/int64.php'], 'supports_enum_payload'), 'Omitted enum payload grant retained an override');
+requireThat(str_contains($payloadFiles['types/null.php'], "function supports_enum_payload(): bool\n\t{\n\t\treturn true;"),
+    'Enum payload grant did not reach the generated type');
+$payloadPolicy->compiler->value_types->null_t->declarations->enum_payload = null;
+try {
+    renderCompiler($payloadPolicy, $facts);
+    throw new \LogicException('Invalid enum payload grant accepted');
+} catch (\RuntimeException $error) {
+    requireThat(str_contains($error->getMessage(), 'Expected metadata boolean'), 'Unexpected enum payload grant validation error');
+}
 // Output admission and bindings are generated; no implicit to-string conversion is granted.
 $noOutput = unserialize(serialize($metadata));
 $noOutput->compiler->output = (object)[];

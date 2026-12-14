@@ -1590,6 +1590,7 @@
         "constant_dispatch": "integer_switch",
         "literal_family": "integer",
         "declarations": {
+          "enum_payload": true,
           "inferred_local": true,
           "global_storage": true,
           "instance_field": true
@@ -1619,6 +1620,7 @@
         "class": "bool",
         "literal_family": "keyword",
         "declarations": {
+          "enum_payload": true,
           "inferred_local": true,
           "global_storage": true,
           "instance_field": true
@@ -1637,6 +1639,7 @@
         "constant_dispatch": "integer_switch",
         "literal_family": null,
         "declarations": {
+          "enum_payload": true,
           "inferred_local": true,
           "global_storage": true,
           "instance_field": true
@@ -1651,6 +1654,7 @@
         "class": "float64",
         "literal_family": "floating",
         "declarations": {
+          "enum_payload": true,
           "inferred_local": true,
           "global_storage": true,
           "instance_field": true
@@ -1667,6 +1671,7 @@
         "constant_dispatch": "byte_equality",
         "literal_family": "string",
         "declarations": {
+          "enum_payload": true,
           "inferred_local": true,
           "global_storage": false,
           "instance_field": true
@@ -1731,6 +1736,7 @@
         "constant_dispatch": "integer_switch",
         "literal_family": null,
         "declarations": {
+          "enum_payload": true,
           "inferred_local": true,
           "global_storage": true,
           "instance_field": true

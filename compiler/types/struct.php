@@ -246,9 +246,8 @@ final class record_type_definition extends inheritable_type_definition implement
 					$type = Type_Resolution::named($payload->written, $symbols, $this->declaration->namespace, $this, $this->dependencies);
 					$required_object = $type instanceof shared_record_type_definition && $type->required
 						&& !$type->payload->exception_descendant();
-					if (!$required_object && !in_array($type, [type_int64::instance(), type_uint8::instance(), type_uint16::instance(),
-						type_bool::instance(), type_float64::instance(), type_string::instance()], true)) {
-						throw new diagnostic($payload->source(), $payload->byte_start(), 'Payload enum cases support int, byte, uint16, bool, float, string, or a required application object');
+					if (!$required_object && !$type?->supports_enum_payload()) {
+						throw new diagnostic($payload->source(), $payload->byte_start(), 'Unsupported enum payload type: ' . $payload->written->spelling());
 					}
 					$payload->settle_type($type);
 				}
