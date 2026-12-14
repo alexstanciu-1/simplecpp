@@ -352,11 +352,15 @@ Narrow unsigned multiplication explicitly avoids signed C++ integer-promotion ov
 
 Generated integer definitions report their value bits, excluding the sign bit,
 from the same validated width and signedness used by the runtime generator.
-Lowering uses this query for local slots and scalar casts. At most 63 value bits
+Lowering uses this query for local slots, scalar casts and ordinary by-value
+parameters and results. At most 63 value bits
 fit exactly into the signed IR word, including `uint32` and signed `int64`.
 `uint64` has 64 value bits and retains an unsigned transport slot. The declared
 type and prepared conversion still determine the range check, native type and
 any specialized lowering such as the checked byte opcode.
+By-value argument conversions run before the call in evaluation order. Return
+conversions run in the callee. Reference binding still requires the exact source
+type. Published runtime calls use the native ABI declared by their bindings.
 
 The runtime publication includes these concrete aliases and conversions; its generated
 arithmetic helper bodies reuse the existing private algorithms. Applications include

@@ -59,14 +59,14 @@ $widths = ['int8' => [-128, 127], 'int16' => [-32768, 32767], 'int32' => [-21474
 	'uint16' => [0, 65535], 'uint32' => [0, 4294967295]];
 foreach (['int64' => 63, 'byte' => 8, 'int8' => 7, 'int16' => 15, 'int32' => 31, 'uint16' => 16, 'uint32' => 32] as $name => $bits) {
 	$type = type_registry::resolve($name);
-	verify($type->integer_value_bits() === $bits && Lowered_Declarations::signed_word_integer($type), 'Wrong signed-word range for ' . $name);
+	verify($type->integer_value_bits() === $bits && Lowered_Declarations::integer_word_storage($type) === 'i64', 'Wrong signed-word range for ' . $name);
 	verify(Lowered_Declarations::subword_integer($type) === ($bits < 63), 'Wrong subword range for ' . $name);
 }
-verify(type_registry::resolve('bool')->integer_value_bits() === null, 'Boolean storage acquired an integer domain');
+verify(Lowered_Declarations::integer_word_storage(type_registry::resolve('bool')) === null, 'Boolean storage acquired an integer domain');
 $unsigned_word = type_registry::resolve('uint64');
 if ($unsigned_word !== null) {
 	verify(type_registry::required_module('uint64') === 'runtime-numeric', 'Published uint64 transport requires the numeric module');
-	verify($unsigned_word->integer_value_bits() === 64 && !Lowered_Declarations::signed_word_integer($unsigned_word),
+	verify($unsigned_word->integer_value_bits() === 64 && Lowered_Declarations::integer_word_storage($unsigned_word) === 'u64',
 		'Unsigned word transport must preserve values beyond the signed domain');
 }
 foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
@@ -98,6 +98,25 @@ return 8;
 PHS;
 		$fixtures['php_integer_word_boundary'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source, general_api: true)),
 			'stdout_hex' => bin2hex('255:-9223372036854775808:4294967295:14695981039346656037:18087187388830272498')];
+	}
+	if ($flavor === flavor::php) {
+		$bad = 'function bad(): int { echo "bad|"; return 32768; }';
+		$argument = $bad . <<<'PHS'
+function later(): int { echo "later|"; return 1; }
+function accept(int16 $value, int $later): void { echo "body|"; }
+accept(bad(), later());
+return 8;
+PHS;
+		$result = $bad . <<<'PHS'
+function narrow(): int16 { return bad(); }
+echo (int)narrow(), "returned|";
+return 8;
+PHS;
+		foreach (['argument' => $argument, 'return' => $result] as $boundary => $source) {
+			$fixtures['php_integer_' . $boundary . '_overflow'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source)),
+				'stdout_hex' => bin2hex('bad|'), 'catch_out_of_range' => true];
+		}
+		rejects(fn() => $prepare('function bind(int32 &$v):void{} $v int16=8;bind($v);return 8;'), 'exact storage type');
 	}
 	$code = '';
 	$expected = '';
@@ -293,9 +312,10 @@ PHS;
 	mkdir($directory);
 	try {
 		$stamp = time();
-		$manifest = static function (bool $enabled) use ($directory, $flavor, &$stamp): void {
+		$wide_call = $flavor === flavor::php && $unsigned_word !== null;
+		$manifest = static function (bool $enabled) use ($directory, $flavor, $wide_call, &$stamp): void {
 			file_put_contents($directory . '/module.json', json_encode(['sources' => ['main.' . $flavor->source_extension(), 'provider.' . $flavor->source_extension()],
-				'dependencies' => ['runtime' => ['modules' => $enabled ? ['numeric'] : []]]]));
+				'general_api' => $wide_call, 'dependencies' => ['runtime' => ['modules' => $enabled ? ['numeric'] : []]]]));
 			touch($directory . '/module.json', ++$stamp);
 		};
 		$manifest(true);
@@ -330,6 +350,37 @@ PHS;
 		$fresh->run();
 		verify(artifacts($directory . '/out') === artifacts($directory . '/fresh'), 'Module recovery differs from fresh');
 		verify(!$disabled->session()->type_availability->allows('runtime-numeric'), 'Independent session changed');
+
+		$main = $directory . '/main.' . $flavor->source_extension();
+		$round_trip = match ($flavor) {
+			flavor::cpp => 'uint32 bounce(uint32 v) { return v; }',
+			flavor::php => 'function bounce(uint32 $v): uint32 { return $v; }',
+			flavor::js => 'function bounce(v: uint32): uint32 { return v; }',
+		};
+		$entry = $fn('maximum', 'int', 'return 4294967295;') . 'echo (int)bounce(maximum());';
+		$expected_call = '4294967295';
+		if ($wide_call) {
+			$round_trip .= 'function bounce_wide(uint64 $v): uint64 { return $v; }';
+			$entry .= 'echo ":", bounce_wide(stable_hash_string_u64(""));';
+			$expected_call .= ':14695981039346656037';
+		}
+		file_put_contents($main, $entry . 'return 8;');
+		touch($main, ++$stamp);
+		file_put_contents($path, str_replace('uint32', 'int16', $round_trip));
+		touch($path, ++$stamp);
+		$project->run();
+		$before = artifacts($directory . '/out');
+		file_put_contents($path, '');
+		touch($path, ++$stamp);
+		rejects(fn() => $project->run(), 'bounce');
+		file_put_contents($path, $round_trip);
+		touch($path, ++$stamp);
+		$project->run();
+		$fresh->run();
+		$after = artifacts($directory . '/out');
+		verify($after !== $before && $after === artifacts($directory . '/fresh'), 'Call signature recovery differs from fresh');
+		$fixtures[$flavor->name . '_integer_value_call'] = ['files' => $after, 'stdout_hex' => bin2hex($expected_call)];
+
 		if ($flavor === flavor::php) {
 			// Widening narrow operands names the core alias even without a core-typed operand.
 			$main = $directory . '/main.phs';

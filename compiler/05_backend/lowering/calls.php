@@ -795,9 +795,11 @@ trait Scalar_Calls
 			}
 			$required = $parameter?->type_def() ?? ($callback->inputs[$slot] ?? null);
 			$mode = $parameter?->mode ?? $callback?->input_mode($slot);
+			$integer_input = $required === null ? null : Lowered_Declarations::integer_word_storage($required);
 			if ($required !== null && $slot !== $tail && $mode === passing_mode::value && (self::word_scalar($required)
+				|| ($integer_input === 'u64' && $conversion === value_conversion::identity)
 				|| ($required instanceof enum_type_definition && Lowered_Declarations::integer($required))
-				|| ($required === type_int64::instance() && (self::word_scalar($operand->type_def())
+				|| ($integer_input === 'i64' && (self::word_scalar($operand->type_def())
 					|| (($conversion & value_conversion::EXTRACT) && $operand->type_def() instanceof carrier_type_definition))))) {
 				$args[$slot] = $this->word_operand($required, $operand, $conversion);
 				continue;

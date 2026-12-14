@@ -96,7 +96,9 @@ final class Scalar_Function_Lowering
 		$body->require_prepared();
 		$this->function = new scalar_function($signature ?? $this->signatures[spl_object_id($fn)]);
 		$this->native_return_storage = $this->function->signature->native_result_storage;
-		if (!$fn->is_implicit_entry && !$fn->returns_reference && (self::word_scalar($fn->return_type_def()) || Lowered_Declarations::integer($fn->return_type_def()) || $fn->return_type_def() === type_null::instance())) $this->word_result = $fn->return_type_def();
+		$result = $fn->return_type_def();
+		if (!$fn->is_implicit_entry && !$fn->returns_reference && (Lowered_Declarations::integer_word_storage($result) !== null
+			|| self::word_scalar($result) || Lowered_Declarations::integer($result) || $result === type_null::instance())) $this->word_result = $result;
 		$this->signature_layouts($fn);
 		if ($fn->has_receiver() && $fn->parent instanceof ast_enum_declaration) $this->receiver = new scalar_place('p' . count($fn->parameters));
 		elseif ($fn->has_receiver()) {
@@ -141,7 +143,7 @@ final class Scalar_Function_Lowering
 				&& $statement->value->type_def() instanceof record_result_type_definition
 				&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			$type = $statement->local_def()->type_def();
-			if ($type->integer_value_bits() === 64) {
+			if (Lowered_Declarations::integer_word_storage($type) === 'u64') {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place('u64');
 				continue;
 			}
@@ -564,7 +566,7 @@ final class Scalar_Function_Lowering
 				$this->function->store($place, $this->carrier_value($carrier, $statement->initializer, $statement->initialization()));
 				continue;
 			}
-			if ($statement::class === ast_local_declaration::class && $statement->type_def()->integer_value_bits() === 64 && $statement->initialization() === value_conversion::identity) {
+			if ($statement::class === ast_local_declaration::class && Lowered_Declarations::integer_word_storage($statement->type_def()) === 'u64' && $statement->initialization() === value_conversion::identity) {
 				$slot = $this->locals[spl_object_id($statement)] ??= $this->function->place('u64');
 				$this->function->store($slot, $this->value($statement->initializer));
 			} elseif ($plain_local && (Lowered_Declarations::integer($statement->type_def()) || in_array($statement->type_def(), [type_bool::instance(), type_null::instance()], true))

@@ -70,7 +70,9 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::integer;
 			return;
 		}
-		if ($this->word_result !== null && ($this->word_result !== type_int64::instance() || self::word_scalar($statement->value->type_def()) || ($statement->conversion() & value_conversion::EXTRACT) || $statement->conversion() === value_conversion::unbox_typed)) {
+		if ($this->word_result !== null && (!Lowered_Declarations::signed_word_integer($this->word_result)
+			|| Lowered_Declarations::subword_integer($this->word_result) || self::word_scalar($statement->value->type_def())
+			|| ($statement->conversion() & value_conversion::EXTRACT) || $statement->conversion() === value_conversion::unbox_typed)) {
 			$this->function->return_value = $this->word_operand($this->word_result, $statement->value, $statement->conversion());
 			$this->function->return_kind = scalar_return::integer;
 			return;

@@ -850,11 +850,18 @@ final class Lowered_Declarations
 		return $type instanceof owned_callable_type || self::owner($type) !== null;
 	}
 
+	/** Storage for the full integer domain in the private IR. */
+	public static function integer_word_storage(type_definition $type): ?string
+	{
+		$bits = $type->integer_value_bits();
+		if ($bits === null) return null;
+		return $bits <= 63 ? 'i64' : 'u64';
+	}
+
 	/** The full integer domain fits a signed 64-bit value in the private IR. */
 	public static function signed_word_integer(type_definition $type): bool
 	{
-		$bits = $type->integer_value_bits();
-		return $bits !== null && $bits <= 63;
+		return self::integer_word_storage($type) === 'i64';
 	}
 
 	/** The integer domain needs fewer value bits than the signed IR word. */
