@@ -314,6 +314,7 @@ final class record_type_definition extends inheritable_type_definition implement
 					if ($type === null || (!$type->supports_static_property() && !$type->supports_global_storage())) {
 						throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type: ' . $property->type_reference->spelling());
 					}
+					Literal_Declaration_Preparation::check_integer_storage_initializer($property, $type, $initializer);
 					type_registry::prepare_literal($initializer);
 					$property->settle_type($type, $type->prepare_declaration_conversion($initializer, conversion_context::typed_destination));
 					continue;

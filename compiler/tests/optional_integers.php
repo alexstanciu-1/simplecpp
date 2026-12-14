@@ -158,6 +158,42 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$fixtures[$flavor->name . '_float_' . $type] = [
 			'cpp' => Lowered_Cpp_Program::standalone($prepare($source)), 'stdout_hex' => bin2hex('121')];
 	}
+	$static_field = static fn(string $type, string $name, string $literal): string => match ($flavor) {
+		flavor::cpp => "static $type $name = $literal;",
+		flavor::php => 'public static ' . $type . ' $' . "$name = $literal;",
+		flavor::js => "static $name: $type = $literal;",
+	};
+	$static_name = static fn(string $name): string => match ($flavor) {
+		flavor::cpp => 'Meter::' . $name,
+		flavor::php => 'Meter::$' . $name,
+		flavor::js => 'Meter.' . $name,
+	};
+	$width_properties = '';
+	$static_reads = '';
+	$static_expected = '';
+	foreach ($widths as $type => [$minimum, $maximum]) {
+		$literal = (string)($minimum < 0 ? $minimum : $maximum);
+		$name = 'stored_' . $type;
+		$width_properties .= $static_field($type, $name, $literal);
+		$static_reads .= 'echo (int)' . $static_name($name) . ',"|";';
+		$static_expected .= $literal . '|';
+	}
+	$level = $static_name('stored_int16');
+	$count = $static_name('stored_uint32');
+	$static_use = $static_reads . "$level=(int16)4;$level+=8;$level^=3;$level<<=1;++$level;$level--;"
+		. "for (;$level<32;++$level) {} $count++;echo (int)$level,\":\",(int)$count;return 8;";
+	$fixtures[$flavor->name . '_static'] = [
+		'cpp' => Lowered_Cpp_Program::standalone($prepare('struct Meter {' . $width_properties . '} ' . $static_use)),
+		'stdout_hex' => bin2hex($static_expected . '32:0'),
+	];
+	$bad_static = 'struct Meter {' . $static_field('int16', 'stored_int16', '32767') . '} '
+		. $fn('delta', 'int', 'echo "rhs|"; return 1;')
+		. "try { $level+=delta(); } finally { echo (int)$level; } return 8;";
+	$fixtures[$flavor->name . '_static_overflow'] = [
+		'cpp' => Lowered_Cpp_Program::standalone($prepare($bad_static)),
+		'stdout_hex' => bin2hex('rhs|32767'), 'catch_out_of_range' => true,
+	];
+
 	// Independent retained projects, signature edits, deletion, failure retries and module changes.
 	$directory = sys_get_temp_dir() . '/scpp-widths-' . bin2hex(random_bytes(8));
 	mkdir($directory);
@@ -259,6 +295,34 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		verify($recovered_globals !== $good_globals && $recovered_globals === artifacts($directory . '/fresh'), 'Global edit recovery differs from fresh');
 		$fixtures[$flavor->name . '_globals'] = ['files' => $recovered_globals,
 			'stdout_hex' => bin2hex(str_replace('-32768', '-32767', $expected_globals))];
+
+		file_put_contents($main, $static_use);
+		touch($main, ++$stamp);
+		$static_record = 'struct Meter {' . $width_properties . '} ';
+		file_put_contents($path, $static_record);
+		touch($path, ++$stamp);
+		$project->run();
+		$good_static = artifacts($directory . '/out');
+		foreach ([['32768', 'outside int16'], ['true', 'requires an integer literal'], ['1.5', 'requires an integer literal']] as [$literal, $message]) {
+			file_put_contents($path, $static_record . 'struct Unused {' . $static_field('int16', 'unused_width', $literal) . '}');
+			touch($path, ++$stamp);
+			rejects(fn() => $project->run(), $message);
+			verify(artifacts($directory . '/out') === $good_static, 'Invalid static property replaced the successful output');
+		}
+		file_put_contents($path, 'struct Meter {}');
+		touch($path, ++$stamp);
+		rejects(fn() => $project->run(), 'stored_int8');
+		file_put_contents($path, str_replace('-32768', '-32767', $static_record));
+		touch($path, ++$stamp);
+		$manifest(false);
+		rejects(fn() => $project->run(), 'requires module runtime-numeric');
+		$manifest(true);
+		$project->run();
+		$fresh->run();
+		$recovered_static = artifacts($directory . '/out');
+		verify($recovered_static !== $good_static && $recovered_static === artifacts($directory . '/fresh'), 'Static property edit recovery differs from fresh');
+		$fixtures[$flavor->name . '_static_recovery'] = ['files' => $recovered_static,
+			'stdout_hex' => bin2hex(str_replace('-32768', '-32767', $static_expected) . '32:0')];
 	} finally {
 		remove_tree($directory);
 	}

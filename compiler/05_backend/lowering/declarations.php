@@ -912,9 +912,8 @@ final class Lowered_Declarations
 		if ($global->initializer !== null && $type === type_null::instance()) {
 			return new lowered_global('g_' . self::symbol($global->name()), 0);
 		}
-		// Prepared namespace integers fit the existing signed word; retain their source identity on the declaration.
-		$namespace_integer = !($global->parent instanceof ast_record_declaration) && $type->scalar_kind() === value_kind::integer;
-		if ($global->initializer === null || (!$namespace_integer && !in_array($type, [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true))) Scalar_Lowering::unsupported($global);
+		// Prepared integers fit the existing signed word and retain their source identity on the declaration.
+		if ($global->initializer === null || ($type->scalar_kind() !== value_kind::integer && $type !== type_bool::instance())) Scalar_Lowering::unsupported($global);
 		$value = $type->evaluate_constant($global->initialization(), $global->initializer);
 		if (!is_int($value) && !is_bool($value)) Scalar_Lowering::unsupported($global);
 		return new lowered_global('g_' . self::symbol($global->name()), (int)$value);

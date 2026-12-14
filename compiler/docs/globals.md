@@ -89,6 +89,9 @@ the fixtures with separate Clang frontend/LLVM/linker traces. See
 
 A struct indexes its static properties separately from its instance layout. Each property uses
 an `ast_global_declaration` owned by that struct, published under e.g. `var:Point::count`.
-Reads and plain writes observe this stable entry and use ordinary assignment conversion.
-The record declares the native static member and its declaring unit emits the single
-`constinit` definition. Constructing or copying a record does not initialize this storage again.
+Reads and writes observe this stable entry. The declaring unit emits a single
+storage definition. Numeric-module integer widths share the namespace integer
+literal checks and backend word slot while retaining the declared source type.
+Compound writes consume the prepared operation and checked write-back. The
+backend loads the old value before evaluating the RHS and stores the result
+only after the check succeeds.

@@ -60,17 +60,23 @@ final class Literal_Declaration_Preparation
 			if (!$type->supports_global_storage()) {
 				throw new diagnostic($declaration->source(), $declaration->byte_start(), 'String globals are deferred');
 			}
-			if ($type->scalar_kind() === value_kind::integer && type_registry::required_module($type->name) !== null) {
-				if (!type_registry::is_numeric_scalar($type)) {
-					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Unsupported namespace-global integer type: ' . $type->name);
-				}
-				if (!($declaration->initializer instanceof ast_integer_expression)) {
-					throw new diagnostic($declaration->source(), $declaration->initializer->byte_start(), 'Optional integer global requires an integer literal');
-				}
-			}
+			self::check_integer_storage_initializer($declaration, $type, $declaration->initializer);
 		}
 		$conversion = $type->prepare_declaration_conversion($declaration->initializer, $declaration->type_reference !== null ? conversion_context::typed_destination : conversion_context::inference);
 		$declaration->settle_type($type, $conversion);
+	}
+
+	/** Optional integer storage uses the same literal boundary in namespace and record scopes. */
+	public static function check_integer_storage_initializer(ast_global_declaration $declaration, type_definition $type, ast_expression $initializer): void
+	{
+		if ($type->scalar_kind() !== value_kind::integer || type_registry::required_module($type->name) === null) return;
+		$place = $declaration->parent instanceof ast_record_declaration ? 'static property' : 'namespace global';
+		if (!type_registry::is_numeric_scalar($type)) {
+			throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Unsupported integer type for ' . $place . ': ' . $type->name);
+		}
+		if (!($initializer instanceof ast_integer_expression)) {
+			throw new diagnostic($declaration->source(), $initializer->byte_start(), 'Optional integer ' . $place . ' requires an integer literal');
+		}
 	}
 
 	/** Resolve every entry against the declared nominal enum, including across source edits. */

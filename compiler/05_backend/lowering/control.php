@@ -116,11 +116,11 @@ trait Lowered_Control
 			});
 		} elseif ($s instanceof ast_property_compound && $s->target instanceof ast_name_expression
 			&& $s->target->declaration() instanceof ast_global_declaration
-			&& in_array($type = $s->target->type_def(), [type_int64::instance(), type_uint8::instance(), type_float64::instance()], true)) {
+			&& type_registry::is_numeric_scalar($type = $s->target->type_def())) {
 			$this->scoped(fn() => $this->scalar_compound($s, $this->reference($s->target), $type));
 		} elseif ($s instanceof ast_property_update && $s->target instanceof ast_name_expression
 			&& $s->target->declaration() instanceof ast_global_declaration
-			&& in_array($type = $s->target->type_def(), [type_int64::instance(), type_uint8::instance(), type_float64::instance()], true)) {
+			&& type_registry::is_numeric_scalar($type = $s->target->type_def())) {
 			$place = $this->reference($s->target);
 			$old = $this->function->load($place);
 			$result = $type === type_int64::instance() ? $this->updated_word($s->operator, $old) : $this->scalar_update($s, $old, $type);
