@@ -21,6 +21,10 @@ RUNTIME_FAILURES = {
         (2, b'Last', b'Invalid value for enum helper\n'),
     ],
     'scalar_payload_enums': [(1, b'12:12', b'integer_cast_out_of_range\n')],
+    'inline_structs': [
+        (1, b'7', b'integer_cast_out_of_range\n'),
+        (2, b'12:213:256', b'integer_cast_out_of_range\n'),
+    ],
     'scalar_local_writes': [(1, b'9', b'integer_cast_out_of_range\n'), (2, b'unchanged', b'division_by_zero\n'),
                             (3, b'-8', b'integer_cast_out_of_range\n')],
 }
@@ -67,6 +71,7 @@ LLVM_SUPPORT = {
     'floating_boolean': ('owners.cpp',),
     'integer_enums': ('errors.cpp',),
     'scalar_payload_enums': ('errors.cpp',),
+    'inline_structs': ('errors.cpp',),
     'scalar_local_writes': ('errors.cpp',),
     'void_never': ('errors.cpp', 'owners.cpp'),
 }
@@ -147,10 +152,8 @@ def verify(args, work):
         checks = [pool.submit(execute_backend, args, mode, work / mode, clang) for mode in modes]
         for check in checks:
             check.result()
-    if args.fixture == 'integer_enums':
-        run([args.php, FIXTURES / 'integer_enums_incremental.php', work], check=True)
-    if args.fixture == 'scalar_payload_enums':
-        run([args.php, FIXTURES / 'scalar_payload_enums_incremental.php', work], check=True)
+    if args.fixture in ('integer_enums', 'scalar_payload_enums', 'inline_structs'):
+        run([args.php, FIXTURES / f'{args.fixture}_incremental.php', work], check=True)
     if cases := REJECTED_SOURCE.get(args.fixture):
         edited = source.read_text()
         for old, new, _ in cases:
@@ -170,7 +173,7 @@ def verify(args, work):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
-                                            'scalar_local_writes', 'scalar_payload_enums'])
+                                            'scalar_local_writes', 'scalar_payload_enums', 'inline_structs'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')

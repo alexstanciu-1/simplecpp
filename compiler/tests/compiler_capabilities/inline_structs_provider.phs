@@ -1,0 +1,28 @@
+enum Stage {
+    case Cold = 0;
+    case Warm = 256;
+}
+
+struct Gauge {
+    public int $ticks = 7;
+    public bool $enabled;
+    public float $scale = 1.25;
+    public byte $code = 9;
+    public uint16 $count = 5;
+    public Stage $stage = Stage::Cold;
+}
+
+data struct Sample {
+    public int $first = 0;
+    public int $second = 0;
+    public Stage $stage;
+    public uint16 $count = 9;
+}
+
+function changed_gauge(Gauge $value): Gauge {
+    $value->ticks = 9;
+    $value->enabled = true;
+    $value->scale = 2.5;
+    $value->stage = Stage::Warm;
+    return $value;
+}

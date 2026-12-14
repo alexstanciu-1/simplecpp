@@ -1,0 +1,53 @@
+# Plain inline structs
+
+Doc Status: planning
+
+Reviewed at `16f2acb55` for plain, copyable inline structs containing Basic
+scalars or integer-backed enums. The field-derived PHS data initializer is
+included where it constructs the same inline value. Owned fields, carriers,
+collections, nested lifetime policies, restricted unions, and inheritance
+have separate boundaries. [Struct contract](../../../compact_layout_types.md#structs) ·
+[Typed data initialization](../../../data_initialization.md) · [Audit checklist](../audit_checklist.md)
+
+## Family coverage
+
+| Area | Capability or boundary | Finding and evidence |
+|---|---|---|
+| Types | Nominal identity, field admission, and inline layout | Preparation resolves scalar field types through their generated declaration capabilities and checks enum defaults by nominal case. The same source field type carries through access and conversion. Plain integer and bool fields commonly use a private word, byte fields use compact storage, binary64 has its own representation, and enum fields use the enum's selected layout. |
+| Operators | Field reads, writes, unary updates, and compounds | Field operands use the scalar's ordinary rules. Grouped cases cover int and narrow updates, checked compound write-back, bool mutation, and exact enum assignment. Preparation rejects bool increment and direct struct arithmetic. Existing integer field fixtures cover arithmetic, bitwise, and shift families across supported source flavors. |
+| Casts and conversions | Field defaults, data arguments, assignment, and nominal boundaries | A structurally identical record cannot substitute for a different declared type. Keyed construction and ordinary writes use prepared conversions. The audit found one gap where a float field with an integer default reaches lowering with a valid prepared conversion and then fails. |
+| Calls | Named construction, cross-file value arguments and returns, and references | Field-derived keyed inputs reuse the call binder. Free functions take and return the inline aggregate by value. Passing a field of an ordinary inline local as a writable reference is rejected under the published stable-reference boundary. [Reference contract](../../../native_reference_safety.md#explicit-whole-field-borrows) |
+| Storage, access, and lifetime | Default initialization, projection, value copy, and checked replacement | Declared and ordinary defaults supply values; required enum inputs need a case or keyed argument. Scalar-only copies use the lowered aggregate. Narrow writes preserve the slot on conversion failure. Failed keyed replacement preserves the previous record and skips remaining written inputs. Namespace and static storage, managed fields, and escaping field borrows are separate intersections. |
+| Control structures | Field conditions, inline truthiness, enum selection, and failure | A field read keeps its scalar condition or enum selection rules. The inline value is always truthy and evaluating its operand preserves effects. The group observes a struct-valued call once, matches an enum field, and reads the old value in `finally` after two kinds of checked failure. [Inline-record condition contract](../../../conditional_expression_matrix.md#v02-inline-record-conditions--2026-10-07) |
+| Declarations and binding | Field names, visibility, defaults, and incremental publication | A nominal record owns its fields and lookup. Preparation observes the enum type and default case, enforces field visibility, and republishes affected layout facts. Editing case range changes the compact enum field layout. Private access and a missing default case fail before replacing output, and recovery matches a fresh compilation. |
+
+## Compiler-stage record
+
+| Capability | Metadata and generation | Parsing | Symbol collection and publication | Semantic preparation | Lowering | Emission and permanent evidence |
+|---|---|---|---|---|---|---|
+| Layout and defaults | Generated type definitions supply scalar field admission and conversions. The record's own source supplies fields and visibility. | [Struct parsing](../../../../compiler/03_parse/structs.php) retains field types, visibility, defaults, and data construction mode. | The record owns a nominal symbol and its field index. Its layout watches referenced nominal types and default cases. | [Record preparation](../../../../compiler/types/struct.php#L393) checks field admission and enum default identity and settles the field conversion. | [Layout publication](../../../../compiler/05_backend/lowering/declarations.php#L632) uses integer representation facts and enum storage facts. [Default initialization](../../../../compiler/05_backend/lowering/records.php#L363) still distinguishes byte and optional integers and rejects some prepared scalar conversions. | The group checks ordinary and explicit defaults, one-byte field storage, and two-byte compact enum storage. [Compact layout fixture](../../../../compiler/tests/compact_layout_native.py) and [enum field tests](../../../../compiler/tests/enum_fields.php) supply related frontend and layout evidence. |
+| Construction, copying, and calls | Generated scalar conversions govern input admission. The record publishes its own named input signature and nominal identity. | A keyed literal retains inputs in written order. Function signatures and return expressions retain the authored record type. | Named fields bind through the generated data signature and ordinary source call symbols. | The [argument binder](../../../../compiler/04_analyze/prepare/prepare.php#L4514) settles inputs and conversions, including missing required fields. Ordinary calls check exact nominal type and reference eligibility. | [Field construction](../../../../compiler/05_backend/lowering/records.php#L210) stages inputs in evaluation order. [Record value lowering](../../../../compiler/05_backend/lowering/record_values.php#L118) uses direct calls and aggregate copies for unmanaged inline values. | The grouped C++ and LLVM fixture checks written order distinct from field order, cross-file passing and return, independent copies, and failed whole-value replacement. [Existing keyed initialization](../../../../compiler/tests/keyed_initialization.php) covers the separate authored-constructor and broader provider paths. |
+| Field access and updates | Generated scalar types supply operator eligibility and conversion rules; source fields supply mutability and visibility. | Field reads, assignment, compound assignment, and update retain their receiver and field path. | The receiver resolves to a record whose field index supplies identity and access policy. | [Field write preparation](../../../../compiler/04_analyze/prepare/prepare.php#L303) checks access and selects assignment or compound conversion and operator facts. | [Field assignment](../../../../compiler/05_backend/lowering/owners.php#L82) selects a projection and a scalar write route. Numeric compounds reuse prepared operation and write-back. | [C++](../../../../compiler/05_backend/emit_cpp/function.php#L511) and [LLVM](../../../../compiler/05_backend/emit_llvm/function.php#L507) emit projections and shared operations. The group executes field mutation and overflow recovery, and checks preparation diagnostics. |
+| Condition, selection, and transfer | Truthiness belongs to the inline record; a projected field uses its own generated type capabilities. | Reads and calls remain ordinary condition or match subjects, with explicit return and finally constructs. | The condition body uses the ordinary lexical scopes, and field lookup observes the nominal layout. | Preparation admits an inline record condition and independently checks the enum field's match against its nominal cases. | [Selection lowering](../../../../compiler/05_backend/lowering/selection.php#L42) evaluates the condition operand and follows the selected branch. A checked field or construction failure leaves the previous destination visible to cleanup. | The native group checks one effect in a struct-returning condition, enum-field selection, by-value returns, and two failure paths. |
+| Incremental recovery | Built-in metadata remains fixed throughout edits. | An enum-only edit retains both the struct declaration AST and the caller AST. | Enum case changes and struct access changes publish through the watched declarations. | Layout, field access, and dependent body facts are rechecked. | Successful changes produce a new layout. Errors preserve the previous bundle. | The [resident fixture](../../../../compiler/tests/compiler_capabilities/inline_structs_incremental.php) checks compact width changes, private-field and missing-case errors, repeated failure, no-op reuse, and fresh-equivalent PHS recovery. |
+
+## Findings and follow-ups
+
+| Finding | Disposition |
+|---|---|
+| `struct Gauge { public float $scale = 2; } $gauge Gauge;` prepares a `numeric_floating` conversion. The same probe in PHP, C++, and JS flavors reaches the default-field path and fails in shared lowering for both C++ and LLVM. | First correction candidate. Consume the prepared conversion where layout initialization writes the field. The grouped frontend test checks the prepared fact in all three flavors. A repair should add native coverage for the converted default. [Default lowering](../../../../compiler/05_backend/lowering/records.php#L363) |
+| Scalar defaults, explicit data inputs, and ordinary field assignments select overlapping scalar storage and conversion routes. | Review after correcting the observed default conversion. Use the existing representation and prepared conversion queries when those routes express the same contract. |
+| Optional-width integer fields such as `uint16` currently use private signed-word storage, while byte and integer-backed enum fields can be physically narrow. | Recorded representation boundary. Range and write-back remain governed by the source type. Any storage change needs explicit layout and ABI review because layout queries expose the physical size. |
+
+[Grouped fixture](../../../../compiler/tests/compiler_capabilities/inline_structs.phs)
+· [Cross-family ledger](../cross_family_ledger.md#plain-inline-structs)
+
+## Verification
+
+Seven focused checks passed locally, including the native record, enum-field,
+and integer field update regressions. The grouped inline struct test passed in
+1.79 seconds in isolation with C++ execution, LLVM execution and IR verification,
+and PHS incremental recovery. The existing keyed initialization suite separately
+failed because it expects `echo [1 => 2];` to be rejected in PHS. A focused
+rerun of that preparation case reproduced the acceptance. The full suite
+remains unverified because dev002 did not resolve.

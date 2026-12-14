@@ -1,0 +1,56 @@
+function pulse(int $digit, int &$effects): int {
+    $effects = $effects * 10 + $digit;
+    return $digit;
+}
+
+function sum_sample(Sample $value): int {
+    return $value->first * 10 + $value->second;
+}
+
+function read_gauge(Gauge $value): int {
+    return match ($value->stage) {
+        Stage::Cold => $value->ticks,
+        Stage::Warm => $value->ticks + 10,
+    };
+}
+
+function observe_gauge(Gauge $value, int &$calls): Gauge {
+    ++$calls;
+    return $value;
+}
+
+$gauge Gauge;
+if ($gauge->ticks !== 7 || $gauge->enabled || $gauge->scale !== 1.25
+    || $gauge->count !== (uint16)5 || read_gauge($gauge) !== 7) { return 11; }
+if (layout_field_sizeof(Gauge, code) !== 1 || layout_field_sizeof(Gauge, stage) !== 2) { return 12; }
+
+$copy = changed_gauge($gauge);
+$copy->count += 3;
+--$copy->count;
+++$copy->ticks;
+$copy->code += 2;
+if (read_gauge($copy) !== 20 || !$copy->enabled || $copy->scale !== 2.5
+    || $copy->count !== (uint16)7 || $gauge->count !== (uint16)5 || $copy->code !== (byte)11
+    || read_gauge($gauge) !== 7) { return 13; }
+
+$effects = 0;
+$sample Sample = {second:pulse(2, $effects), first:pulse(1, $effects), stage:Stage::Warm};
+if (sum_sample($sample) !== 12 || $effects !== 21
+    || $sample->stage !== Stage::Warm || $sample->count !== (uint16)9) { return 14; }
+
+$calls = 0;
+if (observe_gauge($gauge, $calls)) {
+    if ($calls !== 1) { return 15; }
+} else { return 16; }
+
+if (cli_argc() === 2) {
+    $delta = cli_argc() + 65535;
+    try { $copy->count += $delta; }
+    finally { echo (int)$copy->count; }
+}
+if (cli_argc() === 3) {
+    $wide = cli_argc() + 65534;
+    try { $sample = {first:pulse(3, $effects), count:$wide, second:pulse(4, $effects), stage:Stage::Cold}; }
+    finally { echo sum_sample($sample), ":", $effects, ":", enum_value($sample->stage); }
+}
+return 0;

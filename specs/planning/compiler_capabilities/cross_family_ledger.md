@@ -120,3 +120,12 @@ match bindings. Strings own text and byte semantics, records and classes
 own retained object lifetime, and the collection and carrier passes own their
 payload-enum storage intersections. String-backed enums follow the Strings
 audit. [Family matrix](matrices/scalar_payload_enum.md)
+
+## Plain inline structs
+
+**Audited for Basic scalar and integer-backed enum fields.** The grouped
+fixture covers defaults, keyed construction, independent value copies, field
+updates, direct by-value calls, and checked failure before a destination changes.
+The resident fixture covers enum layout edits and field access and default
+invalidation. Strings and other managed fields, required owners, collection
+storage and optional records remain with their family audits. [Family matrix](matrices/inline_struct.md)

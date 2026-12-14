@@ -14,6 +14,7 @@ Doc Status: planning
 | Never | [Never](never.md) |
 | Integer-backed enums | [Integer-backed enums](integer_backed_enum.md) |
 | Payload enums with Basic scalar payloads | [Scalar payload enums](scalar_payload_enum.md) |
+| Plain inline structs | [Inline structs](inline_struct.md) |
 
 Use the [area and compiler stage checklist](../audit_checklist.md) to expand
 the template when a family enters the audit. Split a row when the
