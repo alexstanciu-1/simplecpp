@@ -26,7 +26,7 @@ audit link and reviewed revision.
 | **1. Types** | Integer scalars | **Audited** for the PHP branch snapshot. Core widths, optional widths and transport-only `uint64` have recorded dispositions. [Audit](integer_scalar_audit.md#family-boundary) |
 | | Floating-point and boolean scalars | **Partial.** Integer promotion, casts and truthiness touch these types. Audit each family through declarations, operations, storage and calls. |
 | | Special types | **Queued.** Trace `null`, `void` and `never` through absence, results and control flow. |
-| | Records and enums | **Partial.** Integer fields and enum backing/layout have findings. Audit nominal identity, members, payload cases and other record representations. |
+| | Records and enums | **Partial.** Integer fields and enum backing/layout have findings. Compact enum storage now uses the generated integer inventory and is verified locally. Audit nominal identity, members, payload cases and other record representations. [Enum guide](../../../compiler/docs/enums.md#ownership-and-preparation) |
 | | Strings and allocation-backed values | **Partial.** Integer parsing and formatting were traced. Audit string identity, text capabilities, allocation and ownership. |
 | | Positional collections | **Partial.** Integer types as elements, extents and indices were traced. Audit vectors, fixed arrays and segment bounds, traversal and mutation. |
 | | Keyed collections | **Partial.** Integer keys, publication and transport were traced. Audit key equality, missing entries, insertion, replacement and traversal order. |

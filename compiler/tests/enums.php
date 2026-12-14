@@ -5,7 +5,7 @@ require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{Lowered_Cpp_Program, flavor, source_file, Source_Frontend, entry_target, diagnostic, diagnostic_group,
+use scpp\compiler\{Lowered_Cpp_Program, ast_enum_declaration, flavor, source_file, Source_Frontend, entry_target, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication, type_registry, enum_type_definition};
 
 function verify(bool $condition, string $message): void
@@ -234,7 +234,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$b = (new Source_Frontend())->collect(new source_file('b', 'struct Kind {}', $flavor), $publication);
 	rejects(fn() => Program_Preparation::prepare('a', ['a' => $a, 'b' => $b], new entry_target(31),
 		$publication->publish(['a' => $a, 'b' => $b])), 'Duplicate');
-	$prepare($base . 'return 8;', false);
+	$core = $prepare($base . 'return 8;', false)->file->declarations['class:Kind']->definition;
+	verify($core->storage() === type_registry::resolve('uint16'), 'Private compact storage depends on source module availability');
 	rejects(fn() => $prepare($enum('Fixed', 'uint16', ['A' => 1]) . 'return 8;', false), 'requires module');
 
 	// A user function shadows the compiler helper through the normal watched callable lookup.
@@ -260,7 +261,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$stamp = time();
 		$project = new Incremental_Project($directory, $directory . '/out', new entry_target(31));
 		$caller = null;
-		foreach ([300, 70000, 0, -1, 1, null, 'missing_case', 256] as $index => $value) {
+		foreach ([[300, 'uint16'], [70000, 'uint32'], [0, 'uint8'], [-1, 'int8'],
+			[1, null], [null, null], ['missing_case', null], [256, 'uint16']] as $index => [$value, $storage]) {
 			$provider = $value === null ? '' : 'namespace Lib {' . $enum('Kind', null, ['First' => 1, 'Second' => $value])
 				. $fn('pick', 'Kind', 'return ' . $case_ref('Kind', 'Second') . ';') . '}';
 			if ($value === 'missing_case') $provider = 'namespace Lib {' . $enum('Kind', null, ['First' => 1])
@@ -279,6 +281,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$fresh->run();
 			$caller ??= $project->session()->entry->entry->ast;
 			verify($project->session()->entry->entry->ast === $caller, 'Unchanged caller AST was replaced');
+			$provider_ast = $project->session()->entry->sources['provider.' . $flavor->source_extension()]->ast;
+			$enums = array_filter($provider_ast->declarations, static fn($node): bool => $node instanceof ast_enum_declaration);
+			$kind = reset($enums);
+			verify($kind instanceof ast_enum_declaration && $kind->definition->storage() === type_registry::resolve($storage),
+				'Enum case edit selected the wrong compact width');
 			verify(artifacts($directory . '/out') === artifacts($directory . '/fresh'), 'Enum incremental recovery differs from fresh');
 			$fixtures[$flavor->name . '_recovery_' . $index] = ['files' => artifacts($directory . '/out'), 'stdout_hex' => bin2hex($value . ':111')];
 			verify($project->run()['preparation']['prepared'] === 0, 'No-op prepared bodies');

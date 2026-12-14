@@ -30,6 +30,8 @@ unset($metadata->compiler->modules->{'runtime-numeric'}, $metadata->compiler->pu
 $metadata->compiler->integer_operators->compounds->types = ['int64', 'uint8'];
 $originalExportMetadata = serialize($metadata);
 $files = renderCompiler($metadata, $facts);
+requireThat(str_contains($files['types/registry.php'], '$candidates = $minimum < 0 ? [] : [type_uint8::class];'),
+    'Compact enum candidates must follow the generated integer inventory');
 $peerCarriers = unserialize($originalExportMetadata)->carriers;
 unset($peerCarriers->peer_equality->operators->equal);
 $strictPeers = compilerPeerEquality($peerCarriers, [], [], []);

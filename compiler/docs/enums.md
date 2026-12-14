@@ -20,8 +20,13 @@ imports reuse the existing file import index rather than adding a third index.
 
 `Enum_Preparation` runs at the declaration gate, before signatures and bodies.
 It checks literals, uniqueness and range in one pass. Its temporary duplicate-value
-set and min/max accumulators are discarded. Compact storage selection uses the
-canonical generated integer definitions' limits. The ready definition retains
+set and min/max accumulators are discarded. The generator orders compact
+storage candidates by width using integer signedness and representation.
+Preparation checks the case extrema against their generated bounds. A range
+with a negative minimum uses signed candidates, and a nonnegative range uses
+unsigned candidates. Both fall back to the default signed integer. Source
+module availability gates explicit backing names. Private compact storage can
+use any eligible generated width in the compiler. The ready definition retains
 the source backing, compact storage, C++ spelling, and scalar-result signatures.
 It observes its defining AST weakly. A checked lookup helper owns the enum as
 its result. A nullable lookup helper owns the nullable descriptor, which in turn

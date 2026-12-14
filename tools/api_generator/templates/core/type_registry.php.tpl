@@ -81,6 +81,16 @@ final class type_registry
 		};
 	}
 
+	/** Choose private enum storage from the generated widths, including module-gated source types. */
+	public static function compact_enum_storage(int $minimum /** int64 */, int $maximum /** int64 */): type_definition
+	{
+		$candidates = $minimum < 0 ? [@signed_enum_storage@] : [@unsigned_enum_storage@];
+		foreach ($candidates as $type) {
+			if ($minimum >= $type::MINIMUM && $maximum <= $type::MAXIMUM) return $type::instance();
+		}
+		return self::integer();
+	}
+
 @numeric_promotion@
 	/** Admitted scalar identities for strict equality independently of numeric promotion. */
 	public static function strict_scalar_identity_peer(type_definition $type): bool

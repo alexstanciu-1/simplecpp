@@ -12,8 +12,9 @@ final class Enum_Preparation
 		if ($enum->definition->prepared()) return;
 		if ($enum instanceof ast_dependent_enum) $enum->begin_evaluation($symbols, $dependencies);
 		$written = $enum->backing;
-		$backing = $written === null ? type_int64::instance() : Type_Resolution::resolve($written);
-		if ($backing !== type_string::instance() && ($backing === null || !defined($backing::class . '::MINIMUM') || !defined($backing::class . '::MAXIMUM'))) {
+		$backing = $written === null ? type_registry::integer() : Type_Resolution::resolve($written);
+		$integer_bits = $backing?->integer_value_bits();
+		if ($backing !== type_string::instance() && ($integer_bits === null || $integer_bits > 63)) {
 			throw new diagnostic($enum->source(), $enum->byte_start(), 'Enum backing requires an available integer type or string');
 		}
 		if ($enum->cases === []) throw new diagnostic($enum->source(), $enum->byte_start(), 'Enum requires at least one case');
@@ -34,7 +35,7 @@ final class Enum_Preparation
 				$value = count($seen);
 			} else {
 				if ($case->initializer instanceof ast_integer_expression) {
-					type_int64::instance()->prepare_literal($case->initializer);
+					type_registry::integer()->prepare_literal($case->initializer);
 				} elseif ($case->initializer instanceof ast_name_expression && $enum instanceof ast_dependent_enum) {
 					$entry = Literal_Declaration_Preparation::member_constant($case->initializer, $enum, $symbols, $enum, $dependencies);
 					$case->initializer->settle_constant($entry);
@@ -57,15 +58,7 @@ final class Enum_Preparation
 		}
 		$storage = $backing;
 		if ($backing === type_string::instance() || $written === null || $written->name === 'int') {
-			// Select from value extrema, never case count. All source values fit the int64 literal contract.
-			$names = $minimum < 0 ? ['int8', 'int16', 'int32', 'int64'] : ['uint8', 'uint16', 'uint32', 'int64'];
-			foreach ($names as $name) {
-				$type = type_registry::resolve($name);
-				if ($minimum >= $type::MINIMUM && $maximum <= $type::MAXIMUM) {
-					$storage = $type;
-					break;
-				}
-			}
+			$storage = type_registry::compact_enum_storage($minimum, $maximum);
 		}
 		$enum->definition->settle($backing, $storage);
 	}

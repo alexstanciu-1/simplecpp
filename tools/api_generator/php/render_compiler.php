@@ -380,7 +380,14 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             'declarations' => ['inferred_local' => true, 'global_storage' => true, 'instance_field' => true]];
         $optionalRequires .= "require_once __DIR__ . '/$identity.php';\n";
     }
+    $signedEnumStorage = $unsignedEnumStorage = [];
     foreach ($definitions as $identity => $definition) {
+        if ($definition['strategy'] === 'integer' && $types[$identity]['bits'] < 64) {
+            $width = $types[$identity]['bits'];
+            $class = 'type_' . $definition['class'] . '::class';
+            if ($types[$identity]['signed']) $signedEnumStorage[$width] = $class;
+            else $unsignedEnumStorage[$width] = $class;
+        }
         $keyContract = $runtime['hashes']['key_contracts'][$identity] ?? null;
         $typeTraits = $keyContract === null ? '' : "\tuse hash_key_specializations;\n\tuse concrete_value_storage;\n\n";
         if ($keyContract === null && isset($runtime['hashes']) && in_array($identity, concreteRecipe('collections/hash')->application_scalar_values, true)) {
@@ -897,6 +904,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             $numericScalars[] = 'type_' . $definition['class'] . '::instance()';
         }
     }
+    ksort($signedEnumStorage, SORT_NUMERIC);
+    ksort($unsignedEnumStorage, SORT_NUMERIC);
     $subsetFamily = $compiler->positional_subset_family ?? null;
     requireThat($subsetFamily === null || (is_string($subsetFamily) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $subsetFamily)), 'Invalid positional subset family');
     $files['types/registry.php'] = strtr(readFile(__DIR__ . '/../templates/core/type_registry.php.tpl'), [
@@ -912,6 +921,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             . implode(', ', array_map(static fn($value) => var_export($value, true), $exception)) . ')',
         '@scalar_source_spellings@' => implode("\n", $sourceSpellings),
         '@numeric_scalar_cases@' => $numericScalars === [] ? '' : "\t\t\t" . implode(', ', $numericScalars) . ' => true,',
+        '@signed_enum_storage@' => implode(', ', $signedEnumStorage),
+        '@unsigned_enum_storage@' => implode(', ', $unsignedEnumStorage),
         '@numeric_promotion@' => $numericPromotion,
         '@identity_peers@' => !isset($compiler->strict_identity->types) || $compiler->strict_identity->types === [] ? ''
             : "\t\t\t" . implode(', ', array_map(static fn(string $identity): string => 'type_' . $definitions[$identity]['class'] . '::instance()',
