@@ -2521,6 +2521,9 @@ final class Preparation
 						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Coalescing fallback requires the exact payload type or a matching supported wrapper');
 					}
 					$this->retain_member_place($syntax->left);
+				} elseif ($provider instanceof coalescing_index_read_type && $left instanceof shared_record_type_definition
+					&& $right === type_null::instance()) {
+					$result = $left->payload->shared;
 				} elseif ($provider instanceof coalescing_index_read_type) {
 					if ($right !== null && $right !== $left && !($left instanceof shared_record_type_definition
 						&& $right instanceof shared_record_type_definition && $right->payload === $left->payload && !$left->required)) {
