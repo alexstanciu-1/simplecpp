@@ -68,9 +68,8 @@ final class Selector_Handle_Header
 			elseif ($field->type === 'ir_nullable_float64' || $field->type === 'f64') $leaves[$field->name] = ['double', 'd.read_floating()', $field->nullable_scalar, false];
 			elseif ($field->type === 'ir_nullable_int64') $leaves[$field->name] = ['::scpp::int64', 'd.read_integer()', true, false];
 			elseif (in_array($field->type, ['string', 'nullable_string', 'vector_string'], true)) $leaves[$field->name] = ['::scpp::string', 'd.read_string()', $field->type === 'nullable_string', $field->type === 'vector_string'];
-			elseif ($field->integer_width !== null) {
-				$type = "std::{$field->integer_width}_t";
-				$reader = str_starts_with($field->integer_width, 'u') ? 'read_unsigned' : 'read_integer';
+			elseif (($type = $field->native_integer) !== null) {
+				$reader = $field->unsigned_integer ? 'read_unsigned' : 'read_integer';
 				$leaves[$field->name] = [$type, "::App::selected::detail::projection_integer<$type>(d,d.$reader())", $field->nullable_scalar, false];
 			}
 			elseif ($field->type === 'i64' || $field->type === 'vector') $leaves[$field->name] = ['::scpp::int64', 'd.read_integer()', false, $field->type === 'vector'];
@@ -100,16 +99,16 @@ final class Selector_Handle_Header
 			$at = "{&property_$field->symbol, -1}";
 			$model = Cpp_String_Literals::bytes($field->selected_type);
 			if ($field->nullable_scalar) {
-				$pointer = $field->integer_width === null ? '::scpp::int64' : "std::{$field->integer_width}_t";
+				$pointer = $field->native_integer ?? '::scpp::int64';
 				$value = match ($field->type) {
 					'ir_nullable_bool_t' => 'bool(*p)',
 					'ir_nullable_float64' => '__builtin_bit_cast(double, *p)',
 					'ir_nullable_int64' => '*p',
-					default => str_starts_with($field->integer_width, 'u') ? 'static_cast<std::uint64_t>(*p)' : 'static_cast<std::int64_t>(*p)',
+					default => $field->unsigned_integer ? 'static_cast<std::uint64_t>(*p)' : 'static_cast<std::int64_t>(*p)',
 				};
 				$text .= "{$indent}if (auto* p = static_cast<const $pointer*>($read)) visitor.scalar($at, $value); else visitor.absent($at);\n";
 			} elseif ($field->boolean) $text .= "$indent" . "visitor.scalar($at, bool($read));\n";
-			elseif ($field->integer_width !== null && str_starts_with($field->integer_width, 'u')) $text .= "{$indent}visitor.scalar($at, static_cast<std::uint64_t>($read));\n";
+			elseif ($field->unsigned_integer) $text .= "{$indent}visitor.scalar($at, static_cast<std::uint64_t>($read));\n";
 			elseif ($field->type === 'f64') $text .= "{$indent}visitor.scalar($at, *static_cast<const double*>($read));\n";
 			elseif ($field->type === 'nullable_string') $text .= "{$indent}if (auto* p = static_cast<const ::scpp::nullable_string*>($read); p->has_value()) visitor.scalar($at, p->checked_ref()); else visitor.absent($at);\n";
 			elseif ($field->type === 'string') $text .= "{$indent}visitor.scalar($at, *static_cast<const ::scpp::string*>($read));\n";

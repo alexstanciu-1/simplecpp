@@ -157,6 +157,12 @@ runtime target used to set up the panel. Generate before running the PHP compile
 in a fresh checkout. Runtime-only exports do not require the compiler publication.
 Generated PHP is not checked in and is never edited as the source of truth.
 
+The bootstrap loads the generated type registry, which includes the descriptors
+from the validated type plan. CMake tracks the publication entry points and
+inventory. The publication check detects and repairs missing descriptors.
+A native text helper becomes source-callable only when the compiler publication
+provides descriptors for its complete signature.
+
 The dedicated compiler output has its own versioned inventory. Regeneration clears
 all `.php` and `.json` files recursively there, including retired artifacts; other
 extensions are preserved. Runtime publication retains its existing extension list

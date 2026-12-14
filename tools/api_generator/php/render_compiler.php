@@ -317,6 +317,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     }
     $safety = compilerLoweringSafety($compiler);
     $definitions = compilerTypePlan($metadata, $facts, $types, $providers);
+    $valueTypeRequires = '';
+    foreach ($definitions as $definition) $valueTypeRequires .= "require_once __DIR__ . '/{$definition['class']}.php';\n";
     if ($runtime !== null) {
         $nullIdentity = $metadata->source_types->null;
         requireThat(hasValue($runtime, $nullIdentity), "Compiler null requires published $nullIdentity");
@@ -428,6 +430,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if (isset($types[$identity])) {
             $bits = digits($types[$identity]);
             $methods .= "\n\tpublic function integer_value_bits(): ?int /** ?uint8 */ { return $bits; }\n";
+            if ($types[$identity]['signed']) $methods .= "\n\tpublic function integer_is_signed(): bool { return true; }\n";
         }
         if (isset($runtime['structural_encoder'])) {
             $encoding = match (true) {
@@ -837,6 +840,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     foreach ($runtime['text_helpers'] ?? [] as $name => $binding) {
         $resultModule = $definitions[$binding['result']]['required_module'] ?? null;
         $call = compilerTextBinding($name, $binding, $runtimeTypes, $resultModule);
+        if ($call === null) continue;
         $runtimeCases[] = "\t\t\t'general:func:$name' => \$bindings[\$key] ??= $call,";
     }
     foreach ($runtime['datetime']['operations'] ?? [] as $op) {
@@ -939,6 +943,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@positional_subset@' => $subsetFamily === null ? 'null' : 'Type_Resolution::collection(' . var_export($subsetFamily, true) . ', $element, self::integer())',
         '@generic_arity@' => implode("\n", $arity), '@specializations@' => $specializations, '@application_specializations@' => $applicationVectors . $applicationHashes,
         '@cases@' => implode("\n", $cases), '@literal_cases@' => implode("\n", $literalCases),
+        '@value_type_requires@' => $valueTypeRequires,
     ]);
     $files['bindings/entry.php'] = compilerEntryBinding($compiler, cliStartup($runtime ?? []));
     $files['inventory.json'] = encode(['generator' => 'scpp-compiler-lowering', 'version' => 58,

@@ -7,33 +7,34 @@ require_once __DIR__ . '/../../04_analyze/prepare/selector.php';
 require_once __DIR__ . '/../../04_analyze/prepare/reflection.php';
 
 /** Prepared selection detached from the frontend. A projection selects an address in its parent's concrete layout. */
-final readonly class lowered_selector_field
+final class lowered_selector_field
 {
-	public lowered_layout $parent;
+	public private(set) lowered_layout $parent;
 	/**
 	 * Ordered layout projections, including any embedded base subobjects.
 	 * @var list<array{string,int}>
 	 */
-	public array $path;
-	public string $name;
-	public string $type;
+	public private(set) array $path;
+	public private(set) string $name;
+	public private(set) string $type;
 	/** @var lowered_selector_field[] */
-	public array $children;
-	public string $symbol;
-	public bool $optional;
-	public bool $boolean;
-	public bool $nullable_scalar;
-	public string $model;
-	public string $declared_type;
-	public string $selected_type;
-	public int $slot;
+	public private(set) array $children;
+	public private(set) string $symbol;
+	public private(set) bool $optional;
+	public private(set) bool $boolean;
+	public private(set) bool $nullable_scalar;
+	public private(set) string $model;
+	public private(set) string $declared_type;
+	public private(set) string $selected_type;
+	public private(set) int $slot /** uint32 */;
 
 	/**
 	 * Freeze the native parameter spellings and result conversion for both emitters.
 	 * @param list<array{string,int}> $path
 	 * @param lowered_selector_field[] $children
 	 */
-	public function __construct(lowered_layout $parent, array $path, string $name, string $type, array $children, string $prefix, bool $optional, string $model, string $declared_type, string $selected_type, int $slot, bool $boolean, public ?string $integer_width, public ?string $sequence_element)
+	public function __construct(lowered_layout $parent, array $path, string $name, string $type, array $children, string $prefix, bool $optional, string $model, string $declared_type, string $selected_type, int $slot /** uint32 */, bool $boolean,
+		public private(set) ?string $native_integer, public private(set) bool $unsigned_integer, public private(set) ?string $sequence_element)
 	{
 		$this->parent = $parent;
 		$this->path = $path;
@@ -139,12 +140,19 @@ final readonly class Lowered_Selector
 				default => isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$type]) ? null : ($this->layouts[$type] ?? null),
 			};
 			$leaf = isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$type]) ? lowered_layout::NARROW_NULLABLE_PAYLOADS[$type]::instance() : $fact->type;
-			$integer_width = Lowered_Declarations::narrow_integer($leaf) || $leaf instanceof type_uint64 || $leaf === type_uint8::instance() ? $leaf->name : null;
-			if ($type === 'i64' && $integer_width === null && !in_array($leaf, [type_int64::instance(), type_bool::instance()], true)) throw new \RuntimeException("Unsupported selector scalar $name");
+			$bits = $leaf->integer_value_bits();
+			$unsigned = $bits !== null && !$leaf->integer_is_signed();
+			$native_integer = null;
+			if ($bits !== null && ($unsigned || $bits < 63)) {
+				$width = $bits + (int)!$unsigned;
+				$native_integer = $unsigned ? "std::uint{$width}_t" : "std::int{$width}_t";
+			}
+			if ($type === 'i64' && $bits === null && $leaf !== type_bool::instance()) throw new \RuntimeException("Unsupported selector scalar $name");
 			if (!$nested && !in_array($type, ['i64', 'u64', 'f64', 'string', 'nullable_string', 'vector', 'vector_string'], true) && !str_starts_with($type, 'ir_nullable_')) throw new \RuntimeException("Unsupported lowered selector field $parent->name::$name");
 			$fields[] = new lowered_selector_field($parent, $path, $name, $type,
 				$nested ? $this->children($nodes, $id, $nested) : [], 'scpp_select_' . $this->catalog, $type === 'nullable_string' || str_starts_with($type, 'ir_nullable_') || ($fact->shared_handle !== null && !$fact->shared_handle->required),
-				$model->name, $fact->storage_type->name, $fact->type->name, $slots[$name], $fact->type === type_bool::instance(), $integer_width, $layout->sequence_elements[$name] ?? null);
+				$model->name, $fact->storage_type->name, $fact->type->name, $slots[$name], $fact->type === type_bool::instance(),
+				$native_integer, $unsigned, $layout->sequence_elements[$name] ?? null);
 		}
 		return $fields;
 	}

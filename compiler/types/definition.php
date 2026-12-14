@@ -840,6 +840,12 @@ abstract class type_definition
 		return null;
 	}
 
+	/** Signedness of an integer representation. */
+	public function integer_is_signed(): bool
+	{
+		return false;
+	}
+
 	/** Output admission is separate from string conversion. */
 	public function supports_output(flavor $flavor): bool
 	{

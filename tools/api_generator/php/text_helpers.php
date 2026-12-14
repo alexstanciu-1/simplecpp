@@ -38,10 +38,19 @@ function prepareTextHelpers(mixed $metadata, mixed $publication, array &$plan): 
     }
 }
 
-function compilerTextBinding(string $name, array $binding, array $types, ?string $resultModule): string {
-    $args = array_map(static fn($t) => $t === 'callback<bool_t,int64>'
-        ? "new callback_type_definition(type_{$types['bool_t']}::instance(), [type_{$types['int64']}::instance()])"
-        : "type_{$types[$t]}::instance()", $binding['parameters']);
+/** A native text helper is source-callable only when its signature has compiler descriptors. */
+function compilerTextBinding(string $name, array $binding, array $types, ?string $resultModule): ?string {
+    if (!isset($types[$binding['result']])) return null;
+    $args = [];
+    foreach ($binding['parameters'] as $type) {
+        if ($type === 'callback<bool_t,int64>') {
+            if (!isset($types['bool_t'], $types['int64'])) return null;
+            $args[] = "new callback_type_definition(type_{$types['bool_t']}::instance(), [type_{$types['int64']}::instance()])";
+        } else {
+            if (!isset($types[$type])) return null;
+            $args[] = "type_{$types[$type]}::instance()";
+        }
+    }
     $symbol = "::scpp::str::$name";
     $extra = in_array($name, ['string_byte_find', 'string_byte_find_if'], true) ? ', required_parameters: 2' : '';
     if ($resultModule !== null) $extra .= ', required_module: ' . var_export($resultModule, true);

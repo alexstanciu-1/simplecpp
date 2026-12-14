@@ -465,8 +465,8 @@ trait Lowered_Hashes
 		if (($native = self::native_integer_hash($type)) !== null) return $native;
 		if (!$type instanceof hash_type_definition) return null;
 		$value = $type->value_type;
-		if ($value !== type_bool::instance() && $value !== type_uint8::instance()
-			&& !Lowered_Declarations::integer($value) && !self::narrow_integer($value)) return null;
+		if ($value !== type_bool::instance() && !Lowered_Declarations::signed_word_integer($value)
+			&& !Lowered_Declarations::integer($value)) return null;
 		if ($type->key_type instanceof shared_record_type_definition) return builtin_drop::hash_owner;
 		if ($type->key_type === type_string::instance()) return builtin_drop::hash_string;
 		return Lowered_Declarations::word_hash_key($type->key_type) ? builtin_drop::hash_int64 : null;
@@ -758,13 +758,14 @@ trait Lowered_Hashes
 	{
 		$type = $e->operand_type();
 		if ($type instanceof shared_record_type_definition) return $this->owner_snapshot(builtin_drop::shared, $e);
-		if ($type instanceof type_uint64) {
+		$word = Lowered_Declarations::integer_word_storage($type);
+		if ($word === 'u64') {
 			// The native signed key and the source unsigned key have identical width and equality.
 			$key = $this->function->place();
 			$this->function->store($key, $this->value($e));
 			return $this->function->load($key);
 		}
-		if (Lowered_Declarations::word_hash_key($type)) return $this->value($e);
+		if ($word !== null) return $this->value($e);
 		if ($type !== type_string::instance()) Scalar_Lowering::unsupported($e);
 		$slot = $this->function->place('string');
 		$this->initialize_string($slot, $e, $e->operand_conversion());

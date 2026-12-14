@@ -6,6 +6,7 @@ class Amounts {
     public uint32 $total;
     public uint64 $stamp;
     public ?uint16 $optional = null;
+    public ?uint16 $absent = null;
 }
 function make_amounts(uint64 $stamp): Amounts {
     $out = new Amounts();

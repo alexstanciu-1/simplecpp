@@ -129,6 +129,9 @@ $functionPlan = prepareRuntime($functionMetadata, $demand, $facts);
 $registry = renderCompiler($functionMetadata, $facts, $functionPlan)['types/registry.php'];
 requireThat(str_contains($registry, "'func:count_bytes'") && str_contains($registry, "'scpp::str::measured_bytes'")
     && !str_contains($registry, "'func:strlen'"), 'Source function registration ignored runtime metadata');
+requireThat(isset($functionPlan['text_helpers']['stable_hash_string_u64'])
+    && !str_contains($registry, "'general:func:stable_hash_string_u64'"),
+    'A native-only uint64 helper acquired a compiler binding in the core fixture');
 $admissionMeta = unserialize(serialize($functionMetadata));
 $admissionMeta->compiler->php_builtin_admission->count_bytes = [['text', 'typed']];
 $registry = renderCompiler($admissionMeta, $facts, $functionPlan)['types/registry.php'];
@@ -614,12 +617,6 @@ try {
     // Exercise freshly generated definitions without depending on compiler build output.
     require $root . '/compiler/types/conversion.php';
     require $root . '/compiler/types/definition.php';
-    require $work . '/types/int64.php';
-    require $work . '/types/null.php';
-    require $work . '/types/bool.php';
-    require $work . '/types/uint8.php';
-    require $work . '/types/float64.php';
-    require $work . '/types/string.php';
     require $work . '/types/registry.php';
     require_once $root . '/compiler/compiler/dependencies.php';
     require $root . '/compiler/03_parse/structures/abstract.php';
@@ -630,6 +627,7 @@ try {
     requireThat(\scpp\compiler\type_registry::resolve('vector') === null, 'Out-of-scope type registered');
     requireThat($type::MINIMUM === PHP_INT_MIN && $type::MAXIMUM === PHP_INT_MAX, 'Generated bounds differ');
     requireThat($type->cpp_type() === 'scpp::int64', 'Wrong native type');
+    requireThat($type->integer_is_signed() && !\scpp\compiler\type_uint8::instance()->integer_is_signed(), 'Wrong generated integer signedness');
     requireThat($type->accepts_name('int') && $type->accepts_name('int64'), 'Missing canonical source aliases');
     foreach ([0, 8, PHP_INT_MAX, PHP_INT_MIN] as $value) {
         $expected = $value === PHP_INT_MIN ? '(-9223372036854775807LL - 1LL)' : $value . 'LL';
@@ -638,7 +636,7 @@ try {
         requireThat($type->lower_cpp_literal($literal) === $expected, 'Incorrect literal lowering');
     }
 } finally {
-    foreach (['types/int64.php', 'types/null.php', 'types/bool.php', 'types/uint8.php', 'types/float64.php', 'types/string.php', 'types/registry.php', 'types/vectors.php', 'types/carriers.php', 'types/hashes.php', 'types/interfaces.php', 'bindings/entry.php', 'inventory.json', 'retired.php', 'keep.txt'] as $path) {
+    foreach ([...array_keys($files), 'retired.php', 'keep.txt'] as $path) {
         if (file_exists($work . '/' . $path)) unlink($work . '/' . $path);
     }
     rmdir($work . '/types');

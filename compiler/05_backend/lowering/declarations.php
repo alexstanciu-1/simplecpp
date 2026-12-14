@@ -495,7 +495,7 @@ final class Lowered_Declarations
 					$fields[$field->short_name] = $t === type_vector_int64::instance() ? 'vector' : 'vector_string';
 					continue;
 				}
-				if (!($t instanceof vector_type_definition && ($t->element_type instanceof record_type_definition || self::sequence_handle($t->element_type) !== null)) && !$t instanceof record_type_definition && !self::shared_slot($t) && Scalar_Function_Lowering::carrier_name($t) === null && !self::integer($t) && !self::narrow_integer($t) && !in_array($t, [type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)) Scalar_Lowering::unsupported($field);
+				if (!($t instanceof vector_type_definition && ($t->element_type instanceof record_type_definition || self::sequence_handle($t->element_type) !== null)) && !$t instanceof record_type_definition && !self::shared_slot($t) && Scalar_Function_Lowering::carrier_name($t) === null && !self::integer($t) && !self::signed_word_integer($t) && !in_array($t, [type_bool::instance(), type_float64::instance()], true)) Scalar_Lowering::unsupported($field);
 			}
 			if ($t === type_vector_int64::instance() && $record->kind === record_kind::class_type
 				&& ($field->initializer === null || $field->initializer instanceof ast_collection_expression)) {
@@ -526,19 +526,18 @@ final class Lowered_Declarations
 				continue;
 			}
 			if ($t instanceof enum_type_definition) {
-				$fields[$field->short_name] = match ($t->storage()->name) {
-					'int8' => 'i8', 'uint8' => 'u8', 'int16' => 'i16', 'uint16' => 'u16',
-					'int32' => 'i32', 'uint32' => 'u32', 'int64' => 'i64',
-					default => Scalar_Lowering::unsupported($field),
-				};
+				$kind = self::integer_layout_kind($t->storage());
+				if ($kind === null || $kind === 'u64') Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = $kind;
 				continue;
 			}
 			if ($t instanceof fixed_array_type) {
 				$fields[$field->short_name] = 'bytes_' . $t->bytes;
 				continue;
 			}
-			if ($t === type_float64::instance() || $t instanceof type_uint64) {
-				$fields[$field->short_name] = $t instanceof type_uint64 ? 'u64' : 'f64';
+			$integer_word = self::integer_word_storage($t);
+			if ($t === type_float64::instance() || $integer_word === 'u64') {
+				$fields[$field->short_name] = $integer_word ?? 'f64';
 				continue;
 			}
 			if ($t instanceof carrier_type_definition && $t->family === 'nullable' && ($carrier = Scalar_Function_Lowering::carrier_name($t)) !== null) {
@@ -567,7 +566,8 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = 'u8';
 				continue;
 			}
-			$fields[$field->short_name] = (self::shared_slot($t)) ? 'shared' : ((self::integer($t) || self::narrow_integer($t) || $t === type_uint8::instance() || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field));
+			$fields[$field->short_name] = self::shared_slot($t) ? 'shared'
+				: ($integer_word ?? ((self::integer($t) || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field)));
 		}
 		if ($drops && !$owned_subobjects && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
 		$completed = $drops && !$owned_subobjects ? self::subobject_cleanup($record, $fields, $layouts, $drops) : [];
@@ -858,6 +858,15 @@ final class Lowered_Declarations
 		return $bits <= 63 ? 'i64' : 'u64';
 	}
 
+	/** Exact-width layout for integer storage that keeps its native representation. */
+	public static function integer_layout_kind(type_definition $type): ?string
+	{
+		$bits = $type->integer_value_bits();
+		if ($bits === null) return null;
+		$signed = $type->integer_is_signed();
+		return ($signed ? 'i' : 'u') . ($bits + (int)$signed);
+	}
+
 	/** The full integer domain fits a signed 64-bit value in the private IR. */
 	public static function signed_word_integer(type_definition $type): bool
 	{
@@ -880,13 +889,12 @@ final class Lowered_Declarations
 	/** Exact integer keys identified by their 64-bit representation. */
 	public static function word_hash_key(type_definition $type): bool
 	{
-		return $type === type_int64::instance() || $type instanceof type_uint64 || $type === type_uint8::instance() || self::narrow_integer($type);
+		return self::integer_word_storage($type) !== null;
 	}
 
 	public static function integer_enum(enum_type_definition $type): bool
 	{
-		$backing = $type->backing();
-		return $backing === type_int64::instance() || $backing === type_uint8::instance() || self::narrow_integer($backing);
+		return self::signed_word_integer($type->backing());
 	}
 
 	public static function integer(type_definition $type): bool

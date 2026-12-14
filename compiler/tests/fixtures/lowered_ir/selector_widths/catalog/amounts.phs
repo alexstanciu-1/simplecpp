@@ -1,1 +1,1 @@
-return Amounts::{small,medium,balance,count,total,stamp,optional};
+return Amounts::{small,medium,balance,count,total,stamp,optional,absent};

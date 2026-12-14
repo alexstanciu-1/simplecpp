@@ -9,7 +9,7 @@ int main() {
     catalog::bind_rows(model, 1, rows);
     auto wire = catalog::encode_selected(model).value();
     auto decode = catalog::decode_selected;
-    assert(rows.rows.size() == 1 && rows.cells.size() == 7);
+    assert(rows.rows.size() == 1 && rows.cells.size() == 8);
     assert(std::get<scpp::int64>(rows.cells[0].value) == INT8_MIN);
     assert(std::get<scpp::int64>(rows.cells[1].value) == INT16_MIN);
     assert(std::get<scpp::int64>(rows.cells[2].value) == INT32_MIN);
@@ -17,8 +17,9 @@ int main() {
     assert(std::get<std::uint64_t>(rows.cells[4].value) == UINT32_MAX);
     assert(std::get<std::uint64_t>(rows.cells[5].value) == UINT64_MAX);
     assert(std::get<std::uint64_t>(rows.cells[6].value) == 0);
+    assert(std::holds_alternative<std::nullptr_t>(rows.cells[7].value));
     assert(std::string_view(wire.data(), wire.size()) ==
-        R"({"small":-128,"medium":-32768,"balance":-2147483648,"count":65535,"total":4294967295,"stamp":18446744073709551615,"optional":0})");
+        R"({"small":-128,"medium":-32768,"balance":-2147483648,"count":65535,"total":4294967295,"stamp":18446744073709551615,"optional":0,"absent":null})");
     auto value = decode(wire).value();
     assert(value.small == INT8_MIN && value.medium == INT16_MIN && value.balance == INT32_MIN);
     assert(value.count == UINT16_MAX && value.total == UINT32_MAX && value.stamp == UINT64_MAX);

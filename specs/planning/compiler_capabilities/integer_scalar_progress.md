@@ -4,9 +4,10 @@ Doc Status: planning
 
 Last reviewed: 2026-12-14
 
-[Program progress](progress.md) · [Audit findings and reproducers](integer_scalar_audit.md#reproducible-findings)
+[Program progress](progress.md) · [Finish scope](integer_finish_scope.md) · [Audit findings and reproducers](integer_scalar_audit.md#reproducible-findings)
 
-**Audit complete** for `v0.2/develop-php` at `3f648f945`. **Corrections proposed.**
+**Audit complete** for `v0.2/develop-php` at `3f648f945`. The table records the
+implementation and verification status of the correction slices.
 The audit recorded 24 passing focused CTest checks and a mixed four-flavor
 execution probe. Those results are the baseline for the proposed work.
 [Validation evidence](integer_scalar_audit.md#validation-evidence)
@@ -24,8 +25,9 @@ execution probe. Those results are the baseline for the proposed work.
 | Shared promotion for ordinary `+`, `-`, and `*` | **Verified locally** | The generator replaces complete, equivalent family cells after validating the existing permissions. Partial cells retain explicit rows. In the eight generated numeric types, 50 ordered pair branches previously carried these operators, with 150 pair/operator entries. Both counts are now zero. Eight operator guards route to two shared execution outcomes. The total binary pair branch count is 152 before and after because other operators still use those branches. Compound pair branches stay at 43. The generated numeric types and registry together grew by 63 lines and shrank by 213 bytes. The handwritten lowering has one fewer dispatch method and uses the existing numeric path. |
 | Remaining numeric operator dispatch | **Verified locally** | Generated binary promotion pair branches fell from 152 to 2 and compound branches from 43 to 0. Shift count and strict-identity admission use shared memberships. The PHP optional-width field update and Python optional-width chain pass native regressions. [Audit and counts](numeric_operators_audit.md#implementation-evidence) |
 | Compact integer enum storage | **Verified locally** | Generated signed and unsigned candidates cover the existing layout thresholds, including private storage from module-gated widths. C++, PHP and JS Clang checks cover exact layout and a cross-file enum edit that widens storage. Incremental recovery matches a fresh build. [Enum guide](../../../compiler/docs/enums.md#ownership-and-preparation) |
-| Secondary consumers and native projection | **Proposed** | Review boot registration, binding lists and other integer representation consumers independently. Apply shared descriptors to eligible consumers and the PHS projection as its corresponding paths are ported. Record parity evidence for each migration. |
-| Generator fixture warning | **Open** | Trace the 18 `uint64` text-helper lookup warnings to the generator fixture and its publication inputs. Confirm whether the fixture omits a required export or the renderer assumes an unavailable type. Verify the fixture and production generation after any correction. [Generator evidence](integer_scalar_audit.md#validation-evidence) |
+| PHP integer representation closeout | **Verified locally** | Selectors, published integer storage and key boundaries, and compiler registration use the generated representation or inventory. Existing uint64 transport is preserved. The closeout records the indexed-write decision and dev002 verification limit. [Closeout evidence](integer_finish_scope.md#closeout-evidence) |
+| Generator fixture warning | **Resolved** | Text helper source bindings require a complete compiler signature. The core-only fixture retains its native helper publication without a uint64 compiler binding, and the production transport case still runs. [Fixture](../../../tools/api_generator/tests/compiler.php) |
+| Native compiler projection | **Deferred** | Port the same generated integer descriptors as the corresponding PHS preparation and execution paths become available. |
 
 ## Tracking a slice
 

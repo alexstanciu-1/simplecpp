@@ -120,7 +120,7 @@ trait Lowered_Sequences
 			$element = $backing;
 		}
 		if (!self::narrow_integer($element)) return null;
-		return strtr($element->name, ['uint' => 'u', 'int' => 'i']);
+		return Lowered_Declarations::integer_layout_kind($element);
 	}
 
 	/** Identify the storage contract for the resolved vector element. */

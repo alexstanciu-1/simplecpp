@@ -364,8 +364,11 @@ PHS;
 		$expected_call = '4294967295';
 		if ($wide_call) {
 			$round_trip .= 'function bounce_wide(uint64 $v): uint64 { return $v; }';
-			$entry .= 'echo ":", bounce_wide(stable_hash_string_u64(""));';
-			$expected_call .= ':14695981039346656037';
+			$entry .= '$wide uint64=bounce_wide(stable_hash_string_u64(""));'
+				. '$hits hash<bool,uint64>=[];$hits[$wide]=true;'
+				. '$hits[stable_hash_string_u64("other")]=false;'
+				. 'echo ":", $wide, ":", (int)$hits[stable_hash_string_u64("")], ":", (int)$hits[stable_hash_string_u64("other")], ":", count($hits);';
+			$expected_call .= ':14695981039346656037:1:0:2';
 		}
 		file_put_contents($main, $entry . 'return 8;');
 		touch($main, ++$stamp);

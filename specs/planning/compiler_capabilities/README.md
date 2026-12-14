@@ -14,6 +14,7 @@ Lowering uses those facts and the backend representation to emit code.
 | [Conformance baseline](baseline.md) | What counts as metadata-driven, how to judge a deviation, and the evidence expected |
 | [Integer scalar audit](integer_scalar_audit.md) | Findings and verification from the completed integer audit |
 | [Integer scalar progress](integer_scalar_progress.md) | The status, decisions and acceptance checks for each integer correction |
+| [Integer finish scope](integer_finish_scope.md) | Remaining PHP compiler closeout work and the separate uint64 arithmetic decision |
 | [Numeric operator audit and plan](numeric_operators_audit.md) | Remaining numeric operator routes, confirmed gaps, dispatch counts, and verification plan |
 
 Audit a type family through its consumers, then follow a capability across every

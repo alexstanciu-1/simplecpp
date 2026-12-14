@@ -194,7 +194,7 @@ trait Lowered_Parallel
 			if ($call instanceof ast_inline_job && $call->binding_kinds[$i] === 'value') {
 				$type = $grant->type_def();
 				if ($type === type_float64::instance()) $values[] = $this->float_operand($grant);
-				elseif (self::narrow_integer($type) || in_array($type, [type_uint8::instance(), type_int64::instance(), type_bool::instance()], true))
+				elseif (Lowered_Declarations::signed_word_integer($type) || $type === type_bool::instance())
 					$values[] = $this->value($grant);
 				else Scalar_Lowering::unsupported($grant);
 				continue;

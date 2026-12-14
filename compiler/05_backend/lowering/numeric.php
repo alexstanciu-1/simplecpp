@@ -144,8 +144,7 @@ trait Lowered_Numeric
 	{
 		if ($type->backing() === type_string::instance()) return $this->lookup_string_enum($type, $site, false);
 		$input = $site->runtime_operands()[0];
-		if (!Lowered_Declarations::integer_enum($type) || !($input->type_def() === type_int64::instance()
-			|| $input->type_def() === type_uint8::instance() || self::narrow_integer($input->type_def()))) Scalar_Lowering::unsupported($site);
+		if (!Lowered_Declarations::integer_enum($type) || !Lowered_Declarations::signed_word_integer($input->type_def())) Scalar_Lowering::unsupported($site);
 		$word = type_int64::instance();
 		$cases = [];
 		foreach ($type->declaration->cases as $case) {
