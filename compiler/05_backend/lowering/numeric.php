@@ -166,6 +166,9 @@ trait Lowered_Numeric
 	/** Transport binary64 by its exact bits until a native parameter consumes it. */
 	private function float_operand(ast_expression $source): int|string
 	{
+		if ($source instanceof ast_binary_expression && $source->arithmetic === eager_arithmetic::native_floating) {
+			return $this->numeric_binary($source);
+		}
 		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
 			&& (self::carrier_name($source->left->type_def()) !== null || self::native_scalar_result($source->left->type_def()))) return $this->coalesce_scalar($source);
 		if ($source instanceof ast_ternary_expression) {
@@ -361,9 +364,19 @@ trait Lowered_Numeric
 		return [$type, $conversion, $value];
 	}
 
-	/** Lower eager arithmetic with its settled execution type and operand conversions. */
+	/** Evaluate operands once in order and emit the prepared word instruction or numeric adapter. */
 	private function numeric_binary(ast_binary_expression $site): string
 	{
+		if ($site->arithmetic === eager_arithmetic::integer_word) {
+			$op = match ($site->operator) {
+				binary_operator::add => scalar_opcode::add,
+				binary_operator::subtract => scalar_opcode::subtract,
+				binary_operator::multiply => scalar_opcode::multiply,
+			};
+			$left = $this->value($site->left);
+			$right = $this->value($site->right);
+			return $this->function->define($op, [$left, $right]);
+		}
 		$left = $this->numeric_input($site->left, $site->left_conversion);
 		$right = $this->numeric_input($site->right, $site->right_conversion);
 		return $this->numeric_binary_values($site, $left, $right);
@@ -383,13 +396,16 @@ trait Lowered_Numeric
 		$rhs = $rc === value_conversion::identity ? 'right' : $execution->lower_scalar_conversion($rc, 'right', source_type: $right_type);
 		$headers = [...$execution->binary_headers($site->operator), ...$execution->scalar_conversion_headers($lc),
 			...$execution->scalar_conversion_headers($rc)];
-		$body = $execution->lower_prepared_binary($site, $lhs, $rhs);
+		$body = $site->arithmetic === null
+			? $execution->lower_prepared_binary($site, $lhs, $rhs)
+			: $execution->lower_cpp_binary($site->operator, $lhs, $rhs, $execution);
 		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
 		], $site->type_def(), "return $body;", false, headers: $headers);
 		$out = $this->function->place();
-		$this->numeric_recipe($recipe, [$left, $right], $out, $site->type_def() === type_float64::instance());
+		$floating = $site->arithmetic === null ? $site->type_def() === type_float64::instance() : $site->arithmetic === eager_arithmetic::native_floating;
+		$this->numeric_recipe($recipe, [$left, $right], $out, $floating);
 		return $this->function->load($out);
 	}
 }

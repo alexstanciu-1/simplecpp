@@ -82,6 +82,7 @@ trait Scalar_Expressions
 		if ($value->operand_conversion() & value_conversion::EXTRACT) {
 			return $this->word_operand($value->operand_type(), $value, $value->operand_conversion());
 		}
+		if ($value instanceof ast_binary_expression && $value->arithmetic !== null) return $this->numeric_binary($value);
 		if ($value instanceof ast_isset_expression && self::record_carrier($value->operand->type_def())) {
 			return $this->function->load($this->optional_record_operand($value->operand)->present);
 		}
@@ -363,15 +364,6 @@ trait Scalar_Expressions
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::bit_or && $value->type_def() === type_int64::instance()
 			&& ($value->left_conversion | $value->right_conversion) === value_conversion::identity) {
 			return $this->function->define(scalar_opcode::bit_or, [$this->value($value->left), $this->value($value->right)]);
-		}
-		if ($value instanceof ast_binary_expression && in_array($value->operator, [binary_operator::add, binary_operator::subtract, binary_operator::multiply], true)
-			&& ($value->left_conversion | $value->right_conversion) === value_conversion::identity) {
-			$op = match ($value->operator) {
-				binary_operator::add => scalar_opcode::add,
-				binary_operator::subtract => scalar_opcode::subtract,
-				binary_operator::multiply => scalar_opcode::multiply,
-			};
-			return $this->function->define($op, [$this->value($value->left), $this->value($value->right)]);
 		}
 		if ($value::class === ast_binary_expression::class && $value->execution_type() === type_int64::instance()
 			&& $value->type_def() === type_int64::instance() && $value->left->type_def() === type_int64::instance()

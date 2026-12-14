@@ -26,6 +26,18 @@ retain their specified checks. Future handlers needing temporaries/statements mu
 preserve evaluation order and evaluate each operand once. No generic expression
 result framework is introduced until an implemented operation needs it.
 
+For plain numeric addition, subtraction and multiplication, the generator derives
+an execution strategy from the admitted operator group and the execution type's
+representation. It also checks whether the validated mixed-operand promotion
+rows cover a complete pair of numeric families with common execution and
+conversion behavior. Complete groups use a shared preparation rule. Partial
+groups retain their explicit permissions. Preparation retains the selected
+strategy alongside the result, execution
+type and operand conversions. Shared lowering sequences the operands once and
+uses the chosen word instruction or native adapter. This branch's sequencing
+describes the backend implementation. The source evaluation contract still
+governs portable operand order.
+
 The goal is simpler emitted C++ and reduced header/overload work for Clang. Removing
 wrappers is not itself proof of faster executables: optimized native_value accessors
 may already disappear. Measure build time and runtime behavior where relevant.

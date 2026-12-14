@@ -280,12 +280,17 @@ $limitedGroup->compiler->mixed_numeric_operators->arithmetic = [];
 $limitedGroup->compiler->mixed_numeric_operators->comparisons = [];
 $limitedGroup->compiler->mixed_numeric_operators->compound_operators = [];
 $limitedFiles = renderCompiler($limitedGroup, $facts);
+requireThat(str_contains($limitedFiles['types/registry.php'], 'binary_operator::subtract => match')
+    && !str_contains($limitedFiles['types/registry.php'], 'binary_operator::add => match'), 'Family promotion retained a removed arithmetic operator');
 requireThat(!str_contains($limitedFiles['types/carriers.php'], 'value_conversion::numeric_floating')
     && str_contains($limitedFiles['types/carriers.php'], 'new prepared_peer_equality($comparator, null)'),
     'Removing scalar promotion must preserve only mixed strict peer equality');
 foreach (['int64', 'uint8'] as $identity) {
-    requireThat(!str_contains($limitedFiles['types/' . $identity . '.php'], 'binary_operator::add')
-        && !str_contains($limitedFiles['types/' . $identity . '.php'], 'binary_operator::less'), 'Integer group removal ignored');
+    $generated = $limitedFiles['types/' . $identity . '.php'];
+    $strategy = $identity === 'int64' ? 'integer_word' : 'native_integer';
+    requireThat(!str_contains($generated, 'binary_operator::add')
+        && !str_contains($generated, 'binary_operator::less')
+        && str_contains($generated, "binary_operator::subtract => eager_arithmetic::$strategy"), 'Integer group removal ignored');
 }
 foreach (['duplicate_owner', 'unknown_operator', 'bad_policy', 'bad_binding'] as $change) {
     $invalidGroup = unserialize(serialize($rawMetadata));
@@ -339,6 +344,18 @@ foreach (['unknown', 'algorithm', 'implicit', 'duplicate_owner', 'binding'] as $
 }
 // Mixed operators expand from active families, with independently removable compound permission.
 $definitions = compilerTypePlan(compilerProviderMetadata($rawMetadata), $facts, $integerTypes);
+$asymmetric = clone $limitedGroup;
+$asymmetric->compiler = compilerFamilyPlan($limitedGroup, $definitions, $integerTypes);
+unset($asymmetric->compiler->three_way);
+foreach ($asymmetric->compiler->promotions as $row) {
+    $removed = $row->left === 'int64' && $row->right === 'uint8' ? ['compare', 'subtract'] : ['compare'];
+    $row->operators = array_values(array_diff($row->operators, $removed));
+    $row->compound_operators = array_values(array_diff($row->compound_operators ?? [], $removed));
+}
+$asymmetricFiles = renderCompiler($asymmetric, $facts);
+requireThat(!str_contains($asymmetricFiles['types/registry.php'], 'binary_operator::subtract => match')
+    && str_contains($asymmetricFiles['types/uint8.php'], 'binary_operator::subtract => true,'),
+    'Incomplete family must retain the explicitly allowed direction');
 $expanded = compilerMixedNumericOperations(clone $rawMetadata->compiler, $definitions);
 requireThat(count(array_filter($expanded->promotions, static fn($row) => $row->operators !== ['true_divide'])) === 8, 'Expected both integer representations in mixed groups');
 $subset = unserialize(serialize($rawMetadata));

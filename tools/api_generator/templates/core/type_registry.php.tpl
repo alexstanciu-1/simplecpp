@@ -81,6 +81,7 @@ final class type_registry
 		};
 	}
 
+@eager_arithmetic_promotion@
 	/** Syntactic argument contract, available before names and storage providers resolve. */
 	public const array EXTENT_FAMILIES = [@extent_families@];
 

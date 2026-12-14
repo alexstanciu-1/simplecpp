@@ -151,6 +151,14 @@ final class prepared_peer_equality
 	}
 }
 
+/** Shared execution strategies for prepared plain numeric addition, subtraction and multiplication. */
+enum eager_arithmetic
+{
+	case integer_word;
+	case native_integer;
+	case native_floating;
+}
+
 /** Owns operands of e.g. value < limit or ready && valid; inherited type readiness records successful admission. */
 class ast_binary_expression extends ast_expression
 {
@@ -164,6 +172,8 @@ class ast_binary_expression extends ast_expression
 	/** PREP FACTS */
 	/** Prepared fact: ordinary binary settlement retains the execution descriptor until reset; key tests leave it absent. */
 	protected ?type_definition $execution_type = null;
+	/** Prepared fact: selected execution for plain eager arithmetic; null for other operations. */
+	public private(set) ?eager_arithmetic $arithmetic = null;
 	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
 	public ?prepared_peer_equality $peer_equality = null;
 	/** Prepared fact: approved left conversion; identity before settlement or after reset. */
@@ -198,16 +208,25 @@ class ast_binary_expression extends ast_expression
 		if ($uses_payload && !($this->right instanceof ast_throw_expression) && $this->right->type_def() instanceof carrier_type_definition) {
 			$this->right_conversion |= value_conversion::EXTRACT;
 		}
+		$conversions = $this->left_conversion | $this->right_conversion;
+		if ($folded === null && $result === $this->execution_type && !($conversions & value_conversion::EXTRACT)) {
+			$this->arithmetic = $this->execution_type->eager_arithmetic_strategy($this->operator);
+			if ($this->arithmetic === eager_arithmetic::integer_word && $conversions !== value_conversion::identity) {
+				$this->arithmetic = eager_arithmetic::native_integer;
+			}
+		}
 	}
 	public function execution_type(): type_definition
 	{
 		return $this->execution_type ?? throw new \LogicException('Binary operation is not prepared');
 	}
 
+	/** Clear the selected operation and conversions before incremental re-preparation. */
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
 		$this->execution_type = null;
+		$this->arithmetic = null;
 		$this->peer_equality = null;
 		$this->left_conversion = value_conversion::identity;
 		$this->right_conversion = value_conversion::identity;

@@ -143,7 +143,6 @@ PHS;
 	$types = array_merge(['int64', 'uint8'], array_keys($widths));
 	foreach ($types as $left) foreach ($types as $right) {
 		$unsignedPair = str_starts_with($left, 'u') && str_starts_with($right, 'u') && $left !== $right;
-		$expr = "(($left)8 + ($right)2)";
 		$code .= 'echo (int)((' . $left . ')8 === (' . $right . ')8),"|";';
 		$expected .= ($left === $right ? '1' : '0') . '|';
 		if ($unsignedPair) {
@@ -158,15 +157,18 @@ PHS;
 			$expected .= '8|';
 			continue;
 		}
-		$inferred = match ($flavor) {
-			flavor::php => '$result=' . $expr . ';',
-			flavor::cpp => 'auto result=' . $expr . ';',
-			flavor::js => 'let result=' . $expr . ';',
-		};
-		$probe = $prepare($inferred . 'return 8;');
-		verify($probe->body()->statements[0]->type_def() === type_registry::resolve($left === $right ? $left : 'int64'),
-			'Wrong retained promotion identity');
-		$code .= 'echo (int)' . $expr . ',"|";';
+		foreach (['+', '-', '*'] as $operator) {
+			$expr = "(($left)8 $operator ($right)2)";
+			$inferred = match ($flavor) {
+				flavor::php => '$result=' . $expr . ';',
+				flavor::cpp => 'auto result=' . $expr . ';',
+				flavor::js => 'let result=' . $expr . ';',
+			};
+			$probe = $prepare($inferred . 'return 8;');
+			verify($probe->body()->statements[0]->type_def() === type_registry::resolve($left === $right ? $left : 'int64'),
+				'Wrong retained promotion identity for ' . $expr);
+		}
+		$code .= 'echo (int)((' . $left . ')8 + (' . $right . ')2),"|";';
 		$expected .= '10|';
 		$code .= 'echo (int)((' . $left . ')8 <=> (' . $right . ')2),"|";';
 		$expected .= '1|';
@@ -177,8 +179,9 @@ PHS;
 		$expected .= '8|';
 	}
 	$code .= $decl('uint16', 'product', '65535') . $var('product') . '*=(' . 'uint16)65535;'
-		. 'echo (int)' . $var('product') . ',"|";';
-	$expected .= '1|';
+		. 'echo (int)' . $var('product') . ',"|";'
+		. 'echo (int)((uint16)65535*(uint16)65535),"|";';
+	$expected .= '1|1|';
 	$entry = $prepare($code . 'return 8;');
 	$before = serialize($entry);
 	$cpp = Lowered_Cpp_Program::standalone($entry);

@@ -5,7 +5,7 @@ require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+use scpp\compiler\{eager_arithmetic, flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -81,12 +81,20 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$binary = $entry->body()->statements[0]->value->operand;
 			verify($binary->execution_type() === \scpp\compiler\type_float64::instance(), 'Wrong execution representation');
 			verify($binary->type_def() === ($result === 'float' ? \scpp\compiler\type_float64::instance() : \scpp\compiler\type_bool::instance()), 'Wrong result identity');
+			$strategy = in_array($operator, ['+', '-', '*'], true) ? eager_arithmetic::native_floating : null;
+			verify($binary->arithmetic === $strategy, 'Wrong prepared arithmetic strategy');
 			verify(!$binary->constant_known(), 'Introduced binary folding');
 			$before = Lowered_Cpp_Program::standalone($entry);
 			$binary->reset_preparation();
+			verify($binary->arithmetic === null, 'Reset kept the previous arithmetic strategy');
 			$binary->left->type_def()->prepare_binary($binary);
 			verify(Lowered_Cpp_Program::standalone($entry) === $before, 'Reset/reprepare changed mixed output');
 		}
+	}
+	foreach (['8+2' => eager_arithmetic::integer_word, '(byte)8-(byte)2' => eager_arithmetic::native_integer,
+		'8*(byte)2' => eager_arithmetic::native_integer, '8.0+2.0' => eager_arithmetic::native_floating] as $expression => $strategy) {
+		$entry = $prepare('return (int)(' . $expression . ');');
+		verify($entry->body()->statements[0]->value->operand->arithmetic === $strategy, 'Wrong strategy for ' . $expression);
 	}
 	$ref = match ($flavor) {
 		flavor::php => 'float &$v', flavor::cpp => 'float &v', flavor::js => '&v: float',
@@ -101,7 +109,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $fn('failed_write', $ref, 'void', $var('v') . '/=zero(' . $var('v') . '); return;');
 	$observer = file_get_contents(__DIR__ . '/mixed_numeric_families_observer.cpp');
 	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($code . 'return 8;'), $observer), 'stdout_hex' => ''];
-	$main = $decl('float', '8.0') . $x . '+=(byte)2;' . $x . '-=(uint8)4;' . $x . '*=(byte)3;' . $x . '/=(byte)2;'
+	$effects = $fn('integer_effect', '', 'int', 'echo "I"; return 8;')
+		. $fn('float_effect', '', 'float', 'echo "F"; return 2.5;')
+		. $fn('byte_effect', '', 'byte', 'echo "B"; return 2;');
+	$main = $effects . 'echo (int)(integer_effect()+float_effect()), "|";'
+		. 'echo (int)(float_effect()-integer_effect()), "|";'
+		. 'echo (int)(byte_effect()*integer_effect()), "|";'
+		. 'echo integer_effect()-integer_effect(), "|";'
+		. 'echo (int)(byte_effect()+byte_effect()), "|";'
+		. $decl('float', '8.0') . $x . '+=(byte)2;' . $x . '-=(uint8)4;' . $x . '*=(byte)3;' . $x . '/=(byte)2;'
 		. 'if (' . $x . '==9.0 && (byte)7/2.0==3.5 && 7.0/(byte)2==3.5) { echo "Y"; }'
 		. 'if ((byte)255<255.5 && 255.5>(byte)255 && (byte)0==-0.0 && -0.0==(byte)0) { echo "Y"; }'
 		. $x . '=0.0; for (' . $x . '+=(byte)1;' . $x . '<(byte)3;' . $x . '+=(byte)1) { echo "F"; } return 8;';
@@ -109,7 +125,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$before = serialize($entry);
 	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated prepared facts');
-	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('YYFF')];
+	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('IF10|FI-5|BI16|II0|BB4|YYFF')];
 	foreach (['(byte)1%1.0', '1.0%(byte)1', 'true+1.0', '1.0==true', 'null<1.0', '"1"+1.0'] as $invalid) {
 		rejects(fn() => $prepare('if (' . $invalid . ') {} return 8;'), 'Unsupported binary');
 	}
@@ -118,7 +134,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	mkdir($directory);
 	try {
 		file_put_contents($directory . '/module.json', json_encode(['sources' => ['main.' . $flavor->source_extension(), 'provider.' . $flavor->source_extension()]], JSON_THROW_ON_ERROR));
-		file_put_contents($directory . '/main.' . $flavor->source_extension(), $decl('float', '0.5') . $x . '+=value(); if (' . $x . '==8.5 && value()==8.0 && 8.0<=value()) { echo "Y"; } return 8;');
+		file_put_contents($directory . '/main.' . $flavor->source_extension(),
+			$decl('float', '0.5') . 'if (' . $x . '+value()==8.5 && value()==8.0 && 8.0<=value()) { echo "Y"; } return 8;');
 		$path = $directory . '/provider.' . $flavor->source_extension();
 		$stamp = time();
 		$write = static function (string $type, string $expression) use ($path, $fn, &$stamp): void {
@@ -134,7 +151,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$write($type, $expression);
 			$fresh = new Incremental_Project($directory, $directory . '/fresh', new entry_target(31));
 			if (($type === 'bool') || ($expression === '1e309')) {
-				$message = $type === 'bool' ? 'Unsupported compound' : 'finite';
+				$message = $type === 'bool' ? 'Unsupported binary' : 'finite';
 				rejects(fn() => $project->run(), $message);
 				rejects(fn() => $project->run(), $message);
 				rejects(fn() => $fresh->run(), $message);

@@ -9,8 +9,9 @@ Last reviewed: 2026-12-14
 The [integer scalar audit](integer_scalar_audit.md) is complete for the reviewed
 snapshot `3f648f945`. The [integer correction tracker](integer_scalar_progress.md)
 records verified and proposed work. Optional integer globals, static fields,
-instance-field compounds and shared representation for locals, casts, ordinary
-by-value arguments and returns are verified locally.
+instance-field compounds, shared representation for locals, casts, ordinary
+by-value arguments and returns, and family promotion and prepared execution for plain numeric
+addition, subtraction and multiplication are verified locally.
 
 **Queued** means the area has no dedicated audit yet. **Partial** means the
 linked work covered a stated subset of that area. **Audited** means the listed

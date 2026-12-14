@@ -891,6 +891,12 @@ abstract class type_definition
 		return null;
 	}
 
+	/** Execution strategy for an already admitted plain arithmetic operation. */
+	public function eager_arithmetic_strategy(binary_operator $operator): ?eager_arithmetic
+	{
+		return null;
+	}
+
 	/** Attach same-type compound facts without creating synthetic binary syntax. */
 	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
 	{
