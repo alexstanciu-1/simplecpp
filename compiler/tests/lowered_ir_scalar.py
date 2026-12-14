@@ -37,6 +37,7 @@ parser.add_argument('--reference-return', action='store_true', help='exercise wr
 parser.add_argument('--vector-reference-return', action='store_true', help='verify writable vector aliases and copy controls')
 parser.add_argument('--reference', action='store_true', help='exercise writable i64 parameters')
 parser.add_argument('--mutable', action='store_true', help='exercise scalar slot operations')
+parser.add_argument('--minimum-int64', action='store_true', help='verify the signed int64 literal boundary')
 parser.add_argument('--benchmark', action='store_true')
 args = parser.parse_args()
 env = {**os.environ, 'XDEBUG_MODE': 'off'}
@@ -113,6 +114,19 @@ def benchmark(work, source):
 
 with tempfile.TemporaryDirectory(prefix='scpp-lowered-ir-') as tmp:
     work = Path(tmp)
+    if args.minimum_int64:
+        compare(work, fixture.with_name('minimum_int64.phs'), [(0, b'', b'')])
+        subprocess.run(['opt-18', '-passes=verify', '-disable-output', work / 'llvm.ll'], check=True)
+        invalid = work / 'overflow.phs'
+        for expression in ('9223372036854775808', '+9223372036854775808', '-9223372036854775809',
+                           '-(9223372036854775808)', '-9223372036854775808 ** 2'):
+            invalid.write_text(f'echo {expression};\n')
+            for mode in modes:
+                rejected = subprocess.run([args.php, driver, mode, invalid, work / 'overflow.out'],
+                                          capture_output=True, env=env)
+                assert rejected.returncode == 1 and b'Integer literal is outside int64 range' in rejected.stderr, (
+                    mode, expression, rejected)
+        raise SystemExit(0)
     if args.flow_pack:
         source = fixture.with_name('flow_pack.phs')
         compare(work, source, [(17, b'', b'')])

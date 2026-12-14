@@ -78,7 +78,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$expected = '';
 	foreach (['-' . $var('x') => -8, '+' . $var('x') => 8, '- -8' => 8, '- +8' => -8,
 		'-(8 + 2)' => -10, '-8 * 2 + 3' => -13, '(int)(-8)' => -8, '-(int)3.5' => -3,
-		'-(int)true' => -1, '-0' => 0, '-9223372036854775807 - 1' => PHP_INT_MIN] as $test => $value) {
+		'-(int)true' => -1, '-0' => 0, '-9223372036854775807 - 1' => PHP_INT_MIN,
+		'-9223372036854775808' => PHP_INT_MIN] as $test => $value) {
 		$code .= 'echo ' . $test . '; echo "|";';
 		$expected .= $value . '|';
 	}
@@ -105,7 +106,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	foreach (['-true', '+false', '-null', '-"8"'] as $invalid) {
 		rejects(fn() => $prepare('echo ' . $invalid . '; return 8;'), 'Unsupported unary');
 	}
-	rejects(fn() => $prepare('echo -9223372036854775808; return 8;'), 'outside int64 range');
+	rejects(fn() => $prepare('echo -(9223372036854775808); return 8;'), 'outside int64 range');
 	rejects(fn() => $prepare($decl('self', 'int', '-' . $var('self')) . 'return 8;'), 'during its initialization');
 	rejects(fn() => $prepare($fn('nothing', '', 'void', 'return;') . 'echo -nothing(); return 8;'), 'Void call');
 	rejects(fn() => $prepare($fn('change', $ref, 'int', 'return 1;') . $decl('x', 'int', '8') . 'change(+' . $var('x') . '); return 8;'), 'Reference argument');
