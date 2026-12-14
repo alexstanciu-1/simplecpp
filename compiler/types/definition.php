@@ -477,6 +477,7 @@ enum encoding_shape: int
 	case mapping = 6;
 	case record = 7;
 	case owner = 8;
+	case result = 9;
 }
 
 /** Exact native element access for codec traversal of a prepared ordered sequence. */

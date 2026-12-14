@@ -50,7 +50,25 @@ trait Cpp_Dumps
 			encoding_shape::optional => $this->dump_optional($shape, $input, $depth),
 			encoding_shape::sequence => $this->dump_sequence($shape, $input, $depth),
 			encoding_shape::mapping => $this->dump_mapping($shape, $input, $depth),
+			encoding_shape::result => $this->dump_result($shape, $input, $depth),
 		};
+	}
+
+	/** Visit only the active Result branch while borrowing its stored value. */
+	private function dump_result(lowered_structural_shape $shape, string $input, int $depth): string
+	{
+		$this->uses_errors = true;
+		$inline = str_starts_with($shape->storage, Lowered_Declarations::RESULT_RECORD_PREFIX);
+		$present = $inline ? "$input.f_present" : "$input.has_value()";
+		$payload = $inline ? "$input.f_payload" : "$input.checked_ref()";
+		$error = $inline ? "$input.f_error" : "$input.error()";
+		return "out.record(\"result\", 1); if ($present) { out.field(\"success\"); "
+			. $this->dump_visit($shape->element, $payload, $depth + 1)
+			. " } else { out.field(\"failure\"); const auto& error = $error; "
+			. 'out.record(scpp_ir::exception_source_name(error), 3); '
+			. 'out.field("message"); out.write(error.get_message()); '
+			. 'out.field("file"); out.write(error.get_file()); '
+			. 'out.field("line"); out.write(error.get_line()); out.end_object(); } out.end_object();';
 	}
 
 	/** Visit only a present carrier. Lowered scalar carriers expose presence and word payload separately. */

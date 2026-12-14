@@ -5,6 +5,7 @@
 #include <scpp/exception.hpp>
 #include <exception>
 #include <new>
+#include <string_view>
 
 namespace scpp_ir {
 using pending = std::exception_ptr;
@@ -15,6 +16,14 @@ struct tagged_exception : scpp::exception_payload {
     tagged_exception(const scpp::string& msg, scpp::int64 line, const scpp::string& file, const scpp::string& names)
         : exception_payload(msg, line, file), ancestry(names) {}
 };
+
+inline std::string_view exception_source_name(const scpp::exception& value) noexcept {
+    if (const auto* tagged = dynamic_cast<const tagged_exception*>(value.view)) {
+        const std::string_view names{tagged->ancestry.data(), static_cast<std::size_t>(tagged->ancestry.size())};
+        return names.substr(0, names.find('|'));
+    }
+    return "Exception";
+}
 
 // A source allocation exposes its concrete field record through the runtime exception view.
 struct field_exception : tagged_exception {

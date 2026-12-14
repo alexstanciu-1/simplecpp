@@ -148,6 +148,7 @@ trait Lowered_Native_Values
 	{
 		$source = $this->awaited_operand($source);
 		$type = $source->type_def();
+		if (self::error_type($type) === 'result_int64') return $this->error_value($source, 'result_int64');
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof application_vector_type
 			&& self::nullable_native_vector($type) && self::optional_collection_element($type) !== null) return $this->sequence_source($source);
 		if ($source instanceof ast_index_expression && self::native_optional_hash_read($source)) {

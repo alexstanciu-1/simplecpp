@@ -3003,8 +3003,9 @@ final class Preparation
 			$arg = $operands[0];
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? $runtime->list_context : null);
 			$type = $arg->type_def();
+			$payload = $type instanceof carrier_type_definition && $type->family === 'result' ? $type->payload_type : $type;
 			$seen = [];
-			$this->require_encoding($type, $arg, $seen);
+			$this->require_encoding($payload, $arg, $seen);
 			$call->settle_runtime(new dump_function($type));
 			return;
 		}
