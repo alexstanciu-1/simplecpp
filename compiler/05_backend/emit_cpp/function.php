@@ -281,6 +281,9 @@ trait Scalar_Cpp_Function
 				$this->json_record_bridge($step);
 				$args = array_map(fn(scalar_place $place): string => '&' . $this->value($place),
 					[$step->text, $step->payload, $step->present, $step->error]);
+				foreach ($step->factories as $layout => $factory) {
+					$args[] = "+[](void* input) { return fn_{$factory->name}(*static_cast<$layout*>(input)); }";
+				}
 				$text .= '    ' . $step->symbol() . '(' . implode(', ', $args) . ");\n";
 				continue;
 			}

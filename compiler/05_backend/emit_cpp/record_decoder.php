@@ -37,16 +37,25 @@ trait Scalar_Cpp_Record_Decoder
 			$observe = $field->required || $field->default !== null;
 			if ($observe) $locals[] = "bool $present = false;";
 			$mark = $observe ? "$present = true; " : '';
-			if ($field->record_element !== null) {
+			if ($field->owner_record !== null) {
+				$child = $field->owner_record;
+				$locals[] = "scpp_ir::json_owner_input $slot;";
+				$null = $field->nullable_owner ? 'if (d.take_null()) break; ' : '';
+				$cases[] = "    case $index: { $mark{$null}auto child = decode_$child(d, factories); "
+					. "$slot.owner = scpp_ir::construct_json_owner(factories, \"$child\", &child.value); break; }";
+				$members[] = "$slot.take()";
+				$defaults[] = 'nullptr';
+				$cleanup[] = 'scpp_ir::release_json_owner(value.' . self::field_name($field->name) . ');';
+			} elseif ($field->record_element !== null) {
 				$child = $field->record_element;
 				$init = "scpp_ir::sequence $slot{scpp::detail::vector_element_layout<$child>};";
 				$locals[] = $default_locals[] = $init;
-				$cases[] = "    case $index: { {$mark}d.begin_array(); while (d.next_element()) { auto element = decode_$child(d); $slot.append_copy(&element.value); } break; }";
+				$cases[] = "    case $index: { {$mark}d.begin_array(); while (d.next_element()) { auto element = decode_$child(d, factories); $slot.append_copy(&element.value); } break; }";
 				$members[] = $defaults[] = "std::move($slot)";
 			} elseif ($field->reader === null) {
 				$child = $field->storage;
 				$locals[] = "std::optional<decoded_$child> $slot;";
-				$cases[] = "    case $index: $mark$slot.emplace(decode_$child(d)); break;";
+				$cases[] = "    case $index: $mark$slot.emplace(decode_$child(d, factories)); break;";
 				if (!$field->required) $finish[] = "if (!$slot) $slot.emplace(default_$child());";
 				$members[] = "{$slot}->take()";
 				$default_locals[] = "auto $slot = default_$child();";
@@ -80,7 +89,7 @@ trait Scalar_Cpp_Record_Decoder
 			. "using decoded_$name = scpp_ir::decoded_record<$name, drop_decoded_$name>;\n"
 			. ($checks ? '' : "inline decoded_$name default_$name() {\n    $default_body\n"
 				. "    return decoded_$name($name{" . implode(', ', $defaults) . "});\n}\n")
-			. "inline decoded_$name decode_$name(scpp::Decoder& d) {\n    $body\n"
+			. "inline decoded_$name decode_$name(scpp::Decoder& d, [[maybe_unused]] scpp_ir::json_owner_factories factories = {}) {\n    $body\n"
 			. "    return decoded_$name($name{" . implode(', ', $members) . "});\n}\n";
 	}
 
@@ -126,12 +135,14 @@ trait Scalar_Cpp_Record_Decoder
 				break;
 			}
 		}
-		$this->definitions .= "inline std::expected<decoded_$name, scpp::exception> decode_json_$name(const scpp::string& text) {\n"
-			. "    std::optional<decoded_$name> record;\n"
-			. "    auto error = scpp::json::$reader(text, &record, [](void* output, scpp::Decoder& fields) {\n"
-			. "        static_cast<std::optional<decoded_$name>*>(output)->emplace(decode_$name(fields));\n    });\n"
+		$this->definitions .= "inline std::expected<decoded_$name, scpp::exception> decode_json_$name(const scpp::string& text, scpp_ir::json_owner_factories factories = {}) {\n"
+			. "    struct decode_state { std::optional<decoded_$name> record; scpp_ir::json_owner_factories factories; };\n"
+			. "    decode_state state{{}, factories};\n"
+			. "    auto error = scpp::json::$reader(text, &state, [](void* output, scpp::Decoder& fields) {\n"
+			. "        auto& state = *static_cast<decode_state*>(output);\n"
+			. "        state.record.emplace(decode_$name(fields, state.factories));\n    });\n"
 			. "    if (error.has_error()) return std::unexpected(std::move(error));\n"
-			. "    return std::move(*record);\n}\n";
+			. "    return std::move(*state.record);\n}\n";
 	}
 
 	/** Emit each nested reader before its users and publish the selected Result state. */
@@ -140,12 +151,23 @@ trait Scalar_Cpp_Record_Decoder
 		$name = $decode->record;
 		if (isset($this->json_record_bridges[$name])) return;
 		$this->json_record_bridges[$name] = true;
+		$parameters = $bindings = [];
+		foreach ($decode->factories as $child => $factory) {
+			$parameter = 'factory_' . count($parameters);
+			$parameters[] = "scpp_ir::json_owner_factory $parameter";
+			$bindings[] = "{\"$child\", $parameter}";
+			if (isset($this->decoded_records[$child])) continue;
+			$this->definitions .= "inline void drop_decoded_$child($child&) noexcept;\n"
+				. "using decoded_$child = scpp_ir::decoded_record<$child, drop_decoded_$child>;\n"
+				. "inline decoded_$child decode_$child(scpp::Decoder&, scpp_ir::json_owner_factories);\n";
+		}
 		$pending = $decode->schemas;
 		while ($pending) {
 			$previous_count = count($pending);
 			foreach ($pending as $schema_name => $schema) {
 				foreach ($schema->fields as $field) {
-					if ($field->reader === null && !isset($this->decoded_records[$field->record_element ?? $field->storage])) continue 2;
+					if ($field->reader === null && $field->owner_record === null
+						&& !isset($this->decoded_records[$field->record_element ?? $field->storage])) continue 2;
 				}
 				$drop = $decode->drops[$schema_name] ?? null;
 				if ($drop !== null && !$llvm) $this->destructor($drop);
@@ -158,8 +180,10 @@ trait Scalar_Cpp_Record_Decoder
 		}
 		$this->nominal_json_reader($decode->schemas[$name]);
 		$linkage = $llvm ? 'extern "C"' : 'inline';
-		$this->definitions .= "$linkage void {$decode->symbol()}(const scpp::string* text, $name* out, int64_t* present, scpp::exception* error) {\n"
-			. "    auto decoded = decode_json_$name(*text);\n"
+		$signature = $parameters ? ', ' . implode(', ', $parameters) : '';
+		$context = $bindings ? '    const scpp_ir::json_owner_binding factories[] = {' . implode(', ', $bindings) . "};\n" : '';
+		$this->definitions .= "$linkage void {$decode->symbol()}(const scpp::string* text, $name* out, int64_t* present, scpp::exception* error$signature) {\n"
+			. $context . "    auto decoded = decode_json_$name(*text" . ($bindings ? ', factories' : '') . ");\n"
 			. "    if (!decoded) { *error = std::move(decoded.error()); return; }\n"
 			. "    *out = decoded->take();\n    *present = 1;\n}\n";
 	}

@@ -4669,7 +4669,8 @@ final class Preparation
 		foreach ($node->data_constructor->parameters as $field) {
 			$type = $field->storage_type();
 			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
-			$nested = $leaf instanceof shared_record_type_definition && $leaf->required ? $leaf->payload : $leaf;
+			$nested = $leaf instanceof shared_record_type_definition && ($leaf->required || ($json && $type === $leaf))
+				? $leaf->payload : $leaf;
 			if ($nested instanceof record_type_definition) {
 				if ($type === $leaf && !$json) {
 					if (type_registry::RECORD_RESULT_HEADER === null) {

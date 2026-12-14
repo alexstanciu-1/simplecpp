@@ -186,20 +186,28 @@ record or shared owner after the document is validated. It retains the
 reader's exception on failure. An inherited data class reads its base and
 derived inputs from the same JSON object and uses the defaults from each
 field's declaring class. After validation, the generated data initializer
-constructs the base before the derived fields. Embedded shared class fields
-still need source IR support.
+constructs the base before the derived fields. A shared field in a data class consumes a nested
+JSON object and stages the resulting owner until the parent is constructed.
+A nullable shared field accepts explicit JSON null as an empty owner. An
+omitted field uses its generated constructor default, which is the empty owner
+for an ordinary nullable shared field. If the constructor requires the field,
+omission fails even when the field accepts null. A required shared class type
+requires an object. If validation fails after a child has been constructed,
+the staged owner releases it and the Result preserves the reader diagnostic.
+An inline struct containing a shared field still requires support from the
+enclosing record layout and the Result carrier.
 Supported leaves are published signed int64, boolean and string values, including
 vector elements. The root must be one complete JSON object. Members may arrive
 in any order. Unknown members, duplicates, missing required inputs, malformed
 elements and trailing non-whitespace produce a failed result. The error message
 includes the byte offset and the reader path.
 
-A nested field may be an embedded data struct or a required data class with
-a supported schema. Each record consumes exactly one object on the same
+A nested field may be an inline data struct or a shared data class or struct
+with a supported schema. Each present record consumes one object on the same
 decoder. The native `Decoder` interface exposes object and array entry,
-field and element advancement, a borrowed field name, typed leaf reads and
-schema rejection. Generated typed decoders classify decoded field names by schema
-index. The JSON provider tracks those indices in a record-local bit mask, one
+field and element advancement, a borrowed field name, a null-consuming probe,
+typed leaf reads and schema rejection. Generated typed decoders classify decoded
+field names by schema index. The JSON provider tracks those indices in a record-local bit mask, one
 64-bit word per 64 fields. Duplicate errors retain the original key spelling,
 path and opening-quote offset, and precede validation of the following colon.
 Providers using ordinary field advancement can use the default schema lookup.
