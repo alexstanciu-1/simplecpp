@@ -136,7 +136,15 @@ project profiles; those settings are deferred, not accepted configuration today.
 Explicit `global` declarations publish namespace-qualified variable identities across
 source units. Ordinary top-level declarations do not gain publication incidentally.
 
-### Explicit globals — scalar slice
+### Explicit globals
+
+A namespace-global slot can hold any storable value with an initializer and
+lifetime valid for that slot. Initialization must establish a valid value before
+the slot is read. A value that contains a borrow must respect the lifetime of
+the referenced storage. For example, a global cannot retain a borrow of a
+function local beyond that local's lifetime.
+
+#### Literal-initialized scalar globals
 
 Globals are admitted at file/namespace level, including in non-entry files. They
 declare storage, not executable statements in implicit main. The initial syntax is:
@@ -150,13 +158,22 @@ declare storage, not executable statements in implicit main. The initial syntax 
 
 `global` is a Simple C++ storage declaration, not PHP's function-local global binding
 statement. Explicit `int` and `int64` select the canonical signed int64 type.
-The [core scalar extension](compiler_scalars_v0_2.md) also supports bool, null, byte and float64
-destinations and authorizes checked conversion at written type boundaries. Omitted
+The [scalar contract](compiler_scalars_v0_2.md) also defines bool, null, byte and
+float64 destinations and checked conversion at written type boundaries. Omitted
 types infer the literal type. Initializers are boolean/null literals or decimal
-integer/floating literals, optionally preceded by `+` or `-`; integer range checking includes
-the exact int64 minimum and maximum.
-All declarations are checked, including unused globals. Other types, expression
-initializers, multiple declarators and function-local global declarations are deferred.
+integer/floating literals, optionally preceded by `+` or `-`. Integer range
+checking includes the exact int64 minimum and maximum. All declarations are
+checked, including unused globals.
+
+With the numeric module selected, this scalar contract also admits explicitly
+typed `int8`, `int16`, `int32`, `uint16` and `uint32` globals initialized by an
+integer literal. The literal retains its int64 identity before the checked
+conversion to the written type. For example, `global $value int16 = 10;` is
+valid and `global $value int16 = 32768;` fails range checking.
+
+Expression initializers, multiple declarators and function-local global
+declarations remain deferred for this slice. Additional value families need
+implementation coverage for their initialization, storage and lifetime rules.
 
 Each valid qualified global has one storage definition, initialized before entry
 execution. Initializers cannot read globals or call functions, so source discovery

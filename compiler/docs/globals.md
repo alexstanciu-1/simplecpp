@@ -5,9 +5,11 @@ Doc Status: supporting
 The [namespace specification](../../specs/namespaces_v0_2.md) owns semantics.
 PHP `global $value = 10;`, C++ `global auto value = 10;` and JS
 `global let value = 10;` create the same namespace-qualified int64 storage.
-Explicit `int`/`int64`, `bool`, `null`, `byte` and `float`/`float64` destinations are supported.
-Initializers admit signed decimal integer/floating, boolean and null literals; omitted types infer
-the literal type. Written types authorize metadata-driven checked conversion.
+Explicit `int`/`int64`, `bool`, `null`, `byte` and `float`/`float64` destinations
+admit scalar literal initialization. Selecting the numeric module also supports
+`int8`, `int16`, `int32`, `uint16` and `uint32` destinations with integer
+literal initializers. Omitted types infer the literal type. Written types
+authorize metadata-driven checked conversion.
 See [the scalar contract](../../specs/compiler_scalars_v0_2.md). Direct namespace-global writes remain deferred. A global cannot supply a writable reference argument.
 
 ## Ownership and preparation
@@ -54,16 +56,14 @@ The existing mtime-plus-size file detection limitation remains unchanged.
 
 ## Lowering
 
-Each file emits its own globals as `constinit` native int64 definitions, including
-files without functions. Reads emit native variable accesses and only the required
-external declarations. Names use a global-specific prefix plus the canonical name's
-hexadecimal bytes, independently of translation-unit layout. No global registry or
-initialization dispatcher is introduced; literal initialization has no dynamic order.
-
-`Cpp_Emitter::source_definitions()` replaces the function-only secondary-file entry
-point. The generated native-value metadata still supplies the type/literal spelling.
-Runtime headers are included only through the existing public API. Checked returns
-remain checked even when a global currently has a literal initializer.
+Each file emits the storage for its own globals, including files without
+functions. Integer namespace globals use the existing signed 64-bit backend
+slot after preparation checks the initializer against the exact source type.
+All supported integer values fit that slot, including the full unsigned 32-bit
+range. Reads keep the prepared source type and load the value from storage.
+Cross-file reads import the same slot representation. Names use a global-specific
+prefix plus the canonical name's hexadecimal bytes. Checked returns still use
+the process-entry conversion when their operand is a global read.
 
 Stage inspection includes global declarations and prepared initializer values. The
 panel preserves its name-grouped publication rows, with a kind field distinguishing
@@ -75,6 +75,10 @@ globals from functions, and reports prepared globals per source file.
 forward and cross-file reads, local shadowing, exact namespace lookup, static storage,
 int64 boundaries, diagnostics, duplicate chains, stage inspection, emission purity,
 incremental AST reuse, changed initializer targets, removal/reactivation and type changes.
+
+`php compiler/tests/optional_integers.php` covers optional integer globals in
+C++, PHP and JS, including module gating, initializer checks in unused
+declarations, cross-file reads and fresh-equivalent recovery.
 
 `python3 -B compiler/tests/namespaces_native.py --globals` compiles and executes
 the fixtures with separate Clang frontend/LLVM/linker traces. See

@@ -327,7 +327,7 @@ trait Scalar_Expressions
 		if ($value->type_def() instanceof record_type_definition || $value instanceof ast_field_expression) {
 			return $this->function->load($this->reference($value));
 		}
-		if (!($value instanceof ast_name_expression && self::narrow_integer($value->type_def()) && $value->declaration() instanceof ast_constant_declaration)
+		if (!($value instanceof ast_name_expression && self::narrow_integer($value->type_def()) && $value->declaration() instanceof ast_literal_declaration)
 			&& !$value->type_def() instanceof type_uint64 && !Lowered_Declarations::integer($value->type_def()) && !in_array($value->type_def(), [type_null::instance(), type_bool::instance(), type_uint8::instance()], true)) Scalar_Lowering::unsupported($value);
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof segment_type) {
 			if ($value->type_def() === type_bool::instance()) return $this->function->load($this->reference($value));

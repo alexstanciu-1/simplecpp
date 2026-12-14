@@ -729,6 +729,10 @@ Core int/int64 and byte/uint8 remain available by default. Integer literal ident
 and range remain int64; typed destinations use the existing checked conversion rules.
 Ordinary assignment remains same-canonical-type-only.
 
+Explicitly typed namespace globals of these optional widths use the same checked
+literal conversion. The [namespace globals contract](namespaces_v0_2.md#explicit-globals)
+owns global initialization and lifetime.
+
 Until uint64 is activated, operations requiring a common integer domain between
 different unsigned widths are rejected: arithmetic, binary bitwise operations,
 ordinary comparisons, spaceship and their compound forms. The agreed promotion table

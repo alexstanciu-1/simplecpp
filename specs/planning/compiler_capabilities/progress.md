@@ -1,0 +1,54 @@
+# Compiler capabilities audit progress
+
+Doc Status: planning
+
+Last reviewed: 2026-12-14
+
+[Folder guide](README.md) · [Conformance baseline](baseline.md)
+
+The [integer scalar audit](integer_scalar_audit.md) is complete for the reviewed
+snapshot `3f648f945`. The [integer correction tracker](integer_scalar_progress.md)
+records verified and proposed work. Literal-initialized optional integer globals
+are the first locally verified correction. Static storage and instance-field
+compounds still need scope decisions.
+
+**Queued** means the area has no dedicated audit yet. **Partial** means the
+linked work covered a stated subset of that area. **Audited** means the listed
+scope has been traced and findings recorded. Correction status lives with the
+work item. Update a row when new evidence changes its coverage, and add the
+audit link and reviewed revision.
+
+| Group | Area | Audit coverage and remaining work |
+|---|---|---|
+| **1. Types** | Integer scalars | **Audited** for the PHP branch snapshot. Core widths, optional widths and transport-only `uint64` have recorded dispositions. [Audit](integer_scalar_audit.md#family-boundary) |
+| | Floating-point and boolean scalars | **Partial.** Integer promotion, casts and truthiness touch these types. Audit each family through declarations, operations, storage and calls. |
+| | Special types | **Queued.** Trace `null`, `void` and `never` through absence, results and control flow. |
+| | Records and enums | **Partial.** Integer fields and enum backing/layout have findings. Audit nominal identity, members, payload cases and other record representations. |
+| | Strings and allocation-backed values | **Partial.** Integer parsing and formatting were traced. Audit string identity, text capabilities, allocation and ownership. |
+| | Positional collections | **Partial.** Integer types as elements, extents and indices were traced. Audit vectors, fixed arrays and segment bounds, traversal and mutation. |
+| | Keyed collections | **Partial.** Integer keys, publication and transport were traced. Audit key equality, missing entries, insertion, replacement and traversal order. |
+| | Carriers and dynamic values | **Partial.** Integer payloads and boxed boundaries were traced. Audit presence, failure states, extraction and runtime kind checks. |
+| | Callable and runtime types | **Partial.** Integer-facing signatures and transport were reviewed. Audit callbacks, generator and async results, and resource handles. |
+| **2. Operators** | Arithmetic and unary signs | **Partial.** Integer arithmetic, power, mixed integer/float promotion and flavor division were audited. Audit other arithmetic and remaining flavor/provider cases. |
+| | Bitwise and shifts | **Partial.** Integer family admission and checked shift counts were audited. Trace boxed and carrier paths across flavors. |
+| | Comparison | **Partial.** Integer equality, strict identity, ordering and three-way comparison were audited. Trace other comparison domains and their result policies. |
+| | Logic and selection | **Partial.** Integer truthiness and the Python bool-only logical boundary were covered. Audit short-circuiting, coalescing and conditional result selection. |
+| | Text and collection operations | **Partial.** Integer index, key and membership boundaries were identified. Audit concatenation, lookup, membership and presence across providers. |
+| | Updates | **Partial.** Integer compounds and increment/decrement were audited in their supported integer contexts. Trace other families and writable places. |
+| **3. Casts and conversions** | Value conversions | **Partial.** Integer identity, widening, checked narrowing, numeric rounding and text boundaries were traced. Audit the other family pairs and formatting/parsing strategies. |
+| | Representation and state conversions | **Partial.** Integer extraction and boxing/unboxing were traced. Audit wrapping, state preservation and nominal conversions such as upcasts. |
+| | Conversion contexts | **Partial.** Integer casts, typed destinations, assignment, promotion and compound write-back were reviewed. Compare context permissions across the remaining families. |
+| **4. Calls** | Targets and binding | **Partial.** Integer arguments, results, defaults, references and native binding were reviewed. Audit free, member, constructor, callback and runtime targets, plus overloads, generics, receiver requirements and move modes. |
+| | Effects | **Partial.** Integer transport and reference boundaries were reviewed. Audit result lifetime, failure, suspension and effect ordering across targets. |
+| **5. Storage, access, and lifetime** | Places and access | **Partial.** Integer locals, parameters, globals, fields and indexed uses were reviewed. Audit temporaries, reads, initialization, replacement, insertion, borrowing and ownership transfer across families. |
+| | Lifetime | **Queued** for a dedicated audit of construction, copying, moves, reset, destruction, cleanup, mutability and borrow validity. The integer field findings provide an initial receiver-lifetime case. |
+| **6. Control structures** | Branching, selection, loops and traversal | **Partial.** Integer conditions, switch dispatch, loop participation and traversal boundaries were reviewed. Audit `if`, `switch`, `match`, exhaustiveness, bindings and writable traversal across families. |
+| | Control transfer and failure | **Partial.** Integer entry and return boundaries were reviewed. Audit `break`, `continue`, `return`, `throw`, handlers and cleanup. |
+| | Suspension and concurrency | **Partial.** Integer frame and joined-worker transport were mapped. Audit `yield`, `await`, joined workers and retained storage. |
+| **7. Declarations and binding** | Names, scopes, modules, imports and visibility | **Partial.** Canonical integer aliases and optional module availability were reviewed. Audit the remaining lookup and publication paths. |
+| | Type and member contracts | **Partial.** Integer declaration capabilities, fields and enum backing were reviewed. Audit generics, interfaces, inheritance and source-language traits. |
+
+For each slice, record which of C++, PHP, JS and Python were checked, which
+behavior is specific to a flavor, and whether resident recovery matches fresh
+compilation. Track compiler phase ownership and native compiler concurrency
+against the [native ownership plan](../two_traversal_preparation.md).

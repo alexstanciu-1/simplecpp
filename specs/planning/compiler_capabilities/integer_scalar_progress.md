@@ -1,0 +1,35 @@
+# Integer scalar correction progress
+
+Doc Status: planning
+
+Last reviewed: 2026-12-14
+
+[Program progress](progress.md) · [Audit findings and reproducers](integer_scalar_audit.md#reproducible-findings)
+
+**Audit complete** for `v0.2/develop-php` at `3f648f945`. **Corrections proposed.**
+The audit recorded 24 passing focused CTest checks and a mixed four-flavor
+execution probe. Those results are the baseline for the proposed work.
+[Validation evidence](integer_scalar_audit.md#validation-evidence)
+
+## Correction slices
+
+| Slice | Status | Work and completion evidence |
+|---|---|---|
+| Literal-initialized optional integer globals | **Verified locally** | Preparation applies the integer literal requirement and checked conversion. Lowering uses the existing signed 64-bit slot and retains the declared source type. The optional-integer fixtures cover all five widths, range errors in unused declarations, module gating, and recovery after an error and removal. Clang compiled and executed the cross-file fixtures for C++, PHP and JS. [Namespace contract](../../namespaces_v0_2.md#explicit-globals) · [Global implementation guide](../../../compiler/docs/globals.md#proof) |
+| Integer static storage admission | **Decision needed** | Confirm optional-width static field coverage against the separate static member contract. Verify both admitted and rejected declarations and the reads and writes the agreed contract permits. [Global and static finding](integer_scalar_audit.md#reproducible-findings) |
+| Integer instance-field compounds | **Decision needed** | Confirm which writable places and widths should support compounds. For admitted places, use the settled execution and write-back with the existing receiver and old-value snapshot rules. For excluded places, give a preparation diagnostic. Compare an `int16` field with an `int16` local, an `int64` field and a plain field write. Exercise a failing checked write-back and an effectful RHS. [Field finding](integer_scalar_audit.md#reproducible-findings) |
+| Shared representation and transport | **Proposed** | Start with ordinary locals, casts, value arguments and returns. Derive shared queries from generated domain facts, keeping exact source identity, private transport and native ABI distinct. Verify signed and unsigned boundaries, checked narrowing, reference identity and transport-only `uint64`. Review collection and selector consumers after the ordinary path works. |
+| Shared eager arithmetic rule | **Proposed** | After the shared representation slice, use the existing operator groups and named strategies to settle execution, result and conversions without repeating operand-pair tests. Check same-width, mixed-width, integer/float and rejected pairs, in both operand orders where relevant. Include rounding, checked division and single evaluation. Compare generated branch count and edit/compile cost against the audit. |
+| Secondary consumers and native projection | **Proposed** | Review compact enum storage candidates, boot registration and binding lists independently. Apply shared descriptors to eligible consumers and the PHS projection as its corresponding paths are ported. Record parity evidence for each migration. |
+| Generator fixture warning | **Open** | Trace the 18 `uint64` text-helper lookup warnings to the generator fixture and its publication inputs. Confirm whether the fixture omits a required export or the renderer assumes an unavailable type. Verify the fixture and production generation after any correction. [Generator evidence](integer_scalar_audit.md#validation-evidence) |
+
+## Tracking a slice
+
+- Agree on the contract decision, scope and verification checklist before implementation.
+- Move an agreed slice to **In progress** when work begins. Record the implementation
+  revision or review link alongside it when available.
+- Move it to **Verified** when the agreed checks pass. Record the commands, supported
+  flavors and relevant backend evidence. Check an affecting edit, deletion or
+  error, recovery and fresh equivalence where the change affects resident compilation.
+- Run focused checks locally and use dev002 for full suites, long tests and matrices.
+  Update the [program tracker](progress.md) when a slice changes audit coverage.

@@ -215,6 +215,50 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			verify(str_contains($unit, '#include <scpp/core/scalars.hpp>'), 'Widening must include the core scalar alias');
 			$fixtures['php_widening_include'] = ['files' => $widened, 'stdout_hex' => bin2hex('10')];
 		}
+
+		$global = static fn(string $type, string $name, string $literal): string => match ($flavor) {
+			flavor::cpp => "global $type $name = $literal;",
+			flavor::php => 'global $' . "$name $type = $literal;",
+			flavor::js => "global let $name: $type = $literal;",
+		};
+		$main = $directory . '/main.' . $flavor->source_extension();
+		$declarations = '';
+		$reads = '';
+		$expected_globals = '';
+		foreach ($widths as $type => [$minimum, $maximum]) {
+			$literal = (string)($minimum < 0 ? $minimum : $maximum);
+			$name = 'stored_' . $type;
+			$declarations .= $global($type, $name, $literal);
+			$reads .= 'echo (int)' . $var($name) . ',"|";';
+			$expected_globals .= $literal . '|';
+		}
+		file_put_contents($main, $reads . 'return 8;');
+		touch($main, ++$stamp);
+		file_put_contents($path, $declarations);
+		touch($path, ++$stamp);
+		$project->run();
+		$good_globals = artifacts($directory . '/out');
+		foreach ([['32768', 'outside int16'], ['true', 'requires an integer literal'], ['1.5', 'requires an integer literal']] as [$literal, $message]) {
+			file_put_contents($path, $global('int16', 'unused_width', $literal) . $declarations);
+			touch($path, ++$stamp);
+			rejects(fn() => $project->run(), $message);
+			verify(artifacts($directory . '/out') === $good_globals, 'Invalid global replaced the successful output');
+		}
+		file_put_contents($path, '');
+		touch($path, ++$stamp);
+		rejects(fn() => $project->run(), 'stored_int8');
+		$declarations = str_replace('-32768', '-32767', $declarations);
+		file_put_contents($path, $declarations);
+		touch($path, ++$stamp);
+		$manifest(false);
+		rejects(fn() => $project->run(), 'requires module runtime-numeric');
+		$manifest(true);
+		$project->run();
+		$fresh->run();
+		$recovered_globals = artifacts($directory . '/out');
+		verify($recovered_globals !== $good_globals && $recovered_globals === artifacts($directory . '/fresh'), 'Global edit recovery differs from fresh');
+		$fixtures[$flavor->name . '_globals'] = ['files' => $recovered_globals,
+			'stdout_hex' => bin2hex(str_replace('-32768', '-32767', $expected_globals))];
 	} finally {
 		remove_tree($directory);
 	}
