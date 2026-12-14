@@ -1,0 +1,41 @@
+enum Compact : int {
+    case Zero = 0;
+    case High = 256;
+}
+
+enum Fixed : uint32 {
+    case Zero = 0;
+    case High = 4294967295;
+}
+
+enum Signed {
+    case Low = -129;
+    case Zero = 0;
+}
+
+enum Peer {
+    case Zero = 0;
+    case High = 256;
+}
+
+struct EnumSlots {
+    public Compact $compact = Compact::High;
+    public Fixed $fixed = Fixed::High;
+    public Signed $signed = Signed::Low;
+}
+
+function choose_compact(Compact $value = Compact::High): Compact {
+    return $value;
+}
+
+function choose_fixed(Fixed $value): Fixed {
+    return $value;
+}
+
+function select_signed(Signed $value): int {
+    switch ($value) {
+        case Signed::Low: return 7;
+        case Signed::Zero: return 8;
+    }
+    return 9;
+}

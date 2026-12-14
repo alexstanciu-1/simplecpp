@@ -12,10 +12,11 @@ Lowering uses those facts and the backend representation to emit code.
 |---|---|
 | [Program progress](progress.md) | Coverage and next work across the seven groups |
 | [Conformance baseline](baseline.md) | What counts as metadata-driven, how to judge a deviation, and the evidence expected |
-| [Family matrices](matrices/README.md) | Reusable matrices for basic scalars and the null, void, and never audit |
+| [Family matrices](matrices/README.md) | Reusable matrices for Basic Types, Special Types, and integer-backed enums |
 | [Audit checklist](audit_checklist.md) | Capability breakdown for each area and checks for every compiler stage |
 | [Cross-family ledger](cross_family_ledger.md) | Shared interactions, evidence, and which audit will review each open item |
 | [Basic Types audit walk](basic_types_walk.md) | Proposed order and stopping rules for the next audit pass |
+| [Integer-backed enum audit walk](integer_backed_enums_walk.md) | Proposed family matrix, compiler-stage trace, and regression coverage |
 | [Integer scalar audit](integer_scalar_audit.md) | Findings and verification from the completed integer audit |
 | [Integer scalar progress](integer_scalar_progress.md) | The status, decisions and acceptance checks for each integer correction |
 | [Integer finish scope](integer_finish_scope.md) | Remaining PHP compiler closeout work and the separate uint64 arithmetic decision |

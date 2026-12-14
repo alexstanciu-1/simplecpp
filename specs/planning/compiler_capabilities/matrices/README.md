@@ -12,6 +12,7 @@ Doc Status: planning
 | Null | [Null](null.md) |
 | Void | [Void](void.md) |
 | Never | [Never](never.md) |
+| Integer-backed enums | [Integer-backed enums](integer_backed_enum.md) |
 
 Use the [area and compiler stage checklist](../audit_checklist.md) to expand
 the template when a family enters the audit. Split a row when the

@@ -16,6 +16,7 @@ NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 RUNTIME_FAILURES = {
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
+    'integer_enums': [(1, b'3:High', b'Invalid value for enum helper\n')],
     'scalar_local_writes': [(1, b'9', b'integer_cast_out_of_range\n'), (2, b'unchanged', b'division_by_zero\n'),
                             (3, b'-8', b'integer_cast_out_of_range\n')],
 }
@@ -27,6 +28,13 @@ REJECTED_SOURCE = {
     'floating_boolean': [
         ('$value += $delta;', '$value %= $delta;', 'Unsupported compound operands'),
         ('++$calls;\n    return $value;', '++$calls;\n    return $value + true;', 'Unsupported binary operands'),
+    ],
+    'integer_enums': [
+        ('Compact::High => Compact::Zero', 'Peer::High => Compact::Zero',
+         'Match label type must equal subject type'),
+        ('function require_compact(Compact $value): Compact {\n    return $value;',
+         'function require_compact(Compact $value): Compact {\n    return enum_value($value);', 'conversion'),
+        ('return $value === Compact::Zero;', 'return $value === Peer::Zero;', 'Unsupported binary operands'),
     ],
     'null_presence': [
         ('return (null)$value;', 'return (null)1;', 'conversion'),
@@ -48,6 +56,7 @@ REJECTED_CONSTANTS = [
 ]
 LLVM_SUPPORT = {
     'floating_boolean': ('owners.cpp',),
+    'integer_enums': ('errors.cpp',),
     'scalar_local_writes': ('errors.cpp',),
     'void_never': ('errors.cpp', 'owners.cpp'),
 }
@@ -119,6 +128,8 @@ def verify(args, work):
         checks = [pool.submit(execute_backend, args, mode, work / mode, clang) for mode in modes]
         for check in checks:
             check.result()
+    if args.fixture == 'integer_enums':
+        run([args.php, FIXTURES / 'integer_enums_incremental.php', work], check=True)
     if cases := REJECTED_SOURCE.get(args.fixture):
         edited = source.read_text()
         for old, new, _ in cases:
@@ -134,11 +145,23 @@ def verify(args, work):
             source.write_text(f'const int INVALID = {expression};\nreturn 0;\n')
             rejected = lower(args.php, 'cpp', manifest, work / 'invalid', capture_output=True, text=True)
             assert rejected.returncode == 1 and message in rejected.stderr, (expression, rejected)
+    if args.fixture == 'integer_enums':
+        shutil.copyfile(FIXTURES / 'integer_enums.phs', source)
+        published = work / 'provider.phs'
+        original = published.read_text()
+        for old, new, message in [
+            ('case High = 256;', 'case High = 256; case Extra = 257;', 'Compact::Extra'),
+            ('case High = 4294967295;', 'case High = 4294967296;', 'outside uint32 range'),
+        ]:
+            assert old in original, old
+            published.write_text(original.replace(old, new, 1))
+            rejected = lower(args.php, 'cpp', manifest, work / 'invalid', capture_output=True, text=True)
+            assert rejected.returncode == 1 and message in rejected.stderr, rejected
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('fixture', choices=['integer_control', 'floating_boolean', 'null_presence', 'void_never',
+    parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')

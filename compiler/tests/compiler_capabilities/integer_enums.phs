@@ -1,0 +1,60 @@
+function observe_compact(Compact $value, int &$calls): Compact {
+    ++$calls;
+    return $value;
+}
+
+function cycle_compact(Compact $value, int &$calls): Compact {
+    return match (observe_compact($value, $calls)) {
+        Compact::Zero => Compact::High,
+        Compact::High => Compact::Zero
+    };
+}
+
+function require_compact(Compact $value): Compact {
+    return $value;
+}
+
+function replace_compact(Compact &$value, Compact $replacement): void {
+    $value = $replacement;
+}
+
+function is_zero_compact(Compact $value): bool {
+    return $value === Compact::Zero;
+}
+
+function lookup_input(int $value, int &$calls): int {
+    ++$calls;
+    return $value;
+}
+
+$calls = 0;
+$selected = choose_compact();
+if ($selected !== Compact::High || enum_value($selected) !== 256) { return 11; }
+$cycled = cycle_compact($selected, $calls);
+if ($cycled !== Compact::Zero || $calls !== 1) { return 12; }
+if (require_compact($cycled) == Compact::High) { return 13; }
+
+$fixed = choose_fixed(Fixed::High);
+if ($fixed !== Fixed::High || enum_value($fixed) !== (uint32)4294967295) { return 21; }
+if (select_signed(Signed::Low) !== 7 || select_signed(Signed::Zero) !== 8) { return 22; }
+$loaded = enum_from_value(Fixed::class, lookup_input(4294967295, $calls));
+if ($loaded !== Fixed::High || $calls !== 2) { return 23; }
+if (enum_name($loaded) !== "High") { return 24; }
+
+$slots EnumSlots;
+if (layout_field_sizeof(EnumSlots, compact) !== 2
+    || layout_field_sizeof(EnumSlots, fixed) !== 4
+    || layout_field_sizeof(EnumSlots, signed) !== 2) { return 31; }
+$signed_tag = enum_value($slots->signed);
+if ($slots->fixed !== Fixed::High || $signed_tag !== -129) { return 34; }
+$copy EnumSlots = $slots;
+$copy->compact = Compact::Zero;
+if ($slots->compact !== Compact::High || !is_zero_compact($copy->compact)) { return 32; }
+replace_compact($selected, Compact::Zero);
+if ($selected !== Compact::Zero) { return 33; }
+
+if (cli_argc() === 2) {
+    try { $loaded = enum_from_value(Fixed::class, lookup_input(4294967296, $calls)); }
+    finally { echo $calls, ":", enum_name($loaded); }
+}
+return 0;
