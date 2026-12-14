@@ -121,7 +121,8 @@ trait Lowered_Optional_Records
 	}
 
 	/** Finish the snapshot at the written argument position, before the next operand can change its source. */
-	private function optional_record_argument(nullable_record_type_definition $type, ast_expression $source, int $conversion /** uint16 */): scalar_place
+	private function optional_record_argument(nullable_record_type_definition|record_result_type_definition $type,
+		ast_expression $source, int $conversion /** uint16 */): scalar_place
 	{
 		$slot = $this->optional_record_storage($type, $source);
 		$this->initialize_optional_record($slot, $source, $conversion);

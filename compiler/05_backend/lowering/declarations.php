@@ -255,6 +255,7 @@ final class Lowered_Declarations
 {
 	/** CONSTANTS */
 	public const string OPTIONAL_RECORD_PREFIX = 'ir_optional_record_';
+	public const string RESULT_RECORD_PREFIX = 'ir_result_record_';
 
 	/** PROPERTIES */
 	/** @var array<string,lowered_layout> */
@@ -782,7 +783,7 @@ final class Lowered_Declarations
 	/** Use a separate ABI name from every source record layout. */
 	public static function optional_record_name(nullable_record_type_definition|record_result_type_definition $type): string
 	{
-		$prefix = $type instanceof record_result_type_definition ? 'ir_result_record_' : self::OPTIONAL_RECORD_PREFIX;
+		$prefix = $type instanceof record_result_type_definition ? self::RESULT_RECORD_PREFIX : self::OPTIONAL_RECORD_PREFIX;
 		return $prefix . self::symbol($type->payload_type->name);
 	}
 

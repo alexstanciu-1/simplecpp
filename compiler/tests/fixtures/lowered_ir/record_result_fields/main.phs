@@ -57,4 +57,8 @@ $selected = forward_row(true, $reason) ?: forward_row(false, $reason);
 if ($selected->version !== 7) { return 13; }
 $owned_status = check_owned_rows($reason);
 if ($owned_status !== 0) { return $owned_status; }
+$argument_status = check_result_arguments($reason);
+if ($argument_status !== 0) { return $argument_status; }
+$forwarded_owned = pass_owned_result(owned_row(12, $reason));
+if (!$forwarded_owned || $forwarded_owned->child->value !== 12) { return 40; }
 echo "ok";

@@ -645,8 +645,8 @@ trait Scalar_Calls
 				$args[$slot] = $this->cursor_argument($parameter, $operand);
 				continue;
 			}
-			if ($parameter?->type_def() instanceof nullable_record_type_definition) {
-				$args[$slot] = $this->optional_record_argument($parameter->type_def(), $operand, $conversion);
+			if (($parameter_type = $parameter?->type_def()) !== null && self::record_carrier($parameter_type)) {
+				$args[$slot] = $this->optional_record_argument($parameter_type, $operand, $conversion);
 				continue;
 			}
 			if ($operand instanceof ast_field_expression && $parameter !== null && $parameter->mode !== passing_mode::value

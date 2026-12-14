@@ -875,7 +875,8 @@ trait Scalar_Cpp_Function
 		if ($type === 'callback_view') return 'const callback_view& ';
 		if (str_starts_with($type, 'bytes_')) return $kind === 'view' ? 'const unsigned char* ' : 'unsigned char* ';
 		if (in_array($type, ['hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string', 'mixed', 'dynamic', 'vector', 'vector_string'], true)) return ($kind === 'view' ? 'const ' : '') . self::result_type($type) . '& ';
-		if ($kind === 'snapshot') return str_starts_with($type, 'r_') || str_starts_with($type, Lowered_Declarations::OPTIONAL_RECORD_PREFIX) ? "$type& " : "scpp::$type& ";
+		if ($kind === 'snapshot') return str_starts_with($type, 'r_') || str_starts_with($type, Lowered_Declarations::OPTIONAL_RECORD_PREFIX)
+			|| str_starts_with($type, Lowered_Declarations::RESULT_RECORD_PREFIX) ? "$type& " : "scpp::$type& ";
 		if (in_array($type, ['shared', 'weak', 'unique'], true)) return $kind === 'view' ? 'scpp_ir::control* const& ' : 'scpp_ir::control*& ';
 		if (Lowered_Callables::capture_row($type) || in_array($type, ['text_builder', 'string_parts_builder', 'exception', 'result_int64'], true)) return ($kind === 'view' ? 'const ' : '') . "scpp::$type& ";
 		if ($type === 'segment') return 'const void* ';
