@@ -25,6 +25,9 @@ function showSnapshot(Snapshot $v): void { var_dump($v); }
 
 function forward_unsigned(uint64 $v): void { show_unsigned($v); }
 function once(): int { echo "!"; return 7; }
+function zero_result(int &$calls): result<int> { $calls++; return 0; }
+function failed_result(Exception $error, int &$calls): result<int> { $calls++; return $error; }
+class DumpFailure extends Exception {}
 
 var_dump([]); var_dump(once()); var_dump(null); var_dump(false); var_dump("a\0b"); var_dump(1.25);
 $x ?int=null; var_dump($x); $x=0; var_dump($x);
@@ -39,6 +42,27 @@ $wrapped ?vector<string>=null; var_dump($wrapped); $words vector<string>=["ok"];
 $n Node={id:4}; $n->next=$n;
 $p Pair={a:$n,b:$n,xs:[8]}; var_dump($p);
 $n->next=null;
+
+$calls = 0;
+var_dump(zero_result($calls));
+if ($calls !== 1) { return 20; }
+$zero = zero_result($calls);
+var_dump($zero);
+take($value, $error, $ok) = $zero;
+if (!$ok) { return 21; }
+if ($error || $value !== 0 || $calls !== 2) { return 21; }
+$reason = new DumpFailure();
+$failure_calls = 0;
+$failed = failed_result($reason, $failure_calls);
+var_dump($failed);
+if (isset($failed)) { return 22; }
+try { throw $failed->error(); }
+catch (DumpFailure $stored) {
+    if ($stored !== $reason) { return 23; }
+} catch (Exception $wrong_type) { return 24; }
+$plain = new Exception("bad data");
+var_dump(failed_result($plain, $failure_calls));
+if ($failure_calls !== 2) { return 25; }
 return 0;
 ''')
     proc = service(app, out)
@@ -71,6 +95,18 @@ return 0;
                     b'NULL\narray(1) {\n  [0]=>\n  string(2) "ok"\n}\n'
                     b'object(Pair)(3) {\n  ["a"]=>\n' + node + b'  ["b"]=>\n' + node +
                     b'  ["xs"]=>\n  array(1) {\n    [0]=>\n    int(8)\n  }\n}\n')
+        zero = b'object(result)(1) {\n  ["success"]=>\n  int(0)\n}\n'
+
+        def dumped_failure(type_name, message, construction):
+            line_number = next(i for i, line in enumerate(entry.read_text().splitlines(), 1)
+                               if line.startswith(construction))
+            return (b'object(result)(1) {\n  ["failure"]=>\n  object(%s)(3) {\n'
+                    b'    ["message"]=>\n    string(%d) "%s"\n'
+                    b'    ["file"]=>\n    string(12) "app/main.phs"\n'
+                    b'    ["line"]=>\n    int(%d)\n  }\n}\n' % (type_name, len(message), message, line_number))
+
+        expected += zero + zero + dumped_failure(b'DumpFailure', b'Exception', '$reason = new DumpFailure')
+        expected += dumped_failure(b'Exception', b'bad data', '$plain = new Exception')
         actual = native()
         assert actual == expected, actual
         baseline = artifacts(out)

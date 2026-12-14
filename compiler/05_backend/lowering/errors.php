@@ -86,8 +86,7 @@ trait Lowered_Errors
 				'if (!error.has_error()) throw std::runtime_error("result_no_error"); return error;', false,
 				headers: [$header, 'stdexcept']);
 		} else {
-			$value = self::error_type($type) === 'result_int64' ? $this->error_value($source, 'result_int64')
-				: $this->runtime_carrier_operand($source);
+			$value = $this->runtime_carrier_operand($source);
 			$argument = new lowered_runtime_argument('native_result', $value);
 			$recipe = new cpp_inline_adapter('checked_native_result_error',
 				[new cpp_adapter_parameter($type, 'result', cpp_adapter_mode::const_reference)], $exception,
