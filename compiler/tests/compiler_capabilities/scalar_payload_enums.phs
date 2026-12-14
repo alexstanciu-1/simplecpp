@@ -1,0 +1,43 @@
+function step_payload(int $value, int &$steps): int {
+    $steps = $steps * 10 + $value;
+    return $value;
+}
+
+function observe_reading(Reading $value, int &$calls): Reading {
+    ++$calls;
+    return $value;
+}
+
+function summarize_reading(Reading $value, int &$calls): int {
+    return match (observe_reading($value, $calls)) {
+        Reading::Sample($left, $right, $valid, $ratio, $code, $count) =>
+            $valid && $ratio === 1.25 && $code === (byte)255 && $count === (uint16)65535
+                ? $left * 10 + $right
+                : -1,
+        Reading::Idle, Reading::Discarded => 0,
+    };
+}
+
+$steps = 0;
+$sample = Reading::Sample(step_payload(1, $steps), step_payload(2, $steps), true, 1.25, (byte)255, (uint16)65535);
+if ($steps !== 12) { return 11; }
+
+$copy = relay_reading($sample);
+$sample = Reading::Idle;
+$calls = 0;
+if (summarize_reading($copy, $calls) !== 12 || $calls !== 1) { return 12; }
+if (summarize_reading($sample, $calls) !== 0 || $calls !== 2) { return 13; }
+if (!has_sample(swap_reading($copy)) || has_sample(swap_reading(Reading::Discarded))) { return 14; }
+if (summarize_reading(swap_reading($copy), $calls) !== 21 || $calls !== 3) { return 15; }
+$disabled = Reading::Sample(1, 2, false, 1.25, (byte)255, (uint16)65535);
+if (summarize_reading($disabled, $calls) !== -1 || $calls !== 4) { return 16; }
+
+if (cli_argc() === 2) {
+    $wide = cli_argc() + 254;
+    try {
+        $copy = Reading::Sample(3, 4, true, 1.25, $wide, step_payload(5, $steps));
+    } finally {
+        echo summarize_reading($copy, $calls), ":", $steps;
+    }
+}
+return 0;

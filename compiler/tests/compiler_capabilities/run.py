@@ -20,6 +20,7 @@ RUNTIME_FAILURES = {
         (1, b'3:High', b'Invalid value for enum helper\n'),
         (2, b'Last', b'Invalid value for enum helper\n'),
     ],
+    'scalar_payload_enums': [(1, b'12:12', b'integer_cast_out_of_range\n')],
     'scalar_local_writes': [(1, b'9', b'integer_cast_out_of_range\n'), (2, b'unchanged', b'division_by_zero\n'),
                             (3, b'-8', b'integer_cast_out_of_range\n')],
 }
@@ -38,6 +39,11 @@ REJECTED_SOURCE = {
         ('function require_compact(Compact $value): Compact {\n    return $value;',
          'function require_compact(Compact $value): Compact {\n    return enum_value($value);', 'conversion'),
         ('return $value === Compact::Zero;', 'return $value === Peer::Zero;', 'Unsupported binary operands'),
+    ],
+    'scalar_payload_enums': [
+        ('Reading::Idle, Reading::Discarded => 0', 'PeerReading::Idle, Reading::Discarded => 0',
+         'Match case must belong to Reading'),
+        ('$sample = Reading::Idle;', '$sample = Reading::Sample(1);', 'Incorrect payload arguments for Reading::Sample'),
     ],
     'null_presence': [
         ('return (null)$value;', 'return (null)1;', 'conversion'),
@@ -60,6 +66,7 @@ REJECTED_CONSTANTS = [
 LLVM_SUPPORT = {
     'floating_boolean': ('owners.cpp',),
     'integer_enums': ('errors.cpp',),
+    'scalar_payload_enums': ('errors.cpp',),
     'scalar_local_writes': ('errors.cpp',),
     'void_never': ('errors.cpp', 'owners.cpp'),
 }
@@ -142,6 +149,8 @@ def verify(args, work):
             check.result()
     if args.fixture == 'integer_enums':
         run([args.php, FIXTURES / 'integer_enums_incremental.php', work], check=True)
+    if args.fixture == 'scalar_payload_enums':
+        run([args.php, FIXTURES / 'scalar_payload_enums_incremental.php', work], check=True)
     if cases := REJECTED_SOURCE.get(args.fixture):
         edited = source.read_text()
         for old, new, _ in cases:
@@ -161,7 +170,7 @@ def verify(args, work):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
-                                            'scalar_local_writes'])
+                                            'scalar_local_writes', 'scalar_payload_enums'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')

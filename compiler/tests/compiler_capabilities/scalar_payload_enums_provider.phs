@@ -1,0 +1,30 @@
+enum Reading {
+    case Idle;
+    case Sample(int $left, int $right, bool, float, byte, uint16);
+    case Discarded;
+}
+
+enum PeerReading {
+    case Idle;
+    case Sample(int);
+    case Discarded;
+}
+
+function relay_reading(Reading $value): Reading {
+    return $value;
+}
+
+function has_sample(Reading $value): bool {
+    return match ($value) {
+        Reading::Sample => true,
+        default => false,
+    };
+}
+
+function swap_reading(Reading $value): Reading {
+    return match ($value) {
+        Reading::Sample($left, $right, $valid, $ratio, $code, $count) =>
+            Reading::Sample($right, $left, $valid, $ratio, $code, $count),
+        default => Reading::Idle,
+    };
+}

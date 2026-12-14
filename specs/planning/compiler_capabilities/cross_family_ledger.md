@@ -111,3 +111,12 @@ carriers own presence and payload rules; collection passes own the supported
 enum element/key recipes. String-backed and payload enums have their own
 identity and selection rules. [Enum matrix](matrices/integer_backed_enum.md) ·
 [Grouped fixture](../../../compiler/tests/compiler_capabilities/integer_enums.phs)
+
+## Scalar payload enums
+
+**Audited for PHS variants carrying Basic scalars.** The grouped fixture
+exercises case construction, value copying, call boundaries, and positional
+match bindings. Strings own text and byte semantics, records and classes
+own retained object lifetime, and the collection and carrier passes own their
+payload-enum storage intersections. String-backed enums follow the Strings
+audit. [Family matrix](matrices/scalar_payload_enum.md)

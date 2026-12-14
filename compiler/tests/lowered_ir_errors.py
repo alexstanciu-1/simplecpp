@@ -122,6 +122,9 @@ def check_rejected_reuse(mode, source, out):
         assert result.returncode == 1 and diagnostic in result.stderr and not output.exists(), (mode, name, result)
 
 
+# Retain the optimized mixed-payload check for string copying and object ownership.
+# Two isolated CTest runs took 3.33 s and 3.17 s. The scalar capability case
+# gives a separate fast check without the string and object runtime paths.
 payload_enum_output = (b'S42: area|ready|done|-7|failed\0detail|false|1.25|255|65535|before/after'
                        b'|Bucharest|present|same|kept|cleared|address dropped|expired')
 guard_trace = b'body;second;first;finally:19:17;finally-local;outer;'
