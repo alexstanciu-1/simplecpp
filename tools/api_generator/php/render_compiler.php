@@ -416,6 +416,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if ((valueKinds()[$kind] ?? null) === 'scalar') {
             $methods .= "\n\tpublic function scalar_kind(): ?value_kind { return value_kind::$kind; }\n";
         }
+        if (isset($types[$identity])) {
+            $bits = digits($types[$identity]);
+            $methods .= "\n\tpublic function integer_value_bits(): ?int /** ?uint8 */ { return $bits; }\n";
+        }
         if (isset($runtime['structural_encoder'])) {
             $encoding = match (true) {
                 isset($types[$identity]) => $types[$identity]['signed'] ? 'signed_integer' : 'unsigned_integer',

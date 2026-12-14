@@ -5,7 +5,7 @@ require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, Lowered_Declarations, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication, type_registry};
 
 function verify(bool $condition, string $message): void
@@ -57,8 +57,18 @@ function remove_tree(string $path): void
 $fixtures = [];
 $widths = ['int8' => [-128, 127], 'int16' => [-32768, 32767], 'int32' => [-2147483648, 2147483647],
 	'uint16' => [0, 65535], 'uint32' => [0, 4294967295]];
-verify(type_registry::resolve('uint64') === null || type_registry::required_module('uint64') === 'runtime-numeric',
-	'Published uint64 transport requires the numeric module');
+foreach (['int64' => 63, 'byte' => 8, 'int8' => 7, 'int16' => 15, 'int32' => 31, 'uint16' => 16, 'uint32' => 32] as $name => $bits) {
+	$type = type_registry::resolve($name);
+	verify($type->integer_value_bits() === $bits && Lowered_Declarations::signed_word_integer($type), 'Wrong signed-word range for ' . $name);
+	verify(Lowered_Declarations::subword_integer($type) === ($bits < 63), 'Wrong subword range for ' . $name);
+}
+verify(type_registry::resolve('bool')->integer_value_bits() === null, 'Boolean storage acquired an integer domain');
+$unsigned_word = type_registry::resolve('uint64');
+if ($unsigned_word !== null) {
+	verify(type_registry::required_module('uint64') === 'runtime-numeric', 'Published uint64 transport requires the numeric module');
+	verify($unsigned_word->integer_value_bits() === 64 && !Lowered_Declarations::signed_word_integer($unsigned_word),
+		'Unsigned word transport must preserve values beyond the signed domain');
+}
 foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$var = static fn(string $name): string => ($flavor === flavor::php ? '$' : '') . $name;
 	$decl = static fn(string $type, string $name, string $value): string => match ($flavor) {
@@ -67,13 +77,28 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	};
 	$fn = static fn(string $name, string $type, string $body): string =>
 		($flavor === flavor::cpp ? "$type $name()" : "function $name():$type") . '{' . $body . '}';
-	$prepare = static function (string $code, bool $enabled = true) use ($flavor) {
+	$prepare = static function (string $code, bool $enabled = true, bool $general_api = false) use ($flavor) {
 		$publication = new Symbol_Publication();
 		$file = (new Source_Frontend())->collect(new source_file('widths', $code, $flavor), $publication,
-			new type_availability($enabled ? ['runtime-numeric'] : []));
+			new type_availability($enabled ? ['runtime-numeric'] : [], $general_api));
 		return Program_Preparation::prepare('entry', ['entry' => $file], new entry_target(31),
 			$publication->publish(['entry' => $file]))->entry;
 	};
+	if ($flavor === flavor::php && $unsigned_word !== null) {
+		$source = <<<'PHS'
+function maximum(): int { return 4294967295; }
+$small byte = 255;
+$signed int = -9223372036854775808;
+$narrow uint32 = (uint32)maximum();
+$wide uint64 = stable_hash_string_u64("");
+echo (int)$small, ":", $signed, ":", (int)$narrow, ":", $wide, ":";
+$wide = stable_hash_string_u64("A\0B");
+echo $wide;
+return 8;
+PHS;
+		$fixtures['php_integer_word_boundary'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source, general_api: true)),
+			'stdout_hex' => bin2hex('255:-9223372036854775808:4294967295:14695981039346656037:18087187388830272498')];
+	}
 	$code = '';
 	$expected = '';
 	foreach ($widths as $type => [$minimum, $maximum]) {

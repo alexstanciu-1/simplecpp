@@ -850,11 +850,24 @@ final class Lowered_Declarations
 		return $type instanceof owned_callable_type || self::owner($type) !== null;
 	}
 
-	/** These optional widths fit exactly in a local i64 value after the prepared conversion. */
+	/** The full integer domain fits a signed 64-bit value in the private IR. */
+	public static function signed_word_integer(type_definition $type): bool
+	{
+		$bits = $type->integer_value_bits();
+		return $bits !== null && $bits <= 63;
+	}
+
+	/** The integer domain needs fewer value bits than the signed IR word. */
+	public static function subword_integer(type_definition $type): bool
+	{
+		$bits = $type->integer_value_bits();
+		return $bits !== null && $bits < 63;
+	}
+
+	/** Narrow integers use the general conversion path, with a dedicated opcode for byte. */
 	public static function narrow_integer(type_definition $type): bool
 	{
-		return $type instanceof type_int8 || $type instanceof type_int16 || $type instanceof type_int32
-			|| $type instanceof type_uint16 || $type instanceof type_uint32;
+		return $type !== type_uint8::instance() && self::subword_integer($type);
 	}
 
 	/** Exact integer keys identified by their 64-bit representation. */

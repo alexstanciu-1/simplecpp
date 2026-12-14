@@ -332,7 +332,8 @@ Select the existing runtime through `"dependencies": {"runtime": {"modules": ["n
 in the application module manifest to enable `int8`, `int16`, `int32`, `uint16` and
 `uint32`. Their shared generated definitions are registered at compiler boot, while
 the immutable session availability context gates source resolution. Core int/int64 and
-byte/uint8 remain available without this selection. uint64 remains unavailable.
+byte/uint8 remain available without this selection. A published `uint64` can
+transport a native value through supported boundaries with the numeric module selected.
 
 Generated handlers reuse integer family conversions, arithmetic, comparisons, unary,
 updates, truthiness, bitwise operations and checked shifts. Signed narrowing uses the
@@ -348,6 +349,14 @@ Each new definition is one canonical shared object. Scalar values remain PHP int
 conversion codes and compound execution-type facts are unchanged. Literal identity and
 range remain int64. Generated lowerings select native aliases and named runtime helpers.
 Narrow unsigned multiplication explicitly avoids signed C++ integer-promotion overflow.
+
+Generated integer definitions report their value bits, excluding the sign bit,
+from the same validated width and signedness used by the runtime generator.
+Lowering uses this query for local slots and scalar casts. At most 63 value bits
+fit exactly into the signed IR word, including `uint32` and signed `int64`.
+`uint64` has 64 value bits and retains an unsigned transport slot. The declared
+type and prepared conversion still determine the range check, native type and
+any specialized lowering such as the checked byte opcode.
 
 The runtime publication includes these concrete aliases and conversions; its generated
 arithmetic helper bodies reuse the existing private algorithms. Applications include

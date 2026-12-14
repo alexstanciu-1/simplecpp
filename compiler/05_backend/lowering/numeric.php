@@ -9,7 +9,7 @@ trait Lowered_Numeric
 	/** These by-value types use one normalized word at a private IR call boundary. */
 	public static function word_scalar(type_definition $type): bool
 	{
-		return self::narrow_integer($type) || in_array($type, [type_uint8::instance(), type_bool::instance(), type_float64::instance()], true);
+		return Lowered_Declarations::subword_integer($type) || in_array($type, [type_bool::instance(), type_float64::instance()], true);
 	}
 
 	/** Fold validated decimal literals and evaluate dynamic text once before checked parsing. */
@@ -230,7 +230,7 @@ trait Lowered_Numeric
 			$value = new lowered_runtime_argument('float64_bits', $this->float_operand($source));
 			$input_type = $source_type;
 		} else {
-			if (!self::narrow_integer($source_type) && !in_array($source_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($source);
+			if (!Lowered_Declarations::signed_word_integer($source_type) && $source_type !== type_bool::instance()) Scalar_Lowering::unsupported($source);
 			$value = $this->value($source);
 			if (in_array($conversion, [value_conversion::identity, value_conversion::boolean_integer, value_conversion::integer_proven, value_conversion::integer_widen], true)) return $value;
 			if ($conversion !== value_conversion::integer_checked) Scalar_Lowering::unsupported($source);

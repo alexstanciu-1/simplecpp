@@ -276,12 +276,10 @@ trait Scalar_Expressions
 			if ($value->type_def() === type_int64::instance() && $value->operand->type_def() === type_float64::instance()) {
 				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
 			}
-			if (self::narrow_integer($value->type_def())) return $this->narrow_operand($value->type_def(), $value->operand, $value->conversion());
-			if ($value->type_def() === type_int64::instance() && self::narrow_integer($value->operand->type_def()) && in_array($value->conversion(), [value_conversion::integer_widen, value_conversion::integer_proven], true)) return $this->value($value->operand);
+			if (Lowered_Declarations::subword_integer($value->type_def())) return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
+			if ($value->type_def() === type_int64::instance() && Lowered_Declarations::subword_integer($value->operand->type_def())
+				&& in_array($value->conversion(), [value_conversion::integer_widen, value_conversion::integer_proven], true)) return $this->value($value->operand);
 			if ($value->type_def() === type_int64::instance() && self::box_kind($value->operand->type_def()) !== null) return $this->box_to_integer($value->operand);
-			if ($value->type_def() === type_uint8::instance()) return $this->word_operand(type_uint8::instance(), $value->operand, $value->conversion());
-			if ($value->type_def() === type_int64::instance() && $value->operand->type_def() === type_uint8::instance()
-				&& in_array($value->conversion(), [value_conversion::integer_proven, value_conversion::integer_widen], true)) return $this->value($value->operand);
 		}
 		if ($value instanceof ast_keyword_expression && $value->word === 'null') return 0;
 		if ($value instanceof ast_keyword_expression && in_array($value->word, ['true', 'false'], true)) return (int)($value->word === 'true');

@@ -140,15 +140,16 @@ final class Scalar_Function_Lowering
 			if ($statement->local_def()->type_def() instanceof record_type_definition
 				&& $statement->value->type_def() instanceof record_result_type_definition
 				&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) continue;
-			if ($statement->local_def()->type_def() instanceof type_uint64) {
+			$type = $statement->local_def()->type_def();
+			if ($type->integer_value_bits() === 64) {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place('u64');
 				continue;
 			}
-			if (self::narrow_integer($statement->local_def()->type_def()) || in_array($statement->local_def()->type_def(), [type_uint8::instance(), type_float64::instance()], true)) {
-				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place($statement->local_def()->type_def() === type_float64::instance() ? 'f64' : 'i64');
+			if ($type === type_float64::instance()) {
+				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place('f64');
 				continue;
 			}
-			if (in_array($statement->local_def()->type_def(), [type_int64::instance(), type_bool::instance()], true)) {
+			if (Lowered_Declarations::signed_word_integer($type) || $type === type_bool::instance()) {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place();
 				continue;
 			}
@@ -563,7 +564,7 @@ final class Scalar_Function_Lowering
 				$this->function->store($place, $this->carrier_value($carrier, $statement->initializer, $statement->initialization()));
 				continue;
 			}
-			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof type_uint64 && $statement->initialization() === value_conversion::identity) {
+			if ($statement::class === ast_local_declaration::class && $statement->type_def()->integer_value_bits() === 64 && $statement->initialization() === value_conversion::identity) {
 				$slot = $this->locals[spl_object_id($statement)] ??= $this->function->place('u64');
 				$this->function->store($slot, $this->value($statement->initializer));
 			} elseif ($plain_local && (Lowered_Declarations::integer($statement->type_def()) || in_array($statement->type_def(), [type_bool::instance(), type_null::instance()], true))
@@ -618,10 +619,8 @@ final class Scalar_Function_Lowering
 			} elseif ($plain_local && $statement->type_def() instanceof enum_type_definition
 				&& ($statement->initialization() & value_conversion::EXTRACT)) {
 				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
-			} elseif ($statement::class === ast_local_declaration::class && self::narrow_integer($statement->type_def())) {
+			} elseif ($statement::class === ast_local_declaration::class && Lowered_Declarations::subword_integer($statement->type_def())) {
 				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_uint8::instance()) {
-				$this->initialize($statement, $this->word_operand(type_uint8::instance(), $statement->initializer, $statement->initialization()));
 			} elseif ($plain_local && Lowered_Declarations::handle($statement->type_def())) {
 				$this->owner_local($statement);
 			} elseif ($statement::class === ast_assignment_statement::class && Lowered_Declarations::handle($statement->local_def()->type_def()) && $statement->operator === null) {
@@ -818,14 +817,13 @@ final class Scalar_Function_Lowering
 					$this->function->store($place, $this->word_operand($statement->local_def()->type_def(), $statement->value, $statement->conversion()));
 					continue;
 				}
-				if (self::narrow_integer($statement->local_def()->type_def())) {
+				if (Lowered_Declarations::subword_integer($type = $statement->local_def()->type_def())) {
 					if ($statement->operator !== null) $this->narrow_compound($statement, $place);
-					else $this->function->store($place, $this->word_operand($statement->local_def()->type_def(), $statement->value, $statement->conversion()));
-					continue;
-				}
-				if ($statement->local_def()->type_def() === type_uint8::instance()) {
-					if ($statement->operator !== null) $this->narrow_compound($statement, $place);
-					else $this->function->store($place, $this->byte_operand($statement->value, $statement->conversion()));
+					else {
+						$value = $type === type_uint8::instance() ? $this->byte_operand($statement->value, $statement->conversion())
+							: $this->word_operand($type, $statement->value, $statement->conversion());
+						$this->function->store($place, $value);
+					}
 					continue;
 				}
 				if ($place instanceof scalar_place && $statement->operator === null
@@ -904,7 +902,8 @@ final class Scalar_Function_Lowering
 		if ($target instanceof scalar_place) $this->function->store($target, $value);
 		else {
 			$this->locals[$id] = $value;
-			if (self::narrow_integer($binding->type_def()) || Lowered_Declarations::integer($binding->type_def()) || in_array($binding->type_def(), [type_bool::instance(), type_uint8::instance()], true)) $this->unplaced[$id] = true;
+			$type = $binding->type_def();
+			if (Lowered_Declarations::signed_word_integer($type) || Lowered_Declarations::integer($type) || $type === type_bool::instance()) $this->unplaced[$id] = true;
 		}
 	}
 

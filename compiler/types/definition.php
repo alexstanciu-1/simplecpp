@@ -834,6 +834,12 @@ abstract class type_definition
 		return null;
 	}
 
+	/** Integer value bits excluding the sign bit. Null means this type has no integer representation. */
+	public function integer_value_bits(): ?int /** ?uint8 */
+	{
+		return null;
+	}
+
 	/** Output admission is separate from string conversion. */
 	public function supports_output(flavor $flavor): bool
 	{
