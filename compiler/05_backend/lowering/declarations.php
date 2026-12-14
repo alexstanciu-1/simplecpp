@@ -337,13 +337,14 @@ final class Lowered_Declarations
 	}
 
 	/** @param array<string,lowered_layout> $layouts Validate the field-wise copy and nonthrowing commit. */
-	private static function result_record_members(lowered_layout $layout, array $layouts): bool
+	private static function result_record_members(lowered_layout $layout, array $layouts, bool $allow_shared = true): bool
 	{
 		if ($layout->owned_subobjects || $layout->union_words || $layout->subobject_drops) return false;
 		if ($layout->scalar_fields_only($layouts)) return true;
 		foreach ($layout->fields as $kind) {
 			if (in_array($kind, ['i64', 'bool', 'f64', 'string', 'vector', 'vector_string', 'sequence'], true)) continue;
-			if (!isset($layouts[$kind]) || !self::result_record_members($layouts[$kind], $layouts)) return false;
+			if ($allow_shared && $kind === 'shared') continue;
+			if (!isset($layouts[$kind]) || !self::result_record_members($layouts[$kind], $layouts, allow_shared: false)) return false;
 		}
 		return true;
 	}

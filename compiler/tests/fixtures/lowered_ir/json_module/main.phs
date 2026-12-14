@@ -80,4 +80,6 @@ $nullable_status = check_nullable_header();
 if ($nullable_status !== 0) { return $nullable_status; }
 $shared_struct_status = check_json_shared_struct();
 if ($shared_struct_status !== 0) { return $shared_struct_status; }
+$inline_status = check_inline_envelope();
+if ($inline_status !== 0) { return $inline_status; }
 return check_document();

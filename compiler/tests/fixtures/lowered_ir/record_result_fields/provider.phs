@@ -42,3 +42,63 @@ function tracked_row(bool $present, Exception $error): result<TrackedRow> {
     $row TrackedRow = ["label" => "x"];
     return $row;
 }
+
+class RowChild {
+    public int $value;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+
+data struct OwnedRow {
+    public int $version;
+    public RowChild $child;
+}
+
+function owned_row(int $version, Exception $error): result<OwnedRow> {
+    if ($version < 0) { return $error; }
+    $child = new RowChild();
+    $child->value = $version;
+    $row OwnedRow = ["version" => $version, "child" => $child];
+    return $row;
+}
+
+function forward_owned_row(int $version, Exception $error): result<OwnedRow> {
+    return owned_row($version, $error);
+}
+
+function check_owned_rows(Exception $reason): int {
+    {
+        $packed = forward_owned_row(1, $reason);
+        {
+            $wrapped_copy = $packed;
+            $copy OwnedRow = $wrapped_copy;
+            $copy->version = 100;
+            $copy->child->value = 101;
+            if ($packed->version !== 1 || $packed->child->value !== 101 || $wrapped_copy->child->value !== 101) { return 20; }
+        }
+        if (RowChild::$drops !== 0) { return 21; }
+
+        $packed = owned_row(2, $reason);
+        if ($packed->child->value !== 2 || RowChild::$drops !== 1) { return 22; }
+
+        $saved OwnedRow = owned_row(3, $reason);
+        $failure = forward_owned_row(-1, $reason);
+        {
+            $prior = $saved->child;
+            take($saved, $error, $ok) = $failure;
+            $prior->value = 103;
+            if ($ok || !$error || $error->get_message() !== $reason->get_message()
+                || $saved->version !== 3 || $saved->child->value !== 103 || RowChild::$drops !== 1) { return 23; }
+        }
+        take($saved, $error, $ok) = $packed;
+        if (!$ok || $error || $saved->version !== 2 || RowChild::$drops !== 2) { return 24; }
+        $saved->child->value = 102;
+        if ($packed->child->value !== 102) { return 25; }
+
+        $packed = owned_row(4, $reason);
+        $packed = $failure;
+        if ($packed || $saved->child->value !== 102 || RowChild::$drops !== 3) { return 26; }
+    }
+    if (RowChild::$drops !== 4) { return 27; }
+    return 0;
+}
