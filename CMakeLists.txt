@@ -834,6 +834,9 @@ if(BUILD_TESTING)
   add_test(NAME compiler_lowered_ir_conditional COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_nullable_string_conditions COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --nullable-string-conditions --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_lowered_ir_inline_record_conditions COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --inline-records --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
