@@ -14,7 +14,7 @@ parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--check-leaks', action='store_true')
 parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits',
-                                       'scalar_carrier_calls', 'string_result_dispatch', 'string_match_throw',
+                                       'scalar_carrier_calls', 'nullable_float_updates', 'string_result_dispatch', 'string_match_throw',
                                        'boxed_float_extraction', 'boxed_result_extraction', 'record_result_fields', 'falseable_mixed',
                                        'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
                                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation',
@@ -58,10 +58,12 @@ def verify(mode, fixture, work, cases):
         units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
         if fixture in ('error_result', 'exception_field', 'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup'):
             units.append(native / 'owners.cpp')
-        if fixture in ('scalar_carrier_calls', 'string_result_dispatch'):
+        if fixture in ('scalar_carrier_calls', 'nullable_float_updates', 'string_result_dispatch'):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'scalar_carrier_calls':
             units += [native / 'packs.cpp', native / 'boxed.cpp']
+        if fixture == 'nullable_float_updates':
+            units.append(native / 'boxed.cpp')
         if fixture == 'record_result_fields':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
         if fixture == 'boxed_float_extraction':
@@ -162,6 +164,11 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
         ],
         'exception_field': [([], (0, b'empty:failed:retained:failed:cleared:copied', b''))],
         'error_take': [([], (0, b'101:02', b''))],
+        'nullable_float_updates': [
+            ([], (0, b'1.5:0.5|0.5:1.5|2.5:2.5|1.5:1.5|1.5\n', b'')),
+            (['postfix'], (1, b'42:1\n', b'carrier_no_value\n')),
+            (['prefix', 'absent'], (1, b'42:1\n', b'carrier_no_value\n')),
+        ],
         'scalar_carrier_calls': [
             ([], (0, b'BfailureB:falseT:sentinelT:[]T:a\0bRBBLBV:2:Ifirst:replacement:V0:Vsecond'
                   b'FFFFTSSSSRVIVIXVYFNFVVVCVV.......', b'')),

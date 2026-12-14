@@ -1702,11 +1702,13 @@ final class Preparation
 		$type = $local->type_def();
 		if ($statement instanceof ast_update_statement) {
 			$payload = $type instanceof carrier_type_definition ? carrier_write_payload($type, $statement->source()->flavor) : $type;
-			$float_result = $type instanceof type_result_float64 && $statement->source()->flavor === flavor::php;
+			$php_update = $statement->source()->flavor === flavor::php;
+			$float_result = $type instanceof type_result_float64 && $php_update;
+			$nullable_float = $type instanceof type_nullable_float64 && $php_update;
 			$numeric_result_reference = $local instanceof ast_parameter_declaration && $local->mode === passing_mode::reference
-				&& ($float_result || ($type instanceof type_result_int64 && $statement->source()->flavor === flavor::php));
+				&& ($float_result || ($type instanceof type_result_int64 && $php_update));
 			if ($consumes_result && (($local instanceof ast_parameter_declaration && !$numeric_result_reference)
-				|| ($payload !== type_registry::integer() && !$float_result))) {
+				|| ($payload !== type_registry::integer() && !$float_result && !$nullable_float))) {
 				throw new diagnostic($statement->source(), $statement->byte_start(), 'Update RHS requires an initialized int64 local');
 			}
 			$statement->require_update_type($type);

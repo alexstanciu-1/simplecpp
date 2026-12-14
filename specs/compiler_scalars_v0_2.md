@@ -751,7 +751,12 @@ family. If extraction, conversion or computation fails, skip the final store.
 Effects already performed by the RHS remain observable, including changes it
 made to that same slot. Numeric updates follow the scalar update domain. A consumed
 update of an admitted integer carrier local produces the old carrier value for
-postfix and the new carrier value for prefix.
+postfix and the new carrier value for prefix. The same rule applies to an
+initialized `?float` local when the update is the entire RHS of a PHP local
+initializer or plain local assignment. For example, given `$value ?float = 1.5`,
+`$old = $value--` yields a present carrier containing `1.5` and leaves
+`$value` containing `0.5`. An absent operand reports `carrier_no_value`
+before either the operand or the assignment destination is written.
 
 ## PHP explicit casts of carrier operands
 
