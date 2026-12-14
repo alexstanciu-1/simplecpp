@@ -1,17 +1,20 @@
 // Linux host boundaries for the native toolchain probe.
 #include "frontend_host.hpp"
 
+#include <scpp/exception.hpp>
 #include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cwchar>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <system_error>
 #include <vector>
+#include <locale.h>
 #include <spawn.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -42,9 +45,53 @@ struct Actions {
     Actions() { check(posix_spawn_file_actions_init(&value), "spawn actions"); }
     ~Actions() { posix_spawn_file_actions_destroy(&value); }
 };
+
+// Use the environment's LC_CTYPE for this operation without changing other threads.
+class Shell_Quote_Locale {
+    locale_t locale;
+    locale_t previous;
+public:
+    Shell_Quote_Locale() : locale(::newlocale(LC_CTYPE_MASK, "", nullptr)), previous(nullptr) {
+        if (!locale) locale = ::newlocale(LC_CTYPE_MASK, "C", nullptr);
+        if (!locale) check(errno, "load shell quoting locale");
+        previous = ::uselocale(locale);
+        if (!previous) {
+            const int error = errno;
+            ::freelocale(locale);
+            check(error, "select shell quoting locale");
+        }
+    }
+    ~Shell_Quote_Locale() {
+        ::uselocale(previous);
+        ::freelocale(locale);
+    }
+};
 }
 
 namespace App {
+scpp::string host_shell_quote_(scpp::string argument) {
+    const auto input = native(argument);
+    if (input.find('\0') != input.npos)
+        scpp::throw_exception(scpp::make_exception(scpp::string("Shell argument must not contain NUL")));
+
+    Shell_Quote_Locale locale;
+    std::mbstate_t state{};
+    std::string quoted = "'";
+    for (std::size_t offset = 0; offset < input.size();) {
+        const auto width = std::mbrlen(input.data() + offset, input.size() - offset, &state);
+        if (width == static_cast<std::size_t>(-1) || width == static_cast<std::size_t>(-2)) {
+            state = {};
+            ++offset;
+            continue;
+        }
+        if (width == 1 && input[offset] == '\'') quoted += "'\\''";
+        else quoted.append(input, offset, width);
+        offset += width;
+    }
+    quoted += '\'';
+    return bytes(quoted);
+}
+
 scpp::string host_self_() { return bytes(std::filesystem::read_symlink("/proc/self/exe").string()); }
 scpp::string host_abspath_(scpp::string path) {
     return bytes(std::filesystem::absolute(native(path)).lexically_normal().string());

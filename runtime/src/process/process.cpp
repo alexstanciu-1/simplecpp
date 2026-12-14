@@ -11,6 +11,7 @@
 #include <limits>
 #include <string>
 #include <system_error>
+#include <thread>
 
 #if defined(__linux__)
 #include <fcntl.h>
@@ -108,9 +109,10 @@ struct process_handle_state final {
 		signalled = true;
 		return 0;
 	}
-	int observe(siginfo_t &info) noexcept {
+	int observe(siginfo_t &info, bool blocking = false) noexcept {
 		int status;
-		do { status = ::waitid(P_PID, static_cast<id_t>(child), &info, WEXITED | WNOHANG | WNOWAIT); } while (status < 0 && errno == EINTR);
+		int options = WEXITED | WNOWAIT | (blocking ? 0 : WNOHANG);
+		do { status = ::waitid(P_PID, static_cast<id_t>(child), &info, options); } while (status < 0 && errno == EINTR);
 		if (status < 0) {
 			int code = errno;
 			if (code == ECHILD) { child = -1; } // Ownership lost: never signal this number again.
@@ -309,6 +311,26 @@ result_bool_t poll(const process_handle &value) {
 	return result_bool_t{bool_t(false)};
 #else
 	return result_bool_t{process_detail::failure("poll", "managed processes require Linux")};
+#endif
+}
+
+result_bool_t wait(const process_handle &value) {
+#if defined(__linux__)
+	for (;;) {
+		auto status = poll(value);
+		if (!status.has_value() || status.value()) return status;
+		auto &s = *detail::process_handle_access::get(value);
+		if (s.timeout == 0 || s.signalled) {
+			// Leave the leader waitable so poll can clean up its group before reaping.
+			siginfo_t info {};
+			if (int code = s.observe(info, true)) return result_bool_t{process_detail::os_failure("wait/waitid", code)};
+		} else {
+			// The existing monotonic timeout is enforced by poll.
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+	}
+#else
+	return result_bool_t{process_detail::failure("wait", "managed processes require Linux")};
 #endif
 }
 

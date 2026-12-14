@@ -17,11 +17,8 @@ function write_diagnostic(string $bytes): void {
 
 function finish(process_handle $child): int {
     try {
-        $done bool = process_poll($child);
-        while (!$done) {
-            dt_sleep_ms(1);
-            $done = process_poll($child);
-        }
+        $done bool = process_wait($child);
+        if (!$done) throw Exception::make("Process wait did not complete");
         $output process_output = process_result($child);
         echo $output->stdout_text;
         write_diagnostic($output->stderr_text);

@@ -499,3 +499,60 @@ and log paths. A separate socket check exercised actual
 `host_exchange()` launches under the first three masks. The detached
 daemon responded and used mode `0700` for its marker directory, while
 the caller's marker reflected its original mask.
+
+## CP-H14 · Executable-file observation
+
+The [native executable lookup](../../compiler/examples/retained_frontend/socket/ninja.phs#L19)
+already combines `fs_is_file` with `host_executable`. On WSL at
+`2186e8d8c`, the production lookup function passed ten cases on both
+IR → C++ and IR → LLVM. These covered ordered PATH, missing and empty
+PATH, executable and nonexecutable files, directories, a dangling
+symlink, and explicit paths. A selected symlink and a `..` component
+kept their spelling. A marker confirmed the query never ran a
+candidate. The existing functions cover this item.
+
+## CP-H17 · File identity observation
+
+The [qualification snapshot](../../compiler/examples/retained_frontend/socket/qualification.phs#L15)
+uses the compiler-private `host_stat_tuple` binding. On both backends
+the tuple matched the OS observation for device, inode, size, and
+nanosecond mtime and ctime. Both followed symlinks and returned null
+for an absent path, a dangling link, and a path below a regular file.
+Snapshot comparison missed when any one of the five saved fields was
+changed. Real chmod, write, and removal operations also invalidated
+the saved snapshot. The existing binding covers this item.
+
+## CP-H15 · Managed process wait
+
+`process_wait` leaves the existing handle open for output collection.
+An unlimited wait observes exit without reaping, then uses the
+existing process poll path to clean up the group and reap the leader.
+For a finite timeout the runtime sleeps between polls and reuses the
+existing monotonic deadline. The native driver uses the new wait
+in its completion path.
+
+The focused PHS probe passed on IR → C++ and IR → LLVM for a normal
+exit, timeout, explicit stop, repeated wait, invalidated aliases,
+separate binary captures, and descendant cleanup after normal and
+timed exits. The driver completion path preserved binary stdout,
+stderr, and the child's exit code on both backends. The broader
+lowered IR process fixture passed on C++. Its LLVM path reports
+`Unhandled match case of type string` with the original fixture too.
+The separate `compiler_process_native` test also reaches an existing
+assignment-lowering failure with its original fixture. The process
+header check passed.
+
+## CP-H16 · Locale-aware POSIX quoting
+
+The [private shell quoting adapter](../../compiler/examples/retained_frontend/socket/qualification_host.cpp)
+uses the environment's `LC_CTYPE` for one operation, falls back to
+`C` if that locale is unavailable, and restores the thread's locale.
+It rejects NUL and skips malformed bytes. Ninja dollar escaping is
+applied by the PHS callers after shell quoting.
+
+On WSL, IR → C++ and IR → LLVM each matched PHP on 1,291 inputs
+under each of `C` and `C.UTF-8`, including all individual bytes,
+valid UTF-8, and malformed sequences. Selected arguments also
+produced the same bytes in a real POSIX shell. Both the native
+frontend and PHS build command writers doubled the expected
+Ninja dollars.

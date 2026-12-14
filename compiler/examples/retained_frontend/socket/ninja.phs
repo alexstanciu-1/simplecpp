@@ -5,7 +5,7 @@ function ninja_line(string $value): string {
 }
 
 function ninja_arg(string $arg): string {
-    return "'" . str_replace('$', '$$', str_replace("'", "'\\''", ninja_line($arg))) . "'";
+    return str_replace('$', '$$', host_shell_quote(ninja_line($arg)));
 }
 
 function ninja_path(string $path): string {

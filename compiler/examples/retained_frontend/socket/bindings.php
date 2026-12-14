@@ -24,6 +24,7 @@ function private_frontend_binding(string $key): ?runtime_function
 			'host_sha256_bytes' => [[$string], $string],
 			'host_sha256_file' => [[$string], $string],
 			'host_executable' => [[$string], type_bool::instance()],
+			'host_shell_quote' => [[$string], $string],
 			'host_self' => [[], $string],
 			'host_abspath' => [[$string], $string],
 			'host_stat_tuple' => [[$string], $string],
