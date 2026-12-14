@@ -116,6 +116,11 @@ PHP `take` extracts an exact payload and can expose the structured error from
 access through `->` borrows a present payload. See the [PHP extraction and
 member-access contract](../../specs/carrier_slice.md#php-take-outputs).
 
+An inline `result<Struct>` can hold a struct with direct shared fields. Copying
+the result or extracting its payload copies the struct and retains its shared
+children. Replacing the result releases its old references. A failed `take`
+preserves an existing destination and its shared children.
+
 A PHP function returning `result<T>` can explicitly forward the diagnostic with
 `return $error;`. The result constructor checks that the diagnostic is present.
 

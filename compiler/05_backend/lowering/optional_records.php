@@ -366,7 +366,7 @@ trait Lowered_Optional_Records
 		else $this->function->instructions[] = new lowered_optional_record_reset($slot->cleanup);
 	}
 
-	/** Reset releases owned string buffers without allocating a new payload. */
+	/** Reset releases owned payload members without constructing a new source value. */
 	private function reset_optional_record(lowered_optional_record $slot): void
 	{
 		if ($slot->payload->type === 'shared') {
@@ -395,7 +395,7 @@ trait Lowered_Optional_Records
 		$layout = $this->function->layouts[$target->type];
 		foreach ($layout->fields as $field => $kind) {
 			$nested = $this->function->layouts[$kind] ?? null;
-			if (!$nested?->managed_value && !in_array($kind, ['string', 'vector', 'vector_string', 'sequence'], true)) continue;
+			if (!$nested?->managed_value && !in_array($kind, ['shared', 'string', 'vector', 'vector_string', 'sequence'], true)) continue;
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($empty, $field);
 			if ($nested !== null) $this->reset_record_members($to, $from);

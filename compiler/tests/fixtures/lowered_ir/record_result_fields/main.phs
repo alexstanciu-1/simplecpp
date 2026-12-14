@@ -55,4 +55,6 @@ $selected = forward_row(false, $reason) ?: $packed_copy;
 if ($selected->version !== 7) { return 12; }
 $selected = forward_row(true, $reason) ?: forward_row(false, $reason);
 if ($selected->version !== 7) { return 13; }
+$owned_status = check_owned_rows($reason);
+if ($owned_status !== 0) { return $owned_status; }
 echo "ok";

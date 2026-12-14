@@ -63,7 +63,7 @@ def verify(mode, fixture, work, cases):
         if fixture == 'scalar_carrier_calls':
             units += [native / 'packs.cpp', native / 'boxed.cpp']
         if fixture == 'record_result_fields':
-            units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
+            units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
         if fixture == 'boxed_float_extraction':
             units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
         if fixture in ('payload_enum', 'runtime_guard_cleanup', 'published_collection_returns'):

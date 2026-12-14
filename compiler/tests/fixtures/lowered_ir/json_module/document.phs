@@ -118,6 +118,30 @@ function check_json_shared_struct(): int {
     return 0;
 }
 
+data struct InlineEnvelope {
+    public ?RequiredHeader $header;
+    public int $version = 7;
+}
+
+function check_inline_envelope(): int {
+    $drops = RequiredHeader::$drops;
+    {
+        $decoded = json_decode_as<InlineEnvelope>('{"header":{"label":"ready"}}');
+        if (!$decoded || $decoded->version !== 7) { return 129; }
+        $saved InlineEnvelope = $decoded;
+        $header = $saved->header;
+        if (!$header || $header->label !== "ready") { return 130; }
+        $empty = json_decode_as<InlineEnvelope>('{"header":null}');
+        if (!$empty || $empty->header) { return 131; }
+        take($saved, $error, $ok) = json_decode_as<InlineEnvelope>('{"header":{"label":"discard"},"version":false}');
+        if ($ok || !$error || !str_contains($error->get_message(), '$["version"]')) { return 132; }
+        $selected = $saved->header;
+        if (!$selected || $selected->label !== "ready" || RequiredHeader::$drops !== $drops + 1) { return 133; }
+    }
+    if (RequiredHeader::$drops !== $drops + 2) { return 134; }
+    return 0;
+}
+
 data class PacketBase {
     public readonly int $id;
     public string $origin = "base";

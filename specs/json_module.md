@@ -186,16 +186,15 @@ record or shared owner after the document is validated. It retains the
 reader's exception on failure. An inherited data class reads its base and
 derived inputs from the same JSON object and uses the defaults from each
 field's declaring class. After validation, the generated data initializer
-constructs the base before the derived fields. A shared field in a data class consumes a nested
-JSON object and stages the resulting owner until the parent is constructed.
+constructs the base before the derived fields. A direct shared field in a data
+class or inline data struct consumes a nested JSON object and stages the
+resulting owner until the parent is constructed.
 A nullable shared field accepts explicit JSON null as an empty owner. An
 omitted field uses its generated constructor default, which is the empty owner
 for an ordinary nullable shared field. If the constructor requires the field,
 omission fails even when the field accepts null. A required shared class type
 requires an object. If validation fails after a child has been constructed,
 the staged owner releases it and the Result preserves the reader diagnostic.
-An inline struct containing a shared field still requires support from the
-enclosing record layout and the Result carrier.
 Supported leaves are published signed int64, boolean and string values, including
 vector elements. The root must be one complete JSON object. Members may arrive
 in any order. Unknown members, duplicates, missing required inputs, malformed
