@@ -360,13 +360,13 @@ trait Lowered_Records
 					$this->function->store($this->function->field($place, 'present'), 0);
 					$this->function->store($this->function->field($place, 'payload'), 0);
 				}
-			} elseif ($field->initializer !== null && self::narrow_integer($field->type_def())) {
+			} elseif ($field->initializer !== null && ($place->type === 'f64' || self::narrow_integer($field->type_def()))) {
 				$this->function->store($place, $this->word_operand($field->type_def(), $field->initializer, $field->conversion));
 			} elseif ($field->initializer !== null && $field->type_def() === type_uint8::instance()) {
 				$this->function->store($place, $this->byte_operand($field->initializer, $field->conversion));
 			} elseif ($field->initializer !== null) {
 				if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);
-				$this->function->store($place, $place->type === 'f64' ? $this->float_operand($field->initializer) : $this->value($field->initializer));
+				$this->function->store($place, $this->value($field->initializer));
 			} elseif ($field->type_def() instanceof record_type_definition) {
 				$nested = $field->type_def();
 				if (($constructor = $nested->constructor()) === null) $this->initialize_fields($place, $nested, []);

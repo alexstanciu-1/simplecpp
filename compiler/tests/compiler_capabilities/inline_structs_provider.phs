@@ -7,6 +7,8 @@ struct Gauge {
     public int $ticks = 7;
     public bool $enabled;
     public float $scale = 1.25;
+    public float $integer_scale = 2;
+    public float $rounded_scale = 9007199254740993;
     public byte $code = 9;
     public uint16 $count = 5;
     public Stage $stage = Stage::Cold;

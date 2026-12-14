@@ -22,6 +22,8 @@ function observe_gauge(Gauge $value, int &$calls): Gauge {
 $gauge Gauge;
 if ($gauge->ticks !== 7 || $gauge->enabled || $gauge->scale !== 1.25
     || $gauge->count !== (uint16)5 || read_gauge($gauge) !== 7) { return 11; }
+if ($gauge->integer_scale !== 2.0 || $gauge->rounded_scale !== 9007199254740992.0
+    || !cpp_float_defaults() || !js_float_defaults()) { return 17; }
 if (layout_field_sizeof(Gauge, code) !== 1 || layout_field_sizeof(Gauge, stage) !== 2) { return 12; }
 
 $copy = changed_gauge($gauge);

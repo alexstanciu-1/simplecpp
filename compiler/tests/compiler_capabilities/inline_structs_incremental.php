@@ -59,13 +59,19 @@ foreach ([
 
 $directory = $argv[1];
 $provider = $directory . '/provider.phs';
+$cpp_defaults_file = $directory . '/inline_structs_cpp_defaults.cpp';
+$js_defaults_file = $directory . '/inline_structs_js_defaults.js';
 $enum_file = $directory . '/stage.phs';
 [$enum, $record] = explode("\n\n", file_get_contents($provider), 2);
+$cpp_defaults = file_get_contents($cpp_defaults_file);
+$js_defaults = file_get_contents($js_defaults_file);
 $manifest_path = $directory . '/module.json';
 $manifest = json_decode(file_get_contents($manifest_path), true, flags: JSON_THROW_ON_ERROR);
 $manifest['sources'][] = 'stage.phs';
 file_put_contents($manifest_path, json_encode($manifest, JSON_THROW_ON_ERROR));
 $compact = str_replace('case Warm = 256;', 'case Warm = 255;', $enum);
+$float_sources = [$provider => $record, $cpp_defaults_file => $cpp_defaults, $js_defaults_file => $js_defaults];
+$changed_defaults = array_map(fn(string $text): string => str_replace('9007199254740993;', '9007199254740995;', $text), $float_sources);
 $private = str_replace('public int $ticks', 'private int $ticks', $record);
 $missing = str_replace('case Cold = 0;', 'case Idle = 0;', $compact);
 $output = $directory . '/resident';
@@ -75,9 +81,20 @@ $caller = null;
 $record_ast = null;
 $last_good = [];
 $initial = [];
-foreach ([[$enum, $record, null], [$compact, $record, null], [$compact, $private, 'Cannot access private field Gauge::ticks'],
-	[$missing, $record, 'Unknown enum case: Stage::Cold'], [$enum, $record, null]] as $index => [$enum_text, $record_text, $message]) {
-	foreach ([$enum_file => $enum_text, $provider => $record_text] as $path => $text) {
+$revisions = [
+	[[$enum_file => $enum, $provider => $record], null],
+	[[$enum_file => $compact], null],
+	[$changed_defaults, null],
+	[[$provider => $private], 'Cannot access private field Gauge::ticks'],
+	[[$enum_file => $missing, $provider => $record], 'Unknown enum case: Stage::Cold'],
+];
+foreach ($float_sources as $path => $text) {
+	$invalid_default = str_replace('9007199254740993;', '"invalid";', $text);
+	$revisions[] = [[$path => $invalid_default, $enum_file => $enum] + $float_sources, 'Unsupported explicit conversion from string to float64'];
+}
+$revisions[] = [[$enum_file => $enum] + $float_sources, null];
+foreach ($revisions as $index => [$changes, $message]) {
+	foreach ($changes as $path => $text) {
 		if (is_file($path) && file_get_contents($path) === $text) continue;
 		file_put_contents($path, $text);
 		touch($path, ++$stamp);
@@ -98,12 +115,13 @@ foreach ([[$enum, $record, null], [$compact, $record, null], [$compact, $private
 	$current_record = $project->session()->entry->sources['provider.phs']->ast;
 	$record_ast ??= $current_record;
 	if ($index === 1 && $record_ast !== $current_record) throw new RuntimeException('Enum-only edit reparsed the struct declaration');
-	$last_good = struct_artifacts($output);
-	if (!$last_good || $last_good !== struct_artifacts($fresh_output)) throw new RuntimeException('Struct recovery differs from fresh output');
-	$initial = $initial ?: $last_good;
-	if ($index === 1 && ($last_good === $initial || $report['preparation']['prepared'] === 0)) {
-		throw new RuntimeException('Enum width change did not rebuild the dependent struct');
+	$emitted = struct_artifacts($output);
+	if (!$emitted || $emitted !== struct_artifacts($fresh_output)) throw new RuntimeException('Struct recovery differs from fresh output');
+	$initial = $initial ?: $emitted;
+	if (($index === 1 || $index === 2) && ($emitted === $last_good || $report['preparation']['prepared'] === 0)) {
+		throw new RuntimeException('Enum width or float default change did not rebuild the dependent struct');
 	}
+	$last_good = $emitted;
 	if ($project->run()['preparation']['prepared'] !== 0) throw new RuntimeException('No-op prepared inline struct readers');
 }
 if ($initial !== $last_good) throw new RuntimeException('Restoring the struct changed emitted output');

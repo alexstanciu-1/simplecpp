@@ -136,6 +136,10 @@ def verify(args, work):
     if provider.exists():
         shutil.copyfile(provider, work / 'provider.phs')
         sources.append('provider.phs')
+    if args.fixture == 'inline_structs':
+        for defaults in ('inline_structs_cpp_defaults.cpp', 'inline_structs_js_defaults.js'):
+            shutil.copyfile(FIXTURES / defaults, work / defaults)
+            sources.append(defaults)
     manifest = work / 'module.json'
     manifest.write_text(json.dumps({
         'entry': source.name,

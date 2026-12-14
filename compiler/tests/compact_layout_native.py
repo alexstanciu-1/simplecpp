@@ -7,6 +7,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# The full two-backend check took 3.70 s in a focused batch and 3.68 s in
+# isolation. It also checks restricted unions and their native runtime paths.
+# The grouped inline-struct test provides a separate fast scalar-default check.
 SOURCE = """
 struct Header {
     public uint8 $tag = 255;
