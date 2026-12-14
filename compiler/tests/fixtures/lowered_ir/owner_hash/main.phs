@@ -13,6 +13,24 @@ class OwnerFields {
 }
 function duplicate_name(string $key): string { return $key; }
 function missing_entry(int &$calls): int { ++$calls; return -1; }
+
+class LookupEntry {}
+function counted_name(string $key, int &$calls): string { ++$calls; return $key; }
+function verify_nullable_lookup(): bool {
+    $entry = new LookupEntry();
+    $by_name hash<LookupEntry,string> = ["entry" => $entry];
+    $calls = 0;
+    $hit = $by_name[counted_name("entry", $calls)] ?? null;
+    $miss = $by_name[counted_name("missing", $calls)] ?? null;
+    if ($hit !== $entry || $miss !== null || $calls !== 2 || count($by_name) !== 1) return false;
+    $by_number hash<?LookupEntry,int> = [0 => $entry, 1 => null];
+    $number_hit = $by_number[0] ?? null;
+    $empty = $by_number[1] ?? null;
+    $number_miss = $by_number[2] ?? null;
+    return $number_hit === $entry && $empty === null && $number_miss === null && count($by_number) === 2;
+}
+
+if (!verify_nullable_lookup()) return 82;
 if (cli_argc() >= 3) {
     $fields = new OwnerFields();
     if (cli_argc() === 3) {
