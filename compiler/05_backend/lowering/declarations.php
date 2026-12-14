@@ -858,6 +858,17 @@ final class Lowered_Declarations
 		return $bits <= 63 ? 'i64' : 'u64';
 	}
 
+	/** Private storage for plain scalar local writes, including the null placeholder. */
+	public static function scalar_local_storage(type_definition $type): ?string
+	{
+		return match ($type->scalar_kind()) {
+			value_kind::integer => self::integer_word_storage($type),
+			value_kind::floating => 'f64',
+			value_kind::boolean, value_kind::null => 'i64',
+			default => null,
+		};
+	}
+
 	/** Exact-width layout for integer storage that keeps its native representation. */
 	public static function integer_layout_kind(type_definition $type): ?string
 	{

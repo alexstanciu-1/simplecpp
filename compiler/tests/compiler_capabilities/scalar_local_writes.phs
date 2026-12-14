@@ -1,0 +1,72 @@
+function mutate_word(int &$value): int {
+    $value = 100;
+    return 3;
+}
+
+function mutate_narrow(uint16 &$value): int {
+    $value = (uint16)9;
+    return 65536;
+}
+
+function write_boolean(bool &$value, bool $replacement): void {
+    $value = $replacement;
+}
+
+function read_null(int &$calls): null {
+    $calls += 1;
+    return null;
+}
+
+$word = 10;
+$word += mutate_word($word);
+if ($word !== 13) { return 11; }
+$word -= 3;
+$word *= 2;
+$word /= 3;
+$word %= 4;
+if ($word !== 2) { return 12; }
+$word **= 3;
+$word |= 3;
+$word ^= 2;
+$word &= 7;
+$word <<= 2;
+$word >>= 1;
+if ($word !== 2) { return 13; }
+
+$byte byte = 255;
+$byte += (byte)2;
+if ((int)$byte !== 1) { return 21; }
+$byte = (byte)32;
+$byte >>= 3;
+if ((int)$byte !== 4) { return 22; }
+$narrow uint16 = 65535;
+$narrow = (uint16)120;
+$narrow += 3;
+$narrow &= 15;
+$narrow ^= 1;
+if ((int)$narrow !== 10) { return 23; }
+
+$fp float = 6.0;
+$fp = $fp + 1.0;
+$fp += 3;
+$fp -= 2.0;
+$fp *= 2;
+$fp /= 4.0;
+if ($fp !== 4.0) { return 31; }
+$flag = true;
+write_boolean($flag, false);
+if ($flag) { return 32; }
+$calls = 0;
+$nothing null = null;
+$nothing = read_null($calls);
+if ($nothing !== null || $calls !== 1) { return 33; }
+
+if (cli_argc() === 2) {
+    try { $narrow += mutate_narrow($narrow); }
+    finally { echo (int)$narrow; }
+}
+if (cli_argc() === 3) {
+    try { $fp /= -0.0; }
+    finally { if ($fp === 4.0) { echo "unchanged"; } }
+}
+return 0;

@@ -15,7 +15,8 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 RUNTIME_FAILURES = {
-    'floating_boolean': [(1, b'integer_cast_out_of_range\n'), (2, b'division_by_zero\n')],
+    'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
+    'scalar_local_writes': [(1, b'9', b'integer_cast_out_of_range\n'), (2, b'unchanged', b'division_by_zero\n')],
 }
 REJECTED_SOURCE = {
     'integer_control': [
@@ -40,6 +41,7 @@ REJECTED_SOURCE = {
 }
 LLVM_SUPPORT = {
     'floating_boolean': ('owners.cpp',),
+    'scalar_local_writes': ('errors.cpp',),
     'void_never': ('errors.cpp', 'owners.cpp'),
 }
 
@@ -81,9 +83,9 @@ def execute_backend(args, mode, output, clang):
     run([*clang, *units, args.archive, '-o', executable], check=True)
     result = run([executable], capture_output=True)
     assert (result.returncode, result.stdout, result.stderr) == (0, b'', b''), (mode, result)
-    for argc, message in RUNTIME_FAILURES.get(args.fixture, ()):
+    for argc, stdout, message in RUNTIME_FAILURES.get(args.fixture, ()):
         failure = run([executable, *(['arg'] * argc)], capture_output=True)
-        assert (failure.returncode, failure.stdout, failure.stderr) == (1, b'', message), (mode, failure)
+        assert (failure.returncode, failure.stdout, failure.stderr) == (1, stdout, message), (mode, failure)
 
 
 def verify(args, work):
@@ -124,7 +126,8 @@ def verify(args, work):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('fixture', choices=['integer_control', 'floating_boolean', 'null_presence', 'void_never'])
+    parser.add_argument('fixture', choices=['integer_control', 'floating_boolean', 'null_presence', 'void_never',
+                                            'scalar_local_writes'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')

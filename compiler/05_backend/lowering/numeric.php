@@ -235,6 +235,24 @@ trait Lowered_Numeric
 		return $this->function->load($out);
 	}
 
+	/** Apply the prepared conversion or compound operation to a selected local place. */
+	private function write_scalar_local(ast_assignment_statement $site, scalar_place $slot, type_definition $type): void
+	{
+		if ($site->operator === null) {
+			$conversion = $site->conversion();
+			$write = fn() => $this->function->store($slot, $this->word_operand($type, $site->value, $conversion));
+			if ($conversion === value_conversion::identity) $write();
+			else $this->scoped($write);
+		} elseif (($site->conversion() | $site->left_conversion() | $site->write_back()) === value_conversion::identity
+			&& $site->execution_type()->numeric_execution_strategy($site->operator) === numeric_execution::integer_word) {
+			$old = $this->function->load($slot);
+			$value = $this->function->define(self::integer_word_opcode($site->operator), [$old, $this->value($site->value)]);
+			$this->function->store($slot, $value);
+		} else {
+			$this->scalar_compound($site, $slot, $type);
+		}
+	}
+
 	/** Read the selected place, apply the compound operator and write it back. */
 	private function scalar_compound(ast_assignment_statement $site, scalar_place $slot, type_definition $target,
 		?scalar_place $carrier = null, ?carrier_type_definition $native_result = null): void
@@ -358,20 +376,25 @@ trait Lowered_Numeric
 	private function numeric_binary(ast_binary_expression $site): string
 	{
 		if ($site->numeric_execution === numeric_execution::integer_word) {
-			$op = match ($site->operator) {
-				binary_operator::add => scalar_opcode::add,
-				binary_operator::subtract => scalar_opcode::subtract,
-				binary_operator::multiply => scalar_opcode::multiply,
-				binary_operator::bit_or => scalar_opcode::bit_or,
-				binary_operator::bit_xor => scalar_opcode::bit_xor,
-			};
 			$left = $this->value($site->left);
 			$right = $this->value($site->right);
-			return $this->function->define($op, [$left, $right]);
+			return $this->function->define(self::integer_word_opcode($site->operator), [$left, $right]);
 		}
 		$left = $this->numeric_input($site->left, $site->left_conversion);
 		$right = $this->numeric_input($site->right, $site->right_conversion);
 		return $this->numeric_binary_values($site, $left, $right);
+	}
+
+	/** Translate the operations selecting the integer-word strategy to private IR. */
+	private static function integer_word_opcode(binary_operator $operator): scalar_opcode
+	{
+		return match ($operator) {
+			binary_operator::add => scalar_opcode::add,
+			binary_operator::subtract => scalar_opcode::subtract,
+			binary_operator::multiply => scalar_opcode::multiply,
+			binary_operator::bit_or => scalar_opcode::bit_or,
+			binary_operator::bit_xor => scalar_opcode::bit_xor,
+		};
 	}
 
 	/**
