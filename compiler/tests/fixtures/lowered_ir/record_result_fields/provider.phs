@@ -2,6 +2,8 @@ data struct Row {
     public int $version;
     public string $label;
 
+    public function error(): int { return -1; }
+
     public function version_plus(int $amount): int {
         return $this->version + $amount;
     }

@@ -3652,7 +3652,11 @@ final class Preparation
 				if ($static) $record = $this->static_qualifier($receiver, $initializing, $call->source()->flavor === flavor::php);
 				else {
 					$this->value($receiver, $initializing);
-					if ($call->member_separator === token_kind::member) $receiver->prepare_member_borrow();
+					$type = $receiver->type_def();
+					if ($call->member_separator === token_kind::member
+						&& !($name === 'error' && $type instanceof carrier_type_definition && $type->family === 'result')) {
+						$receiver->prepare_member_borrow();
+					}
 					$record = $receiver->member_type();
 					if ($record instanceof shared_record_type_definition) $record = $record->payload;
 				}

@@ -162,8 +162,12 @@ trait Lowered_Native_Values
 			$this->write_native_value($slot, $type, $source, value_conversion::identity);
 			return $slot;
 		}
-		if (($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) && self::string_result_carrier($type)) {
-			return $this->error_value($source, 'result_string');
+		if (($source instanceof ast_ternary_expression || $source instanceof ast_match_expression)
+			&& $type instanceof carrier_type_definition && $type->family === 'result' && self::native_payload_carrier($type)) {
+			if (self::string_result_carrier($type)) return $this->error_value($source, 'result_string');
+			$slot = $this->opaque_slot($type);
+			$this->write_native_value($slot, $type, $source, value_conversion::identity);
+			return $slot;
 		}
 		if (!$source instanceof ast_call_expression) return $this->reference($source);
 		if (self::string_result_carrier($type) && $source->implementation() instanceof ast_function_declaration) return $this->error_value($source, 'result_string');

@@ -58,7 +58,7 @@ def verify(mode, fixture, work, cases):
         units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
         if fixture in ('error_result', 'exception_field', 'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup'):
             units.append(native / 'owners.cpp')
-        if fixture in ('scalar_carrier_calls', 'string_result_dispatch'):
+        if fixture in ('scalar_carrier_calls', 'string_result_dispatch', 'error_result'):
             units.append(out / 'runtime_bindings.cpp')
         if fixture == 'scalar_carrier_calls':
             units += [native / 'packs.cpp', native / 'boxed.cpp']
@@ -189,6 +189,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
             (['failed', 'value', 'argument'], (1, b'R', b'carrier_no_value\n')),
             (['failed', 'method', 'skips', 'argument'], (1, b'R', b'carrier_no_value\n')),
             (['reject', 'cleared', 'record', 'result', 'error'], (1, b'R', b'result_requires_real_error\n')),
+            (['success'] * 6, (1, b'', b'result_no_error\n')),
         ],
         'boxed_float_extraction': [([], (0, b'1.25|-0|0|null|null|null|null|5', b'')),
                                    (['wrong-kind'], (1, b'7.5', b'boxed_scalar_kind\n'))],
@@ -204,6 +205,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
             (['count-failure'] * 8, (1, b'F', b'carrier_no_value\n')),
             (['isset-failure'] * 9, (1, b'F', b'carrier_no_value\n')),
             (['foreach-failure'] * 10, (1, b'F', b'carrier_no_value\n')),
+            (['success-null-error'] * 11, (1, b'D', b'result_no_error\n')),
         ],
         'falseable_mixed': [([], (0, b'Vpresent:false:Msentinel:Mfalse:NULL', b''))],
         'boxed_integer_operators': [
@@ -232,6 +234,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
                         (['rethrow'] * 3, (0, b'Ffirst', b'')),
                         (['range'] * 4, (1, b'F', b'Entry return is outside native int range\n'))],
         'error_result': [([], (0, b'17:Exception:provider.phs:9:Exception:' + b'A\0B' * 24 + b':7D', b'')),
+                         (['success', 'error'], (1, b'', b'result_no_error\n')),
                          (['constructor'], (0, b'17:Exception:provider.phs:9:ExceptionD:constructor failed', b''))],
         'error_regions': [([], (0, b'17:Bsame:parent:DF17:DIODIO7', b'')),
                           (['fail'], (0, b'17:Bsame:parent:DF17:DIOreplacement', b''))],

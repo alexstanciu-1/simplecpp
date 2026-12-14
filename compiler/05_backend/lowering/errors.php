@@ -72,6 +72,30 @@ trait Lowered_Errors
 		return $this->function->load($out);
 	}
 
+	/** Read the native Result or the prepared error slot of an inline record Result. */
+	private function checked_result_error(ast_expression $source, ?scalar_place $destination): lowered_runtime_call
+	{
+		$type = $source->type_def();
+		$exception = type_registry::exception();
+		$header = $exception->cpp_headers()[0];
+		if ($type instanceof record_result_type_definition) {
+			$value = $this->optional_record_operand($source)->error ?? Scalar_Lowering::unsupported($source);
+			$argument = new lowered_runtime_argument('exception', $value);
+			$recipe = new cpp_inline_adapter('checked_record_result_error',
+				[new cpp_adapter_parameter($exception, 'error', cpp_adapter_mode::const_reference)], $exception,
+				'if (!error.has_error()) throw std::runtime_error("result_no_error"); return error;', false,
+				headers: [$header, 'stdexcept']);
+		} else {
+			$value = self::error_type($type) === 'result_int64' ? $this->error_value($source, 'result_int64')
+				: $this->runtime_carrier_operand($source);
+			$argument = new lowered_runtime_argument('native_result', $value);
+			$recipe = new cpp_inline_adapter('checked_native_result_error',
+				[new cpp_adapter_parameter($type, 'result', cpp_adapter_mode::const_reference)], $exception,
+				'return result.error();', false, headers: [$header]);
+		}
+		return new lowered_runtime_call($recipe->pattern, $header, [$argument], $destination, adapter: new lowered_native_adapter($recipe));
+	}
+
 	/** Materialize the selected exception or result in an addressable slot. */
 	private function error_value(ast_expression $e, string $type, int $conversion = value_conversion::identity): scalar_place
 	{
@@ -105,6 +129,8 @@ trait Lowered_Errors
 				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
 				else $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]);
 			});
+		} elseif ($type === 'exception' && $e instanceof ast_call_expression && ($binding = $e->runtime_binding()) instanceof result_error_function) {
+			$this->scoped(fn() => $this->function->instructions[] = $this->runtime_call($binding, $e, $slot));
 		} elseif ($e instanceof ast_call_expression && $e->has_direct_signature() && $e->implementation() instanceof ast_function_declaration && $same) $this->call($e, $slot);
 		elseif (in_array($type, ['result_int64', 'result_string'], true)) {
 			if ($e instanceof ast_call_expression && $same && ($binding = $this->runtime_binding($e, $source)) !== null) {
