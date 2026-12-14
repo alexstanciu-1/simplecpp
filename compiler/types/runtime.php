@@ -113,6 +113,16 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	}
 }
 
+/** Checked inspection of the structured error on the wrapper itself. */
+final class result_error_function extends runtime_function
+{
+	public function __construct(carrier_type_definition $receiver)
+	{
+		parent::__construct('error', [$receiver], type_registry::exception(), 'error', 'scpp/exception.hpp',
+			const_reference_mask: 1, receiver_method: true, retains_receiver: false);
+	}
+}
+
 /** Published runtime signatures selected by arity and one exact operand type: number_format or boxed has/remove. */
 class runtime_overloads implements published_runtime_call
 {

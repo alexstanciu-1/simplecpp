@@ -95,6 +95,7 @@ trait Lowered_Runtime_Calls
 			$fn = $site->runtime_binding();
 		}
 		if (!$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
+		if ($fn instanceof result_error_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn->type_qualified) $receiver = null;
 		$boxed_method = $fn->receiver_method && $receiver?->type_def() instanceof boxed_type_definition
 			&& ($fn->parameters[0] ?? null) === $receiver->type_def() && in_array($fn->name(), ['has', 'remove', 'clear'], true);
@@ -173,6 +174,9 @@ trait Lowered_Runtime_Calls
 	/** Snapshot arguments in written order before placing them in native parameter order. */
 	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call
 	{
+		if ($fn instanceof result_error_function && $site instanceof ast_call_expression) {
+			return $this->checked_result_error($site->receiver, $destination);
+		}
 		$args = [];
 		$operands = $site instanceof ast_call_expression ? $site->runtime_operands($fn) : $site->arguments;
 		foreach ($operands as $i => $argument) {

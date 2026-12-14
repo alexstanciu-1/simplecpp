@@ -8,6 +8,7 @@ function reservation_price(bool $bad, BookingFailure $reason): result<int> {
 
 function make_error(): Exception { return Exception::make("bad"); }
 function forward(result<int> $input): result<int> { return $input; }
+function forward_error(result<int> $input): result<int> { return $input->error(); }
 
 class ErrorNote { public function __destruct() { echo "D"; } }
 

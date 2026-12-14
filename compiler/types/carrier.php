@@ -32,6 +32,12 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return $this->family === 'nullable' ? encoding_shape::optional : null;
 	}
 
+	/** The structured error accessor belongs to the Result wrapper. */
+	public function runtime_method(string $name): ?published_runtime_call
+	{
+		return $name === 'error' && $this->family === 'result' ? new result_error_function($this) : parent::runtime_method($name);
+	}
+
 	/** A published carrier can print when its payload has a direct output contract. */
 	public function supports_output(flavor $flavor): bool
 	{

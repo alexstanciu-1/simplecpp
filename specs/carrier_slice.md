@@ -179,6 +179,13 @@ The multi-output forms may omit `take`, as in `($value, $ok) = call();`.
 All outputs must be distinct writable variables of the exact output types.
 The error supports a condition and `get_message()`, `get_file()`, and `get_line()`.
 
+PHP `$result->error()` evaluates the `result<T>` receiver once and returns a
+shared handle to its stored `Exception` on failure, preserving its dynamic
+class and identity. The receiver keeps its state. A successful Result raises
+`result_no_error`, including a success containing a falsy payload. A guard
+such as `!isset($result)` can select error inspection without unpacking it.
+If the payload also declares `error()`, extract the payload to call its method.
+
 In PHP, a value return to a declared `result<T>` accepts a present `Exception`
 or shared descendant, including the diagnostic from `take`. The result retains
 the same object, dynamic class, message and construction site. Throwing the

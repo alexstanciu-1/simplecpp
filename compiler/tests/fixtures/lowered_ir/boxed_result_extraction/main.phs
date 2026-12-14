@@ -68,6 +68,10 @@ if (cli_argc() === 11) {
     foreach (load_dynamic(true) as $unused) { echo "unexpected"; }
     return 99;
 }
+if (cli_argc() === 12) {
+    load_dynamic(false)->error();
+    return 99;
+}
 
 $successful_mixed = load_mixed(false);
 if (!isset($successful_mixed) || $successful_mixed === null || $successful_mixed !== true) { return 4; }
@@ -104,6 +108,8 @@ $ok = true;
 $failure Exception;
 take($selected, $failure, $ok) = $miss;
 if (!$ok) {
+    if ($miss->error()->get_line() !== $failure->get_line()) { return 10; }
+    if (($ok ? $successful_mixed : $miss)->error()->get_line() !== $failure->get_line()) { return 12; }
     echo "{$selected}:", $failure->get_message(), ":";
 }
 
@@ -115,6 +121,7 @@ if (take($target) = $staged) {
 $target = "saved";
 $missing_dynamic = load_dynamic(true);
 if (isset($missing_dynamic) || $missing_dynamic === null) { return 3; }
+if ($missing_dynamic->error()->get_message() !== "boxed extraction failed") { return 11; }
 if (!(take($target) = $missing_dynamic)) {
     echo (string)$target;
 }

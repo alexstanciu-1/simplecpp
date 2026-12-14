@@ -22,6 +22,10 @@ if (cli_argc() === 6) {
     $value = forward_row(false, $cleared);
     return 94;
 }
+if (cli_argc() === 7) {
+    owned_row(7, $reason)->error();
+    return 95;
+}
 
 $packed = forward_row(true, $reason);
 $copy Row = $packed;
@@ -33,6 +37,7 @@ $packed_copy = $packed;
 $packed = forward_row(false, $reason);
 $failed_copy = $packed;
 if ($failed_copy || isset($failed_copy) || !$packed_copy || !isset($packed_copy)) { return 3; }
+if ($failed_copy->error()->get_line() !== $reason->get_line() || $copy->error() !== -1) { return 43; }
 take($copy, $error, $ok) = $failed_copy;
 if ($ok || !$error || $error->get_message() !== $reason->get_message()
     || $error->get_line() !== $reason->get_line() || $copy->label !== "changed") { return 4; }
