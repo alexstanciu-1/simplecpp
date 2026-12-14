@@ -136,6 +136,12 @@ trait Lowered_Selection
 				$this->function->instructions[] = new lowered_branch('ne', $this->native_carrier_presence($e), 0, $yes, $no);
 				return;
 			}
+			if ($type instanceof type_nullable_string) {
+				$value = $this->nullable_string_operand($e);
+				$truth = $this->native_truth($type, new lowered_runtime_argument($value->type, $value), cpp_adapter_mode::const_reference);
+				$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
+				return;
+			}
 			if (self::native_structured_scalar_result($type)) {
 				$value = $this->runtime_carrier_operand($e);
 				$truth = $this->native_truth($type, new lowered_runtime_argument($value->type, $value), cpp_adapter_mode::const_reference);

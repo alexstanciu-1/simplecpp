@@ -1,0 +1,8 @@
+function minimum(): int {
+    return -9223372036854775808;
+}
+
+$local int = -9223372036854775808;
+$values vector<int> = [-9223372036854775808, -09223372036854775808];
+$control = -9223372036854775807 - 1;
+if ($local !== $control || minimum() !== $control || $values[0] !== $control || $values[1] !== $control) return 1;

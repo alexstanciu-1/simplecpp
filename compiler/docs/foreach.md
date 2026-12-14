@@ -64,6 +64,9 @@ custom Iterator methods need no extent. Both use native while.
 For built-in collections, identity assignments write directly into the destination
 through iteration_next, avoiding a second element copy. Conversion requires a separate
 selected value. Custom methods stage existing destinations until next returns true.
+By-value `vector<float>` traversal uses the published float output and optional
+int64 key overloads in both IR emitters. It keeps the original extent and reads
+each element from live storage.
 Boxed keyed traversal decodes native integer/text transport through generated code;
 value-only traversal creates no key transport. No lambda or runtime dispatch is added.
 

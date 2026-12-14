@@ -19,14 +19,15 @@ parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_
 parser.add_argument('--benchmark', action='store_true')
 records = parser.add_mutually_exclusive_group()
 records.add_argument('--inline-records', action='store_true', help='Verify inline record truth and cleanup')
+records.add_argument('--nullable-string-conditions', action='store_true', help='Compare nullable string conditions with PHP')
 records.add_argument('--optional-records', action='store_true', help='Verify local optional record storage and cleanup')
 records.add_argument('--optional-record-returns', action='store_true', help='Verify cross-file optional record returns')
 records.add_argument('--optional-record-parameters', action='store_true', help='Verify cross-file optional record parameters')
 records.add_argument('--optional-record-fields', action='store_true', help='Verify inline and shared optional record fields')
 parser.add_argument('--check-leaks', action='store_true')
 options = parser.parse_args()
-if options.benchmark and any((options.inline_records, options.optional_records, options.optional_record_returns,
-                              options.optional_record_parameters, options.optional_record_fields)):
+if options.benchmark and any((options.inline_records, options.nullable_string_conditions, options.optional_records,
+                              options.optional_record_returns, options.optional_record_parameters, options.optional_record_fields)):
     parser.error('--benchmark requires the conditional values fixture')
 if options.optional_record_fields:
     fixture_name = 'optional_record_fields'
@@ -38,6 +39,8 @@ elif options.optional_records:
     fixture_name = 'local_optional_records'
 elif options.inline_records:
     fixture_name = 'inline_record_conditions'
+elif options.nullable_string_conditions:
+    fixture_name = 'nullable_string_conditions'
 else:
     fixture_name = 'conditional_values'
 fixture = root / 'compiler/tests/fixtures/lowered_ir' / fixture_name
@@ -63,9 +66,11 @@ def verify(work, mode):
             helper_names.append('owners.cpp')
         if fixture_name != 'conditional_values':
             helper_names.append('errors.cpp')
-        if not options.inline_records:
+        if not (options.inline_records or options.nullable_string_conditions):
             helper_names.append('boxed.cpp')
         helpers = [native / name for name in helper_names]
+        if options.nullable_string_conditions:
+            helpers.append(out / 'runtime_bindings.cpp')
     def compile_unit(item):
         i, unit = item
         obj = out / f'unit{i}.o'
@@ -86,6 +91,13 @@ def verify(work, mode):
                         providers[workload] = obj, line.split()[-1]
     exe = out / 'app'
     run([*clang, *objects, archive, *(['-fsanitize=leak'] if options.check_leaks else []), '-o', exe])
+    if options.nullable_string_conditions:
+        oracle = out / 'oracle.php'
+        oracle.write_bytes(b'<?php\n' + (fixture / 'main.phs').read_bytes())
+        expected = run([options.php, oracle])
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), (mode, expected, result)
+        return stats
     if options.optional_record_fields:
         result = subprocess.run([exe], capture_output=True, timeout=5)
         def drop(sample_id):

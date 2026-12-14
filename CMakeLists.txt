@@ -782,6 +782,9 @@ if(BUILD_TESTING)
   add_test(NAME compiler_lowered_ir_scalar COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_minimum_int64 COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --minimum-int64 --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_lowered_ir_mutable COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --mutable --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -834,6 +837,9 @@ if(BUILD_TESTING)
   add_test(NAME compiler_lowered_ir_conditional COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_nullable_string_conditions COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --nullable-string-conditions --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_lowered_ir_inline_record_conditions COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --inline-records --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -861,7 +867,7 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/authored_generics.py ${generic_case} --records ${generic_record_args} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
-  foreach(error_case IN ITEMS error_take error_result error_regions error_exits scalar_carrier_calls string_result_dispatch string_match_throw boxed_float_extraction boxed_result_extraction record_result_fields falseable_mixed boxed_integer_operators enum_presence tagged_output exception_field boxed_scalar_crossing boxed_key_coalesce braced_interpolation payload_enum bundle_reuse_enum runtime_guard_cleanup published_collection_returns typed_predicate_scans scope_inventory_order sorted_key_vectors string_flags)
+  foreach(error_case IN ITEMS error_take error_result error_regions error_exits scalar_carrier_calls nullable_float_updates string_result_dispatch string_match_throw boxed_float_extraction boxed_result_extraction record_result_fields falseable_mixed boxed_integer_operators enum_presence tagged_output exception_field boxed_scalar_crossing boxed_key_coalesce braced_interpolation payload_enum bundle_reuse_enum runtime_guard_cleanup published_collection_returns typed_predicate_scans scope_inventory_order sorted_key_vectors string_flags)
     if(NOT SCPP_ENABLE_JSON AND error_case MATCHES "^(boxed_result_extraction|record_result_fields)$")
       continue()
     endif()
@@ -869,7 +875,7 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_errors.py --case ${error_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
-  foreach(collection_case IN ITEMS narrow_vector_fields vector_prices fixed_bytes record_filter record_map record_transforms record_vectors record_vector_drop_order sequence_snapshot sequence_stored_record named_vector_callback borrowed_collection_callbacks private_readers weak_hash boxed_record_vectors boxed_record_casts hash_prices hash_callback_capture hash_nullable_coalesce_store nullable_vector optional_record_collections owner_hash value_hash hash_literals hash_nested_fields hash_staging hash_authored_cleanup hash_record_string hash_record_vector hash_record_shared hash_record_shared_drop hash_record_two_shared hash_record_mixed hash_record_embedded hash_record_siblings lowering_audit traverse_records hash_named_record_values hash_record_values hash_record_cleanup writable_records writable_vector nested_vector_traversal foreach_object_guard nullable_keys nullable_boxing nullable_power nullable_collection_quick await_vector yield_vector yield_key_vector parallel_segments)
+  foreach(collection_case IN ITEMS narrow_vector_fields vector_prices float_vector_traversal fixed_bytes record_filter record_map record_transforms record_vectors record_vector_drop_order sequence_snapshot sequence_stored_record named_vector_callback borrowed_collection_callbacks private_readers weak_hash boxed_record_vectors boxed_record_casts hash_prices hash_callback_capture hash_nullable_coalesce_store nullable_vector optional_record_collections owner_hash value_hash hash_literals hash_nested_fields hash_staging hash_authored_cleanup hash_record_string hash_record_vector hash_record_shared hash_record_shared_drop hash_record_two_shared hash_record_mixed hash_record_embedded hash_record_siblings lowering_audit traverse_records hash_named_record_values hash_record_values hash_record_cleanup writable_records writable_vector nested_vector_traversal foreach_object_guard nullable_keys nullable_boxing nullable_power nullable_collection_quick await_vector yield_vector yield_key_vector parallel_segments)
     add_test(NAME compiler_lowered_ir_${collection_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_collections.py --case ${collection_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)

@@ -1,0 +1,40 @@
+function produce(?string $value, int &$calls): ?string {
+    ++$calls;
+    return $value;
+}
+
+function right(int &$calls): bool {
+    ++$calls;
+    return true;
+}
+
+function report(?string $text): void {
+    if ($text) {
+        echo "true";
+    } else {
+        echo "false";
+    }
+
+    $calls = 0;
+    $selected = produce($text, $calls) ? "yes" : "no";
+    echo ":", $selected, ":", $calls;
+
+    if (!produce($text, $calls)) {
+        echo ":not";
+    } else {
+        echo ":truthy";
+    }
+    echo ":", $calls;
+
+    if (produce($text, $calls) && right($calls)) echo ":and";
+    echo ":", $calls;
+    if (produce($text, $calls) || right($calls)) echo ":or";
+    echo ":", $calls, "\n";
+}
+
+report(null);
+report("");
+report("0");
+report("a nonempty string long enough for heap-backed storage");
+report("0\0");
+report("\0");
