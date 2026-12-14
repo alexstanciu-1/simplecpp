@@ -1,0 +1,27 @@
+function exact_float(float $value): float { return $value; }
+
+$values vector<float> = [-0.0, -1.25, 1.5, 2.25];
+foreach ($values as $key => $value) {
+    echo $key, ":", exact_float($value), ";";
+    $value = 99.0;
+    if ($key === 0) {
+        $values[1] = -2.5;
+        continue;
+    }
+    if ($key === 2) break;
+    echo "body;";
+}
+echo "|", $values[0], ":", $values[1], ":", $values[2], "|";
+
+$growing vector<float> = [2.5, 3.25];
+$selected float = 7.5;
+foreach ($growing as $selected) {
+    $growing[] = 9.0;
+    echo $selected, ";";
+}
+$empty vector<float> = [];
+foreach ($empty as $selected) { echo "unexpected"; }
+echo "|", $selected, "|";
+
+$integers vector<int> = [0, -2, 1];
+foreach ($integers as $key => $integer) { echo $key, ":", $integer, ";"; }
