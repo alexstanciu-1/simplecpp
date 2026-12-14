@@ -94,19 +94,15 @@ trait Lowered_Records
 	private function payload_enum_value(ast_payload_enum_case $case, ?ast_call_expression $call, ?scalar_place $destination = null): scalar_place
 	{
 		$values = [];
-		$last = array_key_last($case->payloads);
-		foreach ($case->payloads as $position => $payload) {
-			$type = $payload->type;
+		foreach ($this->declarations->payload_enum_slots($case) as $position => $payload) {
 			$argument = $call->arguments[$position];
 			$conversion = $call->conversion($position);
-			[$field] = Lowered_Declarations::payload_enum_field($type, $position);
-			$values[$field] = match (true) {
-				$type instanceof shared_record_type_definition => $this->shared_argument($argument, $conversion),
-				$type === type_string::instance() && $position !== $last => $this->snapshot_payload_string($argument, $conversion),
-				$type === type_string::instance() => $this->string_operand($argument, $conversion),
-				$type === type_uint8::instance() => $this->byte_operand($argument, $conversion),
-				self::narrow_integer($type) => $this->word_operand($type, $argument, $conversion),
-				default => $this->word_operand($type, $argument, $conversion),
+			$values[$payload->field] = match ($payload->operand) {
+				payload_enum_operand::owner => $this->shared_argument($argument, $conversion),
+				payload_enum_operand::text_snapshot => $this->snapshot_payload_string($argument, $conversion),
+				payload_enum_operand::text => $this->string_operand($argument, $conversion),
+				payload_enum_operand::byte => $this->byte_operand($argument, $conversion),
+				payload_enum_operand::word => $this->word_operand($payload->type, $argument, $conversion),
 			};
 		}
 		$layout = $this->declarations->layout($case->parent->definition, $this->function);

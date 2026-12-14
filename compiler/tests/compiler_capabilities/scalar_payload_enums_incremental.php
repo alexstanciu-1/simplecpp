@@ -37,7 +37,8 @@ $provider = $directory . '/provider.phs';
 $original = file_get_contents($provider);
 $reordered = str_replace("    case Idle;\n    case Sample(int", "    case Sample(int", $original);
 $reordered = str_replace("bool, float, byte, uint16);\n", "bool, float, byte, uint16);\n    case Idle;\n", $reordered);
-$expanded = preg_replace('/case Discarded;/', 'case Discarded; case Missing;', $reordered, 1);
+$widened = str_replace('bool, float, byte, uint16);', 'bool, float, uint16, uint16);', $reordered);
+$expanded = preg_replace('/case Discarded;/', 'case Discarded; case Missing;', $widened, 1);
 $output = $directory . '/resident';
 $target = new entry_target(31);
 $frontend = new Program_Frontend();
@@ -61,7 +62,7 @@ $last_good = [];
 $initial = [];
 $caller = null;
 $stamp = time();
-foreach ([[$original, null], [$reordered, null], [$expanded, 'Non-exhaustive match, missing enum cases: Reading::Missing'],
+foreach ([[$original, null], [$reordered, null], [$widened, null], [$expanded, 'Non-exhaustive match, missing enum cases: Reading::Missing'],
 	['', 'Reading'], [$original, null]] as $index => [$source, $diagnostic]) {
 	file_put_contents($provider, $source);
 	touch($provider, ++$stamp);
@@ -78,12 +79,13 @@ foreach ([[$original, null], [$reordered, null], [$expanded, 'Non-exhaustive mat
 	$fresh->run();
 	$caller ??= $project->session()->entry->entry->ast;
 	if ($caller !== $project->session()->entry->entry->ast) throw new RuntimeException('Unchanged payload enum caller was reparsed');
-	$last_good = payload_enum_artifacts($output);
-	if (!$last_good || $last_good !== payload_enum_artifacts($fresh_output)) throw new RuntimeException('Payload enum recovery differs from fresh output');
-	$initial = $initial ?: $last_good;
-	if ($index === 1 && ($last_good === $initial || $report['preparation']['prepared'] === 0)) {
-		throw new RuntimeException('Case order edit did not rebuild the payload enum');
+	$emitted = payload_enum_artifacts($output);
+	if (!$emitted || $emitted !== payload_enum_artifacts($fresh_output)) throw new RuntimeException('Payload enum recovery differs from fresh output');
+	$initial = $initial ?: $emitted;
+	if (($index === 1 || $index === 2) && ($emitted === $last_good || $report['preparation']['prepared'] === 0)) {
+		throw new RuntimeException('Case order or payload type edit did not rebuild the payload enum');
 	}
+	$last_good = $emitted;
 	if ($project->run()['preparation']['prepared'] !== 0) throw new RuntimeException('No-op prepared payload enum callers');
 }
 if ($initial !== $last_good) throw new RuntimeException('Restoring the original cases changed emitted output');

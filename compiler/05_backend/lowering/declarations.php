@@ -295,6 +295,33 @@ final class Lowered_Integer_Enum_Lookup
 	}
 }
 
+/** Operand strategy for a payload slot selected during layout publication. */
+enum payload_enum_operand
+{
+	case word;
+	case byte;
+	case text;
+	case text_snapshot;
+	case owner;
+}
+
+/** Lowered field and operand contract for one position of a prepared enum case. */
+final class lowered_payload_enum_slot
+{
+	public private(set) string $field;
+	public private(set) string $storage;
+	public private(set) type_definition $type;
+	public private(set) payload_enum_operand $operand;
+
+	public function __construct(string $field, string $storage, type_definition $type, payload_enum_operand $operand)
+	{
+		$this->field = $field;
+		$this->storage = $storage;
+		$this->type = $type;
+		$this->operand = $operand;
+	}
+}
+
 /** Translate prepared declaration identities and memoize concrete layouts for this lowering pass. */
 final class Lowered_Declarations
 {
@@ -318,6 +345,8 @@ final class Lowered_Declarations
 	public array $constants = [];
 	/** @var array<string,Lowered_Integer_Enum_Lookup> */
 	private array $integer_enum_lookups = [];
+	/** @var array<int,list<lowered_payload_enum_slot>> Published slots keyed by case identity. */
+	private array $payload_enum_slots = [];
 	/** @var array<int,scalar_signature> Body-independent borrowed entries keyed by prepared declaration identity. */
 	public array $private_readers = [];
 
@@ -340,6 +369,12 @@ final class Lowered_Declarations
 	public function integer_enum_lookup(enum_type_definition $type): ?Lowered_Integer_Enum_Lookup
 	{
 		return $this->integer_enum_lookups[$type->name] ?? null;
+	}
+
+	/** @return list<lowered_payload_enum_slot> Slots in the prepared case's positional order. */
+	public function payload_enum_slots(ast_payload_enum_case $case): array
+	{
+		return $this->payload_enum_slots[spl_object_id($case)] ?? throw new \LogicException('Unpublished payload enum case');
 	}
 
 	/** Collect embedded layouts before their parent, recording only this body's actual dependencies. */
@@ -418,19 +453,24 @@ final class Lowered_Declarations
 		$name = 'r_' . self::symbol($record->name());
 		if (isset($layouts[$name])) return $layouts[$name];
 		if ($record instanceof ast_payload_enum_declaration) {
+			if (isset($this->layouts[$name])) return $layouts[$name] = $this->layouts[$name];
 			$fields = [];
 			$text = [];
 			$owners = [];
 			foreach ($record->variants as $variant) {
+				$slots = [];
+				$last = array_key_last($variant->payloads);
 				foreach ($variant->payloads as $position => $payload) {
-					[$field, $storage] = self::payload_enum_field($payload->type, $position);
-					if ($storage === 'string') $text[$field] = $storage;
-					elseif ($storage === 'shared') $owners[$field] = $storage;
-					else $fields[$field] = $storage;
+					$slot = self::payload_enum_slot($payload->type, $position, $position === $last);
+					$slots[] = $slot;
+					if ($slot->storage === 'string') $text[$slot->field] = $slot->storage;
+					elseif ($slot->storage === 'shared') $owners[$slot->field] = $slot->storage;
+					else $fields[$slot->field] = $slot->storage;
 				}
+				$this->payload_enum_slots[spl_object_id($variant)] = $slots;
 			}
 			$fields['case_tag'] = 'i64';
-			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $text + $owners + $fields, managed_value: $text !== [] || $owners !== []);
+			return $layouts[$name] = $this->layouts[$name] = new lowered_layout($name, $text + $owners + $fields, managed_value: $text !== [] || $owners !== []);
 		}
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) Scalar_Lowering::unsupported($record);
 		$fields = [];
@@ -808,16 +848,17 @@ final class Lowered_Declarations
 		return $storage === null ? null : [$storage, $mode === passing_mode::readonly_reference ? 'view' : 'place'];
 	}
 
-	/** @return array{string,string} Internal field and native storage for a prepared payload. */
-	public static function payload_enum_field(type_definition $type, int $position /** uint32 */): array
+	/** Settle the field and the operand strategy, including text reads followed by other arguments. */
+	private static function payload_enum_slot(type_definition $type, int $position /** uint32 */, bool $last): lowered_payload_enum_slot
 	{
-		[$field, $storage] = match (true) {
-			$type instanceof shared_record_type_definition => ['case_owner', 'shared'],
-			$type === type_string::instance() => ['case_text', 'string'],
-			$type === type_float64::instance() => ['case_float', 'f64'],
-			default => ['case_word', 'i64'],
+		[$field, $storage, $operand] = match (true) {
+			$type instanceof shared_record_type_definition => ['case_owner', 'shared', payload_enum_operand::owner],
+			$type === type_string::instance() => ['case_text', 'string', $last ? payload_enum_operand::text : payload_enum_operand::text_snapshot],
+			$type->scalar_kind() === value_kind::floating => ['case_float', 'f64', payload_enum_operand::word],
+			$type === type_uint8::instance() => ['case_word', 'i64', payload_enum_operand::byte],
+			default => ['case_word', 'i64', payload_enum_operand::word],
 		};
-		return [$field . '_' . $position, $storage];
+		return new lowered_payload_enum_slot($field . '_' . $position, $storage, $type, $operand);
 	}
 
 	/** Identify structures requiring managed storage for a field or base subobject. */
