@@ -392,8 +392,11 @@ trait Lowered_Collections
 		} else {
 			$slot = $this->function->place();
 			$this->numeric_recipe($recipe, $args, $slot, $float);
-			if ($site instanceof ast_index_update) $item = $this->updated_word($site->operator, $this->function->load($slot));
-			else {
+			if ($site instanceof ast_index_update) {
+				$old = $this->function->load($slot);
+				$item = Lowered_Declarations::subword_integer($value_type)
+					? $this->numeric_update($site, $old, $value_type) : $this->updated_word($site->operator, $old);
+			} else {
 				$this->scalar_compound($site, $slot, $value_type);
 				$item = $this->function->load($slot);
 			}
@@ -479,13 +482,7 @@ trait Lowered_Collections
 			$old = $this->function->define($hash_leaf ? scalar_opcode::hash_at : scalar_opcode::vector_at, [$select(), $index]);
 			// A checked integer vector slot always contains a value, including zero.
 			if (!$hash_leaf && $site instanceof ast_index_compound && $site->operator === binary_operator::coalesce) return;
-			if ($site instanceof ast_index_update) $value = $this->updated_word($site->operator, $old);
-			else {
-				$temp = $this->function->place();
-				$this->function->store($temp, $old);
-				$this->scalar_compound($site, $temp, type_int64::instance());
-				$value = $this->function->load($temp);
-			}
+			$value = $this->indexed_integer_result($site, $old, type_int64::instance());
 		} elseif (self::integer_vector_hash($leaf)) {
 			$value = $this->function->place('vector');
 			$this->initialize_vector($value, $site->value);
@@ -650,6 +647,13 @@ trait Lowered_Collections
 			$this->text_hash_compound($site, $type);
 			return;
 		}
+		$element = $target->type_def();
+		if (($site instanceof ast_index_update || $site->calculates_value()) && Lowered_Declarations::subword_integer($element)
+			&& (($type instanceof vector_type_definition && ($word = self::sequence_word_kind($element)) !== null)
+				|| ($type instanceof hash_type_definition && self::word_hash_storage($type) !== null))) {
+			$this->narrow_index_mutation($site, $word ?? null);
+			return;
+		}
 		$hash = self::native_integer_hash($type);
 		if ($hash === builtin_drop::hash_byte || ($hash === null && !in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true))) Scalar_Lowering::unsupported($site);
 		$table = $this->collection_place($target->receiver);
@@ -677,17 +681,51 @@ trait Lowered_Collections
 		} else {
 			$read = $hash !== null ? scalar_opcode::hash_at : scalar_opcode::vector_at;
 			$old = $this->function->define($read, [$table, $key]);
-			if ($site instanceof ast_index_update) $item = $this->updated_word($site->operator, $old);
-			else {
-				$slot = $this->function->place();
-				$this->function->store($slot, $old);
-				$this->scalar_compound($site, $slot, type_int64::instance());
-				$item = $this->function->load($slot);
-				// Hash set inserts a missing key. Mutation must reject removal by the RHS.
-				if ($hash !== null) $this->function->define($read, [$table, $key]);
-			}
+			$item = $this->indexed_integer_result($site, $old, type_int64::instance());
+			// Hash set inserts a missing key. Mutation must reject removal by the RHS.
+			if ($hash !== null && $site instanceof ast_index_compound) $this->function->define($read, [$table, $key]);
 		}
 		$this->function->define($hash !== null ? scalar_opcode::hash_set : scalar_opcode::vector_set, [$table, $key, $item]);
+	}
+
+	/** Use a typed sequence layout, or the hash word operations when no sequence layout applies. */
+	private function narrow_index_mutation(ast_index_compound|ast_index_update $site, ?string $word): void
+	{
+		$target = $site->target;
+		$receiver = $target->receiver;
+		$type = $receiver->type_def();
+		$select = $site->prepared_root !== null ? $this->nested_collection_selector($receiver, $site->prepared_root) : null;
+		$table = $select === null ? ($word === null ? $this->scalar_collection_operand($receiver) : $this->sequence_source($receiver)) : null;
+		$key = $word === null ? $this->hash_key($target->index) : $this->value($target->index);
+		$table ??= $select();
+		if ($word === null) {
+			$old = $this->function->define(scalar_opcode::hash_at, [$table, $key]);
+		} else {
+			$selected = $this->function->temporary_place($word);
+			$this->sequence_op(sequence_action::select, $type, $table, $selected, $key);
+			$old = $this->function->load($selected);
+		}
+		$value = $this->indexed_integer_result($site, $old, $target->type_def());
+		// Resolve the storage again after the RHS may have replaced it.
+		if ($site instanceof ast_index_compound && $select !== null) $table = $select();
+		if ($word === null) {
+			if ($site instanceof ast_index_compound) $this->function->define(scalar_opcode::hash_at, [$table, $key]);
+			$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
+		} else {
+			$item = $this->function->place($word);
+			$this->function->store($item, $value);
+			$this->sequence_op(sequence_action::set, $type, $table, $item, $key);
+		}
+	}
+
+	/** Apply the scalar operation in scratch storage, independent of the selected collection place. */
+	private function indexed_integer_result(ast_index_compound|ast_index_update $site, int|string $old, type_definition $element): string
+	{
+		if ($site instanceof ast_index_update) return $this->numeric_update($site, $old, $element);
+		$slot = $this->function->place();
+		$this->function->store($slot, $old);
+		$this->scalar_compound($site, $slot, $element);
+		return $this->function->load($slot);
 	}
 
 	/** Keep the old value and key alive across the RHS, then check presence again before setting. */

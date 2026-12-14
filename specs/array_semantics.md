@@ -40,6 +40,14 @@ inside a foreach header are outside this statement form.
 
 A value read or presence check never creates an entry. Keyed writes evaluate the receiver once and apply the [evaluation rules](expression_evaluation.md) to the key and value. An indexed compound update snapshots the selected old value and key before evaluating its RHS. Failure before a successful write-back leaves that replacement unapplied. An append or removal requires an operation admitted by the receiver.
 
+For a published mutable vector or hash with narrow integer elements, indexed
+`++` and `--` follow the element's scalar rules, including unsigned wrap at
+the element width. Numeric compound assignments use the same operator admission,
+promotions and checked write-back as an ordinary scalar destination of that
+type. Check that the selected element exists before evaluating the RHS and
+again before storing. A key removed by the RHS is never reinserted by a
+compound assignment. Earlier RHS effects survive failure.
+
 Fixed arrays have a declared extent. Indexing checks bounds. Passing whole collections by reference borrows eligible stable storage. An indexed value does not thereby become a native reference. See [compiler reference coverage](../compiler/docs/collection_references.md), [hash keys](../compiler/docs/hash_keys.md), and [collection presence](count_empty_isset_contract.md).
 
 ## Shared-owner hash keys

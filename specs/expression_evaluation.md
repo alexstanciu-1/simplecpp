@@ -121,7 +121,8 @@ Ordinary admitted value expressions, including fields, calls, nested updates and
 lazy expressions, may be RHS operands. They may not introduce implicit locals.
 Indexed destinations follow the existing-element path contract in
 [array semantics](array_semantics.md#indexed-compound-updates).
-Fixed-width compound updates remain deferred.
+Published mutable vectors and hashes with narrow integer elements use the
+scalar element's operator and write-back rules.
 
 The AST and prepared facts retain compound-assignment intent and its selected
 operator/conversions. Direct C++ `+=` is permitted only when equivalent ordering,

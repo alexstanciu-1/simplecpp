@@ -18,7 +18,7 @@ parser.add_argument('--clang', default='clang++-18')
 args = parser.parse_args()
 env = dict(os.environ, XDEBUG_MODE='off')
 # These regressions check behavior and compile native hash adapters in the test.
-optimization = '-O0' if args.case in ('hash_callback_capture', 'hash_staging', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick') else '-O2'
+optimization = '-O0' if args.case in ('narrow_vector_fields', 'hash_callback_capture', 'hash_staging', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick') else '-O2'
 clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
 archive = args.archive
 modes = ['cpp', 'llvm']
@@ -70,7 +70,7 @@ def verify(work, mode):
         if args.case == 'weak_hash':
             helpers.extend([native / 'owners.cpp', native / 'hashes.cpp'])
         if args.case == 'narrow_vector_fields':
-            helpers.append(native / 'boxed.cpp')
+            helpers.extend(native / name for name in ('boxed.cpp', 'errors.cpp', 'hashes.cpp'))
         if args.case == 'foreach_object_guard':
             helpers.append(native / 'owners.cpp')
         if args.case == 'nullable_power':
@@ -90,8 +90,10 @@ def verify(work, mode):
         if mode == 'llvm':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
     exe = out / 'app'
-    if args.case in ('hash_nullable_coalesce_store', 'hash_staging', 'vector_conditionals') and mode == 'llvm':
+    if args.case in ('narrow_vector_fields', 'hash_nullable_coalesce_store', 'hash_staging', 'vector_conditionals') and mode == 'llvm':
         # Compile independent native adapters concurrently to keep the default test short.
+        # Narrow fields took 7.07 s at -O0 with serial helpers and 4.00 s with three
+        # workers in isolated runs. Keep both backends here to check width and write-back.
         sources = units + helpers
         objects = [out / f'unit{i}.o' for i in range(len(sources))]
         with ThreadPoolExecutor(max_workers=3) as pool:
@@ -274,8 +276,15 @@ def verify(work, mode):
     expected = b'20:9:0:489:4:7' if args.case == 'vector_prices' else b'3:8:255:2:0:090:193:72:3:'
     if args.case == 'narrow_vector_fields':
         assert run([exe]) == b'65535:-12345:32768:9', mode
-        failed = subprocess.run([exe, 'overflow'], capture_output=True, timeout=5)
-        assert (failed.returncode, failed.stderr) == (1, b'integer_cast_out_of_range\n'), (mode, failed)
+        for count, suffix, error in [
+            (1, b'', b'integer_cast_out_of_range\n'),
+            (2, b'R:65535', b'integer_cast_out_of_range\n'),
+            (3, b'R:65535', b'integer_cast_out_of_range\n'),
+            (4, b'', b'hash_missing_key\n'),
+            (5, b'X:0', b'hash_missing_key\n'),
+        ]:
+            failed = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)
+            assert (failed.returncode, failed.stdout, failed.stderr) == (1, b'65535:-12345:32768:9' + suffix, error), (mode, failed)
         return
     if args.case == 'lowering_audit':
         for argv, result in [

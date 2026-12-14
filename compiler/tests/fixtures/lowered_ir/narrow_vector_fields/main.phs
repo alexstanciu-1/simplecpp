@@ -81,4 +81,93 @@ function read_offset(?uint16 $value, uint16 $fallback): uint16 {
 $missingOffset int = read_offset(null, 65535);
 $presentOffset int = read_offset(0, 65535);
 if ($missingOffset !== 65535 || $presentOffset !== 0) { return 14; }
+function checked_delta(): int { echo "R"; return 1; }
+$saved[0]++;
+$updated1 int = $saved[0];
+if ($updated1 !== 0) { return 15; }
+--$saved[0];
+$updated2 int = $saved[0];
+if ($updated2 !== 65535) { return 16; }
+$signed[0]++;
+$signed[0]--;
+$updated3 int = $signed[0];
+if ($updated3 !== -12345) { return 17; }
+$counts hash<uint16,string> = ["key" => 65535, "ops" => 17];
+--$counts["key"];
+++$counts["key"];
+$counts["key"]++;
+$updated4 int = $counts["key"];
+if ($updated4 !== 0) { return 18; }
+--$counts["key"];
+$updated5 int = $counts["key"];
+if ($updated5 !== 65535) { return 19; }
+$target = $firstLevels->levels;
+$target[0] += 3;
+$target[0] -= 2;
+$target[0] *= 3;
+$target[0] /= 2;
+$target[0] %= 7;
+$target[0] &= 3;
+$target[0] |= 8;
+$target[0] ^= 1;
+$target[0] <<= 1;
+$target[0] >>= 1;
+$updated6 int = $target[0];
+if ($updated6 !== 11) { return 20; }
+$counts["ops"] += 3;
+$counts["ops"] -= 2;
+$counts["ops"] *= 3;
+$counts["ops"] /= 2;
+$counts["ops"] %= 7;
+$counts["ops"] &= 3;
+$counts["ops"] |= 8;
+$counts["ops"] ^= 1;
+$counts["ops"] <<= 1;
+$counts["ops"] >>= 1;
+$updated7 int = $counts["ops"];
+if ($updated7 !== 11) { return 21; }
+if (cli_argc() === 3) {
+    try { $saved[0] += checked_delta(); }
+    finally { $unchangedVector int = $saved[0]; echo ":", $unchangedVector; }
+}
+if (cli_argc() === 4) {
+    try { $counts["key"] += checked_delta(); }
+    finally { $unchangedHash int = $counts["key"]; echo ":", $unchangedHash; }
+}
+if (cli_argc() === 5) { $counts["missing"] += checked_delta(); }
+$bytes hash<byte,int> = [0 => 255];
+$bytes[0]++;
+$updatedByte int = $bytes[0];
+if ($updatedByte !== 0) { return 22; }
+$bytes[0]--;
+$bytes[0] -= 5;
+$reducedByte int = $bytes[0];
+if ($reducedByte !== 250) { return 23; }
+function clear_counts(hash<uint16,string> &$counts): int {
+    $empty hash<uint16,string> = [];
+    $counts = $empty;
+    echo "X";
+    return 1;
+}
+if (cli_argc() === 6) {
+    try { $counts["ops"] += clear_counts($counts); }
+    finally { echo ":", count($counts); }
+}
+$rows vector<vector<uint16>> = [[0]];
+--$rows[0][0];
+$nestedVector int = $rows[0][0];
+if ($nestedVector !== 65535) { return 24; }
+$rows[0][0] -= 2;
+$nestedReduced int = $rows[0][0];
+if ($nestedReduced !== 65533) { return 25; }
+$tables hash<hash<uint16,string>,string> = ["row" => ["column" => 65535]];
+$tables["row"]["column"]++;
+$tables["row"]["column"] += 5;
+$nestedHash int = $tables["row"]["column"];
+if ($nestedHash !== 5) { return 26; }
+$optionalCounts ?hash<uint16,string> = ["key" => 65535];
+$optionalCounts["key"]++;
+$optionalCounts["key"] += 2;
+$optionalUpdated int = $optionalCounts["key"];
+if ($optionalUpdated !== 2) { return 27; }
 return 0;

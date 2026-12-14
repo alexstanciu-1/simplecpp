@@ -70,3 +70,12 @@ wall time. Fixture medians are not controlled flavor-performance comparisons. Ra
 outputs, logs and traces: `/tmp/scpp-indexed-compounds-proof/`.
 
 Discarded-result indexed increment/decrement reuses the target path; see [indexed updates](indexed_updates.md).
+
+## Narrow integer elements
+
+Published mutable narrow integer vectors select and load an element through the
+typed sequence layout. Published narrow integer hashes use the existing checked
+word read. Both apply the prepared scalar compound to a private value before
+publishing it. The sequence setter checks bounds and the hash path checks
+presence again before using its setter. Indexed increment and decrement use the
+same width-preserving scalar updater as local values.

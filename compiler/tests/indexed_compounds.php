@@ -160,6 +160,50 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			remove_tree($directory);
 		}
 	}
+	$directory = sys_get_temp_dir() . '/scpp-narrow-index-' . bin2hex(random_bytes(8));
+	mkdir($directory);
+	try {
+		$extension = $flavor->source_extension();
+		$main_file = 'main.' . $extension;
+		$provider = $directory . '/library.' . $extension;
+		$source = $decl('vector<uint16>', 'words', '[65535,17]')
+			. $decl('hash<uint16,string>', 'counts', '["key"=>17]')
+			. $v('words') . '[0]++;'
+			. $v('words') . '[0]--;'
+			. $v('words') . '[1]*=delta();'
+			. $v('counts') . '["key"]-=delta();'
+			. $decl('int', 'word', $v('words') . '[0]')
+			. $decl('int', 'product', $v('words') . '[1]')
+			. $decl('int', 'counted', $v('counts') . '["key"]')
+			. 'echo ' . $v('word') . ',"|",' . $v('product') . ',"|",' . $v('counted') . ';return 8;';
+		file_put_contents($directory . '/' . $main_file, $source);
+		file_put_contents($directory . '/module.json', json_encode(['entry' => $main_file,
+			'sources' => [$main_file, basename($provider)], 'dependencies' => ['runtime' => ['modules' => ['numeric']]]], JSON_THROW_ON_ERROR));
+		$project = new Incremental_Project($directory, $directory . '/out', new entry_target(31));
+		$stamp = time();
+		$caller = null;
+		foreach (['return 1;', 'return 2;', '', 'return 2;'] as $body) {
+			file_put_contents($provider, $body === '' ? '' : $function('int', 'delta', '', $body));
+			touch($provider, ++$stamp);
+			$fresh = new Incremental_Project($directory, $directory . '/fresh', new entry_target(31));
+			if ($body === '') {
+				rejects(fn() => $project->run(), 'delta');
+				rejects(fn() => $project->run(), 'delta');
+				rejects(fn() => $fresh->run(), 'delta');
+				continue;
+			}
+			$project->run();
+			$fresh->run();
+			$caller ??= $project->session()->entry->entry->ast;
+			verify($caller === $project->session()->entry->entry->ast, 'Narrow indexed caller reparsed');
+			$files = artifacts($directory . '/out');
+			verify($files === artifacts($directory . '/fresh'), 'Narrow indexed recovery differs from fresh output');
+			verify($project->run()['preparation']['prepared'] === 0, 'No-op prepared narrow indexed bodies');
+		}
+		$fixtures[$flavor->name . '_narrow_integer_recovery'] = ['files' => $files, 'stdout_hex' => bin2hex('65535|34|15')];
+	} finally {
+		remove_tree($directory);
+	}
 }
 if (isset($argv[1])) file_put_contents($argv[1],json_encode($fixtures,JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT));
 echo "Indexed compounds: operators, expression receivers, lifetime and incremental recovery passed\n";

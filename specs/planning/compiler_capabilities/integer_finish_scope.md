@@ -96,22 +96,12 @@ discovered gap that requires a source-contract change for separate review.
 | Operators | Mixed unsigned operations that require a uint64 execution domain stay deferred. The retained Python int64/float64 true-division cases express an existing flavor rule. |
 | Casts and conversions | uint64 casts and constant evaluation remain deferred. Existing published uint64 transport remains supported. Full-range unsigned source literals are also deferred. |
 | Calls | Ordinary by-value arguments and returns, defaults, and exact reference binding have focused coverage. Callback, generator, and async signatures retain their existing admission and ABI limits. |
-| Storage, access, and lifetime | Narrow indexed arithmetic and updates still need a decision about admission and lowering. The nullable-string hash signature failure predates the closeout. Both have reproducers below. |
+| Storage, access, and lifetime | Published mutable vectors and hashes use scalar narrow integer updates and checked compound write-back. The nullable-string hash signature failure predates the closeout. |
 | Control structures | The closeout review prepared and emitted a uint32 maximum `switch` and an int16 minimum `match` with exact-type constants. Untyped labels correctly rejected. These additional probes stopped at emission. The full dev002 matrix is outstanding. |
 | Declarations and binding | The PHP bootstrap uses generated registration, alias and module-availability facts. The native PHS compiler's integer behavior and descriptor parity remain a separate deliverable. |
 
 ### Findings for separate review
 
-- **Narrow indexed arithmetic and updates.** With the numeric module selected,
-  `$a vector<uint16>=[13]; $a[0]+=1;` and `$a[0]++;` pass preparation and
-  fail scalar lowering. The same applies to
-  `$a hash<uint16,string>=["a"=>13]; $a["a"]+=1;`. Ordinary reads and
-  assignments on these collections emit successfully, and `vector<int>`
-  increment emits. Resolving this mismatch requires a decision on the
-  fixed-width indexed compound boundary. The closeout preserves the existing
-  behavior.
-  [Evaluation contract](../../expression_evaluation.md#compound-updates--2026-10-10)
-  · [Indexed lowering](../../../compiler/05_backend/lowering/collections.php#L573)
 - **Nullable-string key signature.** The broad `compiler_lowered_ir_hash_nested_fields`
   fixture stops at line 156 of its source on `edit_digests(hash<?string,string>)`.
   The same unsupported-signature result was reproduced from a fresh publication

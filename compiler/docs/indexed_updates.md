@@ -3,8 +3,8 @@
 Doc Status: supporting
 
 Published vectors/hashes accept standalone prefix and postfix updates when their element
-type's generated supports_update/lower_cpp_update rules admit the operation. Current
-published int64 elements are supported; string elements are rejected. No operator matrix,
+type's generated supports_update/lower_cpp_update rules admit the operation. This covers
+published int64 and narrow integer elements. No operator matrix,
 synthetic +1 expression or extra conversion rule is introduced.
 
 ```php
@@ -29,12 +29,12 @@ discarded, so prefix and postfix have the same externally visible update behavio
 Structures: ast_index_update extends ast_update_statement and owns one indexed target.
 It reuses the existing update operator/postfix fields and adds no prepared facts. The
 former compound_collection_type is now indexed_mutation_type because both forms use its
-read/replacement contract. Cpp_Emitter::indexed_place owns receiver/key stabilization for
-both forms. No runtime ABI, generated type handlers, symbol/watch or queue changes.
+read/replacement contract. Shared lowering owns receiver/key stabilization for both
+forms. No runtime ABI, generated type handlers, symbol/watch or queue changes.
 Preparation traverses the target once, then calls the canonical generated update admission.
 
 Verification: indexed_updates.php and indexed_updates_native.py cover all three flavors,
-all three published integer collection specializations, both prefix/postfix directions,
+the original three published integer collection specializations, both prefix/postfix directions,
 exact evaluation counts, method/field updates, shared identity, key-side owner replacement,
 reference write-back, copy independence, safe min/max boundary steps, invalid targets/types,
 private access, missing/negative indexes and empty owners. Cross-file key function edits,
