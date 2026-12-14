@@ -1111,9 +1111,11 @@ function compilerOutput(?array $selected): string {
 ";
 }
 
-/** Emit direct conversion branches; no conversion matrix is interpreted by the running compiler. */
+/** Emit one admission branch per equivalent rule, keeping the exact native bindings. */
 function compilerConversions(array $conversions, array $definitions, string $target): string {
     $prepare = [];
+    $admission = [];
+    $integers = array_keys(array_filter($definitions, static fn(array $definition): bool => $definition['strategy'] === 'integer'));
     $lower = [];
     $checkedLower = [];
     $constants = [];
@@ -1141,10 +1143,9 @@ function compilerConversions(array $conversions, array $definitions, string $tar
             $checked = $operation === 'floating_integer' ? 'floating_integer_checked' : 'integer_checked';
             $headerCases[] = "\t\t\tvalue_conversion::$checked => [" . var_export($row['binding']['header'], true) . '],';
         }
-        $condition = '$value->value_type() === type_' . $definitions[$from]['class'] . '::instance()';
+        sort($contexts);
         $permission = array_map(static fn(string $context): string => '$context === conversion_context::' . $context, $contexts);
-        $condition = '(' . ($permission === [] ? 'false' : implode(' || ', $permission)) . ') && (' . $condition . ')';
-        $prepare[] = "\t\tif ($condition) {";
+        $permission = $permission === [] ? 'false' : implode(' || ', $permission);
         $constantOperation = match ($operation) {
             'boolean_integer' => '$value === null ? null : (int) $value', 'integer_boolean' => '$value === null ? null : $value !== 0',
             'numeric_floating' => '$value === null ? null : (float) $value',
@@ -1161,7 +1162,7 @@ function compilerConversions(array $conversions, array $definitions, string $tar
         if ($operation === 'floating_integer') {
             $bound = $row['floating_bound'] . '.0';
             $lowerBound = $row['integer_signed'] ? '-' . $bound : '0.0';
-            $prepare[] = strtr(<<<'CODE'
+            $decision = strtr(<<<'CODE'
 			if ($value->constant_known()) {
 				$constant = $value->constant();
 				$truncated = $constant < 0.0 ? ceil($constant) : floor($constant);
@@ -1175,7 +1176,7 @@ CODE, ['@lower@' => $lowerBound, '@upper@' => $bound]);
             $lower[] = "\t\t\tvalue_conversion::floating_integer_proven => 'static_cast<' . \$this->cpp_type() . '>(' . \$value . ')',";
             $checkedLower['floating_integer_checked'][$from] = "'{$symbol}(' . \$value . ')'";
         } elseif ($operation === 'checked_integer') {
-            $prepare[] = <<<'CODE'
+            $decision = <<<'CODE'
 			if ($value->constant_known()) {
 				$constant = $value->constant();
 				if (($constant < self::MINIMUM) || ($constant > self::MAXIMUM)) {
@@ -1188,14 +1189,26 @@ CODE;
             $lower[] = "\t\t\tvalue_conversion::integer_proven => 'static_cast<' . \$this->cpp_type() . '>(' . \$value . ')',";
             $checkedLower['integer_checked'][$from] = "'{$symbol}(' . self::checked_integer_operand(\$syntax, \$value, '{$sourceCpp}') . ')'";
         } else {
-            $prepare[] = "\t\t\treturn value_conversion::$operation;";
+            $decision = "\t\t\treturn value_conversion::$operation;";
             $expression = in_array($operation, ['integer_boolean', 'floating_boolean'], true) ? "'(' . \$value . ' != 0)'" : "'static_cast<' . \$this->cpp_type() . '>(' . \$value . ')'";
             $lower[] = "\t\t\tvalue_conversion::$operation => $expression,";
             if ($operation === 'integer_widen') {
                 $headerCases[] = "\t\t\tvalue_conversion::$operation => \$this->cpp_headers(),";
             }
         }
-        $prepare[] = "\t\t}";
+        $admission[$permission][$decision][] = $from;
+    }
+    foreach ($admission as $permission => $decisions) foreach ($decisions as $decision => $sources) {
+        $members = array_map(static fn(string $source): string => 'type_' . $definitions[$source]['class'] . '::instance()', $sources);
+        if (count($members) === 1) {
+            $test = '$value->value_type() === ' . $members[0];
+        } elseif (count($sources) === count($integers) && array_diff($sources, $integers) === []) {
+            // The compiler's numeric family excludes compatibility-only transport.
+            $test = 'type_registry::is_numeric_scalar($value->value_type()) && $value->value_type()->scalar_kind() === value_kind::integer';
+        } else {
+            $test = 'match ($value->value_type()) { ' . implode(', ', $members) . ' => true, default => false }';
+        }
+        $prepare[] = "\t\tif (($permission) && ($test)) {\n$decision\n\t\t}";
     }
     if ($prepare === []) return '';
     foreach ($checkedLower as $operation => $sources) {

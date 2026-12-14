@@ -105,7 +105,7 @@ trait Lowered_Records
 				$type === type_string::instance() && $position !== $last => $this->snapshot_payload_string($argument, $conversion),
 				$type === type_string::instance() => $this->string_operand($argument, $conversion),
 				$type === type_uint8::instance() => $this->byte_operand($argument, $conversion),
-				self::narrow_integer($type) => $this->narrow_operand($type, $argument, $conversion),
+				self::narrow_integer($type) => $this->word_operand($type, $argument, $conversion),
 				default => $this->word_operand($type, $argument, $conversion),
 			};
 		}
@@ -219,7 +219,7 @@ trait Lowered_Records
 				$this->initialize_record($value, $argument);
 				$values[$field->short_name] = $this->function->load($value);
 			} elseif (($carrier = self::carrier_name($field->type_def())) !== null) $values[$field->short_name] = $this->carrier_value($carrier, $argument, $construction->conversion($i));
-			elseif (self::narrow_integer($field->type_def())) $values[$field->short_name] = $this->narrow_operand($field->type_def(), $argument, $construction->conversion($i));
+			elseif (self::narrow_integer($field->type_def())) $values[$field->short_name] = $this->word_operand($field->type_def(), $argument, $construction->conversion($i));
 			elseif ($field->type_def() === type_uint8::instance()) $values[$field->short_name] = $this->byte_operand($argument, $construction->conversion($i));
 			elseif (in_array($field->type_def(), [type_float64::instance(), type_int64::instance(), type_bool::instance()], true)) $values[$field->short_name] = $this->word_operand($field->type_def(), $argument, $construction->conversion($i));
 			elseif ($construction->conversion($i) === value_conversion::identity) $values[$field->short_name] = $this->value($argument);
@@ -365,7 +365,7 @@ trait Lowered_Records
 					$this->function->store($this->function->field($place, 'payload'), 0);
 				}
 			} elseif ($field->initializer !== null && self::narrow_integer($field->type_def())) {
-				$this->function->store($place, $this->narrow_operand($field->type_def(), $field->initializer, $field->conversion));
+				$this->function->store($place, $this->word_operand($field->type_def(), $field->initializer, $field->conversion));
 			} elseif ($field->initializer !== null && $field->type_def() === type_uint8::instance()) {
 				$this->function->store($place, $this->byte_operand($field->initializer, $field->conversion));
 			} elseif ($field->initializer !== null) {

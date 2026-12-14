@@ -114,8 +114,7 @@ trait Scalar_Calls
 			});
 			return;
 		}
-		$target = $site->has_direct_signature() ? $site->implementation() : null;
-		$signature = $target instanceof ast_function_declaration ? ($this->signatures[spl_object_id($target)] ?? null) : null;
+		$signature = $this->published_direct_signature($site);
 		if (($signature !== null && ($signature->indirect_result() || in_array('snapshot', $signature->inputs, true) || in_array('string', $signature->parameter_types, true)))
 			|| self::box_kind($site->type_def()) !== null || Lowered_Declarations::managed_record($site->type_def()) || in_array($site->type_def(), [type_vector_string::instance(), type_vector_int64::instance()], true) || self::error_type($site->type_def()) !== null || $site->type_def() === type_string::instance() || $site->type_def() instanceof record_handle_definition) {
 			$this->scoped(fn() => $this->call($site));
@@ -128,6 +127,13 @@ trait Scalar_Calls
 			}
 		}
 		$this->call($site);
+	}
+
+	/** Read the published private signature for a resolved direct source call. */
+	private function published_direct_signature(ast_call_expression $site): ?scalar_signature
+	{
+		$target = $site->has_direct_signature() ? $site->implementation() : null;
+		return $target instanceof ast_function_declaration ? ($this->signatures[spl_object_id($target)] ?? null) : null;
 	}
 
 	/** Consume prepared labels and defaults. Unpacking takes a private snapshot at its written position. */
@@ -563,6 +569,7 @@ trait Scalar_Calls
 		}
 		$op = $signature->async ? (!$blocking && $this->function->signature->async ? scalar_opcode::await_child : scalar_opcode::wait_child) : scalar_opcode::call;
 		$result = $this->function->define($op, $ordered, $signature, $destination, $indirect);
+		if ($signature->noreturn) $this->function->instructions[] = new lowered_exit(scalar_return::unreachable, 0);
 		return $signature->return_origin !== null ? new scalar_place($result, $signature->output) : $result;
 	}
 

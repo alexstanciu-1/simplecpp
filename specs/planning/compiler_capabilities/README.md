@@ -20,6 +20,7 @@ Lowering uses those facts and the backend representation to emit code.
 | [Integer scalar progress](integer_scalar_progress.md) | The status, decisions and acceptance checks for each integer correction |
 | [Integer finish scope](integer_finish_scope.md) | Remaining PHP compiler closeout work and the separate uint64 arithmetic decision |
 | [Numeric operator audit and plan](numeric_operators_audit.md) | Remaining numeric operator routes, confirmed gaps, dispatch counts, and verification plan |
+| [Basic and Special Types dispatch cleanup](scalar_dispatch_cleanup.md) | Six follow-up slices, separate handwritten and generated branch counts, and constant evaluation boundaries |
 
 Audit one type family through all seven areas using its matrix. Review
 interactions with previously audited families and record dependencies on later

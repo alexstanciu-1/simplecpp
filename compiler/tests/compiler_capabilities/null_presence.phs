@@ -14,6 +14,16 @@ function consume_null(null $value): bool {
     return $value == null;
 }
 
+function mark_null(int &$trace): null {
+    $trace = $trace * 10 + 1;
+    return null;
+}
+
+function mark_false(int &$trace): bool {
+    $trace = $trace * 10 + 2;
+    return false;
+}
+
 function echo_null_reference(null &$value): null {
     $value = null;
     return $value;
@@ -37,4 +47,9 @@ $through_reference null = echo_null_reference($value);
 if ($through_reference !== null) { return 18; }
 echo inspect_null($through_reference, $calls);
 if ($calls !== 4) { return 19; }
+$trace = 0;
+$identity = mark_null($trace) === mark_false($trace);
+if ($identity || $trace !== 12) { return 20; }
+if (mark_null($trace) !== mark_null($trace) || $trace !== 1211) { return 21; }
+if (mark_false($trace) != false || $trace !== 12112) { return 22; }
 return 0;

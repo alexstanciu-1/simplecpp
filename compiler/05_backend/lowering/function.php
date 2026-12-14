@@ -239,7 +239,8 @@ final class Scalar_Function_Lowering
 		if (!isset($this->function->return_kind)) {
 			if (!$fn->is_implicit_entry || !$body->implicit_zero_exit) {
 				$last = $body->statements[array_key_last($body->statements)] ?? null;
-				if (!$this->has_flow && !$last instanceof ast_throw_statement && !($last instanceof ast_call_statement && $last->value->type_def() instanceof type_never)) Scalar_Lowering::unsupported($fn);
+				if (!$this->has_flow && !$last instanceof ast_throw_statement
+					&& !($last instanceof ast_call_statement && $this->published_direct_signature($last->value)?->noreturn)) Scalar_Lowering::unsupported($fn);
 				$this->function->return_kind = scalar_return::unreachable;
 				return $this->function;
 			}
@@ -837,7 +838,6 @@ final class Scalar_Function_Lowering
 				$this->scoped(fn() => $this->call($operand));
 			} elseif ($statement instanceof ast_call_statement) {
 				$this->scoped_call_statement($statement->value);
-				if ($statement->value->type_def() instanceof type_never) $this->function->instructions[] = new lowered_exit(scalar_return::unreachable, 0);
 			} elseif ($statement instanceof ast_return_statement && $statement->value !== null) {
 				$this->return_value($statement);
 			} else Scalar_Lowering::unsupported($statement);

@@ -2,6 +2,16 @@ const uint32 HIGH = 4294967295;
 const int16 LOW = -32768;
 const uint32 UNSIGNED_ZERO = 0;
 const int16 SIGNED_ZERO = 0;
+const int QUOTIENT = (-17 + 3 - 1) * 2 / 4;
+const int REMAINDER = -17 % 5;
+const int MASK = ((13 & 7) | 16) ^ 3;
+const int SIGNED_MINIMUM = -9223372036854775807 - 1;
+
+function compare_constant_arithmetic(int $input, int $mask): bool {
+    return ($input + 3 - 1) * 2 / 4 === QUOTIENT
+        && $input % 5 === REMAINDER
+        && (((13 & $mask) | 16) ^ 3) === MASK;
+}
 
 function classify_unsigned(uint32 $value): int {
     switch ($value) {
@@ -32,4 +42,6 @@ if (classify_signed(LOW, $calls) !== 4) { return 14; }
 if (classify_signed((int16)0, $calls) !== 5) { return 15; }
 if (classify_signed((int16)-1, $calls) !== 6) { return 16; }
 if ($calls !== 3) { return 17; }
+if (!compare_constant_arithmetic(-17, 7)) { return 18; }
+if (SIGNED_MINIMUM !== -9223372036854775807 - 1) { return 19; }
 return 0;

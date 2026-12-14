@@ -94,7 +94,7 @@ trait Lowered_Owners
 				}
 				$value = match (true) {
 					$type instanceof record_type_definition => $this->value($statement->value),
-					self::narrow_integer($type) => $this->narrow_operand($type, $statement->value, $statement->conversion),
+					self::narrow_integer($type) => $this->word_operand($type, $statement->value, $statement->conversion),
 					$type === type_uint8::instance() => $this->byte_operand($statement->value, $statement->conversion),
 					$type === type_float64::instance() || $statement->conversion !== value_conversion::identity
 						=> $this->word_operand($type, $statement->value, $statement->conversion),
@@ -253,7 +253,7 @@ trait Lowered_Owners
 		}
 		$rhs = fn() => match (true) {
 			$carrier !== null => $this->carrier_value($carrier, $statement->value, $statement->conversion),
-			self::narrow_integer($target->type_def()) => $this->narrow_operand($target->type_def(), $statement->value, $statement->conversion),
+			self::narrow_integer($target->type_def()) => $this->word_operand($target->type_def(), $statement->value, $statement->conversion),
 			$target->type_def() === type_uint8::instance() => $this->byte_operand($statement->value, $statement->conversion),
 			$type === type_float64::instance() => $this->word_operand($type, $statement->value, $statement->conversion),
 			in_array($type, [type_int64::instance(), type_bool::instance()], true) && $statement->conversion !== value_conversion::identity

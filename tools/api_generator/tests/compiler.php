@@ -1165,6 +1165,14 @@ ksort($expected); ksort($actual);
 requireThat($actual === $expected, 'Family expansion changed conversion admission');
 requireThat($definitions['uint8']['strategy'] === 'integer', 'Narrow integer still has a separate family');
 requireThat(in_array('byte', $definitions['uint8']['aliases'], true), 'Canonical definition lost byte alias');
+$bool = compilerConversions($plan, $definitions, 'bool_t');
+requireThat(substr_count($bool, 'return value_conversion::integer_boolean;') === 1
+    && str_contains($bool, 'type_registry::is_numeric_scalar($value->value_type())'), 'Complete integer admission did not use a family predicate');
+$partial = $plan;
+unset($partial['uint8:bool_t']);
+$bool = compilerConversions($partial, $definitions, 'bool_t');
+requireThat(!str_contains($bool, 'type_registry::is_numeric_scalar') && !str_contains($bool, 'type_uint8::instance()')
+    && str_contains($bool, 'type_int64::instance()'), 'Partial admission widened the source family');
 
 // Removing the conversion's promotion permission cannot affect explicit casts or silently keep a promotion alive.
 $limited = unserialize(serialize($metadata));

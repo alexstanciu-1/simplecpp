@@ -175,6 +175,8 @@ class ast_binary_expression extends ast_expression
 	protected ?type_definition $execution_type = null;
 	/** Prepared fact: selected numeric execution; null for operations owned by another path. */
 	public private(set) ?numeric_execution $numeric_execution = null;
+	/** Prepared fact: fixed comparison outcome that still requires both operands to be evaluated. */
+	public private(set) ?bool $fixed_comparison = null;
 	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
 	public ?prepared_peer_equality $peer_equality = null;
 	/** Prepared fact: approved left conversion; identity before settlement or after reset. */
@@ -210,7 +212,12 @@ class ast_binary_expression extends ast_expression
 			$this->right_conversion |= value_conversion::EXTRACT;
 		}
 		$conversions = $this->left_conversion | $this->right_conversion;
-		if ($folded === null && $peer_equality === null && !($conversions & value_conversion::EXTRACT)) {
+		// Floating native adapters can consume a checked scalar payload. Other
+		// extracted comparisons retain their existing provider-specific path.
+		$kind = $result->scalar_kind();
+		$floating_adapter = $kind === value_kind::floating
+			|| ($this->operator === binary_operator::compare && $this->execution_type->scalar_kind() === value_kind::floating);
+		if ($folded === null && $peer_equality === null && (!($conversions & value_conversion::EXTRACT) || $floating_adapter)) {
 			$this->numeric_execution = $this->execution_type->numeric_execution_strategy($this->operator);
 			if ($this->numeric_execution === numeric_execution::integer_word && $conversions !== value_conversion::identity) {
 				$this->numeric_execution = numeric_execution::native_word;
@@ -221,7 +228,29 @@ class ast_binary_expression extends ast_expression
 				$this->numeric_execution = numeric_execution::native_word;
 			}
 		}
+		if ($kind === value_kind::boolean && $peer_equality === null && !($conversions & value_conversion::EXTRACT)) $this->settle_scalar_equality();
 	}
+
+	/** Plain scalar equality can use normalized boolean words or have a fixed outcome. */
+	private function settle_scalar_equality(): void
+	{
+		$equal = match ($this->operator) {
+			binary_operator::identical, binary_operator::equal => true,
+			binary_operator::not_identical, binary_operator::not_equal => false,
+			default => null,
+		};
+		if ($equal === null) return;
+		$left = $this->left->type_def();
+		$right = $this->right->type_def();
+		if ($left === $right) {
+			if ($left->scalar_kind() === value_kind::null) $this->fixed_comparison = $equal;
+			elseif ($left->scalar_kind() === value_kind::boolean) $this->numeric_execution = numeric_execution::integer_predicate;
+		} elseif (in_array($this->operator, [binary_operator::identical, binary_operator::not_identical], true)
+			&& type_registry::strict_scalar_identity_peer($left) && type_registry::strict_scalar_identity_peer($right)) {
+			$this->fixed_comparison = !$equal;
+		}
+	}
+
 	public function execution_type(): type_definition
 	{
 		return $this->execution_type ?? throw new \LogicException('Binary operation is not prepared');
@@ -233,6 +262,7 @@ class ast_binary_expression extends ast_expression
 		parent::reset_preparation();
 		$this->execution_type = null;
 		$this->numeric_execution = null;
+		$this->fixed_comparison = null;
 		$this->peer_equality = null;
 		$this->left_conversion = value_conversion::identity;
 		$this->right_conversion = value_conversion::identity;

@@ -17,6 +17,10 @@ function read_null(int &$calls): null {
     return null;
 }
 
+function unsigned_input(int $value): uint32 {
+    return $value;
+}
+
 $word = 10;
 $word += mutate_word($word);
 if ($word !== 13) { return 11; }
@@ -61,6 +65,14 @@ $nothing null = null;
 $nothing = read_null($calls);
 if ($nothing !== null || $calls !== 1) { return 33; }
 
+$signed int16 = -27;
+$signed = (int16)unsigned_input(32767);
+if ((int)$signed !== 32767) { return 41; }
+$signed = (int16)-8.75;
+if ((int)$signed !== -8) { return 42; }
+$flag = (bool)$signed;
+if (!$flag || (int)$flag !== 1) { return 43; }
+
 if (cli_argc() === 2) {
     try { $narrow += mutate_narrow($narrow); }
     finally { echo (int)$narrow; }
@@ -68,5 +80,9 @@ if (cli_argc() === 2) {
 if (cli_argc() === 3) {
     try { $fp /= -0.0; }
     finally { if ($fp === 4.0) { echo "unchanged"; } }
+}
+if (cli_argc() === 4) {
+    try { $signed = (int16)unsigned_input(32768); }
+    finally { echo (int)$signed; }
 }
 return 0;

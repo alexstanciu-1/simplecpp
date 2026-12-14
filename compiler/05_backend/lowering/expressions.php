@@ -105,8 +105,6 @@ trait Scalar_Expressions
 			$right = $this->truth_word($value->right);
 			return $this->function->define(scalar_opcode::bit_xor, [$left, $right]);
 		}
-		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::compare && $value->execution_type() === type_float64::instance()
-			&& (($value->left_conversion | $value->right_conversion) & value_conversion::EXTRACT)) return $this->numeric_binary($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::compare
 			&& $value->execution_type() === type_string::instance()) {
 			$out = $this->function->place();
@@ -186,7 +184,6 @@ trait Scalar_Expressions
 		if ($value instanceof ast_isset_expression && self::carrier_name($value->operand->type_def()) !== null) return $this->carrier_presence($this->carrier_operand($value->operand), true);
 		if (self::extracted_cast($value) && (self::word_scalar($value->type_def()) || $value->type_def() === type_int64::instance())) return $this->converted_carrier_word($value);
 		if (self::carrier_name($value->type_def()) !== null) return $this->function->load($this->carrier_operand($value));
-		if ($value instanceof ast_cast_expression && $value->type_def() === type_int64::instance() && $value->operand->type_def() === type_bool::instance()) return $this->value($value->operand);
 		if ($value instanceof ast_object_access_expression && $value->test) {
 			$result = $this->function->place();
 			$this->scoped(fn() => $this->object_access($value, $this->owner_snapshot(builtin_drop::shared, $value->operand), $result));
@@ -228,7 +225,8 @@ trait Scalar_Expressions
 			if (self::narrow_integer($value->type_def()) && $value->has_direct_signature()) return $this->call($value);
 		}
 		if ($value instanceof ast_cast_expression) {
-			if ($value->type_def() === type_bool::instance() && ($value->operand->type_def() === type_int64::instance() || self::word_scalar($value->operand->type_def()))) {
+			if (Lowered_Declarations::scalar_local_storage($value->type_def()) !== null
+				&& Lowered_Declarations::scalar_local_storage($value->operand->type_def()) !== null) {
 				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
 			}
 			if ($value->type_def() === type_bool::instance() && self::box_kind($value->operand->type_def()) !== null && $value->conversion() === value_conversion::unbox_explicit) {
@@ -245,15 +243,7 @@ trait Scalar_Expressions
 			}
 			if ($value->type_def() === type_int64::instance() && in_array($value->conversion() & value_conversion::OPERATION_MASK, [value_conversion::decimal_text, value_conversion::decimal_literal], true))
 				return $this->decimal_integer($value->operand, $value->conversion());
-			if ($value->type_def() === type_null::instance() && $value->conversion() === value_conversion::identity) return $this->value($value->operand);
-			if ($value->conversion() === value_conversion::identity && $value->type_def() === type_int64::instance()
-				&& $value->operand->type_def() === $value->type_def()) return $this->value($value->operand);
-			if ($value->type_def() === type_int64::instance() && $value->operand->type_def() === type_float64::instance()) {
-				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
-			}
 			if (Lowered_Declarations::subword_integer($value->type_def())) return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
-			if ($value->type_def() === type_int64::instance() && Lowered_Declarations::subword_integer($value->operand->type_def())
-				&& in_array($value->conversion(), [value_conversion::integer_widen, value_conversion::integer_proven], true)) return $this->value($value->operand);
 			if ($value->type_def() === type_int64::instance() && self::box_kind($value->operand->type_def()) !== null) return $this->box_to_integer($value->operand);
 		}
 		if ($value instanceof ast_keyword_expression && $value->word === 'null') return 0;

@@ -157,7 +157,7 @@ trait Lowered_Selection
 				$this->function->instructions[] = new lowered_branch('ne', $present, 0, $yes, $no);
 				return;
 			}
-			if ($type === type_string::instance() || $type === type_float64::instance()) {
+			if ($type === type_string::instance() || $type->scalar_kind() === value_kind::floating) {
 				if ($type === type_string::instance()) {
 					if ($e instanceof ast_condition_assignment) {
 						if ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);
@@ -175,6 +175,15 @@ trait Lowered_Selection
 				return;
 			}
 			if ($e instanceof ast_binary_expression && ($predicate = self::predicate($e->operator)) !== null) {
+				if ($e->fixed_comparison !== null) {
+					foreach ([$e->left, $e->right] as $operand) {
+						if ($operand->type_def() === type_string::instance()) $this->string_operand($operand);
+						elseif ($operand->type_def()->scalar_kind() === value_kind::floating) $this->float_operand($operand);
+						else $this->value($operand);
+					}
+					$this->jump($e->fixed_comparison ? $yes : $no);
+					return;
+				}
 				if ($e->numeric_execution !== null) {
 					$left = $this->numeric_input($e->left, $e->left_conversion);
 					$right = $this->numeric_input($e->right, $e->right_conversion);
@@ -233,26 +242,11 @@ trait Lowered_Selection
 					$this->function->instructions[] = new lowered_branch('ne', $this->numeric_binary($e), 0, $yes, $no);
 					return;
 				}
-				if (($left_type === type_null::instance() && $right_type === $left_type)
-					|| ($strict && $left_type !== $right_type && type_registry::strict_scalar_identity_peer($left_type)
-						&& type_registry::strict_scalar_identity_peer($right_type))) {
-					foreach ([$e->left, $e->right] as $operand) {
-						if ($operand->type_def() === type_string::instance()) $this->string_operand($operand);
-						elseif ($operand->type_def() === type_float64::instance()) $this->float_operand($operand);
-						else $this->value($operand);
-					}
-					$this->jump((($left_type === $right_type) === ($predicate === 'eq')) ? $yes : $no);
-					return;
-				}
 				if (self::box_kind($e->execution_type()) !== null && (($e->left_conversion === value_conversion::identity && $e->right_conversion === value_conversion::identity)
 						|| ($e->source()->flavor === flavor::python && in_array($e->operator, [binary_operator::equal, binary_operator::not_equal], true))) && $e->peer_equality === null) {
 					$out = $this->function->place();
 					$this->boxed_operation($e, $out);
 					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
-					return;
-				}
-				if ($left_type === $right_type && $left_type === type_bool::instance()) {
-					$this->function->instructions[] = new lowered_branch($predicate, $this->value($e->left), $this->value($e->right), $yes, $no);
 					return;
 				}
 				if ($strict && $left_type === $right_type && $left_type->scalar_kind() === value_kind::floating) {

@@ -16,7 +16,8 @@ NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 RUNTIME_FAILURES = {
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
-    'scalar_local_writes': [(1, b'9', b'integer_cast_out_of_range\n'), (2, b'unchanged', b'division_by_zero\n')],
+    'scalar_local_writes': [(1, b'9', b'integer_cast_out_of_range\n'), (2, b'unchanged', b'division_by_zero\n'),
+                            (3, b'-8', b'integer_cast_out_of_range\n')],
 }
 REJECTED_SOURCE = {
     'integer_control': [
@@ -39,6 +40,12 @@ REJECTED_SOURCE = {
          'Use a never call as a standalone statement'),
     ],
 }
+REJECTED_CONSTANTS = [
+    ('1 / 0', 'Division by zero in integer constant'),
+    ('9223372036854775807 + 1', 'Integer constant out of range'),
+    ('(-9223372036854775807 - 1) % -1', 'Integer constant out of range'),
+    ('1 << 2', 'Unsupported integer constant expression'),
+]
 LLVM_SUPPORT = {
     'floating_boolean': ('owners.cpp',),
     'scalar_local_writes': ('errors.cpp',),
@@ -122,6 +129,11 @@ def verify(args, work):
         assert rejected.returncode == 1, rejected
         for _, _, message in cases:
             assert message in rejected.stderr, rejected.stderr
+    if args.fixture == 'integer_control':
+        for expression, message in REJECTED_CONSTANTS:
+            source.write_text(f'const int INVALID = {expression};\nreturn 0;\n')
+            rejected = lower(args.php, 'cpp', manifest, work / 'invalid', capture_output=True, text=True)
+            assert rejected.returncode == 1 and message in rejected.stderr, (expression, rejected)
 
 
 if __name__ == '__main__':

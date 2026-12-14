@@ -81,19 +81,24 @@ trait Lowered_Numeric
 			$this->write_carrier_conversion($out, $target, $source, $conversion);
 			return $this->function->load($out);
 		}
-		if (self::narrow_integer($target)) return $this->narrow_operand($target, $source, $conversion);
-		if ($target === type_uint8::instance() && $source->type_def() !== type_float64::instance()) return $this->byte_operand($source, $conversion);
-		if ($conversion === value_conversion::identity) return $target === type_float64::instance() ? $this->float_operand($source) : $this->value($source);
-		if ($target === type_int64::instance() && in_array($conversion, [value_conversion::integer_widen, value_conversion::integer_proven, value_conversion::boolean_integer], true)) return $this->value($source);
-		if (!in_array($conversion, [value_conversion::numeric_floating, value_conversion::integer_boolean, value_conversion::floating_boolean,
-			value_conversion::floating_integer_proven, value_conversion::floating_integer_checked], true)) Scalar_Lowering::unsupported($source);
 		$input = $source->type_def();
-		$value = $input === type_float64::instance() ? new lowered_runtime_argument('float64_bits', $this->float_operand($source)) : $this->value($source);
+		if (!in_array($conversion, [value_conversion::identity, value_conversion::integer_widen, value_conversion::integer_proven,
+			value_conversion::boolean_integer, value_conversion::integer_checked, value_conversion::numeric_floating,
+			value_conversion::integer_boolean, value_conversion::floating_boolean, value_conversion::floating_integer_proven,
+			value_conversion::floating_integer_checked], true)) Scalar_Lowering::unsupported($source);
+		$float_input = $input->scalar_kind() === value_kind::floating;
+		$value = $float_input ? $this->float_operand($source) : $this->value($source);
+		if (in_array($conversion, [value_conversion::identity, value_conversion::integer_widen,
+			value_conversion::integer_proven, value_conversion::boolean_integer], true)) return $value;
+		if ($conversion === value_conversion::integer_checked && Lowered_Declarations::integer_layout_kind($target) === 'u8') {
+			return $this->function->define(scalar_opcode::checked_byte, [$value]);
+		}
+		if ($float_input) $value = new lowered_runtime_argument('float64_bits', $value);
 		$body = $target->lower_scalar_conversion($conversion, 'input', source_type: $input);
 		$recipe = new cpp_inline_adapter('scalar_conversion', [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::value)],
 			$target, "return $body;", false, headers: $target->scalar_conversion_headers($conversion));
 		$out = $this->function->place();
-		$this->numeric_recipe($recipe, [$value], $out, $target === type_float64::instance());
+		$this->numeric_recipe($recipe, [$value], $out, $target->scalar_kind() === value_kind::floating);
 		return $this->function->load($out);
 	}
 
@@ -166,7 +171,7 @@ trait Lowered_Numeric
 	private function float_operand(ast_expression $source): int|string
 	{
 		if ($source instanceof ast_binary_expression && $source->numeric_execution === numeric_execution::native_floating) {
-			return $this->numeric_binary($source);
+			return $this->value($source);
 		}
 		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
 			&& (self::carrier_name($source->left->type_def()) !== null || self::native_scalar_result($source->left->type_def()))) return $this->coalesce_scalar($source);
@@ -180,8 +185,6 @@ trait Lowered_Numeric
 		}
 		if (self::extracted_cast($source)) return $this->converted_carrier_word($source);
 		if ($source instanceof ast_await_expression && $source->type_def() === type_float64::instance()) return $this->value($source);
-		if ($source::class === ast_binary_expression::class && $source->type_def() === type_float64::instance()
-			&& ($source->execution_type() === type_float64::instance() || $source->operator === binary_operator::true_divide)) return $this->numeric_binary($source);
 		if ($source instanceof ast_call_expression && ($fn = $this->runtime_binding($source, type_float64::instance())) !== null) {
 			$out = $this->function->place();
 			$this->function->instructions[] = $this->runtime_call($fn, $source, $out);
@@ -209,30 +212,6 @@ trait Lowered_Numeric
 			return $local instanceof scalar_place ? $this->function->load($local) : $local;
 		}
 		Scalar_Lowering::unsupported($source);
-	}
-
-	/** Produce the narrow integer operand required by the destination type. */
-	private function narrow_operand(type_definition $target, ast_expression $source, int $conversion): int|string
-	{
-		$source_type = $source->type_def();
-		if ($source_type === type_float64::instance()) {
-			if (!in_array($conversion, [value_conversion::floating_integer_checked, value_conversion::floating_integer_proven], true)) Scalar_Lowering::unsupported($source);
-			$value = new lowered_runtime_argument('float64_bits', $this->float_operand($source));
-			$input_type = $source_type;
-		} else {
-			if (!Lowered_Declarations::signed_word_integer($source_type) && $source_type !== type_bool::instance()) Scalar_Lowering::unsupported($source);
-			$value = $this->value($source);
-			if (in_array($conversion, [value_conversion::identity, value_conversion::boolean_integer, value_conversion::integer_proven, value_conversion::integer_widen], true)) return $value;
-			if ($conversion !== value_conversion::integer_checked) Scalar_Lowering::unsupported($source);
-			$input_type = type_int64::instance();
-		}
-		$headers = $target->scalar_conversion_headers($conversion);
-		$body = $target->lower_scalar_conversion($conversion, 'input', source_type: $source_type);
-		$recipe = new cpp_inline_adapter('checked_integer', [new cpp_adapter_parameter($input_type, 'input', cpp_adapter_mode::value)],
-			$target, "return $body;", false, headers: $headers);
-		$out = $this->function->place();
-		$this->numeric_recipe($recipe, [$value], $out);
-		return $this->function->load($out);
 	}
 
 	/** Apply the prepared conversion or compound operation to a selected local place. */
