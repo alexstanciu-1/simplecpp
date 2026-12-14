@@ -66,4 +66,6 @@ $argument_status = check_result_arguments($reason);
 if ($argument_status !== 0) { return $argument_status; }
 $forwarded_owned = pass_owned_result(owned_row(12, $reason));
 if (!$forwarded_owned || $forwarded_owned->child->value !== 12) { return 40; }
+$envelope_status = check_envelope_arguments();
+if ($envelope_status !== 0) { return $envelope_status; }
 echo "ok";
