@@ -105,15 +105,21 @@ final class Program_Preparation
 	{
 		$layouts = [];
 		$method_families = [];
+		$enum_globals = [];
 		foreach ($files as $key => $file) {
 			foreach ($file->declaration_nodes as $record) {
 				if ($record instanceof ast_enum_declaration) Enum_Preparation::declaration($record, $symbols, $dependencies);
+				if ($record instanceof ast_enum_global_declaration && !$record->type_ready()) $enum_globals[$key][] = $record;
 				if ($record instanceof ast_record_declaration) {
 					$record->definition->bind_layout((string) $key, $symbols->entry($record->symbol_key()), $dependencies);
 					if (!$record instanceof ast_generic_record_declaration) $layouts[] = $record->definition;
 					elseif ($record->methods !== []) $method_families[] = $record;
 				}
 			}
+		}
+		foreach ($enum_globals as $key => $globals) {
+			foreach ($globals as $global) Literal_Declaration_Preparation::enum_global($global, $symbols, $dependencies);
+			$work?->change_source((string) $key);
 		}
 		$active = [];
 		$pending = $failed = $errors = [];

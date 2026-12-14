@@ -100,12 +100,13 @@ contracts remain with the callable and runtime family pass.
 
 ## Integer-backed enum representation
 
-**Verified for the plain enum and inline field intersection.** Nominal source
+**Verified for plain enums, namespace globals and the inline field intersection.** Nominal source
 identity, the integer type exposed by `enum_value`, and the selected private
 storage width are separate facts. The grouped test covers signed compact
 storage, an explicit fixed-width backing, typed field layout and copying,
-exact reference binding, and checked lookup without a narrowing-before-check
-error. Records and classes own broader field lifetime and construction;
+exact reference binding, and membership checks on the full integer word.
+Qualified cases initialize typed or inferred namespace globals in C++, PHP and JS.
+Records and classes own static fields, broader field lifetime and construction;
 carriers own presence and payload rules; collection passes own the supported
 enum element/key recipes. String-backed and payload enums have their own
 identity and selection rules. [Enum matrix](matrices/integer_backed_enum.md) ·

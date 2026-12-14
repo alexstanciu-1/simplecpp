@@ -219,9 +219,12 @@ final class Lowering_Publication
 					};
 				}
 				elseif ($decl instanceof ast_enum_declaration) {
+					$lookup = $this->layouts->publish_integer_enum_lookup($decl->definition);
 					foreach (array_values($decl->cases) as $ordinal => $case) {
 						$key = 'case:' . $decl->name() . '::' . $case->short_name;
-						$unit->symbols[$key] = $this->layouts->constants[$key] = lowered_constant::enum_case($case, $ordinal);
+						$value = lowered_constant::enum_case($case, $ordinal);
+						$unit->symbols[$key] = $this->layouts->constants[$key] = $value;
+						$lookup?->publish($case->short_name, $key, $value);
 					}
 				} else Scalar_Lowering::unsupported($decl);
 			}

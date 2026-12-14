@@ -13,8 +13,7 @@ final class Enum_Preparation
 		if ($enum instanceof ast_dependent_enum) $enum->begin_evaluation($symbols, $dependencies);
 		$written = $enum->backing;
 		$backing = $written === null ? type_registry::integer() : Type_Resolution::resolve($written);
-		$integer_bits = $backing?->integer_value_bits();
-		if ($backing !== type_string::instance() && ($integer_bits === null || $integer_bits > 63)) {
+		if ($backing !== type_string::instance() && !$backing?->integer_fits_int64()) {
 			throw new diagnostic($enum->source(), $enum->byte_start(), 'Enum backing requires an available integer type or string');
 		}
 		if ($enum->cases === []) throw new diagnostic($enum->source(), $enum->byte_start(), 'Enum requires at least one case');

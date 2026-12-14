@@ -250,6 +250,51 @@ final readonly class lowered_empty_field implements lowered_operation
 	}
 }
 
+/** Published integer case values and reusable helper bodies for one lowering generation. */
+final class Lowered_Integer_Enum_Lookup
+{
+	/** @var array<string,lowered_constant> */
+	private array $cases = [];
+	/** @var array<string,int> */
+	public private(set) array $embeds = [];
+	private ?lowered_native_adapter $membership = null;
+	private ?lowered_native_adapter $names = null;
+
+	/** Publish one prepared case before lowering any caller. */
+	public function publish(string $name, string $key, lowered_constant $value): void
+	{
+		$this->cases[$name] = $value;
+		$this->embeds[$key] = $value->value;
+	}
+
+	public function membership(type_definition $word): lowered_native_adapter
+	{
+		return $this->membership ??= $this->adapter($word, false);
+	}
+
+	public function names(): lowered_native_adapter
+	{
+		return $this->names ??= $this->adapter(type_int64::instance(), true);
+	}
+
+	/** Materialize each used lookup body once from the same declared case inventory. */
+	private function adapter(type_definition $word, bool $names): lowered_native_adapter
+	{
+		$clauses = [];
+		foreach ($this->cases as $name => $case) {
+			$label = 'case ' . $case->cpp_word() . ':';
+			$clauses[] = $names ? $label . ' return scpp::string{' . Cpp_String_Literals::bytes($name) . ', ' . strlen($name) . '};' : $label;
+		}
+		if (!$names) $clauses[] = 'return value;';
+		$clauses[] = 'default: throw std::runtime_error("Invalid value for enum helper");';
+		$recipe = new cpp_inline_adapter($names ? 'integer_enum_name' : 'checked_enum_value',
+			[new cpp_adapter_parameter($word, 'value', cpp_adapter_mode::value)],
+			$names ? type_string::instance() : $word, 'switch (value) { ' . implode(' ', $clauses) . ' }', false,
+			headers: $names ? ['scpp/string.hpp', 'stdexcept'] : ['stdexcept']);
+		return new lowered_native_adapter($recipe, shared: true);
+	}
+}
+
 /** Translate prepared declaration identities and memoize concrete layouts for this lowering pass. */
 final class Lowered_Declarations
 {
@@ -271,6 +316,8 @@ final class Lowered_Declarations
 
 	/** @var array<string,lowered_constant> */
 	public array $constants = [];
+	/** @var array<string,Lowered_Integer_Enum_Lookup> */
+	private array $integer_enum_lookups = [];
 	/** @var array<int,scalar_signature> Body-independent borrowed entries keyed by prepared declaration identity. */
 	public array $private_readers = [];
 
@@ -281,6 +328,20 @@ final class Lowered_Declarations
 	}
 
 	/** METHODS */
+	/** Open one case inventory for publication alongside the declaration's constants. */
+	public function publish_integer_enum_lookup(enum_type_definition $type): ?Lowered_Integer_Enum_Lookup
+	{
+		if (!self::integer_enum($type)) return null;
+		$lookup = new Lowered_Integer_Enum_Lookup();
+		$this->integer_enum_lookups[$type->name] = $lookup;
+		return $lookup;
+	}
+
+	public function integer_enum_lookup(enum_type_definition $type): ?Lowered_Integer_Enum_Lookup
+	{
+		return $this->integer_enum_lookups[$type->name] ?? null;
+	}
+
 	/** Collect embedded layouts before their parent, recording only this body's actual dependencies. */
 	public function layout(record_type_definition $type, scalar_function $fn, bool $payload = false): lowered_layout
 	{
@@ -853,9 +914,8 @@ final class Lowered_Declarations
 	/** Storage for the full integer domain in the private IR. */
 	public static function integer_word_storage(type_definition $type): ?string
 	{
-		$bits = $type->integer_value_bits();
-		if ($bits === null) return null;
-		return $bits <= 63 ? 'i64' : 'u64';
+		if ($type->integer_fits_int64()) return 'i64';
+		return $type->integer_value_bits() === null ? null : 'u64';
 	}
 
 	/** Private storage for plain scalar local writes, including the null placeholder. */
@@ -881,7 +941,7 @@ final class Lowered_Declarations
 	/** The full integer domain fits a signed 64-bit value in the private IR. */
 	public static function signed_word_integer(type_definition $type): bool
 	{
-		return self::integer_word_storage($type) === 'i64';
+		return $type->integer_fits_int64();
 	}
 
 	/** The integer domain needs fewer value bits than the signed IR word. */
@@ -916,6 +976,9 @@ final class Lowered_Declarations
 	/** Emit a definition only for a storage shape we implement. */
 	public static function storage(ast_global_declaration $global): lowered_global
 	{
+		if ($global instanceof ast_enum_global_declaration) {
+			return new lowered_global('g_' . self::symbol($global->name()), $global->initial_tag ?? throw new \LogicException('Unprepared enum global'));
+		}
 		$type = $global->type_def();
 		if ($global->parent instanceof ast_record_declaration && $type === type_vector_int64::instance()
 			&& ($global->initializer === null || $global->initializer instanceof ast_collection_expression)) {

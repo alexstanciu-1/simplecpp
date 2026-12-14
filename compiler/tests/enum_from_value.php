@@ -107,6 +107,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	foreach (['mixed', 'dynamic', '?int'] as $type) {
 		rejects(fn() => $prepare($definition . $decl($type, 'boxed', '1') . $call($var('boxed')) . ';return 8;'), 'enum_from_value requires an integer');
 	}
+	$wide_signature = match ($flavor) {
+		flavor::php => 'function wide_lookup(uint64 $wide):Kind',
+		flavor::cpp => 'Kind wide_lookup(uint64 wide)',
+		flavor::js => 'function wide_lookup(wide:uint64):Kind',
+	};
+	rejects(fn() => $prepare($definition . $wide_signature . '{return ' . $call($var('wide')) . ';}return 8;'),
+		'enum_from_value requires an integer');
 	$shadow = match ($flavor) {
 		flavor::php => 'function enum_from_value(int $x):int{return $x;}',
 		flavor::cpp => 'int enum_from_value(int x){return x;}',

@@ -138,7 +138,7 @@ final class Symbol_Publication implements declaration_sink
 					$node->retire_signature($next instanceof ast_function_declaration && $next->root() === $replacement
 						&& $next->duplicate_element() === null ? $next : null);
 					if ($node->optional_body() !== null) $dependencies->retire($node->body());
-				} elseif ($node instanceof ast_dependent_constant || $node instanceof ast_dependent_enum) {
+				} elseif ($node instanceof ast_dependent_constant || $node instanceof ast_dependent_enum || $node instanceof ast_enum_global_declaration) {
 					$dependencies->forget($node);
 				} elseif ($node instanceof ast_record_declaration) {
 					$dependencies->forget($node->definition);
@@ -226,6 +226,10 @@ final class Symbol_Publication implements declaration_sink
 			elseif ($head instanceof ast_constant_declaration) {
 				$contracts[$key] = json_encode([$head->visibility->value, $head->type_reference?->spelling(), $head->initializer->source_text()], \JSON_THROW_ON_ERROR);
 			}
+			elseif ($head instanceof ast_enum_global_declaration) {
+				// Changing a case initializer can change an inferred nominal type.
+				$contracts[$key] = 'enum global:' . spl_object_id($head);
+			}
 			elseif ($head instanceof ast_global_declaration) {
 				$contracts[$key] = $head->visibility->name . ' global:' . ($head->type_reference?->spelling() ?? type_registry::literal_type($head->initializer)->name);
 			}
@@ -275,7 +279,7 @@ final class Symbol_Publication implements declaration_sink
 				if ($function instanceof ast_function_declaration) {
 					$watchers[] = $function;
 					if ($function->optional_body() !== null) $watchers[] = $function->body();
-				} elseif ($function instanceof ast_dependent_constant || $function instanceof ast_dependent_enum) {
+				} elseif ($function instanceof ast_dependent_constant || $function instanceof ast_dependent_enum || $function instanceof ast_enum_global_declaration) {
 					$watchers[] = $function;
 				} elseif ($function instanceof ast_record_declaration) {
 					$watchers[] = $function->definition;

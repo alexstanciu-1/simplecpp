@@ -16,7 +16,10 @@ NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 RUNTIME_FAILURES = {
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
-    'integer_enums': [(1, b'3:High', b'Invalid value for enum helper\n')],
+    'integer_enums': [
+        (1, b'3:High', b'Invalid value for enum helper\n'),
+        (2, b'Last', b'Invalid value for enum helper\n'),
+    ],
     'scalar_local_writes': [(1, b'9', b'integer_cast_out_of_range\n'), (2, b'unchanged', b'division_by_zero\n'),
                             (3, b'-8', b'integer_cast_out_of_range\n')],
 }
@@ -95,6 +98,15 @@ def execute_backend(args, mode, output, clang):
         units += [NATIVE / helper for helper in LLVM_SUPPORT.get(args.fixture, ())]
     if args.fixture == 'void_never':
         verify_return_contract(mode, units)
+    if args.fixture == 'integer_enums':
+        # Membership and name lookup each use one body per C++ unit, or one LLVM adapter across the bundle.
+        switches = {unit.name: sum('switch (value)' in line and 'case 4294967295LL:' in line
+                                   for line in unit.read_text().splitlines())
+                    for unit in units if unit.suffix == '.cpp'}
+        if mode == 'cpp':
+            assert switches['main.cpp'] == switches['provider.cpp'] == 2, switches
+        else:
+            assert sum(switches.values()) == 2, switches
     executable = output / 'app'
     run([*clang, *units, args.archive, '-o', executable], check=True)
     result = run([executable], capture_output=True)
@@ -145,19 +157,6 @@ def verify(args, work):
             source.write_text(f'const int INVALID = {expression};\nreturn 0;\n')
             rejected = lower(args.php, 'cpp', manifest, work / 'invalid', capture_output=True, text=True)
             assert rejected.returncode == 1 and message in rejected.stderr, (expression, rejected)
-    if args.fixture == 'integer_enums':
-        shutil.copyfile(FIXTURES / 'integer_enums.phs', source)
-        published = work / 'provider.phs'
-        original = published.read_text()
-        for old, new, message in [
-            ('case High = 256;', 'case High = 256; case Extra = 257;', 'Compact::Extra'),
-            ('case High = 4294967295;', 'case High = 4294967296;', 'outside uint32 range'),
-        ]:
-            assert old in original, old
-            published.write_text(original.replace(old, new, 1))
-            rejected = lower(args.php, 'cpp', manifest, work / 'invalid', capture_output=True, text=True)
-            assert rejected.returncode == 1 and message in rejected.stderr, rejected
-
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

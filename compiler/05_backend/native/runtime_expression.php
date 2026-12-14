@@ -7,11 +7,12 @@ namespace scpp\compiler;
 final class Native_Expression
 {
 	/** @param list<string> $arguments */
-	public static function render(lowered_runtime_call $binding, array $arguments): string
+	public static function render(lowered_runtime_call $binding, array $arguments, ?string $shared_adapter = null): string
 	{
 		if ($binding->policy_argument !== null) $arguments[] = $binding->policy_argument;
 		if ($binding->adapter !== null) {
-			$call = '(' . $binding->adapter->lambda . ')(' . implode(', ', $arguments) . ')';
+			$target = $shared_adapter ?? '(' . $binding->adapter->lambda . ')';
+			$call = $target . '(' . implode(', ', $arguments) . ')';
 		} else {
 			$target = match ($binding->access) {
 				native_access::method, native_access::field => '(' . array_shift($arguments) . ').' . $binding->operation,

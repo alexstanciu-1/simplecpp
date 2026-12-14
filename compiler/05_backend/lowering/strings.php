@@ -207,6 +207,10 @@ trait Lowered_String_Output
 	/** Render the name or string backing of an already selected enum tag. */
 	private function enum_text(scalar_place $place, enum_type_definition $type, int|string $tag_value, bool $name): lowered_runtime_call
 	{
+		if ($name && ($lookup = $this->declarations->integer_enum_lookup($type)) !== null) {
+			$this->function->constants += $lookup->embeds;
+			return new lowered_runtime_call('integer_enum_name', 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place, adapter: $lookup->names());
+		}
 		$cases = [];
 		foreach ($type->declaration->cases as $case) {
 			$key = 'case:' . $type->name . '::' . $case->short_name;

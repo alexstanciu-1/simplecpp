@@ -329,7 +329,9 @@ trait Scalar_Cpp_Function
 						default => $value,
 					};
 				}
-				$call = Native_Expression::render($step, $arguments);
+				$shared_adapter = $step->adapter?->shared_symbol;
+				if ($shared_adapter !== null) $this->shared_adapters[$shared_adapter] ??= "static constexpr auto $shared_adapter = {$step->adapter->lambda};\n";
+				$call = Native_Expression::render($step, $arguments, $shared_adapter);
 				if ($step->access === native_access::borrow) {
 					$text .= "    auto& {$step->result->name} = *$call;\n";
 					continue;

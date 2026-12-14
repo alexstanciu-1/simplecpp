@@ -29,6 +29,8 @@ final class Scalar_Cpp
 	private array $declarations = [];
 	/** @var array<string,string> Published headers used by this unit. */
 	private array $module_headers = [];
+	/** @var array<string,string> Capture-free adapters used by this unit. */
+	private array $shared_adapters = [];
 	/** @var array<string,string> */
 	private array $dump_visitors = [];
 	/** @var array<string,string> Task definitions requiring a complete application layout. */
@@ -543,7 +545,8 @@ final class Scalar_Cpp
 			. $string_headers . ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
 			. "SCPP_REQUIRE_ENTRY_TARGET({$this->entry_digits});\nnamespace $scope {\n" . ($this->uses_callback_views ? "struct callback_view { const void* context; void (*invoke)(const void*); };\n" : '') . ($this->uses_cursors ? self::cursor_frame() : '') . $this->declarations()
 			. ($this->record_tasks ? "}\n" . implode('', $this->record_tasks) . "namespace $scope {\n" : '')
-			. implode('', $this->sequence_layouts) . implode('', $this->declarations) . implode('', $this->dump_visitors) . $this->interface_tables();
+			. implode('', $this->sequence_layouts) . implode('', $this->declarations) . implode('', $this->dump_visitors) . $this->interface_tables()
+			. implode('', $this->shared_adapters);
 	}
 
 	/** A native model exposes its actual payload fields to the catalog. */

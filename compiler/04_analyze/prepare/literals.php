@@ -13,12 +13,29 @@ final class Literal_Declaration_Preparation
 		foreach ($symbols->declarations as $declaration)
 		{
 			if (!($declaration instanceof ast_literal_declaration) || $declaration->initializer === null || $declaration->type_ready()
+				|| $declaration instanceof ast_enum_global_declaration
 				|| ($declaration instanceof ast_global_declaration && $declaration->parent instanceof ast_record_declaration)
 				|| ($declaration->initializer instanceof ast_collection_expression && !($declaration instanceof ast_member_table_constant)) || $declaration->initializer instanceof ast_keyed_collection_expression) {
 				continue;
 			}
 			self::prepare($declaration, $symbols, $dependencies, $path);
 		}
+	}
+
+	/** Resolve a namespace global's case after enum contracts have settled. */
+	public static function enum_global(ast_enum_global_declaration $global, scope $symbols, Dependency_Watches $dependencies): void
+	{
+		$global->reset_preparation();
+		$global->begin_evaluation($symbols, $dependencies);
+		$initializer = $global->initializer;
+		if (!Enum_Preparation::reference($initializer, $symbols, $global, $dependencies) || !$initializer->type_def()->supports_global_storage()) {
+			throw new diagnostic($initializer->source(), $initializer->byte_start(), 'Global initializer requires an integer-backed enum case: ' . $initializer->name);
+		}
+		$type = $initializer->type_def();
+		if ($global->type_reference !== null && Type_Resolution::storage($global->type_reference, $symbols, $global->namespace, $global, $dependencies) !== $type) {
+			throw new diagnostic($initializer->source(), $initializer->byte_start(), 'Global initializer requires a case of ' . $global->type_reference->spelling());
+		}
+		$global->settle_case($type, $initializer->declaration()->initializer->constant());
 	}
 
 	/**

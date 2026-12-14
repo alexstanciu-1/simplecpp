@@ -27,14 +27,16 @@ enum native_access
 }
 
 /** Freeze the native adapter recipe while its prepared types are available. */
-final readonly class lowered_native_adapter
+final class lowered_native_adapter
 {
 	/** @var string[] */
-	public array $headers;
-	public string $lambda;
+	public private(set) array $headers;
+	public private(set) string $lambda;
+	/** Capture-free body that the C++ emitter can declare once per source unit. */
+	public private(set) ?string $shared_symbol;
 
 	/** Freeze the native parameter spellings and result conversion for both emitters. */
-	public function __construct(cpp_inline_adapter $adapter, ?type_definition $table = null, ?type_definition $callable = null)
+	public function __construct(cpp_inline_adapter $adapter, ?type_definition $table = null, ?type_definition $callable = null, bool $shared = false)
 	{
 		$headers = $adapter->headers;
 		$parameters = [];
@@ -60,6 +62,7 @@ final readonly class lowered_native_adapter
 		$this->headers = array_unique($headers);
 		$result = !$adapter->pointer_result && $adapter->result instanceof carrier_type_definition ? ' -> ' . $adapter->result->cpp_type() : '';
 		$this->lambda = '[](' . implode(', ', $parameters) . ")$result {\n" . $alias . $adapter->body . '}';
+		$this->shared_symbol = $shared ? 'enum_adapter_' . hash('sha256', $this->lambda) : null;
 	}
 }
 

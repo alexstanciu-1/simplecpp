@@ -92,7 +92,9 @@ These are fixture timings, not an old/new performance comparison. Full artifacts
 `/tmp/scpp-enums-complete/{fixtures,results}.json` on the measured WSL machine.
 
 The bounded milestone 1.2 scope now includes integer/string backing and public instance methods.
-Unit enums, globals/static storage and broader enum contracts remain separate.
+Integer-backed enum cases can initialize
+[namespace globals](../../specs/namespaces_v0_2.md#integer-backed-enum-globals).
+Unit enums and static enum properties have separate storage boundaries.
 
 ## Instance fields with explicit case defaults
 

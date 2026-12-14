@@ -149,21 +149,12 @@ trait Lowered_Numeric
 	{
 		if ($type->backing() === type_string::instance()) return $this->lookup_string_enum($type, $site, false);
 		$input = $site->runtime_operands()[0];
-		if (!Lowered_Declarations::integer_enum($type) || !Lowered_Declarations::signed_word_integer($input->type_def())) Scalar_Lowering::unsupported($site);
-		$word = type_int64::instance();
-		$cases = [];
-		foreach ($type->declaration->cases as $case) {
-			$key = 'case:' . $type->name . '::' . $case->short_name;
-			$contract = $this->declarations->constants[$key];
-			$this->function->constants[$key] = $contract->value;
-			$cases[] = 'case ' . $contract->cpp_word() . ':';
-		}
-		$body = implode(' ', $cases);
-		if ($cases) $body .= ' return value;';
-		$recipe = new cpp_inline_adapter('checked_enum_value', [new cpp_adapter_parameter($word, 'value', cpp_adapter_mode::value)],
-			$word, 'switch (value) { ' . $body . ' default: throw std::runtime_error("Invalid value for enum helper"); }', false, headers: ['stdexcept']);
+		$word = $site->runtime_binding()->parameters[0];
+		$lookup = $this->declarations->integer_enum_lookup($type) ?? throw new \LogicException('Unpublished integer enum lookup');
+		$this->function->constants += $lookup->embeds;
 		$out = $this->function->place();
-		$this->numeric_recipe($recipe, [$this->value($input)], $out);
+		$argument = new lowered_runtime_argument('int', $this->word_operand($word, $input, $site->conversion(0)));
+		$this->function->instructions[] = new lowered_runtime_call('checked_enum_value', 'stdexcept', [$argument], $out, adapter: $lookup->membership($word));
 		return $this->function->load($out);
 	}
 

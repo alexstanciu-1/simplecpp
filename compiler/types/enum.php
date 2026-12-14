@@ -108,6 +108,12 @@ final class enum_type_definition extends type_definition
 		return $this->storage !== null;
 	}
 
+	/** Signed-word-backed cases can initialize namespace storage without ownership work. */
+	public function supports_global_storage(): bool
+	{
+		return $this->backing?->integer_fits_int64() ?? false;
+	}
+
 	public function supports_inferred_local(): bool
 	{
 		return true;

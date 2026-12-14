@@ -181,6 +181,20 @@ order does not impose an initialization-order dependency. Globals are visible be
 their textual declaration and in functions and other source units. Duplicate qualified
 global names are errors; function and variable names occupy separate symbol kinds.
 
+#### Integer-backed enum globals
+
+A qualified integer-backed enum case can initialize a namespace-global slot. A
+written type must name the same enum as the case. With an inferred declaration,
+the slot takes the case's nominal enum type. The initializer establishes the
+selected case before entry execution, and a read loads the slot with its enum type.
+
+| PHP flavor | C++ flavor | JS flavor |
+| --- | --- | --- |
+| `global $state Status = Status::Ready;` | `global Status state = Status::Ready;` | `global let state: Status = Status.Ready;` |
+| `global $state = Status::Ready;` | `global auto state = Status::Ready;` | `global let state = Status.Ready;` |
+
+#### Access to explicit globals
+
 Unqualified reads use an already-visible local first, then a global in the current
 namespace. Qualified and rooted reads use exact namespace lookup with no fallback to
 parent or root globals. PHP qualification places `$` on the final name only; AST

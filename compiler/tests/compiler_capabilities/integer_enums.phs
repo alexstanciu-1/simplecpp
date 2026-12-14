@@ -1,3 +1,6 @@
+global $initial Compact = Compact::High;
+global $inferred = Signed::Low;
+
 function observe_compact(Compact $value, int &$calls): Compact {
     ++$calls;
     return $value;
@@ -30,6 +33,9 @@ function lookup_input(int $value, int &$calls): int {
 $calls = 0;
 $selected = choose_compact();
 if ($selected !== Compact::High || enum_value($selected) !== 256) { return 11; }
+if (enum_from_value(Compact::class, enum_value(Compact::High)) !== $selected
+    || enum_name($selected) !== "High") { return 14; }
+if (initial_compact() !== $selected || $inferred !== Signed::Low) { return 15; }
 $cycled = cycle_compact($selected, $calls);
 if ($cycled !== Compact::Zero || $calls !== 1) { return 12; }
 if (require_compact($cycled) == Compact::High) { return 13; }
@@ -40,6 +46,9 @@ if (select_signed(Signed::Low) !== 7 || select_signed(Signed::Zero) !== 8) { ret
 $loaded = enum_from_value(Fixed::class, lookup_input(4294967295, $calls));
 if ($loaded !== Fixed::High || $calls !== 2) { return 23; }
 if (enum_name($loaded) !== "High") { return 24; }
+$wide uint32 = 4294967295;
+if (enum_from_value(Fixed::class, $wide) !== Fixed::High) { return 25; }
+if (fixed_name_from_value($wide) !== "High") { return 26; }
 
 $slots EnumSlots;
 if (layout_field_sizeof(EnumSlots, compact) !== 2
@@ -56,5 +65,11 @@ if ($selected !== Compact::Zero) { return 33; }
 if (cli_argc() === 2) {
     try { $loaded = enum_from_value(Fixed::class, lookup_input(4294967296, $calls)); }
     finally { echo $calls, ":", enum_name($loaded); }
+}
+if (cli_argc() === 3) {
+    $byte_state = ByteCode::Last;
+    $wrapped uint16 = 256;
+    try { $byte_state = enum_from_value(ByteCode::class, $wrapped); }
+    finally { echo enum_name($byte_state); }
 }
 return 0;

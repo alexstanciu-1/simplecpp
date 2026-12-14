@@ -48,7 +48,7 @@ audit link and reviewed revision.
 | | Floating-point scalars | **Audited** for the plain scalar surface. Indexed float updates have a recorded preparation/lowering gap. [Matrix](matrices/floating_point.md) |
 | | Boolean scalars | **Audited** for the plain scalar surface, including numeric boundaries and flavor-specific logic. [Matrix](matrices/boolean.md) |
 | | Special types | **Audited** for plain null, ordinary void, and the direct PHP never slice at `4473a1b87`. [Null](matrices/null.md) · [Void](matrices/void.md) · [Never](matrices/never.md) |
-| | Integer-backed enums | **Audited** for the PHP bootstrap at `277bc8600`. The grouped test covers source identity, backing, native layout, and exhaustive-match recovery. [Matrix](matrices/integer_backed_enum.md) |
+| | Integer-backed enums | **Audited and closed out** for the plain enum surface. The grouped tests cover nominal identity, native layout, shared lookup data, namespace globals and incremental recovery. [Matrix](matrices/integer_backed_enum.md) |
 | | Records and other enums | **Partial.** Enum fields and defaults have intersection evidence. Audit records, classes, string-backed enums and payload enums through their own capabilities. |
 | | Strings and allocation-backed values | **Partial.** Integer parsing and formatting were traced. Audit string identity, text capabilities, allocation and ownership. |
 | | Positional collections | **Partial.** Integer elements, extents, indices, and narrow indexed updates were traced. Audit vectors, fixed arrays and segment bounds, traversal and mutation. [Indexed update evidence](cross_family_ledger.md#narrow-indexed-numeric-updates) · [Float vector gap](cross_family_ledger.md#floating-point-vector-indexed-updates) |

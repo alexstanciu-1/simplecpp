@@ -840,6 +840,13 @@ abstract class type_definition
 		return null;
 	}
 
+	/** Whether the entire integer domain fits a signed int64. */
+	public function integer_fits_int64(): bool
+	{
+		$bits = $this->integer_value_bits();
+		return $bits !== null && $bits <= 63;
+	}
+
 	/** Signedness of an integer representation. */
 	public function integer_is_signed(): bool
 	{

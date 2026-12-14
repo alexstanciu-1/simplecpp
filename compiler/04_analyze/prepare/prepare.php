@@ -3904,7 +3904,7 @@ final class Preparation
 				$input = $argument->type_def();
 				if ($string_backing) {
 					if ($input !== type_string::instance()) throw new diagnostic($argument->source(), $argument->byte_start(), $builtin . ' requires a string');
-				} elseif (!defined($input::class . '::MINIMUM') || !defined($input::class . '::MAXIMUM')) {
+				} elseif (!$input->integer_fits_int64()) {
 					throw new diagnostic($argument->source(), $argument->byte_start(), $builtin . ' requires an integer');
 				}
 				$binding = $enum->definition->helper_function($use);
