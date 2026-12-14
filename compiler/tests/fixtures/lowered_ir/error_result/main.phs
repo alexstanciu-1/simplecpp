@@ -1,4 +1,25 @@
 $reason = new BookingFailure();
+if (cli_argc() === 4) {
+    $calls = 0;
+    var_dump(result_for_dump($calls, false, $reason));
+    if ($calls !== 1) { return 43; }
+
+    $success = result_for_dump($calls, false, $reason);
+    var_dump($success);
+    $zero int = $success;
+    if ($zero !== 0 || $calls !== 2) { return 44; }
+
+    var_dump(result_for_dump($calls, true, $reason));
+    if ($calls !== 3) { return 45; }
+    $failure = result_for_dump($calls, true, $reason);
+    var_dump($failure);
+    if (isset($failure) || $calls !== 4) { return 46; }
+    try { throw $failure->error(); }
+    catch (BookingFailure $original) {
+        if ($original !== $reason) { return 47; }
+    } catch (Exception $wrong_type) { return 48; }
+    return 0;
+}
 if (cli_argc() === 3) {
     reservation_price(false, $reason)->error();
     return 40;

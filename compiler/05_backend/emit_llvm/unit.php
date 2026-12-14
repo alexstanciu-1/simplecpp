@@ -12,6 +12,7 @@ require_once __DIR__ . '/sequences.php';
 require_once __DIR__ . '/hashes.php';
 require_once __DIR__ . '/record_tables.php';
 require_once __DIR__ . '/box_export.php';
+require_once __DIR__ . '/result_dump.php';
 require_once __DIR__ . '/stored_value.php';
 require_once __DIR__ . '/owners.php';
 require_once __DIR__ . '/generators.php';
@@ -28,7 +29,7 @@ final class Scalar_Llvm
 	private array $defined = [];
 	/** @var array<string,scalar_signature> */
 	private array $called = [];
-	/** @var array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
+	/** @var array<string,lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Result_Dump|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
@@ -366,7 +367,7 @@ final class Scalar_Llvm
 	/** STATIC METHODS */
 	/**
 	 * Emit each used adapter once across all source units.
-	 * @param array<string,lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
+	 * @param array<string,lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Result_Dump|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
 	 */
 	public static function runtime_adapters(array $calls): string
 	{
@@ -376,6 +377,10 @@ final class Scalar_Llvm
 		$reader = false;
 		$native_values = [];
 		foreach ($calls as $symbol => $binding) {
+			if ($binding instanceof Llvm_Result_Dump) {
+				$bodies .= $binding->adapter($symbol);
+				continue;
+			}
 			if ($binding instanceof lowered_json_record_decode) {
 				require_once __DIR__ . '/../emit_cpp/unit.php';
 				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');

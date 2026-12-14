@@ -52,11 +52,13 @@ checks fields, nullable payloads, vector elements and hash values using the same
 capability. A missing owner or nullable value prints `NULL`. Revisiting an active
 ancestor prints `*RECURSION*`. Shared siblings are visited independently.
 
-On C++, a `result<T>` operand with an encodable payload prints as
+On C++ and LLVM, a `result<T>` operand with an encodable payload prints as
 `object(result)(1)`. It contains a `success` field with the payload, including
 zero, false or null, or a `failure` field with the stored exception. The failure
 prints the exception's source class and its `message`, `file` and `line` fields.
 The diagnostic reads only the selected branch and preserves the Result's state.
+LLVM supports this Result diagnostic form. Other `var_dump` operands use the
+C++ structural dumper.
 
 Multiple arguments, sentinel Result families and ordinary classes remain outside
 this diagnostic surface. FastCGI applications still choose their response body explicitly.

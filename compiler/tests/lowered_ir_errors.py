@@ -197,6 +197,13 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
             (['failed', 'method', 'skips', 'argument'], (1, b'R', b'carrier_no_value\n')),
             (['reject', 'cleared', 'record', 'result', 'error'], (1, b'R', b'result_requires_real_error\n')),
             (['success'] * 6, (1, b'', b'result_no_error\n')),
+            (['dump'] * 7, (0,
+                            b'Robject(result)(1) {\n  ["success"]=>\n  object(Row)(2) {\n'
+                            b'    ["version"]=>\n    int(7)\n'
+                            b'    ["label"]=>\n    string(31) "heap-backed label with a \0 byte"\n  }\n}\n'
+                            b'object(result)(1) {\n  ["success"]=>\n  object(DumpRecord)(2) {\n'
+                            b'    ["details"]=>\n    array(1) {\n      ["active"]=>\n      bool(false)\n    }\n'
+                            b'    ["label"]=>\n    string(2) "ok"\n  }\n}\n', b'')),
         ],
         'boxed_float_extraction': [([], (0, b'1.25|-0|0|null|null|null|null|5', b'')),
                                    (['wrong-kind'], (1, b'7.5', b'boxed_scalar_kind\n'))],
@@ -242,6 +249,13 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
                         (['range'] * 4, (1, b'F', b'Entry return is outside native int range\n'))],
         'error_result': [([], (0, b'17:Exception:provider.phs:9:Exception:' + b'A\0B' * 24 + b':7D', b'')),
                          (['success', 'error'], (1, b'', b'result_no_error\n')),
+                         (['dump'] * 3, (0,
+                                         b'object(result)(1) {\n  ["success"]=>\n  int(0)\n}\n' * 2
+                                         + (b'object(result)(1) {\n  ["failure"]=>\n  object(BookingFailure)(3) {\n'
+                                            b'    ["message"]=>\n    string(9) "Exception"\n'
+                                            b'    ["file"]=>\n    string(8) "main.phs"\n'
+                                            b'    ["line"]=>\n    int(1)\n  }\n}\n') * 2,
+                                         b'')),
                          (['constructor'], (0, b'17:Exception:provider.phs:9:ExceptionD:constructor failed', b''))],
         'error_regions': [([], (0, b'17:Bsame:parent:DF17:DIODIO7', b'')),
                           (['fail'], (0, b'17:Bsame:parent:DF17:DIOreplacement', b''))],
