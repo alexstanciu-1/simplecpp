@@ -99,7 +99,8 @@ final class Scalar_Lowering
 				continue;
 			}
 			if (($box = Scalar_Function_Lowering::box_kind($p->type_def()) ?? Scalar_Function_Lowering::word_hash_storage($p->type_def())) !== null) {
-				if ($default instanceof ast_string_expression && $p->default_conversion() === value_conversion::box_scalar) $defaults[$i] = $default->bytes();
+				// The caller materializes the prepared default in boxed storage.
+				if ($default !== null && $p->default_conversion() === value_conversion::box_scalar) $defaults[$i] = null;
 				$parameter_types[$i] = $box->value;
 				$inputs[] = match ($p->mode) {
 					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view'

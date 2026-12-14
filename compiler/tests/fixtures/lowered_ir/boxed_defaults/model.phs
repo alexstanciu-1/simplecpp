@@ -1,0 +1,15 @@
+final class Fact {
+    public private(set) mixed $truth;
+    public private(set) mixed $absent;
+    public private(set) mixed $number;
+    public private(set) mixed $fraction;
+    public private(set) mixed $text;
+
+    public function __construct(mixed $truth = true, mixed $absent = null, mixed $number = 0, mixed $fraction = 1.25, mixed $text = "A\0B") {
+        $this->truth = $truth;
+        $this->absent = $absent;
+        $this->number = $number;
+        $this->fraction = $fraction;
+        $this->text = $text;
+    }
+}

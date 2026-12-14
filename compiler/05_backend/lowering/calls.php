@@ -894,7 +894,7 @@ trait Scalar_Calls
 		return $ordered;
 	}
 
-	/** Record a case dependency only in a body that embeds the omitted argument. */
+	/** Materialize an omitted argument and record any embedded case dependency in its caller. */
 	private function default_operand(scalar_signature $signature, int $slot, ?ast_parameter_declaration $parameter = null): int|string|scalar_place
 	{
 		$value = $signature->defaults[$slot];
@@ -902,8 +902,9 @@ trait Scalar_Calls
 			return $this->optional_record_storage($parameter->type_def(), $parameter)->storage;
 		}
 		if ($parameter !== null && ($kind = self::box_kind($parameter->type_def())) !== null
-			&& ($default = $parameter->effective_default()) instanceof ast_string_expression) {
-			return $this->boxed_input($kind, $default, $parameter->default_conversion());
+			&& $parameter->default_conversion() === value_conversion::box_scalar
+			&& ($default = $parameter->effective_default()) !== null) {
+			return $this->boxed_input($kind, $default, value_conversion::box_scalar);
 		}
 		if ($parameter !== null && ($default = $parameter->effective_default()) instanceof ast_collection_expression && (!$default->elements || $parameter->type_def() === type_vector_int64::instance())) {
 			$type = $parameter->type_def();

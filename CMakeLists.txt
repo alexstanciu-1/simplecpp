@@ -886,7 +886,7 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_collections.py --case ${collection_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
-  foreach(method_case IN ITEMS methods method_reference_return dispatch inherited_cleanup weak_upcasts unique_upcasts owner_ternaries unique_fallbacks local_variadic_closures)
+  foreach(method_case IN ITEMS methods method_reference_return dispatch inherited_cleanup weak_upcasts unique_upcasts owner_ternaries unique_fallbacks local_variadic_closures boxed_defaults)
     add_test(NAME compiler_lowered_ir_${method_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py ${method_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)

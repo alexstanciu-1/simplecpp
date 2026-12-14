@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures', 'openm3_callable_lifetimes', 'method_reference_return'])
+parser.add_argument('case', choices=['methods', 'dispatch', 'callables', 'inherited_cleanup', 'weak_upcasts', 'unique_upcasts', 'owner_ternaries', 'unique_fallbacks', 'local_variadic_closures', 'openm3_callable_lifetimes', 'method_reference_return', 'boxed_defaults'])
 # The isolated three-path callable fixture took 4.9 s even at -O0 on WSL.
 # Keep the LLVM execution and unwind check in default CTest. The full comparison is on demand.
 backend = parser.add_mutually_exclusive_group()
@@ -42,12 +42,16 @@ def check(mode, work, case):
             units.append(root / 'compiler/05_backend/emit_llvm/native/errors.cpp')
         if case in ('inherited_cleanup', 'local_variadic_closures', 'openm3_callable_lifetimes', 'method_reference_return'):
             units.append(root / 'compiler/05_backend/emit_llvm/native/packs.cpp')
+        if case == 'boxed_defaults':
+            units += [root / 'compiler/05_backend/emit_llvm/native/boxed.cpp', out / 'runtime_bindings.cpp']
     exe = out / 'app'
     subprocess.run([args.clang, '-O2' if args.optimize else '-O0', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
                     *units, args.archive, '-o', exe], check=True)
     cases = [([], (77, b'BCBC', b'')), (['fail'], (1, b'', b'negative charge\n')),
                            (['base', 'fail'], (1, b'B', b'base failed\n')),
                            (['empty', 'base', 'view'], (1, b'BC', b'ownership_empty_access\n'))]
+    if case == 'boxed_defaults':
+        cases = [([], (0, b'1:0:1.25:A\0B|0\n', b''))]
     if case == 'methods':
         cases.extend([(['ok'] * 4, (0, b'D21', b'')), (['throw'] * 5, (1, b'21', b'incomplete reading\n'))])
     if case == 'dispatch':
