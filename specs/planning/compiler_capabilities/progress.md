@@ -6,6 +6,20 @@ Last reviewed: 2026-12-14
 
 [Folder guide](README.md) · [Conformance baseline](baseline.md)
 
+The [family matrices](matrices/README.md) track individual capabilities. The
+[cross-family ledger](cross_family_ledger.md) tracks work that spans families.
+The [Basic Types audit walk](basic_types_walk.md) defines the pass used to review
+the three plain scalar families at `084973b55`.
+
+The Basic Types pass added two registered, grouped regressions in the
+[capability test folder](../../../compiler/tests/compiler_capabilities/README.md).
+`compiler_capabilities_integer_control` and
+`compiler_capabilities_floating_boolean` compile and execute PHP-flavor
+sources on C++ and LLVM, verify the emitted LLVM IR, and check preparation
+rejections. Local verification passed 15 distinct focused CTest checks,
+including the two new tests, plus the Python frontend regression. The full
+dev002 suite remains unverified because the host did not resolve.
+
 The [integer scalar audit](integer_scalar_audit.md) is complete for the reviewed
 snapshot `3f648f945`. The [integer correction tracker](integer_scalar_progress.md)
 records verified and proposed work. Optional integer globals, static fields,
@@ -23,13 +37,14 @@ audit link and reviewed revision.
 
 | Group | Area | Audit coverage and remaining work |
 |---|---|---|
-| **1. Types** | Integer scalars | **Audited** for the PHP branch snapshot. Core widths, optional widths and transport-only `uint64` have recorded dispositions. [Audit](integer_scalar_audit.md#family-boundary) |
-| | Floating-point and boolean scalars | **Partial.** Integer promotion, casts and truthiness touch these types. Audit each family through declarations, operations, storage and calls. |
+| **1. Types** | Integer scalars | **Audited** for the PHP branch snapshot. Core widths, optional widths and transport-only `uint64` have recorded dispositions. [Matrix](matrices/integer.md) |
+| | Floating-point scalars | **Audited** for the plain scalar surface. Indexed float updates have a recorded preparation/lowering gap. [Matrix](matrices/floating_point.md) |
+| | Boolean scalars | **Audited** for the plain scalar surface, including numeric boundaries and flavor-specific logic. [Matrix](matrices/boolean.md) |
 | | Special types | **Queued.** Trace `null`, `void` and `never` through absence, results and control flow. |
 | | Records and enums | **Partial.** Integer fields and enum backing/layout have findings. Compact enum storage now uses the generated integer inventory and is verified locally. Audit nominal identity, members, payload cases and other record representations. [Enum guide](../../../compiler/docs/enums.md#ownership-and-preparation) |
 | | Strings and allocation-backed values | **Partial.** Integer parsing and formatting were traced. Audit string identity, text capabilities, allocation and ownership. |
-| | Positional collections | **Partial.** Integer types as elements, extents and indices were traced. Audit vectors, fixed arrays and segment bounds, traversal and mutation. |
-| | Keyed collections | **Partial.** Integer keys, publication and transport were traced. Audit key equality, missing entries, insertion, replacement and traversal order. |
+| | Positional collections | **Partial.** Integer elements, extents, indices, and narrow indexed updates were traced. Audit vectors, fixed arrays and segment bounds, traversal and mutation. [Indexed update evidence](cross_family_ledger.md#narrow-indexed-numeric-updates) · [Float vector gap](cross_family_ledger.md#floating-point-vector-indexed-updates) |
+| | Keyed collections | **Partial.** Integer keys, publication, transport, and narrow indexed updates were traced. Audit key equality, missing entries, insertion, replacement and traversal order. [Indexed update evidence](cross_family_ledger.md#narrow-indexed-numeric-updates) |
 | | Carriers and dynamic values | **Partial.** Integer payloads and boxed boundaries were traced. Audit presence, failure states, extraction and runtime kind checks. |
 | | Callable and runtime types | **Partial.** Integer-facing signatures and transport were reviewed. Audit callbacks, generator and async results, and resource handles. |
 | **2. Operators** | Arithmetic and unary signs | **Audited** for active numeric scalars, including power, mixed integer/float promotion, and flavor division. [Numeric operator audit](numeric_operators_audit.md#audit-by-operator-group) |

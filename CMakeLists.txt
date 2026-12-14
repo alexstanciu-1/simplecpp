@@ -578,6 +578,11 @@ if(BUILD_TESTING)
   add_test(NAME compiler_optional_integers COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/optional_integers.php)
   scpp_fixture_test(optional_integers php php_overflow_int8 php_widening_include)
   set_tests_properties(compiler_optional_integers compiler_optional_integers_native PROPERTIES TIMEOUT 120)
+  foreach(capability_fixture IN ITEMS integer_control floating_boolean)
+    add_test(NAME compiler_capabilities_${capability_fixture} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/run.py ${capability_fixture}
+      --php ${PHP_EXECUTABLE} --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
   add_test(NAME compiler_optional_integer_static_overflow COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strings_native.py --fixture optional_integers.php --cases php_static_overflow)
   add_test(NAME compiler_integer_instance_compound_lifetime COMMAND ${Python3_EXECUTABLE} -B

@@ -1,0 +1,77 @@
+global $signed_zero float = -0.0;
+global $rounding_edge int = 9007199254740993;
+
+class ScalarSlots {
+    public float $number = 1.5;
+    public bool $enabled = true;
+    public static bool $switch = true;
+}
+
+function float_value(float64 $value = true): float {
+    return $value;
+}
+
+function float_compound(float &$value, int $delta): void {
+    $value += $delta;
+}
+
+function checked_integer(float $value): int {
+    return $value;
+}
+
+function truth_once(int &$calls, bool $value): bool {
+    ++$calls;
+    return $value;
+}
+
+function toggle(bool &$value): void {
+    $value = !$value;
+}
+
+function bool_value(bool $value = 1): bool {
+    return $value;
+}
+
+$rounded = float_value($rounding_edge);
+if ($rounded !== 9007199254740992.0) { return 11; }
+if (float_value() !== 1.0) { return 12; }
+$value = float_value(-8.75);
+if (checked_integer($value) !== -8) { return 13; }
+if ((7 + 2.5) !== 9.5 || (2.5 + 7) !== 9.5) { return 14; }
+float_compound($value, 2);
+if ($value !== -6.75) { return 15; }
+$value++;
+--$value;
+if ($value !== -6.75) { return 16; }
+
+$calls = 0;
+$zero bool = $signed_zero;
+$nonzero bool = $value;
+if ($zero || !$nonzero) { return 21; }
+if ($zero && truth_once($calls, true)) { return 22; }
+if (!($nonzero || truth_once($calls, false))) { return 23; }
+if ($calls !== 0) { return 24; }
+if (!($nonzero && truth_once($calls, true))) { return 25; }
+if ($calls !== 1) { return 26; }
+$one int = $nonzero;
+if ($one !== 1) { return 27; }
+$arm = match (true) {
+    $zero => truth_once($calls, false),
+    $nonzero => true,
+    default => truth_once($calls, false)
+};
+if (!$arm || $calls !== 1) { return 28; }
+$flag = bool_value();
+if (!$flag) { return 29; }
+toggle($flag);
+if ($flag) { return 30; }
+
+$slots = new ScalarSlots();
+$slots->number += 2;
+if ($slots->number !== 3.5) { return 31; }
+$slots->enabled = false;
+if ($slots->enabled || !ScalarSlots::$switch) { return 32; }
+
+if (cli_argc() === 2) { return checked_integer(float_value(9223372036854775808.0)); }
+if (cli_argc() === 3) { $value /= $signed_zero; }
+return 0;

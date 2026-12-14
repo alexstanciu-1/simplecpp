@@ -12,12 +12,17 @@ Lowering uses those facts and the backend representation to emit code.
 |---|---|
 | [Program progress](progress.md) | Coverage and next work across the seven groups |
 | [Conformance baseline](baseline.md) | What counts as metadata-driven, how to judge a deviation, and the evidence expected |
+| [Family matrices](matrices/README.md) | Reusable family matrix and the initial integer, floating-point, and boolean matrices |
+| [Audit checklist](audit_checklist.md) | Capability breakdown for each area and checks for every compiler stage |
+| [Cross-family ledger](cross_family_ledger.md) | Shared interactions, evidence, and which audit will review each open item |
+| [Basic Types audit walk](basic_types_walk.md) | Proposed order and stopping rules for the next audit pass |
 | [Integer scalar audit](integer_scalar_audit.md) | Findings and verification from the completed integer audit |
 | [Integer scalar progress](integer_scalar_progress.md) | The status, decisions and acceptance checks for each integer correction |
 | [Integer finish scope](integer_finish_scope.md) | Remaining PHP compiler closeout work and the separate uint64 arithmetic decision |
 | [Numeric operator audit and plan](numeric_operators_audit.md) | Remaining numeric operator routes, confirmed gaps, dispatch counts, and verification plan |
 
-Audit a type family through its consumers, then follow a capability across every
-family that shares it. For each correction, record the owning contract, the
-change and the verification in its work tracker. Update program progress when
-that work changes coverage for one of the seven groups.
+Audit one type family through all seven areas using its matrix. Review
+interactions with previously audited families and record dependencies on later
+families in the shared ledger. For each correction, record the contract, change,
+and verification in its work tracker. Update program progress when the evidence
+changes coverage for an area.
