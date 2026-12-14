@@ -23,6 +23,7 @@ parser.add_argument('--flow', action='store_true', help='verify control-flow dum
 parser.add_argument('--flow-pack', action='store_true', help='check repeated scoped pack allocation across continue')
 parser.add_argument('--flow-exhaust', action='store_true', help='verify lexical while-else exhaustion and break')
 parser.add_argument('--comparison-chain-return', action='store_true', help='verify Python comparison-chain return values and effects')
+parser.add_argument('--comparison-chain-numeric', action='store_true', help='verify float and mixed Python comparison chains')
 parser.add_argument('--flow-guards', action='store_true', help='check escaping loop transfers, shadowing and skipped failures')
 parser.add_argument('--verify-flow-batch', action='store_true', help='execute the control-flow benchmark workload')
 parser.add_argument('--native-flow', action='store_true', help='measure native compilation, linking and execution on the flow batch')
@@ -139,8 +140,9 @@ with tempfile.TemporaryDirectory(prefix='scpp-lowered-ir-') as tmp:
     if args.flow_exhaust:
         compare(work, fixture.with_name('flow_exhaust.py'), [(25, b'', b'')])
         raise SystemExit(0)
-    if args.comparison_chain_return:
-        compare(work, fixture.with_name('comparison_chain_return.py'), [(0, b'', b'')],
+    if args.comparison_chain_return or args.comparison_chain_numeric:
+        source = 'comparison_chain_numeric.py' if args.comparison_chain_numeric else 'comparison_chain_return.py'
+        compare(work, fixture.with_name(source), [(0, b'', b'')],
                 (native / 'entry.cpp', native / 'owners.cpp'))
         subprocess.run(['opt-18', '-passes=verify', '-disable-output', work / 'llvm.ll'], check=True)
         raise SystemExit(0)

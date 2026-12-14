@@ -75,16 +75,26 @@ trait Lowered_Selection
 		}
 		if ($e instanceof ast_comparison_chain) {
 			$this->scoped(function () use ($e, $yes, $no) {
-				$left = $this->value($e->links[0]->left);
+				[$left_type, , $left] = $this->numeric_input($e->links[0]->left, value_conversion::identity);
 				foreach ($e->links as $i => $link) {
 					$predicate = self::predicate($link->operator);
-					if ($predicate === null || $link->execution_type() !== type_int64::instance()
-						|| ($link->left_conversion | $link->right_conversion) !== value_conversion::identity) Scalar_Lowering::unsupported($link);
-					$right = $this->value($link->right);
+					if ($predicate === null || $link->peer_equality !== null) Scalar_Lowering::unsupported($link);
+					[$right_type, , $right] = $this->numeric_input($link->right, value_conversion::identity);
 					$next = $i === array_key_last($e->links) ? $yes : $this->label('compare');
-					$this->function->instructions[] = new lowered_branch($predicate, $left, $right, $next, $no);
+					if ($link->execution_type() === type_int64::instance()
+						&& ($link->left_conversion | $link->right_conversion) === value_conversion::identity) {
+						$this->function->instructions[] = new lowered_branch($predicate, $left, $right, $next, $no);
+					} elseif ($link->execution_type() === type_float64::instance()
+						&& in_array($link->left_conversion, [value_conversion::identity, value_conversion::numeric_floating], true)
+						&& in_array($link->right_conversion, [value_conversion::identity, value_conversion::numeric_floating], true)) {
+						$result = $this->numeric_binary_values($link, [$left_type, $link->left_conversion, $left],
+							[$right_type, $link->right_conversion, $right]);
+						$this->function->instructions[] = new lowered_branch('ne', $result, 0, $next, $no);
+					} else Scalar_Lowering::unsupported($link);
 					if ($next !== $yes) $this->function->instructions[] = $next;
+					// The next link observes the original operand even if this one rounded it.
 					$left = $right;
+					$left_type = $right_type;
 				}
 			});
 			return;
