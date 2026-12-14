@@ -70,8 +70,7 @@ final class Scalar_Lowering
 				continue;
 			}
 			$type = $p->type_def();
-			if ($type instanceof nullable_record_type_definition
-				|| ($type instanceof record_result_type_definition && $type->payload_type instanceof record_type_definition)) {
+			if ($type instanceof nullable_record_type_definition || $type instanceof record_result_type_definition) {
 				if ($p->mode !== passing_mode::value || $fn->is_async || $fn->has_receiver() || $fn->is_static) self::unsupported($p);
 				if ($default !== null) {
 					if (!$type instanceof nullable_record_type_definition || $p->default_conversion() !== value_conversion::empty_carrier) self::unsupported($p);

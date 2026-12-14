@@ -186,3 +186,68 @@ function check_result_arguments(Exception $reason): int {
     if (ArgumentProbe::$drops !== $probe_drops + 2) { return 39; }
     return 0;
 }
+
+data class ResultEnvelope {
+    public int $value;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+
+class EnvelopeFailure extends Exception {}
+
+function make_envelope(int $value, EnvelopeFailure $reason): result<ResultEnvelope> {
+    if ($value < 0) { return $reason; }
+    $envelope = new ResultEnvelope();
+    $envelope->value = $value;
+    return $envelope;
+}
+
+function pass_envelope(result<ResultEnvelope> $input, int $later = 0): result<ResultEnvelope> {
+    return $input;
+}
+
+function replace_envelope_argument(result<ResultEnvelope> $input, EnvelopeFailure $reason): result<ResultEnvelope> {
+    $alias ResultEnvelope = $input;
+    $alias->value = 109;
+    $input = make_envelope(-1, $reason);
+    return $input;
+}
+
+function throw_after_envelope_snapshot(): int {
+    if (ResultEnvelope::$drops !== 0) { throw new Exception("early envelope cleanup"); }
+    throw new Exception("later envelope argument failed");
+}
+
+function check_envelope_arguments(): int {
+    $reason = new EnvelopeFailure();
+    {
+        $source = make_envelope(8, $reason);
+        $passed = pass_envelope($source);
+        if (!$passed || $passed->value !== 8) { return 44; }
+        $original ResultEnvelope = $source;
+        $copy ResultEnvelope = $passed;
+        if ($copy !== $original) { return 45; }
+
+        $failed = pass_envelope(make_envelope(-1, $reason));
+        if (isset($failed)) { return 46; }
+        try { throw $failed->error(); }
+        catch (EnvelopeFailure $error) {
+            if ($error !== $reason) { return 47; }
+        } catch (Exception $wrong_type) { return 48; }
+
+        $replaced = replace_envelope_argument($source, $reason);
+        if (isset($replaced) || !isset($source) || $source->value !== 109 || $passed->value !== 109
+            || ResultEnvelope::$drops !== 0) { return 49; }
+        $after ResultEnvelope = $source;
+        if ($after !== $original) { return 50; }
+
+        try {
+            pass_envelope(make_envelope(9, $reason), throw_after_envelope_snapshot());
+            return 51;
+        } catch (Exception $failure) {
+            if ($failure->get_message() !== "later envelope argument failed" || ResultEnvelope::$drops !== 1) { return 52; }
+        }
+    }
+    if (ResultEnvelope::$drops !== 2) { return 53; }
+    return 0;
+}

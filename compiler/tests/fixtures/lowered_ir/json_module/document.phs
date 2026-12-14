@@ -160,6 +160,10 @@ function decode_packet(string $text): result<Packet> {
     return json_decode_as<Packet>($text);
 }
 
+function pass_decoded_owner(result<PacketOwner> $input): result<PacketOwner> {
+    return $input;
+}
+
 function packet_text(int &$calls): string {
     $calls++;
     return '{"meta":{"active":false},"label":"A\u0000B","data":[2,9]}';
@@ -179,11 +183,11 @@ function check_typed_json(): int {
     take($value, $error, $ok) = $trailing;
     if ($ok || !$error || !str_contains($error->get_message(), "trailing") || $value->label !== "A\0B") { return 88; }
 
-    $owned = json_decode_as<PacketOwner>('{"id":2,"label":"original"}');
+    $owned = pass_decoded_owner(json_decode_as<PacketOwner>('{"id":2,"label":"original"}'));
     $alias PacketOwner = $owned;
     $alias->id = 7;
     if ($owned->id !== 7 || $owned->label !== "original") { return 90; }
-    $owned = json_decode_as<PacketOwner>('{"id":"invalid","label":"discard"}');
+    $owned = pass_decoded_owner(json_decode_as<PacketOwner>('{"id":"invalid","label":"discard"}'));
     take($alias, $error, $ok) = $owned;
     if ($ok || !$error || $alias->id !== 7 || $alias->label !== "original") { return 91; }
 
