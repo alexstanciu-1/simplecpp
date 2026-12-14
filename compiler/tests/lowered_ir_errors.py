@@ -19,19 +19,27 @@ parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regi
                                        'boxed_integer_operators', 'enum_presence', 'tagged_output', 'exception_field',
                                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation',
                                        'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup',
-                                       'published_collection_returns', 'typed_predicate_scans', 'scope_inventory_order'))
+                                       'published_collection_returns', 'typed_predicate_scans', 'scope_inventory_order',
+                                       'sorted_key_vectors', 'string_flags'))
 args = parser.parse_args()
+
+mirror_sources = {
+    'scope_inventory_order': '03_parse/collect/scope.phs',
+    'sorted_key_vectors': 'compiler/sorted_keys.phs',
+    'string_flags': 'compiler/string_flags.phs',
+}
 
 
 def verify(mode, fixture, work, cases):
     out = work / fixture / mode
     source = root / 'compiler/tests/fixtures/lowered_ir' / fixture
-    if fixture in ('payload_enum', 'record_result_fields', 'scope_inventory_order'):
+    if fixture in ('payload_enum', 'record_result_fields') or fixture in mirror_sources:
         # Module loading publishes its source manifest beside the inputs.
         scratch_source = work / fixture / (mode + '-source')
         shutil.copytree(source, scratch_source)
-        if fixture == 'scope_inventory_order':
-            shutil.copyfile(root / 'compiler-scpp/03_parse/collect/scope.phs', scratch_source / 'scope.phs')
+        if fixture in mirror_sources:
+            mirror_source = root / 'compiler-scpp' / mirror_sources[fixture]
+            shutil.copyfile(mirror_source, scratch_source / mirror_source.name)
         source = scratch_source / 'module.json'
     subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, source, out], cwd=root,
                    env={**os.environ, 'XDEBUG_MODE': 'off'}, check=True, stdout=subprocess.DEVNULL)
@@ -64,13 +72,18 @@ def verify(mode, fixture, work, cases):
             units += [native / 'packs.cpp', native / 'hashes.cpp', native / 'boxed.cpp']
         if fixture == 'typed_predicate_scans':
             units += [native / 'packs.cpp', out / 'runtime_bindings.cpp']
-        if fixture == 'scope_inventory_order':
+        if fixture in ('scope_inventory_order', 'sorted_key_vectors'):
             units += [native / 'packs.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
+        if fixture == 'sorted_key_vectors':
+            units.append(native / 'hashes.cpp')
+        if fixture == 'string_flags':
+            units += [native / 'packs.cpp', native / 'hashes.cpp']
         if fixture in ('boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'tagged_output',
                        'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation'):
             units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
     app = out / 'app'
-    parallel_helpers = fixture in ('published_collection_returns', 'scope_inventory_order')
+    parallel_helpers = fixture in ('published_collection_returns', 'scope_inventory_order', 'sorted_key_vectors',
+                                   'string_flags')
     optimization = '-O0' if parallel_helpers else '-O2'
     clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
     if parallel_helpers and mode == 'llvm':
@@ -110,9 +123,25 @@ def check_rejected_reuse(mode, source, out):
 payload_enum_output = (b'S42: area|ready|done|-7|failed\0detail|false|1.25|255|65535|before/after'
                        b'|Bucharest|present|same|kept|cleared|address dropped|expired')
 guard_trace = b'body;second;first;finally:19:17;finally-local;outer;'
+sorted_key_trace = (
+    b'-9223372036854775808=min|-10=minus ten|-2=minus two|2=two|10=ten|'
+    b'9223372036854775806=near max|9223372036854775807=max|\n'
+    b'=empty|02=leading zero|10=ten|2=two|Z=upper|a=prefix|a\0a=nul a|a\0b=nul b|\xc3\xa9=utf8|\n'
+    b'10=ten|2=two|-2=minus two|-10=minus ten|9223372036854775807=max|'
+    b'-9223372036854775808=min|9223372036854775806=near max|\n'
+    b'2=two|10=ten|02=leading zero|a\0b=nul b|a=prefix|a\0a=nul a|=empty|\xc3\xa9=utf8|Z=upper|\n'
+)
+string_flags_trace = (
+    b'7|0:=0|1:0=0|2:00=0|13:runtime-regex=0|3:A\0B=0|15:runtime-numeric=0|2:\xc3\xa9=0|\n'
+    b'7|0:=0|1:0=0|2:00=0|13:runtime-regex=1|3:A\0B=0|15:runtime-numeric=0|2:\xc3\xa9=0|\n'
+    b'7|0:=1|1:0=1|2:00=1|13:runtime-regex=1|3:A\0B=1|15:runtime-numeric=1|2:\xc3\xa9=1|\n'
+    b'0|\n'
+)
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
     cases = {
+        'string_flags': [([], (0, string_flags_trace, b''))],
+        'sorted_key_vectors': [([], (0, sorted_key_trace, b''))],
         'scope_inventory_order': [([], (0, b'BEIDHFACG|ACGFDHBEI|4:1;3:2;1:2;comparison failed|ABCD|BDCA||S|', b''))],
         'typed_predicate_scans': [([], (0, b'[model.phs][--future]Y|02Y|00N|N|0-1predicate failed|', b''))],
         'published_collection_returns': [([], (0, b'clear;clear;clear;clear;cancelled;two/changed;1/9;stored/changed', b''))],

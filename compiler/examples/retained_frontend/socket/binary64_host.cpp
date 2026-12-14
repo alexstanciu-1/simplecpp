@@ -14,8 +14,13 @@ double host_parse_decimal_(scpp::string spelling) {
 }
 
 scpp::string host_cpp_binary64_(double value) {
-    const auto literal = scpp::compiler::cpp_binary64_literal(value);
-    return scpp::string(literal.data(), literal.size());
+    try {
+        const auto literal = scpp::compiler::cpp_binary64_literal(value);
+        return scpp::string(literal.data(), literal.size());
+    } catch (const std::domain_error&) {
+        scpp::throw_exception(scpp::make_exception(
+            scpp::string{"Nonfinite floating constant has no admitted source literal"}));
+    }
 }
 
 scpp::string host_decimal_literal_(scpp::string spelling) {

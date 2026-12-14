@@ -42,13 +42,17 @@ bool host_executable_(scpp::string path) {
     return ::access(path.data(), X_OK) == 0;
 }
 
-void host_directory_() {
-    ::umask(0077);
+void host_client_directory_() {
     if (::mkdir(".scpp", 0700) < 0 && errno != EEXIST) fail("mkdir");
     struct stat dir{};
     if (::lstat(".scpp", &dir) < 0) fail("lstat directory");
     if (!S_ISDIR(dir.st_mode) || dir.st_uid != ::geteuid() || (dir.st_mode & 0077))
         throw std::runtime_error("Expected private application service directory");
+}
+
+void host_directory_() {
+    ::umask(0077);
+    host_client_directory_();
 }
 
 void host_listen_() {

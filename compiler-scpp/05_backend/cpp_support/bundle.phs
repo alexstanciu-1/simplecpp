@@ -146,6 +146,28 @@ final class Cpp_Bundle
 		return [];
 	}
 
+	/** Validate one saved artifact under the bundle reservation. */
+	public static function artifact_matches(string $path, file_stat $expected): bool
+	{
+		if (fs_is_link($path) || !fs_is_file($path)) { return false; }
+		$observed = file_stat::read($path);
+		return $observed !== null && $observed->mtime === $expected->mtime && $observed->size === $expected->size;
+	}
+
+	/** Stamp candidate files in inventory order before publishing the manifest. */
+	public static function staged_artifact_stamps(string $directory, const vector<string> &$paths,
+		const hash<string,string> &$staged): hash<file_stat,string>
+	{
+		$artifacts hash<file_stat,string> = [];
+		foreach ($paths as $path) {
+			$target = $directory . '/' . $path;
+			$observed = file_stat::read(hash_contains($staged, $target) ? $staged[$target] : $target);
+			if ($observed === null) { throw Exception::make("Cannot stat staged artifact: " . $path); }
+			$artifacts[$path] = $observed;
+		}
+		return $artifacts;
+	}
+
 	/**
 	 * Reuse only a successful matching build whose complete generated artifacts are still intact.
 	 *

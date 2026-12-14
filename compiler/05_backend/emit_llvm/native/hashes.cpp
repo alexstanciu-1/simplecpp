@@ -89,6 +89,9 @@ SCPP_NATIVE_HASH_REPLACE(hash_byte, hash_uint8_int64)
 SCPP_NATIVE_HASH_REPLACE(hash_string_int64, hash_string_int64)
 SCPP_NATIVE_HASH_REPLACE(hash_string_string, hash_string_string)
 extern "C" void scpp_hash_string_string_init(void* dst) noexcept { new (dst) scpp::hash_string_string(); }
+extern "C" void scpp_hash_string_string_copy(void* dst, const scpp::hash_string_string* src) {
+    new (dst) scpp::hash_string_string(*src);
+}
 extern "C" scpp::string* scpp_hash_string_string_slot(scpp::hash_string_string* table, const scpp::string* key) { return &table->checked_slot(*key); }
 extern "C" scpp::string* scpp_hash_string_int64_slot(scpp::hash_string_int64* table, int64_t key) { return &table->checked_slot(key); }
 #undef SCPP_NATIVE_HASH_REPLACE

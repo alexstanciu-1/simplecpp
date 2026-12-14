@@ -115,6 +115,23 @@ def check_fcgi(exe, out):
         server.communicate()
 
 
+def check_json_publication(exe, out, mode):
+    examples = [
+        r'{"path":"a/b","é/😀":"quote\"\\\u0000\u000b\b\f\n\r\t","empty":{},"list":[],"0":{"0":[true,null]}}',
+        r'{"format":"scpp-cpp-program-v3","translation_units":["entry.cpp"],"build":{"inputs":{"entry":"confirmed"},"untouched":17},"source_root":"/workspace/src","tags":["a/b","é/😀"]}',
+        '[0.1,1.25,1.0,0.0,-0.0,1e-4,9.999999999999999e-5,1e-5,1e16,1e17,1e20,-1e20,'
+        '1.0000000000000002,2.2250738585072014e-308,5e-324,-5e-324,1.7976931348623157e308]',
+    ]
+    for source in examples:
+        expected = subprocess.check_output([
+            args.php, '-d', 'serialize_precision=-1', '-r',
+            'echo json_encode(json_decode($argv[1], flags: JSON_THROW_ON_ERROR), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);',
+            '--', source,
+        ])
+        run = subprocess.run([exe, 'publication', source], cwd=out, capture_output=True, timeout=5)
+        assert (run.returncode, run.stdout, run.stderr) == (0, expected, b''), (mode, source, run, expected)
+
+
 def check(mode, work):
     out = work / mode
     subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, manifest, out], cwd=root, check=True)
@@ -287,6 +304,7 @@ def check(mode, work):
         failed = subprocess.run([exe, 'bad-document'], cwd=out, capture_output=True, timeout=5)
         assert failed.returncode == 1 and failed.stdout == run.stdout.replace(b'local:0.125:-3.25:-3.25', b'local:0.125:7.5:7.5') + b'|retained:object', (mode, failed)
         assert failed.stderr == b'carrier_no_value\n', (mode, failed)
+        check_json_publication(exe, out, mode)
         return
     if args.datetime:
         check_unsigned_transport(mode, out)

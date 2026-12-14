@@ -106,19 +106,27 @@ final class cpp_program_output
 
 	/** METHODS */
 	/** Native build inputs exclude generated headers; depfiles track includes. @return string[] */
-	###:migration_stub:class:cpp_program_output:method:translation_units
 	###:migration_map:class:cpp_program_output:method:translation_units:return:from:array:to:vector<string> Preserve occurrence order.
 	public function translation_units(): vector<string>
 	{
-		return [];
+		return $this->paths_with_suffix('.cpp');
 	}
 
 	/** @return string[] */
-	###:migration_stub:class:cpp_program_output:method:headers
 	###:migration_map:class:cpp_program_output:method:headers:return:from:array:to:vector<string> Preserve occurrence order.
 	public function headers(): vector<string>
 	{
-		return [];
+		return $this->paths_with_suffix('.hpp');
+	}
+
+	/** Collect matching artifact paths in file table order. */
+	private function paths_with_suffix(string $suffix): vector<string>
+	{
+		$paths vector<string> = [];
+		foreach ($this->files as $path => $body) {
+			if (str_ends_with($path, $suffix)) { $paths[] = $path; }
+		}
+		return $paths;
 	}
 }
 

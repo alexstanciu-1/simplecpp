@@ -196,11 +196,17 @@ final class ast_file_node extends ast_node
 	 *
 	 * @return ast_function_declaration[]
 	 */
-	###:migration_stub:class:ast_file_node:method:functions
 	###:migration_map:class:ast_file_node:method:functions:return:from:array:to:vector<ast_function_declaration> Preserve syntax order and duplicates, excluding the implicit entry.
 	public function functions(): vector<ast_function_declaration>
 	{
-		return [];
+		$functions vector<ast_function_declaration> = [];
+		foreach ($this->declaration_nodes as $node) {
+			if ($node instanceof ast_function_declaration) {
+				$function_node = object_cast($node, ast_function_declaration::class);
+				if (!$function_node->is_implicit_entry()) { $functions[] = $function_node; }
+			}
+		}
+		return $functions;
 	}
 
 	/** Install one completed body in its defining unit. */
@@ -233,18 +239,28 @@ final class ast_file_node extends ast_node
 	}
 
 	/** @return ast_global_declaration[] */
-	###:migration_stub:class:ast_file_node:method:globals
 	###:migration_map:class:ast_file_node:method:globals:return:from:array:to:vector<ast_global_declaration> Dense filtered list of original nodes.
 	public function globals(): vector<ast_global_declaration>
 	{
-		return [];
+		$globals vector<ast_global_declaration> = [];
+		foreach ($this->declaration_nodes as $node) {
+			if ($node instanceof ast_global_declaration) { $globals[] = object_cast($node, ast_global_declaration::class); }
+		}
+		return $globals;
 	}
 
 	/** @return (ast_file_declaration)[] */
-	###:migration_stub:class:ast_file_node:method:published_declarations
 	public function published_declarations(): vector<ast_file_declaration> /** list<ast_file_declaration> */
 	{
-		return [];
+		$published vector<ast_file_declaration> = [];
+		foreach ($this->declaration_nodes as $node) {
+			if ($node instanceof ast_function_declaration) {
+				$function_node = object_cast($node, ast_function_declaration::class);
+				if ($function_node->is_implicit_entry()) { continue; }
+			}
+			$published[] = $node;
+		}
+		return $published;
 	}
 
 	/** Imports affect only complete unqualified names, never namespace prefixes or rooted paths. */
@@ -302,11 +318,14 @@ final class ast_file_node extends ast_node
 	}
 
 	/** @return ast_constant_declaration[] */
-	###:migration_stub:class:ast_file_node:method:constants
 	###:migration_map:class:ast_file_node:method:constants:return:from:array:to:vector<ast_constant_declaration> Dense filtered list of original nodes.
 	public function constants(): vector<ast_constant_declaration>
 	{
-		return [];
+		$constants vector<ast_constant_declaration> = [];
+		foreach ($this->declaration_nodes as $node) {
+			if ($node instanceof ast_constant_declaration) { $constants[] = object_cast($node, ast_constant_declaration::class); }
+		}
+		return $constants;
 	}
 
 	###:migration_stub:class:ast_file_node:method:main

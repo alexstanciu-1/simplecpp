@@ -823,7 +823,7 @@ abstract class type_definition
 
 	/** @return string[] Public headers for the approved output strategy. */
 	###:migration_stub:class:type_definition:method:output_headers
-	public function output_headers(): vector<string> /** list<string> */
+	public virtual function output_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}

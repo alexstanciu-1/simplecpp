@@ -118,10 +118,39 @@ final class Pipe_Provider implements expression_provider
 	}
 
 	/** @param array<string,array<string,string>> $companions */
-	###:migration_stub:class:Pipe_Provider:method:generate_bodies
 	###:migration_map:class:Pipe_Provider:method:generate_bodies:parameter:companions:from:array:to:hash<hash<string,string>,string> Keep companion units and named bodies keyed separately.
 	private function generate_bodies(hash<hash<string,string>,string> &$companions): void
 	{
+		$pending vector<provider_pending_generation> = [];
+		$requests vector<provider_exchange_request> = [];
+		foreach ($this->pending_sites as $site) {
+			if ($site === null) { continue; }
+			$pending[] = $site;
+			$requests[] = new provider_exchange_request($site->source, $site->offset, $site->request);
+		}
+		if (count($requests) !== 0) { $this->exchange($requests); }
+		foreach ($pending as $site) {
+			$slot = $site->destination;
+			$code = $site->signature . " {\n" . $site->request->body . "\n}\n";
+			$this->files[$slot->source]->sites[$slot->function_name] = new provider_generated_site($site->digest, $code);
+		}
+		foreach ($this->files as $key => $file) {
+			if ($this->site_units) {
+				foreach ($file->sites as $name => $record) {
+					$unit = "$key#$name.phs";
+					$bodies hash<string,string> = [];
+					if (hash_contains($companions, $unit)) { $bodies = $companions[$unit]; }
+					$bodies[$name] = $record->code;
+					$companions[$unit] = $bodies;
+				}
+			} elseif (count($file->sites) !== 0) {
+				$unit = $key . '#generated.phs';
+				$bodies hash<string,string> = [];
+				if (hash_contains($companions, $unit)) { $bodies = $companions[$unit]; }
+				foreach ($file->sites as $name => $record) { $bodies[$name] = $record->code; }
+				$companions[$unit] = $bodies;
+			}
+		}
 	}
 
 	/** STATIC METHODS */

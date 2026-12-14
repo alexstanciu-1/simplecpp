@@ -1,0 +1,46 @@
+namespace scpp\compiler;
+
+/** Return the supplied keys in ascending signed integer order. */
+function sorted_integer_keys(const vector<int> &$keys): vector<int>
+{
+	return sort_key_vector($keys, fn(int $left, int $right): int => $left <=> $right);
+}
+
+/** Return the supplied keys in ascending bytewise order, including embedded NULs. */
+function sorted_string_keys(const vector<string> &$keys): vector<string>
+{
+	return sort_key_vector($keys, fn(string $left, string $right): int => strcmp($left, $right));
+}
+
+/** Merge adjacent ordered runs into a new key vector without modifying the input. */
+function sort_key_vector<T>(const vector<T> &$keys, function<int(T,T)> $compare): vector<T> where T: Copyable
+{
+	$rows = $keys;
+	$count = count($rows);
+	for ($width = 1; $width < $count; $width *= 2) {
+		$merged vector<T> = [];
+		for ($start = 0; $start < $count; $start += 2 * $width) {
+			$middle = $start + $width;
+			if ($middle > $count) { $middle = $count; }
+			$end = $middle + $width;
+			if ($end > $count) { $end = $count; }
+			$left = $start;
+			$right = $middle;
+			while ($left < $middle && $right < $end) {
+				$first = $rows[$left];
+				$second = $rows[$right];
+				if ($compare($first, $second) <= 0) {
+					$merged[] = $first;
+					$left += 1;
+				} else {
+					$merged[] = $second;
+					$right += 1;
+				}
+			}
+			for (; $left < $middle; $left += 1) { $merged[] = $rows[$left]; }
+			for (; $right < $end; $right += 1) { $merged[] = $rows[$right]; }
+		}
+		$rows = $merged;
+	}
+	return $rows;
+}

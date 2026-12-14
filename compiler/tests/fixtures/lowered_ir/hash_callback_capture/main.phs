@@ -1,0 +1,14 @@
+$files vector<string> = ["parse.cpp", "emit.cpp", "parse.cpp"];
+$names hash<string,string> = [
+    "parse.cpp" => "parser.cpp",
+    "emit.cpp" => "emitter.cpp",
+];
+
+$published vector<string> = array_map(fn(string $file): string => $names[$file], $files);
+foreach ($published as $file) { echo $file, "\n"; }
+
+$lookup = fn(string $file): string => $names[$file];
+$names["parse.cpp"] = "changed.cpp";
+$files[0] = cli_argc() > 1 ? "missing.cpp" : "parse.cpp";
+$published = array_map($lookup, $files);
+echo $published[0], ':', $names["parse.cpp"], "\n";

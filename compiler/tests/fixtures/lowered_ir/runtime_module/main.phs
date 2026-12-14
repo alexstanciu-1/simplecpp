@@ -58,14 +58,25 @@ take($staged, $error, $ok) = fs_stage(".");
 if ($ok) {
     if (!fs_is_file($staged) || !fs_remove($staged)) { return 20; }
 } else { return 21; }
-take($stamp, $error, $ok) = fs_mtime("receipt.csv");
+take($receipt_stamp, $error, $ok) = fs_file_stamp("receipt.csv");
 if ($ok) {
-    take($data, $error, $ok) = fs_read_snapshot("receipt.csv", $stamp, 3);
+    if ($receipt_stamp->size !== 3) { return 61; }
+    take($data, $error, $ok) = fs_read_snapshot("receipt.csv", $receipt_stamp->mtime, $receipt_stamp->size);
     if ($ok) { echo "|", $data; } else { return 22; }
-    take($data, $error, $ok) = fs_read_snapshot("receipt.csv", $stamp, 4);
+    take($data, $error, $ok) = fs_read_snapshot("receipt.csv", $receipt_stamp->mtime, $receipt_stamp->size + 1);
     if ($ok) { return 23; }
     echo "|", $data;
 } else { return 24; }
+if (isset(fs_file_stamp("missing.csv")) || isset(fs_file_stamp("receipt.csv\0suffix"))) { return 62; }
+$stamp_written int = fs_put("stamp-target", "");
+if ($stamp_written !== 0) { return 63; }
+$old_stamp file_stamp = fs_file_stamp("stamp-target");
+if ($old_stamp->size !== 0 || !isset(fs_read_snapshot("stamp-target", $old_stamp->mtime, $old_stamp->size))) { return 64; }
+$stamp_written = fs_put("stamp-replacement", "new");
+if ($stamp_written !== 3 || !fs_rename("stamp-replacement", "stamp-target")) { return 65; }
+if (isset(fs_read_snapshot("stamp-target", $old_stamp->mtime, $old_stamp->size))) { return 66; }
+$new_stamp file_stamp = fs_file_stamp("stamp-target");
+if (fs_read_snapshot("stamp-target", $new_stamp->mtime, $new_stamp->size) !== "new" || !fs_remove("stamp-target")) { return 67; }
 take($data, $error, $ok) = fs_get("large.bin");
 if (!$ok) { return 25; }
 take($data, $error, $ok) = fs_get("missing.csv");

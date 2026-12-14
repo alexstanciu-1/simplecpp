@@ -1,0 +1,18 @@
+use scpp\compiler\string_flags;
+function report(const hash<bool,string> &$flags): void {
+    echo count($flags), "|";
+    foreach ($flags as $key => $value) {
+        echo strlen($key), ":", $key, "=", ($value ? "1" : "0"), "|";
+    }
+    echo "\n";
+}
+$keys vector<string> = ["", "0", "00", "runtime-regex", "A\0B", "runtime-numeric", "", "runtime-regex", "0", "é"];
+$empty vector<string> = [];
+$flags = string_flags($keys, false);
+report($flags);
+$flags["runtime-regex"] = true;
+report($flags);
+$enabled = string_flags($keys, true);
+report($enabled);
+$none = string_flags($empty, true);
+report($none);

@@ -148,3 +148,354 @@ compiles that class against minimal declaration and scope types on both
 backends. It checks ties across runs, unchanged entry identity and
 order after a comparator throws, retry, and zero comparisons for
 inventories of size zero and one.
+
+## CP-H04 · Typed key ordering
+
+Verified on WSL at `76353bd9f`. The PHS port probes below matched
+fresh outputs from the production PHP oracles on IR → C++ and
+IR → LLVM.
+
+| Production use | Ordering needed |
+| --- | --- |
+| [Module availability](../../compiler/types/availability.php#L15) | Set equality and membership only. The typed hash matched all 290 observations with a cardinality and membership check. |
+| [Cursor constructor operands](../../compiler/05_backend/emit_cpp/generators.php#L372) and cursor word calls | Evaluate and stage the operands in source order. Visit the staged slots in ascending integer order when assembling the call. The constructor and word emitter replays matched their generated C++ text and serials. |
+| [C++ bundle assembly](../../compiler/05_backend/cpp_bundle_assembly.php#L32) | Sort path keys bytewise, then look up each original body. Both modes matched the unit order, generated filenames and exact output bytes. Manifest and input snapshots use the same string order. |
+
+Direct PHS `ksort` on both integer- and string-keyed hashes failed as
+an unknown function. A separate typed key-vector probe preserved the
+key/value associations and the original hash traversal. Ordered
+integer keys included negative numbers, both signed extrema and
+adjacent keys near the maximum. String keys included `02`, `10`,
+`2`, the empty key, an embedded NUL, and UTF-8 bytes. The two
+backends matched the PHP ordering oracle. The minimum integer in
+the probe was written as `(-9223372036854775807 - 1)`.
+
+The [compiler-local PHS helper](../../compiler-scpp/compiler/sorted_keys.phs)
+sorts key vectors independently of table storage:
+
+```php
+$keys vector<string> = [];
+foreach ($bodies as $path => $body) { $keys[] = $path; }
+foreach (sorted_string_keys($keys) as $path) {
+    emit_unit($path, $bodies[$path]);
+}
+```
+
+`sorted_integer_keys` and `sorted_string_keys` share a merge sort.
+The comparator uses signed arithmetic order or bytewise `strcmp`
+according to the entry point. The
+[regression](../../compiler/tests/fixtures/lowered_ir/sorted_key_vectors/main.phs)
+compiles the helper on both backends and checks both sorted lookups
+and subsequent traversal of the original hashes.
+
+## CP-H05 · Fill string keys with flags
+
+Verified on WSL at `c86fd0f46`. The module-selection replay matched
+290 observations from the current PHP constructor and queries on both
+IR → C++ and IR → LLVM. A separate probe ran the actual PHS constructor
+and membership method with nominal registry stand-ins and without the
+legacy PHP file preamble. Empty, duplicate and unusual names matched
+the expected membership results.
+
+The direct PHS `array_fill_keys` call remains unknown on both
+backends. A typed fill loop matched PHP for true and false fills,
+first-occurrence order, duplicate keys, value replacement and empty
+input, including empty, numeric-looking, embedded-NUL and UTF-8 keys.
+The comparison prints key bytes. PHP normalizes `"0"` to an integer
+array key while `hash<bool,string>` retains the string key type.
+
+```php
+$flags hash<bool,string> = [];
+foreach ($names as $name) {
+    $flags[$name] = $fill;
+}
+```
+
+Module selection, native model requests and prior bundle outputs
+already have vectors of names to fill. Generic parameter parsing
+uses the same boolean map shape, including initial false entries.
+Manifest and bundle input protection can combine normalization and
+insertion in the same loop. The other production shapes use integer
+layout indices or empty work lists, with their own initialization
+rules. The layout construction replay matched all 29 current PHP
+oracle lines on both backends, including precedence for the reserved
+union tag.
+
+The [compiler-local helper](../../compiler-scpp/compiler/string_flags.phs)
+now fills an ordered flag table from a string vector.
+[Module selection](../../compiler-scpp/types/availability.phs)
+uses it to initialize the membership table. The
+[regression](../../compiler/tests/fixtures/lowered_ir/string_flags/main.phs)
+compiles the same helper on both backends and covers first insertion
+order across duplicates, false and true fills, updating a flag without
+moving it, and an empty input. Module-selection membership was also
+verified on both backends after switching the constructor to the helper.
+
+## CP-H06 · Dense value extraction
+
+Verified on WSL at `92db976a0`. The PHS port probes matched fresh
+outputs from the following production PHP oracles on IR → C++ and
+IR → LLVM.
+
+| Production use | Observed contract |
+| --- | --- |
+| [Arrow captures](../../compiler/03_parse/collect/collect.php#L295) | Seven output lines matched, including first-use order, ordinals, repeated reads and interpolation offsets. The port appends values from the capture hash. |
+| [File declaration inventory](../../compiler/03_parse/structures/source.php#L344) | Sixteen output lines matched. The port filters and appends in one pass, retaining declaration identity and source order. |
+| [Carrier headers](../../compiler/types/carrier.php#L46) | Five output lines matched. The port appends each distinct header on its first occurrence. Deduplication and dense indexing are distinct requirements. |
+
+A typed sparse integer probe matched PHP for ordered predicate calls,
+duplicate selected values, dense indices, empty input, an all-rejected
+input, and unchanged source count. A shared-object probe kept both
+aliases to the same declaration. A reduction of
+[pending provider requests](../../compiler/01_prepare_inputs/pipe_provider.php#L311)
+omitted null entries while preserving request order and identity.
+
+```php
+$pending vector<Pending_Site> = [];
+foreach ($sites as $site) {
+    if ($site !== null) { $pending[] = $site; }
+}
+```
+
+Direct `array_values` remains unknown on both backends. With
+`general_api` enabled, `sequence_map` still rejects a typed hash as
+input. Authored generic projections with both `hash<V,K>` and
+`hash<V,string>` fail specialization. Keep the typed loops for now.
+The selective cases can append during filtering or deduplication
+without building a temporary hash. A shared projection would be
+worth revisiting when generic hash traversal is available and a
+second caller needs the same unconditional value projection.
+
+The PHS port now uses typed loops in arrow capture extraction,
+file declaration projections, carrier output headers, and provider
+generation batching. Both backends ran the ported method bodies with
+typed AST, header and provider fixtures. The checks covered dense
+indices, original declaration and capture identity, first-occurrence
+header order, and ordered requests for both grouped and per-site
+companions. The provider fixture substitutes for the process exchange.
+Companion updates write the completed inner hash back to its outer
+slot, preserving any previously collected bodies.
+
+## CP-H07 · Generated file paths
+
+Verified on WSL at `0212b9b23`. A typed suffix-scan probe matched the
+current PHP [bundle selectors](../../compiler/05_backend/cpp_support/structures.php#L116)
+on IR → C++ and IR → LLVM. It kept the file table's insertion order,
+returned dense indices, matched suffixes case-sensitively, skipped
+`.cpp.old`, and returned empty vectors for empty input and no match.
+Replacing a file body kept its position. Removing and reinserting a
+file moved it to the end of the corresponding list.
+
+Both [PHS selectors](../../compiler-scpp/05_backend/cpp_support/structures.phs#L110)
+now call one private method on `cpp_program_output` that appends
+paths matching the requested suffix. A fixture with the actual method
+bodies and a minimal file-table constructor matched the PHP output
+byte for byte on both backends. The loop emits paired hash traversal
+and materializes the unused body.
+
+## CP-H08 · Combined filesystem stamp
+
+Verified on WSL at `dc2068fcf`. The project input scan and capture
+replay matched all 16 lines from the current PHP oracle on IR → C++
+and IR → LLVM. The bundle reuse slice matched all eight admission
+decisions, including changed artifact bytes and a missing manifest.
+The encompassing bundle fixture requires `preg_match`, which is
+unavailable in this local publication. The reuse slice needs only
+JSON and filesystem.
+
+On both backends, the checked read accepted normal and zero-byte
+files and rejected size-only and mtime-only mismatches and a final
+symlink. Both stamp queries failed for missing paths, dangling
+symlinks and embedded NULs. They followed a symlink to a valid file.
+Replacing a file between the two calls produced an old mtime of
+`1111111100` paired with the new size of `6`. The checked read rejected
+that pair and accepted the replacement's own pair `1222222200:6`.
+
+The [filesystem module](../filesystem_module.md) now publishes
+`fs_file_stamp(path): result<file_stamp>`. Its two fields come from
+one OS call. A native link-wrapper probe counted one `stat` for a
+valid or missing path and zero for a path containing NUL.
+
+The active PHP [input scanner](../../compiler/01_prepare_inputs/changes.php#L246)
+and [bundle artifact checks](../../compiler/05_backend/cpp_support/bundle.php#L258)
+share the equivalent PHP one-stat operation. Their existing scan and
+bundle oracles produced identical output after the change. The PHS
+input capture uses the new runtime operation, as do the port's
+artifact reuse predicate and staged-artifact stamp collector. These
+PHS bundle operations were tested in isolation because the mirror's
+full reuse and publication entry points are still stubs.
+
+Both backends accepted the stamp from a regular file and an empty
+file. They rejected a saved stamp after replacing the file and
+accepted a fresh stamp. The default lowered IR runtime module fixture
+now covers this behavior.
+
+## CP-H09 · JSON publication formatting
+
+Verified on WSL at `5c66ea0a2`. The PHS formatting probe matched
+PHP's pretty manifest bytes on IR → C++ and IR → LLVM for a nested
+bundle record, slash escaping, lowercase escapes, a supplementary
+Unicode character, a control byte, and the final newline. Both
+backends rejected a second argument to the current `json_encode`.
+The native writer preserves explicit JSON object and array shape,
+but its compact output uses raw Unicode and unescaped slashes.
+
+The current native and PHP writers differ on finite float wire
+spelling. The PHP oracle used `serialize_precision=-1`.
+
+| Input | PHP | Both PHS backends |
+| --- | --- | --- |
+| `0.1` | `0.1` | `0.10000000000000001` |
+| `1e20` | `1.0e+20` | `1e+20` |
+| `-0.0` | `-0` | `-0` |
+| `5e-324` | `5.0e-324` | `4.9406564584124654e-324` |
+
+The [bundle writer](../../compiler/05_backend/cpp_support/bundle.php)
+and [source inventory writer](../../compiler/01_prepare_inputs/manifest.php#L432)
+use PHP pretty output with default escaping and append one newline.
+`json_encode_publication(mixed)` now uses a dedicated mode on the
+existing native writer. The module regression compares PHP bytes
+for nested bundle layout, member order, explicit object/list shape,
+escaping, exponent thresholds, signed zero and subnormals on both
+backends. Invalid UTF-8 in keys and values and nonfinite floats use
+the checked error channel. A native differential also matched PHP
+on 10,082 finite binary64 inputs, including adjacent values around
+powers of ten. The caller supplies the final newline.
+
+## CP-H10 · Exact binary64 inspection
+
+Verified on WSL at `7f9af6ff6`. The PHS inspection replay matched
+all ten lines from the current PHP oracle on IR → C++ and IR → LLVM.
+The replay's bit strings are fixture inputs. The direct PHS
+`pack("E", 1.25)` probe still fails name resolution.
+
+A separate native observer checked the emitted functions at
+`-O2`. Both backends carried signed zero, signed underflow to zero,
+the smallest and largest subnormal, the smallest normal, and the
+largest finite value as the exact words produced by PHP. An
+identity function also carried twelve supplied patterns verbatim,
+including infinities and NaN payloads.
+
+The existing [private host binding](../../compiler/examples/retained_frontend/socket/bindings.php)
+`host_cpp_binary64(float64)` accepted actual PHS float arguments on
+both backends. It matched the inspection spelling for 1.25,
+negative zero, and the subnormal/normal boundary.
+
+The [PHS global inspection row](../../compiler-scpp/host/compilation.phs)
+now passes the prepared floating fact to that binding. The binding
+translates the [formatter's](../../compiler/06_native/binary64_literal.cpp#L70)
+`nonfinite` domain error into the existing inspection diagnostic
+`Nonfinite floating constant has no admitted source literal`.
+
+A WSL probe compiled the PHS inspection and writer bodies on both
+backends with prepared-fact stand-ins for the surrounding compiler
+types. Both executables matched PHP inspection byte for byte across
+12 rows and two diagnostics. The cases included both signed zeros,
+positive and negative smallest subnormals, the largest subnormal,
+the smallest normal, an ordinary finite float, and rejection of
+infinity and NaN.
+
+If porting the
+[IR emitter's bit extraction](../../compiler/05_backend/lowering/expressions.php#L12)
+later requires a raw word, that consumer can use a separate exact
+binary64-to-word operation.
+
+## CP-H11 · Integer quotients in the compiler port
+
+The [PHS record field emitter](../../compiler-scpp/05_backend/cpp_support/record_fields.phs)
+uses integer `(field_count + 63) / 64` for the decoder's seen-field
+mask. It borrows both fragment lists and emits the lookup and dispatch
+fragments in order.
+
+On WSL at `8831d5c14` plus this change, the actual PHS method matched the
+[PHP emitter](../../compiler/05_backend/cpp_support/record_fields.php)
+byte for byte at 0, 1, 63, 64, 65, 127, 128 and 129 lookup fragments
+on IR → C++ and IR → LLVM. The corresponding word counts were
+0, 1, 1, 1, 2, 2, 2 and 3. The empty case uses an empty mask and emits
+no word array.
+
+The other active compiler `intdiv` uses have the following porting
+requirements.
+
+| Use | PHS equivalent |
+| --- | --- |
+| Selector slots and restricted-union layout | Integer division with positive word widths and member alignments. |
+| Fixed-array payload check | Keep the division before multiplication to preserve the overflow guard. Element storage width is positive. |
+| Parser exit-depth saturation | Keep the threshold and saturation branch. The quotient uses a positive divisor of 10. |
+| Process wait timeout | Keep the positive remaining-time check and the split into seconds and microseconds. Both divisors are positive constants. |
+| File stamp conversion | Keep the negative-remainder adjustment that turns truncation into floor for dates before the epoch. |
+| Integer constant evaluation | Keep both AST diagnostics before arithmetic. They catch a zero divisor and `INT64_MIN / -1`, so only a representable quotient reaches integer division. |
+
+These call sites have no need for a general quotient helper.
+The [source arithmetic contract](../numeric_module.md#integer-arithmetic-and-comparison)
+already specifies truncation toward zero.
+
+## CP-H12 · Three-digit octal byte escapes
+
+On WSL at `a42b7d9b3`, both backends matched PHP's
+`sprintf('\\%03o', $code)` for all 256 byte values with this PHS spelling:
+
+```php
+function octal_byte_escape(byte $value): string {
+    $code = (int)$value;
+    return "\\" . chr(48 + ($code >> 6)) . chr(48 + (($code >> 3) & 7)) . chr(48 + ($code & 7));
+}
+```
+
+The existing string probe also matched 274 observations from the
+[PHP string emitter](../../compiler/05_backend/cpp_support/strings.php),
+including NUL before octal digits, trigraphs, and UTF-8 bytes. Clang
+accepted compile-time size and byte checks for the emitted literals
+from both backends. Direct PHS `sprintf` still reports an unknown function.
+
+The compiler has three users of the exact escape spelling. The
+[string literal emitter](../../compiler/05_backend/cpp_support/strings.php),
+[C++ unit emitter](../../compiler/05_backend/emit_cpp/unit.php),
+and [boxed exports](../../compiler/05_backend/native/box_export.php)
+each choose different bytes to leave unescaped. The PHS port shares
+`octal_byte_escape(byte)` and keeps each emitter's original policy.
+
+The WSL implementation probe ran the actual PHS string emitter and
+the two private literal methods in test shells on IR → C++ and
+IR → LLVM. On each backend, all 256 formatter outputs matched PHP
+and each of the three literal methods matched the current PHP code
+on 276 inputs. These included each single byte, all bytes in one
+string, NUL followed by digits, trigraphs, and UTF-8. Clang
+compiled size and byte assertions for each emitted literal.
+
+## CP-H13 · Private frontend directory mode
+
+On WSL at `e8e0be759`, the existing private `host_directory()` binding
+created `.scpp` with mode `0700` under inherited masks `0000`, `0022`,
+and `0077` on IR → C++ and IR → LLVM. A second call succeeded. Both
+executables rejected a pre-existing regular file, symlink, and
+`0755` directory and left the entries intact.
+
+The [public filesystem API](../filesystem_module.md) still rejects a
+second argument to `fs_mkdir`. The path-only call created a directory
+with mode `0777` under mask `0000` on both backends.
+
+The [native server binding](../../compiler/examples/retained_frontend/socket/host.cpp)
+sets the daemon's process mask to `0077` and validates the existing
+directory's owner and permissions. The [PHP frontend
+directory method](../../compiler/host/frontend_service.php#L315)
+requests `0700` under the inherited mask and separately checks service
+paths for symlinks. The PHP probe produced mode `0000` under mask
+`0700`, consistent with the OS applying the mask.
+
+The [private client binding](../../compiler/examples/retained_frontend/socket/host.cpp)
+now requests `0700` at creation under the inherited mask. The native
+client calls this binding before launching the daemon. The server
+continues to call `host_directory()`, which sets mask `0077` before
+using the same creation and validation logic. The PHS directory method
+also uses the client binding and checks each service path for symlinks.
+
+On WSL, both backends passed a probe of the PHS directory method with
+inherited masks `0000`, `0022`, `0077`, and `0200`. The latter
+produced mode `0500` on creation. A subsequent directory creation
+confirmed that the client retained its mask and the server selected
+`0077`. Both backends rejected symlinks at the directory, socket, lock,
+and log paths. A separate socket check exercised actual
+`host_exchange()` launches under the first three masks. The detached
+daemon responded and used mode `0700` for its marker directory, while
+the caller's marker reflected its original mask.

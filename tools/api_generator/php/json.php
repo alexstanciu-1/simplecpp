@@ -8,6 +8,7 @@ const JSON_OPERATIONS = [
     'decode' => ['decode', 'dynamic', 'result_dynamic', 'string'],
     'decode_mixed' => ['decode_mixed', 'mixed', 'result_mixed', 'string'],
     'encode_mixed' => ['encode', 'mixed', 'result_string', 'mixed'],
+    'encode_publication' => ['encode_publication', 'mixed', 'result_string', 'mixed'],
     'encode_dynamic' => ['encode', 'dynamic', 'result_string', 'dynamic'],
     'encode_int64' => ['encode', null, 'result_string', 'int64'],
     'encode_float64' => ['encode', null, 'result_string', 'float64'],

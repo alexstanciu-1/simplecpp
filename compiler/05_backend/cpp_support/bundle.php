@@ -258,10 +258,10 @@ final class Cpp_Bundle
 		}
 		foreach ($data['build']['artifacts'] as $unit => $expected)
 		{
-			clearstatcache(true, $directory . '/' . $unit);
-			$stat = @stat($directory . '/' . $unit);
-			if (is_link($directory . '/' . $unit) || (!is_file($directory . '/' . $unit))
-				|| ($stat === false) || (['mtime' => $stat['mtime'], 'size' => $stat['size']] !== $expected)) {
+			$path = $directory . '/' . $unit;
+			clearstatcache(true, $path);
+			$stat = file_stat::read($path);
+			if (is_link($path) || !is_file($path) || $stat === null || $stat->fields() !== $expected) {
 				return null;
 			}
 		}
@@ -408,11 +408,11 @@ final class Cpp_Bundle
 				foreach (array_merge($inventory->translation_units, $inventory->headers) as $path) {
 					$target = $directory . '/' . $path;
 					clearstatcache(true, $target);
-					$stat = @stat($staged[$target] ?? $target);
-					if ($stat === false) {
+					$stat = file_stat::read($staged[$target] ?? $target);
+					if ($stat === null) {
 						throw new \RuntimeException('Cannot stat staged artifact: ' . $path);
 					}
-					$artifacts[$path] = new file_stat($stat['mtime'], $stat['size']);
+					$artifacts[$path] = $stat;
 				}
 				$build = new cpp_build_reuse_metadata(self::LOWERING, $state, $inventory, $artifacts, $provider_sites);
 				$data['build'] = bundle_field_writer::record($build);

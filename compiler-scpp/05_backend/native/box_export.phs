@@ -23,9 +23,17 @@ final class Native_Box_Export
 		return "";
 	}
 
-	###:migration_stub:Native_Box_Export:method:literal
+	/** Preserve only ASCII letters, digits and underscore in boxed labels. */
 	private static function literal(string $value): string
 	{
-		return "";
+		$literal = '"';
+		$length = strlen($value);
+		for ($index = 0; $index < $length; ++$index) {
+			$byte = $value[$index];
+			$character = chr((int)$byte);
+			$literal .= str_contains("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_", $character)
+				? $character : octal_byte_escape($byte);
+		}
+		return $literal . '"';
 	}
 }

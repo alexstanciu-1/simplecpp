@@ -15,6 +15,7 @@ function private_frontend_binding(string $key): ?runtime_function
 			'host_parse_decimal' => [[$string], type_float64::instance()],
 			'host_cpp_binary64' => [[type_float64::instance()], $string],
 			'host_decimal_literal' => [[$string], $string],
+			'host_client_directory' => [[], $void],
 			'host_directory' => [[], $void],
 			'host_listen' => [[], $void],
 			'host_request' => [[], $string],

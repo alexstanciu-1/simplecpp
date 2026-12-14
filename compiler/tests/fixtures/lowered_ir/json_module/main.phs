@@ -1,4 +1,8 @@
 function rejected_label(): string { throw new Exception("replacement failed"); }
+if (cli_argc() === 3) {
+    $args mixed = cli_argv();
+    return publication_probe((string)$args[2]);
+}
 $value dynamic = null;
 take($value, $error, $ok) = json_decode("{\"n\":0,\"s\":\"A\\u0000B\"}");
 if (!$ok) { return 1; }

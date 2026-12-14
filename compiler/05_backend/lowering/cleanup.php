@@ -182,6 +182,8 @@ enum builtin_drop: string
 	case unix_listener = 'unix_listener';
 	case unix_connection = 'unix_connection';
 	case file_pin_handle = 'file_pin_handle';
+	case file_stamp = 'file_stamp';
+	case result_file_stamp = 'result_file_stamp';
 	case result_file_pin_handle = 'result_file_pin_handle';
 	case file_lock_handle = 'file_lock_handle';
 	case result_file_lock_handle = 'result_file_lock_handle';

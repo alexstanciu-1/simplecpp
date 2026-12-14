@@ -1,4 +1,7 @@
 #include "filesystem_provider.hpp"
+#if __has_include(<scpp/filesystem/stamp.hpp>)
+#include <scpp/filesystem/stamp.hpp>
+#endif
 
 #include <algorithm>
 #include <cerrno>
@@ -257,6 +260,24 @@ result_int64 mtime(const string& path) {
     if (!ok) return result_int64{failure("fs_mtime: cannot stat path")};
     return result_int64{static_cast<int64>(info.st_mtime)};
 }
+
+#if __has_include(<scpp/filesystem/stamp.hpp>)
+result_file_stamp stamp(const string& path) {
+    const auto* name = c_path(path);
+#ifdef _WIN32
+    struct _stat64 info{};
+    const bool ok = name && ::_stat64(name, &info) == 0;
+#else
+    struct stat info{};
+    const bool ok = name && ::stat(name, &info) == 0;
+#endif
+    if (!ok) return result_file_stamp{failure("fs_file_stamp: cannot stat path")};
+    if (!std::in_range<int64>(info.st_mtime) || !std::in_range<int64>(info.st_size) || info.st_size < 0) {
+        return result_file_stamp{failure("fs_file_stamp: metadata out of range")};
+    }
+    return result_file_stamp{file_stamp{static_cast<int64>(info.st_mtime), static_cast<int64>(info.st_size)}};
+}
+#endif
 
 result_vector_string scan(const string& path) {
     const auto* name = c_path(path);

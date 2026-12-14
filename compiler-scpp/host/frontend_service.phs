@@ -111,9 +111,15 @@ final class Frontend_Service
 	}
 
 	/** Create and validate the app-local private service directory. */
-	###:migration_stub:class:Frontend_Service:method:directory
 	private static function directory(): void
 	{
+		if (fs_is_link('.scpp')) {
+			throw new \Exception('Service directory must not be a symlink');
+		}
+		host_client_directory();
+		if (fs_is_link(self::LOCK) || fs_is_link(self::SOCKET) || fs_is_link('.scpp/compiler.log')) {
+			throw new \Exception('Service paths must not be symlinks');
+		}
 	}
 
 	private static function connect(): ?frontend_unix_stream

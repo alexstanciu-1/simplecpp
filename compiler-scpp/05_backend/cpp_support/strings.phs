@@ -1,4 +1,11 @@
 namespace scpp\compiler {
+/** Spell one byte as a backslash followed by exactly three octal digits. */
+function octal_byte_escape(byte $value): string
+{
+	$code = (int)$value;
+	return "\\" . chr(48 + ($code >> 6)) . chr(48 + (($code >> 3) & 7)) . chr(48 + ($code & 7));
+}
+
 /** Spells exact C++ literal bytes for string construction and direct output. */
 final class Cpp_String_Literals
 {
@@ -14,10 +21,28 @@ final class Cpp_String_Literals
 	}
 
 	/** Keep printable ASCII readable and bound numeric escapes to a single byte. */
-	###:migration_stub:class:Cpp_String_Literals:method:bytes
 	public static function bytes(string $bytes): string
 	{
-		return "";
+		$literal = '"';
+		$length = strlen($bytes);
+		for ($index = 0; $index < $length; ++$index) {
+			$value = $bytes[$index];
+			$code = (int)$value;
+			if ($code === 0) {
+				$next = $index + 1 < $length ? (int)$bytes[$index + 1] : 0;
+				$literal .= ($next >= 48 && $next <= 55) ? octal_byte_escape($value) : "\\0";
+			} elseif ($code === 63 && $index > 0 && (int)$bytes[$index - 1] === 63 && $index + 1 < $length
+				&& str_contains("=/'()!<>-", chr((int)$bytes[$index + 1]))) {
+				// Clang diagnoses trigraphs such as ??/ even in C++23.
+				$literal .= "\\?";
+			} else {
+				$literal .= match ($code) {
+					34 => "\\\"", 92 => "\\\\", 10 => "\\n", 13 => "\\r", 9 => "\\t",
+					default => ($code >= 32 && $code <= 126) ? chr($code) : octal_byte_escape($value),
+				};
+			}
+		}
+		return $literal . '"';
 	}
 
 }

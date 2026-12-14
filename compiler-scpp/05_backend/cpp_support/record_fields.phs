@@ -6,12 +6,35 @@ namespace scpp\compiler;
 /** Both nominal and projected decoders classify fields before consuming their values. */
 final class Record_Field_Loop
 {
-	/** @param string[] $lookup @param string[] $cases @return string[] */
-	###:migration_stub:class:Record_Field_Loop:method:emit
+	/** Assemble the lookup and dispatch fragments in their original order. */
 	###:migration_map:class:Record_Field_Loop:method:emit:parameter:lookup:from:array:to:vector<string> Keep ordered generated fragments.
 	###:migration_map:class:Record_Field_Loop:method:emit:parameter:cases:from:array:to:vector<string> Keep ordered generated fragments.
-	public static function emit(vector<string> $lookup, vector<string> $cases): vector<string>
+	public static function emit(const vector<string> &$lookup, const vector<string> &$cases): vector<string>
 	{
-		return [];
+		$lines vector<string> = [];
+		$mask = '{}';
+		$field_count = count($lookup);
+		if ($field_count !== 0) {
+			$words = ($field_count + 63) / 64;
+			$lines[] = "std::uint64_t seen_fields[{$words}]{};";
+			$mask = 'seen_fields';
+		}
+		$key = $field_count === 0 ? 'std::string_view' : 'std::string_view key';
+		$lines[] = "constexpr auto lookup = []($key) {";
+		foreach ($lookup as $line) {
+			$lines[] = $line;
+		}
+		$lines[] = '    return ::scpp::Decoder::unknown_field;';
+		$lines[] = '};';
+		$lines[] = 'd.begin_object();';
+		$lines[] = "for (int field; (field = d.next_record_field(lookup, $mask)) != ::scpp::Decoder::end_fields;) {";
+		$lines[] = '    switch (field) {';
+		foreach ($cases as $line) {
+			$lines[] = $line;
+		}
+		$lines[] = '    default: d.reject("unknown field");';
+		$lines[] = '    }';
+		$lines[] = '}';
+		return $lines;
 	}
 }

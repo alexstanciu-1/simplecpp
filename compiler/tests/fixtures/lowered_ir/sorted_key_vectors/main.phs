@@ -1,0 +1,19 @@
+use scpp\compiler\sorted_integer_keys;
+use scpp\compiler\sorted_string_keys;
+
+$numbers hash<string,int> = [10 => "ten", 2 => "two", -2 => "minus two", -10 => "minus ten",
+    9223372036854775807 => "max", (-9223372036854775807 - 1) => "min", 9223372036854775806 => "near max"];
+$paths hash<string,string> = ["2" => "two", "10" => "ten", "02" => "leading zero",
+    "a\0b" => "nul b", "a" => "prefix", "a\0a" => "nul a", "" => "empty", "é" => "utf8", "Z" => "upper"];
+$integer_keys vector<int> = [];
+foreach ($numbers as $key => $value) { $integer_keys[] = $key; }
+$string_keys vector<string> = [];
+foreach ($paths as $key => $value) { $string_keys[] = $key; }
+foreach (sorted_integer_keys($integer_keys) as $key) { echo $key, "=", $numbers[$key], "|"; }
+echo "\n";
+foreach (sorted_string_keys($string_keys) as $key) { echo $key, "=", $paths[$key], "|"; }
+echo "\n";
+foreach ($numbers as $key => $value) { echo $key, "=", $value, "|"; }
+echo "\n";
+foreach ($paths as $key => $value) { echo $key, "=", $value, "|"; }
+echo "\n";

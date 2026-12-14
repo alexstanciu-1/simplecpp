@@ -31,10 +31,10 @@ function renderJson(array $plan, array &$files): void {
         $files['public/' . $header] = moduleHeaderBody(array_unique($includes), 'scpp::json', "$signature;\n");
         $h .= "$signature;\n";
         $signatures[$name][] = ["const $argument&"];
-        $decode = $name !== 'encode';
+        $decode = str_starts_with($name, 'decode');
         $source = $op['nullablePayload'] !== null ? 'value' : 'input';
         $input = jsonNativeArgument($op, $source);
-        if (!$decode) {
+        if ($name === 'encode') {
             foreach ($includes as $include) $recordIncludes[$include] = includeHeader($include);
             $encoderInput = $plan['structural_encoder'][$argument];
             $encoderMethods[$argument] = "    void write($encoderInput input) override { next_value(); sink.write(input); }\n";
@@ -77,6 +77,11 @@ function renderJson(array $plan, array &$files): void {
         $implementationHeaders .= includeHeader($recordHeader) . includeHeader('structural_reader.hpp');
         $d .= template('json/record_reader_impl', compact('definitions', 'count'));
     }
+    if (isset($signatures['encode']) || isset($signatures['encode_publication'])) {
+        $d = "static result_string encoded_result(detail::json::outcome<std::string>&& native) {\n"
+            . "    if (!native.error.empty()) return result_string{exception{string{native.error.data(), detail::checked_integer_cast<$count>(native.error.size())}}};\n"
+            . "    return result_string{detail::own_string(std::move(native.value))};\n}\n" . $d;
+    }
     if ($recordIncludes !== []) {
         foreach (['structure/record_fields.hpp', 'json/record_output.hpp'] as $path) {
             $files['public/scpp/detail/' . $path] = BANNER . readFile(__DIR__ . '/../../../runtime/src/' . $path);
@@ -92,10 +97,7 @@ function renderJson(array $plan, array &$files): void {
         $files['public/' . $recordHeader] = BANNER . template('json/record_encoder', [
             'includes' => implode('', $recordIncludes), 'declarations' => $recordDeclarations]);
         $implementationHeaders .= includeHeader($recordHeader);
-        $d = "static result_string encoded_result(detail::json::outcome<std::string>&& native) {\n"
-            . "    if (!native.error.empty()) return result_string{exception{string{native.error.data(), detail::checked_integer_cast<$count>(native.error.size())}}};\n"
-            . "    return result_string{detail::own_string(std::move(native.value))};\n}\n"
-            . $d . $recordDefinitions
+        $d .= $recordDefinitions
             . "void record_sink::operator()(std::string_view bytes) const { output.append(bytes); }\n"
             . "result_string encode_record_erased(const void* value, void (*visit)(const void*, detail::json::writer&)) {\n"
             . "    return encoded_result(detail::json::encode_record(value, visit));\n}\n"
