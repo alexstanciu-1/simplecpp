@@ -364,9 +364,21 @@ trait Lowered_Numeric
 	/** Lower eager arithmetic with its settled execution type and operand conversions. */
 	private function numeric_binary(ast_binary_expression $site): string
 	{
+		$left = $this->numeric_input($site->left, $site->left_conversion);
+		$right = $this->numeric_input($site->right, $site->right_conversion);
+		return $this->numeric_binary_values($site, $left, $right);
+	}
+
+	/**
+	 * Apply the prepared operation to evaluated operands. Operand conversions belong to this operation.
+	 * @param array{type_definition, int, int|string|lowered_runtime_argument} $left_input
+	 * @param array{type_definition, int, int|string|lowered_runtime_argument} $right_input
+	 */
+	private function numeric_binary_values(ast_binary_expression $site, array $left_input, array $right_input): string
+	{
 		$execution = $site->execution_type();
-		[$left_type, $lc, $left] = $this->numeric_input($site->left, $site->left_conversion);
-		[$right_type, $rc, $right] = $this->numeric_input($site->right, $site->right_conversion);
+		[$left_type, $lc, $left] = $left_input;
+		[$right_type, $rc, $right] = $right_input;
 		$lhs = $lc === value_conversion::identity ? 'left' : $execution->lower_scalar_conversion($lc, 'left', source_type: $left_type);
 		$rhs = $rc === value_conversion::identity ? 'right' : $execution->lower_scalar_conversion($rc, 'right', source_type: $right_type);
 		$headers = [...$execution->binary_headers($site->operator), ...$execution->scalar_conversion_headers($lc),
