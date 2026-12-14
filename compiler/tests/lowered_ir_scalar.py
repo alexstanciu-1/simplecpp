@@ -22,6 +22,7 @@ parser.add_argument('--record-edits', action='store_true', help='compare emitted
 parser.add_argument('--flow', action='store_true', help='verify control-flow dumps and both executables')
 parser.add_argument('--flow-pack', action='store_true', help='check repeated scoped pack allocation across continue')
 parser.add_argument('--flow-exhaust', action='store_true', help='verify lexical while-else exhaustion and break')
+parser.add_argument('--comparison-chain-return', action='store_true', help='verify Python comparison-chain return values and effects')
 parser.add_argument('--flow-guards', action='store_true', help='check escaping loop transfers, shadowing and skipped failures')
 parser.add_argument('--verify-flow-batch', action='store_true', help='execute the control-flow benchmark workload')
 parser.add_argument('--native-flow', action='store_true', help='measure native compilation, linking and execution on the flow batch')
@@ -50,14 +51,15 @@ def emit(mode, source, output):
     return json.loads(result.stdout)
 
 
-def compare(work, source, exits):
+def compare(work, source, exits, native_helpers=llvm_helpers):
     for mode in modes:
         output = work / (mode + ('.ll' if mode == 'llvm' else '.cpp'))
         emit(mode, source, output)
         exe = work / mode
         subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++',
                         '-I', root / 'runtime/generated/public', output,
-                        *(llvm_helpers if mode == 'llvm' else []), *(work.glob('llvm.ll.bindings.cpp') if mode == 'llvm' else []), args.archive, '-o', exe], check=True)
+                        *(native_helpers if mode == 'llvm' else ()),
+                        *(work.glob('llvm.ll.bindings.cpp') if mode == 'llvm' else []), args.archive, '-o', exe], check=True)
         for i, expected in enumerate(exits):
             run = subprocess.run([exe, *['arg'] * i], capture_output=True)
             observed = (run.returncode, run.stdout, run.stderr)
@@ -136,6 +138,11 @@ with tempfile.TemporaryDirectory(prefix='scpp-lowered-ir-') as tmp:
         raise SystemExit(0)
     if args.flow_exhaust:
         compare(work, fixture.with_name('flow_exhaust.py'), [(25, b'', b'')])
+        raise SystemExit(0)
+    if args.comparison_chain_return:
+        compare(work, fixture.with_name('comparison_chain_return.py'), [(0, b'', b'')],
+                (native / 'entry.cpp', native / 'owners.cpp'))
+        subprocess.run(['opt-18', '-passes=verify', '-disable-output', work / 'llvm.ll'], check=True)
         raise SystemExit(0)
     if args.flow_guards:
         compare(work, fixture.with_name('flow_guard.phs'),
