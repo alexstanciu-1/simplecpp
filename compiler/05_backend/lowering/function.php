@@ -113,7 +113,7 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'cursor_frame');
 				continue;
 			}
-			if ($p->type_def() instanceof nullable_record_type_definition) {
+			if (self::record_carrier($p->type_def())) {
 				$this->bind_optional_record_parameter($p, $i);
 				continue;
 			}

@@ -102,3 +102,85 @@ function check_owned_rows(Exception $reason): int {
     if (RowChild::$drops !== 4) { return 27; }
     return 0;
 }
+
+function pass_owned_result(result<OwnedRow> $row): result<OwnedRow> {
+    return $row;
+}
+
+function replace_owned_result(result<OwnedRow> $row, Exception $reason): result<OwnedRow> {
+    if ($row) { $row->child->value = 109; }
+    $row = owned_row(-1, $reason);
+    return $row;
+}
+
+function snapshot_owned_result(result<OwnedRow> $row, int $later): int {
+    if (!$row) { return -1; }
+    return $row->version + $later;
+}
+
+function throw_after_result_snapshot(int $drops): int {
+    if (RowChild::$drops !== $drops) { throw new Exception("early Result cleanup"); }
+    throw new Exception("later argument failed");
+}
+
+data struct ArgumentProbe {
+    public int $value;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+
+function make_argument_probe(): result<ArgumentProbe> {
+    $probe ArgumentProbe = ["value" => 10];
+    return $probe;
+}
+
+function inspect_argument_probe(result<ArgumentProbe> $probe, int $later): int {
+    return $probe->value + $later;
+}
+
+function throw_after_probe_snapshot(int $drops): int {
+    if (ArgumentProbe::$drops !== $drops) { throw new Exception("early probe cleanup"); }
+    throw new Exception("probe argument failed");
+}
+
+function check_result_arguments(Exception $reason): int {
+    $drops = RowChild::$drops;
+    {
+        $source = owned_row(8, $reason);
+        $passed = pass_owned_result($source);
+        if (!$passed || $passed->version !== 8 || $passed->child->value !== 8) { return 30; }
+
+        $failed = pass_owned_result(owned_row(-1, $reason));
+        $saved OwnedRow = $passed;
+        take($saved, $error, $ok) = $failed;
+        if ($ok || !$error || $error->get_message() !== $reason->get_message()
+            || $error->get_line() !== $reason->get_line() || $saved->child->value !== 8) { return 31; }
+
+        $replaced = replace_owned_result($source, $reason);
+        if ($replaced || !$source || $source->version !== 8 || $source->child->value !== 109
+            || $passed->child->value !== 109 || RowChild::$drops !== $drops) { return 32; }
+        if (snapshot_owned_result($source, 3) !== 11) { return 33; }
+
+        try {
+            snapshot_owned_result(owned_row(9, $reason), throw_after_result_snapshot($drops));
+            return 34;
+        } catch (Exception $failure) {
+            if ($failure->get_message() !== "later argument failed" || RowChild::$drops !== $drops + 1) { return 35; }
+        }
+    }
+    if (RowChild::$drops !== $drops + 2) { return 36; }
+    $probe_drops = 0;
+    {
+        $probe = make_argument_probe();
+        $probe_drops = ArgumentProbe::$drops;
+        try {
+            inspect_argument_probe($probe, throw_after_probe_snapshot($probe_drops));
+            return 37;
+        } catch (Exception $failure) {
+            if ($failure->get_message() !== "probe argument failed" || ArgumentProbe::$drops !== $probe_drops + 1
+                || !$probe || $probe->value !== 10) { return 38; }
+        }
+    }
+    if (ArgumentProbe::$drops !== $probe_drops + 2) { return 39; }
+    return 0;
+}
