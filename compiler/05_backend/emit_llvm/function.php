@@ -278,9 +278,11 @@ trait Scalar_Llvm_Function
 			if ($step instanceof lowered_json_record_decode) {
 				$symbol = $step->symbol();
 				$this->runtime_calls[$symbol] ??= $step;
-				$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr, ptr, ptr)\n";
 				$args = array_map(static fn(scalar_place $place): string => 'ptr ' . self::operand($place),
 					[$step->text, $step->payload, $step->present, $step->error]);
+				foreach ($step->factories as $factory) $args[] = 'ptr @fn_' . $factory->name;
+				$parameters = implode(', ', array_fill(0, count($args), 'ptr'));
+				$this->scalar_helpers[$symbol] = "declare void @$symbol($parameters)\n";
 				$text .= $flow->call("void @$symbol(" . implode(', ', $args) . ')', '', $actions);
 				continue;
 			}

@@ -174,8 +174,11 @@ record or shared owner after the document is validated. It retains the
 reader's exception on failure. An inherited data class reads its base and
 derived inputs from the same JSON object and uses the defaults from each
 field's declaring class. After validation, the generated data initializer
-constructs the base before the derived fields. Embedded shared class fields
-still need source IR support.
+constructs the base before the derived fields. A required shared data-class
+field consumes one nested JSON object. The decoder stages the resulting owner
+until the parent is constructed. Missing fields and explicit null fail. If
+validation fails after the child has been constructed, the staged owner
+releases it and the Result preserves the reader diagnostic.
 Supported leaves are published signed int64, boolean and string values, including
 vector elements. The root must be one complete JSON object. Members may arrive
 in any order. Unknown members, duplicates, missing required inputs, malformed

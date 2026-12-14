@@ -18,6 +18,43 @@ data class PacketOwner {
     public string $label;
 }
 
+data class RequiredHeader {
+    public string $label;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+
+data class RequiredEnvelope {
+    public RequiredHeader $header;
+    public int $version;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+
+function check_required_header(): int {
+    {
+        $decoded = json_decode_as<RequiredEnvelope>('{"header":{"label":"ready"},"version":3}');
+        if (!$decoded || $decoded->header->label !== "ready" || $decoded->version !== 3) { return 101; }
+        $saved RequiredEnvelope = $decoded;
+        $header RequiredHeader = $saved->header;
+        $header->label = "alias";
+        if ($saved->header->label !== "alias") { return 102; }
+        take($saved, $error, $ok) = json_decode_as<RequiredEnvelope>('{"version":3}');
+        if ($ok || !$error || !str_contains($error->get_message(), "missing required field: header")) { return 103; }
+        take($saved, $error, $ok) = json_decode_as<RequiredEnvelope>('{"header":null,"version":3}');
+        if ($ok || !$error || !str_contains($error->get_message(), '$["header"]')) { return 104; }
+        if (RequiredHeader::$drops !== 0 || RequiredEnvelope::$drops !== 0) { return 105; }
+        take($saved, $error, $ok) = json_decode_as<RequiredEnvelope>('{"header":{"label":"discard"},"version":false}');
+        if ($ok || !$error || !str_contains($error->get_message(), '$["version"]') || $saved->header->label !== "alias") { return 106; }
+        if (RequiredHeader::$drops !== 1 || RequiredEnvelope::$drops !== 0) { return 107; }
+        take($saved, $error, $ok) = json_decode_as<RequiredEnvelope>('{"header":{"label":"discard"},"version":3} trailing');
+        if ($ok || !$error || !str_contains($error->get_message(), "trailing") || $saved->header->label !== "alias") { return 109; }
+        if (RequiredHeader::$drops !== 2 || RequiredEnvelope::$drops !== 0) { return 110; }
+    }
+    if (RequiredHeader::$drops !== 3 || RequiredEnvelope::$drops !== 1) { return 108; }
+    return 0;
+}
+
 data class PacketBase {
     public readonly int $id;
     public string $origin = "base";

@@ -70,4 +70,6 @@ $typed_status = check_typed_json();
 if ($typed_status !== 0) { return $typed_status; }
 $inherited_status = check_inherited_json();
 if ($inherited_status !== 0) { return $inherited_status; }
+$required_status = check_required_header();
+if ($required_status !== 0) { return $required_status; }
 return check_document();
