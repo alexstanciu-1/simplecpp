@@ -89,6 +89,17 @@ discovered gap that requires a source-contract change for separate review.
 | Registration and publication | PHP bootstrap consumes the generated registry's descriptor includes. CMake tracks the publication entry points and inventory. With a default scratch publication, removing the int16 descriptor caused the publication check to restore it byte for byte. A core-only scratch bootstrap resolved int64 and byte and prepared arithmetic. A native-only text helper with a missing compiler signature descriptor stays out of the compiler bindings. The core-only generator fixture passes without the uint64 lookup warnings, while the production stable hash fixture passes. [Publication guide](../../../compiler/docs/generated_lowering.md#generation-and-verification) |
 | Verification | Sixteen focused CTest checks passed. Standalone native runs covered both selector backends and the C++, PHP and JS integer value-call recovery fixtures. Other focused runs checked joined workers and retained key handling. The full dev002 build and test matrix could not run from this workspace because the validation hostname did not resolve. |
 
+## Remaining boundaries by area
+
+| Area | Remaining boundary |
+|---|---|
+| Operators | Mixed unsigned operations that require a uint64 execution domain stay deferred. The retained Python int64/float64 true-division cases express an existing flavor rule. |
+| Casts and conversions | uint64 casts and constant evaluation remain deferred. Existing published uint64 transport remains supported. Full-range unsigned source literals are also deferred. |
+| Calls | Ordinary by-value arguments and returns, defaults, and exact reference binding have focused coverage. Callback, generator, and async signatures retain their existing admission and ABI limits. |
+| Storage, access, and lifetime | Narrow indexed arithmetic and updates still need a decision about admission and lowering. The nullable-string hash signature failure predates the closeout. Both have reproducers below. |
+| Control structures | The closeout review prepared and emitted a uint32 maximum `switch` and an int16 minimum `match` with exact-type constants. Untyped labels correctly rejected. These additional probes stopped at emission. The full dev002 matrix is outstanding. |
+| Declarations and binding | The PHP bootstrap uses generated registration, alias and module-availability facts. The native PHS compiler's integer behavior and descriptor parity remain a separate deliverable. |
+
 ### Findings for separate review
 
 - **Narrow indexed arithmetic and updates.** With the numeric module selected,
