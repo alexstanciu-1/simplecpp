@@ -160,3 +160,12 @@ finalizer, the grouped fixture checks shared retention across a rebind,
 weak expiration, delivery of a moved unique value, and exactly-once cleanup
 when the finalizer throws. It also checks that nullable absence and a Result's
 original error survive finalization. [Return lowering](../../../compiler/05_backend/lowering/returns.php#L114)
+
+## Carriers in local owner storage
+
+Local initialization uses the same checked owner snapshot. The common assignment
+path for locals and writable reference parameters stages a checked conversion
+before replacing the slot. The grouped fixture checks that a failed conversion
+preserves the original local or caller value, that unique assignment empties the
+source, and that weak writes release temporary strong sources at full-expression
+exit. [Owner storage lowering](../../../compiler/05_backend/lowering/owners.php#L289)

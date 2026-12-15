@@ -294,17 +294,20 @@ trait Lowered_Owners
 			$s->type_def() instanceof weak_record_type_definition => builtin_drop::weak,
 			default => builtin_drop::shared,
 		};
-		if (self::ownership_temporary($s->initializer)) {
-			$slot = $this->function->place($kind->value);
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
-			++$this->next_guard;
-			$this->scoped(fn() => $this->write_owner($slot, $s->initializer, false));
-		} else $slot = $this->owner_snapshot($kind, $s->initializer);
-		if (in_array($s->initialization(), [value_conversion::require_owner, value_conversion::require_owner_view], true)) {
-			$this->function->instructions[] = new lowered_owner_require($slot);
-		}
-		$this->locals[spl_object_id($s)] = $slot;
+		$this->locals[spl_object_id($s)] = $this->owner_snapshot($kind, $s->initializer, $s->initialization(),
+			scope_source: self::ownership_temporary($s->initializer));
+	}
+
+	/** Replace a local or borrowed owner slot after the prepared check succeeds. */
+	private function assign_owner(scalar_place $slot, ast_expression $value, int $conversion /** uint16 */): void
+	{
+		if (self::requires_owner($conversion)) {
+			$this->scoped(function () use ($slot, $value, $conversion) {
+				$acquired = $this->owner_snapshot(builtin_drop::from($slot->type), $value, $conversion);
+				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $acquired, null, false);
+			});
+		} elseif (self::ownership_temporary($value)) $this->scoped(fn() => $this->write_owner($slot, $value, false));
+		else $this->write_owner($slot, $value, false);
 	}
 
 	/** Computed ownership operands keep their snapshots until the full expression ends. */
@@ -321,16 +324,23 @@ trait Lowered_Owners
 	}
 
 	/** Stage an owner and apply any required presence check after registering cleanup. */
-	private function owner_snapshot(builtin_drop $kind, ast_expression $value, int $conversion /** uint16 */ = value_conversion::identity): scalar_place
+	private function owner_snapshot(builtin_drop $kind, ast_expression $value, int $conversion /** uint16 */ = value_conversion::identity,
+		bool $scope_source = false): scalar_place
 	{
 		$slot = $this->function->place($kind->value);
-		$this->write_owner($slot, $value, true);
+		if ($scope_source) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+		else $this->write_owner($slot, $value, true);
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
 		++$this->next_guard;
-		if ($conversion === value_conversion::require_owner || $conversion === value_conversion::require_owner_view) {
-			$this->function->instructions[] = new lowered_owner_require($slot);
-		}
+		if ($scope_source) $this->scoped(fn() => $this->write_owner($slot, $value, false));
+		if (self::requires_owner($conversion)) $this->function->instructions[] = new lowered_owner_require($slot);
 		return $slot;
+	}
+
+	/** Both required-owner conversions check presence before exposing the acquired handle. */
+	private static function requires_owner(int $conversion /** uint16 */): bool
+	{
+		return $conversion === value_conversion::require_owner || $conversion === value_conversion::require_owner_view;
 	}
 
 	/** Hold the converted handle through subsequent operands and fail before publication if required. */
@@ -625,7 +635,7 @@ trait Lowered_Owners
 	{
 		if ($arm instanceof ast_throw_expression) {
 			$this->function->define(scalar_opcode::error_throw, [$this->error_value($arm->operand, 'exception')]);
-		} elseif (in_array($conversion, [value_conversion::require_owner, value_conversion::require_owner_view], true)) {
+		} elseif (self::requires_owner($conversion)) {
 			$acquired = $this->shared_argument($arm, $conversion);
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $acquired, null, false);
 		} elseif (in_array($conversion, [value_conversion::identity, value_conversion::empty_owner, value_conversion::owner_view], true)) {

@@ -15,7 +15,7 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
-    'carrier_value_arguments': b'RRCDNEEHWWUT',
+    'carrier_value_arguments': b'RRCDNEEHWWUTMVBBBM',
     'managed_field_writes': b'SRnew:replacement',
     'record_field_reads': b'UDUDW!',
     'null_presence': b'null',
@@ -26,6 +26,8 @@ RUNTIME_FAILURES = {
     'carrier_value_arguments': [
         (1, b'', b'ownership_empty_access\n'), (2, b'FDS', b'later argument failed\n'),
         (3, b'UTS', b'return finalizer failed\n'), (4, b'A', b'ownership_empty_access\n'),
+        (5, b'41', b'ownership_empty_access\n'), (6, b'', b'ownership_empty_access\n'),
+        (7, b'42', b'ownership_empty_access\n'),
     ],
     'managed_field_writes': [(1, b'SRoriginal:replacement', b'managed RHS failed\n')],
     'scalar_field_writes': [(1, b'S', b'ownership_empty_access\n'), (2, b'R', b'ownership_empty_access\n'),
@@ -55,6 +57,8 @@ REJECTED_SOURCE = {
         ('consume_owner(owner: move($owned), later: 2)', 'consume_owner(owner: $owned, later: 2)',
          'Transferring a named unique owner requires move'),
         ('try { return move($selected); }', 'try { return $selected; }',
+         'Transferring a named unique owner requires move'),
+        ('$target = move($source);', '$target = $source;',
          'Transferring a named unique owner requires move'),
     ],
     'scalar_field_writes': [

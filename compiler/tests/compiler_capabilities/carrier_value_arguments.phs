@@ -17,6 +17,16 @@ struct TrackedReturn {
     public function __destruct() { echo "T"; }
 }
 
+struct TrackedWrite {
+    public int $value = 7;
+    public function __destruct() { echo "M"; }
+}
+
+class WeakWriteRecord {
+    public int $value = 7;
+    public function __destruct() { echo "B"; }
+}
+
 function clear_owner(?DerivedArgumentRecord &$owner): int {
     echo "R";
     $owner = null;
@@ -109,6 +119,49 @@ function return_result(result<int> $number): result<int> {
     finally { $number = 35; }
 }
 
+function replace_owner_slot(ArgumentRecord &$target, ?DerivedArgumentRecord $source): void {
+    $target = $source;
+}
+
+function replace_unique_slot(unique<TrackedWrite> &$target, unique<TrackedWrite> &$source): void {
+    $target = move($source);
+}
+
+function replace_weak_slot(weak<WeakWriteRecord> &$target, weak<WeakWriteRecord> $source): void {
+    $target = $source;
+}
+
+function check_owner_writes(): int {
+    $source ?DerivedArgumentRecord = new DerivedArgumentRecord();
+    $source->value = 15;
+    $target ArgumentRecord = $source;
+    if ($target->value !== 15) { return 31; }
+    $target = new ArgumentRecord();
+    replace_owner_slot($target, $source);
+    if ($target->value !== 15) { return 32; }
+
+    $incoming unique<TrackedWrite> = new TrackedWrite();
+    $incoming->value = 27;
+    $selected unique<TrackedWrite> = move($incoming);
+    if ($incoming !== null || $selected->value !== 27) { return 33; }
+    $incoming = new TrackedWrite();
+    replace_unique_slot($incoming, $selected);
+    if ($selected !== null || $incoming->value !== 27) { return 34; }
+    echo "V";
+
+    $strong ?WeakWriteRecord = new WeakWriteRecord();
+    $watch = weak($strong);
+    $copied weak<WeakWriteRecord> = weak(new WeakWriteRecord());
+    if (lock($copied) !== null) { return 35; }
+    $copied = weak(new WeakWriteRecord());
+    if (lock($copied) !== null) { return 36; }
+    replace_weak_slot($copied, $watch);
+    if (lock($copied)->value !== 7) { return 37; }
+    $strong = null;
+    if (lock($watch) !== null || lock($copied) !== null) { return 38; }
+    return 0;
+}
+
 if (cli_argc() === 2) {
     $empty ?DerivedArgumentRecord;
     return read_owner(owner: $empty, later: clear_owner($empty));
@@ -126,6 +179,27 @@ if (cli_argc() === 4) {
 if (cli_argc() === 5) {
     $missing = return_shared(false);
     return 18;
+}
+if (cli_argc() === 6) {
+    $empty ?DerivedArgumentRecord;
+    $current ArgumentRecord = new ArgumentRecord();
+    $current->value = 41;
+    try { replace_owner_slot($current, $empty); }
+    finally { echo $current->value; }
+    return 39;
+}
+if (cli_argc() === 7) {
+    $empty ?ArgumentRecord;
+    $initialized ArgumentRecord = $empty;
+    return 40;
+}
+if (cli_argc() === 8) {
+    $empty ?ArgumentRecord;
+    $current ArgumentRecord = new ArgumentRecord();
+    $current->value = 42;
+    try { $current = $empty; }
+    finally { echo $current->value; }
+    return 41;
 }
 
 $shared ?DerivedArgumentRecord = new DerivedArgumentRecord();
@@ -168,4 +242,4 @@ try {
 } catch (Exception $error) {
     if ($error->get_message() !== "stored error") { return 27; }
 }
-return 0;
+return check_owner_writes();

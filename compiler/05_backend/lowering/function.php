@@ -623,13 +623,7 @@ final class Scalar_Function_Lowering
 				$this->owner_local($statement);
 			} elseif ($statement::class === ast_assignment_statement::class && Lowered_Declarations::handle($statement->local_def()->type_def()) && $statement->operator === null) {
 				$slot = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
-				if (in_array($statement->conversion(), [value_conversion::require_owner, value_conversion::require_owner_view], true)) {
-					$this->scoped(function () use ($slot, $statement) {
-						$acquired = $this->shared_argument($statement->value, $statement->conversion());
-						$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $acquired, null, false);
-					});
-				} elseif (self::ownership_temporary($statement->value)) $this->scoped(fn() => $this->write_owner($slot, $statement->value, false));
-				else $this->write_owner($slot, $statement->value, false);
+				$this->assign_owner($slot, $statement->value, $statement->conversion());
 			} elseif ($plain_local && ($storage = Lowered_Declarations::owned_text_storage($statement->type_def())) !== null) {
 				$place = $this->function->place($storage);
 				$this->initialize_string($place, $statement->initializer, $statement->initialization());
