@@ -77,6 +77,9 @@ trait Scalar_Llvm_Function
 				$this->cursor_closes[$step->destructor->name] ??= false;
 				$this->uses_cursors = true;
 			}
+			if ($step instanceof lowered_cleanup_local && $step->destructor instanceof native_destructor) {
+				$this->declare_native_drop($step->destructor);
+			}
 			if ($step instanceof lowered_cleanup_local || $step instanceof lowered_string_result) continue;
 			if ($step instanceof lowered_segment_value_slot) {
 				$helper = $step->readonly ? 'scpp_segment_const_value_slot' : 'scpp_segment_value_slot';

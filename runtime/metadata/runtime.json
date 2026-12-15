@@ -581,6 +581,7 @@
     "boolean_to_numeric_01"
   ],
   "string": {
+    "lifetime": {"destruction": "native_destructor", "llvm_drop_binding": "scpp_string_drop"},
     "transfer_assignment": "private_value_nothrow",
     "search_policy_provider": "str.search_policy",
     "search_offsets": {"php": "signed_offset", "js": "clamp", "cpp": "nonnegative"},

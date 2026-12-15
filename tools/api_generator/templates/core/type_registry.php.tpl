@@ -21,6 +21,15 @@ final class type_registry
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;
 
+	/** Destruction of a fully constructed native storage slot. */
+	public static function native_destructor(string $storage): ?native_destructor
+	{
+		static $destructors = [
+@native_destructors@
+		];
+		return $destructors[$storage] ?? null;
+	}
+
 @mt_result_binding@
 	/** Runtime concrete values eligible for task storage when requested by an application. */
 	public static function async_value(type_definition $type): bool

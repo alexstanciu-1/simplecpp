@@ -385,7 +385,7 @@ trait Lowered_Collections
 				|| $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 			$item = $this->function->place('string');
 			$this->numeric_recipe($recipe, $args, $item);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
 			++$this->next_guard;
 			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $item, $this->string_operand($site->value));
 			$kind = 'string';
@@ -529,7 +529,7 @@ trait Lowered_Collections
 			$this->function->instructions[] = new lowered_hash_slot($select(), $key, $old);
 			$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $item, $old);
 		} else $this->function->define(scalar_opcode::vector_read_string, [$select(), $key, $item]);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
+		$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
 		++$this->next_guard;
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $item, $this->string_operand($site->value));
 		if ($hash) {
@@ -666,7 +666,7 @@ trait Lowered_Collections
 			} else {
 				$item = $this->function->place('string');
 				$this->function->define(scalar_opcode::vector_read_string, [$table, $key, $item]);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
 				++$this->next_guard;
 			}
 			return;
@@ -675,7 +675,7 @@ trait Lowered_Collections
 			if (!$site instanceof ast_index_compound || !in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true) || $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 			$item = $this->function->place('string');
 			$this->function->define(scalar_opcode::vector_read_string, [$table, $key, $item]);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
 			++$this->next_guard;
 			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $item, $this->string_operand($site->value));
 		} else {
@@ -740,7 +740,7 @@ trait Lowered_Collections
 		$read = function () use ($header, $args): scalar_place {
 			$item = $this->function->place('string');
 			$this->function->instructions[] = new lowered_runtime_call('at', $header, $args, $item, native_access::method);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
 			++$this->next_guard;
 			return $item;
 		};
@@ -1029,7 +1029,7 @@ trait Lowered_Collections
 			if ($select !== null) $table = $select();
 			$item = $this->locals[spl_object_id($s->value)] = $this->function->place('string');
 			$this->function->define(scalar_opcode::vector_read_string, [$table, $index, $item]);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
 			++$this->next_guard;
 			if ($s->key !== null) $this->initialize($s->key, $index);
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));

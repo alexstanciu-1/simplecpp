@@ -550,7 +550,7 @@ trait Lowered_Sequences
 				$text = $this->function->place('string');
 				$this->function->instructions[] = new lowered_string_result($text);
 				$this->function->define(scalar_opcode::call, [$this->function->load($item), ...$captures], $signature, $text);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $text);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
 				++$this->next_guard;
 				$this->function->define(scalar_opcode::vector_append, [$result, $text]);
 			});

@@ -160,7 +160,7 @@ trait Lowered_String_Output
 				$this->function->define(scalar_opcode::call, [$receiver], $signature, $place, $target);
 			});
 		}
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 		++$this->next_guard;
 	}
 
@@ -183,7 +183,7 @@ trait Lowered_String_Output
 	{
 		$place = $this->function->place('string');
 		$this->function->instructions[] = new lowered_string_init($place, $bytes, null);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 		++$this->next_guard;
 		return $place;
 	}
@@ -236,7 +236,7 @@ trait Lowered_String_Output
 		$conversion = $part->conversion();
 		if ($conversion & value_conversion::EXTRACT) {
 			$this->write_carrier_conversion($place, type_string::instance(), $value, $conversion);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			return;
 		}
@@ -253,7 +253,7 @@ trait Lowered_String_Output
 			default => Scalar_Lowering::unsupported($part),
 		};
 		$this->function->instructions[] = $init;
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 		++$this->next_guard;
 	}
 
@@ -276,13 +276,13 @@ trait Lowered_String_Output
 		}
 		if (self::extracted_cast($expr) && $expr->type_def() === type_string::instance()) {
 			$this->write_carrier_conversion($place, $expr->type_def(), $expr->operand, $expr->conversion());
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			return;
 		}
 		if (($expr instanceof ast_ternary_expression || $expr instanceof ast_match_expression) && $conversion === value_conversion::identity && $expr->type_def() === type_string::instance()) {
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			if ($expr instanceof ast_ternary_expression && $expr->when_true === null) {
 				if ($expr->condition->type_def() !== type_string::instance() || $expr->true_conversion !== value_conversion::identity) Scalar_Lowering::unsupported($expr);
@@ -324,7 +324,7 @@ trait Lowered_String_Output
 		if ($expr instanceof ast_binary_expression && $expr->operator === binary_operator::coalesce
 			&& ($expr->left->type_def() instanceof carrier_type_definition || ($expr->left instanceof ast_index_expression && $expr->left->coalescing_lookup !== null && self::string_hash($expr->left->receiver->type_def())))) {
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			$carrier = $expr->left->type_def() instanceof carrier_type_definition ? null : $this->coalescing_hash_lookup($expr->left);
 			$this->write_native_coalesce($place, $expr, $carrier);
@@ -332,7 +332,7 @@ trait Lowered_String_Output
 		}
 		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $expr->type_def() instanceof carrier_type_definition && $expr->type_def()->payload_type === type_string::instance()) {
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			$this->extract_string($place, $expr);
 			return;
@@ -423,7 +423,7 @@ trait Lowered_String_Output
 			$init = null;
 		} else Scalar_Lowering::unsupported($expr);
 		if ($init !== null) $this->function->instructions[] = $init;
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 		++$this->next_guard;
 	}
 
@@ -528,7 +528,7 @@ trait Lowered_String_Output
 		$target = $this->collection_place($site->target);
 		$snapshot = $this->function->place('string');
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $snapshot, $target);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $snapshot);
+		$this->function->instructions[] = lowered_cleanup_local::owned_storage($snapshot);
 		++$this->next_guard;
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $snapshot, $this->string_operand($site->value));
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $target, $snapshot);

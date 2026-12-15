@@ -173,7 +173,7 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
     if ($m === null) {
         return;
     }
-    fields($m, ['access_contracts', 'type', 'source_type', 'storage', 'count_type', 'construction', 'null_pointer', 'text_casts', 'operations', 'provider', 'library_provider', 'functions', 'trim_defaults', 'search_policy_provider', 'search_offsets', 'explicit_formatters', 'index_read', 'index_write', 'transfer_assignment']);
+    fields($m, ['access_contracts', 'type', 'source_type', 'storage', 'count_type', 'construction', 'null_pointer', 'text_casts', 'operations', 'provider', 'library_provider', 'functions', 'trim_defaults', 'search_policy_provider', 'search_offsets', 'explicit_formatters', 'index_read', 'index_write', 'transfer_assignment', 'lifetime']);
     $transfer = privateValueTransfer($m);
     literals($m, ['type' => 'string', 'source_type' => 'string', 'storage' => 'inline_22_private_std_string', 'construction' => 'explicit', 'null_pointer' => 'reject']);
     $count = textValue(at($m, 'count_type'));
@@ -186,9 +186,15 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
     foreach ($casts as $cast) {
         requireThat(in_array($cast, ['decimal_integer', 'decimal_float', 'boolean_words'], true), 'Unsupported text cast policy');
     }
+    $lifetime = at($m, 'lifetime');
+    fields($lifetime, ['destruction', 'llvm_drop_binding']);
+    literals($lifetime, ['destruction' => 'native_destructor']);
+    $drop = textValue(at($lifetime, 'llvm_drop_binding'));
+    requireThat(preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $drop) === 1, 'Invalid native destructor binding');
     if (!property_exists($publication, 'string')) {
         return;
     }
+    $plan['native_destructors'][$m->source_type] = $drop;
     $p = $publication->string;
     fields($p, ['header', 'operations', 'casts', 'functions', 'explicit_formatters', 'index_read', 'index_write']);
     $provider = textValue(at($m, 'provider'));

@@ -175,7 +175,7 @@ trait Lowered_Carriers
 					$text = $this->function->place('string');
 					$this->function->instructions[] = $this->enum_text($text, $source->guarded_member->receiver->type_def()->payload_type,
 						$this->function->load($receiver), $source->enum_property === dependency_use::enum_name);
-					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $text);
+					$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
 					++$this->next_guard;
 					$this->function->instructions[] = new lowered_nullable_string_write($selected, $text);
 				});

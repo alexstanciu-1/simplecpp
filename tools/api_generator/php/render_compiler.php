@@ -912,7 +912,12 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     ksort($unsignedEnumStorage, SORT_NUMERIC);
     $subsetFamily = $compiler->positional_subset_family ?? null;
     requireThat($subsetFamily === null || (is_string($subsetFamily) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $subsetFamily)), 'Invalid positional subset family');
+    $nativeDestructors = [];
+    foreach (($runtime['native_destructors'] ?? []) as $storage => $drop) {
+        $nativeDestructors[] = "\t\t\t" . var_export($storage, true) . ' => new native_destructor(' . var_export($drop, true) . '),';
+    }
     $files['types/registry.php'] = strtr(readFile(__DIR__ . '/../templates/core/type_registry.php.tpl'), [
+        '@native_destructors@' => implode("\n", $nativeDestructors),
         '@value_kinds@' => implode("\n\t", array_map(static fn(string $kind): string => "case $kind;", array_keys(valueKinds()))),
         '@record_result_header@' => isset($runtime['structural_decoder'])
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',

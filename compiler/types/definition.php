@@ -3,6 +3,17 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Native destruction recipe shared by initialized places with the same storage. */
+final class native_destructor
+{
+	public private(set) string $llvm_binding;
+
+	public function __construct(string $llvm_binding)
+	{
+		$this->llvm_binding = $llvm_binding;
+	}
+}
+
 /** Published private initialization transport; fixed for a compiler session and shared by literal occurrences. */
 final class initialization_transport
 {

@@ -67,7 +67,8 @@ trait Lowered_Record_Values
 			if ($record_table === null && !in_array($kind, ['shared', 'weak', 'string', 'nullable_string', 'exception', 'vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
 			$member = $this->function->field($slot, $field);
 			$this->function->instructions[] = in_array($kind, ['shared', 'weak'], true) ? new lowered_empty_field($member) : new lowered_member_init($member);
-			$this->function->instructions[] = new lowered_cleanup_local($record_table?->kind ?? builtin_drop::from($kind), $member);
+			$this->function->instructions[] = $record_table === null ? lowered_cleanup_local::owned_storage($member)
+				: new lowered_cleanup_local($record_table->kind, $member);
 			++$this->next_guard;
 		}
 	}

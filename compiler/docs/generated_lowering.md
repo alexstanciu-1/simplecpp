@@ -45,6 +45,19 @@ The goal is simpler emitted C++ and reduced header/overload work for Clang. Remo
 wrappers is not itself proof of faster executables: optimized native_value accessors
 may already disappear. Measure build time and runtime behavior where relevant.
 
+## Native storage destruction
+
+The generator publishes the nonthrowing destructor binding from
+`string.lifetime` under the lowered storage identity. Construction registers
+an initialized owned slot with the existing cleanup planner. Borrowing
+an existing slot creates no cleanup obligation. The planner tracks live
+slots across scope exits, returns and exception edges.
+
+The native recipe uses C++ automatic destruction and declares the LLVM drop
+binding once per unit. It describes the destruction of a fully constructed
+slot. Partial record construction and field initialization still use the
+existing layout and construction planning.
+
 ## Placing optimization work
 
 The development build needs one semantic preparation that can diagnose the source

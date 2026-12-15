@@ -325,7 +325,9 @@ final class Scalar_Llvm
 				$literal = $this->literal($global->initial);
 				$length = strlen($global->initial);
 				$constructors[] = "call void @scpp_string_bytes(ptr @$global->name, ptr $literal, i64 $length)";
-				$destructors[] = "call void @scpp_string_drop(ptr @$global->name)";
+				$drop = type_registry::native_destructor($global->type) ?? throw new \LogicException('Missing native destructor');
+				$binding = $this->declare_native_drop($drop);
+				$destructors[] = "call void @$binding(ptr @$global->name)";
 				$this->uses_string_storage = true;
 			} elseif (in_array($global->type, [...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS], true)) {
 				$type = $global->type;

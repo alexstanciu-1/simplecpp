@@ -206,7 +206,6 @@ enum builtin_drop: string
 	case pending = 'pending';
 	case mixed = 'mixed';
 	case dynamic = 'dynamic';
-	case string = 'string';
 	case vector = 'vector';
 	case sequence = 'sequence';
 	case hash_string_vector_string = 'hash_string_vector_string';
@@ -265,7 +264,7 @@ final readonly class lowered_cleanup_local
 {
 	public string $name;
 
-	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract $destructor,
+	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor $destructor,
 		public scalar_place $receiver, public bool $finish_members = false, public ?scalar_place $present = null)
 	{
 		$this->name = $receiver->name;
@@ -273,8 +272,15 @@ final readonly class lowered_cleanup_local
 
 	public function type_name(): string
 	{
+		if ($this->destructor instanceof native_destructor) return $this->receiver->type;
 		if ($this->destructor instanceof lowered_cursor_contract) return 'cursor.' . $this->destructor->name;
 		return $this->destructor instanceof builtin_drop ? $this->destructor->value : ($this->finish_members ? 'finish.' : '') . $this->destructor->record;
+	}
+
+	/** Register an initialized owned slot using its published storage recipe or existing built-in drop. */
+	public static function owned_storage(scalar_place $receiver): self
+	{
+		return new self(type_registry::native_destructor($receiver->type) ?? builtin_drop::from($receiver->type), $receiver);
 	}
 }
 

@@ -97,6 +97,11 @@ aliased-RHS assertion to the grouped test with the fix. [Compound contract](../.
   [Assignment route](../../../../compiler/05_backend/lowering/owners.php#L222) ·
   [Comparison route](../../../../compiler/05_backend/lowering/expressions.php#L107) ·
   [Call routing](../../../../compiler/05_backend/lowering/calls.php#L118)
+- **Owned cleanup.** The generated storage lifetime recipe now selects the
+  destructor for owned string slots. Construction still registers the slot
+  at the point it becomes live. Twenty-five explicit string registrations
+  and two string-specific emitter cases were replaced by shared recipe
+  consumers. [Native storage destruction](../../../../compiler/docs/generated_lowering.md#native-storage-destruction)
 - **Adjacent families.** Track strings in managed fields and records, collections,
   carriers, callbacks, and string-backed or string-payload enums in the
   [cross-family ledger](../cross_family_ledger.md#owned-string-ownership-and-text-operations).

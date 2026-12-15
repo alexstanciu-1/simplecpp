@@ -7,53 +7,76 @@ symbol func:show
 show(i64 p0)
   s0 = slot.i64
   s1 = slot.string
-  s2 = slot.i64
-  s3 = slot.string
+  s2 = slot.string
+  s3 = slot.i64
   s4 = slot.string
   s5 = slot.string
   s6 = slot.string
+  s7 = slot.string
   store.i64 s0, p0
   scope.enter
   init.string s1 bytes 410042 repeat 64
   live s1 drop string at scope exit
-  store.i64 s2, 64
   v0 = load.i64 s0
-  if.eq v0, 2 {
+  if.eq v0, 4 {
     scope.enter
-    v1 = sub.i64(0, 1)
-    store.i64 s2, v1
+    echo.string s1 ; unwind to caller [s1:string]
+    return.i64 73 ; drop [s1:string]
     scope.leave
   }
-  v2 = load.i64 s2
-  init.string s3 bytes 430044 repeat v2 ; unwind to caller [s1:string]
-  live s3 drop string at scope exit
+  v1 = load.i64 s0
+  if.eq v1, 5 {
+    scope.enter
+    init.string s2 bytes 450046 repeat 64 ; unwind to caller [s1:string]
+    live s2 drop string at scope exit
+    echo.string s2 ; unwind to caller [s2:string, s1:string]
+    scope.leave ; drop [s2:string]
+  }
+  v2 = load.i64 s0
+  if.eq v2, 5 {
+    scope.enter
+    echo.string s1 ; unwind to caller [s1:string]
+    return.i64 74 ; drop [s1:string]
+    scope.leave
+  }
+  store.i64 s3, 64
   v3 = load.i64 s0
-  if.eq v3, 3 {
+  if.eq v3, 2 {
     scope.enter
-    throw Exception "after initialization" ; unwind to caller [s3:string, s1:string]
+    v4 = sub.i64(0, 1)
+    store.i64 s3, v4
     scope.leave
   }
-  echo.string s1 ; unwind to caller [s3:string, s1:string]
-  echo.string s3 ; unwind to caller [s3:string, s1:string]
-  copy.string s4, s1 ; unwind to caller [s3:string, s1:string]
+  v5 = load.i64 s3
+  init.string s4 bytes 430044 repeat v5 ; unwind to caller [s1:string]
   live s4 drop string at scope exit
-  scope.enter
-  init.string s5 bytes 6e6577 ; unwind to caller [s4:string, s3:string, s1:string]
+  v6 = load.i64 s0
+  if.eq v6, 3 {
+    scope.enter
+    throw Exception "after initialization" ; unwind to caller [s4:string, s1:string]
+    scope.leave
+  }
+  echo.string s1 ; unwind to caller [s4:string, s1:string]
+  echo.string s4 ; unwind to caller [s4:string, s1:string]
+  copy.string s5, s1 ; unwind to caller [s4:string, s1:string]
   live s5 drop string at scope exit
-  move.string s1, s5
-  scope.leave ; drop [s5:string]
   scope.enter
-  append.string s1, s4 ; unwind to caller [s4:string, s3:string, s1:string]
-  scope.leave
-  scope.enter
-  append.string s1, s1 ; unwind to caller [s4:string, s3:string, s1:string]
-  scope.leave
-  copy.string s6, s4 ; unwind to caller [s4:string, s3:string, s1:string]
+  init.string s6 bytes 6e6577 ; unwind to caller [s5:string, s4:string, s1:string]
   live s6 drop string at scope exit
+  move.string s1, s6
+  scope.leave ; drop [s6:string]
   scope.enter
-  append.string s6, s1 ; unwind to caller [s6:string, s4:string, s3:string, s1:string]
+  append.string s1, s5 ; unwind to caller [s5:string, s4:string, s1:string]
   scope.leave
-  echo.string s6 ; unwind to caller [s6:string, s4:string, s3:string, s1:string]
-  return.i64 17 ; drop [s6:string, s4:string, s3:string, s1:string]
-  scope.leave ; drop [s6:string, s4:string, s3:string, s1:string]
+  scope.enter
+  append.string s1, s1 ; unwind to caller [s5:string, s4:string, s1:string]
+  scope.leave
+  copy.string s7, s5 ; unwind to caller [s5:string, s4:string, s1:string]
+  live s7 drop string at scope exit
+  scope.enter
+  append.string s7, s1 ; unwind to caller [s7:string, s5:string, s4:string, s1:string]
+  scope.leave
+  echo.string s7 ; unwind to caller [s7:string, s5:string, s4:string, s1:string]
+  return.i64 17 ; drop [s7:string, s5:string, s4:string, s1:string]
+  scope.leave ; drop [s7:string, s5:string, s4:string, s1:string]
   unreachable

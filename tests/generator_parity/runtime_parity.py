@@ -70,6 +70,8 @@ def string_cases(proof, m, p):
     proof.check('unpublished-string', m, q)
     for path, value in [
         (['string', 'storage'], 'other'), (['string', 'count_type'], 'uint64'),
+        (['string', 'lifetime', 'destruction'], 'other'),
+        (['string', 'lifetime', 'llvm_drop_binding'], 'bad drop'),
         (['string', 'construction'], 'implicit'), (['string', 'null_pointer'], 'empty'),
         (['string', 'operations'], ['unknown']), (['string', 'operations'], ['add', 'add']),
         (['string', 'text_casts'], ['php_truth']), (['string', 'text_casts'], ['decimal_integer'] * 2),

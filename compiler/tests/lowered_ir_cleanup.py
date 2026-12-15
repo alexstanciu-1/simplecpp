@@ -52,7 +52,8 @@ def check(mode, work):
     if args.string_lifetime:
         first, second = b'A\0B' * 64, b'C\0D' * 64
         cases = [(17, first + second + first + (b'new' + first) * 2, b''),
-                 (1, b'', b'negative_string_repeat\n'), (1, b'', b'after initialization\n')]
+                 (1, b'', b'negative_string_repeat\n'), (1, b'', b'after initialization\n'),
+                 (73, first, b''), (74, b'E\0F' * 64 + first, b'')]
     if args.owner_lifetime:
         cases = [(17, b'LDDE', b''), (1, b'LDD', b'owners live\n'), (1, b'LDDE', b'ownership_empty_access\n')]
     for count, expected in enumerate(cases):

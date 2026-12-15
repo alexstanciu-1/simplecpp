@@ -358,7 +358,7 @@ trait Lowered_Closures
 			$result = $fn->place('string');
 			$fn->instructions[] = new lowered_string_result($result);
 			$fn->define(scalar_opcode::call, [$arg, $payload], $header->slots['@method_invoke'], $result, $method);
-			$fn->instructions[] = new lowered_cleanup_local(builtin_drop::string, $result);
+			$fn->instructions[] = lowered_cleanup_local::owned_storage($result);
 			$fn->return_value = $result;
 			$fn->return_kind = scalar_return::string;
 		});

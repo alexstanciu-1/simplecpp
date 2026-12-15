@@ -1025,7 +1025,7 @@ trait Lowered_Hashes
 			if ($key !== null) {
 				$copy = $this->function->place('string');
 				$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $copy, $key);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $copy);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($copy);
 				++$this->next_guard;
 				$this->locals[spl_object_id($s->key)] = $copy;
 			}
@@ -1066,7 +1066,7 @@ trait Lowered_Hashes
 		}
 		if ($key->type === 'string') {
 			$this->function->instructions[] = new lowered_string_init($key, '', null);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $key);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($key);
 			++$this->next_guard;
 		}
 		if ($s->keys_only) {
@@ -1093,7 +1093,7 @@ trait Lowered_Hashes
 		}
 		if ($out->type === 'string' && !$borrow) {
 			$this->function->instructions[] = new lowered_string_init($out, '', null);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $out);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($out);
 			++$this->next_guard;
 		}
 		if (in_array($out->type, ['shared', 'weak'], true) && !$borrow) {
@@ -1149,7 +1149,7 @@ trait Lowered_Hashes
 					if ($key->type === 'string') {
 						$copy = $this->function->place('string');
 						$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $copy, $key);
-						$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $copy);
+						$this->function->instructions[] = lowered_cleanup_local::owned_storage($copy);
 						++$this->next_guard;
 						$this->locals[spl_object_id($s->key)] = $copy;
 					} elseif ($key->type === 'shared') $this->locals[spl_object_id($s->key)] = $key;
@@ -1192,7 +1192,7 @@ trait Lowered_Hashes
 			if ($s->destination === $s->value && $key->type === 'string') {
 				$copy = $this->function->place('string');
 				$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $copy, $key);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $copy);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($copy);
 				++$this->next_guard;
 				$this->locals[spl_object_id($s->value)] = $copy;
 			} elseif ($s->destination === $s->value && $key->type === 'i64') {
