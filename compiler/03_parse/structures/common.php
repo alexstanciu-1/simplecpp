@@ -499,6 +499,8 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	protected ?int $conversion /** uint16 */ = null;
 	/** Prepared fact: compound settlement retains the calculation descriptor until reset. */
 	protected ?type_definition $execution_type = null;
+	/** Prepared fact: append text to the saved destination before write-back. */
+	public private(set) bool $string_append = false;
 	/** Prepared fact: conversion of the saved destination into the calculation type. */
 	protected int $left_conversion /** uint16 */ = value_conversion::identity;
 	/** Prepared fact: conversion of the calculated result back into the destination type. */
@@ -592,6 +594,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		}
 		$this->conversion = $right;
 		$this->execution_type = $execution;
+		$this->string_append = $execution->uses_string_append($this->operator);
 		$this->left_conversion = $left;
 		$this->write_back = $write_back;
 	}
@@ -633,11 +636,13 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 			&& $this->local_def()->type_def()->evaluate_constant($this->conversion(), $this->value) !== constant_evaluation::unavailable;
 	}
 
+	/** Clear assignment and compound calculation facts before rebinding the destination. */
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
 		$this->conversion = null;
 		$this->execution_type = null;
+		$this->string_append = false;
 		$this->left_conversion = value_conversion::identity;
 		$this->write_back = value_conversion::identity;
 	}

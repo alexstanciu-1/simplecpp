@@ -177,6 +177,8 @@ class ast_binary_expression extends ast_expression
 	public private(set) ?numeric_execution $numeric_execution = null;
 	/** Prepared fact: compare the byte sequences of the approved operand payloads. */
 	public private(set) bool $byte_comparison = false;
+	/** Prepared fact: build binary text by appending the converted right operand. */
+	public private(set) bool $string_append = false;
 	/** Prepared fact: fixed comparison outcome that still requires both operands to be evaluated. */
 	public private(set) ?bool $fixed_comparison = null;
 	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
@@ -235,6 +237,7 @@ class ast_binary_expression extends ast_expression
 			&& $this->execution_type->uses_byte_comparison($this->operator)
 			&& $this->left->value_type() === $this->execution_type
 			&& $this->right->value_type() === $this->execution_type;
+		$this->string_append = $this->execution_type->uses_string_append($this->operator);
 	}
 
 	/** Plain scalar equality can use normalized boolean words or have a fixed outcome. */
@@ -269,6 +272,7 @@ class ast_binary_expression extends ast_expression
 		$this->execution_type = null;
 		$this->numeric_execution = null;
 		$this->byte_comparison = false;
+		$this->string_append = false;
 		$this->fixed_comparison = null;
 		$this->peer_equality = null;
 		$this->left_conversion = value_conversion::identity;

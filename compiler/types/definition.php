@@ -933,6 +933,18 @@ abstract class type_definition
 		return false;
 	}
 
+	/** Use the owned-text append operation for the admitted operator. */
+	public function uses_string_append(binary_operator $operator): bool
+	{
+		return false;
+	}
+
+	/** Checked byte replacement transport for an already admitted indexed store. */
+	public function byte_replace_access(): ?byte_index_access
+	{
+		return null;
+	}
+
 	/** Attach same-type compound facts without creating synthetic binary syntax. */
 	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
 	{

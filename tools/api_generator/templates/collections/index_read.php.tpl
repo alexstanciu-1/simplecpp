@@ -3,7 +3,7 @@
 		if (!$value->index->prepare_exact_operand(@count@::instance())) {
 			throw new diagnostic($value->index->source(), $value->index->byte_start(), '@receiver@ index requires ' . @count@::instance()->name);
 		}
-		$value->settle_element(@element@::instance());
+		$value->settle_element(@element@::instance(), byte_index_access::@access@);
 	}
 
 	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string

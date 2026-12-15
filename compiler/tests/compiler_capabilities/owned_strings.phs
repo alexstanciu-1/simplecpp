@@ -1,3 +1,11 @@
+if (cli_argc() >= 4) {
+    $text string = "ab";
+    $order = 0;
+    try { $text[ordered_index($order)] = resize_for_byte($text, $order, "", cli_argc() === 4 ? 65 : 256); }
+    finally { echo "[", $text, "]:", $order; }
+    return 40;
+}
+
 if (cli_argc() > 1) {
     $text = cli_argc() === 2 ? "12\0x" : "9223372036854775808";
     $parsed = 17;
@@ -9,7 +17,12 @@ if (cli_argc() > 1) {
 
 require_owned_string_round_trip();
 require_owned_string_comparison();
+require_owned_string_truth();
+require_owned_string_index();
 require_owned_string_compound_snapshot();
+if (!require_cpp_append() || !require_js_append()) {
+    throw new Exception("C++ and JS string append must snapshot effectful operands");
+}
 require_owned_string_stores();
 require_discarded_string_calls();
 require_decimal_casts();
@@ -40,6 +53,62 @@ function require_owned_string_comparison(): void {
     if (($left <=> rewrite_text($left, $calls)) !== -1 || $left !== "changed" || $calls !== 2) {
         throw new Exception("String three-way comparison did not use the original left value");
     }
+}
+
+function require_owned_string_truth(): void {
+    $calls = 0;
+    $empty string = "";
+    $zero string = "0";
+    $binary string = "0\0";
+    if ($empty || $zero || !$binary || $empty && fail_text($calls) || !($binary || fail_text($calls))) {
+        throw new Exception("String truth and short-circuiting must observe exact bytes");
+    }
+
+    $selected string = decimal_input($binary, $calls) ?: fail_text($calls);
+    if ($selected !== $binary || $calls !== 1) {
+        throw new Exception("Short ternary must retain its evaluated string value");
+    }
+    $selected = decimal_input($zero, $calls) ?: decimal_input("fallback", $calls);
+    if ($selected !== "fallback" || $calls !== 3) {
+        throw new Exception("Short ternary must evaluate one fallback for false text");
+    }
+
+    while ($binary) { $binary = ""; ++$calls; }
+    for ($selected = "yes"; $selected; $selected = "0") { ++$calls; }
+    try {
+        $selected = fail_text($calls) ?: decimal_input("unreachable", $calls);
+        throw new Exception("Expected a throwing condition");
+    } catch (Exception $error) {
+        if ($error->get_message() !== "operand" || $calls !== 6 || $selected !== "0") {
+            throw new Exception("Condition failure must skip the fallback and assignment");
+        }
+    }
+}
+
+function require_owned_string_index(): void {
+    $text string = "A\0é";
+    $order = 0;
+    if ((int)$text[ordered_index($order)] !== 0 || $order !== 1 || (int)$text[2] !== 195) {
+        throw new Exception("Checked byte read must preserve position and unsigned bytes");
+    }
+
+    $order = 0;
+    $text = "a";
+    $text[ordered_index($order)] = resize_for_byte($text, $order, "fresh", 0);
+    if ($text !== "f\0esh" || $order !== 12 || (int)binary_text()[0] !== 48) {
+        throw new Exception("Checked byte replacement must use the current storage after its RHS");
+    }
+}
+
+function ordered_index(int &$order): int {
+    $order = $order * 10 + 1;
+    return 1;
+}
+
+function resize_for_byte(string &$text, int &$order, string $next, int $value): int {
+    $order = $order * 10 + 2;
+    $text = $next;
+    return $value;
 }
 
 function require_builder_scalar_text(): void {

@@ -341,8 +341,8 @@ final class Scalar_Function_Lowering
 				$this->scoped(fn() => $this->write_native_value($slot, $type, $statement->initializer, $statement->initialization()));
 				continue;
 			}
-			if ($statement::class === ast_assignment_statement::class && $statement->operator === binary_operator::concatenate
-				&& ($carrier_type = $statement->local_def()->type_def()) instanceof carrier_type_definition && $carrier_type->payload_type === type_string::instance()) {
+			if ($statement::class === ast_assignment_statement::class && $statement->string_append
+				&& ($carrier_type = $statement->local_def()->type_def()) instanceof carrier_type_definition) {
 				$this->scoped(fn() => $this->append_carried_string($statement, $carrier_type));
 				continue;
 			}
@@ -449,7 +449,7 @@ final class Scalar_Function_Lowering
 					|| self::owner_hash_kind($root->element_type) === builtin_drop::hash_callable)) || in_array(self::application_hash_field($statement->prepared_root->type_def()), ['hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_string_vector', 'hash_string_vector_string', 'hash_string_integer_table_map', 'hash_string_text_table', 'hash_optional_text', 'hash_optional_text_table', 'hash_string_observer_table', 'hash_string_integer_owner_table', 'hash_integer_observer_table', 'hash_integer_grouped_owner_table', 'hash_integer_name_owner_table', 'hash_integer_flag_table', 'weak_identity_flags', 'weak_identity_owners', 'hash_string_owner_table', 'hash_string_vector_table', 'hash_integer_sequence', 'hash_string_sequence'], true))) {
 				$row = $statement instanceof ast_index_update || $statement instanceof ast_index_compound ? $statement->target->receiver : $statement->receiver;
 				$leaf = $row->type_def();
-				if (($statement instanceof ast_index_compound && in_array($statement->operator, [binary_operator::add, binary_operator::concatenate], true)
+				if (($statement instanceof ast_index_compound && $statement->string_append
 						&& ($leaf === type_vector_string::instance() || self::string_hash($leaf)))
 					|| ($statement instanceof ast_index_compound && $statement->operator === binary_operator::coalesce
 						&& $leaf instanceof vector_type_definition && $leaf->element_type instanceof shared_record_type_definition)
@@ -653,8 +653,9 @@ final class Scalar_Function_Lowering
 					if ($type->element instanceof fixed_array_type) $this->fixed_initialize($slot, $type->element, $statement->value);
 					else $this->function->define(scalar_opcode::byte_store, [$slot, $this->byte_operand($statement->value, $statement->conversion())]);
 				});
-			} elseif ($statement instanceof ast_property_compound && $statement->target instanceof ast_field_expression && $statement->target->key_write_root === null
-				&& $statement->target->type_def() === type_string::instance()) {
+			} elseif ($statement instanceof ast_property_compound && $statement->string_append
+				&& $statement->target instanceof ast_field_expression && $statement->target->key_write_root === null
+				&& $statement->left_conversion() === value_conversion::identity) {
 				$this->scoped(fn() => $this->append_string_field($statement));
 			} elseif ($statement instanceof ast_field_unset) {
 				$this->scoped(function () use ($statement) {
@@ -730,7 +731,8 @@ final class Scalar_Function_Lowering
 				$this->scoped(fn() => $this->extract_string($place, $statement->value));
 			} elseif ($statement::class === ast_assignment_statement::class) {
 				$place = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
-				if ($place instanceof scalar_place && $place->type === 'string' && $statement->conversion() === value_conversion::identity) {
+				if ($place instanceof scalar_place && $place->type === 'string' && $statement->conversion() === value_conversion::identity
+					&& ($statement->operator === null || $statement->string_append)) {
 					$this->string_assignment($place, $statement);
 					continue;
 				}
@@ -819,11 +821,8 @@ final class Scalar_Function_Lowering
 				}
 				if ($statement->receiver->type_def()->element !== type_int64::instance()) Scalar_Lowering::unsupported($statement);
 				$this->function->define(scalar_opcode::segment_write, [$this->reference($statement->receiver), $this->value($statement->index), $this->value($statement->value)]);
-			} elseif ($statement::class === ast_index_assignment::class && $statement->receiver->type_def() === type_string::instance()) {
-				$place = $this->reference($statement->receiver);
-				$index = $this->value($statement->index);
-				$value = $this->byte_operand($statement->value, $statement->conversion());
-				$this->function->define(scalar_opcode::string_set, [$place, $index, $value]);
+			} elseif ($statement::class === ast_index_assignment::class && $statement->byte_access !== null) {
+				$this->write_string_byte($statement);
 			} elseif ($statement::class === ast_index_assignment::class && $statement->receiver->type_def() === type_vector_int64::instance()) {
 				$this->scoped(function () use ($statement) {
 					$slot = $this->pack($statement->receiver);

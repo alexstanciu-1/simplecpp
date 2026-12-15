@@ -551,6 +551,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             $methods .= "\n" . strtr(readFile(__DIR__ . '/../templates/strings/string_index_write.php.tpl'), [
                 '@key@' => 'type_' . $definitions[$write['key']]['class'], '@value@' => 'type_' . $definitions[$write['value']]['class'],
                 '@method@' => $write['name'],
+                '@access@' => $write['name'] === 'set_byte' ? 'direct' : 'native_member',
             ]);
         }
         if ($identity === 'string' && isset($runtime['string'])) {
@@ -1311,6 +1312,7 @@ function compilerConditions(array $conditions, string $identity): string {
         'nonempty_except_zero' => var_export("([](const " . $storage['symbol'] . "& condition_value) -> bool { return condition_value.size() != 0 && (condition_value.size() != 1 || condition_value.data()[0] != '0'); })(", true) . " . \$value . ')'",
     };
     $headers = $storage === null ? '[]' : '[' . var_export($storage['header'], true) . ']';
+    $select = $condition['strategy'] === 'nonempty_except_zero' ? "\t\t\$value->settle_byte_truth(\$this);\n" : '';
     return "
 \tpublic function supports_scalar_condition(): bool { return true; }
 
@@ -1320,7 +1322,7 @@ function compilerConditions(array $conditions, string $identity): string {
 \t\tif (\$value->value_type() !== \$this) {
 \t\t\tthrow new \\LogicException('Condition type does not match its prepared operand');
 \t\t}
-\t}
+$select\t}
 
 \tpublic function lower_cpp_condition(string \$value, bool \$negated = false): string
 \t{
@@ -1354,6 +1356,7 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
     $stringValueOps = [];
     $numericOperators = [];
     $byteComparisons = [];
+    $appendOperators = [];
     $family = $definitions[$identity]['strategy'];
     $integerTypes = array_keys(array_filter($definitions, static fn(array $definition): bool => $definition['strategy'] === 'integer'));
     foreach ($operations as $op => $operation) {
@@ -1443,6 +1446,7 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
                 ? "(\$typed_initializer ? '' : 'static_cast<$resultCpp>')" : "'static_cast<$resultCpp>'";
             $expression = "$cast . '(((' . \$left . ' > ' . \$right . ')$extract) - ((' . \$left . ' < ' . \$right . ')$extract))'";
         } elseif ($operation['lowering'] === 'runtime_concat') {
+            $appendOperators[] = "binary_operator::$op";
             $expression = "'(' . \$left . ' + ' . \$right . ')'";
             $headers[$operation['storage']['header']][] = "binary_operator::$op";
         } elseif ($operation['lowering'] === 'runtime_compare') {
@@ -1551,11 +1555,12 @@ $arms\t\t\tdefault => null,
 \t}
 ";
     }
-    $byteComparisonMethod = '';
-    if ($byteComparisons !== []) {
-        $operators = implode(', ', $byteComparisons);
-        $byteComparisonMethod = "
-\tpublic function uses_byte_comparison(binary_operator \$operator): bool
+    $operationMethods = '';
+    foreach (['uses_byte_comparison' => $byteComparisons, 'uses_string_append' => $appendOperators] as $method => $casesForOperation) {
+        if ($casesForOperation === []) continue;
+        $operators = implode(', ', $casesForOperation);
+        $operationMethods .= "
+\tpublic function $method(binary_operator \$operator): bool
 \t{
 \t\treturn match (\$operator) {
 \t\t\t$operators => true,
@@ -1568,7 +1573,7 @@ $arms\t\t\tdefault => null,
     foreach ($rightCases as $admission => $operators) {
         $rightAdmission .= "\t\tif (match (\$operator) { " . implode(', ', $operators) . " => true, default => false }) return $admission;\n";
     }
-    return "$syntaxMethod$nativeCompoundMethod$exactMethod$numericMethod$byteComparisonMethod
+    return "$syntaxMethod$nativeCompoundMethod$exactMethod$numericMethod$operationMethods
 \t/** Compound syntax admission is separate from ordinary arithmetic capability. */
 \tpublic function supports_compound(binary_operator \$operator): bool
 \t{

@@ -409,6 +409,9 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Prepared fact: a dominating presence test still applies to this occurrence's storage. */
 	public bool $nullable_present = false;
 
+	/** Prepared fact: this condition uses the owned byte sequence directly. */
+	public private(set) bool $byte_truth = false;
+
 	/** Prepared fact: canonical value type; null until preparation succeeds. */
 	protected ?type_definition $type_def = null;
 	/** Prepared fact: scalar payload; constant_known distinguishes a known null from an unknown value. */
@@ -424,6 +427,12 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	public function member_type(): type_definition
 	{
 		return $this->member_borrow?->payload_type ?? $this->type_def();
+	}
+
+	/** Select byte truth for the stored value. Carrier conditions own their payload access. */
+	public function settle_byte_truth(type_definition $operand): void
+	{
+		$this->byte_truth = $this->type_def() === $operand;
 	}
 
 	public function prepare_member_borrow(): void
@@ -509,6 +518,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		$this->retain_member_borrow = false;
 		$this->required_payload = null;
 		$this->nullable_present = false;
+		$this->byte_truth = false;
 		$this->type_def = null;
 		$this->constant = null;
 		$this->constant_known = false;

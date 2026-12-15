@@ -157,21 +157,19 @@ trait Lowered_Selection
 				$this->function->instructions[] = new lowered_branch('ne', $present, 0, $yes, $no);
 				return;
 			}
-			if ($type === type_string::instance() || $type->scalar_kind() === value_kind::floating) {
-				if ($type === type_string::instance()) {
-					if ($e instanceof ast_condition_assignment) {
-						if ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);
-						$source = $this->string_operand($e->value);
-						$slot = $this->reference($e->target);
-						$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $slot, $source);
-					} else $slot = $this->string_operand($e);
-					$operand = new lowered_runtime_argument('string', $slot);
-					$mode = cpp_adapter_mode::const_reference;
-				} else {
-					$operand = new lowered_runtime_argument('float64_bits', $e instanceof ast_condition_assignment ? $this->value($e) : $this->float_operand($e));
-					$mode = cpp_adapter_mode::value;
-				}
-				$this->function->instructions[] = new lowered_branch('ne', $this->native_truth($type, $operand, $mode), 0, $yes, $no);
+			if ($e->byte_truth) {
+				if ($e instanceof ast_condition_assignment) {
+					if ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);
+					$source = $this->string_operand($e->value);
+					$slot = $this->reference($e->target);
+					$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $slot, $source);
+				} else $slot = $this->string_operand($e);
+				$this->function->instructions[] = new lowered_branch('ne', $this->byte_truth($e, $slot), 0, $yes, $no);
+				return;
+			}
+			if ($type->scalar_kind() === value_kind::floating) {
+				$operand = new lowered_runtime_argument('float64_bits', $e instanceof ast_condition_assignment ? $this->value($e) : $this->float_operand($e));
+				$this->function->instructions[] = new lowered_branch('ne', $this->native_truth($type, $operand, cpp_adapter_mode::value), 0, $yes, $no);
 				return;
 			}
 			if ($e instanceof ast_binary_expression && ($predicate = self::predicate($e->operator)) !== null) {
@@ -402,6 +400,12 @@ trait Lowered_Selection
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$operand], $out);
 		return $this->function->load($out);
+	}
+
+	/** Test the materialized bytes, leaving the slot available for a value-retaining arm. */
+	private function byte_truth(ast_expression $site, scalar_place $slot): string
+	{
+		return $this->native_truth($site->type_def(), new lowered_runtime_argument($slot->type, $slot), cpp_adapter_mode::const_reference);
 	}
 
 	/** Use the same selected Result for the Elvis truth test and the true arm. */

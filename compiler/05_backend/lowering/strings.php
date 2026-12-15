@@ -291,11 +291,11 @@ trait Lowered_String_Output
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			if ($expr instanceof ast_ternary_expression && $expr->when_true === null) {
-				if ($expr->condition->type_def() !== type_string::instance() || $expr->true_conversion !== value_conversion::identity) Scalar_Lowering::unsupported($expr);
+				if (!$expr->condition->byte_truth || $expr->true_conversion !== value_conversion::identity) Scalar_Lowering::unsupported($expr);
 				$this->begin_flow();
 				$this->scoped(function () use ($place, $expr) {
 					$source = $this->string_operand($expr->condition);
-					$truth = $this->native_truth(type_string::instance(), new lowered_runtime_argument('string', $source), cpp_adapter_mode::const_reference);
+					$truth = $this->byte_truth($expr->condition, $source);
 					$keep = $this->label('keep');
 					$fallback = $this->label('fallback');
 					$done = $this->label('selected');
@@ -388,8 +388,7 @@ trait Lowered_String_Output
 			}
 			return;
 		} elseif ($this->borrowed_string($expr)) $init = new lowered_string_transfer(string_transfer::copy, $place, $this->reference($expr));
-		elseif ($expr instanceof ast_binary_expression && ($expr->operator === binary_operator::concatenate
-			|| ($expr->operator === binary_operator::add && $expr->left->type_def() === type_string::instance() && $expr->right->type_def() === type_string::instance()))
+		elseif ($expr instanceof ast_binary_expression && $expr->string_append
 			&& in_array($expr->left_conversion, [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true)
 			&& in_array($expr->right_conversion, [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true)) {
 			$this->initialize_string($place, $expr->left, $expr->left_conversion);
@@ -458,24 +457,46 @@ trait Lowered_String_Output
 				return $this->function->define(scalar_opcode::view_at, [$this->byte_view, $this->value($expr->index)]);
 			}
 		}
-		$type = type_string::instance();
-		$spelling = $type->lower_cpp_index($expr->index, 'input', 'index');
-		if (!str_starts_with($spelling, '(input).byte_at(')) {
+		$conversion = value_conversion::identity | ($expr->extract_receiver ? value_conversion::EXTRACT : 0);
+		if ($expr->byte_access === byte_index_access::native_member) {
+			$type = $expr->read_receiver_type();
+			$spelling = $type->lower_cpp_index($expr->index, 'input', 'index');
 			$out = $this->function->place();
-			$this->scoped(function () use ($expr, $type, $spelling, $out) {
+			$this->scoped(function () use ($expr, $type, $spelling, $out, $conversion) {
 				$recipe = new cpp_inline_adapter('string_index', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference),
 					new cpp_adapter_parameter(type_int64::instance(), 'index', cpp_adapter_mode::value)],
-					type_uint8::instance(), "return $spelling;", false, headers: $type->cpp_headers());
-				$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $this->string_operand($expr->receiver)), $this->value($expr->index)], $out);
+					$expr->type_def(), "return $spelling;", false, headers: $type->cpp_headers());
+				$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $this->string_operand($expr->receiver, $conversion)), $this->value($expr->index)], $out);
 			});
 			return $this->function->load($out);
 		}
-		$conversion = value_conversion::identity | ($expr->extract_receiver ? value_conversion::EXTRACT : 0);
 		$read = fn() => $this->function->define(scalar_opcode::string_at, [$this->string_operand($expr->receiver, $conversion), $this->value($expr->index)]);
 		if (!$expr->extract_receiver && $expr->receiver instanceof ast_name_expression) return $read();
 		$result = $this->function->place();
 		$this->scoped(fn() => $this->function->store($result, $read()));
 		return $this->function->load($result);
+	}
+
+	/** Evaluate the saved key and convert the RHS before checking current string bounds. */
+	private function write_string_byte(ast_index_assignment $site): void
+	{
+		$place = $this->reference($site->receiver);
+		$index = $this->value($site->index);
+		$value = $this->byte_operand($site->value, $site->conversion());
+		if ($site->byte_access === byte_index_access::direct) {
+			$this->function->define(scalar_opcode::string_set, [$place, $index, $value]);
+			return;
+		}
+		$type = $site->receiver->type_def();
+		$parameters = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
+			new cpp_adapter_parameter(type_int64::instance(), 'index', cpp_adapter_mode::value),
+			new cpp_adapter_parameter($type->write_type(), 'value', cpp_adapter_mode::value)];
+		$body = $type->lower_cpp_write('target', $type->lower_cpp_key($site->index, 'index'), 'value');
+		$recipe = new cpp_inline_adapter('string_index_replace', $parameters, type_void::instance(),
+			$body . ';', false, headers: $type->cpp_headers());
+		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+			[new lowered_runtime_argument('string_ref', $place), new lowered_runtime_argument('int', $index),
+				new lowered_runtime_argument('int', $value)], null, adapter: new lowered_native_adapter($recipe));
 	}
 
 	/** Convert the assigned scalar before checking the destination byte index. */
@@ -500,8 +521,7 @@ trait Lowered_String_Output
 	/** Preserve the old value across RHS effects and publish the completed concatenation. */
 	private function append_string_compound(scalar_place $target, ast_assignment_statement $site, bool $direct): void
 	{
-		if (!in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true)
-			|| $site->conversion() !== value_conversion::identity || $site->left_conversion() !== value_conversion::identity
+		if ($site->conversion() !== value_conversion::identity || $site->left_conversion() !== value_conversion::identity
 			|| $site->write_back() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 		if ($direct) {
 			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $target, $this->string_operand($site->value));
@@ -525,7 +545,7 @@ trait Lowered_String_Output
 	/** Keep RHS temporaries live through mutation and release them at the statement boundary. */
 	private function string_assignment(scalar_place $place, ast_assignment_statement $s): void
 	{
-		if ($s->operator !== null) {
+		if ($s->string_append) {
 			$direct = $s->value instanceof ast_string_expression || $s->simple_compound_rhs();
 			$this->scoped(fn() => $this->append_string_compound($place, $s, $direct));
 			return;

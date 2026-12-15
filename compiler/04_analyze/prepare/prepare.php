@@ -408,7 +408,8 @@ final class Preparation
 				$type->prepare_key($statement->index);
 				$this->collection_element($statement->value, $type->write_type(), null);
 				$this->retain_member_place($receiver);
-				$statement->settle_write($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination), $prepared_root);
+				$statement->settle_write($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination),
+					$prepared_root, $type->byte_replace_access());
 				if ($binding instanceof ast_local_binding) $this->latest_writes[$binding->storage_id()] = null;
 			}
 			elseif ($statement instanceof ast_append_statement) {

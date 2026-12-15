@@ -244,24 +244,28 @@ requireThat(!isset($formatPlan['explicit_formatters'])
 // A publication may rename or omit the checked string read independently of other string operations.
 $functionMetadata->string->index_read->method = 'read_byte_probe';
 $indexPlan = prepareRuntime($functionMetadata, $demand, $facts);
+$indexedType = renderCompiler($functionMetadata, $facts, $indexPlan)['types/string.php'];
 requireThat(str_contains(render($indexPlan)['public/scpp/string/type.hpp'], 'uint8 read_byte_probe(int64 index) const')
-    && str_contains(renderCompiler($functionMetadata, $facts, $indexPlan)['types/string.php'], '.read_byte_probe('),
+    && str_contains($indexedType, '.read_byte_probe(')
+    && str_contains($indexedType, 'settle_element(type_uint8::instance(), byte_index_access::native_member)'),
     'String index lowering ignored its published binding');
 $demand->string->index_read = false;
 $indexPlan = prepareRuntime($functionMetadata, $demand, $facts);
 requireThat(!str_contains(render($indexPlan)['public/scpp/string/type.hpp'], 'read_byte_probe')
-    && !str_contains(renderCompiler($functionMetadata, $facts, $indexPlan)['types/string.php'], 'implements index_read_type'),
+    && !str_contains(renderCompiler($functionMetadata, $facts, $indexPlan)['types/string.php'], 'byte_index_access::native_member'),
     'Deselected string read is still published');
 // Byte replacement can be published without a read and has its own runtime binding.
 $functionMetadata->string->index_write->method = 'replace_byte_probe';
 $writePlan = prepareRuntime($functionMetadata, $demand, $facts);
+$indexedType = renderCompiler($functionMetadata, $facts, $writePlan)['types/string.php'];
 requireThat(str_contains(render($writePlan)['public/scpp/string/type.hpp'], 'void replace_byte_probe(int64 index, uint8 value)')
-    && str_contains(renderCompiler($functionMetadata, $facts, $writePlan)['types/string.php'], '.replace_byte_probe('),
+    && str_contains($indexedType, '.replace_byte_probe(')
+    && str_contains($indexedType, 'return byte_index_access::native_member;'),
     'String store ignored its published binding');
 $demand->string->index_write = false;
 $writePlan = prepareRuntime($functionMetadata, $demand, $facts);
 requireThat(!str_contains(render($writePlan)['public/scpp/string/type.hpp'], 'replace_byte_probe')
-    && !str_contains(renderCompiler($functionMetadata, $facts, $writePlan)['types/string.php'], 'index_write_type'),
+    && !str_contains(renderCompiler($functionMetadata, $facts, $writePlan)['types/string.php'], 'function byte_replace_access'),
     'Disabled string store is still published');
 // Export planning is pure and order independent; public names do not select storage strategy.
 $reorderedExports = unserialize($originalExportMetadata);
@@ -670,6 +674,7 @@ $bound = unserialize(serialize($metadata));
 $bound->submodules->{'core.string'}->header = 'scpp/test_condition_string.hpp';
 $boundCode = renderCompiler($bound, $facts)['types/string.php'];
 requireThat(str_contains($boundCode, 'const scpp::string& condition_value'), 'Condition storage spelling ignored');
+requireThat(str_contains($boundCode, '$value->settle_byte_truth($this);'), 'String condition does not prepare its transport');
 $start = strpos($boundCode, 'function condition_headers');
 requireThat(str_contains(substr($boundCode, $start, strpos($boundCode, "\n\t}", $start) - $start), 'scpp/test_condition_string.hpp'), 'Condition header ignored');
 $conditionDefinitions = compilerTypePlan(compilerProviderMetadata($metadata), $facts, registry($metadata, $facts));
@@ -1320,6 +1325,7 @@ $without = unserialize(serialize($metadata));
 unset($without->compiler->concatenation);
 $rendered = renderCompiler($without, $facts)['types/string.php'];
 requireThat(!str_contains($rendered, 'binary_operator::concatenate'), 'Removed concatenation still generated');
+requireThat(!str_contains($rendered, 'function uses_string_append'), 'Removed concatenation still prepares an append');
 requireThat(str_contains($rendered, 'binary_operator::equal'), 'Removing concatenation removed comparisons');
 $without = unserialize(serialize($metadata));
 $without->compiler->concatenation->compound = false;

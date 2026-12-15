@@ -33,7 +33,8 @@ RUNTIME_FAILURES = {
     ],
     'scalar_local_writes': [(1, b'9', b'integer_cast_out_of_range\n'), (2, b'unchanged', b'division_by_zero\n'),
                             (3, b'-8', b'integer_cast_out_of_range\n')],
-    'owned_strings': [(1, b'17:1', b'invalid_decimal_text\n'), (2, b'17:1', b'text_number_out_of_range\n')],
+    'owned_strings': [(1, b'17:1', b'invalid_decimal_text\n'), (2, b'17:1', b'text_number_out_of_range\n'),
+                      (3, b'[]:12', b'sequence_index_out_of_range\n'), (4, b'[]:12', b'integer_cast_out_of_range\n')],
 }
 REJECTED_SOURCE = {
     'integer_control': [
@@ -158,6 +159,10 @@ def verify(args, work):
         for defaults in ('inline_structs_cpp_defaults.cpp', 'inline_structs_js_defaults.js'):
             shutil.copyfile(FIXTURES / defaults, work / defaults)
             sources.append(defaults)
+    if args.fixture == 'owned_strings':
+        for append in ('owned_strings_append.cpp', 'owned_strings_js_append.js'):
+            shutil.copyfile(FIXTURES / append, work / append)
+            sources.append(append)
     manifest = work / 'module.json'
     module = {
         'entry': source.name,

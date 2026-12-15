@@ -381,7 +381,7 @@ trait Lowered_Collections
 		$recipe = new cpp_inline_adapter('nullable_collection_mutation_read', $parameters, $value_type, "return $read;", false, headers: $headers);
 		$float = $value_type === type_float64::instance();
 		if ($value_type === type_string::instance()) {
-			if (!$site instanceof ast_index_compound || !in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true)
+			if (!$site instanceof ast_index_compound || !$site->string_append
 				|| $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 			$item = $this->function->place('string');
 			$this->numeric_recipe($recipe, $args, $item);
@@ -455,7 +455,7 @@ trait Lowered_Collections
 			$key = $compound ? $site->target->index : $site->index;
 			$index = $hash_leaf ? $this->hash_key($key) : $this->value($key);
 		}
-		if ($site instanceof ast_index_compound && in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true)
+		if ($site instanceof ast_index_compound && $site->string_append
 			&& ($leaf === type_vector_string::instance() || self::string_hash($leaf))) {
 			$this->append_indexed_text($site, $index, $select, $hash_leaf);
 			return;
@@ -672,7 +672,7 @@ trait Lowered_Collections
 			return;
 		}
 		if ($type === type_vector_string::instance()) {
-			if (!$site instanceof ast_index_compound || !in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true) || $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
+			if (!$site instanceof ast_index_compound || !$site->string_append || $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 			$item = $this->function->place('string');
 			$this->function->define(scalar_opcode::vector_read_string, [$table, $key, $item]);
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
@@ -731,7 +731,7 @@ trait Lowered_Collections
 	/** Keep the old value and key alive across the RHS, then check presence again before setting. */
 	private function text_hash_compound(ast_index_compound $site, hash_type_definition $type): void
 	{
-		if (!in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true) || $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
+		if (!$site->string_append || $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 		$table = $this->collection_place($site->target->receiver);
 		$key = $this->hash_key($site->target->index);
 		$key_arg = new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'exact_int', $key);

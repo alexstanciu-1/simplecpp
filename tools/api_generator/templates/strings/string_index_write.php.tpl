@@ -12,6 +12,11 @@
 		return @value@::instance();
 	}
 
+	public function byte_replace_access(): ?byte_index_access
+	{
+		return byte_index_access::@access@;
+	}
+
 	public function lower_cpp_key(ast_expression $syntax, string $key): string
 	{
 		return 'static_cast<' . @key@::instance()->cpp_type() . '>(' . $key . ')';

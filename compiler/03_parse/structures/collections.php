@@ -102,6 +102,13 @@ final class ast_keyed_collection_expression extends ast_collection_literal
 	}
 }
 
+/** Lowering route for a checked byte offset published by a native provider. */
+enum byte_index_access
+{
+	case direct;
+	case native_member;
+}
+
 /** Value-copy indexed read, e.g. values[0]; owns its receiver and index, never represents mutable element storage. */
 class ast_index_expression extends ast_index_path implements boxed_key_site, ast_chain_site
 {
@@ -116,6 +123,8 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	public ?coalescing_index_read_type $coalescing_lookup = null;
 	/** Prepared fact: index the checked payload of a structured Result. */
 	public private(set) bool $extract_receiver = false;
+	/** Prepared fact: checked byte read, or null for a different indexed operation. */
+	public private(set) ?byte_index_access $byte_access = null;
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after ]. */
@@ -133,6 +142,7 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		parent::reset_preparation();
 		$this->coalescing_lookup = null;
 		$this->extract_receiver = false;
+		$this->byte_access = null;
 	}
 
 	public function extract_receiver_payload(): void
@@ -158,9 +168,10 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		return $read->parent instanceof ast_nullsafe_member && $read->parent->operand === $read;
 	}
 
-	public function settle_element(type_definition $type): void
+	public function settle_element(type_definition $type, ?byte_index_access $byte_access = null): void
 	{
 		$this->settle_value($type, null);
+		$this->byte_access = $byte_access;
 	}
 
 	public function index_operand(): ?ast_expression
@@ -292,6 +303,8 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 	public ?ast_storage_root $prepared_root = null;
 	/** Prepared fact: value conversion; null before successful preparation or after reset. */
 	protected ?int $conversion /** uint16 */ = null;
+	/** Prepared fact: checked byte replacement, or null for a different indexed operation. */
+	public private(set) ?byte_index_access $byte_access = null;
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
@@ -305,10 +318,11 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 	}
 
 	/** METHODS */
-	public function settle_write(int $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
+	public function settle_write(int $conversion /** uint16 */, ?ast_storage_root $prepared_root, ?byte_index_access $byte_access = null): void
 	{
 		$this->conversion = $conversion;
 		$this->prepared_root = $prepared_root;
+		$this->byte_access = $byte_access;
 	}
 
 	public function conversion(): int /** uint16 */
@@ -320,6 +334,7 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 	{
 		$this->conversion = null;
 		$this->prepared_root = null;
+		$this->byte_access = null;
 	}
 
 	public function index_operand(): ?ast_expression

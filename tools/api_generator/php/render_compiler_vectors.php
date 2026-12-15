@@ -28,10 +28,11 @@ function compilerAccessInterfaces(mixed $provider, bool $indexed = true, bool $r
     return $interfaces;
 }
 
-/** The checked sequence read has one preparation and member-call shape for strings and vectors. */
+/** Emit preparation and member spelling for a checked string byte read. */
 function compilerIndexRead(string $receiver, string $count, string $element, string $method): string {
     return strtr(readFile(__DIR__ . '/../templates/collections/index_read.php.tpl'), [
         '@receiver@' => $receiver, '@count@' => $count, '@element@' => $element, '@index@' => $method,
+        '@access@' => $method === 'byte_at' ? 'direct' : 'native_member',
     ]);
 }
 

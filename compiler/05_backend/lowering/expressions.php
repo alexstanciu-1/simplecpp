@@ -216,8 +216,7 @@ trait Scalar_Expressions
 			$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::byte_load, [$this->fixed_source($value)])));
 			return $this->function->load($result);
 		}
-		if ($value instanceof ast_index_expression && ($value->receiver->type_def() === type_string::instance()
-			|| ($value->extract_receiver && self::string_result_carrier($value->receiver->type_def())))) return $this->string_byte($value);
+		if ($value instanceof ast_index_expression && $value->byte_access !== null) return $this->string_byte($value);
 		if ($value instanceof ast_name_expression && self::narrow_integer($value->type_def()) && ($binding = $value->local_binding()) !== null) {
 			$local = $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($value);
 			return $local instanceof scalar_place ? $this->function->load($local) : $local;
