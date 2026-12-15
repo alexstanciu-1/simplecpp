@@ -25,6 +25,8 @@ $directory = $argv[1];
 $provider = $directory . '/provider.phs';
 $original = file_get_contents($provider);
 $changed = str_replace('01234567890123456789012', 'abcdefghijklmnopqrstuvw', $original);
+$changed = str_replace('"+007"', '"+008"', $changed);
+$invalid_decimal = str_replace('"+008"', '"+8x"', $changed);
 $missing = str_replace('const string ORIGINAL_TEXT', 'const string RENAMED_TEXT', $changed);
 $target = new entry_target(31);
 $output = $directory . '/resident';
@@ -34,17 +36,22 @@ $caller = null;
 $initial = [];
 $last_good = [];
 
-foreach ([$original, $changed, $missing, $original] as $revision => $text) {
+foreach ([$original, $changed, $invalid_decimal, $missing, $original] as $revision => $text) {
+	$expected_error = match ($revision) {
+		2 => 'Invalid decimal integer text',
+		3 => 'ORIGINAL_TEXT',
+		default => null,
+	};
 	file_put_contents($provider, $text);
 	touch($provider, ++$stamp);
 	try {
 		$project->run();
 	} catch (diagnostic|diagnostic_group $error) {
-		if ($revision !== 2 || !str_contains($error->getMessage(), 'ORIGINAL_TEXT')) throw $error;
+		if ($expected_error === null || !str_contains($error->getMessage(), $expected_error)) throw $error;
 		if (string_artifacts($output) !== $last_good) throw new RuntimeException('Invalid string revision replaced native output');
 		continue;
 	}
-	if ($revision === 2) throw new RuntimeException('Removed string constant still resolved');
+	if ($expected_error !== null) throw new RuntimeException('Invalid string revision still compiled');
 	$caller ??= $project->session()->entry->entry->ast;
 	if ($caller !== $project->session()->entry->entry->ast) throw new RuntimeException('Unchanged string caller was reparsed');
 	$emitted = string_artifacts($output);

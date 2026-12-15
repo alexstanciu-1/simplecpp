@@ -5,9 +5,9 @@ require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
 
-function compile_decimal(string $source): string
+function compile_decimal(string $source, flavor $syntax = flavor::php): string
 {
-	$entry = (new Source_Frontend())->prepare(new source_file('decimal', $source, flavor::php), new entry_target(31));
+	$entry = (new Source_Frontend())->prepare(new source_file('decimal', $source, $syntax), new entry_target(31));
 	return Lowered_Cpp_Program::standalone($entry);
 }
 
@@ -16,6 +16,9 @@ $bad = [
 	'$i = (int)"9223372036854775808";' => 'outside int64 range',
 	'$i = (int)"-9223372036854775809";' => 'outside int64 range',
 	'$i = 0; $i = "123";' => 'conversion',
+	'$i = (byte)"123";' => 'conversion',
+	'$i = (bool)"false";' => 'conversion',
+	'$i = (float)"1.25";' => 'conversion',
 	'function target(int $n): void {} target("123");' => 'conversion',
 	'function target(): int { return "123"; }' => 'conversion',
 	'number_format("123");' => 'Unsupported first argument type',
@@ -29,6 +32,15 @@ foreach ($bad as $source => $message) {
 		continue;
 	}
 	throw new RuntimeException('Unexpected decimal admission: ' . $source);
+}
+foreach ([flavor::cpp, flavor::js] as $syntax) {
+	try {
+		compile_decimal('echo (int)"123"; return 8;', $syntax);
+	} catch (diagnostic|diagnostic_group $error) {
+		if (!str_contains($error->getMessage(), 'Unsupported explicit conversion from string to int64')) throw $error;
+		continue;
+	}
+	throw new RuntimeException('Unexpected text cast admission in ' . $syntax->name);
 }
 $word = \scpp\compiler\type_int64::instance();
 $optional = \scpp\compiler\type_nullable_int64::instance();

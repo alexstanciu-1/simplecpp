@@ -33,6 +33,7 @@ RUNTIME_FAILURES = {
     ],
     'scalar_local_writes': [(1, b'9', b'integer_cast_out_of_range\n'), (2, b'unchanged', b'division_by_zero\n'),
                             (3, b'-8', b'integer_cast_out_of_range\n')],
+    'owned_strings': [(1, b'17:1', b'invalid_decimal_text\n'), (2, b'17:1', b'text_number_out_of_range\n')],
 }
 REJECTED_SOURCE = {
     'integer_control': [

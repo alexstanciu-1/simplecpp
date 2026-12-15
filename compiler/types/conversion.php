@@ -18,6 +18,13 @@ enum conversion_context: int
 	case inference = 4;
 	case compound_write_back = 5;
 	case value_argument = 6;
+	case written_declaration = 7;
+}
+
+/** Compile-time text checking paired with a published runtime parser. */
+enum from_string_policy
+{
+	case signed_int64_decimal;
 }
 
 /** Packed prepared conversion: low byte is the scalar operation; high bits describe carrier transport. */

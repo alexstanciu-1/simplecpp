@@ -302,7 +302,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     $metadata = compilerProviderMetadata($metadata, $providers);
     $types = registry($metadata, $facts);
     $compiler = at($metadata, 'compiler');
-    fields($compiler, ['positional_subset_family', 'php_builtin_admission', 'php_kind_predicates', 'published_transport_types', 'generic_syntax', 'interfaces', 'modules', 'integer_literals', 'value_types', 'conversions', 'floating_literals', 'conditions', 'comparisons', 'arithmetic', 'updates', 'unary', 'promotions', 'runtime_bindings', 'lowering_strategies', 'output', 'php_scalar_output', 'entry', 'integer_operators', 'conversion_families', 'mixed_numeric_operators', 'shifts', 'concatenation', 'strict_identity', 'three_way', 'power', 'exception', 'division']);
+    fields($compiler, ['positional_subset_family', 'php_builtin_admission', 'php_kind_predicates', 'published_transport_types', 'generic_syntax', 'interfaces', 'modules', 'integer_literals', 'value_types', 'conversions', 'floating_literals', 'conditions', 'comparisons', 'arithmetic', 'updates', 'unary', 'promotions', 'runtime_bindings', 'lowering_strategies', 'output', 'php_scalar_output', 'from_string', 'entry', 'integer_operators', 'conversion_families', 'mixed_numeric_operators', 'shifts', 'concatenation', 'strict_identity', 'three_way', 'power', 'exception', 'division']);
     $phpAdmission = object($compiler->php_builtin_admission ?? new \stdClass());
     if (isset($metadata->string->functions, $compiler->php_kind_predicates)) {
         foreach ($phpAdmission as $name => $_) {
@@ -355,6 +355,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     $comparisons = compilerComparisonPlan($compiler, $definitions, names(at(at($metadata, 'string'), 'operations')));
     $binary = compilerBinaryPlan($compiler, $definitions, $comparisons, $types, names(at(at($metadata, 'string'), 'operations')));
     $output = compilerOutputPlan($compiler, $definitions);
+    $fromString = compilerFromStringPlan($compiler, $definitions);
     $phpOutputTransport = [
         'echo_int' => 'integer', 'echo_uint' => 'unsigned_integer', 'echo_float' => 'floating',
         'echo_php_bool' => 'boolean', 'echo_null' => 'null_value', 'discard' => 'discard',
@@ -411,7 +412,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
                 'symbol' => $phpOutput === 'discard' ? 'static_cast<void>' : "scpp::$phpOutput",
                 'transport' => $phpOutputTransport[$phpOutput]];
         }
-        $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $safety, $binary, $types) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? [], $identity, $safety, $definitions, $types)
+        $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity, $fromString[$identity] ?? null) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $safety, $binary, $types) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? [], $identity, $safety, $definitions, $types)
             . compilerPromotions($promotions[$identity] ?? [], $definitions, $numericRows[$identity] ?? [], $numericCompounds[$identity] ?? []);
         if ($contract !== null && (isset($runtime['explicit_formatters'][$identity]) || $identity === 'string'
             || isset($contract['integers'][$identity]) || isset($contract['builders'][$identity]))) {
@@ -1123,7 +1124,7 @@ function compilerOutput(?array $selected): string {
 }
 
 /** Emit one admission branch per equivalent rule, keeping the exact native bindings. */
-function compilerConversions(array $conversions, array $definitions, string $target): string {
+function compilerConversions(array $conversions, array $definitions, string $target, ?array $fromString = null): string {
     $prepare = [];
     $admission = [];
     $integers = array_keys(array_filter($definitions, static fn(array $definition): bool => $definition['strategy'] === 'integer'));
@@ -1221,7 +1222,26 @@ CODE;
         }
         $prepare[] = "\t\tif (($permission) && ($test)) {\n$decision\n\t\t}";
     }
-    if ($prepare === []) return '';
+    $textPolicy = '';
+    if ($fromString !== null) {
+        $flavors = implode(', ', array_map(static fn(string $flavor): string => 'flavor::' . $flavor, $fromString['flavors']));
+        $contexts = implode(', ', array_map(static fn(string $context): string => 'conversion_context::' . $context, $fromString['contexts']));
+        $strategy = $fromString['strategy'];
+        $symbol = var_export($fromString['symbol'], true);
+        $header = var_export($fromString['header'], true);
+        $textPolicy = <<<PHP_CODE
+
+	/** The checked text parser policy for the requested source boundary. */
+	protected function from_string_policy(flavor \$flavor, conversion_context \$context): ?from_string_policy
+	{
+		return in_array(\$flavor, [$flavors], true) && in_array(\$context, [$contexts], true)
+			? from_string_policy::$strategy : null;
+	}
+PHP_CODE;
+        $lower[] = "\t\t\tvalue_conversion::decimal_text => $symbol . '(' . \$value . ')',";
+        $headerCases[] = "\t\t\tvalue_conversion::decimal_text => [$header],";
+    }
+    if ($prepare === [] && $textPolicy === '') return '';
     foreach ($checkedLower as $operation => $sources) {
         $arms = [];
         foreach ($sources as $source => $expression) {
@@ -1275,7 +1295,7 @@ $constants
 			default => parent::convert_scalar_constant(\$conversion, \$source),
 		};
 	}
-$headers
+$headers$textPolicy
 PHP_CODE;
 }
 

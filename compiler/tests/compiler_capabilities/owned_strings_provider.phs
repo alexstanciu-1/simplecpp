@@ -1,4 +1,5 @@
 const string ORIGINAL_TEXT = "01234567890123456789012\0é";
+const string DECIMAL_TEXT = "+007";
 
 function binary_text(): string {
     return ORIGINAL_TEXT;

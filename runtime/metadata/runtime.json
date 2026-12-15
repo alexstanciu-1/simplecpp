@@ -1868,6 +1868,13 @@
         "reorderable": false
       }
     },
+    "from_string": {
+      "int64": {
+        "flavors": ["php"],
+        "contexts": ["explicit_cast", "written_declaration"],
+        "binding": "php_decimal_int64"
+      }
+    },
     "php_scalar_output": {
       "int8": "echo_int", "int16": "echo_int", "int32": "echo_int",
       "uint8": "echo_int", "uint16": "echo_int", "uint32": "echo_int", "uint64": "echo_uint",
@@ -1879,6 +1886,13 @@
     },
     "entry": { "checked_binding": "entry_exit_checked" },
     "runtime_bindings": {
+      "php_decimal_int64": {
+        "operand": "string",
+        "result": "int64",
+        "strategy": "signed_int64_decimal",
+        "symbol": "scpp::php::parse_decimal_int64",
+        "header": "scpp/php/parse_decimal_int64.hpp"
+      },
       "entry_exit_checked": {
         "operand": "int64",
         "result": "native_int",

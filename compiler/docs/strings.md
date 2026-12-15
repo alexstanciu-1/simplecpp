@@ -152,3 +152,10 @@ text resolver records the selected conversion or callable on the cast or
 interpolation operand. The default runtime
 formats finite floats and integers with `to_chars` into a stack buffer and copies
 the resulting bytes into the owning string. See [the scalar contract](../../specs/compiler_scalars_v0_2.md#canonical-scalar-text-in-v02).
+
+`compiler.from_string` grants the PHP-flavor decimal parser for explicit
+`int64` casts and existing written integer declarations. The generated
+destination definition supplies the admission policy and checked runtime
+binding. Preparation folds validated literal and constant text. Lowering
+borrows runtime text once and invokes the selected parser. The PHP parser
+accepts a leading plus under the [PHP decimal contract](../../specs/compiler_scalars_v0_2.md#php-decimal-text-and-numeric-builtin-selectors).

@@ -231,6 +231,30 @@ function compilerOutputPlan(mixed $compiler, array $definitions): array {
     return $plan;
 }
 
+/** Resolve the destination's source admission and its existing checked parser. */
+function compilerFromStringPlan(object $compiler, array $definitions): array {
+    $plan = [];
+    foreach (object($compiler->from_string ?? new \stdClass()) as $target => $rule) {
+        requireThat(isset($definitions['string'], $definitions[$target]), 'Text cast references an inactive type');
+        fields($rule, ['flavors', 'contexts', 'binding']);
+        $flavors = names(at($rule, 'flavors'));
+        $contexts = names(at($rule, 'contexts'));
+        requireThat($flavors !== [] && array_diff($flavors, ['php', 'cpp', 'js', 'python']) === [], 'Unsupported text cast flavor');
+        requireThat($contexts !== [] && array_diff($contexts, ['explicit_cast', 'written_declaration']) === [], 'Unsupported text cast context');
+        $binding = at(at($compiler, 'runtime_bindings'), textValue(at($rule, 'binding')));
+        fields($binding, ['operand', 'result', 'strategy', 'symbol', 'header']);
+        literals($binding, ['operand' => 'string', 'result' => $target]);
+        $strategy = textValue(at($binding, 'strategy'));
+        requireThat($strategy === 'signed_int64_decimal' && $target === 'int64', 'Unsupported checked text parser strategy or result');
+        $symbol = textValue(at($binding, 'symbol'));
+        $header = textValue(at($binding, 'header'));
+        requireThat(preg_match('/^scpp(?:::[A-Za-z_][A-Za-z0-9_]*)+$/D', $symbol) === 1, 'Invalid text parser symbol');
+        requireThat(preg_match('~^scpp/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.hpp$~D', $header) === 1, 'Invalid text parser header');
+        $plan[$target] = ['flavors' => $flavors, 'contexts' => $contexts, 'strategy' => $strategy, 'symbol' => $symbol, 'header' => $header];
+    }
+    return $plan;
+}
+
 /** Runtime type categories validate strategy mechanics; they do not grant any source conversion. */
 function compilerConversionKind(mixed $metadata, string $identity): string {
     if (isset($metadata->types->$identity)) return 'integer';

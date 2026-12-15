@@ -1,8 +1,34 @@
+if (cli_argc() > 1) {
+    $text = cli_argc() === 2 ? "12\0x" : "9223372036854775808";
+    $parsed = 17;
+    $calls = 0;
+    try { $parsed = (int)decimal_input($text, $calls); }
+    finally { echo $parsed, ":", $calls; }
+    return 40;
+}
+
 require_owned_string_round_trip();
 require_owned_string_compound_snapshot();
 require_owned_string_stores();
+require_decimal_casts();
 show_canonical_scalar_text();
 return 0;
+
+function decimal_input(string $text, int &$calls): string {
+    ++$calls;
+    return $text;
+}
+
+function require_decimal_casts(): void {
+    $calls = 0;
+    $parsed = (int)decimal_input("+007", $calls);
+    $minimum int = decimal_input("-9223372036854775808", $calls);
+    $wrapped result<string> = decimal_input("+12", $calls);
+    if ($parsed !== 7 || $minimum !== (-9223372036854775807 - 1)
+        || (int)$wrapped !== 12 || (int)DECIMAL_TEXT !== 7 || $calls !== 3) {
+        throw new Exception("Decimal cast produced the wrong value or evaluated its source twice");
+    }
+}
 
 function show_canonical_scalar_text(): void {
     $inf float = 1e300 * 1e300;

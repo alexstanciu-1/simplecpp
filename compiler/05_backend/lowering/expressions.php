@@ -242,8 +242,8 @@ trait Scalar_Expressions
 				});
 				return $this->function->load($out);
 			}
-			if ($value->type_def() === type_int64::instance() && in_array($value->conversion() & value_conversion::OPERATION_MASK, [value_conversion::decimal_text, value_conversion::decimal_literal], true))
-				return $this->decimal_integer($value->operand, $value->conversion());
+			if (in_array($value->conversion() & value_conversion::OPERATION_MASK, [value_conversion::decimal_text, value_conversion::decimal_literal], true))
+				return $this->from_string($value->type_def(), $value->operand, $value->conversion());
 			if (Lowered_Declarations::subword_integer($value->type_def())) return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
 			if ($value->type_def() === type_int64::instance() && self::box_kind($value->operand->type_def()) !== null) return $this->box_to_integer($value->operand);
 		}

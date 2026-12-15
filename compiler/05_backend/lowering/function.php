@@ -565,9 +565,9 @@ final class Scalar_Function_Lowering
 			} elseif ($plain_local && (Lowered_Declarations::integer($statement->type_def()) || in_array($statement->type_def(), [type_bool::instance(), type_null::instance()], true))
 				&& $statement->initialization() === value_conversion::identity) {
 				$this->scalar_initializer($statement);
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_int64::instance()
+			} elseif ($statement::class === ast_local_declaration::class
 				&& in_array($statement->initialization() & value_conversion::OPERATION_MASK, [value_conversion::decimal_text, value_conversion::decimal_literal], true)) {
-				$this->initialize($statement, $this->decimal_integer($statement->initializer, $statement->initialization()));
+				$this->initialize($statement, $this->from_string($statement->type_def(), $statement->initializer, $statement->initialization()));
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_int64::instance()
 				&& self::word_scalar($statement->initializer->type_def())
 				&& in_array($statement->initialization(), [value_conversion::boolean_integer, value_conversion::integer_widen, value_conversion::integer_proven,

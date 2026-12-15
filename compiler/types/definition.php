@@ -1096,13 +1096,12 @@ abstract class type_definition
 		return $this->prepare_declaration_conversion($value, $context);
 	}
 
-	/** A written PHP integer declaration explicitly requests decimal parsing. */
+	/** A written declaration can request the destination's published text parser. */
 	final public function prepare_declaration_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
-		if ($context === conversion_context::typed_destination && $value->source()->flavor === flavor::php
-			&& $this === type_int64::instance() && $value->value_type() instanceof type_string) {
-			if ($value->type_def() instanceof carrier_type_definition) $value->type_def()->require_extraction($value, $context);
-			return $this->prepare_conversion($value, conversion_context::explicit_cast);
+		if ($context === conversion_context::typed_destination && $value->value_type() instanceof type_string
+			&& $this->from_string_policy($value->source()->flavor, conversion_context::written_declaration) !== null) {
+			$context = conversion_context::written_declaration;
 		}
 		return $this->prepare_conversion($value, $context);
 	}
@@ -1144,17 +1143,11 @@ abstract class type_definition
 				if ($this instanceof boxed_type_definition && $this->accepts_scalar($source)) return $transport | value_conversion::box_scalar;
 			}
 		}
-		if ($context === conversion_context::explicit_cast && $value->source()->flavor === flavor::php
-			&& $this === type_int64::instance() && $source instanceof type_string) {
-			$bytes = constant_dispatch::string_label_bytes($value);
-			if ($bytes === null) return $transport | value_conversion::decimal_text;
-			if (!preg_match('/\A[+-]?[0-9]+\z/', $bytes)) throw new diagnostic($value->source(), $value->byte_start(), 'Invalid decimal integer text');
-			$digits = ltrim($bytes, '+-0');
-			$limit = $bytes[0] === '-' ? '9223372036854775808' : '9223372036854775807';
-			if (strlen($digits) > strlen($limit) || (strlen($digits) === strlen($limit) && strcmp($digits, $limit) > 0)) {
-				throw new diagnostic($value->source(), $value->byte_start(), 'Decimal text is outside int64 range');
-			}
-			return value_conversion::decimal_literal;
+		if ($source instanceof type_string
+			&& ($policy = $this->from_string_policy($value->source()->flavor, $context)) !== null) {
+			return match ($policy) {
+				from_string_policy::signed_int64_decimal => self::prepare_signed_decimal_text($value, $transport),
+			};
 		}
 		// A PHP carrier destination applies this context to its payload, including boxed conversions.
 		if ($this instanceof carrier_type_definition && (!($source instanceof boxed_type_definition) || $value->source()->flavor === flavor::php)) {
@@ -1177,6 +1170,12 @@ abstract class type_definition
 		}
 		$conversion = $this->prepare_scalar_conversion($value, $context);
 		return $conversion | $transport;
+	}
+
+	/** Return the selected literal check when this destination publishes a text parser. */
+	protected function from_string_policy(flavor $flavor, conversion_context $context): ?from_string_policy
+	{
+		return null;
 	}
 
 	/** Lower a prepared operand for an overload requiring this exact native representation. */
@@ -1208,7 +1207,6 @@ abstract class type_definition
 			$conversion &= ~value_conversion::EXTRACT;
 			if (($conversion & value_conversion::OPERATION_MASK) !== value_conversion::box_scalar) $syntax = null;
 		}
-		if ($conversion === value_conversion::decimal_text) return 'scpp::php::parse_decimal_int64(' . $value . ')';
 		if ($conversion === value_conversion::decimal_literal) {
 			$integer = (int)constant_dispatch::string_label_bytes($syntax);
 			return $integer === \PHP_INT_MIN ? '(-9223372036854775807LL - 1LL)' : $integer . 'LL';
@@ -1270,7 +1268,6 @@ abstract class type_definition
 	/** @return string[] Includes for the prepared payload conversion and destination carrier. */
 	final public function conversion_headers(int $conversion /** uint16 */): array /** list<string> */
 	{
-		if (($conversion & value_conversion::OPERATION_MASK) === value_conversion::decimal_text) return ['scpp/php/parse_decimal_int64.hpp'];
 		if ($this instanceof carrier_type_definition) {
 			return ($conversion & value_conversion::WRAP) !== 0
 				? array_merge($this->cpp_headers(), $this->payload_type->scalar_conversion_headers($conversion & value_conversion::OPERATION_MASK))
@@ -1355,6 +1352,20 @@ abstract class type_definition
 			return $value;
 		}
 		return 'static_cast<' . $parameter . '>(' . $value . ')';
+	}
+
+	/** Validate and fold known text with the PHP parser's signed decimal and range rules. */
+	private static function prepare_signed_decimal_text(ast_expression $value, int $transport /** uint16 */): int /** uint16 */
+	{
+		$bytes = constant_dispatch::string_label_bytes($value);
+		if ($bytes === null) return $transport | value_conversion::decimal_text;
+		if (!preg_match('/\A[+-]?[0-9]+\z/', $bytes)) throw new diagnostic($value->source(), $value->byte_start(), 'Invalid decimal integer text');
+		$digits = ltrim($bytes, '+-0');
+		$limit = $bytes[0] === '-' ? '9223372036854775808' : '9223372036854775807';
+		if (strlen($digits) > strlen($limit) || (strlen($digits) === strlen($limit) && strcmp($digits, $limit) > 0)) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Decimal text is outside int64 range');
+		}
+		return value_conversion::decimal_literal;
 	}
 }
 

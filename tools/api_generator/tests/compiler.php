@@ -895,6 +895,17 @@ try {
 } catch (\RuntimeException $error) {
     requireThat(str_contains($error->getMessage(), 'Expected metadata boolean'), 'Unexpected enum payload grant validation error');
 }
+// The published text cast rule owns the parser binding and source admission.
+$textInputs = unserialize(serialize($metadata));
+$textInputs->compiler->runtime_bindings->php_decimal_int64->symbol = 'scpp::php::test_text_parser';
+$textInputs->compiler->from_string->int64->contexts = ['explicit_cast'];
+$textInput = renderCompiler($textInputs, $facts)['types/int64.php'];
+requireThat(str_contains($textInput, 'scpp::php::test_text_parser')
+    && str_contains($textInput, '[flavor::php]')
+    && !str_contains($textInput, 'conversion_context::written_declaration'), 'Text parser rule did not reach the generated type');
+unset($textInputs->compiler->from_string->int64);
+requireThat(!str_contains(renderCompiler($textInputs, $facts)['types/int64.php'], 'function from_string_policy'), 'Omitted text parser grant retained an override');
+
 // Output admission and bindings are generated; no implicit to-string conversion is granted.
 $noOutput = unserialize(serialize($metadata));
 $noOutput->compiler->output = (object)[];

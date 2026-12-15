@@ -12,10 +12,9 @@ trait Lowered_Numeric
 		return Lowered_Declarations::subword_integer($type) || in_array($type, [type_bool::instance(), type_float64::instance()], true);
 	}
 
-	/** Fold validated decimal literals and evaluate dynamic text once before checked parsing. */
-	private function decimal_integer(ast_expression $source, int $conversion): int|string
+	/** Fold validated text or evaluate it once before invoking the destination's checked parser. */
+	private function from_string(type_definition $target, ast_expression $source, int $conversion /** uint16 */): int|string /** int64|string */
 	{
-		$target = type_int64::instance();
 		if ($conversion === value_conversion::decimal_literal) return $target->evaluate_constant($conversion, $source);
 		$out = $this->function->place();
 		$this->scoped(function () use ($source, $conversion, $target, $out) {
@@ -25,7 +24,7 @@ trait Lowered_Numeric
 				$this->initialize_string($slot, $source, value_conversion::EXTRACT | value_conversion::identity);
 			} else $slot = $this->string_operand($source);
 			$body = $target->lower_cpp_conversion(value_conversion::decimal_text, 'input', source_type: $text);
-			$recipe = new cpp_inline_adapter('decimal_integer', [new cpp_adapter_parameter($text, 'input', cpp_adapter_mode::const_reference)],
+			$recipe = new cpp_inline_adapter('from_string', [new cpp_adapter_parameter($text, 'input', cpp_adapter_mode::const_reference)],
 				$target, "return $body;", false, headers: $target->conversion_headers($conversion));
 			$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $slot)], $out);
 		});
