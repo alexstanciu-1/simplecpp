@@ -817,38 +817,21 @@ trait Scalar_Calls
 				$args[$slot] = $this->carrier_value($signature->parameter_types[$slot], $operand, $conversion);
 				continue;
 			}
-			if ($conversion === value_conversion::empty_owner && $type === 'shared' && $signature->inputs[$slot] === 'value') {
-				$args[$slot] = $this->owner_snapshot(builtin_drop::shared, $operand);
+			if (isset($signature->owner_payloads[$slot]) && $signature->inputs[$slot] === 'value'
+				&& ($tail === null || $slot < $tail)) {
+				$kind = builtin_drop::from($type);
+				if (!$this->owner_argument_conversion($kind, $signature->owner_payloads[$slot], $conversion)) Scalar_Lowering::unsupported($operand);
+				$args[$slot] = $this->owner_snapshot($kind, $operand, $conversion);
 				continue;
 			}
-			$owner_view = $conversion === value_conversion::owner_view && $signature->inputs[$slot] === 'value'
-				&& match ($type) {
-					'weak' => $operand->type_def() instanceof weak_record_type_definition,
-					'unique' => $operand->type_def() instanceof unique_record_type_definition,
-					default => false,
-				};
-			if ($conversion !== value_conversion::identity && !$owner_view) {
-				// Concrete base subobjects start at offset zero. The snapshot keeps the original allocation alive.
-				$source = Lowered_Declarations::owner($operand->type_def());
-				if (!in_array($conversion, [value_conversion::owner_view, value_conversion::require_owner_view, value_conversion::require_owner, value_conversion::intersection_base, value_conversion::intersection_capability, value_conversion::guarded_intersection], true) || !$source instanceof shared_record_type_definition
-					|| ($signature->parameter_types[$slot] ?? null) !== 'shared' || $signature->inputs[$slot] !== 'value'
-					|| ($conversion !== value_conversion::require_owner && !isset($this->declarations->required_layouts['r_' . Lowered_Declarations::symbol($signature->owner_payloads[$slot])])
-						&& $signature->owner_payloads[$slot] !== Stringable_Contract::NAME)) Scalar_Lowering::unsupported($operand);
-			}
+			if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($operand);
 			if (($site->unpacked ?? false) && $i === count($site->arguments) - 1) {
 				$args[$tail] = $this->pack_snapshot($operand);
 			} elseif ($tail !== null && $slot >= $tail) {
 				$elements[] = $this->value($operand);
 			} elseif (isset($signature->callbacks[$slot])) {
 				$args[$slot] = $this->callback_operand($operand);
-			} elseif (isset($signature->owner_payloads[$slot])) {
-				$args[$slot] = $signature->inputs[$slot] === 'value'
-					? $this->owner_snapshot(builtin_drop::from($signature->parameter_types[$slot]), $operand)
-					: $this->reference($operand);
-				if ($conversion === value_conversion::require_owner_view || $conversion === value_conversion::require_owner) {
-					$this->function->instructions[] = new lowered_owner_require($args[$slot]);
-				}
-			} elseif (($signature->parameter_types[$slot] ?? null) === 'segment') {
+			} elseif (isset($signature->owner_payloads[$slot]) || $type === 'segment') {
 				$args[$slot] = $this->reference($operand);
 			} else {
 				$args[$slot] = $signature->inputs[$slot] === 'value' ? $this->value($operand) : $this->reference($operand);
@@ -870,6 +853,19 @@ trait Scalar_Calls
 			else Scalar_Lowering::unsupported($site);
 		}
 		return $ordered;
+	}
+
+	/** Check that the native handle representation can implement the prepared argument conversion. */
+	private function owner_argument_conversion(builtin_drop $kind, string $payload, int $conversion /** uint16 */): bool
+	{
+		if ($conversion === value_conversion::identity) return true;
+		if ($kind !== builtin_drop::shared) return $conversion === value_conversion::owner_view;
+		if ($conversion === value_conversion::empty_owner || $conversion === value_conversion::require_owner) return true;
+		// Native base subobjects start at offset zero. Check for the layout needed to use that view.
+		return in_array($conversion, [value_conversion::owner_view, value_conversion::require_owner_view,
+			value_conversion::intersection_base, value_conversion::intersection_capability, value_conversion::guarded_intersection], true)
+			&& ($payload === Stringable_Contract::NAME
+				|| isset($this->declarations->required_layouts['r_' . Lowered_Declarations::symbol($payload)]));
 	}
 
 	/** Capture a string input at its written position using the settled signature mode. */

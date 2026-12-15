@@ -1,0 +1,91 @@
+class ArgumentRecord {
+    public int $value = 7;
+}
+
+class DerivedArgumentRecord extends ArgumentRecord {}
+
+struct TrackedArgument {
+    public function __destruct() { echo "D"; }
+}
+
+struct CallScope {
+    public function __destruct() { echo "S"; }
+}
+
+function clear_owner(?DerivedArgumentRecord &$owner): int {
+    echo "R";
+    $owner = null;
+    return 2;
+}
+
+function read_owner(int $later, ArgumentRecord $owner): int {
+    return $owner->value + $later;
+}
+
+function read_weak(int $later, weak<DerivedArgumentRecord> $owner): int {
+    if (lock($owner) === null) { return $later; }
+    return lock($owner)->value + $later;
+}
+
+function consume_owner(int $later, unique<TrackedArgument> $owner): int {
+    echo "C";
+    return $later;
+}
+
+function fail_later(): int {
+    echo "F";
+    throw new Exception("later argument failed");
+}
+
+function clear_number(?int &$number): int {
+    echo "N";
+    $number = null;
+    return 2;
+}
+
+function read_nullable(int $later, ?int $number): int {
+    return $number + $later;
+}
+
+function replace_result(result<int> &$number): int {
+    echo "E";
+    $number = 20;
+    return 2;
+}
+
+function read_result(int $later, result<int> $number): int {
+    if (!isset($number)) { return $later; }
+    return $number + $later;
+}
+
+function failed_result(): result<int> {
+    return new Exception("stored error");
+}
+
+if (cli_argc() === 2) {
+    $empty ?DerivedArgumentRecord;
+    return read_owner(owner: $empty, later: clear_owner($empty));
+}
+if (cli_argc() === 3) {
+    $scope CallScope;
+    $owned unique<TrackedArgument> = new TrackedArgument();
+    return consume_owner(owner: move($owned), later: fail_later());
+}
+
+$shared ?DerivedArgumentRecord = new DerivedArgumentRecord();
+if (read_owner(owner: $shared, later: clear_owner($shared)) !== 9 || $shared !== null) { return 11; }
+
+$strong ?DerivedArgumentRecord = new DerivedArgumentRecord();
+$watch = weak($strong);
+if (read_weak(2, $watch) !== 9 || read_weak(owner: $watch, later: clear_owner($strong)) !== 2) { return 12; }
+
+$owned unique<TrackedArgument> = new TrackedArgument();
+if (consume_owner(owner: move($owned), later: 2) !== 2 || $owned !== null) { return 13; }
+
+$optional ?int = 7;
+if (read_nullable(number: $optional, later: clear_number($optional)) !== 9 || isset($optional)) { return 14; }
+
+$number = failed_result();
+if (read_result(number: $number, later: replace_result($number)) !== 2 || !isset($number)) { return 15; }
+if (read_result(number: $number, later: replace_result($number)) !== 22) { return 16; }
+return 0;

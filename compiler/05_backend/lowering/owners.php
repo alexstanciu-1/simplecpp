@@ -321,21 +321,22 @@ trait Lowered_Owners
 	}
 
 	/** Give a local or caller-owned argument slot its own strong or weak lifetime. */
-	private function owner_snapshot(builtin_drop $kind, ast_expression $value): scalar_place
+	private function owner_snapshot(builtin_drop $kind, ast_expression $value, int $conversion /** uint16 */ = value_conversion::identity): scalar_place
 	{
 		$slot = $this->function->place($kind->value);
 		$this->write_owner($slot, $value, true);
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
 		++$this->next_guard;
+		if ($conversion === value_conversion::require_owner || $conversion === value_conversion::require_owner_view) {
+			$this->function->instructions[] = new lowered_owner_require($slot);
+		}
 		return $slot;
 	}
 
 	/** Hold the converted handle through subsequent operands and fail before publication if required. */
 	private function shared_argument(ast_expression $source, int $conversion): scalar_place
 	{
-		$slot = $this->owner_snapshot(builtin_drop::shared, $source);
-		if (in_array($conversion, [value_conversion::require_owner, value_conversion::require_owner_view], true)) $this->function->instructions[] = new lowered_owner_require($slot);
-		return $slot;
+		return $this->owner_snapshot(builtin_drop::shared, $source, $conversion);
 	}
 
 	/** Publish the new owner only after its complete payload has been initialized. */

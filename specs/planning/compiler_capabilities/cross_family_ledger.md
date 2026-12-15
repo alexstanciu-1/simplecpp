@@ -144,3 +144,13 @@ across an [aliased compound RHS](matrices/owned_string.md#compound-assignment-wi
 | Positional and keyed collections | Reuse string byte equality and copy behavior. Collections own slot replacement, key admission, presence and traversal. |
 | Carriers and dynamic values | Reuse the string conversion and formatter once payload or stored kind is selected. Carriers own absence, errors, payload borrowing and extraction. |
 | Calls and runtime types | Reuse owned value and borrowed text routes. Callable and runtime audits own capture, async/generator transport, and values retained across suspension. |
+
+## Carriers at direct by-value calls
+
+The lowered signature identifies owned argument slots and their storage.
+Shared, weak and unique arguments use one staging path in written argument order.
+A prepared required-owner conversion checks the staged slot before evaluating the
+next argument. The grouped fixture verifies shared retention across a rebind,
+weak expiration, a moved unique owner's destruction before caller cleanup,
+and by-value snapshots of a nullable integer and a Result on C++ and LLVM.
+[Grouped fixture](../../../compiler/tests/compiler_capabilities/carrier_value_arguments.phs)

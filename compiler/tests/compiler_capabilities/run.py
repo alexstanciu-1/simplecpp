@@ -15,6 +15,7 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
+    'carrier_value_arguments': b'RRCDNEE',
     'managed_field_writes': b'SRnew:replacement',
     'record_field_reads': b'UDUDW!',
     'null_presence': b'null',
@@ -22,6 +23,7 @@ SUCCESS_OUTPUT = {
                      + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null|owned namespace global: \0\xc3\xa9',
 }
 RUNTIME_FAILURES = {
+    'carrier_value_arguments': [(1, b'', b'ownership_empty_access\n'), (2, b'FDS', b'later argument failed\n')],
     'managed_field_writes': [(1, b'SRoriginal:replacement', b'managed RHS failed\n')],
     'scalar_field_writes': [(1, b'S', b'ownership_empty_access\n'), (2, b'R', b'ownership_empty_access\n'),
                             (3, b'R', b'ownership_empty_access\n'), (4, b'', b'ownership_empty_access\n'),
@@ -46,6 +48,10 @@ RUNTIME_FAILURES = {
                       (3, b'[]:12', b'sequence_index_out_of_range\n'), (4, b'[]:12', b'integer_cast_out_of_range\n')],
 }
 REJECTED_SOURCE = {
+    'carrier_value_arguments': [
+        ('consume_owner(owner: move($owned), later: 2)', 'consume_owner(owner: $owned, later: 2)',
+         'Transferring a named unique owner requires move'),
+    ],
     'scalar_field_writes': [
         ('$unique->n += delta();', '$unique->n += replace_unique($unique);', 'Compound RHS may invalidate'),
         ('$value->n /= zero_rhs();', '$value->n /= consume_unique(move($value));', 'Compound RHS may invalidate'),
@@ -95,6 +101,7 @@ REJECTED_CONSTANTS = [
     ('1 << 2', 'Unsupported integer constant expression'),
 ]
 LLVM_SUPPORT = {
+    'carrier_value_arguments': ('owners.cpp', 'errors.cpp', 'boxed.cpp'),
     'managed_field_writes': ('owners.cpp', 'errors.cpp', 'tasks.cpp'),
     'scalar_field_writes': ('owners.cpp', 'errors.cpp', 'packs.cpp'),
     'record_field_reads': ('owners.cpp',),
@@ -232,7 +239,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
-                                            'numeric_payloads', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes'])
+                                            'numeric_payloads', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
+                                            'carrier_value_arguments'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')
