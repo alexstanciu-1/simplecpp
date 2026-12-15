@@ -674,6 +674,12 @@ abstract class type_definition
 	}
 
 	/** METHODS */
+	/** Record whose declared fields this value exposes directly. */
+	public function record_field_type(): ?record_type_definition
+	{
+		return null;
+	}
+
 	/** Null when this type has no structural inspection contract. */
 	public function structural_encoding(): ?encoding_shape
 	{

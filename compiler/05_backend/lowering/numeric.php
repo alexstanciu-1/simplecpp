@@ -192,7 +192,9 @@ trait Lowered_Numeric
 		if ($source instanceof ast_call_expression && $source->type_def() === type_float64::instance() && $source->has_direct_signature()) return $this->call($source);
 		if ($source instanceof ast_index_expression && $source->receiver->member_borrow !== null) return $this->value($source);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof type_vector_float64) return $this->native_scalar_vector_read($source);
-		if (($source instanceof ast_field_expression || ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof segment_type)) && $source->type_def() === type_float64::instance()) return $this->function->load($this->reference($source));
+		if ($source instanceof ast_field_expression && $source->type_def() === type_float64::instance()) return $this->read_record_field($source);
+		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof segment_type
+			&& $source->type_def() === type_float64::instance()) return $this->function->load($this->reference($source));
 		if ($source instanceof ast_name_expression && ($decl = $source->declaration()) instanceof ast_constant_declaration) {
 			$key = $decl->symbol_key();
 			return $this->function->constants[$key] = $this->declarations->constants[$key]->value;

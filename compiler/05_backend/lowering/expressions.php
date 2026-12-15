@@ -39,24 +39,7 @@ trait Scalar_Expressions
 			&& self::record_carrier($argument->receiver->type_def())) {
 			return $this->function->field($this->record_result_receiver($argument->receiver), $argument->field);
 		}
-		if ($argument instanceof ast_field_expression && (($owner = Lowered_Declarations::owner($argument->receiver->type_def())) instanceof shared_record_type_definition || $owner instanceof unique_record_type_definition)) {
-			$source = ($owner instanceof shared_record_type_definition && ($argument->receiver instanceof ast_nullsafe_member || $argument->receiver instanceof ast_new_expression
-					|| $argument->receiver instanceof ast_object_access_expression
-				|| $argument->receiver instanceof ast_ternary_expression
-				|| ($argument->receiver instanceof ast_binary_expression && $argument->receiver->operator === binary_operator::coalesce)
-					|| ($argument->receiver instanceof ast_call_expression && $argument->receiver->reference_origin() === null)))
-				|| ($argument->receiver instanceof ast_index_expression && (self::owner_hash_kind($argument->receiver->receiver->type_def()) !== null
-					|| self::owner_optional($argument->receiver->receiver->type_def()) !== null))
-				? $this->owner_snapshot(builtin_drop::shared, $argument->receiver) : $this->reference($argument->receiver);
-			$base = $this->function->require_owner($source, $this->declarations->layout($owner->payload, $this->function, true));
-			return $this->function->field($base, $argument->field);
-		}
-		if ($argument instanceof ast_field_expression && $argument->receiver->type_def() instanceof record_type_definition) {
-			$receiver = $argument->receiver;
-			$base = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null
-				? $this->record_source($receiver) : $this->reference($receiver);
-			return $this->function->field($base, $argument->field);
-		}
+		if ($argument instanceof ast_field_expression && $argument->field_access !== null) return $this->record_field_place($argument);
 		if ($argument instanceof ast_name_expression && ($global = $argument->declaration()) instanceof ast_global_declaration) {
 			if ($argument instanceof ast_qualified_data) $this->discard_static_qualifier($argument->receiver);
 			$name = 'g_' . Lowered_Declarations::symbol($global->name());
@@ -74,6 +57,44 @@ trait Scalar_Expressions
 		$place = $this->function->place();
 		$this->function->store($place, $current);
 		return $this->locals[$id] = $place;
+	}
+
+	/** Project the same declared slot from inline storage or a checked owner. */
+	private function record_field_place(ast_field_expression $field): scalar_place
+	{
+		$receiver = $field->receiver;
+		$access = $field->field_access;
+		if ($access === record_field_access::inline) {
+			$base = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null
+				? $this->record_source($receiver) : $this->reference($receiver);
+		} else {
+			// Some indexed reads produce a retained handle instead of a stable slot.
+			if ($access === record_field_access::checked_owner && $receiver instanceof ast_index_expression
+				&& (self::owner_hash_kind($receiver->receiver->type_def()) !== null
+					|| self::owner_optional($receiver->receiver->type_def()) !== null)) $access = record_field_access::temporary_shared;
+			$owner = match ($access) {
+				record_field_access::temporary_shared => $this->owner_snapshot(builtin_drop::shared, $receiver),
+				record_field_access::temporary_unique => $this->owner_snapshot(builtin_drop::unique, $receiver),
+				record_field_access::checked_owner => $this->reference($receiver),
+			};
+			$base = $this->function->require_owner($owner, $this->declarations->layout($field->field_record, $this->function, true));
+		}
+		return $this->function->field($base, $field->field);
+	}
+
+	/** A detached scalar can finish the receiver's temporary lifetime at the read. */
+	private function read_record_field(ast_field_expression $field): string
+	{
+		$access = $field->field_access;
+		$receiver = $field->receiver;
+		$type = $field->type_def();
+		$short_lived = $access === record_field_access::temporary_unique
+			|| ($access === record_field_access::temporary_shared && ($receiver instanceof ast_ownership_expression
+				|| ($receiver instanceof ast_call_expression && in_array($type, [type_int64::instance(), type_bool::instance()], true))));
+		if (!$short_lived || Lowered_Declarations::scalar_storage($type) === null) return $this->function->load($this->reference($field));
+		$result = $this->function->place();
+		$this->scoped(fn() => $this->function->store($result, $this->function->load($this->reference($field))));
+		return $this->function->load($result);
 	}
 
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
@@ -271,18 +292,7 @@ trait Scalar_Expressions
 			$this->function->instructions[] = $this->native_field($value, $place);
 			return $this->function->load($place);
 		}
-		if ($value instanceof ast_field_expression && $value->receiver instanceof ast_call_expression
-			&& $value->receiver->reference_origin() === null && ($owner = $value->receiver->type_def()) instanceof shared_record_type_definition
-			&& in_array($value->type_def(), [type_int64::instance(), type_bool::instance()], true)) {
-			// Only the scalar escapes the read. Release the returned owner before the next argument or callee.
-			$result = $this->function->place();
-			$this->scoped(function () use ($value, $owner, $result) {
-				$selected = $this->owner_snapshot(builtin_drop::shared, $value->receiver);
-				$payload = $this->function->require_owner($selected, $this->declarations->layout($owner->payload, $this->function, true));
-				$this->function->store($result, $this->function->load($this->function->field($payload, $value->field)));
-			});
-			return $this->function->load($result);
-		}
+		if ($value instanceof ast_field_expression && $value->field_access !== null) return $this->read_record_field($value);
 		if ($value instanceof ast_new_expression && $value->type_def() instanceof record_type_definition
 			&& $value->type_def()->declaration->is_restricted_union) {
 			return $this->function->load($this->record_source($value));

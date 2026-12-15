@@ -1,0 +1,71 @@
+struct InlineReading {
+    public int $reading = 5;
+    public string $label = "inline";
+}
+
+struct UniqueReading {
+    public int $reading = 7;
+    public float $fraction = 2.5;
+    public function __destruct() { echo "D"; }
+}
+
+class SharedReading {
+    public int $reading = 9;
+    public string $label = "shared";
+}
+
+class DerivedReading extends SharedReading {}
+
+function make_inline_reading(): InlineReading {
+    $record InlineReading;
+    return $record;
+}
+
+function make_unique_reading(): unique<UniqueReading> {
+    echo "U";
+    return new UniqueReading();
+}
+
+function empty_unique_reading(): unique<UniqueReading> {
+    $record unique<UniqueReading>;
+    echo "E";
+    return move($record);
+}
+
+function make_shared_reading(): SharedReading {
+    return new DerivedReading();
+}
+
+function observe_reading(SharedReading $record): weak<SharedReading> {
+    echo "W";
+    return weak($record);
+}
+
+if (cli_argc() === 2) {
+    echo empty_unique_reading()->reading;
+    return 0;
+}
+
+if (cli_argc() === 3) {
+    $owner ?SharedReading = make_shared_reading();
+    $expired = weak($owner);
+    $owner = null;
+    echo "X";
+    echo lock($expired)->reading;
+    return 0;
+}
+
+$inline InlineReading;
+$owner SharedReading = make_shared_reading();
+$watch = weak($owner);
+if ($inline->reading !== 5 || make_inline_reading()->reading !== 5 ||
+    $inline->label !== "inline" || $owner->reading !== 9 ||
+    make_shared_reading()->reading !== 9 || lock($watch)->reading !== 9 ||
+    lock($watch)->label !== "shared") { return 11; }
+
+$integer = make_unique_reading()->reading;
+$fraction = make_unique_reading()->fraction;
+$locked = lock(observe_reading($owner))->reading;
+if ($integer !== 7 || $fraction !== 2.5 || $locked !== 9) { return 12; }
+echo "!";
+return 0;

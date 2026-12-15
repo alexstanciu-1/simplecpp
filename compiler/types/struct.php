@@ -924,6 +924,11 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $prefix . $family . '_' . Cpp_Identifier::qualified_path($this->declaration->short_name);
 	}
 
+	public function record_field_type(): ?self
+	{
+		return $this;
+	}
+
 	/** STATIC METHODS */
 	/** Prepare each nested layout dependency in storage order, with the caller's active cycle path.
 	 * @param bool[] $active @param array<string,compiler_diagnostic> $failed */
@@ -972,6 +977,11 @@ final class unique_record_type_definition extends record_handle_definition
 	public function __construct(record_type_definition $payload)
 	{
 		parent::__construct('unique', $payload);
+	}
+
+	public function record_field_type(): ?record_type_definition
+	{
+		return $this->payload;
 	}
 
 	public function prepare_binary(ast_binary_expression $value): void
@@ -1084,6 +1094,11 @@ final class shared_record_type_definition extends record_handle_definition imple
 	public function target_type(): self
 	{
 		return $this;
+	}
+
+	public function record_field_type(): ?record_type_definition
+	{
+		return $this->payload;
 	}
 
 	public function supports_static_property(): bool

@@ -15,11 +15,13 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
+    'record_field_reads': b'UDUDW!',
     'null_presence': b'null',
     'owned_strings': b'N:null:true:false:nan:inf:-inf:-0:null|' * 2
                      + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null|owned namespace global: \0\xc3\xa9',
 }
 RUNTIME_FAILURES = {
+    'record_field_reads': [(1, b'E', b'ownership_empty_access\n'), (2, b'X', b'ownership_empty_access\n')],
     'numeric_payloads': [(1, b'L', b'carrier_no_value\n'), (2, b'L', b'carrier_no_value\n'),
                          (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n')],
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
@@ -39,6 +41,7 @@ RUNTIME_FAILURES = {
                       (3, b'[]:12', b'sequence_index_out_of_range\n'), (4, b'[]:12', b'integer_cast_out_of_range\n')],
 }
 REJECTED_SOURCE = {
+    'record_field_reads': [('lock($watch)->reading', '$watch->reading', 'Member reads are not supported')],
     'integer_control': [
         ('case UNSIGNED_ZERO:', 'case 0:', 'Switch label type must equal subject type'),
         ('SIGNED_ZERO =>', '0 =>', 'Match label type must equal subject type'),
@@ -81,6 +84,7 @@ REJECTED_CONSTANTS = [
     ('1 << 2', 'Unsupported integer constant expression'),
 ]
 LLVM_SUPPORT = {
+    'record_field_reads': ('owners.cpp',),
     'numeric_payloads': ('errors.cpp', 'boxed.cpp'),
     'floating_boolean': ('owners.cpp',),
     'integer_enums': ('errors.cpp',),
@@ -212,7 +216,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
-                                            'numeric_payloads'])
+                                            'numeric_payloads', 'record_field_reads'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')

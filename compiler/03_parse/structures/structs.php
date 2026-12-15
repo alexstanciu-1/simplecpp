@@ -409,6 +409,15 @@ final class ast_new_expression extends ast_construction_expression
 
 }
 
+/** Storage route selected for a nominal field occurrence. */
+enum record_field_access
+{
+	case inline;
+	case checked_owner;
+	case temporary_shared;
+	case temporary_unique;
+}
+
 /** Whole-value field access, e.g. $p->x or p.x. */
 class ast_field_expression extends ast_storage_root implements boxed_key_site, ast_member_site
 {
@@ -420,6 +429,10 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	/** PREP FACTS */
 	/** Prepared fact: destination for a named dynamic store, cleared on incremental reset. */
 	public ?ast_storage_root $key_write_root = null;
+	/** Prepared fact: nominal base used for layout projection. */
+	public private(set) ?record_type_definition $field_record = null;
+	/** Prepared fact: storage route for the nominal field. */
+	public private(set) ?record_field_access $field_access = null;
 
 	/** CONSTRUCTOR */
 	public function __construct(ast_expression $receiver, string $field, int $end /** uint32 */)
@@ -435,6 +448,8 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	{
 		parent::reset_preparation();
 		$this->key_write_root = null;
+		$this->field_record = null;
+		$this->field_access = null;
 	}
 
 	/** Anchor an unknown member at its written identifier; synthetic projections retain their source point. */
@@ -468,6 +483,26 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	public function settle_field(type_definition $type): void
 	{
 		$this->settle_value($type, null);
+	}
+
+	/** Record how this occurrence obtains the base before projecting its field. */
+	public function prepare_record_field(record_type_definition $record): void
+	{
+		$receiver = $this->receiver;
+		if ($receiver->member_borrow !== null) return;
+		$type = $receiver->type_def();
+		$returned = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null;
+		$this->field_record = $record;
+		$this->field_access = match (true) {
+			$type === $record => record_field_access::inline,
+			$type instanceof unique_record_type_definition && $returned => record_field_access::temporary_unique,
+			$type instanceof shared_record_type_definition && ($returned || $receiver instanceof ast_new_expression
+				|| $receiver instanceof ast_nullsafe_member || $receiver instanceof ast_object_access_expression
+				|| $receiver instanceof ast_ternary_expression
+				|| ($receiver instanceof ast_binary_expression && $receiver->operator === binary_operator::coalesce)
+				|| ($receiver instanceof ast_ownership_expression && $receiver->operation === 'lock')) => record_field_access::temporary_shared,
+			default => record_field_access::checked_owner,
+		};
 	}
 
 	public function index_operand(): ?ast_expression

@@ -2329,7 +2329,6 @@ final class Preparation
 				$syntax->settle_field($this->enum_projection($type, $guard->enum_property)->return_type_def());
 				return;
 			}
-			if ($type instanceof shared_record_type_definition || $type instanceof unique_record_type_definition) $type = $type->payload;
 			if ($type instanceof runtime_field_type) {
 				$field = $type->runtime_field($syntax->field);
 				if ($field === null || ($type instanceof runtime_handle_type && $syntax->source()->flavor !== flavor::php)) throw $syntax->unknown_field($type);
@@ -2341,9 +2340,11 @@ final class Preparation
 				$syntax->settle_field(type_int64::instance());
 				return;
 			}
-			if (!($type instanceof record_type_definition)) {
+			$record = $type->record_field_type();
+			if ($record === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Member reads are not supported in this slice for type ' . $type->name);
 			}
+			$type = $record;
 			$field = $type->field($syntax->field);
 			if ($field === null) {
 				throw $syntax->unknown_field($type);
@@ -2365,6 +2366,7 @@ final class Preparation
 				}
 			}
 			$syntax->settle_field($field_type instanceof class_union_type_definition ? ($field_type->receiver_view($syntax) ?? $field_type) : $field_type);
+			$syntax->prepare_record_field($record);
 			if (!(($syntax->parent instanceof ast_field_assignment) && $syntax->parent->target === $syntax)) {
 				$this->constructor_initialization?->read($syntax, $field);
 			}
