@@ -327,6 +327,8 @@ final class Preparation
 							=> field_write_selection::after_rhs,
 						default => field_write_selection::before_rhs,
 					});
+				} elseif (!$statement->retain_selected_owner && $this->owner->parent->is_async) {
+					$this->prepare_suspending_field_assignment($statement);
 				}
 				if ($initializing_field !== null) $this->constructor_initialization->states[$initializing_field->short_name] = 1;
 			}
@@ -1644,6 +1646,16 @@ final class Preparation
 			throw new diagnostic($root->source(), $root->byte_start(), 'Field assignment requires writable local storage');
 		}
 		return $field;
+	}
+
+	/** Select the shared destination before lowering an assignment whose RHS can suspend. */
+	private function prepare_suspending_field_assignment(ast_field_assignment $statement): void
+	{
+		$base = $statement->target;
+		while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
+		$statement->retain_selected_owner = $base instanceof ast_field_expression
+			&& $base->receiver->type_def() instanceof shared_record_type_definition
+			&& self::field_rhs_suspends($statement->value);
 	}
 
 	/** Prepare the receiver and compound calculation for both value and statement uses. */
@@ -4746,6 +4758,33 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** A suspending right operand requires its write destination to survive until resumption. */
+	private static function field_rhs_suspends(ast_expression $e): bool
+	{
+		if ($e instanceof ast_construction_expression) {
+			foreach ($e->arguments as $argument) {
+				if (self::field_rhs_suspends($argument)) return true;
+			}
+			return false;
+		}
+		return match (true) {
+			$e instanceof ast_await_expression, $e instanceof ast_comparison_chain, $e instanceof ast_match_expression,
+				$e instanceof ast_collection_expression, $e instanceof ast_keyed_collection_expression => $e->suspends,
+			$e instanceof ast_call_expression => $e->suspending_operands,
+			$e instanceof ast_binary_expression => self::field_rhs_suspends($e->left) || self::field_rhs_suspends($e->right),
+			$e instanceof ast_ternary_expression => self::field_rhs_suspends($e->condition)
+				|| ($e->when_true !== null && self::field_rhs_suspends($e->when_true)) || self::field_rhs_suspends($e->when_false),
+			$e instanceof ast_index_expression => self::field_rhs_suspends($e->receiver) || self::field_rhs_suspends($e->index),
+			$e instanceof ast_field_expression, $e instanceof ast_qualified_data => self::field_rhs_suspends($e->receiver),
+			$e instanceof ast_unary_expression, $e instanceof ast_not_expression, $e instanceof ast_cast_expression,
+				$e instanceof ast_isset_expression, $e instanceof ast_nullsafe_member, $e instanceof ast_object_access_expression,
+				$e instanceof ast_throw_expression, $e instanceof ast_ownership_expression => self::field_rhs_suspends($e->operand),
+			$e instanceof ast_take_expression => self::field_rhs_suspends($e->input),
+			$e instanceof ast_condition_assignment => self::field_rhs_suspends($e->value),
+			default => false,
+		};
+	}
+
 	/** During this loop only the cursor may observe or change the collection's size. */
 	private static function borrowed_append_loop(ast_while_statement $loop, statement_return_target $function): ?ast_local_declaration
 	{

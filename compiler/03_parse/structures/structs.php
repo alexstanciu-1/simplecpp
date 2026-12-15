@@ -589,7 +589,7 @@ final class ast_field_assignment extends ast_statement
 	public private(set) ast_expression $value;
 
 	/** PREP FACTS */
-	/** Prepared fact: retain the computed shared receiver through scalar assignment. */
+	/** Prepared fact: select and retain the shared receiver before the RHS. */
 	public bool $retain_selected_owner = false;
 	/** Prepared fact: true only for a proven terminal whole-value transfer. */
 	public bool $transfer = false;

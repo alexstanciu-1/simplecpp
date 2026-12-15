@@ -39,33 +39,6 @@ trait Scalar_Calls
 		return $expression->operand;
 	}
 
-	/** A suspending right operand requires its write destination to survive until resumption. */
-	private function suspending_operand(ast_expression $e): bool
-	{
-		if ($e instanceof ast_construction_expression) {
-			foreach ($e->arguments as $argument) {
-				if ($this->suspending_operand($argument)) return true;
-			}
-			return false;
-		}
-		return match (true) {
-			$e instanceof ast_await_expression, $e instanceof ast_comparison_chain, $e instanceof ast_match_expression,
-				$e instanceof ast_collection_expression, $e instanceof ast_keyed_collection_expression => $e->suspends,
-			$e instanceof ast_call_expression => $e->suspending_operands,
-			$e instanceof ast_binary_expression => $this->suspending_operand($e->left) || $this->suspending_operand($e->right),
-			$e instanceof ast_ternary_expression => $this->suspending_operand($e->condition)
-				|| ($e->when_true !== null && $this->suspending_operand($e->when_true)) || $this->suspending_operand($e->when_false),
-			$e instanceof ast_index_expression => $this->suspending_operand($e->receiver) || $this->suspending_operand($e->index),
-			$e instanceof ast_field_expression, $e instanceof ast_qualified_data => $this->suspending_operand($e->receiver),
-			$e instanceof ast_unary_expression, $e instanceof ast_not_expression, $e instanceof ast_cast_expression,
-				$e instanceof ast_isset_expression, $e instanceof ast_nullsafe_member, $e instanceof ast_object_access_expression,
-				$e instanceof ast_throw_expression, $e instanceof ast_ownership_expression => $this->suspending_operand($e->operand),
-			$e instanceof ast_take_expression => $this->suspending_operand($e->input),
-			$e instanceof ast_condition_assignment => $this->suspending_operand($e->value),
-			default => false,
-		};
-	}
-
 	/** Construct a pack from a typed literal or snapshot existing vector storage. */
 	private function pack_snapshot(ast_expression $source): string
 	{

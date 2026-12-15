@@ -1,0 +1,37 @@
+class ManagedField {
+    public ?string $label = null;
+}
+class ManagedFieldRegistry {
+    public ManagedField $current;
+    public function __construct(ManagedField $first) { $this->current = $first; }
+}
+async function rebind_managed(ManagedFieldRegistry $registry, ManagedField $replaced, bool $fail): string {
+    echo "S";
+    await async_sleep_ms(1);
+    $registry->current = $replaced;
+    echo "R";
+    if ($fail) { throw new Exception("managed RHS failed"); }
+    return "new";
+}
+function rebind_now(ManagedFieldRegistry $registry, ManagedField $replaced): string {
+    $registry->current = $replaced;
+    return "late";
+}
+async function set_managed(ManagedFieldRegistry $registry, ManagedField $replaced, bool $fail): int {
+    $registry->current->label = await rebind_managed($registry, $replaced, $fail);
+    return 0;
+}
+
+$first ManagedField = new ManagedField();
+$first->label = "original";
+$replacement ManagedField = new ManagedField();
+$replacement->label = "replacement";
+$registry ManagedFieldRegistry = new ManagedFieldRegistry($first);
+try {
+    await set_managed($registry, $replacement, cli_argc() === 2);
+} finally {
+    echo (string)$first->label, ":", (string)$registry->current->label;
+}
+$registry->current->label = rebind_now($registry, $first);
+if ($first->label !== "late" || $replacement->label !== "replacement") { return 11; }
+return 0;

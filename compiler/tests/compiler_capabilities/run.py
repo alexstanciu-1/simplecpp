@@ -15,12 +15,14 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
+    'managed_field_writes': b'SRnew:replacement',
     'record_field_reads': b'UDUDW!',
     'null_presence': b'null',
     'owned_strings': b'N:null:true:false:nan:inf:-inf:-0:null|' * 2
                      + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null|owned namespace global: \0\xc3\xa9',
 }
 RUNTIME_FAILURES = {
+    'managed_field_writes': [(1, b'SRoriginal:replacement', b'managed RHS failed\n')],
     'scalar_field_writes': [(1, b'S', b'ownership_empty_access\n'), (2, b'R', b'ownership_empty_access\n'),
                             (3, b'R', b'ownership_empty_access\n'), (4, b'', b'ownership_empty_access\n'),
                             (5, b'Z8', b'division_by_zero\n'), (6, b'changed', b'text RHS failed\n')],
@@ -93,6 +95,7 @@ REJECTED_CONSTANTS = [
     ('1 << 2', 'Unsupported integer constant expression'),
 ]
 LLVM_SUPPORT = {
+    'managed_field_writes': ('owners.cpp', 'errors.cpp', 'tasks.cpp'),
     'scalar_field_writes': ('owners.cpp', 'errors.cpp', 'packs.cpp'),
     'record_field_reads': ('owners.cpp',),
     'numeric_payloads': ('errors.cpp', 'boxed.cpp'),
@@ -229,7 +232,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
-                                            'numeric_payloads', 'record_field_reads', 'scalar_field_writes'])
+                                            'numeric_payloads', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')

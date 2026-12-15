@@ -120,49 +120,41 @@ trait Lowered_Owners
 			$this->assign_prepared_field($statement, $target);
 			return;
 		}
-		$base = $target;
-		while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
-		$retain = $statement->retain_selected_owner || ($this->function->signature->async && $base instanceof ast_field_expression
-			&& $base->receiver->type_def() instanceof shared_record_type_definition && $this->suspending_operand($statement->value));
+		$selection = $statement->retain_selected_owner ? field_write_selection::retain_before_rhs : field_write_selection::after_rhs;
 		if ($type instanceof nullable_record_type_definition) {
-			$this->scoped(function () use ($statement, $target, $type, $retain) {
-				$selected = $retain ? $this->collection_place($target) : null;
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
 				$value = $this->optional_record_storage($type, $statement);
 				$this->initialize_optional_record($value, $statement->value, $statement->conversion);
-				$this->copy_optional_record($this->optional_record_parts($selected ?? $this->reference($target)), $value, consume: true);
+				$this->copy_optional_record($this->optional_record_parts($destination()), $value, consume: true);
 			});
 			return;
 		}
 		if (($optional = self::owner_optional($type)) !== null) {
-			$this->scoped(function () use ($statement, $target, $optional, $retain) {
-				$selected = $retain ? $this->collection_place($target) : null;
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $optional) {
 				$value = $this->optional_operand($statement->value, $optional, $statement->conversion);
-				$this->function->define(scalar_opcode::error_assign, [$selected ?? $this->reference($target), $value]);
+				$this->function->define(scalar_opcode::error_assign, [$destination(), $value]);
 			});
 			return;
 		}
 		if ($type instanceof type_exception && $target instanceof ast_field_expression) {
-			$this->scoped(function () use ($statement, $target, $retain) {
-				$selected = $retain ? $this->collection_place($target) : null;
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement) {
 				$value = $this->error_value($statement->value, 'exception', $statement->conversion);
-				$this->function->define(scalar_opcode::error_assign, [$selected ?? $this->reference($target), $value]);
+				$this->function->define(scalar_opcode::error_assign, [$destination(), $value]);
 			});
 			return;
 		}
 		if (self::stored_native_handle($type) || $type instanceof type_vector_bool_t || $type instanceof type_nullable_process_channel || $type instanceof type_nullable_vector_string || self::nullable_hash($type)) {
-			$this->scoped(function () use ($statement, $target, $type, $retain) {
-				$selected = $retain ? $this->collection_place($target) : null;
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
 				$value = $this->opaque_slot($type);
 				$this->write_native_value($value, $type, $statement->value, $statement->conversion);
-				$this->function->define(scalar_opcode::collection_assign, [$selected ?? $this->reference($target), $value]);
+				$this->function->define(scalar_opcode::collection_assign, [$destination(), $value]);
 			});
 			return;
 		}
 		if (($kind = self::box_kind($target->type_def())) !== null && ($target instanceof ast_name_expression || $target->key_write_root === null)) {
-			$this->scoped(function () use ($statement, $target, $retain, $kind) {
-				$selected = $retain ? $this->collection_place($target) : null;
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $kind) {
 				$value = $this->boxed_input($kind, $statement->value, $statement->conversion);
-				$this->function->define(scalar_opcode::box_assign, [$selected ?? $this->reference($target), $value]);
+				$this->function->define(scalar_opcode::box_assign, [$destination(), $value]);
 			});
 			return;
 		}
@@ -180,62 +172,56 @@ trait Lowered_Owners
 			&& in_array($target->type_def()->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true))) Scalar_Lowering::unsupported($statement);
 		if ($type instanceof vector_type_definition && (self::nested_sequence($type) || Lowered_Declarations::sequence_handle($type->element_type) !== null
 			|| $type->element_type instanceof record_type_definition || self::native_integer_hash($type->element_type) === builtin_drop::hash_string)) {
-			$this->scoped(function () use ($statement, $target, $type, $retain) {
-				$selected = $retain ? $this->collection_place($target) : null;
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
 				$value = $statement->transfer ? $this->reference($statement->value) : $this->sequence_snapshot($type, $statement->value);
-				$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $selected ?? $this->reference($target), $value);
+				$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $destination(), $value);
 			});
 			return;
 		}
 		if (self::string_hash($target->type_def())) {
-			$this->scoped(function () use ($statement, $target, $retain) {
-				$selected = $retain ? $this->collection_place($target) : null;
-				$type = $target->type_def();
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
 				$value = $this->opaque_slot($type);
 				$this->write_native_value($value, $type, $statement->value, $statement->conversion);
-				$this->function->define(scalar_opcode::collection_assign, [$selected ?? $this->reference($target), $value]);
+				$this->function->define(scalar_opcode::collection_assign, [$destination(), $value]);
 			});
 			return;
 		}
 		$storage = lowered_weak_hash::from_type($type) ?? lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '');
 		$hash = $storage !== null ? builtin_drop::from($storage->value) : (self::word_hash_storage($type) ?? self::record_hash($type));
 		if ($hash !== null) {
-			$this->scoped(function () use ($statement, $target, $type, $retain, $hash, $storage) {
-				$selected = $retain ? $this->collection_place($target) : null;
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type, $hash, $storage) {
 				$value = $this->hash_snapshot($type, $hash, $statement->value);
 				$write = $storage !== null ? scalar_opcode::hash_take
 					: (in_array($hash, [builtin_drop::hash_record, builtin_drop::hash_record_string], true) ? scalar_opcode::collection_move_replace : scalar_opcode::collection_assign);
-				$this->function->define($write, [$selected ?? $this->reference($target), $value]);
+				$this->function->define($write, [$destination(), $value]);
 			});
 			return;
 		}
-		if ($target->type_def() === type_vector_int64::instance() || Lowered_Declarations::managed_record($target->type_def())) {
-			$this->scoped(function () use ($statement, $target, $retain) {
-				$selected = $retain ? $this->collection_place($target) : null;
-				if ($target->type_def() === type_vector_int64::instance()) {
+		if ($type === type_vector_int64::instance() || Lowered_Declarations::managed_record($type)) {
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
+				if ($type === type_vector_int64::instance()) {
 					$value = $this->function->place('vector');
 					$this->initialize_vector($value, $statement->value);
-					$this->function->define(scalar_opcode::collection_assign, [$selected ?? $this->reference($target), $value]);
+					$this->function->define(scalar_opcode::collection_assign, [$destination(), $value]);
 				} else {
 					$value = $this->record_source($statement->value);
-					$this->copy_record($selected ?? $this->reference($target), $value);
+					$this->copy_record($destination(), $value);
 				}
 			});
 			return;
 		}
-		if ($target->type_def() instanceof type_nullable_string || in_array($target->type_def(), [type_string::instance(), type_vector_string::instance()], true)) {
-			$this->scoped(function () use ($statement, $target, $retain) {
-				$selected = $retain ? $this->collection_place($target) : null;
-				if ($target->type_def() instanceof type_nullable_string) {
+		if ($type instanceof type_nullable_string || in_array($type, [type_string::instance(), type_vector_string::instance()], true)) {
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
+				if ($type instanceof type_nullable_string) {
 					$value = $this->native_value_slot('nullable_string');
 					$this->write_nullable_string($value, $statement->value, $statement->conversion);
-					$place = $selected ?? $this->reference($target);
+					$place = $destination();
 					$this->function->instructions[] = new lowered_nullable_string_write($place, $value);
 					return;
 				}
-				$string = $target->type_def() === type_string::instance();
+				$string = $type === type_string::instance();
 				$value = $string ? $this->string_operand($statement->value, $statement->conversion) : $this->string_vector_operand($statement->value, false);
-				$place = $selected ?? $this->reference($target);
+				$place = $destination();
 				if ($string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $value);
 				else $this->function->define(scalar_opcode::collection_assign, [$place, $value]);
 			});
@@ -244,11 +230,10 @@ trait Lowered_Owners
 		if ((($type instanceof weak_record_type_definition || Lowered_Declarations::shared_slot($type)) && $target instanceof ast_field_expression)
 			|| (Lowered_Declarations::shared_slot($type) && $target instanceof ast_name_expression && $target->declaration() instanceof ast_global_declaration)) {
 			$kind = $type instanceof weak_record_type_definition ? builtin_drop::weak : builtin_drop::shared;
-			$this->scoped(function () use ($statement, $target, $retain, $kind) {
-				$selected = $retain ? $this->collection_place($target) : null;
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $kind) {
 				$acquired = $kind === builtin_drop::shared ? $this->shared_argument($statement->value, $statement->conversion)
 					: $this->owner_snapshot($kind, $statement->value);
-				$this->function->instructions[] = new lowered_owner_write($selected ?? $this->reference($target), owner_opcode::take, $acquired, null, false);
+				$this->function->instructions[] = new lowered_owner_write($destination(), owner_opcode::take, $acquired, null, false);
 			});
 			return;
 		}
@@ -257,17 +242,31 @@ trait Lowered_Owners
 			$scalar => $this->scalar_field_operand($type, $statement->value, $statement->conversion),
 			default => $this->value($statement->value),
 		};
-		if (!$retain) {
-			if ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_handle_definition) {
-				$value = $rhs();
-				$this->function->store($this->reference($target), $value);
-			} else $this->function->store($this->reference($target), $rhs());
-			return;
+		$base = $target;
+		while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
+		if ($selection === field_write_selection::after_rhs
+			&& !($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_handle_definition)) {
+			$selection = field_write_selection::before_rhs;
 		}
-		$this->scoped(function () use ($rhs, $target) {
-			$field = $this->collection_place($target);
-			$this->function->store($field, $rhs());
-		});
+		$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($rhs) {
+			$value = $rhs();
+			$this->function->store($destination(), $value);
+		}, scoped: $statement->retain_selected_owner);
+	}
+
+	/** Keep the selected destination live while staging the RHS and committing the store. */
+	private function with_field_write_destination(ast_storage_root $target, field_write_selection $selection, \Closure $write, bool $scoped = true): void
+	{
+		$assign = function () use ($target, $selection, $write) {
+			$selected = match ($selection) {
+				field_write_selection::before_rhs => $this->reference($target),
+				field_write_selection::retain_before_rhs => $this->collection_place($target),
+				field_write_selection::after_rhs => null,
+			};
+			$write(fn() => $selected ?? $this->reference($target));
+		};
+		if ($scoped) $this->scoped($assign);
+		else $assign();
 	}
 
 	/** Convert the RHS and commit one store in the approved receiver order. */
@@ -275,17 +274,16 @@ trait Lowered_Owners
 	{
 		$type = $field->type_def();
 		$string = $type === type_string::instance();
-		$rhs = $string ? fn() => $this->string_operand($statement->value, $statement->conversion)
-			: fn() => $this->scalar_field_operand($type, $statement->value, $statement->conversion);
-		$store = function () use ($rhs, $field, $string) {
-			$value = $field->write_selection === field_write_selection::after_rhs ? $rhs() : null;
-			$slot = $this->field_write_destination($field);
-			$value ??= $rhs();
-			if ($string) $this->store_string($slot, $value, owned: false);
-			else $this->function->store($slot, $value);
-		};
-		if ($string || $field->write_selection === field_write_selection::retain_before_rhs) $this->scoped($store);
-		else $store();
+		$selection = $field->write_selection;
+		$this->with_field_write_destination($field, $selection, function (\Closure $destination) use ($statement, $type, $string) {
+			if ($string) {
+				$value = $this->string_operand($statement->value, $statement->conversion);
+				$this->store_string($destination(), $value, owned: false);
+			} else {
+				$value = $this->scalar_field_operand($type, $statement->value, $statement->conversion);
+				$this->function->store($destination(), $value);
+			}
+		}, scoped: $string || $selection === field_write_selection::retain_before_rhs);
 	}
 
 	/** Give the local one cleanup action after acquiring its initial reference. */
