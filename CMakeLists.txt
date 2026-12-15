@@ -584,6 +584,9 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/run.py ${capability_fixture}
       --php ${PHP_EXECUTABLE} --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
+  add_test(NAME compiler_phs_string_matrix_runtime COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/specs/planning/compiler_capabilities/phs-conformance-matrix/run_string_runtime.py
+    ${CMAKE_CURRENT_SOURCE_DIR} --php ${PHP_EXECUTABLE} --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime> --quick)
   add_test(NAME compiler_optional_integer_static_overflow COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strings_native.py --fixture optional_integers.php --cases php_static_overflow)
   add_test(NAME compiler_integer_instance_compound_lifetime COMMAND ${Python3_EXECUTABLE} -B

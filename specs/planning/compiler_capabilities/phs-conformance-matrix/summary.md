@@ -4,6 +4,8 @@ Doc Status: planning
 
 [Package guide](README.md) · [Expected case records](cases-expected.tsv) · [Case comparison](cases-comparison.tsv) · [Provenance](evidence/provenance.md)
 
+The [current string replay](evidence/string-replay-current.tsv) records outcomes for the 799 executable string-related cases. Its [native results](evidence/string-runtime-current.tsv) cover 20 runtime witnesses. This summary records the pinned comparison.
+
 ## Coverage
 
 The expected matrix covers **87 rule families**, projected into **541 applicable stage/backend entries**. It contains **1,733 concrete and representative case records**. The case table includes the 864 default scalar binary candidates, 432 default scalar compound candidates, 252 conversion-context candidates, and separate unary, update, inference, and named witnesses. Rows with syntax limitations or open policy explicitly record that state.

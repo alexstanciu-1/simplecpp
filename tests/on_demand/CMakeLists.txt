@@ -124,6 +124,10 @@ set_tests_properties(compiler_collection_transfer_full datetime_publication_full
 
 add_test(NAME compiler_scoped_byte_view_native_full COMMAND ${Python3_EXECUTABLE} -B
   ${PROJECT_SOURCE_DIR}/compiler/tests/scoped_byte_view_native.py ${native_facts} ${native_context} --clang ${CMAKE_CXX_COMPILER})
+add_test(NAME compiler_phs_string_matrix_runtime_full COMMAND ${Python3_EXECUTABLE} -B
+  ${PROJECT_SOURCE_DIR}/specs/planning/compiler_capabilities/phs-conformance-matrix/run_string_runtime.py
+  ${PROJECT_SOURCE_DIR} --php ${PHP_EXECUTABLE} --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+set_tests_properties(compiler_phs_string_matrix_runtime_full PROPERTIES LABELS on_demand)
 add_test(NAME native_probe_contract_full COMMAND ${Python3_EXECUTABLE} -B
   ${PROJECT_SOURCE_DIR}/tools/layout_probe/test_integration.py --generator ${api_tooling} --cxx ${CMAKE_CXX_COMPILER}
   --flag=-stdlib=libc++ --flag=--ld-path=${SCPP_MOLD_LINKER} --work ${CMAKE_CURRENT_BINARY_DIR}/probe-contract-full)

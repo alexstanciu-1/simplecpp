@@ -1,0 +1,21 @@
+case_id	stdout_hex	stderr_hex	exit
+T03.embedded-byte	410042		0
+T10.box-tag	31		0
+O05.string-nul	74727565		0
+O06.identity-effects	4c52		0
+O07.lazy-and	6f6b		0
+O08.presence			0
+O09.concat-nul	410042		0
+C03.decimal-local	2d3132		0
+S09.string-copy	6f726967696e616c		0
+S10.chain	6f6e63653333		0
+K05.missing-int-key	6f6b		0
+K11.string-byte	30		0
+K13.echo-null	416e756c6c42		0
+F05.scalar-default	322e353a342e35		0
+F08.builtin-strlen	33		0
+B01.short-branch	6f6b		0
+B04.finally-before-exit	636c65616e757037		0
+B08.entry-early	6265666f7265		3
+D06.trait-alias	35		0
+CONV.cast.null.string	6e756c6c		0

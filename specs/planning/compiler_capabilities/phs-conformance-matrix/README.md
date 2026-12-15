@@ -6,6 +6,8 @@ This package covers **Simple C++ v0.2 PHP-flavor source** on the active PHP comp
 
 [Summary and findings](summary.md) · [Capability index](capabilities.tsv) · [Expected cases](cases-expected.tsv) · [Case comparison](cases-comparison.tsv) · [Implementation crosswalk](implementation-crosswalk.tsv)
 
+The [current string replay](evidence/string-replay-current.tsv) covers all 799 executable string-related cases. The [runtime comparison](evidence/string-runtime-current.tsv) records exact C++ and LLVM observations for its 20 native witnesses. [String replay provenance](evidence/string-runtime-current.md)
+
 ## The stage matrices
 
 Open the TSV files in a spreadsheet or tabular editor. Each matrix has the rule ID, expected behavior, case partitions, and source contract. The comparison columns add the compiler route, linked fixture, measured witness IDs, and the phase outcome. Filter by capability ID to trace one rule across stages.
@@ -49,3 +51,12 @@ python3 -B build_comparison.py
 To reconstruct the snapshot, archive the pinned Git revision's `compiler`, `tools/api_generator`, `runtime`, `specs`, `cmake` and root `CMakeLists.txt` into a temporary directory. Copy the qualified profile, target facts and context, generated runtime headers, and matching runtime archive from a trusted build of this checkout. Regenerate the snapshot's `compiler/generated` with `emit-compiler` using those inputs. The [provenance record](evidence/provenance.md) lists the actual inputs used.
 
 Run `--group full` only on dev002, with output named `evidence/dev002-full.jsonl`, then rerun the comparison. That run fills source-level expectations for each executable probe. Runtime witness, emitted LLVM verification, profile-activated endpoint and multi-source incremental checks still retain their own evidence. The grouped local test logs show exactly which grouped fixtures ran.
+
+The current string runtime comparison uses independent [runtime expectations](string-runtime-expected.tsv). Run the full group on dev002 from the package directory:
+
+```sh
+python3 -B run_string_runtime.py /path/to/checkout --evidence /tmp/string-runtime-current.tsv
+python3 -B run_probe.py /path/to/checkout /tmp/string-replay-current.tsv --group strings --runtime-evidence /tmp/string-runtime-current.tsv
+```
+
+CTest registers `compiler_phs_string_matrix_runtime` for the fast check and `compiler_phs_string_matrix_runtime_full` for all 20 cases when on-demand tests are enabled.

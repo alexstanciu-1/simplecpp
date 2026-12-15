@@ -1,0 +1,21 @@
+case_id	verdict	cpp_stdout_hex	cpp_stderr_hex	cpp_exit	llvm_stdout_hex	llvm_stderr_hex	llvm_exit
+T03.embedded-byte	runtime-witness	410042		0	410042		0
+T10.box-tag	runtime-witness	31		0	31		0
+O05.string-nul	runtime-witness	74727565		0	74727565		0
+O06.identity-effects	runtime-witness	4c52		0	4c52		0
+O07.lazy-and	runtime-witness	6f6b		0	6f6b		0
+O08.presence	runtime-witness			0			0
+O09.concat-nul	runtime-witness	410042		0	410042		0
+C03.decimal-local	runtime-witness	2d3132		0	2d3132		0
+S09.string-copy	runtime-witness	6f726967696e616c		0	6f726967696e616c		0
+S10.chain	runtime-witness	6f6e63653333		0	6f6e63653333		0
+K05.missing-int-key	runtime-witness	6f6b		0	6f6b		0
+K11.string-byte	runtime-witness	30		0	30		0
+K13.echo-null	runtime-witness	416e756c6c42		0	416e756c6c42		0
+F05.scalar-default	runtime-witness	322e353a342e35		0	322e353a342e35		0
+F08.builtin-strlen	runtime-witness	33		0	33		0
+B01.short-branch	runtime-witness	6f6b		0	6f6b		0
+B04.finally-before-exit	runtime-witness	636c65616e757037		0	636c65616e757037		0
+B08.entry-early	runtime-witness	6265666f7265		3	6265666f7265		3
+D06.trait-alias	runtime-witness	35		0	35		0
+CONV.cast.null.string	runtime-witness	6e756c6c		0	6e756c6c		0
