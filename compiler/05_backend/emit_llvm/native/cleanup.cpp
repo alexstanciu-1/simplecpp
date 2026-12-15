@@ -99,13 +99,18 @@ extern "C" [[noreturn]] void scpp_byte_bounds_failure() {
     throw std::out_of_range("sequence_index_out_of_range");
 }
 
+// The generated string header supplies each checked byte binding independently.
+#ifdef SCPP_STRING_INDEX_READ_MEMBER
 extern "C" int64_t scpp_string_at(const scpp::string* value, int64_t index) {
-    return value->byte_at(index);
+    return value->SCPP_STRING_INDEX_READ_MEMBER(index);
 }
+#endif
 
+#ifdef SCPP_STRING_INDEX_WRITE_MEMBER
 extern "C" void scpp_string_set(scpp::string* value, int64_t index, int64_t byte) {
-    value->set_byte(index, static_cast<uint8_t>(byte));
+    value->SCPP_STRING_INDEX_WRITE_MEMBER(index, static_cast<uint8_t>(byte));
 }
+#endif
 
 extern "C" int64_t scpp_checked_byte(int64_t value) {
     return scpp::checked_int64_to_uint8(value);

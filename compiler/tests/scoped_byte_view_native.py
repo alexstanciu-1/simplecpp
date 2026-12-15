@@ -1,4 +1,4 @@
-"""Run the scanner lifetime fixture against default and renamed string read providers."""
+"""Exercise scoped views and LLVM access with default, renamed and omitted byte bindings."""
 from source_suffix import source_suffix
 import json
 from pathlib import Path
@@ -81,6 +81,47 @@ def prove_default(root, clang, archive):
     check_scanner(unit, 'php', root, flags, archive)
 
 
+def check_llvm_access(work, compiler, flags, runtime_object, read, write):
+    source = work / 'access.phs'
+    emitted = work / 'access.ll'
+    driver = compiler / 'tools/lowered_ir.php'
+    program = ['$text string = "A\\0B";']
+    if read:
+        program.append('if (cli_argc() === 2) { echo (int)$text[-1]; }')
+    if write:
+        program.extend(['if (cli_argc() === 3) { $text[3] = 65; }', '$text[1] = 255;'])
+    if read:
+        program.append('echo (int)$text[1], ":";')
+    source.write_text('\n'.join([*program, 'echo $text; return 0;']))
+    command = ['php', driver, 'llvm', source, emitted]
+    subprocess.run(command, check=True)
+    subprocess.run(['opt-18', '-passes=verify', '-disable-output', emitted], check=True)
+
+    native = compiler / '05_backend/emit_llvm/native'
+    output = compiler.parent / 'runtime/src/output/output.cpp'
+    companions = sorted(work.glob('access.ll.bindings.cpp'))
+    exe = work / 'access'
+    subprocess.run([*flags, '-Wl,--gc-sections', emitted, *companions, native / 'entry.cpp',
+                    native / 'cleanup.cpp', output, runtime_object, '-o', exe], check=True)
+    result = subprocess.run([exe], capture_output=True, check=True)
+    expected = (b'255:' if write else b'0:') if read else b''
+    expected += b'A\xffB' if write else b'A\0B'
+    assert result.stdout == expected and not result.stderr, result
+    for enabled, argc in ((read, 1), (write, 2)):
+        if enabled:
+            failure = subprocess.run([exe, *(['arg'] * argc)], capture_output=True)
+            assert (failure.returncode, failure.stdout, failure.stderr) == (
+                1, b'', b'sequence_index_out_of_range\n'), failure
+    for enabled, expression, diagnostic in (
+        (read, 'echo (int)$text[0];', 'Indexed read requires'),
+        (write, '$text[0] = 65;', 'Keyed write requires'),
+    ):
+        if not enabled:
+            source.write_text(program[0] + expression)
+            failure = subprocess.run(command, capture_output=True, text=True)
+            assert failure.returncode == 1 and diagnostic in failure.stderr, failure
+
+
 def prove(root, facts, context, clang):
     compiler = root / 'compiler'
     shutil.copytree(PROJECT / 'compiler', compiler, ignore=shutil.ignore_patterns('tests', 'generated', '__pycache__'))
@@ -92,26 +133,42 @@ def prove(root, facts, context, clang):
     (root / 'tools').symlink_to(PROJECT / 'tools', target_is_directory=True)
     config = runtime / 'metadata/runtime.json'
     metadata = json.loads(config.read_text())
-    index = metadata['string']['index_read']
-    for method in (index['method'], 'checked_byte_view'):
-        work = root / method
+    publication = json.loads((runtime / 'metadata/publication.json').read_text())
+    demand = root / 'publication.json'
+    default_read = metadata['string']['index_read']['method']
+    default_write = metadata['string']['index_write']['method']
+    profiles = [
+        ('default', default_read, default_write),
+        ('renamed', 'checked_byte_view', 'replace_byte_probe'),
+        ('read-only', default_read, None),
+        ('write-only', None, default_write),
+        ('no-byte-index', None, None),
+    ]
+    for name, read, write in profiles:
+        print(f'Byte publication: {name}', flush=True)
+        work = root / name
         work.mkdir()
-        index['method'] = method
+        metadata['string']['index_read']['method'] = read or default_read
+        metadata['string']['index_write']['method'] = write or default_write
         config.write_text(json.dumps(metadata))
+        publication['string']['index_read'] = read is not None
+        publication['string']['index_write'] = write is not None
+        demand.write_text(json.dumps(publication))
         for family in ('runtime', 'compiler'):
             subprocess.run(['php', PROJECT / 'tools/api_generator/generate.php', 'emit-' + family,
-                            config, runtime / 'metadata/publication.json', facts, context, root / family / 'generated'],
+                            config, demand, facts, context, root / family / 'generated'],
                            check=True)
-        flavors = ('cpp', 'php', 'js')
-        scanners = [emit_scanner(work, flavor, method, driver) for flavor in flavors]
         flags = [clang, '-std=c++23', '-stdlib=libc++', '-O0', '-UNDEBUG', '-ffunction-sections',
                  *['-I' + str(runtime / path) for path in
                    ('generated/public', 'generated/private', 'src/numeric', 'src/sequence', 'src/hash')]]
         obj = work / 'runtime.o'
         subprocess.run([*flags, '-c', runtime / 'generated/src/runtime.cpp', '-o', obj], check=True)
         # This isolated runtime object includes unused wrappers from other modules.
-        for flavor, unit in zip(flavors, scanners):
-            check_scanner(unit, flavor, work, [*flags, '-Wl,--gc-sections'], obj)
+        if name in ('default', 'renamed'):
+            for flavor in ('cpp', 'php', 'js'):
+                unit = emit_scanner(work, flavor, read, driver)
+                check_scanner(unit, flavor, work, [*flags, '-Wl,--gc-sections'], obj)
+        check_llvm_access(work, compiler, flags, obj, read, write)
 
 
 if __name__ == '__main__':

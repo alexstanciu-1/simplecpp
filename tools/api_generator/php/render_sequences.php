@@ -250,6 +250,8 @@ function renderString(array $plan, array &$groups): array {
         $d .= " }\n";
     }
     $typeDeclarations = $h . "}\n";
+    if ($read) $typeDeclarations .= "#define SCPP_STRING_INDEX_READ_MEMBER {$read['name']}\n";
+    if ($write) $typeDeclarations .= "#define SCPP_STRING_INDEX_WRITE_MEMBER {$write['name']}\n";
     $h = "namespace scpp {\n";
     foreach ($plan['explicit_formatters'] ?? [] as $source => $formatter) {
         $argument = $formatter['policy'] === 'null_word' ? $source : "$source value";

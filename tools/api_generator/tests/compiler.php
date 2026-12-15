@@ -245,26 +245,35 @@ requireThat(!isset($formatPlan['explicit_formatters'])
 $functionMetadata->string->index_read->method = 'read_byte_probe';
 $indexPlan = prepareRuntime($functionMetadata, $demand, $facts);
 $indexedType = renderCompiler($functionMetadata, $facts, $indexPlan)['types/string.php'];
-requireThat(str_contains(render($indexPlan)['public/scpp/string/type.hpp'], 'uint8 read_byte_probe(int64 index) const')
+$indexHeader = render($indexPlan)['public/scpp/string/type.hpp'];
+requireThat(str_contains($indexHeader, 'uint8 read_byte_probe(int64 index) const')
+    && str_contains($indexHeader, '#define SCPP_STRING_INDEX_READ_MEMBER read_byte_probe')
     && str_contains($indexedType, '.read_byte_probe(')
     && str_contains($indexedType, 'settle_element(type_uint8::instance(), byte_index_access::native_member)'),
     'String index lowering ignored its published binding');
 $demand->string->index_read = false;
 $indexPlan = prepareRuntime($functionMetadata, $demand, $facts);
-requireThat(!str_contains(render($indexPlan)['public/scpp/string/type.hpp'], 'read_byte_probe')
+$indexHeader = render($indexPlan)['public/scpp/string/type.hpp'];
+requireThat(!str_contains($indexHeader, 'read_byte_probe')
+    && !str_contains($indexHeader, 'SCPP_STRING_INDEX_READ_MEMBER')
+    && str_contains($indexHeader, 'SCPP_STRING_INDEX_WRITE_MEMBER')
     && !str_contains(renderCompiler($functionMetadata, $facts, $indexPlan)['types/string.php'], 'byte_index_access::native_member'),
     'Deselected string read is still published');
 // Byte replacement can be published without a read and has its own runtime binding.
 $functionMetadata->string->index_write->method = 'replace_byte_probe';
 $writePlan = prepareRuntime($functionMetadata, $demand, $facts);
 $indexedType = renderCompiler($functionMetadata, $facts, $writePlan)['types/string.php'];
-requireThat(str_contains(render($writePlan)['public/scpp/string/type.hpp'], 'void replace_byte_probe(int64 index, uint8 value)')
+$indexHeader = render($writePlan)['public/scpp/string/type.hpp'];
+requireThat(str_contains($indexHeader, 'void replace_byte_probe(int64 index, uint8 value)')
+    && str_contains($indexHeader, '#define SCPP_STRING_INDEX_WRITE_MEMBER replace_byte_probe')
     && str_contains($indexedType, '.replace_byte_probe(')
     && str_contains($indexedType, 'return byte_index_access::native_member;'),
     'String store ignored its published binding');
 $demand->string->index_write = false;
 $writePlan = prepareRuntime($functionMetadata, $demand, $facts);
-requireThat(!str_contains(render($writePlan)['public/scpp/string/type.hpp'], 'replace_byte_probe')
+$indexHeader = render($writePlan)['public/scpp/string/type.hpp'];
+requireThat(!str_contains($indexHeader, 'replace_byte_probe')
+    && !str_contains($indexHeader, 'SCPP_STRING_INDEX_WRITE_MEMBER')
     && !str_contains(renderCompiler($functionMetadata, $facts, $writePlan)['types/string.php'], 'function byte_replace_access'),
     'Disabled string store is still published');
 // Export planning is pure and order independent; public names do not select storage strategy.
