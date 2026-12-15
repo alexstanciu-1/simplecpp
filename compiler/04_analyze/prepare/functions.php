@@ -120,7 +120,7 @@ final class Function_Preparation
 				self::expression($statement->initializer);
 			}
 			elseif ($statement instanceof ast_echo_statement) {
-				$statement->formatters = [];
+				$statement->reset_preparation();
 				foreach ($statement->values as $value) {
 					self::expression($value);
 				}

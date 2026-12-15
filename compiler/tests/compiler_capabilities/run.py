@@ -16,7 +16,7 @@ NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
     'null_presence': b'null',
-    'owned_strings': b'N:null:true:false:nan:inf:-inf:-0:null|' * 2 + b'true:false:nan:inf:-inf:-0:null',
+    'owned_strings': b'N:null:true:false:nan:inf:-inf:-0:null|' * 2 + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295',
 }
 RUNTIME_FAILURES = {
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],

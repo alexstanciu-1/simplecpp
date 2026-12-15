@@ -899,7 +899,7 @@ try {
 $noOutput = unserialize(serialize($metadata));
 $noOutput->compiler->output = (object)[];
 $noOutputFiles = renderCompiler($noOutput, $facts);
-requireThat(!str_contains($noOutputFiles['types/int64.php'], 'function supports_output'), 'Removed output admission retained');
+requireThat(!str_contains($noOutputFiles['types/int64.php'], 'function text_output'), 'Removed output transport retained');
 $boundOutput = unserialize(serialize($metadata));
 $boundOutput->compiler->runtime_bindings->echo_int->symbol = 'scpp::test_echo';
 $boundOutput->compiler->runtime_bindings->echo_string->symbol = 'scpp::test_string_echo';
@@ -907,6 +907,9 @@ $boundOutput->compiler->runtime_bindings->echo_bytes->symbol = 'scpp::test_liter
 $boundOutput->submodules->{'core.output'}->header = 'scpp/test_output.hpp';
 $boundOutputFiles = renderCompiler($boundOutput, $facts);
 requireThat(str_contains($boundOutputFiles['types/int64.php'], 'scpp::test_echo'), 'Output symbol ignored');
+requireThat(str_contains($boundOutputFiles['types/int64.php'], 'return text_output_transport::integer;')
+    && str_contains($boundOutputFiles['types/bool.php'], 'return $flavor === flavor::php ? text_output_transport::boolean : null;'),
+    'Direct writer transport or flavor admission was not generated');
 requireThat(str_contains($boundOutputFiles['types/string.php'], 'scpp/test_output.hpp'), 'Output header ignored');
 requireThat(str_contains($boundOutputFiles['types/string.php'], 'scpp::test_string_echo')
     && str_contains($boundOutputFiles['types/string.php'], 'scpp::test_literal_echo'), 'String output symbols ignored');

@@ -147,7 +147,8 @@ See the [three-flavor catalog](../../specs/planning/non_object_feature_catalog.m
 
 The string provider publishes explicit formatters in runtime metadata. Compiler
 generation uses these rows for cast permission, lowering and provider includes.
-The boxed generator selects the same named bindings by stored kind. Preparation
-records the ordinary conversion code on the cast expression. The default runtime
+The boxed generator selects the same named bindings by stored kind. The shared
+text resolver records the selected conversion or callable on the cast or
+interpolation operand. The default runtime
 formats finite floats and integers with `to_chars` into a stack buffer and copies
 the resulting bytes into the owning string. See [the scalar contract](../../specs/compiler_scalars_v0_2.md#canonical-scalar-text-in-v02).

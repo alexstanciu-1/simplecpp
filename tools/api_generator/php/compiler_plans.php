@@ -226,7 +226,7 @@ function compilerOutputPlan(mixed $compiler, array $definitions): array {
             requireThat($literal['header'] === $value['header'], 'String and byte output require the output provider');
             $value['literal_symbol'] = $literal['symbol'];
         }
-        $plan[$name] = $value;
+        $plan[$name] = $value + ['transport' => $strategy === 'string' ? 'bytes' : 'integer'];
     }
     return $plan;
 }

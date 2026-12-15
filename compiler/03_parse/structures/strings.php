@@ -84,45 +84,25 @@ final class ast_interpolation_text extends ast_string_token_slice implements ast
 /** Prepared formatting shared by shorthand and expression insertions. */
 trait ast_interpolation_conversion
 {
-	/** Prepared fact: selected target for an implicit PHP text consumer. */
-	public ?callable_signature $text_formatter = null;
-	/** Prepared fact: scalar-to-string operation, cleared for incremental re-preparation. */
-	private ?int $conversion /** uint16|null */ = null;
+	/** Prepared fact: selected text strategy, null before preparation or after a reset. */
+	public private(set) ?prepared_text_format $text_format = null;
 
-	/** Select scalar formatting, including runtime kind selection for a PHP mixed operand. */
-	public function prepare_text(type_definition $string): void
+	public function settle_text(prepared_text_format $format): void
 	{
-		if ($this->text_formatter !== null) {
-			$this->conversion = value_conversion::stringable_text;
-			return;
-		}
-		$type = $this->type_def();
-		if ($type instanceof carrier_type_definition) {
-			if ($this->source()->flavor !== flavor::php || $type->family !== 'result'
-				|| !in_array($type->payload_type, [$string, type_bool::instance(), type_int64::instance(), type_float64::instance(), type_mixed::instance()], true)) {
-				throw new diagnostic($this->source(), $this->byte_start(), 'Interpolation requires a scalar local or parameter');
-			}
-			$type->require_extraction($this, conversion_context::assignment);
-			$this->conversion = $string->prepare_conversion($this, conversion_context::explicit_cast);
-			return;
-		}
-		if ($this->source()->flavor === flavor::php && $type instanceof type_mixed) {
-			$this->conversion = $string->prepare_conversion($this, conversion_context::explicit_cast);
-			return;
-		}
-		$this->conversion = $string->prepare_scalar_conversion($this, conversion_context::explicit_cast);
+		$this->text_format = $format;
 	}
 
+	/** Report the selected conversion for compilation inspection. */
 	public function conversion(): int /** uint16 */
 	{
-		return $this->conversion ?? throw new \LogicException('Interpolation is not prepared');
+		$format = $this->text_format ?? throw new \LogicException('Interpolation is not prepared');
+		return $format->conversion ?? value_conversion::stringable_text;
 	}
 
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
-		$this->conversion = null;
-		$this->text_formatter = null;
+		$this->text_format = null;
 	}
 }
 

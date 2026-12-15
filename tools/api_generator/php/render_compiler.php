@@ -355,6 +355,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     $comparisons = compilerComparisonPlan($compiler, $definitions, names(at(at($metadata, 'string'), 'operations')));
     $binary = compilerBinaryPlan($compiler, $definitions, $comparisons, $types, names(at(at($metadata, 'string'), 'operations')));
     $output = compilerOutputPlan($compiler, $definitions);
+    $phpOutputTransport = [
+        'echo_int' => 'integer', 'echo_uint' => 'unsigned_integer', 'echo_float' => 'floating',
+        'echo_php_bool' => 'boolean', 'echo_null' => 'null_value', 'discard' => 'discard',
+    ];
     $updates = compilerUpdatePlan($compiler, $definitions);
     $unary = compilerUnaryPlan($compiler, $definitions);
     $promotions = compilerPromotionPlan($compiler, $conversions, $definitions, $binary);
@@ -402,9 +406,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
         $phpOutput = $compiler->php_scalar_output->$identity ?? null;
         if ($phpOutput !== null && isset($output['int64'])) {
-            requireThat(in_array($phpOutput, ['echo_int', 'echo_uint', 'echo_float', 'echo_php_bool', 'echo_null', 'discard'], true), 'Unknown PHP scalar output');
+            requireThat(isset($phpOutputTransport[$phpOutput]), 'Unknown PHP scalar output');
             $output[$identity] = ['header' => $output['int64']['header'], 'php' => true,
-                'symbol' => $phpOutput === 'discard' ? 'static_cast<void>' : "scpp::$phpOutput"];
+                'symbol' => $phpOutput === 'discard' ? 'static_cast<void>' : "scpp::$phpOutput",
+                'transport' => $phpOutputTransport[$phpOutput]];
         }
         $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $safety, $binary, $types) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? [], $identity, $safety, $definitions, $types)
             . compilerPromotions($promotions[$identity] ?? [], $definitions, $numericRows[$identity] ?? [], $numericCompounds[$identity] ?? []);
@@ -1089,17 +1094,18 @@ function compilerDeclarations(array $declarations): string {
 /** Emit type-owned output dispatch; formatting/lifetime algorithms stay in the backend. */
 function compilerOutput(?array $selected): string {
     if ($selected === null) return '';
-    $admission = isset($selected['php']) ? '$flavor === flavor::php' : 'true';
+    $transport = 'text_output_transport::' . $selected['transport'];
+    $result = isset($selected['php']) ? '$flavor === flavor::php ? ' . $transport . ' : null' : $transport;
     $header = var_export($selected['header'], true);
     $symbol = var_export($selected['symbol'], true);
     $expression = isset($selected['literal_symbol'])
         ? 'Cpp_Output::string($value, $operand, ' . $symbol . ', ' . var_export($selected['literal_symbol'], true) . ')'
         : $symbol . " . '(' . \$operand . ');'";
     return "
-\t/** Generated output admission; does not authorize string conversion. */
-\tpublic function supports_output(flavor \$flavor): bool
+\t/** Generated direct writer transport for the requested flavor. */
+\tpublic function text_output(flavor \$flavor): ?text_output_transport
 \t{
-\t\treturn $admission;
+\t\treturn $result;
 \t}
 
 \t/** @return string[] */

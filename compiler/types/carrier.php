@@ -39,9 +39,10 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 
 	/** A published carrier can print when its payload has a direct output contract. */
-	public function supports_output(flavor $flavor): bool
+	public function text_output(flavor $flavor): ?text_output_transport
 	{
-		return $flavor === flavor::php && $this->payload_type->supports_output($flavor);
+		return $flavor === flavor::php && $this->payload_type->text_output($flavor) !== null
+			? text_output_transport::tagged : null;
 	}
 
 	/** @return string[] */

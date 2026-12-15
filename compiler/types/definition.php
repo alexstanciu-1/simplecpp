@@ -870,10 +870,10 @@ abstract class type_definition
 		return false;
 	}
 
-	/** Output admission is separate from string conversion. */
-	public function supports_output(flavor $flavor): bool
+	/** The published direct writer transport for this flavor, when available. */
+	public function text_output(flavor $flavor): ?text_output_transport
 	{
-		return false;
+		return null;
 	}
 
 	/** @return string[] Public headers for the approved output strategy. */

@@ -32,9 +32,9 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	}
 
 	/** PHP echo renders the stored kind without applying a string cast. */
-	public function supports_output(flavor $flavor): bool
+	public function text_output(flavor $flavor): ?text_output_transport
 	{
-		return $flavor === flavor::php;
+		return $flavor === flavor::php ? text_output_transport::tagged : null;
 	}
 
 	/** @return string[] */

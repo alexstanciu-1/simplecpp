@@ -236,34 +236,32 @@ trait Lowered_String_Output
 		return new lowered_runtime_call($recipe->pattern, 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place, adapter: new lowered_native_adapter($recipe));
 	}
 
-	/** Evaluate the insertion once and apply the formatting selected during preparation. */
-	private function initialize_interpolation(scalar_place $place, ast_interpolation_expression|ast_interpolation_name $part): void
+	/** Construct owned text using the same prepared formatter for casts and insertions. */
+	private function initialize_formatted_text(scalar_place $place, ast_expression $value, prepared_text_format $format, bool $interpolation = false): void
 	{
-		$value = $part instanceof ast_interpolation_expression ? $part->operand : $part;
-		if ($part->text_formatter !== null) {
-			$this->format_string($place, $value, $part->text_formatter);
+		if ($format->formatter !== null) {
+			$this->format_string($place, $value, $format->formatter);
 			return;
 		}
-		$conversion = $part->conversion();
+		$conversion = $format->conversion ?? throw new \LogicException('Expected an owned text formatter');
 		if ($conversion & value_conversion::EXTRACT) {
 			$this->write_carrier_conversion($place, type_string::instance(), $value, $conversion);
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-			++$this->next_guard;
-			return;
-		}
-		if ($conversion === value_conversion::identity && $part instanceof ast_interpolation_expression) {
+		} elseif ($conversion === value_conversion::identity && !$value instanceof ast_interpolation_name) {
 			$this->initialize_string($place, $value);
 			return;
+		} elseif ($conversion === value_conversion::unbox_explicit && !$interpolation) {
+			$this->function->define(scalar_opcode::box_to_string, [$this->box_operand($value), $place]);
+		} else {
+			$this->function->instructions[] = match ($conversion) {
+				value_conversion::identity => new lowered_string_transfer(string_transfer::copy, $place, $this->reference($value)),
+				value_conversion::format_null_t, value_conversion::format_float64, value_conversion::unbox_explicit =>
+					$this->converted_text($place, $value, $conversion, $interpolation),
+				value_conversion::format_uint8 => new lowered_string_format($place, 'uint8', $this->value($value)),
+				value_conversion::format_int64 => new lowered_string_format($place, 'int64', $this->value($value)),
+				value_conversion::format_bool_t => new lowered_string_format($place, 'bool', $this->value($value)),
+				default => Scalar_Lowering::unsupported($value),
+			};
 		}
-		$init = match ($conversion) {
-			value_conversion::identity => new lowered_string_transfer(string_transfer::copy, $place, $this->reference($value)),
-			value_conversion::format_null_t, value_conversion::format_float64, value_conversion::unbox_explicit => $this->converted_text($place, $value, $conversion, interpolation: true),
-			value_conversion::format_uint8 => new lowered_string_format($place, 'uint8', $this->value($value)),
-			value_conversion::format_int64 => new lowered_string_format($place, 'int64', $this->value($value)),
-			value_conversion::format_bool_t => new lowered_string_format($place, 'bool', $this->value($value)),
-			default => Scalar_Lowering::unsupported($part),
-		};
-		$this->function->instructions[] = $init;
 		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 		++$this->next_guard;
 	}
@@ -272,23 +270,18 @@ trait Lowered_String_Output
 	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
 	{
 		$expr = $this->awaited_operand($expr);
-		if ($expr instanceof ast_cast_expression && $expr->text_formatter !== null && $expr->conversion() === value_conversion::stringable_text) {
-			$this->format_string($place, $expr->operand, $expr->text_formatter);
+		if ($expr instanceof ast_cast_expression && $expr->text_format !== null) {
+			$this->initialize_formatted_text($place, $expr->operand, $expr->text_format);
 			return;
 		}
 		if ($expr instanceof ast_interpolation_expression || $expr instanceof ast_interpolation_name) {
-			$this->initialize_interpolation($place, $expr);
+			$format = $expr->text_format ?? throw new \LogicException('Interpolation is not prepared');
+			$this->initialize_formatted_text($place, $expr instanceof ast_interpolation_expression ? $expr->operand : $expr, $format, interpolation: true);
 			return;
 		}
 		if ($expr instanceof ast_call_expression && $expr->receiver !== null && $expr->runtime_binding() !== null
 			&& $expr->runtime_binding() === $expr->receiver->type_def()->native_string_formatter()) {
 			$this->format_string($place, $expr->receiver, $expr->runtime_binding());
-			return;
-		}
-		if (self::extracted_cast($expr) && $expr->type_def() === type_string::instance()) {
-			$this->write_carrier_conversion($place, $expr->type_def(), $expr->operand, $expr->conversion());
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
-			++$this->next_guard;
 			return;
 		}
 		if (($expr instanceof ast_ternary_expression || $expr instanceof ast_match_expression) && $conversion === value_conversion::identity && $expr->type_def() === type_string::instance()) {
@@ -360,8 +353,6 @@ trait Lowered_String_Output
 			$init = new lowered_source_path($place, $source === php_source_path::directory ? dirname($path) : $path);
 		} elseif (in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true) && self::box_kind($expr->type_def()) !== null) {
 			$init = $this->converted_text($place, $expr, $conversion);
-		} elseif ($expr instanceof ast_cast_expression && in_array($expr->conversion(), [value_conversion::format_null_t, value_conversion::format_float64], true)) {
-			$init = $this->converted_text($place, $expr->operand, $expr->conversion());
 		} elseif ($expr instanceof ast_call_expression && in_array($expr->runtime_binding()?->name(), ['enum_name', 'enum_value'], true)) {
 			$operand = $expr->runtime_operands()[0];
 			$type = $operand->type_def();
@@ -383,25 +374,6 @@ trait Lowered_String_Output
 			$init = null;
 		} elseif ($expr instanceof ast_call_expression && $expr->receiver !== null && $this->exception_operand($expr->receiver) && $expr->implementation() instanceof runtime_function && in_array($expr->name, ['get_message', 'get_file'], true) && !$expr->arguments) {
 			$this->function->define($expr->name === 'get_file' ? scalar_opcode::error_file : scalar_opcode::error_message, [$this->error_value($expr->receiver, 'exception'), $place]);
-			$init = null;
-		} elseif ($expr instanceof ast_cast_expression && $expr->conversion() === value_conversion::identity && $expr->operand->type_def() === type_string::instance()) {
-			$this->initialize_string($place, $expr->operand);
-			return;
-		} elseif ($expr instanceof ast_cast_expression && in_array($expr->conversion(), [value_conversion::format_uint8, value_conversion::format_int64, value_conversion::format_bool_t], true)) {
-			$formatter = match ($expr->conversion()) {
-				value_conversion::format_uint8 => 'uint8',
-				value_conversion::format_int64 => 'int64',
-				value_conversion::format_bool_t => 'bool',
-			};
-			$init = new lowered_string_format($place, $formatter, $this->value($expr->operand));
-		} elseif ($expr instanceof ast_cast_expression && $expr->text_formatter instanceof runtime_function && self::narrow_integer($expr->operand->type_def())) {
-			$binding = $expr->text_formatter;
-			$recipe = new cpp_inline_adapter('numeric_string', [new cpp_adapter_parameter($expr->operand->type_def(), 'input', cpp_adapter_mode::value)],
-				type_string::instance(), 'return ' . $binding->symbol . '(input);', false, headers: [$binding->header]);
-			$init = new lowered_runtime_call($recipe->pattern, $binding->header, [new lowered_runtime_argument('int', $this->value($expr->operand))],
-				$place, adapter: new lowered_native_adapter($recipe));
-		} elseif ($expr instanceof ast_cast_expression && self::box_kind($expr->operand->type_def()) !== null && $expr->conversion() === value_conversion::unbox_explicit) {
-			$this->function->define(scalar_opcode::box_to_string, [$this->box_operand($expr->operand), $place]);
 			$init = null;
 		} elseif ($this->literal_repeat($expr)) $init = new lowered_string_init($place, $expr->arguments[0]->bytes(), $this->value($expr->arguments[1]));
 		elseif ($expr instanceof ast_call_expression && ($binding = $this->runtime_binding($expr, type_string::instance())) !== null) {
@@ -583,57 +555,89 @@ trait Lowered_String_Output
 	/** Evaluate and write each operand within its own lifetime boundary. */
 	private function output(ast_echo_statement $statement): void
 	{
-		foreach ($statement->values as $i => $v) {
-			if (($formatter = $statement->formatters[$i] ?? null) !== null) {
-				$this->scoped(function () use ($v, $formatter) {
+		foreach ($statement->values as $i => $value) {
+			$format = $statement->text_formats[$i];
+			if ($format->formatter !== null) {
+				$this->scoped(function () use ($value, $format) {
 					$place = $this->function->place('string');
-					$this->format_string($place, $v, $formatter);
+					$this->format_string($place, $value, $format->formatter);
 					$this->function->instructions[] = new lowered_string_echo($place);
 				});
 				continue;
 			}
-			if ($v instanceof ast_field_expression && $v->receiver instanceof ast_index_expression
-				&& ($vector = $v->receiver->receiver->type_def()) instanceof vector_type_definition
-				&& $vector->element_type instanceof record_type_definition
-				&& ($drop = $this->declarations->destructors[$vector->element_type->declaration->name()] ?? null) !== null
-				&& in_array($v->type_def(), [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) {
-				// A checked by-value element lives through this output and dies before the next operand.
-				$this->scoped(function () use ($v, $vector, $drop) {
-					$record = $this->function->place($this->sequence_type($vector));
-					$this->function->store($record, $this->function->load($this->sequence_source($v->receiver)));
-					$this->function->instructions[] = new lowered_cleanup_local($drop, $record);
-					++$this->next_guard;
-					$op = $v->type_def() === type_bool::instance() ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int;
-					$this->function->define($op, [$this->function->load($this->function->field($record, $v->field))]);
-				});
-			} elseif ($v->type_def() === type_null::instance()) {
-				$this->value($v);
-				$type = $v->type_def();
-				$recipe = new cpp_inline_adapter('null_output', [], type_void::instance(),
-					$type->lower_cpp_output($v, 'nullptr'), false, headers: $type->output_headers());
-				$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [], null, adapter: new lowered_native_adapter($recipe));
-			} elseif ($v instanceof ast_string_expression) {
-				$this->function->instructions[] = new lowered_output($v->bytes());
-			} elseif ($v instanceof ast_name_expression && $this->borrowed_string($v)) {
-				$this->function->instructions[] = new lowered_string_echo($this->reference($v));
-			} elseif ($this->literal_repeat($v)) {
-				$this->function->instructions[] = new lowered_repeat_output($v->arguments[0]->bytes(), $this->value($v->arguments[1]));
-			} elseif ($v->type_def() === type_string::instance()) {
-				$this->scoped(fn() => $this->function->instructions[] = new lowered_string_echo($this->string_operand($v)));
-			} elseif ($v->type_def() instanceof boxed_type_definition || $v->type_def() instanceof carrier_type_definition) {
-				$this->scoped(fn() => $this->tagged_output($v));
-			} elseif ($v->type_def() === type_float64::instance() || $v->type_def() instanceof type_uint64) {
-				$type = $v->type_def();
-				$floating = $type === type_float64::instance();
-				$recipe = new cpp_inline_adapter($type->name . '_output', [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::value)],
-					type_void::instance(), $type->lower_cpp_output($v, 'value'), false, headers: $type->output_headers());
-				$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
-					[new lowered_runtime_argument($floating ? 'float64_bits' : 'uint64', $floating ? $this->float_operand($v) : $this->value($v))], null, adapter: new lowered_native_adapter($recipe));
-			} elseif (in_array($v->type_def(), [type_int64::instance(), type_bool::instance(), type_uint8::instance()], true)) {
-				$op = $v->type_def() === type_bool::instance() ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int;
-				$this->scoped(fn() => $this->function->define($op, [$this->value($v)]));
-			} else Scalar_Lowering::unsupported($v);
+			$this->direct_text_output($value, $format->output);
 		}
+	}
+
+	/** Consume the selected writer with its native operand transport. */
+	private function direct_text_output(ast_expression $value, text_output_transport $transport): void
+	{
+		switch ($transport) {
+			case text_output_transport::bytes:
+				if ($value instanceof ast_string_expression) {
+					$this->function->instructions[] = new lowered_output($value->bytes());
+				} elseif ($value instanceof ast_name_expression && $this->borrowed_string($value)) {
+					$this->function->instructions[] = new lowered_string_echo($this->reference($value));
+				} elseif ($this->literal_repeat($value)) {
+					$this->function->instructions[] = new lowered_repeat_output($value->arguments[0]->bytes(), $this->value($value->arguments[1]));
+				} else {
+					$this->scoped(fn() => $this->function->instructions[] = new lowered_string_echo($this->string_operand($value)));
+				}
+				return;
+			case text_output_transport::integer:
+			case text_output_transport::boolean:
+				$op = $transport === text_output_transport::boolean ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int;
+				$this->scoped(fn() => $this->output_word($value, $op));
+				return;
+			case text_output_transport::tagged:
+				$this->scoped(fn() => $this->tagged_output($value));
+				return;
+			case text_output_transport::discard:
+				$this->value($value);
+				return;
+			case text_output_transport::floating:
+			case text_output_transport::unsigned_integer:
+			case text_output_transport::null_value:
+				$this->native_text_output($value, $transport);
+				return;
+		}
+	}
+
+	/** A checked by-value vector element survives through its field's output. */
+	private function output_word(ast_expression $value, scalar_opcode $op): void
+	{
+		if ($value instanceof ast_field_expression && $value->receiver instanceof ast_index_expression
+			&& ($vector = $value->receiver->receiver->type_def()) instanceof vector_type_definition
+			&& $vector->element_type instanceof record_type_definition
+			&& ($drop = $this->declarations->destructors[$vector->element_type->declaration->name()] ?? null) !== null) {
+			$record = $this->function->place($this->sequence_type($vector));
+			$this->function->store($record, $this->function->load($this->sequence_source($value->receiver)));
+			$this->function->instructions[] = new lowered_cleanup_local($drop, $record);
+			++$this->next_guard;
+			$word = $this->function->load($this->function->field($record, $value->field));
+		} else $word = $this->value($value);
+		$this->function->define($op, [$word]);
+	}
+
+	/** Invoke the selected writer for a floating value, a full-width unsigned word or an evaluated null. */
+	private function native_text_output(ast_expression $value, text_output_transport $transport): void
+	{
+		$type = $value->type_def();
+		$operand = 'value';
+		if ($transport === text_output_transport::null_value) {
+			$this->value($value);
+			$parameters = $arguments = [];
+			$operand = 'nullptr';
+		} else {
+			$parameters = [new cpp_adapter_parameter($type, $operand, cpp_adapter_mode::value)];
+			$arguments = [$transport === text_output_transport::floating
+				? new lowered_runtime_argument('float64_bits', $this->float_operand($value))
+				: new lowered_runtime_argument('uint64', $this->value($value))];
+		}
+		$recipe = new cpp_inline_adapter($type->name . '_output', $parameters, type_void::instance(),
+			$type->lower_cpp_output($value, $operand), false, headers: $type->output_headers());
+		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+			$arguments, null, adapter: new lowered_native_adapter($recipe));
 	}
 
 	/** Pass the evaluated box or carrier state to the type's output strategy. */

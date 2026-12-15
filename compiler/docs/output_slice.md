@@ -60,15 +60,21 @@ A body edit changes stdout and only its owning translation unit. The chained-out
 
 `compiler.output` declares integer and string strategies, referencing `echo_int`,
 `echo_string` and the literal binding `echo_bytes` in the named runtime binding catalog. The generator validates active
-type/strategy compatibility and binding signatures, and generates `supports_output()`,
-`output_headers()` and `lower_cpp_output()`. Unsupported types keep conservative base
-methods. PHP also consults the core `to_string` capability for classes and builders.
+type/strategy compatibility and binding signatures, and generates the direct
+writer transport in `text_output()` alongside `output_headers()` and
+`lower_cpp_output()`. PHP scalar transports use the published writer bindings.
+
+Preparation resolves text formatting for echo, string casts and interpolation
+through one entry point. The prepared strategy selects a direct stdout writer,
+a core Stringable method or native formatter, or a conversion to owned text.
+Echo prefers the writer when its flavor admits it. Cast and interpolation
+lowering share the owned-text path and keep their context-specific admission.
 
 `ast_echo_statement.values` owns an ordered, nonempty list of expression children,
 replacing `value`. Collection, preparation, reset and inspection traverse every operand.
 Syntax and compilation inspection expose `values` arrays; literal byte inspection is
-preserved. Each operand is prepared once and the complete statement must pass admission
-before any executable is emitted. Each implicit formatter call retains its prepared target.
+preserved. Each operand retains its selected strategy in source order. The
+complete statement must pass preparation before lowering.
 
 Emission produces one output statement per operand, preserving print-before-next
 semantics. String expressions bind directly to the compiled `echo_string(const string&)` helper.
@@ -81,8 +87,7 @@ errors, AST ownership, lowering purity, and a runtime failure that prevents late
 operands from executing. Provider edits, int/string signature changes, invalid bool
 signatures, declaration deletion, repeated failure without edits and re-addition are
 compared with fresh output. Unchanged callers reuse their AST; no-op runs prepare no
-bodies. Runtime formatting and IO-error behavior are unchanged. Echo debt remains for
-additional types, formatting and interpolation; general string conversion is deferred.
+bodies.
 
 Native proof artifacts: `build/echo-chain-proof-complete/`. O2/g0, libc++,
 Ninja8, mold, no PCH/LTO, prebuilt runtime, fresh instrumented application objects.

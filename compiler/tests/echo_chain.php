@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, entry_target, diagnostic, diagnostic_group, Incremental_Project, Source_Frontend, source_file, Lowered_Cpp_Program};
+use scpp\compiler\{flavor, entry_target, diagnostic, diagnostic_group, Incremental_Project, Source_Frontend, source_file, Lowered_Cpp_Program, text_output_transport};
 
 function verify(bool $condition, string $message): void
 {
@@ -78,7 +78,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		'stdout_hex' => bin2hex('beforeB'), 'catch_domain_error' => 'division_by_zero'];
 
 	if ($flavor === flavor::php) {
-		$fixtures['php_scalars'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare('echo true, false, null, 1.5, (byte)8;return 8;')), 'stdout_hex' => bin2hex('truefalsenull1.58')];
+		$entry = $prepare('echo true, false, null, 1.5, (byte)8;return 8;');
+		$transports = array_map(static fn($format) => $format->output, $entry->body()->statements[0]->text_formats);
+		verify($transports === [text_output_transport::boolean, text_output_transport::boolean, text_output_transport::null_value,
+			text_output_transport::floating, text_output_transport::integer], 'Scalar echo must prepare direct writer transports');
+		$native = Lowered_Cpp_Program::standalone($entry);
+		verify(str_contains($native, 'scpp::echo_php_bool(') && str_contains($native, 'scpp::echo_null(')
+			&& str_contains($native, 'scpp::echo_float(') && !str_contains($native, 'scpp::string '), 'Scalar echo must keep its direct writers');
+		$fixtures['php_scalars'] = ['cpp' => $native, 'stdout_hex' => bin2hex('truefalsenull1.58')];
 	}
 	foreach ($flavor === flavor::php ? [] : ['true', 'null', '1.5', '(byte) 8'] as $value) {
 		rejects(fn() => $prepare('echo "prefix", ' . $value . ', "suffix"; return 8;'), 'Echo currently supports only int64 and string values');

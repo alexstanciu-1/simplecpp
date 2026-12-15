@@ -350,8 +350,8 @@ final class ast_cast_expression extends ast_expression
 	public private(set) ast_expression $operand;
 
 	/** PREP FACTS */
-	/** Prepared fact: selected target for an implicit PHP text consumer. */
-	public ?callable_signature $text_formatter = null;
+	/** Prepared fact: selected text strategy for a string cast, null for other casts or before preparation. */
+	public private(set) ?prepared_text_format $text_format = null;
 	/** Prepared fact: generated conversion decision; null before preparation or after reset. */
 	protected ?int $conversion /** uint16 */ = null;
 
@@ -374,6 +374,12 @@ final class ast_cast_expression extends ast_expression
 		$this->conversion = $conversion;
 	}
 
+	public function settle_text_cast(type_definition $type, prepared_text_format $format): void
+	{
+		$this->settle_cast($type, $format->conversion ?? value_conversion::stringable_text);
+		$this->text_format = $format;
+	}
+
 	public function conversion(): int /** uint16 */
 	{
 		return $this->conversion ?? throw new \LogicException('Cast conversion is not settled');
@@ -383,7 +389,7 @@ final class ast_cast_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->conversion = null;
-		$this->text_formatter = null;
+		$this->text_format = null;
 	}
 }
 

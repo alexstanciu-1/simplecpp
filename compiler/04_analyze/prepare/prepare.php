@@ -444,17 +444,10 @@ final class Preparation
 			}
 			elseif ($statement instanceof ast_echo_statement)
 			{
-				foreach ($statement->values as $i => $value) {
+				foreach ($statement->values as $value) {
 					$this->guard_reads = [];
 					$this->value($value);
-					if ($value->type_def()->supports_output($source->flavor)) continue;
-					$formatter = $this->prepare_formatter($value);
-					if ($formatter === null) {
-						throw new diagnostic($value->source(), $value->byte_start(), $source->flavor === flavor::php
-							? 'Echo requires a printable scalar or Stringable value; received ' . $value->type_def()->name
-							: 'Echo currently supports only int64 and string values');
-					}
-					$statement->formatters[$i] = $formatter;
+					$statement->add_text_format($this->prepare_text_format($value, text_use::echo_statement));
 				}
 			}
 			elseif ($statement instanceof ast_discard_statement) {
@@ -2422,8 +2415,7 @@ final class Preparation
 					$part->settle_operand();
 				}
 				if (!($part instanceof ast_interpolation_text)) {
-					$part->text_formatter = $this->prepare_formatter($value);
-					$part->prepare_text($string);
+					$part->settle_text($this->prepare_text_format($part, text_use::interpolation));
 				}
 			}
 			$syntax->settle_string($string);
@@ -2436,8 +2428,8 @@ final class Preparation
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported cast target: ' . $syntax->type_reference->spelling());
 			}
 			$source = $syntax->operand->type_def();
-			if ($type instanceof type_string && ($syntax->text_formatter = $this->prepare_formatter($syntax->operand, cast: true)) !== null) {
-				$syntax->settle_cast($type, value_conversion::stringable_text);
+			if ($type instanceof type_string) {
+				$syntax->settle_text_cast($type, $this->prepare_text_format($syntax->operand, text_use::explicit_cast));
 				return;
 			}
 			$schema = $source instanceof native_sequence_type ? $source->write_type() : $source;
@@ -3201,12 +3193,45 @@ final class Preparation
 		}
 	}
 
-	/** Select PHP's additional text conversions while keeping existing scalar and boxed rules. */
-	private function prepare_formatter(ast_expression $value, bool $cast = false): ?callable_signature
+	/** Resolve the Stringable capability for this operand and text destination. */
+	private function prepare_text_format(ast_expression $site, text_use $use): prepared_text_format
+	{
+		$value = $site instanceof ast_interpolation_expression ? $site->operand : $site;
+		$type = $value->type_def();
+		$flavor = $site->source()->flavor;
+		if ($use === text_use::echo_statement && ($output = $type->text_output($flavor)) !== null) {
+			return new prepared_text_format(output: $output);
+		}
+		$formatter = $this->resolve_stringable($value, $use);
+		if ($formatter !== null) return new prepared_text_format(formatter: $formatter);
+		if ($use === text_use::echo_statement) {
+			throw new diagnostic($site->source(), $site->byte_start(), $flavor === flavor::php
+				? 'Echo requires a printable scalar or Stringable value; received ' . $type->name
+				: 'Echo currently supports only int64 and string values');
+		}
+		$string = type_registry::string();
+		if ($use === text_use::explicit_cast) {
+			return new prepared_text_format(conversion: $string->prepare_conversion($value, conversion_context::explicit_cast));
+		}
+		if ($type instanceof carrier_type_definition) {
+			if ($flavor !== flavor::php || $type->family !== 'result'
+				|| !in_array($type->payload_type, [$string, type_bool::instance(), type_int64::instance(), type_float64::instance(), type_mixed::instance()], true)) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Interpolation requires a scalar local or parameter');
+			}
+			$type->require_extraction($site, conversion_context::assignment);
+		}
+		$conversion = $type instanceof carrier_type_definition || ($flavor === flavor::php && $type instanceof type_mixed)
+			? $string->prepare_conversion($site, conversion_context::explicit_cast)
+			: $string->prepare_scalar_conversion($site, conversion_context::explicit_cast);
+		return new prepared_text_format(conversion: $conversion);
+	}
+
+	/** Resolve the PHP Stringable method or native formatter with its dependency and access checks. */
+	private function resolve_stringable(ast_expression $value, text_use $use): ?callable_signature
 	{
 		if ($value->source()->flavor !== flavor::php) return null;
 		$type = $value->type_def();
-		if ($cast && $type instanceof carrier_type_definition) {
+		if ($use === text_use::explicit_cast && $type instanceof carrier_type_definition) {
 			$type->require_extraction($value, conversion_context::explicit_cast);
 			$type = carrier_operand_payload($type);
 			if ($type === null) return null;

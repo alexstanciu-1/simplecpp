@@ -11,11 +11,13 @@ function show_canonical_scalar_text(): void {
     $zero float = -0.0;
     $truth bool = true;
     $falsehood bool = false;
+    $signed int16 = -32768;
+    $unsigned uint32 = 4294967295;
     $boxed mixed = null;
     echo null_with_effect(), ":", $truth, ":", $falsehood, ":", $nan, ":", $inf, ":", $neg_inf, ":", $zero, ":", $boxed, "|";
     echo (string)null_with_effect(), ":", (string)$truth, ":", (string)$falsehood, ":", (string)$nan, ":",
         (string)$inf, ":", (string)$neg_inf, ":", (string)$zero, ":", (string)$boxed, "|";
-    echo "$truth:$falsehood:$nan:$inf:$neg_inf:$zero:$boxed";
+    echo "$truth:$falsehood:$nan:$inf:$neg_inf:$zero:$boxed", "|", $signed, ":", $unsigned;
 }
 
 function null_with_effect(): null {
