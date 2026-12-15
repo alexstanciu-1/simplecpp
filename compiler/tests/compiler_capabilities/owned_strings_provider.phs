@@ -25,3 +25,15 @@ function rewrite_text(string &$value, int &$calls, bool $fail = false): string {
 function append_through_reference(string &$value, int &$calls): void {
     $value .= rewrite_text($value, $calls);
 }
+
+function &borrow_text(string &$value): string {
+    return $value;
+}
+
+function copy_text_reference(string &$target, string &$source): void {
+    $target = borrow_text($source);
+}
+
+function replace_with_owned_text(string &$target): void {
+    $target = binary_text();
+}

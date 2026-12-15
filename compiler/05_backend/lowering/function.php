@@ -728,11 +728,12 @@ final class Scalar_Function_Lowering
 				&& $statement->value->type_def() instanceof carrier_type_definition && $statement->value->type_def()->payload_type === type_string::instance()) {
 				$place = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
 				$this->scoped(fn() => $this->extract_string($place, $statement->value));
-			} elseif ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() === type_string::instance()
-				&& $statement->conversion() === value_conversion::identity) {
-				$this->string_assignment($statement);
 			} elseif ($statement::class === ast_assignment_statement::class) {
 				$place = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
+				if ($place instanceof scalar_place && $place->type === 'string' && $statement->conversion() === value_conversion::identity) {
+					$this->string_assignment($place, $statement);
+					continue;
+				}
 				if ($place instanceof scalar_place && in_array($place->type, ['vector', 'vector_string'], true) && $statement->operator === null
 					&& self::nullable_native_vector($statement->value->type_def())
 					&& self::native_extract($statement->local_def()->type_def(), $statement->value, $statement->conversion())) {

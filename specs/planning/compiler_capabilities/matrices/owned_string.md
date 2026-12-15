@@ -79,6 +79,13 @@ and a throwing RHS that writes to the destination before throwing.
 [Local and field routes](../../../../compiler/05_backend/lowering/strings.php#L518) ·
 [Grouped fixture](../../../../compiler/tests/compiler_capabilities/owned_strings.phs)
 
+For locals and reference parameters, identity assignment selects the write
+path from the destination's lowered storage. Plain assignment and compound
+write-back use the same final store. It copies a borrowed source and moves
+an owned temporary. The grouped fixture also covers assignment from a
+reference-return call, self-assignment through aliases, and assignment from
+an owned result into a reference parameter.
+
 ## Storage and transport follow-ups
 
 - **Namespace globals.** The general contract requires a storable value and an

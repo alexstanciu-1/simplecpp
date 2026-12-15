@@ -1,5 +1,6 @@
 require_owned_string_round_trip();
 require_owned_string_compound_snapshot();
+require_owned_string_stores();
 return 0;
 
 function require_owned_string_round_trip(): void {
@@ -32,6 +33,24 @@ function require_owned_string_round_trip(): void {
     $empty string = "";
     if ($calls !== 2 || $empty . $copy !== $copy || "{$empty}{$calls}" !== "2") {
         throw new Exception("String control and formatting changed the value");
+    }
+}
+
+function require_owned_string_stores(): void {
+    $target string = "before";
+    $source string = binary_text();
+    $target = $source;
+    $target = $target;
+    copy_text_reference($target, $source);
+    copy_text_reference($target, $target);
+    $target .= "!";
+    if ($source !== binary_text() || $target !== binary_text() . "!") {
+        throw new Exception("String assignment must preserve borrowed storage");
+    }
+
+    replace_with_owned_text($target);
+    if ($target !== binary_text()) {
+        throw new Exception("Owned string result must replace reference storage");
     }
 }
 

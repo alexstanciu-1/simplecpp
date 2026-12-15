@@ -468,6 +468,12 @@ trait Lowered_String_Output
 	private function string_operand(ast_expression $expr, int $conversion = value_conversion::identity): scalar_place
 	{
 		if ($conversion === value_conversion::identity && $this->borrowed_string($expr)) return $this->reference($expr);
+		return $this->materialize_string($expr, $conversion);
+	}
+
+	/** Construct an independently owned operand in the active scope. */
+	private function materialize_string(ast_expression $expr, int $conversion /** uint16 */): scalar_place
+	{
 		$place = $this->function->place('string');
 		$this->initialize_string($place, $expr, $conversion);
 		return $place;
@@ -537,20 +543,30 @@ trait Lowered_String_Output
 		$this->function->instructions[] = lowered_cleanup_local::owned_storage($snapshot);
 		++$this->next_guard;
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $snapshot, $this->string_operand($site->value));
-		$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $target, $snapshot);
+		$this->store_string($target, $snapshot, owned: true);
+	}
+
+	/** Replace initialized storage, taking bytes only from a private temporary. */
+	private function store_string(scalar_place $target, scalar_place $value, bool $owned): void
+	{
+		$transfer = $owned ? string_transfer::move : string_transfer::replace;
+		$this->function->instructions[] = new lowered_string_transfer($transfer, $target, $value);
 	}
 
 	/** Keep RHS temporaries live through mutation and release them at the statement boundary. */
-	private function string_assignment(ast_assignment_statement $s): void
+	private function string_assignment(scalar_place $place, ast_assignment_statement $s): void
 	{
-		$place = $this->aliases[$s->name] ?? $this->locals[spl_object_id($s->local_def())];
 		if ($s->operator !== null) {
 			$direct = $s->value instanceof ast_string_expression || $s->simple_compound_rhs();
 			$this->scoped(fn() => $this->append_string_compound($place, $s, $direct));
 			return;
 		}
-		$op = $this->borrowed_string($s->value) ? string_transfer::replace : string_transfer::move;
-		$this->scoped(fn() => $this->function->instructions[] = new lowered_string_transfer($op, $place, $this->string_operand($s->value)));
+		$this->scoped(function () use ($place, $s) {
+			$conversion = $s->conversion();
+			$borrowed = $conversion === value_conversion::identity && $this->borrowed_string($s->value);
+			$value = $borrowed ? $this->reference($s->value) : $this->materialize_string($s->value, $conversion);
+			$this->store_string($place, $value, owned: !$borrowed);
+		});
 	}
 
 	/** Evaluate and write each operand within its own lifetime boundary. */
