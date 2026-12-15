@@ -64,7 +64,10 @@ int main() {
         fails<std::invalid_argument>([&] { parse_decimal<double>(bad); });
     for (const auto &bad : {"1e999", "1e-999"})
         fails<std::out_of_range>([&] { parse_decimal<double>(bad); });
-    fails<std::out_of_range>([] { format_decimal(std::numeric_limits<double>::infinity()); });
+    require(format_decimal(std::numeric_limits<double>::infinity()) == "inf");
+    require(format_decimal(-std::numeric_limits<double>::infinity()) == "-inf");
+    require(format_decimal(std::numeric_limits<double>::quiet_NaN()) == "nan");
+    require(format_decimal(-0.0) == "-0");
     require(parse_boolean_text("true") && !parse_boolean_text("false"));
     require(format_boolean_text(true) == "true" && format_boolean_text(false) == "false");
     for (const auto &bad : {"", "0", "1", "TRUE", " false"})

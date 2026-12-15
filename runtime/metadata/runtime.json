@@ -589,6 +589,7 @@
     "index_write": {"method": "set_byte", "key": "int64", "value": "uint8", "policy": "checked_byte_offset"},
     "index_read": {"method": "byte_at", "view_provider": "str.checked_view", "key": "int64", "result": "uint8", "policy": "checked_byte_offset"},
     "explicit_formatters": {
+      "null_t": {"policy": "null_word", "symbol": "format_null"},
       "bool_t": {"policy": "boolean_words", "symbol": "format_bool"},
       "uint8": {"policy": "decimal_integer", "symbol": "format_uint8"},
       "int64": {"policy": "decimal_integer", "symbol": "format_int64"},
@@ -1870,7 +1871,7 @@
     "php_scalar_output": {
       "int8": "echo_int", "int16": "echo_int", "int32": "echo_int",
       "uint8": "echo_int", "uint16": "echo_int", "uint32": "echo_int", "uint64": "echo_uint",
-      "float64": "echo_float", "bool_t": "echo_php_bool", "null_t": "discard"
+      "float64": "echo_float", "bool_t": "echo_php_bool", "null_t": "echo_null"
     },
     "output": {
       "int64": { "strategy": "integer", "binding": "echo_int" },

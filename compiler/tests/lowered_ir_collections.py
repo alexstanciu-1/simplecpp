@@ -549,10 +549,10 @@ def verify(work, mode):
         # The final scenario removes the last two table references separately.
         authored = args.case == 'hash_record_shared_drop'
         cases = [
-            (0, b'|711/7/8|D9|D9D1D1D9P8D2D1D2D2P5D1P7' if authored else b'|711/7/8||P8P5P7', b''),
+            (0, b'|7truetrue/7/8|D9|D9D1D1D9P8D2D1D2D2P5D1P7' if authored else b'|7truetrue/7/8||P8P5P7', b''),
             (1, b'D2P5D1P4' if authored else b'P5P4', b'key failed\n'),
             (1, b'D1D2P5D1P4' if authored else b'P5P4', b'duplicate_initializer_key\n'),
-            (1, b'|711/7/8|D9D1D1D9D9P8D2D1D2D2P5D1P7' if authored else b'|711/7/8|P8P5P7', b'after write\n'),
+            (1, b'|7truetrue/7/8|D9D1D1D9D9P8D2D1D2D2P5D1P7' if authored else b'|7truetrue/7/8|P8P5P7', b'after write\n'),
             (0, b'D3|D3|D3P6|' if authored else b'||P6|', b''),
         ]
         for count, expected in enumerate(cases):

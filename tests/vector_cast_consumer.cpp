@@ -55,7 +55,7 @@ int main() {
     vector_float64 floats = static_cast<vector_float64>(source);
     require(floats.at(int64{1}) == 20.0);
     floats.append(float64{std::numeric_limits<double>::infinity()});
-    fails<std::out_of_range>([&] { static_cast<void>(static_cast<vector_string>(floats)); });
+    require(static_cast<bool>(static_cast<vector_string>(floats).at(int64{2}) == string{"inf"}));
     floats.set(int64{2}, float64{std::numeric_limits<double>::quiet_NaN()});
     require(!static_cast<bool>(floats == floats)); // Preserve element IEEE comparison.
     vector_null_t nulls; nulls.append(null); nulls.append(null_t{});

@@ -402,7 +402,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
         $phpOutput = $compiler->php_scalar_output->$identity ?? null;
         if ($phpOutput !== null && isset($output['int64'])) {
-            requireThat(in_array($phpOutput, ['echo_int', 'echo_uint', 'echo_float', 'echo_php_bool', 'discard'], true), 'Unknown PHP scalar output');
+            requireThat(in_array($phpOutput, ['echo_int', 'echo_uint', 'echo_float', 'echo_php_bool', 'echo_null', 'discard'], true), 'Unknown PHP scalar output');
             $output[$identity] = ['header' => $output['int64']['header'], 'php' => true,
                 'symbol' => $phpOutput === 'discard' ? 'static_cast<void>' : "scpp::$phpOutput"];
         }

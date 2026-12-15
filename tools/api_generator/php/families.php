@@ -488,9 +488,9 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
         $row = at(at($m, 'explicit_formatters'), $source);
         fields($row, ['policy', 'symbol']);
         $policy = hasType($plan, $source) ? 'decimal_integer' : match ($source) {
-            'bool_t' => 'boolean_words', 'float64' => 'decimal_float', default => null,
+            'bool_t' => 'boolean_words', 'float64' => 'decimal_float', 'null_t' => 'null_word', default => null,
         };
-        requireThat((hasType($plan, $source) || hasValue($plan, $source)) && in_array($policy, $casts, true),
+        requireThat((hasType($plan, $source) || hasValue($plan, $source)) && ($policy === 'null_word' || in_array($policy, $casts, true)),
             'Explicit formatter requires a published scalar and enabled text policy');
         literals($row, ['policy' => $policy]);
         $name = textValue(at($row, 'symbol'));

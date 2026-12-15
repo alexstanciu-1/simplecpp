@@ -24,10 +24,10 @@ def fields(work):
 
 
 def order(work):
-    setup = 'class Row {public float $number;public mixed $box;} $r=new Row();$r->number=1e300*1e300;echo "start";'
-    for first, second, error in [('number', 'box', 'nonfinite_decimal_text'), ('box', 'number', 'boxed_scalar_kind')]:
+    setup = 'class Row {public float $number;public mixed $box;} $r=new Row();$r->number=1e300*1e300;$r->box=[];echo "start";'
+    for first, second in [('number', 'box'), ('box', 'number')]:
         template = '"prefix {$r->' + first + '} {$r->' + second + '}"'
-        guard(work, 'php', first, setup + 'echo ' + template + ';return 8;', error, expected_stdout=b'start')
+        guard(work, 'php', first, setup + 'echo ' + template + ';return 8;', 'boxed_scalar_kind', expected_stdout=b'start')
 
 
 with TemporaryDirectory(prefix='interpolation-field-') as tmp:

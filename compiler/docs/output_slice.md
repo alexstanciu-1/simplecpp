@@ -2,7 +2,7 @@
 
 Doc Status: supporting
 
-`echo` accepts comma-separated int64 or string values in cpp/php/js. PHP additionally accepts the other published integer widths (including numeric bytes), floats, bool and null. True writes `1`. False and null write zero bytes. Float formatting uses locale-independent shortest round-trip text. It works in the entry body and
+`echo` accepts comma-separated int64 or string values in cpp/php/js. PHP additionally accepts the other published integer widths (including numeric bytes), floats, bool and null. Printable scalars use the [canonical text contract](../../specs/compiler_scalars_v0_2.md#canonical-scalar-text-in-v02). It works in the entry body and
 function bodies, including calls across files. Output has no automatic
 separator or newline.
 

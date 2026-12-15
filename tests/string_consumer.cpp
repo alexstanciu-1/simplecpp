@@ -101,7 +101,7 @@ int main() {
     fails<std::invalid_argument>([] { static_cast<void>(scpp::checked_string_to_bool_t(string{"0"})); });
     fails<std::invalid_argument>([&] { static_cast<void>(scpp::checked_string_to_int64(binary)); });
     fails<std::out_of_range>([] { static_cast<void>(scpp::checked_string_to_int32(string{"2147483648"})); });
-    fails<std::out_of_range>([] { static_cast<void>(static_cast<string>(float64{std::numeric_limits<double>::infinity()})); });
+    require(static_cast<bool>(static_cast<string>(float64{std::numeric_limits<double>::infinity()}) == string{"inf"}));
     int32 unchanged{7};
     fails<std::out_of_range>([&] { unchanged = scpp::checked_string_to_int32(string{"2147483648"}); });
     require(unchanged == 7);

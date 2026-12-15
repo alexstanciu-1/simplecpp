@@ -35,34 +35,31 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$decl = static fn(string $type, string $n, string $v) => match ($flavor) {
 		flavor::php => '$' . "$n $type = $v;", flavor::cpp => "$type $n = $v;", flavor::js => "let $n: $type = $v;",
 	};
-	$main = $decl('byte', 'b', '255') . 'echo (string)true, (string)false, (string)' . $var('b')
+	$main = $decl('byte', 'b', '255') . 'echo (string)null, (string)true, (string)false, (string)' . $var('b')
 		. ', (string)-42, (string)(-9223372036854775807 - 1), (string)9223372036854775807, (string)(-0.0), (string)0.1, (string)(1.0/3.0), (string)"a\0b";';
-	$expected = "truefalse255-42-92233720368547758089223372036854775807-00.10.3333333333333333a\0b";
+	$expected = "nulltruefalse255-42-92233720368547758089223372036854775807-00.10.3333333333333333a\0b";
 	foreach (['mixed', 'dynamic'] as $type) {
 		$x = $var($type . '_value');
 		$main .= $decl($type, $type . '_value', 'false') . "echo (string)$x;";
-		foreach (['true', '0', $var('b'), '-0.0', '0.1', '"a\0b"'] as $v) {
+		foreach (['true', '0', $var('b'), '-0.0', '0.1', '"a\0b"', 'null'] as $v) {
 			$main .= "$x = $v; echo (string)$x;";
 		}
-		$expected .= "falsetrue0255-00.1a\0b";
-		foreach (['null', '[]'] as $i => $v) {
-			$bad = $decl($type, $type . '_value', $v) . "echo (string)$x; return 8;";
-			$fixtures["{$flavor->name}-$type-invalid-$i"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($bad)),
-				'stdout_hex' => '', 'catch_runtime_error' => 'boxed_scalar_kind'];
-		}
+		$expected .= "falsetrue0255-00.1a\0bnull";
+		$bad = $decl($type, $type . '_value', '[]') . "echo (string)$x; return 8;";
+		$fixtures["{$flavor->name}-$type-invalid-0"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($bad)),
+			'stdout_hex' => '', 'catch_runtime_error' => 'boxed_scalar_kind'];
 		$bad = $decl($type, $type . '_value', 'false') . $decl('string', 'text', $x) . 'return 8;';
 		$fixtures["{$flavor->name}-$type-implicit"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($bad)),
 			'stdout_hex' => '', 'catch_runtime_error' => 'boxed_scalar_kind'];
 	}
 	$fixtures[$flavor->name] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($main . 'return 8;')), 'stdout_hex' => bin2hex($expected)];
 	rejects(fn() => $prepare($decl('string', 's', 'false') . 'return 8;'), 'conversion');
-	rejects(fn() => $prepare('echo (string)null; return 8;'), 'conversion');
 	foreach (['float', 'mixed', 'dynamic'] as $type) {
 		$huge = $var('huge');
-		foreach (['infinity' => $huge, 'nan' => "$huge - $huge"] as $kind => $value) {
+		foreach (['inf' => $huge, '-inf' => "-$huge", 'nan' => "$huge - $huge"] as $kind => $value) {
 			$bad = $decl('float', 'huge', '1e300 * 1e300') . $decl($type, 'x', $value) . 'echo (string)' . $var('x') . '; return 8;';
 			$fixtures["{$flavor->name}-$type-$kind"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($bad)),
-				'stdout_hex' => '', 'catch_out_of_range' => 'nonfinite_decimal_text'];
+				'stdout_hex' => bin2hex($kind)];
 		}
 	}
 	$dir = sys_get_temp_dir() . '/scpp-text-cast-' . bin2hex(random_bytes(8));
@@ -79,7 +76,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$root = null;
 		$revision = time();
 		foreach ([$valid, $function('float', 'word', 'return 0.1;'), $function('null', 'word', 'return null;'),
-			'retry', null, $function('mixed', 'word', 'return 8;'), $function('dynamic', 'word', 'return true;'), $valid] as $step => $body) {
+			$function('void', 'word', 'return;'), 'retry', null, $function('mixed', 'word', 'return 8;'), $function('dynamic', 'word', 'return true;'), $valid] as $step => $body) {
 			if ($body !== 'retry') {
 				if ($body === null) {
 					unlink($lib);
@@ -92,8 +89,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			}
 			$root ??= $session->entry->entry->ast;
 			verify($session->entry->entry->ast === $root, 'Unchanged caller was reparsed');
-			if (in_array($step, [2, 3, 4], true)) {
-				$error = $step === 4 ? 'Unknown function' : 'conversion';
+			if (in_array($step, [3, 4, 5], true)) {
+				$error = $step === 5 ? 'Unknown function' : 'Void call';
 				rejects(fn() => Incremental_Preparation::prepare($session, $target), $error);
 				continue;
 			}
@@ -103,7 +100,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$sources = array_map(static fn($file) => $file->source(), $files);
 			$fresh = (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
 			verify($code === Lowered_Cpp_Program::emit($fresh)->files, 'Incremental and fresh text cast lowering differ');
-			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $code, 'stdout_hex' => bin2hex([0 => 'Xfalse', 1 => '0.1', 5 => '8', 6 => 'true', 7 => 'Xfalse'][$step])];
+			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $code, 'stdout_hex' => bin2hex([0 => 'Xfalse', 1 => '0.1', 2 => 'null', 6 => '8', 7 => 'true', 8 => 'Xfalse'][$step])];
 		}
 	}
 	finally {

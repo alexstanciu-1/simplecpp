@@ -111,7 +111,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(str_contains($cpp, 'scpp::str::format_bool(') && str_contains($cpp, 'scpp::str::format_float64('), 'Expected generated casts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("é\0|-12|255|-0|true|é\0Hi [é\0]!" . $bytes)];
-	foreach (['mixed' => '1', 'dynamic' => '1', 'null' => 'null', 'vector<int>' => '[]'] as $type => $value) {
+	$null = $decl('x', 'null', 'null') . 'echo ' . $quote($field('x')) . '; return 8;';
+	$fixtures[$flavor->name . '-null'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($null)), 'stdout_hex' => bin2hex('null')];
+	foreach (['mixed' => '1', 'dynamic' => '1', 'vector<int>' => '[]'] as $type => $value) {
 		if ($flavor === flavor::php && $type === 'mixed') continue;
 		rejects(fn() => $prepare($decl('x', $type, $value) . 'echo ' . $quote($field('x')) . '; return 8;'), 'conversion');
 	}
@@ -151,7 +153,9 @@ SCPP;
 			$bad = <<<'SCPP'
 echo "prefix {$row['ok']} middle {$row['bad']}";
 SCPP;
-			$fixtures['php-' . $case] = ['cpp' => $emit($source . $bad), 'stdout_hex' => '',
+			$fixtures['php-' . $case] = $case === 'mixed-null'
+				? ['cpp' => $emit($source . $bad), 'stdout_hex' => bin2hex('prefix good middle null')]
+				: ['cpp' => $emit($source . $bad), 'stdout_hex' => '',
 				$exception => match ($case) {
 					'typed-miss' => 'hash_missing_key',
 					'mixed-miss' => 'boxed_missing_key',
@@ -171,7 +175,7 @@ SCPP;
 	rejects(fn() => $prepare('global ' . $decl('v', 'int', '1') . 'echo ' . $quote($legacy_name) . '; return 8;'), 'Unknown interpolation local');
 	$nonfinite = $decl('v', 'float', '1e300 * 1e300') . 'echo ' . $quote($field('v')) . '; return 8;';
 	$fixtures[$flavor->name . '-nonfinite'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($nonfinite)),
-		'stdout_hex' => '', 'catch_out_of_range' => 'nonfinite_decimal_text'];
+		'stdout_hex' => bin2hex('inf')];
 	$unknown = 'echo ' . $quote('é ' . $field('missing')) . '; return 8;';
 	try {
 		$prepare($unknown);

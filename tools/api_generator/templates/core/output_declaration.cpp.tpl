@@ -7,4 +7,5 @@ void echo_int(::int64_t value);
 void echo_uint(::uint64_t value);
 void echo_float(double value);
 void echo_php_bool(bool value);
+void echo_null(decltype(nullptr));
 @string_output@}

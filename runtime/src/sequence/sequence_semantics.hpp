@@ -118,12 +118,22 @@ Number parse_decimal(std::string_view text) {
     return result;
 }
 
+inline constexpr std::string_view null_text() noexcept { return "null"; }
+inline constexpr std::string_view boolean_text(bool value) noexcept { return value ? "true" : "false"; }
+
 template<class Number>
 std::size_t format_decimal_into(Number number, char (&buffer)[128]) {
     static_assert(std::is_integral_v<Number> || std::is_floating_point_v<Number>);
     static_assert(!std::is_same_v<Number, bool>);
     if constexpr (std::is_floating_point_v<Number>) {
-        if (!std::isfinite(number)) throw std::out_of_range("nonfinite_decimal_text");
+        std::string_view special;
+        if (std::isnan(number)) special = "nan";
+        else if (std::isinf(number)) special = std::signbit(number) ? "-inf" : "inf";
+        else if (number == 0 && std::signbit(number)) special = "-0";
+        if (!special.empty()) {
+            std::copy(special.begin(), special.end(), buffer);
+            return special.size();
+        }
     }
     // Integral decimal digits and shortest round-trip floating forms fit this
     // bound for the fixed-width integers and binary64 registered by metadata.
@@ -145,6 +155,6 @@ inline bool parse_boolean_text(std::string_view text) {
     throw std::invalid_argument("invalid_boolean_text");
 }
 inline std::string format_boolean_text(bool value) {
-    return value ? "true" : "false";
+    return std::string(boolean_text(value));
 }
 }

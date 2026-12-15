@@ -54,7 +54,7 @@ def computed(work, flavor):
         echo is_null($d->{"absent"}),$d->has("absent") ? 1 : 0;
         $d->remove("remove");echo is_null($d->{"remove"});return 8;
     """
-    trace = b'RK734101'
+    trace = b'RK734true0true'
     revisions(work, flavor, dict(main=main, api=api), [
         (None, None, trace), ('api', 'function makeName():int {return 0;}', 'Computed member name requires a string'),
         ('api', api, trace)])
@@ -71,7 +71,7 @@ def computed_write(work, flavor):
         try {$d->{name()}=rhs(true);} catch (Exception $e) {echo $e->get_message();}
         echo (int)$d->remove;$d->remove("remove");echo is_null($d["remove"]);return 8;
     """
-    trace = b'3KR7KRstop71'
+    trace = b'3KR7KRstop7true'
     revisions(work, flavor, dict(main=main, api=api), [
         (None, None, trace), ('api', 'function name():int {return 1;}', 'Computed member name requires a string'),
         ('api', api, trace)])
@@ -313,7 +313,7 @@ def computed_static(work, flavor):
         Registry::$data->{key("list")}[0]+=2;echo (int)$b[0];
         Registry::$data["list"]->{key("0")}=11;echo (int)$b[0];return 8;
     """
-    trace = b'1KR74K8K7K8K7KR37KR133K22K11'
+    trace = b'trueKR74K8K7K8K7KR37KR133K22K11'
     revisions(work, flavor, dict(main=main, model=model, reader=reader), [
         (None, None, trace), ('model', model.replace('$data;', '$other;'), 'Unknown static property'),
         ('model', model.replace('$data;', '$data=null;'), trace)])

@@ -32,16 +32,18 @@ private algorithms are in `runtime/src/sequence/sequence_semantics.hpp`.
 
 The user approved simpler text defaults in place of legacy PHP coercion. Reviewed
 the strict parsers and scalar string conversions in `runtime/include/scpp/cast.hpp`.
-The generated surface publishes explicit constructors/static_cast only:
+The generated surface publishes explicit text conversions:
 
 - Integer/text: base-10 integer formatting and full-string parsing, with target
   range checks. Unsigned targets reject negative spellings, including `-0`.
-- Float/text: locale-independent finite decimal formatting and full-string parsing.
+- Float/text: locale-independent formatting and full-string parsing.
   Formatting uses shortest round-trip `to_chars`; parsing accepts decimal fractions
   and exponents. Preserve negative zero and representable subnormal values.
-  Reject overflow, underflow to zero, NaN and infinity.
+  Formatting emits `nan`, `inf`, `-inf` and `-0` for the special values.
+  Decimal parsing rejects overflow, underflow to zero, NaN and infinity.
 - Bool/text: exactly `true` and `false` in both directions.
-- Null/text: no conversion. No empty-string coercion or generic string truthiness.
+- Null/text: `to_string` emits `null`. The library provides no text-to-null
+  parser or implicit string coercion.
 
 Parsing does not trim whitespace, accept a leading plus, allow trailing bytes,
 accept hexadecimal prefixes, or treat embedded NUL as end-of-input. This deliberately

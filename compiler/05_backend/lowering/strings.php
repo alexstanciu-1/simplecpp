@@ -193,15 +193,26 @@ trait Lowered_String_Output
 	{
 		$type = $input->type_def();
 		$boxed = self::box_kind($type) !== null;
-		if ($boxed) {
+		if ($conversion === value_conversion::format_null_t) {
+			$this->value($input);
+			$arguments = $parameters = [];
+			$operand = 'nullptr';
+		} elseif ($boxed) {
 			$box = $interpolation && $type instanceof type_mixed && $input instanceof ast_index_expression && $input->index instanceof ast_string_expression
 				? $this->boxed_interpolation_entry($input, $type) : $this->box_operand($input);
-			$arg = new lowered_runtime_argument($type->name, $box);
-		} else $arg = new lowered_runtime_argument('float64_bits', $this->float_operand($input));
+			$arguments = [new lowered_runtime_argument($type->name, $box)];
+			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];
+			$operand = 'input';
+		} else {
+			$arguments = [new lowered_runtime_argument('float64_bits', $this->float_operand($input))];
+			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::value)];
+			$operand = 'input';
+		}
 		$text = type_string::instance();
-		$recipe = new cpp_inline_adapter('convert_text', [new cpp_adapter_parameter($type, 'input', $boxed ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value)],
-			$text, 'return ' . $text->lower_cpp_conversion($conversion, 'input', source_type: $type) . ';', false, headers: array_merge($text->cpp_headers(), $type->cpp_headers(), $text->conversion_headers($conversion)));
-		return new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [$arg], $place, adapter: new lowered_native_adapter($recipe));
+		$recipe = new cpp_inline_adapter('convert_text', $parameters,
+			$text, 'return ' . $text->lower_cpp_conversion($conversion, $operand, source_type: $type) . ';', false,
+			headers: array_merge($text->cpp_headers(), $type->cpp_headers(), $text->conversion_headers($conversion)));
+		return new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $arguments, $place, adapter: new lowered_native_adapter($recipe));
 	}
 
 	/** Render the name or string backing of an already selected enum tag. */
@@ -246,7 +257,7 @@ trait Lowered_String_Output
 		}
 		$init = match ($conversion) {
 			value_conversion::identity => new lowered_string_transfer(string_transfer::copy, $place, $this->reference($value)),
-			value_conversion::format_float64, value_conversion::unbox_explicit => $this->converted_text($place, $value, $conversion, interpolation: true),
+			value_conversion::format_null_t, value_conversion::format_float64, value_conversion::unbox_explicit => $this->converted_text($place, $value, $conversion, interpolation: true),
 			value_conversion::format_uint8 => new lowered_string_format($place, 'uint8', $this->value($value)),
 			value_conversion::format_int64 => new lowered_string_format($place, 'int64', $this->value($value)),
 			value_conversion::format_bool_t => new lowered_string_format($place, 'bool', $this->value($value)),
@@ -349,7 +360,7 @@ trait Lowered_String_Output
 			$init = new lowered_source_path($place, $source === php_source_path::directory ? dirname($path) : $path);
 		} elseif (in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true) && self::box_kind($expr->type_def()) !== null) {
 			$init = $this->converted_text($place, $expr, $conversion);
-		} elseif ($expr instanceof ast_cast_expression && $expr->conversion() === value_conversion::format_float64) {
+		} elseif ($expr instanceof ast_cast_expression && in_array($expr->conversion(), [value_conversion::format_null_t, value_conversion::format_float64], true)) {
 			$init = $this->converted_text($place, $expr->operand, $expr->conversion());
 		} elseif ($expr instanceof ast_call_expression && in_array($expr->runtime_binding()?->name(), ['enum_name', 'enum_value'], true)) {
 			$operand = $expr->runtime_operands()[0];
@@ -595,9 +606,15 @@ trait Lowered_String_Output
 					$op = $v->type_def() === type_bool::instance() ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int;
 					$this->function->define($op, [$this->function->load($this->function->field($record, $v->field))]);
 				});
-			} elseif ($v->type_def() === type_null::instance()) $this->value($v);
-			elseif ($v instanceof ast_string_expression) $this->function->instructions[] = new lowered_output($v->bytes());
-			elseif ($v instanceof ast_name_expression && $this->borrowed_string($v)) {
+			} elseif ($v->type_def() === type_null::instance()) {
+				$this->value($v);
+				$type = $v->type_def();
+				$recipe = new cpp_inline_adapter('null_output', [], type_void::instance(),
+					$type->lower_cpp_output($v, 'nullptr'), false, headers: $type->output_headers());
+				$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [], null, adapter: new lowered_native_adapter($recipe));
+			} elseif ($v instanceof ast_string_expression) {
+				$this->function->instructions[] = new lowered_output($v->bytes());
+			} elseif ($v instanceof ast_name_expression && $this->borrowed_string($v)) {
 				$this->function->instructions[] = new lowered_string_echo($this->reference($v));
 			} elseif ($this->literal_repeat($v)) {
 				$this->function->instructions[] = new lowered_repeat_output($v->arguments[0]->bytes(), $this->value($v->arguments[1]));

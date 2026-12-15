@@ -233,7 +233,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
         ],
         'enum_presence': [([], (0, b'111|Z1F1', b'')),
                           (['fail'], (1, b'X', b'enum operand failed\n'))],
-        'tagged_output': [([], (0, b'[]Array|Object|1|-17|1.25|Ma\0b|[N]0|text\0|0.5|0[]011|2.5|ok|Estored\0error', b'')),
+        'tagged_output': [([], (0, b'[falsenull]Array|Object|true|-17|1.25|Ma\0b|[Nfalse]0|text\0|0.5|0[falsefalsefalse]0truetrue|2.5|ok|Estored\0error', b'')),
                           (['fail'], (1, b'0|F', b'boxed_scalar_kind\n'))],
         'boxed_scalar_crossing': [([], (0, b'D-9223372036854775808|-0:-0|Ma\0b', b'')),
                                   (['mixed'], (1, b'm23', b'boxed_container_family_conversion\n')),

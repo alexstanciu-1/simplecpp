@@ -252,11 +252,15 @@ function renderString(array $plan, array &$groups): array {
     $typeDeclarations = $h . "}\n";
     $h = "namespace scpp {\n";
     foreach ($plan['explicit_formatters'] ?? [] as $source => $formatter) {
-        $signature = "string {$formatter['name']}($source value)";
+        $argument = $formatter['policy'] === 'null_word' ? $source : "$source value";
+        $signature = "string {$formatter['name']}($argument)";
         $h .= "namespace str { $signature; }\n";
-        $body = $formatter['policy'] === 'boolean_words'
-            ? 'return value ? string{"true", 4} : string{"false", 5};'
-            : "char buffer[128]; const auto size = detail::format_decimal_into(value, buffer); return string{buffer, static_cast<$count>(size)};";
+        $body = match ($formatter['policy']) {
+            'null_word', 'boolean_words' => 'const auto bytes = detail::'
+                . ($formatter['policy'] === 'null_word' ? 'null_text()' : 'boolean_text(value)')
+                . "; return string{bytes.data(), static_cast<$count>(bytes.size())};",
+            default => "char buffer[128]; const auto size = detail::format_decimal_into(value, buffer); return string{buffer, static_cast<$count>(size)};",
+        };
         $d .= "namespace str { $signature { $body } }\n";
     }
     if (array_intersect($classic, ['compare_bytes', 'compare_prefix', 'compare_window'])) $d .= template('strings/string_compare_views');

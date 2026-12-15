@@ -24,27 +24,27 @@ the ordinary PHP expression grammar and surrounding scope until the matching
 Ordinary type, visibility and receiver checks apply. The final value must support
 interpolation formatting.
 
-String, bool, byte/uint8, int/int64 and float/float64 insertions use the
-[explicit scalar cast](compiler_scalars_v0_2.md#explicit-scalar-to-string-casts-in-v02).
+String, null, bool, byte/uint8, int/int64 and float/float64 insertions use the
+[canonical scalar text contract](compiler_scalars_v0_2.md#canonical-scalar-text-in-v02).
 PHP also formats published integer widths, both string builders, and class or
 interface values implementing the core Stringable contract. Each insertion
 captures its text before the next user formatter can modify its source.
 PHP accepts `mixed` insertions using the explicit boxed-to-string cast.
 For example, a boxed false formats as `false` in both a stored string and an
-echoed string. Boxed null and containers raise `boxed_scalar_kind`.
+echoed string. Boxed null formats as `null`. Containers raise `boxed_scalar_kind`.
 PHP shorthand and braced insertions also admit a published `result<T>` with
 implicit extraction for `T` equal to string, bool, int64, float64 or mixed. Read
 the payload once and use its ordinary interpolation conversion. A stored
 failure raises `carrier_no_value` before emitting any part of that interpolated
 echo operand.
-Other boxed types, statically null values, other carriers and collections
+Other boxed types, other carriers and collections
 require separate handling by the caller.
 
 The provider grant `literal_key_interpolation` admits a bare literal-string-key
 insertion such as `"{$row['name']}"`. The receiver validates the key and the result must support formatting.
 A missing entry in a typed hash raises its ordinary missing-key error.
 A missing entry in a mixed row raises `boxed_missing_key`. A stored null
-is present and fails during formatting with `boxed_scalar_kind`.
+is present and formats as `null`.
 An enclosing `??` applies the normal keyed coalescing rule before formatting.
 Each insertion is evaluated once in source order. When echoing an interpolated
 operand, all its insertions must succeed before the first byte of that operand

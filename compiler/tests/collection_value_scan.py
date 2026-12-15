@@ -28,4 +28,4 @@ if __name__ == '__main__':
         error = 'matching comparable scalar needle'
         revisions(Path(tmp), 'php', {'main': source}, [
             ('main', 'echo count(1);return 8;', 'supports counting'),
-            ('main', mismatch, error), ('main', with_box, error), ('main', source, b'2121K2K1S10')])
+            ('main', mismatch, error), ('main', with_box, error), ('main', source, b'2true2falsetrueK2KtrueStrue0false')])

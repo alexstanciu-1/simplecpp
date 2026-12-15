@@ -19,14 +19,14 @@ def prove(work):
         return 8;
     """
     revisions(work, 'php', dict(main=main, item=item, registry=registry), [
-        (None, None, b'117'),
-        ('item', item.replace('=7', '=9'), b'119'),
+        (None, None, b'truetrue7'),
+        ('item', item.replace('=7', '=9'), b'truetrue9'),
         ('item', 'namespace Model { struct Item {public int $n=9;} }', 'Unsupported static property type: nullable<Item>'),
         ('item', None, 'Unknown or unsupported type: Item'),
-        ('item', item, b'117'),
+        ('item', item, b'truetrue7'),
         ('registry', registry.replace('?Item', '?int'), 'Unsupported static property type'),
         ('registry', registry.replace('?Item', 'Item'), 'Unsupported static property type'),
-        ('registry', registry, b'117'),
+        ('registry', registry, b'truetrue7'),
     ])
 
 

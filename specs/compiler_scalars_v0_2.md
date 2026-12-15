@@ -705,23 +705,28 @@ are not introduced. The named native-value binding is scpp::int64_power.
 Restoring structured error fields is explicit runtime debt; it does not relax
 calculation, failure order or successful-write-only guarantees.
 
-## Explicit scalar-to-string casts in v0.2
+<a id="explicit-scalar-to-string-casts-in-v02"></a>
 
-All flavors accept `(string)expression`. Bool produces the ASCII bytes `true` or
-`false`. Byte/uint8 and int/int64 produce base-ten digits with a minus sign for
-negative values. Float/float64 uses locale-independent shortest round-trip text
-with the C++ floating `to_chars` contract. Negative zero produces `-0`. NaN and
-infinities raise `nonfinite_decimal_text`. A string retains its exact bytes.
+## Canonical scalar text in v0.2
 
-In PHP an explicit string cast can also call the core Stringable method on a
-class or interface value and use a published builder or integer formatter.
+An admitted `echo` operand, an explicit string cast, interpolation and the
+published runtime `scpp::to_string` overloads use the same text for a scalar.
+Null produces `null`. Bool produces `true` or `false`. Integer output uses
+base-ten digits with a minus sign for negative values. Finite float/float64
+uses locale-independent shortest round-trip text
+with the C++ floating `to_chars` contract. Negative zero produces `-0`.
+NaN produces `nan`, regardless of its sign or payload. Positive and negative
+infinity produce `inf` and `-inf`. A string retains its exact bytes.
+
+All flavors accept explicit scalar-to-string casts. In PHP an explicit string
+cast can also call the core Stringable method on a class or interface value
+and use a published builder or integer formatter.
 A checked cast from a supported carrier first requires its payload.
 
 Mixed and dynamic dispatch on the stored scalar kind and use the same formatter.
-A statically known null is rejected during preparation. A boxed null or container
-raises `boxed_scalar_kind` at execution. Formatting requires an explicit cast.
-Echo admission and formatting are independent. This amendment supersedes older
-cast examples that render true as `1` and false as an empty string.
+A container cast raises `boxed_scalar_kind` at execution. This formatting rule
+preserves each context's admission, carrier state handling and evaluation order.
+The parsing rules for numeric text are defined separately.
 
 ## Optional integer activation — 2026-11-14
 

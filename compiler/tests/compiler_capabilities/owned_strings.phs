@@ -1,7 +1,27 @@
 require_owned_string_round_trip();
 require_owned_string_compound_snapshot();
 require_owned_string_stores();
+show_canonical_scalar_text();
 return 0;
+
+function show_canonical_scalar_text(): void {
+    $inf float = 1e300 * 1e300;
+    $nan float = $inf - $inf;
+    $neg_inf float = -$inf;
+    $zero float = -0.0;
+    $truth bool = true;
+    $falsehood bool = false;
+    $boxed mixed = null;
+    echo null_with_effect(), ":", $truth, ":", $falsehood, ":", $nan, ":", $inf, ":", $neg_inf, ":", $zero, ":", $boxed, "|";
+    echo (string)null_with_effect(), ":", (string)$truth, ":", (string)$falsehood, ":", (string)$nan, ":",
+        (string)$inf, ":", (string)$neg_inf, ":", (string)$zero, ":", (string)$boxed, "|";
+    echo "$truth:$falsehood:$nan:$inf:$neg_inf:$zero:$boxed";
+}
+
+function null_with_effect(): null {
+    echo "N:";
+    return null;
+}
 
 function require_owned_string_round_trip(): void {
     $target string = binary_text();

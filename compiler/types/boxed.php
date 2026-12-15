@@ -48,7 +48,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	{
 		$label = $this instanceof type_mixed ? 'Array' : 'Object';
 		return "switch (($operand).kind()) {\n"
-			. "case scpp::boxed_kind::null: break;\n"
+			. "case scpp::boxed_kind::null: scpp::echo_null(nullptr); break;\n"
 			. "case scpp::boxed_kind::boolean: scpp::echo_php_bool(($operand).get_boolean()); break;\n"
 			. "case scpp::boxed_kind::integer: scpp::echo_int(($operand).get_integer()); break;\n"
 			. "case scpp::boxed_kind::floating: scpp::echo_float(($operand).get_floating()); break;\n"

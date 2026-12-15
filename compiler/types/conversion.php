@@ -62,6 +62,7 @@ final class value_conversion
 	public const int stringable_text /** uint16 */ = 34;
 	public const int box_family_scalar /** uint16 */ = 35;
 	public const int box_nullable /** uint16 */ = 36;
+	public const int format_null_t /** uint16 */ = 37;
 	public const int forwarded_error /** uint16 */ = 33;
 	public const int export_record /** uint16 */ = 32;
 	public const int export_list /** uint16 */ = 31;
@@ -90,6 +91,7 @@ final class value_conversion
 			self::owner_view => 'owner_view',
 			self::require_owner_view => 'require_owner_view',
 			self::format_bool_t => 'format_bool_t',
+			self::format_null_t => 'format_null_t',
 			self::format_uint8 => 'format_uint8',
 			self::format_int64 => 'format_int64',
 			self::format_float64 => 'format_float64',

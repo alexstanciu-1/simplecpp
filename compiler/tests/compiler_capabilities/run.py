@@ -14,6 +14,10 @@ ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
+SUCCESS_OUTPUT = {
+    'null_presence': b'null',
+    'owned_strings': b'N:null:true:false:nan:inf:-inf:-0:null|' * 2 + b'true:false:nan:inf:-inf:-0:null',
+}
 RUNTIME_FAILURES = {
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
     'integer_enums': [
@@ -78,7 +82,7 @@ LLVM_SUPPORT = {
     'inline_structs': ('errors.cpp',),
     'scalar_local_writes': ('errors.cpp',),
     'void_never': ('errors.cpp', 'owners.cpp'),
-    'owned_strings': ('errors.cpp',),
+    'owned_strings': ('errors.cpp', 'boxed.cpp'),
 }
 
 
@@ -127,7 +131,7 @@ def execute_backend(args, mode, output, clang):
     executable = output / 'app'
     run([*clang, *units, args.archive, '-o', executable], check=True)
     result = run([executable], capture_output=True)
-    assert (result.returncode, result.stdout, result.stderr) == (0, b'', b''), (mode, result)
+    assert (result.returncode, result.stdout, result.stderr) == (0, SUCCESS_OUTPUT.get(args.fixture, b''), b''), (mode, result)
     for argc, stdout, message in RUNTIME_FAILURES.get(args.fixture, ()):
         failure = run([executable, *(['arg'] * argc)], capture_output=True)
         assert (failure.returncode, failure.stdout, failure.stderr) == (1, stdout, message), (mode, failure)

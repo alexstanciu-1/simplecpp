@@ -47,7 +47,7 @@ def check(mode, work):
     message = b'A\0B' * 16
     prefix = message * 2 + b'!65:255:0:D'
     expected = prefix + message + b'copy' + message + (message + b'slot') * 2 + b'returned'
-    expected += b"-17::1:[" + message + b"slot][-17][false](-17)"
+    expected += b"-17:false:true:[" + message + b"slot][-17][false](-17)"
     cases = [([], (17, expected + message + b'slotheld', b'')),
                          (['throw'], (1, expected, b'in provider\n')),
                          (['bad', 'index'], (1, prefix, b'sequence_index_out_of_range\n')),
