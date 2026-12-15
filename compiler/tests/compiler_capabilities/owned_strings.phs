@@ -10,10 +10,40 @@ if (cli_argc() > 1) {
 require_owned_string_round_trip();
 require_owned_string_compound_snapshot();
 require_owned_string_stores();
+require_discarded_string_calls();
 require_decimal_casts();
+require_builder_scalar_text();
 show_canonical_scalar_text();
 require_string_globals();
 return 0;
+
+function require_builder_scalar_text(): void {
+    $parts = string_parts_builder_create();
+    string_parts_builder_append_bool($parts, true);
+    string_parts_builder_append_bool($parts, false);
+    if (string_parts_builder_count($parts) !== 2 || string_parts_builder_byte_len($parts) !== 9
+        || string_parts_builder_to_string($parts) !== "truefalse") {
+        throw new Exception("Parts builder must use canonical boolean text");
+    }
+
+    $text = text_builder_create();
+    text_builder_append_bool($text, false);
+    text_builder_append_int($text, -17);
+    text_builder_append_bool($text, true);
+    if (text_builder_take_string($text) !== "false-17true" || text_builder_byte_len($text) !== 0) {
+        throw new Exception("Text builder must use canonical scalar text and clear on take");
+    }
+}
+
+function require_discarded_string_calls(): void {
+    $value string = binary_text();
+    $calls = 0;
+    decimal_input($value, $calls);
+    borrow_text($value);
+    if ($calls !== 1 || $value !== binary_text()) {
+        throw new Exception("Discarded string calls changed the source or repeated evaluation");
+    }
+}
 
 function require_string_globals(): void {
     $copy string = \$owned_banner;

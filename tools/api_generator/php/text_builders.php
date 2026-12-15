@@ -54,7 +54,7 @@ function renderTextBuilders(array $plan, array &$files): void {
             ? "inline string to_string(const $type& value) { return value.to_string(); }\n" : '';
         $files['public/' . $builder['header']] = moduleHeaderBody([$plan['string']['header']], 'scpp',
             template('strings/builder_type', ['type' => $type, 'methods' => $methods]) . $forward);
-        $files['src/runtime.cpp'] .= includeHeader($builder['header']) . "#include <charconv>\n#include <vector>\n#include <utility>\nnamespace scpp {\n"
+        $files['src/runtime.cpp'] .= includeHeader($builder['header']) . "#include <vector>\n#include <utility>\nnamespace scpp {\n"
             . template("strings/$type") . template('strings/builder_value', ['type' => $type]) . "}\n";
     }
 }

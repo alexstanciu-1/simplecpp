@@ -47,18 +47,19 @@ function check_text_builders(): int {
     $copy = $parts;
     string_parts_builder_clear($parts);
     if (string_parts_builder_count($parts) !== 0) { return 72; }
-    if (string_parts_builder_count($copy) !== 3 || string_parts_builder_byte_len($copy) !== 6) { return 73; }
+    if (string_parts_builder_count($copy) !== 3 || string_parts_builder_byte_len($copy) !== 11) { return 73; }
     $builder = text_builder_create();
     text_builder_reserve_bytes($builder, 64);
     if (text_builder_capacity_bytes($builder) < 64) { return 74; }
     text_builder_append_string($builder, string_parts_builder_to_string($copy));
     append_builder_price($builder);
     text_builder_append_bool($builder, true);
-    if (builder_copy_length($builder) !== 11 || builder_length($builder) !== 10) { return 77; }
+    if (builder_copy_length($builder) !== 22 || builder_length($builder) !== 18) { return 77; }
     $saved = $builder;
     $taken = text_builder_take_string($builder);
-    if ($taken !== "A\0B-42-171" || text_builder_byte_len($builder) !== 0) { return 75; }
-    text_builder_append_string($builder, "again");
+    if ($taken !== "falseA\0B-42-17true" || text_builder_byte_len($builder) !== 0) { return 75; }
+    text_builder_append_bool($builder, false);
+    if (text_builder_to_string($builder) !== "false" || text_builder_byte_len($builder) !== 5) { return 76; }
     text_builder_clear($builder);
     if (text_builder_to_string($saved) !== $taken || text_builder_to_string($builder) !== "") { return 76; }
     return 0;

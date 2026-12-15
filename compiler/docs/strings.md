@@ -70,12 +70,13 @@ digits after NUL, and every trigraph ending.
 
 ## Explicit debt
 
-String globals remain rejected until initialization order and lifetime are designed;
-current scalar globals use `constinit`. String equality now uses [generated handlers](string_equality.md).
-Named interpolation uses generated scalar casts and ordered runtime appends. See
-[the flavor spellings and boundaries](../../specs/string_interpolation.md#active-v02-flavors).
-General interpolation expressions and uninitialized locals remain deferred. Native runtime support does not imply compiler admission.
-The broader echo formatting/error contract remains tracked in the existing echo debt.
+Literal-initialized namespace globals use [owned static storage](globals.md).
+String equality uses [generated handlers](string_equality.md).
+Interpolation uses ordered formatter selection under its
+[flavor spellings and boundaries](../../specs/string_interpolation.md#active-v02-flavors),
+including PHP braced value expressions.
+The [strings coverage audit](../../specs/planning/compiler_capabilities/strings_audit.md)
+tracks remaining representation, flavor, provider and lifetime work.
 
 ## Verification
 

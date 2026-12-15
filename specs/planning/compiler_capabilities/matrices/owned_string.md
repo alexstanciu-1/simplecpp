@@ -9,7 +9,8 @@ byte-exact values, operations and conditions. Flavor-specific spellings and
 provider signatures are checked where published. Evidence below identifies its
 flavors and backends. [Scalar contract](../../../compiler_scalars_v0_2.md#first-string-source-slice) ·
 [Runtime storage and byte helpers](../../../string_slice.md) ·
-[Interpolation contract](../../../string_interpolation.md)
+[Interpolation contract](../../../string_interpolation.md) ·
+[Full strings coverage audit](../strings_audit.md)
 
 ## Family coverage
 

@@ -159,11 +159,14 @@ def verify(args, work):
             shutil.copyfile(FIXTURES / defaults, work / defaults)
             sources.append(defaults)
     manifest = work / 'module.json'
-    manifest.write_text(json.dumps({
+    module = {
         'entry': source.name,
         'sources': sources,
         'dependencies': {'runtime': {'modules': ['numeric']}},
-    }))
+    }
+    if args.fixture == 'owned_strings':
+        module['general_api'] = True
+    manifest.write_text(json.dumps(module))
     clang = [args.clang, '-O0', '-std=c++23', '-stdlib=libc++',
              '-I', ROOT / 'runtime/generated/public']
     modes = ('cpp', 'llvm')

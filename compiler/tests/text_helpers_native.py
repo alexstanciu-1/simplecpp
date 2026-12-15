@@ -54,22 +54,22 @@ if(string_utf8_codepoint_count($invalid)!==3 || string_utf8_codepoint_at($invali
 $p=string_parts_builder_create();
 string_parts_builder_reserve($p,8);
 string_parts_builder_append_bool($p,false);
-if(string_parts_builder_capacity($p)<8 || string_parts_builder_count($p)!==1 || string_parts_builder_byte_len($p)!==0){return 11;}
+if(string_parts_builder_capacity($p)<8 || string_parts_builder_count($p)!==1 || string_parts_builder_byte_len($p)!==5){return 11;}
 string_parts_builder_append_string($p,"a\0b");
 string_parts_builder_append_int($p,-9223372036854775807-1);
 string_parts_builder_append_bool($p,true);
 $copy=$p; $snapshot=string_parts_builder_to_string($p); string_parts_builder_clear($p);
-if($snapshot!=="a\0b-92233720368547758081" || string_parts_builder_count($copy)!==4 ||
-    string_parts_builder_count($p)!==0 || string_parts_builder_byte_len($copy)!==24){return 12;}
+if($snapshot!=="falsea\0b-9223372036854775808true" || string_parts_builder_count($copy)!==4 ||
+    string_parts_builder_count($p)!==0 || string_parts_builder_byte_len($copy)!==32){return 12;}
 $b=text_builder_create(); text_builder_reserve_bytes($b,80);
 if(text_builder_capacity_bytes($b)<80 || text_builder_byte_len(text_builder_create())!==0){return 13;}
 text_builder_append_string($b,$snapshot); $alias=&$b;
 append_one($alias);
-if(observe($b)!==25 || observe($alias)!==25){return 14;}
+if(observe($b)!==36 || observe($alias)!==36){return 14;}
 $other=changed_copy($b); $saved=text_builder_to_string($b);
-if(text_builder_take_string($b)!==$saved || observe($b)!==0 || $saved!==$snapshot."1"){return 15;}
+if(text_builder_take_string($b)!==$saved || observe($b)!==0 || $saved!==$snapshot."true"){return 15;}
 text_builder_append_int($b,-42); text_builder_append_bool($b,false);
-if(text_builder_to_string($b)!=="-42" || observe($other)!==26){return 16;}
+if(text_builder_to_string($b)!=="-42false" || observe($other)!==40){return 16;}
 text_builder_clear($b);
 return observe($b);
 '''

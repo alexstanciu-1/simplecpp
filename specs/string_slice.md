@@ -198,9 +198,10 @@ exact-type variable. Queries borrow their operand for the call. A PHP-flavor
 synchronous free function may declare a readonly builder parameter with
 `const text_builder &$value` or `const string_parts_builder &$value`.
 
-String append preserves the exact bytes. Integer append writes the signed
-decimal representation. Boolean append writes ASCII 1 for true and an empty
-part for false. The parts builder counts every append, including empty parts.
+String append preserves the exact bytes. Integer and boolean append use the
+[canonical scalar formatter](compiler_scalars_v0_2.md#canonical-scalar-text-in-v02).
+Boolean append contributes `true` or `false`, with byte lengths four and five.
+The parts builder counts every append, including explicitly empty strings.
 Reserve requests a minimum capacity in parts or bytes according to the type.
 A negative request raises ValueError. Clear empties the builder. A snapshot
 owns its bytes independently, and take additionally empties the text builder

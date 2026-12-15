@@ -18,8 +18,11 @@
     return *this;
 }
 void @type@::append_int(int64 value) {
-    char buffer[32];
-    const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value);
-    append_string(string{buffer, result.ptr - buffer});
+    char buffer[128];
+    const auto size = detail::format_decimal_into(value, buffer);
+    append_string(string{buffer, static_cast<int64>(size)});
 }
-void @type@::append_bool(bool_t value) { append_string(string{value ? "1" : ""}); }
+void @type@::append_bool(bool_t value) {
+    const auto text = detail::boolean_text(static_cast<bool>(value));
+    append_string(string{text.data(), static_cast<int64>(text.size())});
+}

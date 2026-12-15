@@ -123,7 +123,7 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'callback');
 				continue;
 			}
-			if ($p->type_def() instanceof callback_view_type || in_array($this->function->signature->inputs[$i], ['snapshot', 'view'], true) || $p->type_def() instanceof segment_type || self::error_type($p->type_def()) !== null || $p->type_def() === type_string::instance() || Lowered_Declarations::handle($p->type_def())) {
+			if ($p->type_def() instanceof callback_view_type || in_array($this->function->signature->inputs[$i], ['snapshot', 'view'], true) || $p->type_def() instanceof segment_type || self::error_type($p->type_def()) !== null || ($this->function->signature->parameter_types[$i] ?? null) === 'string' || Lowered_Declarations::handle($p->type_def())) {
 				$this->locals[spl_object_id($p)] = new scalar_place('p' . $i, $this->function->signature->parameter_types[$i] ?? 'i64');
 				continue;
 			}
@@ -153,7 +153,7 @@ final class Scalar_Function_Lowering
 		}
 		foreach ($fn->parameters as $i => $p) {
 			if ($p->type_def() instanceof generator_type_definition) continue;
-			if (!$p->type_def() instanceof callback_view_type && !in_array($this->function->signature->inputs[$i], ['snapshot', 'view'], true) && !isset($this->function->signature->callbacks[$i]) && $p->mode === passing_mode::value && !$p->type_def() instanceof segment_type && self::error_type($p->type_def()) === null && $p->type_def() !== type_string::instance() && !Lowered_Declarations::handle($p->type_def())) $this->initialize($p, 'p' . $i);
+			if (!$p->type_def() instanceof callback_view_type && !in_array($this->function->signature->inputs[$i], ['snapshot', 'view'], true) && !isset($this->function->signature->callbacks[$i]) && $p->mode === passing_mode::value && !$p->type_def() instanceof segment_type && self::error_type($p->type_def()) === null && ($this->function->signature->parameter_types[$i] ?? null) !== 'string' && !Lowered_Declarations::handle($p->type_def())) $this->initialize($p, 'p' . $i);
 		}
 		$parameter_drops = [];
 		foreach ($fn->parameters as $p) {
