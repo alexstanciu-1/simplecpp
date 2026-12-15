@@ -61,6 +61,9 @@ REJECTED_SOURCE = {
         ('function require_stop(): int {\n    stop_now();', 'function require_stop(): int {\n    return stop_now();',
          'Use a never call as a standalone statement'),
     ],
+    'owned_strings': [
+        ('$target .= $target;', '$target .= 1;', 'Unsupported compound operands'),
+    ],
 }
 REJECTED_CONSTANTS = [
     ('1 / 0', 'Division by zero in integer constant'),
@@ -75,6 +78,7 @@ LLVM_SUPPORT = {
     'inline_structs': ('errors.cpp',),
     'scalar_local_writes': ('errors.cpp',),
     'void_never': ('errors.cpp', 'owners.cpp'),
+    'owned_strings': ('errors.cpp',),
 }
 
 
@@ -157,7 +161,7 @@ def verify(args, work):
         checks = [pool.submit(execute_backend, args, mode, work / mode, clang) for mode in modes]
         for check in checks:
             check.result()
-    if args.fixture in ('integer_enums', 'scalar_payload_enums', 'inline_structs'):
+    if args.fixture in ('integer_enums', 'scalar_payload_enums', 'inline_structs', 'owned_strings'):
         run([args.php, FIXTURES / f'{args.fixture}_incremental.php', work], check=True)
     if cases := REJECTED_SOURCE.get(args.fixture):
         edited = source.read_text()
@@ -178,7 +182,7 @@ def verify(args, work):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
-                                            'scalar_local_writes', 'scalar_payload_enums', 'inline_structs'])
+                                            'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')

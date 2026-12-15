@@ -1,0 +1,35 @@
+require_owned_string_round_trip();
+return 0;
+
+function require_owned_string_round_trip(): void {
+    $target string = binary_text();
+    $copy string = $target;
+    $calls int = 0;
+
+    $target .= suffix_text($copy, $calls);
+    if ($calls !== 1 || $target !== "01234567890123456789012\0é+" || $copy !== binary_text()) {
+        throw new Exception("String compound must preserve the independent copy");
+    }
+
+    $target .= $target;
+    if (strlen($target) !== 54 || (int)$target[23] !== 0 || (int)$target[50] !== 0) {
+        throw new Exception("String self-append must preserve both byte sequences");
+    }
+
+    try {
+        $target .= fail_text($calls);
+        throw new Exception("Expected append operand failure");
+    } catch (Exception $error) {
+        if ($error->get_message() !== "operand" || $calls !== 2 || strlen($target) !== 54) {
+            throw new Exception("Failed append must preserve the destination");
+        }
+    }
+
+    if (false && fail_text($calls) === "") {
+        throw new Exception("Skipped string comparison was evaluated");
+    }
+    $empty string = "";
+    if ($calls !== 2 || $empty . $copy !== $copy || "{$empty}{$calls}" !== "2") {
+        throw new Exception("String control and formatting changed the value");
+    }
+}

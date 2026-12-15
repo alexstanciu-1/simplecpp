@@ -1,0 +1,16 @@
+const string ORIGINAL_TEXT = "01234567890123456789012\0é";
+
+function binary_text(): string {
+    return ORIGINAL_TEXT;
+}
+
+function suffix_text(string $value, int &$calls): string {
+    ++$calls;
+    $value = "changed";
+    return "+";
+}
+
+function fail_text(int &$calls): string {
+    ++$calls;
+    throw new Exception("operand");
+}

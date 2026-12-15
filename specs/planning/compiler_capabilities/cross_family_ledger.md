@@ -129,3 +129,18 @@ updates, direct by-value calls, and checked failure before a destination changes
 The resident fixture covers enum layout edits and field access and default
 invalidation. Strings and other managed fields, required owners, collection
 storage and optional records remain with their family audits. [Family matrix](matrices/inline_struct.md)
+
+## Owned string ownership and text operations
+
+The [owned string matrix](matrices/owned_string.md) covers byte identity,
+output and formatting, and the lifetime of copies and ordinary call results.
+The [local compound write-back gap](matrices/owned_string.md#compound-assignment-with-an-aliased-rhs)
+belongs to shared string lowering.
+
+| Follow-up owner | Intersection to carry forward |
+| --- | --- |
+| Namespace globals | Owned initialization, storage lifetime and destruction. The generated string type currently rejects namespace-global storage. |
+| Records and enums | Reuse the string transfer rules for managed field initialization, replacement and cleanup. String-backed enums own membership and nominal equality. String payload enums own variant construction and extraction. |
+| Positional and keyed collections | Reuse string byte equality and copy behavior. Collections own slot replacement, key admission, presence and traversal. |
+| Carriers and dynamic values | Reuse the string conversion and formatter once payload or stored kind is selected. Carriers own absence, errors, payload borrowing and extraction. |
+| Calls and runtime types | Reuse owned value and borrowed text routes. Callable and runtime audits own capture, async/generator transport, and values retained across suspension. |
