@@ -12,6 +12,11 @@ struct CallScope {
     public function __destruct() { echo "S"; }
 }
 
+struct TrackedReturn {
+    public int $value = 7;
+    public function __destruct() { echo "T"; }
+}
+
 function clear_owner(?DerivedArgumentRecord &$owner): int {
     echo "R";
     $owner = null;
@@ -62,6 +67,48 @@ function failed_result(): result<int> {
     return new Exception("stored error");
 }
 
+function return_shared(bool $present): ArgumentRecord {
+    $owner ?DerivedArgumentRecord;
+    if ($present) { $owner = new DerivedArgumentRecord(); }
+    try { return $owner; }
+    finally {
+        if ($present) {
+            $owner = new DerivedArgumentRecord();
+            $owner->value = 19;
+            echo "H";
+        } else { echo "A"; }
+    }
+}
+
+function return_weak(?DerivedArgumentRecord &$owner, bool $clear): weak<DerivedArgumentRecord> {
+    $watch = weak($owner);
+    try { return $watch; }
+    finally {
+        if ($clear) { $owner = null; }
+        echo "W";
+    }
+}
+
+function return_unique(bool $fail): unique<TrackedReturn> {
+    $selected unique<TrackedReturn> = new TrackedReturn();
+    try { return move($selected); }
+    finally {
+        if ($selected !== null) { throw new Exception("unique source retained"); }
+        echo "U";
+        if ($fail) { throw new Exception("return finalizer failed"); }
+    }
+}
+
+function return_nullable(?int $number): ?int {
+    try { return $number; }
+    finally { $number = 34; }
+}
+
+function return_result(result<int> $number): result<int> {
+    try { return $number; }
+    finally { $number = 35; }
+}
+
 if (cli_argc() === 2) {
     $empty ?DerivedArgumentRecord;
     return read_owner(owner: $empty, later: clear_owner($empty));
@@ -70,6 +117,15 @@ if (cli_argc() === 3) {
     $scope CallScope;
     $owned unique<TrackedArgument> = new TrackedArgument();
     return consume_owner(owner: move($owned), later: fail_later());
+}
+if (cli_argc() === 4) {
+    $scope CallScope;
+    $unpublished = return_unique(true);
+    return 17;
+}
+if (cli_argc() === 5) {
+    $missing = return_shared(false);
+    return 18;
 }
 
 $shared ?DerivedArgumentRecord = new DerivedArgumentRecord();
@@ -88,4 +144,28 @@ if (read_nullable(number: $optional, later: clear_number($optional)) !== 9 || is
 $number = failed_result();
 if (read_result(number: $number, later: replace_result($number)) !== 2 || !isset($number)) { return 15; }
 if (read_result(number: $number, later: replace_result($number)) !== 22) { return 16; }
+
+if (return_shared(true)->value !== 7) { return 19; }
+
+$strong = new DerivedArgumentRecord();
+$retained_watch = return_weak($strong, false);
+if (lock($retained_watch)->value !== 7) { return 20; }
+$expired_watch = return_weak($strong, true);
+if (lock($expired_watch) !== null || lock($retained_watch) !== null) { return 21; }
+
+if (return_unique(false)->value !== 7) { return 22; }
+$empty_number = return_nullable(null);
+$wrapped_number = return_nullable(28);
+if (isset($empty_number) || $wrapped_number + 1 !== 29) { return 23; }
+
+$present_result result<int> = 29;
+$wrapped_result = return_result($present_result);
+if ($wrapped_result + 1 !== 30) { return 24; }
+$failed = return_result(failed_result());
+if (isset($failed)) { return 25; }
+try {
+    throw $failed->error();
+} catch (Exception $error) {
+    if ($error->get_message() !== "stored error") { return 27; }
+}
 return 0;

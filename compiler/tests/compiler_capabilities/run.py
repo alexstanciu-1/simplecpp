@@ -15,7 +15,7 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
-    'carrier_value_arguments': b'RRCDNEE',
+    'carrier_value_arguments': b'RRCDNEEHWWUT',
     'managed_field_writes': b'SRnew:replacement',
     'record_field_reads': b'UDUDW!',
     'null_presence': b'null',
@@ -23,7 +23,10 @@ SUCCESS_OUTPUT = {
                      + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null|owned namespace global: \0\xc3\xa9',
 }
 RUNTIME_FAILURES = {
-    'carrier_value_arguments': [(1, b'', b'ownership_empty_access\n'), (2, b'FDS', b'later argument failed\n')],
+    'carrier_value_arguments': [
+        (1, b'', b'ownership_empty_access\n'), (2, b'FDS', b'later argument failed\n'),
+        (3, b'UTS', b'return finalizer failed\n'), (4, b'A', b'ownership_empty_access\n'),
+    ],
     'managed_field_writes': [(1, b'SRoriginal:replacement', b'managed RHS failed\n')],
     'scalar_field_writes': [(1, b'S', b'ownership_empty_access\n'), (2, b'R', b'ownership_empty_access\n'),
                             (3, b'R', b'ownership_empty_access\n'), (4, b'', b'ownership_empty_access\n'),
@@ -50,6 +53,8 @@ RUNTIME_FAILURES = {
 REJECTED_SOURCE = {
     'carrier_value_arguments': [
         ('consume_owner(owner: move($owned), later: 2)', 'consume_owner(owner: $owned, later: 2)',
+         'Transferring a named unique owner requires move'),
+        ('try { return move($selected); }', 'try { return $selected; }',
          'Transferring a named unique owner requires move'),
     ],
     'scalar_field_writes': [
@@ -218,7 +223,7 @@ def verify(args, work):
         run([args.php, FIXTURES / f'{args.fixture}_incremental.php', work], check=True)
     if cases := REJECTED_SOURCE.get(args.fixture):
         authored = source.read_text()
-        groups = [(case,) for case in cases] if args.fixture == 'scalar_field_writes' else [cases]
+        groups = [(case,) for case in cases] if args.fixture in ('scalar_field_writes', 'carrier_value_arguments') else [cases]
         for group in groups:
             edited = authored
             for old, new, _ in group:

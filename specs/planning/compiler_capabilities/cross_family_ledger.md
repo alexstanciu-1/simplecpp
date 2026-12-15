@@ -145,7 +145,7 @@ across an [aliased compound RHS](matrices/owned_string.md#compound-assignment-wi
 | Carriers and dynamic values | Reuse the string conversion and formatter once payload or stored kind is selected. Carriers own absence, errors, payload borrowing and extraction. |
 | Calls and runtime types | Reuse owned value and borrowed text routes. Callable and runtime audits own capture, async/generator transport, and values retained across suspension. |
 
-## Carriers at direct by-value calls
+## Carriers at direct calls and by-value returns
 
 The lowered signature identifies owned argument slots and their storage.
 Shared, weak and unique arguments use one staging path in written argument order.
@@ -154,3 +154,9 @@ next argument. The grouped fixture verifies shared retention across a rebind,
 weak expiration, a moved unique owner's destruction before caller cleanup,
 and by-value snapshots of a nullable integer and a Result on C++ and LLVM.
 [Grouped fixture](../../../compiler/tests/compiler_capabilities/carrier_value_arguments.phs)
+
+By-value owner returns use the same staging and presence check. Through a
+finalizer, the grouped fixture checks shared retention across a rebind,
+weak expiration, delivery of a moved unique value, and exactly-once cleanup
+when the finalizer throws. It also checks that nullable absence and a Result's
+original error survive finalization. [Return lowering](../../../compiler/05_backend/lowering/returns.php#L114)

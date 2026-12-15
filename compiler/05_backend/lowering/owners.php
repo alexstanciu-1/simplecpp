@@ -320,7 +320,7 @@ trait Lowered_Owners
 		};
 	}
 
-	/** Give a local or caller-owned argument slot its own strong or weak lifetime. */
+	/** Stage an owner and apply any required presence check after registering cleanup. */
 	private function owner_snapshot(builtin_drop $kind, ast_expression $value, int $conversion /** uint16 */ = value_conversion::identity): scalar_place
 	{
 		$slot = $this->function->place($kind->value);

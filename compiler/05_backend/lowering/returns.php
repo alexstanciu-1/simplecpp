@@ -112,9 +112,8 @@ trait Lowered_Returns
 			return;
 		}
 		if ($this->function->signature->owner_result()) {
-			$this->function->return_value = $this->owner_snapshot(builtin_drop::from($this->function->signature->output), $statement->value);
-			if (in_array($statement->conversion(), [value_conversion::require_owner, value_conversion::require_owner_view], true))
-				$this->function->instructions[] = new lowered_owner_require($this->function->return_value);
+			$this->function->return_value = $this->owner_snapshot(builtin_drop::from($this->function->signature->output),
+				$statement->value, $statement->conversion());
 			$this->function->return_kind = scalar_return::owner;
 			return;
 		}
