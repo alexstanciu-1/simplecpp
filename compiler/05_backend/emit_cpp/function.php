@@ -694,6 +694,7 @@ trait Scalar_Cpp_Function
 				scalar_opcode::view_size, scalar_opcode::string_size => "$args[0].size()",
 				scalar_opcode::string_compare => "scpp::str::compare_bytes($args[0], $args[1], false)",
 				scalar_opcode::is_zero => "($args[0] == 0)",
+				scalar_opcode::sign => "(($args[0] > 0) - ($args[0] < 0))",
 				scalar_opcode::add => implode(' + ', $args),
 				scalar_opcode::subtract => implode(' - ', $args),
 				scalar_opcode::bit_xor => '(' . implode(' ^ ', $args) . ')',

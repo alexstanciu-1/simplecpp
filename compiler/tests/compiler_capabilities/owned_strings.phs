@@ -8,6 +8,7 @@ if (cli_argc() > 1) {
 }
 
 require_owned_string_round_trip();
+require_owned_string_comparison();
 require_owned_string_compound_snapshot();
 require_owned_string_stores();
 require_discarded_string_calls();
@@ -16,6 +17,30 @@ require_builder_scalar_text();
 show_canonical_scalar_text();
 require_string_globals();
 return 0;
+
+function require_owned_string_comparison(): void {
+    $low string = "a\0!";
+    $high string = "a\0é";
+    $equal string = "a\0!";
+    if ($low != $equal || $low !== $equal || $low == $high || $low === $high
+        || $low >= $high || $high <= $low || !($low < $high) || !($high > $low)) {
+        throw new Exception("String predicates must compare the complete unsigned bytes");
+    }
+    if (($low <=> $high) !== -1 || ($high <=> $low) !== 1 || ($low <=> $equal) !== 0
+        || ("a" <=> $low) !== -1 || ($low <=> "a") !== 1) {
+        throw new Exception("String three-way comparison must return the exact signed order");
+    }
+
+    $left string = "!";
+    $calls = 0;
+    if (!($left < rewrite_text($left, $calls)) || $left !== "changed" || $calls !== 1) {
+        throw new Exception("String predicate did not use the original left value");
+    }
+    $left = "!";
+    if (($left <=> rewrite_text($left, $calls)) !== -1 || $left !== "changed" || $calls !== 2) {
+        throw new Exception("String three-way comparison did not use the original left value");
+    }
+}
 
 function require_builder_scalar_text(): void {
     $parts = string_parts_builder_create();

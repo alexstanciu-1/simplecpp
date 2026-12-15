@@ -227,8 +227,7 @@ trait Lowered_Selection
 					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
 					return;
 				}
-				if ($e->execution_type() === type_string::instance() && $e->peer_equality === null
-					&& self::string_comparison_operand($e->left) && self::string_comparison_operand($e->right)) {
+				if ($e->byte_comparison) {
 					$cmp = $this->compare_strings($e);
 					$this->function->instructions[] = new lowered_branch($predicate, $cmp, 0, $yes, $no);
 					return;

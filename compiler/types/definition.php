@@ -927,6 +927,12 @@ abstract class type_definition
 		return null;
 	}
 
+	/** Use an unsigned-byte comparison with a signed result for the admitted operation. */
+	public function uses_byte_comparison(binary_operator $operator): bool
+	{
+		return false;
+	}
+
 	/** Attach same-type compound facts without creating synthetic binary syntax. */
 	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
 	{

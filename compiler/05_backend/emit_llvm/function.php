@@ -738,6 +738,15 @@ trait Scalar_Llvm_Function
 				$text .= "  %$step->result.test = icmp eq i64 $value, 0\n  %$step->result = zext i1 %$step->result.test to i64\n";
 				continue;
 			}
+			if ($step->op === scalar_opcode::sign) {
+				$value = self::operand($step->arguments[0]);
+				$result = '%' . $step->result;
+				$text .= "  $result.positive = icmp sgt i64 $value, 0\n"
+					. "  $result.negative = icmp slt i64 $value, 0\n"
+					. "  $result.nonnegative = select i1 $result.positive, i64 1, i64 0\n"
+					. "  $result = select i1 $result.negative, i64 -1, i64 $result.nonnegative\n";
+				continue;
+			}
 			if (in_array($step->op, [scalar_opcode::wait_child, scalar_opcode::await_child, scalar_opcode::timer], true)) {
 				$text .= $this->task_operation($step, $flow, $actions);
 				continue;

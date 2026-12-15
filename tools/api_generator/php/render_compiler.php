@@ -1353,10 +1353,14 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
     $valueHelpers = [];
     $stringValueOps = [];
     $numericOperators = [];
+    $byteComparisons = [];
     $family = $definitions[$identity]['strategy'];
     $integerTypes = array_keys(array_filter($definitions, static fn(array $definition): bool => $definition['strategy'] === 'integer'));
     foreach ($operations as $op => $operation) {
         $result = 'type_' . $definitions[$operation['result']]['class'];
+        if (in_array($operation['lowering'], ['runtime_compare', 'string_three_way'], true)) {
+            $byteComparisons[] = "binary_operator::$op";
+        }
         if (in_array($family, ['integer', 'floating'], true) && !isset($operation['identity_peers'])) {
             $strategy = match (true) {
                 $definitions[$operation['result']]['strategy'] === 'floating' => 'native_floating',
@@ -1547,11 +1551,24 @@ $arms\t\t\tdefault => null,
 \t}
 ";
     }
+    $byteComparisonMethod = '';
+    if ($byteComparisons !== []) {
+        $operators = implode(', ', $byteComparisons);
+        $byteComparisonMethod = "
+\tpublic function uses_byte_comparison(binary_operator \$operator): bool
+\t{
+\t\treturn match (\$operator) {
+\t\t\t$operators => true,
+\t\t\tdefault => false,
+\t\t};
+\t}
+";
+    }
     $rightAdmission = '';
     foreach ($rightCases as $admission => $operators) {
         $rightAdmission .= "\t\tif (match (\$operator) { " . implode(', ', $operators) . " => true, default => false }) return $admission;\n";
     }
-    return "$syntaxMethod$nativeCompoundMethod$exactMethod$numericMethod
+    return "$syntaxMethod$nativeCompoundMethod$exactMethod$numericMethod$byteComparisonMethod
 \t/** Compound syntax admission is separate from ordinary arithmetic capability. */
 \tpublic function supports_compound(binary_operator \$operator): bool
 \t{

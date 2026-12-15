@@ -175,6 +175,8 @@ class ast_binary_expression extends ast_expression
 	protected ?type_definition $execution_type = null;
 	/** Prepared fact: selected numeric execution; null for operations owned by another path. */
 	public private(set) ?numeric_execution $numeric_execution = null;
+	/** Prepared fact: compare the byte sequences of the approved operand payloads. */
+	public private(set) bool $byte_comparison = false;
 	/** Prepared fact: fixed comparison outcome that still requires both operands to be evaluated. */
 	public private(set) ?bool $fixed_comparison = null;
 	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
@@ -229,6 +231,10 @@ class ast_binary_expression extends ast_expression
 			}
 		}
 		if ($kind === value_kind::boolean && $peer_equality === null && !($conversions & value_conversion::EXTRACT)) $this->settle_scalar_equality();
+		$this->byte_comparison = $folded === null && $peer_equality === null
+			&& $this->execution_type->uses_byte_comparison($this->operator)
+			&& $this->left->value_type() === $this->execution_type
+			&& $this->right->value_type() === $this->execution_type;
 	}
 
 	/** Plain scalar equality can use normalized boolean words or have a fixed outcome. */
@@ -262,6 +268,7 @@ class ast_binary_expression extends ast_expression
 		parent::reset_preparation();
 		$this->execution_type = null;
 		$this->numeric_execution = null;
+		$this->byte_comparison = false;
 		$this->fixed_comparison = null;
 		$this->peer_equality = null;
 		$this->left_conversion = value_conversion::identity;

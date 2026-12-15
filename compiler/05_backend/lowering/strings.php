@@ -412,12 +412,6 @@ trait Lowered_String_Output
 		++$this->next_guard;
 	}
 
-	private static function string_comparison_operand(ast_expression $expression): bool
-	{
-		$type = $expression->type_def();
-		return $type === type_string::instance() || ($type instanceof carrier_type_definition && $type->payload_type === type_string::instance());
-	}
-
 	/** Stabilize both string payloads in evaluation order before comparing their bytes. */
 	private function compare_strings(ast_binary_expression $expr): string
 	{
@@ -427,16 +421,6 @@ trait Lowered_String_Output
 		else {
 			$right = $this->function->place('string');
 			$this->initialize_string($right, $expr->right, $expr->right_conversion);
-		}
-		if ($expr->operator === binary_operator::compare) {
-			$type = type_string::instance();
-			$recipe = new cpp_inline_adapter('string_three_way', [
-				new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::const_reference),
-				new cpp_adapter_parameter($type, 'right', cpp_adapter_mode::const_reference),
-			], type_int64::instance(), 'return ' . $type->lower_prepared_binary($expr, 'left', 'right') . ';', false, headers: $type->binary_headers($expr->operator));
-			$out = $this->function->place();
-			$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $left), new lowered_runtime_argument('string', $right)], $out);
-			return $this->function->load($out);
 		}
 		return $this->function->define(scalar_opcode::string_compare, [$left, $right]);
 	}

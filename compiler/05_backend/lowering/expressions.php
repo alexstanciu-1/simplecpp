@@ -107,9 +107,12 @@ trait Scalar_Expressions
 			return $this->function->define(scalar_opcode::bit_xor, [$left, $right]);
 		}
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::compare
-			&& $value->execution_type() === type_string::instance()) {
+			&& $value->byte_comparison) {
 			$out = $this->function->place();
-			$this->scoped(fn() => $this->function->store($out, $this->compare_strings($value)));
+			$this->scoped(function () use ($out, $value): void {
+				$comparison = $this->compare_strings($value);
+				$this->function->store($out, $this->function->define(scalar_opcode::sign, [$comparison]));
+			});
 			return $this->function->load($out);
 		}
 		if ($value instanceof ast_binary_expression && $value->type_def() === type_int64::instance()
