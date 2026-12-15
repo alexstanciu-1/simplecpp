@@ -56,6 +56,10 @@ extern "C" void scpp_string_copy(void* slot, const scpp::string* value) {
     new (slot) scpp::string(*value);
 }
 
+extern "C" void scpp_string_move_construct(void* slot, scpp::string* temporary) noexcept {
+    new (slot) scpp::string(static_cast<scpp::string&&>(*temporary));
+}
+
 extern "C" void scpp_string_assign_bytes(scpp::string* target, const char* bytes, int64_t size) {
     *target = scpp::string(bytes, size);
 }

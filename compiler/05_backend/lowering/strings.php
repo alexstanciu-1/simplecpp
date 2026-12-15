@@ -340,7 +340,7 @@ trait Lowered_String_Output
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
-			$this->extract_string($place, $expr);
+			$this->scoped(fn() => $this->extract_string($place, $expr));
 			return;
 		}
 		if ($expr instanceof ast_name_expression && ($decl = $expr->declaration()) instanceof ast_constant_declaration && $expr->type_def() === type_string::instance()) {
@@ -425,9 +425,10 @@ trait Lowered_String_Output
 	}
 
 	/** Names and calls returning a reference designate live source storage. */
-	private function borrowed_string(ast_expression $expr): bool
+	private function borrowed_string(ast_expression $expr, int $conversion /** uint16 */ = value_conversion::identity): bool
 	{
-		return $expr->type_def() === type_string::instance() && (($expr instanceof ast_name_expression && !$expr->declaration() instanceof ast_constant_declaration && !$expr->declaration() instanceof php_source_path)
+		return $conversion === value_conversion::identity && Lowered_Declarations::owned_text_storage($expr->type_def()) !== null
+			&& (($expr instanceof ast_name_expression && !$expr->declaration() instanceof ast_constant_declaration && !$expr->declaration() instanceof php_source_path)
 			|| ($expr instanceof ast_field_expression && !self::published_field($expr))
 			|| ($expr instanceof ast_call_expression && $expr->reference_origin() !== null));
 	}
@@ -435,7 +436,7 @@ trait Lowered_String_Output
 	/** Reuse borrowed storage or materialize an owned expression in the active scope. */
 	private function string_operand(ast_expression $expr, int $conversion = value_conversion::identity): scalar_place
 	{
-		if ($conversion === value_conversion::identity && $this->borrowed_string($expr)) return $this->reference($expr);
+		if ($this->borrowed_string($expr, $conversion)) return $this->reference($expr);
 		return $this->materialize_string($expr, $conversion);
 	}
 
@@ -552,7 +553,7 @@ trait Lowered_String_Output
 		}
 		$this->scoped(function () use ($place, $s) {
 			$conversion = $s->conversion();
-			$borrowed = $conversion === value_conversion::identity && $this->borrowed_string($s->value);
+			$borrowed = $this->borrowed_string($s->value, $conversion);
 			$value = $borrowed ? $this->reference($s->value) : $this->materialize_string($s->value, $conversion);
 			$this->store_string($place, $value, owned: !$borrowed);
 		});

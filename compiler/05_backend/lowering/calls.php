@@ -661,6 +661,10 @@ trait Scalar_Calls
 				$args[$slot] = $this->collection_place($operand);
 				continue;
 			}
+			if ($type === 'string' && ($tail === null || $slot < $tail)) {
+				$args[$slot] = $this->string_argument($operand, $signature->inputs[$slot], $conversion);
+				continue;
+			}
 			if ($type === 'callback_view') {
 				if (!$operand instanceof ast_name_expression || ($binding = $operand->local_binding()) === null) Scalar_Lowering::unsupported($operand);
 				$view = $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($operand);
@@ -840,12 +844,6 @@ trait Scalar_Calls
 				$args[$slot] = $this->carrier_value($signature->parameter_types[$slot], $operand, $conversion);
 				continue;
 			}
-			if ($type === 'string' && $signature->inputs[$slot] === 'value' && $slot !== $tail
-				&& in_array($conversion, [value_conversion::identity, value_conversion::unbox_typed, value_conversion::EXTRACT | value_conversion::identity], true)) {
-				$args[$slot] = $this->function->place('string');
-				$this->initialize_string($args[$slot], $operand, $conversion);
-				continue;
-			}
 			if ($conversion === value_conversion::empty_owner && $type === 'shared' && $signature->inputs[$slot] === 'value') {
 				$args[$slot] = $this->owner_snapshot(builtin_drop::shared, $operand);
 				continue;
@@ -879,8 +877,6 @@ trait Scalar_Calls
 				}
 			} elseif (($signature->parameter_types[$slot] ?? null) === 'segment') {
 				$args[$slot] = $this->reference($operand);
-			} elseif (($signature->parameter_types[$slot] ?? null) === 'string') {
-				$args[$slot] = $signature->inputs[$slot] === 'view' ? $this->string_operand($operand) : $this->reference($operand);
 			} else {
 				$args[$slot] = $signature->inputs[$slot] === 'value' ? $this->value($operand) : $this->reference($operand);
 			}
@@ -901,6 +897,21 @@ trait Scalar_Calls
 			else Scalar_Lowering::unsupported($site);
 		}
 		return $ordered;
+	}
+
+	/** Capture a string input at its written position using the settled signature mode. */
+	private function string_argument(ast_expression $operand, string $input, int $conversion /** uint16 */): scalar_place
+	{
+		if ($input === 'value' && in_array($conversion,
+			[value_conversion::identity, value_conversion::unbox_typed, value_conversion::EXTRACT | value_conversion::identity], true)) {
+			return $this->materialize_string($operand, $conversion);
+		}
+		if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($operand);
+		return match ($input) {
+			'view' => $this->string_operand($operand),
+			'place' => $this->reference($operand),
+			default => Scalar_Lowering::unsupported($operand),
+		};
 	}
 
 	/** Materialize an omitted argument and record any embedded case dependency in its caller. */

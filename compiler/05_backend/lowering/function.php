@@ -136,13 +136,16 @@ final class Scalar_Function_Lowering
 		}
 		// Reserve local storage for assignments; incoming references already designate their storage.
 		foreach ($body->statements as $statement) {
-			if ($statement::class !== ast_assignment_statement::class || self::error_type($statement->local_def()->type_def()) !== null || self::native_value($statement->local_def()->type_def()) || $statement->local_def()->type_def() === type_vector_string::instance() || $statement->local_def()->type_def() instanceof type_nullable_string || self::carrier_name($statement->local_def()->type_def()) !== null || self::box_kind($statement->local_def()->type_def()) !== null || $statement->local_def()->type_def() === type_string::instance() || Lowered_Declarations::handle($statement->local_def()->type_def()) || $statement->local_def()->type_def() instanceof fixed_array_type) continue;
-			if ($statement->local_def()->type_def() instanceof vector_type_definition || $statement->local_def()->type_def() instanceof hash_type_definition) continue;
-			if (self::record_carrier($statement->local_def()->type_def()) || self::owner_optional($statement->local_def()->type_def()) !== null) continue;
-			if ($statement->local_def()->type_def() instanceof record_type_definition
+			if ($statement::class !== ast_assignment_statement::class) continue;
+			$type = $statement->local_def()->type_def();
+			if (self::error_type($type) !== null || self::native_value($type) || $type instanceof vector_type_definition
+				|| $type instanceof hash_type_definition || $type instanceof type_nullable_string || self::carrier_name($type) !== null
+				|| self::box_kind($type) !== null || Lowered_Declarations::owned_text_storage($type) !== null
+				|| Lowered_Declarations::handle($type) || $type instanceof fixed_array_type || self::record_carrier($type)
+				|| self::owner_optional($type) !== null) continue;
+			if ($type instanceof record_type_definition
 				&& $statement->value->type_def() instanceof record_result_type_definition
 				&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) continue;
-			$type = $statement->local_def()->type_def();
 			if (($storage = Lowered_Declarations::scalar_storage($type)) !== null) {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place($storage);
 				continue;
@@ -193,7 +196,7 @@ final class Scalar_Function_Lowering
 			}
 			if ($s::class !== ast_local_declaration::class) continue;
 			$type = $s->type_def();
-			if (self::record_carrier($type) || self::owner_optional($type) !== null || Lowered_Declarations::managed_record($type) || self::native_value($type) || $type instanceof type_nullable_json_parse_error || $type instanceof type_json_pull_reader || $type instanceof type_nullable_string || self::error_type($type) !== null || self::box_kind($type) !== null || $type instanceof hash_type_definition || $type instanceof generator_type_definition || $type instanceof vector_type_definition || $type === type_string::instance() || Lowered_Declarations::handle($type)
+			if (self::record_carrier($type) || self::owner_optional($type) !== null || Lowered_Declarations::managed_record($type) || self::native_value($type) || $type instanceof type_nullable_json_parse_error || $type instanceof type_json_pull_reader || $type instanceof type_nullable_string || self::error_type($type) !== null || self::box_kind($type) !== null || $type instanceof hash_type_definition || $type instanceof generator_type_definition || $type instanceof vector_type_definition || Lowered_Declarations::owned_text_storage($type) !== null || Lowered_Declarations::handle($type)
 				|| ($type instanceof record_type_definition && isset($this->declarations->destructors[$type->declaration->name()]))) {
 				$owned_root = true;
 				break;
@@ -627,14 +630,9 @@ final class Scalar_Function_Lowering
 					});
 				} elseif (self::ownership_temporary($statement->value)) $this->scoped(fn() => $this->write_owner($slot, $statement->value, false));
 				else $this->write_owner($slot, $statement->value, false);
-			} elseif ($plain_local && $statement->type_def() === type_string::instance()) {
-				if ($statement->initializer->type_def() instanceof carrier_type_definition && $statement->initializer->type_def()->payload_type === type_string::instance() && $statement->initialization() === (value_conversion::EXTRACT | value_conversion::identity)) {
-					$place = $this->string_literal_slot('');
-					$this->scoped(fn() => $this->extract_string($place, $statement->initializer));
-				} else {
-					$place = $this->function->place('string');
-					$this->initialize_string($place, $statement->initializer, $statement->initialization());
-				}
+			} elseif ($plain_local && ($storage = Lowered_Declarations::owned_text_storage($statement->type_def())) !== null) {
+				$place = $this->function->place($storage);
+				$this->initialize_string($place, $statement->initializer, $statement->initialization());
 				$this->locals[spl_object_id($statement)] = $place;
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_segment_range::instance()) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->function->place($this->range_layout());

@@ -129,6 +129,11 @@ def execute_backend(args, mode, output, clang):
         assert f'@{slot} = global [3 x i64]' in owner and f'@{slot} = external global [3 x i64]' in reader
         assert f'call void @scpp_string_bytes(ptr @{slot},' in owner and '@llvm.global_ctors' in owner
         assert f'call void @scpp_string_drop(ptr @{slot})' in owner and '@llvm.global_dtors' in owner
+        result = owner.split('define void @fn_combine_call_text(', 1)[1].split('\n}', 1)[0]
+        borrowed = owner.split('define void @fn_copy_borrowed_text(', 1)[1].split('\n}', 1)[0]
+        assert 'call void @scpp_string_move_construct(ptr %result,' in result
+        assert '@scpp_string_copy(ptr %result,' not in result
+        assert '@scpp_string_copy(ptr %result, ptr %p0)' in borrowed
     if args.fixture == 'integer_enums':
         # Membership and name lookup each use one body per C++ unit, or one LLVM adapter across the bundle.
         switches = {unit.name: sum('switch (value)' in line and 'case 4294967295LL:' in line

@@ -70,14 +70,25 @@ try {
 	}
 	unset($publication, $prepared);
 	foreach ($units as $path => $unit) {
-		$functions = $unit->symbols;
+		$extension = match ($mode) {
+			'cpp' => '.cpp',
+			'llvm' => '.ll',
+			default => '.ir',
+		};
+		$name = $project ? substr($path, 0, -strlen(pathinfo($path, PATHINFO_EXTENSION)) - 1) . $extension : '';
+		if ($mode === 'llvm') {
+			$emitter = new Scalar_Llvm($project);
+			$emitter->unit($unit);
+			$files[$name] = $emitter->finish();
+			$runtime_calls += $emitter->runtime_calls;
+			continue;
+		}
 		$emitter = match ($mode) {
 			'cpp' => new Scalar_Cpp($project),
-			'llvm' => new Scalar_Llvm($project),
 			default => null,
 		};
 		$output = '';
-		foreach ($functions as $identity => $function) {
+		foreach ($unit->symbols as $identity => $function) {
 			if ($emitter === null) $output .= "symbol $identity\n";
 			if ($function instanceof \scpp\compiler\structured_function_symbol) {
 				if ($function->abstract) {
@@ -94,14 +105,7 @@ try {
 			else $emitter->function($function);
 			unset($function);
 		}
-		$extension = match ($mode) {
-			'cpp' => '.cpp',
-			'llvm' => '.ll',
-			default => '.ir',
-		};
-		$name = $project ? substr($path, 0, -strlen(pathinfo($path, PATHINFO_EXTENSION)) - 1) . $extension : '';
 		$files[$name] = $emitter?->finish() ?? $output;
-		if ($emitter instanceof Scalar_Llvm) $runtime_calls += $emitter->runtime_calls;
 		unset($emitter);
 	}
 	if ($runtime_calls) $files[$project ? 'runtime_bindings.cpp' : '.bindings.cpp'] = Scalar_Llvm::runtime_adapters($runtime_calls);

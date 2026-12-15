@@ -198,8 +198,13 @@ trait Lowered_Returns
 			return;
 		}
 		if ($this->function->signature->string_result()) {
-			$this->function->return_value = $this->string_operand($statement->value, $statement->conversion());
-			$this->function->return_kind = scalar_return::string;
+			$source = $statement->value;
+			$conversion = $statement->conversion();
+			$borrowed = $this->borrowed_string($source, $conversion);
+			$this->function->return_value = $borrowed ? $this->reference($source) : $this->materialize_string($source, $conversion);
+			// A materialized expression has private storage. A saved or suspended return uses its existing protocol.
+			$this->function->return_kind = !$borrowed && !$this->finalizers && !$this->function->signature->async
+				? scalar_return::string_transfer : scalar_return::string;
 			return;
 		}
 		if (($statement->conversion() & value_conversion::EXTRACT) && $statement->value->type_def() instanceof nullable_record_type_definition) {

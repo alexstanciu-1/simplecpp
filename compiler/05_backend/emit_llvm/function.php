@@ -422,6 +422,14 @@ trait Scalar_Llvm_Function
 					$flow->open = false;
 					continue;
 				}
+				if ($step->kind === scalar_return::string_transfer) {
+					$this->scalar_helpers['string_move_construct'] = "declare void @scpp_string_move_construct(ptr, ptr) nounwind\n";
+					$source = self::operand($step->value);
+					$text .= "  call void @scpp_string_move_construct(ptr %result, ptr $source)\n"
+						. $flow->drops($actions) . "  ret void\n";
+					$flow->open = false;
+					continue;
+				}
 				if ($step->kind === scalar_return::string) {
 					$this->uses_string_storage = true;
 					$text .= $flow->call('void @scpp_string_copy(ptr %result, ptr ' . self::operand($step->value) . ')', '', $on_failure)

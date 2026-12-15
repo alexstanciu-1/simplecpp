@@ -40,3 +40,21 @@ function copy_text_reference(string &$target, string &$source): void {
 function replace_with_owned_text(string &$target): void {
     $target = binary_text();
 }
+
+function combine_call_text(string $snapshot, const string &$view, string $effect, string $suffix = "default\0"): string {
+    return $snapshot . "|" . $view . "|" . $effect . "|" . $suffix;
+}
+
+function entered_call_with_text(string $snapshot, string $effect, int &$calls): string {
+    ++$calls;
+    return $snapshot . $effect;
+}
+
+function copy_borrowed_text(const string &$source): string {
+    return $source;
+}
+
+function return_text_through_finally(string &$source): string {
+    try { return $source; }
+    finally { $source = "after finally"; }
+}

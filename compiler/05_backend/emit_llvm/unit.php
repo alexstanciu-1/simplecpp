@@ -105,6 +105,21 @@ final class Scalar_Llvm
 		}
 	}
 
+	/** Feed a lowered source unit into the LLVM emitter. */
+	public function unit(structured_unit $unit): void
+	{
+		foreach ($unit->symbols as $symbol) {
+			if ($symbol instanceof structured_function_symbol) {
+				if ($symbol->abstract) continue;
+				$symbol = $symbol->body;
+			}
+			if ($symbol instanceof lowered_generator) $this->generator($symbol);
+			elseif ($symbol instanceof lowered_destructor) $this->destructor($symbol);
+			elseif ($symbol instanceof lowered_global) $this->storage($symbol);
+			elseif (!($symbol instanceof structured_record_symbol || $symbol instanceof lowered_constant || $symbol instanceof lowered_constant_table)) $this->function($symbol);
+		}
+	}
+
 	public function storage(lowered_global $global): void
 	{
 		$this->storage[$global->name] = $global;

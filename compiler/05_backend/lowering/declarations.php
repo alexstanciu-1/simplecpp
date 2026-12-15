@@ -970,6 +970,12 @@ final class Lowered_Declarations
 		};
 	}
 
+	/** Storage shared by ordinary text locals, parameters, and results. */
+	public static function owned_text_storage(type_definition $type): ?string
+	{
+		return $type->scalar_kind() === value_kind::string ? 'string' : null;
+	}
+
 	/** Exact-width layout for integer storage that keeps its native representation. */
 	public static function integer_layout_kind(type_definition $type): ?string
 	{

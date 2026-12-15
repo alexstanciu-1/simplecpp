@@ -19,7 +19,8 @@ final class Scalar_Lowering
 	{
 		$result = Lowered_Declarations::owner($fn->return_type_def()) ?? $fn->return_type_def();
 		$integer_result = Lowered_Declarations::integer_word_storage($result);
-		$string_result = $result->scalar_kind() === value_kind::string;
+		$text_storage = Lowered_Declarations::owned_text_storage($result);
+		$string_result = $text_storage !== null;
 		$void = !$fn->is_implicit_entry && ($result === type_void::instance() || $result instanceof type_never);
 		$optional_record = $result instanceof nullable_record_type_definition || $result instanceof record_result_type_definition;
 		if ($optional_record && ($fn->returns_reference || $fn->is_async || $fn->has_receiver() || $fn->is_static)) self::unsupported($fn);
@@ -138,7 +139,8 @@ final class Scalar_Lowering
 				}
 			}
 			$default = $p->effective_default();
-			if ($default instanceof ast_string_expression && $p->type_def()->scalar_kind() === value_kind::string && $p->default_conversion() === value_conversion::identity) {
+			$parameter_text = Lowered_Declarations::owned_text_storage($p->type_def());
+			if ($default instanceof ast_string_expression && $parameter_text !== null && $p->default_conversion() === value_conversion::identity) {
 				$defaults[$i] = $default->bytes();
 			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_owner
 				&& Lowered_Declarations::owner($p->type_def()) instanceof shared_record_type_definition) {
@@ -200,7 +202,7 @@ final class Scalar_Lowering
 				$parameter_types[$i] = $owner instanceof unique_record_type_definition ? 'unique' : ($owner instanceof weak_record_type_definition ? 'weak' : 'shared');
 				$owner_payloads[$i] = $owner->payload->declaration->name();
 			}
-			elseif ($p->type_def()->scalar_kind() === value_kind::string) $parameter_types[$i] = 'string';
+			elseif ($parameter_text !== null) $parameter_types[$i] = $parameter_text;
 			elseif (($carrier = Scalar_Function_Lowering::carrier_name($p->type_def())) !== null) $parameter_types[$i] = $carrier;
 			elseif ($p->type_def() === type_float64::instance() && $p->mode !== passing_mode::value) $parameter_types[$i] = 'f64';
 			elseif ($integer_input === null && !Scalar_Function_Lowering::word_scalar($p->type_def()) && $p->type_def() !== type_null::instance() && !Lowered_Declarations::integer($p->type_def())) self::unsupported($p);
@@ -238,7 +240,7 @@ final class Scalar_Lowering
 			$vector_result !== null => $vector_result,
 			$native_result => substr(ltrim($result->cpp_type(), ':'), strlen('scpp::')),
 			$result instanceof type_nullable_string => 'nullable_string',
-			$string_result => 'string',
+			$text_storage !== null => $text_storage,
 			default => Scalar_Function_Lowering::word_hash_storage($result)?->value ?? Scalar_Function_Lowering::box_kind($result)?->value ?? Scalar_Function_Lowering::error_type($result) ?? Scalar_Function_Lowering::carrier_name($result) ?? 'i64',
 		};
 		$name = $fn->name();

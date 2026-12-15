@@ -462,7 +462,8 @@ if(BUILD_TESTING)
   set_tests_properties(compiler_bootstrap_runtime_lookup_native compiler_keyed_initialization_native compiler_keyed_initialization_ownership keyed_initialization_providers PROPERTIES TIMEOUT 300)
   add_test(NAME compiler_populated_vectors COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/populated_vectors.php)
   add_test(NAME compiler_scoped_byte_view_native COMMAND ${Python3_EXECUTABLE} -B
-    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scoped_byte_view_native.py ${native_facts} ${native_context} --quick)
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scoped_byte_view_native.py ${native_facts} ${native_context}
+      --clang ${CMAKE_CXX_COMPILER} --quick-runtime $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_last_use_transfer COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/last_use_transfer_quick.py)
   add_test(NAME compiler_collection_transfer COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/collection_transfer.py --quick)
   add_test(NAME compiler_destination_append COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/destination_append.py --quick-runtime $<TARGET_FILE:scpp_runtime>)

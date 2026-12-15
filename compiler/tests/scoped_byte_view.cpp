@@ -14,6 +14,17 @@ template<class T> concept can_view = requires(T&& text) { std::forward<T>(text).
 static_assert(can_view<const scpp::string&> && !can_view<scpp::string>);
 
 int main() {
+#ifdef SCPP_CHECK_MUTATING_SCANNERS
+    const std::string inline_text(22, 'a');
+    const std::string allocated_text(512, 'a');
+    scpp::string source(allocated_text.data(), allocated_text.size());
+    scpp::string replacement("Z");
+    assert(scpp_scalar::fn_replaced_byte(source, replacement) == 90);
+    scpp::string small(inline_text.data(), inline_text.size());
+    scpp::string large(allocated_text.data(), allocated_text.size());
+    assert(scpp_scalar::fn_appended_byte(small) == 90);
+    assert(scpp_scalar::fn_appended_byte(large) == 90);
+#endif
     for (const auto& original : {std::string{}, std::string("a\0\xff", 3),
             std::string(22, 'a'), std::string(23, 'a'), std::string(512, 'b')}) {
         scpp::string input(original.data(), static_cast<scpp::int64>(original.size()));

@@ -25,6 +25,7 @@ if (!require_cpp_append() || !require_js_append()) {
 }
 require_owned_string_stores();
 require_discarded_string_calls();
+require_owned_string_call_ownership();
 require_decimal_casts();
 require_builder_scalar_text();
 show_canonical_scalar_text();
@@ -136,6 +137,32 @@ function require_discarded_string_calls(): void {
     borrow_text($value);
     if ($calls !== 1 || $value !== binary_text()) {
         throw new Exception("Discarded string calls changed the source or repeated evaluation");
+    }
+}
+
+function require_owned_string_call_ownership(): void {
+    $slot string = binary_text();
+    $calls = 0;
+    $result string = combine_call_text(view: $slot, snapshot: $slot, effect: rewrite_text($slot, $calls));
+    if ($result !== binary_text() . "|changed|+|default\0" || $slot !== "changed" || $calls !== 1) {
+        throw new Exception("Named arguments must snapshot or borrow at their written positions");
+    }
+
+    $slot = binary_text();
+    $previous string = $result;
+    try {
+        $result = entered_call_with_text($slot, fail_text($calls), $calls);
+        throw new Exception("Expected a throwing later argument");
+    } catch (Exception $error) {
+        if ($error->get_message() !== "operand" || $result !== $previous || $slot !== binary_text() || $calls !== 2) {
+            throw new Exception("Failed argument must skip the callee and preserve the destination");
+        }
+    }
+
+    $copied string = copy_borrowed_text($slot);
+    $result = return_text_through_finally($slot);
+    if ($copied !== binary_text() || $result !== binary_text() || $slot !== "after finally") {
+        throw new Exception("An owned return must survive later writes to its borrowed source");
     }
 }
 
