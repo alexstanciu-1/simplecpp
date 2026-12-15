@@ -1,0 +1,1734 @@
+case_id	capability	expected	expected_type	expected_execution	verdict	parse	symbols	prepare	lower	cpp	llvm	expected_conversions	actual_type	actual_execution	actual_conversions	message	evidence
+BIN.add.int64.int64	O01	admit	int64	int64	unverified							identity/identity					
+BIN.add.int64.uint8	O01	admit	int64	int64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	identity/integer_widen	int64	int64	identity/integer_widen		evidence/focused.jsonl
+BIN.add.int64.float64	O01	admit	float64	float64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	numeric_floating/identity	float64	float64	numeric_floating/identity		evidence/focused.jsonl
+BIN.add.int64.bool	O01	reject-prepare			unverified												
+BIN.add.int64.string	O01	reject-prepare			unverified												
+BIN.add.int64.null	O01	reject-prepare			unverified												
+BIN.add.uint8.int64	O01	admit	int64	int64	unverified							integer_widen/identity					
+BIN.add.uint8.uint8	O01	admit	uint8	uint8	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	identity/identity	uint8	uint8	identity/identity		evidence/focused.jsonl
+BIN.add.uint8.float64	O01	admit	float64	float64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	numeric_floating/identity	float64	float64	numeric_floating/identity		evidence/focused.jsonl
+BIN.add.uint8.bool	O01	reject-prepare			unverified												
+BIN.add.uint8.string	O01	reject-prepare			unverified												
+BIN.add.uint8.null	O01	reject-prepare			unverified												
+BIN.add.float64.int64	O01	admit	float64	float64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	identity/numeric_floating	float64	float64	identity/numeric_floating		evidence/focused.jsonl
+BIN.add.float64.uint8	O01	admit	float64	float64	unverified							identity/numeric_floating					
+BIN.add.float64.float64	O01	admit	float64	float64	unverified							identity/identity					
+BIN.add.float64.bool	O01	reject-prepare			unverified												
+BIN.add.float64.string	O01	reject-prepare			unverified												
+BIN.add.float64.null	O01	reject-prepare			unverified												
+BIN.add.bool.int64	O01	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:36: Unsupported binary operands or operator	evidence/focused.jsonl
+BIN.add.bool.uint8	O01	reject-prepare			unverified												
+BIN.add.bool.float64	O01	reject-prepare			unverified												
+BIN.add.bool.bool	O01	reject-prepare			unverified												
+BIN.add.bool.string	O01	reject-prepare			unverified												
+BIN.add.bool.null	O01	reject-prepare			unverified												
+BIN.add.string.int64	O01	reject-prepare			unverified												
+BIN.add.string.uint8	O01	reject-prepare			unverified												
+BIN.add.string.float64	O01	reject-prepare			unverified												
+BIN.add.string.bool	O01	reject-prepare			unverified												
+BIN.add.string.string	O01	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:43: Unsupported binary operands or operator	evidence/focused.jsonl
+BIN.add.string.null	O01	reject-prepare			unverified												
+BIN.add.null.int64	O01	reject-prepare			unverified												
+BIN.add.null.uint8	O01	reject-prepare			unverified												
+BIN.add.null.float64	O01	reject-prepare			unverified												
+BIN.add.null.bool	O01	reject-prepare			unverified												
+BIN.add.null.string	O01	reject-prepare			unverified												
+BIN.add.null.null	O01	reject-prepare			unverified												
+BIN.subtract.int64.int64	O01	admit	int64	int64	unverified							identity/identity					
+BIN.subtract.int64.uint8	O01	admit	int64	int64	unverified							identity/integer_widen					
+BIN.subtract.int64.float64	O01	admit	float64	float64	unverified							numeric_floating/identity					
+BIN.subtract.int64.bool	O01	reject-prepare			unverified												
+BIN.subtract.int64.string	O01	reject-prepare			unverified												
+BIN.subtract.int64.null	O01	reject-prepare			unverified												
+BIN.subtract.uint8.int64	O01	admit	int64	int64	unverified							integer_widen/identity					
+BIN.subtract.uint8.uint8	O01	admit	uint8	uint8	unverified							identity/identity					
+BIN.subtract.uint8.float64	O01	admit	float64	float64	unverified							numeric_floating/identity					
+BIN.subtract.uint8.bool	O01	reject-prepare			unverified												
+BIN.subtract.uint8.string	O01	reject-prepare			unverified												
+BIN.subtract.uint8.null	O01	reject-prepare			unverified												
+BIN.subtract.float64.int64	O01	admit	float64	float64	unverified							identity/numeric_floating					
+BIN.subtract.float64.uint8	O01	admit	float64	float64	unverified							identity/numeric_floating					
+BIN.subtract.float64.float64	O01	admit	float64	float64	unverified							identity/identity					
+BIN.subtract.float64.bool	O01	reject-prepare			unverified												
+BIN.subtract.float64.string	O01	reject-prepare			unverified												
+BIN.subtract.float64.null	O01	reject-prepare			unverified												
+BIN.subtract.bool.int64	O01	reject-prepare			unverified												
+BIN.subtract.bool.uint8	O01	reject-prepare			unverified												
+BIN.subtract.bool.float64	O01	reject-prepare			unverified												
+BIN.subtract.bool.bool	O01	reject-prepare			unverified												
+BIN.subtract.bool.string	O01	reject-prepare			unverified												
+BIN.subtract.bool.null	O01	reject-prepare			unverified												
+BIN.subtract.string.int64	O01	reject-prepare			unverified												
+BIN.subtract.string.uint8	O01	reject-prepare			unverified												
+BIN.subtract.string.float64	O01	reject-prepare			unverified												
+BIN.subtract.string.bool	O01	reject-prepare			unverified												
+BIN.subtract.string.string	O01	reject-prepare			unverified												
+BIN.subtract.string.null	O01	reject-prepare			unverified												
+BIN.subtract.null.int64	O01	reject-prepare			unverified												
+BIN.subtract.null.uint8	O01	reject-prepare			unverified												
+BIN.subtract.null.float64	O01	reject-prepare			unverified												
+BIN.subtract.null.bool	O01	reject-prepare			unverified												
+BIN.subtract.null.string	O01	reject-prepare			unverified												
+BIN.subtract.null.null	O01	reject-prepare			unverified												
+BIN.multiply.int64.int64	O01	admit	int64	int64	unverified							identity/identity					
+BIN.multiply.int64.uint8	O01	admit	int64	int64	unverified							identity/integer_widen					
+BIN.multiply.int64.float64	O01	admit	float64	float64	unverified							numeric_floating/identity					
+BIN.multiply.int64.bool	O01	reject-prepare			unverified												
+BIN.multiply.int64.string	O01	reject-prepare			unverified												
+BIN.multiply.int64.null	O01	reject-prepare			unverified												
+BIN.multiply.uint8.int64	O01	admit	int64	int64	unverified							integer_widen/identity					
+BIN.multiply.uint8.uint8	O01	admit	uint8	uint8	unverified							identity/identity					
+BIN.multiply.uint8.float64	O01	admit	float64	float64	unverified							numeric_floating/identity					
+BIN.multiply.uint8.bool	O01	reject-prepare			unverified												
+BIN.multiply.uint8.string	O01	reject-prepare			unverified												
+BIN.multiply.uint8.null	O01	reject-prepare			unverified												
+BIN.multiply.float64.int64	O01	admit	float64	float64	unverified							identity/numeric_floating					
+BIN.multiply.float64.uint8	O01	admit	float64	float64	unverified							identity/numeric_floating					
+BIN.multiply.float64.float64	O01	admit	float64	float64	unverified							identity/identity					
+BIN.multiply.float64.bool	O01	reject-prepare			unverified												
+BIN.multiply.float64.string	O01	reject-prepare			unverified												
+BIN.multiply.float64.null	O01	reject-prepare			unverified												
+BIN.multiply.bool.int64	O01	reject-prepare			unverified												
+BIN.multiply.bool.uint8	O01	reject-prepare			unverified												
+BIN.multiply.bool.float64	O01	reject-prepare			unverified												
+BIN.multiply.bool.bool	O01	reject-prepare			unverified												
+BIN.multiply.bool.string	O01	reject-prepare			unverified												
+BIN.multiply.bool.null	O01	reject-prepare			unverified												
+BIN.multiply.string.int64	O01	reject-prepare			unverified												
+BIN.multiply.string.uint8	O01	reject-prepare			unverified												
+BIN.multiply.string.float64	O01	reject-prepare			unverified												
+BIN.multiply.string.bool	O01	reject-prepare			unverified												
+BIN.multiply.string.string	O01	reject-prepare			unverified												
+BIN.multiply.string.null	O01	reject-prepare			unverified												
+BIN.multiply.null.int64	O01	reject-prepare			unverified												
+BIN.multiply.null.uint8	O01	reject-prepare			unverified												
+BIN.multiply.null.float64	O01	reject-prepare			unverified												
+BIN.multiply.null.bool	O01	reject-prepare			unverified												
+BIN.multiply.null.string	O01	reject-prepare			unverified												
+BIN.multiply.null.null	O01	reject-prepare			unverified												
+BIN.divide.int64.int64	O01	admit	int64	int64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	identity/identity	int64	int64	identity/identity		evidence/focused.jsonl
+BIN.divide.int64.uint8	O01	admit	int64	int64	unverified							identity/integer_widen					
+BIN.divide.int64.float64	O01	admit	float64	float64	unverified							numeric_floating/identity					
+BIN.divide.int64.bool	O01	reject-prepare			unverified												
+BIN.divide.int64.string	O01	reject-prepare			unverified												
+BIN.divide.int64.null	O01	reject-prepare			unverified												
+BIN.divide.uint8.int64	O01	admit	int64	int64	unverified							integer_widen/identity					
+BIN.divide.uint8.uint8	O01	admit	uint8	uint8	unverified							identity/identity					
+BIN.divide.uint8.float64	O01	admit	float64	float64	unverified							numeric_floating/identity					
+BIN.divide.uint8.bool	O01	reject-prepare			unverified												
+BIN.divide.uint8.string	O01	reject-prepare			unverified												
+BIN.divide.uint8.null	O01	reject-prepare			unverified												
+BIN.divide.float64.int64	O01	admit	float64	float64	unverified							identity/numeric_floating					
+BIN.divide.float64.uint8	O01	admit	float64	float64	unverified							identity/numeric_floating					
+BIN.divide.float64.float64	O01	admit	float64	float64	unverified							identity/identity					
+BIN.divide.float64.bool	O01	reject-prepare			unverified												
+BIN.divide.float64.string	O01	reject-prepare			unverified												
+BIN.divide.float64.null	O01	reject-prepare			unverified												
+BIN.divide.bool.int64	O01	reject-prepare			unverified												
+BIN.divide.bool.uint8	O01	reject-prepare			unverified												
+BIN.divide.bool.float64	O01	reject-prepare			unverified												
+BIN.divide.bool.bool	O01	reject-prepare			unverified												
+BIN.divide.bool.string	O01	reject-prepare			unverified												
+BIN.divide.bool.null	O01	reject-prepare			unverified												
+BIN.divide.string.int64	O01	reject-prepare			unverified												
+BIN.divide.string.uint8	O01	reject-prepare			unverified												
+BIN.divide.string.float64	O01	reject-prepare			unverified												
+BIN.divide.string.bool	O01	reject-prepare			unverified												
+BIN.divide.string.string	O01	reject-prepare			unverified												
+BIN.divide.string.null	O01	reject-prepare			unverified												
+BIN.divide.null.int64	O01	reject-prepare			unverified												
+BIN.divide.null.uint8	O01	reject-prepare			unverified												
+BIN.divide.null.float64	O01	reject-prepare			unverified												
+BIN.divide.null.bool	O01	reject-prepare			unverified												
+BIN.divide.null.string	O01	reject-prepare			unverified												
+BIN.divide.null.null	O01	reject-prepare			unverified												
+BIN.remainder.int64.int64	O02	admit	int64	int64	unverified							identity/identity					
+BIN.remainder.int64.uint8	O02	admit	int64	int64	unverified							identity/integer_widen					
+BIN.remainder.int64.float64	O02	reject-prepare			unverified												
+BIN.remainder.int64.bool	O02	reject-prepare			unverified												
+BIN.remainder.int64.string	O02	reject-prepare			unverified												
+BIN.remainder.int64.null	O02	reject-prepare			unverified												
+BIN.remainder.uint8.int64	O02	admit	int64	int64	unverified							integer_widen/identity					
+BIN.remainder.uint8.uint8	O02	admit	uint8	uint8	unverified							identity/identity					
+BIN.remainder.uint8.float64	O02	reject-prepare			unverified												
+BIN.remainder.uint8.bool	O02	reject-prepare			unverified												
+BIN.remainder.uint8.string	O02	reject-prepare			unverified												
+BIN.remainder.uint8.null	O02	reject-prepare			unverified												
+BIN.remainder.float64.int64	O02	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:36: Unsupported binary operands or operator	evidence/focused.jsonl
+BIN.remainder.float64.uint8	O02	reject-prepare			unverified												
+BIN.remainder.float64.float64	O02	reject-prepare			unverified												
+BIN.remainder.float64.bool	O02	reject-prepare			unverified												
+BIN.remainder.float64.string	O02	reject-prepare			unverified												
+BIN.remainder.float64.null	O02	reject-prepare			unverified												
+BIN.remainder.bool.int64	O02	reject-prepare			unverified												
+BIN.remainder.bool.uint8	O02	reject-prepare			unverified												
+BIN.remainder.bool.float64	O02	reject-prepare			unverified												
+BIN.remainder.bool.bool	O02	reject-prepare			unverified												
+BIN.remainder.bool.string	O02	reject-prepare			unverified												
+BIN.remainder.bool.null	O02	reject-prepare			unverified												
+BIN.remainder.string.int64	O02	reject-prepare			unverified												
+BIN.remainder.string.uint8	O02	reject-prepare			unverified												
+BIN.remainder.string.float64	O02	reject-prepare			unverified												
+BIN.remainder.string.bool	O02	reject-prepare			unverified												
+BIN.remainder.string.string	O02	reject-prepare			unverified												
+BIN.remainder.string.null	O02	reject-prepare			unverified												
+BIN.remainder.null.int64	O02	reject-prepare			unverified												
+BIN.remainder.null.uint8	O02	reject-prepare			unverified												
+BIN.remainder.null.float64	O02	reject-prepare			unverified												
+BIN.remainder.null.bool	O02	reject-prepare			unverified												
+BIN.remainder.null.string	O02	reject-prepare			unverified												
+BIN.remainder.null.null	O02	reject-prepare			unverified												
+BIN.power.int64.int64	O02	admit	int64	int64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	identity/identity	int64	int64	identity/identity		evidence/focused.jsonl
+BIN.power.int64.uint8	O02	reject-prepare			unverified												
+BIN.power.int64.float64	O02	reject-prepare			unverified												
+BIN.power.int64.bool	O02	reject-prepare			unverified												
+BIN.power.int64.string	O02	reject-prepare			unverified												
+BIN.power.int64.null	O02	reject-prepare			unverified												
+BIN.power.uint8.int64	O02	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:40: Unsupported binary operands or operator	evidence/focused.jsonl
+BIN.power.uint8.uint8	O02	reject-prepare			unverified												
+BIN.power.uint8.float64	O02	reject-prepare			unverified												
+BIN.power.uint8.bool	O02	reject-prepare			unverified												
+BIN.power.uint8.string	O02	reject-prepare			unverified												
+BIN.power.uint8.null	O02	reject-prepare			unverified												
+BIN.power.float64.int64	O02	reject-prepare			unverified												
+BIN.power.float64.uint8	O02	reject-prepare			unverified												
+BIN.power.float64.float64	O02	reject-prepare			unverified												
+BIN.power.float64.bool	O02	reject-prepare			unverified												
+BIN.power.float64.string	O02	reject-prepare			unverified												
+BIN.power.float64.null	O02	reject-prepare			unverified												
+BIN.power.bool.int64	O02	reject-prepare			unverified												
+BIN.power.bool.uint8	O02	reject-prepare			unverified												
+BIN.power.bool.float64	O02	reject-prepare			unverified												
+BIN.power.bool.bool	O02	reject-prepare			unverified												
+BIN.power.bool.string	O02	reject-prepare			unverified												
+BIN.power.bool.null	O02	reject-prepare			unverified												
+BIN.power.string.int64	O02	reject-prepare			unverified												
+BIN.power.string.uint8	O02	reject-prepare			unverified												
+BIN.power.string.float64	O02	reject-prepare			unverified												
+BIN.power.string.bool	O02	reject-prepare			unverified												
+BIN.power.string.string	O02	reject-prepare			unverified												
+BIN.power.string.null	O02	reject-prepare			unverified												
+BIN.power.null.int64	O02	reject-prepare			unverified												
+BIN.power.null.uint8	O02	reject-prepare			unverified												
+BIN.power.null.float64	O02	reject-prepare			unverified												
+BIN.power.null.bool	O02	reject-prepare			unverified												
+BIN.power.null.string	O02	reject-prepare			unverified												
+BIN.power.null.null	O02	reject-prepare			unverified												
+BIN.bit_and.int64.int64	O03	admit	int64	int64	unverified							identity/identity					
+BIN.bit_and.int64.uint8	O03	admit	int64	int64	unverified							identity/integer_widen					
+BIN.bit_and.int64.float64	O03	reject-prepare			unverified												
+BIN.bit_and.int64.bool	O03	reject-prepare			unverified												
+BIN.bit_and.int64.string	O03	reject-prepare			unverified												
+BIN.bit_and.int64.null	O03	reject-prepare			unverified												
+BIN.bit_and.uint8.int64	O03	admit	int64	int64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	integer_widen/identity	int64	int64	integer_widen/identity		evidence/focused.jsonl
+BIN.bit_and.uint8.uint8	O03	admit	uint8	uint8	unverified							identity/identity					
+BIN.bit_and.uint8.float64	O03	reject-prepare			unverified												
+BIN.bit_and.uint8.bool	O03	reject-prepare			unverified												
+BIN.bit_and.uint8.string	O03	reject-prepare			unverified												
+BIN.bit_and.uint8.null	O03	reject-prepare			unverified												
+BIN.bit_and.float64.int64	O03	reject-prepare			unverified												
+BIN.bit_and.float64.uint8	O03	reject-prepare			unverified												
+BIN.bit_and.float64.float64	O03	reject-prepare			unverified												
+BIN.bit_and.float64.bool	O03	reject-prepare			unverified												
+BIN.bit_and.float64.string	O03	reject-prepare			unverified												
+BIN.bit_and.float64.null	O03	reject-prepare			unverified												
+BIN.bit_and.bool.int64	O03	reject-prepare			unverified												
+BIN.bit_and.bool.uint8	O03	reject-prepare			unverified												
+BIN.bit_and.bool.float64	O03	reject-prepare			unverified												
+BIN.bit_and.bool.bool	O03	reject-prepare			unverified												
+BIN.bit_and.bool.string	O03	reject-prepare			unverified												
+BIN.bit_and.bool.null	O03	reject-prepare			unverified												
+BIN.bit_and.string.int64	O03	reject-prepare			unverified												
+BIN.bit_and.string.uint8	O03	reject-prepare			unverified												
+BIN.bit_and.string.float64	O03	reject-prepare			unverified												
+BIN.bit_and.string.bool	O03	reject-prepare			unverified												
+BIN.bit_and.string.string	O03	reject-prepare			unverified												
+BIN.bit_and.string.null	O03	reject-prepare			unverified												
+BIN.bit_and.null.int64	O03	reject-prepare			unverified												
+BIN.bit_and.null.uint8	O03	reject-prepare			unverified												
+BIN.bit_and.null.float64	O03	reject-prepare			unverified												
+BIN.bit_and.null.bool	O03	reject-prepare			unverified												
+BIN.bit_and.null.string	O03	reject-prepare			unverified												
+BIN.bit_and.null.null	O03	reject-prepare			unverified												
+BIN.bit_or.int64.int64	O03	admit	int64	int64	unverified							identity/identity					
+BIN.bit_or.int64.uint8	O03	admit	int64	int64	unverified							identity/integer_widen					
+BIN.bit_or.int64.float64	O03	reject-prepare			unverified												
+BIN.bit_or.int64.bool	O03	reject-prepare			unverified												
+BIN.bit_or.int64.string	O03	reject-prepare			unverified												
+BIN.bit_or.int64.null	O03	reject-prepare			unverified												
+BIN.bit_or.uint8.int64	O03	admit	int64	int64	unverified							integer_widen/identity					
+BIN.bit_or.uint8.uint8	O03	admit	uint8	uint8	unverified							identity/identity					
+BIN.bit_or.uint8.float64	O03	reject-prepare			unverified												
+BIN.bit_or.uint8.bool	O03	reject-prepare			unverified												
+BIN.bit_or.uint8.string	O03	reject-prepare			unverified												
+BIN.bit_or.uint8.null	O03	reject-prepare			unverified												
+BIN.bit_or.float64.int64	O03	reject-prepare			unverified												
+BIN.bit_or.float64.uint8	O03	reject-prepare			unverified												
+BIN.bit_or.float64.float64	O03	reject-prepare			unverified												
+BIN.bit_or.float64.bool	O03	reject-prepare			unverified												
+BIN.bit_or.float64.string	O03	reject-prepare			unverified												
+BIN.bit_or.float64.null	O03	reject-prepare			unverified												
+BIN.bit_or.bool.int64	O03	reject-prepare			unverified												
+BIN.bit_or.bool.uint8	O03	reject-prepare			unverified												
+BIN.bit_or.bool.float64	O03	reject-prepare			unverified												
+BIN.bit_or.bool.bool	O03	reject-prepare			unverified												
+BIN.bit_or.bool.string	O03	reject-prepare			unverified												
+BIN.bit_or.bool.null	O03	reject-prepare			unverified												
+BIN.bit_or.string.int64	O03	reject-prepare			unverified												
+BIN.bit_or.string.uint8	O03	reject-prepare			unverified												
+BIN.bit_or.string.float64	O03	reject-prepare			unverified												
+BIN.bit_or.string.bool	O03	reject-prepare			unverified												
+BIN.bit_or.string.string	O03	reject-prepare			unverified												
+BIN.bit_or.string.null	O03	reject-prepare			unverified												
+BIN.bit_or.null.int64	O03	reject-prepare			unverified												
+BIN.bit_or.null.uint8	O03	reject-prepare			unverified												
+BIN.bit_or.null.float64	O03	reject-prepare			unverified												
+BIN.bit_or.null.bool	O03	reject-prepare			unverified												
+BIN.bit_or.null.string	O03	reject-prepare			unverified												
+BIN.bit_or.null.null	O03	reject-prepare			unverified												
+BIN.bit_xor.int64.int64	O03	admit	int64	int64	unverified							identity/identity					
+BIN.bit_xor.int64.uint8	O03	admit	int64	int64	unverified							identity/integer_widen					
+BIN.bit_xor.int64.float64	O03	reject-prepare			unverified												
+BIN.bit_xor.int64.bool	O03	reject-prepare			unverified												
+BIN.bit_xor.int64.string	O03	reject-prepare			unverified												
+BIN.bit_xor.int64.null	O03	reject-prepare			unverified												
+BIN.bit_xor.uint8.int64	O03	admit	int64	int64	unverified							integer_widen/identity					
+BIN.bit_xor.uint8.uint8	O03	admit	uint8	uint8	unverified							identity/identity					
+BIN.bit_xor.uint8.float64	O03	reject-prepare			unverified												
+BIN.bit_xor.uint8.bool	O03	reject-prepare			unverified												
+BIN.bit_xor.uint8.string	O03	reject-prepare			unverified												
+BIN.bit_xor.uint8.null	O03	reject-prepare			unverified												
+BIN.bit_xor.float64.int64	O03	reject-prepare			unverified												
+BIN.bit_xor.float64.uint8	O03	reject-prepare			unverified												
+BIN.bit_xor.float64.float64	O03	reject-prepare			unverified												
+BIN.bit_xor.float64.bool	O03	reject-prepare			unverified												
+BIN.bit_xor.float64.string	O03	reject-prepare			unverified												
+BIN.bit_xor.float64.null	O03	reject-prepare			unverified												
+BIN.bit_xor.bool.int64	O03	reject-prepare			unverified												
+BIN.bit_xor.bool.uint8	O03	reject-prepare			unverified												
+BIN.bit_xor.bool.float64	O03	reject-prepare			unverified												
+BIN.bit_xor.bool.bool	O03	reject-prepare			unverified												
+BIN.bit_xor.bool.string	O03	reject-prepare			unverified												
+BIN.bit_xor.bool.null	O03	reject-prepare			unverified												
+BIN.bit_xor.string.int64	O03	reject-prepare			unverified												
+BIN.bit_xor.string.uint8	O03	reject-prepare			unverified												
+BIN.bit_xor.string.float64	O03	reject-prepare			unverified												
+BIN.bit_xor.string.bool	O03	reject-prepare			unverified												
+BIN.bit_xor.string.string	O03	reject-prepare			unverified												
+BIN.bit_xor.string.null	O03	reject-prepare			unverified												
+BIN.bit_xor.null.int64	O03	reject-prepare			unverified												
+BIN.bit_xor.null.uint8	O03	reject-prepare			unverified												
+BIN.bit_xor.null.float64	O03	reject-prepare			unverified												
+BIN.bit_xor.null.bool	O03	reject-prepare			unverified												
+BIN.bit_xor.null.string	O03	reject-prepare			unverified												
+BIN.bit_xor.null.null	O03	reject-prepare			unverified												
+BIN.shift_left.int64.int64	O03	admit	int64	int64	unverified							identity/identity					
+BIN.shift_left.int64.uint8	O03	admit	int64	int64	unverified							identity/identity					
+BIN.shift_left.int64.float64	O03	reject-prepare			unverified												
+BIN.shift_left.int64.bool	O03	reject-prepare			unverified												
+BIN.shift_left.int64.string	O03	reject-prepare			unverified												
+BIN.shift_left.int64.null	O03	reject-prepare			unverified												
+BIN.shift_left.uint8.int64	O03	admit	uint8	uint8	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	identity/identity	uint8	uint8	identity/identity		evidence/focused.jsonl
+BIN.shift_left.uint8.uint8	O03	admit	uint8	uint8	unverified							identity/identity					
+BIN.shift_left.uint8.float64	O03	reject-prepare			unverified												
+BIN.shift_left.uint8.bool	O03	reject-prepare			unverified												
+BIN.shift_left.uint8.string	O03	reject-prepare			unverified												
+BIN.shift_left.uint8.null	O03	reject-prepare			unverified												
+BIN.shift_left.float64.int64	O03	reject-prepare			unverified												
+BIN.shift_left.float64.uint8	O03	reject-prepare			unverified												
+BIN.shift_left.float64.float64	O03	reject-prepare			unverified												
+BIN.shift_left.float64.bool	O03	reject-prepare			unverified												
+BIN.shift_left.float64.string	O03	reject-prepare			unverified												
+BIN.shift_left.float64.null	O03	reject-prepare			unverified												
+BIN.shift_left.bool.int64	O03	reject-prepare			unverified												
+BIN.shift_left.bool.uint8	O03	reject-prepare			unverified												
+BIN.shift_left.bool.float64	O03	reject-prepare			unverified												
+BIN.shift_left.bool.bool	O03	reject-prepare			unverified												
+BIN.shift_left.bool.string	O03	reject-prepare			unverified												
+BIN.shift_left.bool.null	O03	reject-prepare			unverified												
+BIN.shift_left.string.int64	O03	reject-prepare			unverified												
+BIN.shift_left.string.uint8	O03	reject-prepare			unverified												
+BIN.shift_left.string.float64	O03	reject-prepare			unverified												
+BIN.shift_left.string.bool	O03	reject-prepare			unverified												
+BIN.shift_left.string.string	O03	reject-prepare			unverified												
+BIN.shift_left.string.null	O03	reject-prepare			unverified												
+BIN.shift_left.null.int64	O03	reject-prepare			unverified												
+BIN.shift_left.null.uint8	O03	reject-prepare			unverified												
+BIN.shift_left.null.float64	O03	reject-prepare			unverified												
+BIN.shift_left.null.bool	O03	reject-prepare			unverified												
+BIN.shift_left.null.string	O03	reject-prepare			unverified												
+BIN.shift_left.null.null	O03	reject-prepare			unverified												
+BIN.shift_right.int64.int64	O03	admit	int64	int64	unverified							identity/identity					
+BIN.shift_right.int64.uint8	O03	admit	int64	int64	unverified							identity/identity					
+BIN.shift_right.int64.float64	O03	reject-prepare			unverified												
+BIN.shift_right.int64.bool	O03	reject-prepare			unverified												
+BIN.shift_right.int64.string	O03	reject-prepare			unverified												
+BIN.shift_right.int64.null	O03	reject-prepare			unverified												
+BIN.shift_right.uint8.int64	O03	admit	uint8	uint8	unverified							identity/identity					
+BIN.shift_right.uint8.uint8	O03	admit	uint8	uint8	unverified							identity/identity					
+BIN.shift_right.uint8.float64	O03	reject-prepare			unverified												
+BIN.shift_right.uint8.bool	O03	reject-prepare			unverified												
+BIN.shift_right.uint8.string	O03	reject-prepare			unverified												
+BIN.shift_right.uint8.null	O03	reject-prepare			unverified												
+BIN.shift_right.float64.int64	O03	reject-prepare			unverified												
+BIN.shift_right.float64.uint8	O03	reject-prepare			unverified												
+BIN.shift_right.float64.float64	O03	reject-prepare			unverified												
+BIN.shift_right.float64.bool	O03	reject-prepare			unverified												
+BIN.shift_right.float64.string	O03	reject-prepare			unverified												
+BIN.shift_right.float64.null	O03	reject-prepare			unverified												
+BIN.shift_right.bool.int64	O03	reject-prepare			unverified												
+BIN.shift_right.bool.uint8	O03	reject-prepare			unverified												
+BIN.shift_right.bool.float64	O03	reject-prepare			unverified												
+BIN.shift_right.bool.bool	O03	reject-prepare			unverified												
+BIN.shift_right.bool.string	O03	reject-prepare			unverified												
+BIN.shift_right.bool.null	O03	reject-prepare			unverified												
+BIN.shift_right.string.int64	O03	reject-prepare			unverified												
+BIN.shift_right.string.uint8	O03	reject-prepare			unverified												
+BIN.shift_right.string.float64	O03	reject-prepare			unverified												
+BIN.shift_right.string.bool	O03	reject-prepare			unverified												
+BIN.shift_right.string.string	O03	reject-prepare			unverified												
+BIN.shift_right.string.null	O03	reject-prepare			unverified												
+BIN.shift_right.null.int64	O03	reject-prepare			unverified												
+BIN.shift_right.null.uint8	O03	reject-prepare			unverified												
+BIN.shift_right.null.float64	O03	reject-prepare			unverified												
+BIN.shift_right.null.bool	O03	reject-prepare			unverified												
+BIN.shift_right.null.string	O03	reject-prepare			unverified												
+BIN.shift_right.null.null	O03	reject-prepare			unverified												
+BIN.equal.int64.int64	O05	admit	bool	int64	unverified							identity/identity					
+BIN.equal.int64.uint8	O05	admit	bool	int64	unverified							identity/integer_widen					
+BIN.equal.int64.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.equal.int64.bool	O05	reject-prepare			unverified												
+BIN.equal.int64.string	O05	reject-prepare			unverified												
+BIN.equal.int64.null	O05	reject-prepare			unverified												
+BIN.equal.uint8.int64	O05	admit	bool	int64	unverified							integer_widen/identity					
+BIN.equal.uint8.uint8	O05	admit	bool	uint8	unverified							identity/identity					
+BIN.equal.uint8.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.equal.uint8.bool	O05	reject-prepare			unverified												
+BIN.equal.uint8.string	O05	reject-prepare			unverified												
+BIN.equal.uint8.null	O05	reject-prepare			unverified												
+BIN.equal.float64.int64	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.equal.float64.uint8	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.equal.float64.float64	O05	admit	bool	float64	unverified							identity/identity					
+BIN.equal.float64.bool	O05	reject-prepare			unverified												
+BIN.equal.float64.string	O05	reject-prepare			unverified												
+BIN.equal.float64.null	O05	reject-prepare			unverified												
+BIN.equal.bool.int64	O05	reject-prepare			unverified												
+BIN.equal.bool.uint8	O05	reject-prepare			unverified												
+BIN.equal.bool.float64	O05	reject-prepare			unverified												
+BIN.equal.bool.bool	O05	admit	bool	bool	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		bool_t	bool_t	identity/identity		evidence/focused.jsonl
+BIN.equal.bool.string	O05	reject-prepare			unverified												
+BIN.equal.bool.null	O05	reject-prepare			unverified												
+BIN.equal.string.int64	O05	reject-prepare			unverified												
+BIN.equal.string.uint8	O05	reject-prepare			unverified												
+BIN.equal.string.float64	O05	reject-prepare			unverified												
+BIN.equal.string.bool	O05	reject-prepare			unverified												
+BIN.equal.string.string	O05	admit	bool	string	unverified												
+BIN.equal.string.null	O05	reject-prepare			unverified												
+BIN.equal.null.int64	O05	reject-prepare			unverified												
+BIN.equal.null.uint8	O05	reject-prepare			unverified												
+BIN.equal.null.float64	O05	reject-prepare			unverified												
+BIN.equal.null.bool	O05	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:39: Unsupported binary operands or operator	evidence/focused.jsonl
+BIN.equal.null.string	O05	reject-prepare			unverified												
+BIN.equal.null.null	O05	admit	bool	null	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		bool_t	null_t	identity/identity		evidence/focused.jsonl
+BIN.not_equal.int64.int64	O05	admit	bool	int64	unverified							identity/identity					
+BIN.not_equal.int64.uint8	O05	admit	bool	int64	unverified							identity/integer_widen					
+BIN.not_equal.int64.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.not_equal.int64.bool	O05	reject-prepare			unverified												
+BIN.not_equal.int64.string	O05	reject-prepare			unverified												
+BIN.not_equal.int64.null	O05	reject-prepare			unverified												
+BIN.not_equal.uint8.int64	O05	admit	bool	int64	unverified							integer_widen/identity					
+BIN.not_equal.uint8.uint8	O05	admit	bool	uint8	unverified							identity/identity					
+BIN.not_equal.uint8.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.not_equal.uint8.bool	O05	reject-prepare			unverified												
+BIN.not_equal.uint8.string	O05	reject-prepare			unverified												
+BIN.not_equal.uint8.null	O05	reject-prepare			unverified												
+BIN.not_equal.float64.int64	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.not_equal.float64.uint8	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.not_equal.float64.float64	O05	admit	bool	float64	unverified							identity/identity					
+BIN.not_equal.float64.bool	O05	reject-prepare			unverified												
+BIN.not_equal.float64.string	O05	reject-prepare			unverified												
+BIN.not_equal.float64.null	O05	reject-prepare			unverified												
+BIN.not_equal.bool.int64	O05	reject-prepare			unverified												
+BIN.not_equal.bool.uint8	O05	reject-prepare			unverified												
+BIN.not_equal.bool.float64	O05	reject-prepare			unverified												
+BIN.not_equal.bool.bool	O05	admit	bool	bool	unverified												
+BIN.not_equal.bool.string	O05	reject-prepare			unverified												
+BIN.not_equal.bool.null	O05	reject-prepare			unverified												
+BIN.not_equal.string.int64	O05	reject-prepare			unverified												
+BIN.not_equal.string.uint8	O05	reject-prepare			unverified												
+BIN.not_equal.string.float64	O05	reject-prepare			unverified												
+BIN.not_equal.string.bool	O05	reject-prepare			unverified												
+BIN.not_equal.string.string	O05	admit	bool	string	unverified												
+BIN.not_equal.string.null	O05	reject-prepare			unverified												
+BIN.not_equal.null.int64	O05	reject-prepare			unverified												
+BIN.not_equal.null.uint8	O05	reject-prepare			unverified												
+BIN.not_equal.null.float64	O05	reject-prepare			unverified												
+BIN.not_equal.null.bool	O05	reject-prepare			unverified												
+BIN.not_equal.null.string	O05	reject-prepare			unverified												
+BIN.not_equal.null.null	O05	admit	bool	null	unverified												
+BIN.less.int64.int64	O05	admit	bool	int64	unverified							identity/identity					
+BIN.less.int64.uint8	O05	admit	bool	int64	unverified							identity/integer_widen					
+BIN.less.int64.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.less.int64.bool	O05	reject-prepare			unverified												
+BIN.less.int64.string	O05	reject-prepare			unverified												
+BIN.less.int64.null	O05	reject-prepare			unverified												
+BIN.less.uint8.int64	O05	admit	bool	int64	unverified							integer_widen/identity					
+BIN.less.uint8.uint8	O05	admit	bool	uint8	unverified							identity/identity					
+BIN.less.uint8.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.less.uint8.bool	O05	reject-prepare			unverified												
+BIN.less.uint8.string	O05	reject-prepare			unverified												
+BIN.less.uint8.null	O05	reject-prepare			unverified												
+BIN.less.float64.int64	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.less.float64.uint8	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.less.float64.float64	O05	admit	bool	float64	unverified							identity/identity					
+BIN.less.float64.bool	O05	reject-prepare			unverified												
+BIN.less.float64.string	O05	reject-prepare			unverified												
+BIN.less.float64.null	O05	reject-prepare			unverified												
+BIN.less.bool.int64	O05	reject-prepare			unverified												
+BIN.less.bool.uint8	O05	reject-prepare			unverified												
+BIN.less.bool.float64	O05	reject-prepare			unverified												
+BIN.less.bool.bool	O05	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:39: Unsupported binary operands or operator	evidence/focused.jsonl
+BIN.less.bool.string	O05	reject-prepare			unverified												
+BIN.less.bool.null	O05	reject-prepare			unverified												
+BIN.less.string.int64	O05	reject-prepare			unverified												
+BIN.less.string.uint8	O05	reject-prepare			unverified												
+BIN.less.string.float64	O05	reject-prepare			unverified												
+BIN.less.string.bool	O05	reject-prepare			unverified												
+BIN.less.string.string	O05	admit	bool	string	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		bool_t	string	identity/identity		evidence/focused.jsonl
+BIN.less.string.null	O05	reject-prepare			unverified												
+BIN.less.null.int64	O05	reject-prepare			unverified												
+BIN.less.null.uint8	O05	reject-prepare			unverified												
+BIN.less.null.float64	O05	reject-prepare			unverified												
+BIN.less.null.bool	O05	reject-prepare			unverified												
+BIN.less.null.string	O05	reject-prepare			unverified												
+BIN.less.null.null	O05	reject-prepare			unverified												
+BIN.less_equal.int64.int64	O05	admit	bool	int64	unverified							identity/identity					
+BIN.less_equal.int64.uint8	O05	admit	bool	int64	unverified							identity/integer_widen					
+BIN.less_equal.int64.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.less_equal.int64.bool	O05	reject-prepare			unverified												
+BIN.less_equal.int64.string	O05	reject-prepare			unverified												
+BIN.less_equal.int64.null	O05	reject-prepare			unverified												
+BIN.less_equal.uint8.int64	O05	admit	bool	int64	unverified							integer_widen/identity					
+BIN.less_equal.uint8.uint8	O05	admit	bool	uint8	unverified							identity/identity					
+BIN.less_equal.uint8.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.less_equal.uint8.bool	O05	reject-prepare			unverified												
+BIN.less_equal.uint8.string	O05	reject-prepare			unverified												
+BIN.less_equal.uint8.null	O05	reject-prepare			unverified												
+BIN.less_equal.float64.int64	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.less_equal.float64.uint8	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.less_equal.float64.float64	O05	admit	bool	float64	unverified							identity/identity					
+BIN.less_equal.float64.bool	O05	reject-prepare			unverified												
+BIN.less_equal.float64.string	O05	reject-prepare			unverified												
+BIN.less_equal.float64.null	O05	reject-prepare			unverified												
+BIN.less_equal.bool.int64	O05	reject-prepare			unverified												
+BIN.less_equal.bool.uint8	O05	reject-prepare			unverified												
+BIN.less_equal.bool.float64	O05	reject-prepare			unverified												
+BIN.less_equal.bool.bool	O05	reject-prepare			unverified												
+BIN.less_equal.bool.string	O05	reject-prepare			unverified												
+BIN.less_equal.bool.null	O05	reject-prepare			unverified												
+BIN.less_equal.string.int64	O05	reject-prepare			unverified												
+BIN.less_equal.string.uint8	O05	reject-prepare			unverified												
+BIN.less_equal.string.float64	O05	reject-prepare			unverified												
+BIN.less_equal.string.bool	O05	reject-prepare			unverified												
+BIN.less_equal.string.string	O05	admit	bool	string	unverified												
+BIN.less_equal.string.null	O05	reject-prepare			unverified												
+BIN.less_equal.null.int64	O05	reject-prepare			unverified												
+BIN.less_equal.null.uint8	O05	reject-prepare			unverified												
+BIN.less_equal.null.float64	O05	reject-prepare			unverified												
+BIN.less_equal.null.bool	O05	reject-prepare			unverified												
+BIN.less_equal.null.string	O05	reject-prepare			unverified												
+BIN.less_equal.null.null	O05	reject-prepare			unverified												
+BIN.greater.int64.int64	O05	admit	bool	int64	unverified							identity/identity					
+BIN.greater.int64.uint8	O05	admit	bool	int64	unverified							identity/integer_widen					
+BIN.greater.int64.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.greater.int64.bool	O05	reject-prepare			unverified												
+BIN.greater.int64.string	O05	reject-prepare			unverified												
+BIN.greater.int64.null	O05	reject-prepare			unverified												
+BIN.greater.uint8.int64	O05	admit	bool	int64	unverified							integer_widen/identity					
+BIN.greater.uint8.uint8	O05	admit	bool	uint8	unverified							identity/identity					
+BIN.greater.uint8.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.greater.uint8.bool	O05	reject-prepare			unverified												
+BIN.greater.uint8.string	O05	reject-prepare			unverified												
+BIN.greater.uint8.null	O05	reject-prepare			unverified												
+BIN.greater.float64.int64	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.greater.float64.uint8	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.greater.float64.float64	O05	admit	bool	float64	unverified							identity/identity					
+BIN.greater.float64.bool	O05	reject-prepare			unverified												
+BIN.greater.float64.string	O05	reject-prepare			unverified												
+BIN.greater.float64.null	O05	reject-prepare			unverified												
+BIN.greater.bool.int64	O05	reject-prepare			unverified												
+BIN.greater.bool.uint8	O05	reject-prepare			unverified												
+BIN.greater.bool.float64	O05	reject-prepare			unverified												
+BIN.greater.bool.bool	O05	reject-prepare			unverified												
+BIN.greater.bool.string	O05	reject-prepare			unverified												
+BIN.greater.bool.null	O05	reject-prepare			unverified												
+BIN.greater.string.int64	O05	reject-prepare			unverified												
+BIN.greater.string.uint8	O05	reject-prepare			unverified												
+BIN.greater.string.float64	O05	reject-prepare			unverified												
+BIN.greater.string.bool	O05	reject-prepare			unverified												
+BIN.greater.string.string	O05	admit	bool	string	unverified												
+BIN.greater.string.null	O05	reject-prepare			unverified												
+BIN.greater.null.int64	O05	reject-prepare			unverified												
+BIN.greater.null.uint8	O05	reject-prepare			unverified												
+BIN.greater.null.float64	O05	reject-prepare			unverified												
+BIN.greater.null.bool	O05	reject-prepare			unverified												
+BIN.greater.null.string	O05	reject-prepare			unverified												
+BIN.greater.null.null	O05	reject-prepare			unverified												
+BIN.greater_equal.int64.int64	O05	admit	bool	int64	unverified							identity/identity					
+BIN.greater_equal.int64.uint8	O05	admit	bool	int64	unverified							identity/integer_widen					
+BIN.greater_equal.int64.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.greater_equal.int64.bool	O05	reject-prepare			unverified												
+BIN.greater_equal.int64.string	O05	reject-prepare			unverified												
+BIN.greater_equal.int64.null	O05	reject-prepare			unverified												
+BIN.greater_equal.uint8.int64	O05	admit	bool	int64	unverified							integer_widen/identity					
+BIN.greater_equal.uint8.uint8	O05	admit	bool	uint8	unverified							identity/identity					
+BIN.greater_equal.uint8.float64	O05	admit	bool	float64	unverified							numeric_floating/identity					
+BIN.greater_equal.uint8.bool	O05	reject-prepare			unverified												
+BIN.greater_equal.uint8.string	O05	reject-prepare			unverified												
+BIN.greater_equal.uint8.null	O05	reject-prepare			unverified												
+BIN.greater_equal.float64.int64	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.greater_equal.float64.uint8	O05	admit	bool	float64	unverified							identity/numeric_floating					
+BIN.greater_equal.float64.float64	O05	admit	bool	float64	unverified							identity/identity					
+BIN.greater_equal.float64.bool	O05	reject-prepare			unverified												
+BIN.greater_equal.float64.string	O05	reject-prepare			unverified												
+BIN.greater_equal.float64.null	O05	reject-prepare			unverified												
+BIN.greater_equal.bool.int64	O05	reject-prepare			unverified												
+BIN.greater_equal.bool.uint8	O05	reject-prepare			unverified												
+BIN.greater_equal.bool.float64	O05	reject-prepare			unverified												
+BIN.greater_equal.bool.bool	O05	reject-prepare			unverified												
+BIN.greater_equal.bool.string	O05	reject-prepare			unverified												
+BIN.greater_equal.bool.null	O05	reject-prepare			unverified												
+BIN.greater_equal.string.int64	O05	reject-prepare			unverified												
+BIN.greater_equal.string.uint8	O05	reject-prepare			unverified												
+BIN.greater_equal.string.float64	O05	reject-prepare			unverified												
+BIN.greater_equal.string.bool	O05	reject-prepare			unverified												
+BIN.greater_equal.string.string	O05	admit	bool	string	unverified												
+BIN.greater_equal.string.null	O05	reject-prepare			unverified												
+BIN.greater_equal.null.int64	O05	reject-prepare			unverified												
+BIN.greater_equal.null.uint8	O05	reject-prepare			unverified												
+BIN.greater_equal.null.float64	O05	reject-prepare			unverified												
+BIN.greater_equal.null.bool	O05	reject-prepare			unverified												
+BIN.greater_equal.null.string	O05	reject-prepare			unverified												
+BIN.greater_equal.null.null	O05	reject-prepare			unverified												
+BIN.identical.int64.int64	O06	admit	bool		unverified												
+BIN.identical.int64.uint8	O06	admit	bool		admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		bool_t	int64	identity/identity		evidence/focused.jsonl
+BIN.identical.int64.float64	O06	admit	bool		unverified												
+BIN.identical.int64.bool	O06	admit	bool		unverified												
+BIN.identical.int64.string	O06	admit	bool		unverified												
+BIN.identical.int64.null	O06	admit	bool		unverified												
+BIN.identical.uint8.int64	O06	admit	bool		unverified												
+BIN.identical.uint8.uint8	O06	admit	bool		unverified												
+BIN.identical.uint8.float64	O06	admit	bool		unverified												
+BIN.identical.uint8.bool	O06	admit	bool		unverified												
+BIN.identical.uint8.string	O06	admit	bool		unverified												
+BIN.identical.uint8.null	O06	admit	bool		unverified												
+BIN.identical.float64.int64	O06	admit	bool		unverified												
+BIN.identical.float64.uint8	O06	admit	bool		unverified												
+BIN.identical.float64.float64	O06	admit	bool		unverified												
+BIN.identical.float64.bool	O06	admit	bool		unverified												
+BIN.identical.float64.string	O06	admit	bool		unverified												
+BIN.identical.float64.null	O06	admit	bool		unverified												
+BIN.identical.bool.int64	O06	admit	bool		unverified												
+BIN.identical.bool.uint8	O06	admit	bool		unverified												
+BIN.identical.bool.float64	O06	admit	bool		unverified												
+BIN.identical.bool.bool	O06	admit	bool		unverified												
+BIN.identical.bool.string	O06	admit	bool		unverified												
+BIN.identical.bool.null	O06	admit	bool		unverified												
+BIN.identical.string.int64	O06	admit	bool		unverified												
+BIN.identical.string.uint8	O06	admit	bool		unverified												
+BIN.identical.string.float64	O06	admit	bool		unverified												
+BIN.identical.string.bool	O06	admit	bool		unverified												
+BIN.identical.string.string	O06	admit	bool		unverified												
+BIN.identical.string.null	O06	admit	bool		unverified												
+BIN.identical.null.int64	O06	admit	bool		unverified												
+BIN.identical.null.uint8	O06	admit	bool		unverified												
+BIN.identical.null.float64	O06	admit	bool		unverified												
+BIN.identical.null.bool	O06	admit	bool		unverified												
+BIN.identical.null.string	O06	admit	bool		unverified												
+BIN.identical.null.null	O06	admit	bool		unverified												
+BIN.not_identical.int64.int64	O06	admit	bool		unverified												
+BIN.not_identical.int64.uint8	O06	admit	bool		unverified												
+BIN.not_identical.int64.float64	O06	admit	bool		unverified												
+BIN.not_identical.int64.bool	O06	admit	bool		unverified												
+BIN.not_identical.int64.string	O06	admit	bool		unverified												
+BIN.not_identical.int64.null	O06	admit	bool		unverified												
+BIN.not_identical.uint8.int64	O06	admit	bool		unverified												
+BIN.not_identical.uint8.uint8	O06	admit	bool		unverified												
+BIN.not_identical.uint8.float64	O06	admit	bool		unverified												
+BIN.not_identical.uint8.bool	O06	admit	bool		unverified												
+BIN.not_identical.uint8.string	O06	admit	bool		unverified												
+BIN.not_identical.uint8.null	O06	admit	bool		unverified												
+BIN.not_identical.float64.int64	O06	admit	bool		unverified												
+BIN.not_identical.float64.uint8	O06	admit	bool		unverified												
+BIN.not_identical.float64.float64	O06	admit	bool		unverified												
+BIN.not_identical.float64.bool	O06	admit	bool		unverified												
+BIN.not_identical.float64.string	O06	admit	bool		unverified												
+BIN.not_identical.float64.null	O06	admit	bool		unverified												
+BIN.not_identical.bool.int64	O06	admit	bool		unverified												
+BIN.not_identical.bool.uint8	O06	admit	bool		unverified												
+BIN.not_identical.bool.float64	O06	admit	bool		unverified												
+BIN.not_identical.bool.bool	O06	admit	bool		unverified												
+BIN.not_identical.bool.string	O06	admit	bool		unverified												
+BIN.not_identical.bool.null	O06	admit	bool		unverified												
+BIN.not_identical.string.int64	O06	admit	bool		unverified												
+BIN.not_identical.string.uint8	O06	admit	bool		unverified												
+BIN.not_identical.string.float64	O06	admit	bool		unverified												
+BIN.not_identical.string.bool	O06	admit	bool		unverified												
+BIN.not_identical.string.string	O06	admit	bool		unverified												
+BIN.not_identical.string.null	O06	admit	bool		unverified												
+BIN.not_identical.null.int64	O06	admit	bool		unverified												
+BIN.not_identical.null.uint8	O06	admit	bool		unverified												
+BIN.not_identical.null.float64	O06	admit	bool		unverified												
+BIN.not_identical.null.bool	O06	admit	bool		unverified												
+BIN.not_identical.null.string	O06	admit	bool		unverified												
+BIN.not_identical.null.null	O06	admit	bool		unverified												
+BIN.compare.int64.int64	O06	admit	int64	int64	unverified							identity/identity					
+BIN.compare.int64.uint8	O06	admit	int64	int64	unverified							identity/integer_widen					
+BIN.compare.int64.float64	O06	admit	int64	float64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	numeric_floating/identity	int64	float64	numeric_floating/identity		evidence/focused.jsonl
+BIN.compare.int64.bool	O06	reject-prepare			unverified												
+BIN.compare.int64.string	O06	reject-prepare			unverified												
+BIN.compare.int64.null	O06	reject-prepare			unverified												
+BIN.compare.uint8.int64	O06	admit	int64	int64	unverified							integer_widen/identity					
+BIN.compare.uint8.uint8	O06	admit	int64	uint8	unverified							identity/identity					
+BIN.compare.uint8.float64	O06	admit	int64	float64	unverified							numeric_floating/identity					
+BIN.compare.uint8.bool	O06	reject-prepare			unverified												
+BIN.compare.uint8.string	O06	reject-prepare			unverified												
+BIN.compare.uint8.null	O06	reject-prepare			unverified												
+BIN.compare.float64.int64	O06	admit	int64	float64	unverified							identity/numeric_floating					
+BIN.compare.float64.uint8	O06	admit	int64	float64	unverified							identity/numeric_floating					
+BIN.compare.float64.float64	O06	admit	int64	float64	unverified							identity/identity					
+BIN.compare.float64.bool	O06	reject-prepare			unverified												
+BIN.compare.float64.string	O06	reject-prepare			unverified												
+BIN.compare.float64.null	O06	reject-prepare			unverified												
+BIN.compare.bool.int64	O06	reject-prepare			unverified												
+BIN.compare.bool.uint8	O06	reject-prepare			unverified												
+BIN.compare.bool.float64	O06	reject-prepare			unverified												
+BIN.compare.bool.bool	O06	reject-prepare			unverified												
+BIN.compare.bool.string	O06	reject-prepare			unverified												
+BIN.compare.bool.null	O06	reject-prepare			unverified												
+BIN.compare.string.int64	O06	reject-prepare			unverified												
+BIN.compare.string.uint8	O06	reject-prepare			unverified												
+BIN.compare.string.float64	O06	reject-prepare			unverified												
+BIN.compare.string.bool	O06	reject-prepare			unverified												
+BIN.compare.string.string	O06	admit	int64	string	unverified												
+BIN.compare.string.null	O06	reject-prepare			unverified												
+BIN.compare.null.int64	O06	reject-prepare			unverified												
+BIN.compare.null.uint8	O06	reject-prepare			unverified												
+BIN.compare.null.float64	O06	reject-prepare			unverified												
+BIN.compare.null.bool	O06	reject-prepare			unverified												
+BIN.compare.null.string	O06	reject-prepare			unverified												
+BIN.compare.null.null	O06	reject-prepare			unverified												
+BIN.logical_and.int64.int64	O07	admit	bool		unverified												
+BIN.logical_and.int64.uint8	O07	admit	bool		unverified												
+BIN.logical_and.int64.float64	O07	admit	bool		unverified												
+BIN.logical_and.int64.bool	O07	admit	bool		unverified												
+BIN.logical_and.int64.string	O07	admit	bool		unverified												
+BIN.logical_and.int64.null	O07	reject-prepare			unverified												
+BIN.logical_and.uint8.int64	O07	admit	bool		unverified												
+BIN.logical_and.uint8.uint8	O07	admit	bool		unverified												
+BIN.logical_and.uint8.float64	O07	admit	bool		unverified												
+BIN.logical_and.uint8.bool	O07	admit	bool		unverified												
+BIN.logical_and.uint8.string	O07	admit	bool		unverified												
+BIN.logical_and.uint8.null	O07	reject-prepare			unverified												
+BIN.logical_and.float64.int64	O07	admit	bool		unverified												
+BIN.logical_and.float64.uint8	O07	admit	bool		unverified												
+BIN.logical_and.float64.float64	O07	admit	bool		unverified												
+BIN.logical_and.float64.bool	O07	admit	bool		unverified												
+BIN.logical_and.float64.string	O07	admit	bool		unverified												
+BIN.logical_and.float64.null	O07	reject-prepare			unverified												
+BIN.logical_and.bool.int64	O07	admit	bool		unverified												
+BIN.logical_and.bool.uint8	O07	admit	bool		unverified												
+BIN.logical_and.bool.float64	O07	admit	bool		unverified												
+BIN.logical_and.bool.bool	O07	admit	bool		unverified												
+BIN.logical_and.bool.string	O07	admit	bool		unverified												
+BIN.logical_and.bool.null	O07	reject-prepare			unverified												
+BIN.logical_and.string.int64	O07	admit	bool		unverified												
+BIN.logical_and.string.uint8	O07	admit	bool		unverified												
+BIN.logical_and.string.float64	O07	admit	bool		admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		bool_t	string	identity/identity		evidence/focused.jsonl
+BIN.logical_and.string.bool	O07	admit	bool		unverified												
+BIN.logical_and.string.string	O07	admit	bool		unverified												
+BIN.logical_and.string.null	O07	reject-prepare			unverified												
+BIN.logical_and.null.int64	O07	reject-prepare			unverified												
+BIN.logical_and.null.uint8	O07	reject-prepare			unverified												
+BIN.logical_and.null.float64	O07	reject-prepare			unverified												
+BIN.logical_and.null.bool	O07	reject-prepare			unverified												
+BIN.logical_and.null.string	O07	reject-prepare			unverified												
+BIN.logical_and.null.null	O07	reject-prepare			unverified												
+BIN.logical_or.int64.int64	O07	admit	bool		unverified												
+BIN.logical_or.int64.uint8	O07	admit	bool		unverified												
+BIN.logical_or.int64.float64	O07	admit	bool		unverified												
+BIN.logical_or.int64.bool	O07	admit	bool		unverified												
+BIN.logical_or.int64.string	O07	admit	bool		unverified												
+BIN.logical_or.int64.null	O07	reject-prepare			unverified												
+BIN.logical_or.uint8.int64	O07	admit	bool		unverified												
+BIN.logical_or.uint8.uint8	O07	admit	bool		unverified												
+BIN.logical_or.uint8.float64	O07	admit	bool		unverified												
+BIN.logical_or.uint8.bool	O07	admit	bool		unverified												
+BIN.logical_or.uint8.string	O07	admit	bool		unverified												
+BIN.logical_or.uint8.null	O07	reject-prepare			unverified												
+BIN.logical_or.float64.int64	O07	admit	bool		unverified												
+BIN.logical_or.float64.uint8	O07	admit	bool		unverified												
+BIN.logical_or.float64.float64	O07	admit	bool		unverified												
+BIN.logical_or.float64.bool	O07	admit	bool		unverified												
+BIN.logical_or.float64.string	O07	admit	bool		unverified												
+BIN.logical_or.float64.null	O07	reject-prepare			unverified												
+BIN.logical_or.bool.int64	O07	admit	bool		unverified												
+BIN.logical_or.bool.uint8	O07	admit	bool		unverified												
+BIN.logical_or.bool.float64	O07	admit	bool		unverified												
+BIN.logical_or.bool.bool	O07	admit	bool		unverified												
+BIN.logical_or.bool.string	O07	admit	bool		unverified												
+BIN.logical_or.bool.null	O07	reject-prepare			unverified												
+BIN.logical_or.string.int64	O07	admit	bool		unverified												
+BIN.logical_or.string.uint8	O07	admit	bool		unverified												
+BIN.logical_or.string.float64	O07	admit	bool		unverified												
+BIN.logical_or.string.bool	O07	admit	bool		unverified												
+BIN.logical_or.string.string	O07	admit	bool		unverified												
+BIN.logical_or.string.null	O07	reject-prepare			unverified												
+BIN.logical_or.null.int64	O07	reject-prepare			unverified												
+BIN.logical_or.null.uint8	O07	reject-prepare			unverified												
+BIN.logical_or.null.float64	O07	reject-prepare			unverified												
+BIN.logical_or.null.bool	O07	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:39: Unsupported condition type: null_t	evidence/focused.jsonl
+BIN.logical_or.null.string	O07	reject-prepare			unverified												
+BIN.logical_or.null.null	O07	reject-prepare			unverified												
+BIN.logical_xor.int64.int64	O07	admit	bool		unverified												
+BIN.logical_xor.int64.uint8	O07	admit	bool		unverified												
+BIN.logical_xor.int64.float64	O07	admit	bool		unverified												
+BIN.logical_xor.int64.bool	O07	admit	bool		unverified												
+BIN.logical_xor.int64.string	O07	admit	bool		unverified												
+BIN.logical_xor.int64.null	O07	reject-prepare			unverified												
+BIN.logical_xor.uint8.int64	O07	admit	bool		unverified												
+BIN.logical_xor.uint8.uint8	O07	admit	bool		unverified												
+BIN.logical_xor.uint8.float64	O07	admit	bool		unverified												
+BIN.logical_xor.uint8.bool	O07	admit	bool		unverified												
+BIN.logical_xor.uint8.string	O07	admit	bool		unverified												
+BIN.logical_xor.uint8.null	O07	reject-prepare			unverified												
+BIN.logical_xor.float64.int64	O07	admit	bool		unverified												
+BIN.logical_xor.float64.uint8	O07	admit	bool		unverified												
+BIN.logical_xor.float64.float64	O07	admit	bool		unverified												
+BIN.logical_xor.float64.bool	O07	admit	bool		unverified												
+BIN.logical_xor.float64.string	O07	admit	bool		unverified												
+BIN.logical_xor.float64.null	O07	reject-prepare			unverified												
+BIN.logical_xor.bool.int64	O07	admit	bool		unverified												
+BIN.logical_xor.bool.uint8	O07	admit	bool		admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		bool_t	bool_t	identity/identity		evidence/focused.jsonl
+BIN.logical_xor.bool.float64	O07	admit	bool		unverified												
+BIN.logical_xor.bool.bool	O07	admit	bool		unverified												
+BIN.logical_xor.bool.string	O07	admit	bool		unverified												
+BIN.logical_xor.bool.null	O07	reject-prepare			unverified												
+BIN.logical_xor.string.int64	O07	admit	bool		unverified												
+BIN.logical_xor.string.uint8	O07	admit	bool		unverified												
+BIN.logical_xor.string.float64	O07	admit	bool		unverified												
+BIN.logical_xor.string.bool	O07	admit	bool		unverified												
+BIN.logical_xor.string.string	O07	admit	bool		unverified												
+BIN.logical_xor.string.null	O07	reject-prepare			unverified												
+BIN.logical_xor.null.int64	O07	reject-prepare			unverified												
+BIN.logical_xor.null.uint8	O07	reject-prepare			unverified												
+BIN.logical_xor.null.float64	O07	reject-prepare			unverified												
+BIN.logical_xor.null.bool	O07	reject-prepare			unverified												
+BIN.logical_xor.null.string	O07	reject-prepare			unverified												
+BIN.logical_xor.null.null	O07	reject-prepare			unverified												
+BIN.concatenate.int64.int64	O09	reject-prepare			unverified												
+BIN.concatenate.int64.uint8	O09	reject-prepare			unverified												
+BIN.concatenate.int64.float64	O09	reject-prepare			unverified												
+BIN.concatenate.int64.bool	O09	reject-prepare			unverified												
+BIN.concatenate.int64.string	O09	reject-prepare			unverified												
+BIN.concatenate.int64.null	O09	reject-prepare			unverified												
+BIN.concatenate.uint8.int64	O09	reject-prepare			unverified												
+BIN.concatenate.uint8.uint8	O09	reject-prepare			unverified												
+BIN.concatenate.uint8.float64	O09	reject-prepare			unverified												
+BIN.concatenate.uint8.bool	O09	reject-prepare			unverified												
+BIN.concatenate.uint8.string	O09	reject-prepare			unverified												
+BIN.concatenate.uint8.null	O09	reject-prepare			unverified												
+BIN.concatenate.float64.int64	O09	reject-prepare			unverified												
+BIN.concatenate.float64.uint8	O09	reject-prepare			unverified												
+BIN.concatenate.float64.float64	O09	reject-prepare			unverified												
+BIN.concatenate.float64.bool	O09	reject-prepare			unverified												
+BIN.concatenate.float64.string	O09	reject-prepare			unverified												
+BIN.concatenate.float64.null	O09	reject-prepare			unverified												
+BIN.concatenate.bool.int64	O09	reject-prepare			unverified												
+BIN.concatenate.bool.uint8	O09	reject-prepare			unverified												
+BIN.concatenate.bool.float64	O09	reject-prepare			unverified												
+BIN.concatenate.bool.bool	O09	reject-prepare			unverified												
+BIN.concatenate.bool.string	O09	reject-prepare			unverified												
+BIN.concatenate.bool.null	O09	reject-prepare			unverified												
+BIN.concatenate.string.int64	O09	reject-prepare			unverified												
+BIN.concatenate.string.uint8	O09	reject-prepare			unverified												
+BIN.concatenate.string.float64	O09	reject-prepare			unverified												
+BIN.concatenate.string.bool	O09	reject-prepare			unverified												
+BIN.concatenate.string.string	O09	admit	string	string	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		string	string	identity/identity		evidence/focused.jsonl
+BIN.concatenate.string.null	O09	reject-prepare			unverified												
+BIN.concatenate.null.int64	O09	reject-prepare			unverified												
+BIN.concatenate.null.uint8	O09	reject-prepare			unverified												
+BIN.concatenate.null.float64	O09	reject-prepare			unverified												
+BIN.concatenate.null.bool	O09	reject-prepare			unverified												
+BIN.concatenate.null.string	O09	reject-prepare			unverified												
+BIN.concatenate.null.null	O09	reject-prepare			unverified												
+UN.plus.int64	O04	admit	int64		unverified												
+UN.plus.uint8	O04	admit	uint8		admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		uint8				evidence/focused.jsonl
+UN.plus.float64	O04	admit	float64		unverified												
+UN.plus.bool	O04	reject-prepare			unverified												
+UN.plus.string	O04	reject-prepare			unverified												
+UN.plus.null	O04	reject-prepare			unverified												
+UN.minus.int64	O04	admit	int64		unverified												
+UN.minus.uint8	O04	admit	uint8		unverified												
+UN.minus.float64	O04	admit	float64		admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		float64				evidence/focused.jsonl
+UN.minus.bool	O04	reject-prepare			unverified												
+UN.minus.string	O04	reject-prepare			unverified												
+UN.minus.null	O04	reject-prepare			unverified												
+UN.bit_not.int64	O04	admit	int64		unverified												
+UN.bit_not.uint8	O04	admit	uint8		admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		uint8				evidence/focused.jsonl
+UN.bit_not.float64	O04	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:23: Unsupported unary operand or operator	evidence/focused.jsonl
+UN.bit_not.bool	O04	reject-prepare			unverified												
+UN.bit_not.string	O04	reject-prepare			unverified												
+UN.bit_not.null	O04	reject-prepare			unverified												
+UN.logical_not.int64	O07	admit	bool		unverified												
+UN.logical_not.uint8	O07	admit	bool		unverified												
+UN.logical_not.float64	O07	admit	bool		unverified												
+UN.logical_not.bool	O07	admit	bool		unverified												
+UN.logical_not.string	O07	admit	bool		unverified												
+UN.logical_not.null	O07	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:24: Unsupported condition type: null_t	evidence/focused.jsonl
+CMP.add.int64.int64	O10	admit		int64	unverified							identity/identity/identity					
+CMP.add.int64.uint8	O10	admit		int64	unverified							identity/integer_widen/identity					
+CMP.add.int64.float64	O10	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:30: Unsupported compound operands or write-back type	evidence/focused.jsonl
+CMP.add.int64.bool	O10	reject-prepare			unverified												
+CMP.add.int64.string	O10	reject-prepare			unverified												
+CMP.add.int64.null	O10	reject-prepare			unverified												
+CMP.add.uint8.int64	O10	admit		int64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	integer_widen/identity/integer_checked		int64	integer_widen/identity/integer_checked		evidence/focused.jsonl
+CMP.add.uint8.uint8	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.add.uint8.float64	O10	reject-prepare			unverified												
+CMP.add.uint8.bool	O10	reject-prepare			unverified												
+CMP.add.uint8.string	O10	reject-prepare			unverified												
+CMP.add.uint8.null	O10	reject-prepare			unverified												
+CMP.add.float64.int64	O10	admit		float64	unverified							identity/numeric_floating/identity					
+CMP.add.float64.uint8	O10	admit		float64	unverified							identity/numeric_floating/identity					
+CMP.add.float64.float64	O10	admit		float64	unverified							identity/identity/identity					
+CMP.add.float64.bool	O10	reject-prepare			unverified												
+CMP.add.float64.string	O10	reject-prepare			unverified												
+CMP.add.float64.null	O10	reject-prepare			unverified												
+CMP.add.bool.int64	O10	reject-prepare			unverified												
+CMP.add.bool.uint8	O10	reject-prepare			unverified												
+CMP.add.bool.float64	O10	reject-prepare			unverified												
+CMP.add.bool.bool	O10	reject-prepare			unverified												
+CMP.add.bool.string	O10	reject-prepare			unverified												
+CMP.add.bool.null	O10	reject-prepare			unverified												
+CMP.add.string.int64	O10	reject-prepare			unverified												
+CMP.add.string.uint8	O10	reject-prepare			unverified												
+CMP.add.string.float64	O10	reject-prepare			unverified												
+CMP.add.string.bool	O10	reject-prepare			unverified												
+CMP.add.string.string	O10	reject-prepare			unverified												
+CMP.add.string.null	O10	reject-prepare			unverified												
+CMP.add.null.int64	O10	reject-prepare			unverified												
+CMP.add.null.uint8	O10	reject-prepare			unverified												
+CMP.add.null.float64	O10	reject-prepare			unverified												
+CMP.add.null.bool	O10	reject-prepare			unverified												
+CMP.add.null.string	O10	reject-prepare			unverified												
+CMP.add.null.null	O10	reject-prepare			unverified												
+CMP.subtract.int64.int64	O10	admit		int64	unverified							identity/identity/identity					
+CMP.subtract.int64.uint8	O10	admit		int64	unverified							identity/integer_widen/identity					
+CMP.subtract.int64.float64	O10	reject-prepare			unverified												
+CMP.subtract.int64.bool	O10	reject-prepare			unverified												
+CMP.subtract.int64.string	O10	reject-prepare			unverified												
+CMP.subtract.int64.null	O10	reject-prepare			unverified												
+CMP.subtract.uint8.int64	O10	admit		int64	unverified							integer_widen/identity/integer_checked					
+CMP.subtract.uint8.uint8	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.subtract.uint8.float64	O10	reject-prepare			unverified												
+CMP.subtract.uint8.bool	O10	reject-prepare			unverified												
+CMP.subtract.uint8.string	O10	reject-prepare			unverified												
+CMP.subtract.uint8.null	O10	reject-prepare			unverified												
+CMP.subtract.float64.int64	O10	admit		float64	unverified							identity/numeric_floating/identity					
+CMP.subtract.float64.uint8	O10	admit		float64	unverified							identity/numeric_floating/identity					
+CMP.subtract.float64.float64	O10	admit		float64	unverified							identity/identity/identity					
+CMP.subtract.float64.bool	O10	reject-prepare			unverified												
+CMP.subtract.float64.string	O10	reject-prepare			unverified												
+CMP.subtract.float64.null	O10	reject-prepare			unverified												
+CMP.subtract.bool.int64	O10	reject-prepare			unverified												
+CMP.subtract.bool.uint8	O10	reject-prepare			unverified												
+CMP.subtract.bool.float64	O10	reject-prepare			unverified												
+CMP.subtract.bool.bool	O10	reject-prepare			unverified												
+CMP.subtract.bool.string	O10	reject-prepare			unverified												
+CMP.subtract.bool.null	O10	reject-prepare			unverified												
+CMP.subtract.string.int64	O10	reject-prepare			unverified												
+CMP.subtract.string.uint8	O10	reject-prepare			unverified												
+CMP.subtract.string.float64	O10	reject-prepare			unverified												
+CMP.subtract.string.bool	O10	reject-prepare			unverified												
+CMP.subtract.string.string	O10	reject-prepare			unverified												
+CMP.subtract.string.null	O10	reject-prepare			unverified												
+CMP.subtract.null.int64	O10	reject-prepare			unverified												
+CMP.subtract.null.uint8	O10	reject-prepare			unverified												
+CMP.subtract.null.float64	O10	reject-prepare			unverified												
+CMP.subtract.null.bool	O10	reject-prepare			unverified												
+CMP.subtract.null.string	O10	reject-prepare			unverified												
+CMP.subtract.null.null	O10	reject-prepare			unverified												
+CMP.multiply.int64.int64	O10	admit		int64	unverified							identity/identity/identity					
+CMP.multiply.int64.uint8	O10	admit		int64	unverified							identity/integer_widen/identity					
+CMP.multiply.int64.float64	O10	reject-prepare			unverified												
+CMP.multiply.int64.bool	O10	reject-prepare			unverified												
+CMP.multiply.int64.string	O10	reject-prepare			unverified												
+CMP.multiply.int64.null	O10	reject-prepare			unverified												
+CMP.multiply.uint8.int64	O10	admit		int64	unverified							integer_widen/identity/integer_checked					
+CMP.multiply.uint8.uint8	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.multiply.uint8.float64	O10	reject-prepare			unverified												
+CMP.multiply.uint8.bool	O10	reject-prepare			unverified												
+CMP.multiply.uint8.string	O10	reject-prepare			unverified												
+CMP.multiply.uint8.null	O10	reject-prepare			unverified												
+CMP.multiply.float64.int64	O10	admit		float64	unverified							identity/numeric_floating/identity					
+CMP.multiply.float64.uint8	O10	admit		float64	unverified							identity/numeric_floating/identity					
+CMP.multiply.float64.float64	O10	admit		float64	unverified							identity/identity/identity					
+CMP.multiply.float64.bool	O10	reject-prepare			unverified												
+CMP.multiply.float64.string	O10	reject-prepare			unverified												
+CMP.multiply.float64.null	O10	reject-prepare			unverified												
+CMP.multiply.bool.int64	O10	reject-prepare			unverified												
+CMP.multiply.bool.uint8	O10	reject-prepare			unverified												
+CMP.multiply.bool.float64	O10	reject-prepare			unverified												
+CMP.multiply.bool.bool	O10	reject-prepare			unverified												
+CMP.multiply.bool.string	O10	reject-prepare			unverified												
+CMP.multiply.bool.null	O10	reject-prepare			unverified												
+CMP.multiply.string.int64	O10	reject-prepare			unverified												
+CMP.multiply.string.uint8	O10	reject-prepare			unverified												
+CMP.multiply.string.float64	O10	reject-prepare			unverified												
+CMP.multiply.string.bool	O10	reject-prepare			unverified												
+CMP.multiply.string.string	O10	reject-prepare			unverified												
+CMP.multiply.string.null	O10	reject-prepare			unverified												
+CMP.multiply.null.int64	O10	reject-prepare			unverified												
+CMP.multiply.null.uint8	O10	reject-prepare			unverified												
+CMP.multiply.null.float64	O10	reject-prepare			unverified												
+CMP.multiply.null.bool	O10	reject-prepare			unverified												
+CMP.multiply.null.string	O10	reject-prepare			unverified												
+CMP.multiply.null.null	O10	reject-prepare			unverified												
+CMP.divide.int64.int64	O10	admit		int64	unverified							identity/identity/identity					
+CMP.divide.int64.uint8	O10	admit		int64	unverified							identity/integer_widen/identity					
+CMP.divide.int64.float64	O10	reject-prepare			unverified												
+CMP.divide.int64.bool	O10	reject-prepare			unverified												
+CMP.divide.int64.string	O10	reject-prepare			unverified												
+CMP.divide.int64.null	O10	reject-prepare			unverified												
+CMP.divide.uint8.int64	O10	admit		int64	unverified							integer_widen/identity/integer_checked					
+CMP.divide.uint8.uint8	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.divide.uint8.float64	O10	reject-prepare			unverified												
+CMP.divide.uint8.bool	O10	reject-prepare			unverified												
+CMP.divide.uint8.string	O10	reject-prepare			unverified												
+CMP.divide.uint8.null	O10	reject-prepare			unverified												
+CMP.divide.float64.int64	O10	admit		float64	unverified							identity/numeric_floating/identity					
+CMP.divide.float64.uint8	O10	admit		float64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	identity/numeric_floating/identity		float64	identity/numeric_floating/identity		evidence/focused.jsonl
+CMP.divide.float64.float64	O10	admit		float64	unverified							identity/identity/identity					
+CMP.divide.float64.bool	O10	reject-prepare			unverified												
+CMP.divide.float64.string	O10	reject-prepare			unverified												
+CMP.divide.float64.null	O10	reject-prepare			unverified												
+CMP.divide.bool.int64	O10	reject-prepare			unverified												
+CMP.divide.bool.uint8	O10	reject-prepare			unverified												
+CMP.divide.bool.float64	O10	reject-prepare			unverified												
+CMP.divide.bool.bool	O10	reject-prepare			unverified												
+CMP.divide.bool.string	O10	reject-prepare			unverified												
+CMP.divide.bool.null	O10	reject-prepare			unverified												
+CMP.divide.string.int64	O10	reject-prepare			unverified												
+CMP.divide.string.uint8	O10	reject-prepare			unverified												
+CMP.divide.string.float64	O10	reject-prepare			unverified												
+CMP.divide.string.bool	O10	reject-prepare			unverified												
+CMP.divide.string.string	O10	reject-prepare			unverified												
+CMP.divide.string.null	O10	reject-prepare			unverified												
+CMP.divide.null.int64	O10	reject-prepare			unverified												
+CMP.divide.null.uint8	O10	reject-prepare			unverified												
+CMP.divide.null.float64	O10	reject-prepare			unverified												
+CMP.divide.null.bool	O10	reject-prepare			unverified												
+CMP.divide.null.string	O10	reject-prepare			unverified												
+CMP.divide.null.null	O10	reject-prepare			unverified												
+CMP.remainder.int64.int64	O10	admit		int64	unverified							identity/identity/identity					
+CMP.remainder.int64.uint8	O10	admit		int64	unverified							identity/integer_widen/identity					
+CMP.remainder.int64.float64	O10	reject-prepare			unverified												
+CMP.remainder.int64.bool	O10	reject-prepare			unverified												
+CMP.remainder.int64.string	O10	reject-prepare			unverified												
+CMP.remainder.int64.null	O10	reject-prepare			unverified												
+CMP.remainder.uint8.int64	O10	admit		int64	unverified							integer_widen/identity/integer_checked					
+CMP.remainder.uint8.uint8	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.remainder.uint8.float64	O10	reject-prepare			unverified												
+CMP.remainder.uint8.bool	O10	reject-prepare			unverified												
+CMP.remainder.uint8.string	O10	reject-prepare			unverified												
+CMP.remainder.uint8.null	O10	reject-prepare			unverified												
+CMP.remainder.float64.int64	O10	reject-prepare			unverified												
+CMP.remainder.float64.uint8	O10	reject-prepare			unverified												
+CMP.remainder.float64.float64	O10	reject-prepare			unverified												
+CMP.remainder.float64.bool	O10	reject-prepare			unverified												
+CMP.remainder.float64.string	O10	reject-prepare			unverified												
+CMP.remainder.float64.null	O10	reject-prepare			unverified												
+CMP.remainder.bool.int64	O10	reject-prepare			unverified												
+CMP.remainder.bool.uint8	O10	reject-prepare			unverified												
+CMP.remainder.bool.float64	O10	reject-prepare			unverified												
+CMP.remainder.bool.bool	O10	reject-prepare			unverified												
+CMP.remainder.bool.string	O10	reject-prepare			unverified												
+CMP.remainder.bool.null	O10	reject-prepare			unverified												
+CMP.remainder.string.int64	O10	reject-prepare			unverified												
+CMP.remainder.string.uint8	O10	reject-prepare			unverified												
+CMP.remainder.string.float64	O10	reject-prepare			unverified												
+CMP.remainder.string.bool	O10	reject-prepare			unverified												
+CMP.remainder.string.string	O10	reject-prepare			unverified												
+CMP.remainder.string.null	O10	reject-prepare			unverified												
+CMP.remainder.null.int64	O10	reject-prepare			unverified												
+CMP.remainder.null.uint8	O10	reject-prepare			unverified												
+CMP.remainder.null.float64	O10	reject-prepare			unverified												
+CMP.remainder.null.bool	O10	reject-prepare			unverified												
+CMP.remainder.null.string	O10	reject-prepare			unverified												
+CMP.remainder.null.null	O10	reject-prepare			unverified												
+CMP.power.int64.int64	O10	admit		int64	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	identity/identity/identity		int64	identity/identity/identity		evidence/focused.jsonl
+CMP.power.int64.uint8	O10	reject-prepare			unverified												
+CMP.power.int64.float64	O10	reject-prepare			unverified												
+CMP.power.int64.bool	O10	reject-prepare			unverified												
+CMP.power.int64.string	O10	reject-prepare			unverified												
+CMP.power.int64.null	O10	reject-prepare			unverified												
+CMP.power.uint8.int64	O10	reject-prepare			unverified												
+CMP.power.uint8.uint8	O10	reject-prepare			unverified												
+CMP.power.uint8.float64	O10	reject-prepare			unverified												
+CMP.power.uint8.bool	O10	reject-prepare			unverified												
+CMP.power.uint8.string	O10	reject-prepare			unverified												
+CMP.power.uint8.null	O10	reject-prepare			unverified												
+CMP.power.float64.int64	O10	reject-prepare			unverified												
+CMP.power.float64.uint8	O10	reject-prepare			unverified												
+CMP.power.float64.float64	O10	reject-prepare			unverified												
+CMP.power.float64.bool	O10	reject-prepare			unverified												
+CMP.power.float64.string	O10	reject-prepare			unverified												
+CMP.power.float64.null	O10	reject-prepare			unverified												
+CMP.power.bool.int64	O10	reject-prepare			unverified												
+CMP.power.bool.uint8	O10	reject-prepare			unverified												
+CMP.power.bool.float64	O10	reject-prepare			unverified												
+CMP.power.bool.bool	O10	reject-prepare			unverified												
+CMP.power.bool.string	O10	reject-prepare			unverified												
+CMP.power.bool.null	O10	reject-prepare			unverified												
+CMP.power.string.int64	O10	reject-prepare			unverified												
+CMP.power.string.uint8	O10	reject-prepare			unverified												
+CMP.power.string.float64	O10	reject-prepare			unverified												
+CMP.power.string.bool	O10	reject-prepare			unverified												
+CMP.power.string.string	O10	reject-prepare			unverified												
+CMP.power.string.null	O10	reject-prepare			unverified												
+CMP.power.null.int64	O10	reject-prepare			unverified												
+CMP.power.null.uint8	O10	reject-prepare			unverified												
+CMP.power.null.float64	O10	reject-prepare			unverified												
+CMP.power.null.bool	O10	reject-prepare			unverified												
+CMP.power.null.string	O10	reject-prepare			unverified												
+CMP.power.null.null	O10	reject-prepare			unverified												
+CMP.bit_and.int64.int64	O10	admit		int64	unverified							identity/identity/identity					
+CMP.bit_and.int64.uint8	O10	admit		int64	unverified							identity/integer_widen/identity					
+CMP.bit_and.int64.float64	O10	reject-prepare			unverified												
+CMP.bit_and.int64.bool	O10	reject-prepare			unverified												
+CMP.bit_and.int64.string	O10	reject-prepare			unverified												
+CMP.bit_and.int64.null	O10	reject-prepare			unverified												
+CMP.bit_and.uint8.int64	O10	admit		int64	unverified							integer_widen/identity/integer_checked					
+CMP.bit_and.uint8.uint8	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.bit_and.uint8.float64	O10	reject-prepare			unverified												
+CMP.bit_and.uint8.bool	O10	reject-prepare			unverified												
+CMP.bit_and.uint8.string	O10	reject-prepare			unverified												
+CMP.bit_and.uint8.null	O10	reject-prepare			unverified												
+CMP.bit_and.float64.int64	O10	reject-prepare			unverified												
+CMP.bit_and.float64.uint8	O10	reject-prepare			unverified												
+CMP.bit_and.float64.float64	O10	reject-prepare			unverified												
+CMP.bit_and.float64.bool	O10	reject-prepare			unverified												
+CMP.bit_and.float64.string	O10	reject-prepare			unverified												
+CMP.bit_and.float64.null	O10	reject-prepare			unverified												
+CMP.bit_and.bool.int64	O10	reject-prepare			unverified												
+CMP.bit_and.bool.uint8	O10	reject-prepare			unverified												
+CMP.bit_and.bool.float64	O10	reject-prepare			unverified												
+CMP.bit_and.bool.bool	O10	reject-prepare			unverified												
+CMP.bit_and.bool.string	O10	reject-prepare			unverified												
+CMP.bit_and.bool.null	O10	reject-prepare			unverified												
+CMP.bit_and.string.int64	O10	reject-prepare			unverified												
+CMP.bit_and.string.uint8	O10	reject-prepare			unverified												
+CMP.bit_and.string.float64	O10	reject-prepare			unverified												
+CMP.bit_and.string.bool	O10	reject-prepare			unverified												
+CMP.bit_and.string.string	O10	reject-prepare			unverified												
+CMP.bit_and.string.null	O10	reject-prepare			unverified												
+CMP.bit_and.null.int64	O10	reject-prepare			unverified												
+CMP.bit_and.null.uint8	O10	reject-prepare			unverified												
+CMP.bit_and.null.float64	O10	reject-prepare			unverified												
+CMP.bit_and.null.bool	O10	reject-prepare			unverified												
+CMP.bit_and.null.string	O10	reject-prepare			unverified												
+CMP.bit_and.null.null	O10	reject-prepare			unverified												
+CMP.bit_or.int64.int64	O10	admit		int64	unverified							identity/identity/identity					
+CMP.bit_or.int64.uint8	O10	admit		int64	unverified							identity/integer_widen/identity					
+CMP.bit_or.int64.float64	O10	reject-prepare			unverified												
+CMP.bit_or.int64.bool	O10	reject-prepare			unverified												
+CMP.bit_or.int64.string	O10	reject-prepare			unverified												
+CMP.bit_or.int64.null	O10	reject-prepare			unverified												
+CMP.bit_or.uint8.int64	O10	admit		int64	unverified							integer_widen/identity/integer_checked					
+CMP.bit_or.uint8.uint8	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.bit_or.uint8.float64	O10	reject-prepare			unverified												
+CMP.bit_or.uint8.bool	O10	reject-prepare			unverified												
+CMP.bit_or.uint8.string	O10	reject-prepare			unverified												
+CMP.bit_or.uint8.null	O10	reject-prepare			unverified												
+CMP.bit_or.float64.int64	O10	reject-prepare			unverified												
+CMP.bit_or.float64.uint8	O10	reject-prepare			unverified												
+CMP.bit_or.float64.float64	O10	reject-prepare			unverified												
+CMP.bit_or.float64.bool	O10	reject-prepare			unverified												
+CMP.bit_or.float64.string	O10	reject-prepare			unverified												
+CMP.bit_or.float64.null	O10	reject-prepare			unverified												
+CMP.bit_or.bool.int64	O10	reject-prepare			unverified												
+CMP.bit_or.bool.uint8	O10	reject-prepare			unverified												
+CMP.bit_or.bool.float64	O10	reject-prepare			unverified												
+CMP.bit_or.bool.bool	O10	reject-prepare			unverified												
+CMP.bit_or.bool.string	O10	reject-prepare			unverified												
+CMP.bit_or.bool.null	O10	reject-prepare			unverified												
+CMP.bit_or.string.int64	O10	reject-prepare			unverified												
+CMP.bit_or.string.uint8	O10	reject-prepare			unverified												
+CMP.bit_or.string.float64	O10	reject-prepare			unverified												
+CMP.bit_or.string.bool	O10	reject-prepare			unverified												
+CMP.bit_or.string.string	O10	reject-prepare			unverified												
+CMP.bit_or.string.null	O10	reject-prepare			unverified												
+CMP.bit_or.null.int64	O10	reject-prepare			unverified												
+CMP.bit_or.null.uint8	O10	reject-prepare			unverified												
+CMP.bit_or.null.float64	O10	reject-prepare			unverified												
+CMP.bit_or.null.bool	O10	reject-prepare			unverified												
+CMP.bit_or.null.string	O10	reject-prepare			unverified												
+CMP.bit_or.null.null	O10	reject-prepare			unverified												
+CMP.bit_xor.int64.int64	O10	admit		int64	unverified							identity/identity/identity					
+CMP.bit_xor.int64.uint8	O10	admit		int64	unverified							identity/integer_widen/identity					
+CMP.bit_xor.int64.float64	O10	reject-prepare			unverified												
+CMP.bit_xor.int64.bool	O10	reject-prepare			unverified												
+CMP.bit_xor.int64.string	O10	reject-prepare			unverified												
+CMP.bit_xor.int64.null	O10	reject-prepare			unverified												
+CMP.bit_xor.uint8.int64	O10	admit		int64	unverified							integer_widen/identity/integer_checked					
+CMP.bit_xor.uint8.uint8	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.bit_xor.uint8.float64	O10	reject-prepare			unverified												
+CMP.bit_xor.uint8.bool	O10	reject-prepare			unverified												
+CMP.bit_xor.uint8.string	O10	reject-prepare			unverified												
+CMP.bit_xor.uint8.null	O10	reject-prepare			unverified												
+CMP.bit_xor.float64.int64	O10	reject-prepare			unverified												
+CMP.bit_xor.float64.uint8	O10	reject-prepare			unverified												
+CMP.bit_xor.float64.float64	O10	reject-prepare			unverified												
+CMP.bit_xor.float64.bool	O10	reject-prepare			unverified												
+CMP.bit_xor.float64.string	O10	reject-prepare			unverified												
+CMP.bit_xor.float64.null	O10	reject-prepare			unverified												
+CMP.bit_xor.bool.int64	O10	reject-prepare			unverified												
+CMP.bit_xor.bool.uint8	O10	reject-prepare			unverified												
+CMP.bit_xor.bool.float64	O10	reject-prepare			unverified												
+CMP.bit_xor.bool.bool	O10	reject-prepare			unverified												
+CMP.bit_xor.bool.string	O10	reject-prepare			unverified												
+CMP.bit_xor.bool.null	O10	reject-prepare			unverified												
+CMP.bit_xor.string.int64	O10	reject-prepare			unverified												
+CMP.bit_xor.string.uint8	O10	reject-prepare			unverified												
+CMP.bit_xor.string.float64	O10	reject-prepare			unverified												
+CMP.bit_xor.string.bool	O10	reject-prepare			unverified												
+CMP.bit_xor.string.string	O10	reject-prepare			unverified												
+CMP.bit_xor.string.null	O10	reject-prepare			unverified												
+CMP.bit_xor.null.int64	O10	reject-prepare			unverified												
+CMP.bit_xor.null.uint8	O10	reject-prepare			unverified												
+CMP.bit_xor.null.float64	O10	reject-prepare			unverified												
+CMP.bit_xor.null.bool	O10	reject-prepare			unverified												
+CMP.bit_xor.null.string	O10	reject-prepare			unverified												
+CMP.bit_xor.null.null	O10	reject-prepare			unverified												
+CMP.shift_left.int64.int64	O10	admit		int64	unverified							identity/identity/identity					
+CMP.shift_left.int64.uint8	O10	admit		int64	unverified							identity/identity/identity					
+CMP.shift_left.int64.float64	O10	reject-prepare			unverified												
+CMP.shift_left.int64.bool	O10	reject-prepare			unverified												
+CMP.shift_left.int64.string	O10	reject-prepare			unverified												
+CMP.shift_left.int64.null	O10	reject-prepare			unverified												
+CMP.shift_left.uint8.int64	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.shift_left.uint8.uint8	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.shift_left.uint8.float64	O10	reject-prepare			unverified												
+CMP.shift_left.uint8.bool	O10	reject-prepare			unverified												
+CMP.shift_left.uint8.string	O10	reject-prepare			unverified												
+CMP.shift_left.uint8.null	O10	reject-prepare			unverified												
+CMP.shift_left.float64.int64	O10	reject-prepare			unverified												
+CMP.shift_left.float64.uint8	O10	reject-prepare			unverified												
+CMP.shift_left.float64.float64	O10	reject-prepare			unverified												
+CMP.shift_left.float64.bool	O10	reject-prepare			unverified												
+CMP.shift_left.float64.string	O10	reject-prepare			unverified												
+CMP.shift_left.float64.null	O10	reject-prepare			unverified												
+CMP.shift_left.bool.int64	O10	reject-prepare			unverified												
+CMP.shift_left.bool.uint8	O10	reject-prepare			unverified												
+CMP.shift_left.bool.float64	O10	reject-prepare			unverified												
+CMP.shift_left.bool.bool	O10	reject-prepare			unverified												
+CMP.shift_left.bool.string	O10	reject-prepare			unverified												
+CMP.shift_left.bool.null	O10	reject-prepare			unverified												
+CMP.shift_left.string.int64	O10	reject-prepare			unverified												
+CMP.shift_left.string.uint8	O10	reject-prepare			unverified												
+CMP.shift_left.string.float64	O10	reject-prepare			unverified												
+CMP.shift_left.string.bool	O10	reject-prepare			unverified												
+CMP.shift_left.string.string	O10	reject-prepare			unverified												
+CMP.shift_left.string.null	O10	reject-prepare			unverified												
+CMP.shift_left.null.int64	O10	reject-prepare			unverified												
+CMP.shift_left.null.uint8	O10	reject-prepare			unverified												
+CMP.shift_left.null.float64	O10	reject-prepare			unverified												
+CMP.shift_left.null.bool	O10	reject-prepare			unverified												
+CMP.shift_left.null.string	O10	reject-prepare			unverified												
+CMP.shift_left.null.null	O10	reject-prepare			unverified												
+CMP.shift_right.int64.int64	O10	admit		int64	unverified							identity/identity/identity					
+CMP.shift_right.int64.uint8	O10	admit		int64	unverified							identity/identity/identity					
+CMP.shift_right.int64.float64	O10	reject-prepare			unverified												
+CMP.shift_right.int64.bool	O10	reject-prepare			unverified												
+CMP.shift_right.int64.string	O10	reject-prepare			unverified												
+CMP.shift_right.int64.null	O10	reject-prepare			unverified												
+CMP.shift_right.uint8.int64	O10	admit		uint8	admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	identity/identity/identity		uint8	identity/identity/identity		evidence/focused.jsonl
+CMP.shift_right.uint8.uint8	O10	admit		uint8	unverified							identity/identity/identity					
+CMP.shift_right.uint8.float64	O10	reject-prepare			unverified												
+CMP.shift_right.uint8.bool	O10	reject-prepare			unverified												
+CMP.shift_right.uint8.string	O10	reject-prepare			unverified												
+CMP.shift_right.uint8.null	O10	reject-prepare			unverified												
+CMP.shift_right.float64.int64	O10	reject-prepare			unverified												
+CMP.shift_right.float64.uint8	O10	reject-prepare			unverified												
+CMP.shift_right.float64.float64	O10	reject-prepare			unverified												
+CMP.shift_right.float64.bool	O10	reject-prepare			unverified												
+CMP.shift_right.float64.string	O10	reject-prepare			unverified												
+CMP.shift_right.float64.null	O10	reject-prepare			unverified												
+CMP.shift_right.bool.int64	O10	reject-prepare			unverified												
+CMP.shift_right.bool.uint8	O10	reject-prepare			unverified												
+CMP.shift_right.bool.float64	O10	reject-prepare			unverified												
+CMP.shift_right.bool.bool	O10	reject-prepare			unverified												
+CMP.shift_right.bool.string	O10	reject-prepare			unverified												
+CMP.shift_right.bool.null	O10	reject-prepare			unverified												
+CMP.shift_right.string.int64	O10	reject-prepare			unverified												
+CMP.shift_right.string.uint8	O10	reject-prepare			unverified												
+CMP.shift_right.string.float64	O10	reject-prepare			unverified												
+CMP.shift_right.string.bool	O10	reject-prepare			unverified												
+CMP.shift_right.string.string	O10	reject-prepare			unverified												
+CMP.shift_right.string.null	O10	reject-prepare			unverified												
+CMP.shift_right.null.int64	O10	reject-prepare			unverified												
+CMP.shift_right.null.uint8	O10	reject-prepare			unverified												
+CMP.shift_right.null.float64	O10	reject-prepare			unverified												
+CMP.shift_right.null.bool	O10	reject-prepare			unverified												
+CMP.shift_right.null.string	O10	reject-prepare			unverified												
+CMP.shift_right.null.null	O10	reject-prepare			unverified												
+CMP.concatenate.int64.int64	O10	reject-prepare			unverified												
+CMP.concatenate.int64.uint8	O10	reject-prepare			unverified												
+CMP.concatenate.int64.float64	O10	reject-prepare			unverified												
+CMP.concatenate.int64.bool	O10	reject-prepare			unverified												
+CMP.concatenate.int64.string	O10	reject-prepare			unverified												
+CMP.concatenate.int64.null	O10	reject-prepare			unverified												
+CMP.concatenate.uint8.int64	O10	reject-prepare			unverified												
+CMP.concatenate.uint8.uint8	O10	reject-prepare			unverified												
+CMP.concatenate.uint8.float64	O10	reject-prepare			unverified												
+CMP.concatenate.uint8.bool	O10	reject-prepare			unverified												
+CMP.concatenate.uint8.string	O10	reject-prepare			unverified												
+CMP.concatenate.uint8.null	O10	reject-prepare			unverified												
+CMP.concatenate.float64.int64	O10	reject-prepare			unverified												
+CMP.concatenate.float64.uint8	O10	reject-prepare			unverified												
+CMP.concatenate.float64.float64	O10	reject-prepare			unverified												
+CMP.concatenate.float64.bool	O10	reject-prepare			unverified												
+CMP.concatenate.float64.string	O10	reject-prepare			unverified												
+CMP.concatenate.float64.null	O10	reject-prepare			unverified												
+CMP.concatenate.bool.int64	O10	reject-prepare			unverified												
+CMP.concatenate.bool.uint8	O10	reject-prepare			unverified												
+CMP.concatenate.bool.float64	O10	reject-prepare			unverified												
+CMP.concatenate.bool.bool	O10	reject-prepare			unverified												
+CMP.concatenate.bool.string	O10	reject-prepare			unverified												
+CMP.concatenate.bool.null	O10	reject-prepare			unverified												
+CMP.concatenate.string.int64	O10	reject-prepare			unverified												
+CMP.concatenate.string.uint8	O10	reject-prepare			unverified												
+CMP.concatenate.string.float64	O10	reject-prepare			unverified												
+CMP.concatenate.string.bool	O10	reject-prepare			unverified												
+CMP.concatenate.string.string	O10	admit		string	unverified							identity					
+CMP.concatenate.string.null	O10	reject-prepare			unverified												
+CMP.concatenate.null.int64	O10	reject-prepare			unverified												
+CMP.concatenate.null.uint8	O10	reject-prepare			unverified												
+CMP.concatenate.null.float64	O10	reject-prepare			unverified												
+CMP.concatenate.null.bool	O10	reject-prepare			unverified												
+CMP.concatenate.null.string	O10	reject-prepare			unverified												
+CMP.concatenate.null.null	O10	reject-prepare			unverified												
+UPD.int64.++.prefix.discarded	O10	admit			unverified												
+UPD.int64.++.prefix.whole-RHS	O10	admit			unverified												
+UPD.int64.++.postfix.discarded	O10	admit			unverified												
+UPD.int64.++.postfix.whole-RHS	O10	admit			unverified												
+UPD.int64.--.prefix.discarded	O10	admit			unverified												
+UPD.int64.--.prefix.whole-RHS	O10	admit			unverified												
+UPD.int64.--.postfix.discarded	O10	admit			unverified												
+UPD.int64.--.postfix.whole-RHS	O10	admit			unverified												
+UPD.uint8.++.prefix.discarded	O10	admit			unverified												
+UPD.uint8.++.prefix.whole-RHS	O10	reject-prepare			unverified												
+UPD.uint8.++.postfix.discarded	O10	admit			unverified												
+UPD.uint8.++.postfix.whole-RHS	O10	reject-prepare			unverified												
+UPD.uint8.--.prefix.discarded	O10	admit			unverified												
+UPD.uint8.--.prefix.whole-RHS	O10	reject-prepare			unverified												
+UPD.uint8.--.postfix.discarded	O10	admit			unverified												
+UPD.uint8.--.postfix.whole-RHS	O10	reject-prepare			unverified												
+UPD.float64.++.prefix.discarded	O10	admit			unverified												
+UPD.float64.++.prefix.whole-RHS	O10	reject-prepare			unverified												
+UPD.float64.++.postfix.discarded	O10	admit			unverified												
+UPD.float64.++.postfix.whole-RHS	O10	reject-prepare			unverified												
+UPD.float64.--.prefix.discarded	O10	admit			unverified												
+UPD.float64.--.prefix.whole-RHS	O10	reject-prepare			unverified												
+UPD.float64.--.postfix.discarded	O10	admit			unverified												
+UPD.float64.--.postfix.whole-RHS	O10	reject-prepare			unverified												
+UPD.bool.++.prefix.discarded	O10	reject-prepare			unverified												
+UPD.bool.++.prefix.whole-RHS	O10	reject-prepare			unverified												
+UPD.bool.++.postfix.discarded	O10	reject-prepare			unverified												
+UPD.bool.++.postfix.whole-RHS	O10	reject-prepare			unverified												
+UPD.bool.--.prefix.discarded	O10	reject-prepare			unverified												
+UPD.bool.--.prefix.whole-RHS	O10	reject-prepare			unverified												
+UPD.bool.--.postfix.discarded	O10	reject-prepare			unverified												
+UPD.bool.--.postfix.whole-RHS	O10	reject-prepare			unverified												
+UPD.string.++.prefix.discarded	O10	reject-prepare			unverified												
+UPD.string.++.prefix.whole-RHS	O10	reject-prepare			unverified												
+UPD.string.++.postfix.discarded	O10	reject-prepare			unverified												
+UPD.string.++.postfix.whole-RHS	O10	reject-prepare			unverified												
+UPD.string.--.prefix.discarded	O10	reject-prepare			unverified												
+UPD.string.--.prefix.whole-RHS	O10	reject-prepare			unverified												
+UPD.string.--.postfix.discarded	O10	reject-prepare			unverified												
+UPD.string.--.postfix.whole-RHS	O10	reject-prepare			unverified												
+UPD.null.++.prefix.discarded	O10	reject-prepare			unverified												
+UPD.null.++.prefix.whole-RHS	O10	reject-prepare			unverified												
+UPD.null.++.postfix.discarded	O10	reject-prepare			unverified												
+UPD.null.++.postfix.whole-RHS	O10	reject-prepare			unverified												
+UPD.null.--.prefix.discarded	O10	reject-prepare			unverified												
+UPD.null.--.prefix.whole-RHS	O10	reject-prepare			unverified												
+UPD.null.--.postfix.discarded	O10	reject-prepare			unverified												
+UPD.null.--.postfix.whole-RHS	O10	reject-prepare			unverified												
+CONV.cast.int64.int64	C02	admit	int64		unverified												
+CONV.typed-local.int64.int64	C02	admit			unverified												
+CONV.argument.int64.int64	C02	admit			unverified												
+CONV.default.int64.int64	C02	admit			unverified												
+CONV.return.int64.int64	C02	admit			unverified												
+CONV.assignment.int64.int64	C02	admit			unverified												
+CONV.reference.int64.int64	C02	admit			unverified												
+CONV.cast.int64.uint8	C02	admit	uint8		unverified												
+CONV.typed-local.int64.uint8	C02	admit			unverified												
+CONV.argument.int64.uint8	C02	admit			unverified												
+CONV.default.int64.uint8	C02	admit			unverified												
+CONV.return.int64.uint8	C02	admit			unverified												
+CONV.assignment.int64.uint8	C02	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:49: Unsupported implicit conversion from int64 to uint8	evidence/focused.jsonl
+CONV.reference.int64.uint8	C02	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:70: Reference argument requires exact storage type uint8, received int64	evidence/focused.jsonl
+CONV.cast.int64.float64	C02	admit	float64		unverified												
+CONV.typed-local.int64.float64	C02	admit			unverified												
+CONV.argument.int64.float64	C02	admit			unverified												
+CONV.default.int64.float64	C02	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+CONV.return.int64.float64	C02	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+CONV.assignment.int64.float64	C02	reject-prepare			unverified												
+CONV.reference.int64.float64	C02	reject-prepare			unverified												
+CONV.cast.int64.bool	C02	admit	bool		unverified												
+CONV.typed-local.int64.bool	C02	admit			unverified												
+CONV.argument.int64.bool	C02	admit			unverified												
+CONV.default.int64.bool	C02	admit			unverified												
+CONV.return.int64.bool	C02	admit			unverified												
+CONV.assignment.int64.bool	C02	reject-prepare			unverified												
+CONV.reference.int64.bool	C02	reject-prepare			unverified												
+CONV.cast.int64.string	C03	admit	string		unverified												
+CONV.typed-local.int64.string	C01	reject-prepare			unverified												
+CONV.argument.int64.string	C01	reject-prepare			unverified												
+CONV.default.int64.string	C01	reject-prepare			unverified												
+CONV.return.int64.string	C01	reject-prepare			unverified												
+CONV.assignment.int64.string	C01	reject-prepare			unverified												
+CONV.reference.int64.string	C01	reject-prepare			unverified												
+CONV.cast.int64.null	C01	reject-prepare			unverified												
+CONV.typed-local.int64.null	C01	reject-prepare			unverified												
+CONV.argument.int64.null	C01	reject-prepare			unverified												
+CONV.default.int64.null	C01	reject-prepare			unverified												
+CONV.return.int64.null	C01	reject-prepare			unverified												
+CONV.assignment.int64.null	C01	reject-prepare			unverified												
+CONV.reference.int64.null	C01	reject-prepare			unverified												
+CONV.cast.uint8.int64	C02	admit	int64		unverified												
+CONV.typed-local.uint8.int64	C02	admit			unverified												
+CONV.argument.uint8.int64	C02	admit			unverified												
+CONV.default.uint8.int64	C01	grammar-limited			grammar-limited												
+CONV.return.uint8.int64	C02	admit			unverified												
+CONV.assignment.uint8.int64	C02	reject-prepare			unverified												
+CONV.reference.uint8.int64	C02	reject-prepare			unverified												
+CONV.cast.uint8.uint8	C02	admit	uint8		unverified												
+CONV.typed-local.uint8.uint8	C02	admit			unverified												
+CONV.argument.uint8.uint8	C02	admit			unverified												
+CONV.default.uint8.uint8	C01	grammar-limited			grammar-limited												
+CONV.return.uint8.uint8	C02	admit			unverified												
+CONV.assignment.uint8.uint8	C02	admit			unverified												
+CONV.reference.uint8.uint8	C02	admit			unverified												
+CONV.cast.uint8.float64	C02	admit	float64		admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		float64		numeric_floating		evidence/focused.jsonl
+CONV.typed-local.uint8.float64	C02	admit			unverified												
+CONV.argument.uint8.float64	C02	admit			unverified												
+CONV.default.uint8.float64	C01	grammar-limited			grammar-limited												
+CONV.return.uint8.float64	C02	admit			unverified												
+CONV.assignment.uint8.float64	C02	reject-prepare			unverified												
+CONV.reference.uint8.float64	C02	reject-prepare			unverified												
+CONV.cast.uint8.bool	C02	admit	bool		unverified												
+CONV.typed-local.uint8.bool	C02	admit			unverified												
+CONV.argument.uint8.bool	C02	admit			unverified												
+CONV.default.uint8.bool	C01	grammar-limited			grammar-limited												
+CONV.return.uint8.bool	C02	admit			unverified												
+CONV.assignment.uint8.bool	C02	reject-prepare			unverified												
+CONV.reference.uint8.bool	C02	reject-prepare			unverified												
+CONV.cast.uint8.string	C03	admit	string		unverified												
+CONV.typed-local.uint8.string	C01	reject-prepare			unverified												
+CONV.argument.uint8.string	C01	reject-prepare			unverified												
+CONV.default.uint8.string	C01	grammar-limited			grammar-limited												
+CONV.return.uint8.string	C01	reject-prepare			unverified												
+CONV.assignment.uint8.string	C01	reject-prepare			unverified												
+CONV.reference.uint8.string	C01	reject-prepare			unverified												
+CONV.cast.uint8.null	C01	reject-prepare			unverified												
+CONV.typed-local.uint8.null	C01	reject-prepare			unverified												
+CONV.argument.uint8.null	C01	reject-prepare			unverified												
+CONV.default.uint8.null	C01	grammar-limited			grammar-limited												
+CONV.return.uint8.null	C01	reject-prepare			unverified												
+CONV.assignment.uint8.null	C01	reject-prepare			unverified												
+CONV.reference.uint8.null	C01	reject-prepare			unverified												
+CONV.cast.float64.int64	C02	admit	int64		unverified												
+CONV.typed-local.float64.int64	C02	admit			unverified												
+CONV.argument.float64.int64	C02	admit			unverified												
+CONV.default.float64.int64	C02	admit			unverified												
+CONV.return.float64.int64	C02	admit			unverified												
+CONV.assignment.float64.int64	C02	reject-prepare			unverified												
+CONV.reference.float64.int64	C02	reject-prepare			unverified												
+CONV.cast.float64.uint8	C02	admit	uint8		admission-and-emission-match	ok	ok	ok	ok	emitted	emitted		uint8		floating_integer_proven		evidence/focused.jsonl
+CONV.typed-local.float64.uint8	C02	admit			unverified												
+CONV.argument.float64.uint8	C02	admit			unverified												
+CONV.default.float64.uint8	C02	admit			unverified												
+CONV.return.float64.uint8	C02	admit			unverified												
+CONV.assignment.float64.uint8	C02	reject-prepare			unverified												
+CONV.reference.float64.uint8	C02	reject-prepare			unverified												
+CONV.cast.float64.float64	C02	admit	float64		unverified												
+CONV.typed-local.float64.float64	C02	admit			unverified												
+CONV.argument.float64.float64	C02	admit			unverified												
+CONV.default.float64.float64	C02	admit			unverified												
+CONV.return.float64.float64	C02	admit			unverified												
+CONV.assignment.float64.float64	C02	admit			unverified												
+CONV.reference.float64.float64	C02	admit			unverified												
+CONV.cast.float64.bool	C02	admit	bool		unverified												
+CONV.typed-local.float64.bool	C02	admit			unverified												
+CONV.argument.float64.bool	C02	admit			unverified												
+CONV.default.float64.bool	C02	admit			unverified												
+CONV.return.float64.bool	C02	admit			unverified												
+CONV.assignment.float64.bool	C02	reject-prepare			unverified												
+CONV.reference.float64.bool	C02	reject-prepare			unverified												
+CONV.cast.float64.string	C03	admit	string		unverified												
+CONV.typed-local.float64.string	C01	reject-prepare			unverified												
+CONV.argument.float64.string	C01	reject-prepare			unverified												
+CONV.default.float64.string	C01	reject-prepare			unverified												
+CONV.return.float64.string	C01	reject-prepare			unverified												
+CONV.assignment.float64.string	C01	reject-prepare			unverified												
+CONV.reference.float64.string	C01	reject-prepare			unverified												
+CONV.cast.float64.null	C01	reject-prepare			unverified												
+CONV.typed-local.float64.null	C01	reject-prepare			unverified												
+CONV.argument.float64.null	C01	reject-prepare			unverified												
+CONV.default.float64.null	C01	reject-prepare			unverified												
+CONV.return.float64.null	C01	reject-prepare			unverified												
+CONV.assignment.float64.null	C01	reject-prepare			unverified												
+CONV.reference.float64.null	C01	reject-prepare			unverified												
+CONV.cast.bool.int64	C02	admit	int64		unverified												
+CONV.typed-local.bool.int64	C02	admit			unverified												
+CONV.argument.bool.int64	C02	admit			unverified												
+CONV.default.bool.int64	C02	admit			unverified												
+CONV.return.bool.int64	C02	admit			unverified												
+CONV.assignment.bool.int64	C02	reject-prepare			unverified												
+CONV.reference.bool.int64	C02	reject-prepare			unverified												
+CONV.cast.bool.uint8	C02	admit	uint8		unverified												
+CONV.typed-local.bool.uint8	C02	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+CONV.argument.bool.uint8	C02	admit			unverified												
+CONV.default.bool.uint8	C02	admit			unverified												
+CONV.return.bool.uint8	C02	admit			unverified												
+CONV.assignment.bool.uint8	C02	reject-prepare			unverified												
+CONV.reference.bool.uint8	C02	reject-prepare			unverified												
+CONV.cast.bool.float64	C02	admit	float64		unverified												
+CONV.typed-local.bool.float64	C02	admit			unverified												
+CONV.argument.bool.float64	C02	admit			unverified												
+CONV.default.bool.float64	C02	admit			unverified												
+CONV.return.bool.float64	C02	admit			unverified												
+CONV.assignment.bool.float64	C02	reject-prepare			unverified												
+CONV.reference.bool.float64	C02	reject-prepare			unverified												
+CONV.cast.bool.bool	C02	admit	bool		unverified												
+CONV.typed-local.bool.bool	C02	admit			unverified												
+CONV.argument.bool.bool	C02	admit			unverified												
+CONV.default.bool.bool	C02	admit			unverified												
+CONV.return.bool.bool	C02	admit			unverified												
+CONV.assignment.bool.bool	C02	admit			unverified												
+CONV.reference.bool.bool	C02	admit			unverified												
+CONV.cast.bool.string	C03	admit	string		unverified												
+CONV.typed-local.bool.string	C01	reject-prepare			unverified												
+CONV.argument.bool.string	C01	reject-prepare			unverified												
+CONV.default.bool.string	C01	reject-prepare			unverified												
+CONV.return.bool.string	C01	reject-prepare			unverified												
+CONV.assignment.bool.string	C01	reject-prepare			unverified												
+CONV.reference.bool.string	C01	reject-prepare			unverified												
+CONV.cast.bool.null	C01	reject-prepare			unverified												
+CONV.typed-local.bool.null	C01	reject-prepare			unverified												
+CONV.argument.bool.null	C01	reject-prepare			unverified												
+CONV.default.bool.null	C01	reject-prepare			unverified												
+CONV.return.bool.null	C01	reject-prepare			unverified												
+CONV.assignment.bool.null	C01	reject-prepare			unverified												
+CONV.reference.bool.null	C01	reject-prepare			unverified												
+CONV.cast.string.int64	C03	admit	int64		unverified												
+CONV.typed-local.string.int64	C03	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+CONV.argument.string.int64	C01	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:73: Unsupported explicit conversion from string to int64	evidence/focused.jsonl
+CONV.default.string.int64	C01	reject-prepare			unverified												
+CONV.return.string.int64	C01	reject-prepare			unverified												
+CONV.assignment.string.int64	C01	reject-prepare			unverified												
+CONV.reference.string.int64	C01	reject-prepare			unverified												
+CONV.cast.string.uint8	C01	reject-prepare			unverified												
+CONV.typed-local.string.uint8	C01	reject-prepare			unverified												
+CONV.argument.string.uint8	C01	reject-prepare			unverified												
+CONV.default.string.uint8	C01	reject-prepare			unverified												
+CONV.return.string.uint8	C01	reject-prepare			unverified												
+CONV.assignment.string.uint8	C01	reject-prepare			unverified												
+CONV.reference.string.uint8	C01	reject-prepare			unverified												
+CONV.cast.string.float64	C01	reject-prepare			unverified												
+CONV.typed-local.string.float64	C01	reject-prepare			unverified												
+CONV.argument.string.float64	C01	reject-prepare			unverified												
+CONV.default.string.float64	C01	reject-prepare			unverified												
+CONV.return.string.float64	C01	reject-prepare			unverified												
+CONV.assignment.string.float64	C01	reject-prepare			unverified												
+CONV.reference.string.float64	C01	reject-prepare			unverified												
+CONV.cast.string.bool	C01	reject-prepare			unverified												
+CONV.typed-local.string.bool	C01	reject-prepare			unverified												
+CONV.argument.string.bool	C01	reject-prepare			unverified												
+CONV.default.string.bool	C01	reject-prepare			unverified												
+CONV.return.string.bool	C01	reject-prepare			unverified												
+CONV.assignment.string.bool	C01	reject-prepare			unverified												
+CONV.reference.string.bool	C01	reject-prepare			unverified												
+CONV.cast.string.string	C01	admit	string		unverified												
+CONV.typed-local.string.string	C01	admit			unverified												
+CONV.argument.string.string	C01	admit			unverified												
+CONV.default.string.string	C01	admit			unverified												
+CONV.return.string.string	C01	admit			unverified												
+CONV.assignment.string.string	C01	admit			unverified												
+CONV.reference.string.string	C01	admit			unverified												
+CONV.cast.string.null	C01	reject-prepare			unverified												
+CONV.typed-local.string.null	C01	reject-prepare			unverified												
+CONV.argument.string.null	C01	reject-prepare			unverified												
+CONV.default.string.null	C01	reject-prepare			unverified												
+CONV.return.string.null	C01	reject-prepare			unverified												
+CONV.assignment.string.null	C01	reject-prepare			unverified												
+CONV.reference.string.null	C01	reject-prepare			unverified												
+CONV.cast.null.int64	C01	reject-prepare			unverified												
+CONV.typed-local.null.int64	C01	reject-prepare			unverified												
+CONV.argument.null.int64	C01	reject-prepare			unverified												
+CONV.default.null.int64	C01	reject-prepare			unverified												
+CONV.return.null.int64	C01	reject-prepare			unverified												
+CONV.assignment.null.int64	C01	reject-prepare			unverified												
+CONV.reference.null.int64	C01	reject-prepare			unverified												
+CONV.cast.null.uint8	C01	reject-prepare			unverified												
+CONV.typed-local.null.uint8	C01	reject-prepare			unverified												
+CONV.argument.null.uint8	C01	reject-prepare			unverified												
+CONV.default.null.uint8	C01	reject-prepare			unverified												
+CONV.return.null.uint8	C01	reject-prepare			unverified												
+CONV.assignment.null.uint8	C01	reject-prepare			unverified												
+CONV.reference.null.uint8	C01	reject-prepare			unverified												
+CONV.cast.null.float64	C01	reject-prepare			unverified												
+CONV.typed-local.null.float64	C01	reject-prepare			unverified												
+CONV.argument.null.float64	C01	reject-prepare			unverified												
+CONV.default.null.float64	C01	reject-prepare			unverified												
+CONV.return.null.float64	C01	reject-prepare			unverified												
+CONV.assignment.null.float64	C01	reject-prepare			unverified												
+CONV.reference.null.float64	C01	reject-prepare			unverified												
+CONV.cast.null.bool	C01	reject-prepare			unverified												
+CONV.typed-local.null.bool	C01	reject-prepare			unverified												
+CONV.argument.null.bool	C01	reject-prepare			unverified												
+CONV.default.null.bool	C01	reject-prepare			unverified												
+CONV.return.null.bool	C01	reject-prepare			unverified												
+CONV.assignment.null.bool	C01	reject-prepare			unverified												
+CONV.reference.null.bool	C01	reject-prepare			unverified												
+CONV.cast.null.string	C01	reject-prepare			unverified												
+CONV.typed-local.null.string	C01	reject-prepare			unverified												
+CONV.argument.null.string	C01	reject-prepare			unverified												
+CONV.default.null.string	C01	reject-prepare			unverified												
+CONV.return.null.string	C01	reject-prepare			unverified												
+CONV.assignment.null.string	C01	reject-prepare			unverified												
+CONV.reference.null.string	C01	reject-prepare			unverified												
+CONV.cast.null.null	C01	admit	null		unverified												
+CONV.typed-local.null.null	C01	admit			unverified												
+CONV.argument.null.null	C01	admit			unverified												
+CONV.default.null.null	C01	admit			unverified												
+CONV.return.null.null	C01	admit			unverified												
+CONV.assignment.null.null	C01	admit			unverified												
+CONV.reference.null.null	C01	admit			unverified												
+INFER.int64	S01	admit	int64		unverified												
+INFER.uint8	S01	admit	uint8		unverified												
+INFER.float64	S01	admit	float64		unverified												
+INFER.bool	S01	admit	bool		unverified												
+INFER.string	S01	admit	string		unverified												
+INFER.null	S01	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:6: Cannot infer a local type from null; write an explicit type	evidence/focused.jsonl
+T01.core	T01	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+T01.optional-off	T01	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:4: Type uint16 requires module runtime-numeric	evidence/focused.jsonl
+T02.alias-store	T02	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+T02.alias-not-promotion	T02	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:55: Reference argument requires exact storage type uint8, received int64	evidence/focused.jsonl
+T03.int-prefix	T03	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+T03.binary-prefix	T03	reject-parse			expected-rejection	diagnostic										entry.phs:1:10: Unsupported numeric literal	evidence/focused.jsonl
+T03.float-overflow	T03	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:12: Floating literal is outside float64 finite range	evidence/focused.jsonl
+T03.embedded-byte	T03	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+T04.const-read	T04	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+T04.const-overflow	T04	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:19: Integer constant out of range	evidence/focused.jsonl
+T05.abi	T05	contract-only			contract-only												
+T06.void-value	T06	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:31: Void call cannot be used as a value	evidence/focused.jsonl
+T06.never-unwind	T06	contract-only			contract-only												
+T07.inline-struct	T07	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+T07.inline-incomplete	T07	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:1: Recursive inline layout: Loop -> Loop	evidence/focused.jsonl
+T08.backed-enum	T08	contract-only			contract-only												
+T08.payload-arity	T08	contract-only			contract-only												
+T09.nested-vector	T09	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+T09.arity	T09	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:4: Type requires exactly one argument: vector	evidence/focused.jsonl
+T10.absent-vs-false	T10	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+T10.box-tag	T10	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+T11.provider-on	T11	contract-only			contract-only												
+T11.provider-off	T11	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:1: Function json_decode_as requires module runtime-json	evidence/focused.jsonl
+T12.readonly-slot	T12	contract-only			contract-only												
+O01.divide-zero	O01	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O01.rounding	O01	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O02.power-negative	O02	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O03.shift-width	O03	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O04.byte-unary	O04	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O05.string-nul	O05	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O06.identity-effects	O06	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O07.lazy-and	O07	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O08.presence	O08	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O09.concat-nul	O09	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O10.writeback	O10	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+O11.cardinality	O11	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+C01.no-implicit-byte	C01	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:27: Unsupported implicit conversion from int64 to uint8	evidence/focused.jsonl
+C02.range-known	C02	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:15: Conversion is outside uint8 range	evidence/focused.jsonl
+C02.range-dynamic	C02	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+C03.decimal-local	C03	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+C03.decimal-not-arg	C03	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:41: Unsupported explicit conversion from string to int64	evidence/focused.jsonl
+C04.no-rhs-truncation	C04	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+C05.present-zero	C05	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+C06.boxed-default	C06	runtime			runtime-witness	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl; evidence/representative-native.phs and both representative logs
+C07.nominal-view	C07	contract-only			contract-only												
+S01.rebind	S01	admit			admission-and-emission-match	ok	ok	ok	ok	emitted	emitted						evidence/focused.jsonl
+S02.cross-file-global	S02	contract-only			contract-only												
+S03.float-field-default	S03	runtime			runtime-witness	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl; evidence/representative-native.phs and both representative logs
+S04.named-data	S04	contract-only			contract-only												
+S05.copy-record	S05	runtime			runtime-witness	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl; evidence/representative-native.phs and both representative logs
+S06.bad-ref	S06	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:52: Reference argument requires stable variable storage: a named local or parameter	evidence/focused.jsonl
+S07.weak-state	S07	contract-only			contract-only												
+S08.finally-cleanup	S08	contract-only			contract-only												
+S09.string-copy	S09	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+S10.chain	S10	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+K01.leaf-unsupported	K01	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:4: Unavailable runtime specialization: vector<byte>	evidence/focused.jsonl
+K02.nested-values	K02	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+K03.negative-index	K03	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+K04.key-exact	K04	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:27: Hash key requires int64	evidence/focused.jsonl
+K05.missing-int-key	K05	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+K06.missing-compound	K06	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+K07.append-nested	K07	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+K08.count-empty	K08	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+K09.foreach-ref	K09	contract-only			contract-only												
+K10.map-filter	K10	contract-only			contract-only												
+K11.string-byte	K11	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+K12.box-key	K12	contract-only			contract-only												
+K13.echo-null	K13	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+K14.decode-schema	K14	contract-only			contract-only												
+K15.selector-catalog	K15	contract-only			contract-only												
+K16.segment-grants	K16	contract-only			contract-only												
+F01.direct-call	F01	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+F02.member-receiver	F02	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+F03.ctor-argument	F03	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+F04.captured-callback	F04	contract-only			contract-only												
+F05.scalar-default	F05	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+F06.variadic-empty	F06	contract-only			contract-only												
+F07.reference-result	F07	contract-only			contract-only												
+F08.builtin-strlen	F08	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+F09.typed-builtin-wrong	F09	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:8: strlen argument 1 (string) requires string, received int64. Use an explicit (string) cast for this conversion	evidence/focused.jsonl
+F10.decode-marker	F10	contract-only			contract-only												
+B01.short-branch	B01	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+B02.match-selected	B02	contract-only			contract-only												
+B03.continue-update	B03	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+B04.finally-before-exit	B04	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+B05.yield-close	B05	contract-only			contract-only												
+B06.await-result	B06	contract-only			contract-only												
+B07.joined-effects	B07	contract-only			contract-only												
+B08.entry-early	B08	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+D01.exact-namespace	D01	contract-only			contract-only												
+D02.duplicate-function	D02	reject-symbol			expected-rejection	ok	diagnostic									entry.phs:1:40: Duplicate function: duplicate; first declaration at entry.phs:1:10	evidence/focused.jsonl
+D03.final-base	D03	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:34: Cannot extend final class: A	evidence/focused.jsonl
+D04.generic-record	D04	contract-only			contract-only												
+D05.trait-diamond	D05	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+D05.trait-cycle	D05	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:48: Cyclic trait use: First	evidence/focused.jsonl
+D06.trait-collision	D06	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:82: Conflicting trait method value: First and Second (first at entry.phs:1:22)	evidence/focused.jsonl
+D06.trait-alias	D06	runtime			runtime-witness	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl; evidence/representative-native.phs and both representative logs
+D07.requirement-missing	D07	reject-prepare			expected-rejection	ok	ok	diagnostic								entry.phs:1:19: Trait hook requires a concrete instance method: Consumer::step	evidence/focused.jsonl
+D07.requirement-provided	D07	runtime			emitted-runtime-unverified	ok	ok	ok	ok	emitted	emitted						evidence/runtime-frontends.jsonl
+D08.trait-lifecycle	D08	contract-only			contract-only												
+D09.interface-contract	D09	contract-only			contract-only												
+D10.module-gate	D10	contract-only			contract-only												
+D11.expression-provider	D11	contract-only			contract-only												
+D12.recovery	D12	contract-only			contract-only												
+D13.generation-grant	D13	contract-only			contract-only												
+O10.index-float-compound	O10	policy-open			policy-open	ok	ok	ok	diagnostic							entry.phs:1:27: Unsupported scalar lowering: scpp\compiler\ast_index_compound	evidence/focused.jsonl
+O10.index-float-update	O10	policy-open			policy-open	ok	ok	ok	diagnostic							entry.phs:1:27: Unsupported scalar lowering: scpp\compiler\ast_index_update	evidence/focused.jsonl

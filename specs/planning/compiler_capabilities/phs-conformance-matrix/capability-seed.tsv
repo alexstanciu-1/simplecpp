@@ -1,0 +1,94 @@
+@Types and values
+T01	GPSALE	Canonical builtin identity and availability	core versus optional, missing provider, nominal versus canonical
+T02	GPSA	Aliases and type spelling	canonical and alias, exact identity across alias, reserved name
+T03	GPALE	Scalar literals and value domains	null, boolean, decimal/prefixed integer, floating, binary string, malformed and out-of-range
+T04	GPSALE	Literal constants and named constants	value type, constant evaluation, imported/global read, module constant, overflow
+T05	GALE	Native representation and ABI	width, signedness, alignment, inline and handle transport, target qualification
+T06	GPSALE	Void and nonreturning contracts	no value, ordinary continuation, never, throw and unwind, cross-file signature
+T07	GPSALE	Nominal record families	inline struct, class owner, interface view, abstract/final, default layout
+T08	GPSALE	Backed and payload enums	inferred and fixed backing, aliases, string backing, payload/nullary variants, unavailable payload
+T09	GPSALE	Generic applications and constraints	arity, nested argument, family provider, declared constraint support, unsupported application
+T10	GPSALE	Carrier and boxed families	nullable, result, sentinel, mixed, dynamic, nominal or runtime payload
+T11	GPSALE	Published resource and compiler-native types	resource/module gate, owner/handle transport, explicit operation grants, extents
+T12	GPSALE	Type-use modifiers and reference forms	readonly, const, borrowed/reference modes, nullability and occurrence validity
+@Operators and conversion
+O01	GPALE	Binary arithmetic and promotion	same and mixed integer, floating, float/integer each order, rejected pairs, zero divisors
+O02	GPALE	Power and remainder	exact power operand domain, signed/unsigned remainder, overflow and zero failure
+O03	GPALE	Bitwise and shifts	width/sign, promoted result or left result, invalid count and unsupported domains
+O04	GPALE	Unary signs and complement	preservation, declared width and signed zero, carrier/box intersection
+O05	GPALE	Ordinary equality and ordering	exact integral, promoted numeric, bytewise text, null and bool bounds, managed peer
+O06	GPALE	Strict identity and three-way comparison	canonical identity, float NaN, mixed order, null and owner identity
+O07	GPALE	Truthiness and lazy logic	per-family condition capability, lazy branches, eager xor, rejection
+O08	GPALE	Coalescing, ternary and conditional writes	absence, present false/zero, branches, missing slot, throw arm
+O09	GPALE	Concatenation and text interpolation	exact byte strings, formatter contexts, literal-key and chained sites, failure
+O10	GPALE	Compound write-back and updates	integer/floating/text/boxed groups, prefix/postfix position, checked write-back, local/member/index
+O11	GPALE	Index, membership and cardinality	read/replace/insert/presence distinctions, call form vs syntax, receiver role
+C01	GPALE	Conversion intent and exact storage	written cast, typed initializer, ordinary assignment, default, argument, return, reference and inference
+C02	GALE	Numeric representation conversion	widening/narrowing, signedness, bool, range, rounding, constant and runtime
+C03	GPALE	Text conversion	format versus parse, source context, byte exactness, nonfinite and malformed input
+C04	GALE	Metadata-selected operand and write-back conversion	operator-local scope, result/storage disagreement, checked write-back
+C05	GPALE	Carrier construction, extraction and conversion	present/absent/error/sentinel, compatible payload, wrapper or extraction context, propagation
+C06	GPALE	Boxing, unboxing and box crossings	destination family, scalar kind, exact/checked/unsupported, container and record projection
+C07	PSALE	Nominal and ownership conversions	upcast, checked cast or test, interface view, move ownership, failure and emptiness
+@Storage, ownership and access
+S01	GPSALE	Local and parameter storage	explicit/inferred, first write, moved/invalid state, initialized and mutable
+S02	GPSALE	Globals, constants, static storage and query operators	namespace/import, literal-only rules, stable identity, init/teardown, layout queries
+S03	GPSALE	Instance fields and default initialization	inheritance, field type and access, constructor-only writes, readonly and ordinary defaults
+S04	PSALE	Object and record construction	inline/managed, data constructor, explicit/named inputs, base construction, partial failure
+S05	PALE	Copy, move, reset and replacement	trivial/managed/shared/unique/weak values, alias conflict, moved-from state
+S06	PALE	Borrows, references and stable selection	read/write, receiver retention, alias/escape, across suspension, recover after mutation
+S07	GPALE	Nullable/weak/shared owner state	required/optional, alias/empty, upcast, weak lock/expiration, identity
+S08	PSALE	Destruction and cleanup	scope exits, construction failure, members/base order, custom cleanup, failed write
+S09	GPALE	Place and publication lifetime	local, temporary, index, static, borrow, value return and destination write
+S10	PSALE	Composite assignment and aliasing	chained assignment, eligible target modes, partial failure, RHS evaluated once
+@Collections, text and structured data
+K01	GPSALE	Specialization and concrete storage	vector/hash/fixed arrays/segments, key and element grants, publication, nested layout
+K02	GPALE	Empty, populated and filled construction	ordered list/keyed contributors, spreads where admitted, repeated/default value, duplicate keys
+K03	GPALE	Indexed read and slot access	value copy, readonly loan, mutable replacement, fixed/offset, multi-level selection
+K04	GPALE	Key and index admission	valid/out-of-range index, exact key domain, hashing/equality, byte/string/identity variants
+K05	GPALE	Presence and nullable or keyed lookup	present zero/false, absent and null, key lookup, branch-only borrow
+K06	GPALE	Inserting versus replacement writes	checked existing slot, create when admitted, conditional store, post-effect reselection
+K07	GPALE	Append and growth	indexed target, implicit integer key and exhaustion, relocation, resize/reserve/capacity
+K08	GPALE	Removal, clear and count	size policy, live entries, insertion order, empty and missing slot
+K09	GPSALE	Readonly/keyed/writable traversal	cursor and output form, by-value and reference, removal/updates, iteration bindings
+K10	GPALE	Map/filter and result construction	sequence/keyed/boxed route, callback ABI, preserved or transformed results, effect order
+K11	GPALE	String and byte storage operations	owning bytes, byte read/write, scoped bytes, split/join and null/empty distinction
+K12	GPALE	Mixed and dynamic collection shapes	list/keyed/tuple when admitted, tag policy, scalar vs container, copy vs identity, key normalization
+K13	GPSALE	Stringable, builders, interpolation and output	interface method versus generated formatter, output strategy, supported scalar kinds
+K14	GPSALE	Structural JSON and record schema	read/write leaf capability, nested records and arrays, defaults/errors, result ownership
+K15	GPSALE	Selectors and typed provider projections	catalog eligibility, writer/pull reader capability, module enablement and bound schema
+K16	GPALE	Position index and segment roles	source type, read/write segment, extent and lifetime, task transport
+@Calls and bindings
+F01	GPSALE	Free and qualified calls	declared/imported, overload absence/ambiguity, namespace/root normalization, enum case call
+F02	GPSALE	Static and instance calls	receiver shape and access, static syntax, interface, virtual and explicit ancestor dispatch
+F03	GPSALE	Constructors and initializer calls	overload/availability, data-generated signature, concrete generic target, factory/default
+F04	GPSALE	Callback and callable signatures	borrowed/owned, capture or method reference, pack, exact transport, invocations and result
+F05	GPSALE	Argument application and defaults	positional/named where admitted, omitted default, conversion, ordering, by-reference/value/move
+F06	GPSALE	Variadics and unpacking	typed pack, source and target restrictions, empty/multiple operands, lifetime and materialization
+F07	GPSALE	Return and result transport	void/never/value/reference, snapshot/borrow, failure, declaration/call agreement
+F08	GPSALE	Native builtins and general API resolution	PHS vs explicit general API, module/provider, arity/defaults/signature/receiver/aliases
+F09	GPSALE	Typed native bounds and adapters	exact inspection, writable output slots, conversion/ABI, provider and runtime error
+F10	GPSALE	Generic builtin calls and compile-time type arguments	target rule, schema, where a type marker occurs, call lowering ABI
+@Control, failures and concurrency
+B01	PSALE	Conditional blocks and branch-local declarations	truth conversion, then/else effects, scope and initialized status
+B02	PSALE	Switch and enum match	selection, typed labels, duplicates/exhaustiveness, payload bindings and fallthrough policy
+B03	PSALE	Loops, transfers and header clauses	while/do/for/foreach, break/continue levels, loop-local scope and skipped update
+B04	PSALE	Throw, rethrow, handlers and finally	handler type/visibility, unwinding, explicit return through cleanup, prior effects
+B05	GPSALE	Generators and suspension	result shape, yield value/key, by-value capture, close/failure and cleanup
+B06	GPSALE	Async functions and await	awaitable result, retained slots and borrows, failures, async binding and frames
+B07	GPSALE	Joined workers and segment operations	grants, worker ranges/joins, result or error, staged publication and source effects
+B08	PSALE	Dedicated early exits and process entry	return contract, explicit versus implicit entry, normal/failure paths and output
+@Declarations, traits and project behavior
+D01	PSA	Namespaces, imports and canonical lookup	qualified/rooted/same scope, aliases, duplicate and unresolved diagnostics
+D02	PSA	Local collection and symbol publication	duplicate chains, one declaring scope, unresolved/tombstone, cross-file source visibility
+D03	PSALE	Declaration and member relationships	parent/interface/trait resolution, access rules, abstract/final and override validation
+D04	PSALE	Generic record declarations and specialization	declaration ownership, parameters/constraints, source-owned fields, specialization invalidation
+D05	PSALE	Trait declaration and direct or nested use	composition, missing target, duplicates, cycles, nested identity and consuming context
+D06	PSALE	Trait concrete members and conflict resolution	consumer field/method contributions, aliases or precedence where allowed, visibility and diagnostics
+D07	PSALE	Trait abstract requirements	method signature and visibility, matching concrete/inherited implementation, error location
+D08	PSALE	Trait constructors and default destructors	default choice, selection restrictions, consumer/base initialization and cleanup ownership
+D09	PSALE	Extensibility through interfaces and metaprogramming	standard capability grants, interface methods and implementation relations, selected providers
+D10	GPSALE	Project/module feature selection and foreign availability	selected dependency, absent metadata/module, registration and publication boundaries
+D11	GPSALE	Registered source-expression providers	module-selected syntax, nesting/spans, settle/bind result, statements and compiler payload
+D12	PSALE	Incremental readiness and dependency replacement	affecting/no-op edit, deletion/error, retry, recovery/fresh equivalence, stable symbol joins
+D13	GSALE	Compiler publication and native binding consistency	generated grants, malformed input, active profiles, ABI, symbol availability, cleanup

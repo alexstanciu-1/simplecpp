@@ -1,0 +1,7 @@
+{"artifacts":39,"status":"verified"}
+T02 int/int64 alias PASS
+T02 byte/uint8 alias PASS
+T02 float/float64 alias PASS
+T09 vector arity PASS
+T09 hash arity PASS
+T08 selected enum-payload grants PASS

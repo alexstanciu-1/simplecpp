@@ -1,0 +1,29 @@
+struct Shape {
+    public float $x = 2;
+}
+$shape Shape;
+echo $shape->x + 0.5, "|";
+
+function inspect_default(mixed $value = 0): void {
+    if (is_int($value)) { echo (int)$value; }
+}
+inspect_default();
+echo "|";
+
+trait Origin {
+    public function value(): int { return 4; }
+}
+struct Consumer {
+    use Origin { value as private original_value; }
+    public function value(): int { return $this->original_value() + 1; }
+}
+$consumer Consumer;
+echo $consumer->value(), "|";
+
+struct Point {
+    public int $x = 1;
+}
+$left Point;
+$right Point = $left;
+$right->x = 2;
+echo $left->x, $right->x;
