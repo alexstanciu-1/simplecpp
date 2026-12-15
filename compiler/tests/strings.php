@@ -63,7 +63,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	foreach ([
 		$decl('string', 'bad', '8'), $decl('int', 'bad', $flavor === flavor::php ? '"8x"' : '"8"'),
 		$decl('bool', 'bad', '"true"'), $decl('float', 'bad', '"8.5"'),
-		'global ' . $decl('string', 'bad', '"x"'), 'global ' . $decl('string', 'bad', '1'),
+		'global ' . $decl('string', 'bad', '1'),
 		'return "x";', $decl('string', 'bad', match ($flavor) {
 			flavor::php => '"$missing"', flavor::js => '`${missing}`', flavor::cpp => 'f"{missing}"',
 		}), $decl('string', 'bad', '"\\q"'),

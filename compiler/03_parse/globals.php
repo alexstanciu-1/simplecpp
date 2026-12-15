@@ -53,9 +53,6 @@ final class Global_Syntax
 			$cursor->take(token_kind::assign, '=');
 			$initializer = $parser->literal_initializer('Expected scalar literal for global initializer', allow_case: !$static, allow_collection: $static);
 		}
-		if (!$static && $initializer instanceof ast_string_expression) {
-			throw new diagnostic($cursor->tokens->source, $cursor->offset(), 'Expected scalar literal for global initializer');
-		}
 		$end = $cursor->take(token_kind::semicolon, '; (global initializer must be a scalar literal or enum case)') + 1;
 		if (!$static && $initializer instanceof ast_name_expression) {
 			if (!str_contains($initializer->name, '::') && !str_contains(ltrim($initializer->name, '\\'), '\\')) {

@@ -20,7 +20,7 @@ flavors and backends. [Scalar contract](../../../compiler_scalars_v0_2.md#first-
 | Operators | Byte read, replacement and interpolation | Indexing has a signed integer index, checked bounds and unsigned byte result. Replacement is checked independently. Interpolation evaluates and formats pieces in order. Existing index tests cover C++/PHP/JS including mutable bytes and out-of-range behavior. The interpolation IR tests cover those flavors and PHS has native coverage for braced expressions and error paths. [Index checks](../../../../compiler/tests/string_index.php) · [Interpolation IR](../../../../compiler/tests/lowered_ir_interpolation.py) |
 | Casts and conversions | Identity, explicit formatting and bounded parsing | Scalar-to-string conversions preserve exact bytes for identity and format null as `null`. The generated `from_string` rule grants the checked decimal parser for PHP-flavor int64 casts and written integer declarations. Preparation checks known text with the PHP grammar, which accepts a leading plus. C++ and LLVM exercise the same parser and check that failure preserves the destination. [Formatting contract](../../../compiler_scalars_v0_2.md#canonical-scalar-text-in-v02) · [PHP parsing contract](../../../compiler_scalars_v0_2.md#php-decimal-text-and-numeric-builtin-selectors) · [Grouped tests](../../../../compiler/tests/compiler_capabilities/owned_strings.phs) |
 | Calls | Value parameters, exact writable references, owned result, and generated provider calls | Grouped PHS checks an owned return and a by-value parameter on C++ and LLVM. Existing index evidence checks writable and value parameter mutation in C++/PHP/JS. The runtime catalog supplies receiver and argument contracts for byte helpers. [Provider binding](../../../../compiler/docs/strings.md#metadata-declared-byte-functions) · [Direct call checks](../../../../compiler/tests/lowered_ir_string_calls.py) |
-| Storage, access and lifetime | Local initialization and replacement, call temporaries, output borrows and cleanup | Grouped PHS exercises allocated storage, independent copying and successful-write-only append. Direct literal echo needs no owning string. Output of an owned value uses its explicit length. Existing lowered lifetime evidence covers output and cleanup. The global and managed-field boundaries are tracked below. [Owned lifetime fixture](../../../../compiler/tests/fixtures/lowered_ir/structured/string_lifetime.phs) · [Global boundary](#storage-and-transport-follow-ups) |
+| Storage, access and lifetime | Local initialization and replacement, namespace globals, call temporaries, output borrows and cleanup | Grouped PHS exercises allocated storage, independent copying and successful-write-only append. Literal-initialized globals preserve byte length and can be copied across source units. Existing lowered lifetime evidence covers output and cleanup. [Owned lifetime fixture](../../../../compiler/tests/fixtures/lowered_ir/structured/string_lifetime.phs) · [Global storage](#storage-and-transport-follow-ups) |
 | Control structures | Direct conditions, short-circuiting, text selection and failure cleanup | The published string condition treats empty and exactly `"0"` as false. Strict comparison with a different supported scalar identity does not use this rule. Grouped PHS verifies the skipped RHS and exception handling. Existing PHS match tests cover selection that produces an owned string and failed replacement. [Condition contract](../../../expression_evaluation.md#php-first-logical-slice--2026-11-04) · [Match and throw fixture](../../../../compiler/tests/fixtures/lowered_ir/string_match_throw/main.phs) |
 | Declarations and binding | Built-in name resolution, constant publication, source and runtime lookup, and incremental recovery | C++/PHP/JS constants already cover imports, duplicates and string bytes. The grouped PHS resident test edits a binary string constant, removes its binding, checks prior output survives the failure, then restores it and compares emitted C++ with fresh output. [Constant tests](../../../../compiler/tests/constants.php) · [Resident string test](../../../../compiler/tests/compiler_capabilities/owned_strings_incremental.php) |
 
@@ -89,12 +89,11 @@ an owned result into a reference parameter.
 
 ## Storage and transport follow-ups
 
-- **Namespace globals.** The general contract requires a storable value and an
-  initializer/lifetime valid for the slot. The generated string type currently
-  rejects this declaration via `supports_global_storage()`. The scalar
-  global binder produces a deferred diagnostic. Owned-string publication
-  needs a decision on initialization, destruction and initially supported
-  initializers. Discuss it before expanding this source surface.
+- **Namespace globals.** Metadata admits owned string storage with a string
+  literal initializer. Namespace globals reuse the static string storage
+  lifecycle used by record properties. Grouped C++ and LLVM evidence covers
+  allocated strings with embedded NUL, cross-file reads and copying, and
+  recovery after initializer edits and removal.
   [Namespace contract](../../../namespaces_v0_2.md#explicit-globals) ·
   [Generated admission](../../../../compiler/generated/types/string.php#L65)
 - **Representation selection.** Lowering checks concrete string identity for
@@ -125,7 +124,8 @@ an owned result into a reference parameter.
 on emitted C++ and direct LLVM, verifies LLVM modules, and runs its
 [resident publication check](../../../../compiler/tests/compiler_capabilities/owned_strings_incremental.php).
 Existing evidence is reused for exact bytes and declared C++/PHP/JS flavor
-coverage. The audit adds no source-language contract changes.
+coverage. Literal-initialized owned globals are specified by the
+[namespace contract](../../../namespaces_v0_2.md#owned-string-globals).
 
 The grouped fixture passed on dev002 in 1.09 seconds in isolation. Nine
 focused existing checks passed locally. The dev002 default run with PHP 8.5

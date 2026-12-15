@@ -17,7 +17,7 @@ ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
     'null_presence': b'null',
     'owned_strings': b'N:null:true:false:nan:inf:-inf:-0:null|' * 2
-                     + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null',
+                     + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null|owned namespace global: \0\xc3\xa9',
 }
 RUNTIME_FAILURES = {
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
@@ -121,6 +121,13 @@ def execute_backend(args, mode, output, clang):
         units += [NATIVE / helper for helper in LLVM_SUPPORT.get(args.fixture, ())]
     if args.fixture == 'void_never':
         verify_return_contract(mode, units)
+    if args.fixture == 'owned_strings' and mode == 'llvm':
+        slot = 'g_owned_banner'
+        owner = next(unit for unit in units if unit.name == 'provider.ll').read_text()
+        reader = next(unit for unit in units if unit.name == 'main.ll').read_text()
+        assert f'@{slot} = global [3 x i64]' in owner and f'@{slot} = external global [3 x i64]' in reader
+        assert f'call void @scpp_string_bytes(ptr @{slot},' in owner and '@llvm.global_ctors' in owner
+        assert f'call void @scpp_string_drop(ptr @{slot})' in owner and '@llvm.global_dtors' in owner
     if args.fixture == 'integer_enums':
         # Membership and name lookup each use one body per C++ unit, or one LLVM adapter across the bundle.
         switches = {unit.name: sum('switch (value)' in line and 'case 4294967295LL:' in line

@@ -26,8 +26,10 @@ $provider = $directory . '/provider.phs';
 $original = file_get_contents($provider);
 $changed = str_replace('01234567890123456789012', 'abcdefghijklmnopqrstuvw', $original);
 $changed = str_replace('"+007"', '"+008"', $changed);
+$changed = str_replace('owned namespace global:', 'updated namespace global:', $changed);
 $invalid_decimal = str_replace('"+008"', '"+8x"', $changed);
 $missing = str_replace('const string ORIGINAL_TEXT', 'const string RENAMED_TEXT', $changed);
+$missing_global = str_replace('global $owned_banner', 'global $renamed_banner', $changed);
 $target = new entry_target(31);
 $output = $directory . '/resident';
 $project = new Incremental_Project($directory, $output, $target);
@@ -36,10 +38,11 @@ $caller = null;
 $initial = [];
 $last_good = [];
 
-foreach ([$original, $changed, $invalid_decimal, $missing, $original] as $revision => $text) {
+foreach ([$original, $changed, $invalid_decimal, $missing, $missing_global, $original] as $revision => $text) {
 	$expected_error = match ($revision) {
 		2 => 'Invalid decimal integer text',
 		3 => 'ORIGINAL_TEXT',
+		4 => 'owned_banner',
 		default => null,
 	};
 	file_put_contents($provider, $text);

@@ -42,7 +42,7 @@ for flavor in (('cpp', 'php', 'js') if imports or globals_proof else ('cpp', 'ph
     native_ms, out, err = run(command, directory)
     (directory / 'build.log').write_bytes(out + err)
     _, stdout, _ = run([directory / 'program'], expected=8)
-    expected_stdout = b'5\n10\n10\n20\n42\n' if globals_proof else (b'ping\npong\nping\n20\n5\n20\n7\n' if imports else b'app\nlib\nlib\nroot\n')
+    expected_stdout = b'5\n10\n10\n20\n42\nnamespace banner: \0abcde' if globals_proof else (b'ping\npong\nping\n20\n5\n20\n7\n' if imports else b'app\nlib\nlib\nroot\n')
     assert stdout == expected_stdout
     _, sections, _ = run(['readelf', '-S', directory / 'program'])
     assert b'.debug_' not in sections

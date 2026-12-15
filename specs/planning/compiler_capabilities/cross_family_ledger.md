@@ -139,7 +139,7 @@ across an [aliased compound RHS](matrices/owned_string.md#compound-assignment-wi
 
 | Follow-up owner | Intersection to carry forward |
 | --- | --- |
-| Namespace globals | Owned initialization, storage lifetime and destruction. The generated string type currently rejects namespace-global storage. |
+| Namespace globals | Literal-initialized owned strings share static construction and destruction with record properties. Cross-file reads, copying and incremental recovery have grouped C++ and LLVM evidence. |
 | Records and enums | Reuse the string transfer rules for managed field initialization, replacement and cleanup. String-backed enums own membership and nominal equality. String payload enums own variant construction and extraction. |
 | Positional and keyed collections | Reuse string byte equality and copy behavior. Collections own slot replacement, key admission, presence and traversal. |
 | Carriers and dynamic values | Reuse the string conversion and formatter once payload or stored kind is selected. Carriers own absence, errors, payload borrowing and extraction. |

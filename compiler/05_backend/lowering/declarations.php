@@ -1037,7 +1037,7 @@ final class Lowered_Declarations
 				: (Scalar_Function_Lowering::word_hash_storage($type)?->value ?? Scalar_Function_Lowering::application_hash_field($type) ?? (self::scalar_value_record($type->value_type) ? Scalar_Function_Lowering::record_hash($type)?->value : null));
 			if ($kind !== null) return new lowered_global('g_' . self::symbol($global->name()), null, $kind);
 		}
-		if ($global->parent instanceof ast_record_declaration && $type === type_string::instance()
+		if ($type === type_string::instance()
 			&& ($global->initializer === null || ($global->initializer instanceof ast_string_expression && $global->initialization() === value_conversion::identity))) {
 			return new lowered_global('g_' . self::symbol($global->name()), $global->initializer?->bytes() ?? '', 'string');
 		}

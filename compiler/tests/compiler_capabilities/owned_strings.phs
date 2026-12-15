@@ -12,7 +12,17 @@ require_owned_string_compound_snapshot();
 require_owned_string_stores();
 require_decimal_casts();
 show_canonical_scalar_text();
+require_string_globals();
 return 0;
+
+function require_string_globals(): void {
+    $copy string = \$owned_banner;
+    $copy .= "!";
+    if ($copy !== "owned namespace global: \0é!" || \$empty_banner !== "") {
+        throw new Exception("String global did not produce an independent copy");
+    }
+    echo "|", \$owned_banner, \$empty_banner;
+}
 
 function decimal_input(string $text, int &$calls): string {
     ++$calls;

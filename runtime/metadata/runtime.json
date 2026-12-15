@@ -1675,7 +1675,7 @@
         "declarations": {
           "enum_payload": true,
           "inferred_local": true,
-          "global_storage": false,
+          "global_storage": true,
           "instance_field": true
         },
         "copy_semantics": "nontrivial",

@@ -77,10 +77,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		flavor::php => '$value int = 5;', flavor::cpp => 'int value = 5;', flavor::js => 'let value: int = 5;',
 	};
 	$show = function_text($flavor, 'show', 'echo ' . $v . '; echo "\n";');
-	$lib = wrap($flavor, 'Lib', global_text($flavor, 'value', '10', 'int64') . $show);
+	$lib = wrap($flavor, 'Lib', global_text($flavor, 'value', '10', 'int64')
+		. global_text($flavor, 'banner', '"namespace banner: \0abcde"', 'string') . $show);
 	$main = wrap($flavor, 'App', $local . 'echo ' . $v . '; echo "\n"; echo '
 		. variable($flavor, '\Lib\value') . '; echo "\n"; ' . $root . 'Lib' . $separator . 'show(); show(); echo '
-		. variable($flavor, '\root_value') . '; echo "\n"; return ' . variable($flavor, '\exit_code') . ';'
+		. variable($flavor, '\root_value') . '; echo "\n"; echo ' . variable($flavor, '\Lib\banner')
+		. '; return ' . variable($flavor, '\exit_code') . ';'
 		. $show . global_text($flavor, 'value', '20'));
 	$root_code = global_text($flavor, 'root_value', '42', 'int') . global_text($flavor, 'exit_code', '+8')
 		. global_text($flavor, 'minimum', '-9223372036854775808') . global_text($flavor, 'maximum', '9223372036854775807');
@@ -95,7 +97,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($body->statements[3]->values[0]->declaration() === $program->files['lib']->globals()[0], 'Cross-source global link');
 	verify($file->functions()[0]->body()->statements[0]->values[0]->declaration() === $file->globals()[0], 'Function captured main local');
 	verify($body->statements[3]->values[0]->constant() === null, 'Global initializer folded into a mutable read');
-	verify($body->statements[9]->conversion() === exit_conversion::checked->value, 'Global exit lacks runtime check');
+	verify($body->statements[9]->values[0]->declaration() === $program->files['lib']->globals()[1], 'Cross-source string global link');
+	verify($body->statements[10]->conversion() === exit_conversion::checked->value, 'Global exit lacks runtime check');
 	verify($program->files['root']->main() === null, 'Globals invented executable statements');
 	verify($program->files['root']->globals()[2]->initializer->integer() === PHP_INT_MIN, 'Minimum int64 lost');
 	verify($program->files['root']->globals()[3]->initializer->integer() === PHP_INT_MAX, 'Maximum int64 lost');
@@ -146,7 +149,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$case['duplicate'] = new source_file('duplicate', wrap($flavor, 'Lib', global_text($flavor, 'value', '99')), $flavor);
 	rejects(fn() => $prepare($case), 'Duplicate global: Lib\value');
 	$parser = new Source_Frontend();
-	foreach (['"text"', variable($flavor, 'value'), '1 + 2'] as $initializer) {
+	foreach ([variable($flavor, 'value'), '1 + 2'] as $initializer) {
 		rejects(fn() => $parser->parse(new source_file('bad', global_text($flavor, 'bad', $initializer), $flavor)), 'scalar literal');
 	}
 	rejects(fn() => $parser->parse(new source_file('bad', function_text($flavor, 'bad', global_text($flavor, 'value', '1')), $flavor)), 'file/namespace');

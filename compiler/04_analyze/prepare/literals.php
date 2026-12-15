@@ -75,7 +75,10 @@ final class Literal_Declaration_Preparation
 		}
 		if ($declaration instanceof ast_global_declaration) {
 			if (!$type->supports_global_storage()) {
-				throw new diagnostic($declaration->source(), $declaration->byte_start(), 'String globals are deferred');
+				throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Unsupported namespace-global storage type: ' . $type->name);
+			}
+			if ($declaration->initializer instanceof ast_string_expression && $type !== $declaration->initializer->type_def()) {
+				throw new diagnostic($declaration->source(), $declaration->initializer->byte_start(), 'String literal global initializer requires string storage');
 			}
 			self::check_integer_storage_initializer($declaration, $type, $declaration->initializer);
 		}

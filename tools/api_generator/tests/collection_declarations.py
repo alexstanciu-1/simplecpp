@@ -31,7 +31,7 @@ def cases(family, element, local, field):
         # Static properties reach conversion only after admission. Globals reject before conversion.
         yield (f'class Holder {{public static {type_name} $items=1;}} return 0;',
                'Unsupported explicit conversion' if field else 'Unsupported static property type')
-        yield f'global $items {type_name}=1; return 0;', 'String globals are deferred'
+        yield f'global $items {type_name}=1; return 0;', 'Unsupported namespace-global storage type'
 
 
 def store_paths(family, nested):

@@ -5,11 +5,12 @@ Doc Status: supporting
 The [namespace specification](../../specs/namespaces_v0_2.md) owns semantics.
 PHP `global $value = 10;`, C++ `global auto value = 10;` and JS
 `global let value = 10;` create the same namespace-qualified int64 storage.
-Explicit `int`/`int64`, `bool`, `null`, `byte` and `float`/`float64` destinations
+Explicit `int`/`int64`, `bool`, `null`, `byte`, `float`/`float64`, and `string` destinations
 admit scalar literal initialization. Selecting the numeric module also supports
 `int8`, `int16`, `int32`, `uint16` and `uint32` destinations with integer
 literal initializers. Omitted types infer the literal type. Written types
-authorize metadata-driven checked conversion.
+authorize metadata-driven checked conversion for supported initializers.
+An ordinary string literal initializes owned `string` storage with its decoded bytes.
 See [the scalar contract](../../specs/compiler_scalars_v0_2.md). Direct namespace-global writes remain deferred. A global cannot supply a writable reference argument.
 
 ## Ownership and preparation
@@ -62,7 +63,10 @@ slot after preparation checks the initializer against the exact source type.
 All supported integer values fit that slot, including the full unsigned 32-bit
 range. Reads keep the prepared source type and load the value from storage.
 Cross-file reads import the same slot representation. Names use a global-specific
-prefix plus the canonical name's hexadecimal bytes. Checked returns still use
+prefix and encode namespace-qualified names. Owned string globals share static
+string storage with record properties. C++ uses ordinary static object lifetime.
+LLVM registers the byte constructor and the generated native destructor for the
+defining unit. Checked returns still use
 the process-entry conversion when their operand is a global read.
 
 Stage inspection includes global declarations and prepared initializer values. The

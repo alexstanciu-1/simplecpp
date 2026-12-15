@@ -324,7 +324,7 @@ def computed_static_limits(work, flavor):
     revisions(work, flavor, dict(main='return 8;'), [
         ('main', model + 'Registry::$data->{"x"} ??= 1;return 8;', 'requires a local or writable instance field'),
         ('main', model.replace('$data;', '$data=7;') + 'return 8;', 'Static dynamic property starts as null'),
-        ('main', 'global $data dynamic = 7;return 8;', 'globals are deferred')])
+        ('main', 'global $data dynamic = 7;return 8;', 'Unsupported namespace-global storage type: dynamic')])
     guard(work, flavor, 'null', model + 'Registry::$data->{"x"}=1;return 8;', 'dynamic_requires_container')
 
 

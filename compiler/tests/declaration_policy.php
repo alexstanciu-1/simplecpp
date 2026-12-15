@@ -66,15 +66,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	foreach (['int' => '8', 'bool' => 'true', 'byte' => '8', 'float' => '8.5', 'null' => 'null', 'string' => '"text"'] as $type => $literal) {
 		$definition = type_registry::resolve($type);
 		verify($definition->supports_inferred_local() === ($type !== 'null'), 'Local capability changed');
-		verify($definition->supports_global_storage() === ($type !== 'string'), 'Global capability changed');
+		verify($definition->supports_global_storage(), 'Global capability changed');
 		$prepare(declaration($flavor, $type, $literal) . 'return 8;');
 		$inferred = declaration($flavor, null, $type === 'byte' ? '(byte) 8' : $literal) . 'return 8;';
 		if ($type === 'null') rejects(fn() => $prepare($inferred), 'Cannot infer a local type from null; write an explicit type');
 		else $prepare($inferred);
-		$global = 'global ' . declaration($flavor, $type, $type === 'string' ? '8' : $literal) . 'return 8;';
-		if ($type === 'string') rejects(fn() => $prepare($global), 'String globals are deferred');
-		else $prepare($global);
+		$prepare('global ' . declaration($flavor, $type, $literal) . 'return 8;');
 	}
+	$prepare('global ' . declaration($flavor, null, '"text"') . 'return 8;');
+	rejects(fn() => $prepare('global ' . declaration($flavor, 'int', '"8"') . 'return 8;'), 'String literal global initializer requires string storage');
 	foreach (['local', 'global'] as $kind) {
 		$directory = sys_get_temp_dir() . '/scpp-declaration-policy-' . bin2hex(random_bytes(8));
 		mkdir($directory);
@@ -93,7 +93,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				$write($step === 'fail' && $kind === 'local' ? 'null' : '9', $step === 'fail' && $kind === 'global' ? 'string' : null);
 				$fresh = new Incremental_Project($directory, $directory . '/fresh', new entry_target(31));
 				if ($step === 'fail') {
-					$message = $kind === 'local' ? 'Cannot infer a local type from null; write an explicit type' : 'String globals are deferred';
+					$message = $kind === 'local' ? 'Cannot infer a local type from null; write an explicit type' : 'explicit conversion from int64 to string';
 					rejects(fn() => $project->run(), $message);
 					rejects(fn() => $project->run(), $message);
 					rejects(fn() => $fresh->run(), $message);

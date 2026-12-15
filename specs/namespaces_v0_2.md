@@ -181,6 +181,19 @@ order does not impose an initialization-order dependency. Globals are visible be
 their textual declaration and in functions and other source units. Duplicate qualified
 global names are errors; function and variable names occupy separate symbol kinds.
 
+#### Owned string globals
+
+An ordinary string literal can initialize a namespace-global slot. With a
+written type the destination must be `string`. With an inferred declaration
+the slot takes the literal's `string` type. Initialization preserves its exact
+decoded bytes, including embedded NUL, and establishes the owned string before
+entry execution. The slot is destroyed during normal program shutdown.
+
+| PHP flavor | C++ flavor | JS flavor |
+| --- | --- | --- |
+| `global $banner string = "ready\0";` | `global string banner = "ready\0";` | `global let banner: string = "ready\0";` |
+| `global $banner = "ready\0";` | `global auto banner = "ready\0";` | `global let banner = "ready\0";` |
+
 #### Integer-backed enum globals
 
 A qualified integer-backed enum case can initialize a namespace-global slot. A
