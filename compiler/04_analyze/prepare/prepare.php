@@ -39,6 +39,8 @@ final class Preparation
 	private array $take_status /** array<int,int> */ = [];
 	/** Slots exposed by local aliases or reference captures; shared by take and object guards. @var bool[] */
 	private array $take_borrowed /** array<int,bool> */ = [];
+	/** @var ast_expression[] Active unique-owner slots whose fields will be written after these RHS expressions. */
+	private array $selected_unique_fields /** array<uint32,ast_expression> */ = [];
 	/** Allocated only for a body that contains a native retaining call. */
 	private ?Bound_Slots $bound_slots = null;
 	/** @var ast_call_expression[] Scoped indexes to verify once the body is settled. */
@@ -313,6 +315,17 @@ final class Preparation
 					if ($before !== $this->suspension_count && $statement->target instanceof ast_field_expression) $this->retain_member_place($statement->target->receiver);
 					if ($type instanceof class_union_type_definition) $this->watch_union_source($statement->value);
 					$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
+				}
+				if ($statement->target instanceof ast_field_expression && $statement->target->field_access !== null
+					&& in_array($type->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean, value_kind::null], true)) {
+					$receiver = $statement->target->record_field_root()->field_access;
+					$statement->target->select_scalar_destination(match (true) {
+						$statement->retain_selected_owner, $receiver === record_field_access::checked_shared && $before !== $this->suspension_count
+							=> scalar_field_selection::retain_before_rhs,
+						$receiver === record_field_access::checked_shared, $receiver === record_field_access::checked_unique
+							=> scalar_field_selection::after_rhs,
+						default => scalar_field_selection::before_rhs,
+					});
 				}
 				if ($initializing_field !== null) $this->constructor_initialization->states[$initializing_field->short_name] = 1;
 			}
@@ -1640,10 +1653,52 @@ final class Preparation
 		$this->writable_property($site->target, conditional_field: $conditional, initializing: $initializing);
 		$type = $site->target->type_def();
 		if ($consumes_result) $this->require_numeric_field_result($site);
-		$this->value($site->value, $initializing, destination: $conditional ? $type : null);
+		$target = $site->target;
+		$scalar = !$conditional && $target instanceof ast_field_expression && $target->field_access !== null
+			&& type_registry::is_numeric_scalar($type);
+		$root = $scalar ? $target->record_field_root() : null;
+		$simple = $site->value instanceof ast_integer_expression || $site->value instanceof ast_float_expression
+			|| $this->lexical_reference_slot($site->value) !== null;
+		if ($root?->field_access === record_field_access::checked_unique && !$simple) {
+			$this->prepare_unique_compound_rhs($site, $root->receiver, $initializing);
+		} else $this->value($site->value, $initializing, destination: $conditional ? $type : null);
 		if ($conditional) $site->prepare_coalescing_assignment($type);
 		else $site->prepare_storage_compound($type);
+		if ($scalar) {
+			$target->select_scalar_destination(!$site->simple_compound_rhs() && $root->field_access === record_field_access::checked_shared
+				? scalar_field_selection::retain_before_rhs : scalar_field_selection::before_rhs);
+		}
 		if (!$site->simple_compound_rhs() || $type instanceof carrier_type_definition) $this->retain_member_place($site->target);
+	}
+
+	/** Prove a unique owner remains live while its selected field is borrowed across an effectful RHS. */
+	private function prepare_unique_compound_rhs(ast_property_compound $site, ast_expression $receiver, ?string $initializing): void
+	{
+		$binding = $receiver instanceof ast_name_expression ? $receiver->local_binding() : null;
+		$owned = $binding instanceof ast_local_declaration && !$binding instanceof ast_local_alias
+			|| ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::value);
+		$id = $binding?->storage_id();
+		$rhs = $site->value;
+		if (!$owned || isset($this->take_borrowed[$id])) {
+			throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Cannot prove unique field owner stays live across the compound RHS');
+		}
+		$previous = $this->selected_unique_fields[$id] ?? null;
+		$this->selected_unique_fields[$id] = $rhs;
+		$before = $this->suspension_count;
+		try {
+			$this->value($rhs, $initializing);
+			if (isset($this->take_borrowed[$id]) || $before !== $this->suspension_count) $this->require_unselected_unique_slot($id);
+		} finally {
+			if ($previous === null) unset($this->selected_unique_fields[$id]);
+			else $this->selected_unique_fields[$id] = $previous;
+		}
+	}
+
+	/** An active field borrow excludes writes, transfers, or new aliases of its owner slot. */
+	private function require_unselected_unique_slot(int $id /** uint32 */): void
+	{
+		$rhs = $this->selected_unique_fields[$id] ?? null;
+		if ($rhs !== null) throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Compound RHS may invalidate the selected unique field owner');
 	}
 
 	/** Prepare one property increment or decrement against its selected field. */
@@ -1652,6 +1707,10 @@ final class Preparation
 		$this->writable_property($site->target, initializing: $initializing);
 		if ($consumes_result) $this->require_numeric_field_result($site);
 		$site->require_update_type($site->target->type_def());
+		if ($site->target instanceof ast_field_expression && $site->target->field_access !== null
+			&& type_registry::is_numeric_scalar($site->target->type_def())) {
+			$site->target->select_scalar_destination(scalar_field_selection::before_rhs);
+		}
 	}
 
 	/** The value-producing form publishes the snapshot of an ordinary numeric instance field. */
@@ -1687,6 +1746,7 @@ final class Preparation
 	/** A conditional write may be skipped, so it cannot publish a latest-value proof. */
 	private function record_assignment(ast_local_binding $local, ?ast_assignment_statement $write): void
 	{
+		$this->require_unselected_unique_slot($local->storage_id());
 		unset($this->guards[$local->storage_id()], $this->take_status[$local->storage_id()]);
 		if ($write?->value instanceof ast_take_expression && !$write->calculates_value()) $this->track_take_status($local, $write->value);
 		// A separately indexed write can change the slot before the next binding read.
@@ -2197,6 +2257,10 @@ final class Preparation
 				}
 			}
 			$this->value($syntax->operand, $initializing);
+			if ($syntax->operation === 'move' && $syntax->operand instanceof ast_name_expression
+				&& ($source = $syntax->operand->local_binding()) !== null) {
+				$this->require_unselected_unique_slot($source->storage_id());
+			}
 			if ($syntax->operation === 'move' && ($cursor = $syntax->operand->type_def()) instanceof generator_type_definition) {
 				$source = $syntax->operand instanceof ast_name_expression ? $syntax->operand->local_binding() : null;
 				if (!$destination instanceof generator_type_definition || !$cursor->matches($destination)
@@ -2956,6 +3020,7 @@ final class Preparation
 	private function invalidate_references(ast_expression $call, array $writes /** list<uint32> */): void
 	{
 		foreach ($writes as $id) {
+			$this->require_unselected_unique_slot($id);
 			if (isset($this->iterated_collections[$id])) throw new diagnostic($call->source(), $call->byte_start(), 'Call may mutate the collection during writable foreach');
 			$read = $this->guard_reads[$id] ?? null;
 			if ($read !== null && ($read < $call->start || $read >= $call->end)) {

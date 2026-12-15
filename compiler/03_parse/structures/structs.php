@@ -413,9 +413,18 @@ final class ast_new_expression extends ast_construction_expression
 enum record_field_access
 {
 	case inline;
-	case checked_owner;
+	case checked_shared;
+	case checked_unique;
 	case temporary_shared;
 	case temporary_unique;
+}
+
+/** Timing and lifetime of a scalar field destination relative to its RHS. */
+enum scalar_field_selection
+{
+	case before_rhs;
+	case after_rhs;
+	case retain_before_rhs;
 }
 
 /** Whole-value field access, e.g. $p->x or p.x. */
@@ -433,6 +442,8 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	public private(set) ?record_type_definition $field_record = null;
 	/** Prepared fact: storage route for the nominal field. */
 	public private(set) ?record_field_access $field_access = null;
+	/** Prepared fact: selection policy for an admitted scalar write. */
+	public private(set) ?scalar_field_selection $scalar_selection = null;
 
 	/** CONSTRUCTOR */
 	public function __construct(ast_expression $receiver, string $field, int $end /** uint32 */)
@@ -450,6 +461,7 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 		$this->key_write_root = null;
 		$this->field_record = null;
 		$this->field_access = null;
+		$this->scalar_selection = null;
 	}
 
 	/** Anchor an unknown member at its written identifier; synthetic projections retain their source point. */
@@ -501,8 +513,24 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 				|| $receiver instanceof ast_ternary_expression
 				|| ($receiver instanceof ast_binary_expression && $receiver->operator === binary_operator::coalesce)
 				|| ($receiver instanceof ast_ownership_expression && $receiver->operation === 'lock')) => record_field_access::temporary_shared,
-			default => record_field_access::checked_owner,
+			$type instanceof unique_record_type_definition => record_field_access::checked_unique,
+			default => record_field_access::checked_shared,
 		};
+	}
+
+	/** Find the field directly on the receiver that supplies this inline path's storage. */
+	public function record_field_root(): self
+	{
+		$field = $this;
+		while ($field->field_access === record_field_access::inline && $field->receiver instanceof self) {
+			$field = $field->receiver;
+		}
+		return $field;
+	}
+
+	public function select_scalar_destination(scalar_field_selection $selection): void
+	{
+		$this->scalar_selection = $selection;
 	}
 
 	public function index_operand(): ?ast_expression

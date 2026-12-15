@@ -242,24 +242,23 @@ trait Lowered_Numeric
 			$carrier !== null => $this->checked_payload($carrier),
 			default => $this->function->load($slot),
 		};
-		[$right_type, $right_conversion, $rhs] = $this->numeric_input($site->value, $site->conversion());
 		$execution = $site->execution_type();
 		$float = type_float64::instance();
-		if (!type_registry::is_numeric_scalar($right_type) || !type_registry::is_numeric_scalar($execution)) Scalar_Lowering::unsupported($site);
 		if ($target === $float) $old = new lowered_runtime_argument('float64_bits', $old);
 		$packed = $carrier !== null || $native_result !== null;
 		$lc = $packed ? $site->left_conversion() & ~value_conversion::EXTRACT : $site->left_conversion();
 		$write_back = $packed ? $site->write_back() & ~value_conversion::WRAP : $site->write_back();
-		$left = $lc === value_conversion::identity ? 'left'
-			: $execution->lower_scalar_conversion($lc, 'left', source_type: $target);
+		[$left_type, $old] = $this->convert_numeric_input($execution, [$target, $lc, $old]);
+		[$right_type, $right_conversion, $rhs] = $this->numeric_input($site->value, $site->conversion());
+		if (!type_registry::is_numeric_scalar($right_type) || !type_registry::is_numeric_scalar($execution)) Scalar_Lowering::unsupported($site);
 		$right = $right_conversion === value_conversion::identity ? 'right'
 			: $execution->lower_scalar_conversion($right_conversion, 'right', source_type: $right_type);
-		$result = $execution->lower_prepared_compound($site, $left, $right);
+		$result = $execution->lower_prepared_compound($site, 'left', $right);
 		if ($write_back !== value_conversion::identity) $result = $target->lower_scalar_conversion($write_back, $result, source_type: $execution);
 		$headers = [...$execution->binary_headers($site->operator), ...$target->scalar_conversion_headers($write_back),
-			...$execution->scalar_conversion_headers($lc), ...$execution->scalar_conversion_headers($right_conversion)];
+			...$execution->scalar_conversion_headers($right_conversion)];
 		$recipe = new cpp_inline_adapter('scalar_compound', [
-			new cpp_adapter_parameter($target, 'left', cpp_adapter_mode::value),
+			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
 		], $target, "return $result;", false, headers: $headers);
 		if ($native_result !== null) {

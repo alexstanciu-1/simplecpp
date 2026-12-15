@@ -144,7 +144,8 @@ trait Lowered_Control
 	private function numeric_field_compound(ast_property_compound $site, ?scalar_place $result = null): void
 	{
 		$this->scoped(function () use ($site, $result) {
-			$slot = $site->simple_compound_rhs() ? $this->reference($site->target) : $this->collection_place($site->target);
+			$slot = $site->target->scalar_selection !== null ? $this->scalar_field_destination($site->target)
+				: ($site->simple_compound_rhs() ? $this->reference($site->target) : $this->collection_place($site->target));
 			$this->scalar_compound($site, $slot, $site->target->type_def());
 			if ($result !== null) $this->function->store($result, $this->function->load($slot));
 		});
@@ -153,7 +154,7 @@ trait Lowered_Control
 	/** Update the selected field and optionally carry the independent prefix or postfix snapshot. */
 	private function numeric_field_update(ast_property_update $site, ?scalar_place $result = null): void
 	{
-		$place = $this->reference($site->target);
+		$place = $this->scalar_field_destination($site->target);
 		$old = $this->function->load($place);
 		$value = $this->numeric_update($site, $old, $site->target->type_def());
 		$this->function->store($place, $value);

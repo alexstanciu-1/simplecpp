@@ -60,26 +60,37 @@ trait Scalar_Expressions
 	}
 
 	/** Project the same declared slot from inline storage or a checked owner. */
-	private function record_field_place(ast_field_expression $field): scalar_place
+	private function record_field_place(ast_field_expression $field, bool $retain_shared = false): scalar_place
 	{
 		$receiver = $field->receiver;
 		$access = $field->field_access;
 		if ($access === record_field_access::inline) {
-			$base = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null
-				? $this->record_source($receiver) : $this->reference($receiver);
+			$base = match (true) {
+				$receiver instanceof ast_call_expression && $receiver->reference_origin() === null => $this->record_source($receiver),
+				$retain_shared && $receiver instanceof ast_field_expression && $receiver->field_access !== null => $this->record_field_place($receiver, true),
+				$retain_shared => $this->collection_place($receiver),
+				default => $this->reference($receiver),
+			};
 		} else {
 			// Some indexed reads produce a retained handle instead of a stable slot.
-			if ($access === record_field_access::checked_owner && $receiver instanceof ast_index_expression
+			if ($access === record_field_access::checked_shared && ($retain_shared || ($receiver instanceof ast_index_expression
 				&& (self::owner_hash_kind($receiver->receiver->type_def()) !== null
-					|| self::owner_optional($receiver->receiver->type_def()) !== null)) $access = record_field_access::temporary_shared;
+					|| self::owner_optional($receiver->receiver->type_def()) !== null)))) $access = record_field_access::temporary_shared;
 			$owner = match ($access) {
 				record_field_access::temporary_shared => $this->owner_snapshot(builtin_drop::shared, $receiver),
 				record_field_access::temporary_unique => $this->owner_snapshot(builtin_drop::unique, $receiver),
-				record_field_access::checked_owner => $this->reference($receiver),
+				record_field_access::checked_shared, record_field_access::checked_unique => $this->reference($receiver),
 			};
 			$base = $this->function->require_owner($owner, $this->declarations->layout($field->field_record, $this->function, true));
 		}
 		return $this->function->field($base, $field->field);
+	}
+
+	/** Use the prepared lifetime policy when an admitted scalar write selects its field. */
+	private function scalar_field_destination(ast_field_expression $field): scalar_place
+	{
+		return $field->scalar_selection === scalar_field_selection::retain_before_rhs
+			? $this->record_field_place($field, retain_shared: true) : $this->reference($field);
 	}
 
 	/** A detached scalar can finish the receiver's temporary lifetime at the read. */

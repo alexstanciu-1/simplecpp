@@ -1,0 +1,108 @@
+struct ScalarFields {
+    public int $n = 8;
+    public byte $small = 255;
+    public float $fraction = 1.5;
+}
+struct NestedFields { public ScalarFields $inner; }
+class SharedFields {
+    public int $n = 8;
+}
+function delta(): int { return 2; }
+function loud_rhs(): int { echo "R"; return 2; }
+function zero_rhs(): int { echo "Z"; return 0; }
+function empty_shared(): ?SharedFields { echo "S"; return null; }
+function replace_shared(?SharedFields &$slot): int {
+    $slot = new SharedFields();
+    return 2;
+}
+function replace_unique(unique<ScalarFields> &$slot): int {
+    $slot = new ScalarFields();
+    return 2;
+}
+function consume_unique(unique<ScalarFields> $slot): int { return $slot->n; }
+function adjust_unique_fraction(unique<ScalarFields> &$slot): float {
+    $slot->fraction += 2.5;
+    return $slot->fraction;
+}
+function replace_index(vector<SharedFields> &$items): int {
+    $items[0] = new SharedFields();
+    return 2;
+}
+
+if (cli_argc() === 2) {
+    empty_shared()->n = loud_rhs();
+    return 0;
+}
+if (cli_argc() === 3) {
+    $empty ?SharedFields = null;
+    $empty->n = loud_rhs();
+    return 0;
+}
+if (cli_argc() === 4) {
+    $empty unique<ScalarFields>;
+    $empty->n = loud_rhs();
+    return 0;
+}
+if (cli_argc() === 5) {
+    $empty unique<ScalarFields>;
+    $empty->n += loud_rhs();
+    return 0;
+}
+if (cli_argc() === 6) {
+    $value unique<ScalarFields> = new ScalarFields();
+    try { $value->n /= zero_rhs(); }
+    finally { echo $value->n; }
+    return 0;
+}
+
+$inline ScalarFields;
+$inline->n = 8;
+$inline->n += delta();
+$inline->n -= 2;
+$inline->n *= 2;
+$inline->n /= 4;
+$inline->n %= 3;
+$inline->n **= 3;
+$inline->n &= 7;
+$inline->n |= 4;
+$inline->n ^= 2;
+$inline->n <<= 2;
+$inline->n >>= 1;
+$inline_up = ++$inline->n;
+$inline_down = $inline->n--;
+if ($inline_up !== 15 || $inline_down !== 15 || $inline->n !== 14) { return 11; }
+$inline->small += (byte)1;
+if ($inline->small !== (byte)0) { return 12; }
+
+$shared shared<ScalarFields> = new ScalarFields();
+$shared->n = 3;
+$shared->n *= delta();
+$shared_up = $shared->n++;
+$shared_down = --$shared->n;
+if ($shared_up !== 6 || $shared_down !== 6) { return 13; }
+
+$unique unique<ScalarFields> = new ScalarFields();
+$unique->n = 10;
+$unique->n += delta();
+$unique_down = $unique->n--;
+$unique_up = ++$unique->n;
+if ($unique_down !== 12 || $unique_up !== 12) { return 14; }
+$unique->n = replace_unique($unique);
+if ($unique->n !== 2 || adjust_unique_fraction($unique) !== 4.0) { return 15; }
+$nested unique<NestedFields> = new NestedFields();
+$nested->inner->n += delta();
+if ($nested->inner->n !== 10) { return 19; }
+
+$first SharedFields = new SharedFields();
+$slot ?SharedFields = $first;
+$slot->n = replace_shared($slot);
+if ($first->n !== 8 || $slot->n !== 2) { return 16; }
+
+$slot = $first;
+$slot->n += replace_shared($slot);
+if ($first->n !== 10 || $slot->n !== 8) { return 17; }
+
+$items vector<SharedFields> = [$first];
+$items[0]->n = replace_index($items);
+if ($first->n !== 2 || $items[0]->n !== 8) { return 18; }
+return 0;

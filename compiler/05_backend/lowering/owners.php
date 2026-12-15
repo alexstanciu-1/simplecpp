@@ -116,6 +116,10 @@ trait Lowered_Owners
 			$this->scoped(fn() => $this->box_path_write($statement, $target->key_write_root, $target->receiver, $target->field));
 			return;
 		}
+		if ($target instanceof ast_field_expression && $target->scalar_selection !== null) {
+			$this->assign_scalar_field($statement, $target);
+			return;
+		}
 		$base = $target;
 		while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
 		$retain = $statement->retain_selected_owner || ($this->function->signature->async && $base instanceof ast_field_expression
@@ -264,6 +268,23 @@ trait Lowered_Owners
 			$field = $this->collection_place($target);
 			$this->function->store($field, $rhs());
 		});
+	}
+
+	/** Convert the RHS and commit one scalar store in the approved receiver order. */
+	private function assign_scalar_field(ast_field_assignment $statement, ast_field_expression $field): void
+	{
+		$rhs = fn() => $this->scalar_field_operand($field->type_def(), $statement->value, $statement->conversion);
+		if ($field->scalar_selection === scalar_field_selection::after_rhs) {
+			$value = $rhs();
+			$this->function->store($this->scalar_field_destination($field), $value);
+			return;
+		}
+		$store = function () use ($rhs, $field) {
+			$slot = $this->scalar_field_destination($field);
+			$this->function->store($slot, $rhs());
+		};
+		if ($field->scalar_selection === scalar_field_selection::retain_before_rhs) $this->scoped($store);
+		else $store();
 	}
 
 	/** Give the local one cleanup action after acquiring its initial reference. */

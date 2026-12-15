@@ -21,6 +21,9 @@ SUCCESS_OUTPUT = {
                      + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null|owned namespace global: \0\xc3\xa9',
 }
 RUNTIME_FAILURES = {
+    'scalar_field_writes': [(1, b'S', b'ownership_empty_access\n'), (2, b'R', b'ownership_empty_access\n'),
+                            (3, b'R', b'ownership_empty_access\n'), (4, b'', b'ownership_empty_access\n'),
+                            (5, b'Z8', b'division_by_zero\n')],
     'record_field_reads': [(1, b'E', b'ownership_empty_access\n'), (2, b'X', b'ownership_empty_access\n')],
     'numeric_payloads': [(1, b'L', b'carrier_no_value\n'), (2, b'L', b'carrier_no_value\n'),
                          (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n')],
@@ -41,6 +44,10 @@ RUNTIME_FAILURES = {
                       (3, b'[]:12', b'sequence_index_out_of_range\n'), (4, b'[]:12', b'integer_cast_out_of_range\n')],
 }
 REJECTED_SOURCE = {
+    'scalar_field_writes': [
+        ('$unique->n += delta();', '$unique->n += replace_unique($unique);', 'Compound RHS may invalidate'),
+        ('$value->n /= zero_rhs();', '$value->n /= consume_unique(move($value));', 'Compound RHS may invalidate'),
+    ],
     'record_field_reads': [('lock($watch)->reading', '$watch->reading', 'Member reads are not supported')],
     'integer_control': [
         ('case UNSIGNED_ZERO:', 'case 0:', 'Switch label type must equal subject type'),
@@ -84,6 +91,7 @@ REJECTED_CONSTANTS = [
     ('1 << 2', 'Unsupported integer constant expression'),
 ]
 LLVM_SUPPORT = {
+    'scalar_field_writes': ('owners.cpp', 'errors.cpp', 'packs.cpp'),
     'record_field_reads': ('owners.cpp',),
     'numeric_payloads': ('errors.cpp', 'boxed.cpp'),
     'floating_boolean': ('owners.cpp',),
@@ -197,15 +205,18 @@ def verify(args, work):
     if args.fixture in ('integer_enums', 'scalar_payload_enums', 'inline_structs', 'owned_strings'):
         run([args.php, FIXTURES / f'{args.fixture}_incremental.php', work], check=True)
     if cases := REJECTED_SOURCE.get(args.fixture):
-        edited = source.read_text()
-        for old, new, _ in cases:
-            assert old in edited, old
-            edited = edited.replace(old, new)
-        source.write_text(edited)
-        rejected = lower(args.php, 'cpp', manifest, work / 'invalid', capture_output=True, text=True)
-        assert rejected.returncode == 1, rejected
-        for _, _, message in cases:
-            assert message in rejected.stderr, rejected.stderr
+        authored = source.read_text()
+        groups = [(case,) for case in cases] if args.fixture == 'scalar_field_writes' else [cases]
+        for group in groups:
+            edited = authored
+            for old, new, _ in group:
+                assert old in edited, old
+                edited = edited.replace(old, new)
+            source.write_text(edited)
+            rejected = lower(args.php, 'cpp', manifest, work / 'invalid', capture_output=True, text=True)
+            assert rejected.returncode == 1, rejected
+            for _, _, message in group:
+                assert message in rejected.stderr, rejected.stderr
     if args.fixture == 'integer_control':
         for expression, message in REJECTED_CONSTANTS:
             source.write_text(f'const int INVALID = {expression};\nreturn 0;\n')
@@ -216,7 +227,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
-                                            'numeric_payloads', 'record_field_reads'])
+                                            'numeric_payloads', 'record_field_reads', 'scalar_field_writes'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')
