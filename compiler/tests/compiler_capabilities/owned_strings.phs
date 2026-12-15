@@ -1,4 +1,5 @@
 require_owned_string_round_trip();
+require_owned_string_compound_snapshot();
 return 0;
 
 function require_owned_string_round_trip(): void {
@@ -31,5 +32,29 @@ function require_owned_string_round_trip(): void {
     $empty string = "";
     if ($calls !== 2 || $empty . $copy !== $copy || "{$empty}{$calls}" !== "2") {
         throw new Exception("String control and formatting changed the value");
+    }
+}
+
+function require_owned_string_compound_snapshot(): void {
+    $target string = binary_text();
+    $calls int = 0;
+    $target .= rewrite_text($target, $calls);
+    if ($calls !== 1 || $target !== binary_text() . "+") {
+        throw new Exception("String compound must use the value captured before the RHS");
+    }
+
+    $target = "ref";
+    append_through_reference($target, $calls);
+    if ($calls !== 2 || $target !== "ref+") {
+        throw new Exception("Reference parameter compound must preserve the old value");
+    }
+
+    try {
+        $target .= rewrite_text($target, $calls, true);
+        throw new Exception("Expected a throwing RHS");
+    } catch (Exception $error) {
+        if ($error->get_message() !== "after rewrite" || $calls !== 3 || $target !== "changed") {
+            throw new Exception("Failed compound must preserve the RHS write");
+        }
     }
 }

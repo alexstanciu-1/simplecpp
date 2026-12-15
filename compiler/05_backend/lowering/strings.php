@@ -517,15 +517,21 @@ trait Lowered_String_Output
 	/** Select the destination once. An effectful RHS can replace its owner or change its contents. */
 	private function append_string_field(ast_property_compound $site): void
 	{
+		$direct = $site->simple_compound_rhs();
+		$target = $direct ? $this->reference($site->target) : $this->collection_place($site->target);
+		$this->append_string_compound($target, $site, $direct);
+	}
+
+	/** Preserve the old value across RHS effects and publish the completed concatenation. */
+	private function append_string_compound(scalar_place $target, ast_assignment_statement $site, bool $direct): void
+	{
 		if (!in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true)
 			|| $site->conversion() !== value_conversion::identity || $site->left_conversion() !== value_conversion::identity
 			|| $site->write_back() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
-		if ($site->simple_compound_rhs()) {
-			$target = $this->reference($site->target);
+		if ($direct) {
 			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $target, $this->string_operand($site->value));
 			return;
 		}
-		$target = $this->collection_place($site->target);
 		$snapshot = $this->function->place('string');
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $snapshot, $target);
 		$this->function->instructions[] = lowered_cleanup_local::owned_storage($snapshot);
@@ -538,11 +544,12 @@ trait Lowered_String_Output
 	private function string_assignment(ast_assignment_statement $s): void
 	{
 		$place = $this->aliases[$s->name] ?? $this->locals[spl_object_id($s->local_def())];
-		$op = match ($s->operator) {
-			null => $this->borrowed_string($s->value) ? string_transfer::replace : string_transfer::move,
-			binary_operator::add, binary_operator::concatenate => $s->conversion() === value_conversion::identity ? string_transfer::append : Scalar_Lowering::unsupported($s),
-			default => Scalar_Lowering::unsupported($s),
-		};
+		if ($s->operator !== null) {
+			$direct = $s->value instanceof ast_string_expression || $s->simple_compound_rhs();
+			$this->scoped(fn() => $this->append_string_compound($place, $s, $direct));
+			return;
+		}
+		$op = $this->borrowed_string($s->value) ? string_transfer::replace : string_transfer::move;
 		$this->scoped(fn() => $this->function->instructions[] = new lowered_string_transfer($op, $place, $this->string_operand($s->value)));
 	}
 

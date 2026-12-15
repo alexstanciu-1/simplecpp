@@ -16,7 +16,7 @@ flavors and backends. [Scalar contract](../../../compiler_scalars_v0_2.md#first-
 | Area | Capability or boundary | Evidence and disposition |
 | --- | --- | --- |
 | Types | Canonical type, literal decoding, exact bytes and value storage | Generated registration, AST-owned decoded bytes and length-aware construction. Existing C++/PHP/JS fixtures check empty, NUL and UTF-8. Grouped PHS checks an allocated value with both emitters. [Generated type](../../../../compiler/generated/types/string.php) · [Literal checks](../../../../compiler/tests/strings.php) |
-| Operators | Comparison, concatenation and compound assignment | Generated handlers own admission and flavor spellings. Existing C++/PHP/JS comparison evidence covers exact bytes and strict identity. Grouped PHS covers self-append, copy independence, a throwing RHS and operand type rejection. The aliased-RHS compound has a confirmed gap. [Comparison evidence](../../../../compiler/tests/string_equality.php) · [Compound finding](#compound-assignment-with-an-aliased-rhs) |
+| Operators | Comparison, concatenation and compound assignment | Generated handlers own admission and flavor spellings. Existing C++/PHP/JS comparison evidence covers exact bytes and strict identity. Grouped PHS covers self-append, copy independence, operand rejection, and the original value and write-back rules for an aliased or throwing RHS. [Comparison evidence](../../../../compiler/tests/string_equality.php) · [Aliased RHS regression](#compound-assignment-with-an-aliased-rhs) |
 | Operators | Byte read, replacement and interpolation | Indexing has a signed integer index, checked bounds and unsigned byte result. Replacement is checked independently. Interpolation evaluates and formats pieces in order. Existing index tests cover C++/PHP/JS including mutable bytes and out-of-range behavior. The interpolation IR tests cover those flavors and PHS has native coverage for braced expressions and error paths. [Index checks](../../../../compiler/tests/string_index.php) · [Interpolation IR](../../../../compiler/tests/lowered_ir_interpolation.py) |
 | Casts and conversions | Identity, explicit formatting and bounded parsing | Generated scalar-to-string conversions preserve exact bytes for identity and reject statically null input. PHP's handwritten decimal-to-int path selects separate literal and runtime flows. Its optional leading plus is part of the PHP source contract and differs from the native string conversion catalog. Typed assignment and ordinary arguments consume their own conversion contexts. [Formatting contract](../../../compiler_scalars_v0_2.md#explicit-scalar-to-string-casts-in-v02) · [PHP parsing contract](../../../compiler_scalars_v0_2.md#php-decimal-text-and-numeric-builtin-selectors) · [Conversion selection](../../../../compiler/types/definition.php#L1082) · [Conversion checks](../../../../compiler/tests/family_conversions.php) |
 | Calls | Value parameters, exact writable references, owned result, and generated provider calls | Grouped PHS checks an owned return and a by-value parameter on C++ and LLVM. Existing index evidence checks writable and value parameter mutation in C++/PHP/JS. The runtime catalog supplies receiver and argument contracts for byte helpers. [Provider binding](../../../../compiler/docs/strings.md#metadata-declared-byte-functions) · [Direct call checks](../../../../compiler/tests/lowered_ir_string_calls.py) |
@@ -37,7 +37,7 @@ provider catalog come from generation. These expression forms publish no source 
 | Capability | Metadata and generation | Parsing | Collection and publication | Preparation | Lowering | Emission |
 | --- | --- | --- | --- | --- | --- | --- |
 | Identity and literals | Runtime string row supplies canonical registration, storage and generated type operations | Literal AST retains the source token and escape flavor | Scope resolves the written type through the built-in registry | String literal decoder settles exact bytes independently of the scalar constant cache | Emits literal bytes with explicit length or uses the direct echo route | C++ constructs `scpp::string`; LLVM materializes length-tagged bytes and calls string construction where storage is needed |
-| Concatenation and comparison | Generated syntax, operand eligibility, output type and compound availability | Binary and assignment forms retain the common operator and operand order | Local/reference destination and operand bindings come from the body | Settles conversion, execution/result type and compound write-back | Length-aware comparison can snapshot operands. String dispatch still selects by concrete type in expression and branch lowering. Local append has a separate statement path | C++ uses string operations and LLVM emits string compare/append helpers. The grouped fixture checks both on binary NUL and operand effects |
+| Concatenation and comparison | Generated syntax, operand eligibility, output type and compound availability | Binary and assignment forms retain the common operator and operand order | Local/reference destination and operand bindings come from the body | Settles conversion, execution/result type and compound write-back | Length-aware comparison can snapshot operands. String dispatch still selects by concrete type in expression and branch lowering. Local and field compound updates share the append and write-back path | C++ uses string operations and LLVM emits string compare/append helpers. The grouped fixture checks both on binary NUL and operand effects |
 | Indexing and interpolation | Generated indexing interfaces describe byte availability and replacement. Formatter selection derives from scalar and runtime conversion declarations | Index AST retains receiver and position. Interpolation keeps text and expression parts in flavor order | Operand/formatter references use the enclosing scope and provider signatures | Checks the index and access mode, prepares read or replacement and conversion, then selects interpolation formats per part | Checked byte operation and owning interpolation accumulator consume the facts. Shared lowering still tests concrete string identity for several paths | Both emit checked byte calls or length-aware construction and append. Existing interpolation IR fixtures inspect output in C++/PHP/JS |
 | Conversion and conditions | Format and truthiness are different capabilities. PHP decimal-to-int admission is authored in destination logic | Written casts retain target type. Typed destinations, logical operators and branches retain their own intent | Built-in types and formatter targets resolve independently | Records conversion codes, rejects context mismatches and selects condition facts | Formatting consumes the settled conversion. Branch lowering still chooses the string operand path with a concrete identity check | C++ string methods/runtime helpers and LLVM string ABI implement the selected routes |
 | Calls and owned storage | Generated type declares inferred-local/field support, private transfer and reset; provider call signatures supply parameter/result contracts | Typed signatures, parameter modes, storage kind and initializer remain explicit | Published signatures, field scopes, and global slots use common symbol machinery | Checks exact reference admission, assignment and field conversions, and global storage support | Materializes string slots, copy/move/replace and cleanup instructions; ordinary result and assignment routing still contains concrete string selection | C++ uses owning storage and RAII. LLVM uses an explicit result location for owned returns and drops on normal and unwind paths |
@@ -53,10 +53,10 @@ and [LLVM emission](../../../../compiler/05_backend/emit_llvm/function.php#L337)
 
 ## Compound assignment with an aliased RHS
 
-**Confirmed conformance gap. Owner: shared string assignment lowering.**
+**Fixed in shared string assignment lowering.**
 The existing contract snapshots the previous left value before computing the
-RHS. The following program prints `changed!` on the audited lowering, where
-the contract requires `old!`.
+RHS. The following program printed `changed!` on the original audited
+lowering and now prints `old!`.
 
 ```php
 function suffix(string &$slot): string {
@@ -69,14 +69,15 @@ echo $slot;
 return 0;
 ```
 
-The native probe failed on emitted C++ and direct LLVM. C++ called the RHS and
-then appended to the live slot. LLVM emitted the equivalent `scpp_string_append`
-after the call, with the original slot as destination. The field-specific
-route already has a copy-before-RHS, append-to-copy, move-on-success path.
-Review sharing this transaction for local and reference-parameter writes
-while preserving efficient self-append and the simple safe path. Add the
-aliased-RHS assertion to the grouped test with the fix. [Compound contract](../../../compiler_scalars_v0_2.md#string-only-concatenation--2026-11-06) ·
-[Local and field routes](../../../../compiler/05_backend/lowering/strings.php#L518)
+Locals and reference parameters now share the field route that copies the
+old value before the RHS, appends to the copy and moves the result into the
+original destination after success. Simple local reads and string literals
+still append directly for locals and reference parameters. The grouped PHS
+fixture checks a binary string, an aliased reference parameter, self-append,
+and a throwing RHS that writes to the destination before throwing.
+[Compound contract](../../../compiler_scalars_v0_2.md#string-only-concatenation--2026-11-06) ·
+[Local and field routes](../../../../compiler/05_backend/lowering/strings.php#L518) ·
+[Grouped fixture](../../../../compiler/tests/compiler_capabilities/owned_strings.phs)
 
 ## Storage and transport follow-ups
 

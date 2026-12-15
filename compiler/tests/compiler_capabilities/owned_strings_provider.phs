@@ -14,3 +14,14 @@ function fail_text(int &$calls): string {
     ++$calls;
     throw new Exception("operand");
 }
+
+function rewrite_text(string &$value, int &$calls, bool $fail = false): string {
+    ++$calls;
+    $value = "changed";
+    if ($fail) { throw new Exception("after rewrite"); }
+    return "+";
+}
+
+function append_through_reference(string &$value, int &$calls): void {
+    $value .= rewrite_text($value, $calls);
+}

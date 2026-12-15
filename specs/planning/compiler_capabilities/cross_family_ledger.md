@@ -134,8 +134,8 @@ storage and optional records remain with their family audits. [Family matrix](ma
 
 The [owned string matrix](matrices/owned_string.md) covers byte identity,
 output and formatting, and the lifetime of copies and ordinary call results.
-The [local compound write-back gap](matrices/owned_string.md#compound-assignment-with-an-aliased-rhs)
-belongs to shared string lowering.
+Shared string lowering now preserves the destination's original value
+across an [aliased compound RHS](matrices/owned_string.md#compound-assignment-with-an-aliased-rhs).
 
 | Follow-up owner | Intersection to carry forward |
 | --- | --- |
