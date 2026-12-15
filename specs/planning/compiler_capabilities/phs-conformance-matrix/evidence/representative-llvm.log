@@ -1,0 +1,4 @@
+{"publication_ns":344141,"body_ns":938641,"lower_ns":1282782,"emit_ns":428295,"total_ns":1711077,"process_peak_bytes":23512360,"backend_extra_peak_bytes":261512,"write_ns":1463809,"output_bytes":6316}
+warning: overriding the module target triple with x86_64-pc-linux-gnu [-Woverride-module]
+1 warning generated.
+output=2.5|0|5|12

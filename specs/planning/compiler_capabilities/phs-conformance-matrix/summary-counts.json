@@ -1,0 +1,75 @@
+{
+  "capabilities_with_source_probe": 57,
+  "case_status": {
+    "admission-and-emission-match": 39,
+    "contract-only": 33,
+    "emitted-runtime-unverified": 38,
+    "expected-rejection": 35,
+    "grammar-limited": 6,
+    "policy-open": 2,
+    "runtime-witness": 4,
+    "unverified": 1576
+  },
+  "cases": 1733,
+  "grouped_runtime_pass": [
+    "floating_boolean",
+    "integer_control",
+    "integer_enums",
+    "null_presence",
+    "scalar_local_writes",
+    "scalar_payload_enums",
+    "void_never"
+  ],
+  "measured_cases": 118,
+  "phases_succeeded": {
+    "cpp": 81,
+    "llvm": 81,
+    "lower": 81,
+    "parse": 117,
+    "prepare": 83,
+    "symbols": 116
+  },
+  "representative_runtime": 4,
+  "stage_status": {
+    "00-generation": {
+      "focused generation check": 3,
+      "inapplicable": 21,
+      "source-traced / execution unverified": 63
+    },
+    "01-parse": {
+      "focused observations": 54,
+      "focused observations + open policy": 1,
+      "inapplicable": 4,
+      "source-traced / execution unverified": 28
+    },
+    "02-symbols": {
+      "focused observations": 28,
+      "inapplicable": 34,
+      "source-traced / execution unverified": 25
+    },
+    "03-preparation": {
+      "focused observations": 55,
+      "focused observations + open policy": 1,
+      "source-traced / execution unverified": 31
+    },
+    "04-lowering": {
+      "focused observations": 46,
+      "focused observations + open policy": 1,
+      "inapplicable": 3,
+      "source-traced / execution unverified": 37
+    },
+    "05-emission": {
+      "focused observations": 94,
+      "inapplicable": 3,
+      "source-traced / execution unverified": 74
+    }
+  },
+  "stages_measured": {
+    "cpp": 81,
+    "llvm": 81,
+    "lower": 83,
+    "parse": 118,
+    "prepare": 116,
+    "symbols": 117
+  }
+}
