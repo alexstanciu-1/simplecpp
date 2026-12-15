@@ -16,7 +16,7 @@ NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
     'carrier_value_arguments': b'RRCDNEEHWWUTMVBBBM',
-    'managed_field_writes': b'SRnew:replacement',
+    'managed_field_writes': b'SRnew:replacementOP',
     'record_field_reads': b'UDUDW!',
     'null_presence': b'null',
     'owned_strings': b'N:null:true:false:nan:inf:-inf:-0:null|' * 2
@@ -29,7 +29,8 @@ RUNTIME_FAILURES = {
         (5, b'41', b'ownership_empty_access\n'), (6, b'', b'ownership_empty_access\n'),
         (7, b'42', b'ownership_empty_access\n'),
     ],
-    'managed_field_writes': [(1, b'SRoriginal:replacement', b'managed RHS failed\n')],
+    'managed_field_writes': [(1, b'SRoriginal:replacement', b'managed RHS failed\n'),
+                             (2, b'SRnew:replacementO21:22', b'ownership_empty_access\n')],
     'scalar_field_writes': [(1, b'S', b'ownership_empty_access\n'), (2, b'R', b'ownership_empty_access\n'),
                             (3, b'R', b'ownership_empty_access\n'), (4, b'', b'ownership_empty_access\n'),
                             (5, b'Z8', b'division_by_zero\n'), (6, b'changed', b'text RHS failed\n')],

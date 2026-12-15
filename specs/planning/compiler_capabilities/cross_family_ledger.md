@@ -169,3 +169,10 @@ before replacing the slot. The grouped fixture checks that a failed conversion
 preserves the original local or caller value, that unique assignment empties the
 source, and that weak writes release temporary strong sources at full-expression
 exit. [Owner storage lowering](../../../compiler/05_backend/lowering/owners.php#L289)
+
+Plain shared and weak instance-field assignments stage the incoming handle with
+the prepared conversion before committing the store. A synchronous rebinding
+RHS can change the ordinary destination. A shared receiver selected before a
+suspending RHS stays live through the store. The grouped fixture checks both
+orders, failed shared write-back, and weak expiration through inline, shared,
+and unique receivers. [Grouped field fixture](../../../compiler/tests/compiler_capabilities/managed_field_writes.phs)

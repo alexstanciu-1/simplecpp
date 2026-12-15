@@ -22,6 +22,96 @@ async function set_managed(ManagedFieldRegistry $registry, ManagedField $replace
     return 0;
 }
 
+class FieldPayload {
+    public int $value = 7;
+}
+
+class DerivedFieldPayload extends FieldPayload {}
+
+struct InlineOwnerFields {
+    public weak<FieldPayload> $watch;
+}
+
+class OwnerFields {
+    public FieldPayload $required;
+    public ?FieldPayload $optional = null;
+    public weak<FieldPayload> $watch;
+
+    public function __construct(FieldPayload $required) { $this->required = $required; }
+}
+
+class OwnerFieldRegistry {
+    public OwnerFields $current;
+    public function __construct(OwnerFields $first) { $this->current = $first; }
+}
+
+function rebind_owner_field(OwnerFieldRegistry $registry, OwnerFields $replacement,
+    ?DerivedFieldPayload $incoming): ?DerivedFieldPayload {
+    $registry->current = $replacement;
+    echo "O";
+    return $incoming;
+}
+
+async function rebind_suspended_owner_field(OwnerFieldRegistry $registry, OwnerFields $replacement): bool {
+    await async_sleep_ms(1);
+    $registry->current = $replacement;
+    echo "P";
+    return true;
+}
+
+async function assign_suspended_owner_field(OwnerFieldRegistry $registry, OwnerFields $replacement,
+    DerivedFieldPayload $incoming): int {
+    $registry->current->required = (await rebind_suspended_owner_field($registry, $replacement))
+        ? $incoming : new DerivedFieldPayload();
+    return 0;
+}
+
+async function check_owner_fields(bool $fail): int {
+    $original_payload = new FieldPayload();
+    $original_payload->value = 21;
+    $replacement_payload = new FieldPayload();
+    $replacement_payload->value = 22;
+    $original = new OwnerFields($original_payload);
+    $replacement = new OwnerFields($replacement_payload);
+    $registry = new OwnerFieldRegistry($original);
+    $empty ?DerivedFieldPayload;
+    if ($fail) {
+        try { $registry->current->required = rebind_owner_field($registry, $replacement, $empty); }
+        finally { echo $original->required->value, ":", $registry->current->required->value; }
+        return 12;
+    }
+
+    $incoming = new DerivedFieldPayload();
+    $incoming->value = 23;
+    $registry->current->required = rebind_owner_field($registry, $replacement, $incoming);
+    if ($original->required->value !== 21 || $replacement->required->value !== 23) { return 13; }
+
+    $registry->current = $original;
+    $replacement->required = $replacement_payload;
+    await assign_suspended_owner_field($registry, $replacement, $incoming);
+    if ($original->required->value !== 23 || $registry->current !== $replacement ||
+        $replacement->required->value !== 22) { return 14; }
+
+    $original->optional = $incoming;
+    if ($original->optional->value !== 23) { return 15; }
+    $original->optional = null;
+    if ($original->optional !== null) { return 16; }
+
+    $live ?DerivedFieldPayload = new DerivedFieldPayload();
+    $live->value = 24;
+    $original->watch = weak($live);
+    $inline InlineOwnerFields;
+    $inline->watch = weak($live);
+    $unique unique<InlineOwnerFields> = new InlineOwnerFields();
+    $unique->watch = weak($live);
+    if (lock($original->watch)->value !== 24 || lock($inline->watch)->value !== 24 ||
+        lock($unique->watch)->value !== 24) { return 17; }
+    $live = null;
+    if (lock($original->watch) !== null || lock($inline->watch) !== null ||
+        lock($unique->watch) !== null) { return 18; }
+    return 0;
+}
+
 $first ManagedField = new ManagedField();
 $first->label = "original";
 $replacement ManagedField = new ManagedField();
@@ -34,4 +124,4 @@ try {
 }
 $registry->current->label = rebind_now($registry, $first);
 if ($first->label !== "late" || $replacement->label !== "replacement") { return 11; }
-return 0;
+return await check_owner_fields(cli_argc() === 3);

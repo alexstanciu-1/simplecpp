@@ -158,6 +158,18 @@ trait Lowered_Owners
 			});
 			return;
 		}
+		if ($target instanceof ast_field_expression && ($kind = Lowered_Declarations::sequence_handle($type)) !== null) {
+			$conversion = $statement->conversion;
+			if ($conversion !== value_conversion::identity && $conversion !== value_conversion::owner_view
+				&& !($kind === builtin_drop::shared && ($conversion === value_conversion::empty_owner || self::requires_owner($conversion)))) {
+				Scalar_Lowering::unsupported($statement);
+			}
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $kind, $conversion) {
+				$acquired = $this->owner_snapshot($kind, $statement->value, $conversion);
+				$this->function->instructions[] = new lowered_owner_write($destination(), owner_opcode::take, $acquired, null, false);
+			});
+			return;
+		}
 		$carrier = self::carrier_name($target->type_def());
 		$scalar = Lowered_Declarations::scalar_storage($type) !== null;
 		if ($carrier === null && !$target->type_def() instanceof type_nullable_string && !$scalar && $statement->conversion !== value_conversion::identity
@@ -165,8 +177,6 @@ trait Lowered_Owners
 			&& !($type === type_string::instance() && self::box_kind($statement->value->type_def()) !== null
 				&& in_array($statement->conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true))
 			&& !($statement->conversion === value_conversion::empty_owner && $target->type_def() instanceof shared_record_type_definition)
-			&& !($statement->conversion === value_conversion::owner_view && $type instanceof weak_record_type_definition
-				&& $statement->value->type_def() instanceof weak_record_type_definition)
 			&& !(in_array($statement->conversion, [value_conversion::owner_view, value_conversion::require_owner, value_conversion::require_owner_view], true)
 			&& $target->type_def() instanceof shared_record_type_definition && $statement->value->type_def() instanceof shared_record_type_definition
 			&& in_array($target->type_def()->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true))) Scalar_Lowering::unsupported($statement);
@@ -227,12 +237,9 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ((($type instanceof weak_record_type_definition || Lowered_Declarations::shared_slot($type)) && $target instanceof ast_field_expression)
-			|| (Lowered_Declarations::shared_slot($type) && $target instanceof ast_name_expression && $target->declaration() instanceof ast_global_declaration)) {
-			$kind = $type instanceof weak_record_type_definition ? builtin_drop::weak : builtin_drop::shared;
-			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $kind) {
-				$acquired = $kind === builtin_drop::shared ? $this->shared_argument($statement->value, $statement->conversion)
-					: $this->owner_snapshot($kind, $statement->value);
+		if (Lowered_Declarations::shared_slot($type) && $target instanceof ast_name_expression && $target->declaration() instanceof ast_global_declaration) {
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement) {
+				$acquired = $this->shared_argument($statement->value, $statement->conversion);
 				$this->function->instructions[] = new lowered_owner_write($destination(), owner_opcode::take, $acquired, null, false);
 			});
 			return;
