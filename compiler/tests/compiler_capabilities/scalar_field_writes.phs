@@ -8,7 +8,10 @@ class SharedFields {
     public int $n = 8;
 }
 struct TextFields { public string $label = "old"; }
-class SharedText { public TextFields $details; }
+class SharedText {
+    public TextFields $details;
+    public string $label = "old";
+}
 function delta(): int { return 2; }
 function loud_rhs(): int { echo "R"; return 2; }
 function zero_rhs(): int { echo "Z"; return 0; }
@@ -34,6 +37,19 @@ function replace_text(SharedText &$holder): string {
     $holder->details->label = "changed";
     $holder = new SharedText();
     return "!";
+}
+function replace_text_index(vector<SharedText> &$items): string {
+    $items[0] = new SharedText();
+    return "selected";
+}
+function replace_unique_text(unique<TextFields> &$holder): string {
+    $holder = new TextFields();
+    return "replacement";
+}
+function text_suffix(): string { return "!"; }
+function fail_text(SharedText $holder): string {
+    $holder->details->label = "changed";
+    throw new Exception("text RHS failed");
 }
 function write_reference(int &$field, int $value): void {
     $field = $value;
@@ -62,6 +78,12 @@ if (cli_argc() === 6) {
     $value unique<ScalarFields> = new ScalarFields();
     try { $value->n /= zero_rhs(); }
     finally { echo $value->n; }
+    return 0;
+}
+if (cli_argc() === 7) {
+    $value SharedText = new SharedText();
+    try { $value->details->label .= fail_text($value); }
+    finally { echo $value->details->label; }
     return 0;
 }
 
@@ -120,6 +142,26 @@ $text_original SharedText = new SharedText();
 $text_holder SharedText = $text_original;
 $text_holder->details->label .= replace_text($text_holder);
 if ($text_original->details->label !== "old!" || $text_holder->details->label !== "old") { return 20; }
+
+$text_holder = $text_original;
+$text_holder->label = replace_text($text_holder);
+if ($text_original->label !== "old" || $text_holder->label !== "!") { return 22; }
+$text_items vector<SharedText> = [$text_original];
+$text_items[0]->label = replace_text_index($text_items);
+if ($text_original->label !== "selected" || $text_items[0]->label !== "old") { return 23; }
+
+$inline_text TextFields;
+$inline_text->label = "inline";
+$inline_text->label .= text_suffix();
+if ($inline_text->label !== "inline!") { return 24; }
+$unique_text unique<TextFields> = new TextFields();
+$unique_text->label .= text_suffix();
+if ($unique_text->label !== "old!") { return 25; }
+$suffix = "!";
+$unique_text->label .= $suffix;
+if ($unique_text->label !== "old!!") { return 26; }
+$unique_text->label = replace_unique_text($unique_text);
+if ($unique_text->label !== "replacement") { return 27; }
 
 $first->n = 12;
 $slot = $first;

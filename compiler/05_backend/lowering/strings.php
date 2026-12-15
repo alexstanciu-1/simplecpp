@@ -515,8 +515,10 @@ trait Lowered_String_Output
 	private function append_string_field(ast_property_compound $site): void
 	{
 		$direct = $site->simple_compound_rhs();
-		$target = $direct ? $this->reference($site->target) : $this->collection_place($site->target);
-		$this->append_string_compound($target, $site, $direct);
+		$target = $site->target;
+		$slot = $target->write_selection !== null ? $this->field_write_destination($target)
+			: ($direct ? $this->reference($target) : $this->collection_place($target));
+		$this->append_string_compound($slot, $site, $direct);
 	}
 
 	/** Preserve the old value across RHS effects and publish the completed concatenation. */

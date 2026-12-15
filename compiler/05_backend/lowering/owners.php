@@ -116,8 +116,8 @@ trait Lowered_Owners
 			$this->scoped(fn() => $this->box_path_write($statement, $target->key_write_root, $target->receiver, $target->field));
 			return;
 		}
-		if ($target instanceof ast_field_expression && $target->scalar_selection !== null) {
-			$this->assign_scalar_field($statement, $target);
+		if ($target instanceof ast_field_expression && $target->write_selection !== null) {
+			$this->assign_prepared_field($statement, $target);
 			return;
 		}
 		$base = $target;
@@ -270,20 +270,21 @@ trait Lowered_Owners
 		});
 	}
 
-	/** Convert the RHS and commit one scalar store in the approved receiver order. */
-	private function assign_scalar_field(ast_field_assignment $statement, ast_field_expression $field): void
+	/** Convert the RHS and commit one store in the approved receiver order. */
+	private function assign_prepared_field(ast_field_assignment $statement, ast_field_expression $field): void
 	{
-		$rhs = fn() => $this->scalar_field_operand($field->type_def(), $statement->value, $statement->conversion);
-		if ($field->scalar_selection === scalar_field_selection::after_rhs) {
-			$value = $rhs();
-			$this->function->store($this->scalar_field_destination($field), $value);
-			return;
-		}
-		$store = function () use ($rhs, $field) {
-			$slot = $this->scalar_field_destination($field);
-			$this->function->store($slot, $rhs());
+		$type = $field->type_def();
+		$string = $type === type_string::instance();
+		$rhs = $string ? fn() => $this->string_operand($statement->value, $statement->conversion)
+			: fn() => $this->scalar_field_operand($type, $statement->value, $statement->conversion);
+		$store = function () use ($rhs, $field, $string) {
+			$value = $field->write_selection === field_write_selection::after_rhs ? $rhs() : null;
+			$slot = $this->field_write_destination($field);
+			$value ??= $rhs();
+			if ($string) $this->store_string($slot, $value, owned: false);
+			else $this->function->store($slot, $value);
 		};
-		if ($field->scalar_selection === scalar_field_selection::retain_before_rhs) $this->scoped($store);
+		if ($string || $field->write_selection === field_write_selection::retain_before_rhs) $this->scoped($store);
 		else $store();
 	}
 

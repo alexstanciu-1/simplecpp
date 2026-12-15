@@ -23,7 +23,7 @@ SUCCESS_OUTPUT = {
 RUNTIME_FAILURES = {
     'scalar_field_writes': [(1, b'S', b'ownership_empty_access\n'), (2, b'R', b'ownership_empty_access\n'),
                             (3, b'R', b'ownership_empty_access\n'), (4, b'', b'ownership_empty_access\n'),
-                            (5, b'Z8', b'division_by_zero\n')],
+                            (5, b'Z8', b'division_by_zero\n'), (6, b'changed', b'text RHS failed\n')],
     'record_field_reads': [(1, b'E', b'ownership_empty_access\n'), (2, b'X', b'ownership_empty_access\n')],
     'numeric_payloads': [(1, b'L', b'carrier_no_value\n'), (2, b'L', b'carrier_no_value\n'),
                          (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n')],
@@ -47,6 +47,8 @@ REJECTED_SOURCE = {
     'scalar_field_writes': [
         ('$unique->n += delta();', '$unique->n += replace_unique($unique);', 'Compound RHS may invalidate'),
         ('$value->n /= zero_rhs();', '$value->n /= consume_unique(move($value));', 'Compound RHS may invalidate'),
+        ('$unique_text->label .= text_suffix();', '$unique_text->label .= replace_unique_text($unique_text);',
+         'Compound RHS may invalidate'),
     ],
     'record_field_reads': [('lock($watch)->reading', '$watch->reading', 'Member reads are not supported')],
     'integer_control': [

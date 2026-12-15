@@ -117,7 +117,7 @@ write-back occurs; earlier RHS effects remain. Numeric mixed/dynamic stored-kind
 validation uses the preserved left value's kind, not a kind substituted by the
 RHS. Existing kind-change errors remain; text concatenation keeps its text contract.
 
-For a scalar field reached through a unique owner, preparation requires proof
+For a numeric or plain string field reached through a unique owner, preparation requires proof
 that the selected allocation stays live through the RHS. A move, replacement, or
 writable reference to the selected owner slot during the RHS is rejected before
 lowering. A call may supply the RHS when it cannot invalidate that slot.

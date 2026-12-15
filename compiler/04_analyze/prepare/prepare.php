@@ -317,14 +317,15 @@ final class Preparation
 					$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
 				}
 				if ($statement->target instanceof ast_field_expression && $statement->target->field_access !== null
-					&& in_array($type->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean, value_kind::null], true)) {
+					&& ($type === type_string::instance()
+						|| in_array($type->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean, value_kind::null], true))) {
 					$receiver = $statement->target->record_field_root()->field_access;
-					$statement->target->select_scalar_destination(match (true) {
+					$statement->target->select_write_destination(match (true) {
 						$statement->retain_selected_owner, $receiver === record_field_access::checked_shared && $before !== $this->suspension_count
-							=> scalar_field_selection::retain_before_rhs,
-						$receiver === record_field_access::checked_shared, $receiver === record_field_access::checked_unique
-							=> scalar_field_selection::after_rhs,
-						default => scalar_field_selection::before_rhs,
+							=> field_write_selection::retain_before_rhs,
+						$type === type_string::instance(), $receiver === record_field_access::checked_shared, $receiver === record_field_access::checked_unique
+							=> field_write_selection::after_rhs,
+						default => field_write_selection::before_rhs,
 					});
 				}
 				if ($initializing_field !== null) $this->constructor_initialization->states[$initializing_field->short_name] = 1;
@@ -1654,19 +1655,21 @@ final class Preparation
 		$type = $site->target->type_def();
 		if ($consumes_result) $this->require_numeric_field_result($site);
 		$target = $site->target;
-		$scalar = !$conditional && $target instanceof ast_field_expression && $target->field_access !== null
-			&& type_registry::is_numeric_scalar($type);
-		$root = $scalar ? $target->record_field_root() : null;
+		$string_append = $type === type_string::instance() && $site->operator === binary_operator::concatenate;
+		$prepared_field = !$conditional && $target instanceof ast_field_expression && $target->field_access !== null
+			&& (type_registry::is_numeric_scalar($type) || $string_append);
+		$root = $prepared_field ? $target->record_field_root() : null;
 		$simple = $site->value instanceof ast_integer_expression || $site->value instanceof ast_float_expression
+			|| ($string_append && $site->value instanceof ast_string_expression)
 			|| $this->lexical_reference_slot($site->value) !== null;
 		if ($root?->field_access === record_field_access::checked_unique && !$simple) {
 			$this->prepare_unique_compound_rhs($site, $root->receiver, $initializing);
 		} else $this->value($site->value, $initializing, destination: $conditional ? $type : null);
 		if ($conditional) $site->prepare_coalescing_assignment($type);
 		else $site->prepare_storage_compound($type);
-		if ($scalar) {
-			$target->select_scalar_destination(!$site->simple_compound_rhs() && $root->field_access === record_field_access::checked_shared
-				? scalar_field_selection::retain_before_rhs : scalar_field_selection::before_rhs);
+		if ($prepared_field) {
+			$target->select_write_destination(!$site->simple_compound_rhs() && $root->field_access === record_field_access::checked_shared
+				? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);
 		}
 		if (!$site->simple_compound_rhs() || $type instanceof carrier_type_definition) $this->retain_member_place($site->target);
 	}
@@ -1709,7 +1712,7 @@ final class Preparation
 		$site->require_update_type($site->target->type_def());
 		if ($site->target instanceof ast_field_expression && $site->target->field_access !== null
 			&& type_registry::is_numeric_scalar($site->target->type_def())) {
-			$site->target->select_scalar_destination(scalar_field_selection::before_rhs);
+			$site->target->select_write_destination(field_write_selection::before_rhs);
 		}
 	}
 

@@ -85,10 +85,10 @@ trait Scalar_Expressions
 		return $this->function->field($base, $field->field);
 	}
 
-	/** Use the prepared lifetime policy when an admitted scalar write selects its field. */
-	private function scalar_field_destination(ast_field_expression $field): scalar_place
+	/** Use the prepared lifetime policy when a write selects its field. */
+	private function field_write_destination(ast_field_expression $field): scalar_place
 	{
-		return $field->scalar_selection === scalar_field_selection::retain_before_rhs
+		return $field->write_selection === field_write_selection::retain_before_rhs
 			? $this->record_field_place($field, retain_shared: true) : $this->reference($field);
 	}
 
