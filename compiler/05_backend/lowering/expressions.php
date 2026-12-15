@@ -67,7 +67,6 @@ trait Scalar_Expressions
 		if ($access === record_field_access::inline) {
 			$base = match (true) {
 				$receiver instanceof ast_call_expression && $receiver->reference_origin() === null => $this->record_source($receiver),
-				$retain_shared && $receiver instanceof ast_field_expression && $receiver->field_access !== null => $this->record_field_place($receiver, true),
 				$retain_shared => $this->collection_place($receiver),
 				default => $this->reference($receiver),
 			};

@@ -7,6 +7,8 @@ struct NestedFields { public ScalarFields $inner; }
 class SharedFields {
     public int $n = 8;
 }
+struct TextFields { public string $label = "old"; }
+class SharedText { public TextFields $details; }
 function delta(): int { return 2; }
 function loud_rhs(): int { echo "R"; return 2; }
 function zero_rhs(): int { echo "Z"; return 0; }
@@ -27,6 +29,14 @@ function adjust_unique_fraction(unique<ScalarFields> &$slot): float {
 function replace_index(vector<SharedFields> &$items): int {
     $items[0] = new SharedFields();
     return 2;
+}
+function replace_text(SharedText &$holder): string {
+    $holder->details->label = "changed";
+    $holder = new SharedText();
+    return "!";
+}
+function write_reference(int &$field, int $value): void {
+    $field = $value;
 }
 
 if (cli_argc() === 2) {
@@ -105,4 +115,14 @@ if ($first->n !== 10 || $slot->n !== 8) { return 17; }
 $items vector<SharedFields> = [$first];
 $items[0]->n = replace_index($items);
 if ($first->n !== 2 || $items[0]->n !== 8) { return 18; }
+
+$text_original SharedText = new SharedText();
+$text_holder SharedText = $text_original;
+$text_holder->details->label .= replace_text($text_holder);
+if ($text_original->details->label !== "old!" || $text_holder->details->label !== "old") { return 20; }
+
+$first->n = 12;
+$slot = $first;
+write_reference($slot->n, replace_shared($slot));
+if ($first->n !== 2 || $slot->n !== 8) { return 21; }
 return 0;

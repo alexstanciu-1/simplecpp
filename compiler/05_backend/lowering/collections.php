@@ -138,18 +138,15 @@ trait Lowered_Collections
 			}
 		}
 		if (!$source instanceof ast_field_expression) return $this->reference($source);
-		$base_type = $source->receiver->type_def();
-		if ($source->receiver->member_borrow instanceof record_result_type_definition && self::record_carrier($base_type)) {
+		if ($source->receiver->member_borrow instanceof record_result_type_definition && self::record_carrier($source->receiver->type_def())) {
 			$base = $this->record_result_receiver($source->receiver);
-		} elseif ($base_type instanceof shared_record_type_definition) {
-			$owner = $this->owner_snapshot(builtin_drop::shared, $source->receiver);
-			$base = $this->function->require_owner($owner, $this->declarations->layout($base_type->payload, $this->function, true));
-		} elseif ($base_type instanceof record_type_definition) {
-			$receiver = $source->receiver;
-			$base = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null
-				? $this->record_source($receiver) : $this->collection_place($receiver);
-		} else Scalar_Lowering::unsupported($source);
-		return $this->function->field($base, $source->field);
+			return $this->function->field($base, $source->field);
+		}
+		return match ($source->field_access) {
+			record_field_access::inline, record_field_access::checked_shared, record_field_access::temporary_shared
+				=> $this->record_field_place($source, retain_shared: true),
+			default => Scalar_Lowering::unsupported($source),
+		};
 	}
 
 	/**
