@@ -121,10 +121,6 @@ trait Scalar_Expressions
 			$this->boxed_operation($value, $out);
 			return $this->function->load($out);
 		}
-		if ($value::class === ast_binary_expression::class && $value->execution_type() === type_int64::instance()
-			&& $value->type_def() === type_int64::instance()
-			&& (($value->left_conversion | $value->right_conversion) & value_conversion::EXTRACT)
-			&& !$value->operator->lazy()) return $this->numeric_binary($value);
 		if ($value instanceof ast_condition_assignment) {
 			$type = $value->target->type_def();
 			if ($type !== type_int64::instance() && !self::word_scalar($type)) Scalar_Lowering::unsupported($value);

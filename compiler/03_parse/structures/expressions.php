@@ -216,12 +216,11 @@ class ast_binary_expression extends ast_expression
 			$this->right_conversion |= value_conversion::EXTRACT;
 		}
 		$conversions = $this->left_conversion | $this->right_conversion;
-		// Floating native adapters can consume a checked scalar payload. Other
-		// extracted comparisons retain their existing provider-specific path.
 		$kind = $result->scalar_kind();
-		$floating_adapter = $kind === value_kind::floating
-			|| ($this->operator === binary_operator::compare && $this->execution_type->scalar_kind() === value_kind::floating);
-		if ($folded === null && $peer_equality === null && (!($conversions & value_conversion::EXTRACT) || $floating_adapter)) {
+		$observes_state = ($conversions & value_conversion::EXTRACT) && in_array($this->operator, [
+			binary_operator::equal, binary_operator::not_equal, binary_operator::identical, binary_operator::not_identical,
+		], true);
+		if ($folded === null && $peer_equality === null && !$observes_state) {
 			$this->numeric_execution = $this->execution_type->numeric_execution_strategy($this->operator);
 			if ($this->numeric_execution === numeric_execution::integer_word && $conversions !== value_conversion::identity) {
 				$this->numeric_execution = numeric_execution::native_word;
@@ -311,6 +310,7 @@ enum unary_operator: int
 final class ast_unary_expression extends ast_expression
 {
 	public private(set) unary_operator $operator;
+	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
 	/** Native owning operand; the result is a value, never assignable storage. */
 	public private(set) ast_expression $operand;
 
@@ -328,6 +328,14 @@ final class ast_unary_expression extends ast_expression
 	public function settle_unary(type_definition $type, ?int $folded /** ?int64 */ = null): void
 	{
 		$this->settle_value($type, $folded);
+		$this->conversion = $this->operand->type_def() instanceof carrier_type_definition
+			? value_conversion::EXTRACT | value_conversion::identity : value_conversion::identity;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->conversion = value_conversion::identity;
 	}
 }
 

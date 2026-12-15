@@ -298,9 +298,7 @@ trait Lowered_Numeric
 	private function numeric_unary(ast_unary_expression $site): int|string
 	{
 		$type = $site->type_def();
-		$conversion = $site->operand->type_def() instanceof carrier_type_definition
-			? value_conversion::EXTRACT | value_conversion::identity : value_conversion::identity;
-		$value = $this->word_operand($type, $site->operand, $conversion);
+		$value = $this->numeric_operand_word($site->operand, $site->conversion);
 		if ($site->operator === unary_operator::positive) return $value;
 		if ($type->integer_value_bits() === 63) {
 			return match ($site->operator) {
@@ -330,24 +328,54 @@ trait Lowered_Numeric
 		return $this->function->load($result);
 	}
 
-	/**
-	 * Extract a carrier before evaluating the next operand. Its payload supplies the native argument type.
-	 * @return array{type_definition,int,int|string|lowered_runtime_argument}
-	 */
+	/** Read a scalar or its prepared one-layer payload into a private word. */
+	private function numeric_operand_word(ast_expression $operand, int $conversion): int|string
+	{
+		if (!($conversion & value_conversion::EXTRACT)) {
+			return $operand->type_def()->scalar_kind() === value_kind::floating
+				? $this->float_operand($operand) : $this->value($operand);
+		}
+		$type = $operand->type_def();
+		if (self::carrier_name($type) !== null) return $this->carrier_extract($operand);
+		$payload = $operand->value_type();
+		$out = $this->function->place();
+		$this->scoped(function () use ($operand, $type, $payload, $out) {
+			$slot = $this->runtime_carrier_operand($operand);
+			$body = $type->lower_cpp_extract('input');
+			$recipe = new cpp_inline_adapter('numeric_payload', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
+				$payload, "return $body;", false, headers: $type->cpp_headers());
+			$this->numeric_recipe($recipe, [new lowered_runtime_argument($slot->type, $slot)], $out, $payload->scalar_kind() === value_kind::floating);
+		});
+		return $this->function->load($out);
+	}
+
+	/** @return array{type_definition,int,int|string|lowered_runtime_argument} */
 	private function numeric_input(ast_expression $operand, int $conversion): array
 	{
-		$type = $operand->type_def();
-		if ($conversion & value_conversion::EXTRACT) {
-			if (self::error_type($type) === 'result_int64') $payload = $this->observe_result($operand, scalar_opcode::result_payload);
-			elseif (self::carrier_name($type) !== null) $payload = $this->carrier_extract($operand);
-			elseif (self::native_scalar_result($type) && $type->payload_type === type_float64::instance()) {
-				$payload = $this->word_operand($type->payload_type, $operand, value_conversion::EXTRACT | value_conversion::identity);
-			} else Scalar_Lowering::unsupported($operand);
-			if ($type->payload_type === type_float64::instance()) $payload = new lowered_runtime_argument('float64_bits', $payload);
-			return [$type->payload_type, $conversion & ~value_conversion::EXTRACT, $payload];
-		}
-		$value = $type === type_float64::instance() ? new lowered_runtime_argument('float64_bits', $this->float_operand($operand)) : $this->value($operand);
-		return [$type, $conversion, $value];
+		$type = ($conversion & value_conversion::EXTRACT) ? $operand->value_type() : $operand->type_def();
+		$value = $this->numeric_operand_word($operand, $conversion);
+		if ($type->scalar_kind() === value_kind::floating) $value = new lowered_runtime_argument('float64_bits', $value);
+		return [$type, $conversion & ~value_conversion::EXTRACT, $value];
+	}
+
+	/**
+	 * Apply a prepared promotion while the operand is current.
+	 * @param array{type_definition,int,int|string|lowered_runtime_argument} $input
+	 * @return array{type_definition,int|string|lowered_runtime_argument}
+	 */
+	private function convert_numeric_input(type_definition $execution, array $input): array
+	{
+		[$type, $conversion, $value] = $input;
+		if ($conversion === value_conversion::identity) return [$type, $value];
+		if ($conversion === value_conversion::integer_widen) return [$execution, $value];
+		$body = $execution->lower_scalar_conversion($conversion, 'input', source_type: $type);
+		$recipe = new cpp_inline_adapter('numeric_operand_conversion', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::value)],
+			$execution, "return $body;", false, headers: [...$type->cpp_headers(), ...$execution->scalar_conversion_headers($conversion)]);
+		$out = $this->function->place();
+		$floating = $execution->scalar_kind() === value_kind::floating;
+		$this->numeric_recipe($recipe, [$value], $out, $floating);
+		$value = $this->function->load($out);
+		return [$execution, $floating ? new lowered_runtime_argument('float64_bits', $value) : $value];
 	}
 
 	/** Evaluate operands once in order and emit the prepared word instruction or numeric adapter. */
@@ -358,8 +386,9 @@ trait Lowered_Numeric
 			$right = $this->value($site->right);
 			return $this->function->define(self::integer_word_opcode($site->operator), [$left, $right]);
 		}
-		$left = $this->numeric_input($site->left, $site->left_conversion);
-		$right = $this->numeric_input($site->right, $site->right_conversion);
+		$execution = $site->execution_type();
+		$left = $this->convert_numeric_input($execution, $this->numeric_input($site->left, $site->left_conversion));
+		$right = $this->convert_numeric_input($execution, $this->numeric_input($site->right, $site->right_conversion));
 		return $this->numeric_binary_values($site, $left, $right);
 	}
 
@@ -376,24 +405,20 @@ trait Lowered_Numeric
 	}
 
 	/**
-	 * Apply the prepared operation to evaluated operands. Operand conversions belong to this operation.
-	 * @param array{type_definition, int, int|string|lowered_runtime_argument} $left_input
-	 * @param array{type_definition, int, int|string|lowered_runtime_argument} $right_input
+	 * Apply the prepared operation to evaluated and converted operands.
+	 * @param array{type_definition, int|string|lowered_runtime_argument} $left_input
+	 * @param array{type_definition, int|string|lowered_runtime_argument} $right_input
 	 */
 	private function numeric_binary_values(ast_binary_expression $site, array $left_input, array $right_input): string
 	{
 		$execution = $site->execution_type();
-		[$left_type, $lc, $left] = $left_input;
-		[$right_type, $rc, $right] = $right_input;
-		$lhs = $lc === value_conversion::identity ? 'left' : $execution->lower_scalar_conversion($lc, 'left', source_type: $left_type);
-		$rhs = $rc === value_conversion::identity ? 'right' : $execution->lower_scalar_conversion($rc, 'right', source_type: $right_type);
-		$headers = [...$execution->binary_headers($site->operator), ...$execution->scalar_conversion_headers($lc),
-			...$execution->scalar_conversion_headers($rc)];
-		$body = $execution->lower_prepared_binary($site, $lhs, $rhs);
+		[$left_type, $left] = $left_input;
+		[$right_type, $right] = $right_input;
+		$body = $execution->lower_prepared_binary($site, 'left', 'right');
 		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
-		], $site->type_def(), "return $body;", false, headers: $headers);
+		], $site->type_def(), "return $body;", false, headers: $execution->binary_headers($site->operator));
 		$out = $this->function->place();
 		$floating = $site->type_def()->scalar_kind() === value_kind::floating;
 		$this->numeric_recipe($recipe, [$left, $right], $out, $floating);

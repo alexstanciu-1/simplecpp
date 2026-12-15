@@ -20,6 +20,8 @@ SUCCESS_OUTPUT = {
                      + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null|owned namespace global: \0\xc3\xa9',
 }
 RUNTIME_FAILURES = {
+    'numeric_payloads': [(1, b'L', b'carrier_no_value\n'), (2, b'L', b'carrier_no_value\n'),
+                         (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n')],
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
     'integer_enums': [
         (1, b'3:High', b'Invalid value for enum helper\n'),
@@ -79,6 +81,7 @@ REJECTED_CONSTANTS = [
     ('1 << 2', 'Unsupported integer constant expression'),
 ]
 LLVM_SUPPORT = {
+    'numeric_payloads': ('errors.cpp', 'boxed.cpp'),
     'floating_boolean': ('owners.cpp',),
     'integer_enums': ('errors.cpp',),
     'scalar_payload_enums': ('errors.cpp',),
@@ -208,7 +211,8 @@ def verify(args, work):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
-                                            'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings'])
+                                            'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
+                                            'numeric_payloads'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')

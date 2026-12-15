@@ -75,19 +75,20 @@ trait Lowered_Selection
 		}
 		if ($e instanceof ast_comparison_chain) {
 			$this->scoped(function () use ($e, $yes, $no) {
-				[$left_type, , $left] = $this->numeric_input($e->links[0]->left, value_conversion::identity);
+				$left = $this->numeric_input($e->links[0]->left, $e->links[0]->left_conversion);
 				foreach ($e->links as $i => $link) {
 					if (!in_array($link->numeric_execution, [numeric_execution::integer_predicate, numeric_execution::native_word], true)) {
 						Scalar_Lowering::unsupported($link);
 					}
-					[$right_type, , $right] = $this->numeric_input($link->right, value_conversion::identity);
+					$execution = $link->execution_type();
+					$previous = $this->convert_numeric_input($execution, [$left[0], $link->left_conversion & ~value_conversion::EXTRACT, $left[2]]);
+					$right = $this->numeric_input($link->right, $link->right_conversion);
+					$current = $this->convert_numeric_input($execution, $right);
 					$next = $i === array_key_last($e->links) ? $yes : $this->label('compare');
-					$this->branch_numeric_comparison($link, [$left_type, $link->left_conversion, $left],
-						[$right_type, $link->right_conversion, $right], $next, $no);
+					$this->branch_numeric_comparison($link, $previous, $current, $next, $no);
 					if ($next !== $yes) $this->function->instructions[] = $next;
 					// The next link observes the original operand even if this one rounded it.
 					$left = $right;
-					$left_type = $right_type;
 				}
 			});
 			return;
@@ -183,8 +184,9 @@ trait Lowered_Selection
 					return;
 				}
 				if ($e->numeric_execution !== null) {
-					$left = $this->numeric_input($e->left, $e->left_conversion);
-					$right = $this->numeric_input($e->right, $e->right_conversion);
+					$execution = $e->execution_type();
+					$left = $this->convert_numeric_input($execution, $this->numeric_input($e->left, $e->left_conversion));
+					$right = $this->convert_numeric_input($execution, $this->numeric_input($e->right, $e->right_conversion));
 					$this->branch_numeric_comparison($e, $left, $right, $yes, $no);
 					return;
 				}
@@ -281,14 +283,14 @@ trait Lowered_Selection
 
 	/**
 	 * Test a prepared numeric comparison on snapshots, including the shared middle value of a chain.
-	 * @param array{type_definition, int, int|string|lowered_runtime_argument} $left
-	 * @param array{type_definition, int, int|string|lowered_runtime_argument} $right
+	 * @param array{type_definition, int|string|lowered_runtime_argument} $left
+	 * @param array{type_definition, int|string|lowered_runtime_argument} $right
 	 */
 	private function branch_numeric_comparison(ast_binary_expression $site, array $left, array $right, lowered_label $yes, lowered_label $no): void
 	{
 		$predicate = self::predicate($site->operator) ?? Scalar_Lowering::unsupported($site);
 		$this->function->instructions[] = $site->numeric_execution === numeric_execution::integer_predicate
-			? new lowered_branch($predicate, $left[2], $right[2], $yes, $no)
+			? new lowered_branch($predicate, $left[1], $right[1], $yes, $no)
 			: new lowered_branch('ne', $this->numeric_binary_values($site, $left, $right), 0, $yes, $no);
 	}
 

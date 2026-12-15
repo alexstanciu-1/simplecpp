@@ -1,0 +1,79 @@
+function right_byte(): byte {
+    echo "R";
+    return (byte)2;
+}
+
+function right_mutates(nullable<byte> &$slot): byte {
+    $slot = null;
+    return (byte)2;
+}
+
+function failed_numeric_result(): result<int> {
+    return new Exception("stored error");
+}
+
+function right_float(): float {
+    echo "R";
+    return 2.0;
+}
+
+function left_float(): float {
+    echo "L";
+    return 1.0;
+}
+
+if (cli_argc() === 2) {
+    $missing nullable<byte> = null;
+    echo "L";
+    echo $missing + right_byte();
+    return 0;
+}
+if (cli_argc() === 3) {
+    $missing result_or_false<float> = false_sentinel;
+    echo "L";
+    echo $missing + right_float();
+    return 0;
+}
+if (cli_argc() === 4) {
+    $missing = failed_numeric_result();
+    echo "L";
+    echo $missing + right_byte();
+    return 0;
+}
+if (cli_argc() === 5) {
+    $missing result_or_bool<int> = true_sentinel;
+    echo left_float() + $missing;
+    return 0;
+}
+
+$small nullable<byte> = (byte)254;
+$two nullable<byte> = (byte)2;
+if (($small + $two) !== (byte)0 || ($two + (byte)1) !== (byte)3 || ((byte)1 + $two) !== (byte)3) { return 11; }
+if (($small - $two) !== (byte)252 || ($small * $two) !== (byte)252 ||
+    ($small / $two) !== (byte)127 || ($small % $two) !== (byte)0) { return 12; }
+if (($small & $two) !== (byte)2 || ($small | $two) !== (byte)254 || ($small ^ $two) !== (byte)252 ||
+    ($two << $two) !== (byte)8 || ($small >> $two) !== (byte)63 || (~$two) !== (byte)253) { return 13; }
+if (!(+$two < $small) || ($small <=> $two) !== 1 || ($two <=> $small) !== -1) { return 14; }
+
+$wide nullable<uint16> = (uint16)65535;
+$wider nullable<uint32> = (uint32)4294967295;
+$signed nullable<int32> = (int32)-5;
+if (($wide + (uint16)1) !== (uint16)0 || ($wider + (uint32)1) !== (uint32)0 || (-$signed) !== (int32)5 ||
+    ($signed + (int32)2) !== (int32)-3) { return 15; }
+
+$word nullable<int> = 17;
+$result result<int> = 3;
+$falseable result_or_false<int> = 4;
+$sentinel result_or_bool<int> = 5;
+if (($word + $result) !== 20 || ($falseable * $sentinel) !== 20 || (~$word) !== -18 ||
+    ($result | 8) !== 11 || !($result < $falseable) || ($falseable <=> $result) !== 1) { return 16; }
+
+$float nullable<float> = 1.5;
+$float_result result<float> = 2.0;
+$float_falseable result_or_false<float> = 2.5;
+if (($word + $float) !== 18.5 || ($float_result + $word) !== 19.0 || (-$float_falseable) !== -2.5 ||
+    !($float < $float_result) || ($float_result <=> $float) !== 1) { return 17; }
+
+$snapshot = $two + right_mutates($two);
+if ($snapshot !== (byte)4 || isset($two)) { return 18; }
+return 0;
