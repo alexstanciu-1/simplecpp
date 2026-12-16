@@ -198,3 +198,68 @@ Final dev002 validation passed 948 of 973 default tests in 95.55 seconds with
 24 jobs. All 25 failing names matched the baseline. All 22 capability tests
 passed in 10.79 seconds with four jobs. The expanded generalized results test
 passed in 1.48 seconds in isolation.
+
+## Adapter consolidation against fd2161338
+
+Active-alternative casts, tagged output and prepared peer comparisons used to
+assemble native parameters and IR arguments independently. They now bind both
+together in `bind_input`. The two-word form transports the flag and raw payload
+in that order, including a boolean sentinel. Native wrappers retain their
+const-reference transport. Comparison recipes still reconstruct split operands
+where the existing C++ comparison expects a wrapper.
+
+Immediate binding reads split words before the sibling runs. Deferred
+comparisons retain snapshots across both arms. A checked left operand fails
+before the right operand runs. Reuse an already staged string, including the
+effectful `text_peer()` case in the generalized results fixture.
+
+Checked record assignment and record extraction share staged replacement.
+Nullable record copy and short selection also share staging. Keep fresh
+construction, whole-state publication and consumption separate. Construction
+arms cleanup for completed subobjects. Publication retires the old state and
+writes presence last. Consuming a successful owner transfers its handle and
+clears the source tag. The existing field copy operation already handles
+ordinary member transfer. A common assignment fallback would lose these
+differences or need additional flags.
+
+### Measurements
+
+Seven changed PHP backend files, including the native recipe builder. Counts
+of construction sites are textual. Conditional and type checks use PHP tokens.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Handwritten lines | 4,134 | 4,115 |
+| Parameter construction sites | 30 | 25 |
+| Runtime argument construction sites | 40 | 37 |
+| if and elseif | 575 | 576 |
+| instanceof | 414 | 412 |
+| match expressions | 15 | 15 |
+| PHP bytes after loading lowering | 22,210,064 | 22,212,952 |
+| Warm generalized results preparation / IR bytes | 1,254,128 / 991,888 | 1,254,128 / 991,888 |
+| Warm value storage preparation / IR bytes | 1,195,144 / 1,288,520 | 1,195,144 / 1,288,520 |
+
+The eight preparation probes kept the same visits and retained bytes. No
+generated branches changed. C++, LLVM IR and binding sources matched byte for
+byte for generalized results, nullable results, numeric payloads, value storage
+and a focused result-string output probe. LLVM 18 verified the five grouped
+IR modules. No source, layout or ABI change was needed.
+
+### Optimized checks
+
+Clang 18 at -O2 with separate runtime definitions and no LTO retained both
+checked_ref calls before the numeric payload fixture's result comparison.
+The successful comparison still calls has_value and value on each operand.
+The LLVM binding adapters retain those calls too. In the string output probe
+the binding still calls has_value followed by checked_ref on success.
+These are surviving calls, not counts of machine branches inside the runtime.
+The observations do not establish a speedup or predict LTO behavior.
+
+A separate optimization experiment could reuse the checked scalar value at
+the original evaluation point and compare captured words. A borrowed string
+requires an independent lifetime proof. Keep the existing runtime contract.
+
+On dev002 the default suite passed 948 of 973 tests in 95.55 seconds with
+24 jobs. The 25 failing names matched the baseline. All 22 capability tests
+passed in 10.50 seconds with four jobs. Generalized results passed alone in
+1.50 seconds. Style findings remained at the same 303 after line normalization.

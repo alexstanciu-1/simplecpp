@@ -782,7 +782,7 @@ final class Scalar_Function_Lowering
 					&& $statement->local_def()->type_def() instanceof record_type_definition
 					&& $statement->value->type_def() instanceof aggregate_result_type_definition
 					&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) {
-					$this->scoped(fn() => $this->assign_checked_record($place, $statement->value));
+					$this->scoped(fn() => $this->replace_record($place, $this->checked_record_payload($statement->value)));
 					continue;
 				}
 				if ($statement->operator !== null || $statement->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($statement);

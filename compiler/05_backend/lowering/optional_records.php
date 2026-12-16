@@ -481,9 +481,7 @@ trait Lowered_Optional_Records
 		$this->begin_flow();
 		$this->short_selection($this->function->load($source->present), function () use ($target, $source) {
 			if ($source === $target) return;
-			$stage = $this->record_layout_slot($this->function->layouts[$source->payload->type]);
-			$this->copy_record($stage, $source->payload);
-			$this->publish_optional_record($target, $stage);
+			$this->publish_optional_record($target, $this->stage_record($source->payload));
 		}, fn() => $this->write_optional_record($target, $site->when_false, $site->false_conversion));
 	}
 
@@ -520,9 +518,7 @@ trait Lowered_Optional_Records
 				$this->function->store($from->present, 0);
 				return;
 			}
-			$stage = $this->record_layout_slot($this->function->layouts[$slot->payload->type]);
-			$this->copy_record($stage, $from->payload);
-			$this->publish_optional_record($slot, $stage, $assign_payload);
+			$this->publish_optional_record($slot, $this->stage_record($from->payload), $assign_payload);
 		});
 		$this->jump($done);
 		$this->function->instructions[] = $reset;
@@ -578,15 +574,6 @@ trait Lowered_Optional_Records
 		$operand = $this->evaluate_carrier($source, outer: true);
 		$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
 		return $operand->slot->payload;
-	}
-
-	/** Complete the checked copy before replacing any field of an existing destination. */
-	private function assign_checked_record(scalar_place $target, ast_expression $source): void
-	{
-		$selected = $this->checked_record_payload($source);
-		$stage = $this->record_layout_slot($this->function->layouts[$selected->type]);
-		$this->copy_record($stage, $selected);
-		$this->copy_record($target, $stage, move_strings: true, move_collections: true);
 	}
 
 	/** A staged operand has already passed any outer result check. Otherwise project at its read site. */

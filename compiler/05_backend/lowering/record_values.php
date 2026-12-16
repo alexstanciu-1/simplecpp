@@ -73,6 +73,19 @@ trait Lowered_Record_Values
 		}
 	}
 
+	/** Complete all throwing member copies before touching an existing destination. */
+	private function stage_record(scalar_place $source): scalar_place
+	{
+		$stage = $this->record_layout_slot($this->function->layouts[$source->type]);
+		$this->copy_record($stage, $source);
+		return $stage;
+	}
+
+	private function replace_record(scalar_place $target, scalar_place $source): void
+	{
+		$this->copy_record($target, $this->stage_record($source), move_strings: true, move_collections: true);
+	}
+
 	/** Populate initialized storage and record completed subobjects when constructing a heap payload. */
 	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false,
 		?string $move_sequence = null, bool $move_collections = false, bool $heap = false, bool $arm_inline_fields = false): void

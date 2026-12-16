@@ -342,23 +342,12 @@ trait Lowered_Carriers
 				fn($word) => $this->convert_sentinel($out, $cast, $word));
 			return;
 		}
-		$operand = $this->evaluate_carrier($source);
-		if ($operand->storage === carrier_storage::split) {
-			$input = $type->payload_type;
-			$parameters = [new cpp_adapter_parameter($bool, 'present', cpp_adapter_mode::value),
-				new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::value)];
-			$args = $this->split_arguments($operand, $input);
-			$conversion &= ~value_conversion::EXTRACT;
-			$present = 'present';
-			$sentinel = $type->false_only_sentinel() ? 'false' : 'bool(input)';
-		} else {
-			$slot = $operand->place();
-			$input = $type;
-			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];
-			$args = [new lowered_runtime_argument($slot->type, $slot)];
-			$present = 'input.has_value()';
-			$sentinel = $type->false_only_sentinel() ? 'false' : 'input.is_true()';
-		}
+		$parameters = $args = [];
+		$split = $this->bind_input($type, $this->native_payload_operand($source), $parameters, $args);
+		$input = $split ? $type->payload_type : $type;
+		if ($split) $conversion &= ~value_conversion::EXTRACT;
+		$present = $split ? 'present' : 'input.has_value()';
+		$sentinel = $type->false_only_sentinel() ? 'false' : ($split ? 'bool(input)' : 'input.is_true()');
 		$value = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
 		$other = $target->lower_cpp_conversion($alternate, $sentinel, source_type: $bool);
 		$headers = [...$input->cpp_headers(), ...$target->conversion_headers($conversion), ...$target->conversion_headers($alternate)];
@@ -606,12 +595,23 @@ trait Lowered_Carriers
 		return carrier_storage::split_name($type);
 	}
 
-	/** Expand one physical split operand in the order expected by native adapters.
-	 * @return lowered_runtime_argument[] */
-	private function split_arguments(lowered_carrier_operand $operand, type_definition $payload): array
+	/** Bind matching parameters and arguments. Return true for a split pair carrying both words, including sentinels.
+	 * @param list<cpp_adapter_parameter> $parameters
+	 * @param list<lowered_runtime_argument> $args */
+	private function bind_input(type_definition $type, scalar_place $slot, array &$parameters, array &$args,
+		?string $peer = null, string $word = 'input'): bool
 	{
-		return [new lowered_runtime_argument('bool', $this->carrier_success($operand)),
-			new lowered_runtime_argument(self::payload_argument($payload), $this->carrier_word($operand, true))];
+		if (carrier_storage::of($type) !== carrier_storage::split) {
+			$parameters[] = new cpp_adapter_parameter($type, $peer ?? 'input', cpp_adapter_mode::const_reference);
+			$args[] = new lowered_runtime_argument($slot->type, $slot);
+			return false;
+		}
+		$payload = $type->payload_type;
+		$parameters[] = new cpp_adapter_parameter(type_bool::instance(), $peer === null ? 'present' : $peer . '_present', cpp_adapter_mode::value);
+		$parameters[] = new cpp_adapter_parameter($payload, $peer === null ? $word : $peer . '_value', cpp_adapter_mode::value);
+		$args[] = new lowered_runtime_argument('bool', $this->function->load($this->function->field($slot, 'present')));
+		$args[] = new lowered_runtime_argument(self::payload_argument($payload), $this->function->load($this->function->field($slot, 'payload')));
+		return true;
 	}
 
 	/** Transport a split payload without losing floating-point bits. */
@@ -737,41 +737,23 @@ trait Lowered_Carriers
 	/** Adapt scalar slots and native carriers to the prepared peer comparison. Snapshot each operand at its read. */
 	private function prepared_carrier_comparison(ast_binary_expression $site, lowered_label $yes, lowered_label $no): void
 	{
-		$arguments = $split = [];
+		$arguments = $parameters = $split = [];
 		foreach (['left', 'right'] as $name) {
 			$operand = $site->$name;
 			$type = $operand->type_def();
-			$carrier = $type instanceof carrier_type_definition ? $this->evaluate_carrier($operand) : null;
-			if ($carrier?->storage === carrier_storage::split) {
-				$split[$name] = true;
-				array_push($arguments, ...$this->split_arguments($carrier, $type->payload_type));
-			} elseif ($carrier !== null) {
-				$from = $carrier->place();
-				if ($site->peer_equality->$name === value_projection::checked) {
-					// Complete checked access before the next operand even for a fixed comparison.
-					$check = new cpp_inline_adapter('require_result', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
-						type_void::instance(), '(void)input.checked_ref();', false, headers: $type->cpp_headers());
-					$this->function->instructions[] = new lowered_runtime_call($check->pattern, $check->headers[0],
-						[new lowered_runtime_argument($from->type, $from)], null, adapter: new lowered_native_adapter($check));
-				}
-				// Reading a local or a literal cannot replace the left carrier before comparison.
-				$right = $site->right;
-				if ($name === 'left' && !($right instanceof ast_name_expression && $right->local_binding() !== null)
-					&& !$right instanceof ast_integer_expression && !$right instanceof ast_float_expression
-					&& !$right instanceof ast_keyword_expression) $from = $this->opaque_slot($type, $from);
-				$arguments[] = new lowered_runtime_argument($from->type, $from);
-			} elseif ($type === type_string::instance()) {
-				$from = $this->comparison_snapshot($operand);
-				$arguments[] = new lowered_runtime_argument('string', $from);
+			if ($type instanceof carrier_type_definition || $type === type_string::instance()) {
+				$from = $this->comparison_snapshot($operand, $site->peer_equality->$name, $name === 'left' ? $site->right : null);
+				if ($this->bind_input($type, $from, $parameters, $arguments, $name)) $split[$name] = true;
 			} elseif ($type === type_null::instance()) {
 				$this->value($operand);
 			} else {
 				if ($type !== type_int64::instance() && !self::word_scalar($type)) Scalar_Lowering::unsupported($operand);
+				$parameters[] = new cpp_adapter_parameter($type, $name, cpp_adapter_mode::value);
 				$kind = self::payload_argument($type);
 				$arguments[] = new lowered_runtime_argument($kind, $this->word_operand($type, $operand, value_conversion::identity));
 			}
 		}
-		$recipe = Native_Carrier_Recipes::comparison($site, $split);
+		$recipe = Native_Carrier_Recipes::comparison($site, $parameters, $split);
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, $arguments, $out);
 		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
@@ -859,9 +841,7 @@ trait Lowered_Carriers
 		if ($slot instanceof lowered_optional_record) {
 			$type = $operand->source->type_def();
 			if ($type->payload_type instanceof record_type_definition) {
-				$stage = $this->record_slot($type->payload_type);
-				$this->copy_record($stage, $slot->payload);
-				$this->copy_record($out, $stage, move_strings: true, move_collections: true);
+				$this->replace_record($out, $slot->payload);
 			} else $this->transfer_success($out, $slot, $type->consumes_payload());
 		} elseif ($operand->storage === carrier_storage::split || $operand->storage === carrier_storage::result_integer) {
 			$this->function->store($out, $this->carrier_word($operand, true));

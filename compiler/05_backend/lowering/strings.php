@@ -683,20 +683,13 @@ trait Lowered_String_Output
 			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::value)];
 			$args = [new lowered_runtime_argument(self::payload_argument($type), $this->function->load($payload_slot))];
 			$body = $type->lower_cpp_output($value, 'input');
-		} elseif ($type instanceof carrier_type_definition && self::carrier_name($type) !== null) {
-			$carrier = $payload_slot === null ? $this->evaluate_carrier($value)
-				: new lowered_carrier_operand($value, carrier_storage::split, $payload_slot);
-			$payload = $type->payload_type;
-			$parameters = [new cpp_adapter_parameter(type_bool::instance(), 'present', cpp_adapter_mode::value),
-				new cpp_adapter_parameter($payload, 'payload', cpp_adapter_mode::value)];
-			$args = $this->split_arguments($carrier, $payload);
-			$body = 'if (present) { ' . $payload->lower_cpp_output($value, 'payload') . ' }';
-			if ($type->family === 'result_or_bool') $body .= ' else scpp::echo_php_bool(bool(payload));';
 		} else {
 			$slot = $payload_slot ?? ($type instanceof boxed_type_definition ? $this->box_operand($value) : $this->native_payload_operand($value));
-			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];
-			$args = [new lowered_runtime_argument($slot->type, $slot)];
-			$body = $type->lower_cpp_output($value, 'input');
+			$parameters = $args = [];
+			if ($this->bind_input($type, $slot, $parameters, $args, word: 'payload')) {
+				$body = 'if (present) { ' . $type->payload_type->lower_cpp_output($value, 'payload') . ' }';
+				if ($type->family === 'result_or_bool') $body .= ' else scpp::echo_php_bool(bool(payload));';
+			} else $body = $type->lower_cpp_output($value, 'input');
 		}
 		$headers = $type->output_headers();
 		$recipe = new cpp_inline_adapter('tagged_output', $parameters, type_void::instance(), $body, false, headers: $headers);

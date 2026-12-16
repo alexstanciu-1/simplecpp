@@ -68,22 +68,36 @@ trait Lowered_Selection
 		$this->with_operands($slots, fn() => $this->payload_condition($site, $yes, $no));
 	}
 
-	/** Stage an ordinary peer before testing whether its sibling holds a boolean alternative. */
-	private function comparison_snapshot(ast_expression $operand): scalar_place
+	/** A projected peer binds immediately. A deferred comparison must retain its snapshot across both arms. */
+	private function comparison_snapshot(ast_expression $operand, ?value_projection $projection = null,
+		?ast_expression $right = null): scalar_place
 	{
-		if (($selected = $this->selected_operand($operand)) !== null) return $selected;
 		$type = $operand->type_def();
+		if (($projection === null || $type === type_string::instance()) && ($selected = $this->selected_operand($operand)) !== null) return $selected;
 		if ($type === type_string::instance()) {
 			$slot = $this->function->place('string');
 			$this->initialize_string($slot, $operand);
 			return $slot;
 		}
 		if ($type instanceof carrier_type_definition) {
-			if (self::carrier_name($type) === null) return $this->opaque_slot($type, $this->native_payload_operand($operand));
-			$from = $this->carrier_operand($operand);
-			$slot = $this->function->place($from->type);
-			$this->function->store($slot, $this->function->load($from));
-			return $slot;
+			$carrier = $this->evaluate_carrier($operand);
+			$from = $carrier->place();
+			if ($carrier->storage === carrier_storage::split) {
+				if ($projection !== null) return $from; // Binding loads both words before the next operand.
+				$slot = $this->function->place($from->type);
+				$this->function->store($slot, $this->function->load($from));
+				return $slot;
+			}
+			if ($projection === value_projection::checked) {
+				// Fail before evaluating the next operand, even for a fixed comparison.
+				$check = new cpp_inline_adapter('require_result', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
+					type_void::instance(), '(void)input.checked_ref();', false, headers: $type->cpp_headers());
+				$this->function->instructions[] = new lowered_runtime_call($check->pattern, $check->headers[0],
+					[new lowered_runtime_argument($from->type, $from)], null, adapter: new lowered_native_adapter($check));
+			}
+			if ($projection !== null && ($right === null || ($right instanceof ast_name_expression && $right->local_binding() !== null)
+				|| $right instanceof ast_integer_expression || $right instanceof ast_float_expression || $right instanceof ast_keyword_expression)) return $from;
+			return $this->opaque_slot($type, $from);
 		}
 		if (Resolved_Value::is_strong_owner($type)) return $this->owner_snapshot(builtin_drop::shared, $operand);
 		$slot = $this->function->place();
