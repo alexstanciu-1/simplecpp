@@ -20,6 +20,13 @@ final class Exit_Preparation
 	}
 }
 
+/** A conditional take retains its expression instead, so only its own failure can restore a result. */
+enum unavailable_storage
+{
+	case uninitialized;
+	case consumed;
+}
+
 /**
  * Prepares a body in source order, resolving locals and calls and retaining only the additional facts lowering needs.
  */
@@ -32,23 +39,18 @@ final class Preparation
 	 * @var array<string,ast_local_binding>[]
 	 */
 	private array $local_frames /** list<array<string,ast_local_binding>> */ = [];
-	/** Initializer facts are unavailable after a branch barrier unless re-established by a local write. */
 	/** Definitely initialized fresh payloads by binding identity. @var bool[] */
 	private array $take_ready /** array<int,bool> */ = [];
-	/** Status storage ID to its take. A true bool or an absent Exception proves initialization. @var int[] */
-	private array $take_status /** array<int,int> */ = [];
-	/** A private status identifies one exact take, even when two takes share an output. @var ast_take_expression[] */
-	private array $take_sites /** array<int,ast_take_expression> */ = [];
-	/** Local storage to consuming take identity, or zero for unconditional transfer. @var int[] */
-	private array $consumed_results /** array<int,int> */ = [];
-	/** Possible transfers on exceptional and nonlocal exits from protected regions. @var int[] */
-	private array $result_transfers /** array<int,int> */ = [];
+	/** A private status proves the outcome of one exact take. @var ast_take_expression[] */
+	private array $take_status /** array<int,ast_take_expression> */ = [];
+	/** Transfers visible to handlers and finalizers of the current protected region. @var unavailable_storage[] */
+	private array $result_transfers /** array<int,unavailable_storage> */ = [];
 	/** Slots exposed by local aliases or reference captures; shared by take and object guards. @var bool[] */
 	private array $take_borrowed /** array<int,bool> */ = [];
-	/** Required owner slots that may still be empty at the current statement. @var array<int,true> */
-	private array $uninitialized_owners = [];
-	/** Possibly empty slots at break and continue edges, keyed by lexical destination and direction. @var array<int,array<int,true>> */
-	private array $owner_transfers = [];
+	/** Storage unavailable on at least one reachable path. @var array<int,unavailable_storage|ast_take_expression> */
+	private array $unavailable = [];
+	/** Unavailable storage on break and continue edges by destination and direction. @var array<int,array<int,unavailable_storage|ast_take_expression>> */
+	private array $storage_transfers = [];
 	/** @var ast_node[] Active unique borrows across field updates and method arguments. */
 	private array $selected_unique_slots /** array<uint32,ast_node> */ = [];
 	/** Allocated only for a body that contains a native retaining call. */
@@ -125,8 +127,8 @@ final class Preparation
 		$this->symbols = $symbols;
 		$this->owner = $syntax;
 		$this->take_ready = $this->take_status = $this->take_borrowed = [];
-		$this->take_sites = $this->consumed_results = $this->result_transfers = [];
-		$this->uninitialized_owners = $this->owner_transfers = [];
+		$this->result_transfers = [];
+		$this->unavailable = $this->storage_transfers = [];
 		$this->dependencies = $dependencies;
 		$dependencies?->forget($syntax);
 		Function_Preparation::reset_body($syntax);
@@ -563,19 +565,20 @@ final class Preparation
 		$in_finalizer = $this->in_finalizer;
 		$outer_catch = $this->in_catch;
 		$prior = $this->outward;
-		$owner_entry = $this->uninitialized_owners;
-		$outer_owner_transfers = $this->owner_transfers;
+		$storage_entry = $this->unavailable;
+		$outer_storage_transfers = $this->storage_transfers;
 		$outer_results = $this->result_transfers;
 		$this->result_transfers = [];
 		if ($syntax->finalizer !== null) {
 			$this->outward = [];
-			$this->owner_transfers = [];
+			$this->storage_transfers = [];
 		}
 		try {
 			$completion = $this->lexical_block($syntax->body, $target, $function);
-			$owner_join = $completion & statement_completion::fallthrough ? $this->uninitialized_owners : [];
+			$storage_join = $completion & statement_completion::fallthrough ? $this->unavailable : [];
 			$seen = [];
 			$before_handlers = $this->suspension_count;
+			$handler_entry = $this->result_transfers + $storage_entry;
 			foreach ($syntax->handlers as $handler) {
 				$caught = Type_Resolution::local($handler->type, $this->symbols, $this->owner, $this->dependencies);
 				$this->require_exception($caught, $handler->type, true);
@@ -585,10 +588,9 @@ final class Preparation
 				}
 				$handler->binding->settle_type($caught);
 				$this->in_catch = true;
-				$this->uninitialized_owners = $owner_entry;
-				$this->consumed_results += $this->result_transfers;
+				$this->unavailable = $handler_entry;
 				$caught_completion = $this->lexical_block($handler->body, $target, $function, $handler->binding);
-				if ($caught_completion & statement_completion::fallthrough) $owner_join += $this->uninitialized_owners;
+				if ($caught_completion & statement_completion::fallthrough) $storage_join += $this->unavailable;
 				$completion |= $caught_completion;
 			}
 			$this->in_catch = $outer_catch;
@@ -606,16 +608,18 @@ final class Preparation
 				if ($completion & statement_completion::continues) $syntax->continue_target = $this->loop;
 				$this->finalizer_block = $syntax->finalizer;
 				$this->in_finalizer = true;
-				$protected_owner_transfers = $this->owner_transfers;
-				$this->owner_transfers = $outer_owner_transfers;
-				$this->uninitialized_owners = $owner_entry;
-				$this->consumed_results += $this->result_transfers;
+				$protected_storage_transfers = $this->storage_transfers;
+				$this->storage_transfers = $outer_storage_transfers;
+				// The finalizer also runs for terminal paths. Only its own changes reach normal successors.
+				$this->unavailable = $final_entry = $this->result_transfers + $storage_entry;
 				$final = $this->lexical_block($syntax->finalizer, $target, $function);
-				$owner_join = array_intersect_key($owner_join, $this->uninitialized_owners);
+				$added = array_diff_key($this->unavailable, $final_entry);
+				$cleared = array_diff_key($final_entry, $this->unavailable);
+				$storage_join = $added + array_diff_key($storage_join, $cleared);
 				if ($final & statement_completion::fallthrough) {
-					foreach ($protected_owner_transfers as $edge => $pending) {
-						$this->owner_transfers[$edge] = ($this->owner_transfers[$edge] ?? [])
-							+ array_intersect_key($pending, $this->uninitialized_owners);
+					foreach ($protected_storage_transfers as $edge => $pending) {
+						$this->storage_transfers[$edge] = ($this->storage_transfers[$edge] ?? [])
+							+ $added + array_diff_key($pending, $cleared);
 					}
 					if ($this->outward !== []) $completion |= statement_completion::numbered;
 					$this->outward += $prior;
@@ -623,7 +627,7 @@ final class Preparation
 				$completion = ($final & ~statement_completion::fallthrough)
 					| (($final & statement_completion::fallthrough) !== 0 ? $completion : 0);
 			}
-			$this->uninitialized_owners = $owner_join;
+			$this->unavailable = $storage_join;
 			$syntax->completion = $completion;
 			return $completion & ~statement_completion::numbered;
 		} finally {
@@ -677,7 +681,7 @@ final class Preparation
 		}
 		$statement->target = $destination;
 		$edge = 2 * $destination->start + (int)($statement instanceof ast_continue_statement);
-		$this->owner_transfers[$edge] = ($this->owner_transfers[$edge] ?? []) + $this->uninitialized_owners;
+		$this->storage_transfers[$edge] = self::join_storage($this->storage_transfers[$edge] ?? [], $this->unavailable);
 		$next = $statement instanceof ast_break_statement ? statement_completion::breaks : statement_completion::continues;
 		if ($nonlocal || ($statement instanceof ast_break_statement && $destination instanceof ast_while_else_statement)) {
 			$this->outward[2 * $destination->start + (int)($statement instanceof ast_continue_statement)] = true;
@@ -696,12 +700,12 @@ final class Preparation
 		return $flags;
 	}
 
-	/** @return ?array<int,true> Pending owner state at a reachable transfer, including an empty state. */
-	private function owner_transfer_state(ast_statement $target, bool $continuing = false): ?array
+	/** @return ?array<int,unavailable_storage|ast_take_expression> Pending storage state at a reachable transfer, including an empty state. */
+	private function storage_transfer_state(ast_statement $target, bool $continuing = false): ?array
 	{
 		$key = 2 * $target->start + (int)$continuing;
-		$state = $this->owner_transfers[$key] ?? null;
-		unset($this->owner_transfers[$key]);
+		$state = $this->storage_transfers[$key] ?? null;
+		unset($this->storage_transfers[$key]);
 		return $state;
 	}
 
@@ -722,7 +726,7 @@ final class Preparation
 		$outer = $this->switch;
 		$this->switch = $syntax;
 		$entry = $this->constructor_initialization?->states;
-		$owner_entry = $this->uninitialized_owners;
+		$storage_entry = $this->unavailable;
 		$seen = new seen_case_labels();
 		$default = false;
 		$exits = 0;
@@ -741,8 +745,8 @@ final class Preparation
 					$this->constructor_initialization->states = $last & statement_completion::fallthrough
 						? self::join_initialization($entry, $this->constructor_initialization->states) : $entry;
 				}
-				$this->uninitialized_owners = $owner_entry
-					+ ($last & statement_completion::fallthrough ? $this->uninitialized_owners : []);
+				$this->unavailable = $storage_entry
+					+ ($last & statement_completion::fallthrough ? $this->unavailable : []);
 				$last = $this->lexical_block($arm->body, $target, $function);
 				$arm->falls_through = (bool)($last & statement_completion::fallthrough);
 				$exits |= $last & ~statement_completion::fallthrough;
@@ -758,9 +762,9 @@ final class Preparation
 			$this->switch = $outer;
 		}
 		$this->forget_values();
-		$this->uninitialized_owners = ($this->owner_transfer_state($syntax) ?? [])
-			+ ($default ? [] : $owner_entry)
-			+ ($last & statement_completion::fallthrough ? $this->uninitialized_owners : []);
+		$this->unavailable = ($this->storage_transfer_state($syntax) ?? [])
+			+ ($default ? [] : $storage_entry)
+			+ ($last & statement_completion::fallthrough ? $this->unavailable : []);
 		if ($this->outward !== []) $exits |= $this->arriving($syntax);
 		$after = !$default || ($last & statement_completion::fallthrough) || ($exits & statement_completion::breaks);
 		return ($exits & ~statement_completion::breaks) | ($after ? statement_completion::fallthrough : 0);
@@ -962,11 +966,9 @@ final class Preparation
 		$surviving = $remaining;
 		$remaining_ready = $this->take_ready;
 		$remaining_status = $this->take_status;
-		$remaining_results = $this->consumed_results;
-		$result_join = [];
 		$ready_join = $status_join = null;
-		$remaining_owners = $this->uninitialized_owners;
-		$owner_join = [];
+		$remaining_storage = $this->unavailable;
+		$storage_join = [];
 		$paired = count($statement->arms) === 2 && $statement->arms[1]->condition === null;
 		foreach ($statement->arms as $arm) {
 			if ($before !== null) $this->constructor_initialization->states = $before;
@@ -974,18 +976,12 @@ final class Preparation
 			$this->guards = $remaining;
 			$this->take_ready = $remaining_ready;
 			$this->take_status = $remaining_status;
-			$this->consumed_results = $remaining_results;
-			$this->uninitialized_owners = $remaining_owners;
+			$this->unavailable = $remaining_storage;
 			$guard = $presence = null;
 			if ($arm->condition !== null) {
 				$this->guard_reads = [];
 				$this->condition($arm->condition);
-				$remaining_owners = $this->uninitialized_owners;
-				if ($remaining_owners !== []) {
-					[$false_writes, $true_writes] = self::condition_owner_writes($arm->condition);
-					$remaining_owners = array_diff_key($remaining_owners, $false_writes);
-					$this->uninitialized_owners = array_diff_key($this->uninitialized_owners, $true_writes);
-				}
+				$remaining_storage = $this->unavailable;
 				if ($view !== null && ($arm->condition::class !== ast_name_expression::class
 					|| $view === $function->parameters[0] || !$arm->condition->refers_to($function->parameters[0]))) {
 					throw new diagnostic($source, $arm->condition->byte_start(), 'A callback view condition requires its by-value bool parameter');
@@ -993,8 +989,7 @@ final class Preparation
 				$remaining = $this->guards;
 				$remaining_status = $this->take_status;
 				$remaining_ready = $this->take_ready;
-				$remaining_results = $this->consumed_results;
-				$this->take_paths($arm->condition, $remaining_ready, $remaining_results);
+				$this->condition_paths($arm->condition, $remaining_ready, $remaining_storage);
 				if ($surviving !== []) $surviving = array_intersect_key($surviving, $remaining);
 				$guard = $this->branch_guard($arm->condition, $function, $paired);
 				if ($guard !== null && $paired && ($union = $guard->operand->type_def()) instanceof class_union_type_definition) {
@@ -1021,10 +1016,9 @@ final class Preparation
 			array_pop($this->local_frames);
 			$completion |= $arm_completion;
 			if (($arm_completion & statement_completion::fallthrough) !== 0) {
-				$owner_join += $this->uninitialized_owners;
-				$result_join += $this->consumed_results;
+				$storage_join = self::join_storage($storage_join, $this->unavailable);
 				$ready_join = $ready_join === null ? $this->take_ready : array_intersect_key($ready_join, $this->take_ready);
-				$status_join = $status_join === null ? $this->take_status : array_intersect_assoc($status_join, $this->take_status);
+				$status_join = $status_join === null ? $this->take_status : self::common_status($status_join, $this->take_status);
 				foreach ($surviving as $id => $previous) {
 					if (($this->guards[$id] ?? null) !== $previous) unset($surviving[$id]);
 				}
@@ -1053,31 +1047,31 @@ final class Preparation
 		}
 		$this->forget_values();
 		$this->guards = $surviving;
-		$this->uninitialized_owners = $has_else ? $owner_join : $owner_join + $remaining_owners;
-		$this->consumed_results = $has_else ? $result_join : $result_join + $remaining_results;
+		$this->unavailable = $has_else ? $storage_join : self::join_storage($storage_join, $remaining_storage);
 		$this->take_ready = $has_else ? ($ready_join ?? []) : ($ready_join === null ? $remaining_ready : array_intersect_key($ready_join, $remaining_ready));
-		$this->take_status = $has_else ? ($status_join ?? []) : ($status_join === null ? $remaining_status : array_intersect_assoc($status_join, $remaining_status));
+		$this->take_status = $has_else ? ($status_join ?? []) : ($status_join === null ? $remaining_status : self::common_status($status_join, $remaining_status));
 		return $completion | ($has_else ? 0 : statement_completion::fallthrough);
 	}
 
-	/** Add the payload proof only on the edge where extraction succeeded. @param bool[] $otherwise @param int[] $failed */
-	private function take_paths(ast_expression $condition, array &$otherwise /** array<int,bool> */,
-		array &$failed /** array<int,int> */): void
+	/** Apply guaranteed writes and one take witness to both successors, entering the requested edge.
+	 * @param bool[] $otherwise @param array<int,unavailable_storage|ast_take_expression> $other_storage */
+	private function condition_paths(ast_expression $condition, array &$otherwise, array &$other_storage, bool $truth = true): void
 	{
-		$positive = true;
-		$proof = $this->take_guard($condition, $positive);
-		if ($proof === null) return;
-		$take = $this->take_sites[$proof];
+		if ($other_storage) {
+			$writes = self::condition_owner_writes($condition);
+			$this->unavailable = array_diff_key($other_storage, $writes[(int)$truth]);
+			$other_storage = array_diff_key($other_storage, $writes[(int)!$truth]);
+		}
+		$positive = $truth;
+		$take = $this->take_guard($condition, $positive);
+		if ($take === null) return;
 		$output = spl_object_id($take->slots[0]);
 		if ($positive) $this->take_ready[$output] = true;
 		else $otherwise[$output] = true;
-		// Only the failure edge preserves the original move-only result.
 		if ($take->input instanceof ast_name_expression && ($binding = $take->input->local_binding()) !== null) {
 			$id = $binding->storage_id();
-			if (($this->consumed_results[$id] ?? null) === $proof) {
-				if ($positive) unset($failed[$id]);
-				else unset($this->consumed_results[$id]);
-			}
+			if ($positive && ($other_storage[$id] ?? null) === $take) unset($other_storage[$id]);
+			if (!$positive && ($this->unavailable[$id] ?? null) === $take) unset($this->unavailable[$id]);
 		}
 	}
 
@@ -1086,27 +1080,19 @@ final class Preparation
 	{
 		$skipped_ready = $this->take_ready;
 		$skipped_status = $this->take_status;
-		$skipped_owners = $this->uninitialized_owners;
+		$skipped_storage = $this->unavailable;
 		$and = $condition->operator === binary_operator::logical_and;
-		$boolean = $skipped_owners !== [] && ($and || $condition->operator === binary_operator::logical_or);
-		if ($boolean) {
-			$writes = self::condition_owner_writes($condition->left);
-			$this->uninitialized_owners = array_diff_key($skipped_owners, $writes[(int)$and]);
-			$skipped_owners = array_diff_key($skipped_owners, $writes[(int)!$and]);
-		}
-		$positive = true;
-		$proof = $this->take_guard($condition->left, $positive);
-		if ($proof !== null && $positive === ($condition->operator === binary_operator::logical_and)) {
-			$this->take_ready[spl_object_id($this->take_sites[$proof]->slots[0])] = true;
+		if ($and || $condition->operator === binary_operator::logical_or) {
+			$this->condition_paths($condition->left, $skipped_ready, $skipped_storage, $and);
 		}
 		$this->value($condition->right, $initializing);
-		$this->uninitialized_owners += $skipped_owners;
+		$this->unavailable = self::join_storage($this->unavailable, $skipped_storage);
 		$this->take_ready = array_intersect_key($skipped_ready, $this->take_ready);
-		$this->take_status = array_intersect_assoc($skipped_status, $this->take_status);
+		$this->take_status = self::common_status($skipped_status, $this->take_status);
 	}
 
 	/** Follow a status test to the payload initialized on its success edge. */
-	private function take_guard(ast_expression $condition, bool &$positive): ?int
+	private function take_guard(ast_expression $condition, bool &$positive): ?ast_take_expression
 	{
 		if ($condition instanceof ast_not_expression) {
 			$positive = !$positive;
@@ -1119,7 +1105,7 @@ final class Preparation
 			$operand = $condition->left === $literal ? $condition->right : $condition->left;
 			return $operand->type_def() === type_bool::instance() ? $this->take_guard($operand, $positive) : null;
 		}
-		if ($condition instanceof ast_take_expression) return spl_object_id($condition);
+		if ($condition instanceof ast_take_expression) return $condition;
 		if (!$condition instanceof ast_name_expression || ($local = $condition->local_binding()) === null) return null;
 		$id = $local->storage_id();
 		if (!isset($this->take_status[$id]) || isset($this->take_borrowed[$id])) return null;
@@ -1260,8 +1246,8 @@ final class Preparation
 		$statement->destination = $destination ?? $statement->value;
 		$statement->conversion = $statement->destination->type_def()->prepare_conversion($statement->value,
 			$destination === null ? conversion_context::inference : conversion_context::assignment);
-		$owner_entry = $this->uninitialized_owners;
-		if ($destination !== null) unset($this->uninitialized_owners[$destination->storage_id()]);
+		$storage_entry = $this->unavailable;
+		if ($destination !== null) unset($this->unavailable[$destination->storage_id()]);
 		$this->forget_values();
 		$this->local_frames[] = [];
 		try {
@@ -1293,9 +1279,9 @@ final class Preparation
 		}
 		$this->forget_values();
 		if ($this->outward !== []) $this->arriving($statement);
-		$this->uninitialized_owners = $owner_entry;
-		$this->owner_transfer_state($statement);
-		$this->owner_transfer_state($statement, true);
+		$this->unavailable = $storage_entry;
+		$this->storage_transfer_state($statement);
+		$this->storage_transfer_state($statement, true);
 		return ($completion & (statement_completion::returns | statement_completion::throws)) | statement_completion::fallthrough;
 	}
 
@@ -1318,7 +1304,7 @@ final class Preparation
 		statement_return_target $function): int /** uint8 */
 	{
 		$post_test = $statement instanceof ast_do_while_statement;
-		$owner_exit = [];
+		$storage_exit = [];
 		$test = null;
 		$this->forget_values();
 		if (!$post_test) {
@@ -1335,13 +1321,11 @@ final class Preparation
 			} else {
 				$test = $statement->condition;
 				$this->condition($test);
-				// Entry to the body follows a hit. The loop barrier restores entry readiness at exit.
-				if ($statement->condition instanceof ast_take_expression) $this->take_ready[spl_object_id($statement->condition->slots[0])] = true;
 			}
-			if ($test !== null && $this->uninitialized_owners !== []) {
-				[$false_writes, $true_writes] = self::condition_owner_writes($test);
-				$owner_exit = array_diff_key($this->uninitialized_owners, $false_writes);
-				$this->uninitialized_owners = array_diff_key($this->uninitialized_owners, $true_writes);
+			if ($test !== null) {
+				$storage_exit = $this->unavailable;
+				$exit_ready = $this->take_ready;
+				$this->condition_paths($test, $exit_ready, $storage_exit);
 			}
 			$this->forget_values();
 		}
@@ -1359,15 +1343,15 @@ final class Preparation
 		if ($statement instanceof ast_while_statement) {
 			$statement->append_cursor = self::borrowed_append_loop($statement, $function);
 		}
-		$owner_continues = $this->owner_transfer_state($statement, true);
-		$owner_breaks = $this->owner_transfer_state($statement);
+		$storage_continues = $this->storage_transfer_state($statement, true);
+		$storage_breaks = $this->storage_transfer_state($statement);
 		$body_falls = (bool)($completion & statement_completion::fallthrough);
-		$this->uninitialized_owners = ($body_falls ? $this->uninitialized_owners : []) + ($owner_continues ?? []);
+		$this->unavailable = ($body_falls ? $this->unavailable : []) + ($storage_continues ?? []);
 		if ($post_test) {
 			$this->condition($statement->condition);
-			if (($body_falls || $owner_continues !== null) && $this->uninitialized_owners !== []) {
+			if (($body_falls || $storage_continues !== null) && $this->unavailable !== []) {
 				[$false_writes] = self::condition_owner_writes($statement->condition);
-				$owner_exit = array_diff_key($this->uninitialized_owners, $false_writes);
+				$storage_exit = array_diff_key($this->unavailable, $false_writes);
 			}
 			$this->forget_values();
 		}
@@ -1380,9 +1364,9 @@ final class Preparation
 		$terminal = statement_completion::returns | statement_completion::throws;
 		if ($statement instanceof ast_while_else_statement) {
 			$before = $this->constructor_initialization?->states;
-			$this->uninitialized_owners = $owner_exit;
+			$this->unavailable = $storage_exit;
 			$otherwise = $this->lexical_block($statement->otherwise, $target, $function);
-			$this->uninitialized_owners = ($otherwise & statement_completion::fallthrough ? $this->uninitialized_owners : []) + ($owner_breaks ?? []);
+			$this->unavailable = ($otherwise & statement_completion::fallthrough ? $this->unavailable : []) + ($storage_breaks ?? []);
 			if ($completion & statement_completion::breaks) {
 				if ($before !== null) {
 					$this->constructor_initialization->states = ($otherwise & statement_completion::fallthrough)
@@ -1392,7 +1376,7 @@ final class Preparation
 			}
 			return ($completion & $terminal) | $otherwise;
 		}
-		$this->uninitialized_owners = $owner_exit + ($owner_breaks ?? []);
+		$this->unavailable = $storage_exit + ($storage_breaks ?? []);
 		if ($statement instanceof ast_for_statement && !$statement->conditions && !($completion & statement_completion::breaks)) {
 			return $completion & $terminal;
 		}
@@ -1513,7 +1497,7 @@ final class Preparation
 		if ($origin->type_def()->result_protocol() !== null) {
 			throw new diagnostic($source, $target->byte_start(), 'A local result cannot be aliased');
 		}
-		$this->require_owner_initialized($target, $origin);
+		$this->require_storage_available($target, $origin);
 		$this->take_borrowed[$origin->storage_id()] = true;
 		unset($this->guards[$origin->storage_id()], $this->take_status[$origin->storage_id()]);
 		$type = $origin->type_def();
@@ -1597,7 +1581,7 @@ final class Preparation
 		$conversion = $this->prepare_local_initialization($declaration, $type);
 		$declaration->settle_type($type, $type->evaluate_constant($conversion, $declaration->initializer), true, $conversion);
 		$this->local_frames[count($this->local_frames) - 1][$name] = $declaration;
-		if ($uninitialized_owner) $this->uninitialized_owners[$declaration->storage_id()] = true;
+		if ($uninitialized_owner) $this->unavailable[$declaration->storage_id()] = unavailable_storage::uninitialized;
 		if ($declaration->initializer instanceof ast_take_expression) $this->track_take_status($declaration, $declaration->initializer);
 		if ($type instanceof lambda_type_definition) $this->has_lambda_local = true;
 		if ($this->unknown_initializers) {
@@ -1874,7 +1858,7 @@ final class Preparation
 			$this->require_take_ready($site, $local);
 		}
 		if (!($site instanceof ast_assignment_statement && $site->operator === null) && !$site instanceof ast_condition_assignment) {
-			$this->require_owner_initialized($site, $local);
+			$this->require_storage_available($site, $local);
 		}
 		$this->require_collection_available($site, $local);
 		Readonly_Access::require_writable($site, $local);
@@ -1934,7 +1918,7 @@ final class Preparation
 		elseif (!$statement->calculates_value()) {
 			$conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
 			$statement->settle_assignment($local, $conversion);
-			unset($this->uninitialized_owners[$local->storage_id()]);
+			unset($this->unavailable[$local->storage_id()]);
 			if ($local instanceof ast_produced_binding && $local->is_take_payload()) $this->take_ready[spl_object_id($local)] = true;
 		}
 		else {
@@ -2126,27 +2110,22 @@ final class Preparation
 		}
 		$otherwise = $this->take_ready;
 		$status = $this->take_status;
-		$owner_entry = $this->uninitialized_owners;
-		$failed = $this->consumed_results;
-		$this->take_paths($value->condition, $otherwise, $failed);
+		$storage_entry = $this->unavailable;
+		$this->condition_paths($value->condition, $otherwise, $storage_entry);
 		$yes = $value->when_true ?? $value->condition;
 		$no = $value->when_false;
 		if ($value->when_true !== null) $this->prepare_ternary_arm($yes, $initializing, $return_type);
-		$yes_owners = $this->uninitialized_owners;
+		$yes_storage = $this->unavailable;
 		$yes_ready = $this->take_ready;
 		$yes_status = $this->take_status;
-		$yes_results = $this->consumed_results;
-		$this->consumed_results = $failed;
 		$this->take_ready = $otherwise;
 		$this->take_status = $status;
-		$this->uninitialized_owners = $owner_entry;
+		$this->unavailable = $storage_entry;
 		$this->prepare_ternary_arm($no, $initializing, $return_type);
-		if (!$yes instanceof ast_throw_expression) $this->uninitialized_owners = $no instanceof ast_throw_expression
-			? $yes_owners : $yes_owners + $this->uninitialized_owners;
-		if (!$yes instanceof ast_throw_expression) $this->consumed_results = $no instanceof ast_throw_expression
-			? $yes_results : $yes_results + $this->consumed_results;
+		if (!$yes instanceof ast_throw_expression) $this->unavailable = $no instanceof ast_throw_expression
+			? $yes_storage : self::join_storage($yes_storage, $this->unavailable);
 		$this->take_ready = array_intersect_key($yes_ready, $this->take_ready);
-		$this->take_status = array_intersect_assoc($yes_status, $this->take_status);
+		$this->take_status = self::common_status($yes_status, $this->take_status);
 
 		$left = $yes instanceof ast_throw_expression ? null : $yes->type_def();
 		$right = $no instanceof ast_throw_expression ? null : $no->type_def();
@@ -2246,11 +2225,12 @@ final class Preparation
 		}
 	}
 
-	private function require_owner_initialized(ast_node $site, ast_local_binding $binding): void
+	private function require_storage_available(ast_node $site, ast_local_binding $binding): void
 	{
-		if (isset($this->uninitialized_owners[$binding->storage_id()])) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Required owner local may be uninitialized: ' . $binding->declaration_key());
-		}
+		$cause = $this->unavailable[$binding->storage_id()] ?? null;
+		if ($cause === null) return;
+		$message = $cause === unavailable_storage::uninitialized ? 'Required owner local may be uninitialized: ' : 'Move-only result may already be consumed: ';
+		throw new diagnostic($site->source(), $site->byte_start(), $message . $binding->declaration_key());
 	}
 
 	/** Resolve exact output slots after evaluating the input and establish the status relation. */
@@ -2299,7 +2279,6 @@ final class Preparation
 			for ($index = 1; $index < $count; ++$index) $this->track_take_status($take->slots[$index], $take);
 		}
 		$take->settle_take();
-		$this->take_sites[spl_object_id($take)] = $take;
 		if ($type instanceof aggregate_result_type_definition && $type->consumes_payload() && $take->input instanceof ast_name_expression) {
 			$binding = $take->input->local_binding();
 			for ($node = $take->parent; $node !== null && !$node instanceof ast_function_body; $node = $node->parent) {
@@ -2308,8 +2287,8 @@ final class Preparation
 				}
 			}
 			$id = $binding->storage_id();
-			$this->consumed_results[$id] = spl_object_id($take);
-			$this->result_transfers[$id] = 0;
+			$this->unavailable[$id] = $take;
+			$this->result_transfers[$id] = unavailable_storage::consumed;
 		}
 	}
 
@@ -2320,7 +2299,7 @@ final class Preparation
 		if ($slot->type_def() !== type_bool::instance() && !$slot->type_def() instanceof type_exception) return;
 		if ($slot instanceof ast_parameter_declaration && $slot->mode !== passing_mode::value) return;
 		if ($slot instanceof ast_closure_capture || ast_writable_element::origin($slot) !== null) return;
-		$this->take_status[$slot->storage_id()] = spl_object_id($take);
+		$this->take_status[$slot->storage_id()] = $take;
 	}
 
 	/** Resolve each expression once; a reference retains its exact declaration binding. */
@@ -2359,7 +2338,7 @@ final class Preparation
 			if (!($local instanceof ast_local_declaration)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Condition assignment requires a declared local');
 			$this->value($syntax->value, $initializing, destination: $local->type_def());
 			$syntax->settle_assignment($local, $local->type_def()->prepare_conversion($syntax->value, conversion_context::assignment));
-			unset($this->uninitialized_owners[$local->storage_id()]);
+			unset($this->unavailable[$local->storage_id()]);
 			$this->record_assignment($local, null);
 			return;
 		}
@@ -2439,7 +2418,7 @@ final class Preparation
 						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Move a result only when forwarding the exact return protocol');
 					}
 					$syntax->prepare(verified_transfer: true);
-					$this->consumed_results[$source->storage_id()] = $this->result_transfers[$source->storage_id()] = 0;
+					$this->unavailable[$source->storage_id()] = $this->result_transfers[$source->storage_id()] = unavailable_storage::consumed;
 					return;
 				}
 			}
@@ -3031,11 +3010,8 @@ final class Preparation
 		}
 		$binding = $syntax->constant_only ? null : $this->find_local($name);
 		if ($binding !== null) {
-			if (isset($this->consumed_results[$binding->storage_id()])) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Move-only result may already be consumed: ' . $name);
-			}
 			$this->require_take_ready($syntax, $binding);
-			$this->require_owner_initialized($syntax, $binding);
+			$this->require_storage_available($syntax, $binding);
 			if ($syntax->parent instanceof ast_closure_capture && $syntax->parent->by_reference) {
 				$this->take_borrowed[$binding->storage_id()] = true;
 				unset($this->guards[$binding->storage_id()], $this->take_status[$binding->storage_id()]);
@@ -4943,6 +4919,23 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** Keep only identical witnesses across reachable paths. @param ast_take_expression[] $a @param ast_take_expression[] $b @return ast_take_expression[] */
+	private static function common_status(array $a, array $b): array
+	{
+		foreach ($a as $id => $take) if (($b[$id] ?? null) !== $take) unset($a[$id]);
+		return $a;
+	}
+
+	/** Different takes may consume the same source. Neither status alone can then restore it.
+	 * @param array<int,unavailable_storage|ast_take_expression> $a @param array<int,unavailable_storage|ast_take_expression> $b @return array<int,unavailable_storage|ast_take_expression> */
+	private static function join_storage(array $a, array $b): array
+	{
+		foreach (array_intersect_key($a, $b) as $id => $cause) {
+			if ($cause !== $b[$id]) $a[$id] = unavailable_storage::consumed;
+		}
+		return $a + $b;
+	}
+
 	/** A suspending right operand requires its write destination to survive until resumption. */
 	private static function field_rhs_suspends(ast_expression $e): bool
 	{

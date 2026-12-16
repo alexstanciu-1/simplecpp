@@ -107,7 +107,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 	/** A false-only alternate state is published by result_or_false specializations. */
 	final public function false_only_sentinel(): bool
 	{
-		return $this->sentinel_factory('false') !== null && $this->sentinel_factory('true') === null;
+		return $this->result_protocol()?->projection === value_projection::false_sentinel;
 	}
 
 	/** Instance-field publication does not grant static carrier storage. */
@@ -159,7 +159,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 		$lp = $left_carried ? "($left).has_value()" : 'true';
 		$rp = $right_carried ? "($right).has_value()" : 'true';
 		$equal = $execution === null ? 'false' : "($lp && $rp && $payloads_equal)";
-		if ($comparison->left === equality_projection::nullable && $comparison->right === equality_projection::nullable) {
+		if ($comparison->left === value_projection::nullable && $comparison->right === value_projection::nullable) {
 			return "($equal || (!$lp && !$rp))";
 		}
 		$lb = self::active_boolean($comparison->left, $left_type, $left, $lp);
@@ -327,14 +327,14 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** STATIC METHODS */
 	/** @return array{string,string}|null Availability and value of a boolean identity. */
-	private static function active_boolean(equality_projection $projection, type_definition $type, string $input, string $present): ?array
+	private static function active_boolean(value_projection $projection, type_definition $type, string $input, string $present): ?array
 	{
 		if ($type === type_bool::instance()) return ['true', $input];
 		if (!$type instanceof self) return null;
 		if ($type->payload_type === type_bool::instance()) return [$present, $type->lower_cpp_extract($input)];
 		return match ($projection) {
-			equality_projection::false_sentinel => ["!$present", 'false'],
-			equality_projection::bool_sentinel => ["!$present", "($input).is_true()"],
+			value_projection::false_sentinel => ["!$present", 'false'],
+			value_projection::bool_sentinel => ["!$present", "($input).is_true()"],
 			default => null,
 		};
 	}
@@ -362,6 +362,20 @@ abstract class nullable_type_definition extends carrier_type_definition implemen
 /** Success exposes a separate canonical type only after protocol admission. */
 abstract class result_type_definition extends carrier_type_definition
 {
+	/** The protocol publishes its alternative once for all prepared uses. */
+	public private(set) value_projection $projection;
+
+	/** Derive the active alternative from the published sentinel factories. */
+	protected function __construct(string $family, type_definition $payload)
+	{
+		parent::__construct($family, $payload);
+		$this->projection = match (true) {
+			$this->sentinel_factory('false') === null => value_projection::checked,
+			$this->sentinel_factory('true') === null => value_projection::false_sentinel,
+			default => value_projection::bool_sentinel,
+		};
+	}
+
 	/** Successful operand projection follows the admitted operation, independently of absence. */
 	final public function operand_payload(): type_definition
 	{

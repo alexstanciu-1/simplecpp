@@ -209,6 +209,10 @@ foreach (['result', 'result_or_false', 'result_or_bool'] as $protocol) {
 	$prefix = 'struct P { public int $n; } function acquire(): ' . $protocol . '<unique<P>> { return new P(); } ';
 	foreach ([
 		'$r = acquire(); take($a) = $r; take($b) = $r;' => 'may already be consumed',
+		'$r = acquire(); switch (cli_argc()) { case 1: if (take($x) = $r) { break; } break; default: break; } echo is_success($r);' => 'may already be consumed',
+		'$r = acquire(); switch (cli_argc()) { default: try { take($x) = $r; break; } finally { echo "F"; } } echo is_success($r);' => 'may already be consumed',
+		'$r = acquire(); $ok = take($x) = $r; if ($ok && is_success($r)) { return 1; }' => 'may already be consumed',
+		'$r = acquire(); $ok = take($x) = $r; if (!$ok) { take($y) = $r; } if (!$ok) { echo is_success($r); }' => 'may already be consumed',
 		'$r = acquire(); $copy = $r;' => 'Use take',
 		'$r = acquire(); $copy = $r ?: new P();' => 'Use take',
 		'$r = acquire(); $copy = true ? $r : $r;' => 'Use take',

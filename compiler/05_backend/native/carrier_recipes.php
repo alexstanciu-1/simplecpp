@@ -31,9 +31,9 @@ final class Native_Carrier_Recipes
 				$parameters[] = new cpp_adapter_parameter($payload, $name . '_value', cpp_adapter_mode::value);
 				$native = $type->cpp_type();
 				$absent = match ($site->peer_equality->$name) {
-					equality_projection::nullable => "$native{}",
-					equality_projection::false_sentinel => "$native::from_false()",
-					equality_projection::bool_sentinel => "({$name}_value ? $native::from_true() : $native::from_false())",
+					value_projection::nullable => "$native{}",
+					value_projection::false_sentinel => "$native::from_false()",
+					value_projection::bool_sentinel => "({$name}_value ? $native::from_true() : $native::from_false())",
 					default => Scalar_Lowering::unsupported($operand),
 				};
 				$setup .= "auto $name = {$name}_present ? $native({$name}_value) : $absent; ";

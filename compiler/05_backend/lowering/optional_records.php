@@ -30,8 +30,8 @@ final class lowered_optional_record
 trait Lowered_Optional_Records
 {
 	private ?lowered_layout $optional_record_result = null;
-	/** Payload slots available only on an already selected success edge. @var scalar_place[] */
-	private array $active_payloads /** array<int,scalar_place> */ = [];
+	/** Evaluated operands borrowed within one selected operation. @var scalar_place[] */
+	private array $staged_operands /** array<int,scalar_place> */ = [];
 	/** @var array<int,lowered_optional_record> Local optional storage by prepared declaration identity. */
 	private array $optional_records = [];
 	/** @var array<int,scalar_place> Presence for authored cleanup of a fresh take binding. */
@@ -574,7 +574,7 @@ trait Lowered_Optional_Records
 	/** Check presence while keeping the selected payload alive for the current use. */
 	private function checked_record_payload(ast_expression $source): scalar_place
 	{
-		if (isset($this->active_payloads[spl_object_id($source)])) return $this->active_payloads[spl_object_id($source)];
+		if (isset($this->staged_operands[spl_object_id($source)])) return $this->staged_operands[spl_object_id($source)];
 		$slot = $this->optional_record_operand($source, outer: true);
 		$this->function->define(scalar_opcode::carrier_checked, [$this->function->load($slot->present), 0]);
 		return $slot->payload;
@@ -589,20 +589,34 @@ trait Lowered_Optional_Records
 		$this->copy_record($target, $stage, move_strings: true, move_collections: true);
 	}
 
-	/** Evaluate once, then let an admitted operation observe the active alternative. */
-	private function active_result(ast_expression $source, \Closure $success, \Closure $sentinel): void
+	/** A staged operand has already passed any outer result check. Otherwise project at its read site. */
+	private function selected_operand(ast_expression $source): ?scalar_place
+	{
+		return $this->staged_operands[spl_object_id($source)]
+			?? ($source->checked_result !== null ? $this->checked_record_payload($source) : null);
+	}
+
+	/** Expose snapshots only while lowering the selected operation, including nested selections.
+	 * @param scalar_place[] $slots */
+	private function with_operands(array $slots, \Closure $operation): void
+	{
+		$outer = $this->staged_operands;
+		$this->staged_operands = $slots + $outer;
+		try {
+			$operation();
+		} finally {
+			$this->staged_operands = $outer;
+		}
+	}
+
+	/** Visit one active state. A condition sends both arms directly to their successors. */
+	private function active_result(ast_expression $source, \Closure $success, \Closure $failure, bool $branches = false): void
 	{
 		$slot = $this->optional_record_operand($source, outer: true);
-		$id = spl_object_id($source);
 		$this->begin_flow();
-		$this->short_selection($this->function->load($slot->present), function () use ($id, $slot, $success) {
-			$this->active_payloads[$id] = $slot->payload;
-			try {
-				$success();
-			} finally {
-				unset($this->active_payloads[$id]);
-			}
-		}, fn() => $sentinel($this->function->load($slot->alternate)));
+		$this->short_selection($this->function->load($slot->present),
+			fn() => $this->with_operands([spl_object_id($source) => $slot->payload], fn() => $success($slot->payload)),
+			fn() => $failure($slot->alternate === null ? $slot->error : $this->function->load($slot->alternate)), $branches);
 	}
 
 	/** Publish a copied record only on success and preserve the stored Exception handle. */

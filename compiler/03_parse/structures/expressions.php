@@ -115,8 +115,8 @@ final class ast_comparison_chain extends ast_expression
 	}
 }
 
-/** Prepare each side independently. Only the ordinary comparator depends on both payload types. */
-enum equality_projection
+/** Select the active value independently of the operation and its physical storage. */
+enum value_projection
 {
 	case plain;
 	case nullable;
@@ -127,9 +127,12 @@ enum equality_projection
 	public static function resolve(type_definition $type): self
 	{
 		if (!$type instanceof carrier_type_definition) return self::plain;
-		if ($type->result_protocol() === null) return self::nullable;
-		if ($type->sentinel_factory('false') === null) return self::checked;
-		return $type->false_only_sentinel() ? self::false_sentinel : self::bool_sentinel;
+		return $type->result_protocol()?->projection ?? self::nullable;
+	}
+
+	public function has_sentinel(): bool
+	{
+		return $this === self::false_sentinel || $this === self::bool_sentinel;
 	}
 }
 
@@ -153,8 +156,8 @@ enum result_observation: int
 final class prepared_peer_equality
 {
 	/** PROPERTIES */
-	public private(set) equality_projection $left;
-	public private(set) equality_projection $right;
+	public private(set) value_projection $left;
+	public private(set) value_projection $right;
 	public private(set) binary_operator $operator;
 	public private(set) ?type_definition $execution;
 	public private(set) int $left_conversion /** uint16 */;
@@ -174,8 +177,8 @@ final class prepared_peer_equality
 	/** METHODS */
 	public function settle_operands(type_definition $left, type_definition $right): void
 	{
-		$this->left = equality_projection::resolve($left);
-		$this->right = equality_projection::resolve($right);
+		$this->left = value_projection::resolve($left);
+		$this->right = value_projection::resolve($right);
 	}
 }
 
@@ -435,7 +438,7 @@ final class ast_cast_expression extends ast_expression
 		$this->settle_value($type, $type->evaluate_constant($conversion, $this->operand), true);
 		$this->conversion = $conversion;
 		$protocol = $this->operand->checked_result ?? $this->operand->type_def()->result_protocol();
-		if ($protocol?->sentinel_factory('false') !== null && $this->source()->flavor === flavor::php) {
+		if ($protocol?->projection->has_sentinel() && $this->source()->flavor === flavor::php) {
 			$this->alternative_conversion = $type->explicit_boolean_conversion();
 		}
 	}

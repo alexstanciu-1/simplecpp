@@ -20,57 +20,69 @@ trait Lowered_Selection
 		};
 	}
 
-	/** Stage both result states in evaluation order. Only two successes compare their payloads. */
-	private function alternative_comparison(ast_binary_expression $site, string $predicate, lowered_label $yes, lowered_label $no): bool
+	/** Snapshot both operands in order, then use the ordinary comparator only on the success edge. */
+	private function alternative_comparison(ast_binary_expression $site, string $predicate, lowered_label $yes, lowered_label $no): void
 	{
-		$left = $site->left;
-		$right = $site->right;
-		if ((!$left->has_projected_sentinel() && !$right->has_projected_sentinel())
-			|| isset($this->active_payloads[spl_object_id($left)]) || isset($this->active_payloads[spl_object_id($right)])) return false;
 		$different = $predicate === 'eq' ? $no : $yes;
-		$alternatives = [];
-		$ids = [];
-		foreach ([$left, $right] as $operand) {
-			if ($operand->checked_result === null && $operand instanceof ast_keyword_expression) continue;
-			$id = $ids[] = spl_object_id($operand);
+		$alternatives = $slots = [];
+		foreach ([$site->left, $site->right] as $operand) {
+			$id = spl_object_id($operand);
 			if ($operand->has_projected_sentinel()) {
 				$slot = $this->optional_record_operand($operand, outer: true);
 				$alternatives[] = [$this->function->load($slot->present), $this->function->load($slot->alternate)];
-				$this->active_payloads[$id] = $slot->payload;
-				continue;
-			}
-			$peer = $this->active_payloads[$id] = $this->comparison_snapshot($operand);
-			$protocol = $operand->type_def()->result_protocol();
-			if ($protocol === null) continue;
-			$present = $this->slot_presence($peer, carrier_storage::of($protocol));
-			if ($protocol->sentinel_factory('false') === null) {
-				$this->function->define(scalar_opcode::carrier_checked, [$present, 0]);
-			} else {
-				$alternatives[] = [$present, $protocol->false_only_sentinel() ? 0 : $this->function->load($this->function->field($peer, 'payload'))];
+				$slots[$id] = $slot->payload;
+			} elseif ($operand->type_def() === type_bool::instance()) {
+				// Boolean peers can only match the alternative, never a successful payload.
+				$boolean = $this->value($operand);
+			} elseif (!$operand instanceof ast_keyword_expression) {
+				$peer = $slots[$id] = $this->comparison_snapshot($operand);
+				$protocol = $operand->type_def()->result_protocol();
+				if ($protocol === null) continue;
+				$storage = carrier_storage::of($protocol);
+				$present = $storage === carrier_storage::split ? $this->carrier_presence($peer, false)
+					: $this->native_carrier_presence($operand, $peer, success: true);
+				if ($protocol->projection === value_projection::checked) {
+					$this->function->define(scalar_opcode::carrier_checked, [$present, 0]);
+				} else {
+					$alternatives[] = [$present, $protocol->false_only_sentinel() ? 0
+						: ($storage === carrier_storage::split ? $this->function->load($this->function->field($peer, 'payload'))
+							: $this->native_carrier_presence($operand, $peer))];
+				}
 			}
 		}
+		[$present, $word] = $alternatives[0];
+		if (isset($boolean)) {
+			$compare = $this->label('compare_boolean');
+			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $different, $compare);
+			$this->function->instructions[] = $compare;
+			$this->function->instructions[] = new lowered_branch($predicate, $word, $boolean, $yes, $no);
+			return;
+		}
 		$success = $this->label('compare_success');
-		$first = $alternatives[0][0];
-		if (count($alternatives) === 2) {
+		if (isset($alternatives[1])) {
+			[$other, $other_word] = $alternatives[1];
 			$same = $this->label('same_state');
 			$alternate = $this->label('compare_alternatives');
-			$this->function->instructions[] = new lowered_branch('eq', $first, $alternatives[1][0], $same, $different);
+			$this->function->instructions[] = new lowered_branch('eq', $present, $other, $same, $different);
 			$this->function->instructions[] = $same;
-			$this->function->instructions[] = new lowered_branch('ne', $first, 0, $success, $alternate);
+			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $success, $alternate);
 			$this->function->instructions[] = $alternate;
-			$this->function->instructions[] = new lowered_branch($predicate, $alternatives[0][1], $alternatives[1][1], $yes, $no);
-		} else $this->function->instructions[] = new lowered_branch('ne', $first, 0, $success, $different);
+			$this->function->instructions[] = new lowered_branch($predicate, $word, $other_word, $yes, $no);
+		} else $this->function->instructions[] = new lowered_branch('ne', $present, 0, $success, $different);
 		$this->function->instructions[] = $success;
-		$this->condition($site, $yes, $no);
-		foreach ($ids as $id) unset($this->active_payloads[$id]);
-		return true;
+		$this->with_operands($slots, fn() => $this->payload_condition($site, $yes, $no));
 	}
 
 	/** Stage an ordinary peer before testing whether its sibling holds a boolean alternative. */
 	private function comparison_snapshot(ast_expression $operand): scalar_place
 	{
-		if ($operand->checked_result !== null) return $this->checked_record_payload($operand);
+		if (($selected = $this->selected_operand($operand)) !== null) return $selected;
 		$type = $operand->type_def();
+		if ($type === type_string::instance()) {
+			$slot = $this->function->place('string');
+			$this->initialize_string($slot, $operand);
+			return $slot;
+		}
 		if ($type instanceof carrier_type_definition) {
 			if (self::carrier_name($type) === null) return $this->opaque_slot($type, $this->native_payload_operand($operand));
 			$from = $this->carrier_operand($operand);
@@ -105,21 +117,18 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
-		if ($e->has_projected_sentinel() && !isset($this->active_payloads[spl_object_id($e)])) {
-			$this->scoped(function () use ($e, $yes, $no) {
-				$slot = $this->optional_record_operand($e, outer: true);
-				$present = $this->label('truth_payload');
-				$alternate = $this->label('truth_sentinel');
-				$this->function->instructions[] = new lowered_branch('ne', $this->function->load($slot->present), 0, $present, $alternate);
-				$this->function->instructions[] = $alternate;
-				$this->function->instructions[] = new lowered_branch('ne', $this->function->load($slot->alternate), 0, $yes, $no);
-				$this->function->instructions[] = $present;
-				$this->active_payloads[spl_object_id($e)] = $slot->payload;
-				$this->condition($e, $yes, $no);
-				unset($this->active_payloads[spl_object_id($e)]);
-			});
-			return;
-		}
+		if ($e->has_projected_sentinel()) {
+			$this->scoped(fn() => $this->active_result($e, fn() => $this->payload_condition($e, $yes, $no),
+				fn($word) => $this->function->instructions[] = new lowered_branch('ne', $word, 0, $yes, $no), branches: true));
+		} elseif ($e instanceof ast_binary_expression && ($e->left->has_projected_sentinel() || $e->right->has_projected_sentinel())
+			&& in_array($predicate = self::predicate($e->operator), ['eq', 'ne'], true)) {
+			$this->scoped(fn() => $this->alternative_comparison($e, $predicate, $yes, $no));
+		} else $this->payload_condition($e, $yes, $no);
+	}
+
+	/** Lower the ordinary condition after selecting any outer alternative. */
+	private function payload_condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
+	{
 		if (self::record_carrier($e->type_def())) {
 			$this->scoped(function () use ($e, $yes, $no) {
 				if ($e->source()->flavor === flavor::php && $e->type_def()->result_protocol() !== null) {
@@ -252,20 +261,6 @@ trait Lowered_Selection
 				return;
 			}
 			if ($e instanceof ast_binary_expression && ($predicate = self::predicate($e->operator)) !== null) {
-				if ($e->execution_type() instanceof aggregate_result_type_definition && ($e->left->has_projected_sentinel() || $e->right->has_projected_sentinel())) {
-					$first = $e->left->has_projected_sentinel();
-					$source = $first ? $e->left : $e->right;
-					$peer = $first ? $e->right : $e->left;
-					if (!$first) $word = $this->value($peer);
-					$slot = $this->optional_record_operand($source, outer: true);
-					if ($first) $word = $this->value($peer);
-					$compare = $this->label('compare_sentinel');
-					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($slot->present), 0, $predicate === 'eq' ? $no : $yes, $compare);
-					$this->function->instructions[] = $compare;
-					$this->function->instructions[] = new lowered_branch($predicate, $this->function->load($slot->alternate), $word, $yes, $no);
-					return;
-				}
-				if (($predicate === 'eq' || $predicate === 'ne') && $this->alternative_comparison($e, $predicate, $yes, $no)) return;
 				if ($e->fixed_comparison !== null) {
 					foreach ([$e->left, $e->right] as $operand) {
 						if ($operand->type_def() === type_string::instance()) $this->string_operand($operand);
@@ -532,7 +527,7 @@ trait Lowered_Selection
 	}
 
 	/** Keep the tested value alive until the selected transfer completes. */
-	private function short_selection(int|string $truth, ?\Closure $keep, \Closure $fallback): void
+	private function short_selection(int|string $truth, ?\Closure $keep, \Closure $fallback, bool $branches = false): void
 	{
 		$no = $this->label('fallback');
 		$done = $this->label('selected');
@@ -541,11 +536,11 @@ trait Lowered_Selection
 		if ($keep !== null) {
 			$this->function->instructions[] = $yes;
 			$this->scoped($keep);
-			$this->jump($done);
+			if (!$branches) $this->jump($done);
 		}
 		$this->function->instructions[] = $no;
 		$this->scoped($fallback);
-		$this->function->instructions[] = $done;
+		if (!$branches) $this->function->instructions[] = $done;
 	}
 
 	/** Each selected arm writes the destination before releasing its temporaries. */

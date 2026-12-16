@@ -107,8 +107,8 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
-		if (($value->checked_result !== null || isset($this->active_payloads[spl_object_id($value)])) && !$value->type_def() instanceof carrier_type_definition) {
-			return $this->function->load($this->checked_record_payload($value));
+		if (!$value->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($value)) !== null) {
+			return $this->function->load($slot);
 		}
 		if ($value->operand_conversion() & value_conversion::EXTRACT) {
 			return $this->word_operand($value->operand_type(), $value, $value->operand_conversion());

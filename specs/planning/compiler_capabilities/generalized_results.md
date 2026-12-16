@@ -82,3 +82,55 @@ On dev002 the default preset with 24 jobs passed 948 of 973 in 91.47 seconds.
 The failing names matched all 25 baseline failures. The capability group passed
 22 of 22 in 10.11 seconds with four jobs. The generalized fixture took 1.45
 seconds in isolation, including both native builds and executable checks.
+
+## Consumption and active alternatives after Goal 2
+
+The follow-up preserves the source contracts. The baseline is commit `7f5e2dbaa`.
+
+- Preparation carries unavailable owner and result storage on the same control-flow
+  edges. A conditional consumption points to the exact take. Only its failure
+  restores that result. Distinct consumption sites at a join lose that proof.
+  Fresh output readiness still requires evidence on every incoming path.
+- A finalizer sees pending transfers, including returns. Only its changes carry
+  through to a normal successor or a pending break. Sibling catch bodies start
+  from the same protected state.
+- The canonical protocol derives its projection once from its sentinel factories.
+  [Lowering](../../../compiler/05_backend/lowering/optional_records.php) shares
+  active selection for authored truth, casts and output. A scoped set of evaluated
+  operands serves the ordinary operation. [Equality](../../../compiler/05_backend/lowering/selection.php)
+  stages operands in source order before comparing active domains. Native and
+  split storage retain their physical adapters.
+- Added twelve preparation rejections across the three protocols, covering
+  switch exits, finalization, success-only reads and stale status checks.
+  The grouped executable covers lazy failure reads, normal continuations through
+  finally, string calls on both sides, native string alternatives, and two
+  failure traces. A structured failure on the left prints only E. Reversing the
+  operands prints SE before the same failure.
+
+### Measurements
+
+PHP 8.5 with Xdebug off, equal-length snapshot paths and warm rounds with cycle
+collection. Counts use the twelve changed implementation files on both sides.
+
+| Measure | Goal 2 | Follow-up |
+| --- | ---: | ---: |
+| Frontend if and elseif tokens | 1,079 | 1,075 |
+| Backend if and elseif tokens | 587 | 587 |
+| Combined instanceof tokens | 1,349 | 1,346 |
+| Combined match expressions | 43 | 44 |
+| Generated branches changed | 0 | 0 |
+| PHP bytes after loading lowering | 22,220,792 | 22,221,648 |
+| Goal 2 result fixture preparation bytes | 919,992 | 920,264 |
+| Goal 2 result fixture retained lowering bytes including IR | 741,760 | 741,920 |
+
+The eight preparation probes above retained their visits and bytes. The value
+storage fixture retained identical preparation and IR memory and byte-identical
+C++ and LLVM output. For the unchanged Goal 2 result fixture, C++ grew by 6
+bytes and LLVM IR shrank by 279 bytes. All four executables produced the same
+output and exit status under Clang 18 at -O0. These measurements do not establish
+a speedup. The style checker retained 303 existing findings with no additions.
+
+Final dev002 verification passed 948 of 973 default tests in 91.37 seconds
+with 24 jobs. All 25 failing names matched the baseline. All 22 capability
+tests passed in 10.23 seconds with four jobs. The expanded result fixture
+passed in 1.47 seconds in isolation.

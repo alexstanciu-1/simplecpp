@@ -1,3 +1,7 @@
+function error_side():result<?string> { echo "E"; return new Exception("failed"); }
+function sentinel_side():result_or_bool<?string> { echo "S"; return true_sentinel; }
+if (cli_argc() === 2) { echo error_side() === sentinel_side(); }
+if (cli_argc() === 3) { echo sentinel_side() === error_side(); }
 struct Row { public int $n = 6; public string $s = "row"; }
 class Label { public string $name = "hello"; }
 function row():result<Row> { $a Row; return $a; }
@@ -104,6 +108,31 @@ function through_finally():result<unique<S>> {
     $v = empty_result();
     try { return move($v); } finally { echo "F"; }
 }
+function flow(bool $fail):int {
+    $r = make($fail);
+    $ok = take($x) = $r;
+    if (!$ok && $r->error()->get_message() !== "X") { return 1; }
+    if ($ok || $r->error()->get_message() === "X") {
+        if ($ok && $x->n !== 9) { return 2; }
+    } else { return 3; }
+    $next = make($fail);
+    try {
+        if (take($y) = $next) { return 0; }
+    } finally { echo "F"; }
+    if ($next->error()->get_message() !== "X") { return 4; }
+    return 0;
+}
+function text_alt(bool $fail):result_or_bool<?string> {
+    if ($fail) { return false_sentinel; }
+    return "a";
+}
+function text_peer():string { echo "P"; return "a"; }
+$native_false result_or_bool<string> = false_sentinel;
+$native_true result_or_bool<string> = true_sentinel;
+$native_text result_or_bool<string> = "a";
+if ($native_false !== text_alt(true) || text_alt(true) === $native_true || text_alt(false) !== $native_text) { return 29; }
+if (text_alt(true) === text_peer() || text_peer() !== text_alt(false)) { return 27; }
+if (flow(true) !== 0 || flow(false) !== 0) { return 28; }
 function recover():int {
     $empty = through_finally();
     if (!is_success($empty)) { return 3; }

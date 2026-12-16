@@ -430,7 +430,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Only a projected boolean alternative can replace ordinary truth on failure. */
 	public function has_projected_sentinel(): bool
 	{
-		return $this->checked_result?->sentinel_factory('false') !== null;
+		return $this->checked_result?->projection->has_sentinel() ?? false;
 	}
 
 	/** Delegate the admitted operation to the exact success type, retaining the original storage contract. */

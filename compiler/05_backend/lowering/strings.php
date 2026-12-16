@@ -661,29 +661,18 @@ trait Lowered_String_Output
 		$type = $value->type_def();
 		if ($payload_slot !== null) $type = $type->payload_type;
 		if ($type instanceof aggregate_result_type_definition) {
-			$result = $this->optional_record_operand($value);
-			$success = $this->label('output_payload');
-			$failure = $this->label('output_error');
-			$done = $this->label('output_done');
-			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($result->present), 0, $success, $failure);
-			$this->function->instructions[] = $success;
-			$this->scoped(fn() => $this->tagged_output($value, $result->payload));
-			$this->jump($done);
-			$this->function->instructions[] = $failure;
-			$this->scoped(function () use ($result, $type) {
+			$this->active_result($value, fn($payload) => $this->tagged_output($value, $payload), function ($alternative) use ($type) {
 				if ($type->false_only_sentinel()) return;
-				if ($result->alternate !== null) {
-					$this->function->define(scalar_opcode::echo_php_bool, [$this->function->load($result->alternate)]);
+				if ($type->projection === value_projection::bool_sentinel) {
+					$this->function->define(scalar_opcode::echo_php_bool, [$alternative]);
 					return;
 				}
 				$message = $this->function->place('string');
-				$this->function->define(scalar_opcode::error_message, [$result->error, $message]);
+				$this->function->define(scalar_opcode::error_message, [$alternative, $message]);
 				$this->function->instructions[] = lowered_cleanup_local::owned_storage($message);
 				++$this->next_guard;
 				$this->function->instructions[] = new lowered_string_echo($message);
 			});
-			$this->jump($done);
-			$this->function->instructions[] = $done;
 			return;
 		}
 		if ($payload_slot !== null && $type->integer_fits_int64()) {

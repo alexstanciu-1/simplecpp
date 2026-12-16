@@ -367,7 +367,7 @@ trait Lowered_Carriers
 
 	private function nullable_string_operand(ast_expression $source): scalar_place
 	{
-		if ($source->checked_result !== null) return $this->checked_record_payload($source);
+		if (($selected = $this->selected_operand($source)) !== null) return $selected;
 		if ($source instanceof ast_name_expression) return $this->reference($source);
 		$slot = $this->native_value_slot('nullable_string');
 		$this->write_nullable_string($slot, $source, value_conversion::identity);
@@ -560,8 +560,7 @@ trait Lowered_Carriers
 	/** Locate or materialize the carrier before inspecting its components. */
 	private function carrier_operand(ast_expression $source): scalar_place
 	{
-		if (isset($this->active_payloads[spl_object_id($source)])) return $this->active_payloads[spl_object_id($source)];
-		if ($source->checked_result !== null) return $this->checked_record_payload($source);
+		if (($selected = $this->selected_operand($source)) !== null) return $selected;
 		$source = $this->awaited_operand($source);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition
 			&& self::optional_collection_element($source->type_def()) !== null) return $this->sequence_source($source);
@@ -657,7 +656,7 @@ trait Lowered_Carriers
 				$arguments[] = new lowered_runtime_argument($kind, $word);
 			} elseif ($type instanceof carrier_type_definition) {
 				$from = $this->native_payload_operand($operand);
-				if ($site->peer_equality->$name === equality_projection::checked) {
+				if ($site->peer_equality->$name === value_projection::checked) {
 					// Complete checked access before the next operand even for a fixed comparison.
 					$check = new cpp_inline_adapter('require_result', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
 						type_void::instance(), '(void)input.checked_ref();', false, headers: $type->cpp_headers());
@@ -671,8 +670,7 @@ trait Lowered_Carriers
 					&& !$right instanceof ast_keyword_expression) $from = $this->opaque_slot($type, $from);
 				$arguments[] = new lowered_runtime_argument($from->type, $from);
 			} elseif ($type === type_string::instance()) {
-				$from = $this->function->place('string');
-				$this->initialize_string($from, $operand);
+				$from = $this->comparison_snapshot($operand);
 				$arguments[] = new lowered_runtime_argument('string', $from);
 			} elseif ($type === type_null::instance()) {
 				$this->value($operand);
@@ -730,7 +728,7 @@ trait Lowered_Carriers
 			$this->function->instructions[] = new lowered_branch('eq', $lp, $rp, $same, $different);
 			$this->function->instructions[] = $same;
 		}
-		if ($lc && $rc && $peer->left === equality_projection::bool_sentinel) $this->jump($compare);
+		if ($lc && $rc && $peer->left === value_projection::bool_sentinel) $this->jump($compare);
 		else $this->function->instructions[] = new lowered_branch('ne', $lc ? $lp : $rp, 0, $compare, $lc && $rc ? $equal : $different);
 		$this->function->instructions[] = $compare;
 		$this->function->instructions[] = new lowered_branch('eq', $lv, $rv, $equal, $different);
@@ -829,7 +827,7 @@ trait Lowered_Carriers
 	/** Resolve native storage once for checked reads, comparisons and whole-state observations. */
 	private function native_payload_operand(ast_expression $source, ?carrier_storage $storage = null): scalar_place
 	{
-		if (isset($this->active_payloads[spl_object_id($source)])) return $this->active_payloads[spl_object_id($source)];
+		if (($staged = $this->selected_operand($source)) !== null) return $staged;
 		$storage ??= carrier_storage::of($source->type_def());
 		if ($storage === null) return $this->runtime_carrier_operand($source);
 		$slot = $this->materialize_carrier($source, $storage);

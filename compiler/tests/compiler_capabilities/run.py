@@ -19,7 +19,7 @@ ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
     'value_storage': b'LLLRNNRRRRIIISSSFrollbackDE',
     'numeric_payloads': b'LR',
-    'generalized_results': b'1.25PPPtruefalse17FDDU9XD',
+    'generalized_results': b'1.25PPPtruefalse17PPFDFDFDDU9XD',
     'nullable_results': b'LLRLRFFFED!unknown||0|25',
     'carrier_value_arguments': b'NNKNBODKNDHOODMMRMP1IMP2TP0EP0RRCDNEEHWWUTMVBBBM',
     'managed_field_writes': b'SRnew:replacementOPRB1HB2RVB32ERVB4ERB5EHB2AGO4FO1O5O6AGO7O1DDDCDFGDDDFGDDX',
@@ -36,6 +36,7 @@ SUCCESS_OUTPUT = {
                      + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null|owned namespace global: \0\xc3\xa9',
 }
 RUNTIME_FAILURES = {
+    'generalized_results': [(1, b'E', b'carrier_no_value\n'), (2, b'SE', b'carrier_no_value\n')],
     'required_owner_initialization': [(1, b'', b'ownership_empty_access\n'), (2, b'1:7', b'ownership_empty_access\n')],
     'owner_formation': [(1, b'E:4C4', b'invalid_object_cast\n'), (2, b'E:4C8C4', b'invalid_object_cast\n'),
                         (3, b'ADD', b'std::exception\n')],
