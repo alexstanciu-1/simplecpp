@@ -120,7 +120,7 @@ final class Scalar_Cpp
 		$this->layouts += $drop->receiver_layouts;
 		$guard = 'cleanup_' . $drop->record;
 		if ($drop->callable !== null) $this->cleanup_types .= self::signature($drop->callable) . ";\n";
-		$this->cleanup_types .= $drop->has_fields
+		$this->cleanup_types .= $drop->needs_receiver()
 			? "struct $guard {\n    const void* receiver;\n    ~$guard() noexcept { if (receiver) drop(receiver); }\n    static void drop([[maybe_unused]] const void* self) noexcept {\n"
 			: "struct $guard {\n    ~$guard() noexcept { drop(); }\n    static void drop() noexcept {\n";
 		if ($drop->callable !== null) $this->cleanup_types .= "        fn_{$drop->callable->name}(*static_cast<$drop->record*>(const_cast<void*>(self)));\n";
@@ -303,7 +303,9 @@ final class Scalar_Cpp
 			}
 			$text .= "struct $layout->name {\n";
 			foreach ($layout->fields as $field => $type) {
-				if (str_starts_with($type, 'bytes_')) {
+				if (str_starts_with($field, lowered_layout::COMPLETE)) {
+					$text .= '    ' . self::result_type($type) . ' ' . self::field_name($field) . "{};\n";
+				} elseif (str_starts_with($type, 'bytes_')) {
 					$text .= '    unsigned char ' . self::field_name($field) . '[' . substr($type, 6) . "];\n";
 				} elseif ($type === 'sequence') {
 					$element = $layout->sequence_elements[$field];
@@ -331,8 +333,8 @@ final class Scalar_Cpp
 			$callback = 'nullptr';
 			if ($drop !== null) {
 				$callback = "drop_stored_$layout->name";
-				$parameter = $drop->has_fields ? 'const void* value' : 'const void*';
-				$argument = $drop->has_fields ? 'value' : '';
+				$parameter = $drop->needs_receiver() ? 'const void* value' : 'const void*';
+				$argument = $drop->needs_receiver() ? 'value' : '';
 				$text .= "inline void $callback($parameter) noexcept { cleanup_$drop->record::drop($argument); }\n";
 			}
 			$text .= "using stored_$layout->name = scpp_ir::stored_optional<$layout->name, $callback>;\n";
@@ -404,7 +406,7 @@ final class Scalar_Cpp
 			$flag = $layout->owned_subobjects[$field] ?? null;
 			$nested = $this->owned_layouts[$type] ?? null;
 			if ($flag !== null && ($drop = $this->defined_drops[$type] ?? null) !== null) {
-				$text .= '    if (row->' . self::field_name($flag) . ") cleanup_$type::drop(" . ($drop->has_fields ? "&$slot" : '') . ");\n";
+				$text .= '    if (row->' . self::field_name($flag) . ") cleanup_$type::drop(" . ($drop->needs_receiver() ? "&$slot" : '') . ");\n";
 			}
 			if ($flag !== null || ($field === lowered_layout::BASE && $layout->owned_base)) {
 				$text .= "    destroy_fields_$type(&$slot, ordered);\n";
@@ -417,11 +419,11 @@ final class Scalar_Cpp
 			}
 		}
 		$drop = $this->defined_drops[$name] ?? null;
-		$call = $drop === null ? '' : "    cleanup_$name::drop(" . ($drop->has_fields ? 'raw' : '') . ");\n";
+		$call = $drop === null ? '' : "    cleanup_$name::drop(" . ($drop->needs_receiver() ? 'raw' : '') . ");\n";
 		$split = $drop !== null && ($drop->after_constructor || $layout->owned_subobjects);
 		$fields = "    destroy_fields_$name(raw, $ordered);\n";
 		$text .= "}\ninline void destroy_$name(void* raw) noexcept {\n" . ($split ? '' : $call) . $fields . "}\n";
-		if ($split) {
+		if ($drop !== null) {
 			$native = $layout->ordered_owned_fields() ? '' : "    static_cast<$name*>(raw)->~$name();\n";
 			$text .= "inline void destroy_completed_$name(void* raw) noexcept {\n" . $call . $fields . $native . "}\n";
 		}

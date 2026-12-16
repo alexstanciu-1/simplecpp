@@ -1,0 +1,639 @@
+struct ConstructedOwner {
+    public int $id;
+    public string $label = "ready";
+
+    public function __construct(int $id, bool $fail = false) {
+        $this->id = $id;
+        if ($fail) { throw new Exception("rollback"); }
+    }
+
+    public function __destruct() { echo "D", $this->id; }
+}
+
+function finish_empty_owner(): void { echo "E"; }
+
+struct EmptyOwner {
+    public function __construct(bool $fail) {
+        if ($fail) { throw new Exception("empty rollback"); }
+    }
+
+    public function __destruct() { finish_empty_owner(); }
+}
+
+function check_replacement(): int {
+    $shared shared<ConstructedOwner> = new ConstructedOwner(1);
+    $unique unique<ConstructedOwner> = new ConstructedOwner(2);
+    try { $shared = new ConstructedOwner(id: 3, fail: true); }
+    catch (Exception $failure) { if ($failure->get_message() !== "rollback") { return 11; } }
+    try { $unique = new ConstructedOwner(fail: true, id: 4); }
+    catch (Exception $failure) { if ($failure->get_message() !== "rollback") { return 12; } }
+    if ($shared->id !== 1 || $unique->id !== 2 ||
+        $shared->label !== "ready" || $unique->label !== "ready") { return 13; }
+    $shared = new ConstructedOwner(5);
+    $unique = new ConstructedOwner(6);
+    if ($shared->id !== 5 || $unique->id !== 6) { return 14; }
+    echo ":";
+    return 0;
+}
+
+function check_empty(): void {
+    $owner unique<EmptyOwner> = new EmptyOwner(false);
+    try { $owner = new EmptyOwner(true); }
+    catch (Exception $failure) { echo $failure->get_message(); }
+}
+
+struct StructOwnerBase {
+    public int $id;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() { echo "I", $this->id; }
+}
+
+struct StructOwnerChild extends StructOwnerBase {
+    public int $tail = 9;
+    public function __construct(int $id, bool $fail = false) {
+        parent::__construct($id);
+        if ($fail) { throw new Exception("incomplete struct child"); }
+    }
+    public function __destruct() { echo "J"; }
+}
+
+struct InheritedConstructorOwner extends StructOwnerBase {
+    public int $tail = 9;
+    public function __destruct() { echo "K"; }
+}
+
+function check_inherited_struct_rollback(): int {
+    $shared shared<StructOwnerChild> = new StructOwnerChild(10);
+    $unique unique<StructOwnerChild> = new StructOwnerChild(11);
+    try { $shared = new StructOwnerChild(12, true); }
+    catch (Exception $failure) { if ($failure->get_message() !== "incomplete struct child") { return 1; } }
+    try { $unique = new StructOwnerChild(13, true); }
+    catch (Exception $failure) { if ($failure->get_message() !== "incomplete struct child") { return 2; } }
+    if ($shared->id !== 10 || $unique->id !== 11 || $shared->tail !== 9 || $unique->tail !== 9) { return 3; }
+    $inherited unique<InheritedConstructorOwner> = new InheritedConstructorOwner(14);
+    if ($inherited->id !== 14 || $inherited->tail !== 9) { return 4; }
+    return 0;
+}
+
+struct ImplicitConstructionGate {
+    public static bool $fail = false;
+}
+
+struct ImplicitFirstMember {
+    public string $label = "M";
+    public function __destruct() { echo $this->label; }
+}
+
+struct NestedLease {
+    public function __destruct() { echo "L"; }
+}
+
+struct ImplicitLastMember {
+    public string $label = "F";
+    public shared<NestedLease> $lease;
+    public function __construct() {
+        if (ImplicitConstructionGate::$fail) { throw new Exception("implicit rollback"); }
+    }
+    public function __destruct() { echo $this->label; }
+}
+
+struct ImplicitOwner {
+    public ImplicitFirstMember $first;
+    public ImplicitLastMember $last;
+    public function __destruct() { echo "A"; }
+}
+
+struct ImplicitFirstBranch {
+    public ImplicitFirstMember $value;
+}
+
+struct ImplicitLastBranch {
+    public ImplicitLastMember $value;
+    public weak<NestedLease> $observer;
+    public shared<NestedLease> $later;
+    public string $text = "branch";
+}
+
+data struct NestedImplicitOwner {
+    public ImplicitFirstBranch $first;
+    public ImplicitLastBranch $last;
+    public function __destruct() { echo "A"; }
+}
+
+struct FalliblePlainMember {
+    public string $label = "ready";
+    public function __construct() {
+        if (ImplicitConstructionGate::$fail) { throw new Exception("incomplete owner"); }
+    }
+}
+
+struct ImplicitOwnerWithDrop {
+    public FalliblePlainMember $value;
+    public function __destruct() { echo "U"; }
+}
+
+data struct KeyedImplicitOwner {
+    public ImplicitFirstMember $value;
+    public function __destruct() { echo "K"; }
+}
+
+function check_implicit_inline_copy(): int {
+    $inline NestedImplicitOwner;
+    {
+        $lease shared<NestedLease> = new NestedLease();
+        $inline->last->observer = weak($lease);
+        $inline->last->later = $lease;
+    }
+    $copied NestedImplicitOwner = $inline;
+    if (lock($copied->last->observer) !== $inline->last->later) { return 2; }
+    if ($copied->first->value->label !== "M" || $inline->last->value->label !== "F" || $copied->last->text !== "branch") { return 1; }
+    echo ":";
+    return 0;
+}
+
+function check_implicit_owner_rollback(): int {
+    $shared shared<ImplicitOwner> = new ImplicitOwner();
+    $previous = weak($shared);
+    $unique unique<ImplicitOwner> = new ImplicitOwner();
+    ImplicitConstructionGate::$fail = true;
+    try { $shared = new ImplicitOwner(); }
+    catch (Exception $failure) { if ($failure->get_message() !== "implicit rollback") { return 1; } }
+    try { $unique = new ImplicitOwner(); }
+    catch (Exception $failure) { if ($failure->get_message() !== "implicit rollback") { return 2; } }
+    ImplicitConstructionGate::$fail = false;
+    if (lock($previous) !== $shared || $shared->first->label !== "M" || $unique->last->label !== "F") { return 3; }
+    echo ":";
+    return 0;
+}
+
+function check_implicit_outer_drop(): int {
+    $shared shared<ImplicitOwnerWithDrop> = new ImplicitOwnerWithDrop();
+    $unique unique<ImplicitOwnerWithDrop> = new ImplicitOwnerWithDrop();
+    ImplicitConstructionGate::$fail = true;
+    try { $shared = new ImplicitOwnerWithDrop(); }
+    catch (Exception $failure) { if ($failure->get_message() !== "incomplete owner") { return 1; } }
+    try { $unique = new ImplicitOwnerWithDrop(); }
+    catch (Exception $failure) { if ($failure->get_message() !== "incomplete owner") { return 2; } }
+    ImplicitConstructionGate::$fail = false;
+    if ($shared->value->label !== "ready" || $unique->value->label !== "ready") { return 3; }
+    echo ":";
+    return 0;
+}
+
+function check_keyed_implicit_owner(): int {
+    $seed ImplicitFirstMember;
+    $owner shared<KeyedImplicitOwner> = {value: $seed};
+    if ($owner->value->label !== "M") { return 1; }
+    echo ":";
+    return 0;
+}
+
+class NamedInput {
+    public int $id;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() { echo "N", $this->id; }
+}
+
+data class NamedOwner {
+    public NamedInput $input;
+    public int $version = 1;
+}
+
+function named_input(int $id): NamedInput {
+    echo "V", $id;
+    return new NamedInput($id);
+}
+
+function failed_named_version(): int {
+    echo "X";
+    throw new Exception("named input failed");
+}
+
+function named_version(): int {
+    echo "Y";
+    return 3;
+}
+
+function check_named_owner(): int {
+    $owner NamedOwner = {input: named_input(1)};
+    if ($owner->version !== 1 || $owner->input->id !== 1) { return 1; }
+    $old_owner = weak($owner);
+    $old_input = weak($owner->input);
+    try { $owner = {input: named_input(2), version: failed_named_version()}; return 2; }
+    catch (Exception $failure) {
+        if ($failure->get_message() !== "named input failed") { return 3; }
+    }
+    if (lock($old_owner) !== $owner || lock($old_input) !== $owner->input) { return 4; }
+    $owner = {version: named_version(), input: named_input(4)};
+    if (lock($old_owner) !== null || lock($old_input) !== null) { return 5; }
+    if ($owner->version !== 3 || $owner->input->id !== 4) { return 6; }
+    return 0;
+}
+
+struct AliasedOwner {
+    public static int $drops = 0;
+    public int $id = 7;
+    public function __destruct() { ++AliasedOwner::$drops; }
+}
+
+function transfer_aliased_owner(unique<AliasedOwner> &$to, unique<AliasedOwner> &$from): void {
+    $to = move($from);
+}
+
+function check_owner_self_assignment(): int {
+    $shared shared<AliasedOwner> = new AliasedOwner();
+    $observer = weak($shared);
+    $same_shared =& $shared;
+    $same_shared = $shared;
+    $same_observer =& $observer;
+    $same_observer = $observer;
+    if (lock($observer) !== $shared || AliasedOwner::$drops !== 0) { return 1; }
+
+    $unique unique<AliasedOwner> = new AliasedOwner();
+    $unique = move($unique);
+    $same_unique =& $unique;
+    transfer_aliased_owner($unique, $same_unique);
+    if ($unique->id !== 7 || AliasedOwner::$drops !== 0) { return 2; }
+
+    $shared = null;
+    $empty unique<AliasedOwner>;
+    $unique = move($empty);
+    $same_observer = $observer;
+    if ($observer->is_empty() || lock($observer) !== null || AliasedOwner::$drops !== 2) { return 3; }
+    return 0;
+}
+
+function check_nested_implicit_owner(): int {
+    $shared shared<NestedImplicitOwner> = new NestedImplicitOwner();
+    $previous = weak($shared);
+    $unique unique<NestedImplicitOwner> = new NestedImplicitOwner();
+    {
+        $lease shared<NestedLease> = new NestedLease();
+        $shared->last->later = $lease;
+        $unique->last->later = $lease;
+    }
+    ImplicitConstructionGate::$fail = true;
+    try { $shared = new NestedImplicitOwner(); }
+    catch (Exception $failure) { if ($failure->get_message() !== "implicit rollback") { return 1; } }
+    try { $unique = new NestedImplicitOwner(); }
+    catch (Exception $failure) { if ($failure->get_message() !== "implicit rollback") { return 2; } }
+    try { $failed NestedImplicitOwner; }
+    catch (Exception $failure) { if ($failure->get_message() !== "implicit rollback") { return 4; } }
+    ImplicitConstructionGate::$fail = false;
+    if (lock($previous) !== $shared || $unique->first->value->label !== "M") { return 3; }
+    echo ":";
+    return 0;
+}
+
+function check_keyed_mixed_owner(): int {
+    $seed ImplicitFirstBranch;
+    $seed->value->label = "S";
+    $selected NestedImplicitOwner = {first: $seed};
+    if ($selected->first->value->label !== "S" || $selected->last->text !== "branch") { return 1; }
+    ImplicitConstructionGate::$fail = true;
+    try { $selected = {first: $seed}; return 2; }
+    catch (Exception $failure) { if ($failure->get_message() !== "implicit rollback") { return 3; } }
+    ImplicitConstructionGate::$fail = false;
+    if ($selected->first->value->label !== "S" || $selected->last->value->label !== "F") { return 4; }
+    echo ":";
+    return 0;
+}
+
+class ConstructionObserver {
+    public weak<ObservedBase> $watch;
+}
+
+struct BaseMember {
+    public int $id = 7;
+    public function __destruct() { echo $this->id; }
+}
+
+struct ChildMember {
+    public int $id = 8;
+    public function __destruct() { echo $this->id; }
+}
+
+class SharedMember {
+    public int $id = 9;
+    public function __destruct() { echo $this->id; }
+}
+
+struct CompositeOwner {
+    public ChildMember $member;
+    public ?SharedMember $owner = null;
+    public weak<SharedMember> $observer;
+
+    public function __construct(bool $fail = false) {
+        $this->owner = new SharedMember();
+        $this->observer = weak($this->owner);
+        if ($fail) { throw new Exception("incomplete composite"); }
+    }
+
+    public function __destruct() { echo "H"; }
+}
+
+function check_composite(): int {
+    $shared shared<CompositeOwner> = new CompositeOwner();
+    $unique unique<CompositeOwner> = new CompositeOwner();
+    try { $shared = new CompositeOwner(true); }
+    catch (Exception $failure) { if ($failure->get_message() !== "incomplete composite") { return 31; } }
+    try { $unique = new CompositeOwner(true); }
+    catch (Exception $failure) { if ($failure->get_message() !== "incomplete composite") { return 32; } }
+    if (lock($shared->observer) !== $shared->owner || lock($unique->observer) !== $unique->owner) { return 33; }
+    echo ":";
+    return 0;
+}
+
+class ObservedBase {
+    public BaseMember $base_member;
+
+    public function __construct(ConstructionObserver $observer) {
+        $observer->watch = weak($this);
+        if (lock($observer->watch) !== null) { throw new Exception("base published early"); }
+    }
+
+    public function __destruct() { echo "B"; }
+}
+
+class ObservedChild extends ObservedBase {
+    public ChildMember $child_member;
+
+    public function __construct(ConstructionObserver $observer, bool $fail) {
+        parent::__construct($observer);
+        if (lock($observer->watch) !== null) { throw new Exception("child published early"); }
+        if ($fail) { throw new Exception("incomplete child"); }
+    }
+
+    public function __destruct() { echo "C"; }
+}
+
+function check_publication(): int {
+    $observer = new ConstructionObserver();
+    $owner = new ObservedChild($observer, false);
+    $previous = $owner;
+    $live = $observer->watch;
+    if (lock($live) !== $previous) { return 21; }
+    echo ":";
+    try { $owner = new ObservedChild($observer, true); }
+    catch (Exception $failure) {
+        if ($failure->get_message() !== "incomplete child") { return 22; }
+        echo ":";
+    }
+    if ($owner !== $previous || lock($live) !== $previous || lock($observer->watch) !== null) { return 23; }
+    return 0;
+}
+
+function check_control_cleanup(): int {
+    for ($i = 0; $i < 3; ++$i) {
+        $local unique<ConstructedOwner> = new ConstructedOwner($i + 1);
+        try {
+            if ($i === 0) { continue; }
+            break;
+        } finally { echo "F"; }
+    }
+    $watch weak<ConstructedOwner>;
+    try {
+        $local shared<ConstructedOwner> = new ConstructedOwner(3);
+        $watch = weak($local);
+        throw new Exception("leave");
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "leave" || $watch->is_empty() || lock($watch) !== null) { return 41; }
+        echo "Q";
+    }
+    try {
+        try { throw new Exception("original"); }
+        catch (Exception $failure) {
+            $local shared<ConstructedOwner> = new ConstructedOwner(4);
+            $watch = weak($local);
+            $failure = new Exception("replacement");
+            throw;
+        }
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "original" || $watch->is_empty() || lock($watch) !== null) { return 42; }
+        echo "R";
+    }
+    return 0;
+}
+
+class RetainedStaticOwner {
+    public static ?self $slot = null;
+    public int $n = 9;
+    public function __destruct() { echo "D"; }
+}
+
+struct StaticQualifier {
+    public static int $number = 0;
+    public static ?RetainedStaticOwner $owner_slot = null;
+    public static function mark(int $value): int { echo $value; return $value; }
+    public function __destruct() { echo "Q"; }
+}
+
+function temporary_qualifier(bool $fail = false): unique<StaticQualifier> {
+    echo "A";
+    if ($fail) { throw new Exception("static qualifier failed"); }
+    return new StaticQualifier();
+}
+
+function qualifier_argument(): int {
+    echo "B";
+    return 7;
+}
+
+function static_owner_argument(bool $fail = false): RetainedStaticOwner {
+    echo "V";
+    if ($fail) { throw new Exception("static RHS failed"); }
+    return new RetainedStaticOwner();
+}
+
+function check_static_storage(): int {
+    RetainedStaticOwner::$slot = new RetainedStaticOwner();
+    $watch = weak(RetainedStaticOwner::$slot);
+    if (lock($watch) === null) { return 1; }
+    RetainedStaticOwner::$slot = null;
+    if (lock($watch) !== null) { return 2; }
+
+    $shared shared<StaticQualifier>;
+    $weak weak<StaticQualifier>;
+    $unique unique<StaticQualifier>;
+    $shared::$number = 4;
+    $weak::$number += 1;
+    if ($unique::$number !== 5) { return 3; }
+    if (temporary_qualifier()::mark(qualifier_argument()) !== 7) { return 4; }
+
+    temporary_qualifier()::$owner_slot = static_owner_argument();
+    $prior = weak(StaticQualifier::$owner_slot);
+    try { temporary_qualifier(true)::$owner_slot = static_owner_argument(); return 5; }
+    catch (Exception $failure) { if ($failure->get_message() !== "static qualifier failed") { return 6; } }
+    try { temporary_qualifier()::$owner_slot = static_owner_argument(true); return 7; }
+    catch (Exception $failure) { if ($failure->get_message() !== "static RHS failed") { return 8; } }
+    if (lock($prior) === null || lock($prior) !== StaticQualifier::$owner_slot) { return 9; }
+    if (temporary_qualifier()::$owner_slot->n !== 9) { return 10; }
+    StaticQualifier::$owner_slot = null;
+    if (lock($prior) !== null || $prior->is_empty()) { return 11; }
+    return 0;
+}
+
+class DispatchOwner {
+    public int $n = 9;
+}
+
+interface OwnerContract {
+    public function inspect(DispatchOwner $owner): ?DispatchOwner;
+}
+
+class OwnerDispatchBase {
+    public virtual function inspect(DispatchOwner $owner): ?DispatchOwner { return $owner; }
+}
+
+class OwnerDispatchChild extends OwnerDispatchBase implements OwnerContract {
+    public override function inspect(?DispatchOwner $owner): DispatchOwner {
+        if ($owner === null) { return new DispatchOwner(); }
+        return $owner;
+    }
+}
+
+function check_dispatch_presence(): int {
+    $item = new DispatchOwner();
+    $concrete = new OwnerDispatchChild();
+    $base OwnerDispatchBase = $concrete;
+    $contract OwnerContract = $concrete;
+    if ($base->inspect($item) !== $item || $contract->inspect($item) !== $item) { return 1; }
+    if ($concrete->inspect(null)->n !== 9) { return 2; }
+    return 0;
+}
+
+struct TraitCleanupMember {
+    public function __destruct() { echo "M"; }
+}
+
+struct TraitCleanupLease {
+    public function __destruct() { echo "L"; }
+}
+
+trait TraitOwnerLifecycle {
+    public int $n;
+    public TraitCleanupMember $member;
+    public shared<TraitCleanupLease> $lease;
+
+    private function __construct(int $n, bool $fail = false) {
+        $this->n = $n;
+        $this->lease = new TraitCleanupLease();
+        if ($fail) { throw new Exception("incomplete trait owner"); }
+    }
+
+    public function __destruct() { echo "T", $this->n; }
+}
+
+struct TraitOwnedRecord {
+    use TraitOwnerLifecycle;
+
+    public static function shared_new(int $n, bool $fail = false): shared<TraitOwnedRecord> {
+        return new TraitOwnedRecord($n, $fail);
+    }
+
+    public static function unique_new(int $n, bool $fail = false): unique<TraitOwnedRecord> {
+        return new TraitOwnedRecord($n, $fail);
+    }
+}
+
+function check_trait_owner_lifecycle(): int {
+    $shared = TraitOwnedRecord::shared_new(1);
+    $unique = TraitOwnedRecord::unique_new(2);
+    try { $shared = TraitOwnedRecord::shared_new(3, true); }
+    catch (Exception $failure) { if ($failure->get_message() !== "incomplete trait owner") { return 1; } }
+    try { $unique = TraitOwnedRecord::unique_new(4, true); }
+    catch (Exception $failure) { if ($failure->get_message() !== "incomplete trait owner") { return 2; } }
+    return $shared->n === 1 && $unique->n === 2 ? 0 : 3;
+}
+
+class ProtectedCleanupBase {
+    public int $n;
+    protected function __construct(int $n) { $this->n = $n; }
+    protected function __destruct() { echo "B", $this->n; }
+}
+
+class PublicCleanupChild extends ProtectedCleanupBase {
+    public function __construct(int $n, bool $fail = false) {
+        parent::__construct($n);
+        if ($fail) { throw new Exception("incomplete cleanup child"); }
+    }
+
+    public function __destruct() { echo "C", $this->n; }
+}
+
+function cleanup_base_view(PublicCleanupChild $child): ProtectedCleanupBase { return $child; }
+
+function check_owner_cleanup_visibility(): int {
+    $child ?PublicCleanupChild = new PublicCleanupChild(4);
+    $base ?ProtectedCleanupBase = cleanup_base_view($child);
+    $watch = weak($base);
+    try { $base = new PublicCleanupChild(5, true); }
+    catch (Exception $failure) {
+        if ($failure->get_message() !== "incomplete cleanup child") { return 1; }
+        echo "F";
+    }
+    if (lock($watch) !== $base) { return 2; }
+    $child = null;
+    if (lock($watch)->n !== 4) { return 3; }
+    $base = null;
+    return lock($watch) === null && !$watch->is_empty() ? 0 : 4;
+}
+
+struct ConstructorBorrowPayload {
+    public int $n;
+    public function __construct(int $n) { $this->n = $n; }
+}
+
+struct ConstructorBorrowReader {
+    public int $sum;
+
+    public function __construct(int $tag, const shared<ConstructorBorrowPayload> &$view,
+        const weak<ConstructorBorrowPayload> &$observer, const unique<ConstructorBorrowPayload> &$unique) {
+        $this->sum = $tag + $view->n + lock($observer)->n + $unique->n;
+    }
+}
+
+struct ConstructorBorrowForward extends ConstructorBorrowReader {
+    public function __construct(const shared<ConstructorBorrowPayload> &$view,
+        const weak<ConstructorBorrowPayload> &$observer, const unique<ConstructorBorrowPayload> &$unique) {
+        parent::__construct(2, $view, $observer, $unique);
+    }
+}
+
+function replace_constructor_borrow(shared<ConstructorBorrowPayload> &$slot): int {
+    $slot = new ConstructorBorrowPayload(20);
+    return 1;
+}
+
+function check_constructor_borrows(): int {
+    $shared shared<ConstructorBorrowPayload> = new ConstructorBorrowPayload(10);
+    $old = weak($shared);
+    $observed shared<ConstructorBorrowPayload> = new ConstructorBorrowPayload(40);
+    $observer = weak($observed);
+    $unique unique<ConstructorBorrowPayload> = new ConstructorBorrowPayload(30);
+    $heap = new ConstructorBorrowReader(view: $shared, observer: $observer, unique: $unique,
+        tag: replace_constructor_borrow($shared));
+    if ($heap->sum !== 91 || lock($old) !== null || $unique->n !== 30) { return 1; }
+    $inline ConstructorBorrowReader(2, $shared, $observer, $unique);
+    $forward unique<ConstructorBorrowForward> = new ConstructorBorrowForward($shared, $observer, $unique);
+    if ($inline->sum !== 92 || $forward->sum !== 92 || lock($observer) !== $observed || $unique->n !== 30) { return 2; }
+    return 0;
+}
+
+if (check_replacement() !== 0) { return 1; }
+check_empty();
+if (check_inherited_struct_rollback() !== 0) { return 6; }
+if (check_implicit_inline_copy() !== 0 || check_implicit_owner_rollback() !== 0) { return 7; }
+if (check_implicit_outer_drop() !== 0 || check_keyed_implicit_owner() !== 0) { return 8; }
+if (check_nested_implicit_owner() !== 0) { return 9; }
+if (check_keyed_mixed_owner() !== 0) { return 10; }
+if (check_composite() !== 0) { return 2; }
+if (check_publication() !== 0) { return 3; }
+if (check_control_cleanup() !== 0) { return 4; }
+if (check_static_storage() !== 0) { return 5; }
+if (check_trait_owner_lifecycle() !== 0) { return 11; }
+if (check_owner_cleanup_visibility() !== 0) { return 12; }
+if (check_named_owner() !== 0) { return 13; }
+if (check_owner_self_assignment() !== 0) { return 14; }
+if (check_constructor_borrows() !== 0) { return 15; }
+return check_dispatch_presence();

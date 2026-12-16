@@ -3,11 +3,20 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Concrete allocations carry the identities they can be viewed through across units. */
-final readonly class lowered_object_access implements lowered_operation
+/** Check allocation identity, or only presence for a cast with a statically compatible target. */
+final class lowered_object_access implements lowered_operation
 {
-	public function __construct(public scalar_place $owner, public string $target, public ?scalar_place $test_result)
+	public private(set) scalar_place $owner;
+	/** Null for a cast that checks presence alone. */
+	public private(set) ?string $target;
+	/** Null for a cast that raises on failure. */
+	public private(set) ?scalar_place $test_result;
+
+	public function __construct(scalar_place $owner, ?string $target, ?scalar_place $test_result)
 	{
+		$this->owner = $owner;
+		$this->target = $target;
+		$this->test_result = $test_result;
 	}
 
 	public function may_throw(): bool
@@ -94,8 +103,14 @@ trait Lowered_Object_Views
 		return $id;
 	}
 
+	/** Use the settled relationship to decide whether this check needs an allocation identity. */
 	private function object_access(ast_object_access_expression $e, scalar_place $owner, ?scalar_place $result): void
 	{
-		$this->function->instructions[] = new lowered_object_access($owner, $this->runtime_identity($e->target_type()->payload), $result);
+		$target = $e->dynamic_check() ? $this->runtime_identity($e->target_type()->payload) : null;
+		if ($target === null && $result !== null) {
+			$this->function->store($result, $this->function->define(scalar_opcode::owner_present, [$owner]));
+			return;
+		}
+		$this->function->instructions[] = new lowered_object_access($owner, $target, $result);
 	}
 }

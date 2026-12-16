@@ -1,0 +1,1237 @@
+struct CapturedOwner {
+    public int $n = 9;
+    public function __destruct() { echo "D"; }
+}
+
+function check_shared_capture(): int {
+    $source shared<CapturedOwner> = new CapturedOwner();
+    $watch = weak($source);
+    $read = function() use ($source): int {
+        $nested = function() use (&$source): int { return $source->n; };
+        return $nested();
+    };
+    $source = null;
+    if (lock($watch) === null || $read() !== 9 || $read() !== 9) { return 1; }
+    echo "S";
+    return 0;
+}
+
+function check_weak_captures(): int {
+    $source shared<CapturedOwner> = new CapturedOwner();
+    $watch = weak($source);
+    $empty weak<CapturedOwner>;
+    $snapshot = fn(): bool => lock($watch) !== null;
+    $borrow = function() use (&$watch): bool { return $watch->is_empty(); };
+    $watch = $empty;
+    if (!$snapshot() || !$snapshot() || !$borrow()) { return 1; }
+    $source = null;
+    if ($snapshot()) { return 2; }
+    echo "W";
+    return 0;
+}
+
+function borrowed_unique_value(const unique<CapturedOwner> &$source): int {
+    $read = function() use (&$source): int { return $source->n; };
+    return $read();
+}
+
+function check_unique_capture(): int {
+    $source unique<CapturedOwner> = new CapturedOwner();
+    $clear = function() use (&$source): void { $moved = move($source); };
+    if (borrowed_unique_value($source) !== 9) { return 1; }
+    $clear();
+    if ($source !== null) { return 2; }
+    echo "U";
+    return 0;
+}
+
+function watch_later(weak<CapturedOwner> $watch): function<bool()> {
+    return fn() => lock($watch) !== null;
+}
+
+function check_owned_capture(): int {
+    $source shared<CapturedOwner> = new CapturedOwner();
+    $read = watch_later(weak($source));
+    if (!$read()) { return 1; }
+    $source = null;
+    if ($read()) { return 2; }
+    clean($read);
+    if (isset($read)) { return 3; }
+    echo "O";
+    return 0;
+}
+
+function echo_observer(weak<CapturedOwner> $watch): weak<CapturedOwner> {
+    return $watch;
+}
+
+function shared_number(shared<CapturedOwner> $owner): int {
+    return $owner->n;
+}
+
+function &stored_owner_slot(unique<CapturedOwner> &$owner): unique<CapturedOwner> {
+    return $owner;
+}
+
+function copy_handle<T>(T $value): T where T: Copyable {
+    return $value;
+}
+
+function apply_handle<T>(T $value, callback<T, T> $operation): T where T: Copyable {
+    return $operation($value);
+}
+
+function check_stored_signatures(): int {
+    $shared shared<CapturedOwner> = new CapturedOwner();
+    $member function<int(shared<CapturedOwner>)> = shared_number(...);
+    if ($member($shared) !== 9 || copy_handle($shared) !== $shared) { return 1; }
+
+    $watch = weak($shared);
+    $live function<bool(weak<CapturedOwner>)> = fn($observer) => lock($observer) !== null;
+    $copy function<weak<CapturedOwner>(weak<CapturedOwner>)> = echo_observer(...);
+    $selected = apply_handle<weak<CapturedOwner>>($copy($watch), echo_observer(...));
+    if (!$live($selected) || lock($selected) !== $shared) { return 2; }
+    $shared = null;
+    if ($live($selected)) { return 3; }
+
+    $unique unique<CapturedOwner> = new CapturedOwner();
+    $take function<unique<CapturedOwner>(unique<CapturedOwner>)> = fn($owner) => move($owner);
+    $moved = $take(move($unique));
+    if ($unique !== null || $moved->n !== 9) { return 4; }
+
+    $borrow function<unique<CapturedOwner>&(unique<CapturedOwner>&)> = stored_owner_slot(...);
+    $alias =& $borrow($moved);
+    $alias->n = 10;
+    if ($moved->n !== 10) { return 5; }
+
+    $make = fn(): unique<CapturedOwner> => new CapturedOwner();
+    $replacement = $make();
+    if ($replacement->n !== 9) { return 6; }
+    echo "V";
+    return 0;
+}
+
+function fill_omitted_owner(shared<CapturedOwner> $owner = null): void {
+    $owner = new CapturedOwner();
+}
+
+function check_closure_defaults(): int {
+    $empty = function(weak<CapturedOwner> $watch = null): bool { return $watch->is_empty(); };
+    if (!$empty()) { return 1; }
+    fill_omitted_owner();
+    echo "A";
+    $fill = function(shared<CapturedOwner> $owner = null): void { $owner = new CapturedOwner(); };
+    $fill();
+    echo "B";
+    return 0;
+}
+
+function shared_output(shared<CapturedOwner> $source): Iterator<shared<CapturedOwner>> {
+    yield $source;
+}
+
+function weak_output(): Iterator<weak<CapturedOwner>> {
+    $source shared<CapturedOwner> = new CapturedOwner();
+    yield weak($source);
+}
+
+function copy_observer(weak<CapturedOwner> $watch = null): Iterator<weak<CapturedOwner>> {
+    yield $watch;
+}
+
+function unique_capture(unique<CapturedOwner> $owner): Iterator<int> {
+    yield $owner->n;
+}
+
+function unique_capture_with_word(unique<CapturedOwner> $owner, int $suffix): Iterator<int> {
+    yield $owner->n;
+    yield $suffix;
+}
+
+function rejected_suffix(): int {
+    echo "F";
+    throw new Exception("generator argument");
+}
+
+class RequiredYieldCapture {
+    public int $n = 9;
+}
+
+function required_capture(RequiredYieldCapture $owner): Iterator<int> {
+    yield $owner->n;
+}
+
+function absent_capture(): ?RequiredYieldCapture {
+    echo "P";
+    return null;
+}
+
+function check_generator_outputs(): int {
+    $source shared<CapturedOwner> = new CapturedOwner();
+    $watch = weak($source);
+    $persist shared<CapturedOwner>;
+    $cursor = shared_output($source);
+    $source = null;
+    foreach ($cursor as $item) {
+        $persist = $item;
+        break;
+    }
+    foreach ($cursor as $item) { return 1; }
+    if (lock($watch) === null || $persist->n !== 9) { return 2; }
+    $persist = null;
+    if (lock($watch) !== null) { return 3; }
+    echo "G";
+
+    $remember weak<CapturedOwner>;
+    $observer = weak_output();
+    foreach ($observer as $item) {
+        if (lock($item) === null) { return 4; }
+        $remember = $item;
+        break;
+    }
+    if (lock($remember) === null) { return 5; }
+    foreach ($observer as $item) { return 6; }
+    if (lock($remember) !== null || $remember->is_empty()) { return 7; }
+    echo "Y";
+    return 0;
+}
+
+function check_generator_inputs(): int {
+    $owner shared<CapturedOwner> = new CapturedOwner();
+    $watch = weak($owner);
+    $empty weak<CapturedOwner>;
+    $live = copy_observer($watch);
+    $watch = $empty;
+    foreach ($live as $observer) {
+        if (lock($observer) === null) { return 1; }
+    }
+    foreach (copy_observer() as $observer) {
+        if (!$observer->is_empty()) { return 2; }
+    }
+    $owner = null;
+    echo "I";
+
+    $unique unique<CapturedOwner> = new CapturedOwner();
+    if (true) {
+        $unstarted = unique_capture(move($unique));
+        if ($unique !== null) { return 3; }
+        echo "A";
+    }
+    $unique = new CapturedOwner();
+    $started = unique_capture(move($unique));
+    foreach ($started as $value) {
+        if ($value !== 9) { return 4; }
+        echo "B";
+        break;
+    }
+    foreach ($started as $value) { return 5; }
+    echo "C";
+    return 0;
+}
+
+function check_generator_argument_order(): int {
+    $unique unique<CapturedOwner> = new CapturedOwner();
+    $cursor = unique_capture_with_word(suffix: 5, owner: move($unique));
+    if ($unique !== null) { return 1; }
+    foreach ($cursor as $value) { echo $value; }
+
+    $unique = new CapturedOwner();
+    try {
+        $unreached = unique_capture_with_word(owner: move($unique), suffix: rejected_suffix());
+        return 2;
+    } catch (Exception $error) {
+        if ($unique !== null) { return 3; }
+        echo "H";
+    }
+
+    $unique = new CapturedOwner();
+    try {
+        $unreached = unique_capture_with_word(suffix: rejected_suffix(), owner: move($unique));
+        return 4;
+    } catch (Exception $error) {
+        if ($unique === null) { return 5; }
+        echo "K";
+    }
+    return 0;
+}
+
+struct FrameOwnerSerial {
+    public static int $next = 0;
+    public static bool $fail = false;
+}
+
+class FrameOwner {
+    public int $id;
+    public function __construct() {
+        if (FrameOwnerSerial::$fail) { throw new Exception("frame replacement failed"); }
+        $next = FrameOwnerSerial::$next + 1;
+        FrameOwnerSerial::$next = $next;
+        $this->id = $next;
+    }
+    public function __destruct() { echo "L", $this->id; }
+}
+
+function frame_owner_views(): Iterator<weak<FrameOwner>> {
+    $current FrameOwner;
+    $current = new FrameOwner();
+    $current = $current;
+    $optional ?FrameOwner;
+    $optional = $current;
+    unset($optional);
+    yield weak($current);
+    $current = new FrameOwner();
+    yield weak($current);
+}
+
+function checked_frame_replacement(?FrameOwner $replacement): Iterator<weak<FrameOwner>> {
+    $current FrameOwner;
+    $current = new FrameOwner();
+    yield weak($current);
+    $current = $replacement;
+    yield weak($current);
+}
+
+function check_frame_owner_slots(): int {
+    {
+        $unstarted = frame_owner_views();
+    }
+    if (FrameOwnerSerial::$next !== 0) { return 1; }
+
+    $first weak<FrameOwner>;
+    $last weak<FrameOwner>;
+    $count = 0;
+    foreach (frame_owner_views() as $watch) {
+        ++$count;
+        if ($count === 1) {
+            $first = $watch;
+            if (lock($first)->id !== 1) { return 2; }
+        } else {
+            $last = $watch;
+            if ($first->is_empty() || lock($first) !== null || lock($last)->id !== 2) { return 3; }
+        }
+    }
+    if ($count !== 2 || $last->is_empty() || lock($last) !== null) { return 4; }
+    echo "C";
+
+    $abandoned weak<FrameOwner>;
+    {
+        $cursor = frame_owner_views();
+        foreach ($cursor as $watch) {
+            $abandoned = $watch;
+            if (lock($abandoned)->id !== 3) { return 5; }
+            echo "B";
+            break;
+        }
+        if (lock($abandoned) === null) { return 6; }
+    }
+    if ($abandoned->is_empty() || lock($abandoned) !== null) { return 7; }
+    echo "A";
+    return 0;
+}
+
+function check_frame_construction_failure(): int {
+    $previous weak<FrameOwner>;
+    $cursor = frame_owner_views();
+    try {
+        foreach ($cursor as $watch) {
+            $previous = $watch;
+            FrameOwnerSerial::$fail = true;
+            echo "Y";
+        }
+        return 1;
+    } catch (Exception $failure) {
+        FrameOwnerSerial::$fail = false;
+        if ($failure->get_message() !== "frame replacement failed") { return 2; }
+        echo "E";
+    }
+    if ($previous->is_empty() || lock($previous) !== null || FrameOwnerSerial::$next !== 4) { return 3; }
+    foreach ($cursor as $unexpected) { return 4; }
+    return 0;
+}
+
+function frame_weak_locals(weak<CapturedOwner> $incoming): Iterator<weak<CapturedOwner>> {
+    $watch = $incoming;
+    unset($incoming);
+    $watch = $watch;
+    yield $watch;
+    $source shared<CapturedOwner> = new CapturedOwner();
+    $watch = weak($source);
+    yield $watch;
+    $source = null;
+    yield $watch;
+    $empty weak<CapturedOwner>;
+    $watch = $empty;
+    yield $watch;
+    $watch = weak(new CapturedOwner());
+    yield $watch;
+}
+
+function check_frame_weak_locals(): int {
+    $original shared<CapturedOwner> = new CapturedOwner();
+    $count = 0;
+    foreach (frame_weak_locals(weak($original)) as $watch) {
+        ++$count;
+        if ($count === 1) {
+            if (lock($watch) !== $original) { return 1; }
+            $original = null;
+        } elseif ($count === 2) {
+            if (lock($watch)->n !== 9) { return 2; }
+        } elseif ($count === 4) {
+            if (!$watch->is_empty()) { return 3; }
+        } elseif ($watch->is_empty() || lock($watch) !== null) { return 4; }
+    }
+    if ($count !== 5) { return 5; }
+    echo "W";
+    return 0;
+}
+
+struct LocalCursorOwner {
+    public int $id;
+    public function __construct() {
+        if (FrameOwnerSerial::$fail) { throw new Exception("unique replacement failed"); }
+        $next = FrameOwnerSerial::$next + 1;
+        FrameOwnerSerial::$next = $next;
+        $this->id = $next;
+    }
+    public function __destruct() { echo "Q", $this->id; }
+}
+
+function frame_unique_locals(unique<LocalCursorOwner> $incoming): Iterator<int> {
+    $owner = move($incoming);
+    yield $owner->id;
+    {
+        $other = move($owner);
+        $owner = new LocalCursorOwner();
+        yield $owner->id;
+        $owner = move($other);
+    }
+    yield $owner->id;
+    $incoming = move($owner);
+}
+
+function check_frame_unique_locals(): int {
+    FrameOwnerSerial::$next = 0;
+    $source unique<LocalCursorOwner> = new LocalCursorOwner();
+    $steps = 0;
+    foreach (frame_unique_locals(move($source)) as $id) {
+        ++$steps;
+        if ($steps === 2) {
+            if ($id !== 2) { return 1; }
+        } elseif ($id !== 1) { return 2; }
+        echo "V";
+    }
+    if ($steps !== 3 || $source !== null) { return 3; }
+    {
+        $source = new LocalCursorOwner();
+        $cursor = frame_unique_locals(move($source));
+        foreach ($cursor as $id) {
+            if ($id !== 3) { return 4; }
+            echo "B";
+            break;
+        }
+    }
+
+    $source = new LocalCursorOwner();
+    $cursor = frame_unique_locals(move($source));
+    try {
+        foreach ($cursor as $id) {
+            if ($id !== 4) { return 5; }
+            FrameOwnerSerial::$fail = true;
+            echo "T";
+        }
+        return 6;
+    } catch (Exception $failure) {
+        FrameOwnerSerial::$fail = false;
+        if ($failure->get_message() !== "unique replacement failed") { return 7; }
+        echo "X";
+    }
+    foreach ($cursor as $unexpected) { return 8; }
+    return 0;
+}
+
+function frame_lock_value(weak<CapturedOwner> $watch): Iterator<shared<CapturedOwner>> {
+    $selected = lock($watch);
+    $saved = $watch;
+    unset($watch);
+    yield $selected;
+    $selected = null;
+    yield lock($saved);
+}
+
+function check_frame_computed_lock(): int {
+    $source shared<CapturedOwner> = new CapturedOwner();
+    $watch = weak($source);
+    $count = 0;
+    foreach (frame_lock_value($watch) as $item) {
+        ++$count;
+        if ($count === 1) {
+            if ($item !== $source) { return 1; }
+            $source = null;
+            $item = null;
+            if (lock($watch)->n !== 9) { return 2; }
+            echo "S";
+        } elseif ($item !== null || lock($watch) !== null || $watch->is_empty()) { return 3; }
+    }
+    return $count === 2 ? 0 : 4;
+}
+
+function computed_frame_owner(): unique<LocalCursorOwner> { return new LocalCursorOwner(); }
+
+function frame_call_word(int $word): int {
+    echo "F", $word;
+    if ($word === 0) { throw new Exception("late frame argument"); }
+    return $word;
+}
+
+function relay_frame_owner(unique<LocalCursorOwner> $owner, int $word): unique<LocalCursorOwner> {
+    echo "R", $word;
+    return move($owner);
+}
+
+function frame_call_values(unique<LocalCursorOwner> $incoming, int $word): Iterator<int> {
+    $current = computed_frame_owner();
+    yield $current->id;
+    $offset = 0;
+    $current = relay_frame_owner(owner: move($incoming), word: frame_call_word($word + $offset));
+    yield $current->id;
+}
+
+function check_frame_computed_call(): int {
+    FrameOwnerSerial::$next = 0;
+    $input = computed_frame_owner();
+    $count = 0;
+    foreach (frame_call_values(move($input), 3) as $id) {
+        ++$count;
+        if ($count === 1 && $id !== 2 || $count === 2 && $id !== 1) { return 1; }
+        echo "J";
+    }
+    if ($count !== 2 || $input !== null) { return 2; }
+
+    $input = computed_frame_owner();
+    try {
+        foreach (frame_call_values(move($input), 0) as $id) {
+            if ($id !== 4) { return 3; }
+            echo "A";
+        }
+        return 4;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "late frame argument") { return 5; }
+        echo "X";
+    }
+    return 0;
+}
+
+struct FrameProjection {
+    public int $n = 9;
+    public bool $ready = true;
+    public byte $tag = 11;
+    public function __destruct() { echo "Z"; }
+}
+
+function frame_projected_unique(int &$sample): unique<FrameProjection> {
+    ++$sample;
+    echo "P";
+    return new FrameProjection();
+}
+
+function frame_projection_values(int $sample): Iterator<int> {
+    yield $sample + frame_projected_unique($sample)->n;
+    if (frame_projected_unique($sample)->ready) { yield $sample; }
+}
+
+function frame_projection_byte(shared<FrameProjection> $owner): Iterator<byte> {
+    yield $owner->tag;
+}
+
+function frame_observer_projection(weak<FrameProjection> $watch): Iterator<int> {
+    yield lock($watch)->n;
+    yield lock($watch)->n;
+}
+
+function check_frame_projection(): int {
+    $count = 0;
+    foreach (frame_projection_values(7) as $value) {
+        ++$count;
+        if ($count === 1 && $value !== 16 || $count === 2 && $value !== 9) { return 1; }
+        echo "J";
+    }
+    if ($count !== 2) { return 2; }
+
+    $source shared<FrameProjection> = new FrameProjection();
+    foreach (frame_projection_byte($source) as $tag) {
+        if ((int)$tag !== 11) { return 3; }
+    }
+
+    $watch = weak($source);
+    {
+        $cursor = frame_observer_projection($watch);
+        foreach ($cursor as $value) {
+            if ($value !== 9) { return 4; }
+            $source = null;
+            if ($watch->is_empty() || lock($watch) !== null) { return 5; }
+            echo "B";
+            break;
+        }
+    }
+    return 0;
+}
+
+struct FrameWriteFields {
+    public int $n = 8;
+    public byte $small = 255;
+    public float $fraction = 1.5;
+}
+
+function frame_field_operators(shared<FrameWriteFields> $record): Iterator<int> {
+    $record->n += 2;
+    $record->n -= 2;
+    $record->n *= 2;
+    $record->n /= 4;
+    $record->n %= 3;
+    $record->n **= 3;
+    $record->n &= 7;
+    $record->n |= 4;
+    $record->n ^= 2;
+    $record->n <<= 2;
+    $record->n >>= 1;
+    $up = ++$record->n;
+    yield $up;
+    $down = $record->n--;
+    yield $down;
+    for (; $record->n < 16; ++$record->n) {
+        yield $record->n;
+        continue;
+    }
+    $record->small += (byte)1;
+    $record->fraction *= 2.0;
+}
+
+function frame_rebind_owner(shared<FrameWriteFields> &$slot): int {
+    $slot = new FrameWriteFields();
+    echo "R";
+    return 3;
+}
+
+function frame_rebind_update(shared<FrameWriteFields> $slot): Iterator<int> {
+    $slot->n += frame_rebind_owner($slot);
+    yield $slot->n;
+}
+
+function frame_throwing_rhs(shared<FrameWriteFields> $owner): int {
+    $owner->n = 20;
+    echo "T";
+    throw new Exception("frame field RHS failed");
+}
+
+function frame_failing_update(shared<FrameWriteFields> $slot): Iterator<int> {
+    $slot->n += frame_throwing_rhs($slot);
+    yield $slot->n;
+}
+
+function frame_unique_consume(unique<FrameWriteFields> $slot): int { return $slot->n; }
+
+function frame_unique_update(unique<FrameWriteFields> $slot): Iterator<int> {
+    $slot->n *= 2;
+    --$slot->n;
+    yield $slot->n;
+}
+
+function check_frame_field_writes(): int {
+    $record shared<FrameWriteFields> = new FrameWriteFields();
+    $count = 0;
+    foreach (frame_field_operators($record) as $value) {
+        ++$count;
+        if ($count === 3 && $value !== 14 || $count !== 3 && $value !== 15) { return 1; }
+    }
+    if ($count !== 4 || $record->n !== 16 || $record->small !== (byte)0 || $record->fraction !== 3.0) { return 2; }
+
+    foreach (frame_rebind_update($record) as $value) {
+        if ($value !== 8 || $record->n !== 19) { return 3; }
+    }
+    try {
+        foreach (frame_failing_update($record) as $value) { return 4; }
+        return 5;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "frame field RHS failed" || $record->n !== 20) { return 6; }
+        echo "H";
+    }
+    $unique unique<FrameWriteFields> = new FrameWriteFields();
+    foreach (frame_unique_update(move($unique)) as $value) {
+        if ($value !== 15) { return 7; }
+    }
+    return $unique === null ? 0 : 8;
+}
+
+struct FrameTextField {
+    public string $text = "a string large enough to own its storage";
+    public function __destruct() { echo "Y"; }
+}
+
+function frame_text_rhs(shared<FrameTextField> &$slot): string {
+    $slot->text = "changed";
+    $slot = new FrameTextField();
+    echo "S";
+    return "!";
+}
+
+function frame_text_fields(shared<FrameTextField> $slot): Iterator<string> {
+    $slot->text .= frame_text_rhs($slot);
+    $snapshot = $slot->text;
+    yield $snapshot;
+    $snapshot = $slot->text;
+    yield $slot->text;
+}
+
+function frame_text_temporary(): unique<FrameTextField> {
+    return new FrameTextField();
+}
+
+function frame_text_projection(): Iterator<string> {
+    yield frame_text_temporary()->text;
+}
+
+function check_frame_text_fields(): int {
+    $first shared<FrameTextField> = new FrameTextField();
+    $count = 0;
+    foreach (frame_text_fields($first) as $text) {
+        ++$count;
+        if ($text !== "a string large enough to own its storage"
+            || $first->text !== "a string large enough to own its storage!") { return 1; }
+        echo "J";
+    }
+    if ($count !== 2) { return 2; }
+    foreach (frame_text_projection() as $text) {
+        if ($text !== "a string large enough to own its storage") { return 3; }
+        echo "K";
+    }
+    return 0;
+}
+
+struct FrameKeyFields {
+    public string $label = "default key";
+    public int $n = 10;
+    public function __destruct() { echo "K"; }
+}
+
+function frame_key_prepare(shared<FrameKeyFields> &$owner): void {
+    $owner->label = "key read before value call";
+    echo "R";
+}
+
+function frame_key_read(shared<FrameKeyFields> $owner, int $extra = 4): int {
+    $owner->label = "key changed by the value call";
+    echo "V";
+    return $owner->n + $extra;
+}
+
+function frame_key_temporary(): unique<FrameKeyFields> {
+    return new FrameKeyFields();
+}
+
+function frame_keyed_fields(shared<FrameKeyFields> $owner): Iterator<int,string> {
+    frame_key_prepare($owner);
+    yield $owner->label => frame_key_read($owner);
+    yield frame_key_temporary()->label => frame_key_read($owner, 5);
+    $last = $owner->label;
+    yield $last => 16;
+}
+
+function frame_key_rejected_value(weak<FrameKeyFields> $watch): int {
+    echo "unexpected value";
+    return 17;
+}
+
+function frame_expired_key(weak<FrameKeyFields> $watch): Iterator<int,string> {
+    yield lock($watch)->label => frame_key_rejected_value($watch);
+}
+
+function frame_keyed_weak(shared<FrameKeyFields> $owner): Iterator<weak<FrameKeyFields>,string> {
+    yield $owner->label => weak($owner);
+}
+
+function frame_keyed_expired(weak<FrameKeyFields> $watch, int $key): Iterator<weak<FrameKeyFields>,int> {
+    yield $key => $watch;
+}
+
+function check_frame_keyed_fields(): int {
+    $owner shared<FrameKeyFields> = new FrameKeyFields();
+    $cursor = frame_keyed_fields($owner);
+    $count = 0;
+    $first = "";
+    foreach ($cursor as $key => $value) {
+        if ($value !== 14 || $key !== "key read before value call"
+            || $owner->label !== "key changed by the value call") { return 1; }
+        $first = $key;
+        ++$count;
+        echo "J";
+        break;
+    }
+    foreach ($cursor as $value) {
+        if ($value !== 15) { return 2; }
+        ++$count;
+        echo "J";
+        break;
+    }
+    foreach ($cursor as $key => $value) {
+        if ($value !== 16 || $key !== "key changed by the value call"
+            || $first !== "key read before value call") { return 3; }
+        ++$count;
+        echo "J";
+    }
+    if ($count !== 3) { return 4; }
+    foreach (frame_literal_key() as $key => $value) {
+        if ($key !== "provider key" || $value !== 18) { return 5; }
+        ++$count;
+    }
+    if ($count !== 4) { return 6; }
+    $observer weak<FrameKeyFields>;
+    foreach (frame_keyed_weak($owner) as $key => $watch) {
+        if ($key !== "key changed by the value call" || lock($watch) !== $owner) { return 7; }
+        $observer = $watch;
+        ++$count;
+    }
+    $owner = null;
+    foreach (frame_keyed_expired($observer, 19) as $key => $watch) {
+        if ($key !== 19 || $watch->is_empty() || lock($watch) !== null) { return 8; }
+        ++$count;
+    }
+    return $count === 6 ? 0 : 9;
+}
+
+function frame_condition_rhs(): bool { echo "unexpected condition"; return true; }
+
+function frame_owner_conditions(shared<FrameKeyFields> $owner): Iterator<int> {
+    $alias = $owner;
+    $same = $owner === $alias;
+    if ($same && $owner && ($owner !== null || frame_condition_rhs())) {
+        yield $alias->n;
+    }
+    unset($owner);
+    if ($owner && frame_condition_rhs()) { yield 100; }
+    if ($owner === null && $owner !== $alias) { yield 11; }
+}
+
+function frame_take_key_owner(unique<FrameKeyFields> $owner, int $suffix): int {
+    echo "unexpected call";
+    return $owner->n + $suffix;
+}
+
+function frame_key_argument_failure(unique<FrameKeyFields> $owner): Iterator<int,string> {
+    if (!$owner || !isset($owner)) { return; }
+    yield "ready" => 1;
+    yield "failed" => frame_take_key_owner(owner: move($owner), suffix: frame_call_word(0));
+}
+
+function check_frame_owner_conditions(): int {
+    $owner shared<FrameKeyFields> = new FrameKeyFields();
+    $sum = 0;
+    foreach (frame_owner_conditions($owner) as $value) { $sum += $value; }
+    if ($sum !== 21) { return 1; }
+    $unique = frame_key_temporary();
+    try {
+        foreach (frame_key_argument_failure(move($unique)) as $key => $value) {
+            if ($key !== "ready" || $value !== 1) { return 2; }
+            echo "E";
+        }
+        return 3;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "late frame argument" || $unique !== null) { return 4; }
+        echo "H";
+    }
+    return 0;
+}
+
+interface FrameMethodReader {
+    public function read(int $offset): int;
+}
+
+class FrameMethodBase implements FrameMethodReader {
+    public int $n = 8;
+    public override function read(int $offset): int { echo "M"; return $this->n + $offset; }
+    public function label(): string { return "frame method text"; }
+    public function ping(int $offset): void { echo "P", $offset; }
+    public function __destruct() { echo "D"; }
+}
+
+class FrameMethodDerived extends FrameMethodBase {
+    public int $extra = 20;
+    public override function read(int $offset): int { echo "V"; return $this->extra + $offset; }
+}
+
+function frame_replace_method_owner(?FrameMethodBase &$slot): int {
+    echo "R";
+    $slot = new FrameMethodBase();
+    return 2;
+}
+
+function frame_method_argument(): int { echo "A"; return 3; }
+
+function frame_method_values(?FrameMethodBase $owner): Iterator<int> {
+    if ($owner instanceof FrameMethodDerived) {
+        $selected = object_cast($owner, FrameMethodDerived::class);
+        yield $selected->extra;
+        yield $selected->extra;
+    }
+    yield $owner->read(frame_replace_method_owner($owner));
+    $owner?->ping(frame_method_argument());
+    $owner = null;
+    $owner?->ping(frame_method_argument());
+    yield $owner?->read(frame_method_argument()) ?? 77;
+}
+
+function frame_method_missing(?FrameMethodBase $owner): Iterator<int> {
+    yield $owner->read(frame_method_argument());
+}
+
+function frame_interface_values(FrameMethodReader $reader): Iterator<int> {
+    yield $reader->read(3);
+}
+
+function frame_labels(FrameMethodBase $owner): Iterator<string,string> {
+    yield $owner->label() => $owner->label();
+}
+
+function frame_observer_states(weak<FrameKeyFields> $watch): Iterator<int> {
+    if ($watch->is_empty()) { yield 0; }
+    elseif (lock($watch)) { yield 1; }
+    else { yield 2; }
+}
+
+function check_frame_method_operations(): int {
+    $count = 0;
+    $sum = 0;
+    foreach (frame_method_values(new FrameMethodDerived()) as $value) {
+        ++$count;
+        $sum += $value;
+        echo "J";
+    }
+    if ($count !== 4 || $sum !== 139) { return 1; }
+
+    $owner = new FrameMethodDerived();
+    foreach (frame_interface_values($owner) as $value) {
+        if ($value !== 23) { return 2; }
+        ++$count;
+    }
+    foreach (frame_labels($owner) as $key => $value) {
+        if ($key !== "frame method text" || $value !== $key) { return 3; }
+        ++$count;
+    }
+
+    $strong shared<FrameKeyFields> = new FrameKeyFields();
+    $watch = weak($strong);
+    foreach (frame_observer_states($watch) as $state) {
+        if ($state !== 1) { return 4; }
+        ++$count;
+    }
+    $strong = null;
+    foreach (frame_observer_states($watch) as $state) {
+        if ($state !== 2) { return 5; }
+        ++$count;
+    }
+    $empty weak<FrameKeyFields>;
+    foreach (frame_observer_states($empty) as $state) {
+        if ($state !== 0) { return 6; }
+        ++$count;
+    }
+    return $count === 9 ? 0 : 7;
+}
+
+struct PackedFrameItem {
+    public int $id;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() { echo "C", $this->id; }
+}
+
+function packed_frame_items(int $start, shared<PackedFrameItem> $left, weak<PackedFrameItem> $watch,
+    unique<PackedFrameItem> $right, int $suffix = 4): Iterator<int> {
+    if (lock($watch) !== $left) { return; }
+    yield $start + $left->id + $right->id + $suffix;
+    $left = new PackedFrameItem(3);
+    $watch = weak($left);
+    yield lock($watch)->id + $right->id;
+}
+
+function packed_frame_defaults(shared<PackedFrameItem> $owner = null,
+    int $value = 9, weak<PackedFrameItem> $watch = null): Iterator<int> {
+    if ($owner === null && $watch->is_empty()) { yield $value; }
+}
+
+function fail_packed_capture(): shared<PackedFrameItem> {
+    echo "F";
+    throw new Exception("packed capture failed");
+}
+
+function check_packed_frame(): int {
+    $left shared<PackedFrameItem> = new PackedFrameItem(1);
+    $right unique<PackedFrameItem> = new PackedFrameItem(2);
+    $watch = weak($left);
+    {
+        $cursor = packed_frame_items(right: move($right), left: $left, start: 5, watch: $watch);
+        if ($right !== null) { return 1; }
+        foreach ($cursor as $item) {
+            if ($item !== 12 || lock($watch) !== $left) { return 2; }
+            echo "J";
+            break;
+        }
+        foreach ($cursor as $item) {
+            if ($item !== 5 || lock($watch) !== $left) { return 3; }
+            echo "R";
+            break;
+        }
+    }
+    if ($left->id !== 1) { return 4; }
+    $left = null;
+    if ($watch->is_empty() || lock($watch) !== null) { return 5; }
+
+    $count = 0;
+    foreach (packed_frame_defaults() as $item) {
+        if ($item !== 9) { return 6; }
+        ++$count;
+    }
+    if ($count !== 1) { return 7; }
+
+    $right = new PackedFrameItem(4);
+    try {
+        $unreached = packed_frame_items(right: move($right), left: fail_packed_capture(), watch: $watch, start: 0);
+        return 8;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "packed capture failed" || $right !== null) { return 9; }
+        echo "H";
+    }
+
+    $left = new PackedFrameItem(6);
+    $right = new PackedFrameItem(5);
+    {
+        $unstarted = packed_frame_items(start: 0, left: $left, watch: weak($left), right: move($right));
+        $left = null;
+    }
+    if ($right !== null || $left !== null) { return 10; }
+    return 0;
+}
+
+function packed_frame_text(string $label, shared<PackedFrameItem> $left, unique<PackedFrameItem> $right,
+    string $next = "resumed frame label", bool $enabled = true): Iterator<int,string> {
+    if ($enabled) {
+        yield $label => $left->id + $right->id;
+        $label = $next;
+        yield $label => $right->id;
+    }
+}
+
+function check_packed_frame_text(): int {
+    $label = "original frame label larger than inline string storage";
+    $left shared<PackedFrameItem> = new PackedFrameItem(7);
+    $right unique<PackedFrameItem> = new PackedFrameItem(8);
+    $watch = weak($left);
+    {
+        $cursor = packed_frame_text(right: move($right), label: $label, left: $left);
+        $left = null;
+        $label = "changed";
+        foreach ($cursor as $key => $value) {
+            if ($key !== "original frame label larger than inline string storage" || $value !== 15) { return 1; }
+            if (lock($watch)->id !== 7) { return 2; }
+            echo "T";
+            break;
+        }
+        foreach ($cursor as $key => $value) {
+            if ($key !== "resumed frame label" || $value !== 8 || $label !== "changed") { return 3; }
+            echo "R";
+            break;
+        }
+    }
+    if ($right !== null || lock($watch) !== null || $watch->is_empty()) { return 4; }
+
+    $right = new PackedFrameItem(9);
+    foreach (packed_frame_text($label, null, move($right), enabled: false) as $key => $value) { return 5; }
+    if ($right !== null) { return 6; }
+
+    $label = "heap string staged before later argument failure";
+    $right = new PackedFrameItem(10);
+    try {
+        $unreached = packed_frame_text(label: $label, right: move($right), left: fail_packed_capture());
+        return 7;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "packed capture failed" || $right !== null
+            || $label !== "heap string staged before later argument failure") { return 8; }
+        echo "H";
+    }
+    return 0;
+}
+
+function adjust_frame_number(float &$value, int8 &$offset, uint16 $amount): void {
+    $value += (float)$amount;
+    ++$offset;
+}
+
+function packed_frame_numeric(shared<PackedFrameItem> $owner, int8 $offset, int16 $low, int32 $index,
+    byte $bits, uint16 $amount, uint32 $high, float $weight = 1.5): Iterator<int,int> {
+    if ($weight > 0.0 && $offset < 0 && $bits === (byte)255 && $high === (uint32)4294967295) {
+        yield $offset => $low;
+        $offset += (int8)1;
+        ++$index;
+        adjust_frame_number($weight, $offset, $amount);
+        if ($weight === 3.5 && $offset === (int8)-126) {
+            yield $index => $owner->id + (int)$bits;
+        }
+    }
+}
+
+function binary64_frame(float $value): Iterator<int> {
+    if ($value < 0.0) { yield 11; }
+}
+
+function check_packed_frame_numeric(): int {
+    $owner shared<PackedFrameItem> = new PackedFrameItem(11);
+    $watch = weak($owner);
+    $offset int8 = -128;
+    $cursor = packed_frame_numeric($owner, $offset, (int16)-32768, (int32)2147483646,
+        (byte)255, (uint16)2, (uint32)4294967295);
+    $owner = null;
+    foreach ($cursor as $key => $value) {
+        if ($key !== -128 || $value !== -32768 || lock($watch)->id !== 11) { return 1; }
+        echo "N";
+        break;
+    }
+    $count = 0;
+    foreach ($cursor as $key => $value) {
+        if ($key !== 2147483647 || $value !== 266 || (int)$offset !== -128) { return 2; }
+        echo "V";
+        ++$count;
+    }
+    if ($count !== 1 || lock($watch) !== null || $watch->is_empty()) { return 3; }
+    foreach (binary64_frame(-0.5) as $value) {
+        if ($value !== 11) { return 4; }
+        ++$count;
+    }
+    return $count === 2 ? 0 : 5;
+}
+
+function packed_frame_overflow(shared<PackedFrameItem> $owner, int8 $value): Iterator<int> {
+    yield $owner->id;
+    $value += 1;
+    yield $value;
+}
+
+class YieldedFieldOwner {
+    public int $n = 9;
+    public function __destruct() { echo "D"; }
+}
+
+class YieldedFieldHolder {
+    public ?YieldedFieldOwner $item = null;
+}
+
+function frame_selected_observer(bool $choose, weak<YieldedFieldOwner> $watch,
+    weak<YieldedFieldOwner> $empty): Iterator<weak<YieldedFieldOwner>> {
+    yield match (true) { $choose => $watch, default => $empty };
+}
+
+function frame_yielded_owner(YieldedFieldHolder $holder): Iterator<?YieldedFieldOwner> {
+    yield $holder->item;
+    echo "G";
+}
+
+function check_yielded_owner_selection(): int {
+    $holder = new YieldedFieldHolder();
+    $holder->item = new YieldedFieldOwner();
+    $watch = weak($holder->item);
+    $empty weak<YieldedFieldOwner>;
+    $count = 0;
+    foreach (frame_selected_observer(true, $watch, $empty) as $result) {
+        if (lock($result) !== $holder->item) { return 1; }
+        ++$count;
+    }
+    foreach (frame_selected_observer(false, $watch, $empty) as $result) {
+        if (!$result->is_empty()) { return 2; }
+        ++$count;
+    }
+    $retained ?YieldedFieldOwner;
+    foreach (frame_yielded_owner($holder) as $item) {
+        if ($item !== $holder->item) { return 3; }
+        $retained = $item;
+        $holder->item = null;
+        ++$count;
+        break;
+    }
+    if ($retained->n !== 9 || lock($watch) !== $retained) { return 4; }
+    $retained = null;
+    if (lock($watch) !== null || $watch->is_empty()) { return 5; }
+    foreach (frame_selected_observer(true, $watch, $empty) as $result) {
+        if ($result->is_empty() || lock($result) !== null) { return 6; }
+        ++$count;
+    }
+    foreach (frame_yielded_owner($holder) as $item) {
+        if ($item !== null) { return 7; }
+        ++$count;
+    }
+    return $count === 5 ? 0 : 8;
+}
+
+if (cli_argc() === 8) {
+    $owner shared<PackedFrameItem> = new PackedFrameItem(12);
+    $cursor = packed_frame_overflow($owner, (int8)127);
+    $owner = null;
+    foreach ($cursor as $value) { echo $value; }
+    return 34;
+}
+if (cli_argc() === 7) {
+    foreach (frame_method_missing(null) as $value) { return 28; }
+    return 29;
+}
+if (cli_argc() === 6) {
+    $watch weak<FrameKeyFields>;
+    foreach (frame_expired_key($watch) as $key => $value) { return 24; }
+    return 25;
+}
+if (cli_argc() === 5) {
+    $empty shared<FrameWriteFields>;
+    foreach (frame_rebind_update($empty) as $value) { return 20; }
+    return 21;
+}
+if (cli_argc() === 4) {
+    $source shared<FrameProjection> = new FrameProjection();
+    foreach (frame_observer_projection(weak($source)) as $value) {
+        if ($value !== 9 || $source === null) { return 17; }
+        $source = null;
+        echo "W";
+    }
+    return 18;
+}
+if (cli_argc() === 3) {
+    foreach (checked_frame_replacement(null) as $watch) {
+        if (lock($watch)->id !== 1) { return 11; }
+        echo "W";
+    }
+    return 12;
+}
+if (cli_argc() === 2) {
+    $rejected = required_capture(absent_capture());
+    echo "unexpected";
+    return 1;
+}
+if (check_shared_capture() !== 0) { return 1; }
+if (check_weak_captures() !== 0) { return 2; }
+if (check_unique_capture() !== 0) { return 3; }
+if (check_owned_capture() !== 0) { return 4; }
+if (check_stored_signatures() !== 0) { return 8; }
+if (check_closure_defaults() !== 0) { return 9; }
+if (check_generator_outputs() !== 0) { return 5; }
+if (check_generator_inputs() !== 0) { return 6; }
+if (check_generator_argument_order() !== 0) { return 7; }
+if (check_frame_owner_slots() !== 0) { return 10; }
+if (check_frame_construction_failure() !== 0) { return 11; }
+if (check_frame_weak_locals() !== 0) { return 13; }
+if (check_frame_unique_locals() !== 0) { return 14; }
+if (check_frame_computed_lock() !== 0) { return 15; }
+if (check_frame_computed_call() !== 0) { return 16; }
+if (check_frame_projection() !== 0) { return 19; }
+if (check_frame_field_writes() !== 0) { return 22; }
+if (check_frame_text_fields() !== 0) { return 23; }
+if (check_frame_keyed_fields() !== 0) { return 26; }
+if (check_frame_owner_conditions() !== 0) { return 27; }
+if (check_frame_method_operations() !== 0) { return 30; }
+if (check_packed_frame() !== 0) { return 31; }
+if (check_packed_frame_text() !== 0) { return 32; }
+if (check_packed_frame_numeric() !== 0) { return 33; }
+if (check_yielded_owner_selection() !== 0) { return 35; }
+return 0;

@@ -40,7 +40,7 @@ final readonly class lowered_subobject_drop
 }
 
 /** Concrete field types in storage order. Names are retained for symbolic projections. */
-final readonly class lowered_layout
+final class lowered_layout
 {
 	/** CONSTANTS */
 	/** Outside the source identifier alphabet; keeps a field named base independent. */
@@ -89,12 +89,32 @@ final readonly class lowered_layout
 	public const array HASH_MEMBERS = ['hash_int64', 'hash_string', 'hash_byte', 'hash_string_int64', 'hash_string_string', 'hash_record', 'hash_record_string'];
 
 	/** PROPERTIES */
+	public private(set) string $name;
+	/** @var array<string,string> */
+	public private(set) array $fields;
+	/** @var array<string,scalar_signature> */
+	public private(set) array $slots;
+	/** @var array<string,string> */
+	public private(set) array $sequence_elements;
+	public private(set) bool $managed_value;
+	/** @var list<lowered_subobject_drop> */
+	public private(set) array $subobject_drops;
+	/** @var array<string,array<string,string>> */
+	public private(set) array $completed_members;
+	public private(set) bool $owned_base;
+	public private(set) bool $owned_member;
+	public private(set) ?lowered_stored_value $stored_value;
+	public private(set) int $union_words /** uint32 */;
+	public private(set) ?string $optional_payload;
+	public private(set) bool $has_optional_fields;
 	/** @var array<string,int> */
-	public array $indices;
+	public private(set) array $indices;
 	/** @var array<string,lowered_record_table> */
-	public array $record_tables;
+	public private(set) array $record_tables;
 	/** @var array<string,string> Heap subobject field to its construction-completion slot. */
 	public private(set) array $owned_subobjects;
+	/** Lexical member guards must interleave native and authored cleanup. */
+	public private(set) bool $ordered_inline_cleanup;
 
 	/** CONSTRUCTOR */
 	/**
@@ -106,12 +126,29 @@ final readonly class lowered_layout
 	 * @param ?string $optional_payload Source record identity for presence-guarded destruction.
 	 * @param bool $has_optional_fields Whether nested field cleanup uses a presence guard.
 	 */
-	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [], public bool $owned_base = false, public bool $owned_member = false, public ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [], public int $union_words = 0, public ?string $optional_payload = null, public bool $has_optional_fields = false)
+	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
+		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
+		bool $owned_member = false, ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [],
+		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false)
 	{
+		$this->name = $name;
+		$this->fields = $fields;
+		$this->slots = $slots;
+		$this->sequence_elements = $sequence_elements;
+		$this->managed_value = $managed_value;
+		$this->subobject_drops = $subobject_drops;
+		$this->completed_members = $completed_members;
+		$this->owned_base = $owned_base;
+		$this->owned_member = $owned_member;
+		$this->stored_value = $stored_value;
+		$this->union_words = $union_words;
+		$this->optional_payload = $optional_payload;
+		$this->has_optional_fields = $has_optional_fields;
 		$this->indices = $union_words === 0 ? array_flip(array_keys($fields))
 			: [self::UNION_ACTIVE => 0] + array_fill_keys(array_keys($fields), 1);
 		$this->record_tables = $record_tables;
 		$this->owned_subobjects = $owned_subobjects;
+		$this->ordered_inline_cleanup = $ordered_inline_cleanup;
 	}
 
 	/** METHODS */
@@ -138,6 +175,12 @@ final readonly class lowered_layout
 	public function ordered_owned_fields(): bool
 	{
 		return $this->owned_subobjects !== [] || $this->has_optional_fields;
+	}
+
+	/** Managed inline values use lexical cleanup and leave their heap completion slots untouched. */
+	public function has_heap_only_subobjects(): bool
+	{
+		return $this->owned_subobjects !== [] && !$this->managed_value;
 	}
 
 	/** Storage with a native field destructor, excluding raw owner pointers. */
@@ -479,8 +522,10 @@ final class Lowered_Declarations
 		$owned_member = false;
 		$has_optional_fields = false;
 		$owned_subobjects = [];
-		$ordered_struct = $record->kind === record_kind::structure && $type->polymorphic() && self::nested_drop_value($type);
-		$track_subobjects = $record->kind === record_kind::class_type || $ordered_struct;
+		$struct_subobjects = $record->kind === record_kind::structure && self::nested_drop_value($type);
+		$ordered_struct = $struct_subobjects && ($type->polymorphic() || $type->constructor() !== null);
+		$inline_subobjects = $struct_subobjects && !$ordered_struct;
+		$track_subobjects = $record->kind === record_kind::class_type || $struct_subobjects;
 		if (($parent = $type->base()) !== null) {
 			$base = $this->collect_layout($parent, $layouts);
 			$has_optional_fields = $base->has_optional_fields;
@@ -544,7 +589,7 @@ final class Lowered_Declarations
 				continue;
 			}
 			if ($t instanceof weak_record_type_definition) {
-				if ($record->kind !== record_kind::class_type && !$managed) Scalar_Lowering::unsupported($field);
+				if (!$track_subobjects && !$managed) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = 'weak';
 				continue;
 			}
@@ -648,9 +693,9 @@ final class Lowered_Declarations
 			}
 			if ($t instanceof record_type_definition) {
 				$nested = $this->collect_layout($t, $layouts);
-				if ($nested->owned_subobjects) Scalar_Lowering::unsupported($field);
+				if ($nested->has_heap_only_subobjects()) Scalar_Lowering::unsupported($field);
 				if ($track_subobjects && ($t->declaration->method('__destruct') !== null || $nested->subobject_drops)) {
-					if ($nested->subobject_drops) Scalar_Lowering::unsupported($field);
+					if ($nested->subobject_drops && !$inline_subobjects) Scalar_Lowering::unsupported($field);
 					$owned_subobjects[$field->short_name] = lowered_layout::COMPLETE . 'member_' . $field->short_name;
 					$owned_member = true;
 				}
@@ -671,7 +716,9 @@ final class Lowered_Declarations
 				: ($integer_word ?? ((self::integer($t) || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field)));
 		}
 		if ($drops && !$owned_subobjects && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
-		$completed = $drops && !$owned_subobjects ? self::subobject_cleanup($record, $fields, $layouts, $drops) : [];
+		$completed = $drops && (!$owned_subobjects || $inline_subobjects) ? self::subobject_cleanup($fields, $layouts, $drops) : [];
+		$ordered_inline_cleanup = $completed === null;
+		if ($ordered_inline_cleanup && (!$inline_subobjects || !self::supports_ordered_inline_cleanup($fields, $layouts))) Scalar_Lowering::unsupported($record);
 		foreach ($owned_subobjects as $flag) $fields[$flag] = 'i64';
 		if ($record->is_restricted_union) {
 			$bytes = 0;
@@ -679,8 +726,9 @@ final class Lowered_Declarations
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
 				[lowered_layout::UNION_ACTIVE => 'i64'] + $fields, union_words: max(1, intdiv($bytes + 7, 8)));
 		}
-		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed, $owned_base, $owned_member,
-			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects, has_optional_fields: $has_optional_fields);
+		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed ?? [], $owned_base, $owned_member,
+			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,
+			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup);
 	}
 
 	/** STATIC METHODS */
@@ -719,37 +767,67 @@ final class Lowered_Declarations
 	/**
 	 * Publish reverse member cleanup for independently managed sibling subobjects.
 	 * Raw member guards remain responsible until the corresponding subobject completes.
-	 * @return array<string,array<string,string>> Layout => fields in destruction order.
+	 * @return ?array<string,array<string,string>> Layout => fields in destruction order, or null when per-field guards are needed.
 	 * @param array<string,string> $fields
 	 * @param array<string,lowered_layout> $layouts
 	 * @param lowered_subobject_drop[] $drops
 	 */
-	private static function subobject_cleanup(ast_record_declaration $record, array $fields, array $layouts, array $drops): array
+	private static function subobject_cleanup(array $fields, array $layouts, array $drops): ?array
 	{
 		$branches = [];
 		foreach ($fields as $field => $kind) {
 			if (self::plain_subobject_storage($kind, $layouts)) continue;
-			if (!($layouts[$kind]->managed_value ?? false)) Scalar_Lowering::unsupported($record);
+			if (!($layouts[$kind]->managed_value ?? false) || $layouts[$kind]->ordered_inline_cleanup) return null;
 			$branches[$field] = $layouts[$kind];
 		}
 		if (!$branches) return [];
 		if (count($branches) === 1) {
-			foreach ($drops as $step) if (!isset($branches[$step->path[0]])) Scalar_Lowering::unsupported($record);
+			foreach ($drops as $step) if (!isset($branches[$step->path[0]])) return null;
 			return reset($branches)->completed_members;
 		}
-		$completed = [];
+		return self::completed_sibling_cleanup($branches, $layouts, $drops);
+	}
+
+	/**
+	 * Walk nested branches to their authored resource owners. Each such subobject
+	 * releases its own backing fields before the next sibling's destructor runs.
+	 * @param array<string,lowered_layout> $branches
+	 * @param array<string,lowered_layout> $layouts
+	 * @param list<lowered_subobject_drop> $drops
+	 * @return ?array<string,array<string,string>>
+	 */
+	private static function completed_sibling_cleanup(array $branches, array $layouts, array $drops): ?array
+	{
 		$authored = [];
 		foreach ($drops as $step) if (count($step->path) === 1) $authored[$step->path[0]] = true;
+		$completed = [];
 		foreach ($branches as $field => $layout) {
-			if (!isset($authored[$field]) || $layout->subobject_drops) Scalar_Lowering::unsupported($record);
-			$members = [];
+			$members = $nested = [];
 			foreach (array_reverse($layout->fields, true) as $member => $kind) {
+				if (self::plain_subobject_storage($kind, $layouts)) continue;
 				if (in_array($kind, ['string', 'vector', 'shared'], true)) $members[$member] = $kind;
-				elseif (!self::plain_subobject_storage($kind, $layouts)) Scalar_Lowering::unsupported($record);
+				elseif ($layouts[$kind]->managed_value ?? false) $nested[$member] = $layouts[$kind];
+				else return null;
 			}
-			$completed[$layout->name] = $members;
+			// A parent's native fields and authored children need a joint ordering plan.
+			if ($members && (!isset($authored[$field]) || $layout->subobject_drops)) return null;
+			if ($members) $completed[$layout->name] = $members;
+			$children = self::completed_sibling_cleanup($nested, $layouts, $layout->subobject_drops);
+			if ($children === null) return null;
+			$completed += $children;
 		}
 		return $completed;
+	}
+
+	/** @param array<string,string> $fields @param array<string,lowered_layout> $layouts */
+	private static function supports_ordered_inline_cleanup(array $fields, array $layouts): bool
+	{
+		foreach ($fields as $kind) {
+			if (inline_member_reset::tryFrom($kind) !== null || self::plain_subobject_storage($kind, $layouts)) continue;
+			if (!($layouts[$kind]->managed_value ?? false) || $layouts[$kind]->optional_payload !== null
+				|| !self::supports_ordered_inline_cleanup($layouts[$kind]->fields, $layouts)) return false;
+		}
+		return true;
 	}
 
 	/** Subobject transport currently supports words and fixed bytes throughout the payload.
@@ -909,9 +987,20 @@ final class Lowered_Declarations
 		return $type instanceof record_handle_definition ? $type : null;
 	}
 
+	/** Map an admitted owner to its native slot and release policy. */
+	public static function owner_kind(record_handle_definition $owner): builtin_drop
+	{
+		return match (true) {
+			$owner instanceof unique_record_type_definition => builtin_drop::unique,
+			$owner instanceof weak_record_type_definition => builtin_drop::weak,
+			default => builtin_drop::shared,
+		};
+	}
+
 	/** These results use the same return convention for a direct call and a dispatch slot. */
 	public static function dispatch_result(type_definition $type): bool
 	{
+		$owner = self::owner($type);
 		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(), type_nullable_string::instance(),
 			type_vector_int64::instance(), type_vector_string::instance()], true)
 			|| Scalar_Function_Lowering::stored_native_handle($type)
@@ -920,19 +1009,20 @@ final class Lowered_Declarations
 			|| self::scalar_value_record($type) || Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::carrier_name($type) !== null
 			|| ($type instanceof enum_type_definition && self::integer_enum($type)) || $type instanceof owned_callable_type
 			|| Scalar_Function_Lowering::box_kind($type) !== null
-			|| ($type instanceof shared_record_type_definition && !$type->payload->exception_descendant());
+			|| ($owner instanceof shared_record_type_definition && !$owner->payload->exception_descendant());
 	}
 
 	/** Erased receivers share ordinary parameter storage for supported value arguments. */
 	public static function dispatch_parameter(ast_parameter_declaration $parameter): bool
 	{
 		$type = $parameter->type_def();
+		$owner = self::owner($type);
 		if (Scalar_Function_Lowering::word_hash_storage($type) !== null) return true;
 		return $parameter->mode === passing_mode::value && (self::integer($type) || $type === type_string::instance()
 			|| Scalar_Function_Lowering::stored_native_handle($type)
 			|| $type instanceof type_nullable_string || Scalar_Function_Lowering::carrier_name($type) !== null
 			|| Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::box_kind($type) !== null || $type instanceof owned_callable_type
-			|| ($type instanceof shared_record_type_definition && !$type->payload->exception_descendant()));
+			|| ($owner instanceof shared_record_type_definition && !$owner->payload->exception_descendant()));
 	}
 
 	/** Handle sequence slots have identical pointer storage and distinct retain policies. */
@@ -944,7 +1034,7 @@ final class Lowered_Declarations
 
 	public static function shared_slot(type_definition $type): bool
 	{
-		return $type instanceof shared_record_type_definition || $type instanceof owned_callable_type;
+		return self::owner($type) instanceof shared_record_type_definition || $type instanceof owned_callable_type;
 	}
 
 	public static function handle(type_definition $type): bool

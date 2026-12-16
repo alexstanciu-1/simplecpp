@@ -119,7 +119,7 @@ Shared and weak results retain their reference across callee cleanup. The return
 
 Three spelling fixtures exercise PHP interpolation, C++ formatted strings and JavaScript template literals. Each renders a UTF-8 string with an embedded NUL, a negative int, byte 255 and boolean false. Reassigning the source string and byte after formatting preserves the saved bytes. All three compilation paths verify the same output for each spelling.
 
-The receiver-replacement fixture checks which payload a field write reaches. A plain named owner observes a replacement made by the RHS before field selection. A computed shared receiver is retained through RHS evaluation and receives the write on its originally selected payload. The stable alias and replacement slot are both checked after each write. This follows the prepared `retain_selected_owner` fact and the current C++ assignment order.
+The receiver-replacement fixture checks which payload a field write reaches. A plain named owner observes a replacement made by the RHS before field selection. A computed shared receiver is retained through RHS evaluation and receives the write on its originally selected payload. The stable alias and replacement slot are both checked after each write. Preparation records this order and receiver lifetime in the destination selection.
 
 ### Concrete unique transfer
 

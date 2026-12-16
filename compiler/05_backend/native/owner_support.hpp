@@ -65,13 +65,13 @@ struct model_storage {
     }
 };
 
-template<class Record, allocation::payload_destructor Drop, bool DropsNativeFields = false>
+template<class Record, void (*DropFields)(void*, bool) noexcept, bool DropsNativeFields = false>
 inline control* default_record() {
     static_assert(alignof(Record) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
     return new allocation(nullptr, sizeof(Record),
         [](void* dst, const void*) { ::new (dst) Record(model_storage::fields<Record>()); },
         [](void* ptr) noexcept {
-            Drop(ptr);
+            DropFields(ptr, DropsNativeFields);
             if constexpr (!DropsNativeFields) static_cast<Record*>(ptr)->~Record();
         });
 }
@@ -92,8 +92,9 @@ inline bool is_type(control* c, const char* id) noexcept {
     if (c) for (auto p = static_cast<allocation*>(c)->types; p && *p; ++p) if (*p == id) return true;
     return false;
 }
+// A cast with a statically compatible target checks only the owner's presence.
 inline void check_type(control* c, const char* id) {
-    if (!is_type(c, id)) scpp::throw_invalid_object_cast();
+    if (!c || (id && !is_type(c, id))) scpp::throw_invalid_object_cast();
 }
 
 inline void* require(control* c) {

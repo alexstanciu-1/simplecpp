@@ -42,6 +42,17 @@ enum lowered_scope
 	case leave;
 }
 
+/** End construction's temporary region and leave the published record live. */
+final class lowered_scope_publish_record
+{
+	public private(set) scalar_place $record;
+
+	public function __construct(scalar_place $record)
+	{
+		$this->record = $record;
+	}
+}
+
 /** A function return from inside a control-flow region. */
 final readonly class lowered_exit implements lowered_operation
 {

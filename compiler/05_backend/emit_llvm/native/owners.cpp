@@ -71,8 +71,9 @@ extern "C" void scpp_cursor_init_owners(control*** slots, __SIZE_TYPE__ count) {
 extern "C" control** scpp_cursor_owner_at(control*** slots, __SIZE_TYPE__ index) noexcept {
     return *slots + index;
 }
-extern "C" void scpp_cursor_clear_owner(control*** slots, __SIZE_TYPE__ index) noexcept {
-    scpp_ir::drop_shared(scpp_ir::take((*slots)[index]));
+extern "C" void scpp_cursor_clear_owner(control*** slots, __SIZE_TYPE__ index,
+        void (*replace)(control**, control*) noexcept) noexcept {
+    replace(*slots + index, nullptr);
 }
 extern "C" void scpp_cursor_drop_owners(control*** slots) noexcept {
     delete[] *slots;
@@ -80,3 +81,4 @@ extern "C" void scpp_cursor_drop_owners(control*** slots) noexcept {
 }
 
 extern "C" void scpp_member_reset_shared(control** slot) noexcept { scpp_ir::drop_shared(scpp_ir::take(*slot)); }
+extern "C" void scpp_member_reset_weak(control** slot) noexcept { scpp_ir::drop_weak(scpp_ir::take(*slot)); }

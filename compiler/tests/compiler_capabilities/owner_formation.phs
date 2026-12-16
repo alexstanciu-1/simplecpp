@@ -1,0 +1,186 @@
+use OwnerModel\Payload as ImportedPayload;
+use OwnerModel\{ImplicitStructChild, ProtectedClass, ImplicitClassChild, OtherClassChild, PrivateDataConstructor};
+
+struct RootPayload { public int $n = 13; }
+
+function borrow_declared_owner(const shared<OwnerModel\Payload> &$owner): int {
+    return $owner->n;
+}
+
+function read_imported_unique(unique<ImportedPayload> $owner): int {
+    return $owner->n;
+}
+
+function check_implicit_cleanup_visibility(): int {
+    $shared shared<ImplicitStructChild> = new ImplicitStructChild(1);
+    $unique unique<ImplicitStructChild> = new ImplicitStructChild(2);
+    $derived ?ImplicitClassChild = new ImplicitClassChild(3);
+    if (!($derived instanceof ProtectedClass)) { return 1; }
+    ProtectedClass::$current = $derived;
+    if (!(ProtectedClass::$current instanceof ImplicitClassChild)) { return 4; }
+    ProtectedClass::$current = null;
+    if (ProtectedClass::$current instanceof ProtectedClass) { return 5; }
+    $view ?ProtectedClass = object_cast($derived, ProtectedClass::class);
+    $watch = weak($view);
+    $derived = null;
+    if (object_cast(lock($watch), ImplicitClassChild::class) !== $view) { return 1; }
+    $view = null;
+    if (lock($watch) !== null || $watch->is_empty()) { return 2; }
+    return $shared->n === 1 && $unique->n === 2 ? 0 : 3;
+}
+
+function cast_failure_operand(bool $mismatch): ?ProtectedClass {
+    echo "E";
+    if (!$mismatch) { return null; }
+    return new OtherClassChild(8);
+}
+
+function check_failed_owner_cast(bool $mismatch): int {
+    $destination ProtectedClass = new ImplicitClassChild(4);
+    $source = cast_failure_operand($mismatch);
+    if ($source instanceof ImplicitClassChild) { return 6; }
+    if (($source instanceof ProtectedClass) !== $mismatch) { return 7; }
+    try {
+        if ($mismatch) { $destination = object_cast($source, ImplicitClassChild::class); }
+        else { $destination = object_cast($source, ProtectedClass::class); }
+        return 8;
+    }
+    finally { echo ":", $destination->n; }
+}
+
+function clear_guarded_base(?ProtectedClass &$slot): void { $slot = null; }
+
+function read_and_clear_guarded_owner(ImplicitClassChild $selected, ?ProtectedClass &$slot): int {
+    clear_guarded_base($slot);
+    return $selected->specific;
+}
+
+function check_guarded_owner_reference(): int {
+    $slot ?ProtectedClass = new ImplicitClassChild(6);
+    $watch = weak($slot);
+    if ($slot instanceof ImplicitClassChild) {
+        if (read_and_clear_guarded_owner($slot, $slot) !== 11) { return 1; }
+        if ($slot instanceof ImplicitClassChild || $slot !== null) { return 2; }
+        if ($watch->is_empty() || lock($watch) !== null) { return 3; }
+        return 0;
+    }
+    return 4;
+}
+
+function count_match_condition(bool $choice, int &$calls): bool {
+    ++$calls;
+    return $choice;
+}
+
+function choose_match_observer(weak<ProtectedClass> $live, weak<ProtectedClass> $fallback,
+    bool $choose, int &$calls): weak<ProtectedClass> {
+    return match (true) {
+        default => $fallback,
+        count_match_condition($choose, $calls) => $live,
+        count_match_condition(false, $calls) => $live,
+    };
+}
+
+function check_weak_match(): int {
+    $current ?ProtectedClass = new ImplicitClassChild(10);
+    $old ?ProtectedClass = new ImplicitClassChild(20);
+    $live = weak($current);
+    $expired = weak($old);
+    $old = null;
+    $calls = 0;
+    $selected = choose_match_observer($live, $expired, true, $calls);
+    if ($calls !== 1 || lock($selected) !== $current) { return 1; }
+    $selected = choose_match_observer($live, $expired, false, $calls);
+    if ($calls !== 3 || $selected->is_empty() || lock($selected) !== null) { return 2; }
+
+    try { $selected = match (2) { 1 => $live, default => throw new Exception("weak match failed") }; return 3; }
+    catch (Exception $failure) { if ($failure->get_message() !== "weak match failed") { return 4; } }
+    if ($selected->is_empty() || lock($selected) !== null) { return 5; }
+    return 0;
+}
+
+function retain_static_until_shutdown(): void {
+    $local = new ImplicitClassChild(22);
+    ProtectedClass::$current = new ImplicitClassChild(21);
+}
+
+struct CallableFieldPayload {
+    public int $n = 9;
+    public function __destruct() { echo "D"; }
+}
+
+class OwnerCallableFields {
+    public function<weak<CallableFieldPayload>(shared<CallableFieldPayload>,unique<CallableFieldPayload>)> $run;
+    public static function<weak<CallableFieldPayload>(shared<CallableFieldPayload>,unique<CallableFieldPayload>)> $installed;
+}
+
+function first_owner_callable(shared<CallableFieldPayload> $input, unique<CallableFieldPayload> $argument): weak<CallableFieldPayload> {
+    echo "C", $argument->n;
+    return weak($input);
+}
+
+function next_owner_callable(shared<CallableFieldPayload> $input, unique<CallableFieldPayload> $argument): weak<CallableFieldPayload> {
+    echo "R", $argument->n;
+    return weak($input);
+}
+
+function replace_owner_callable(OwnerCallableFields $holder, unique<CallableFieldPayload> $argument): unique<CallableFieldPayload> {
+    $holder->run = next_owner_callable(...);
+    return move($argument);
+}
+
+function check_owner_callable_fields(): int {
+    $holder = new OwnerCallableFields();
+    $holder->run = first_owner_callable(...);
+    OwnerCallableFields::$installed = first_owner_callable(...);
+    $owner shared<CallableFieldPayload> = new CallableFieldPayload();
+    $unique unique<CallableFieldPayload> = new CallableFieldPayload();
+    $first = ($holder->run)($owner, replace_owner_callable($holder, move($unique)));
+    if ($unique !== null || lock($first) !== $owner) { return 1; }
+    $next = ($holder->run)($owner, new CallableFieldPayload());
+    $installed = (OwnerCallableFields::$installed)($owner, new CallableFieldPayload());
+    if (lock($next) !== $owner || lock($installed) !== $owner) { return 2; }
+    $owner = null;
+    if ($first->is_empty() || $installed->is_empty() || lock($first) !== null || lock($installed) !== null) { return 3; }
+    return 0;
+}
+
+function make_missing_callable_argument(): unique<CallableFieldPayload> {
+    echo "A";
+    return new CallableFieldPayload();
+}
+
+function call_missing_owner_callable(): int {
+    $holder ?OwnerCallableFields;
+    $owner shared<CallableFieldPayload> = new CallableFieldPayload();
+    ($holder?->run)($owner, make_missing_callable_argument());
+    return 10;
+}
+
+if (cli_argc() === 2) { return check_failed_owner_cast(false); }
+if (cli_argc() === 3) { return check_failed_owner_cast(true); }
+if (cli_argc() === 4) { return call_missing_owner_callable(); }
+if (check_implicit_cleanup_visibility() !== 0 || PrivateDataConstructor::make()->n !== 7) { return 5; }
+if (check_guarded_owner_reference() !== 0) { return 6; }
+if (check_weak_match() !== 0) { return 7; }
+if (check_owner_callable_fields() !== 0) { return 9; }
+
+$shared = new ImportedPayload();
+$rooted shared<\OwnerModel\Payload> = $shared;
+$view = retain_imported_cpp($rooted);
+$observer = retain_imported_js(weak($view));
+if ($view !== $shared || lock($observer) !== $rooted || borrow_declared_owner($shared) !== 9) { return 1; }
+
+$unique unique<\OwnerModel\Payload> = new ImportedPayload();
+$root_unique unique<RootPayload> = new RootPayload();
+if (read_imported_unique(move($unique)) !== 9 || read_root_unique_python(move($root_unique)) !== 13) { return 2; }
+if ($unique !== null || $root_unique !== null) { return 3; }
+
+$shared = null;
+$rooted = null;
+$view = null;
+if ($observer->is_empty() || lock($observer) !== null) { return 4; }
+retain_static_until_shutdown();
+if (ProtectedClass::$current->n !== 21) { return 8; }
+echo "Z";
+return 0;

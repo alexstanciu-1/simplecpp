@@ -124,34 +124,34 @@ final class Lowering_Publication
 							default => Scalar_Lowering::unsupported($decl),
 						};
 						if (!in_array($type->iteration_key_type(), [null, type_int64::instance(), type_string::instance()], true)
-							|| (in_array($value_type, ['u8', 'weak'], true) && $type->iteration_key_type() !== null)
+							|| ($value_type === 'u8' && $type->iteration_key_type() !== null)
 							|| $decl->parent instanceof ast_method_owner) Scalar_Lowering::unsupported($decl);
+						$first = $decl->parameters[0] ?? null;
+						$record_collection = $first === null ? null : generator_record_collection::from($first->type_def());
 						$captures = [];
-						foreach ($decl->parameters as $index => $p) {
+						foreach ($decl->parameters as $p) {
 							$input = $p->type_def();
-							if ($p->mode !== passing_mode::value || (count($decl->parameters) > 1 && $input !== type_int64::instance()
-								&& !($index === 0 && $input instanceof shared_record_type_definition))) Scalar_Lowering::unsupported($p);
-							$captures[] = $p->type_def()->name;
+							$owner = $input instanceof record_handle_definition && Scalar_Function_Lowering::error_type($input) === null
+								? Lowered_Declarations::owner_kind($input) : null;
+							$scalar = type_registry::is_numeric_scalar($input) || $input->scalar_kind() === value_kind::boolean
+								? Lowered_Declarations::scalar_storage($input) : null;
+							if ($p->mode !== passing_mode::value || (count($decl->parameters) > 1
+								&& $scalar === null && $input !== type_string::instance() && $owner === null)) Scalar_Lowering::unsupported($p);
+							$captures[] = match (true) {
+								$record_collection !== null => 'record_collection',
+								$input === type_vector_int64::instance() => 'vector',
+								Scalar_Function_Lowering::native_integer_hash($input) === builtin_drop::hash_string => 'hash',
+								$scalar !== null => $scalar,
+								$input === type_string::instance() => 'string',
+								$input instanceof type_mixed => 'mixed',
+								$input instanceof type_dynamic => 'dynamic',
+								$owner !== null => $owner->value,
+								$input instanceof record_type_definition => 'record',
+								default => Scalar_Lowering::unsupported($p),
+							};
 						}
-						$parameter = $decl->parameters[0] ?? null;
-
-						$capture = $parameter?->type_def();
-						$record_collection = $capture === null ? null : generator_record_collection::from($capture);
-						$kind = match (true) {
-							$capture === null => null,
-							$record_collection !== null => 'record_collection',
-							$capture === type_vector_int64::instance() => 'vector',
-							$capture !== null && Scalar_Function_Lowering::native_integer_hash($capture) === builtin_drop::hash_string => 'hash',
-							$capture === type_int64::instance() => 'i64',
-							$capture === type_string::instance() => 'string',
-							$capture instanceof type_mixed => 'mixed',
-							$capture instanceof type_dynamic => 'dynamic',
-							$capture instanceof shared_record_type_definition => 'shared',
-							$capture instanceof record_type_definition => 'record',
-							default => Scalar_Lowering::unsupported($decl),
-						};
 						$key = $decl->symbol_key();
-						$contract = $this->layouts->cursors[$key] = new lowered_cursor_contract(Lowered_Declarations::symbol($decl->name()), $kind, match ($type->iteration_key_type()) {
+						$contract = $this->layouts->cursors[$key] = new lowered_cursor_contract(Lowered_Declarations::symbol($decl->name()), match ($type->iteration_key_type()) {
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
@@ -189,17 +189,13 @@ final class Lowering_Publication
 						continue;
 					}
 					$required = [];
+					$layout = $this->layouts->collect_layout($decl->definition, $required);
+					$this->layouts->required_layouts[$layout->name] = $required;
 					$method = $decl->method('__destruct');
 					if ($method !== null) {
 						$symbol = $this->layouts->destructors[$decl->name()] = new lowered_destructor($decl);
 						$this->destructors[$decl->name()] = [$path, $method];
-						if ($symbol->has_fields) {
-							$layout = $this->layouts->collect_layout($decl->definition, $required);
-							$this->layouts->required_layouts[$layout->name] = $required;
-						}
 					} else {
-						$layout = $this->layouts->collect_layout($decl->definition, $required);
-						$this->layouts->required_layouts[$layout->name] = $required;
 						$symbol = new structured_record_symbol($layout, $required);
 					}
 					$unit->symbols[$decl->symbol_key()] = $symbol;
@@ -284,17 +280,27 @@ final class Lowering_Publication
 		}
 		$units = $selected === null ? $this->units : array_intersect_key($this->units, $selected);
 		foreach ($units as $unit) {
-			$factories = [];
 			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {
-				$symbol->lower($this->generators[$key], $this->layouts, function (ast_new_expression $init) use ($unit, &$factories, $symbol): scalar_signature {
-					$payload = $init->type_def()->payload->name;
-					if (isset($factories[$payload])) return $factories[$payload];
-					$name = 'Q_cursor_construct_' . $symbol->contract->name . '_' . Lowered_Declarations::symbol($payload);
-					$signature = new scalar_signature($name, [], null, false, output: 'shared', owner_result_payload: $payload);
+				$next_expression = 0;
+				$constructors = [];
+				$symbol->lower($this->generators[$key], $this->layouts, function (ast_expression|ast_statement $source, int $conversion /** uint16 */, ?builtin_drop $kind,
+					array $types /** array<uint64,string> */, ?type_definition $destination, bool $condition) use ($unit, &$next_expression, &$constructors, $symbol): scalar_signature {
+					$payload = $kind === null ? null : (Lowered_Declarations::owner($source->type_def())?->payload->name ?? Scalar_Lowering::unsupported($source));
+					$constructor = $kind !== null && $source instanceof ast_new_expression && !$source->arguments ? "$kind->value:$payload:$conversion" : null;
+					if ($constructor !== null && isset($constructors[$constructor])) return $constructors[$constructor];
+					$name = 'Q_cursor_operation_' . $symbol->contract->name . '_' . $next_expression++;
+					$parameters = array_values($types);
+					$text_result = !$condition && $destination === null && $source instanceof ast_expression && $source->type_def() === type_string::instance();
+					// The cursor already owns initialized output storage for a string copy or move.
+					if ($text_result) array_unshift($parameters, 'string');
+					$signature = new scalar_signature($name, array_fill(0, count($parameters), 'place'), null,
+						$text_result || $source instanceof ast_statement, $parameters, $kind?->value ?? 'i64', owner_result_payload: $payload);
 					$helper = new structured_function_symbol($signature);
-					$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))->owner_factory($signature, $init);
+					$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))
+						->cursor_operation($signature, $source, $conversion, $types, $destination, $condition);
 					$unit->symbols[$name] = $helper;
-					return $factories[$payload] = $signature;
+					if ($constructor !== null) $constructors[$constructor] = $signature;
+					return $signature;
 				});
 			}
 		}

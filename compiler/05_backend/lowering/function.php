@@ -75,13 +75,41 @@ final class Scalar_Function_Lowering
 	}
 
 	/** METHODS */
-	/** Materialize a no-argument owner constructor with the ordinary allocation and unwind rules. */
-	public function owner_factory(scalar_signature $signature, ast_new_expression $init): scalar_function
+	/** Execute a generator computation with the normal expression and unwind rules.
+	 * @param array<int,string> $bindings Frame binding identities in helper parameter order.
+	 */
+	public function cursor_operation(scalar_signature $signature, ast_expression|ast_statement $source, int $conversion /** uint16 */, array $bindings,
+		?type_definition $destination, bool $condition): scalar_function
 	{
 		$this->function = new scalar_function($signature);
+		$text_result = !$condition && $destination === null && $source instanceof ast_expression && $source->type_def() === type_string::instance();
+		$position = (int)$text_result;
+		foreach ($bindings as $id => $type) $this->locals[$id] = new scalar_place('p' . $position++, $type);
 		$this->begin_flow();
-		$this->scoped(function () use ($init) {
-			$this->route_return(scalar_return::owner, $this->owner_snapshot(builtin_drop::shared, $init));
+		$this->scoped(function () use ($source, $signature, $conversion, $text_result, $destination, $condition) {
+			if ($source instanceof ast_statement) {
+				if ($source instanceof ast_call_statement) $this->scoped_call_statement($source->value);
+				elseif ($source instanceof ast_echo_statement) $this->output($source);
+				elseif ($source::class === ast_assignment_statement::class)
+					$this->write_scalar_local($source, $this->locals[spl_object_id($source->local_def())], $source->local_def()->type_def());
+				elseif ($source instanceof ast_discard_statement && $source->value instanceof ast_nullsafe_member
+					&& $source->value->operand instanceof ast_call_expression) $this->discard_nullsafe_call($source->value);
+				elseif (self::string_field_mutation($source)) $this->append_string_field($source);
+				elseif (!$this->control_statement($source)) Scalar_Lowering::unsupported($source);
+				$this->route_return(scalar_return::absent, 0);
+			} elseif ($text_result) {
+				$value = $this->string_operand($source, $conversion);
+				$this->store_string(new scalar_place('p0', 'string'), $value, owned: !$this->borrowed_string($source, $conversion));
+				$this->route_return(scalar_return::absent, 0);
+			} elseif ($signature->owner_result()) {
+				$owner = $this->owner_snapshot(builtin_drop::from($signature->output), $source, $conversion,
+					scope_source: self::ownership_temporary($source));
+				$this->route_return(scalar_return::owner, $owner);
+			} else {
+				$value = $condition || self::uses_owner_presence($source->type_def()) ? $this->truth_word($source)
+					: $this->word_operand($destination ?? $source->type_def(), $source, $conversion);
+				$this->route_return(scalar_return::integer, $value);
+			}
 		});
 		$this->function->instructions = (new Cleanup_Planner())->body($this->function->instructions);
 		$this->function->return_kind = scalar_return::unreachable;
@@ -645,9 +673,7 @@ final class Scalar_Function_Lowering
 					if ($type->element instanceof fixed_array_type) $this->fixed_initialize($slot, $type->element, $statement->value);
 					else $this->function->define(scalar_opcode::byte_store, [$slot, $this->byte_operand($statement->value, $statement->conversion())]);
 				});
-			} elseif ($statement instanceof ast_property_compound && $statement->string_append
-				&& $statement->target instanceof ast_field_expression && $statement->target->key_write_root === null
-				&& $statement->left_conversion() === value_conversion::identity) {
+			} elseif (self::string_field_mutation($statement)) {
 				$this->scoped(fn() => $this->append_string_field($statement));
 			} elseif ($statement instanceof ast_field_unset) {
 				$this->scoped(function () use ($statement) {
@@ -824,7 +850,7 @@ final class Scalar_Function_Lowering
 				$this->function->return_kind = scalar_return::absent;
 			} elseif ($statement instanceof ast_discard_statement && $statement->value instanceof ast_nullsafe_member
 				&& $statement->value->operand instanceof ast_call_expression) {
-				$this->with_present_receiver($statement->value, fn() => $this->scoped_call_statement($statement->value->operand));
+				$this->discard_nullsafe_call($statement->value);
 			} elseif ($statement instanceof ast_discard_statement && $statement->value instanceof ast_await_expression) {
 				$operand = $this->awaited_operand($statement->value);
 				$this->scoped(fn() => $this->call($operand));

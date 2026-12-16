@@ -267,18 +267,18 @@ final class Scalar_Llvm
 			}
 			$name = $layout->name;
 			$drop = $this->defined_drops[$name] ?? null;
-			$call = $drop === null ? '' : "  call void @drop_$name(" . ($drop->has_fields ? 'ptr %raw' : '') . ")\n";
+			$call = $drop === null ? '' : "  call void @drop_$name(" . ($drop->needs_receiver() ? 'ptr %raw' : '') . ")\n";
 			$split = $drop !== null && ($drop->after_constructor || $layout->owned_subobjects);
 			$finish = "  call void @destroy_fields_$name(ptr %raw)\n  ret void\n}\n";
 			$text .= "define internal void @destroy_$name(ptr %raw) nounwind {\n" . ($split ? '' : $call) . $finish;
-			if ($split) $text .= "define internal void @destroy_completed_$name(ptr %raw) nounwind {\n" . $call . $finish;
+			if ($drop !== null) $text .= "define internal void @destroy_completed_$name(ptr %raw) nounwind {\n" . $call . $finish;
 			$text .= "define internal void @destroy_fields_$name(ptr %raw) nounwind {\n";
 			if ($layout->optional_payload !== null && ($payload_drop = $this->defined_drops[$layout->fields['payload']] ?? null) !== null) {
 				$text .= "  %present = getelementptr %$name, ptr %raw, i32 0, i32 {$layout->indices['present']}\n"
 					. "  %flag = load i64, ptr %present\n  %live = icmp ne i64 %flag, 0\n"
 					. "  br i1 %live, label %drop_payload, label %members\ndrop_payload:\n  store i64 0, ptr %present\n";
-				if ($payload_drop->has_fields) $text .= "  %payload = getelementptr %$name, ptr %raw, i32 0, i32 {$layout->indices['payload']}\n";
-				$text .= "  call void @drop_{$payload_drop->record}(" . ($payload_drop->has_fields ? 'ptr %payload' : '') . ")\n"
+				if ($payload_drop->needs_receiver()) $text .= "  %payload = getelementptr %$name, ptr %raw, i32 0, i32 {$layout->indices['payload']}\n";
+				$text .= "  call void @drop_{$payload_drop->record}(" . ($payload_drop->needs_receiver() ? 'ptr %payload' : '') . ")\n"
 					. "  br label %members\nmembers:\n";
 			}
 			foreach (array_reverse($layout->fields, true) as $field => $type) {
@@ -291,7 +291,7 @@ final class Scalar_Llvm
 						$text .= "  %flag$i = getelementptr %$name, ptr %raw, i32 0, i32 $index\n"
 							. "  %completed$i = load i64, ptr %flag$i\n  %live$i = icmp ne i64 %completed$i, 0\n"
 							. "  br i1 %live$i, label %drop$i, label %fields$i\ndrop$i:\n"
-							. "  call void @drop_$type(" . ($member_drop->has_fields ? "ptr %f$i" : '') . ")\n"
+							. "  call void @drop_$type(" . ($member_drop->needs_receiver() ? "ptr %f$i" : '') . ")\n"
 							. "  br label %fields$i\nfields$i:\n";
 					}
 					$text .= "  call void @destroy_fields_$type(ptr %f$i)\n";

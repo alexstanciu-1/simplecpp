@@ -75,9 +75,7 @@ trait Scalar_Cpp_Function
 			if ($enclosing_braces && ($position === 0 || $position === array_key_last($steps))) continue;
 			// Native lexical lifetimes implement the lowered exit actions.
 			if ($step instanceof lowered_cleanup_edge) {
-				if ($step->step instanceof lowered_exit && $step->step->kind === scalar_return::record_transfer_out) {
-					foreach ($step->transferred() as $guard) $text .= "    guard_$guard->name.receiver = nullptr;\n";
-				}
+				foreach ($step->transferred() as $guard) $text .= "    guard_$guard->name.receiver = nullptr;\n";
 				$step = $step->step;
 			}
 			if ($step instanceof lowered_protection) {
@@ -132,7 +130,8 @@ trait Scalar_Cpp_Function
 				$current = $step->table->name . '.current(' . $step->position->name . ')';
 				if (in_array($step->table->type, ['hash_string', 'hash_byte', 'hash_int64'], true))
 					$current = $step->table->name . '.iteration_reference(' . $step->position->name . ')';
-				if (in_array($step->table->type, ['hash_callable', 'hash_integer_owner'], true)) $current .= '.control';
+				if (in_array($step->table->type, ['hash_callable', 'hash_integer_owner', 'hash_identity_owner'], true)
+					|| lowered_weak_hash::tryFrom($step->table->type)?->iteration_slot() === builtin_drop::weak) $current .= '.control';
 				if (in_array($step->table->type, ['hash_record', 'hash_record_string'], true)) $current = "*reinterpret_cast<{$step->slot->type}*>($current.data)";
 				$text .= "    auto& {$step->slot->name} = $current;\n";
 				continue;
@@ -153,13 +152,27 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_cursor_open) {
 				$this->cursor_contract($step->contract);
-				if ($step->words) {
-					$values = implode(', ', array_map($this->value(...), $step->words));
-					if ($step->contract->owns_capture_and_words()) {
-						$words = 'words_' . $step->frame->name;
-						$text .= "    auto* $words = new int64_t[]{ $values };\n"
-							. "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, scpp_ir::take({$step->capture->name}), 0, $words);\n";
-					} else $text .= "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, new int64_t[]{ $values });\n";
+				if ($step->arguments) {
+					$parameters = 'parameters_' . $step->frame->name;
+					$text .= "    static_assert(sizeof(scpp_ir::control*) == sizeof(int64_t) && alignof(scpp_ir::control*) <= alignof(int64_t));\n";
+					if (in_array('string', $step->contract->capture_types, true)) {
+						$this->module_headers['type_traits'] = "#include <type_traits>\n";
+						$text .= "    static_assert(sizeof(scpp::string) == 3 * sizeof(int64_t) && alignof(scpp::string) <= alignof(int64_t));\n"
+							. "    static_assert(std::is_nothrow_move_constructible_v<scpp::string>);\n";
+					}
+					$text .= "    auto* $parameters = new unsigned char[{$step->contract->capture_words} * sizeof(int64_t)];\n";
+					foreach ($step->arguments as $i => $argument) {
+						$offset = $step->contract->capture_offsets[$i];
+						$slot = "$parameters + $offset * sizeof(int64_t)";
+						$construction = match ($step->contract->capture_types[$i]) {
+							'i64' => 'int64_t(' . $this->value($argument) . ')',
+							'f64' => 'double(__builtin_bit_cast(double, static_cast<int64_t>(' . $this->value($argument) . ')))',
+							'string' => "scpp::string(static_cast<scpp::string&&>($argument->name))",
+							default => "scpp_ir::control*(scpp_ir::take($argument->name))",
+						};
+						$text .= "    new ($slot) $construction;\n";
+					}
+					$text .= "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, $parameters);\n";
 					continue;
 				}
 				if ($step->contract->capture_type === 'i64') {
@@ -173,7 +186,8 @@ trait Scalar_Cpp_Function
 				}
 				if (in_array($step->contract->capture_type, ['hash', 'mixed', 'dynamic'], true)) $acquire = "new scpp_ir::generator_{$step->contract->capture_type}({$step->capture->name})";
 				if ($step->contract->capture_type === 'string') $acquire = "new scpp::string({$step->capture->name})";
-				$text .= "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, $acquire);\n";
+				$open = $step->contract->owner_capture() === null ? 'open' : 'open_owner';
+				$text .= "    {$step->frame->name}.$open(cursor_close_{$step->contract->name}, $acquire);\n";
 				continue;
 			}
 			if ($step instanceof lowered_callback_view) {
@@ -196,7 +210,9 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_object_access) {
-				$args = "{$step->owner->name}, &type_{$step->target}";
+				$this->uses_owners = true;
+				$target = $step->target === null ? 'nullptr' : '&type_' . $step->target;
+				$args = "{$step->owner->name}, $target";
 				$text .= $step->test_result === null ? "    scpp_ir::check_type($args);\n" : "    {$step->test_result->name} = scpp_ir::is_type($args);\n";
 				continue;
 			}
@@ -240,7 +256,7 @@ trait Scalar_Cpp_Function
 				$this->uses_owners = true;
 				$rhs = match ($step->op) {
 					owner_opcode::empty => 'nullptr',
-					owner_opcode::allocate => $step->default_layout !== null ? "scpp_ir::default_record<{$step->default_layout->name}, destroy_{$step->default_layout->name}"
+					owner_opcode::allocate => $step->default_layout !== null ? "scpp_ir::default_record<{$step->default_layout->name}, destroy_fields_{$step->default_layout->name}"
 						. ($step->default_layout->ordered_owned_fields() ? ', true>()' : '>()')
 						: ($step->initial_value === null ? "new scpp_ir::allocation(cleanup_{$step->drop->record}::drop)"
 						: "scpp_ir::own_record<{$step->initial_value->type}" . (isset($this->owned_layouts[$step->initial_value->type]) ? ", destroy_{$step->initial_value->type}" : '') . ">({$step->initial_value->name})"),
@@ -388,6 +404,15 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_cleanup_local) {
 				if ($step->destructor instanceof native_destructor) continue;
+				if ($step->destructor instanceof inline_member_reset) {
+					$name = $step->name;
+					$release = match ($step->destructor) {
+						inline_member_reset::shared, inline_member_reset::weak => "scpp_ir::drop_{$step->destructor->value}(scpp_ir::take(*receiver))",
+						default => '*receiver = {}',
+					};
+					$text .= "    struct reset_$name { decltype(&$name) receiver; ~reset_$name() noexcept { if (receiver) $release; } } guard_$name{&$name};\n";
+					continue;
+				}
 				if ($step->present !== null) {
 					$text .= $this->optional_record_guard($step);
 					continue;
@@ -416,7 +441,7 @@ trait Scalar_Cpp_Function
 					continue;
 				}
 				$guard = ($step->finish_members ? 'finish_' : 'cleanup_') . $step->destructor->record;
-				$text .= $step->destructor->has_fields ? "    $guard guard_$step->name{&$step->name};\n" : "    $guard guard_$step->name{};\n";
+				$text .= $step->destructor->needs_receiver() ? "    $guard guard_$step->name{&$step->name};\n" : "    $guard guard_$step->name{};\n";
 				continue;
 			}
 			if ($step instanceof lowered_optional_record_reset) {
@@ -753,7 +778,7 @@ trait Scalar_Cpp_Function
 
 	private static function optional_record_drop(lowered_destructor $drop, string $present, string $payload): string
 	{
-		$receiver = $drop->has_fields ? $payload : '';
+		$receiver = $drop->needs_receiver() ? $payload : '';
 		return "if ($present) { $present = 0; cleanup_{$drop->record}::drop($receiver); }";
 	}
 

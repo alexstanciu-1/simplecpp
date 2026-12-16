@@ -71,9 +71,29 @@ trait Generator_Control
 		return $drops;
 	}
 
+	/** A condition using an owner follows ordinary prepared truth, identity and lazy rules. */
+	private static function owner_condition(ast_expression $expression): bool
+	{
+		if ($expression instanceof ast_not_expression) return self::owner_condition($expression->operand);
+		if ($expression instanceof ast_isset_expression) return Scalar_Function_Lowering::uses_owner_presence($expression->operand->type_def());
+		if ($expression instanceof ast_object_access_expression && $expression->test) return true;
+		if ($expression instanceof ast_call_expression && $expression->type_def() === type_bool::instance())
+			return self::call_uses_owner($expression);
+		if ($expression instanceof ast_binary_expression) {
+			if ($expression->owner_comparison !== null) return true;
+			if (in_array($expression->operator, [binary_operator::logical_and, binary_operator::logical_or], true))
+				return self::owner_condition($expression->left) || self::owner_condition($expression->right);
+		}
+		return Scalar_Function_Lowering::uses_owner_presence($expression->type_def());
+	}
+
 	/** Lower the comparison selecting the next resume state. */
 	private function test_state(ast_expression $e, ?ast_parameter_declaration $capture, generator_target $yes, generator_target $no): generator_test
 	{
+		if ($this->uses_numeric_capture($e))
+			return new generator_test($this->computed_operation($e, value_conversion::identity, $capture, condition: true), 'ne', 0, $yes, $no);
+		if (self::owner_condition($e))
+			return new generator_test($this->computed_operation($e, value_conversion::identity, $capture), 'ne', 0, $yes, $no);
 		if ($e instanceof ast_not_expression) return $this->test_state($e->operand, $capture, $no, $yes);
 		if ($e::class === ast_binary_expression::class && $e->left->type_def() === $e->right->type_def() && ($e->left_conversion | $e->right_conversion) === value_conversion::identity) {
 			$predicate = match ($e->operator) {
@@ -135,7 +155,7 @@ trait Generator_Control
 		$this->goto_state($state, $update, $inner);
 		if ($s instanceof ast_for_statement) {
 			$update->state = count($this->states);
-			foreach ($s->updates as $op) $state[] = $this->word_statement($op, $capture) ?? Scalar_Lowering::unsupported($op);
+			foreach ($s->updates as $op) $state[] = $this->frame_statement($op, $capture) ?? Scalar_Lowering::unsupported($op);
 			$this->goto_state($state, $test, $live);
 		}
 		$end->state = count($this->states);

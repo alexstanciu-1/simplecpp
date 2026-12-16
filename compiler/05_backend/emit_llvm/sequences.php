@@ -50,7 +50,7 @@ trait Llvm_Sequences
 		$this->runtime_calls[$prefix] ??= new Llvm_Stored_Value($layout, $this->layouts, $drop);
 		if ($this->layouts[$type]->stored_value !== null) $this->scalar_helpers[$prefix] = "define weak_odr void @${prefix}_drop(ptr %value) nounwind {\n  call void @drop_$type(ptr %value)\n  ret void\n}\n";
 		if ($drop !== null) {
-			$argument = $drop->has_fields ? 'ptr %value' : '';
+			$argument = $drop->needs_receiver() ? 'ptr %value' : '';
 			$this->scalar_helpers[$prefix] = "define weak_odr void @{$prefix}_drop(ptr %value) nounwind {\n  call void @drop_$drop->record($argument)\n  ret void\n}\n";
 		}
 		return $prefix;

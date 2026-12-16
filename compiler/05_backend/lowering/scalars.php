@@ -142,8 +142,7 @@ final class Scalar_Lowering
 			$parameter_text = Lowered_Declarations::owned_text_storage($p->type_def());
 			if ($default instanceof ast_string_expression && $parameter_text !== null && $p->default_conversion() === value_conversion::identity) {
 				$defaults[$i] = $default->bytes();
-			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_owner
-				&& Lowered_Declarations::owner($p->type_def()) instanceof shared_record_type_definition) {
+			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_owner) {
 				$defaults[$i] = null;
 			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_carrier && Scalar_Function_Lowering::carrier_name($p->type_def()) !== null) {
 				$defaults[$i] = null;
@@ -199,7 +198,7 @@ final class Scalar_Lowering
 				$owner_payloads[$i] = $p->type_def()->name;
 			} elseif ($p->type_def() instanceof record_type_definition) $parameter_types[count($inputs)] = 'r_' . Lowered_Declarations::symbol($p->type_def()->name);
 			elseif (($owner = Lowered_Declarations::owner($p->type_def())) !== null) {
-				$parameter_types[$i] = $owner instanceof unique_record_type_definition ? 'unique' : ($owner instanceof weak_record_type_definition ? 'weak' : 'shared');
+				$parameter_types[$i] = Lowered_Declarations::owner_kind($owner)->value;
 				$owner_payloads[$i] = $owner->payload->declaration->name();
 			}
 			elseif ($parameter_text !== null) $parameter_types[$i] = $parameter_text;
@@ -230,9 +229,8 @@ final class Scalar_Lowering
 			$integer_result !== null => $integer_result,
 			$result === type_segment_range::instance() => 'ir_segment_range',
 			$result instanceof record_type_definition => 'r_' . Lowered_Declarations::symbol($result->name),
-			$result instanceof shared_record_type_definition, $result instanceof owned_callable_type => 'shared',
-			$result instanceof weak_record_type_definition => 'weak',
-			$result instanceof unique_record_type_definition => 'unique',
+			$result instanceof record_handle_definition => Lowered_Declarations::owner_kind($result)->value,
+			$result instanceof owned_callable_type => 'shared',
 			Scalar_Function_Lowering::string_hash($result) => Scalar_Function_Lowering::native_value_name($result),
 			$owner_hash !== null => $owner_hash->value,
 			$record_hash !== null => $record_table?->name ?? $record_hash->value,

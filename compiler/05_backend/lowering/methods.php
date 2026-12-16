@@ -37,6 +37,12 @@ trait Lowered_Methods
 		});
 	}
 
+	/** Invoke a discarded nullsafe call only on the present branch. */
+	private function discard_nullsafe_call(ast_nullsafe_member $site): void
+	{
+		$this->with_present_receiver($site, fn() => $this->scoped_call_statement($site->operand));
+	}
+
 	/** A shared receiver needs a lifetime covering the call; an inline receiver supplies its existing place. */
 	private function method_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination): string|scalar_place
 	{
@@ -105,7 +111,6 @@ trait Lowered_Methods
 		$layout = $this->declarations->layout($type, $this->function, true);
 		$drop = $this->declarations->destructors[$type->declaration->name()] ?? null;
 		if ($drop !== null) {
-			if (!$drop->after_constructor || !$drop->has_fields) Scalar_Lowering::unsupported($source);
 			$this->function->destructors[$drop->record] = $drop;
 			$this->register_owned_layout($layout);
 		}
@@ -188,7 +193,7 @@ trait Lowered_Methods
 		if (($parent = $type->base()) !== null) {
 			$base = $this->function->field($this->receiver, lowered_layout::BASE);
 			$constructor = $parent->constructor();
-			if ($constructor === null) $this->initialize_fields($base, $parent, []);
+			if ($constructor === null) $this->initialize_fields($base, $parent, [], heap: true);
 			else $this->scoped(function () use ($parent, $base, $constructor, $site) {
 				$signature = $this->signatures[spl_object_id($constructor)];
 				$args = $site === null ? $this->default_constructor_arguments($constructor, $signature) : $this->arguments($site, $signature, true, $constructor);

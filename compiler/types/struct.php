@@ -969,11 +969,37 @@ abstract class record_handle_definition extends type_definition
 	{
 		return true;
 	}
+
+	/** An omitted by-value argument can have an empty default for a copyable handle. */
+	public function accepts_null_default(): bool
+	{
+		return $this->concrete_storage_support('copy_constructible') === true;
+	}
+}
+
+/** A strong handle exposes presence without accessing or copying its payload. */
+trait Strong_Owner_Presence
+{
+	public function prepare_condition(ast_expression $value): void
+	{
+	}
+
+	public function lower_cpp_condition(string $value, bool $negated = false): string
+	{
+		return $this->lower_cpp_presence($value);
+	}
+
+	public function lower_cpp_presence(string $value): string
+	{
+		return '((' . $value . ').ptr != nullptr)';
+	}
 }
 
 /** Move-only ownership of one concrete payload; borrowing does not transfer the allocation. */
-final class unique_record_type_definition extends record_handle_definition
+final class unique_record_type_definition extends record_handle_definition implements presence_test_type
 {
+	use Strong_Owner_Presence;
+
 	public function __construct(record_type_definition $payload)
 	{
 		parent::__construct('unique', $payload);
@@ -984,18 +1010,21 @@ final class unique_record_type_definition extends record_handle_definition
 		return $this->payload;
 	}
 
+	/** Record which operand supplies the unique owner's presence test. */
 	public function prepare_binary(ast_binary_expression $value): void
 	{
-		$other = $value->left->type_def() === $this ? $value->right : $value->left;
+		$first = $value->left->type_def() === $this;
+		$other = $first ? $value->right : $value->left;
 		if ($other->type_def() !== type_null::instance() || !in_array($value->operator, [binary_operator::equal, binary_operator::not_equal,
 			binary_operator::identical, binary_operator::not_identical], true)) throw new diagnostic($value->source(), $value->byte_start(), 'Unique owner supports equality against null');
-		$value->settle_binary(type_bool::instance(), $this);
+		$value->settle_binary(type_bool::instance(), $this,
+			owner_comparison: $first ? owner_comparison::left_presence : owner_comparison::right_presence);
 	}
 
 	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
 		bool $bare_comparison = false): string
 	{
-		$first = $expr->left->type_def() === $this;
+		$first = $expr->owner_comparison === owner_comparison::left_presence;
 		return $this->lower_null_presence_comparison($expr, '((' . ($first ? $left : $right) . ').ptr != nullptr)', $first ? $right : $left);
 	}
 
@@ -1073,8 +1102,9 @@ final class weak_record_type_definition extends record_handle_definition
 }
 
 /** Exact record owner contract: explicit shared<Struct>, required Class or optional ?Class. */
-final class shared_record_type_definition extends record_handle_definition implements narrowed_record_view
+final class shared_record_type_definition extends record_handle_definition implements narrowed_record_view, presence_test_type
 {
+	use Strong_Owner_Presence;
 	use collection_specializations;
 	use hash_key_specializations;
 
@@ -1106,6 +1136,11 @@ final class shared_record_type_definition extends record_handle_definition imple
 		return !$this->required;
 	}
 
+	public function accepts_null_default(): bool
+	{
+		return !$this->required && parent::accepts_null_default();
+	}
+
 	public function structural_encoding(): ?encoding_shape
 	{
 		return encoding_shape::owner;
@@ -1122,16 +1157,6 @@ final class shared_record_type_definition extends record_handle_definition imple
 		return $this->payload->iteration();
 	}
 
-	/** A condition observes ownership without retaining the allocation. */
-	public function prepare_condition(ast_expression $value): void
-	{
-	}
-
-	public function lower_cpp_condition(string $value, bool $negated = false): string
-	{
-		return 'static_cast<bool>(' . $value . ')';
-	}
-
 	/** Allocation identity is unchanged by field mutations or adjusted base/interface views. */
 	public function lower_cpp_hash_key(string $key): ?string
 	{
@@ -1146,7 +1171,8 @@ final class shared_record_type_definition extends record_handle_definition imple
 	/** Ordinary and strict equality use allocation identity for owners and presence for null. */
 	public function prepare_binary(ast_binary_expression $value): void
 	{
-		$peer = $value->left->type_def() === $this ? $value->right : $value->left;
+		$first = $value->left->type_def() === $this;
+		$peer = $first ? $value->right : $value->left;
 		$peer_type = $peer->type_def();
 		$compatible = $peer_type === type_null::instance()
 			|| ($peer_type instanceof self && ($this->admits_view($peer_type) || $peer_type->admits_view($this)));
@@ -1154,26 +1180,31 @@ final class shared_record_type_definition extends record_handle_definition imple
 			binary_operator::equal, binary_operator::not_equal, binary_operator::identical, binary_operator::not_identical], true)) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Shared owners require equality against null or related shared types');
 		}
-		$value->settle_binary(type_bool::instance(), $this);
+		$comparison = match (true) {
+			$peer_type !== type_null::instance() => owner_comparison::identity,
+			$first => owner_comparison::left_presence,
+			default => owner_comparison::right_presence,
+		};
+		$value->settle_binary(type_bool::instance(), $this, owner_comparison: $comparison);
 	}
 
 	/** Preserve effects of a null-valued expression and evaluate operands once in source order. */
 	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
 		bool $bare_comparison = false): string
 	{
-		if ($expr->left->type_def() instanceof self && $expr->right->type_def() instanceof self) {
+		if ($expr->owner_comparison === owner_comparison::identity) {
 			$op = in_array($expr->operator, [binary_operator::equal, binary_operator::identical], true) ? '==' : '!=';
 			$comparison = "($left).ptr $op ($right).ptr";
 			return $bare_comparison ? $comparison : '(' . $comparison . ')';
 		}
-		$owner_first = $expr->left->type_def() === $this;
+		$owner_first = $expr->owner_comparison === owner_comparison::left_presence;
 		return $this->lower_null_presence_comparison($expr, $this->lower_cpp_condition($owner_first ? $left : $right),
 			$owner_first ? $right : $left);
 	}
 
 	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
 	{
-		return !($expr->left->type_def() instanceof self && $expr->right->type_def() instanceof self)
+		return $expr->owner_comparison !== owner_comparison::identity
 			|| ($expr->left instanceof ast_name_expression && $expr->right instanceof ast_name_expression);
 	}
 

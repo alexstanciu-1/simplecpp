@@ -172,7 +172,7 @@ trait Scalar_Cpp_Record_Decoder
 				$drop = $decode->drops[$schema_name] ?? null;
 				if ($drop !== null && !$llvm) $this->destructor($drop);
 				$cleanup = $drop === null ? null : ($llvm ? $this->llvm_json_drop($drop)
-					: "cleanup_$schema_name::drop(" . ($drop->has_fields ? '&value' : '') . ");");
+					: "cleanup_$schema_name::drop(" . ($drop->needs_receiver() ? '&value' : '') . ");");
 				$this->record_decoder($schema, $cleanup);
 				unset($pending[$schema_name]);
 			}

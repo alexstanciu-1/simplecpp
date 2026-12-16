@@ -27,6 +27,269 @@ class WeakWriteRecord {
     public function __destruct() { echo "B"; }
 }
 
+struct PresenceProbe { public int $n = 7; }
+
+interface SelectionView {
+    public function read(): int;
+}
+
+class SelectionItem extends ArgumentRecord implements SelectionView {
+    public override function read(): int { return $this->value; }
+}
+
+function counted_view(SelectionView $item, int &$calls): SelectionView {
+    ++$calls;
+    return $item;
+}
+
+function choose_owner(bool $condition, int &$calls): bool {
+    ++$calls;
+    return $condition;
+}
+
+function check_shared_selection(): int {
+    $item = new SelectionItem();
+    $item->value = 29;
+    $view SelectionView = $item;
+    $other = new SelectionItem();
+    $other->value = 29;
+    $calls = 0;
+    if (counted_view($view, $calls) !== $item || $other == $view || $calls !== 1) { return 48; }
+
+    $optional ?SelectionItem = $item;
+    $full = choose_owner(true, $calls) ? $optional : counted_view($view, $calls);
+    if ($full !== $item || $calls !== 2) { return 49; }
+    $optional = null;
+    $absent = choose_owner(false, $calls) ? counted_view($view, $calls) : $optional;
+    if ($absent !== null || $calls !== 3) { return 50; }
+
+    $left = $absent ?? counted_view($view, $calls);
+    $right = $left ?: counted_view($other, $calls);
+    if ($left !== $item || $right !== $view || $calls !== 4) { return 51; }
+
+    if (!($view instanceof SelectionItem) || object_cast($view, SelectionItem::class) !== $item) { return 52; }
+    $missing = $optional?->value;
+    $optional = $item;
+    $visible = $optional?->value;
+    if (isset($missing) || !isset($visible) || $visible + 1 !== 30) { return 53; }
+    return 0;
+}
+
+function counted_watch(weak<SelectionView> $watch, int &$calls): weak<SelectionView> {
+    ++$calls;
+    return $watch;
+}
+
+function check_weak_selection(): int {
+    $item ?SelectionItem = new SelectionItem();
+    $derived = weak($item);
+    $empty weak<SelectionView>;
+    $calls = 0;
+    $live = choose_owner(true, $calls) ? $derived : counted_watch($empty, $calls);
+    $absent = choose_owner(true, $calls) ? $empty : $derived;
+    if (lock($live) !== $item || !$absent->is_empty() || $calls !== 2) { return 54; }
+
+    $item = null;
+    $expired = choose_owner(false, $calls) ? counted_watch($empty, $calls) : $derived;
+    if ($expired->is_empty() || lock($expired) !== null || lock($live) !== null || $calls !== 3) { return 55; }
+    return 0;
+}
+
+interface ViewMetric {
+    public function measure(): int;
+}
+
+class ViewRoot {
+    public int $n = 4;
+    public virtual function score(): int { return $this->n; }
+}
+
+struct ViewDrops { public static int $count = 0; }
+
+class ViewLeft extends ViewRoot implements ViewMetric {
+    public int $left = 7;
+    public override function measure(): int { return $this->n; }
+    public function __destruct() { ++ViewDrops::$count; }
+}
+
+class ViewRight extends ViewRoot {
+    public int $right = 9;
+}
+
+data class ClosedViewSlot {
+    public readonly ViewLeft|ViewRight $value;
+}
+
+data class ObserverViewSlot {
+    public weak<ViewRoot> $observer;
+}
+
+interface ViewRelay {
+    public function relay(ViewLeft|ViewRight $value): ViewLeft|ViewRight;
+    public function metric(ViewRoot&ViewMetric $value): int;
+}
+
+class ConcreteViewRelay implements ViewRelay {
+    public override function relay(ViewRight|ViewLeft $value): ViewRight|ViewLeft { return $value; }
+    public override function metric(ViewRoot&ViewMetric $value): int { return read_metric_view($value); }
+}
+
+function relay_closed_view(ViewRelay $relay, ViewLeft|ViewRight $value): ViewLeft|ViewRight {
+    return $relay->relay($value);
+}
+
+function read_closed_view(ViewLeft|ViewRight $value): int {
+    if ($value instanceof ViewLeft) { return $value->left; }
+    else { return $value->right; }
+}
+
+function read_metric_view(ViewRoot&ViewMetric $value): int { return $value->measure() + $value->n; }
+
+function read_guarded_view(ViewRoot $value): int {
+    if (!($value instanceof ViewMetric)) { return 0; }
+    $value->n = 6;
+    $relay ViewRelay = new ConcreteViewRelay();
+    return $relay->metric($value);
+}
+
+function check_compound_owner_views(): int {
+    $observer ?ObserverViewSlot;
+    {
+        $left = new ViewLeft();
+        $observer = {observer: weak($left)};
+        $slot ClosedViewSlot = {value:relay_closed_view(new ConcreteViewRelay(), $left)};
+        $base ViewRoot = $slot->value;
+        if ($base !== $left || lock($observer->observer) !== $left || read_closed_view($slot->value) !== 7) { return 60; }
+        if (read_guarded_view($base) !== 12 || $slot->value->n !== 6) { return 61; }
+    }
+    if ($observer->observer->is_empty() || lock($observer->observer) !== null || ViewDrops::$count !== 1) { return 62; }
+    $right = new ViewRight();
+    if (read_closed_view(relay_closed_view(new ConcreteViewRelay(), $right)) !== 9 || read_guarded_view($right) !== 0) { return 63; }
+    return 0;
+}
+
+function retain_observer(weak<SelectionView> $input): weak<SelectionView> {
+    return $input;
+}
+
+function relay_observer(callback<weak<SelectionView>, weak<SelectionView>> $op, weak<SelectionView> $input): weak<SelectionView> {
+    return $op($input);
+}
+
+function transfer_probe(unique<PresenceProbe> $input): unique<PresenceProbe> {
+    return move($input);
+}
+
+function relay_probe(callback<unique<PresenceProbe>, unique<PresenceProbe>> $op,
+    unique<PresenceProbe> $input): unique<PresenceProbe> {
+    return $op(move($input));
+}
+
+function &probe_slot(unique<PresenceProbe> &$input): unique<PresenceProbe> {
+    return $input;
+}
+
+function &relay_slot(callback<unique<PresenceProbe>&, unique<PresenceProbe>&> $op,
+    unique<PresenceProbe> &$input): unique<PresenceProbe> {
+    return $op($input);
+}
+
+function check_named_callbacks(): int {
+    $item ?SelectionItem = new SelectionItem();
+    $observer weak<SelectionView> = weak($item);
+    $copy = relay_observer(retain_observer(...), $observer);
+    if (lock($copy) !== $item) { return 56; }
+    $item = null;
+    if ($copy->is_empty() || lock($copy) !== null) { return 57; }
+
+    $source unique<PresenceProbe> = new PresenceProbe();
+    $received = relay_probe(transfer_probe(...), move($source));
+    if ($source !== null || $received->n !== 7) { return 58; }
+    $alias =& relay_slot(probe_slot(...), $received);
+    $alias->n = 31;
+    if ($received->n !== 31) { return 59; }
+    return 0;
+}
+
+function counted_null(int &$calls): null {
+    ++$calls;
+    return null;
+}
+
+function counted_shared(int &$calls): ?ArgumentRecord {
+    $calls += 10;
+    return new ArgumentRecord();
+}
+
+function counted_unique(int &$calls): unique<PresenceProbe> {
+    $calls += 100;
+    return new PresenceProbe();
+}
+
+function empty_shared_default(?ArgumentRecord $owner = null): bool {
+    return $owner === null;
+}
+
+function empty_weak_default(weak<ArgumentRecord> $owner = null): bool {
+    return $owner->is_empty() && lock($owner) === null;
+}
+
+function check_owner_presence(): int {
+    $calls = 0;
+    $present = counted_shared($calls) !== counted_null($calls);
+    if (!$present || $calls !== 11) { return 42; }
+    if (counted_null($calls) == counted_unique($calls) || $calls !== 112) { return 43; }
+
+    $empty ?ArgumentRecord;
+    $unique unique<PresenceProbe>;
+    if ($empty != counted_null($calls) || counted_null($calls) !== $unique || $calls !== 114) { return 44; }
+    if (!empty_shared_default() || !empty_weak_default()) { return 45; }
+    $failure ?Exception = null;
+    if ($failure !== null || isset($failure)) { return 46; }
+    $failure = new Exception("present");
+    if (null === $failure || !isset($failure)) { return 47; }
+    return 0;
+}
+
+struct PresenceLifetime {
+    public int $n;
+    public function __construct(int $n = 0) { $this->n = $n; }
+    public function __destruct() { echo "P", $this->n; }
+}
+
+class PresenceField { public shared<PresenceLifetime> $owner; }
+
+function make_presence_owner(int $n): unique<PresenceLifetime> {
+    echo "M";
+    return new PresenceLifetime($n);
+}
+
+function &presence_reference(unique<PresenceLifetime> &$owner): unique<PresenceLifetime> {
+    echo "R";
+    return $owner;
+}
+
+function check_strong_presence_operations(): int {
+    $shared shared<PresenceLifetime>;
+    $unique unique<PresenceLifetime>;
+    if (isset($shared) || isset($unique) || $unique) { return 1; }
+    $shared = new PresenceLifetime();
+    $unique = new PresenceLifetime();
+    if (!isset($shared) || !isset(presence_reference($unique)) || !$unique || $unique->n !== 0) { return 2; }
+
+    if (!isset(make_presence_owner(1))) { return 3; }
+    echo "I";
+    if (make_presence_owner(2)) { echo "T"; } else { return 4; }
+    if (!isset(move($unique)) || $unique !== null) { return 5; }
+    echo "E";
+
+    $holder = new PresenceField();
+    if (isset($holder->owner)) { return 6; }
+    $holder->owner = $shared;
+    if (!isset($holder->owner)) { return 7; }
+    return 0;
+}
+
 function clear_owner(?DerivedArgumentRecord &$owner): int {
     echo "R";
     $owner = null;
@@ -50,6 +313,88 @@ function consume_owner(int $later, unique<TrackedArgument> $owner): int {
 function fail_later(): int {
     echo "F";
     throw new Exception("later argument failed");
+}
+
+function consume_first(unique<TrackedArgument> $owner, int $later): int {
+    echo "C";
+    return $later;
+}
+
+class CallableDefaultBase { public int $n = 9; }
+
+class CallableDefaultObject extends CallableDefaultBase {
+    public static bool $fail = false;
+
+    public function __construct() {
+        echo "N";
+        if (self::$fail) { throw new Exception("callable default failure"); }
+    }
+
+    public function __destruct() { echo "O"; }
+}
+
+function mark_callable_argument(): int { echo "K"; return 3; }
+
+function check_callable_object_defaults(): int {
+    $make = fn(CallableDefaultBase $owner = new CallableDefaultObject()): CallableDefaultBase => $owner;
+    $first = $make();
+    $second = $make();
+    if ($first === $second || $make($first) !== $first) { return 1; }
+
+    $run = function(int $marker, unique<TrackedArgument> $unique, CallableDefaultBase $owner = new CallableDefaultObject()): int {
+        echo "B";
+        return $marker + $owner->n;
+    };
+    $unique unique<TrackedArgument> = new TrackedArgument();
+    if ($run(unique:move($unique), marker:mark_callable_argument()) !== 12 || $unique !== null) { return 2; }
+
+    $unique = new TrackedArgument();
+    CallableDefaultObject::$fail = true;
+    try {
+        $run(unique:move($unique), marker:mark_callable_argument());
+        return 3;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "callable default failure" || $unique !== null) { return 4; }
+        echo "H";
+    }
+    return 0;
+}
+
+function &forward_unique_slot(unique<TrackedArgument> &$slot): unique<TrackedArgument> { return $slot; }
+
+function check_closure_owner_reference_results(): int {
+    $target = new ArgumentRecord();
+    $watch = weak($target);
+    $weak_slot = fn&(weak<ArgumentRecord> &$slot): weak<ArgumentRecord> => $slot;
+    $weak_copy = $weak_slot($watch);
+    $weak_alias =& $weak_slot($watch);
+    $empty weak<ArgumentRecord>;
+    $weak_alias = $empty;
+    if (!$watch->is_empty() || lock($weak_copy) !== $target) { return 1; }
+
+    $owner shared<TrackedWrite> = new TrackedWrite();
+    $shared_slot = function &(shared<TrackedWrite> &$source): shared<TrackedWrite> {
+        $result =& $source;
+        return $result;
+    };
+    $shared_copy = $shared_slot($owner);
+    $shared_alias =& $shared_slot($owner);
+    $shared_alias = new TrackedWrite();
+    $shared_alias->value = 8;
+    if ($owner->value !== 8 || $shared_copy->value !== 7) { return 2; }
+
+    $unique unique<TrackedArgument> = new TrackedArgument();
+    $unique_slot = fn&(unique<TrackedArgument> &$slot): unique<TrackedArgument> => forward_unique_slot($slot);
+    $unique_alias =& $unique_slot($unique);
+    $moved = move($unique_alias);
+    if ($unique !== null || $moved === null) { return 3; }
+    return 0;
+}
+
+function fail_callback_argument(callback<int, unique<TrackedArgument>, int> $op): int {
+    $scope CallScope;
+    $owner unique<TrackedArgument> = new TrackedArgument();
+    return $op(move($owner), fail_later());
 }
 
 function clear_number(?int &$number): int {
@@ -147,6 +492,8 @@ function check_owner_writes(): int {
     $incoming = new TrackedWrite();
     replace_unique_slot($incoming, $selected);
     if ($selected !== null || $incoming->value !== 27) { return 34; }
+    replace_unique_slot($incoming, $incoming);
+    if ($incoming->value !== 27) { return 39; }
     echo "V";
 
     $strong ?WeakWriteRecord = new WeakWriteRecord();
@@ -159,6 +506,8 @@ function check_owner_writes(): int {
     if (lock($copied)->value !== 7) { return 37; }
     $strong = null;
     if (lock($watch) !== null || lock($copied) !== null) { return 38; }
+    replace_weak_slot($watch, $watch);
+    if ($watch->is_empty()) { return 40; }
     return 0;
 }
 
@@ -201,6 +550,11 @@ if (cli_argc() === 8) {
     finally { echo $current->value; }
     return 41;
 }
+if (cli_argc() === 9) { return fail_callback_argument(consume_first(...)); }
+
+if (check_callable_object_defaults() !== 0) { return 64; }
+if (check_closure_owner_reference_results() !== 0) { return 65; }
+if (check_strong_presence_operations() !== 0) { return 66; }
 
 $shared ?DerivedArgumentRecord = new DerivedArgumentRecord();
 if (read_owner(owner: $shared, later: clear_owner($shared)) !== 9 || $shared !== null) { return 11; }
@@ -242,4 +596,14 @@ try {
 } catch (Exception $error) {
     if ($error->get_message() !== "stored error") { return 27; }
 }
-return check_owner_writes();
+$write_status = check_owner_writes();
+if ($write_status !== 0) { return $write_status; }
+$presence_status = check_owner_presence();
+if ($presence_status !== 0) { return $presence_status; }
+$shared_status = check_shared_selection();
+if ($shared_status !== 0) { return $shared_status; }
+$weak_status = check_weak_selection();
+if ($weak_status !== 0) { return $weak_status; }
+$view_status = check_compound_owner_views();
+if ($view_status !== 0) { return $view_status; }
+return check_named_callbacks();

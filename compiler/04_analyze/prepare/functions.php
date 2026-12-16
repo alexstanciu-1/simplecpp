@@ -95,7 +95,7 @@ final class Function_Preparation
 				continue;
 			}
 			if ($statement instanceof ast_field_assignment) {
-				$statement->retain_selected_owner = false;
+				$statement->select_write_destination(field_write_selection::after_rhs);
 				$statement->transfer = false;
 				$statement->conversion = null;
 				self::expression($statement->target);
@@ -501,6 +501,11 @@ final class Function_Preparation
 				throw new diagnostic($default->source(), $default->byte_start(), 'Parameter defaults require literals');
 			}
 			type_registry::prepare_literal($default);
+		}
+		if ($default->type_def() === type_null::instance()
+			&& $parameter_type instanceof record_handle_definition && $parameter_type->accepts_null_default()) {
+			$parameter->settle_default(value_conversion::empty_owner);
+			return;
 		}
 		$parameter->settle_default($parameter_type->prepare_conversion($default, conversion_context::typed_destination));
 	}

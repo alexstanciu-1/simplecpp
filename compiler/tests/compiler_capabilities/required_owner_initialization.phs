@@ -1,0 +1,110 @@
+class Item { public int $n = 7; }
+interface Readable { public function get(): int; }
+class Reader implements Readable { public override function get(): int { return 7; } }
+function get(const Item &$x): int {return $x->n;}
+function blocks(bool $choose): int {
+    $item Item;
+    if ($choose) { $item = new Item(); }
+    else { return 3; }
+    $alias =& $item;
+    return get($alias);
+}
+function repeated(bool $choose): int {
+    $item Item;
+    do { if ($choose) { $item = new Item(); continue; } $item = new Item(); } while ($item->n === 0);
+    return $item->n;
+}
+function through_switch(int $case): int {
+    $item Item;
+    switch ($case) { case 1: $item = new Item(); break; default: $item = new Item(); }
+    return $item->n;
+}
+function handlers(bool $choose): int {
+    $item Item;
+    try { if ($choose) { throw new Exception("test"); } $item = new Item(); }
+    catch (Exception $failure) { $item = new Item(); }
+    finally { echo "F"; }
+    return $item->n;
+}
+function maybe_condition(bool $choose): int {
+    $item Item;
+    if ($choose && (($item = new Item()) !== null && $item->n === 7)) { return $item->n; }
+    return 3;
+}
+function before_break(): int {
+    $owner Readable;
+    for (;;) { $owner = new Reader(); break; }
+    return $owner->get();
+}
+function initialize_on_finally(): int {
+    $item Item;
+    do {
+        try { break; }
+        finally { $item = new Item(); }
+    } while (false);
+    return $item->n;
+}
+function capture_after_assignment(): int {
+    $item Item;
+    $item = new Item();
+    $callback = function() use ($item): int { return $item->n; };
+    return $callback();
+}
+function fail_before_assignment(): Item { throw new Exception("first assignment failed"); }
+
+function recover_first_assignment(): int {
+    $item Item;
+    try { $item = fail_before_assignment(); return 2; }
+    catch (Exception $failure) {
+        if ($failure->get_message() !== "first assignment failed") { return 3; }
+        $item = new Item();
+    }
+    return $item->n;
+}
+
+class DerivedItem extends Item {}
+
+function optional_selection(bool $present, int &$calls): ?DerivedItem {
+    ++$calls;
+    if (!$present) { return null; }
+    return new DerivedItem();
+}
+
+function required_selection(int &$calls): Item {
+    ++$calls;
+    $item = new Item();
+    $item->n = 9;
+    return $item;
+}
+
+function selection_to_required(bool $choose, bool $present, int &$calls): Item {
+    return $choose ? optional_selection($present, $calls) : required_selection($calls);
+}
+
+function check_required_selection(): int {
+    $calls = 0;
+    if (selection_to_required(true, true, $calls)->n !== 7 || $calls !== 1) { return 1; }
+    if (selection_to_required(false, false, $calls)->n !== 9 || $calls !== 2) { return 2; }
+    return 0;
+}
+
+if (cli_argc() === 2) {
+    $item Item;
+    $empty ?Item;
+    $item = $empty;
+    return $item->n;
+}
+if (cli_argc() === 3) {
+    $item Item = new Item();
+    $calls = 0;
+    $choose = cli_argc() === 3;
+    try { $item = $choose ? optional_selection(false, $calls) : required_selection($calls); }
+    finally { echo $calls, ":", $item->n; }
+    return 8;
+}
+if (blocks(true) !== 7 || blocks(false) !== 3 || repeated(true) !== 7 || repeated(false) !== 7) { return 1; }
+if (through_switch(1) !== 7 || through_switch(2) !== 7 || handlers(true) !== 7 || handlers(false) !== 7) { return 4; }
+if (maybe_condition(false) !== 3 || maybe_condition(true) !== 7 || before_break() !== 7) { return 5; }
+if (initialize_on_finally() !== 7 || capture_after_assignment() !== 7 || recover_first_assignment() !== 7) { return 6; }
+if (check_required_selection() !== 0) { return 7; }
+return 0;

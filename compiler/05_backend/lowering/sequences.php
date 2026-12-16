@@ -183,12 +183,11 @@ trait Lowered_Sequences
 			return;
 		}
 		$handle = Lowered_Declarations::sequence_handle($type->element_type);
-		$weak_view = $handle === builtin_drop::weak && $conversion === value_conversion::owner_view;
-		if ($conversion !== value_conversion::identity && !$weak_view && !($type->element_type instanceof shared_record_type_definition && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner, value_conversion::owner_view, value_conversion::require_owner_view], true))) Scalar_Lowering::unsupported($value);
+		if ($conversion !== value_conversion::identity && !self::owner_slot_conversion($handle, $conversion)) Scalar_Lowering::unsupported($value);
 		if ($handle !== null) {
 			// A checked write or a reallocating append must keep its argument alive independently.
 			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion, $handle) {
-				$item = $handle === builtin_drop::weak ? $this->owner_snapshot($handle, $value) : $this->shared_argument($value, $conversion);
+				$item = $this->owner_snapshot($handle, $value, $conversion);
 				$this->sequence_op($action, $type, $base, $item, $index);
 			});
 			return;
@@ -306,9 +305,10 @@ trait Lowered_Sequences
 		$this->function->instructions[] = $found;
 	}
 
-	/** A callable vector entry is present only when both the index and owner are live. */
-	private function sequence_callable_presence(ast_index_expression $entry): string
+	/** A vector entry is present only when its index exists and its owner is present. */
+	private function sequence_owner_presence(ast_index_expression $entry): string
 	{
+		$this->begin_flow();
 		$out = $this->function->place();
 		$this->function->store($out, 0);
 		$done = $this->label('tested');
@@ -335,15 +335,17 @@ trait Lowered_Sequences
 		$handle = Lowered_Declarations::sequence_handle($element);
 		$optional = self::optional_collection_element($element);
 		$optional_record = $element instanceof nullable_record_type_definition;
-		if ((!$element instanceof record_type_definition && (($handle === null && !$nested_vector && $optional === null && !$optional_record) || $s->value instanceof ast_writable_element))
-			|| $s->keys_only || ($s->destination !== $s->value && $s->value instanceof ast_writable_element)
+		$borrow = $s->value instanceof ast_writable_element;
+		$addressable = $element instanceof record_type_definition || $handle !== null;
+		if ((!$addressable && ($borrow || (!$nested_vector && $optional === null && !$optional_record)))
+			|| $s->keys_only || ($borrow && $s->destination !== $s->value)
 			|| $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $source === null ? $this->sequence_source($s->source_value) : $source();
 		$limit = $this->function->define(scalar_opcode::sequence_size, [$table]);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
-		if ($s->value instanceof ast_writable_element) {
-			$this->writable_record_loop($s, $type, $table, $position, $limit);
+		if ($borrow) {
+			$this->writable_sequence_loop($s, $type, $table, $position, $limit);
 			return;
 		}
 		$enter = $this->label('nonempty');
@@ -422,7 +424,7 @@ trait Lowered_Sequences
 	}
 
 	/** Preparation protects the wrapper against relocation for the lifetime of this binding. */
-	private function writable_record_loop(ast_foreach_statement $s, vector_type_definition $type, scalar_place $table,
+	private function writable_sequence_loop(ast_foreach_statement $s, vector_type_definition $type, scalar_place $table,
 		scalar_place $position, string $limit): void
 	{
 		$id = spl_object_id($s);

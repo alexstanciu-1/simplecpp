@@ -444,6 +444,8 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	public private(set) ?record_field_access $field_access = null;
 	/** Prepared fact: selection policy for an admitted field write. */
 	public private(set) ?field_write_selection $write_selection = null;
+	/** Prepared fact: the call borrows this whole field under its exact reference contract. */
+	public private(set) bool $call_borrow = false;
 
 	/** CONSTRUCTOR */
 	public function __construct(ast_expression $receiver, string $field, int $end /** uint32 */)
@@ -455,6 +457,7 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	}
 
 	/** METHODS */
+	/** Clear field projection and its use-specific facts before re-preparing the expression. */
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
@@ -462,6 +465,7 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 		$this->field_record = null;
 		$this->field_access = null;
 		$this->write_selection = null;
+		$this->call_borrow = false;
 	}
 
 	/** Anchor an unknown member at its written identifier; synthetic projections retain their source point. */
@@ -533,6 +537,11 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 		$this->write_selection = $selection;
 	}
 
+	public function prepare_call_borrow(): void
+	{
+		$this->call_borrow = true;
+	}
+
 	public function index_operand(): ?ast_expression
 	{
 		return null;
@@ -589,8 +598,8 @@ final class ast_field_assignment extends ast_statement
 	public private(set) ast_expression $value;
 
 	/** PREP FACTS */
-	/** Prepared fact: select and retain the shared receiver before the RHS. */
-	public bool $retain_selected_owner = false;
+	/** Prepared fact: destination order for writes without a field-expression strategy. */
+	public private(set) field_write_selection $write_selection = field_write_selection::after_rhs;
 	/** Prepared fact: true only for a proven terminal whole-value transfer. */
 	public bool $transfer = false;
 	/** Prepared fact: assignment conversion, cleared before each preparation. */
@@ -606,6 +615,12 @@ final class ast_field_assignment extends ast_statement
 	}
 
 	/** METHODS */
+	/** Record destination timing during preparation or restore the default on reset. */
+	public function select_write_destination(field_write_selection $selection): void
+	{
+		$this->write_selection = $selection;
+	}
+
 	/** A plain assignment to an immediate field of an inline writable-loop element. */
 	public function selected_record_element(): ?ast_local_binding
 	{

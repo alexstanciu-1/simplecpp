@@ -44,6 +44,12 @@ def string_runtime_cases(cases):
 
 
 def pick(group, cases):
+    if group == 'owners':
+        probes = read_table(HERE / 'owner-source-cases.tsv')
+        parents = {case['case_id'] for case in cases if case['expected_stage'] == 'contract-only'}
+        ids = {probe['case_id'] for probe in probes}
+        assert len(probes) == len(ids) and all(case_id.rsplit('.', 1)[0] in parents for case_id in ids)
+        return [{**probe, 'inspect': ''} for probe in probes]
     if group == "focused":
         ids = set((HERE/"focused-cases.txt").read_text().splitlines())
         result = [c for c in cases if c["case_id"] in ids or (
@@ -59,6 +65,24 @@ def pick(group, cases):
             )
         ]
     return [c for c in cases if c["source"]]
+
+
+def verify_owner_observations(cases, observations):
+    failures = []
+    for case, observation in zip(cases, observations, strict=True):
+        expected = case['expected_stage']
+        phases = {phase: 'ok' for phase in PHASES[:4]}
+        if expected == 'emit':
+            phases.update(dict.fromkeys(NATIVE_BACKENDS, 'emitted'))
+        else:
+            rejected = expected.removeprefix('reject-')
+            phases = {phase: phases[phase] for phase in PHASES[:PHASES.index(rejected)]}
+            phases[rejected] = 'diagnostic'
+        actual = {phase: observation[phase] for phase in PHASES if phase in observation}
+        if actual != phases or case['expected_diagnostic'] not in observation.get('message', ''):
+            failures.append(case['case_id'])
+    if failures:
+        raise SystemExit('Owner source probe mismatches: ' + ', '.join(failures))
 
 
 def write_string_comparison(output, cases, observations, witnesses, runtime_evidence):
@@ -94,7 +118,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--group", required=True, choices=["focused", "witness-runtime", "full", "strings"])
+    parser.add_argument("--group", required=True, choices=["focused", "witness-runtime", "full", "strings", "owners"])
     parser.add_argument('--runtime-evidence', type=Path)
     args = parser.parse_args()
     if (args.group == 'strings') != (args.runtime_evidence is not None):
@@ -116,6 +140,8 @@ def main():
         write_string_comparison(args.output, cases, observations, witnesses, args.runtime_evidence)
     else:
         args.output.write_text("".join(json.dumps(o, ensure_ascii=False) + "\n" for o in observations))
+        if args.group == 'owners':
+            verify_owner_observations(cases, observations)
     if proc.stderr:
         args.output.with_suffix(".stderr").write_text(proc.stderr)
     print(f"{len(observations)} {args.group} source observations")

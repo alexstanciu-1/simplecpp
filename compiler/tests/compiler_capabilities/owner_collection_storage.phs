@@ -1,0 +1,169 @@
+class StoredBase {
+    public int $id = 7;
+}
+
+class StoredChild extends StoredBase {}
+
+function counted_owner(StoredChild $owner, int &$calls): StoredChild {
+    ++$calls;
+    return $owner;
+}
+
+function verify_shared_slots(bool $fail_hash, bool $fail_vector): int {
+    $previous = new StoredBase();
+    $previous->id = 9;
+    $incoming ?StoredChild;
+    $hash hash<StoredBase,int> = [0 => $previous];
+    $values vector<StoredBase> = [$previous];
+    if ($fail_hash) {
+        try { $hash[0] = $incoming; }
+        finally { echo $hash[0]->id; }
+        return 11;
+    }
+    if ($fail_vector) {
+        try { $values[0] = $incoming; }
+        finally { echo $values[0]->id; }
+        return 12;
+    }
+
+    $incoming = new StoredChild();
+    $literal hash<StoredBase,int> = [0 => $incoming];
+    $hash[0] = $incoming;
+    $values[0] = $incoming;
+    $values[] = $incoming;
+    if ($hash[0] !== $incoming || $literal[0] !== $incoming ||
+        $values[0] !== $incoming || $values[1] !== $incoming) { return 13; }
+
+    $optional hash<?StoredBase,string> = [];
+    $optional["owner"] = $incoming;
+    if (($optional["owner"] ?? null) !== $incoming) { return 14; }
+    $incoming = null;
+    $optional["owner"] = $incoming;
+    if (count($optional) !== 1 || ($optional["owner"] ?? null) !== null) { return 15; }
+
+    $item = new StoredChild();
+    $optional_values vector<?StoredBase> = [null];
+    if (isset($optional_values[0]) || isset($optional_values[9])) { return 19; }
+    $calls = 0;
+    $optional["owner"] ??= counted_owner($item, $calls);
+    $optional["owner"] ??= counted_owner($item, $calls);
+    $optional_values[0] ??= counted_owner($item, $calls);
+    $optional_values[0] ??= counted_owner($item, $calls);
+    if ($calls !== 2 || ($optional["owner"] ?? null) !== $item || $optional_values[0] !== $item) { return 18; }
+    if (!isset($optional_values[0]) || isset($optional_values[-1])) { return 20; }
+    return 0;
+}
+
+function verify_weak_slots(): int {
+    $strong ?StoredChild = new StoredChild();
+    $watch = weak($strong);
+    $observers hash<weak<StoredBase>,int> = [0 => $watch];
+    $observers[1] = $watch;
+    $list vector<weak<StoredBase>> = [];
+    $list[] = $watch;
+    if (lock($observers[0]) !== $strong || lock($observers[1]) !== $strong ||
+        lock($list[0]) !== $strong) { return 16; }
+    $strong = null;
+    if (count($observers) !== 2 || lock($observers[1]) !== null || lock($list[0]) !== null) { return 17; }
+    return 0;
+}
+
+function replace_borrowed_owner(const StoredBase &$read, StoredBase &$write, StoredBase $replacement): bool {
+    $write = $replacement;
+    return $read === $replacement;
+}
+
+function replace_then_throw(weak<StoredBase> &$slot, weak<StoredBase> $replacement): void {
+    $slot = $replacement;
+    throw new Exception("iteration write");
+}
+
+function replace_vector_elements(vector<StoredBase> &$values, StoredBase $replacement): void {
+    foreach ($values as &$item) { $item = $replacement; }
+}
+
+function replace_hash_copy(hash<weak<StoredBase>,int> $observers, weak<StoredBase> $replacement): bool {
+    foreach ($observers as &$watch) { $watch = $replacement; }
+    return !$observers[4]->is_empty();
+}
+
+function verify_writable_vectors(): int {
+    $first = new StoredBase();
+    $next = new StoredChild();
+    $empty vector<StoredBase> = [];
+    foreach ($empty as &$unused) { return 1; }
+
+    $values vector<StoredBase> = [$first, $first];
+    foreach ($values as $key => &$owner) {
+        if ($key === 0) {
+            $key = 7;
+            if (!replace_borrowed_owner($owner, $owner, $next)) { return 2; }
+            continue;
+        }
+        $change = function() use (&$owner, $next): void { $owner = $next; };
+        $change();
+        break;
+    }
+    if ($values[0] !== $next || $values[1] !== $next) { return 3; }
+    $values[] = $first;
+    if ($values[2] !== $first) { return 4; }
+    replace_vector_elements($values, $next);
+    if ($values[2] !== $next) { return 7; }
+
+    $expired weak<StoredBase> = weak(new StoredBase());
+    $observers vector<weak<StoredBase>> = [$expired];
+    foreach ($observers as &$watch) {
+        if ($watch->is_empty() || lock($watch) !== null) { return 5; }
+        $watch = weak($next);
+    }
+    if (lock($observers[0]) !== $next) { return 6; }
+    return 0;
+}
+
+function verify_writable_hashes(): int {
+    $key_owner = new StoredBase();
+    $previous = new StoredBase();
+    $next = new StoredChild();
+    $view weak<StoredBase> = weak($next);
+    $expired weak<StoredBase> = weak(new StoredBase());
+
+    $owners hash<StoredBase,StoredBase> = [$key_owner => $previous];
+    foreach ($owners as $key => &$owner) {
+        if ($key !== $key_owner) { return 1; }
+        $key = $next;
+        $owner = $next;
+    }
+    if ($owners[$key_owner] !== $next || count($owners) !== 1) { return 2; }
+
+    $observers hash<weak<StoredBase>,int> = [4 => $expired];
+    if (!replace_hash_copy($observers, $view) || lock($observers[4]) !== null) { return 9; }
+    try {
+        foreach ($observers as $index => &$watch) {
+            if ($index !== 4 || $watch->is_empty() || lock($watch) !== null) { return 3; }
+            $index = 8;
+            replace_then_throw($watch, $view);
+        }
+        return 4;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "iteration write" || lock($observers[4]) !== $next) { return 5; }
+    }
+
+    $text hash<weak<StoredBase>,string> = ["one" => $expired];
+    foreach ($text as &$watch) { $watch = $view; }
+    if (lock($text["one"]) !== $next) { return 6; }
+
+    $identities hash<weak<StoredBase>,StoredBase> = [$key_owner => $expired];
+    foreach ($identities as $object_key => &$watch) {
+        if ($object_key !== $key_owner) { return 7; }
+        $watch = $view;
+    }
+    if (lock($identities[$key_owner]) !== $next) { return 8; }
+    return 0;
+}
+
+$status = verify_shared_slots(cli_argc() === 2, cli_argc() === 3);
+if ($status !== 0) { return $status; }
+if (verify_weak_slots() !== 0) { return 19; }
+if (verify_writable_vectors() !== 0) { return 20; }
+if (verify_writable_hashes() !== 0) { return 21; }
+return 0;

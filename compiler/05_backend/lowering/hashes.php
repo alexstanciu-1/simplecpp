@@ -440,7 +440,7 @@ trait Lowered_Hashes
 	{
 		$this->function->record_tables[$table->name] = $table;
 		if ($type->value_type instanceof nullable_record_type_definition) $this->optional_record_layout($type->value_type, $type->value_type->payload_type->declaration);
-		else $this->declarations->layout($type->value_type, $this->function, true);
+		elseif ($this->declarations->layout($type->value_type, $this->function, true)->ordered_inline_cleanup) Scalar_Lowering::unsupported($type->value_type->declaration);
 		foreach ($table->drops as $step) $this->function->destructors[$step->layout] = $this->declarations->destructors[$step->record];
 	}
 
@@ -688,13 +688,12 @@ trait Lowered_Hashes
 		if ($src instanceof ast_keyed_collection_expression) $this->scoped(function () use ($src, $slot, $kind) {
 			$weak = lowered_weak_hash::tryFrom($kind->value);
 			$entry_lifetime = lowered_hash_storage::tryFrom($kind->value)?->entry_lifetime();
+			$owner_kind = $weak !== null ? builtin_drop::weak : ($entry_lifetime === builtin_drop::shared ? $entry_lifetime : null);
 			$optional_entry = self::optional_hash_entry($src->type_def());
 			$optional_record = $src->type_def()->value_type instanceof nullable_record_type_definition;
 			$entries = [];
 			foreach ($src->entries as $entry) {
-				$owner_view = ($entry_lifetime === builtin_drop::shared && in_array($entry->conversion, [
-					value_conversion::empty_owner, value_conversion::require_owner, value_conversion::owner_view, value_conversion::require_owner_view,
-				], true)) || ($weak !== null && $entry->conversion === value_conversion::owner_view);
+				$owner_view = self::owner_slot_conversion($owner_kind, $entry->conversion);
 				if (!$owner_view && !$optional_entry && !$optional_record && !in_array($kind, [builtin_drop::hash_byte, builtin_drop::hash_int64, builtin_drop::hash_string], true) && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
 				$key = $this->hash_key($entry->key);
 				$expr = $entry->value;
@@ -702,10 +701,8 @@ trait Lowered_Hashes
 					$value = $this->stage_optional_hash_record($src->type_def()->value_type, $expr, $entry->conversion);
 				} elseif ($optional_entry) {
 					$value = $this->optional_hash_value($src->type_def()->value_type, $expr, $entry->conversion);
-				} elseif ($entry_lifetime === builtin_drop::shared) {
-					$value = $this->shared_argument($expr, $entry->conversion);
-				} elseif ($weak !== null) {
-					$value = $this->owner_snapshot(builtin_drop::weak, $expr);
+				} elseif ($owner_kind !== null) {
+					$value = $this->owner_snapshot($owner_kind, $expr, $entry->conversion);
 				} elseif ($entry_lifetime === builtin_drop::vector_string) {
 					$value = $this->string_vector_operand($expr, true);
 				} elseif ($entry_lifetime === builtin_drop::vector) {
@@ -910,12 +907,16 @@ trait Lowered_Hashes
 	{
 		$type = $s->receiver->type_def();
 		$conversion = $s->conversion();
-		$owner_conversion = (self::owner_hash_kind($type) !== null && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner], true))
-			|| ($conversion === value_conversion::owner_view && lowered_weak_hash::from_type($type) !== null);
+		$owner_kind = match (true) {
+			self::owner_hash_kind($type) !== null => builtin_drop::shared,
+			lowered_weak_hash::from_type($type) !== null => builtin_drop::weak,
+			default => null,
+		};
+		$owner_conversion = self::owner_slot_conversion($owner_kind, $conversion);
 		$text_conversion = self::string_hash($type) && $conversion === (value_conversion::EXTRACT | value_conversion::identity);
 		$optional_entry = self::optional_hash_entry($type);
 		if (!$owner_conversion && !$text_conversion && !$optional_entry && !$type->value_type instanceof nullable_record_type_definition && !in_array($type->value_type, [type_uint8::instance(), type_int64::instance(), type_bool::instance()], true) && $conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
-		$this->scoped(function () use ($s, $optional_entry) {
+		$this->scoped(function () use ($s, $optional_entry, $owner_kind) {
 			$table = $this->collection_place($s->receiver);
 			$key = $this->hash_key($s->index);
 			$type = $s->receiver->type_def();
@@ -946,9 +947,7 @@ trait Lowered_Hashes
 			if ($type->value_type instanceof nullable_record_type_definition) $value = $this->stage_optional_hash_record($type->value_type, $s->value, $s->conversion());
 			elseif ($optional_entry) $value = $this->optional_hash_value($type->value_type, $s->value, $s->conversion());
 			elseif (self::word_hash_storage($type) !== null) $value = $this->word_operand($type->value_type, $s->value, $s->conversion());
-			elseif ($entry_lifetime === builtin_drop::shared) {
-				$value = $this->shared_argument($s->value, $s->conversion());
-			} elseif (lowered_weak_hash::tryFrom($table->type) !== null) $value = $this->owner_snapshot(builtin_drop::weak, $s->value);
+			elseif ($owner_kind !== null) $value = $this->owner_snapshot($owner_kind, $s->value, $s->conversion());
 			elseif ($entry_lifetime === builtin_drop::sequence) $value = $this->sequence_snapshot($s->value->type_def(), $s->value);
 			elseif ($entry_lifetime === builtin_drop::vector_string) $value = $this->string_vector_operand($s->value, true);
 			elseif ($entry_lifetime === builtin_drop::vector) $value = $this->scalar_collection_operand($s->value);
@@ -1048,7 +1047,7 @@ trait Lowered_Hashes
 		$borrow = $application && $s->value instanceof ast_writable_element;
 		$optional_word = self::optional_word_hash($type);
 		$native_optional = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '')?->native_optional_value();
-		if ((($weak !== null || $optional_word !== null || $native_optional !== null || $optional_record) && $borrow) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if ((($weak?->iteration_slot() === builtin_drop::shared || $optional_word !== null || $native_optional !== null || $optional_record) && $borrow) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $source === null ? $this->scalar_collection_operand($s->source_value) : $source();
 		$position = $this->function->place();
 		$this->function->store($position, 0);

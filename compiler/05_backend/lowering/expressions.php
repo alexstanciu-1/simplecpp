@@ -174,6 +174,16 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_isset_expression && $value->indexed_entry !== null && $value->indexed_entry->receiver->type_def() instanceof hash_type_definition)
 			return $this->hash_entry_presence($value->indexed_entry);
+		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
+			&& $value->operand->receiver->type_def() instanceof vector_type_definition
+			&& ($value->operand->type_def() instanceof owned_callable_type || self::uses_owner_presence($value->operand->type_def()))) {
+			return $this->sequence_owner_presence($value->operand);
+		}
+		if ($value instanceof ast_isset_expression && self::uses_owner_presence($value->operand->type_def())) {
+			$out = $this->function->place();
+			$this->scoped(fn() => $this->function->store($out, $this->owner_presence($value->operand)));
+			return $this->function->load($out);
+		}
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof enum_type_definition) {
 			$this->scoped(fn() => $this->value($value->operand));
 			return 1;
@@ -190,7 +200,6 @@ trait Scalar_Expressions
 			&& $value->operand->type_def() instanceof owned_callable_type) {
 			$entry = $value->operand;
 			if ($entry->receiver->type_def() instanceof hash_type_definition) return $this->hash_entry_presence($entry);
-			if ($entry->receiver->type_def() instanceof vector_type_definition) return $this->sequence_callable_presence($entry);
 		}
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof owned_callable_type) {
 			$out = $this->function->place();
@@ -203,7 +212,7 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_isset_expression && self::error_type($value->operand->type_def()) === 'result_int64')
 			return $this->observe_result($value->operand, scalar_opcode::result_present);
-		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof type_exception)
+		if ($value instanceof ast_isset_expression && self::error_type($value->operand->type_def()) === 'exception')
 			return $this->observe_result($value->operand, scalar_opcode::error_present, 'exception');
 		if ($value instanceof ast_isset_expression && (self::nullable_handle($value->operand->type_def())
 			|| self::native_structured_scalar_result($value->operand->type_def()) || $value->operand->type_def() instanceof type_result_vector_string)) {
@@ -217,7 +226,7 @@ trait Scalar_Expressions
 		if (self::carrier_name($value->type_def()) !== null) return $this->function->load($this->carrier_operand($value));
 		if ($value instanceof ast_object_access_expression && $value->test) {
 			$result = $this->function->place();
-			$this->scoped(fn() => $this->object_access($value, $this->owner_snapshot(builtin_drop::shared, $value->operand), $result));
+			$this->scoped(fn() => $this->object_access($value, $this->owner_read_place($value->operand, builtin_drop::shared), $result));
 			return $this->function->load($result);
 		}
 		if ($value instanceof ast_index_expression && $value->receiver->member_borrow !== null) {

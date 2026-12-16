@@ -39,6 +39,10 @@ final class Preparation
 	private array $take_status /** array<int,int> */ = [];
 	/** Slots exposed by local aliases or reference captures; shared by take and object guards. @var bool[] */
 	private array $take_borrowed /** array<int,bool> */ = [];
+	/** Required owner slots that may still be empty at the current statement. @var array<int,true> */
+	private array $uninitialized_owners = [];
+	/** Possibly empty slots at break and continue edges, keyed by lexical destination and direction. @var array<int,array<int,true>> */
+	private array $owner_transfers = [];
 	/** @var ast_expression[] Active unique-owner slots whose fields will be written after these RHS expressions. */
 	private array $selected_unique_fields /** array<uint32,ast_expression> */ = [];
 	/** Allocated only for a body that contains a native retaining call. */
@@ -115,6 +119,7 @@ final class Preparation
 		$this->symbols = $symbols;
 		$this->owner = $syntax;
 		$this->take_ready = $this->take_status = $this->take_borrowed = [];
+		$this->uninitialized_owners = $this->owner_transfers = [];
 		$this->dependencies = $dependencies;
 		$dependencies?->forget($syntax);
 		Function_Preparation::reset_body($syntax);
@@ -316,18 +321,21 @@ final class Preparation
 					if ($type instanceof class_union_type_definition) $this->watch_union_source($statement->value);
 					$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
 				}
-				if ($statement->target instanceof ast_field_expression && $statement->target->field_access !== null
+				if ($statement->target instanceof ast_qualified_data) {
+					$statement->select_write_destination(field_write_selection::before_rhs);
+				} elseif ($statement->target instanceof ast_field_expression && $statement->target->field_access !== null
 					&& ($type === type_string::instance()
 						|| in_array($type->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean, value_kind::null], true))) {
 					$receiver = $statement->target->record_field_root()->field_access;
 					$statement->target->select_write_destination(match (true) {
-						$statement->retain_selected_owner, $receiver === record_field_access::checked_shared && $before !== $this->suspension_count
+						$statement->write_selection === field_write_selection::retain_before_rhs,
+						$receiver === record_field_access::checked_shared && $before !== $this->suspension_count
 							=> field_write_selection::retain_before_rhs,
 						$type === type_string::instance(), $receiver === record_field_access::checked_shared, $receiver === record_field_access::checked_unique
 							=> field_write_selection::after_rhs,
 						default => field_write_selection::before_rhs,
 					});
-				} elseif (!$statement->retain_selected_owner && $this->owner->parent->is_async) {
+				} elseif ($statement->write_selection === field_write_selection::after_rhs && $this->owner->parent->is_async) {
 					$this->prepare_suspending_field_assignment($statement);
 				}
 				if ($initializing_field !== null) $this->constructor_initialization->states[$initializing_field->short_name] = 1;
@@ -548,9 +556,15 @@ final class Preparation
 		$in_finalizer = $this->in_finalizer;
 		$outer_catch = $this->in_catch;
 		$prior = $this->outward;
-		if ($syntax->finalizer !== null) $this->outward = [];
+		$owner_entry = $this->uninitialized_owners;
+		$outer_owner_transfers = $this->owner_transfers;
+		if ($syntax->finalizer !== null) {
+			$this->outward = [];
+			$this->owner_transfers = [];
+		}
 		try {
 			$completion = $this->lexical_block($syntax->body, $target, $function);
+			$owner_join = $completion & statement_completion::fallthrough ? $this->uninitialized_owners : [];
 			$seen = [];
 			$before_handlers = $this->suspension_count;
 			foreach ($syntax->handlers as $handler) {
@@ -562,7 +576,10 @@ final class Preparation
 				}
 				$handler->binding->settle_type($caught);
 				$this->in_catch = true;
-				$completion |= $this->lexical_block($handler->body, $target, $function, $handler->binding);
+				$this->uninitialized_owners = $owner_entry;
+				$caught_completion = $this->lexical_block($handler->body, $target, $function, $handler->binding);
+				if ($caught_completion & statement_completion::fallthrough) $owner_join += $this->uninitialized_owners;
+				$completion |= $caught_completion;
 			}
 			$this->in_catch = $outer_catch;
 			$syntax->suspending_handlers = $before_handlers !== $this->suspension_count;
@@ -579,14 +596,23 @@ final class Preparation
 				if ($completion & statement_completion::continues) $syntax->continue_target = $this->loop;
 				$this->finalizer_block = $syntax->finalizer;
 				$this->in_finalizer = true;
+				$protected_owner_transfers = $this->owner_transfers;
+				$this->owner_transfers = $outer_owner_transfers;
+				$this->uninitialized_owners = $owner_entry;
 				$final = $this->lexical_block($syntax->finalizer, $target, $function);
+				$owner_join = array_intersect_key($owner_join, $this->uninitialized_owners);
 				if ($final & statement_completion::fallthrough) {
+					foreach ($protected_owner_transfers as $edge => $pending) {
+						$this->owner_transfers[$edge] = ($this->owner_transfers[$edge] ?? [])
+							+ array_intersect_key($pending, $this->uninitialized_owners);
+					}
 					if ($this->outward !== []) $completion |= statement_completion::numbered;
 					$this->outward += $prior;
 				} else $this->outward = $prior;
 				$completion = ($final & ~statement_completion::fallthrough)
 					| (($final & statement_completion::fallthrough) !== 0 ? $completion : 0);
 			}
+			$this->uninitialized_owners = $owner_join;
 			$syntax->completion = $completion;
 			return $completion & ~statement_completion::numbered;
 		} finally {
@@ -638,6 +664,8 @@ final class Preparation
 			$this->switch_break_states[$key] = self::join_initialization($this->switch_break_states[$key] ?? null, $this->constructor_initialization->states);
 		}
 		$statement->target = $destination;
+		$edge = 2 * $destination->start + (int)($statement instanceof ast_continue_statement);
+		$this->owner_transfers[$edge] = ($this->owner_transfers[$edge] ?? []) + $this->uninitialized_owners;
 		$next = $statement instanceof ast_break_statement ? statement_completion::breaks : statement_completion::continues;
 		if ($nonlocal || ($statement instanceof ast_break_statement && $destination instanceof ast_while_else_statement)) {
 			$this->outward[2 * $destination->start + (int)($statement instanceof ast_continue_statement)] = true;
@@ -654,6 +682,15 @@ final class Preparation
 			| (isset($this->outward[$key + 1]) ? statement_completion::continues : 0);
 		unset($this->outward[$key], $this->outward[$key + 1]);
 		return $flags;
+	}
+
+	/** @return ?array<int,true> Pending owner state at a reachable transfer, including an empty state. */
+	private function owner_transfer_state(ast_statement $target, bool $continuing = false): ?array
+	{
+		$key = 2 * $target->start + (int)$continuing;
+		$state = $this->owner_transfers[$key] ?? null;
+		unset($this->owner_transfers[$key]);
+		return $state;
 	}
 
 	private function break_target(): ?ast_transfer_destination
@@ -673,6 +710,7 @@ final class Preparation
 		$outer = $this->switch;
 		$this->switch = $syntax;
 		$entry = $this->constructor_initialization?->states;
+		$owner_entry = $this->uninitialized_owners;
 		$seen = new seen_case_labels();
 		$default = false;
 		$exits = 0;
@@ -691,6 +729,8 @@ final class Preparation
 					$this->constructor_initialization->states = $last & statement_completion::fallthrough
 						? self::join_initialization($entry, $this->constructor_initialization->states) : $entry;
 				}
+				$this->uninitialized_owners = $owner_entry
+					+ ($last & statement_completion::fallthrough ? $this->uninitialized_owners : []);
 				$last = $this->lexical_block($arm->body, $target, $function);
 				$arm->falls_through = (bool)($last & statement_completion::fallthrough);
 				$exits |= $last & ~statement_completion::fallthrough;
@@ -706,6 +746,9 @@ final class Preparation
 			$this->switch = $outer;
 		}
 		$this->forget_values();
+		$this->uninitialized_owners = ($this->owner_transfer_state($syntax) ?? [])
+			+ ($default ? [] : $owner_entry)
+			+ ($last & statement_completion::fallthrough ? $this->uninitialized_owners : []);
 		if ($this->outward !== []) $exits |= $this->arriving($syntax);
 		$after = !$default || ($last & statement_completion::fallthrough) || ($exits & statement_completion::breaks);
 		return ($exits & ~statement_completion::breaks) | ($after ? statement_completion::fallthrough : 0);
@@ -908,6 +951,8 @@ final class Preparation
 		$remaining_ready = $this->take_ready;
 		$remaining_status = $this->take_status;
 		$ready_join = $status_join = null;
+		$remaining_owners = $this->uninitialized_owners;
+		$owner_join = [];
 		$paired = count($statement->arms) === 2 && $statement->arms[1]->condition === null;
 		foreach ($statement->arms as $arm) {
 			if ($before !== null) $this->constructor_initialization->states = $before;
@@ -915,10 +960,17 @@ final class Preparation
 			$this->guards = $remaining;
 			$this->take_ready = $remaining_ready;
 			$this->take_status = $remaining_status;
+			$this->uninitialized_owners = $remaining_owners;
 			$guard = $presence = null;
 			if ($arm->condition !== null) {
 				$this->guard_reads = [];
 				$this->condition($arm->condition);
+				$remaining_owners = $this->uninitialized_owners;
+				if ($remaining_owners !== []) {
+					[$false_writes, $true_writes] = self::condition_owner_writes($arm->condition);
+					$remaining_owners = array_diff_key($remaining_owners, $false_writes);
+					$this->uninitialized_owners = array_diff_key($this->uninitialized_owners, $true_writes);
+				}
 				if ($view !== null && ($arm->condition::class !== ast_name_expression::class
 					|| $view === $function->parameters[0] || !$arm->condition->refers_to($function->parameters[0]))) {
 					throw new diagnostic($source, $arm->condition->byte_start(), 'A callback view condition requires its by-value bool parameter');
@@ -953,6 +1005,7 @@ final class Preparation
 			array_pop($this->local_frames);
 			$completion |= $arm_completion;
 			if (($arm_completion & statement_completion::fallthrough) !== 0) {
+				$owner_join += $this->uninitialized_owners;
 				$ready_join = $ready_join === null ? $this->take_ready : array_intersect_key($ready_join, $this->take_ready);
 				$status_join = $status_join === null ? $this->take_status : array_intersect_assoc($status_join, $this->take_status);
 				foreach ($surviving as $id => $previous) {
@@ -983,6 +1036,7 @@ final class Preparation
 		}
 		$this->forget_values();
 		$this->guards = $surviving;
+		$this->uninitialized_owners = $has_else ? $owner_join : $owner_join + $remaining_owners;
 		$this->take_ready = $has_else ? ($ready_join ?? []) : ($ready_join === null ? $remaining_ready : array_intersect_key($ready_join, $remaining_ready));
 		$this->take_status = $has_else ? ($status_join ?? []) : ($status_join === null ? $remaining_status : array_intersect_assoc($status_join, $remaining_status));
 		return $completion | ($has_else ? 0 : statement_completion::fallthrough);
@@ -1003,12 +1057,21 @@ final class Preparation
 	{
 		$skipped_ready = $this->take_ready;
 		$skipped_status = $this->take_status;
+		$skipped_owners = $this->uninitialized_owners;
+		$and = $condition->operator === binary_operator::logical_and;
+		$boolean = $skipped_owners !== [] && ($and || $condition->operator === binary_operator::logical_or);
+		if ($boolean) {
+			$writes = self::condition_owner_writes($condition->left);
+			$this->uninitialized_owners = array_diff_key($skipped_owners, $writes[(int)$and]);
+			$skipped_owners = array_diff_key($skipped_owners, $writes[(int)!$and]);
+		}
 		$positive = true;
 		$proof = $this->take_guard($condition->left, $positive);
 		if ($proof !== null && $positive === ($condition->operator === binary_operator::logical_and)) {
 			$this->take_ready[$proof] = true;
 		}
 		$this->value($condition->right, $initializing);
+		$this->uninitialized_owners += $skipped_owners;
 		$this->take_ready = array_intersect_key($skipped_ready, $this->take_ready);
 		$this->take_status = array_intersect_assoc($skipped_status, $this->take_status);
 	}
@@ -1174,6 +1237,8 @@ final class Preparation
 		$statement->destination = $destination ?? $statement->value;
 		$statement->conversion = $statement->destination->type_def()->prepare_conversion($statement->value,
 			$destination === null ? conversion_context::inference : conversion_context::assignment);
+		$owner_entry = $this->uninitialized_owners;
+		if ($destination !== null) unset($this->uninitialized_owners[$destination->storage_id()]);
 		$this->forget_values();
 		$this->local_frames[] = [];
 		try {
@@ -1205,6 +1270,9 @@ final class Preparation
 		}
 		$this->forget_values();
 		if ($this->outward !== []) $this->arriving($statement);
+		$this->uninitialized_owners = $owner_entry;
+		$this->owner_transfer_state($statement);
+		$this->owner_transfer_state($statement, true);
 		return ($completion & (statement_completion::returns | statement_completion::throws)) | statement_completion::fallthrough;
 	}
 
@@ -1227,6 +1295,8 @@ final class Preparation
 		statement_return_target $function): int /** uint8 */
 	{
 		$post_test = $statement instanceof ast_do_while_statement;
+		$owner_exit = [];
+		$test = null;
 		$this->forget_values();
 		if (!$post_test) {
 			if ($statement instanceof ast_for_statement) {
@@ -1240,9 +1310,15 @@ final class Preparation
 					} else $this->value($test);
 				}
 			} else {
-				$this->condition($statement->condition);
+				$test = $statement->condition;
+				$this->condition($test);
 				// Entry to the body follows a hit. The loop barrier restores entry readiness at exit.
 				if ($statement->condition instanceof ast_take_expression) $this->take_ready[spl_object_id($statement->condition->slots[0])] = true;
+			}
+			if ($test !== null && $this->uninitialized_owners !== []) {
+				[$false_writes, $true_writes] = self::condition_owner_writes($test);
+				$owner_exit = array_diff_key($this->uninitialized_owners, $false_writes);
+				$this->uninitialized_owners = array_diff_key($this->uninitialized_owners, $true_writes);
 			}
 			$this->forget_values();
 		}
@@ -1260,8 +1336,16 @@ final class Preparation
 		if ($statement instanceof ast_while_statement) {
 			$statement->append_cursor = self::borrowed_append_loop($statement, $function);
 		}
+		$owner_continues = $this->owner_transfer_state($statement, true);
+		$owner_breaks = $this->owner_transfer_state($statement);
+		$body_falls = (bool)($completion & statement_completion::fallthrough);
+		$this->uninitialized_owners = ($body_falls ? $this->uninitialized_owners : []) + ($owner_continues ?? []);
 		if ($post_test) {
 			$this->condition($statement->condition);
+			if (($body_falls || $owner_continues !== null) && $this->uninitialized_owners !== []) {
+				[$false_writes] = self::condition_owner_writes($statement->condition);
+				$owner_exit = array_diff_key($this->uninitialized_owners, $false_writes);
+			}
 			$this->forget_values();
 		}
 		if ($statement instanceof ast_for_statement) {
@@ -1273,7 +1357,9 @@ final class Preparation
 		$terminal = statement_completion::returns | statement_completion::throws;
 		if ($statement instanceof ast_while_else_statement) {
 			$before = $this->constructor_initialization?->states;
+			$this->uninitialized_owners = $owner_exit;
 			$otherwise = $this->lexical_block($statement->otherwise, $target, $function);
+			$this->uninitialized_owners = ($otherwise & statement_completion::fallthrough ? $this->uninitialized_owners : []) + ($owner_breaks ?? []);
 			if ($completion & statement_completion::breaks) {
 				if ($before !== null) {
 					$this->constructor_initialization->states = ($otherwise & statement_completion::fallthrough)
@@ -1283,6 +1369,7 @@ final class Preparation
 			}
 			return ($completion & $terminal) | $otherwise;
 		}
+		$this->uninitialized_owners = $owner_exit + ($owner_breaks ?? []);
 		if ($statement instanceof ast_for_statement && !$statement->conditions && !($completion & statement_completion::breaks)) {
 			return $completion & $terminal;
 		}
@@ -1400,6 +1487,7 @@ final class Preparation
 		if (!($origin instanceof ast_local_declaration) && !$take_slot && !$reference_parameter && !($origin instanceof ast_parameter_declaration && $origin->is_readonly_pack())) {
 			throw new diagnostic($source, $target->byte_start(), 'Local alias requires a previously initialized named local or a writable parameter of a free function or final instance method');
 		}
+		$this->require_owner_initialized($target, $origin);
 		$this->take_borrowed[$origin->storage_id()] = true;
 		unset($this->guards[$origin->storage_id()], $this->take_status[$origin->storage_id()]);
 		$type = $origin->type_def();
@@ -1428,6 +1516,7 @@ final class Preparation
 				'Duplicate local: ' . $name);
 		}
 		$type = null;
+		$uninitialized_owner = false;
 		if ($declaration->type_reference !== null) {
 			$type = Type_Resolution::local($declaration->type_reference, $this->symbols, $this->owner, $this->dependencies);
 			if ($type instanceof record_type_definition) $type->require_complete_value($declaration->type_reference);
@@ -1446,7 +1535,10 @@ final class Preparation
 				throw new diagnostic($source, $declaration->byte_start(), 'A local without an initializer requires a struct type');
 			}
 			if ($type instanceof shared_record_type_definition && $type->required) {
-				throw new diagnostic($source, $declaration->byte_start(), 'Required class locals need an initializer in this slice');
+				if ($declaration->initializer->arguments !== []) {
+					throw new diagnostic($source, $declaration->byte_start(), 'Use an explicit constructor expression for required class locals');
+				}
+				$uninitialized_owner = true;
 			}
 			$this->expression_visits++;
 			$this->construction($declaration->initializer, $type, $name);
@@ -1479,6 +1571,7 @@ final class Preparation
 		$conversion = $this->prepare_local_initialization($declaration, $type);
 		$declaration->settle_type($type, $type->evaluate_constant($conversion, $declaration->initializer), true, $conversion);
 		$this->local_frames[count($this->local_frames) - 1][$name] = $declaration;
+		if ($uninitialized_owner) $this->uninitialized_owners[$declaration->storage_id()] = true;
 		if ($declaration->initializer instanceof ast_take_expression) $this->track_take_status($declaration, $declaration->initializer);
 		if ($type instanceof lambda_type_definition) $this->has_lambda_local = true;
 		if ($this->unknown_initializers) {
@@ -1635,7 +1728,7 @@ final class Preparation
 		if (($conditional_field || ($assignment !== null && $root->source()->flavor === flavor::php && $root->type_def()->scalar_kind() !== null))
 			&& $owner->type_def() instanceof shared_record_type_definition
 			&& ($owner instanceof ast_call_expression || $this->check_indexed_field_owner($root))) {
-			if ($assignment !== null) $assignment->retain_selected_owner = true;
+			$assignment?->select_write_destination(field_write_selection::retain_before_rhs);
 			return $field;
 		}
 		$root = $root->receiver;
@@ -1653,9 +1746,11 @@ final class Preparation
 	{
 		$base = $statement->target;
 		while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
-		$statement->retain_selected_owner = $base instanceof ast_field_expression
+		if ($base instanceof ast_field_expression
 			&& $base->receiver->type_def() instanceof shared_record_type_definition
-			&& self::field_rhs_suspends($statement->value);
+			&& self::field_rhs_suspends($statement->value)) {
+			$statement->select_write_destination(field_write_selection::retain_before_rhs);
+		}
 	}
 
 	/** Prepare the receiver and compound calculation for both value and statement uses. */
@@ -1753,6 +1848,9 @@ final class Preparation
 		if (!$site->parent instanceof ast_take_expression && !($site instanceof ast_assignment_statement && !$site->calculates_value())) {
 			$this->require_take_ready($site, $local);
 		}
+		if (!($site instanceof ast_assignment_statement && $site->operator === null) && !$site instanceof ast_condition_assignment) {
+			$this->require_owner_initialized($site, $local);
+		}
 		$this->require_collection_available($site, $local);
 		Readonly_Access::require_writable($site, $local);
 		return $local;
@@ -1818,6 +1916,7 @@ final class Preparation
 		elseif (!$statement->calculates_value()) {
 			$conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
 			$statement->settle_assignment($local, $conversion);
+			unset($this->uninitialized_owners[$local->storage_id()]);
 			if ($local instanceof ast_produced_binding && $local->is_take_payload()) $this->take_ready[spl_object_id($local)] = true;
 		}
 		else {
@@ -2006,15 +2105,20 @@ final class Preparation
 		}
 		$otherwise = $this->take_ready;
 		$status = $this->take_status;
+		$owner_entry = $this->uninitialized_owners;
 		$this->take_paths($value->condition, $otherwise);
 		$yes = $value->when_true ?? $value->condition;
 		$no = $value->when_false;
 		if ($value->when_true !== null) $this->prepare_ternary_arm($yes, $initializing, $return_type);
+		$yes_owners = $this->uninitialized_owners;
 		$yes_ready = $this->take_ready;
 		$yes_status = $this->take_status;
 		$this->take_ready = $otherwise;
 		$this->take_status = $status;
+		$this->uninitialized_owners = $owner_entry;
 		$this->prepare_ternary_arm($no, $initializing, $return_type);
+		if (!$yes instanceof ast_throw_expression) $this->uninitialized_owners = $no instanceof ast_throw_expression
+			? $yes_owners : $yes_owners + $this->uninitialized_owners;
 		$this->take_ready = array_intersect_key($yes_ready, $this->take_ready);
 		$this->take_status = array_intersect_assoc($yes_status, $this->take_status);
 
@@ -2023,17 +2127,19 @@ final class Preparation
 		if ($left instanceof shared_record_type_definition && $right instanceof shared_record_type_definition) {
 			$payload = $this->supplied_selection_payload($left, $right, $no);
 			$type = $left->required && $right->required ? $payload->required : $payload->shared;
-			$value->true_conversion = $type->prepare_conversion($yes, conversion_context::typed_destination);
-			$value->false_conversion = $type->prepare_conversion($no, conversion_context::typed_destination);
+		} elseif ($return_type === null && $left instanceof weak_record_type_definition && $right instanceof weak_record_type_definition) {
+			$type = $this->supplied_selection_payload($left, $right, $no)->weak;
 		} elseif ($left instanceof unique_record_type_definition || $right instanceof unique_record_type_definition) {
 			$type = $this->unique_selection_type($yes, $no, 'Ternary');
-			$value->true_conversion = $left === null ? value_conversion::identity : $type->prepare_conversion($yes, conversion_context::typed_destination);
-			$value->false_conversion = $right === null ? value_conversion::identity : $type->prepare_conversion($no, conversion_context::typed_destination);
 		} else {
 			$type = $return_type;
 			$value->true_conversion = $this->ternary_arm_conversion($yes, $return_type, $type);
 			$value->false_conversion = $this->ternary_arm_conversion($no, $return_type, $type);
+			$value->settle_result($type);
+			return;
 		}
+		$value->true_conversion = $left === null ? value_conversion::identity : $type->prepare_conversion($yes, conversion_context::typed_destination);
+		$value->false_conversion = $right === null ? value_conversion::identity : $type->prepare_conversion($no, conversion_context::typed_destination);
 		$value->settle_result($type);
 	}
 
@@ -2063,9 +2169,11 @@ final class Preparation
 		$this->dependencies?->watch($this->symbols->entry($right->payload->declaration->symbol_key()), $this->owner);
 		if ($left->payload->derives_from($right->payload)) return $right->payload;
 		if ($right->payload->derives_from($left->payload)) return $left->payload;
-		throw new diagnostic($site->source(), $site->byte_start(), $left instanceof unique_record_type_definition
-			? 'Unique selection requires matching handles or a supplied base type'
-			: 'Shared selection requires matching handles or a supplied base or interface type');
+		throw new diagnostic($site->source(), $site->byte_start(), match (true) {
+			$left instanceof unique_record_type_definition => 'Unique selection requires matching handles or a supplied base type',
+			$left instanceof weak_record_type_definition => 'Weak selection requires matching handles or a supplied base or interface type',
+			default => 'Shared selection requires matching handles or a supplied base or interface type',
+		});
 	}
 
 	/** Resolve the result independently of the surrounding destination. */
@@ -2104,6 +2212,13 @@ final class Preparation
 	{
 		if ($binding instanceof ast_produced_binding && $binding->is_take_payload() && !isset($this->take_ready[spl_object_id($binding)])) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Check take success before using fresh output: ' . $binding->declaration_key());
+		}
+	}
+
+	private function require_owner_initialized(ast_node $site, ast_local_binding $binding): void
+	{
+		if (isset($this->uninitialized_owners[$binding->storage_id()])) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Required owner local may be uninitialized: ' . $binding->declaration_key());
 		}
 	}
 
@@ -2202,6 +2317,7 @@ final class Preparation
 			if (!($local instanceof ast_local_declaration)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Condition assignment requires a declared local');
 			$this->value($syntax->value, $initializing, destination: $local->type_def());
 			$syntax->settle_assignment($local, $local->type_def()->prepare_conversion($syntax->value, conversion_context::assignment));
+			unset($this->uninitialized_owners[$local->storage_id()]);
 			$this->record_assignment($local, null);
 			return;
 		}
@@ -2672,7 +2788,7 @@ final class Preparation
 				if (!($left instanceof shared_record_type_definition && $right instanceof shared_record_type_definition)) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Python identity requires two shared handles or a literal None on the right');
 				}
-				$syntax->settle_binary(type_bool::instance(), $left);
+				$syntax->settle_binary(type_bool::instance(), $left, owner_comparison: owner_comparison::identity);
 				return;
 			}
 			if ($left instanceof unique_record_type_definition || $right instanceof unique_record_type_definition) {
@@ -2697,7 +2813,10 @@ final class Preparation
 				$carrier = $left === type_null::instance() ? $right : ($right === type_null::instance() ? $left : null);
 				if (($carrier instanceof carrier_type_definition && $carrier->accepts_empty())
 					|| ($carrier instanceof type_exception && $carrier->nullable)) {
-					$syntax->settle_binary(type_bool::instance(), $carrier);
+					$comparison = $carrier instanceof type_exception
+						? ($carrier === $left ? owner_comparison::left_presence : owner_comparison::right_presence)
+						: null;
+					$syntax->settle_binary(type_bool::instance(), $carrier, owner_comparison: $comparison);
 					return;
 				}
 				if ($syntax->source()->flavor === flavor::python && $syntax->right instanceof ast_keyword_expression && $left !== type_null::instance()) {
@@ -2858,6 +2977,7 @@ final class Preparation
 		$binding = $syntax->constant_only ? null : $this->find_local($name);
 		if ($binding !== null) {
 			$this->require_take_ready($syntax, $binding);
+			$this->require_owner_initialized($syntax, $binding);
 			if ($syntax->parent instanceof ast_closure_capture && $syntax->parent->by_reference) {
 				$this->take_borrowed[$binding->storage_id()] = true;
 				unset($this->guards[$binding->storage_id()], $this->take_status[$binding->storage_id()]);
@@ -2968,6 +3088,7 @@ final class Preparation
 						throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference argument requires exact storage type ' . $type->name);
 					}
 					if (!$readonly) Readonly_Access::write($argument);
+					$argument->prepare_call_borrow();
 					return;
 				}
 			}
@@ -4865,6 +4986,27 @@ final class Preparation
 	{
 		return ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::reference)
 			|| ($binding instanceof ast_closure_capture && $binding->by_reference);
+	}
+
+	/** @return array{array<int,true>,array<int,true>} Guaranteed assignments on the false and true edges. */
+	private static function condition_owner_writes(ast_expression $condition): array
+	{
+		if ($condition instanceof ast_not_expression) {
+			[$no, $yes] = self::condition_owner_writes($condition->operand);
+			return [$yes, $no];
+		}
+		if ($condition instanceof ast_condition_assignment) {
+			$write = [$condition->target->local_def()->storage_id() => true];
+			return [$write, $write];
+		}
+		if (!$condition instanceof ast_binary_expression) return [[], []];
+		[$left_no, $left_yes] = self::condition_owner_writes($condition->left);
+		[$right_no, $right_yes] = self::condition_owner_writes($condition->right);
+		if ($condition->operator === binary_operator::logical_and) return [array_intersect_key($left_no, $left_yes + $right_no), $left_yes + $right_yes];
+		if ($condition->operator === binary_operator::logical_or) return [$left_no + $right_no, array_intersect_key($left_yes, $left_no + $right_yes)];
+		$always = array_intersect_key($left_no, $left_yes);
+		if (!$condition->operator->lazy()) $always += array_intersect_key($right_no, $right_yes);
+		return [$always, $always];
 	}
 
 	/**

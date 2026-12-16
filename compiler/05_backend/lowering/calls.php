@@ -88,7 +88,10 @@ trait Scalar_Calls
 			return;
 		}
 		$signature = $this->published_direct_signature($site);
-		if (($signature !== null && ($signature->indirect_result() || $signature->output === 'string' || in_array('snapshot', $signature->inputs, true) || in_array('string', $signature->parameter_types, true)))
+		$local = $site->callable_binding();
+		$closure = $local === null ? null : ($this->locals[spl_object_id($local)] ?? null);
+		if (($closure instanceof lowered_closure && $closure->contract->owner_payloads)
+			|| ($signature !== null && ($signature->owner_payloads || $signature->indirect_result() || $signature->output === 'string' || in_array('snapshot', $signature->inputs, true) || in_array('string', $signature->parameter_types, true)))
 			|| self::box_kind($site->type_def()) !== null || Lowered_Declarations::managed_record($site->type_def()) || in_array($site->type_def(), [type_vector_string::instance(), type_vector_int64::instance()], true) || self::error_type($site->type_def()) !== null || ($signature === null && $site->type_def()->scalar_kind() === value_kind::string) || $site->type_def() instanceof record_handle_definition) {
 			$this->scoped(fn() => $this->call($site));
 			return;
@@ -233,9 +236,10 @@ trait Scalar_Calls
 			if ($binding->type_def() instanceof owned_callable_type) return $this->invoke_owned($site, $binding, $destination);
 			if (($closure = $this->locals[spl_object_id($binding)] ?? null) instanceof lowered_closure) {
 				if ($destination === null && $closure->entry->string_result()) return $this->string_operand($site);
+				if ($destination === null && $closure->entry->owner_result()) return $this->owner_snapshot(builtin_drop::from($closure->entry->output), $site);
 				$args = [...$this->arguments($site, $closure->contract, false), ...$closure->captures];
 				$result = $this->function->define(scalar_opcode::call, $args, $closure->entry, $destination);
-				return $closure->contract->return_origin !== null ? new scalar_place($result) : $result;
+				return $closure->contract->return_origin !== null ? new scalar_place($result, $closure->entry->output) : $result;
 			}
 			if (!$binding->type_def() instanceof callback_type_definition) Scalar_Lowering::unsupported($site);
 			$target = $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($site);
@@ -525,8 +529,25 @@ trait Scalar_Calls
 		return $this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_size : scalar_opcode::pack_size, [$slot]);
 	}
 
-	/** Evaluate arguments inside the lifetime region selected by the enclosing expression. */
+	/** End a borrowed field's receiver lifetime before the enclosing expression continues. */
 	private function bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination, ?scalar_place $receiver = null, ?scalar_place $indirect = null, bool $blocking = false, ?scalar_place $control = null): string|scalar_place
+	{
+		foreach ($site->arguments as $operand) {
+			if (!$operand instanceof ast_field_expression || !$operand->call_borrow
+				|| $operand->field_access !== record_field_access::checked_shared) continue;
+			$result = $destination === null && !$signature->void ? $this->function->place($signature->output) : null;
+			$this->scoped(function () use ($site, $signature, $destination, $receiver, $indirect, $blocking, $control, $result) {
+				$value = $this->emit_bound_call($site, $signature, $destination, $receiver, $indirect, $blocking, $control);
+				if ($result !== null) $this->function->store($result, $value);
+			});
+			return $result === null ? ($destination?->name ?? '') : $this->function->load($result);
+		}
+		return $this->emit_bound_call($site, $signature, $destination, $receiver, $indirect, $blocking, $control);
+	}
+
+	/** Evaluate the qualifier and supplied arguments before invoking the selected signature. */
+	private function emit_bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
+		?scalar_place $receiver, ?scalar_place $indirect, bool $blocking, ?scalar_place $control): string|scalar_place
 	{
 		if ($site->interface_dispatch && $site->implementation()->is_static) {
 			// Select the original owner before any argument can replace the qualifier.
@@ -554,11 +575,7 @@ trait Scalar_Calls
 			$owner = Lowered_Declarations::owner($qualifier->type_def());
 			if ($owner === null) $this->record_source($qualifier);
 			elseif ($qualifier instanceof ast_field_expression || ($qualifier instanceof ast_call_expression && $qualifier->reference_origin() !== null)) $this->reference($qualifier);
-			else $this->owner_snapshot(match (true) {
-				$owner instanceof weak_record_type_definition => builtin_drop::weak,
-				$owner instanceof unique_record_type_definition => builtin_drop::unique,
-				default => builtin_drop::shared,
-			}, $qualifier);
+			else $this->owner_snapshot(Lowered_Declarations::owner_kind($owner), $qualifier);
 		});
 	}
 
@@ -621,17 +638,16 @@ trait Scalar_Calls
 			$conversion = $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
+			if ($operand instanceof ast_field_expression && $operand->call_borrow) {
+				$args[$slot] = $this->collection_place($operand);
+				continue;
+			}
 			if ($parameter?->type_def() instanceof generator_type_definition) {
 				$args[$slot] = $this->cursor_argument($parameter, $operand);
 				continue;
 			}
 			if (($parameter_type = $parameter?->type_def()) !== null && self::record_carrier($parameter_type)) {
 				$args[$slot] = $this->optional_record_argument($parameter_type, $operand, $conversion);
-				continue;
-			}
-			if ($operand instanceof ast_field_expression && $parameter !== null && $parameter->mode !== passing_mode::value
-				&& $conversion === value_conversion::identity && in_array($signature->inputs[$slot] ?? null, ['place', 'view'], true)) {
-				$args[$slot] = $this->collection_place($operand);
 				continue;
 			}
 			if ($type === 'string' && ($tail === null || $slot < $tail)) {
@@ -839,12 +855,14 @@ trait Scalar_Calls
 		}
 		if ($staged_records) $this->move_staged_arguments($staged_records, $args);
 		if ($tail !== null && !isset($args[$tail])) $args[$tail] = $this->function->define(scalar_opcode::pack, $elements);
+		$default_source = $callable instanceof lambda_type_definition ? $site->callable_binding()->initializer : $target;
 		$ordered = [];
 		$count = count($signature->inputs) - (int)$has_receiver - (int)($has_receiver && $target instanceof ast_function_declaration && $target->takes_receiver_control());
 		for ($i = 0; $i < $count; ++$i) {
 			if (isset($args[$i])) $ordered[] = $args[$i];
-			elseif ($target instanceof ast_function_declaration && ($default = $target->parameters[$i]->effective_default()) instanceof ast_new_expression) {
-				$ordered[] = $this->owner_snapshot(builtin_drop::shared, $default);
+			elseif (($default_source instanceof ast_function_declaration || $default_source instanceof ast_lambda_expression)
+				&& ($default = ($parameter = $default_source->parameters[$i])->effective_default()) instanceof ast_new_expression) {
+				$ordered[] = $this->shared_argument($default, $parameter->default_conversion());
 			} elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind = $signature->parameter_types[$i] ?? '']) && array_key_exists($i, $signature->defaults) && $signature->defaults[$i] === null) {
 				$ordered[] = $this->native_value_slot($kind);
 			} elseif ($target instanceof ast_function_declaration && (self::native_nullable_handle_signature($target->parameters[$i]->type_def()) || self::nullable_native_vector($target->parameters[$i]->type_def()) || self::nullable_hash($target->parameters[$i]->type_def()) || $target->parameters[$i]->type_def() instanceof type_nullable_string) && array_key_exists($i, $signature->defaults) && $signature->defaults[$i] === null) {
@@ -911,9 +929,12 @@ trait Scalar_Calls
 			}
 			return $this->opaque_slot($type);
 		}
-		if ($value === null && $signature->inputs[$slot] === 'value' && ($signature->parameter_types[$slot] ?? null) === 'shared') {
-			$place = $this->function->place('shared');
+		if ($value === null && $signature->inputs[$slot] === 'value' && isset($signature->owner_payloads[$slot])) {
+			$kind = builtin_drop::from($signature->parameter_types[$slot]);
+			$place = $this->function->place($kind->value);
 			$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::empty, null, null, true);
+			$this->function->instructions[] = new lowered_cleanup_local($kind, $place);
+			++$this->next_guard;
 			return $place;
 		}
 		if (isset($signature->default_symbols[$slot])) $this->function->constants[$signature->default_symbols[$slot]] = $value;

@@ -292,15 +292,13 @@ trait Lowered_Optional_Records
 		++$this->next_guard;
 		$receiver = $this->function->require_owner($owner, $layout);
 		if ($stage->type === $layout->name) {
-			$this->copy_record($receiver, $stage, move_strings: true, move_collections: true);
+			$this->copy_record($receiver, $stage, move_strings: true, move_collections: true, heap: true);
 		} else {
-			$this->initialize_fields($receiver, $type, $this->decoded_constructor_inputs($stage, $schema));
+			$this->initialize_fields($receiver, $type, $this->decoded_constructor_inputs($stage, $schema), heap: true);
 		}
 		if (($drop = $this->declarations->destructors[$type->name] ?? null) !== null) {
 			$this->function->destructors[$drop->record] = $drop;
-			if ($drop->after_constructor || $layout->owned_subobjects) {
-				$this->function->instructions[] = new lowered_owner_constructed($owner, $drop);
-			}
+			$this->function->instructions[] = new lowered_owner_constructed($owner, $drop);
 		}
 		return $owner;
 	}

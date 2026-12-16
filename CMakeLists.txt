@@ -579,7 +579,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_optional_integers COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/optional_integers.php)
   scpp_fixture_test(optional_integers php php_overflow_int8 php_widening_include)
   set_tests_properties(compiler_optional_integers compiler_optional_integers_native PROPERTIES TIMEOUT 120)
-  foreach(capability_fixture IN ITEMS integer_control integer_enums floating_boolean null_presence void_never scalar_local_writes scalar_payload_enums inline_structs owned_strings numeric_payloads record_field_reads scalar_field_writes managed_field_writes carrier_value_arguments)
+  foreach(capability_fixture IN ITEMS integer_control integer_enums floating_boolean null_presence void_never scalar_local_writes scalar_payload_enums inline_structs owned_strings numeric_payloads record_field_reads scalar_field_writes managed_field_writes carrier_value_arguments owner_construction owner_formation owner_collection_storage owner_capture_lifetime required_owner_initialization)
     add_test(NAME compiler_capabilities_${capability_fixture} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/run.py ${capability_fixture}
       --php ${PHP_EXECUTABLE} --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)

@@ -152,10 +152,8 @@ trait Lowered_Selection
 				$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
 				return;
 			}
-			if ($type instanceof shared_record_type_definition && self::error_type($type) === null) {
-				$owner = $e instanceof ast_name_expression ? $this->reference($e) : $this->owner_snapshot(builtin_drop::shared, $e);
-				$present = $this->function->define(scalar_opcode::owner_present, [$owner]);
-				$this->function->instructions[] = new lowered_branch('ne', $present, 0, $yes, $no);
+			if (self::uses_owner_presence($type)) {
+				$this->function->instructions[] = new lowered_branch('ne', $this->owner_presence($e), 0, $yes, $no);
 				return;
 			}
 			if ($e->byte_truth) {
@@ -190,37 +188,28 @@ trait Lowered_Selection
 					$this->branch_numeric_comparison($e, $left, $right, $yes, $no);
 					return;
 				}
-				if ((($e->left->type_def() instanceof type_exception
-					|| $e->left->type_def() instanceof shared_record_type_definition || $e->left->type_def() instanceof unique_record_type_definition) && $e->right->type_def() === type_null::instance())
-					|| (($e->right->type_def() instanceof type_exception
-					|| $e->right->type_def() instanceof shared_record_type_definition || $e->right->type_def() instanceof unique_record_type_definition) && $e->left->type_def() === type_null::instance())) {
-					$owner = $e->left->type_def() === type_null::instance() ? $e->right : $e->left;
-					if ($owner === $e->right) $this->value($e->left);
-					$borrow = $owner instanceof ast_name_expression || $owner instanceof ast_field_expression
-						|| ($owner instanceof ast_call_expression && $owner->reference_origin() !== null);
+				$comparison = $e->owner_comparison;
+				if ($comparison !== null && $comparison !== owner_comparison::identity) {
+					$first = $comparison === owner_comparison::left_presence;
+					$owner = $first ? $e->left : $e->right;
+					if (!$first) $this->value($e->left);
 					if (self::error_type($owner->type_def()) === 'exception') {
 						$present = $this->function->define(scalar_opcode::error_present, [$this->error_value($owner, 'exception')]);
-					} else {
-						$slot = $borrow ? $this->reference($owner)
-							: $this->owner_snapshot($owner->type_def() instanceof unique_record_type_definition ? builtin_drop::unique : builtin_drop::shared, $owner);
-						$present = $this->function->define(scalar_opcode::owner_present, [$slot]);
-					}
-					if ($owner === $e->left) $this->value($e->right);
+					} else $present = $this->owner_presence($owner);
+					if ($first) $this->value($e->right);
 					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
 					return;
 				}
 				if (self::error_type($e->left->type_def()) === 'exception' && self::error_type($e->right->type_def()) === 'exception' && in_array($predicate, ['eq', 'ne'], true)) {
 					$left = $this->native_value_slot('exception');
 					$this->function->define(scalar_opcode::error_assign, [$left, $this->error_value($e->left, 'exception')]);
-					$comparison = $e->execution_type() instanceof shared_record_type_definition ? scalar_opcode::error_owner_same : scalar_opcode::error_same;
-					$same = $this->function->define($comparison, [$left, $this->error_value($e->right, 'exception')]);
+					$op = $comparison === owner_comparison::identity ? scalar_opcode::error_owner_same : scalar_opcode::error_same;
+					$same = $this->function->define($op, [$left, $this->error_value($e->right, 'exception')]);
 					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
 					return;
 				}
-				if ($e->execution_type() instanceof shared_record_type_definition
-					&& $e->left->type_def() instanceof shared_record_type_definition && $e->right->type_def() instanceof shared_record_type_definition
-					&& self::error_type($e->left->type_def()) === null && self::error_type($e->right->type_def()) === null
-					&& in_array($predicate, ['eq', 'ne'], true)) {
+				if ($comparison === owner_comparison::identity) {
+					if (self::error_type($e->left->type_def()) !== null || self::error_type($e->right->type_def()) !== null) Scalar_Lowering::unsupported($e);
 					$left = $this->owner_snapshot(builtin_drop::shared, $e->left);
 					$right = $this->owner_snapshot(builtin_drop::shared, $e->right);
 					$same = $this->function->define(scalar_opcode::owner_same, [$left, $right]);

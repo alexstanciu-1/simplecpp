@@ -511,6 +511,14 @@ trait Lowered_String_Output
 		};
 	}
 
+	/** Select the ordinary string compound worker from the prepared operation. */
+	public static function string_field_mutation(ast_statement $site): bool
+	{
+		return $site instanceof ast_property_compound && $site->string_append
+			&& $site->target instanceof ast_field_expression && $site->target->key_write_root === null
+			&& $site->left_conversion() === value_conversion::identity;
+	}
+
 	/** Select the destination once. An effectful RHS can replace its owner or change its contents. */
 	private function append_string_field(ast_property_compound $site): void
 	{

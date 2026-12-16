@@ -28,7 +28,13 @@ class FieldPayload {
 
 class DerivedFieldPayload extends FieldPayload {}
 
+function reset_observer(weak<FieldPayload> &$watch): void {
+    $empty weak<FieldPayload>;
+    $watch = $empty;
+}
+
 struct InlineOwnerFields {
+    public shared<AsyncOwned> $strong = null;
     public weak<FieldPayload> $watch;
 }
 
@@ -101,14 +107,240 @@ async function check_owner_fields(bool $fail): int {
     $live->value = 24;
     $original->watch = weak($live);
     $inline InlineOwnerFields;
-    $inline->watch = weak($live);
+    $shared shared<InlineOwnerFields> = new InlineOwnerFields();
     $unique unique<InlineOwnerFields> = new InlineOwnerFields();
+    if ($inline->strong !== null || $shared->strong !== null || $unique->strong !== null ||
+        !$inline->watch->is_empty() || !$shared->watch->is_empty() || !$unique->watch->is_empty()) { return 19; }
+    $inline->watch = weak($live);
+    $shared->watch = weak($live);
     $unique->watch = weak($live);
     if (lock($original->watch)->value !== 24 || lock($inline->watch)->value !== 24 ||
         lock($unique->watch)->value !== 24) { return 17; }
+    reset_observer($shared->watch);
+    unset($shared->watch);
+    if (!$shared->watch->is_empty() || lock($original->watch) !== $live) { return 20; }
     $live = null;
-    if (lock($original->watch) !== null || lock($inline->watch) !== null ||
+    if ($inline->watch->is_empty() || $unique->watch->is_empty() ||
+        lock($original->watch) !== null || lock($inline->watch) !== null ||
         lock($unique->watch) !== null) { return 18; }
+    unset($inline->watch);
+    unset($unique->watch);
+    if (!$inline->watch->is_empty() || !$unique->watch->is_empty()) { return 21; }
+    return 0;
+}
+
+class BorrowedOwnerFields {
+    public int $id = 0;
+    public ?FieldPayload $value = null;
+    public private(set) weak<FieldPayload> $observer;
+    public function __destruct() { echo "B", $this->id; }
+    public function watch(FieldPayload $value): void { $this->observer = weak($value); }
+    public function clear_observer(): void { unset($this->observer); }
+}
+
+function field_is_present(const ?FieldPayload &$value): bool { return $value !== null; }
+
+function rebind_borrowed_receiver(BorrowedOwnerFields &$owner): int {
+    $owner = new BorrowedOwnerFields();
+    $owner->id = 2;
+    echo "R";
+    return 32;
+}
+
+function write_borrowed_owner(?FieldPayload &$value, int $number, weak<BorrowedOwnerFields> $watch): void {
+    $receiver = lock($watch);
+    if ($receiver === null || $receiver->id !== 1) { throw new Exception("lost borrowed receiver"); }
+    $value = new FieldPayload();
+    $value->value = $number;
+    if ($receiver->value !== $value || $receiver->value->value !== $number) { throw new Exception("lost borrowed field"); }
+    throw new Exception("borrowed field failure");
+}
+
+function check_owner_field_borrows(): int {
+    $owner = new BorrowedOwnerFields();
+    $owner->id = 1;
+    if (!$owner->observer->is_empty() || field_is_present($owner->value)) { return 22; }
+    $target = new FieldPayload();
+    $owner->watch($target);
+    if (lock($owner->observer) !== $target) { return 23; }
+    $owner->clear_observer();
+    if (!$owner->observer->is_empty()) { return 24; }
+    $watch = weak($owner);
+    try {
+        write_borrowed_owner(value:$owner->value, number:rebind_borrowed_receiver($owner), watch:$watch);
+        return 25;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "borrowed field failure") { return 26; }
+        echo "H";
+    }
+    if (field_is_present($owner->value) || lock($watch) !== null) { return 27; }
+    return 0;
+}
+
+function update_borrowed_alias(const int &$view, int &$write, int $tag): int {
+    echo "V";
+    $write = $tag;
+    return $view;
+}
+
+function replace_borrowed_alias(const ?FieldPayload &$view, ?FieldPayload &$write, FieldPayload $next, int $tag): FieldPayload {
+    echo "V";
+    $write = $next;
+    $write->value = $tag;
+    return $view;
+}
+
+function rebind_before_borrow_call(BorrowedOwnerFields &$owner): int {
+    rebind_borrowed_receiver($owner);
+    throw new Exception("borrow argument failed");
+}
+
+function expired_after_call(weak<BorrowedOwnerFields> $watch): bool {
+    echo "E";
+    return !$watch->is_empty() && lock($watch) === null;
+}
+
+function confirm_borrow_release(int $value, bool $released): bool { return $value === 32 && $released; }
+
+function check_field_borrow_call_lifetime(): int {
+    $owner = new BorrowedOwnerFields();
+    $owner->id = 3;
+    $watch = weak($owner);
+    if (!confirm_borrow_release(
+        update_borrowed_alias(view:$owner->id, write:$owner->id, tag:rebind_borrowed_receiver($owner)),
+        expired_after_call($watch)
+    ) || $owner->id !== 2) { return 1; }
+
+    $owner->id = 4;
+    $watch = weak($owner);
+    $target = new FieldPayload();
+    if (!confirm_borrow_release(
+        replace_borrowed_alias(view:$owner->value, write:$owner->value, next:$target, tag:rebind_borrowed_receiver($owner))->value,
+        expired_after_call($watch)
+    ) || isset($owner->value) || $target->value !== 32) { return 2; }
+
+    $owner->id = 5;
+    $watch = weak($owner);
+    try {
+        update_borrowed_alias(view:$owner->id, write:$owner->id, tag:rebind_before_borrow_call($owner));
+        return 3;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "borrow argument failed" || !expired_after_call($watch)) { return 4; }
+        echo "H";
+    }
+    return $owner->id === 2 ? 0 : 5;
+}
+
+class TemporaryObserved {
+    public int $id;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() { echo "O", $this->id; }
+}
+
+class TemporaryObserverFactory {
+    public TemporaryObserved $field;
+    public function __construct() { $this->field = new TemporaryObserved(1); }
+    public function make_value(int $id): TemporaryObserved { echo "G"; return new TemporaryObserved($id); }
+}
+
+function temporary_observer_factory(): TemporaryObserverFactory { echo "F"; return new TemporaryObserverFactory(); }
+function observer_argument(int $id): int { echo "A"; return $id; }
+function missing_observed_value(): ?TemporaryObserved { return null; }
+
+function check_computed_observers(): int {
+    $factory ?TemporaryObserverFactory;
+    $empty = weak($factory?->make_value(observer_argument(4)));
+    if (!$empty->is_empty()) { return 1; }
+
+    $factory = new TemporaryObserverFactory();
+    $fresh = weak($factory?->make_value(observer_argument(4)));
+    if ($fresh->is_empty() || lock($fresh) !== null) { return 2; }
+
+    $field = weak(temporary_observer_factory()->field);
+    if ($field->is_empty() || lock($field) !== null) { return 3; }
+    $selected = weak(true ? new TemporaryObserved(5) : new TemporaryObserved(observer_argument(99)));
+    $fallback = weak(missing_observed_value() ?? new TemporaryObserved(6));
+    if ($selected->is_empty() || lock($selected) !== null || $fallback->is_empty() || lock($fallback) !== null) { return 4; }
+
+    $kept = lock(weak($factory?->make_value(observer_argument(7))));
+    if ($kept === null || $kept->id !== 7) { return 5; }
+    $copy = lock(false ? $selected : weak($kept));
+    return $copy === $kept ? 0 : 6;
+}
+
+struct AsyncOwned {
+    public int $n = 31;
+    public function __destruct() { echo "D"; }
+}
+
+async function read_async_owner(shared<AsyncOwned> $owner): int {
+    await async_sleep_ms(1);
+    return $owner->n;
+}
+
+async function read_async_observer(weak<AsyncOwned> $watch): int {
+    await async_sleep_ms(1);
+    $live = lock($watch);
+    if ($live === null) { return 0; }
+    return $live->n;
+}
+
+async function consume_async_owner(unique<AsyncOwned> $owner, bool $fail): int {
+    await async_sleep_ms(1);
+    if ($fail) { throw new Exception("async owner failure"); }
+    return $owner->n;
+}
+
+async function async_owner_finalizer(bool $fail): int {
+    $outer shared<AsyncOwned> = new AsyncOwned();
+    $owned unique<AsyncOwned> = new AsyncOwned();
+    $outer_watch = weak($outer);
+    $protected_watch weak<AsyncOwned>;
+    try {
+        $inner shared<AsyncOwned> = new AsyncOwned();
+        $protected_watch = weak($inner);
+        await async_sleep_ms(1);
+        return $outer->n + $inner->n;
+    }
+    finally {
+        if ($protected_watch->is_empty() || lock($protected_watch) !== null) {
+            throw new Exception("protected owner survived into finalizer");
+        }
+        echo "F";
+        await async_sleep_ms(1);
+        if (lock($outer_watch) !== $outer || lock($outer_watch)->n !== 31 || $owned->n !== 31) {
+            throw new Exception("outer owner lost across finalizer");
+        }
+        echo "G";
+        if ($fail) { throw new Exception("async owner finalizer failure"); }
+    }
+}
+
+async function check_async_owner_inputs(): int {
+    $shared shared<AsyncOwned> = new AsyncOwned();
+    $watch = weak($shared);
+    if (await read_async_owner($shared) !== 31 || await read_async_observer($watch) !== 31) { return 1; }
+    $shared = null;
+    if (await read_async_observer($watch) !== 0 || $watch->is_empty()) { return 2; }
+
+    $unique unique<AsyncOwned> = new AsyncOwned();
+    if (await consume_async_owner(move($unique), false) !== 31 || $unique !== null) { return 3; }
+    $unique = new AsyncOwned();
+    try {
+        await consume_async_owner(move($unique), true);
+        return 4;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "async owner failure" || $unique !== null) { return 5; }
+        echo "C";
+    }
+    if (await async_owner_finalizer(false) !== 62) { return 6; }
+    try {
+        await async_owner_finalizer(true);
+        return 7;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "async owner finalizer failure") { return 8; }
+        echo "X";
+    }
     return 0;
 }
 
@@ -124,4 +356,10 @@ try {
 }
 $registry->current->label = rebind_now($registry, $first);
 if ($first->label !== "late" || $replacement->label !== "replacement") { return 11; }
-return await check_owner_fields(cli_argc() === 3);
+$owner_status = await check_owner_fields(cli_argc() === 3);
+if ($owner_status !== 0) { return $owner_status; }
+$borrow_status = check_owner_field_borrows();
+if ($borrow_status !== 0) { return $borrow_status; }
+if (check_field_borrow_call_lifetime() !== 0) { return 28; }
+if (check_computed_observers() !== 0) { return 29; }
+return await check_async_owner_inputs();

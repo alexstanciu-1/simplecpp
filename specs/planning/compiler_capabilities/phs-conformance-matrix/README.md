@@ -8,6 +8,8 @@ This package covers **Simple C++ v0.2 PHP-flavor source** on the active PHP comp
 
 The [current string replay](evidence/string-replay-current.tsv) covers all 799 executable string-related cases. The [runtime comparison](evidence/string-runtime-current.tsv) records exact C++ and LLVM observations for its 20 native witnesses. [String replay provenance](evidence/string-runtime-current.md)
 
+The [owner source probes](owner-source-cases.tsv) expand the four contract-only witnesses for nominal views, named data construction, weak state and cleanup. The [dev002 observations](evidence/owner-source-current.jsonl) record exact rejection stages or successful C++ and LLVM emission. For runtime assertions, see the [grouped owner tests linked by matrix ID](../matrices/owner_handles.md#phs-case-evidence).
+
 ## The stage matrices
 
 Open the TSV files in a spreadsheet or tabular editor. Each matrix has the rule ID, expected behavior, case partitions, and source contract. The comparison columns add the compiler route, linked fixture, measured witness IDs, and the phase outcome. Filter by capability ID to trace one rule across stages.
@@ -60,3 +62,9 @@ python3 -B run_probe.py /path/to/checkout /tmp/string-replay-current.tsv --group
 ```
 
 CTest registers `compiler_phs_string_matrix_runtime` for the fast check and `compiler_phs_string_matrix_runtime_full` for all 20 cases when on-demand tests are enabled.
+
+Replay the supplemental owner probes against the current checkout:
+
+```sh
+python3 -B run_probe.py /path/to/checkout /tmp/owner-source-current.jsonl --group owners
+```

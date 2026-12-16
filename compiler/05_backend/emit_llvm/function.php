@@ -80,6 +80,10 @@ trait Scalar_Llvm_Function
 			if ($step instanceof lowered_cleanup_local && $step->destructor instanceof native_destructor) {
 				$this->declare_native_drop($step->destructor);
 			}
+			if ($step instanceof lowered_cleanup_local && $step->destructor instanceof inline_member_reset) {
+				$helper = "scpp_member_reset_{$step->destructor->value}";
+				$this->scalar_helpers[$helper] = "declare void @$helper(ptr) nounwind\n";
+			}
 			if ($step instanceof lowered_cleanup_local || $step instanceof lowered_string_result) continue;
 			if ($step instanceof lowered_segment_value_slot) {
 				$helper = $step->readonly ? 'scpp_segment_const_value_slot' : 'scpp_segment_value_slot';
@@ -156,17 +160,22 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_cursor_open) {
 				if ($step->contract->record_collection !== null) throw new \LogicException('LLVM generator record collection capture is unsupported');
-				if ($step->contract->owns_capture_and_words()) throw new \LogicException('LLVM generator mixed capture is unsupported');
 				$this->uses_cursors = $this->uses_owners = true;
 				$this->cursor_closes[$step->contract->name] ??= false;
 				$frame = $step->frame->name;
-				if ($step->words) {
+				if ($step->arguments) {
 					$this->scalar_helpers['cursor_words'] = "declare ptr @scpp_cursor_words(ptr, i64)\ndeclare void @scpp_cursor_drop_words(ptr) nounwind\n";
 					$text .= "  store %cursor_frame zeroinitializer, ptr %$frame\n  %params_$frame = getelementptr %cursor_frame, ptr %$frame, i32 0, i32 2\n";
-					$text .= $flow->call("ptr @scpp_cursor_words(ptr %params_$frame, i64 " . count($step->words) . ")", "words_$frame", $actions);
-					foreach ($step->words as $i => $word) {
-						$value = self::operand($word);
-						$text .= "  %param_{$frame}_$i = getelementptr i64, ptr %words_$frame, i64 $i\n  store i64 $value, ptr %param_{$frame}_$i\n";
+					$text .= $flow->call("ptr @scpp_cursor_words(ptr %params_$frame, i64 {$step->contract->capture_words})", "words_$frame", $actions);
+					foreach ($step->arguments as $i => $argument) {
+						$slot = "%param_{$frame}_$i";
+						$offset = $step->contract->capture_offsets[$i];
+						$text .= "  $slot = getelementptr i64, ptr %words_$frame, i64 $offset\n";
+						if (in_array($step->contract->capture_types[$i], ['i64', 'f64'], true)) $text .= "  store i64 " . self::operand($argument) . ", ptr $slot\n";
+						elseif ($step->contract->capture_types[$i] === 'string') {
+							$this->scalar_helpers['string_move_construct'] = "declare void @scpp_string_move_construct(ptr, ptr) nounwind\n";
+							$text .= "  call void @scpp_string_move_construct(ptr $slot, ptr %$argument->name)\n";
+						} else $text .= "  %owned_{$frame}_$i = call ptr @scpp_owner_take(ptr %$argument->name)\n  store ptr %owned_{$frame}_$i, ptr $slot\n";
 					}
 					continue;
 				}
@@ -202,7 +211,9 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_object_access) {
-				$args = "ptr %{$step->owner->name}, ptr @type_{$step->target}";
+				$this->uses_owners = true;
+				$target = $step->target === null ? 'null' : '@type_' . $step->target;
+				$args = 'ptr ' . self::operand($step->owner) . ", ptr $target";
 				if ($step->test_result === null) $text .= $flow->call("void @scpp_owner_check_type($args)", '', $actions);
 				else {
 					$value = $flow->name('matches');
@@ -246,7 +257,9 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_owner_require) {
 				$this->uses_owners = true;
-				$text .= $flow->call("ptr @scpp_owner_" . ($step->callable ? 'require_callable' : 'require') . "(ptr %{$step->owner->name})", $step->result?->name ?? '', $actions);
+				$helper = $step->callable ? 'require_callable' : 'require';
+				$owner = self::operand($step->owner);
+				$text .= $flow->call("ptr @scpp_owner_$helper(ptr $owner)", $step->result?->name ?? '', $actions);
 				continue;
 			}
 			if ($step instanceof lowered_owner_write) {

@@ -1,0 +1,32 @@
+namespace OwnerModel;
+
+struct Payload { public int $n = 9; }
+struct OtherPayload { public int $n = 9; }
+
+struct ProtectedStruct {
+    public int $n;
+    public function __construct(int $n) { $this->n = $n; }
+    protected function __destruct() { echo "S", $this->n; }
+}
+
+struct ImplicitStructChild extends ProtectedStruct {}
+
+class ProtectedClass {
+    public static ?ProtectedClass $current = null;
+    public int $n;
+    public function __construct(int $n) { $this->n = $n; }
+    public virtual function read(): int { return $this->n; }
+    protected function __destruct() { echo "C", $this->n; }
+}
+
+class ImplicitClassChild extends ProtectedClass {
+    public int $specific = 11;
+}
+class OtherClassChild extends ProtectedClass {}
+
+data class PrivateDataConstructor {
+    public int $n;
+    private function __construct(int $n) { $this->n = $n; }
+
+    public static function make(): PrivateDataConstructor { return {n: 7}; }
+}

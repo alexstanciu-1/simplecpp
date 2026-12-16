@@ -24,13 +24,17 @@ final readonly class generator_box_integer implements generator_word
 }
 
 /** Addresses in the suspended producer. The scalar capture is part of the fixed frame. */
-final readonly class generator_word_slot implements generator_word
+final class generator_word_slot implements generator_word
 {
-	public bool $separate_parameters;
+	public private(set) ?int $index /** uint32 */;
+	public private(set) bool $parameter;
+	public private(set) string $storage;
 
-	public function __construct(public ?int $index, public bool $parameter = false, bool $separate_parameters = false)
+	public function __construct(?int $index /** uint32 */, bool $parameter = false, string $storage = 'i64')
 	{
-		$this->separate_parameters = $separate_parameters;
+		$this->index = $index;
+		$this->parameter = $parameter;
+		$this->storage = $storage;
 	}
 
 	public function name(): string
@@ -124,9 +128,36 @@ trait Generator_Words
 		return $this->parameter_words[spl_object_id($binding)] ?? $this->word_slots[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($site);
 	}
 
+	/** Follow inline field paths to the checked owner that gives them storage. */
+	private static function owner_field(ast_field_expression $field): bool
+	{
+		while ($field->field_access === record_field_access::inline && $field->receiver instanceof ast_field_expression)
+			$field = $field->receiver;
+		return $field->field_access !== null && $field->field_access !== record_field_access::inline;
+	}
+
+	/** Select nullsafe member evaluation over an ordinary shared receiver. */
+	private static function owner_nullsafe(ast_expression $expression): bool
+	{
+		return $expression instanceof ast_nullsafe_member
+			&& $expression->guarded_member->receiver->type_def() instanceof shared_record_type_definition;
+	}
+
 	/** Resolve a suspended expression against its parameters and frame locals. */
 	private function word_expression(ast_expression $e, ?ast_parameter_declaration $capture): int|generator_word
 	{
+		if ($this->uses_numeric_capture($e) && (type_registry::is_numeric_scalar($e->type_def()) || $e->type_def()->scalar_kind() === value_kind::boolean))
+			return $this->computed_operation($e, value_conversion::identity, $capture);
+		if ($e->type_def() === type_bool::instance() && self::owner_condition($e))
+			return $this->computed_operation($e, value_conversion::identity, $capture);
+		if (in_array($e->type_def(), [type_int64::instance(), type_bool::instance(), type_uint8::instance()], true)
+			&& (($e instanceof ast_field_expression && self::owner_field($e))
+				|| ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce && self::owner_nullsafe($e->left))
+				|| ($e instanceof ast_call_expression && self::call_uses_owner($e))
+				|| ($e instanceof ast_property_write_expression && Scalar_Function_Lowering::numeric_field_mutation($e->write)
+					&& self::owner_field($e->write->target)))) {
+			return $this->computed_operation($e, value_conversion::identity, $capture);
+		}
 		if (!in_array($e->type_def(), [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($e);
 		if ($this->record_element !== null && $e instanceof ast_field_expression && $e->receiver instanceof ast_name_expression
 			&& $e->receiver->local_binding() === $this->record_element && ($this->record_element_layout->fields[$e->field] ?? null) === 'i64') {
@@ -157,6 +188,21 @@ trait Generator_Words
 			return new generator_word_binary(self::word_operator($e->operator, $e), $this->word_expression($e->left, $capture), $this->word_expression($e->right, $capture));
 		}
 		Scalar_Lowering::unsupported($e);
+	}
+
+	/** Use ordinary call lowering for an owner receiver or parameter. */
+	private static function call_uses_owner(ast_call_expression $call): bool
+	{
+		$target = $call->has_direct_signature() ? $call->implementation() : null;
+		$callee = $target instanceof ast_function_declaration && !$target->is_async ? $target : null;
+		if ($call->receiver !== null && ($callee?->has_receiver() || $call->runtime_binding()?->receiver_method)) {
+			$receiver = $call->receiver->type_def();
+			if (Lowered_Declarations::owner($receiver) !== null && Scalar_Function_Lowering::error_type($receiver) === null) return true;
+		}
+		foreach ($callee?->parameters ?? [] as $parameter) {
+			if (Lowered_Declarations::owner($parameter->type_def()) !== null) return true;
+		}
+		return false;
 	}
 
 	/** Resolve a direct call with scalar arguments that the suspended frame can supply. */
@@ -192,9 +238,20 @@ trait Generator_Words
 		};
 	}
 
-	/** Lower a scalar assignment that must survive suspension. */
-	private function word_statement(ast_statement $s, ?ast_parameter_declaration $capture): ?generator_word_write
+	/** Lower a scalar assignment or prepared field write at the current resume state. */
+	private function frame_statement(ast_statement $s, ?ast_parameter_declaration $capture): generator_word_write|generator_operation|null
 	{
+		if ($s::class === ast_update_statement::class && isset($this->numeric_parameters[spl_object_id($s->local_def())]))
+			return $this->computed_operation($s, value_conversion::identity, $capture);
+		if ($s::class === ast_assignment_statement::class && $this->uses_numeric_capture($s)) {
+			$binding = $s->local_def();
+			$id = spl_object_id($binding);
+			if (isset($this->word_slots[$id]) || isset($this->parameter_words[$id])
+				|| ($binding === $capture && Lowered_Declarations::scalar_storage($binding->type_def()) !== null))
+				return $this->computed_operation($s, value_conversion::identity, $capture);
+		}
+		if ((Scalar_Function_Lowering::numeric_field_mutation($s) || Scalar_Function_Lowering::string_field_mutation($s))
+			&& self::owner_field($s->target)) return $this->computed_operation($s, value_conversion::identity, $capture);
 		if ($s::class === ast_local_declaration::class && ((in_array($s->type_def(), [type_int64::instance(), type_bool::instance()], true) && $s->initialization() === value_conversion::identity)
 			|| ($s->type_def() === type_uint8::instance() && $s->initialization() === value_conversion::integer_checked))) {
 			$rhs = $this->word_expression($s->initializer, $capture);
@@ -218,6 +275,7 @@ trait Generator_Words
 	/** Render a frame operand for the generator IR dump. */
 	private static function dump_word(int|generator_word $v): string
 	{
+		if ($v instanceof generator_operation) return 'evaluate ' . $v->signature->name;
 		if ($v instanceof generator_checked_byte) return 'checked.u8(' . self::dump_word($v->operand) . ')';
 		if ($v instanceof generator_integer_division) return 'checked.divide(' . self::dump_word($v->left) . ', ' . self::dump_word($v->right) . ')';
 		if ($v instanceof generator_record_word) return ($v->slot === null ? 'iteration.record.' : "record.$v->slot.") . $v->field;

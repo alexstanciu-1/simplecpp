@@ -28,7 +28,7 @@ trait Llvm_Owners
 			};
 			if (($layout = $op->default_layout) !== null) {
 				$fn = 'construct_record';
-				$arg = "null, i64 ptrtoint (ptr getelementptr (%$layout->name, ptr null, i32 1) to i64), ptr @init_$layout->name, ptr @destroy_$layout->name";
+				$arg = "null, i64 ptrtoint (ptr getelementptr (%$layout->name, ptr null, i32 1) to i64), ptr @init_$layout->name, ptr @destroy_fields_$layout->name";
 			} elseif (($initial = $op->initial_value) !== null) {
 				$fn = 'value';
 				$arg = "%$initial->name, i64 ptrtoint (ptr getelementptr (%$initial->type, ptr null, i32 1) to i64)";

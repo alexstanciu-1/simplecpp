@@ -131,13 +131,19 @@ extern "C" void scpp_string_move(scpp::string* target, scpp::string* temporary) 
 extern "C" void scpp_string_default_field(void* slot) noexcept { new (slot) scpp::string(); }
 extern "C" void scpp_string_destroy_field(scpp::string* slot) noexcept { slot->~string(); }
 
-extern "C" int64_t* scpp_cursor_words(int64_t** slot, int64_t count) {
-    if (!*slot) *slot = new int64_t[count];
+// LLVM cursor parameters use this stride for both words and owner pointers.
+static_assert(sizeof(void*) == sizeof(int64_t) && alignof(void*) <= alignof(int64_t));
+
+extern "C" void* scpp_cursor_words(void** slot, int64_t count) {
+    if (!*slot) {
+        if (count < 0 || static_cast<uint64_t>(count) > SIZE_MAX / sizeof(int64_t)) throw std::bad_array_new_length();
+        *slot = ::operator new(static_cast<size_t>(count) * sizeof(int64_t));
+    }
     return *slot;
 }
 
-extern "C" void scpp_cursor_drop_words(int64_t** slot) noexcept {
-    delete[] *slot;
+extern "C" void scpp_cursor_drop_words(void** slot) noexcept {
+    ::operator delete(*slot);
     *slot = nullptr;
 }
 

@@ -37,7 +37,8 @@ final class Llvm_Native_Record_Layout
 		foreach ($layout->fields as $field => $kind) {
 			$member = lowered_stored_value::NATIVE_MEMBERS[$kind] ?? null;
 			$type = self::member_type($kind, $layouts);
-			$text .= "    $type f_$field;\n";
+			$member_name = str_starts_with($field, lowered_layout::COMPLETE) ? substr($field, 1) : 'f_' . $field;
+			$text .= "    $type $member_name;\n";
 			// LLVM reserves four aligned words for a vector field. Padding is never a copied member.
 			if ($member !== null) {
 				$text .= "    static_assert(sizeof($type) == 24 && alignof($type) == 8);\n";

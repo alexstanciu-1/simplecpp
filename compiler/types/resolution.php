@@ -235,11 +235,14 @@ final class Type_Resolution
 				if (!$payload->required) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Weak target requires a bare record type');
 				$payload = $payload->payload;
 			}
-			if ($payload instanceof record_type_definition) return match ($syntax->name) {
-				'weak' => $payload->weak,
-				'unique' => $payload->unique(),
-				default => $payload->shared,
-			};
+			if ($payload instanceof record_type_definition) {
+				if ($syntax->name === 'unique') {
+					// The unique slot owns deletion even when its initial state is empty.
+					$payload->require_destruction($syntax, true);
+					return $payload->unique();
+				}
+				return $syntax->name === 'weak' ? $payload->weak : $payload->shared;
+			}
 		}
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), ucfirst($syntax->name) . ' type requires one struct payload: ' . $syntax->spelling());
 	}

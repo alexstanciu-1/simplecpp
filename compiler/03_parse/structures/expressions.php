@@ -160,6 +160,14 @@ enum numeric_execution
 	case native_floating;
 }
 
+/** An admitted owner comparison observes one slot or compares two allocation identities. */
+enum owner_comparison
+{
+	case left_presence;
+	case right_presence;
+	case identity;
+}
+
 /** Owns operands of e.g. value < limit or ready && valid; inherited type readiness records successful admission. */
 class ast_binary_expression extends ast_expression
 {
@@ -181,6 +189,8 @@ class ast_binary_expression extends ast_expression
 	public private(set) bool $string_append = false;
 	/** Prepared fact: fixed comparison outcome that still requires both operands to be evaluated. */
 	public private(set) ?bool $fixed_comparison = null;
+	/** Prepared fact: owner comparison strategy; null for other comparisons. */
+	public private(set) ?owner_comparison $owner_comparison = null;
 	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
 	public ?prepared_peer_equality $peer_equality = null;
 	/** Prepared fact: approved left conversion; identity before settlement or after reset. */
@@ -204,10 +214,12 @@ class ast_binary_expression extends ast_expression
 	/** METHODS */
 	/** Publish the result and conversions, with a folded value for integer constant declarations. */
 	public function settle_binary(type_definition $result, ?type_definition $execution = null,
-		int $left /** uint16 */ = value_conversion::identity, int $right /** uint16 */ = value_conversion::identity, ?int $folded /** ?int64 */ = null, ?prepared_peer_equality $peer_equality = null): void
+		int $left /** uint16 */ = value_conversion::identity, int $right /** uint16 */ = value_conversion::identity, ?int $folded /** ?int64 */ = null, ?prepared_peer_equality $peer_equality = null,
+		?owner_comparison $owner_comparison = null): void
 	{
 		$this->settle_value($result, $folded);
 		$this->peer_equality = $peer_equality;
+		$this->owner_comparison = $owner_comparison;
 		$this->execution_type = $execution ?? $this->left->value_type();
 		$uses_payload = !$this->operator->logical() && !($this->execution_type instanceof carrier_type_definition);
 		$this->left_conversion = $left | ($uses_payload && $this->left->type_def() instanceof carrier_type_definition ? value_conversion::EXTRACT : 0);
@@ -273,6 +285,7 @@ class ast_binary_expression extends ast_expression
 		$this->byte_comparison = false;
 		$this->string_append = false;
 		$this->fixed_comparison = null;
+		$this->owner_comparison = null;
 		$this->peer_equality = null;
 		$this->left_conversion = value_conversion::identity;
 		$this->right_conversion = value_conversion::identity;

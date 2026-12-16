@@ -1,0 +1,3 @@
+function frame_literal_key(): Iterator<int,string> {
+    yield "provider key" => 18;
+}

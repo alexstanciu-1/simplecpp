@@ -606,13 +606,18 @@ extern "C" void scpp_cursor_release_hash_result(generator_hash** slot) noexcept 
     extern "C" void scpp_##T##_lock(scpp_ir::T* p, K key, scpp::application_control** out) { p->lock_entry(KEY, *out); } \
     extern "C" int64_t scpp_##T##_prune(scpp_ir::T* p) { return p->prune_expired(); }
 
-SCPP_WEAK_HASH(hash_weak_string, const scpp::string*, *key)
-SCPP_WEAK_HASH(hash_weak_integer, int64_t, key)
-SCPP_WEAK_HASH(hash_weak_owner, scpp::application_control* const*, scpp_ir::strong_key(*key))
+#define SCPP_STORED_WEAK_HASH(T, K, KEY) \
+    SCPP_WEAK_HASH(T, K, KEY) \
+    extern "C" scpp::application_control** scpp_##T##_current(scpp_ir::T* p, const int64_t* pos) { return &p->current(*pos).control; }
+
+SCPP_STORED_WEAK_HASH(hash_weak_string, const scpp::string*, *key)
+SCPP_STORED_WEAK_HASH(hash_weak_integer, int64_t, key)
+SCPP_STORED_WEAK_HASH(hash_weak_owner, scpp::application_control* const*, scpp_ir::strong_key(*key))
 SCPP_LIVE_WEAK_HASH(hash_live_weak_owner, scpp::application_control* const*, scpp_ir::strong_key(*key))
 SCPP_LIVE_WEAK_HASH(hash_live_weak_string, const scpp::string*, *key)
 SCPP_LIVE_WEAK_HASH(hash_live_weak_integer, int64_t, key)
 
+#undef SCPP_STORED_WEAK_HASH
 #undef SCPP_LIVE_WEAK_HASH
 #undef SCPP_WEAK_HASH
 

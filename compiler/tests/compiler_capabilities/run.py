@@ -2,9 +2,11 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from itertools import groupby
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,19 +17,36 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
-    'carrier_value_arguments': b'RRCDNEEHWWUTMVBBBM',
-    'managed_field_writes': b'SRnew:replacementOP',
+    'carrier_value_arguments': b'NNKNBODKNDHOODMMRMP1IMP2TP0EP0RRCDNEEHWWUTMVBBBM',
+    'managed_field_writes': b'SRnew:replacementOPRB1HB2RVB32ERVB4ERB5EHB2AGO4FO1O5O6AGO7O1DDDCDFGDDDFGDDX',
+    'owner_capture_lifetime': (b'SDDWDUDODVDDDADBDGDYDIADBDC95DFDHFKDL1L2CBL3AYL4EDDDWVVQ2VQ1BQ3TQ4XSDJF3R3Q2JQ1AF0Q3Q4'
+                               b'XPZJPZJZBRTHSJJYYKYRVJKVJJKEF0KHKJJRVDJAP3DJVKDJRC2C3C1FC4HC5C6TRC8C7C9FC10HNVC11DG'),
+    'owner_construction': (b'D1D2:D6D5empty rollbackEI12I13KI14JI11JI10:AFMALFMMM:AFMAFM:UU:KMMMMM:AFMALFMS:AFSS'
+                           b'9898:H98H98:8B7:C8B7FD1FD2D3QD4RDAQB7AQVAAQVAQDLMLMT2LMT1LMB5FC4B4V1V2XN2YV4N1N4'),
+    'owner_formation': b'C3S2S1C6C20C10C9DR9DC9DDC22ZC21',
     'record_field_reads': b'UDUDW!',
+    'required_owner_initialization': b'FF',
     'null_presence': b'null',
     'owned_strings': b'N:null:true:false:nan:inf:-inf:-0:null|' * 2
                      + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null|owned namespace global: \0\xc3\xa9',
 }
 RUNTIME_FAILURES = {
+    'required_owner_initialization': [(1, b'', b'ownership_empty_access\n'), (2, b'1:7', b'ownership_empty_access\n')],
+    'owner_formation': [(1, b'E:4C4', b'invalid_object_cast\n'), (2, b'E:4C8C4', b'invalid_object_cast\n'),
+                        (3, b'ADD', b'std::exception\n')],
+    # Isolated dev002 runs took 3.14s and 3.23s. The grouped cases share both
+    # native builds and a single run of the declaration checks.
+    'owner_capture_lifetime': [(1, b'P', b'ownership_empty_access\n'), (2, b'WL1', b'ownership_empty_access\n'),
+                               (3, b'ZW', b'ownership_empty_access\n'), (4, b'', b'ownership_empty_access\n'),
+                               (5, b'', b'ownership_empty_access\n'), (6, b'', b'ownership_empty_access\n'),
+                               (7, b'12C12', b'integer_cast_out_of_range\n')],
+    'owner_collection_storage': [(1, b'9', b'ownership_empty_access\n'), (2, b'9', b'ownership_empty_access\n')],
     'carrier_value_arguments': [
         (1, b'', b'ownership_empty_access\n'), (2, b'FDS', b'later argument failed\n'),
         (3, b'UTS', b'return finalizer failed\n'), (4, b'A', b'ownership_empty_access\n'),
         (5, b'41', b'ownership_empty_access\n'), (6, b'', b'ownership_empty_access\n'),
         (7, b'42', b'ownership_empty_access\n'),
+        (8, b'FDS', b'later argument failed\n'),
     ],
     'managed_field_writes': [(1, b'SRoriginal:replacement', b'managed RHS failed\n'),
                              (2, b'SRnew:replacementO21:22', b'ownership_empty_access\n')],
@@ -54,13 +73,165 @@ RUNTIME_FAILURES = {
                       (3, b'[]:12', b'sequence_index_out_of_range\n'), (4, b'[]:12', b'integer_cast_out_of_range\n')],
 }
 REJECTED_SOURCE = {
+    'required_owner_initialization': [
+        ('function blocks(bool', 'function fail_if(bool $condition):int { $branch Item; if ($condition) { $branch = new Item(); } return $branch->n; }\nfunction blocks(bool',
+         'Required owner local may be uninitialized: branch'),
+        ('function repeated(bool', 'function fail_continue(bool $condition):int { $repeat Item; do { if ($condition) { continue; } $repeat = new Item(); } while ($repeat->n === 0); return 0; }\nfunction repeated(bool',
+         'Required owner local may be uninitialized: repeat'),
+        ('function through_switch(int', 'function fail_switch(int $key):int { $selected Item; switch ($key) { case 1: $selected = new Item(); break; } return $selected->n; }\nfunction through_switch(int',
+         'Required owner local may be uninitialized: selected'),
+        ('function handlers(bool', 'function fail_catch(?Item $input):int { $caught Item; try { $caught = $input; } catch (Exception $failure) { return $caught->n; } return 0; }\nfunction handlers(bool',
+         'Required owner local may be uninitialized: caught'),
+        ('function initialize_on_finally()', 'function fail_finally():int { $final Item; try { $final = new Item(); } finally { echo $final->n; } return 0; }\nfunction initialize_on_finally()',
+         'Required owner local may be uninitialized: final'),
+        ('function maybe_condition(bool', 'function fail_lazy(bool $condition):int { $lazy Item; if ($condition || (($lazy = new Item()) !== null)) { return $lazy->n; } return 0; }\nfunction maybe_condition(bool',
+         'Required owner local may be uninitialized: lazy'),
+        ('function before_break()', 'function fail_alias():void { $original Item; $other =& $original; }\nfunction before_break()',
+         'Required owner local may be uninitialized: original'),
+        ('function get(const Item &$x)', 'function fail_loop(bool $condition):int { $skipped Item; while ($condition) { $skipped = new Item(); break; } return $skipped->n; }\nfunction get(const Item &$x)',
+         'Required owner local may be uninitialized: skipped'),
+        ('function capture_after_assignment()', 'function fail_capture():void { $captured Item; $callback = function() use ($captured):int { return $captured->n; }; }\nfunction capture_after_assignment()',
+         'Required owner local may be uninitialized: captured'),
+        ('function recover_first_assignment()', 'function fail_borrow():int { $borrowed Item; return get($borrowed); }\nfunction recover_first_assignment()',
+         'Required owner local may be uninitialized: borrowed'),
+    ],
+    'managed_field_writes': [
+        ('$owner->clear_observer();', 'unset($owner->observer);',
+         'Cannot modify private(set) property observer'),
+        ('$watch = $empty;', 'unset($watch);',
+         'Cannot unset a native alias or reference parameter'),
+        ('public ?FieldPayload $value = null;', 'public readonly ?FieldPayload $value = null;',
+         'Cannot modify readonly property'),
+        ('public ?FieldPayload $value = null;', 'public FieldPayload $value = null;',
+         'Required object cannot be null: FieldPayload'),
+        ('function field_is_present(const ?FieldPayload &$value)', 'function field_is_present(const FieldPayload &$value)',
+         'Reference argument requires exact storage type FieldPayload'),
+    ],
+    'owner_collection_storage': [
+        ('$key = 7;', '$key = 7; $values[] = $next;',
+         'Cannot structurally mutate or borrow the collection during writable foreach'),
+        ('$index = 8;', '$index = 8; $observers[4] = $view;',
+         'Cannot structurally mutate or borrow the collection during writable foreach'),
+    ],
+    'owner_construction': [
+        ('function check_static_storage()', 'function redundant(shared<RetainedStaticOwner> $owner): void {}\nfunction check_static_storage()',
+         'Classes already use shared storage'),
+        ('function check_static_storage()', 'function unique_class(unique<RetainedStaticOwner> $owner): void {}\nfunction check_static_storage()',
+         'Unique owner requires a concrete struct payload'),
+        ('function check_static_storage()', 'function optional_target(weak<?RetainedStaticOwner> $owner): void {}\nfunction check_static_storage()',
+         'Weak target requires a bare record type'),
+        ('function check_static_storage()', 'function nullable_owner(?unique<ConstructedOwner> $owner): void {}\nfunction check_static_storage()',
+         'An explicit record handle cannot be nullable'),
+        ('function check_static_storage()', 'function nested_owner(weak<shared<ConstructedOwner>> $owner): void {}\nfunction check_static_storage()',
+         'Weak type requires one struct payload: weak<shared<ConstructedOwner>>'),
+        ('function check_static_storage()', 'function wrong_arity(shared<ConstructedOwner,ConstructedOwner> $owner): void {}\nfunction check_static_storage()',
+         'Shared type requires one struct payload: shared<ConstructedOwner,ConstructedOwner>'),
+        ('function check_static_storage()', 'function unknown_target(unique<UnknownOwnerTarget> $owner): void {}\nfunction check_static_storage()',
+         'Unique type requires one struct payload: unique<UnknownOwnerTarget>'),
+        ('function check_dispatch_presence()',
+         'class OptionalInput { public virtual function inspect(?DispatchOwner $owner): DispatchOwner { return new DispatchOwner(); } }\n'
+         'class RequiredInput extends OptionalInput { public override function inspect(DispatchOwner $owner): DispatchOwner { return $owner; } }\n'
+         'function check_dispatch_presence()',
+         'Override signature must match exactly except for compatible shared values: RequiredInput::inspect'),
+        ('function check_dispatch_presence()',
+         'class RequiredResult { public virtual function inspect(): DispatchOwner { return new DispatchOwner(); } }\n'
+         'class WeakerResult extends RequiredResult { public override function inspect(): ?DispatchOwner { return null; } }\n'
+         'function check_dispatch_presence()',
+         'Override signature must match exactly except for compatible shared values: WeakerResult::inspect'),
+        ('$shared = TraitOwnedRecord::shared_new(1);', '$shared shared<TraitOwnedRecord> = new TraitOwnedRecord(1);',
+         'Cannot call private constructor TraitOwnedRecord::__construct'),
+        ('if (check_owner_cleanup_visibility() !== 0)',
+         '$inaccessible = new ProtectedCleanupBase(4);\nif (check_owner_cleanup_visibility() !== 0)',
+         'Inaccessible destructor: ProtectedCleanupBase'),
+        ('function check_trait_owner_lifecycle(): int {',
+         'struct PrivateCleanupRecord { private function __destruct() {} }\n'
+         'function check_trait_owner_lifecycle(): int {\n    $empty unique<PrivateCleanupRecord>;',
+         'Inaccessible destructor: PrivateCleanupRecord'),
+        ('function cleanup_base_view(',
+         'trait HiddenCleanup { protected function __destruct() {} }\nstruct HiddenCleanupRecord { use HiddenCleanup; }\n'
+         'function reject_unique_signature(unique<HiddenCleanupRecord> $owner): void {}\nfunction cleanup_base_view(',
+         'Inaccessible destructor: HiddenCleanupRecord'),
+        ('function check_named_owner(): int {',
+         'function unknown_named_owner(): void { $owner NamedOwner = {other: named_input(1)}; }\n'
+         'function check_named_owner(): int {',
+         'Unknown named argument: other'),
+        ('function check_named_owner(): int {',
+         'function duplicate_named_owner(): void { $owner NamedOwner = {input: named_input(1), input: named_input(2)}; }\n'
+         'function check_named_owner(): int {',
+         'Parameter supplied twice: input'),
+        ('function check_named_owner(): int {',
+         'function missing_named_owner(): void { $owner NamedOwner = {version: 1}; }\n'
+         'function check_named_owner(): int {',
+         'Missing required argument: input'),
+        ('const unique<ConstructorBorrowPayload> &$unique) {\n        $this->sum',
+         'unique<ConstructorBorrowPayload> &$unique) {\n        $this->sum',
+         'Constructors cannot take writable reference parameters'),
+        ('view: $shared, observer: $observer, unique: $unique,',
+         'view: $shared, observer: $observer, unique: new ConstructorBorrowPayload(1),',
+         'Reference argument requires stable variable storage'),
+    ],
+    'owner_formation': [
+        ('function borrow_declared_owner(',
+         'function mismatched_payload(shared<OwnerModel\\OtherPayload> $other): int { return borrow_declared_owner($other); }\n'
+         'function borrow_declared_owner(',
+         'Reference argument requires exact storage type'),
+        ('function read_imported_unique(',
+         'function invalid_root_alias(): void { $other shared<\\ImportedPayload>; }\n'
+         'function read_imported_unique(',
+         'Shared type requires one struct payload: shared<\\ImportedPayload>'),
+        ('function check_implicit_cleanup_visibility(): int {',
+         'function reject_private_keyed_call(): void { $record PrivateDataConstructor = {n: 8}; }\n'
+         'function check_implicit_cleanup_visibility(): int {',
+         'Cannot call private constructor OwnerModel\\PrivateDataConstructor::__construct'),
+        ('function check_guarded_owner_reference(): int {',
+         'function read_invalidated_guard(?ProtectedClass $slot): int {\n'
+         '    if ($slot instanceof ImplicitClassChild) { clear_guarded_base($slot); return $slot->specific; }\n'
+         '    return 0;\n}\nfunction check_guarded_owner_reference(): int {',
+         'Unknown field OwnerModel\\ProtectedClass.specific'),
+        ('function check_guarded_owner_reference(): int {',
+         'function read_aliased_guard(?ProtectedClass $input): int {\n'
+         '    $slot ?ProtectedClass = $input;\n'
+         '    $alias =& $slot;\n'
+         '    if ($slot instanceof ImplicitClassChild) { return read_and_clear_guarded_owner($slot, $slot); }\n'
+         '    return 0;\n}\nfunction check_guarded_owner_reference(): int {',
+         'Unsupported explicit conversion from ?OwnerModel\\ProtectedClass to OwnerModel\\ImplicitClassChild'),
+        ('function check_weak_match(): int {',
+         'function mismatched_weak_arms(weak<ProtectedClass> $wide, weak<ImplicitClassChild> $narrow): void {\n'
+         '    $selected = match (1) { 1 => $wide, default => $narrow };\n'
+         '}\nfunction check_weak_match(): int {',
+         'Match result types must be identical'),
+    ],
+    'owner_capture_lifetime': [
+        ('$record->n += 2;', '$record->n = 10;', 'Yield slice supports locals, writes, conditionals, loops, yields, echo, calls and bare return only'),
+        ('$slot->n *= 2;', '$slot->n *= frame_unique_consume(move($slot));',
+         'Compound RHS may invalidate'),
+        ('$other = move($owner);', '$other = $owner;', 'Cannot copy a local of type unique<LocalCursorOwner>'),
+        ('function frame_owner_views():',
+         'function fail_empty_frame_owner(): Iterator<FrameOwner> { $early FrameOwner; yield $early; }\n'
+         'function frame_owner_views():', 'Required owner local may be uninitialized: early'),
+        ('function() use (&$source): void { $moved = move($source); }',
+         'function() use ($source): void { $moved = move($source); }', 'Cannot copy a local of type unique<CapturedOwner>'),
+        ('return fn() => lock($watch) !== null;',
+         'return function() use (&$watch): bool { return lock($watch) !== null; };',
+         'Owned callable cannot erase a borrowed environment'),
+        ('$moved = $take(move($unique));', '$moved = copy_handle(move($unique));',
+         'Generic argument must satisfy Copyable: unique<CapturedOwner>'),
+    ],
     'carrier_value_arguments': [
+        ('$result =& $source;', '$result = $source;', 'Reference return must originate in its writable parameter'),
         ('consume_owner(owner: move($owned), later: 2)', 'consume_owner(owner: $owned, later: 2)',
          'Transferring a named unique owner requires move'),
         ('try { return move($selected); }', 'try { return $selected; }',
          'Transferring a named unique owner requires move'),
         ('$target = move($source);', '$target = $source;',
          'Transferring a named unique owner requires move'),
+        ('function counted_unique(int &$calls):', 'function counted_unique(int &$calls, unique<PresenceProbe> $value = null):',
+         'Unsupported explicit conversion from null_t to unique<PresenceProbe>'),
+        ('function empty_shared_default(?ArgumentRecord $owner = null)', 'function empty_shared_default(ArgumentRecord $owner = null)',
+         'Required object cannot be null'),
+        ('$absent = choose_owner(true, $calls) ? $empty : $derived;',
+         '$absent = choose_owner(true, $calls) ? weak(new WeakWriteRecord()) : $derived;',
+         'Weak selection requires matching handles or a supplied base or interface type'),
     ],
     'scalar_field_writes': [
         ('$unique->n += delta();', '$unique->n += replace_unique($unique);', 'Compound RHS may invalidate'),
@@ -104,6 +275,29 @@ REJECTED_SOURCE = {
         ('$target .= $target;', '$target .= 1;', 'Unsupported compound operands'),
     ],
 }
+REJECTED_OWNER_CAPABILITIES = [
+    ('function check_strong_presence_operations(): int {',
+     'function reject_weak_probe(weak<PresenceLifetime> $watch): bool { return isset($watch); }\n'
+     'function check_strong_presence_operations(): int {',
+     'This isset slice requires a carrier or owned callable'),
+    ('function check_strong_presence_operations(): int {',
+     'function reject_owner_empty(shared<PresenceLifetime> $owner): bool { return empty($owner); }\n'
+     'function check_strong_presence_operations(): int {',
+     'empty requires a string or collection'),
+    ('function check_strong_presence_operations(): int {',
+     'function reject_weak_condition(weak<PresenceLifetime> $watch): bool { return !$watch; }\n'
+     'function check_strong_presence_operations(): int {',
+     'Unsupported condition type: weak<PresenceLifetime>'),
+    ('relay_closed_view(new ConcreteViewRelay(), $right)',
+     'relay_closed_view(new ConcreteViewRelay(), new ViewRoot())',
+     'Argument must belong to ViewLeft|ViewRight'),
+    ('function read_closed_view(ViewLeft|ViewRight $value): int {',
+     'function replace_closed_field(ClosedViewSlot $slot, ViewLeft $value): void { $slot->value = $value; }\n'
+     'function read_closed_view(ViewLeft|ViewRight $value): int {',
+     'Cannot modify readonly property'),
+    ('$value->n = 6;', '$value = new ViewRight();',
+     'statically satisfy'),
+]
 REJECTED_CONSTANTS = [
     ('1 / 0', 'Division by zero in integer constant'),
     ('9223372036854775807 + 1', 'Integer constant out of range'),
@@ -111,8 +305,13 @@ REJECTED_CONSTANTS = [
     ('1 << 2', 'Unsupported integer constant expression'),
 ]
 LLVM_SUPPORT = {
+    'required_owner_initialization': ('owners.cpp', 'errors.cpp'),
     'carrier_value_arguments': ('owners.cpp', 'errors.cpp', 'boxed.cpp'),
     'managed_field_writes': ('owners.cpp', 'errors.cpp', 'tasks.cpp'),
+    'owner_capture_lifetime': ('owners.cpp', 'errors.cpp'),
+    'owner_construction': ('owners.cpp', 'errors.cpp'),
+    'owner_formation': ('owners.cpp', 'errors.cpp'),
+    'owner_collection_storage': ('owners.cpp', 'errors.cpp', 'hashes.cpp', 'packs.cpp'),
     'scalar_field_writes': ('owners.cpp', 'errors.cpp', 'packs.cpp'),
     'record_field_reads': ('owners.cpp',),
     'numeric_payloads': ('errors.cpp', 'boxed.cpp'),
@@ -155,8 +354,15 @@ def execute_backend(args, mode, output, clang):
         units = sorted(output.rglob('*.ll'))
         for unit in units:
             run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
-        units += sorted(output.rglob('*.cpp')) + [NATIVE / 'entry.cpp', NATIVE / 'cleanup.cpp']
-        units += [NATIVE / helper for helper in LLVM_SUPPORT.get(args.fixture, ())]
+        units += sorted(output.rglob('*.cpp'))
+        helpers = ('entry.cpp', 'cleanup.cpp', *LLVM_SUPPORT.get(args.fixture, ()))
+        if args.fixture == 'owner_collection_storage':
+            # Share common native headers across the hash and vector helpers.
+            support = output / 'owner_collection_support.cpp'
+            support.write_text(''.join(f'#include "{NATIVE / helper}"\n' for helper in helpers))
+            units.append(support)
+        else:
+            units += [NATIVE / helper for helper in helpers]
     if args.fixture == 'void_never':
         verify_return_contract(mode, units)
     if args.fixture == 'owned_strings' and mode == 'llvm':
@@ -171,6 +377,13 @@ def execute_backend(args, mode, output, clang):
         assert 'call void @scpp_string_move_construct(ptr %result,' in result
         assert '@scpp_string_copy(ptr %result,' not in result
         assert '@scpp_string_copy(ptr %result, ptr %p0)' in borrowed
+    if args.fixture == 'owner_capture_lifetime' and mode == 'llvm':
+        # The named adapter must release its temporary weak reference on return.
+        authored = next(unit for unit in units if unit.name == 'main.ll').read_text()
+        adapters = re.findall(r'define ptr @fn_Q_named_[^\n]+\n(.*?)\n}', authored, re.DOTALL)
+        matching = [body for body in adapters if 'call ptr @fn_echo_observer(' in body]
+        assert len(matching) == 1, matching
+        assert 'call void @scpp_owner_drop_weak(' in matching[0], matching[0]
     if args.fixture == 'integer_enums':
         # Membership and name lookup each use one body per C++ unit, or one LLVM adapter across the bundle.
         switches = {unit.name: sum('switch (value)' in line and 'case 4294967295LL:' in line
@@ -197,6 +410,10 @@ def verify(args, work):
     if provider.exists():
         shutil.copyfile(provider, work / 'provider.phs')
         sources.append('provider.phs')
+    if args.fixture == 'owner_formation':
+        for bridge in ('owner_formation_cpp.cpp', 'owner_formation_js.js', 'owner_formation_python.py'):
+            shutil.copyfile(FIXTURES / bridge, work / bridge)
+            sources.append(bridge)
     if args.fixture == 'inline_structs':
         for defaults in ('inline_structs_cpp_defaults.cpp', 'inline_structs_js_defaults.js'):
             shutil.copyfile(FIXTURES / defaults, work / defaults)
@@ -209,8 +426,9 @@ def verify(args, work):
     module = {
         'entry': source.name,
         'sources': sources,
-        'dependencies': {'runtime': {'modules': ['numeric']}},
     }
+    if args.fixture != 'owner_formation':
+        module['dependencies'] = {'runtime': {'modules': ['numeric']}}
     if args.fixture == 'owned_strings':
         module['general_api'] = True
     manifest.write_text(json.dumps(module))
@@ -228,7 +446,22 @@ def verify(args, work):
         run([args.php, FIXTURES / f'{args.fixture}_incremental.php', work], check=True)
     if cases := REJECTED_SOURCE.get(args.fixture):
         authored = source.read_text()
-        groups = [(case,) for case in cases] if args.fixture in ('scalar_field_writes', 'carrier_value_arguments') else [cases]
+        groups = [(case,) for case in cases] if args.fixture in (
+            'scalar_field_writes', 'carrier_value_arguments', 'owner_capture_lifetime', 'managed_field_writes') else [cases]
+        if args.fixture == 'owner_construction':
+            # Type resolution must finish before override compatibility is checked.
+            groups = [list(group) for _, group in groupby(cases, key=lambda case: case[0])]
+        if args.fixture == 'carrier_value_arguments':
+            groups.append(REJECTED_OWNER_CAPABILITIES)
+        if args.fixture == 'owner_formation':
+            # Demand the factory body before checking its allocation.
+            groups.append([('$shared = new ImportedPayload();',
+                            'class PrivateFactoryCleanup {\n'
+                            '    private function __construct() {}\n'
+                            '    private function __destruct() {}\n'
+                            '    public static function make(): PrivateFactoryCleanup { return new PrivateFactoryCleanup(); }\n'
+                            '}\n$invalid = PrivateFactoryCleanup::make();\n$shared = new ImportedPayload();',
+                            'Inaccessible destructor: PrivateFactoryCleanup')])
         for group in groups:
             edited = authored
             for old, new, _ in group:
@@ -250,7 +483,8 @@ if __name__ == '__main__':
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
                                             'numeric_payloads', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
-                                            'carrier_value_arguments'])
+                                            'carrier_value_arguments', 'owner_construction', 'owner_formation', 'owner_collection_storage',
+                                            'owner_capture_lifetime', 'required_owner_initialization'])
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')

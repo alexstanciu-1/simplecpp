@@ -68,7 +68,7 @@ trait Lowered_Control
 	}
 
 	/** Returning from a nested region exits the function directly. */
-	private function scoped(\Closure $body): void
+	private function scoped(\Closure $body, ?scalar_place $published_record = null): void
 	{
 		$aliases = $this->aliases;
 		$outer = $this->function->region;
@@ -83,7 +83,7 @@ trait Lowered_Control
 		}
 		--$this->depth;
 		array_pop($this->regions);
-		$this->function->instructions[] = lowered_scope::leave;
+		$this->function->instructions[] = $published_record === null ? lowered_scope::leave : new lowered_scope_publish_record($published_record);
 		$this->function->region = $outer;
 		$this->aliases = $aliases;
 	}
@@ -124,13 +124,9 @@ trait Lowered_Control
 			$place = $this->reference($s->target);
 			$old = $this->function->load($place);
 			$this->function->store($place, $this->numeric_update($s, $old, $type));
-		} elseif ($s instanceof ast_property_compound && $s->target instanceof ast_field_expression
-			&& $s->target->key_write_root === null && $s->calculates_value()
-			&& type_registry::is_numeric_scalar($s->target->type_def())) {
-			$this->numeric_field_compound($s);
-		} elseif ($s instanceof ast_property_update && $s->target instanceof ast_field_expression
-			&& $s->target->key_write_root === null && type_registry::is_numeric_scalar($s->target->type_def())) {
-			$this->numeric_field_update($s);
+		} elseif (self::numeric_field_mutation($s)) {
+			if ($s instanceof ast_property_compound) $this->numeric_field_compound($s);
+			else $this->numeric_field_update($s);
 		} elseif ($s::class === ast_update_statement::class) {
 			$type = $s->local_def()->type_def();
 			if ($type instanceof type_result_int64 || $type instanceof type_result_float64) {
@@ -138,6 +134,14 @@ trait Lowered_Control
 			} else $this->update_local($s);
 		} else return false;
 		return true;
+	}
+
+	/** Select the ordinary numeric field worker from the prepared destination and operation. */
+	public static function numeric_field_mutation(ast_statement $site): bool
+	{
+		return ($site instanceof ast_property_update || ($site instanceof ast_property_compound && $site->calculates_value()))
+			&& $site->target instanceof ast_field_expression && $site->target->key_write_root === null
+			&& type_registry::is_numeric_scalar($site->target->type_def());
 	}
 
 	/** Retain the selected field through RHS evaluation and optionally publish its updated value. */

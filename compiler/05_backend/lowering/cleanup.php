@@ -16,7 +16,7 @@ final readonly class lowered_destructor
 {
 	/** PROPERTIES */
 	public string $record;
-	public bool $has_fields;
+	private bool $has_fields;
 	public bool $after_constructor;
 	public ?scalar_signature $callable;
 	/** @var list<string|lowered_drop_field> */
@@ -28,12 +28,9 @@ final readonly class lowered_destructor
 	/** Publish the identity before lowering the destructor body. */
 	public function __construct(ast_record_declaration $record)
 	{
-		$polymorphic = $record->definition->polymorphic();
-		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)
-			|| ($record->base_reference !== null && $record->kind !== record_kind::class_type && !$polymorphic)
-			|| ($record->kind === record_kind::structure && $record->definition->constructor() !== null && !Lowered_Declarations::word_and_string_fields($record->definition))) Scalar_Lowering::unsupported($record);
+		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) Scalar_Lowering::unsupported($record);
 		$this->has_fields = (bool)$record->fields || $record->base_reference !== null;
-		$this->after_constructor = ($record->kind === record_kind::class_type || $polymorphic) && $record->definition->constructor() !== null;
+		$this->after_constructor = $record->definition->constructor() !== null;
 		$this->record = 'r_' . Lowered_Declarations::symbol($record->name());
 	}
 
@@ -72,10 +69,15 @@ final readonly class lowered_destructor
 	 * @param array<string,lowered_layout> $layouts */
 	private function use_method_body(ast_function_declaration $method, array $layouts): void
 	{
-		if (!$this->has_fields) Scalar_Lowering::unsupported($method);
 		$this->callable = Scalar_Lowering::signature($method);
 		$this->receiver_layouts = $layouts;
 		$this->outputs = [];
+	}
+
+	/** Field cleanup and ordinary method bodies need a concrete payload, even when it is empty. */
+	public function needs_receiver(): bool
+	{
+		return $this->has_fields || $this->callable !== null;
 	}
 
 	public function dump(): string
@@ -259,24 +261,46 @@ enum builtin_drop: string
 	case unique = 'unique';
 }
 
-/** Activate a destructor after default construction at this position in the lexical body. */
-final readonly class lowered_cleanup_local
+/** Clear a live member while leaving empty backing storage for its storage guard. */
+enum inline_member_reset: string
 {
-	public string $name;
+	case text = 'string';
+	case vector = 'vector';
+	case shared = 'shared';
+	case weak = 'weak';
+}
 
-	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor $destructor,
-		public scalar_place $receiver, public bool $finish_members = false, public ?scalar_place $present = null)
+/** Activate a destructor after default construction at this position in the lexical body. */
+final class lowered_cleanup_local
+{
+	/** PROPERTIES */
+	public private(set) string $name;
+	public private(set) lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset $destructor;
+	public private(set) scalar_place $receiver;
+	public private(set) bool $finish_members;
+	public private(set) ?scalar_place $present;
+
+	/** CONSTRUCTOR */
+	public function __construct(lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset $destructor,
+		scalar_place $receiver, bool $finish_members = false, ?scalar_place $present = null)
 	{
 		$this->name = $receiver->name;
+		$this->destructor = $destructor;
+		$this->receiver = $receiver;
+		$this->finish_members = $finish_members;
+		$this->present = $present;
 	}
 
+	/** METHODS */
 	public function type_name(): string
 	{
 		if ($this->destructor instanceof native_destructor) return $this->receiver->type;
+		if ($this->destructor instanceof inline_member_reset) return 'reset.' . $this->destructor->value;
 		if ($this->destructor instanceof lowered_cursor_contract) return 'cursor.' . $this->destructor->name;
 		return $this->destructor instanceof builtin_drop ? $this->destructor->value : ($this->finish_members ? 'finish.' : '') . $this->destructor->record;
 	}
 
+	/** STATIC METHODS */
 	/** Register an initialized owned slot using its published storage recipe or existing built-in drop. */
 	public static function owned_storage(scalar_place $receiver): self
 	{
@@ -333,24 +357,43 @@ final readonly class lowered_live_guard
 }
 
 /** An exit describes the live guards down to (but excluding) each destination's stack. */
-final readonly class lowered_cleanup_edge
+final class lowered_cleanup_edge
 {
-	public function __construct(public object $step, private ?lowered_live_guard $live,
-		private ?lowered_live_guard $stop, private ?lowered_live_guard $other_stop, public ?lowered_label $unwind)
+	/** PROPERTIES */
+	public private(set) object $step;
+	private ?lowered_live_guard $live;
+	private ?lowered_live_guard $stop;
+	private ?lowered_live_guard $other_stop;
+	public private(set) ?lowered_label $unwind;
+	private ?scalar_place $published_record;
+
+	/** CONSTRUCTOR */
+	/** Snapshot the guard range and any destination published at this edge. */
+	public function __construct(object $step, ?lowered_live_guard $live, ?lowered_live_guard $stop,
+		?lowered_live_guard $other_stop, ?lowered_label $unwind, ?scalar_place $published_record = null)
 	{
+		$this->step = $step;
+		$this->live = $live;
+		$this->stop = $stop;
+		$this->other_stop = $other_stop;
+		$this->unwind = $unwind;
+		$this->published_record = $published_record;
 	}
 
-	private function transfers(lowered_cleanup_local $local): bool
+	/** METHODS */
+	private function transfer_target(): ?scalar_place
 	{
-		return $local->destructor instanceof lowered_destructor
-			&& ($local->receiver === $this->step->value || $local->receiver->aggregate === $this->step->value);
+		if ($this->step instanceof lowered_exit && $this->step->kind === scalar_return::record_transfer_out) return $this->step->value;
+		return $this->published_record;
 	}
 
-	/** Guards disarmed when ownership of the returned record leaves this frame. */
+	/** Guards disarmed after record construction or return commits. */
 	public function transferred(): \Generator
 	{
+		$target = $this->transfer_target();
+		if ($target === null) return;
 		for ($node = $this->live; $node !== $this->stop; $node = $node->previous) {
-			if ($this->transfers($node->local)) yield $node->local;
+			if (self::transfers($node->local, $target)) yield $node->local;
 		}
 	}
 
@@ -362,12 +405,20 @@ final readonly class lowered_cleanup_edge
 		$actions = [];
 		$stop = $otherwise ? $this->other_stop : $this->stop;
 		$kind = !$otherwise && $this->step instanceof lowered_exit ? $this->step->kind : null;
+		$target = $otherwise ? null : $this->transfer_target();
 		for ($node = $this->live; $node !== $stop; $node = $node->previous) {
-			if ($kind === scalar_return::record_transfer_out && $this->transfers($node->local)) continue;
+			if ($target !== null && self::transfers($node->local, $target)) continue;
 			if ($kind === scalar_return::record_transfer && $node->local->receiver === $this->step->value) continue;
 			$actions[] = $node->local;
 		}
 		return $actions;
+	}
+
+	/** STATIC METHODS */
+	private static function transfers(lowered_cleanup_local $local, scalar_place $target): bool
+	{
+		return ($local->destructor instanceof lowered_destructor || $local->destructor instanceof inline_member_reset)
+			&& ($local->receiver === $target || $local->receiver->aggregate === $target);
 	}
 
 	/** @param lowered_cleanup_local[] $actions */
@@ -398,6 +449,7 @@ final class Cleanup_Planner
 		foreach ($steps as $i => $step) {
 			$live = $stop = $other_stop = $this->live;
 			$unwind = null;
+			$published_record = null;
 			if ($step instanceof structured_for) $step->body = $this->body($step->body);
 			elseif ($step instanceof structured_region) $steps[$i] = new structured_region($step->role, $this->body($step->steps));
 			elseif ($step instanceof structured_logical) $steps[$i] = new structured_logical($step->and, $this->body($step->left),
@@ -412,7 +464,13 @@ final class Cleanup_Planner
 			}
 			elseif ($step instanceof lowered_region) $this->regions[] = $live;
 			elseif ($step instanceof lowered_cleanup_local) $this->live = new lowered_live_guard($step, $live);
-			elseif ($step === lowered_scope::leave) $this->live = $stop = array_pop($this->regions);
+			elseif ($step === lowered_scope::leave || $step instanceof lowered_scope_publish_record) {
+				if ($step instanceof lowered_scope_publish_record) {
+					$published_record = $step->record;
+					$steps[$i] = $step = lowered_scope::leave;
+				}
+				$this->live = $stop = array_pop($this->regions);
+			}
 			elseif ($step instanceof structured_continue) $stop = $this->destination($step->update->depth);
 			elseif ($step instanceof lowered_jump) $stop = $this->destination($step->target->depth);
 			elseif ($step instanceof lowered_branch) {
@@ -431,7 +489,9 @@ final class Cleanup_Planner
 			} elseif (!$step instanceof lowered_operation && !$step instanceof lowered_label) {
 				throw new \LogicException('Unclassified cleanup effect: ' . $step::class);
 			}
-			if ($live !== $stop || $live !== $other_stop || $unwind !== null) $steps[$i] = new lowered_cleanup_edge($step, $live, $stop, $other_stop, $unwind);
+			if ($live !== $stop || $live !== $other_stop || $unwind !== null) {
+				$steps[$i] = new lowered_cleanup_edge($step, $live, $stop, $other_stop, $unwind, $published_record);
+			}
 		}
 		return $steps;
 	}

@@ -1,0 +1,13 @@
+case_id	expected_stage	expected_diagnostic	source
+C07.nominal-view.upcast	emit		class Base {} class Child extends Base {} $owner = new Child(); $base Base = $owner; return $base === $owner ? 0 : 1;
+C07.nominal-view.invariant-reference	reject-prepare	Reference argument requires exact storage type Base, received Child	class Base {} class Child extends Base {} function keep(Base &$slot): void {} $value Child = new Child(); keep($value); return 0;
+C07.nominal-view.unrelated-cast	reject-prepare	Object access requires related classes or related structs	class Base { public virtual function read(): int { return 1; } } class Other {} $base ?Base; $cast = object_cast($base, Other::class); return 0;
+S04.named-data.valid	emit		class Input {} data class Owner { public Input $input; public int $version = 1; } $result Owner = {version: 2, input: new Input()}; return $result->version - 2;
+S04.named-data.unknown	reject-prepare	Unknown named argument: other on Owner	class Input {} data class Owner { public Input $input; } $result Owner = {other: new Input()}; return 0;
+S04.named-data.duplicate	reject-prepare	Parameter supplied twice: input	class Input {} data class Owner { public Input $input; } $result Owner = {input: new Input(), input: new Input()}; return 0;
+S04.named-data.missing	reject-prepare	Missing required argument: input	class Input {} data class Owner { public Input $input; public int $version = 1; } $result Owner = {version: 1}; return 0;
+S04.named-data.writable-reference	reject-parse	Constructors cannot take writable reference parameters	struct Owner { public function __construct(int &$slot) {} } return 0;
+S07.weak-state.lock	emit		struct Item {} $strong shared<Item> = new Item(); $watch = weak($strong); if (lock($watch) !== $strong) { return 1; } $strong = null; return lock($watch) === null && !$watch->is_empty() ? 0 : 2;
+S07.weak-state.condition	reject-prepare	Unsupported condition type: weak<Item>	struct Item {} $watch weak<Item>; if ($watch) { return 1; } return 0;
+S08.finally-cleanup.rollback	emit		struct Part { public function __destruct() { echo "P"; } } struct Owner { public Part $part; public function __construct(bool $fail) { if ($fail) { throw new Exception("rollback"); } } public function __destruct() { echo "O"; } } $owner unique<Owner> = new Owner(false); try { $owner = new Owner(true); } catch (Exception $failure) { echo "C"; } finally { echo "F"; } return 0;
+S08.finally-cleanup.inaccessible	reject-prepare	Inaccessible destructor: Owner	struct Owner { private function __destruct() {} } $owner unique<Owner>; return 0;

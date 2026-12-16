@@ -23,7 +23,7 @@ trait Lowered_Records
 			return;
 		} elseif ($record->fields || $record->base_reference !== null || $drop === null) {
 			$layout = $this->declarations->layout($type, $this->function, $drop !== null);
-			if ($layout->owned_subobjects) Scalar_Lowering::unsupported($local);
+			if ($layout->has_heap_only_subobjects()) Scalar_Lowering::unsupported($local);
 			if ($drop !== null && in_array('shared', $layout->fields, true)) Scalar_Lowering::unsupported($local);
 			$place = $this->locals[spl_object_id($local)] = $this->function->place($layout->name);
 			$init = $local->initializer;
@@ -44,6 +44,10 @@ trait Lowered_Records
 	/** The copied subobjects now belong to the destination's lexical scope. */
 	private function arm_copied_fields(scalar_place $slot): void
 	{
+		if ($this->ordered_inline_cleanup($slot)) {
+			$this->arm_ordered_inline_fields($slot);
+			return;
+		}
 		foreach ($this->function->layouts[$slot->type]->subobject_drops as $step) {
 			$member = $slot;
 			foreach ($step->path as $field) $member = $this->function->field($member, $field);
@@ -75,7 +79,7 @@ trait Lowered_Records
 				$record = $p->type_def();
 				$destructible = isset($this->declarations->destructors[$record->declaration->name()]);
 				$layout = $this->declarations->layout($record, $this->function, $destructible || Lowered_Declarations::managed_record($record));
-				if ($layout->owned_subobjects && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
+				if ($layout->has_heap_only_subobjects() && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
 				$snapshot = !$fn->is_async && $this->function->signature->inputs[$index] === 'snapshot';
 				if (!$snapshot && $layout->subobject_drops && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
 				if (!$snapshot && $destructible && !$layout->scalar_fields_only($this->function->layouts) && ($fn->is_async || !Lowered_Declarations::word_and_string_fields($record))) Scalar_Lowering::unsupported($p);
@@ -84,7 +88,7 @@ trait Lowered_Records
 		if (($result = $fn->return_type_def()) instanceof record_type_definition) {
 			$destructible = isset($this->declarations->destructors[$result->declaration->name()]);
 			$layout = $this->declarations->layout($result, $this->function, $destructible || Lowered_Declarations::managed_record($result));
-			if ($layout->owned_subobjects && !$fn->returns_reference) Scalar_Lowering::unsupported($fn);
+			if ($layout->has_heap_only_subobjects() && !$fn->returns_reference) Scalar_Lowering::unsupported($fn);
 			if ($destructible && !$layout->scalar_fields_only($this->function->layouts)
 				&& !Lowered_Declarations::word_and_string_fields($result)) Scalar_Lowering::unsupported($fn);
 		}
@@ -154,7 +158,15 @@ trait Lowered_Records
 			});
 			return;
 		}
-		$this->initialize_fields($place, $type, $this->record_arguments($type, $source, $call));
+		if ($call !== null && $this->ordered_inline_cleanup($place)) {
+			$this->scoped(function () use ($place, $type, $source, $call) {
+				$values = $this->record_arguments($type, $source, $call);
+				$this->initialize_fields($place, $type, $values, arm_inline_fields: true);
+			}, published_record: $place);
+			return;
+		}
+		$this->initialize_fields($place, $type, $this->record_arguments($type, $source, $call),
+			arm_inline_fields: $source instanceof ast_struct_default && $this->ordered_inline_cleanup($place));
 	}
 
 	/** Evaluate written constructor arguments in order and index their snapshots by field. @return array<string,int|string|scalar_place> */
@@ -200,10 +212,9 @@ trait Lowered_Records
 				$value = $this->native_value_slot('nullable_string');
 				$this->write_nullable_string($value, $argument, $construction->conversion($i));
 				$values[$field->short_name] = $value;
-			} elseif ($field->type_def() instanceof shared_record_type_definition && in_array($construction->conversion($i), [value_conversion::identity, value_conversion::require_owner], true)) {
-				$values[$field->short_name] = $this->shared_argument($argument, $construction->conversion($i));
-			} elseif ($field->type_def() instanceof weak_record_type_definition && $construction->conversion($i) === value_conversion::identity) {
-				$values[$field->short_name] = $this->owner_snapshot(builtin_drop::weak, $argument);
+			} elseif (($kind = Lowered_Declarations::sequence_handle($field_type)) !== null
+				&& self::owner_slot_conversion($kind, $construction->conversion($i))) {
+				$values[$field->short_name] = $this->owner_snapshot($kind, $argument, $construction->conversion($i));
 			} elseif (Lowered_Declarations::managed_record($field_type) && $construction->conversion($i) === value_conversion::identity) {
 				$value = $this->record_slot($field_type);
 				$this->initialize_record_value($value, $argument);
@@ -226,31 +237,36 @@ trait Lowered_Records
 	}
 
 	/** Initialize in field order after snapshotting written arguments in their evaluation order. @param array<string,int|string|scalar_place> $values */
-	private function initialize_fields(scalar_place $base, record_type_definition $type, array $values): void
+	private function initialize_fields(scalar_place $base, record_type_definition $type, array $values,
+		bool $heap = false, bool $arm_inline_fields = false): void
 	{
 		if (($parent = $type->base()) !== null) {
 			$parent_slot = $this->function->field($base, lowered_layout::BASE);
-			$this->initialize_fields($parent_slot, $parent, $values);
-			$this->complete_subobject($base, lowered_layout::BASE, $parent, $parent_slot);
+			$this->initialize_fields($parent_slot, $parent, $values, $heap, $arm_inline_fields);
+			$this->complete_subobject($base, lowered_layout::BASE, $parent, $parent_slot, $heap, $arm_inline_fields);
 		}
-		$this->declared_fields($base, $type, $values);
+		$this->declared_fields($base, $type, $values, heap: $heap, arm_inline_fields: $arm_inline_fields);
 	}
 
-	private function mark_owned_subobject(scalar_place $base, string $field): bool
+	private function mark_owned_subobject(scalar_place $base, string $field, bool $heap = true): bool
 	{
-		$flag = $this->function->layouts[$base->type]->owned_subobjects[$field] ?? null;
-		if ($flag === null) return false;
+		$layout = $this->function->layouts[$base->type];
+		$flag = $layout->owned_subobjects[$field] ?? null;
+		if ($flag === null || (!$heap && !$layout->has_heap_only_subobjects())) return false;
 		$this->function->store($this->function->field($base, $flag), 1);
 		return true;
 	}
 
-	private function complete_subobject(scalar_place $base, string $field, record_type_definition $type, scalar_place $slot): void
+	private function complete_subobject(scalar_place $base, string $field, record_type_definition $type, scalar_place $slot,
+		bool $heap, bool $arm_inline_fields): void
 	{
-		if (!$this->mark_owned_subobject($base, $field)) $this->arm_record_destructor($type, $slot);
+		if (!$this->mark_owned_subobject($base, $field, $heap)
+			&& ($heap || $arm_inline_fields || !$this->ordered_inline_cleanup($base))) $this->arm_record_destructor($type, $slot);
 	}
 
 	/** Initialize only the declaring subobject after construction of its base. @param array<string,int|string|scalar_place> $values @param array<string,int|string|scalar_place> $parameters */
-	private function declared_fields(scalar_place $base, record_type_definition $type, array $values, array $parameters = []): void
+	private function declared_fields(scalar_place $base, record_type_definition $type, array $values, array $parameters = [],
+		bool $heap = true, bool $arm_inline_fields = false): void
 	{
 		if ($type->declaration->is_restricted_union) {
 			$this->function->instructions[] = new lowered_union_init($base);
@@ -267,12 +283,13 @@ trait Lowered_Records
 			$this->function->instructions[] = new lowered_method_binding($slot, $target);
 		}
 		foreach ($type->declaration->fields as $field) {
+			if ($arm_inline_fields) $this->arm_inline_member_reset($base, $field->short_name);
 			if (array_key_exists($field->short_name, $parameters)) {
 				$place = $this->function->field($base, $field->short_name);
 				$from = $parameters[$field->short_name];
-				if ($from instanceof scalar_place) $this->copy_field($this->function->layouts[$base->type], $field->short_name, $place, $from);
+				if ($from instanceof scalar_place) $this->copy_field($this->function->layouts[$base->type], $field->short_name, $place, $from, heap: $heap);
 				else $this->function->store($place, $from);
-				$this->mark_owned_subobject($base, $field->short_name);
+				$this->mark_owned_subobject($base, $field->short_name, $heap);
 				continue;
 			}
 			if ((self::string_hash($field->type_def()) || self::word_hash_storage($field->type_def()) !== null || self::application_hash_field($field->type_def()) !== null || self::record_hash($field->type_def()) !== null) && Lowered_Declarations::default_hash_storage($field) && !isset($values[$field->short_name])) continue;
@@ -353,7 +370,7 @@ trait Lowered_Records
 				$this->function->instructions[] = new lowered_empty_field($place);
 				if (isset($values[$field->short_name])) $this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
 			} elseif (isset($values[$field->short_name]) && Lowered_Declarations::managed_record($field->type_def())) {
-				$this->copy_record($place, $values[$field->short_name], true);
+				$this->copy_record($place, $values[$field->short_name], true, heap: $heap, arm_inline_fields: $arm_inline_fields);
 			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
 			elseif (lowered_layout::carrier_layout_name($place->type)) {
 				if ($field->initializer !== null) $this->function->store($place, $this->carrier_value($place->type, $field->initializer, $field->conversion));
@@ -368,15 +385,22 @@ trait Lowered_Records
 				$this->function->store($place, $this->value($field->initializer));
 			} elseif ($field->type_def() instanceof record_type_definition) {
 				$nested = $field->type_def();
-				if (($constructor = $nested->constructor()) === null) $this->initialize_fields($place, $nested, []);
-				else $this->scoped(function () use ($nested, $place, $constructor) {
-					$signature = $this->signatures[spl_object_id($constructor)];
-					$this->invoke_constructor($nested, $place, $signature, $this->default_constructor_arguments($constructor, $signature));
-				});
-				$this->complete_subobject($base, $field->short_name, $nested, $place);
+				if (($constructor = $nested->constructor()) === null) $this->initialize_fields($place, $nested, [], $heap, $arm_inline_fields);
+				else {
+					if ($arm_inline_fields) $this->arm_ordered_inline_fields($place);
+					$this->scoped(function () use ($nested, $place, $constructor) {
+						$signature = $this->signatures[spl_object_id($constructor)];
+						$this->invoke_constructor($nested, $place, $signature, $this->default_constructor_arguments($constructor, $signature));
+					});
+				}
+				$this->complete_subobject($base, $field->short_name, $nested, $place, $heap, $arm_inline_fields);
 			}
 			else $this->function->store($place, 0);
-			if (isset($values[$field->short_name])) $this->mark_owned_subobject($base, $field->short_name);
+			if (isset($values[$field->short_name])) {
+				if ($arm_inline_fields && $field->type_def() instanceof record_type_definition) {
+					$this->complete_subobject($base, $field->short_name, $field->type_def(), $place, $heap, $arm_inline_fields);
+				} else $this->mark_owned_subobject($base, $field->short_name, $heap);
+			}
 		}
 	}
 }

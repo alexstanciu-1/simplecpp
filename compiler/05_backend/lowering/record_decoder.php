@@ -138,7 +138,8 @@ final class Record_Decode_Publication
 			$staging = $layouts[$name] = new lowered_layout($name, $input_fields, sequence_elements: $input_sequences, managed_value: true);
 			return new lowered_record_decoder($staging, $layouts, $fields, false);
 		}
-		if (array_keys($layout->fields) !== array_keys($input_fields)) {
+		$source_fields = array_diff_key($layout->fields, array_flip($layout->owned_subobjects));
+		if (array_keys($source_fields) !== array_keys($input_fields)) {
 			Scalar_Lowering::unsupported($record);
 		}
 		return new lowered_record_decoder($layout, $layouts, $fields, $record->method('__destruct') !== null);

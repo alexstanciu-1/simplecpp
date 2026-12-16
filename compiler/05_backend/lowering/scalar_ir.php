@@ -609,7 +609,8 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_cursor_open) {
-				$text .= "  open.cursor {$step->contract->name} {$step->frame->name}" . ($step->words ? ' copy (' . implode(', ', $step->words) . ')' : '') . ($step->capture === null ? "" : ($step->contract->capture_type === 'shared' ? ' take ' : ' copy ') . ($step->capture instanceof scalar_place ? $step->capture->name : $step->capture)) . "\n";
+				$arguments = array_map(fn($v) => $v instanceof scalar_place ? 'take ' . $v->name : (string)$v, $step->arguments);
+				$text .= "  open.cursor {$step->contract->name} {$step->frame->name}" . ($arguments ? ' bind (' . implode(', ', $arguments) . ')' : '') . ($step->capture === null ? "" : ($step->contract->owner_capture() !== null ? ' take ' : ' copy ') . ($step->capture instanceof scalar_place ? $step->capture->name : $step->capture)) . "\n";
 				continue;
 			}
 			if ($step instanceof lowered_cursor_move) {
@@ -684,7 +685,11 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_object_access) {
-				$text .= '  ' . ($step->test_result === null ? 'check.type' : $step->test_result->name . ' = test.type') . " {$step->owner->name} $step->target\n";
+				if ($step->target === null) $text .= "  check.cast_presence {$step->owner->name}\n";
+				else {
+					$operation = $step->test_result === null ? 'check.type' : $step->test_result->name . ' = test.type';
+					$text .= "  $operation {$step->owner->name} $step->target\n";
+				}
 				continue;
 			}
 			if ($step instanceof lowered_method_binding) {

@@ -176,3 +176,16 @@ RHS can change the ordinary destination. A shared receiver selected before a
 suspending RHS stays live through the store. The grouped fixture checks both
 orders, failed shared write-back, and weak expiration through inline, shared,
 and unique receivers. [Grouped field fixture](../../../compiler/tests/compiler_capabilities/managed_field_writes.phs)
+
+## Keyed storage of inline records with authored cleanup
+
+**Implementation gap. Owner: keyed collection pass.** An inline record can
+contain both direct native fields and child records with authored destructors.
+Direct inline storage and shared or unique allocation use their ordered cleanup
+plans. Storing that inline record as a hash value still fails in shared lowering.
+The keyed collection pass should trace the stored value's copy, replacement,
+and removal through the record-table callback on C++ and LLVM. The direct
+`hash<shared<T>,K>` and `hash<weak<T>,K>` handle-slot tests already in the owner
+matrix cover their own storage contract.
+[Direct owner construction evidence](matrices/owner_handles.md) ·
+[Record-table lowering](../../../compiler/05_backend/lowering/hashes.php#L439)

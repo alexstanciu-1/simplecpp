@@ -173,7 +173,8 @@ final class Method_Preparation
 		if ($method->is_static !== $base->is_static || $method->returns_reference !== $base->returns_reference || count($method->parameters) !== count($base->parameters)
 			|| $method->variadic_slot() !== $base->variadic_slot()) return null;
 		$exact = $method->return_type_def()->matches($base->return_type_def());
-		if (!$exact && ($method->is_static || !self::widens($method->return_type_def(), $base->return_type_def(), $symbols, $dependencies, $watcher))) return null;
+		if (!$exact && ($method->is_static || $method->returns_reference
+			|| !self::widens($method->return_type_def(), $base->return_type_def(), $symbols, $dependencies, $watcher))) return null;
 		foreach ($method->parameters as $i => $parameter) {
 			$original = $base->parameters[$i];
 			if ($parameter->is_readonly_pack() !== $original->is_readonly_pack() || $parameter->mode !== $original->mode || ($parameter->default_value === null) !== ($original->default_value === null)) return null;
@@ -187,12 +188,12 @@ final class Method_Preparation
 		return $exact;
 	}
 
-	/** Only a distinct shared-value pair needs an ancestry dependency. Presence is invariant. */
+	/** A shared view may relax presence but cannot introduce a failing presence check. */
 	private static function widens(type_definition $from, type_definition $to, scope $symbols,
 		?Dependency_Watches $dependencies, dependency_watcher $watcher): bool
 	{
 		if (!($from instanceof shared_record_type_definition) || !($to instanceof shared_record_type_definition)
-			|| $from->required !== $to->required) return false;
+			|| (!$from->required && $to->required)) return false;
 		$dependencies?->watch($symbols->entry($from->payload->declaration->symbol_key()), $watcher);
 		return $from->payload->derives_from($to->payload);
 	}

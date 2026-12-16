@@ -389,8 +389,8 @@ with tempfile.TemporaryDirectory(prefix='scpp-lowered-ir-') as tmp:
     remainder = work / 'remainder.phs'
     remainder.write_text('return cli_argc() % 3;')
     compare(work, remainder, [(1, b'', b''), (2, b'', b''), (0, b'', b'')])
-    # Multi-parameter generator frames currently admit integer captures.
-    rejected.write_text('function names(string $a, string $b): Iterator<string> {yield $a; yield $b;} return 0;')
+    # An unsupported yield output must fail before publishing an artifact.
+    rejected.write_text('function temperatures(): Iterator<float> { yield 1.5; } return 0;')
     for mode in ('cpp', 'llvm', 'dump'):
         output = work / 'rejected'
         failure = subprocess.run([args.php, driver, mode, rejected, output], capture_output=True, env=env)

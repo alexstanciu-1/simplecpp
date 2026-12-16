@@ -39,7 +39,7 @@ trait Lowered_Record_Values
 
 	private function record_layout_slot(lowered_layout $layout): scalar_place
 	{
-		if ($layout->owned_subobjects) throw new \RuntimeException("Inline record storage is unavailable for {$layout->name}'s owned subobjects");
+		if ($layout->has_heap_only_subobjects()) throw new \RuntimeException("Inline record storage is unavailable for {$layout->name}'s owned subobjects");
 		$slot = $this->function->place($layout->name);
 		$this->function->instructions[] = new lowered_record_begin($slot);
 		$this->begin_record_members($slot, $layout);
@@ -73,19 +73,24 @@ trait Lowered_Record_Values
 		}
 	}
 
-	/** Populate initialized storage. A proven last-use sequence transfers after all field copies succeed. */
+	/** Populate initialized storage and record completed subobjects when constructing a heap payload. */
 	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false,
-		?string $move_sequence = null, bool $move_collections = false): void
+		?string $move_sequence = null, bool $move_collections = false, bool $heap = false, bool $arm_inline_fields = false): void
 	{
 		if ($this->function->layouts[$target->type]->union_words !== 0) {
 			$this->function->store($target, $this->function->load($source));
 			return;
 		}
-		foreach ($this->function->layouts[$target->type]->fields as $field => $kind) {
-			if ($field === $move_sequence) continue;
+		$layout = $this->function->layouts[$target->type];
+		$authored = $arm_inline_fields ? $this->inline_authored_fields($layout) : [];
+		foreach ($layout->fields as $field => $kind) {
+			if ($field === $move_sequence || str_starts_with($field, lowered_layout::COMPLETE)) continue;
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($source, $field);
-			$this->copy_field($this->function->layouts[$target->type], $field, $to, $from, $move_strings, $move_collections);
+			if ($arm_inline_fields) $this->arm_inline_member_reset($target, $field);
+			$this->copy_field($layout, $field, $to, $from, $move_strings, $move_collections, $heap, $arm_inline_fields);
+			if ($heap) $this->mark_owned_subobject($target, $field);
+			if (isset($authored[$field])) $this->arm_completed_record($this->declarations->destructors[$authored[$field]], $to);
 		}
 		// Commit the nonthrowing transfer only after every potentially throwing copy succeeded.
 		if ($move_sequence !== null) {
@@ -97,7 +102,7 @@ trait Lowered_Record_Values
 
 	/** Copy into an initialized field using its published storage and element contract. */
 	private function copy_field(lowered_layout $layout, string $field, scalar_place $to, scalar_place $from,
-		bool $move_strings = false, bool $move_collections = false): void
+		bool $move_strings = false, bool $move_collections = false, bool $heap = false, bool $arm_inline_fields = false): void
 	{
 		$kind = $to->type;
 		if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, owner_opcode::retain, $from, null, false);
@@ -111,7 +116,8 @@ trait Lowered_Record_Values
 		elseif (($this->function->layouts[$kind] ?? null)?->optional_payload !== null) {
 			$this->copy_optional_record($this->optional_record_parts($to), $this->optional_record_parts($from), $move_strings);
 		}
-		elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings, move_collections: $move_collections);
+		elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings,
+			move_collections: $move_collections, heap: $heap, arm_inline_fields: $arm_inline_fields);
 		else $this->function->store($to, $this->function->load($from));
 	}
 
@@ -164,7 +170,8 @@ trait Lowered_Record_Values
 		elseif ($source instanceof ast_struct_default
 			|| ($source instanceof ast_new_expression && $source->type_def()->declaration->is_restricted_union)) $this->initialize_record($slot, $source);
 		elseif (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression)
-			&& $source->record_call !== null && !$this->function->layouts[$slot->type]->subobject_drops) $this->initialize_record($slot, $source);
+			&& $source->record_call !== null && (!$this->function->layouts[$slot->type]->subobject_drops
+				|| $this->ordered_inline_cleanup($slot))) $this->initialize_record($slot, $source);
 		else Scalar_Lowering::unsupported($source);
 		$this->complete_record($source->type_def(), $slot, $source instanceof ast_struct_default);
 		return $slot;
@@ -210,8 +217,46 @@ trait Lowered_Record_Values
 	private function arm_completed_record(lowered_destructor $drop, scalar_place $slot): void
 	{
 		$aggregate = $slot->aggregate;
-		$finish = $aggregate !== null && isset($this->function->layouts[$aggregate->type]->completed_members[$slot->type]);
+		$finish = $aggregate !== null && !$this->ordered_inline_cleanup($slot)
+			&& isset($this->function->layouts[$aggregate->type]->completed_members[$slot->type]);
 		$this->function->instructions[] = new lowered_cleanup_local($drop, $slot, $finish);
 		++$this->next_guard;
+	}
+
+	private function ordered_inline_cleanup(scalar_place $slot): bool
+	{
+		return $this->function->layouts[($slot->aggregate ?? $slot)->type]->ordered_inline_cleanup ?? false;
+	}
+
+	/** Clear each native resource at its lexical position, before earlier siblings drop. */
+	private function arm_inline_member_reset(scalar_place $slot, string $field): void
+	{
+		$kind = $this->function->layouts[$slot->type]->fields[$field];
+		if (($reset = inline_member_reset::tryFrom($kind)) === null) return;
+		$this->function->instructions[] = new lowered_cleanup_local($reset, $this->function->field($slot, $field));
+		++$this->next_guard;
+	}
+
+	/** Install guards for a completed memberwise snapshot in declaration order. */
+	private function arm_ordered_inline_fields(scalar_place $slot): void
+	{
+		$layout = $this->function->layouts[$slot->type];
+		$authored = $this->inline_authored_fields($layout);
+		foreach ($layout->fields as $field => $kind) {
+			$this->arm_inline_member_reset($slot, $field);
+			$nested = $this->function->layouts[$kind] ?? null;
+			if (!$nested?->managed_value && !isset($authored[$field])) continue;
+			$member = $this->function->field($slot, $field);
+			if ($nested?->managed_value) $this->arm_ordered_inline_fields($member);
+			if (isset($authored[$field])) $this->arm_completed_record($this->declarations->destructors[$authored[$field]], $member);
+		}
+	}
+
+	/** @return array<string,string> Authored cleanup attached directly to each field. */
+	private function inline_authored_fields(lowered_layout $layout): array
+	{
+		$authored = [];
+		foreach ($layout->subobject_drops as $step) if (count($step->path) === 1) $authored[$step->path[0]] = $step->record;
+		return $authored;
 	}
 }

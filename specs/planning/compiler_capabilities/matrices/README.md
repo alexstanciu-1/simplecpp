@@ -16,6 +16,7 @@ Doc Status: planning
 | Payload enums with Basic scalar payloads | [Scalar payload enums](scalar_payload_enum.md) |
 | Plain inline structs | [Inline structs](inline_struct.md) |
 | Owned strings | [Owned strings](owned_string.md) |
+| Shared, weak, and unique handles | [Owner handles](owner_handles.md) |
 
 Use the [area and compiler stage checklist](../audit_checklist.md) to expand
 the template when a family enters the audit. Split a row when the
