@@ -22,7 +22,7 @@ final class Lowered_Callables
 		$boxed_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::box_kind($type->result) !== null;
 		$record_output = $closure && $type->reference_origin === null && $type->result instanceof record_type_definition
 			&& $type->result->declaration->method('__destruct') === null;
-		$owner_output = self::owner_kind($type->result);
+		$owner_output = Lowered_Declarations::signature_owner($type->result);
 		$native_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::stored_native_handle($type->result);
 		if (!($closure && $type->reference_origin === null && $type->result === type_uint8::instance()) && !$void && !$record_output && !$boxed_output && !$string_output && $owner_output === null && !$native_output && !in_array($type->result, [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($site);
 		$inputs = [];
@@ -54,7 +54,7 @@ final class Lowered_Callables
 				continue;
 			}
 			$mode = $type->input_mode($i);
-			if (($kind = self::owner_kind($input)) !== null) {
+			if (($kind = Lowered_Declarations::signature_owner($input)) !== null) {
 				$types[$i] = $kind->value;
 				$owners[$i] = $input->payload->name;
 			} elseif ($closure && $input instanceof record_type_definition && $mode !== passing_mode::value) {
@@ -98,13 +98,6 @@ final class Lowered_Callables
 		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot,
 			owner_payloads: $owners, owner_result_payload: $owner_output !== null ? $type->result->payload->name : null,
 			native_headers: array_unique($native_headers));
-	}
-
-	/** Callable signatures use the ordinary synchronous owner transport. */
-	private static function owner_kind(type_definition $type): ?builtin_drop
-	{
-		if (!$type instanceof record_handle_definition || Scalar_Function_Lowering::error_type($type) !== null) return null;
-		return Lowered_Declarations::owner_kind($type);
 	}
 }
 
@@ -155,7 +148,7 @@ trait Lowered_Closures
 		$captures = [];
 		foreach ($e->captures as $capture) {
 			$type = $capture->type_def();
-			if (($owner = self::capture_owner_kind($type)) !== null) {
+			if (($owner = Lowered_Declarations::retained_owner($type)) !== null) {
 				$types[count($inputs)] = $owner->value;
 				$inputs[] = Readonly_Access::readonly_origin($capture) === null ? 'place' : 'view';
 				$captures[] = $capture->by_reference ? $this->reference($capture->initializer)
@@ -192,14 +185,6 @@ trait Lowered_Closures
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
 		return new lowered_closure($entry, $contract, $captures);
-	}
-
-	/** Capture slots use ordinary owner transport and the corresponding release policy. */
-	private static function capture_owner_kind(type_definition $type): ?builtin_drop
-	{
-		if ($type instanceof owned_callable_type) return builtin_drop::shared;
-		$owner = $type->record_owner();
-		return $owner !== null && self::error_type($type) === null ? Lowered_Declarations::owner_kind($owner) : null;
 	}
 
 	/** The public capture header is shared by every implementation of this callable signature. */
@@ -284,7 +269,7 @@ trait Lowered_Closures
 				$capture->type_def() === type_string::instance() => 'string',
 				$capture->type_def() === type_vector_int64::instance() => 'vector',
 				($box = self::box_kind($type)) !== null => $box->value,
-				($owner = self::capture_owner_kind($type)) !== null => $owner->value,
+				($owner = Lowered_Declarations::retained_owner($type)) !== null => $owner->value,
 				self::stored_native_handle($capture->type_def()) => self::native_value_name($capture->type_def()),
 				default => Scalar_Lowering::unsupported($capture),
 			};
@@ -305,7 +290,7 @@ trait Lowered_Closures
 		} else $payload = $this->function->place($env->name);
 		foreach ($e->captures as $i => $capture) {
 			$field = $this->function->field($payload, 'capture_' . $i);
-			if (self::capture_owner_kind($capture->type_def()) !== null) $this->write_owner($field, $capture->initializer, false);
+			if (Lowered_Declarations::retained_owner($capture->type_def()) !== null) $this->write_owner($field, $capture->initializer, false);
 			elseif ($field->type === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $field, $this->string_operand($capture->initializer));
 			elseif ($field->type === 'vector') $this->function->define(scalar_opcode::collection_assign, [$field, $this->scalar_collection_operand($capture->initializer)]);
 			elseif ($field->type === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy,

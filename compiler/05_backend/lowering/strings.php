@@ -144,7 +144,7 @@ trait Lowered_String_Output
 			$this->function->instructions[] = new lowered_runtime_call(ltrim($formatter->symbol, ':'), $formatter->header, [$argument], $place,
 				$formatter->receiver_method ? native_access::method : native_access::function_call);
 		} else {
-			$owner = $type->record_owner();
+			$owner = Resolved_Value::record_owner($type);
 			if (!$owner instanceof shared_record_type_definition) Scalar_Lowering::unsupported($input);
 			$this->function->instructions[] = new lowered_string_result($place);
 			$this->scoped(function () use ($place, $input, $owner, $formatter) {

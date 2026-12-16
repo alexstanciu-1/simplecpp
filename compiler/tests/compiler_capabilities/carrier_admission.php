@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../boot.php';
 
-use scpp\compiler\{diagnostic, diagnostic_group, entry_target, flavor, source_file, Source_Frontend};
+use scpp\compiler\{Resolved_Value, diagnostic, diagnostic_group, entry_target, flavor, source_file, Source_Frontend};
 
 /** Exercise source rejection independently of layout or emitter support, in one PHP process. */
 function reject_carrier_use(string $source, string $expected): void
@@ -97,7 +97,7 @@ PHS;
 $body = (new Source_Frontend())->prepare(new source_file('resolved-values', $source, flavor::php), new entry_target(31))->body();
 [$item, $box, $word, $text, $answer, $flag, $other, $numbers, $strings] = $body->statements;
 $record = $item->type_def();
-$class = $box->type_def()->resolved_payload();
+$class = Resolved_Value::payload($box->type_def());
 foreach ([
 	[$record, $record, 'inline', false],
 	[$record->shared, $record, 'shared', true],
@@ -107,24 +107,24 @@ foreach ([
 	[$class->shared, $class, 'shared', true],
 	[$class, $class, 'inline', false],
 ] as [$type, $payload, $storage, $absent]) {
-	if ($type->resolved_payload() !== $payload || $type->storage_mode()->name !== $storage || $type->allows_absence() !== $absent
+	if (Resolved_Value::payload($type) !== $payload || Resolved_Value::storage_mode($type)->name !== $storage || Resolved_Value::allows_absence($type) !== $absent
 		|| $type->result_protocol() !== null || $type->operand_payload() !== $type
 		|| $type->receiver_record() !== ($storage === 'weak' ? null : $payload)
-		|| $type->record_owner() !== ($storage === 'inline' ? null : $type)) {
+		|| Resolved_Value::record_owner($type) !== ($storage === 'inline' ? null : $type)) {
 		throw new RuntimeException("Unexpected record view for $type->name");
 	}
 }
 foreach ([$word, $text] as $local) {
 	$type = $local->type_def();
-	if (!$type->allows_absence() || $type->resolved_payload() !== $local->initializer->type_def()
-		|| $type->implicit_nullable_payload() !== $type->resolved_payload() || $type->result_protocol() !== null) {
+	if (!Resolved_Value::allows_absence($type) || Resolved_Value::payload($type) !== $local->initializer->type_def()
+		|| Resolved_Value::implicit_nullable_payload($type) !== Resolved_Value::payload($type) || $type->result_protocol() !== null) {
 		throw new RuntimeException("Unexpected nullable view for $type->name");
 	}
 }
 foreach ([$answer, $flag, $other] as $local) {
 	$type = $local->type_def();
-	if ($type->result_protocol() !== $type || $type->resolved_payload() !== null || $type->implicit_nullable_payload() !== null
-		|| $type->operand_payload() !== $word->type_def()->resolved_payload() || $type->allows_absence()) {
+	if ($type->result_protocol() !== $type || Resolved_Value::payload($type) !== null || Resolved_Value::implicit_nullable_payload($type) !== null
+		|| $type->operand_payload() !== Resolved_Value::payload($word->type_def()) || Resolved_Value::allows_absence($type)) {
 		throw new RuntimeException("Unexpected result view for $type->name");
 	}
 }
@@ -137,3 +137,53 @@ if (!$sum->left->nullable_present || !$concat->left->nullable_present || $sum->r
 }
 $sum->left->reset_preparation();
 if ($sum->left->nullable_present) throw new RuntimeException('Presence proof survived preparation reset');
+
+// Test proof lifetime independently of the native string ABI, which always checks reads.
+$guard_source = <<<'PHS'
+function wipe(?string &$slot): void { $slot = null; }
+function suspended(?string $slot): Iterator<int> {
+    if (!isset($slot)) { return; }
+    echo $slot . "a";
+    yield 1;
+    echo $slot . "b";
+}
+$x ?string = "x";
+if (!isset($x)) { return 1; }
+echo $x . "a";
+if (cli_argc() === 1) { $x = null; }
+echo $x . "b";
+$y ?string = "y";
+if (isset($y)) {
+    wipe($y);
+    echo $y . "c";
+}
+$z ?string = "z";
+if (isset($z)) {
+    while (cli_argc() > 2) {
+        echo $z . "d";
+        $z = null;
+    }
+}
+$alias_target ?string = "a";
+$alias =& $alias_target;
+if (isset($alias_target)) {
+    $alias = null;
+    echo $alias_target . "e";
+}
+foreach (suspended("s") as $v) { echo $v; }
+return 0;
+PHS;
+$guard_program = (new Source_Frontend())->prepare(new source_file('guards', $guard_source, flavor::php), new entry_target(31));
+$steps = $guard_program->body()->statements;
+$generator = $guard_program->file->declarations['func:suspended']->body()->statements;
+foreach ([
+	'early return' => [$steps[2], true],
+	'branch join' => [$steps[4], false],
+	'reference call' => [$steps[6]->arms[0]->body->statements[1], false],
+	'loop backedge' => [$steps[8]->arms[0]->body->statements[0]->body->statements[0], false],
+	'alias write' => [$steps[11]->arms[0]->body->statements[1], false],
+	'guarded parameter' => [$generator[1], true],
+	'after yield' => [$generator[3], false],
+] as $case => [$echo, $expected]) {
+	if ($echo->values[0]->left->nullable_present !== $expected) throw new RuntimeException("Unexpected proof for $case");
+}

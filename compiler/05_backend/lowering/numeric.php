@@ -36,7 +36,7 @@ trait Lowered_Numeric
 	{
 		if ($conversion & value_conversion::EXTRACT) {
 			if ($conversion === (value_conversion::EXTRACT | value_conversion::identity)) {
-				return $this->checked_scalar_word($source, $target);
+				return $this->payload_word($source);
 			}
 			$out = $this->function->place();
 			$this->write_carrier_conversion($out, $target, $source, $conversion);
@@ -278,21 +278,10 @@ trait Lowered_Numeric
 		return $this->function->load($result);
 	}
 
-	/** The conversion selects the read. Only the physical carrier representation remains here. */
-	private function checked_scalar_word(ast_expression $operand, type_definition $payload): string
-	{
-		$type = $operand->type_def();
-		if (self::carrier_name($type) !== null) return $this->carrier_extract($operand);
-		if (self::error_type($type) === 'result_int64') return $this->observe_result($operand, scalar_opcode::result_payload);
-		$out = $this->function->place();
-		$this->scoped(fn() => $this->write_carrier_conversion($out, $payload, $operand, value_conversion::EXTRACT | value_conversion::identity));
-		return $this->function->load($out);
-	}
-
 	/** Read one operand before a later sibling can change its source. */
 	private function numeric_operand_word(ast_expression $operand, int $conversion, type_definition $payload): int|string
 	{
-		if ($conversion & value_conversion::EXTRACT) return $this->checked_scalar_word($operand, $payload);
+		if ($conversion & value_conversion::EXTRACT) return $this->payload_word($operand);
 		return $payload->scalar_kind() === value_kind::floating ? $this->float_operand($operand) : $this->value($operand);
 	}
 

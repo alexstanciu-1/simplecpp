@@ -151,7 +151,7 @@ class runtime_overloads implements published_runtime_call
 			return $this->project_selector ? $source->payload_type : $source;
 		}
 
-		$payload = $source->result_protocol() === null ? $source->implicit_nullable_payload() : carrier_operand_payload($source);
+		$payload = $source->result_protocol() === null ? Resolved_Value::implicit_nullable_payload($source) : carrier_operand_payload($source);
 		if ($payload === null) return $source;
 		$candidate = $variants[$payload::class] ?? null;
 		if ($candidate?->php_value_input($this->argument_index) || ($candidate === null && $this instanceof json_encoder_overloads)) {

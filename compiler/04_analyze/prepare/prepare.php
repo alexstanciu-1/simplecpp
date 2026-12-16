@@ -1130,7 +1130,7 @@ final class Preparation
 		} else return null;
 		if (!$operand instanceof ast_name_expression) return null;
 		$type = $operand->type_def();
-		if ($type->implicit_nullable_payload() === null) return null;
+		if (Resolved_Value::implicit_nullable_payload($type) === null) return null;
 		$local = $operand->local_binding();
 		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return null;
 		if ($local instanceof ast_parameter_declaration && $local->mode === passing_mode::value) return $local;
@@ -1164,7 +1164,7 @@ final class Preparation
 		$this->retain_member_place($statement->source_value);
 		$source_type = $statement->source_value->type_def();
 		if ($source->flavor === flavor::php && !$statement->value instanceof ast_writable_element
-			&& (($payload = $source_type->implicit_nullable_payload()) instanceof native_sequence_type
+			&& (($payload = Resolved_Value::implicit_nullable_payload($source_type)) instanceof native_sequence_type
 				|| ($source_type instanceof nullable_owner_collection_type && $payload?->iteration() !== null)
 				|| ($payload instanceof hash_type_definition && !$payload instanceof application_collection_type && $payload instanceof iterable_type))) {
 			$statement->source_value->prepare_member_borrow();
@@ -2013,7 +2013,7 @@ final class Preparation
 		if ($type instanceof nullable_type_definition && $type->payload_type instanceof indexed_collection_type) {
 			$type = $type->payload_type;
 		}
-		$record = $type?->declared_record();
+		$record = Resolved_Value::declared_record($type);
 		if ($record !== null && $record->declaration->is_data) {
 			$this->record_literal($syntax, $record, $type, $initializing);
 			return;
@@ -2463,8 +2463,8 @@ final class Preparation
 				$syntax->settle_construction($factory->return_type_def(), [value_conversion::identity]);
 				return;
 			}
-			$record = $payload?->declared_record();
-			if ($record === null || $payload->allows_absence()) {
+			$record = Resolved_Value::declared_record($payload);
+			if ($record === null || Resolved_Value::allows_absence($payload)) {
 				throw new diagnostic($syntax->source(), $syntax->target->byte_start(), 'Shared construction requires a record: ' . $syntax->target->name);
 			}
 			$this->construction($syntax, $record->construction_type($destination), $initializing);
@@ -3365,7 +3365,7 @@ final class Preparation
 		}
 		$type_site = $call->generic_arguments[0];
 		$type = Type_Resolution::named($type_site, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies);
-		$record = $type?->declared_record();
+		$record = Resolved_Value::declared_record($type);
 		if ($record === null || $record->default_type() !== $type) {
 			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'json_decode_as requires a concrete data record type');
 		}
@@ -3493,7 +3493,7 @@ final class Preparation
 	/** Resolve field encoders using the active module's published overloads. */
 	private function record_encoder(json_encoder_overloads $encoders, type_definition $input, ast_expression $site): ?runtime_function
 	{
-		$record = $input->declared_record();
+		$record = Resolved_Value::declared_record($input);
 		if ($record === null) return null;
 		if ($record->declaration->data_constructor === null || $record->constructor() !== null) return null;
 		$seen = [];
@@ -3516,7 +3516,7 @@ final class Preparation
 			$type = $field->type_def();
 			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
 			if (isset($leaves[$leaf::class])) continue;
-			$nested = $leaf->declared_record();
+			$nested = Resolved_Value::declared_record($leaf);
 			if ($nested !== null && $nested->declaration->data_constructor !== null && $nested->constructor() === null) {
 				$this->check_encode_schema($nested, $leaves, $site, $seen, $format);
 				continue;
@@ -4192,7 +4192,7 @@ final class Preparation
 			$receiver = $call->arguments[0];
 			$this->value($receiver, $initializing);
 			$type = $receiver->type_def();
-			if ($type->implicit_nullable_payload() instanceof counted_collection_type) {
+			if (Resolved_Value::implicit_nullable_payload($type) instanceof counted_collection_type) {
 				$receiver->prepare_member_borrow();
 				$type = $receiver->member_type();
 			}
@@ -4259,7 +4259,7 @@ final class Preparation
 	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */
 	private function require_generic_capabilities(type_definition $element, ast_node $type_site, bool $equatable): void
 	{
-		$record = $element->declared_record();
+		$record = Resolved_Value::declared_record($element);
 		if ($record !== null) {
 			$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner);
 		}

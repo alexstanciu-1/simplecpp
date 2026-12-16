@@ -2,6 +2,26 @@ struct OptionalReading {
     public int $reading = 6;
 }
 
+struct TrackedReading {
+    public int $reading = 5;
+    public string $label = "left";
+    public function __destruct() { echo "D"; }
+}
+
+function tracked_reading(): shared<TrackedReading> {
+    return new TrackedReading();
+}
+
+function next_number(): int {
+    echo "N";
+    return 2;
+}
+
+function next_label(): string {
+    echo "T";
+    return "right";
+}
+
 struct InlineReading {
     public int $reading = 5;
     public string $label = "inline";
@@ -79,5 +99,10 @@ $integer = make_unique_reading()->reading;
 $fraction = make_unique_reading()->fraction;
 $locked = lock(observe_reading($owner))->reading;
 if ($integer !== 7 || $fraction !== 2.5 || $locked !== 9) { return 12; }
+echo "!";
+$number = tracked_reading()->reading + next_number();
+echo "|";
+$label = tracked_reading()->label . next_label();
+if ($number !== 7 || $label !== "leftright") { return 15; }
 echo "!";
 return 0;

@@ -131,8 +131,7 @@ final class Lowering_Publication
 						$captures = [];
 						foreach ($decl->parameters as $p) {
 							$input = $p->type_def();
-							$owner = $input instanceof record_handle_definition && Scalar_Function_Lowering::error_type($input) === null
-								? Lowered_Declarations::owner_kind($input) : null;
+							$owner = Lowered_Declarations::signature_owner($input);
 							$scalar = type_registry::is_numeric_scalar($input) || $input->scalar_kind() === value_kind::boolean
 								? Lowered_Declarations::scalar_storage($input) : null;
 							if ($p->mode !== passing_mode::value || (count($decl->parameters) > 1
@@ -285,7 +284,7 @@ final class Lowering_Publication
 				$constructors = [];
 				$symbol->lower($this->generators[$key], $this->layouts, function (ast_expression|ast_statement $source, int $conversion /** uint16 */, ?builtin_drop $kind,
 					array $types /** array<uint64,string> */, ?type_definition $destination, bool $condition) use ($unit, &$next_expression, &$constructors, $symbol): scalar_signature {
-					$payload = $kind === null ? null : ($source->type_def()->record_owner()?->payload->name ?? Scalar_Lowering::unsupported($source));
+					$payload = $kind === null ? null : (Resolved_Value::record_owner($source->type_def())?->payload->name ?? Scalar_Lowering::unsupported($source));
 					$constructor = $kind !== null && $source instanceof ast_new_expression && !$source->arguments ? "$kind->value:$payload:$conversion" : null;
 					if ($constructor !== null && isset($constructors[$constructor])) return $constructors[$constructor];
 					$name = 'Q_cursor_operation_' . $symbol->contract->name . '_' . $next_expression++;

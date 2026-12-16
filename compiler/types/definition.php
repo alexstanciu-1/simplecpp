@@ -670,13 +670,72 @@ enum value_storage_mode: int /** uint8 */
 	case weak = 3;
 }
 
+/** Canonical definitions with an ordinary payload and non-default value modifiers. */
+interface modified_value
+{
+	public function value_modifiers(): int /** uint8 */;
+	public function resolved_payload(): type_definition;
+}
+
+/** Allocation identity retained by a handle or a narrowed class view. */
+interface record_owner_type
+{
+	public function record_owner(): record_handle_definition;
+}
+
+/** Query canonical storage without adding members to every generated type. */
+final class Resolved_Value
+{
+	/** Low two bits encode storage. Bit two permits absence. */
+	public const int ABSENT_ALLOWED /** uint8 */ = 4;
+
+	/** Payload identity grants no permission to borrow, extract or dereference. */
+	public static function payload(type_definition $type): ?type_definition
+	{
+		if ($type instanceof modified_value) return $type->resolved_payload();
+		return $type->result_protocol() === null ? $type : null;
+	}
+
+	public static function storage_mode(type_definition $type): value_storage_mode
+	{
+		return $type instanceof modified_value ? value_storage_mode::from($type->value_modifiers() & 3) : value_storage_mode::inline;
+	}
+
+	public static function allows_absence(type_definition $type): bool
+	{
+		return $type instanceof modified_value && ($type->value_modifiers() & self::ABSENT_ALLOWED) !== 0;
+	}
+
+	public static function is_strong_owner(type_definition $type): bool
+	{
+		$mode = self::storage_mode($type);
+		return $mode === value_storage_mode::shared || $mode === value_storage_mode::unique;
+	}
+
+	public static function record_owner(type_definition $type): ?record_handle_definition
+	{
+		return $type instanceof record_owner_type ? $type->record_owner() : null;
+	}
+
+	public static function implicit_nullable_payload(type_definition $type): ?type_definition
+	{
+		return $type instanceof nullable_type_definition && $type->implicit_extraction() ? $type->resolved_payload() : null;
+	}
+
+	/** Contextual literals and unresolved declarations can lack a selected type. */
+	public static function declared_record(?type_definition $type): ?record_type_definition
+	{
+		if ($type === null) return null;
+		return match (self::storage_mode($type)) {
+			value_storage_mode::inline, value_storage_mode::shared => $type->receiver_record(),
+			default => null,
+		};
+	}
+}
+
 /** Canonical definitions own the resolved value view. Flow proofs belong to individual reads. */
 abstract class type_definition
 {
-	/** CONSTANTS */
-	/** Low two bits encode storage. Bit two permits absence. */
-	protected const int ABSENT_ALLOWED /** uint8 */ = 4;
-
 	/** PROPERTIES */
 	public private(set) string $name;
 
@@ -687,46 +746,6 @@ abstract class type_definition
 	}
 
 	/** METHODS */
-	/** Fixed modes require no instance slot in the PHP compiler. */
-	protected function value_modifiers(): int /** uint8 */
-	{
-		return 0;
-	}
-
-	/** Ordinary payload identity only. This grants no permission to borrow, extract or dereference. */
-	public function resolved_payload(): ?type_definition
-	{
-		return $this;
-	}
-
-	final public function storage_mode(): value_storage_mode
-	{
-		return value_storage_mode::from($this->value_modifiers() & 3);
-	}
-
-	final public function allows_absence(): bool
-	{
-		return ($this->value_modifiers() & self::ABSENT_ALLOWED) !== 0;
-	}
-
-	final public function is_strong_owner(): bool
-	{
-		$mode = $this->storage_mode();
-		return $mode === value_storage_mode::shared || $mode === value_storage_mode::unique;
-	}
-
-	/** Native allocation retained by this value, including narrowed class views. */
-	public function record_owner(): ?record_handle_definition
-	{
-		return null;
-	}
-
-	/** An ordinary nullable may provide an implicit, checked read of exactly one payload. */
-	public function implicit_nullable_payload(): ?type_definition
-	{
-		return null;
-	}
-
 	/** One layer for operator selection after the use has been admitted. */
 	public function operand_payload(): type_definition
 	{
@@ -737,15 +756,6 @@ abstract class type_definition
 	public function result_protocol(): ?result_type_definition
 	{
 		return null;
-	}
-
-	/** Record identity exposed by inline values and shared class or struct declarations. */
-	final public function declared_record(): ?record_type_definition
-	{
-		return match ($this->storage_mode()) {
-			value_storage_mode::inline, value_storage_mode::shared => $this->receiver_record(),
-			default => null,
-		};
 	}
 
 	/** Record whose instance fields and methods this receiver exposes directly. */
@@ -1237,7 +1247,7 @@ abstract class type_definition
 		if ($source instanceof carrier_type_definition) {
 			if ($source === $this) return value_conversion::identity;
 			if ($value->source()->flavor === flavor::php && $this instanceof boxed_type_definition
-				&& ($payload = $source->implicit_nullable_payload()) !== null && $this->accepts_scalar($payload)) {
+				&& ($payload = Resolved_Value::implicit_nullable_payload($source)) !== null && $this->accepts_scalar($payload)) {
 				return value_conversion::box_nullable;
 			}
 			$source->require_extraction($value, $context);

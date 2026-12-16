@@ -978,7 +978,7 @@ final class record_type_definition extends inheritable_type_definition implement
 }
 
 /** Canonical identity of a strong owner or weak observer of an application record. */
-abstract class record_handle_definition extends type_definition
+abstract class record_handle_definition extends type_definition implements modified_value, record_owner_type
 {
 	use concrete_value_storage;
 	use concrete_async_task;
@@ -990,7 +990,7 @@ abstract class record_handle_definition extends type_definition
 	/** CONSTRUCTOR */
 	protected function __construct(record_type_definition $payload, ?string $name = null)
 	{
-		parent::__construct($name ?? $this->storage_mode()->name . '<' . $payload->name . '>');
+		parent::__construct($name ?? Resolved_Value::storage_mode($this)->name . '<' . $payload->name . '>');
 		$this->payload = $payload;
 	}
 
@@ -1007,7 +1007,7 @@ abstract class record_handle_definition extends type_definition
 
 	public function receiver_record(): ?record_type_definition
 	{
-		return $this->is_strong_owner() ? $this->resolved_payload() : null;
+		return Resolved_Value::is_strong_owner($this) ? $this->resolved_payload() : null;
 	}
 
 	public function supports_async_parameter(): bool
@@ -1055,9 +1055,9 @@ final class unique_record_type_definition extends record_handle_definition imple
 		parent::__construct($payload);
 	}
 
-	protected function value_modifiers(): int /** uint8 */
+	public function value_modifiers(): int /** uint8 */
 	{
-		return value_storage_mode::unique->value | self::ABSENT_ALLOWED;
+		return value_storage_mode::unique->value | Resolved_Value::ABSENT_ALLOWED;
 	}
 
 	/** Record which operand supplies the unique owner's presence test. */
@@ -1129,9 +1129,9 @@ final class weak_record_type_definition extends record_handle_definition
 	}
 
 	/** METHODS */
-	protected function value_modifiers(): int /** uint8 */
+	public function value_modifiers(): int /** uint8 */
 	{
-		return value_storage_mode::weak->value | self::ABSENT_ALLOWED;
+		return value_storage_mode::weak->value | Resolved_Value::ABSENT_ALLOWED;
 	}
 
 	public function cpp_type(): string
@@ -1170,19 +1170,19 @@ final class shared_record_type_definition extends record_handle_definition imple
 	/** Semantic presence contract; both variants use the same native owner. */
 	private int $modifiers /** uint8 */;
 	public bool $required {
-		get => !$this->allows_absence();
+		get => !Resolved_Value::allows_absence($this);
 	}
 
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $payload, bool $required = false)
 	{
 		$name = $payload->declaration->kind !== record_kind::structure ? ($required ? '' : '?') . $payload->name : null;
-		$this->modifiers = value_storage_mode::shared->value | ($required ? 0 : self::ABSENT_ALLOWED);
+		$this->modifiers = value_storage_mode::shared->value | ($required ? 0 : Resolved_Value::ABSENT_ALLOWED);
 		parent::__construct($payload, $name);
 	}
 
 	/** METHODS */
-	protected function value_modifiers(): int /** uint8 */
+	public function value_modifiers(): int /** uint8 */
 	{
 		return $this->modifiers;
 	}
@@ -1333,7 +1333,7 @@ final class shared_record_type_definition extends record_handle_definition imple
 }
 
 /** Closed class contract, e.g. NameExpr|FieldExpr, stored as its nearest common class owner. */
-final class class_union_type_definition extends type_definition
+final class class_union_type_definition extends type_definition implements record_owner_type
 {
 	/** PROPERTIES */
 	private record_type_definition $first;
@@ -1402,7 +1402,7 @@ final class class_union_type_definition extends type_definition
 }
 
 /** A required class and capability on one allocation, e.g. Base&Readable. */
-final class intersection_type_definition extends type_definition
+final class intersection_type_definition extends type_definition implements record_owner_type
 {
 	/** PROPERTIES */
 	public private(set) shared_record_type_definition $base;

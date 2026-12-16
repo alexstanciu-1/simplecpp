@@ -467,7 +467,7 @@ trait Lowered_Hashes
 		$value = $type->value_type;
 		if ($value !== type_bool::instance() && !Lowered_Declarations::signed_word_integer($value)
 			&& !Lowered_Declarations::integer($value)) return null;
-		if ($type->key_type instanceof shared_record_type_definition) return builtin_drop::hash_owner;
+		if (Lowered_Declarations::owner_kind($type->key_type) === builtin_drop::shared) return builtin_drop::hash_owner;
 		if ($type->key_type === type_string::instance()) return builtin_drop::hash_string;
 		return Lowered_Declarations::word_hash_key($type->key_type) ? builtin_drop::hash_int64 : null;
 	}
@@ -477,7 +477,7 @@ trait Lowered_Hashes
 	{
 		if (!$type instanceof hash_type_definition || !Lowered_Declarations::shared_slot($type->value_type)) return null;
 		return match (true) {
-			$type->key_type instanceof shared_record_type_definition => builtin_drop::hash_identity_owner,
+			Lowered_Declarations::owner_kind($type->key_type) === builtin_drop::shared => builtin_drop::hash_identity_owner,
 			Lowered_Declarations::word_hash_key($type->key_type) => builtin_drop::hash_integer_owner,
 			$type->key_type === type_string::instance() => builtin_drop::hash_callable,
 			default => null,
@@ -565,7 +565,7 @@ trait Lowered_Hashes
 		if ($type instanceof weak_key_map_type) {
 			$value = $type->iteration_value_type();
 			if ($value === type_bool::instance()) return 'weak_identity_flags';
-			if ($value instanceof shared_record_type_definition) return 'weak_identity_owners';
+			if (Lowered_Declarations::owner_kind($value) === builtin_drop::shared) return 'weak_identity_owners';
 			return null;
 		}
 		if ($type instanceof hash_type_definition && Lowered_Declarations::word_hash_key($type->key_type)) {
@@ -754,7 +754,7 @@ trait Lowered_Hashes
 	private function hash_key(ast_expression $e): scalar_place|int|string
 	{
 		$type = $e->operand_type();
-		if ($type instanceof shared_record_type_definition) return $this->owner_snapshot(builtin_drop::shared, $e);
+		if (Lowered_Declarations::owner_kind($type) === builtin_drop::shared) return $this->owner_snapshot(builtin_drop::shared, $e);
 		$word = Lowered_Declarations::integer_word_storage($type);
 		if ($word === 'u64') {
 			// The native signed key and the source unsigned key have identical width and equality.
@@ -1042,7 +1042,7 @@ trait Lowered_Hashes
 	{
 		$type = $s->source_value->member_type();
 		$optional_record = $type->value_type instanceof nullable_record_type_definition;
-		$application = $type->key_type instanceof shared_record_type_definition || self::word_hash_storage($type) === null;
+		$application = Lowered_Declarations::owner_kind($type->key_type) === builtin_drop::shared || self::word_hash_storage($type) === null;
 		$weak = lowered_weak_hash::from_type($type);
 		$borrow = $application && $s->value instanceof ast_writable_element;
 		$optional_word = self::optional_word_hash($type);

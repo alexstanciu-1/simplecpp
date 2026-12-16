@@ -18,6 +18,14 @@ final readonly class lowered_nullable_string_write implements lowered_operation
 	}
 }
 
+/** Physical read of an admitted payload. A presence proof belongs to the source occurrence. */
+enum payload_read
+{
+	case split_word;
+	case result_integer;
+	case native;
+}
+
 /** Inline scalar carriers have no cleanup obligations. Their presence is independent of their payload. */
 trait Lowered_Carriers
 {
@@ -87,12 +95,32 @@ trait Lowered_Carriers
 		return $expr instanceof ast_cast_expression && ($expr->conversion() & value_conversion::EXTRACT) !== 0;
 	}
 
+	/** Select storage once at the common read boundary, independently of the consumer. */
+	private static function payload_read(type_definition $type): payload_read
+	{
+		if (self::carrier_name($type) !== null) return payload_read::split_word;
+		return self::error_type($type) === 'result_int64' ? payload_read::result_integer : payload_read::native;
+	}
+
+	/** Read the exact scalar before later operands, keeping native temporaries scoped to this read. */
+	private function payload_word(ast_expression $source, ?payload_read $read = null): string
+	{
+		$read ??= self::payload_read($source->type_def());
+		if ($read === payload_read::split_word) return $this->carrier_extract($source);
+		if ($read === payload_read::result_integer) return $this->observe_result($source, scalar_opcode::result_payload);
+		$out = $this->function->place();
+		$this->scoped(fn() => $this->write_carrier_conversion($out, $source->value_type(), $source,
+			value_conversion::EXTRACT | value_conversion::identity, $read));
+		return $this->function->load($out);
+	}
+
 	/** Check presence once, then apply the conversion selected by preparation to its payload. */
-	private function write_carrier_conversion(scalar_place $out, type_definition $target, ast_expression $source, int $conversion): void
+	private function write_carrier_conversion(scalar_place $out, type_definition $target, ast_expression $source,
+		int $conversion /** uint16 */, ?payload_read $read = null): void
 	{
 		$type = $source->type_def();
 		if (!$type instanceof carrier_type_definition || !($conversion & value_conversion::EXTRACT)) Scalar_Lowering::unsupported($source);
-		if (self::carrier_name($type) !== null) {
+		if (($read ?? self::payload_read($type)) === payload_read::split_word) {
 			$input = $type->payload_type;
 			$word = $this->carrier_extract($source);
 			if ($target === type_int64::instance() && $conversion === (value_conversion::EXTRACT | value_conversion::boolean_integer)) {
@@ -226,7 +254,7 @@ trait Lowered_Carriers
 	{
 		if (!$type instanceof carrier_type_definition) return null;
 		$payload = $type->operand_payload();
-		if ($type->allows_absence()) {
+		if (Resolved_Value::allows_absence($type)) {
 			if ($payload instanceof enum_type_definition) return 'ir_nullable_int64';
 			if (($width = self::sequence_word_kind($payload)) !== null) return 'ir_nullable_' . $width;
 			return match ($payload) {

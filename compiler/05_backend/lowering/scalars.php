@@ -17,7 +17,7 @@ final class Scalar_Lowering
 	/** Translate a prepared free-function signature, including the returned borrow origin. */
 	public static function signature(ast_function_declaration $fn): scalar_signature
 	{
-		$result = $fn->return_type_def()->record_owner() ?? $fn->return_type_def();
+		$result = Resolved_Value::record_owner($fn->return_type_def()) ?? $fn->return_type_def();
 		$integer_result = Lowered_Declarations::integer_word_storage($result);
 		$text_storage = Lowered_Declarations::owned_text_storage($result);
 		$string_result = $text_storage !== null;
@@ -46,8 +46,7 @@ final class Scalar_Lowering
 				|| $task_carrier || Scalar_Function_Lowering::carrier_name($result) !== null
 				|| $string_result || $result === type_vector_int64::instance()
 				|| Scalar_Function_Lowering::native_integer_hash($result) === builtin_drop::hash_int64
-				|| $result instanceof weak_record_type_definition
-				|| ($result instanceof shared_record_type_definition && !$result->payload->exception_descendant())
+				|| in_array(Lowered_Declarations::signature_owner($result), [builtin_drop::shared, builtin_drop::weak], true)
 				|| Scalar_Function_Lowering::box_kind($result) !== null || Lowered_Declarations::native_member_record($result) || (Lowered_Declarations::nested_drop_value($result) && $result->declaration->method('__destruct') === null);
 			if ($fn->has_receiver() || $fn->returns_reference || !$native_result_type) self::unsupported($fn);
 		}
@@ -197,7 +196,7 @@ final class Scalar_Lowering
 				$parameter_types[$i] = 'shared';
 				$owner_payloads[$i] = $p->type_def()->name;
 			} elseif ($p->type_def() instanceof record_type_definition) $parameter_types[count($inputs)] = 'r_' . Lowered_Declarations::symbol($p->type_def()->name);
-			elseif (($owner = $p->type_def()->record_owner()) !== null) {
+			elseif (($owner = Resolved_Value::record_owner($p->type_def())) !== null) {
 				$parameter_types[$i] = Lowered_Declarations::owner_kind($owner)->value;
 				$owner_payloads[$i] = $owner->payload->declaration->name();
 			}
@@ -229,8 +228,7 @@ final class Scalar_Lowering
 			$integer_result !== null => $integer_result,
 			$result === type_segment_range::instance() => 'ir_segment_range',
 			$result instanceof record_type_definition => 'r_' . Lowered_Declarations::symbol($result->name),
-			$result instanceof record_handle_definition => Lowered_Declarations::owner_kind($result)->value,
-			$result instanceof owned_callable_type => 'shared',
+			($owner_output = Lowered_Declarations::retained_owner($result)) !== null => $owner_output->value,
 			Scalar_Function_Lowering::string_hash($result) => Scalar_Function_Lowering::native_value_name($result),
 			$owner_hash !== null => $owner_hash->value,
 			$record_hash !== null => $record_table?->name ?? $record_hash->value,

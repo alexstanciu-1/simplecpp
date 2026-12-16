@@ -14,7 +14,7 @@ Lowering uses those facts and the backend representation to emit code.
 | [Conformance baseline](baseline.md) | What counts as metadata-driven, how to judge a deviation, and the evidence expected |
 | [Family matrices](matrices/README.md) | Coverage and evidence by type family |
 | [Owner handle coverage](matrices/owner_handles.md) | Coverage and remaining work for shared, weak, and unique |
-| [Carrier preparation plan](carrier_preparation_plan.md) | Prepared access, packed facts, metadata ownership, and implementation order |
+| [Carrier preparation plan](carrier_preparation_plan.md) | Prepared access, packed facts, [measurements](carrier_preparation_plan.md#cost-and-dispatch) and [follow-up goals](carrier_preparation_plan.md#follow-up-goals) and [results for goals 1–3](carrier_preparation_plan.md#follow-up-evidence-for-goals-13) |
 | [Strings coverage audit](strings_audit.md) | String capabilities across all seven areas, published text providers, evidence, and remaining work |
 | [Audit checklist](audit_checklist.md) | Capability breakdown for each area and checks for every compiler stage |
 | [Cross-family ledger](cross_family_ledger.md) | Shared interactions, evidence, and which audit will review each open item |

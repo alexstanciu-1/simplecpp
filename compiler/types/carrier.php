@@ -24,12 +24,12 @@ abstract class carrier_type_definition extends type_definition implements presen
 	public function supports_value_copy(): bool
 	{
 		return $this->concrete_storage_support('copy_constructible')
-			?? ($this->allows_absence() && $this->payload_type->supports_value_copy());
+			?? (Resolved_Value::allows_absence($this) && $this->payload_type->supports_value_copy());
 	}
 
 	public function structural_encoding(): ?encoding_shape
 	{
-		return $this->allows_absence() ? encoding_shape::optional : null;
+		return Resolved_Value::allows_absence($this) ? encoding_shape::optional : null;
 	}
 
 	/** The structured error accessor belongs to the Result wrapper. */
@@ -69,7 +69,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	final public function accepts_empty(): bool
 	{
-		return $this->allows_absence();
+		return Resolved_Value::allows_absence($this);
 	}
 
 	/** Generated admission for a plain-payload or throwing fallback. */
@@ -178,7 +178,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 	private function nullable_comparison_method(ast_binary_expression $expr): ?string
 	{
 		$comparison = $expr->peer_equality;
-		if (!$this->allows_absence() || $comparison?->execution !== $this->payload_type || $comparison->observation !== null
+		if (!Resolved_Value::allows_absence($this) || $comparison?->execution !== $this->payload_type || $comparison->observation !== null
 			|| $comparison->left_conversion !== value_conversion::identity || $comparison->right_conversion !== value_conversion::identity) return null;
 		[$carrier, $peer] = $expr->left->type_def() === $this ? [$expr->left, $expr->right] : [$expr->right, $expr->left];
 		if ($peer->type_def() !== $this->payload_type) return null;
@@ -324,21 +324,16 @@ abstract class carrier_type_definition extends type_definition implements presen
 }
 
 /** The inline optional owns the only ordinary carrier payload. */
-abstract class nullable_type_definition extends carrier_type_definition
+abstract class nullable_type_definition extends carrier_type_definition implements modified_value
 {
-	final protected function value_modifiers(): int /** uint8 */
+	final public function value_modifiers(): int /** uint8 */
 	{
-		return self::ABSENT_ALLOWED;
+		return Resolved_Value::ABSENT_ALLOWED;
 	}
 
 	final public function resolved_payload(): type_definition
 	{
 		return $this->payload_type;
-	}
-
-	final public function implicit_nullable_payload(): ?type_definition
-	{
-		return $this->implicit_extraction() ? $this->resolved_payload() : null;
 	}
 
 	final public function operand_payload(): type_definition
@@ -359,11 +354,6 @@ abstract class result_type_definition extends carrier_type_definition
 	final public function result_protocol(): self
 	{
 		return $this;
-	}
-
-	final public function resolved_payload(): ?type_definition
-	{
-		return null;
 	}
 }
 
@@ -502,7 +492,7 @@ final class record_result_type_definition extends result_type_definition
 
 	public function cpp_type(): string
 	{
-		$record = $this->payload_type->declared_record();
+		$record = Resolved_Value::declared_record($this->payload_type);
 		return 'record_result_' . Cpp_Identifier::qualified_name($record->declaration);
 	}
 

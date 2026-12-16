@@ -101,13 +101,16 @@ wrappers that merely repeat those identities. A compound fact record is justifie
 when it holds substantial additional data owned by a node, not simply because a
 preparation pass produced it. It must not recreate a competing statement tree.
 
-The canonical definition supplies the ordinary value view through
-`resolved_payload()`, `storage_mode()` and `allows_absence()`. The low two
+Use `Resolved_Value::payload()`, `storage_mode()` and `allows_absence()`
+with a canonical definition. Only types implementing `modified_value`
+provide a separate payload link and packed modifiers. The shared queries
+supply defaults without adding methods to every generated class. The low two
 modifier bits select inline, shared, unique or weak storage. Bit two permits
 absence. A result protocol exposes its success type only in an admitted
 operation. A weak payload identity grants no receiver access. Use
-`declared_record()` for inline and shared declarations, `receiver_record()`
-for member access and `record_owner()` for the retained handle. Presence
+`Resolved_Value::declared_record()` for inline and shared declarations,
+`$type->receiver_record()` for member access and
+`Resolved_Value::record_owner()` for the retained handle. Presence
 proofs and formatter operand conversions stay on the expression and reset
 with its preparation facts.
 

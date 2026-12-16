@@ -426,7 +426,7 @@ enum record_access
 		if ($receiver->member_borrow instanceof nullable_record_type_definition) return self::checked_inline;
 		$type = $receiver->type_def();
 		$returned = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null;
-		$mode = $type->storage_mode();
+		$mode = Resolved_Value::storage_mode($type);
 		return match ($mode) {
 			value_storage_mode::inline => self::inline,
 			value_storage_mode::unique => $returned ? self::temporary_unique : self::checked_unique,
@@ -680,10 +680,10 @@ final class ast_ownership_expression extends ast_expression
 			return;
 		}
 		$lock = $this->operation === 'lock';
-		if ($type->storage_mode() !== ($lock ? value_storage_mode::weak : value_storage_mode::shared)) {
+		if (Resolved_Value::storage_mode($type) !== ($lock ? value_storage_mode::weak : value_storage_mode::shared)) {
 			throw new diagnostic($this->source(), $this->byte_start(), $lock ? 'lock() requires weak<T>' : 'weak() requires shared<T>');
 		}
-		$record = $type->resolved_payload();
+		$record = Resolved_Value::payload($type);
 		$this->settle_value($lock ? $record->shared : $record->weak, null);
 	}
 }

@@ -551,7 +551,7 @@ trait Scalar_Calls
 	{
 		if (($qualifier instanceof ast_name_expression && !$qualifier instanceof ast_qualified_data) || $qualifier instanceof ast_this_expression) return;
 		$this->scoped(function () use ($qualifier) {
-			$owner = $qualifier->type_def()->record_owner();
+			$owner = Resolved_Value::record_owner($qualifier->type_def());
 			if ($owner === null) $this->record_source($qualifier);
 			elseif ($qualifier instanceof ast_field_expression || ($qualifier instanceof ast_call_expression && $qualifier->reference_origin() !== null)) $this->reference($qualifier);
 			else $this->owner_snapshot(Lowered_Declarations::owner_kind($owner), $qualifier);

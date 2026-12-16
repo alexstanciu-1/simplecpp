@@ -968,59 +968,76 @@ final class Lowered_Declarations
 		}, $parts));
 	}
 
-	/** Map an admitted owner to its native slot and release policy. */
-	public static function owner_kind(record_handle_definition $owner): builtin_drop
+	/** Direct handle storage. Inline records and narrowed views have no direct owner slot. */
+	public static function owner_kind(type_definition $type): ?builtin_drop
 	{
-		return match ($owner->storage_mode()) {
+		return match (Resolved_Value::storage_mode($type)) {
 			value_storage_mode::unique => builtin_drop::unique,
 			value_storage_mode::weak => builtin_drop::weak,
 			value_storage_mode::shared => builtin_drop::shared,
+			value_storage_mode::inline => null,
 		};
+	}
+
+	/** Ordinary synchronous owner signatures exclude the dedicated exception ABI. */
+	public static function signature_owner(type_definition $type): ?builtin_drop
+	{
+		$kind = self::owner_kind($type);
+		return $kind === builtin_drop::shared && Scalar_Function_Lowering::error_type($type) !== null ? null : $kind;
+	}
+
+	/** Captures and erased signatures keep a class view's base owner or a callable environment. */
+	public static function retained_owner(type_definition $type): ?builtin_drop
+	{
+		if ($type instanceof owned_callable_type) return builtin_drop::shared;
+		$owner = Resolved_Value::record_owner($type);
+		return $owner === null ? null : self::signature_owner($owner);
 	}
 
 	/** These results use the same return convention for a direct call and a dispatch slot. */
 	public static function dispatch_result(type_definition $type): bool
 	{
-		$owner = $type->record_owner();
 		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(), type_nullable_string::instance(),
 			type_vector_int64::instance(), type_vector_string::instance()], true)
 			|| Scalar_Function_Lowering::stored_native_handle($type)
 			|| ($type instanceof vector_type_definition && !Scalar_Function_Lowering::published_text_collection($type) && Scalar_Function_Lowering::sequence_result_element($type->element_type, true))
 			|| Scalar_Function_Lowering::string_hash($type) || Scalar_Function_Lowering::application_hash_result($type) !== null
 			|| self::scalar_value_record($type) || Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::carrier_name($type) !== null
-			|| ($type instanceof enum_type_definition && self::integer_enum($type)) || $type instanceof owned_callable_type
+			|| ($type instanceof enum_type_definition && self::integer_enum($type))
 			|| Scalar_Function_Lowering::box_kind($type) !== null
-			|| ($owner instanceof shared_record_type_definition && !$owner->payload->exception_descendant());
+			|| self::retained_owner($type) === builtin_drop::shared;
 	}
 
 	/** Erased receivers share ordinary parameter storage for supported value arguments. */
 	public static function dispatch_parameter(ast_parameter_declaration $parameter): bool
 	{
 		$type = $parameter->type_def();
-		$owner = $type->record_owner();
 		if (Scalar_Function_Lowering::word_hash_storage($type) !== null) return true;
 		return $parameter->mode === passing_mode::value && (self::integer($type) || $type === type_string::instance()
 			|| Scalar_Function_Lowering::stored_native_handle($type)
 			|| $type instanceof type_nullable_string || Scalar_Function_Lowering::carrier_name($type) !== null
-			|| Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::box_kind($type) !== null || $type instanceof owned_callable_type
-			|| ($owner instanceof shared_record_type_definition && !$owner->payload->exception_descendant()));
+			|| Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::box_kind($type) !== null
+			|| self::retained_owner($type) === builtin_drop::shared);
 	}
 
 	/** Handle sequence slots have identical pointer storage and distinct retain policies. */
 	public static function sequence_handle(type_definition $element): ?builtin_drop
 	{
-		if ($element instanceof weak_record_type_definition) return builtin_drop::weak;
-		return self::shared_slot($element) ? builtin_drop::shared : null;
+		if ($element instanceof owned_callable_type) return builtin_drop::shared;
+		$owner = Resolved_Value::record_owner($element);
+		if ($owner === null) return null;
+		$kind = self::owner_kind($owner);
+		return $kind === builtin_drop::unique ? null : $kind;
 	}
 
 	public static function shared_slot(type_definition $type): bool
 	{
-		return $type->record_owner() instanceof shared_record_type_definition || $type instanceof owned_callable_type;
+		return self::sequence_handle($type) === builtin_drop::shared;
 	}
 
 	public static function handle(type_definition $type): bool
 	{
-		return $type instanceof owned_callable_type || $type->record_owner() !== null;
+		return $type instanceof owned_callable_type || Resolved_Value::record_owner($type) !== null;
 	}
 
 	/** Storage for the full integer domain in the private IR. */

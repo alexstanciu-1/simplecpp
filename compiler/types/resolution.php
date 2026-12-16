@@ -453,7 +453,7 @@ final class Type_Resolution
 			return $type;
 		}
 		if ($family === 'result') {
-			$record = $element->declared_record();
+			$record = Resolved_Value::declared_record($element);
 			if ($record !== null && $record->default_type() === $element && $record->declaration->is_data
 				&& $syntax->root()->type_availability->allows('runtime-json') && runtime_functions::resolve('php:func:json_decode_as') !== null) {
 				$record->require_destruction($syntax, true);

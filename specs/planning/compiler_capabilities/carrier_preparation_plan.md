@@ -275,13 +275,263 @@ together brought those times to 2.72–2.97 s with the same assertions.
 - Keep the outer result state independent from payload absence. Agree on
   move-only success consumption before adding unique result payloads.
 
-## Next goal
+## Follow-up goals
 
-Enable new nested result shapes by payload capability only after this goal.
-Start with independent outer failure and successful nullable absence, then
-shared and weak handles. Agree how repeated extraction, consumption and
-forwarding work for unique payloads before admitting them. Verify each new
-shape on both backends with cleanup and unwinding checks.
+Baseline commit `d98008b10`. Goals 1–3 are complete with
+[measurements and remaining boundaries](#follow-up-evidence-for-goals-13).
+They preserve source admission. Goals 4–5 would extend the surface under the
+[composition](../../type_use_modifiers.md#carrier-composition) and
+[result use](../../carrier_slice.md#source-result-use) contracts. Review any
+new source or public runtime contract before implementing it.
+
+| Order | Goal | Dependency | Review point |
+|---|---|---|---|
+| 1 | Startup cost and payload representation | Existing published carriers | Choose where to store the shared decision after measuring it |
+| 2 | Proven-present owned string reads | Read strategy from 1 | Keep checked copying unless a safe path removes work in both backends |
+| 3 | Record transfer, cleanup and receiver lifetime | Storage queries from 1, independent of 2 | Separate equivalent dispatch from observable destruction timing |
+| 4 | Nested results with copyable payloads | 1 and 3, checked strings suffice | Review state semantics and first publication before widening |
+| 5 | Move-only result payloads | 4 and explicit consumption decisions | Agree on repeat access, borrowing and forwarding first |
+
+### Goal 1. Measure startup cost and centralize payload reads
+
+**Completed.** Consolidate the physical read of already admitted
+numeric and string payloads. Keep admission and proof validity in preparation.
+Keep native layout names and ABI selection in shared lowering.
+
+1. Repeat the paired boot and preparation probes above. Compare equal-length
+   checkout paths, identical module sets, PHP versions and OPcache settings.
+   Measure after boot, first preparation and warm preparation separately.
+   Attribute the 206,840-byte increase with isolated variants of the base
+   methods, family subclasses and generated methods. Measure rather than
+   assume PHP stores the logical flags in one byte.
+2. Trace the same payload from a split optional, a split sentinel result,
+   a structured integer result and a native wrapper. Include successful
+   zero, false and empty text. Record the prepared conversion, presence
+   proof, source storage and destination lifetime for each read.
+3. Compare a shared lowering query against a compact prepared strategy using
+   existing facts. Prefer the smaller representation that removes repeated
+   selection. Avoid per-expression objects, raw metadata lookups and mutable
+   process-wide caches. If a cache wins, specify its publication, dependency
+   watches, concurrent readers and retirement before adopting it.
+4. Migrate numeric operands, casts, formatter inputs and string extraction
+   together. Remove replaced dispatch from the callers. Preserve whole-state
+   output, comparison and coalescing paths that inspect alternate states.
+   Keep the checked string ABI for this goal.
+
+Start at [numeric reads](../../../compiler/05_backend/lowering/numeric.php),
+[split and native operands](../../../compiler/05_backend/lowering/carriers.php),
+[native wrappers](../../../compiler/05_backend/lowering/native_values.php)
+and [formatting](../../../compiler/05_backend/lowering/strings.php).
+
+**Exit evidence.** Show where the three physical routes are selected. Count
+remaining family predicates, match arms and handwritten and generated branches
+separately. Report boot cost, retained bytes, expression visits and paired
+timings against both the previous measurements and the new baseline.
+Compare emitted trees and explain any differences. Exercise failure before
+an effectful RHS, RHS replacement, both operand orders and incremental edits.
+If startup attribution points to a separate PHP-wide redesign, report that
+work separately and proceed with the bounded read migration.
+
+### Goal 2. Prove when a string check can disappear
+
+**Reviewed.** Checked copying remains in place. The generated nullable string owns private storage. Both
+[C++](../../../compiler/05_backend/emit_cpp/errors.php) and the
+[LLVM helper](../../../compiler/05_backend/emit_llvm/native/errors.cpp)
+copy through checked `value()`. A valid presence proof says nothing about
+how long a borrowed string remains alive.
+
+- Inspect optimized output first. Establish whether the second check survives
+  in each backend and what copy or retain is still required.
+- Trace a guarded local, a by-value parameter and an early-return guard.
+  Test writes, aliases, reference calls, branch joins, loop backedges,
+  suspension and preparation reset. An invalidated proof uses checked access.
+- Keep an owned snapshot when later evaluation can replace the source.
+  Never infer presence from result success or read private layout directly.
+  Review any proposed new runtime accessor, including its safety preconditions.
+
+**Exit evidence.** Compare guarded and unguarded IR, runtime failures, empty
+strings, effect order and cleanup on exceptions. Retain the checked route
+if no safe measurable improvement is available. Record that outcome explicitly.
+
+### Goal 3. Share owner transport and lifetime decisions
+
+**Completed with existing release timing.**
+
+1. Inventory [signatures and sequence slots](../../../compiler/05_backend/lowering/declarations.php),
+   [callbacks](../../../compiler/05_backend/lowering/callables.php) and
+   [owner operations](../../../compiler/05_backend/lowering/owners.php).
+   Separate payload identity, storage, transfer, release and exception ABI.
+2. Reuse prepared decisions for by-value parameters, results and existing
+   collection adapters. Preserve exact references, required class checks,
+   retain-before-release, explicit moves, observer expiry and lock semantics.
+   Keep collection work limited to owner transport.
+3. Audit [receiver selection](../../../compiler/03_parse/structures/structs.php).
+   Returned shared receivers currently get early release for int64 and bool
+   fields. Compare an independent scalar, owned text, a reference and an
+   indexed receiver. Show when the last use ends and whether a destructor
+   or weak observer can see a timing change before widening this rule.
+
+**Exit evidence.** Assert destructor order relative to RHS and arguments,
+self-assignment, failed construction, empty and expired access, normal return
+and unwinding. Report residual concrete cases with the ABI or lifetime reason
+for each. Defer any change in observable destruction order for discussion.
+
+### Follow-up evidence for goals 1–3
+
+#### Startup and physical reads
+
+The PHP implementation keeps the payload link on canonical definitions.
+`modified_value` supplies packed modifiers and the payload for nullable
+values and record handles. `record_owner_type` supplies the retained identity
+for handles and class views. The stateless `Resolved_Value` queries give
+plain types their defaults. This removes eight methods and one constant from
+the common base. No query allocates a descriptor or publishes a cache.
+
+Local PHP 8.5.7 boot-only experiments isolated the cost. Removing the
+inherited constant saved 46,000 bytes. Removing the eight common methods
+alone saved 146,832 bytes. Redirecting generated subclasses to the former
+carrier base alone saved zero. In a separate pre-migration snapshot, removing
+the 46 generated constant methods and supplying one base method already saved
+38,560 bytes. These diagnostic variants only loaded definitions. They do
+not independently implement the language, and their deltas are not additive.
+
+On dev002 the fully working frontend loaded in **15,370,336 bytes**, down
+184,776 from 15,555,112 at `d98008b10`. This recovers 89.3% of the earlier
+206,840-byte increase. The remaining difference from `d540d0bd0` is 22,064
+bytes. First and warm retained preparation deltas and expression visits
+matched the baseline exactly. The first run of the classes sample includes
+one-time initialization because it ran first in every process.
+
+| PHS sample | Visits | First bytes | Warm bytes | Prepare ms before → after | Prepare + lower ms before → after |
+|---|---:|---:|---:|---:|---:|
+| 100 classes | 603 | 1,055,392 | 865,920 | 8.734 → 8.744 | 10.404 → 10.453 |
+| Plain integers | 603 | 581,208 | 581,208 | 7.247 → 7.182 | 8.715 → 8.770 |
+| Nullable and result integers | 603 | 583,216 | 581,952 | 7.927 → 7.871 | 12.449 → 12.673 |
+| Inline and shared fields | 1,003 | 938,648 | 856,848 | 10.899 → 10.937 | 14.020 → 14.200 |
+
+The probes used the four sources and dev002 settings above. Each version had
+six fresh PHP processes and 18 warm observations per sample. The combined
+probe preloaded lowering for every version, rotated the order of three
+variants and timed preparation through `Lowering_Publication::finish()`.
+Separate medians cannot be added. Combined medians rose by 0.4–1.8%.
+These measurements establish a memory saving and no compilation speedup.
+
+An isolated binary-operand prototype stored the three read routes in bits
+10–11 of each extracted numeric conversion. It produced identical C++ and
+LLVM for the expanded numeric fixture. In the mixed carrier sample, selecting
+the route during preparation increased median preparation from 7.943 to
+8.247 ms with lowering loaded. Median lowering fell from 4.771 to 4.451 ms,
+while combined time moved from 12.673 to 12.713 ms. Packing did not reduce
+warm retained memory. It also required preparation to know backend layout.
+The implementation therefore keeps conversion and proof on the occurrence
+and uses the shared [payload read selector](../../../compiler/05_backend/lowering/carriers.php)
+for split words, structured integers and native adapters. Exact managed
+string reads use the existing native copy route. Whole-state operations
+retain their separate state semantics.
+
+#### String proof and ownership boundaries
+
+The expanded `numeric_payloads` fixture was lowered on both backends.
+Clang 18 at `-O2` and LLVM 18 `default<O2>` retained the presence call
+followed by checked copying in the guarded mutation case. This observation
+covers separate runtime compilation without LTO. The generated
+`nullable_string` owns private storage. `value()` checks presence before
+copying, `checked_ref()` also checks and `pin()` obtains a checked reference.
+An unpinned reference cannot preserve the old string across RHS replacement.
+We kept checked copying. Revisit this only with a reviewed runtime mechanism
+that safely ties the proof to the selected storage and preserves ownership.
+
+Permanent tests cover empty and absent strings, an early return, a
+by-value parameter, a branch join, loop backedge, alias write, reference
+call, yield, reset and failure before a later effect. The proof tests inspect
+prepared facts separately from runtime behavior so the checked ABI cannot
+hide an invalid proof.
+
+[Owner transport](../../../compiler/05_backend/lowering/declarations.php)
+now distinguishes direct handle storage, ordinary signatures excluding
+exception ABI, retained views or callable environments, and copyable
+collection slots. Callback and generator signatures share the same query.
+Weak map traversal and hash key selection use the common storage mapping.
+Unique is excluded from copyable slots. Existing prepared field write
+selection continues to retain the selected owner across an effectful RHS.
+
+The new `record_field_reads` trace ends in `!DN|T!D`. The first destructor
+runs before the numeric RHS prints `N`. The string RHS prints `T` and the
+second destructor runs after the final marker. Both traces match the prior
+compiler. Keep the existing early release boundary for returned shared int64
+and boolean fields. Widening it can change destructor and observer timing.
+Reference, indexed and temporary receiver lifetimes remain distinct.
+
+#### Counts and verification
+
+| Metric | Baseline | Follow-up |
+|---|---:|---:|
+| Frontend line-leading if or elseif | 3,092 | 3,094 |
+| Backend line-leading if or elseif | 3,661 | 3,661 |
+| Generator PHP and generated PHP respectively | 956 / 354 | 956 / 354 |
+| Backend lines testing concrete shared, weak or unique definitions | 59 | 47 |
+| Frontend and backend carrier family spelling lines respectively | 8 / 19 | 8 / 19 |
+
+The new frontend guards cover modified payloads and unresolved declarations.
+The direct result match lost one arm and the owner storage match gained
+one inline case. The net change in handwritten match arms is zero.
+Generated output is unchanged. The 12 fewer concrete owner predicate lines
+include substitutions with shared queries, so they do not represent 12
+eliminated runtime branches.
+
+On dev002, `ctest --preset default -j24` passed 945/970 with exactly the
+same 25 failing names as the baseline. The JSON selection passed 20/21
+with the prior `compiler_json_native` result-parameter failure. All 19
+capability fixtures passed again sequentially, with a maximum of 2.76 s.
+Incremental recovery, AST lifetime and duplicate-link tests passed.
+The 39 generated artifacts verified and style findings remained at 307
+with unchanged grouping by file and message.
+
+For identical expanded inputs the full C++ and LLVM output trees each
+matched their respective baseline byte for byte for `numeric_payloads`,
+`record_field_reads`, `carrier_value_arguments`, `owner_construction`,
+`owner_collection_storage`, `owner_capture_lifetime` and
+`required_owner_initialization`. No source rules or runtime ABI changed.
+
+### Goal 4. Publish nested results with copyable payloads
+
+Begin with `result<nullable<int>>` to distinguish failure, successful
+absence, zero and nonzero. Exercise the same state transitions across all
+three protocols where publishable. Then add representative copyable text,
+inline records including eligible `value<Class>`, shared and weak payloads.
+Include ordinary optional class handles. Check each specialization against
+its storage and lifetime capabilities before publication.
+
+| Operation | Required distinction |
+|---|---|
+| Exact typed local or admitted operand | Check the outer protocol once. Pass its exact success type to ordinary preparation. Only the inner operation can require presence. |
+| `take` | Successful absence or an empty handle is still success. Preserve separate error and sentinel outcomes. |
+| State-sensitive operations | Trace presence, truth, equality, selection, coalescing and output separately. Review unspecified outcomes before admission. |
+| Transfer and cleanup | Forward compatible whole results. Retain or copy the successful payload as required. Destroy only initialized storage on every exit. |
+| Invalid uses | Keep result parameters, fields, globals, collection slots, forbidden stacking and implicit rewrapping rejected during preparation or earlier. |
+
+**Exit evidence.** Show the new publication inventory and state table, grouped
+C++ and LLVM runs, failure ordering, exact-once cleanup and incremental
+recovery. Verify that adding a supported payload reuses the established read
+strategy without a new result-family by payload dispatch table.
+
+### Goal 5. Decide how unique success is consumed
+
+Before implementation, agree on the following source behavior.
+
+- Which operations may consume a successful unique payload? Consider explicit
+  `take`, exact local initialization and compatible whole-result forwarding.
+- Which operations may observe or borrow without consuming, and how long can
+  that borrow remain valid?
+- After consumption, what happens on a second extraction, state test,
+  forwarding attempt or control-flow join where only one path consumed it?
+- How do failure, a successful empty owner and a moved-out result differ?
+
+**Recommendation for discussion.** Start with explicit consuming extraction,
+permit whole-result forwarding before consumption and reject provable reuse.
+Decide the join rule before adding implicit reads. Once agreed, update the
+contracts first. Verify move counts, failure before transfer, rollback,
+destruction exactly once and both backend diagnostics and execution.
 
 ## Verification
 

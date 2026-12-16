@@ -32,6 +32,19 @@ function right_text(): string {
     return "late";
 }
 
+function read_present(?string $slot): string {
+    if (!isset($slot)) { return "missing"; }
+    return $slot . "!";
+}
+
+if (cli_argc() === 8) {
+    $changed ?string = "original";
+    if (isset($changed)) {
+        echo replace_text($changed);
+        echo $changed . right_text();
+    }
+    return 0;
+}
 if (cli_argc() === 6) {
     $empty ?string = null;
     echo "L";
@@ -106,6 +119,7 @@ $checked int = $sentinel;
 if ($checked !== 5) { return 20; }
 $snapshot = $two + right_mutates($two);
 if ($snapshot !== (byte)4 || isset($two)) { return 18; }
+if (read_present("") !== "!" || read_present(null) !== "missing") { return 27; }
 $text ?string = "a";
 if (isset($text)) {
     $before = $text . replace_text($text);

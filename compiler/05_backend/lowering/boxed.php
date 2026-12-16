@@ -211,14 +211,13 @@ trait Lowered_Boxes
 		$slot = $this->function->place($kind->value);
 		$binding = $source instanceof ast_call_expression ? $this->runtime_binding($source, $local->type_def()) : null;
 		$extract = self::opaque_falseable($source->type_def()) && self::native_extract($local->type_def(), $source, $local->initialization());
-		if (($local->initialization() & value_conversion::EXTRACT) && self::error_type($source->type_def()) === 'result_int64') {
-			$this->function->define(scalar_opcode::box_integer, [$slot, $this->observe_result($source, scalar_opcode::result_payload)]);
-		} elseif (($local->initialization() & value_conversion::EXTRACT) && self::carrier_name($source->type_def()) !== null) {
-			$op = match ($source->type_def()->payload_type) {
+		if (($local->initialization() & value_conversion::EXTRACT)
+			&& ($read = self::payload_read($source->type_def())) !== payload_read::native) {
+			$op = match ($source->value_type()) {
 				type_int64::instance() => scalar_opcode::box_integer, type_bool::instance() => scalar_opcode::box_boolean,
 				type_float64::instance() => scalar_opcode::box_floating, default => Scalar_Lowering::unsupported($source)
 			};
-			$this->function->define($op, [$slot, $this->carrier_extract($source)]);
+			$this->function->define($op, [$slot, $this->payload_word($source, $read)]);
 		} elseif ($binding !== null || $extract) $this->function->define(scalar_opcode::box_null, [$slot]);
 		elseif (($source instanceof ast_collection_expression && !$source->elements)
 			|| ($source instanceof ast_keyed_collection_expression && !$source->entries)) $this->function->define(scalar_opcode::box_container, [$slot]);

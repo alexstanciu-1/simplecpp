@@ -24,7 +24,7 @@ SUCCESS_OUTPUT = {
     'owner_construction': (b'D1D2:D6D5empty rollbackEI12I13KI14JI11JI10:AFMALFMMM:AFMAFM:UU:KMMMMM:AFMALFMS:AFSS'
                            b'9898:H98H98:8B7:C8B7FD1FD2D3QD4RDAQB7AQVAAQVAQDLMLMT2LMT1LMB5FC4B4V1V2XN2YV4N1N4'),
     'owner_formation': b'C3S2S1C6C20C10C9DR9DC9DDC22ZC21',
-    'record_field_reads': b'UDUDW!',
+    'record_field_reads': b'UDUDW!DN|T!D',
     'inline_structs': b'DCBAAE',
     'required_owner_initialization': b'FF',
     'null_presence': b'null',
@@ -58,7 +58,8 @@ RUNTIME_FAILURES = {
                            (3, b'N', b'carrier_no_value\n')],
     'numeric_payloads': [(1, b'L', b'carrier_no_value\n'), (2, b'L', b'carrier_no_value\n'),
                          (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n'),
-                         (5, b'L', b'carrier_no_value\n'), (6, b'L', b'carrier_no_value\n')],
+                         (5, b'L', b'carrier_no_value\n'), (6, b'L', b'carrier_no_value\n'),
+                         (7, b'b', b'carrier_no_value\n')],
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
     'integer_enums': [
         (1, b'3:High', b'Invalid value for enum helper\n'),
