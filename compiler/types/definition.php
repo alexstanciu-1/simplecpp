@@ -834,7 +834,7 @@ abstract class type_definition
 	}
 
 	/** Compound and update participation is narrower than read access. */
-	public function update_operand(flavor $flavor): ?type_definition
+	public function update_operand(flavor $flavor, bool $local = true): ?type_definition
 	{
 		return $this;
 	}

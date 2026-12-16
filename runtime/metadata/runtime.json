@@ -758,7 +758,7 @@
     "payload_writes": {
       "flavor": "php",
       "operands": "operand_participation",
-      "payloads": ["int64", "float64", "string"],
+      "strategies": ["integer", "floating", "string"],
       "alternate": "checked_extraction",
       "write_back": "wrap_after_scalar_operation"
     },

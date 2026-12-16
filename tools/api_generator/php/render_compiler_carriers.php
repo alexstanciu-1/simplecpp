@@ -6,10 +6,11 @@ namespace Scpp\Api;
 function compilerCarrierTypes(?array $runtime, array $definitions, ?object $policy): array {
     $writes = [];
     if ($policy !== null) {
-        fields($policy, ['flavor', 'operands', 'payloads', 'alternate', 'write_back']);
+        fields($policy, ['flavor', 'operands', 'strategies', 'alternate', 'write_back']);
         literals($policy, ['flavor' => 'php', 'operands' => 'operand_participation',
             'alternate' => 'checked_extraction', 'write_back' => 'wrap_after_scalar_operation']);
-        $writes = array_flip(names(at($policy, 'payloads')));
+        $writes = array_flip(names(at($policy, 'strategies')));
+        requireThat(!array_diff(array_keys($writes), ['integer', 'floating', 'string']), 'Unsupported nullable write strategy');
     }
     $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n\n// Generated from validated runtime publication. Do not edit.\n";
     $payloads = [];
@@ -60,11 +61,10 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
         $nullable = $carrier['family'] === 'nullable';
         $strategy = $definitions[$carrier['payload']]['strategy'] ?? null;
         $presence = $nullable && in_array($strategy, ['integer', 'floating', 'boolean', 'string'], true);
-        $writable = $nullable && $strategy !== null && isset($writes[$carrier['payload']]);
         $storable = $nullable && $carrier['lifecycle'] === 'owned_copy_move_resets_source_to_default';
         $code .= strtr(readFile(__DIR__ . '/../templates/carriers/carrier_type.php.tpl'), [
             '@ordinary_presence@' => $presence ? ' implements ordinary_presence_type' : '',
-            '@storage_traits@' => ($writable ? "\tuse writable_nullable_payload;\n" : '')
+            '@storage_traits@' => ($storable && isset($writes[$strategy]) ? "\tuse writable_nullable_payload;\n" : '')
                 . (($carrier['homogeneous_coalescing'] ?? false) ? "\tuse homogeneous_coalescing;\n" : '')
                 . ($storable && isset($runtime['vectors']) ? "\tuse collection_specializations;\n" : '')
                 . ($storable ? "\tuse concrete_value_storage;\n\n" : ''),

@@ -64,7 +64,13 @@ ordinary admission rules still apply.
   assignment, argument, return or `take` conversions.
 - An operand of an admitted arithmetic, unary sign, bitwise, ordering or
   concatenation operator. The operation must admit `T` in that operand
-  position. Logical `xor` and writable updates are outside this list.
+  position. Logical `xor` remains outside this list.
+- In PHP, the read-only RHS of an eager scalar compound on a local or
+  writable parameter, including concatenation. Require a successful payload
+  before using its ordinary operand capability. If the payload is nullable,
+  require presence too. Either sentinel fails this checked read, even when
+  it could supply a boolean in a different context. A result cannot be the
+  updated destination. Plain assignment and lazy `??=` gain no permission.
 
 Evaluate each operand once. An operation using implicit result access
 evaluates operands in source order and completes the check on each reached

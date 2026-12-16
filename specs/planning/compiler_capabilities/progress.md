@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
+**Goal A** — [Compound and update review](horizontal/goal_a.md). The write sweep gained 28 dual native matches. All 125 earlier lowering failures remain open.
+
 **Horizontal review** — [All nine passes and evidence](horizontal/README.md) at `67005859a`. The destination sweep found 125 shared lowering failures in 624 cases. Review nullable field writes and async result transport before implementation. This snapshot supplements the earlier family entries below.
 
 **Review** — [Carrier consolidation through preparation](carrier_capability_consolidation.md#implementation-review) completed batches A–C. The default generated peer resolver dropped 50 ordered pair guards. Review the measured trade-offs before generics. The [numeric backend worklist](numeric_operators_audit.md#remaining-numeric-and-carrier-lowering-worklist) is parked.

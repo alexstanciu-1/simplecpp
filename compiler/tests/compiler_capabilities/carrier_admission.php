@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../boot.php';
 
-use scpp\compiler\{Resolved_Value, diagnostic, diagnostic_group, entry_target, flavor, source_file, Source_Frontend};
+use scpp\compiler\{Resolved_Value, diagnostic, diagnostic_group, entry_target, flavor, source_file, Source_Frontend, value_conversion};
 
 /** Exercise source rejection independently of layout or emitter support, in one PHP process. */
 function reject_carrier_use(string $source, string $expected): void
@@ -67,13 +67,13 @@ reject_carrier_use('function f():int { $v result<int> = 1; return $v; }', 'Extra
 reject_carrier_use('function sink(?int $input):void {} $r result<int> = 1; sink($r);', 'Extract the result payload');
 foreach ([
 	'$r = 1;' => 'A result local can only be initialized once',
+	'$r += 1;' => 'A result local can only be initialized once',
 	'$r++;' => 'A result local can only be initialized once',
 	'$r ??= 1;' => 'A result local can only be initialized once',
 	'$alias =& $r;' => 'A local result cannot be aliased',
 	'$closure = fn():int => $r + 1;' => 'before closure capture',
 	'$n float = $r;' => 'Extract the result payload',
 	'$n = 0; $n = $r;' => 'Extract the result payload',
-	'$n = 0; $n += $r;' => 'Compound assignment requires an extracted result payload',
 	'echo "$r";' => 'Interpolation requires',
 	'echo $r xor false;' => 'Logical xor requires',
 	'echo $r->to_string();' => 'before member access',
@@ -89,6 +89,26 @@ foreach ([
 	'$r->clear();' => 'before member access',
 ] as $use => $diagnostic) {
 	reject_carrier_use('$items vector<string> = []; $r result<vector<string>> = $items; ' . $use, $diagnostic);
+}
+
+$updates = <<<'PHS'
+$v ?byte = (byte)4;
+$r result<int> = 2;
+$v += $r;
+$plain int = 4;
+$plain += $v;
+$old = $v++;
+return 0;
+PHS;
+$prepared = (new Source_Frontend())->prepare(new source_file('checked-updates', $updates, flavor::php), new entry_target(31));
+[$v, , $write, $plain, $read, $old] = $prepared->body()->statements;
+if ($write->execution_type() !== $plain->type_def()
+	|| $write->left_conversion() !== (value_conversion::EXTRACT | value_conversion::integer_widen)
+	|| $write->conversion() !== (value_conversion::EXTRACT | value_conversion::identity)
+	|| $write->write_back() !== (value_conversion::WRAP | value_conversion::integer_checked)
+	|| $read->conversion() !== (value_conversion::EXTRACT | value_conversion::integer_widen)
+	|| $old->type_def() !== $v->type_def()) {
+	throw new RuntimeException('Unexpected checked compound conversion or consumed update type');
 }
 
 // Inspect canonical identities and occurrence proofs through the ordinary frontend.

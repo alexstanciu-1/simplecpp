@@ -33,7 +33,10 @@ suppression of later effects after failed extraction. It compares active
 sentinels, zero and false payloads, null peers, explicit casts and success
 queries. Both backends verify the exact output before a failed left or right
 operand. Admission checks cover overlapping boolean domains, invalid guards
-and result coalescing.
+and result coalescing. For eager compounds the frontend check inspects
+extraction, promotion and checked write-back separately. The runtime program
+covers nullable integer widths, prefix and postfix values, all three result
+protocols on the RHS and a failed narrowing that preserves the RHS mutation.
 The `record_field_reads` trace checks destructor timing around numeric and
 string RHS effects for returned shared receivers.
 The positive C++ and LLVM programs share the same source and expected output.

@@ -530,17 +530,17 @@ trait Lowered_String_Output
 	/** Preserve the old value across RHS effects and publish the completed concatenation. */
 	private function append_string_compound(scalar_place $target, ast_assignment_statement $site, bool $direct): void
 	{
-		if ($site->conversion() !== value_conversion::identity || $site->left_conversion() !== value_conversion::identity
+		if (($site->conversion() & ~value_conversion::EXTRACT) !== value_conversion::identity || $site->left_conversion() !== value_conversion::identity
 			|| $site->write_back() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 		if ($direct) {
-			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $target, $this->string_operand($site->value));
+			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $target, $this->string_operand($site->value, $site->conversion()));
 			return;
 		}
 		$snapshot = $this->function->place('string');
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $snapshot, $target);
 		$this->function->instructions[] = lowered_cleanup_local::owned_storage($snapshot);
 		++$this->next_guard;
-		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $snapshot, $this->string_operand($site->value));
+		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $snapshot, $this->string_operand($site->value, $site->conversion()));
 		$this->store_string($target, $snapshot, owned: true);
 	}
 

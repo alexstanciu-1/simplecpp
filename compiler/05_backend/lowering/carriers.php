@@ -172,8 +172,8 @@ trait Lowered_Carriers
 			$this->commit_direct_carrier($slot, $statement->value, $statement->conversion());
 		} else {
 			if (!lowered_layout::carrier_layout_name($slot->type)
-				|| $statement->left_conversion() !== (value_conversion::EXTRACT | value_conversion::identity)
-				|| $statement->write_back() !== (value_conversion::WRAP | value_conversion::identity)) Scalar_Lowering::unsupported($statement);
+				|| !($statement->left_conversion() & value_conversion::EXTRACT)
+				|| !($statement->write_back() & value_conversion::WRAP)) Scalar_Lowering::unsupported($statement);
 			$this->scalar_compound($statement, $this->function->field($slot, 'payload'), $local->type_def()->payload_type, $slot);
 			$this->function->store($this->function->field($slot, 'present'), 1);
 		}

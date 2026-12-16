@@ -715,8 +715,8 @@ final class Scalar_Function_Lowering
 				$this->scoped(fn() => $this->extract_string($place, $statement->value));
 			} elseif ($statement::class === ast_assignment_statement::class) {
 				$place = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
-				if ($place instanceof scalar_place && $place->type === 'string' && $statement->conversion() === value_conversion::identity
-					&& ($statement->operator === null || $statement->string_append)) {
+				if ($place instanceof scalar_place && $place->type === 'string'
+					&& ($statement->string_append || ($statement->operator === null && $statement->conversion() === value_conversion::identity))) {
 					$this->string_assignment($place, $statement);
 					continue;
 				}

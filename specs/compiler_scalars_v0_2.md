@@ -762,8 +762,26 @@ value-only operation, extract a present payload at execution. The
 [source result contract](carrier_slice.md#implicit-checked-payload-access)
 allows checked access only for listed result operands. PHP `.` accepts
 strings and eligible nullable or result string operands. PHP `.=` uses
-ordinary strings and eligible nullable string operands. An unavailable payload
-fails checked access.
+ordinary strings and eligible nullable string operands. A result string can
+also supply the RHS in the local and parameter contexts below. An unavailable
+payload fails checked access.
+
+For PHP locals and writable parameters, including references, derive eager
+compound permission independently for the two operands. A published nullable
+scalar may be updated when it permits checked access and replacement and its
+payload admits that operation and write-back. A RHS needs only the applicable
+read capability. This includes [checked result reads](carrier_slice.md#implicit-checked-payload-access).
+The rule covers arithmetic, power, bitwise, shifts and text append according
+to the payload's existing operator contracts. Storage publication and module
+gates still apply. This rule does not extend field, indexed or static writes.
+
+For every published nullable integer width, prefix and postfix `++` and `--`
+retain the payload width. A present byte at 255 increments to zero.
+`+= 1` instead computes in int64 and fails checked byte write-back at 256,
+whereas `+= (byte)1` retains byte arithmetic. In the existing PHP whole-RHS
+initializer and assignment positions, an updated nullable integer local
+produces the same nullable type. Parameter updates remain statement-only.
+Plain narrow value-producing updates and other flavors are unchanged.
 
 A checked compound write evaluates its writable destination once and extracts the
 old payload before running the RHS. Apply the existing scalar operation and

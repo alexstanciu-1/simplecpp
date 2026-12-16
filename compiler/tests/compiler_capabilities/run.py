@@ -70,7 +70,11 @@ RUNTIME_FAILURES = {
                          *((argc, b'LRL', b'carrier_no_value\n') for argc in range(8, 12)),
                          (12, b'LRF', b'carrier_no_value\n'), (13, b'LRB', b'carrier_no_value\n'),
                          (14, b'LRLF', b'carrier_no_value\n'), (15, b'LRL', b'carrier_no_value\n'),
-                         (16, b'LR', b'carrier_no_value\n'), (17, b'LR', b'division_by_zero\n')],
+                         (16, b'LR', b'carrier_no_value\n'), (17, b'LR', b'division_by_zero\n'),
+                         (18, b'LR', b'carrier_no_value\n'), (19, b'LR255', b'integer_cast_out_of_range\n'),
+                         (20, b'LR8', b'carrier_no_value\n'), (21, b'LR4', b'carrier_no_value\n'),
+                         (22, b'LRsafe', b'carrier_no_value\n'), (23, b'LR', b'carrier_no_value\n'),
+                         (24, b'LR5', b'carrier_no_value\n'), (25, b'LRM7', b'integer_cast_out_of_range\n')],
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
     'integer_enums': [
         (1, b'3:High', b'Invalid value for enum helper\n'),

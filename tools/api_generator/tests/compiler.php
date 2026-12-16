@@ -135,18 +135,25 @@ requireThat(substr_count($carrierSource, 'type_registry::numeric_promotion(') ==
     && !str_contains($carrierSource, 'if ($left === type_')
     && str_contains($carrierSource, 'type_registry::strict_scalar_identity_peer($left)')
     && !str_contains($carrierSource, 'in_array($left->name')
-    && substr_count($carrierSource, 'use writable_nullable_payload;') === 3,
+    && substr_count($carrierSource, 'use writable_nullable_payload;') === 4,
     'Complete peer groups must reuse numeric and identity capabilities');
 $narrow = unserialize(serialize($functionMetadata));
-$narrow->carriers->payload_writes->payloads = ['string'];
+$narrow->carriers->payload_writes->strategies = ['string'];
 $narrow->carriers->homogeneous_coalescing->payloads = ['int64'];
 $narrowSource = renderCompiler($narrow, $facts, prepareRuntime($narrow, $demand, $facts))['types/carriers.php'];
-foreach (['int64', 'string', 'float64'] as $name) {
+foreach (['int64', 'uint8', 'string', 'float64'] as $name) {
     $body = explode("\n}", explode("final class type_nullable_$name ", $narrowSource, 2)[1], 2)[0];
     requireThat(str_contains($body, 'implements ordinary_presence_type')
         && str_contains($body, 'use writable_nullable_payload;') === ($name === 'string')
         && str_contains($body, 'use homogeneous_coalescing;') === ($name === 'int64'),
         'Narrow publication coupled presence, update and coalescing for ' . $name);
+}
+$narrow->carriers->payload_writes->strategies = ['boolean'];
+try {
+    renderCompiler($narrow, $facts, $functionPlan);
+    throw new \LogicException('Published unsupported boolean writes');
+} catch (\RuntimeException $error) {
+    requireThat(str_contains($error->getMessage(), 'Unsupported nullable write strategy'), $error->getMessage());
 }
 unset($narrow->carriers->payload_writes);
 requireThat(!str_contains(renderCompiler($narrow, $facts, $functionPlan)['types/carriers.php'], 'use writable_nullable_payload;'),

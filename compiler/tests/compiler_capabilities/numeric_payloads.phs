@@ -316,6 +316,120 @@ function promotions(): int {
 if (cli_argc() === 16) { echo (float)result_left(true) + right_float(); }
 if (cli_argc() === 17) { echo cast_optional(null) + right_float(); }
 if (cli_argc() === 18) { echo div_pair(7.0, 0); }
+function narrow_updates(?byte &$x, ?int32 &$y, ?uint16 $copy): int {
+    $x += 2;
+    $x *= 3;
+    $x /= 2;
+    $x -= 1;
+    $x %= 7;
+    $x |= 8;
+    $x &= 15;
+    $x ^= 2;
+    $x <<= 1;
+    $x >>= 1;
+    ++$x;
+    $x--;
+    $y += $x;
+    $y *= -2;
+    --$copy;
+    return (int)$copy;
+}
+function checked_rhs(?byte &$x): result<int> {
+    $x = null;
+    return 2;
+}
+function large_rhs(?byte &$x): result<int> {
+    echo "M";
+    $x = (byte)7;
+    return 300;
+}
+function compound_reads(): int {
+    $x ?byte = (byte)4;
+    $y ?int32 = (int32)-1;
+    $copy ?uint16 = (uint16)0;
+    if (narrow_updates($x, $y, $copy) !== 65535 || (int)$copy !== 0 || (int)$x !== 11 || (int)$y !== -20) { return 106; }
+    $x = (byte)255;
+    $old = $x++;
+    if ((int)$old !== 255 || (int)$x !== 0) { return 107; }
+    $old = --$x;
+    if ((int)$old !== 255 || (int)$x !== 255) { return 108; }
+    $x += (byte)1;
+    if ((int)$x !== 0) { return 109; }
+    $x += checked_rhs($x);
+    if ((int)$x !== 2) { return 110; }
+    $u ?uint32 = (uint32)4294967295;
+    $max ?uint32 = $u++;
+    if ((int)$max !== 4294967295 || (int)$u !== 0) { return 111; }
+    $neg = ++$y;
+    if ((int)$neg !== -19 || (int)$y !== -19) { return 112; }
+    $n int = 4;
+    $n += $x;
+    $n += $neg;
+    $n += $max;
+    if ($n !== 4294967282) { return 113; }
+    $l ?int = 3;
+    $r result_or_false<int> = 2;
+    $l **= $r;
+    $s result_or_bool<int> = 1;
+    $l <<= $s;
+    $l ^= $r;
+    if ((int)$l !== 16 || !is_success($r)) { return 114; }
+    $f ?float = 1.5;
+    $f += $x;
+    $real result<float> = 2.0;
+    $f *= $real;
+    $optional result<?int> = 3;
+    $f += $optional;
+    if ((float)$f !== 10.0) { return 115; }
+    $text string = "a";
+    $tail result<string> = "b";
+    $text .= $tail;
+    $more ?string = "c";
+    $text .= $more;
+    $more .= $tail;
+    $last result<?string> = "d";
+    $more .= $last;
+    if ($text !== "abc" || (string)$more !== "cbd") { return 116; }
+    return 0;
+}
+if (cli_argc() === 19) {
+    $absent ?byte = null;
+    $absent += right_byte();
+}
+if (cli_argc() === 20) {
+    $limit ?byte = (byte)255;
+    try { $limit += 1; } finally { echo (int)$limit; }
+}
+if (cli_argc() === 21) {
+    $dest int = 8;
+    try { $dest += failed_numeric_result(); } finally { echo $dest; }
+}
+if (cli_argc() === 22) {
+    $left ?byte = (byte)4;
+    $failure result_or_bool<int> = true_sentinel;
+    try { $left *= $failure; } finally { echo (int)$left; }
+}
+if (cli_argc() === 23) {
+    $dest_text string = "safe";
+    $bad_text result_or_false<string> = false_sentinel;
+    try { $dest_text .= $bad_text; } finally { echo $dest_text; }
+}
+if (cli_argc() === 24) {
+    $empty_result result<?int> = null;
+    $dest_word int = 4;
+    $dest_word += $empty_result;
+}
+if (cli_argc() === 25) {
+    $none ?byte = null;
+    $unchanged ?byte = (byte)5;
+    try { $unchanged = $none++; } finally { echo (int)$unchanged; }
+}
+if (cli_argc() === 26) {
+    $changed ?byte = (byte)1;
+    try { $changed += large_rhs($changed); } finally { echo (int)$changed; }
+}
+$compound_status = compound_reads();
+if ($compound_status !== 0) { return $compound_status; }
 $promotion_status = promotions();
 if ($promotion_status !== 0) { return $promotion_status; }
 return 0;
