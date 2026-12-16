@@ -4,14 +4,15 @@ Doc Status: normative
 
 ## Source and result
 
-Power uses exact canonical signed 64-bit `int` payloads and returns `int`.
-An implicitly extractable nullable `int` operand supplies its checked
-payload through the ordinary required-value rule. Absence fails
-extraction. Other integer widths, floats, bools, strings and mixed
-values have no implicit promotion to the integer power operation.
-Result and sentinel carriers retain their separate operand policies.
-For a nullable destination, `**=` writes the present integer result
-back through the ordinary carrier write-back rule.
+For two admitted integer operands, independently widen both checked payloads
+to signed 64-bit before power. The result is always canonical `int`.
+This includes byte and narrow signed and unsigned widths. Full-range uint64
+remains deferred. Compound power converts the result back to the destination
+with the ordinary checked conversion. For example, byte 4 raised to 4
+produces 256 and storing it back fails with `integer_cast_out_of_range`.
+Nullable and result operands retain their ordinary checked read permissions.
+See [floating power](compiler_scalars_v0_2.md#numeric-power-and-remainder)
+when either operand is floating.
 
 Power associates right-to-left and binds more tightly than prefix unary operators:
 `2 ** 3 ** 2` is `2 ** (3 ** 2)`; `-2 ** 2` is `-(2 ** 2)`; `(-2) ** 2` is `4`.

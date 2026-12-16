@@ -348,7 +348,8 @@ exception/environment controls or fast-math behavior is introduced.
 Literal preparation still rejects overflow and accepts underflow; arithmetic
 results are not subjected to the finite-literal restriction. NaN and Infinity
 literal spellings remain unavailable. Preparation does not constant-fold these
-operations. Mixed int64/float64 arithmetic is admitted by the amendment below; floating remainder remains deferred.
+operations. Later amendments admit mixed int64/float64 arithmetic and specify
+[numeric power and remainder](#numeric-power-and-remainder).
 Discarded-value float updates are specified below.
 Same-type compound statements are specified below. Explicit conversions may establish float64 operands.
 Runtime metadata controls admission and lowering; checked division remains behind
@@ -359,7 +360,7 @@ the public runtime API. This does not expand the separately deferred execution-o
 All flavors admit `+=`, `-=`, `*=`, `/=` on existing float/float64 locals and
 value/mutable-reference parameters, including the supported `for` header clauses.
 The RHS may have canonical float64 type or the int64 type admitted below.
-Int-destination/float-RHS compounds, `%=` and expression-result assignments remain deferred.
+Int-destination/float-RHS compounds and expression-result assignments remain deferred.
 Globals, constants, fields and indexed destinations are not admitted by this slice.
 
 The existing compound protocol applies: resolve storage once, preserve its old
@@ -425,7 +426,7 @@ the float64 arithmetic contract above, including overflow, NaN, underflow and si
 zero. Literal overflow rejection remains separate from arithmetic results.
 
 Metadata authorizes these operator-local conversions; ordinary assignment,
-reference binding and compound admissions are unchanged. Floating remainder and bool/byte arithmetic remain deferred; mixed equality is admitted below.
+reference binding and compound admissions are unchanged. See later amendments for remainder and byte arithmetic; mixed equality is admitted below.
 Float-destination/int64-RHS compounds are admitted below.
 Prepare each operand once and retain existing execution/conversion facts; no
 arithmetic constant folding or expanded evaluation-order machinery is introduced.
@@ -560,7 +561,7 @@ underflow and signed zero apply unchanged; uint8 converts exactly to float64.
 Floating-destination `+= -= *= /=` accepts either active integer RHS through the same
 promotion, including supported locals/parameters and for-header positions. Keep the
 existing destination snapshot, single RHS evaluation and failed-store rules.
-Integer-destination floating compounds and floating remainder remain deferred.
+Integer-destination floating compounds remain forbidden.
 This does not authorize bool numeric operators, byte truthiness, new unary/update
 behavior, optional representations or cross-type ordinary assignment.
 
@@ -691,12 +692,23 @@ the shorter equal prefix first, including embedded NUL, without text conversion.
 Operands are evaluated once using the existing ordered snapshot path. This operator
 does not authorize compound writes, nullable operands or optional numeric widths.
 
-## Canonical integer power and current error boundary — 2026-11-06
+## Numeric power and remainder
 
-All flavors admit exact int64/int64 ** and discarded-value **= at existing
-writable locations. The value, precedence, associativity and checked-overflow rules
-in [integer_power.md](integer_power.md) apply. Byte, float, bool, null and string
-power remain rejected; no promotion into this operation occurs.
+Where the flavor admits the spelling, [integer power](integer_power.md) applies to two admitted integers.
+With a floating operand, power and remainder execute in the floating domain.
+Remainder uses truncation toward zero (`fmod`, dividend sign including zero).
+Python uses floor remainder with the divisor sign including zero. Either
+signed zero divisor raises `division_by_zero` even for a nonfinite dividend.
+
+Floating power follows binary64 `pow` including NaN for a finite negative
+base with a finite fractional exponent and signed infinity on overflow.
+Either signed zero raised to a negative exponent raises `division_by_zero`.
+An integer exponent stays integral, preserving parity beyond 2^53.
+
+The compound forms use the same operation, then ordinary checked write-back.
+Python retains its existing binary-only remainder syntax.
+Floating results cannot implicitly write back into integer storage. Capture
+the old payload before the RHS, evaluate each once and store only on success.
 
 For the current v0.2 runtime, the user approved standard std::runtime_error
 with what() equal to power_negative_exponent or power_overflow.

@@ -51,7 +51,7 @@ headers, RHS destination mutation, precision above 2^53 and integer limits. Nati
 observers check zero-division storage preservation, RHS failure/mutation effects,
 NaN/infinity and signed underflow. Preparation asserts one RHS visit, retained
 conversion/binding, reset/reprepare, unknown post-write constant and emission purity.
-Negative tests preserve reverse-direction, bool/byte/null and remainder restrictions.
+Negative tests preserve reverse-direction, bool/null and bitwise restrictions.
 Generator tests reject invalid direction, missing promotion operation and duplicates;
 removing compound permission removes its generated handler.
 

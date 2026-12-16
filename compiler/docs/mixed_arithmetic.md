@@ -13,7 +13,9 @@ can round: `9007199254740993 - 9007199254740992.0` produces 0.0. Division reject
 integer zero and both floating zero signs; other floating results retain the existing
 NaN/infinity/underflow/signed-zero contract. Integer-only division is unchanged.
 Float-destination mixed compounds are now covered by [their own permission](mixed_compounds.md).
-[Mixed equality](mixed_equality.md) also uses this path; remainder and bool arithmetic remain deferred; byte/float is now covered by the family slice.
+[Mixed equality](mixed_equality.md) also uses this path. See
+[numeric power and remainder](../../specs/compiler_scalars_v0_2.md#numeric-power-and-remainder)
+for the later family extension.
 
 ## Ownership and structure
 
@@ -39,7 +41,7 @@ synthetic cast AST, new folding or execution-order mechanism. Runtime code is un
 expression-visit counts, result/conversion facts, reset/reprepare and emission purity.
 Native cases cover rounding above 2^53, int64 extremes, integer-only truncation,
 nonfinite values, subnormals, signed zero and checked division. Calls run once with
-the existing sequencing behavior. Unsupported operands, remainder, ordinary
+the existing sequencing behavior. Unsupported operands, bitwise operations, ordinary
 assignment conversions and mixed compounds retain their restrictions.
 
 Incremental proofs exercise body changes, signature transitions between float/int,

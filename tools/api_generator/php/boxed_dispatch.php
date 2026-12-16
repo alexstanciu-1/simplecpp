@@ -37,6 +37,8 @@ function boxedScalarPlan(object $metadata, array $facts, array $providers, array
         if ($binding !== null) $headers[$binding['header']] = true;
         $casts[$row['to']][$row['from']] = ['contexts' => $row['contexts'], 'function' => $binding['symbol'] ?? null];
     }
+    $integerOnly = names(at($metadata->boxed, 'integer_only_operators'));
+    requireThat(array_diff($integerOnly, ['remainder', 'power']) === [], 'Unsupported boxed integer restriction');
     $pairs = [];
     foreach (['add', 'subtract', 'multiply', 'divide', 'remainder', 'power', 'bit_and', 'bit_or', 'bit_xor', 'shift_left', 'shift_right', 'concatenate', 'less', 'less_equal', 'greater', 'greater_equal'] as $op) {
         foreach ($defs as $l => $_) foreach ($defs as $r => $_right) {
@@ -47,6 +49,8 @@ function boxedScalarPlan(object $metadata, array $facts, array $providers, array
             if (in_array($r, $binary[$l][$op]['counts'] ?? [], true)) $execution = $l;
             $decision = $binary[$execution][$op] ?? null;
             if ($decision === null || !isset($kinds[$decision['result']])) continue;
+            // Boxed arithmetic still publishes only integer remainder and power.
+            if (in_array($op, $integerOnly, true) && $defs[$execution]['strategy'] !== 'integer') continue;
             requireThat(in_array($decision['lowering'], ['native', 'runtime_compare', 'runtime_concat',
                 'zero_checked_divide', 'zero_checked_remainder', 'checked_shift', 'checked_power'], true), 'Unsupported boxed scalar execution strategy');
             if (isset($decision['binding']['header'])) $headers[$decision['binding']['header']] = true;

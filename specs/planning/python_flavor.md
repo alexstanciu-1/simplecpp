@@ -266,13 +266,14 @@ path. The runtime owns rounding, sign adjustment and checked failures.
 | a / b | int64 and float64, including mixed pairs | float64. For two int64 operands, round the exact quotient once to float64, using nearest with ties to even. For mixed and float64 pairs, apply the shared numeric conversion and floating division contract. |
 | a // b | Two int64 operands | int64 quotient rounded toward negative infinity. |
 | a % b | Two int64 operands | int64 remainder with the divisor's sign unless the result is zero. |
+| a % b | At least one float64 and an admitted numeric peer | float64 floor remainder with the divisor's sign including zero. |
 
 All three operators associate left at multiplication precedence. Keep the shared
 eager operand evaluation contract and evaluate each operand once. In Python,
 double slash is an operator and hash starts a comment. Keep comment and operator
 tokenization in the other flavors unchanged.
 
-A zero divisor fails with division_by_zero for / and // or modulo_by_zero for %.
+A zero divisor fails with division_by_zero for / and // and floating %, or modulo_by_zero for integer %.
 Floating division also rejects negative zero. Other floating results follow
 the shared float64 contract. With INT64_MIN and -1, floor division raises checked
 overflow before a native division, modulo returns zero without invoking native
@@ -280,8 +281,8 @@ remainder, and true division returns the representable float64 value 2^63.
 The integer floor quotient and modulo must agree for all other valid pairs, using
 widened arithmetic in tests when checking the quotient-remainder identity.
 
-The batch adds only these binary numeric forms. Float or mixed floor division
-and modulo, bool operands, augmented spellings, string formatting with % and
+The batch adds only these binary numeric forms. Float or mixed floor division,
+bool operands, augmented spellings, string formatting with % and
 user-defined operator dispatch remain deferred.
 
 ### Verification checklist
@@ -291,7 +292,7 @@ user-defined operator dispatch remain deferred.
 - [x] Check all sign combinations, exact multiples and zero remainders. For example, -7 // 3 is -3 with remainder 2, and 7 // -3 is -3 with remainder -2.
 - [x] Verify zero-divisor errors, both floating zero signs, INT64_MIN with -1, and large integer ratios near rounding boundaries. Include 9007199254740993 / 3 to catch rounding operands before division.
 - [x] Build mixed projects with cpp/php/js peers on Clang. Verify Python -7 // 3 and -7 % 3 alongside each peer's default -7 / 3 and -7 % 3. Check single operand evaluation and failure propagation under the shared eager order contract.
-- [x] In each mixed-flavor resident session, verify reuse on a peer body-only edit. Change a peer operand type from int64 to float64, verify true division accepts it and integer-only floor division and modulo reject it. Preserve the last good bundle on failure, then restore the type and compare emitted artifacts and native behavior with a fresh build.
+- [x] In each mixed-flavor resident session, verify reuse on a peer body-only edit. Change a peer operand type from int64 to float64, verify true division accepts it and floating modulo accepts it and integer-only floor division rejects it. Preserve the last good bundle on failure, then restore the type and compare emitted artifacts and native behavior with a fresh build.
 - [x] Run the shared integer and floating arithmetic and generator checks. Confirm that preparation adds no traversal or retained AST facts.
 
 The Clang matrix preserved cpp/php/js truncating division and signed remainder.

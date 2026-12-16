@@ -89,7 +89,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify(str_contains($cpp, 'scpp::float64_divide('), 'Division bypassed checked helper');
 	$observer = file_get_contents(__DIR__ . '/float_arithmetic_observer.cpp');
 	$fixtures[$flavor->name] = ['cpp' => observed_scalar_fixture($entry, $observer), 'stdout_hex' => ''];
-	foreach (['1.0 % 2.0', 'true * 1.0'] as $invalid) {
+	foreach (['1.0 & 2.0', 'true * 1.0'] as $invalid) {
 		rejects(fn() => $prepare($decl($invalid) . 'return 8;'), 'Unsupported binary');
 	}
 	foreach (['+=', '-=', '*=', '/='] as $op) {

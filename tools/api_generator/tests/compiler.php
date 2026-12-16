@@ -359,6 +359,7 @@ foreach (['duplicate_owner', 'unknown_operator', 'bad_policy', 'bad_binding'] as
 // Compound admission is independent of binary admission and checked conversion availability.
 $disabledCompounds = unserialize(serialize($rawMetadata));
 $disabledCompounds->compiler->integer_operators->compounds->types = [];
+$disabledCompounds->compiler->power->compound = false;
 $disabledCode = renderCompiler($disabledCompounds, $facts)['types/uint8.php'];
 requireThat(!str_contains($disabledCode, 'public function prepare_compound')
     && str_contains($disabledCode, 'binary_operator::add'), 'Compound removal changed binary admission');
@@ -414,6 +415,7 @@ requireThat(str_contains($partialPeers, 'if ($left === type_uint8::instance() &&
 $expanded = compilerMixedNumericOperations(clone $rawMetadata->compiler, $definitions);
 requireThat(count(array_filter($expanded->promotions, static fn($row) => $row->operators !== ['true_divide'])) === 8, 'Expected both integer representations in mixed groups');
 $subset = unserialize(serialize($rawMetadata));
+unset($subset->compiler->division->float64->floor_remainder);
 $subset->compiler->mixed_numeric_operators->arithmetic = [];
 $subset->compiler->mixed_numeric_operators->compound_operators = [];
 $rows = array_filter(compilerMixedNumericOperations($subset->compiler, $definitions)->promotions,
@@ -424,9 +426,9 @@ foreach (['duplicate', 'arithmetic', 'comparison', 'compound', 'policy', 'conver
     $bad = unserialize(serialize($rawMetadata));
     match ($change) {
         'duplicate' => $bad->compiler->promotions = [],
-        'arithmetic' => $bad->compiler->mixed_numeric_operators->arithmetic[] = 'remainder',
+        'arithmetic' => $bad->compiler->mixed_numeric_operators->arithmetic[] = 'bit_and',
         'comparison' => $bad->compiler->mixed_numeric_operators->comparisons[] = 'add',
-        'compound' => $bad->compiler->mixed_numeric_operators->compound_operators[] = 'remainder',
+        'compound' => $bad->compiler->mixed_numeric_operators->compound_operators[] = 'bit_and',
         'policy' => $bad->compiler->mixed_numeric_operators->promotion = 'integer_operand',
         'conversion' => $bad->compiler->conversion_families->{'integer:floating'}->operation = 'integer_widen',
     };
@@ -641,7 +643,7 @@ try {
 $without = unserialize(serialize($metadata));
 unset($without->compiler->three_way);
 $without->compiler->conversions = [];
-unset($without->compiler->three_way);
+unset($without->compiler->power);
 $without->compiler->promotions = [];
 $withoutFiles = renderCompiler($without, $facts);
 requireThat(!str_contains($withoutFiles['types/uint8.php'], 'scpp::uint8{'), 'Conversion ignored metadata removal');
@@ -1094,7 +1096,7 @@ foreach (['arithmetic', 'unary'] as $section) {
 foreach (['remainder', 'unchecked_division', 'compound_policy'] as $change) {
     $bad = unserialize(serialize($metadata));
     match ($change) {
-        'remainder' => $bad->compiler->arithmetic->float64->operators->remainder = 'zero_checked_remainder',
+        'remainder' => $bad->compiler->arithmetic->float64->operators->remainder = 'native',
         'unchecked_division' => $bad->compiler->arithmetic->float64->operators->divide = 'native',
         'compound_policy' => $bad->compiler->arithmetic->float64->compound = 'yes',
     };
@@ -1110,6 +1112,7 @@ requireThat(\scpp\compiler\type_int64::instance()->supports_compound(\scpp\compi
 requireThat(\scpp\compiler\type_float64::instance()->supports_compound(\scpp\compiler\binary_operator::add), 'Float compounds unavailable');
 $without = unserialize(serialize($metadata));
 $without->compiler->arithmetic->float64->compound = false;
+$without->compiler->power->compound = false;
 $limited = renderCompiler($without, $facts)['types/float64.php'];
 requireThat(str_contains($limited, "public function supports_compound(binary_operator \$operator): bool\n\t{\n\t\treturn false;"), 'Disabled compound capability ignored');
 
@@ -1206,6 +1209,7 @@ foreach (['type', 'operator', 'overflow', 'lowering', 'result'] as $change) {
 $without = unserialize(serialize($metadata));
 unset($without->compiler->three_way);
 $without->compiler->promotions = [];
+unset($without->compiler->power);
 requireThat(!str_contains(renderCompiler($without, $facts)['types/int64.php'], 'public function prepare_binary'), 'Removed promotion still generated');
 foreach (['missing_conversion', 'duplicate', 'operator', 'execution', 'context'] as $change) {
     $bad = unserialize(serialize($metadata));
@@ -1262,11 +1266,13 @@ try {
 } catch (\RuntimeException $error) {
     requireThat($error->getMessage() === 'Conversion does not authorize promotion', 'Wrong promotion permission diagnostic');
 }
+unset($limited->compiler->power);
 $limited->compiler->promotions = [];
 $code = renderCompiler($limited, $facts)['types/float64.php'];
 requireThat(str_contains($code, 'value_conversion::numeric_floating'), 'Removing promotion removed boundary conversion');
 $limited = unserialize(serialize($metadata));
 unset($limited->compiler->three_way);
+unset($limited->compiler->power);
 conversion_row($limited, 'int64', 'float64')->promotion_operators = ['less'];
 $limited->compiler->promotions = array_values(array_filter($limited->compiler->promotions, static fn($row) => $row->result === 'bool_t'));
 foreach ($limited->compiler->promotions as $promotion) $promotion->operators = ['less'];
@@ -1297,13 +1303,14 @@ requireThat(!str_contains(renderCompiler($without, $facts)['types/float64.php'],
 
 // Compound permission is explicit, directional and independently removable.
 $without = unserialize(serialize($metadata));
+$without->compiler->power->compound = false;
 foreach ($without->compiler->promotions as $row) unset($row->compound_operators);
 requireThat(!str_contains(renderCompiler($without, $facts)['types/float64.php'], 'public function prepare_compound'), 'Removed compound permission still generated');
 foreach (['direction', 'operator', 'duplicate'] as $change) {
     $bad = unserialize(serialize($metadata));
     match ($change) {
         'direction' => $bad->compiler->promotions[0]->compound_operators = ['add'],
-        'operator' => $bad->compiler->promotions[1]->compound_operators = ['remainder'],
+        'operator' => $bad->compiler->promotions[1]->compound_operators = ['bit_and'],
         'duplicate' => $bad->compiler->promotions[1]->compound_operators = ['add', 'add'],
     };
     try {
@@ -1459,7 +1466,7 @@ foreach (['type', 'promotion', 'binding', 'result', 'safety', 'string_runtime'] 
     }
 }
 
-// Power has its own exact representation and per-operator compound permission.
+// Power has its own execution policy and per-operator compound permission.
 $without = unserialize(serialize($metadata));
 unset($without->compiler->power);
 foreach (renderCompiler($without, $facts) as $source) {
@@ -1472,9 +1479,12 @@ $start = strpos($source, 'function supports_compound');
 $end = strpos($source, 'function binary_result', $start);
 requireThat(!str_contains(substr($source, $start, $end - $start), 'binary_operator::power'), 'Power compound ignored metadata');
 requireThat(str_contains($source, 'binary_operator::power =>'), 'Removing compound removed power values');
-foreach (['operand', 'result', 'binding', 'safety'] as $change) {
+foreach (['operand', 'result', 'binding', 'safety', 'exponent', 'domain', 'permission'] as $change) {
     $bad = unserialize(serialize($metadata));
     match ($change) {
+        'exponent' => $bad->compiler->power->floating->integer_exponent = 'float64_power',
+        'domain' => $bad->compiler->power->integer_promotion = 'integer_domain_maximum',
+        'permission' => conversion_row($bad, 'uint8', 'int64')->promotion_operators = ['add'],
         'operand' => $bad->compiler->power->operand = 'uint8',
         'result' => $bad->compiler->power->result = 'float64',
         'binding' => $bad->compiler->power->binding = 'int64_divide',

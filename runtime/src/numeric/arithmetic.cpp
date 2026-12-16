@@ -47,6 +47,36 @@ double float64_divide(double left, double right)
 {
     return detail::floating_divide(left, right);
 }
+
+double float64_remainder(double left, double right)
+{
+    if (right == 0) throw std::domain_error("division_by_zero");
+    return std::fmod(left, right);
+}
+
+double float64_floor_remainder(double left, double right)
+{
+    const double remainder = float64_remainder(left, right);
+    if (remainder == 0) return std::copysign(0.0, right);
+    return std::signbit(remainder) == std::signbit(right) ? remainder : remainder + right;
+}
+
+double float64_power(double base, double exponent)
+{
+    if (base == 0 && exponent < 0) throw std::domain_error("division_by_zero");
+    return std::pow(base, exponent);
+}
+
+double float64_integer_power(double base, ::int64_t exponent)
+{
+    // Split only inexact exponents into two exactly representable integers.
+    // Both parts have the same sign, so no overflow can cancel underflow.
+    constexpr ::int64_t exact = ::int64_t{1} << 53;
+    if (exponent >= -exact && exponent <= exact) return float64_power(base, static_cast<double>(exponent));
+    const auto tail = exponent % 1024;
+    return float64_power(base, static_cast<double>(exponent - tail)) * std::pow(base, static_cast<double>(tail));
+}
+
 namespace {
 ::uint64_t magnitude(::int64_t value)
 {

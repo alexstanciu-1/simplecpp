@@ -1,10 +1,10 @@
-# Checked canonical integer power
+# Numeric power
 
 Doc Status: supporting
 
-compiler.power owns exact operand/result identity, checked runtime binding and
-compound availability. The generator emits admission and lowering through the
-existing binary plan; no promotion rows admit other representations. The canonical
+Preparation selects checked integer power after widening both integer inputs,
+or floating power retaining an integral exponent when supplied. Compound
+operations reuse checked destination conversion. The canonical
 int64 runtime helper uses checked unsigned magnitudes and exponentiation by squaring.
 It represents abs(INT64_MIN) without signed negation and avoids squaring an unused
 factor. This mines the donor algorithm, not its compiler structures or wrapper ABI.
@@ -37,7 +37,7 @@ Keep exact code strings and calculation behavior when that API is introduced.
 ## Verification
 
 tests/power.php and tests/power_native.py cover all flavors, precedence/grouping,
-same-type-only admission, compound/self/reference writes and for headers. The native
+mixed-width and mixed-domain admission, compound/self/reference writes and for headers. The native
 observer independently computes bounded results with wider arithmetic, checks both
 signed boundaries, huge exponents for -1/0/1, exact error messages, unchanged failed
 destinations and preserved RHS writes.

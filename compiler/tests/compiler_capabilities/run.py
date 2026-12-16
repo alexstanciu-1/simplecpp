@@ -18,7 +18,7 @@ NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
     'value_storage': b'LLLRNNRRRRIIISSSFrollbackDE',
-    'numeric_payloads': b'LRLR',
+    'numeric_payloads': b'LRLRnan|inf|-inf|-0|-0|0|-0|0',
     'generalized_results': b'1.25PPPtruefalse17PPFDFDFDDU9XD',
     'nullable_results': b'LLRLRFFFED!unknown||0|25',
     'carrier_value_arguments': b'NNKNBODKNDHOODMMRMP1IMP2TP0EP0RRCDNEEHWWUTMVBBBM',
@@ -77,7 +77,12 @@ RUNTIME_FAILURES = {
                          (18, b'LR', b'carrier_no_value\n'), (19, b'LR255', b'integer_cast_out_of_range\n'),
                          (20, b'LR8', b'carrier_no_value\n'), (21, b'LR4', b'carrier_no_value\n'),
                          (22, b'LRsafe', b'carrier_no_value\n'), (23, b'LR', b'carrier_no_value\n'),
-                         (24, b'LR5', b'carrier_no_value\n'), (25, b'LRM7', b'integer_cast_out_of_range\n')],
+                         (24, b'LR5', b'carrier_no_value\n'), (25, b'LRM7', b'integer_cast_out_of_range\n'),
+                         (26, b'LR4', b'integer_cast_out_of_range\n'), (27, b'LR2', b'power_overflow\n'),
+                         (28, b'LR', b'power_negative_exponent\n'), (29, b'LR', b'division_by_zero\n'),
+                         (30, b'LR', b'division_by_zero\n'), (31, b'LR', b'division_by_zero\n'),
+                         (32, b'LR', b'carrier_no_value\n'), (33, b'LR9', b'division_by_zero\n'),
+                         (34, b'LR', b'division_by_zero\n'), (35, b'LR', b'division_by_zero\n')],
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
     'integer_enums': [
         (1, b'3:High', b'Invalid value for enum helper\n'),
@@ -269,8 +274,12 @@ REJECTED_SOURCE = {
         ('case UNSIGNED_ZERO:', 'case 0:', 'Switch label type must equal subject type'),
         ('SIGNED_ZERO =>', '0 =>', 'Match label type must equal subject type'),
     ],
+    'numeric_payloads': [
+        ('$small **= $count;', '$small **= 2.0;', 'Unsupported compound operands'),
+        ('$small **= $count;', '$small %= 2.0;', 'Unsupported compound operands'),
+    ],
     'floating_boolean': [
-        ('$value += $delta;', '$value %= $delta;', 'Unsupported compound operands'),
+        ('$value += $delta;', '$value &= $delta;', 'Unsupported compound operands'),
         ('++$calls;\n    return $value;', '++$calls;\n    return $value + true;', 'Unsupported binary operands'),
     ],
     'integer_enums': [
@@ -482,6 +491,9 @@ def verify(args, work):
     if provider.exists():
         shutil.copyfile(provider, work / 'provider.phs')
         sources.append('provider.phs')
+    if args.fixture == 'numeric_payloads':
+        shutil.copyfile(FIXTURES / 'numeric_payloads_python.py', work / 'remainder.py')
+        sources.append('remainder.py')
     if args.fixture == 'owner_formation':
         for bridge in ('owner_formation_cpp.cpp', 'owner_formation_js.js', 'owner_formation_python.py'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
@@ -522,7 +534,7 @@ def verify(args, work):
     if cases := REJECTED_SOURCE.get(args.fixture):
         authored = source.read_text()
         groups = [(case,) for case in cases] if args.fixture in (
-            'scalar_field_writes', 'carrier_value_arguments', 'owner_capture_lifetime', 'managed_field_writes') else [cases]
+            'numeric_payloads', 'scalar_field_writes', 'carrier_value_arguments', 'owner_capture_lifetime', 'managed_field_writes') else [cases]
         if args.fixture == 'owner_construction':
             # Type resolution must finish before override compatibility is checked.
             groups = [list(group) for _, group in groupby(cases, key=lambda case: case[0])]

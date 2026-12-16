@@ -126,7 +126,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated prepared facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('IF10|FI-5|BI16|II0|BB4|YYFF')];
-	foreach (['(byte)1%1.0', '1.0%(byte)1', 'true+1.0', '1.0==true', 'null<1.0', '"1"+1.0'] as $invalid) {
+	foreach (['(byte)1&1.0', '1.0&(byte)1', 'true+1.0', '1.0==true', 'null<1.0', '"1"+1.0'] as $invalid) {
 		rejects(fn() => $prepare('if (' . $invalid . ') {} return 8;'), 'Unsupported binary');
 	}
 	rejects(fn() => $prepare($decl('float', '1.0') . $x . '=(byte)1; return 8;'), 'implicit conversion');

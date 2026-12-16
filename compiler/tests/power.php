@@ -67,7 +67,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$prepare = static fn(string $code) => (new Source_Frontend())->prepare(new source_file('power', $code, $flavor), new entry_target(31));
 	$code = '';
 	$expected = '';
-	foreach (['0 ** 0' => '1', '2 ** 3 ** 2' => '512', '-2 ** 2' => '-4',
+	foreach (['((byte)2) ** 3' => '8', '2 ** (byte)3' => '8', '(int)(2.0 ** 3)' => '8', '0 ** 0' => '1', '2 ** 3 ** 2' => '512', '-2 ** 2' => '-4',
 		'(-2) ** 2' => '4', '2 * 3 ** 2' => '18', '~2 ** 2' => '-5',
 		'(-2) ** 63' => '-9223372036854775808', '9223372036854775807 ** 1' => '9223372036854775807'] as $expression => $answer) {
 		$code .= 'echo (' . $expression . '), ",";';
@@ -90,7 +90,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$binary->reset_preparation();
 	$binary->left->type_def()->prepare_binary($binary);
 	verify(Lowered_Cpp_Program::standalone($entry) === $before, 'Power reset/reprepare differs');
-	foreach (['((byte)2) ** 3', '2 ** (byte)3', '2.0 ** 3', 'true ** 2', '"2" ** 3', 'null ** 0'] as $invalid) {
+	foreach (['true ** 2', '"2" ** 3', 'null ** 0'] as $invalid) {
 		rejects(fn() => $prepare('echo (' . $invalid . '); return 8;'), 'Unsupported binary');
 	}
 	$params = match ($flavor) {
@@ -128,19 +128,19 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$write('int', '2');
 		$project->run();
 		$caller = $project->session()->entry->entry->ast;
-		foreach ([['int', '3'], ['byte', '3'], ['int', '2']] as [$type, $literal]) {
+		foreach ([['int', '3'], ['byte', '3'], ['bool', 'true'], ['int', '2']] as [$type, $literal]) {
 			$write($type, $literal);
 			$fresh = new Incremental_Project($directory, $directory . '/fresh', new entry_target(31));
-			if ($type === 'byte') {
+			if ($type === 'bool') {
 				rejects(fn() => $project->run(), 'Unsupported binary');
 				rejects(fn() => $project->run(), 'Unsupported binary');
 				rejects(fn() => $fresh->run(), 'Unsupported binary');
 			} else {
 				$result = $project->run();
-				verify($result['preparation']['prepared'] === ($literal === '3' ? 1 : 2), 'Unexpected power work');
+				verify($result['preparation']['prepared'] === ($type === 'int' && $literal === '3' ? 1 : 2), 'Unexpected power work');
 				$fresh->run();
 				verify(artifacts($directory . '/out') === artifacts($directory . '/fresh'), 'Power recovery differs');
-				$fixtures[$flavor->name . '_recovery_' . $literal] = ['files' => artifacts($directory . '/out'), 'stdout_hex' => bin2hex($literal === '3' ? '27' : '8')];
+				$fixtures[$flavor->name . '_recovery_' . $type . $literal] = ['files' => artifacts($directory . '/out'), 'stdout_hex' => bin2hex($literal === '3' ? '27' : '8')];
 			}
 			verify($project->session()->entry->entry->ast === $caller, 'Power caller AST replaced');
 		}
@@ -148,6 +148,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$write('?int', '2');
 			$project->run();
 			$write('?float', '2.0');
+			$project->run();
+			$fresh = new Incremental_Project($directory, $directory . '/fresh', new entry_target(31));
+			$fresh->run();
+			verify(artifacts($directory . '/out') === artifacts($directory . '/fresh'), 'Floating power differs');
+			$write('?bool', 'true');
 			rejects(fn() => $project->run(), 'Unsupported binary');
 			$fresh = new Incremental_Project($directory, $directory . '/fresh', new entry_target(31));
 			rejects(fn() => $fresh->run(), 'Unsupported binary');

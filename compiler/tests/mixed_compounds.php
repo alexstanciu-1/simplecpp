@@ -128,7 +128,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. "for ($x += 0.5; $i < 2; $i += step($i)) { continue; }"
 		. "if ($x !== 1.5 || $i !== 2) { return 9; } return 8;";
 	$fixtures[$flavor->name . '_loop_snapshots'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($loops)), 'stdout_hex' => ''];
-	foreach (['-=true', '/=null', '%=2.0'] as $invalid) {
+	foreach (['-=true', '/=null', '&=2.0'] as $invalid) {
 		rejects(fn() => $prepare($decl('1.0') . $x . $invalid . '; return 8;'), 'Unsupported compound');
 	}
 	rejects(fn() => $prepare($fn('bad', str_replace('float64', 'int64', $param), 'void', $v . '+=1.0; return;') . 'return 8;'), 'Unsupported compound');

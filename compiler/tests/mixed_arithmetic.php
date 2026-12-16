@@ -117,7 +117,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($before === serialize($entry), 'Lowering mutated facts');
 	verify(str_contains($cpp, 'static_cast<double>('), 'Missing direct numeric promotion');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected)];
-	foreach (['1 % 1.0', '1.0 % 1', 'true + 1.0'] as $invalid) {
+	foreach (['1 & 1.0', '1.0 & 1', 'true + 1.0'] as $invalid) {
 		rejects(fn() => $prepare('if (' . $invalid . ') {} return 8;'), 'Unsupported binary');
 	}
 	rejects(fn() => $prepare($decl('1.0') . $x . '=1; return 8;'), 'implicit conversion');

@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
+**Goal D** — [Numeric power and remainder](horizontal/goal_d.md). All 624 writes match the expected output on C++ and LLVM, including the 40 previously rejected cases.
+
 **Goal C** — [Writable destinations and static lifetime](horizontal/goal_c.md). All eight destinations pass the same 73 of 78 write cases. Five operator restrictions per destination remain.
 
 **Goal B** — [Field write review and case ledger](horizontal/goal_b.md). All 125 late failures from Goal A now pass both backends. Each instance receiver matches locals across the sweep.

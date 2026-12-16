@@ -30,7 +30,7 @@ SCPP;
 $expected = [];
 foreach ([
 	'$byte == $i' => 1, '$i == $byte' => 1, '$byte === $i' => 0, '$byte == $miss' => 0,
-	'$i+$j' => 9, '$i-$j' => 5, '$i*$f' => 21, '$i/$j' => 3, '$i%$j' => 1, '$i**$j' => 49,
+	'$i+$j' => 9, '$i-$j' => 5, '$i*$f' => 21, '$i/$j' => 3, '$i%$j' => 1, '$i % $f' => 1, '$i**$j' => 49,
 	'+$i' => 7, '-$j' => -2, '~$i' => -8, '$i & $j' => 2, '$i | $j' => 7, '$i ^ $j' => 5,
 	'$i << $j' => 28, '$i >> $j' => 1, '$i < $f' => 0, '$i <= $j' => 0, '$i > $f' => 1,
 	'$i >= $j' => 1, '$j <=> $f' => -1, '$s <=> "a\0c"' => -1,
@@ -72,7 +72,7 @@ foreach (['arithmetic' => '$m + 2', 'bitwise' => '~$m', 'ordering' => '$m < 1', 
 }
 $fixtures['concat'] = ['cpp' => $compile('$s ?string = null; echo $s . "!"; return 8;'),
 	'stdout_hex' => '', 'catch_runtime_error' => 'carrier_no_value'];
-foreach (['$b == $i', '$s != $f', '$i % $f', '$s & $i'] as $expr) {
+foreach (['$b == $i', '$s != $f', '$i & $f', '$s & $i'] as $expr) {
 	try {
 		$prepare('$b ?bool = null; $i ?int = null; $s ?string = null; $f ?float = null; return (int)(' . $expr . ');');
 	} catch (diagnostic|diagnostic_group $e) {

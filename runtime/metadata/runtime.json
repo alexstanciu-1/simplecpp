@@ -1468,6 +1468,7 @@
     "initialization": "ordered_family_literals",
     "transfer_assignment": "private_value_nothrow",
     "scalar_kinds": ["null_t", "bool_t", "int64", "float64", "string"],
+    "integer_only_operators": ["remainder", "power"],
     "providers": {"mixed": "core.mixed", "dynamic": "core.dynamic"},
     "binding": "private_inline_boxed",
     "families": [
@@ -1943,6 +1944,35 @@
         "symbol": "scpp::float64_compare",
         "header": "scpp/arithmetic.hpp"
       },
+      "float64_remainder": {
+        "operand": "float64",
+        "result": "float64",
+        "strategy": "zero_checked_remainder",
+        "symbol": "scpp::float64_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "float64_floor_remainder": {
+        "operand": "float64",
+        "result": "float64",
+        "strategy": "checked_floor_remainder",
+        "symbol": "scpp::float64_floor_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "float64_integer_power": {
+        "operand": "float64",
+        "count": "int64",
+        "result": "float64",
+        "strategy": "checked_power",
+        "symbol": "scpp::float64_integer_power",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "float64_power": {
+        "operand": "float64",
+        "result": "float64",
+        "strategy": "checked_power",
+        "symbol": "scpp::float64_power",
+        "header": "scpp/arithmetic.hpp"
+      },
       "float64_divide": {
         "operand": "float64",
         "result": "float64",
@@ -2279,11 +2309,13 @@
           "add": "native",
           "subtract": "native",
           "multiply": "native",
-          "divide": "zero_checked_divide"
+          "divide": "zero_checked_divide",
+          "remainder": "zero_checked_remainder"
         },
         "compound": true,
         "bindings": {
-          "divide": "float64_divide"
+          "divide": "float64_divide",
+          "remainder": "float64_remainder"
         }
       }
     },
@@ -2293,7 +2325,7 @@
         "floor_divide": "int64_floor_divide",
         "floor_remainder": "int64_floor_remainder"
       },
-      "float64": { "true_divide": "float64_divide" }
+      "float64": { "true_divide": "float64_divide", "floor_remainder": "float64_floor_remainder" }
     },
     "mixed_numeric_operators": {
       "promotion": "floating_operand",
@@ -2301,7 +2333,8 @@
         "add",
         "subtract",
         "multiply",
-        "divide"
+        "divide",
+        "remainder"
       ],
       "comparisons": [
         "equal",
@@ -2315,7 +2348,8 @@
         "add",
         "subtract",
         "multiply",
-        "divide"
+        "divide",
+        "remainder"
       ]
     },
     "concatenation": {
@@ -2327,7 +2361,9 @@
     },
     "power": {
       "operand": "int64", "result": "int64", "compound": true,
-      "lowering": "checked_power", "binding": "int64_power"
+      "lowering": "checked_power", "binding": "int64_power",
+      "integer_promotion": "checked_int64_domain",
+      "floating": { "operand": "float64", "binding": "float64_power", "integer_exponent": "float64_integer_power" }
     },
     "three_way": {
       "result": "int64",

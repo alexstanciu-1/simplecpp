@@ -331,7 +331,7 @@ function compilerConversionPlan(mixed $metadata, array $definitions, array $type
         $promotion = names(at($row, 'promotion_operators'), 'Duplicate conversion promotion operator');
         // Lossless integer widening and integer-to-float rounding need no occurrence-level checks.
         requireThat($promotion === [] || (in_array($operation, ['numeric_floating', 'integer_widen'], true) && $sourceKind === 'integer'), 'Conversion strategy does not support promotion');
-        foreach ($promotion as $operator) requireThat(in_array($operator, ['compare', 'equal', 'not_equal', 'less', 'less_equal', 'greater', 'greater_equal', 'add', 'subtract', 'multiply', 'divide', 'true_divide', 'remainder', 'bit_and', 'bit_or', 'bit_xor'], true) && (!in_array($operator, ['remainder', 'bit_and', 'bit_or', 'bit_xor'], true) || $operation === 'integer_widen'), 'Unsupported promotion operator');
+        foreach ($promotion as $operator) requireThat(in_array($operator, ['compare', 'equal', 'not_equal', 'less', 'less_equal', 'greater', 'greater_equal', 'add', 'subtract', 'multiply', 'divide', 'true_divide', 'remainder', 'floor_remainder', 'power', 'bit_and', 'bit_or', 'bit_xor'], true) && (!in_array($operator, ['bit_and', 'bit_or', 'bit_xor'], true) || $operation === 'integer_widen'), 'Unsupported promotion operator');
         $binding = null;
         if (in_array($operation, ['checked_integer', 'floating_integer'], true)) {
             $binding = $bindings[$key] ?? null;
@@ -465,7 +465,7 @@ function compilerBinaryPlan(mixed $compiler, array $definitions, array $comparis
         literals($row, ['operand' => 'same_type', 'result' => $name, 'overflow' => 'native']);
         requireThat(is_bool(at($row, 'compound')), 'Compound policy must be boolean');
         foreach (object(at($row, 'operators')) as $op => $lowering) {
-            requireThat(isset($arithmeticSpelling[$op]) && ($definitions[$name]['strategy'] !== 'floating' || in_array($op, ['add', 'subtract', 'multiply', 'divide'], true)), 'Unsupported arithmetic operator');
+            requireThat(isset($arithmeticSpelling[$op]) && ($definitions[$name]['strategy'] !== 'floating' || in_array($op, ['add', 'subtract', 'multiply', 'divide', 'remainder'], true)), 'Unsupported arithmetic operator');
             $expected = match ($op) { 'divide' => 'zero_checked_divide', 'remainder' => 'zero_checked_remainder', default => 'native' };
             requireThat($lowering === $expected, 'Unsupported arithmetic lowering policy');
             $binding = null;
@@ -477,12 +477,12 @@ function compilerBinaryPlan(mixed $compiler, array $definitions, array $comparis
     }
     foreach (object($compiler->division ?? (object)[]) as $operand => $bindings) {
         requireThat(in_array($operand, ['int64', 'float64'], true) && isset($definitions[$operand]), 'Unsupported division operand');
-        fields($bindings, $operand === 'int64' ? ['true_divide', 'floor_divide', 'floor_remainder'] : ['true_divide']);
+        fields($bindings, $operand === 'int64' ? ['true_divide', 'floor_divide', 'floor_remainder'] : ['true_divide', 'floor_remainder']);
         foreach (object($bindings) as $operator => $binding) {
             [$result, $strategy] = match ($operator) {
                 'true_divide' => ['float64', 'zero_checked_divide'],
                 'floor_divide' => ['int64', 'checked_floor_divide'],
-                'floor_remainder' => ['int64', 'checked_floor_remainder'],
+                'floor_remainder' => [$operand, 'checked_floor_remainder'],
             };
             requireThat(isset($definitions[$result]), 'Inactive division result');
             $plan[$operand][$operator] = ['result' => $result, 'lowering' => $strategy, 'compound' => false,
@@ -507,7 +507,16 @@ function compilerBinaryPlan(mixed $compiler, array $definitions, array $comparis
     }
     if (isset($compiler->power)) {
         $row = $compiler->power;
-        fields($row, ['operand', 'result', 'compound', 'lowering', 'binding']);
+        fields($row, ['operand', 'result', 'compound', 'lowering', 'binding', 'integer_promotion', 'floating']);
+        literals($row, ['integer_promotion' => 'checked_int64_domain']);
+        fields($row->floating, ['operand', 'binding', 'integer_exponent']);
+        literals($row->floating, ['operand' => 'float64']);
+        requireThat(isset($definitions['float64']), 'Inactive floating power operand');
+        $plan['float64']['power'] = ['result' => 'float64', 'lowering' => 'checked_power',
+            'compound' => boolean(at($row, 'compound')),
+            'integer_exponent' => compilerArithmeticBinding($compiler, textValue(at($row->floating, 'integer_exponent')),
+                'float64', 'float64', 'checked_power', 'int64'),
+            'binding' => compilerArithmeticBinding($compiler, textValue($row->floating->binding), 'float64', 'float64', 'checked_power')];
         literals($row, ['operand' => 'int64', 'result' => 'int64', 'lowering' => 'checked_power']);
         requireThat(isset($definitions['int64']), 'Inactive power operand');
         $plan['int64']['power'] = ['result' => 'int64', 'lowering' => 'checked_power',

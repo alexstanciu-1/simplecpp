@@ -15,6 +15,10 @@ namespace scpp {
 ::uint8_t uint8_shift_right(::uint8_t left, ::int64_t count);
 @optional_helpers@// Binary64 division rejects both signs of zero; other results follow native IEEE arithmetic.
 double float64_divide(double left, double right);
+double float64_remainder(double left, double right);
+double float64_floor_remainder(double left, double right);
+double float64_power(double base, double exponent);
+double float64_integer_power(double base, ::int64_t exponent);
 double int64_true_divide(::int64_t left, ::int64_t right);
 ::int64_t int64_floor_divide(::int64_t left, ::int64_t right);
 ::int64_t int64_floor_remainder(::int64_t left, ::int64_t right);

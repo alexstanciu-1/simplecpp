@@ -35,7 +35,7 @@ were adopted and no general expression-order machinery was expanded.
 `tests/float_compounds.php` covers all operators, aliases, ordinary/value/reference
 storage, self reads, an RHS that mutates the destination, and compound for headers.
 It checks one RHS preparation visit, unknown post-write constants, binding identity,
-lowering purity, minimal helper includes and rejected mixed/remainder operands.
+lowering purity, minimal helper includes and rejected bitwise operands.
 
 Incremental tests reuse an unchanged caller AST through provider edits, signature
 failure, retry without edits, literal overflow and recovery. Successful output is

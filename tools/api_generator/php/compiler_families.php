@@ -12,9 +12,10 @@ function compilerMixedNumericOperations(object $compiler, array $definitions): o
     $arithmetic = names(at($group, 'arithmetic'));
     $comparisons = names(at($group, 'comparisons'));
     $compounds = names(at($group, 'compound_operators'));
-    requireThat(array_diff($arithmetic, ['add', 'subtract', 'multiply', 'divide']) === [], 'Unsupported mixed arithmetic operator');
+    requireThat(array_diff($arithmetic, ['add', 'subtract', 'multiply', 'divide', 'remainder']) === [], 'Unsupported mixed arithmetic operator');
     requireThat(array_diff($comparisons, COMPARISONS) === [], 'Unsupported mixed comparison operator');
     requireThat(array_diff($compounds, $arithmetic) === [], 'Compound requires an admitted mixed arithmetic operator');
+    if (isset($compiler->division->float64->floor_remainder)) $arithmetic[] = 'floor_remainder';
     $compiler->promotions = [];
     foreach ($definitions as $integer => $i) foreach ($definitions as $floating => $f) {
         if ($i['strategy'] !== 'integer' || $f['strategy'] !== 'floating') continue;
@@ -64,6 +65,8 @@ function compilerConversionFamilies(object $compiler, array $definitions, array 
         }
         $row = (object)['from' => $from, 'to' => $to, 'contexts' => names(at($rule, 'contexts')),
             'operation' => $operation, 'promotion_operators' => []];
+        if (isset($compiler->power) && $source['strategy'] === 'integer'
+            && in_array($to, ['int64', 'float64'], true)) $row->promotion_operators[] = 'power';
         $compiler->conversions[] = $row;
     }
     unset($compiler->conversion_families);
@@ -225,7 +228,7 @@ function compilerPromotionPermissions(object $compiler, array $requirements): vo
 }
 
 /** Replace complete validated family groups, preserving the writable side of compound promotion. */
-function compilerNumericPromotions(array $promotions, array $definitions, array $types, array $binary): array {
+function compilerNumericPromotions(array $promotions, array $definitions, array $types, array $binary, array $conversions): array {
     $families = [];
     $members = [];
     foreach ($definitions as $name => $definition) {
@@ -265,6 +268,33 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
     }
     [$binaryDispatch, $binaryRows] = compilerNumericPromotionCases($cells, $expected, $definitions, "\t\t\t");
     [$compoundDispatch, $compoundRows] = compilerNumericPromotionCases($compoundCells, $expectedCompound, $definitions, "\t\t\t\t");
+    $power = '';
+    if (isset($binary['int64']['power'])) {
+        foreach ($families as $name => $family) {
+            if ($family !== 4) {
+                requireThat($types[$name]['bits'] - (int)$types[$name]['signed'] <= 63, 'Unsupported power integer domain');
+                foreach (['int64', 'float64'] as $execution) {
+                    $conversion = compilerPromotionConversion($conversions, $name, $execution);
+                    requireThat($conversion === null || in_array('power', $conversion['promotion_operators'], true),
+                        'Power requires authorized numeric promotion');
+                }
+                if ($name !== 'int64' && $binary['int64']['power']['compound']) {
+                    $back = $conversions['int64:' . $name] ?? null;
+                    requireThat(($back['operation'] ?? null) === 'checked_integer'
+                        && in_array('compound_write_back', $back['contexts'], true), 'Power requires checked write-back');
+                }
+            }
+            $binaryRows[$name]['power'] = ['power'];
+            if ($binary['int64']['power']['compound']) $compoundRows[$name]['power'] = ['power'];
+        }
+        $power = strtr(<<<'PHP'
+		if ($operator === binary_operator::power) {
+			if ($right_family === 4 && $compound && $left_family !== 4) return null;
+			return (($left_family | $right_family) & 4) ? @float@::instance() : @integer@::instance();
+		}
+
+PHP, ['@float@' => 'type_' . $definitions['float64']['class'], '@integer@' => 'type_' . $definitions['int64']['class']]);
+    }
     if ($binaryRows === [] && $compoundRows === []) return ['', [], []];
     $familyCases = '';
     foreach ($members as $family => $types) $familyCases .= "\t\t\t" . implode(', ', $types) . " => $family,\n";
@@ -280,10 +310,10 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
 	/** Choose execution from a complete family group validated during generation. */
 	private static function numeric_promotion_execution(type_definition $left, type_definition $right, binary_operator $operator, bool $compound): ?type_definition
 	{
-		if ($left === $right) return null;
 		$left_family = self::numeric_promotion_family($left);
 		$right_family = self::numeric_promotion_family($right);
 		if ($left_family === 0 || $right_family === 0) return null;
+@power@		if ($left === $right) return null;
 		if ($compound) {
 			$mask = ($left_family << 3) | $right_family;
 			return match ($operator) {
@@ -304,7 +334,7 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
 		if ($execution === null) return null;
 		$conversion = $execution->scalar_kind() === value_kind::floating ? value_conversion::numeric_floating : value_conversion::integer_widen;
 		$left_conversion = $left === $execution ? value_conversion::identity : $conversion;
-		$right_conversion = $right === $execution ? value_conversion::identity : $conversion;
+		$right_conversion = $right === $execution@integral_exponent@ ? value_conversion::identity : $conversion;
 		return $execution;
 	}
 
@@ -332,7 +362,11 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
 	}
 
 PHP;
-    return [strtr($method, ['@families@' => $familyCases, '@binary@' => $binaryDispatch, '@compounds@' => $compoundDispatch]),
+    return [strtr($method, [
+        '@power@' => $power,
+        '@integral_exponent@' => $power === '' ? '' : ' || ($operator === binary_operator::power && $conversion === value_conversion::numeric_floating)',
+        '@families@' => $familyCases, '@binary@' => $binaryDispatch, '@compounds@' => $compoundDispatch,
+    ]),
         $binaryRows, $compoundRows];
 }
 

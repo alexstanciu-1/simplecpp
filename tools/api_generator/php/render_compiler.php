@@ -363,7 +363,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     $updates = compilerUpdatePlan($compiler, $definitions);
     $unary = compilerUnaryPlan($compiler, $definitions);
     $promotions = compilerPromotionPlan($compiler, $conversions, $definitions, $binary);
-    [$numericPromotion, $numericRows, $numericCompounds] = compilerNumericPromotions($promotions, $definitions, $types, $binary);
+    [$numericPromotion, $numericRows, $numericCompounds] = compilerNumericPromotions($promotions, $definitions, $types, $binary, $conversions);
     // Transport types participate in declarations and identity passing only. In particular
     // the PHP host never needs to represent UINT64_MAX or fold a uint64 operation.
     $optionalRequires = '';
@@ -1363,6 +1363,9 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
     $byteComparisons = [];
     $appendOperators = [];
     $family = $definitions[$identity]['strategy'];
+    if ($family === 'integer' && !isset($operations['power']) && ($binary['int64']['power']['compound'] ?? false)) {
+        $compoundOperators[] = 'binary_operator::power';
+    }
     $integerTypes = array_keys(array_filter($definitions, static fn(array $definition): bool => $definition['strategy'] === 'integer'));
     foreach ($operations as $op => $operation) {
         $result = 'type_' . $definitions[$operation['result']]['class'];
@@ -1463,6 +1466,11 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
             $symbol = $operation['binding']['symbol'];
             $expression = "'{$symbol}(' . \$left . ', ' . \$right . ')'";
             $headers[$operation['binding']['header']][] = "binary_operator::$op";
+            if (isset($operation['integer_exponent'])) {
+                $exponent = $operation['integer_exponent'];
+                requireThat($exponent['header'] === $operation['binding']['header'], 'Power bindings must share a header');
+                $expression = "(\$right_type === \$this ? '$symbol' : '{$exponent['symbol']}') . '(' . \$left . ', ' . \$right . ')'";
+            }
             // compilerArithmeticBinding validates the helper's declared result against the operation.
             $exactResults[] = "binary_operator::$op => $result::instance()";
         }

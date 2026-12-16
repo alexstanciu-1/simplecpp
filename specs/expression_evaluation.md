@@ -436,7 +436,7 @@ int -1, 0 or 1. Either NaN operand throws `unordered_comparison`. Guarded extrac
 and source failures preserve their existing left-to-right precedence. Signed zeros
 compare equal; infinities order normally.
 
-Canonical integer `**=` uses checked integer power and the existing compound
+Numeric `**=` and `%=` use [numeric power and remainder](compiler_scalars_v0_2.md#numeric-power-and-remainder) and the existing compound
 snapshot/extraction/write-back protocol. Negative exponent and overflow errors
 prevent compound write-back while preserving earlier RHS effects. The returned
 value is a snapshot of the updated destination.

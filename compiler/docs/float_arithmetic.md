@@ -4,7 +4,9 @@ Doc Status: supporting
 
 The [scalar contract](../../specs/compiler_scalars_v0_2.md#float64-arithmetic--2026-11-05)
 owns the semantics. All flavors support same-type `float`/`float64` binary
-`+ - * /` and unary signs. Mixed arithmetic uses the [shared promotion path](mixed_arithmetic.md); float remainder remains deferred; float echo is not added. [Discarded-value updates](float_updates.md) now reuse the existing update path.
+`+ - * / % **` and unary signs. Mixed arithmetic uses the [shared promotion path](mixed_arithmetic.md).
+[Numeric power and remainder](../../specs/compiler_scalars_v0_2.md#numeric-power-and-remainder)
+specifies the checked operations and integer exponents. [Discarded-value updates](float_updates.md) now reuse the existing update path.
 
 ## Ownership and preparation
 
@@ -44,7 +46,7 @@ are introduced.
 
 ## Verification — 2026-11-05
 
-`tests/float_arithmetic.php` checks all three flavors, unsupported mixed/remainder/
+`tests/float_arithmetic.php` checks all three flavors, unsupported bitwise and
 compound cases, one preparation visit per operand, absence of constant folding,
 lowering purity and runtime include selection. Incremental edits cover provider body
 changes, signature changes, literal overflow, retries without edits, recovery and a

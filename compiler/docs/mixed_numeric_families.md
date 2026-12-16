@@ -42,10 +42,10 @@ concrete rows internally to validate the renderer boundary.
 
 ## Verification
 
-`tests/mixed_numeric_families.php` exercises every admitted operator in both directions,
+`tests/mixed_numeric_families.php` exercises the original operators in both directions,
 alias spellings, result/execution identity, exact visit counts, reset/reprepare, emission
 purity, reference writes and for-header compounds in cpp/php/js. It checks rejected
-operands, remainder, narrowing compounds and cross-type ordinary assignment.
+operands, bitwise operations, narrowing compounds and cross-type ordinary assignment.
 
 Incremental tests change provider bodies and signatures through float, byte, uint8,
 int and invalid bool; exercise literal overflow, retry without edits, deletion,

@@ -719,6 +719,8 @@ if 9007199254740993 / 3 != 3002399751580331.0 or 9007199254740993 / 1 != 9007199
     return 5
 if 7 / 2.0 != 3.5 or 7.0 / 2 != 3.5 or 7.0 / 2.0 != 3.5:
     return 6
+if -7.5 % 3 != 1.5 or 7 % -3.0 != -2.0 or -7.5 % -3.0 != -1.5:
+    return 9
 if markNumber(7) / markNumber(2) != 3.5:
     return 7
 return 8
@@ -762,11 +764,18 @@ def division(work, flavor, library):
             previous = artifacts(bundle)
             manifest = (bundle/'manifest.json').read_bytes()
             source_edit(peer, floating)
-            failed = invoke(resident)
-            fresh_invalid = fresh_build(app, work/f'division-bad-{index}')
-            assert 'Unsupported binary operands or operator' in failed.get('error', ''), failed
-            assert failed['error'] == fresh_invalid.get('error')
-            assert artifacts(bundle) == previous and (bundle/'manifest.json').read_bytes() == manifest
+            edited = invoke(resident)
+            target = work/f'division-edited-{index}'
+            fresh_edit = fresh_build(app, target)
+            if operator == '//':
+                assert 'Unsupported binary operands or operator' in edited.get('error', ''), edited
+                assert edited['error'] == fresh_edit.get('error')
+                assert artifacts(bundle) == previous and (bundle/'manifest.json').read_bytes() == manifest
+            else:
+                assert 'error' not in edited and 'error' not in fresh_edit, (edited, fresh_edit)
+                assert artifacts(bundle) == artifacts(target)
+                assert any(b'scpp::float64_floor_remainder(' in part for part in artifacts(bundle).values())
+                native(bundle, work/'division-edited-modulo', (8, b'J', b''), library)
             source_edit(peer, body_edit)
             assert 'error' not in invoke(resident)
             fresh = work/f'division-fresh-{index}'
@@ -788,9 +797,10 @@ def division(work, flavor, library):
         ('7 % 0', b'', b'modulo_by_zero'),
         ('7 / -0.0', b'', b'division_by_zero'),
         ('7.0 / 0.0', b'', b'division_by_zero'),
+        ('7.0 % -0.0', b'', b'division_by_zero'),
         ('(-9223372036854775807 - 1) // -1', b'', b'division_overflow'),
     ]):
-        source_edit(main, f'q: {"float" if " / " in expression else "int"} = {expression}\nreturn markNumber(8)')
+        source_edit(main, f'q: {"float" if " / " in expression or ".0" in expression else "int"} = {expression}\nreturn markNumber(8)')
         target = work/f'division-error-{index}'
         result = fresh_build(app, target)
         assert 'error' not in result, result

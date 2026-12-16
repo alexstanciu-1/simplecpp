@@ -1165,7 +1165,7 @@ abstract class type_definition
 	/** Compound execution consumes settled conversions; a type can also select a flavor-specific binding. */
 	public function lower_prepared_compound(ast_assignment_statement $site, string $left, string $right): string
 	{
-		return $this->lower_cpp_binary($site->operator, $left, $right, $this);
+		return $this->lower_cpp_binary($site->operator, $left, $right, $site->value->value_type());
 	}
 
 	/** Consume the original prepared operand types when selecting the native binding. */

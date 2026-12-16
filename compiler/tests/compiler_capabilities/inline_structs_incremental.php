@@ -52,7 +52,7 @@ foreach ([
 	'struct A { public int $n; } function fill(int &$x):void { $x=1; } $a A; fill($a->n);' => 'Reference argument requires stable variable storage',
 	'struct A { public bool $ok; } $a A; ++$a->ok;' => 'Unsupported update type',
 	'struct A { public readonly int $n = 0; } $a A; $result = ++$a->n;' => 'Cannot modify readonly property n',
-	'struct A { public byte $n = 2; } $a A; $a->n **= 3;' => 'Unsupported compound operands or write-back type',
+	'struct A { public byte $n = 2; } $a A; $a->n **= 3.0;' => 'Unsupported compound operands or write-back type',
 	'struct A { public float $scale; } $a A; $a->scale = 2;' => 'Unsupported implicit conversion from int64 to float64',
 	'enum Mode { case Ready = 0; } data struct A { public Mode $mode; public int $n = 0; } $a A = {n:1};' => 'Missing required argument: mode',
 	'class C {} $a unique<C>;' => 'Unique owner requires a concrete struct payload',
