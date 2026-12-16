@@ -16,6 +16,11 @@ final class generic_copyable_type extends type_definition
 	}
 
 	/** METHODS */
+	public function supports_value_copy(): bool
+	{
+		return true;
+	}
+
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
 		return $this->equatable && $right === $this && $operator === binary_operator::identical ? type_bool::instance() : null;
@@ -250,11 +255,10 @@ final class Generic_Capabilities
 			|| $element->binary_result(binary_operator::identical, $element) === type_bool::instance();
 	}
 
-	/** Reuse published copy-construction evidence and the ordinary strong owner copy rule. */
+	/** Use the same source operation for concrete and constrained values. */
 	public static function supports_copy(type_definition $element): bool
 	{
-		return $element instanceof generic_copyable_type || $element instanceof shared_record_type_definition
-			|| $element->supports_value_copy();
+		return $element->supports_value_copy();
 	}
 }
 

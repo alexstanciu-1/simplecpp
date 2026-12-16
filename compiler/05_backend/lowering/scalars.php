@@ -23,7 +23,7 @@ final class Scalar_Lowering
 		$string_result = $text_storage !== null;
 		$void = !$fn->is_implicit_entry && ($result === type_void::instance() || $result instanceof type_never);
 		$optional_record = $result instanceof nullable_record_type_definition || $result instanceof aggregate_result_type_definition;
-		if ($optional_record && ($fn->returns_reference || $fn->is_async
+		if ($result instanceof aggregate_result_type_definition && ($fn->returns_reference || $fn->is_async
 			|| (($fn->has_receiver() || $fn->is_static) && Scalar_Function_Lowering::carrier_name($result->payload_type) === null))) self::unsupported($fn);
 		$owner_hash = $fn->returns_reference ? null : (Scalar_Function_Lowering::application_hash_result($result)
 			?? (!$fn->is_async ? lowered_weak_hash::from_type($result)?->drop() : null));
@@ -75,7 +75,6 @@ final class Scalar_Lowering
 			}
 			$type = $p->type_def();
 			if ($type instanceof nullable_record_type_definition) {
-				if ($p->mode !== passing_mode::value || $fn->is_async || $fn->has_receiver() || $fn->is_static) self::unsupported($p);
 				if ($default !== null) {
 					if ($p->default_conversion() !== value_conversion::empty_carrier) self::unsupported($p);
 					$defaults[$i] = null;

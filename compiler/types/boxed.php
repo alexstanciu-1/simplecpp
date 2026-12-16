@@ -26,6 +26,11 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 
 	use collection_keyed_store;
 
+	public function storage_facts(): int /** uint16 */
+	{
+		return Value_Storage::MANAGED;
+	}
+
 	public function structural_encoding(): ?encoding_shape
 	{
 		return encoding_shape::leaf;

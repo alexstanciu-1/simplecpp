@@ -115,6 +115,47 @@ This is a declaration-bound conversion, not a synthetic cast node. Global infere
 preserves the literal's source type. Local [inference](inference.md) preserves the
 initializer's type except null; it does not authorize explicit conversion. Written casts use the same conversion path.
 
+## Value storage evidence
+
+The [record and optional contracts](../../specs/type_use_modifiers.md#record-storage-and-access)
+govern source behavior. The compiler separates three questions.
+
+- `supports_value_copy()` answers the source Copyable question. A generic
+  promise is sufficient inside a constrained body. An approved transfer
+  still needs a suitable source, destination and lifetime.
+- `concrete_storage_support()` reports true, false or unknown for a native
+  requirement. Missing evidence for a nonthrowing move does not prove that
+  a value cannot move. `supports_collection_copy()` controls concrete
+  publication. A forward record may participate before its layout settles.
+  The existing cycle check and native recipe assertions remain necessary.
+- `storage_facts()` exposes operation evidence for one canonical value. The
+  low four bits represent native copy construction, nonthrowing move
+  construction, nonthrowing move assignment and nonthrowing destruction.
+  The next four bits represent explicit negative evidence. Remaining bits
+  identify staged replacement, managed members, raw handles and authored
+  drops at the current or a nested level. The native port needs 16 bits
+  for this model. PHP uses one integer property on a record definition.
+
+Record layout preparation folds bases, fields and payload enum alternatives
+into a local mask, publishes it after successful binding and clears it on
+invalidation. Native positive evidence requires every member. A prohibition
+on one member survives unknown evidence on another. An owner contributes
+the operations of its handle. Following the pointee would introduce false
+cycles and confuse retaining an identity with copying its fields.
+
+For a staged optional, create private storage before evaluating a replacement.
+Finish potentially throwing copies while the old value is live. Retire the
+previous payload, transfer completed fields and publish presence last.
+On reset, release managed members through the same field operations. An
+authored destructor runs only on a live value. A nested authored drop
+needs separate construction guards and currently prevents this staged use.
+A nullable local with raw handles can use explicit member retains. A native
+optional collection wrapper performing direct payload copies cannot.
+
+Result protocol admission, presence of the successful value and permission
+to consume a named source remain independent. Storage evidence grants no
+new result publications or implicit extraction contexts.
+
 ## AST-owned facts
 
 `ast_keyword_expression` retains the exact literal word and token range. The existing

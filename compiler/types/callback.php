@@ -187,13 +187,17 @@ final class callable_signature_index
 final class owned_callable_type extends type_definition implements presence_test_type, default_reset_type, reference_call_node
 {
 	use collection_specializations;
-	use concrete_value_storage;
 
 	public function __construct(public private(set) callback_type_definition $signature)
 	{
 		$inputs = [];
 		foreach ($signature->inputs as $i => $input) $inputs[] = $signature->input_spelling($i);
 		parent::__construct('function<' . $signature->result->name . $signature->result_suffix() . '(' . implode(',', $inputs) . ')>');
+	}
+
+	public function storage_facts(): int /** uint16 */
+	{
+		return Value_Storage::NATIVE | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	public function cycle_return_target(): ?statement_return_target

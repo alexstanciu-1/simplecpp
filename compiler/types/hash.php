@@ -9,7 +9,6 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	use indexed_entry_read;
 	use checked_indexed_mutation;
 	use collection_specializations;
-	use concrete_value_storage;
 
 	/** PROPERTIES */
 	/** Retains the canonical value of this collection generation. */
@@ -26,6 +25,11 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	}
 
 	/** METHODS */
+	public function storage_facts(): int /** uint16 */
+	{
+		return Value_Storage::NATIVE | Value_Storage::MANAGED;
+	}
+
 	public function structural_encoding(): ?encoding_shape
 	{
 		return in_array($this->key_type->scalar_kind(), [value_kind::integer, value_kind::string], true) ? encoding_shape::mapping : null;

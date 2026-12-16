@@ -295,6 +295,7 @@ final class Type_Resolution
 			?? throw new diagnostic($child->source(), $child->byte_start(), 'Unknown or unsupported type: ' . $child->spelling());
 		if ($target instanceof record_type_definition) {
 			$target->require_complete_value($child);
+			$target->require_staged_storage($syntax);
 		} elseif ($target instanceof record_handle_definition && !($target instanceof shared_record_type_definition && $target->required)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'An explicit record handle cannot be nullable');
 		}
@@ -474,6 +475,7 @@ final class Type_Resolution
 	/** Resolve a canonical vector or keyed collection from already prepared element types. */
 	public static function collection(string $family, type_definition $element, ?type_definition $key): ?type_definition
 	{
+		if ($element instanceof nullable_record_type_definition && !$element->supports_collection_copy()) return null;
 		// Collection publication must not turn an explicit inline class back into its default shared type.
 		if ($element instanceof record_type_definition && $element->default_type() !== $element) return null;
 		$family = type_registry::STORAGE_FAMILIES[$family] ?? $family;

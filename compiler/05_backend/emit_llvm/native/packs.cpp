@@ -16,6 +16,11 @@ extern "C" void scpp_vector_bool_t_init(void* slot) noexcept { new (slot) scpp::
 extern "C" void scpp_vector_bool_t_drop(scpp::vector_bool_t* value) noexcept { value->~vector_bool_t(); }
 extern "C" void scpp_vector_bool_t_assign(scpp::vector_bool_t* target, const scpp::vector_bool_t* source) { *target = *source; }
 
+static_assert(__is_nothrow_assignable(scpp::vector_bool_t&, scpp::vector_bool_t&&));
+extern "C" void scpp_vector_bool_t_move_replace(scpp::vector_bool_t* target, scpp::vector_bool_t* source) noexcept {
+    *target = static_cast<scpp::vector_bool_t&&>(*source);
+}
+
 // Opaque local storage in the LLVM emitter is four aligned i64 words.
 static_assert(sizeof(scpp::vector_string) <= 32 && alignof(scpp::vector_string) <= 8);
 extern "C" void scpp_vector_string_init(void* slot) noexcept { new (slot) scpp::vector_string(); }

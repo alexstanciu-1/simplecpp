@@ -33,7 +33,7 @@ trait Lowered_Carriers
 	public static function optional_collection_element(type_definition $type): ?string
 	{
 		if (!$type instanceof nullable_type_definition
-			|| $type->concrete_storage_support('copy_constructible') !== true) return null;
+			|| !$type->supports_collection_copy()) return null;
 		if (self::nullable_native_vector($type)) return self::native_value_name($type);
 		return $type instanceof type_nullable_string ? 'nullable_string' : self::carrier_name($type);
 	}

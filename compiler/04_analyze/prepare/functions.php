@@ -323,6 +323,9 @@ final class Function_Preparation
 					throw new diagnostic($declaration->source(), $start,
 						'Unknown or unsupported return type: ' . $syntax?->spelling(), $start, $syntax?->byte_end());
 				}
+				if ($type instanceof nullable_record_type_definition && $declaration->returns_reference) {
+					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Nullable records require a by-value return');
+				}
 				if ($declaration->is_async && $type->async_task() === null) {
 					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Unpublished async result: ' . $type->name);
 				}
@@ -385,6 +388,9 @@ final class Function_Preparation
 					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
 				}
 				Type_Resolution::require_parameter($parameter_type, $parameter);
+				if ($parameter_type instanceof nullable_record_type_definition && ($parameter->mode !== passing_mode::value || $declaration->is_async)) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a synchronous by-value parameter');
+				}
 				if ($parameter_type instanceof generator_type_definition && ($declaration->is_async || $declaration->returns_reference
 					|| $declaration->parent instanceof ast_method_owner || $is_producer
 					|| $parameter->mode === passing_mode::readonly_reference || $parameter->default_value !== null

@@ -352,7 +352,7 @@ trait Lowered_Optional_Records
 		$this->scoped(function () use ($from, $target) {
 			if ($from->payload->type === 'shared') {
 				$this->function->instructions[] = new lowered_owner_write($target->payload, owner_opcode::take, $from->payload, null, false);
-			} else $this->copy_record($target->payload, $from->payload, move_strings: true, move_collections: $target->error !== null);
+			} else $this->copy_record($target->payload, $from->payload, move_strings: true, move_collections: true);
 			$this->function->store($target->present, 1);
 			$this->function->store($from->present, 0);
 		});
@@ -374,19 +374,10 @@ trait Lowered_Optional_Records
 			$this->function->instructions[] = new lowered_owner_write($slot->payload, owner_opcode::empty, null, null, false);
 			return;
 		}
-		if ($slot->error !== null) {
-			$empty = $this->record_layout_slot($this->function->layouts[$slot->payload->type]);
-			$this->retire_optional_record($slot);
-			$this->reset_record_members($slot->payload, $empty);
-			return;
-		}
+		$layout = $this->function->layouts[$slot->payload->type];
+		$empty = $layout->managed_value ? $this->record_layout_slot($layout) : null;
 		$this->retire_optional_record($slot);
-		foreach ($this->function->layouts[$slot->payload->type]->fields as $field => $kind) {
-			if ($kind !== 'string') continue;
-			$empty = $this->string_literal_slot('');
-			$member = $this->function->field($slot->payload, $field);
-			$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $member, $empty);
-		}
+		if ($empty !== null) $this->reset_record_members($slot->payload, $empty);
 	}
 
 	/** Move empty owning members into retired payload storage without reading uninitialized scalars. */
@@ -395,7 +386,7 @@ trait Lowered_Optional_Records
 		$layout = $this->function->layouts[$target->type];
 		foreach ($layout->fields as $field => $kind) {
 			$nested = $this->function->layouts[$kind] ?? null;
-			if (!$nested?->managed_value && !in_array($kind, ['shared', 'string', 'vector', 'vector_string', 'sequence'], true)) continue;
+			if (!$nested?->managed_value && !in_array($kind, ['shared', 'weak', 'string', ...lowered_layout::VECTOR_MEMBERS, 'sequence'], true)) continue;
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($empty, $field);
 			if ($nested !== null) $this->reset_record_members($to, $from);
@@ -527,13 +518,13 @@ trait Lowered_Optional_Records
 		$this->function->instructions[] = $done;
 	}
 
-	/** Commit using nonthrowing scalar copies and string moves. Staging owns no authored cleanup. */
+	/** Commit using nonthrowing field transfers. Staging owns no authored cleanup. */
 	private function publish_optional_record(lowered_optional_record $slot, scalar_place $stage, bool $assign_payload = false): void
 	{
 		if (!$assign_payload) $this->retire_optional_record($slot);
 		if ($slot->payload->type === 'shared') {
 			$this->function->instructions[] = new lowered_owner_write($slot->payload, owner_opcode::take, $stage, null, false);
-		} else $this->copy_record($slot->payload, $stage, move_strings: true, move_collections: $slot->error !== null);
+		} else $this->copy_record($slot->payload, $stage, move_strings: true, move_collections: true);
 		$this->clear_record_result_error($slot);
 		$this->function->store($slot->present, 1);
 	}

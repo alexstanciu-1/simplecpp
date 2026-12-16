@@ -64,7 +64,7 @@ trait Lowered_Record_Values
 				continue;
 			}
 			$record_table = $layout->record_tables[$kind] ?? null;
-			if ($record_table === null && !in_array($kind, ['shared', 'weak', 'string', 'nullable_string', 'exception', 'vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
+			if ($record_table === null && !in_array($kind, ['shared', 'weak', 'string', 'nullable_string', 'exception', ...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
 			$member = $this->function->field($slot, $field);
 			$this->function->instructions[] = in_array($kind, ['shared', 'weak'], true) ? new lowered_empty_field($member) : new lowered_member_init($member);
 			$this->function->instructions[] = $record_table === null ? lowered_cleanup_local::owned_storage($member)
@@ -110,9 +110,9 @@ trait Lowered_Record_Values
 		elseif ($kind === 'exception') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
 		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment($move_collections ? sequence_assignment::move : sequence_assignment::copy, $layout->sequence_elements[$field], $to, $from);
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
-		elseif ($move_collections && in_array($kind, ['vector', 'vector_string'], true)) $this->function->define(scalar_opcode::collection_move_replace, [$to, $from]);
+		elseif ($move_collections && in_array($kind, lowered_layout::VECTOR_MEMBERS, true)) $this->function->define(scalar_opcode::collection_move_replace, [$to, $from]);
 		elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind]) || $kind === 'nullable_string') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
-		elseif (isset(lowered_layout::NATIVE_POINTER_FIELDS[$kind]) || isset($this->function->record_tables[$kind]) || in_array($kind, ['vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
+		elseif (isset(lowered_layout::NATIVE_POINTER_FIELDS[$kind]) || isset($this->function->record_tables[$kind]) || in_array($kind, [...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
 		elseif (($this->function->layouts[$kind] ?? null)?->optional_payload !== null) {
 			$this->copy_optional_record($this->optional_record_parts($to), $this->optional_record_parts($from), $move_strings);
 		}

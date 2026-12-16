@@ -29,7 +29,6 @@ final class record_type_definition extends inheritable_type_definition implement
 {
 	use nominal_async_task;
 	use collection_specializations;
-	use concrete_value_storage;
 
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */
@@ -52,6 +51,8 @@ final class record_type_definition extends inheritable_type_definition implement
 	private ?\WeakMap $class_unions = null;
 
 	/** PREP FACTS */
+	/** Prepared fact: aggregate operations folded as inline members settle. */
+	private int $storage /** uint16 */ = 0;
 	/** Prepared fact: fixed-array bytes embedded in this record through bases and inline fields. */
 	private int $array_bytes /** uint32 */ = 0;
 	/** Prepared fact: the base relation and local field names/types have been validated. */
@@ -183,6 +184,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->layout_state = record_layout_state::pending;
 		$this->task_binding = null;
 		$this->array_bytes = 0;
+		$this->storage = 0;
 		$this->method_contract_ready = false;
 		$this->hook_slots = [];
 		$this->base_type = null;
@@ -214,6 +216,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->layout_state = record_layout_state::pending;
 		$this->task_binding = null;
 		$this->array_bytes = 0;
+		$this->storage = 0;
 		$this->method_contract_ready = false;
 		$this->hook_slots = [];
 		$this->base_type = null;
@@ -273,6 +276,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */): record_layout_state
 	{
 		$this->dependencies->forget($this);
+		$storage = Value_Storage::NATIVE | Value_Storage::STAGE;
 		if ($this->declaration instanceof ast_payload_enum_declaration) {
 			foreach ($this->declaration->variants as $variant) {
 				foreach ($variant->payloads as $payload) {
@@ -283,6 +287,7 @@ final class record_type_definition extends inheritable_type_definition implement
 						throw new diagnostic($payload->source(), $payload->byte_start(), 'Unsupported enum payload type: ' . $payload->written->spelling());
 					}
 					$payload->settle_type($type);
+					$storage = Value_Storage::compose($storage, $type->storage_facts());
 				}
 			}
 		}
@@ -369,6 +374,9 @@ final class record_type_definition extends inheritable_type_definition implement
 			throw new diagnostic($this->declaration->source(), $this->declaration->byte_start(), 'Base requires named data inputs');
 		}
 		$bytes = $this->base()?->array_bytes() ?? 0;
+		if (($parent = $this->base()) !== null) $storage = Value_Storage::compose($storage, $parent->storage_facts());
+		if ($this->declaration->is_restricted_union || $this->polymorphic()) $storage &= ~Value_Storage::STAGE;
+		if ($this->declaration->method('__destruct') !== null) $storage |= Value_Storage::AUTHORED_DROP;
 		$field_inputs = [];
 		foreach ($this->declaration->methods['__construct']->parameters ?? [] as $parameter) {
 			if ($parameter instanceof ast_field_parameter) $field_inputs[$parameter->short_name] = true;
@@ -396,6 +404,7 @@ final class record_type_definition extends inheritable_type_definition implement
 				if ($field->type_reference instanceof ast_compound_type_reference) {
 					if ($field->initializer !== null) throw new diagnostic($field->source(), $field->initializer->byte_start(), 'Readonly union field requires constructor initialization');
 					$state = record_layout_state::awaiting_union_fields;
+					$storage = Value_Storage::compose($storage, Value_Storage::MANAGED | Value_Storage::OWNER);
 					continue;
 				}
 				$type = Type_Resolution::storage($field->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
@@ -424,6 +433,7 @@ final class record_type_definition extends inheritable_type_definition implement
 					}
 				} elseif ($type instanceof nullable_record_type_definition) {
 					$type->payload_type->prepare_layout($symbols, $active, $work, $failed);
+					$type->payload_type->require_staged_storage($field);
 				} elseif (!($type instanceof record_handle_definition) && !$type?->supports_instance_field()) {
 					throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 						'Unsupported instance field type: ' . $field->type_reference->spelling());
@@ -464,6 +474,7 @@ final class record_type_definition extends inheritable_type_definition implement
 					throw new diagnostic($field->source(), $field->byte_start(), 'Record fixed-array storage exceeds uint32 inline payload capacity');
 				}
 				$bytes += $field_bytes;
+				$storage = Value_Storage::compose($storage, $type->storage_facts());
 				$field->settle_type($type);
 			} catch (diagnostic|diagnostic_group $error) {
 				diagnostic_group::collect($errors, $error);
@@ -471,10 +482,36 @@ final class record_type_definition extends inheritable_type_definition implement
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
 		$this->array_bytes = $bytes;
+		$this->storage = $storage;
 		$this->layout_state = $state;
 		// A declaration-only unit may emit dependent constructor or owner declarations.
 		$work?->change_source($this->source_key);
 		return $state;
+	}
+
+	public function storage_facts(): int /** uint16 */
+	{
+		return $this->storage;
+	}
+
+	/** Intern the collection before visiting its record argument. Layout preparation
+	 * checks cycles and fields, and native recipes assert unproven requirements. */
+	public function supports_collection_copy(): bool
+	{
+		return $this->concrete_storage_support('copy_constructible') !== false;
+	}
+
+	/** Source copying may use field operations even where a native recipe has no evidence. */
+	public function supports_value_copy(): bool
+	{
+		return $this->concrete_storage_support('copy_constructible') ?? (bool)($this->storage & Value_Storage::STAGE);
+	}
+
+	public function require_staged_storage(ast_node $site): void
+	{
+		if ($this->layout_ready() && !($this->storage & Value_Storage::STAGE)) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Nullable record requires staged copy, replacement and cleanup: ' . $this->name);
+		}
 	}
 
 	/** Walk prepared inline storage, including fields inherited by a nested payload. */
@@ -980,7 +1017,6 @@ final class record_type_definition extends inheritable_type_definition implement
 /** Canonical identity of a strong owner or weak observer of an application record. */
 abstract class record_handle_definition extends type_definition implements modified_value, record_owner_type
 {
-	use concrete_value_storage;
 	use concrete_async_task;
 
 	/** PROPERTIES */
@@ -1018,6 +1054,11 @@ abstract class record_handle_definition extends type_definition implements modif
 	public function supports_inferred_local(): bool
 	{
 		return true;
+	}
+
+	public function storage_facts(): int /** uint16 */
+	{
+		return Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	/** An omitted by-value argument can have an empty default for a copyable handle. */
@@ -1088,9 +1129,9 @@ final class unique_record_type_definition extends record_handle_definition imple
 		return $this->payload->handle_name('unique');
 	}
 
-	public function concrete_storage_support(string $requirement): ?bool
+	public function storage_facts(): int /** uint16 */
 	{
-		return $requirement === 'copy_constructible' ? false : parent::concrete_storage_support($requirement);
+		return Value_Storage::MOVE_ONLY | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	/** Selection operands are checked individually before the resulting owned value can transfer. */

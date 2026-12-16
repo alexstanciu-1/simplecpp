@@ -123,8 +123,8 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             if (isset($applicationCases[$variant])) continue;
             $app = $append ? 'application_appendable_hash_type' : 'application_hash_type';
             $applicationCases[$variant] = $append
-                ? "\t\tif (\$family === " . var_export($family, true) . " && \$second === $key::instance() && \$element->concrete_storage_support('copy_constructible') === true) return new $app(\$element, \$second);\n"
-                : "\t\tif (\$family === " . var_export($family, true) . " && \$second?->hash_key_supported() && \$element->concrete_storage_support('copy_constructible') === true) return new $app(\$element, \$second);\n";
+                ? "\$second === $key::instance() ? new $app(\$element, \$second) : "
+                : "new $app(\$element, \$second)";
             $recipe = applicationHashRecipeArguments($runtime, $hash, $append);
             $appInitialization = '';
             if ($hash['initialization'] !== null) {
@@ -156,7 +156,12 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         }
         $cases[] = "\t\t\tif ((\$element === $value::instance()) && (\$second === $key::instance())) return $class::instance();";
     }
-    return [$code, implode("\n", $cases), $family, ($applicationCases['append'] ?? '') . ($applicationCases['generic'] ?? '')];
+    $dispatch = ($applicationCases['append'] ?? '') . ($applicationCases['generic'] ?? '');
+    if ($dispatch !== '') {
+        $dispatch = "\t\tif (\$family === " . var_export($family, true) . " && \$second?->hash_key_supported() && \$element->supports_collection_copy()) {\n"
+            . "\t\t\treturn $dispatch;\n\t\t}\n";
+    }
+    return [$code, implode("\n", $cases), $family, $dispatch];
 }
 
 /** Application classes are shared across payloads; test the associated type at preparation time. */

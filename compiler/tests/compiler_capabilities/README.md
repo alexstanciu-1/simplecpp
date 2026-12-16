@@ -38,6 +38,13 @@ The `record_field_reads` trace checks destructor timing around numeric and
 string RHS effects for returned shared receivers.
 The positive C++ and LLVM programs share the same source and expected output.
 
+[Value storage](value_storage.phs) groups six isolated nullable record
+shapes, mixed managed fields, copy independence, shared and weak lifetime,
+exception rollback, finalization and optional inline-class method calls.
+The [preparation and revision checks](value_storage_incremental.php) cover
+native evidence, generic copy, composition restrictions, forward collection
+arguments and fresh versus incremental recovery in all four syntax flavors.
+
 [Nullable results](nullable_results.phs) and its [provider](nullable_results_provider.phs)
 exercise PHP `result<?int>` across source units. One executable per backend
 checks four states, both signed endpoints, method and function returns,

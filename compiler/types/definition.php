@@ -81,13 +81,56 @@ interface borrowed_append_cursor_type extends appendable_collection_type
 {
 }
 
-/** Existing owned-value lifecycle accepted by concrete recipes; native assertions still verify every requirement. */
+/** Prepared value operations. Positive native evidence intersects across members,
+ * explicit prohibitions accumulate, and missing evidence remains unknown. */
+final class Value_Storage
+{
+	public const int COPY /** uint16 */ = 1;
+	public const int MOVE_CONSTRUCT /** uint16 */ = 2;
+	public const int MOVE_ASSIGN /** uint16 */ = 4;
+	public const int DESTROY /** uint16 */ = 8;
+	public const int NATIVE /** uint16 */ = self::COPY | self::MOVE_CONSTRUCT | self::MOVE_ASSIGN | self::DESTROY;
+	public const int MOVE_ONLY /** uint16 */ = (self::NATIVE ^ self::COPY) | (self::COPY << 4);
+	/** A complete payload can be staged, committed without throwing and reset. */
+	public const int STAGE /** uint16 */ = 256;
+	/** Only an embedded authored destructor needs separate partial-construction guards. */
+	public const int AUTHORED_DROP /** uint16 */ = 512;
+	public const int NESTED_DROP /** uint16 */ = 4096;
+	public const int MANAGED /** uint16 */ = 1024;
+	public const int OWNER /** uint16 */ = 2048;
+
+	/** Adapt packed facts to the generator's three-state recipe contract. */
+	public static function evidence(int $facts /** uint16 */, string $requirement): ?bool
+	{
+		$bit = match ($requirement) {
+			'copy_constructible' => self::COPY,
+			'nothrow_move_constructible' => self::MOVE_CONSTRUCT,
+			'nothrow_move_assignable' => self::MOVE_ASSIGN,
+			'nothrow_destructible' => self::DESTROY,
+			default => 0,
+		};
+		if ($facts & ($bit << 4)) return false;
+		return $facts & $bit ? true : null;
+	}
+
+	/** Merge an already bound member. A handle contributes its own operations without visiting its target. */
+	public static function compose(int $facts /** uint16 */, int $member /** uint16 */): int /** uint16 */
+	{
+		$common = self::NATIVE | self::STAGE;
+		if ($member & self::AUTHORED_DROP) {
+			$member &= ~(self::AUTHORED_DROP | self::STAGE);
+			$member |= self::NESTED_DROP | self::MANAGED;
+		}
+		return ($facts & $member & $common) | (($facts | $member) & ~$common);
+	}
+}
+
+/** Native recipe evidence. Member transfer still requires an executable operation. */
 trait concrete_value_storage
 {
-	public function concrete_storage_support(string $requirement): ?bool
+	public function storage_facts(): int /** uint16 */
 	{
-		return in_array($requirement, ['copy_constructible', 'nothrow_move_constructible', 'nothrow_move_assignable', 'nothrow_destructible'], true)
-			? true : null;
+		return Value_Storage::NATIVE | parent::storage_facts();
 	}
 }
 
@@ -841,9 +884,23 @@ abstract class type_definition
 	}
 
 	/** Null leaves a concrete lifecycle requirement unproven; native recipe assertions remain mandatory. */
-	public function concrete_storage_support(string $requirement): ?bool
+	final public function concrete_storage_support(string $requirement): ?bool
 	{
-		return null;
+		return Value_Storage::evidence($this->storage_facts(), $requirement);
+	}
+
+	/** Scalar publication establishes field transport independently of native recipe evidence. */
+	public function storage_facts(): int /** uint16 */
+	{
+		$kind = $this->scalar_kind();
+		if ($kind === null || $kind === value_kind::null) return 0;
+		return Value_Storage::STAGE | ($kind === value_kind::string ? Value_Storage::MANAGED : 0);
+	}
+
+	/** Concrete providers require published copy evidence unless a layout supplies its own proof. */
+	public function supports_collection_copy(): bool
+	{
+		return $this->concrete_storage_support('copy_constructible') === true;
 	}
 
 	/** Check source value copying independently of concrete collection recipe requirements. */

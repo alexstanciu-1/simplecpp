@@ -1,0 +1,116 @@
+struct Node {
+    public int $n = 19;
+    public function __destruct() { echo "D"; }
+}
+
+// The same empty and present paths must work without unrelated managed siblings.
+struct WordRow { public int $n; }
+struct TextRow { public string $s; }
+struct OptionalRow { public ?int $v; }
+struct StrongRow { public shared<Node> $item; }
+struct ObserverRow { public weak<Node> $item; }
+struct SequenceRow { public vector<int> $list; }
+
+function isolated_shapes():int {
+    $word WordRow;
+    $text TextRow;
+    $optional OptionalRow;
+    $strong StrongRow;
+    $observer ObserverRow;
+    $sequence SequenceRow;
+    $w ?WordRow = $word;
+    $t ?TextRow = $text;
+    $n ?OptionalRow = $optional;
+    $s ?StrongRow = $strong;
+    $o ?ObserverRow = $observer;
+    $v ?SequenceRow = $sequence;
+    $u ?StrongRow = null;
+    $a ?ObserverRow = null;
+    $b ?SequenceRow = null;
+    $u = $s;
+    $a = $o;
+    $b = $v;
+    if (!isset($w) || !isset($t) || !isset($n) || !isset($u) || !isset($a) || !isset($b)) { return 1; }
+    $u = null;
+    $a = null;
+    $b = null;
+    return isset($u) || isset($a) || isset($b) ? 2 : 0;
+}
+
+struct Row {
+    public shared<Node> $item;
+    public weak<Node> $observer;
+    public vector<bool> $flags;
+    public vector<string> $words = ["kept"];
+    public vector<int> $numbers = [7, 8];
+    public string $text = "start";
+    public ?int $optional = 5;
+    public float $scale = 2.5;
+}
+
+class Label { public string $name = "hello"; }
+
+struct Reader {
+    public function pass(?value<Label> $label):?value<Label> { return $label; }
+    public static function empty_label():?value<Label> { return null; }
+    public function read(?value<Label> $label):int {
+        if (!isset($label)) { return 0; }
+        $copy value<Label> = $label;
+        return $copy->name === "hello" ? 1 : 2;
+    }
+}
+
+function make_row(shared<Node> $owner):?Row {
+    $record Row;
+    $record->item = $owner;
+    $record->observer = weak($owner);
+    return $record;
+}
+
+function return_row(?Row $input):?Row {
+    try { return $input; }
+    finally { echo "F"; }
+}
+
+function inspect_row(?Row $input):int {
+    $copy Row = $input;
+    $input = null;
+    if ($copy->text !== "start" || $copy->scale !== 2.5) { return 1; }
+    if ($copy->words[0] !== "kept") { return 4; }
+    if ($copy->numbers[0] !== 7 || $copy->numbers[1] !== 8) { return 2; }
+    if (lock($copy->observer) !== $copy->item || $copy->item->n !== 19) { return 3; }
+    $copy->numbers[0] = 100;
+    return 0;
+}
+
+function fail_copy(?Row $input):?Row {
+    $other ?Row = $input;
+    throw new Exception("rollback");
+}
+
+function exercise():int {
+    $owner shared<Node> = new Node();
+    $watch = weak($owner);
+    $a ?Row = make_row($owner);
+    $owner = null;
+    $b ?Row = $a;
+    $a = null;
+    if (isset($a) || !isset($b) || lock($watch) === null) { return 10; }
+    $b = $b;
+    $a = return_row($b);
+    $b = null;
+    if (inspect_row($a) !== 0 || inspect_row($a) !== 0) { return 11; }
+    try { $a = fail_copy($a); }
+    catch (Exception $failure) { echo $failure->get_message(); }
+    if (inspect_row($a) !== 0) { return 12; }
+    $a = $b;
+    if (isset($a) || lock($watch) !== null) { return 13; }
+    echo "E";
+    return 0;
+}
+
+if (isolated_shapes() !== 0) { return 15; }
+$reader Reader;
+$label ?value<Label> = new Label();
+if ($reader->read($reader->pass($label)) !== 1 || $reader->read(Reader::empty_label()) !== 0) { return 14; }
+return exercise();

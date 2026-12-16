@@ -4,6 +4,10 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
+[Common value capabilities](value_capability_inventory.md#goal-1-review) covers
+slices 1–3, 6a and 7a. Review the measurements before extending authored
+results. Owner signature requirements remain unchanged.
+
 [Result operations](result_operations.md#implementation-order) tracks PHP
 success queries, sentinel conversions and equality on existing publications.
 PHP `result<?int>` now has a [grouped regression fixture](../../../compiler/tests/compiler_capabilities/nullable_results.phs).

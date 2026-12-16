@@ -12,7 +12,6 @@ abstract class vector_type_definition extends type_definition implements readonl
 	use indexed_entry_read;
 	use checked_indexed_mutation;
 	use collection_specializations;
-	use concrete_value_storage;
 
 	/** PROPERTIES */
 	/** Retains the canonical element of this collection generation. */
@@ -26,6 +25,17 @@ abstract class vector_type_definition extends type_definition implements readonl
 	}
 
 	/** METHODS */
+	/** Lexical field transfer requires either a native vector move or a supported sequence element. */
+	public function storage_facts(): int /** uint16 */
+	{
+		$facts = Value_Storage::NATIVE | Value_Storage::MANAGED;
+		$element = $this->element_type;
+		if (in_array($element->scalar_kind(), [value_kind::integer, value_kind::string, value_kind::boolean], true)
+			|| $element instanceof enum_type_definition || $element instanceof record_type_definition
+			|| ($element instanceof record_owner_type && $element->supports_value_copy())) return $facts | Value_Storage::STAGE;
+		return $facts;
+	}
+
 	public function lower_cpp_empty_local(string $name): string
 	{
 		return $this->cpp_type() . " $name{}";

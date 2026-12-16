@@ -427,7 +427,7 @@ trait Lowered_Hashes
 	{
 		if (!$type instanceof hash_type_definition) return null;
 		$value = $type->value_type;
-		if ($value instanceof nullable_record_type_definition && $value->concrete_storage_support('copy_constructible') === true) $value = $value->payload_type;
+		if ($value instanceof nullable_record_type_definition && $value->supports_collection_copy()) $value = $value->payload_type;
 		if (!$value instanceof record_type_definition || $value->declaration->kind !== record_kind::structure) return null;
 		return match ($type->key_type) {
 			type_string::instance() => builtin_drop::hash_record_string,

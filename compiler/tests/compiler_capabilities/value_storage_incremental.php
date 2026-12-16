@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../../boot.php';
+
+use scpp\compiler\{diagnostic, diagnostic_group, entry_target, flavor, Generic_Capabilities, Incremental_Project, source_file,
+	Source_Frontend, type_definition, type_registry, Value_Storage};
+
+function check_storage(bool $ok, string $message): void
+{
+	if (!$ok) throw new RuntimeException($message);
+}
+
+/** Prepare each probe without a backend, including the negative cases. */
+function storage_type(string $source): type_definition
+{
+	$body = (new Source_Frontend())->prepare(new source_file('storage', $source . ' return 0;', flavor::php), new entry_target(31));
+	return $body->body()->statements[0]->type_def();
+}
+
+$scalar = type_registry::resolve('float');
+check_storage($scalar->concrete_storage_support('copy_constructible') === null && $scalar->supports_value_copy(), 'Unknown native evidence lost source copying');
+check_storage(Value_Storage::evidence(Value_Storage::NATIVE, 'unpublished') === null, 'Unknown native requirement');
+check_storage(Value_Storage::evidence(Value_Storage::compose(0, Value_Storage::MOVE_ONLY), 'copy_constructible') === false, 'Prohibition lost to unknown evidence');
+$defs = 'struct S { public int $n; } class C { public string $text; } ';
+foreach (['shared<S>', 'weak<S>', 'unique<S>', 'C', '?C', 'value<C>', '?value<C>'] as $name) {
+	$init = match ($name) {
+		'C', 'value<C>' => ' = new C()',
+		'?C', '?value<C>' => ' = null',
+		default => '',
+	};
+	$type = storage_type($defs . '$v ' . $name . $init . ';');
+	check_storage($type->supports_value_copy() === ($name !== 'unique<S>'), $name . ' copy');
+	check_storage(Generic_Capabilities::supports_copy($type) === $type->supports_value_copy(), $name . ' generic copy');
+	foreach (['nothrow_move_constructible', 'nothrow_move_assignable', 'nothrow_destructible'] as $requirement) {
+		check_storage($type->concrete_storage_support($requirement) === true, $name . ' ' . $requirement);
+	}
+}
+foreach (['int', 'float', 'string', '?int', 'shared<S>', 'weak<S>', 'vector<int>'] as $field) {
+	$type = storage_type($defs . 'struct R { public ' . $field . ' $v; } $r ?R = null;');
+	check_storage($type->supports_value_copy() && ($type->payload_type->storage_facts() & Value_Storage::STAGE), $field . ' staged copy');
+	check_storage($type->concrete_storage_support('copy_constructible') === ($field === 'float' ? null : true), $field . ' native evidence');
+}
+foreach (['result', 'result_or_bool', 'result_or_false'] as $family) {
+	$type = type_registry::specialize($family, type_registry::resolve('int'));
+	check_storage(!$type->supports_value_copy() && !($type->storage_facts() & Value_Storage::STAGE), $family . ' protocol inherited payload');
+}
+foreach ([
+	'enum E:int { case A=1; } $item = E::A;' => false,
+	'enum E { case A; case B(string $text); } $item = E::A;' => true,
+	'struct Link { public shared<Link> $next; } $item Link;' => true,
+	'struct Base { public int $x; } struct Child extends Base { public int $y; } $item Child;' => false,
+	'struct Inner { public string $text; } struct Outer { public Inner $i; } $item Outer;' => true,
+	'struct Map { public hash<Point,string> $items; } struct Point { public int $x; } $item Map;' => true,
+] as $source => $managed) {
+	$type = storage_type($source);
+	check_storage((bool)($type->storage_facts() & Value_Storage::MANAGED) === $managed, $source);
+}
+foreach ([
+	'struct A { public vector<float> $v; } $a ?A = null;' => 'requires staged copy',
+	'struct A { public vector<?int> $v; } $a ?A = null;' => 'requires staged copy',
+	'struct A { public hash<int,string> $v; } $a ?A = null;' => 'requires staged copy',
+	'struct A { public shared<S> $v; } $a vector<?A> = [];' => 'Unavailable runtime specialization',
+	'struct A { public unique<S> $v; } $a A;' => 'move-only aggregate',
+	'function f(?S &$x):void {}' => 'synchronous by-value parameter',
+	'function f(?shared<S> $x):void {}' => 'cannot be nullable',
+	'function f():?weak<S> { return null; }' => 'cannot be nullable',
+	'$x ?unique<S> = null;' => 'cannot be nullable',
+	'function f():result<?string> { return null; }' => 'Unavailable runtime specialization',
+] as $source => $reason) {
+	try {
+		storage_type($defs . $source);
+	} catch (diagnostic|diagnostic_group $error) {
+		check_storage(str_contains($error->getMessage(), $reason), $error->getMessage());
+		continue;
+	}
+	throw new RuntimeException('Unexpected admission ' . $source);
+}
+
+/** Compare source units independently of the output directory.
+ * @return array<string,string> */
+function storage_units(string $path): array
+{
+	$units = [];
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path)) as $file) {
+		if (in_array($file->getExtension(), ['cpp', 'hpp'], true)) $units[substr($file->getPathname(), strlen($path))] = file_get_contents($file->getPathname());
+	}
+	ksort($units);
+	return $units;
+}
+
+foreach ([
+	'phs' => ['struct Leaf { public TYPE $x; }', 'struct Row { public Leaf $leaf; } $r ?Row = null; return 0;'],
+	'cpp' => ['struct Leaf { TYPE x; };', 'struct Row { Leaf leaf; }; ?Row r = null; return 0;'],
+	'py' => ["class Leaf:\n    x: TYPE\n", "r: nullable<value<Leaf>> = None\nreturn 0\n"],
+	'js' => ['struct Leaf { x:TYPE; }', 'struct Row { leaf:Leaf; } let r:?Row = null; return 0;'],
+] as $suffix => [$provider, $reader]) {
+	$root = $argv[1] . '/revision-' . $suffix;
+	mkdir($root);
+	$manifest = ['entry' => 'main.' . $suffix, 'sources' => ['main.' . $suffix, 'leaf.' . $suffix]];
+	file_put_contents($root . '/module.json', json_encode($manifest, JSON_THROW_ON_ERROR));
+	file_put_contents($root . '/main.' . $suffix, $reader);
+	$project = new Incremental_Project($root, $root . '/resident', new entry_target(31));
+	$stamp = time();
+	$last = [];
+	foreach (['int', 'string', 'hash<int,string>', 'int', 'missing', 'string'] as $index => $field) {
+		$path = $root . '/leaf.' . $suffix;
+		file_put_contents($path, $field === 'missing' ? '' : str_replace('TYPE', $field, $provider));
+		touch($path, ++$stamp);
+		$fresh = new Incremental_Project($root, $root . '/fresh' . $index, new entry_target(31));
+		foreach ([$project, $fresh] as $build) {
+			try {
+				$build->run();
+				check_storage($index !== 2 && $index !== 4, 'Accepted unavailable replacement in ' . $suffix);
+			} catch (diagnostic|diagnostic_group $error) {
+				check_storage(($index === 2 && str_contains($error->getMessage(), 'requires staged copy'))
+					|| ($index === 4 && str_contains($error->getMessage(), $suffix === 'py' ? 'value requires one concrete class' : 'Leaf')), $error->getMessage());
+			}
+		}
+		$units = storage_units($root . '/resident');
+		if ($index === 2 || $index === 4) {
+			check_storage($units === $last, 'Failed revision replaced output');
+			continue;
+		}
+		check_storage($units && $units === storage_units($root . '/fresh' . $index) && $units !== $last, 'Changed layout differs from fresh ' . $suffix);
+		check_storage($project->run()['preparation']['prepared'] === 0, 'No-op revisited unchanged storage');
+		$last = $units;
+	}
+}

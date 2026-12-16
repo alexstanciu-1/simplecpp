@@ -55,6 +55,8 @@ final class lowered_layout
 		'ir_nullable_i32' => type_int32::class, 'ir_nullable_u32' => type_uint32::class,
 	];
 
+	/** Native vector fields with nonthrowing move replacement in both emitters. */
+	public const array VECTOR_MEMBERS = ['vector', 'vector_string', 'vector_bool_t'];
 	public const array BOX_MEMBERS = ['mixed', 'dynamic'];
 	public const array OPTIONAL_COLLECTION_WORDS = ['optional_sequence' => 4, 'optional_owner_hash' => 2];
 	public const array NATIVE_POINTER_FIELDS = [
@@ -468,11 +470,7 @@ final class Lowered_Declarations
 				['present' => 'i64', 'payload' => 'shared', 'error' => 'exception'], managed_value: true);
 		}
 		$payload = $this->collect_layout($type, $layouts);
-		$supported = $optional instanceof aggregate_result_type_definition
-			? self::result_record_members($payload, $layouts)
-			: !$payload->owned_subobjects && !$payload->union_words
-				&& ($payload->scalar_fields_only($layouts) || ($type->base() === null && self::word_and_string_fields($type)));
-		if (!$supported) {
+		if ($optional instanceof aggregate_result_type_definition && !self::result_record_members($payload, $layouts)) {
 			Scalar_Lowering::unsupported($site);
 		}
 		$fields = ['present' => 'i64', 'payload' => $payload->name];
@@ -889,13 +887,7 @@ final class Lowered_Declarations
 	/** Such value records need an owning snapshot at a by-value boundary. */
 	public static function nested_drop_value(type_definition $type): bool
 	{
-		if (!$type instanceof record_type_definition) return false;
-		foreach ($type->declaration->fields as $field) {
-			$member = $field->type_def();
-			if ($member instanceof record_type_definition && ($member->declaration->method('__destruct') !== null || self::nested_drop_value($member))) return true;
-		}
-		$base = $type->base();
-		return $base !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base));
+		return ($type->storage_facts() & Value_Storage::NESTED_DROP) !== 0;
 	}
 
 	/** Published native vector storage shared by direct and named callback parameters. */
@@ -935,22 +927,8 @@ final class Lowered_Declarations
 	/** Identify structures requiring managed storage for a field or base subobject. */
 	public static function managed_record(type_definition $type): bool
 	{
-		if (!$type instanceof record_type_definition || !$type->supports_inline_layout()) return false;
-		if ($type->declaration instanceof ast_payload_enum_declaration) {
-			foreach ($type->declaration->variants as $case) {
-				foreach ($case->payloads as $payload) {
-					if ($payload->type === type_string::instance() || $payload->type instanceof shared_record_type_definition) return true;
-				}
-			}
-			return false;
-		}
-		if (($base = $type->base()) !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base))) return true;
-		foreach ($type->declaration->fields as $field) {
-			$field_type = $field->type_def();
-			if ($field_type instanceof nullable_record_type_definition || ($field_type instanceof vector_type_definition && ($field_type->element_type instanceof record_type_definition || self::sequence_handle($field_type->element_type) !== null || Scalar_Function_Lowering::sequence_word_kind($field_type->element_type) !== null)) || self::shared_slot($field_type) || $field_type instanceof weak_record_type_definition || $field_type instanceof type_nullable_string || Scalar_Function_Lowering::application_hash_field($field_type) !== null || Scalar_Function_Lowering::box_kind($field_type) !== null || Scalar_Function_Lowering::word_hash_storage($field_type) !== null || Scalar_Function_Lowering::record_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance(), type_vector_bool_t::instance()], true)
-				|| ($field_type instanceof record_type_definition && (self::managed_record($field_type) || $field_type->declaration->method('__destruct') !== null))) return true;
-		}
-		return false;
+		return $type instanceof record_type_definition && $type->supports_inline_layout()
+			&& ($type->storage_facts() & Value_Storage::MANAGED) !== 0;
 	}
 
 	/** Use a separate ABI name from every source record layout. */

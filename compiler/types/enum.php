@@ -21,7 +21,6 @@ final class enum_type_definition extends type_definition
 {
 	use nominal_async_task;
 	use collection_specializations;
-	use concrete_value_storage;
 
 	/** PROPERTIES */
 	/** @var \WeakMap<enum_type_definition,enum_type_links>|null */
@@ -68,6 +67,11 @@ final class enum_type_definition extends type_definition
 	}
 
 	/** METHODS */
+	public function storage_facts(): int /** uint16 */
+	{
+		return Value_Storage::NATIVE | Value_Storage::STAGE;
+	}
+
 	public function backing(): type_definition
 	{
 		return $this->backing ?? throw new \LogicException('Enum declaration is not prepared');

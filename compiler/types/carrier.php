@@ -20,6 +20,18 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 
 	/** METHODS */
+	/** Only split optional scalar fields use direct copy. A whole result never inherits payload operations. */
+	public function storage_facts(): int /** uint16 */
+	{
+		if (!Resolved_Value::allows_absence($this)) return 0;
+		$payload = $this->payload_type;
+		if ($payload->scalar_kind() === value_kind::string) return Value_Storage::MANAGED;
+		if ($payload instanceof enum_type_definition || in_array($payload->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean], true)) {
+			return Value_Storage::STAGE;
+		}
+		return 0;
+	}
+
 	/** An ordinary nullable value owns either an empty state or its copyable payload. */
 	public function supports_value_copy(): bool
 	{
@@ -444,9 +456,15 @@ final class nullable_record_type_definition extends application_optional_type
 		parent::__construct($payload);
 	}
 
-	public function concrete_storage_support(string $requirement): ?bool
+	public function storage_facts(): int /** uint16 */
 	{
-		return $this->payload_type->concrete_storage_support($requirement);
+		return Value_Storage::MANAGED | ($this->payload_type->storage_facts() & ~(Value_Storage::STAGE | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
+	}
+
+	/** The native optional container copies its payload directly and cannot retain raw handles. */
+	public function supports_collection_copy(): bool
+	{
+		return !($this->storage_facts() & Value_Storage::OWNER) && $this->payload_type->supports_collection_copy();
 	}
 
 	public function lower_cpp_condition(string $value, bool $negated = false): string
