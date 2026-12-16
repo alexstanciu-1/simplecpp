@@ -156,9 +156,48 @@ $text_true result_or_bool<string> = true_sentinel;
 $text_false result_or_bool<string> = false_sentinel;
 if (is_success($text_true) || !$text_true || $text_false || (string)$text_true !== "true" || (string)$text_false !== "false") { return 68; }
 if ((int)strpos("abc", "x") !== 0 || (string)strpos("abc", "x") !== "false") { return 69; }
-if (result_left(false) !== result_right()) { return 67; }
+function checked_pair(): bool { return result_left(false) !== result_right(); }
+if (checked_pair()) { return 67; }
 if (cli_argc() === 9) { echo result_left(true) === result_right(); }
 if (cli_argc() === 10) { if (result_left(true)) { echo "unexpected"; } }
 if (cli_argc() === 11) { echo $miss === result_left(true); }
 if (cli_argc() === 12) { echo result_left(true) === null; }
+function checked_real(bool $fail): result<float> {
+    if ($fail) { echo "F"; return new Exception("float"); }
+    return 3.0;
+}
+function checked_flag(bool $fail): result<bool> {
+    if ($fail) { echo "B"; return new Exception("bool"); }
+    return false;
+}
+function checked_count(): result<int> { return 3; }
+function checked_narrow(): result<int32> { return 3; }
+function maybe_count(bool $miss): result_or_bool<?int> {
+    if ($miss) { return false_sentinel; }
+    return 3;
+}
+function checked_peers(): int {
+    $a = checked_count();
+    $b = checked_real(false);
+    $c = checked_flag(false);
+    $maybe ?int = 3;
+    $empty ?int = null;
+    $missing result_or_false<int> = false_sentinel;
+    if ($a != $b || $b != $a || $a === $b || $b === $a) { return 71; }
+    if ($a !== 3 || 3 !== $a || $a != checked_count() || $a === null || null === $a) { return 72; }
+    if ($b !== 3.0 || 3.0 !== $b || $b != checked_real(false) || $b === null) { return 73; }
+    if ($c !== false || false !== $c || $c !== checked_flag(false) || $c === null) { return 74; }
+    if ($a !== $maybe || $maybe !== $a || $empty === $a || $a === $empty) { return 75; }
+    if ($a === $missing || $missing === $a || $c !== $missing || $missing !== $c) { return 76; }
+    if (maybe_count(true) === $a || $a !== maybe_count(false) || maybe_count(false) !== $a) { return 79; }
+    if ($c !== maybe_count(true) || maybe_count(false) === $c) { return 80; }
+    if (checked_narrow() != $a || $a != checked_narrow() || checked_narrow() === $a) { return 77; }
+    return 0;
+}
+$code = checked_peers();
+if ($code !== 0) { return $code; }
+if (cli_argc() === 13) { echo checked_real(true) === result_right(); }
+if (cli_argc() === 14) { echo checked_flag(true) === null; }
+if (cli_argc() === 15) { echo result_left(false) == checked_real(true); }
+if (cli_argc() === 1 && result_left(false) === right_float()) { return 78; }
 return 0;

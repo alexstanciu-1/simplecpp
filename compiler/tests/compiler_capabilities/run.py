@@ -18,7 +18,7 @@ NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
     'value_storage': b'LLLRNNRRRRIIISSSFrollbackDE',
-    'numeric_payloads': b'LR',
+    'numeric_payloads': b'LRLR',
     'generalized_results': b'1.25PPPtruefalse17PPFDFDFDDU9XD',
     'nullable_results': b'LLRLRFFFED!unknown||0|25',
     'carrier_value_arguments': b'NNKNBODKNDHOODMMRMP1IMP2TP0EP0RRCDNEEHWWUTMVBBBM',
@@ -67,7 +67,9 @@ RUNTIME_FAILURES = {
                          (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n'),
                          (5, b'L', b'carrier_no_value\n'), (6, b'L', b'carrier_no_value\n'),
                          (7, b'b', b'carrier_no_value\n'),
-                         *((argc, b'LRL', b'carrier_no_value\n') for argc in range(8, 12))],
+                         *((argc, b'LRL', b'carrier_no_value\n') for argc in range(8, 12)),
+                         (12, b'LRF', b'carrier_no_value\n'), (13, b'LRB', b'carrier_no_value\n'),
+                         (14, b'LRLF', b'carrier_no_value\n')],
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
     'integer_enums': [
         (1, b'3:High', b'Invalid value for enum helper\n'),
@@ -381,6 +383,17 @@ def execute_backend(args, mode, output, clang):
             units += [NATIVE / helper for helper in helpers]
     if args.fixture == 'void_never':
         verify_return_contract(mode, units)
+    if args.fixture == 'numeric_payloads':
+        # Each checked result becomes a scalar before its sibling may run.
+        cpp = mode == 'cpp'
+        authored = next(unit for unit in units if unit.name == ('main.cpp' if cpp else 'main.ll')).read_text()
+        start = 'fn_checked_pair() {' if cpp else 'define i64 @fn_checked_pair('
+        pair = authored.split(start, 1)[1].split('\n}', 1)[0]
+        read = '.value()' if cpp else '@scpp_result_payload('
+        left, right = pair.split('fn_result_right(', 1)
+        assert left.count(read) == right.count(read) == 1, pair
+        assert (' != ' if cpp else 'icmp ne i64') in right, pair
+        assert not any(token in pair for token in ('checked_ref(', 'has_value(', '@scpp_runtime_function_call_')), pair
     if args.fixture == 'owned_strings' and mode == 'llvm':
         slot = 'g_owned_banner'
         owner = next(unit for unit in units if unit.name == 'provider.ll').read_text()

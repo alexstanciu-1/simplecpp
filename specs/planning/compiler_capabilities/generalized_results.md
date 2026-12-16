@@ -263,3 +263,73 @@ On dev002 the default suite passed 948 of 973 tests in 95.55 seconds with
 24 jobs. The 25 failing names matched the baseline. All 22 capability tests
 passed in 10.50 seconds with four jobs. Generalized results passed alone in
 1.50 seconds. Style findings remained at the same 303 after line normalization.
+
+## Checked scalar comparisons against 5240bfaa6
+
+The shared comparison type query projects a checked integer, floating or
+boolean payload by value. Ordinary operands retain their type. Nullable and
+sentinel peers keep their independent state. Managed results retain their
+existing validation and snapshots. No new runtime entry point, layout, source
+admission rule or per-expression field was introduced.
+
+Capture each reached scalar once in source order. The capture is the snapshot,
+including across a sibling call or a deferred comparison of active alternatives.
+The exact word path compares the captured words. Mixed operations keep their
+prepared conversions. A fixed strict outcome still evaluates both reached
+operands and a failed left check skips the right operand.
+
+### Optimized observations
+
+The grouped numeric payload fixture includes a checked_pair function comparing
+two effectful result<int> calls with strict inequality. Both compiler versions
+compiled the same expanded source. Clang 18 used -O2 and libc++ without LTO.
+LLVM 18 optimized the emitted module at O2, with native bindings compiled
+separately. Counts below follow the successful path through those bindings.
+
+| Observation | Before | After |
+| --- | ---: | ---: |
+| checked_ref calls | 2 | 0 |
+| has_value calls | 2 | 0 |
+| value calls | 2 | 2 |
+| Whole-result snapshot copies | 1 | 0 |
+
+The remaining value calls enforce failure. LLVM uses the two existing
+scpp_result_payload calls followed by an integer comparison. The former LLVM
+path used two validation adapters, a snapshot constructor and a comparison
+adapter. These counts exclude producer calls, initialization and cleanup.
+
+### Measurements
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Handwritten lines in four compiler files | 2,808 | 2,828 |
+| if and elseif tokens across the four files | 261 | 263 |
+| instanceof tokens | 156 | 156 |
+| PHP bytes after loading lowering | 22,212,952 | 22,226,512 |
+| Warm expanded fixture preparation bytes | 958,632 | 958,632 |
+| Warm expanded fixture retained IR bytes | 825,056 | 748,728 |
+| Expanded fixture C++ source bytes | 118,772 | 111,655 |
+| Expanded fixture LLVM IR bytes | 312,710 | 269,751 |
+| Expanded fixture LLVM binding source bytes | 43,895 | 29,007 |
+
+Handwritten compiler code grew by 20 lines. The common projection and deferred
+word handling coexist with the managed and alternative-state paths. No
+generator branch changed. Eight preparation probes retained their visit counts
+and bytes. The generalized results, nullable results and value storage fixtures
+kept byte-identical C++ and LLVM output. The emitted sizes are text sizes.
+No execution-time speedup was measured.
+
+The expanded runtime fixture also exposed a baseline error on both backends.
+A successful result<bool> containing false compared unequal to the active false
+sentinel of result_or_bool<?int>. The baseline jumped to the unequal branch
+without comparing the boolean. Both baseline programs returned 80. The shared
+comparison input now exposes the boolean to the alternative comparison, as
+required by the existing active-boolean rule. The grouped fixture also checks
+the success arm, mixed promotions, narrow integers, strict disjoint types,
+null, left and right failure order and the emitted two-read comparison.
+
+Final dev002 verification passed 948 of 973 default tests in 91.60 seconds
+with 24 jobs. The 25 failing names matched the baseline. All 22 capability
+tests passed in 10.15 seconds with four jobs. The numeric payload fixture
+passed alone in 1.24 seconds. Style findings remained at the same 303 after
+line normalization.

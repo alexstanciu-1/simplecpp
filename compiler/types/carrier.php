@@ -141,11 +141,11 @@ abstract class carrier_type_definition extends type_definition implements presen
 	/** Match shared alternate states and compare present payloads using the prepared scalar conversions. */
 	private function lower_peer_equality(ast_binary_expression $expr, string $left, string $right): string
 	{
-		$left_type = $expr->left->type_def();
-		$right_type = $expr->right->type_def();
+		$comparison = $expr->peer_equality;
+		$left_type = value_projection::comparison_type($expr->left);
+		$right_type = value_projection::comparison_type($expr->right);
 		$left_carried = $left_type instanceof self;
 		$right_carried = $right_type instanceof self;
-		$comparison = $expr->peer_equality;
 		$execution = $comparison->execution;
 		$payloads_equal = 'false';
 		if ($execution !== null) {

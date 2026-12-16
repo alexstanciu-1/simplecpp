@@ -130,6 +130,15 @@ enum value_projection
 		return $type->result_protocol()?->projection ?? self::nullable;
 	}
 
+	/** A checked scalar is captured by value. Other peers retain their alternative state or managed lifetime. */
+	public static function comparison_type(ast_expression $operand): type_definition
+	{
+		$type = $operand->type_def();
+		if (self::resolve($type) !== self::checked) return $type;
+		$payload = $type->operand_payload();
+		return in_array($payload->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true) ? $payload : $type;
+	}
+
 	public function has_sentinel(): bool
 	{
 		return $this === self::false_sentinel || $this === self::bool_sentinel;
@@ -275,7 +284,7 @@ class ast_binary_expression extends ast_expression
 				$this->numeric_execution = numeric_execution::native_word;
 			}
 		}
-		if ($kind === value_kind::boolean && $peer_equality === null && !($conversions & value_conversion::EXTRACT)) $this->settle_scalar_equality();
+		if ($kind === value_kind::boolean && !($conversions & value_conversion::EXTRACT)) $this->settle_scalar_equality();
 		$this->byte_comparison = $folded === null && $peer_equality === null
 			&& $this->execution_type->uses_byte_comparison($this->operator)
 			&& $this->left->value_type() === $this->execution_type
@@ -292,9 +301,10 @@ class ast_binary_expression extends ast_expression
 			default => null,
 		};
 		if ($equal === null) return;
-		$left = $this->left->type_def();
-		$right = $this->right->type_def();
+		$left = value_projection::comparison_type($this->left);
+		$right = value_projection::comparison_type($this->right);
 		if ($left === $right) {
+			if ($this->peer_equality !== null) return;
 			if ($left->scalar_kind() === value_kind::null) $this->fixed_comparison = $equal;
 			elseif ($left->scalar_kind() === value_kind::boolean) $this->numeric_execution = numeric_execution::integer_predicate;
 		} elseif (in_array($this->operator, [binary_operator::identical, binary_operator::not_identical], true)

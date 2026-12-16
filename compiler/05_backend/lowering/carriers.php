@@ -740,9 +740,9 @@ trait Lowered_Carriers
 		$arguments = $parameters = $split = [];
 		foreach (['left', 'right'] as $name) {
 			$operand = $site->$name;
-			$type = $operand->type_def();
+			$type = value_projection::comparison_type($operand);
 			if ($type instanceof carrier_type_definition || $type === type_string::instance()) {
-				$from = $this->comparison_snapshot($operand, $site->peer_equality->$name, $name === 'left' ? $site->right : null);
+				$from = $this->comparison_snapshot($operand, $type, $site->peer_equality->$name, $name === 'left' ? $site->right : null);
 				if ($this->bind_input($type, $from, $parameters, $arguments, $name)) $split[$name] = true;
 			} elseif ($type === type_null::instance()) {
 				$this->value($operand);
@@ -750,7 +750,7 @@ trait Lowered_Carriers
 				if ($type !== type_int64::instance() && !self::word_scalar($type)) Scalar_Lowering::unsupported($operand);
 				$parameters[] = new cpp_adapter_parameter($type, $name, cpp_adapter_mode::value);
 				$kind = self::payload_argument($type);
-				$arguments[] = new lowered_runtime_argument($kind, $this->word_operand($type, $operand, value_conversion::identity));
+				$arguments[] = new lowered_runtime_argument($kind, $this->comparison_word($operand, $type));
 			}
 		}
 		$recipe = Native_Carrier_Recipes::comparison($site, $parameters, $split);
@@ -762,8 +762,8 @@ trait Lowered_Carriers
 	/** Compare two-state carriers. Snapshot each operand before its sibling can mutate its slot. */
 	private function carrier_comparison(ast_binary_expression $e, string $predicate, lowered_label $yes, lowered_label $no): bool
 	{
-		$left = $e->left->type_def();
-		$right = $e->right->type_def();
+		$left = value_projection::comparison_type($e->left);
+		$right = value_projection::comparison_type($e->right);
 		if ((self::owner_optional($left) !== null && $right === type_null::instance()) || (self::owner_optional($right) !== null && $left === type_null::instance())) {
 			$presence = fn(ast_expression $operand) => ($kind = self::owner_optional($operand->type_def())) !== null
 				? $this->function->define(scalar_opcode::result_present, [$this->optional_operand($operand, $kind, value_conversion::identity)]) : $this->value($operand);
@@ -778,22 +778,25 @@ trait Lowered_Carriers
 			$this->function->instructions[] = new lowered_branch($predicate, $presence($e->left), $presence($e->right), $yes, $no);
 			return true;
 		}
+		$peer = $e->peer_equality;
 		$lc = self::carrier_name($left) !== null;
 		$rc = self::carrier_name($right) !== null;
-		if (!$lc && !$rc) return false;
-		$peer = $e->peer_equality;
 		if ($peer === null || $peer->observation !== null
 			|| (!$peer->execution instanceof enum_type_definition && !in_array($peer->execution, [type_int64::instance(), type_bool::instance()], true))
 			|| ($peer->left_conversion | $peer->right_conversion) !== value_conversion::identity
 			|| ($lc ? $left->payload_type : $left) !== $peer->execution || ($rc ? $right->payload_type : $right) !== $peer->execution
 			|| ($lc && $rc && $peer->left !== $peer->right)) return false;
-		$read = function (ast_expression $operand, bool $carried): array {
-			if (!$carried) return [1, $this->value($operand)];
+		$read = function (ast_expression $operand, bool $carried) use ($peer): array {
+			if (!$carried) return [1, $this->comparison_word($operand, $peer->execution)];
 			$slot = $this->carrier_operand($operand);
 			return [$this->function->load($this->function->field($slot, 'present')), $this->function->load($this->function->field($slot, 'payload'))];
 		};
 		[$lp, $lv] = $read($e->left, $lc);
 		[$rp, $rv] = $read($e->right, $rc);
+		if (!$lc && !$rc) {
+			$this->function->instructions[] = new lowered_branch($predicate, $lv, $rv, $yes, $no);
+			return true;
+		}
 		[$equal, $different] = $predicate === 'eq' ? [$yes, $no] : [$no, $yes];
 		$compare = $this->label('compare_payloads');
 		if ($lc && $rc) {

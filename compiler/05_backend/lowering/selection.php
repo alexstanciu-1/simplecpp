@@ -27,16 +27,17 @@ trait Lowered_Selection
 		$alternatives = $slots = [];
 		foreach ([$site->left, $site->right] as $operand) {
 			$id = spl_object_id($operand);
+			$type = value_projection::comparison_type($operand);
 			if ($operand->has_projected_sentinel()) {
 				$carrier = $this->evaluate_carrier($operand, outer: true);
 				$alternatives[] = [$this->carrier_success($carrier), $this->sentinel_word($carrier)];
 				$slots[$id] = $carrier->slot->payload;
-			} elseif ($operand->type_def() === type_bool::instance()) {
+			} elseif ($type === type_bool::instance()) {
 				// Boolean peers can only match the alternative, never a successful payload.
-				$boolean = $this->value($operand);
+				$boolean = $this->comparison_word($operand, $type);
 			} elseif (!$operand instanceof ast_keyword_expression) {
-				$peer = $slots[$id] = $this->comparison_snapshot($operand);
-				$protocol = $operand->type_def()->result_protocol();
+				$peer = $slots[$id] = $this->comparison_snapshot($operand, $type);
+				$protocol = $type->result_protocol();
 				if ($protocol === null) continue;
 				$carrier = new lowered_carrier_operand($operand, carrier_storage::of($protocol) ?? carrier_storage::opaque, $peer);
 				$present = $this->snapshot_success($carrier);
@@ -68,11 +69,18 @@ trait Lowered_Selection
 		$this->with_operands($slots, fn() => $this->payload_condition($site, $yes, $no));
 	}
 
+	/** A deferred peer may already hold the checked word from before the sibling ran. */
+	private function comparison_word(ast_expression $operand, type_definition $input): int|string
+	{
+		if ($input === $operand->type_def()) return $this->word_operand($input, $operand, value_conversion::identity);
+		$slot = $this->staged_operands[spl_object_id($operand)] ?? null;
+		return $slot === null ? $this->payload_word($operand) : $this->function->load($slot);
+	}
+
 	/** A projected peer binds immediately. A deferred comparison must retain its snapshot across both arms. */
-	private function comparison_snapshot(ast_expression $operand, ?value_projection $projection = null,
+	private function comparison_snapshot(ast_expression $operand, type_definition $type, ?value_projection $projection = null,
 		?ast_expression $right = null): scalar_place
 	{
-		$type = $operand->type_def();
 		if (($projection === null || $type === type_string::instance()) && ($selected = $this->selected_operand($operand)) !== null) return $selected;
 		if ($type === type_string::instance()) {
 			$slot = $this->function->place('string');
@@ -101,7 +109,7 @@ trait Lowered_Selection
 		}
 		if (Resolved_Value::is_strong_owner($type)) return $this->owner_snapshot(builtin_drop::shared, $operand);
 		$slot = $this->function->place();
-		$this->function->store($slot, $this->word_operand($type, $operand, value_conversion::identity));
+		$this->function->store($slot, $this->comparison_word($operand, $type));
 		return $slot;
 	}
 
@@ -271,8 +279,7 @@ trait Lowered_Selection
 				if ($e->fixed_comparison !== null) {
 					foreach ([$e->left, $e->right] as $operand) {
 						if ($operand->type_def() === type_string::instance()) $this->string_operand($operand);
-						elseif ($operand->type_def()->scalar_kind() === value_kind::floating) $this->float_operand($operand);
-						else $this->value($operand);
+						else $this->comparison_word($operand, value_projection::comparison_type($operand));
 					}
 					$this->jump($e->fixed_comparison ? $yes : $no);
 					return;
