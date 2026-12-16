@@ -104,21 +104,6 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return false;
 	}
 
-	/** Two-state peers have one alternate state. Multi-sentinel providers specialize this observation. */
-	protected function lower_cpp_peer_equality(string $left, string $right, string $payloads_equal, binary_operator $comparator): string
-	{
-		$left_present = $this->lower_cpp_presence($left);
-		$right_present = $this->lower_cpp_presence($right);
-		if ($payloads_equal === 'false') return "(!$left_present && !$right_present)";
-		return "($left_present ? ($right_present && $payloads_equal) : !$right_present)";
-	}
-
-	/** Payload presence excludes every alternate state, including a true sentinel. */
-	protected function lower_cpp_payload_presence(string $value): string
-	{
-		return $this->lower_cpp_presence($value);
-	}
-
 	/** A source-level null box, optional value or optional owner can inhabit a successful result. */
 	public function can_hold_null_payload(): bool
 	{
@@ -130,7 +115,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 	/** Project before operand staging so a mutating RHS only requires a boolean snapshot. */
 	public function lower_result_observation(result_observation $observation, string $value): string
 	{
-		if ($observation === result_observation::success) return '(' . $value . ').is_success()';
+		if (!$this->can_hold_null_payload()) return 'false';
 		$type = $this->payload_type;
 		$null = match (true) {
 			$type instanceof boxed_type_definition => 'r.checked_ref().kind() == scpp::boxed_kind::null',
@@ -158,20 +143,19 @@ abstract class carrier_type_definition extends type_definition implements presen
 				$execution->lower_scalar_conversion($comparison->left_conversion, $left_value),
 				$execution->lower_scalar_conversion($comparison->right_conversion, $right_value), $execution);
 		}
-		if ($left_carried && $right_carried && $left_type->family === $right_type->family) {
-			return $this->lower_cpp_peer_equality($left, $right, $payloads_equal, $comparison->operator);
+		// Compare the active domains. Structured errors have already failed at the operand boundary.
+		$lp = $left_carried ? "($left).has_value()" : 'true';
+		$rp = $right_carried ? "($right).has_value()" : 'true';
+		$equal = $execution === null ? 'false' : "($lp && $rp && $payloads_equal)";
+		if ($comparison->left === equality_projection::nullable && $comparison->right === equality_projection::nullable) {
+			return "($equal || (!$lp && !$rp))";
 		}
-		$alternate = $left_carried && $right_carried ? shared_peer_alternate($left_type, $right_type, $left, $right) : null;
-		if ($execution === null) {
-			// Disjoint states still evaluate both source operands, including staged plain scalars.
-			return $alternate ?? "(static_cast<void>($left), static_cast<void>($right), false)";
+		$lb = self::active_boolean($comparison->left, $left_type, $left, $lp);
+		$rb = self::active_boolean($comparison->right, $right_type, $right, $rp);
+		if ($lb !== null && $rb !== null && $execution !== type_bool::instance()) {
+			return "($equal || ($lb[0] && $rb[0] && ($lb[1] == $rb[1])))";
 		}
-		if (!$left_carried || !$right_carried) {
-			$present = $this->lower_cpp_payload_presence($left_carried ? $left : $right);
-			return "($present && $payloads_equal)";
-		}
-		$both_values = $left_type->lower_cpp_payload_presence($left) . ' && ' . $right_type->lower_cpp_payload_presence($right);
-		return $alternate === null ? "($both_values && $payloads_equal)" : "(($both_values && $payloads_equal) || $alternate)";
+		return $equal;
 	}
 
 	/** Select a single-evaluation comparison only for exact scalar peers with no conversion or competing effects. */
@@ -320,6 +304,20 @@ abstract class carrier_type_definition extends type_definition implements presen
 			$conversion = value_conversion::EXTRACT | value_conversion::box_scalar;
 		}
 		return $conversion | value_conversion::WRAP;
+	}
+
+	/** STATIC METHODS */
+	/** @return array{string,string}|null Availability and value of a boolean identity. */
+	private static function active_boolean(equality_projection $projection, type_definition $type, string $input, string $present): ?array
+	{
+		if ($type === type_bool::instance()) return ['true', $input];
+		if (!$type instanceof self) return null;
+		if ($type->payload_type === type_bool::instance()) return [$present, $type->lower_cpp_extract($input)];
+		return match ($projection) {
+			equality_projection::false_sentinel => ["!$present", 'false'],
+			equality_projection::bool_sentinel => ["!$present", "($input).is_true()"],
+			default => null,
+		};
 	}
 }
 

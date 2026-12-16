@@ -185,7 +185,8 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
             (['foreach'] * 8, (1, b'V', b'carrier_no_value\n')),
         ],
         'string_result_dispatch': [
-            ([], (0, b'S42,S13,S7,S-1,S-1,SSSSSSSVEmatch throwLLFLFSXSRE', b'')),
+            ([], (0, b'S42,S13,S7,S-1,S-1,SSSSSSSVEmatch throwLLFSXSRE', b'')),
+            (['failed-elvis'] * 4, (1, b'S42,S13,S7,S-1,S-1,SSSSSSSVEmatch throwLL', b'carrier_no_value\n')),
             (['index'], (1, b'S', b'carrier_no_value\n')),
             (['append', 'failed-destination'], (1, b'S', b'carrier_no_value\n')),
             (['concatenate', 'failed', 'left'], (1, b'S', b'carrier_no_value\n')),

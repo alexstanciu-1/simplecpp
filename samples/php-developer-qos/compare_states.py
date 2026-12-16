@@ -7,9 +7,9 @@ from check_apps import build
 
 # Each input mode fixes an expression and a labelled list of concrete states.
 helpers = '''
-function flag(string $s): result_or_false<bool> {
+function flag(string $s): result_or_false<int> {
     if ($s === "miss") { return false_sentinel; }
-    return $s === "true";
+    return (int)($s === "true");
 }
 function offset_for(string $s): result_or_false<int> {
     return strpos("abc", $s);
@@ -24,12 +24,12 @@ flags = ('false', 'true', 'miss')
 search = ('a', 'c', 'x')
 nullable = ('zero', 'two', 'missing')
 modes = {
-    'falseable bool / falseable bool': ('flag($args[1])', 'flag($args[2])', flags, flags),
+    'falseable integer flag / falseable integer flag': ('flag($args[1])', 'flag($args[2])', flags, flags),
     'search / search': ('offset_for($args[1])', 'offset_for($args[2])', search, search),
     'nullable int / nullable int': ('maybe($args[1])', 'maybe($args[2])', nullable, nullable),
-    'falseable bool / literal false': ('flag($args[1])', 'false', flags, ('-',)),
-    'falseable bool / named bool': ('flag($args[1])', '$b', flags, ('false', 'true')),
-    'falseable bool / sentinel': ('flag($args[1])', 'false_sentinel', flags, ('-',)),
+    'falseable integer flag / literal false': ('flag($args[1])', 'false', flags, ('-',)),
+    'falseable integer flag / named bool': ('flag($args[1])', '$b', flags, ('false', 'true')),
+    'falseable integer flag / sentinel': ('flag($args[1])', 'false_sentinel', flags, ('-',)),
     'search / literal false': ('offset_for($args[1])', 'false', search, ('-',)),
     'search / plain int': ('offset_for($args[1])', '$i', search, ('zero', 'two')),
 }

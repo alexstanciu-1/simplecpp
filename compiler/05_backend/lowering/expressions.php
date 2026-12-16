@@ -113,6 +113,13 @@ trait Scalar_Expressions
 		if ($value instanceof ast_binary_expression && $value->numeric_execution !== null) {
 			return $value->numeric_execution === numeric_execution::integer_predicate ? $this->truth_word($value) : $this->numeric_binary($value);
 		}
+		if ($value instanceof ast_isset_expression && $value->success_query && !self::record_carrier($value->operand->type_def())) {
+			$source = $value->operand;
+			if (self::carrier_name($source->type_def()) !== null) return $this->carrier_presence($this->carrier_operand($source), false);
+			if (self::text_result($source->type_def()) || self::native_handle($source->type_def()->payload_type)
+				|| self::boxed_carrier($source->type_def())) return $this->native_carrier_presence($source, success: true);
+			return $this->function->define(scalar_opcode::result_present, [$this->runtime_carrier_operand($source)]);
+		}
 		if ($value instanceof ast_isset_expression && self::record_carrier($value->operand->type_def())) {
 			return $this->function->load($this->optional_record_operand($value->operand)->present);
 		}

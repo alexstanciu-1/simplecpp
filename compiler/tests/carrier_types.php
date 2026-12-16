@@ -51,7 +51,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		verify($type === $resolve($family . '<int64>'), 'Payload alias created a second specialization');
 		$header = $family === 'result_or_false' ? 'scpp/carriers/result_or_false_int64.hpp' : 'scpp/carriers.hpp';
 		verify($type->cpp_type() === 'scpp::' . $family . '_int64' && $type->cpp_headers() === [$header], 'Export binding mismatch');
-		verify($resolve($family . '<bool>')->payload_type === type_registry::resolve('bool'), 'Boolean payload missing');
+		if (str_starts_with($family, 'result_or_')) rejects(fn() => $resolve($family . '<bool>'), 'Boolean payload overlaps');
+		else verify($resolve($family . '<bool>')->payload_type === type_registry::resolve('bool'), 'Boolean payload missing');
 		verify($resolve($family . '<string>')->payload_type === type_registry::string(), 'String payload missing');
 		$nested = $resolve($family . '<vector<string>>');
 		verify($nested->payload_type === type_registry::specialize('vector', type_registry::string()), 'Nested published payload not canonical');
@@ -100,8 +101,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$root = null;
 		$slot = null;
 		$target = new entry_target(31);
-		foreach (['nullable<int>', 'result<string>', 'result_or_false<bool>', 'result_or_bool<int>',
-			'result<byte>', 'retry', null, 'nullable<int64>'] as $step => $text) {
+		foreach (['nullable<int>', 'result<string>', 'result_or_false<int>', 'result_or_bool<int>',
+			'result<byte>', 'retry', 'result_or_bool<bool>', null, 'nullable<int64>'] as $step => $text) {
 			if ($text !== 'retry') {
 				$write($text);
 				$session = $compiler->frontend($directory, $session);
@@ -111,6 +112,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			verify($root === $session->entry->entry->ast, 'Unchanged AST replaced');
 			if ($text === 'result<byte>' || $text === 'retry') {
 				rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unavailable runtime specialization');
+				continue;
+			}
+			if ($text === 'result_or_bool<bool>') {
+				rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Boolean payload overlaps');
 				continue;
 			}
 			$stats = Incremental_Preparation::prepare($session, $target);

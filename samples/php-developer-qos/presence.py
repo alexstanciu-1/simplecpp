@@ -11,7 +11,7 @@ families = {
     'nullable-int': ('$v ?int=INPUT;', ['0', '2', 'null'], '8', ()),
     'nullable-bool': ('$v ?bool=INPUT;', ['false', 'true', 'null'], 'true', ()),
     'nullable-text': ('$v ?string=INPUT;', ['""', '"ok"', 'null'], '"fallback"', ()),
-    'result-or-bool': ('$v result_or_bool<bool> = INPUT;', ['false', 'true', 'false_sentinel', 'true_sentinel'], 'false', ()),
+    'result-or-bool': ('$v result_or_bool<int> = INPUT;', ['0', '1', 'false_sentinel', 'true_sentinel'], '0', ()),
     'search': ('$v=strpos("abc",INPUT);', ['"a"', '"c"', '"z"'], '8', ()),
     'environment': ('$v=getenv(INPUT);', ['"QOS_EMPTY"', '"QOS_WORD"', '"QOS_MISSING"'], '"fallback"', ()),
     'hash-find': ('$h hash<int,string> = ["zero"=>0,"two"=>2]; $v=hash_find($h,INPUT);',

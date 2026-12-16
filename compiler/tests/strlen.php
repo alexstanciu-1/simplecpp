@@ -378,7 +378,7 @@ CPP);
 		$source = <<<'SCPP'
 function decoded(string $text): void {
 	$d = hex2bin($text);
-	if (isset($d)) { $bytes string = $d; echo "S", $bytes, "|"; } else { echo "F|"; }
+	if (is_success($d)) { $bytes string = $d; echo "S", $bytes, "|"; } else { echo "F|"; }
 }
 $raw = ""; $i = 0;
 while ($i < 256) { $raw .= string_byte_from_int($i); $i += 1; }
@@ -531,7 +531,7 @@ SCPP;
 		}
 	}
 	$classic = match ($flavor) {
-		flavor::php => 'echo strpos("A😀B","B")+0, strrpos("a😀a","a")+0, (int)isset(strpos("abc","x")), strrpos("ab","")+0, strtolower("ÉAb"), strtoupper("éAb"), str_repeat("x\0",2);',
+		flavor::php => 'echo strpos("A😀B","B")+0, strrpos("a😀a","a")+0, (int)is_success(strpos("abc","x")), strrpos("ab","")+0, strtolower("ÉAb"), strtoupper("éAb"), str_repeat("x\0",2);',
 		flavor::js => 'echo "A😀B".indexOf("B"), "a😀a".lastIndexOf("a"), "abc".indexOf("x"), "ab".lastIndexOf(""), "ÉAb".toLowerCase(), "éAb".toUpperCase(), "x\0".repeat(2);',
 		flavor::cpp => 'echo "A😀B".find("B"), "a😀a".rfind("a"), "abc".find("x"), "ab".rfind(""), "ÉAb".to_lower(), "éAb".to_upper(), "x\0".repeat(2);',
 	};
@@ -560,7 +560,7 @@ SCPP;
 	if ($flavor === flavor::php) {
 		$source = '';
 		foreach ($searches as $i => $call) {
-			$source .= '$pos' . $i . ' = ' . $call . '; if (isset($pos' . $i . ')) { echo $pos' . $i . ' + 0; } else { echo "false"; } echo ",";';
+			$source .= '$pos' . $i . ' = ' . $call . '; if (is_success($pos' . $i . ')) { echo $pos' . $i . ' + 0; } else { echo "false"; } echo ",";';
 		}
 		$search = $prepare($source . 'return 8;');
 		verify($search->file->main()->body()->statements[0]->type_def() === scpp\compiler\type_result_or_false_int64::instance(),
@@ -613,7 +613,7 @@ SCPP;
 		$fixtures['php-ascii-search'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source . 'return 8;')), 'stdout_hex' => bin2hex($expected)];
 		foreach (['stripos', 'strripos'] as $name) {
 			foreach ([$minimum, $maximum] as $index => $offset) {
-				$fixtures["php-$name-bound-$index"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare("echo (int)isset($name(\"abc\",\"\",$offset)); return 8;")),
+				$fixtures["php-$name-bound-$index"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare("echo (int)is_success($name(\"abc\",\"\",$offset)); return 8;")),
 					'stdout_hex' => '', 'catch_ValueError' => 'Search offset outside subject'];
 			}
 		}
@@ -661,7 +661,7 @@ SCPP;
 		};
 		foreach ($invalid as $i => $offset) {
 			$call = $position_call($op, '"abc"', '""', $offset);
-			$expr = $php ? "(int)isset($call)" : $call;
+			$expr = $php ? "(int)is_success($call)" : $call;
 			$fixtures["{$flavor->name}-$op-position-error-$i"] = ['cpp' => Lowered_Cpp_Program::standalone($prepare("echo $expr; return 8;")),
 				'catch_ValueError' => $php ? 'Search offset outside subject' : 'Search position must be nonnegative', 'stdout_hex' => ''];
 		}

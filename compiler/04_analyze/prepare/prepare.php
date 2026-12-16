@@ -2639,6 +2639,11 @@ final class Preparation
 			$this->value($syntax->operand, $initializing);
 			$type = $syntax->operand->type_def();
 			$entry = $syntax->operand;
+			if ($syntax->success_query) {
+				if ($type->result_protocol() === null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'is_success requires a result');
+				$syntax->settle_presence();
+				return;
+			}
 			if ($entry instanceof ast_index_expression && $type instanceof owned_callable_type) $this->retain_member_place($entry);
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
 				&& $entry->receiver->type_def() instanceof boxed_type_definition) {
@@ -2659,6 +2664,9 @@ final class Preparation
 				&& $provider instanceof conditional_index_store_type && $provider->supports_indexed_presence()) {
 				$syntax->settle_presence($entry);
 				return;
+			}
+			if ($syntax->source()->flavor === flavor::php && $type->result_protocol() !== null) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Result payload does not support isset. Use is_success to test success');
 			}
 			if (!($type instanceof presence_test_type) && !($type instanceof enum_type_definition && !$entry instanceof ast_index_expression)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'This isset slice requires a carrier or owned callable');
@@ -2718,11 +2726,13 @@ final class Preparation
 						right: $right === null ? value_conversion::identity : $result->prepare_conversion($syntax->right, conversion_context::typed_destination));
 					return;
 				}
+				if ($syntax->source()->flavor === flavor::php && ($left->result_protocol() !== null || $right?->result_protocol() !== null)) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a nullable payload. Use take for result recovery');
+				}
 				if ($left instanceof carrier_type_definition && $left === $right && $left->supports_homogeneous_coalescing()) {
 					$result = $left->payload_type;
 					$this->retain_member_place($entry);
-				} elseif ($left instanceof carrier_type_definition && ($left->supports_coalescing()
-					|| ($syntax->source()->flavor === flavor::php && $left->family === 'result' && $left->supports_homogeneous_coalescing()))) {
+				} elseif ($left instanceof carrier_type_definition && $left->supports_coalescing()) {
 					$result = $left->payload_type;
 					if ($right !== null && $right !== $result) {
 						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Coalescing fallback requires the exact payload type or a matching supported wrapper');
@@ -2818,7 +2828,6 @@ final class Preparation
 				if ($comparison !== null) {
 					if ($comparison->observation === result_observation::null_payload) {
 						if ($comparison->operator !== binary_operator::identical) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use strict comparison to test for a null result payload');
-						if (!$carrier->can_hold_null_payload()) throw new diagnostic($syntax->source(), $syntax->byte_start(), $carrier->name . ' cannot contain null; compare with false to test failure');
 					}
 					$execution = $comparison->execution;
 					if ($execution !== null && ($execution->binary_result($comparison->operator, $execution) !== type_bool::instance()

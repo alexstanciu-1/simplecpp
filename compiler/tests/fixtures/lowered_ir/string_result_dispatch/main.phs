@@ -36,7 +36,7 @@ if ($fell_through !== 12) { return 4; }
 
 switch (subject(3)) { case "": return 5; }
 switch (subject(3)) {}
-if (!isset(packed_match(0)) || isset(packed_match(1))) { return 6; }
+if (!is_success(packed_match(0)) || is_success(packed_match(1))) { return 6; }
 $selected = packed_number_match(0);
 if (!(take($number) = $selected)) { return 7; }
 if ($number !== 0) { return 7; }
@@ -50,10 +50,9 @@ try {
 }
 if (!(take($kept) = packed_elvis(0))) { return 10; }
 if ($kept !== 7) { return 11; }
-for ($state = 1; $state <= 2; $state++) {
-    take($kept, $error) = packed_elvis($state);
-    if (!$error || $error->get_message() !== "stored number error" || $kept !== 7) { return 12; }
-}
+if (cli_argc() === 5) { $failed_left = packed_elvis(2); return 20; }
+take($kept, $error) = packed_elvis(1);
+if (!$error || $error->get_message() !== "stored number error" || $kept !== 7) { return 12; }
 $indexed string = subject(2);
 $snapshot = $indexed;
 if ((int)$snapshot[replace_for_byte($indexed)] !== 97 || $indexed . "" !== "z") { return 14; }

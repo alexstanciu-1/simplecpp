@@ -2,6 +2,9 @@
 
 Doc Status: normative
 
+For PHP result operations the [active value rules](error_values_and_take.md#php-result-operations)
+supersede earlier presence, truth, fallback, comparison and cast rules below.
+
 ## v0.2 full ternary selection
 
 All three flavors accept `condition ? when_true : when_false`. The condition uses
@@ -225,9 +228,9 @@ or dynamic shared identity behavior.
 
 ## v0.2 homogeneous scalar wrapper coalescing — 2026-10-20
 
-For canonical `T` equal to `int`, `float`, `bool` or `string`, homogeneous pairs
-`nullable<T> ?? nullable<T>`, `result<T> ?? result<T>` and
-`result_or_false<T> ?? result_or_false<T>` produce an owned `T`.
+For canonical `T` equal to `int`, `float`, `bool` or `string`, the homogeneous pair
+`nullable<T> ?? nullable<T>` produces an owned `T`.
+
 Both alternatives are validated during preparation; only the needed fallback
 executes. The left is evaluated and captured once. A usable payload, including
 `0`, `0.0`, `false` or `""`, selects that payload without evaluating the fallback.
@@ -242,12 +245,9 @@ wrapper pairs, widening, fixed-width payloads, records and ownership joins are n
 added by this slice. The earlier nullable-record fallback exclusion below remains
 applicable to record payloads.
 
-PHP also permits a structured `result<T>` on the left with a plain fallback of
-exactly the same canonical scalar type `T`. Preparation checks the fallback
-even when the left is known to succeed. A throwing fallback is also admitted.
-The expression evaluates the Result once and selects its payload on success.
-On failure it evaluates the fallback once, returning its value or propagating
-its exception. Successful zero, false and empty string skip the fallback.
+PHP scalar results cannot select a fallback on failure. Use `take` or
+`is_success` for recovery. See [result operations](error_values_and_take.md#php-result-operations).
+A result does not itself supply nullable absence.
 
 ## v0.2 nullable inline-record selections — 2026-10-07
 

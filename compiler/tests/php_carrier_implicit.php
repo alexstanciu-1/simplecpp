@@ -26,14 +26,14 @@ function pass_error(Exception $why, int &$calls): int { return read_optional((in
 function pass_miss(int &$calls): int { $r result_or_false<int> = false_sentinel; return read_optional((int)$r, $calls); }
 class Reader {
     public function read(?bool $v): int { return $v === null ? 2 : (int)$v; }
-    public function status(): int { $r result_or_bool<bool> = true_sentinel; $expected result_or_bool<bool> = true_sentinel; return (int)($r === $expected); }
+    public function status(): int { $r result_or_bool<int> = true_sentinel; $expected result_or_bool<int> = true_sentinel; return (int)($r === $expected); }
 }
-function flag(int $state): result_or_bool<bool> {
+function flag(int $state): result_or_bool<int> {
     if ($state === 1) return true_sentinel;
     if ($state === 2) return false_sentinel;
-    return false;
+    return 0;
 }
-function pass_flag(int $state): int { $reader = new Reader(); $v bool = flag($state); return $reader->read($v); }
+function pass_flag(int $state): int { $reader = new Reader(); $v int = flag($state); return $reader->read((bool)$v); }
 function text_size(?string $s, int &$calls): int { $calls++; return $s === null ? -1 : strlen($s); }
 function position(): result_or_false<int> { echo "P"; return strpos("abc", "a"); }
 SCPP;
@@ -116,12 +116,13 @@ int check_implicit() {
     scpp::int64 out{23};
     auto slot = scpp::mixed::from_integer(out);
     scpp::exception failed{scpp::string{"failure"}, out}, zero{};
-    if (scpp_scalar::fn_init(empty).kind() != scpp::boxed_kind::null || !missing([&] { scpp_scalar::fn_send(); })) return 81;
-    if (!missing([&] { scpp_scalar::fn_box_return(); }) || !missing([&] { scpp_scalar::fn_store(failed, slot); })) return 82;
+    if (scpp_scalar::fn_init(empty).kind() != scpp::boxed_kind::null || scpp_scalar::fn_send() != 1) return 81;
+    if (scpp_scalar::fn_box_return().kind() == scpp::boxed_kind::null || !missing([&] { scpp_scalar::fn_store(failed, slot); })) return 82;
     if (scpp_scalar::fn_consume(slot) != out || scpp_scalar::fn_copy_state(failed).error().get_line() != out) return 83;
     auto present = scpp_scalar::fn_init(seven);
     if (scpp_scalar::fn_consume(present) != 7) return 84;
-    if (!missing([&] { scpp_scalar::fn_pass_error(failed, out); }) || !missing([&] { scpp_scalar::fn_pass_miss(out); }) || out != 23) return 90;
+    if (!missing([&] { scpp_scalar::fn_pass_error(failed, out); }) || scpp_scalar::fn_pass_miss(out) != 0 || out != 24) return 90;
+    out = 23;
     if (!missing([] { scpp_scalar::fn_pass_flag(1); })
         || !missing([] { scpp_scalar::fn_pass_flag(2); })) return 91;
     scpp::float64 float_out{23.5};

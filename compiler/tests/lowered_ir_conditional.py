@@ -142,11 +142,11 @@ def verify(work, mode):
         return stats
     prefix = b'0:0;17:1;7:1;10:31:3899:42:1:2610:8:A\0B:17:0'
     for argv, status, error in [([], 0, b''), (['key'], 1, b'boxed_scalar_kind\n'),
-                                (['false', 'sentinel'], 1, b'carrier_no_value\n'),
+                                (['false', 'sentinel'], 0, b''),
                                 (['binary'] * 3, 1, b'boxed_scalar_kind\n'),
                                 (['null'] * 4, 1, b'boxed_scalar_kind\n')]:
         p = subprocess.run([exe, *argv], capture_output=True, timeout=5)
-        assert (p.returncode, p.stdout, p.stderr) == (status, prefix, error), (mode, p)
+        assert (p.returncode, p.stdout, p.stderr) == (status, prefix + (b'0' if len(argv) == 2 else b''), error), (mode, p)
     if options.benchmark:
         for workload in ('category_cycles', 'nullable_cycles'):
             obj, symbol = providers[workload]

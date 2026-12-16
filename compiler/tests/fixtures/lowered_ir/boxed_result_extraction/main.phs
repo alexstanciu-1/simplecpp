@@ -82,12 +82,12 @@ if (cli_argc() === 12) {
 }
 
 $successful_mixed = load_mixed(false);
-if (!isset($successful_mixed) || $successful_mixed === null || $successful_mixed !== true) { return 4; }
+if (!is_success($successful_mixed) || $successful_mixed === null) { return 4; }
 $value mixed = $successful_mixed;
 if ("{$value}" !== "false") { return 5; }
 echo "{$value}:";
 $result result<dynamic> = load_dynamic(false);
-if (!isset($result) || $result !== null || $result !== true) { return 1; }
+if (!is_success($result) || $result !== null) { return 1; }
 $payload dynamic = $result;
 echo is_null($payload) ? "NULL:" : "bad:";
 
@@ -111,7 +111,7 @@ if (take($selected) = load_mixed(false)) {
     echo "{$selected}:";
 }
 $miss result<mixed> = load_mixed(true);
-if (isset($miss) || null === $miss || $miss !== false) { return 2; }
+if (is_success($miss)) { return 2; }
 $ok = true;
 $failure Exception;
 take($selected, $failure, $ok) = $miss;
@@ -128,7 +128,7 @@ if (take($target) = $staged) {
 }
 $target = "saved";
 $missing_dynamic = load_dynamic(true);
-if (isset($missing_dynamic) || $missing_dynamic === null) { return 3; }
+if (is_success($missing_dynamic)) { return 3; }
 if ($missing_dynamic->error()->get_message() !== "boxed extraction failed") { return 11; }
 if (!(take($target) = $missing_dynamic)) {
     echo (string)$target;

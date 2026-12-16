@@ -1,5 +1,5 @@
 $calls = 0;
-$value = true;
+$value = 1;
 take($value, $ok) = lookup(true, $calls);
 echo (int)$value, (int)$ok, $calls, ":";
 if (take($value) = lookup(false, $calls)) { echo (int)$value, $calls; }

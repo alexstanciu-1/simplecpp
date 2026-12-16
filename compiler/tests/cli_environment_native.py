@@ -53,9 +53,9 @@ $boxed[0]="changed"; $values[0]="changed"; $fresh=read_arguments();
 $again=cli_argv(); $original string=$again[0];
 $first string=$other[0]; if($original!==$first){return 7;} if($first!==$fresh[0] || $first==="changed"){return 4;}
 $present=getenv("SCPP_CLI_PROBE");
-$bytes=""; if(isset($present)){ $bytes=(string)$present; echo "present|",$bytes; } else {echo "absent";}
-$general=env_get("SCPP_CLI_PROBE"); if(isset($general)!==isset($present)){return 5;}
-if(isset($general)){$owned string=$general; if($owned!==$bytes){return 6;}}
+$bytes=""; if(is_success($present)){ $bytes=(string)$present; echo "present|",$bytes; } else {echo "absent";}
+$general=env_get("SCPP_CLI_PROBE"); if(is_success($general)!==is_success($present)){return 5;}
+if(is_success($general)){$owned string=$general; if($owned!==$bytes){return 6;}}
 return 0;
 ''', general=True, helper='function read_arguments(): vector<string> { return cli_arguments(); }')
     for args in ([b'custom-name'], [b'custom-name', b'', b'two words', b'\xff-x']):

@@ -55,7 +55,7 @@ $reason = new DumpFailure();
 $failure_calls = 0;
 $failed = failed_result($reason, $failure_calls);
 var_dump($failed);
-if (isset($failed)) { return 22; }
+if (is_success($failed)) { return 22; }
 try { throw $failed->error(); }
 catch (DumpFailure $stored) {
     if ($stored !== $reason) { return 23; }

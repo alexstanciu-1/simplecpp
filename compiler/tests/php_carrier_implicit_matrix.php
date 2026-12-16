@@ -63,9 +63,9 @@ foreach ([
 	['function sink(int &$value): void {} $r result<int> = 0; sink($r);', 'Reference argument requires exact storage type'],
 	['function sink(const vector<string> &$value): void {} $v vector<string> = []; $r result<vector<string>> = $v; sink($r);',
 		'Reference argument requires exact storage type'],
-	['$r result<float> = 0.0; $x = $r ?? 1;', 'Coalescing fallback requires the exact payload type'],
-	['$r result<int> = 0; $n nullable<int> = 1; $x = $r ?? $n;', 'Coalescing fallback requires the exact payload type'],
-	['$r result_or_false<int> = false_sentinel; $x = $r ?? 1;', 'Coalescing requires a published nullable carrier'],
+	['$r result<float> = 0.0; $x = $r ?? 1;', 'Coalescing requires a nullable payload'],
+	['$r result<int> = 0; $n nullable<int> = 1; $x = $r ?? $n;', 'Coalescing requires a nullable payload'],
+	['$r result_or_false<int> = false_sentinel; $x = $r ?? 1;', 'Coalescing requires a nullable payload'],
 	['$v vector<string> = []; $r result<vector<string>> = $v; foreach ($r as &$item) {}',
 		'Writable foreach requires a named local or parameter of vector or hash type'],
 ] as [$source, $expected]) {
@@ -82,6 +82,10 @@ foreach (['int', 'bool', 'string', 'float', 'mixed', 'dynamic'] as $payload) {
 	foreach (['nullable', 'result', 'result_or_false', 'result_or_bool'] as $family) {
 		$carrier = type_registry::specialize($family, type_registry::resolve($payload));
 		if ($carrier === null) continue;
+		if ($payload === 'bool' && str_starts_with($family, 'result_or_')) {
+			if (implicit_body("$family<bool>", 'bool', 'init') !== null) throw new RuntimeException('Overlapping sentinel admitted');
+			continue;
+		}
 		foreach (['init', 'assign', 'arg', 'return'] as $context) {
 			$copy = implicit_body("$family<$payload>", "$family<$payload>", $context);
 			$whole = $family === 'nullable' || $context === 'init' || $context === 'return';

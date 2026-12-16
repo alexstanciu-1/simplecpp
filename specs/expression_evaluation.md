@@ -1,6 +1,9 @@
 # Expression evaluation — v0.2
 Doc Status: normative
 
+For PHP result operations the [active value rules](error_values_and_take.md#php-result-operations)
+supersede earlier presence, truth, fallback, comparison and cast rules below.
+
 ## Current eager operand order (2026-11-08)
 
 For eager binary operations, v0.2 leaves operand evaluation order to the native C++
@@ -523,60 +526,24 @@ contract does not claim that every frontend or carrier public recipe is migrated
 
 ## State-preserving carrier comparisons — 2026-10-27
 
-For admitted payload comparisons, ordinary equality applies uniformly across
-nullable, result, result_or_false and result_or_bool and admitted plain peers.
-Validate payload comparison admission first, snapshot the whole left operand and
-then the whole right operand, and compare their outer state categories. A plain
-operand counts as a payload. Two payloads use ordinary payload equality; matching
-absence or boolean-sentinel states compare equal; two structured Result errors
-compare equal without comparing error metadata. Different states compare unequal.
-`!=` negates a successful equality result, not an invalid-comparison diagnostic.
-A missing value never rescues an invalid payload comparison.
+For PHP, apply the [result operation contract](error_values_and_take.md#php-result-operations).
+First admit the comparator on the successful types. A plain peer contributes
+its own type. Evaluate and snapshot each reached operand once, checking a
+structured result before proceeding to the next operand. Failure throws even
+when comparing two errors or when the successful types are strictly distinct.
 
-Strict identity also preserves carrier state categories. Matching payload states
-use payload strict identity without numeric promotion; matching structured errors
-compare their identity metadata. A sentinel is not strictly identical to a payload
-holding the same scalar. Carrier family identity itself is not an additional
-requirement: matching states can compare across otherwise admitted families. For
-pairs admitted by both operators, strict identity implies ordinary equality.
-`!==` negates successful strict identity. This supersedes older sentinel-to-payload
-strict normalization. Literal null/sentinel routes must preserve the same invariant
-under their separately admitted comparison rules.
-
-For PHP equality, a plain boolean peer selects a success observation on
-`result<T>`, `result_or_false<T>` or `result_or_bool<T>`. All four equality
-operators accept either operand order and any boolean expression. A payload
-(including false or zero) and the true sentinel project to true. A structured
-error and the false sentinel project to false. Evaluate each expression once
-and observe the left operand before evaluating the right. Explicit boolean
-casts keep their checked payload conversion.
-
-Strict comparison with null is admitted for a result whose source payload
-type can hold null. It tests for a present null payload; failures and sentinels
-compare unequal to null. Reject a result with a non-nullable payload against
-null, and reject loose result/null equality. Nullable comparisons with null
-retain their presence rules.
-
-For remaining PHP equality pairs, operand participation projects a published
-carrier to its payload type and a plain operand to its own type. The four carrier
-families can compare across families or with a plain payload in either order
-when the corresponding payload comparator is admitted. The catalog selects ordinary or strict payload comparison and its inverse.
-Capture the left state before evaluating the right. Matching absent states compare
-equal. A payload differs from absence, including a successful boolean false.
-Two matching payload types use the selected comparator for `T`. Mixed numeric pairs use the published scalar promotion. For int/float,
-ordinary equality applies the scalar int-to-float conversion inside the two-value
-branch. Strict identity returns false in that branch without extracting either
-payload. Two empty nullables still compare equal under both operators. For `result_or_bool<T>`, matching
-boolean sentinels compare equal. Opposite sentinels differ, and a successful
-boolean payload differs from either sentinel, including one of the same polarity.
-Two failures of `result<T>` compare equal under `==`. Under `===`, compare their
-message and file byte-for-byte and their integer line numbers, borrowing the stored
-fields. Independently constructed failures with the same fields are identical.
+Two payloads use the selected comparator. Mixed numeric equality applies
+the ordinary promotion inside the payload branch. Strict identity distinguishes
+integer and floating values. Two absent nullables compare equal. Absence and
+a present value differ. Active boolean sentinels compare by boolean value,
+including with admitted boolean peers. A sentinel differs from any nonboolean
+payload and from null. Neither a boolean peer nor a null peer tests success.
+Use `is_success` to test for a payload. Negate the completed comparison for
+the inverse operators. The native diagnostic identity API remains independent.
 
 Ordering uses checked one-layer extraction instead of state sorting, followed by
 the payload ordering contract. A non-value state throws. Left extraction/conversion
-precedes right evaluation, as for arithmetic; equality snapshots both operands
-before observing states. `<=>` retains its separately admitted payload domain and
+precedes right evaluation, as for arithmetic. `<=>` retains its separately admitted payload domain and
 NaN behavior. Boolean, string and numeric payload admission stays with each ordinary
 operator group; these rules do not grant arbitrary cross-domain comparison.
 

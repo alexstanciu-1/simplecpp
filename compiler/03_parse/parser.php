@@ -2623,13 +2623,13 @@ final class Parser
 			$end = $this->cursor->take(token_kind::rparen, ')') + 1;
 			return new ast_ownership_expression($start, $end, $operand, $operation);
 		}
-		if (!$this->cursor->at_end() && ($this->cursor->tokens->text_at($this->cursor->position()) === 'isset')) {
+		if (!$this->cursor->at_end() && in_array($query = $this->cursor->tokens->text_at($this->cursor->position()), ['isset', 'is_success'], true)) {
 			$start = $this->cursor->position();
-			$this->cursor->take($this->cursor->tokens->tokens[$start]->kind, 'isset');
+			$this->cursor->take($this->cursor->tokens->tokens[$start]->kind, $query);
 			$this->cursor->take(token_kind::lparen, '(');
 			$operand = $this->value();
 			$this->cursor->take(token_kind::rparen, ')');
-			return new ast_isset_expression($start, $this->cursor->position(), $operand);
+			return new ast_isset_expression($start, $this->cursor->position(), $operand, $query === 'is_success');
 		}
 		if ($this->cursor->is(token_kind::lbracket)) return $this->collection_literal(false);
 		if ($this->cursor->is(token_kind::lbrace) && $this->cursor->tokens->source->flavor !== flavor::cpp) {

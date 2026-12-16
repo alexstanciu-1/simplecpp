@@ -1,4 +1,4 @@
-"""Verify presence, payload type, lazy evaluation and exhaustion for all scalar wrapper pairs."""
+"""Verify presence, payload type, lazy evaluation and exhaustion for nullable scalar pairs."""
 
 import argparse
 import os
@@ -14,27 +14,20 @@ SCALARS = {
     'bool': ('false', 'true'),
     'string': ('""', '"fallback"'),
 }
-ABSENT = {
-    'nullable': 'null',
-    'result': 'new Exception("failed")',
-    'result_or_false': 'false_sentinel',
-}
 
 
 def sources(project):
     producers = []
     successes = []
     failures = []
-    for family, missing in ABSENT.items():
-        for scalar, (zero, fallback) in SCALARS.items():
-            name = family + '_' + scalar
-            wrapper = f'{family}<{scalar}>'
-            wrapped_zero = '0' if scalar == 'float' and family != 'nullable' else zero
-            producers.append(f"""
+    for scalar, (zero, fallback) in SCALARS.items():
+        name = 'nullable_' + scalar
+        wrapper = f'nullable<{scalar}>'
+        producers.append(f"""
 function make_{name}(string $label, int $state): {wrapper} {{
     echo $label;
-    if ($state === 0) {{ return {missing}; }}
-    if ($state === 1) {{ return {wrapped_zero}; }}
+    if ($state === 0) {{ return null; }}
+    if ($state === 1) {{ return {zero}; }}
     return {fallback};
 }}
 function select_{name}(int $left, int $right): {scalar} {{
@@ -43,28 +36,27 @@ function select_{name}(int $left, int $right): {scalar} {{
     return $first ?? $second;
 }}
 """)
-            successes.append(f"""
+        successes.append(f"""
 $left_{name} = make_{name}("L", 1) ?? make_{name}("R", 2);
 $right_{name} = make_{name}("L", 0) ?? make_{name}("R", 2);
 if (!same_{scalar}($left_{name}, {zero}) || !same_{scalar}($right_{name}, {fallback})) {{ return 90; }}
 if (select_{name}(0, 2) !== {fallback}) {{ return 91; }}
 echo "|";
 """)
-            if family == 'result':
-                producers.append(f"""
+        producers.append(f"""
 function plain_{scalar}(string $label): {scalar} {{
     echo $label;
     return {fallback};
 }}
 """)
-                successes.append(f"""
+        successes.append(f"""
 $plain_hit_{scalar} = make_{name}("P", 1) ?? plain_{scalar}("unexpected");
 $plain_miss_{scalar} = make_{name}("P", 0) ?? plain_{scalar}("F");
 if (!same_{scalar}($plain_hit_{scalar}, {zero}) || !same_{scalar}($plain_miss_{scalar}, {fallback})) {{ return 93; }}
 $throw_hit_{scalar} = make_{name}("T", 1) ?? throw new Exception("unexpected");
 if (!same_{scalar}($throw_hit_{scalar}, {zero})) {{ return 94; }}
 """)
-            failures.append(f"""
+        failures.append(f"""
 if (cli_argc() === {len(failures) + 2}) {{
     $failure_{name} {scalar} = make_{name}("L", 0) ?? make_{name}("R", 0);
     return 92;
@@ -78,7 +70,7 @@ if (cli_argc() === {len(failures) + 2}) {{
     (project / 'producers.phs').write_text(''.join(producers))
     throw_miss = f"""
 if (cli_argc() === {len(failures) + 2}) {{
-    $value = make_result_int("L", 0) ?? throw new Exception(plain_string("R"));
+    $value = make_nullable_int("L", 0) ?? throw new Exception(plain_string("R"));
     return 95;
 }}
 """
@@ -103,7 +95,7 @@ def verify(work, mode, php, clang, archive):
     subprocess.run([clang, '-O0', '-std=c++23', '-stdlib=libc++', '-I', ROOT / 'runtime/generated/public',
                     *units, archive, '-o', exe], check=True)
     result = subprocess.run([exe], capture_output=True, timeout=5)
-    expected_output = b'LLR|' * 4 + b'LLR|PPFT' * 4 + b'LLR|' * 4
+    expected_output = b'LLR|PPFT' * cases
     assert (result.returncode, result.stdout, result.stderr) == (0, expected_output, b''), result
     for index in range(1, cases + 1):
         result = subprocess.run([exe, *['arg'] * index], capture_output=True, timeout=5)

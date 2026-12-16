@@ -452,6 +452,9 @@ final class Type_Resolution
 			}
 			return $type;
 		}
+		if (in_array($family, ['result_or_false', 'result_or_bool'], true) && Resolved_Value::payload($element) === type_bool::instance()) {
+			throw new diagnostic($child->source(), $child->byte_start(), 'Boolean payload overlaps the result sentinel. Use result<bool>');
+		}
 		if ($family === 'result') {
 			$record = Resolved_Value::declared_record($element);
 			if ($record !== null && $record->default_type() === $element && $record->declaration->is_data

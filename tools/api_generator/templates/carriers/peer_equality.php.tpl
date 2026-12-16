@@ -16,11 +16,3 @@ function peer_equality_binding(type_definition $left, type_definition $right, fl
 {
 @dispatch@
 }
-
-/** Alternate states shared by different participating families. */
-function shared_peer_alternate(carrier_type_definition $left_type, carrier_type_definition $right_type, string $left, string $right): ?string
-{
-	$matches = [];
-@shared_states@
-	return $matches === [] ? null : implode(' || ', $matches);
-}

@@ -183,7 +183,7 @@ function check_typed_json(): int {
     if ($value->label !== "A\0B") { return 89; }
     $invalid = json_decode_as<Packet>('{"meta":{"active":true},"label":"changed","data":[2,false]}');
     take($value, $error, $ok) = $invalid;
-    if ($ok || isset($invalid) || !$error || !str_contains($error->get_message(), '$["data"][1]')
+    if ($ok || is_success($invalid) || !$error || !str_contains($error->get_message(), '$["data"][1]')
         || $value->label !== "A\0B" || $value->data[1] !== 9) { return 87; }
     $trailing = decode_packet('{"meta":{"active":true},"label":"changed","data":[]} trailing');
     take($value, $error, $ok) = $trailing;
@@ -239,19 +239,19 @@ function check_document(): int {
     $text string = "";
     $number int = 0;
     $present bool = false;
-    if (!isset(json_document_parse("{}", $diagnostic)) || !isset(hex2bin("41"))) { return 82; }
+    if (!is_success(json_document_parse("{}", $diagnostic)) || !is_success(hex2bin("41"))) { return 82; }
     take($doc, $error, $ok) = json_document_parse("{\"lines\":[1e0,false,\"A\\u0000B\"],\"total\":42}", $diagnostic);
     if ($ok) {
-        if (!isset(json_document_root($doc))) { return 83; }
+        if (!is_success(json_document_root($doc))) { return 83; }
         take($root, $error, $ok) = json_document_root($doc);
         if ($ok) {
             take($doc, $error, $ok) = json_document_parse("[]", $diagnostic, 1);
             if (!$ok || isset($diagnostic)) { return 53; }
             take($items, $error, $ok) = json_node_member($root, "lines");
             if ($ok) {
-                if (!isset(json_node_member($root, "total")) || isset(json_node_member($root, "missing"))) { return 84; }
+                if (!is_success(json_node_member($root, "total")) || is_success(json_node_member($root, "missing"))) { return 84; }
                 if (!json_node_has($root, "total") || json_node_has($root, "missing")
-                    || json_node_has($items, "total")) { return 79; }
+                    || is_success(json_node_has($items, "total"))) { return 79; }
                 $present = (bool)json_node_has($root, "total");
                 if (!$present || $diagnostic !== null) { return 80; }
                 take($number, $error, $ok) = json_node_size($items);

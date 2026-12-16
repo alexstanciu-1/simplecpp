@@ -495,6 +495,9 @@ matched their respective baseline byte for byte for `numeric_payloads`,
 
 ### Goal 4. Publish nested results with copyable payloads
 
+Follow the [result operation plan](result_operations.md) for the equality
+decision, migration order and verification before widening publication.
+
 Begin with `result<nullable<int>>` to distinguish failure, successful
 absence, zero and nonzero. Exercise the same state transitions across all
 three protocols where publishable. Then add representative copyable text,

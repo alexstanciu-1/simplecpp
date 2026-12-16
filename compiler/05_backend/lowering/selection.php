@@ -43,6 +43,11 @@ trait Lowered_Selection
 	{
 		if (self::record_carrier($e->type_def())) {
 			$this->scoped(function () use ($e, $yes, $no) {
+				if ($e->source()->flavor === flavor::php && $e->type_def()->result_protocol() !== null) {
+					$this->checked_record_payload($e);
+					$this->jump($yes);
+					return;
+				}
 				$slot = $this->optional_record_operand($e);
 				$this->function->instructions[] = new lowered_branch('ne', $this->function->load($slot->present), 0, $yes, $no);
 			});
@@ -57,10 +62,12 @@ trait Lowered_Selection
 				$type = self::error_type($e->type_def());
 				$slot = $this->error_value($e, $type);
 				if ($type === 'result_int64') {
-					$present = $this->function->define(scalar_opcode::result_present, [$slot]);
-					$has = $this->label('has_value');
-					$this->function->instructions[] = new lowered_branch('ne', $present, 0, $has, $no);
-					$this->function->instructions[] = $has;
+					if ($e->source()->flavor !== flavor::php) {
+						$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+						$has = $this->label('has_value');
+						$this->function->instructions[] = new lowered_branch('ne', $present, 0, $has, $no);
+						$this->function->instructions[] = $has;
+					}
 					$value = $this->function->define(scalar_opcode::result_payload, [$slot]);
 				} else $value = $this->function->define(scalar_opcode::error_present, [$slot]);
 				$this->function->instructions[] = new lowered_branch('ne', $value, 0, $yes, $no);
@@ -145,9 +152,9 @@ trait Lowered_Selection
 				$this->function->instructions[] = new lowered_branch('ne', $this->native_carrier_presence($e), 0, $yes, $no);
 				return;
 			}
-			if ($type instanceof type_nullable_string || self::native_structured_scalar_result($type)) {
+			if (($type instanceof carrier_type_definition && $type->payload_type === type_string::instance()) || self::native_structured_scalar_result($type) || self::native_scalar_result($type)) {
 				$value = $this->native_payload_operand($e);
-				$truth = $this->native_truth($type, new lowered_runtime_argument($value->type, $value), cpp_adapter_mode::const_reference);
+				$truth = $this->native_truth($type, new lowered_runtime_argument($value->type, $value), cpp_adapter_mode::const_reference, $e->source()->flavor === flavor::php);
 				$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
 				return;
 			}
@@ -383,10 +390,11 @@ trait Lowered_Selection
 	}
 
 	/** Test a materialized value with the type's published truthiness operation. */
-	private function native_truth(type_definition $type, lowered_runtime_argument $operand, cpp_adapter_mode $mode): string
+	private function native_truth(type_definition $type, lowered_runtime_argument $operand, cpp_adapter_mode $mode, bool $checked = false): string
 	{
 		$recipe = new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_bool::instance(),
-			'return ' . $type->lower_cpp_condition('value') . ';', false, headers: $type->condition_headers());
+			'return ' . ($checked && $type->result_protocol()?->family === 'result'
+				? $type->payload_type->lower_cpp_condition('value.checked_ref()') : $type->lower_cpp_condition('value')) . ';', false, headers: $type->condition_headers());
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$operand], $out);
 		return $this->function->load($out);
@@ -414,7 +422,7 @@ trait Lowered_Selection
 				$left = $this->opaque_slot($type);
 				$this->write_native_value($left, $type, $site->condition, value_conversion::identity);
 			}
-			$truth = $this->native_truth($type, new lowered_runtime_argument($left->type, $left), cpp_adapter_mode::const_reference);
+			$truth = $this->native_truth($type, new lowered_runtime_argument($left->type, $left), cpp_adapter_mode::const_reference, $site->source()->flavor === flavor::php);
 			$yes = $this->label('yes');
 			$no = $this->label('no');
 			$done = $this->label('selected');

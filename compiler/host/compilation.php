@@ -315,7 +315,7 @@ final class Compilation_Inspection
 			$row->field('operand', self::value($value->operand));
 		}
 		if (($value instanceof ast_not_expression) || ($value instanceof ast_isset_expression)) {
-			$row->field('operator', $value instanceof ast_isset_expression ? 'isset' : 'logical_not');
+			$row->field('operator', $value instanceof ast_isset_expression ? ($value->success_query ? 'is_success' : 'isset') : 'logical_not');
 			$row->field('operand', self::value($value->operand));
 		}
 		if ($value instanceof ast_nullsafe_member) {

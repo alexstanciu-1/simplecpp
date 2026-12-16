@@ -273,7 +273,11 @@ trait Lowered_String_Output
 	{
 		$expr = $this->awaited_operand($expr);
 		if ($expr instanceof ast_cast_expression && $expr->text_format !== null) {
-			$this->initialize_formatted_text($place, $expr->operand, $expr->text_format);
+			if ($expr->alternative_conversion !== null) {
+				$this->convert_active_value($place, $expr);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
+				++$this->next_guard;
+			} else $this->initialize_formatted_text($place, $expr->operand, $expr->text_format);
 			return;
 		}
 		if ($expr instanceof ast_interpolation_expression || $expr instanceof ast_interpolation_name) {

@@ -146,7 +146,51 @@ trait Lowered_Carriers
 	/** Extract a checked scalar payload or apply the prepared cast recipe. */
 	private function converted_carrier_word(ast_cast_expression $cast): string
 	{
-		return $this->word_operand($cast->type_def(), $cast->operand, $cast->conversion());
+		if ($cast->alternative_conversion === null) return $this->word_operand($cast->type_def(), $cast->operand, $cast->conversion());
+		// Split storage already carries the integer conversion of either sentinel (0 or 1).
+		if ($cast->conversion() === (value_conversion::EXTRACT | value_conversion::identity)
+			&& $cast->alternative_conversion === value_conversion::boolean_integer
+			&& self::carrier_name($cast->operand->type_def()) !== null) {
+			return $this->function->load($this->function->field($this->carrier_operand($cast->operand), 'payload'));
+		}
+		$out = $this->function->place();
+		$this->scoped(fn() => $this->convert_active_value($out, $cast));
+		return $this->function->load($out);
+	}
+
+	/** Join the two prepared conversions after evaluating a sentinel result once. */
+	private function convert_active_value(scalar_place $out, ast_cast_expression $cast): void
+	{
+		$source = $cast->operand;
+		$type = $source->type_def();
+		$target = $cast->type_def();
+		$bool = type_bool::instance();
+		$conversion = $cast->conversion();
+		$alternate = $cast->alternative_conversion;
+		if (self::carrier_name($type) !== null) {
+			$slot = $this->carrier_operand($source);
+			$input = $type->payload_type;
+			$parameters = [new cpp_adapter_parameter($bool, 'present', cpp_adapter_mode::value),
+				new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::value)];
+			$args = [new lowered_runtime_argument('bool', $this->function->load($this->function->field($slot, 'present'))),
+				new lowered_runtime_argument(self::payload_argument($input), $this->function->load($this->function->field($slot, 'payload')))];
+			$conversion &= ~value_conversion::EXTRACT;
+			$present = 'present';
+			$sentinel = $type->false_only_sentinel() ? 'false' : 'bool(input)';
+		} else {
+			$slot = $this->native_payload_operand($source);
+			$input = $type;
+			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];
+			$args = [new lowered_runtime_argument($slot->type, $slot)];
+			$present = 'input.has_value()';
+			$sentinel = $type->false_only_sentinel() ? 'false' : 'input.is_true()';
+		}
+		$value = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
+		$other = $target->lower_cpp_conversion($alternate, $sentinel, source_type: $bool);
+		$headers = [...$input->cpp_headers(), ...$target->conversion_headers($conversion), ...$target->conversion_headers($alternate)];
+		$recipe = new cpp_inline_adapter('convert_active', $parameters, $target,
+			"return $present ? $value : $other;", false, headers: array_unique($headers));
+		$this->numeric_recipe($recipe, $args, $out, $target === type_float64::instance());
 	}
 
 	/** Read the previous payload before the RHS, then publish only after append succeeds. */
@@ -294,13 +338,13 @@ trait Lowered_Carriers
 	}
 
 	/** Ask the published carrier whether its state counts as present, including true sentinels. */
-	private function native_carrier_presence(ast_expression $source, ?scalar_place $slot = null): string
+	private function native_carrier_presence(ast_expression $source, ?scalar_place $slot = null, bool $success = false): string
 	{
 		$type = $source->type_def();
 		$out = $this->function->place();
-		$this->scoped(function () use ($source, $type, $out, $slot) {
+		$this->scoped(function () use ($source, $type, $out, $slot, $success) {
 			$slot ??= $this->runtime_carrier_operand($source);
-			$recipe = Native_Carrier_Recipes::presence($type);
+			$recipe = Native_Carrier_Recipes::presence($type, $success);
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
 				[new lowered_runtime_argument($slot->type, $slot)], $out, adapter: new lowered_native_adapter($recipe));
 		});
@@ -408,6 +452,13 @@ trait Lowered_Carriers
 				$arguments[] = new lowered_runtime_argument($kind, $word);
 			} elseif ($type instanceof carrier_type_definition) {
 				$from = $this->native_payload_operand($operand);
+				if ($site->peer_equality->$name === equality_projection::checked) {
+					// Complete checked access before the next operand even for a fixed comparison.
+					$check = new cpp_inline_adapter('require_result', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
+						type_void::instance(), '(void)input.checked_ref();', false, headers: $type->cpp_headers());
+					$this->function->instructions[] = new lowered_runtime_call($check->pattern, $check->headers[0],
+						[new lowered_runtime_argument($from->type, $from)], null, adapter: new lowered_native_adapter($check));
+				}
 				// Reading a local or a literal cannot replace the left carrier before comparison.
 				$right = $site->right;
 				if ($name === 'left' && !($right instanceof ast_name_expression && $right->local_binding() !== null)
@@ -459,15 +510,6 @@ trait Lowered_Carriers
 			$this->function->instructions[] = new lowered_branch($predicate, $lhs, $rhs, $yes, $no);
 			return true;
 		}
-		if ($e->peer_equality?->observation === result_observation::success
-			&& (self::native_structured_scalar_result($left) || self::native_structured_scalar_result($right))) {
-			$observe = fn(ast_expression $operand) => self::native_structured_scalar_result($operand->type_def())
-				? $this->native_carrier_presence($operand) : $this->value($operand);
-			$lhs = $observe($e->left);
-			$rhs = $observe($e->right);
-			$this->function->instructions[] = new lowered_branch($predicate, $lhs, $rhs, $yes, $no);
-			return true;
-		}
 		$lc = self::carrier_name($left) !== null;
 		$rc = self::carrier_name($right) !== null;
 		if (!$lc && !$rc) return false;
@@ -476,11 +518,10 @@ trait Lowered_Carriers
 		$plain = $lc ? $right : $left;
 		if (!$lc || !$rc) {
 			$null = $peer === null && $plain === type_null::instance() && $carrier->accepts_empty();
-			$success = $peer?->observation === result_observation::success && $plain === type_bool::instance();
-			if ($null || $success) {
-				$observe = function (ast_expression $op) use ($success) {
+			if ($null) {
+				$observe = function (ast_expression $op) {
 					if (self::carrier_name($op->type_def()) === null) return $this->value($op);
-					return $this->carrier_presence($this->carrier_operand($op), $success);
+					return $this->carrier_presence($this->carrier_operand($op), false);
 				};
 				$this->function->instructions[] = new lowered_branch($predicate, $observe($e->left), $observe($e->right), $yes, $no);
 				return true;
@@ -490,7 +531,7 @@ trait Lowered_Carriers
 			|| (!$peer->execution instanceof enum_type_definition && !in_array($peer->execution, [type_int64::instance(), type_bool::instance()], true))
 			|| ($peer->left_conversion | $peer->right_conversion) !== value_conversion::identity
 			|| ($lc ? $left->payload_type : $left) !== $peer->execution || ($rc ? $right->payload_type : $right) !== $peer->execution
-			|| ($lc && $rc && $left->family !== $right->family)) return false;
+			|| ($lc && $rc && $peer->left !== $peer->right)) return false;
 		$read = function (ast_expression $operand, bool $carried): array {
 			if (!$carried) return [1, $this->value($operand)];
 			$slot = $this->carrier_operand($operand);
@@ -505,7 +546,7 @@ trait Lowered_Carriers
 			$this->function->instructions[] = new lowered_branch('eq', $lp, $rp, $same, $different);
 			$this->function->instructions[] = $same;
 		}
-		if ($lc && $rc && $left->family === 'result_or_bool') $this->jump($compare);
+		if ($lc && $rc && $peer->left === equality_projection::bool_sentinel) $this->jump($compare);
 		else $this->function->instructions[] = new lowered_branch('ne', $lc ? $lp : $rp, 0, $compare, $lc && $rc ? $equal : $different);
 		$this->function->instructions[] = $compare;
 		$this->function->instructions[] = new lowered_branch('eq', $lv, $rv, $equal, $different);

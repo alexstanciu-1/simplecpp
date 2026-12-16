@@ -1128,6 +1128,7 @@ function compilerOutput(?array $selected): string {
 function compilerConversions(array $conversions, array $definitions, string $target, ?array $fromString = null): string {
     $prepare = [];
     $admission = [];
+    $booleanCast = '';
     $integers = array_keys(array_filter($definitions, static fn(array $definition): bool => $definition['strategy'] === 'integer'));
     $lower = [];
     $checkedLower = [];
@@ -1139,6 +1140,10 @@ function compilerConversions(array $conversions, array $definitions, string $tar
         $contexts = $row['contexts'];
         $operation = $row['operation'];
         if ($to !== $target) continue;
+        if ($from === 'bool_t' && in_array('explicit_cast', $contexts, true)) {
+            $cast = $operation === 'format_text' ? 'format_bool_t' : $operation;
+            $booleanCast = "\tpublic function explicit_boolean_conversion(): ?int /** ?uint16 */\n\t{\n\t\treturn value_conversion::$cast;\n\t}\n\n";
+        }
         if ($operation === 'format_text') {
             $condition = '$context === conversion_context::explicit_cast && $value->value_type() === type_' . $definitions[$from]['class'] . '::instance()';
             $code = 'value_conversion::format_' . $from;
@@ -1271,7 +1276,7 @@ $cases
 PHP_CODE;
     }
     return <<<PHP_CODE
-	/** Select the conversion once; the caller marks written destinations or explicit cast boundaries. */
+{$booleanCast}	/** Select the conversion once; the caller marks written destinations or explicit cast boundaries. */
 	public function prepare_scalar_conversion(ast_expression \$value, conversion_context \$context): int /** uint16 */
 	{
 $prepare

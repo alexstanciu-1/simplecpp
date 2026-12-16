@@ -4,7 +4,7 @@ echo read_quantity(optional_quantity(0 - 1), $calls), ":", $calls, ";";
 echo read_quantity(optional_quantity(7), $calls), ":", $calls, ";";
 $success = optional_flag(false);
 $missing = optional_flag(true);
-echo (int)isset($success), (int)isset($missing);
+echo (int)is_success($success), (int)is_success($missing);
 $boxed mixed = 31;
 echo ":", (int)$boxed;
 $m mixed = [];
@@ -37,6 +37,6 @@ replace_quantity($v);
 echo ":", (int)$fr, ":", (string)$text, ":", read_quantity($v, $calls), ":", read_quantity(0, $calls);
 if (cli_argc() > 4) { echo (int)$n; }
 if (cli_argc() > 3) { echo (int)$text; }
-if (cli_argc() > 2) { echo (int)$missing; }
+if (cli_argc() > 2) { echo (int)$missing; return 0; }
 if (cli_argc() > 1) { echo (int)$m["absent"]; }
 return 0;

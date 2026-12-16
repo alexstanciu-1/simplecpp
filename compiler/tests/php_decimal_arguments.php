@@ -93,8 +93,7 @@ int audit() {
     scpp::string embedded_zero{"42\0", 3};
     try { scpp_scalar::fn_parse_text(embedded_zero, n, count); return 98; }
     catch (const std::invalid_argument&) { if (n != 17 || count != ++expected) return 99; }
-    try { scpp_scalar::fn_fmt_miss(); return 100; }
-    catch (const std::runtime_error& e) { if (std::string_view{e.what()} != "carrier_no_value") return 101; }
+    if (scpp_scalar::fn_fmt_miss() != scpp::string{"0"}) return 100;
     auto text_box = scpp::mixed::from_string(scpp::string{"123"});
     try { scpp_scalar::fn_fmt_mixed(text_box); return 95; }
     catch (const std::runtime_error& e) { if (std::string_view{e.what()} != "boxed_scalar_kind") return 96; }

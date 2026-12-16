@@ -13,7 +13,7 @@ if (cli_argc() === 4) {
     if ($calls !== 3) { return 45; }
     $failure = result_for_dump($calls, true, $reason);
     var_dump($failure);
-    if (isset($failure) || $calls !== 4) { return 46; }
+    if (is_success($failure) || $calls !== 4) { return 46; }
     try { throw $failure->error(); }
     catch (BookingFailure $original) {
         if ($original !== $reason) { return 47; }

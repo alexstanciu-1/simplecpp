@@ -48,14 +48,6 @@ function compilerCarrierTypes(?array $runtime, array $definitions): array {
         $presenceExpression = $hasTrueState
             ? "'([&]() { const auto &carrier = ' . \$value . '; return carrier.{$valuePresence}() || {$truePresence}; }())'"
             : "'(' . \$value . ').{$valuePresence}()'";
-        $peerEquality = '';
-        if ($hasTrueState) {
-            $peerEquality = strtr(readFile(__DIR__ . '/../templates/carriers/boolean_sentinel_equality.php.tpl'), [
-                '@payload@' => $valuePresence, '@true@' => $carrier['presence']['true'],
-            ]);
-        } elseif (isset($carrier['states']['error'])) {
-            $peerEquality = readFile(__DIR__ . '/../templates/carriers/error_equality.php.tpl');
-        }
         // Published nullable carriers use the generated owning lifecycle for every admitted payload.
         // Their storage contract is independent of the collection that consumes it.
         $storable = $carrier['family'] === 'nullable' && $carrier['lifecycle'] === 'owned_copy_move_resets_source_to_default';
@@ -65,7 +57,6 @@ function compilerCarrierTypes(?array $runtime, array $definitions): array {
             '@instance_field@' => $carrier['instance_field'] ? 'true' : 'false',
             '@sentinel_cases@' => implode("\n", $sentinelCases),
             '@presence_expression@' => $presenceExpression,
-            '@peer_equality@' => $peerEquality,
             '@encoding@' => isset($runtime['structural_encoder'][$carrier['name']])
                 ? "\n\tpublic function structural_encoding(): ?encoding_shape { return encoding_shape::leaf; }\n" : '',
             '@presence@' => $valuePresence,
@@ -92,15 +83,11 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
     $rule = $carriers->peer_equality ?? null;
     $participation = $carriers->operand_participation ?? null;
     $published = [];
-    $stateCounts = [];
     if ($participation !== null) {
         fields($participation, ['families', 'carrier', 'plain']);
         literals($participation, ['carrier' => 'payload_type', 'plain' => 'own_type']);
         foreach (names(at($participation, 'families')) as $name) {
-            $states = CARRIER_FAMILIES[$name]['states'] ?? throw new RuntimeException('Unknown carrier family: ' . $name);
-            foreach (array_keys($states) as $state) {
-                if ($state !== 'value') $stateCounts[$state] = ($stateCounts[$state] ?? 0) + 1;
-            }
+            requireThat(isset(CARRIER_FAMILIES[$name]), 'Unknown carrier family: ' . $name);
             $published[] = var_export($name, true);
         }
     }
@@ -108,14 +95,6 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
     if (count($published) !== count(CARRIER_FAMILIES)) {
         $families = implode(', ', $published);
         $projection = "\tif (\$type instanceof carrier_type_definition && !in_array(\$type->family, [$families], true)) return null;\n" . $projection;
-    }
-    $shared = [];
-    foreach ($stateCounts as $state => $count) {
-        if ($count < 2) continue;
-        requireThat(in_array($state, ['false', 'true'], true), 'Unsupported shared carrier sentinel');
-        at($carriers->sentinels, $state);
-        $shared[] = "\tif (\$left_type->sentinel_factory('$state') !== null && \$right_type->sentinel_factory('$state') !== null) {\n"
-            . "\t\t\$matches[] = \"((\$left).is_$state() && (\$right).is_$state())\";\n\t}";
     }
     $writes = "\treturn null;";
     if (isset($carriers->payload_writes)) {
@@ -128,7 +107,7 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
         $writes = "\tif (\$flavor !== flavor::php || \$type->result_protocol() !== null) return null;\n\t\$payload = carrier_operand_payload(\$type);\n"
             . "\treturn \$payload !== null && in_array(\$payload->name, [$names], true) ? \$payload : null;";
     }
-    $template = strtr($template, ['@projection@' => $projection, '@writes@' => $writes, '@shared_states@' => implode("\n", $shared)]);
+    $template = strtr($template, ['@projection@' => $projection, '@writes@' => $writes]);
     if ($rule === null) return str_replace('@dispatch@', "\treturn null;", $template);
     requireThat($published !== [], 'Equality requires published carrier operands');
     fields($rule, ['flavor', 'operands', 'payloads', 'evaluation', 'states', 'operators', 'result_observations']);
@@ -148,16 +127,15 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
     $observations = '';
     if (isset($rule->result_observations)) {
         $obs = $rule->result_observations;
-        fields($obs, ['families', 'boolean', 'strict_null']);
-        literals($obs, ['boolean' => 'success', 'strict_null' => 'present_null_payload']);
+        fields($obs, ['families', 'strict_null']);
+        literals($obs, ['strict_null' => 'active_value']);
         $resultFamilies = names(at($obs, 'families'));
-        requireThat(array_diff($resultFamilies, ['result', 'result_or_false', 'result_or_bool']) === [], 'Success comparison requires result families');
+        requireThat(array_diff($resultFamilies, ['result', 'result_or_false', 'result_or_bool']) === [], 'Null comparison requires result families');
         $families = array_intersect($published, array_map(static fn($f) => var_export($f, true), $resultFamilies));
         $list = implode(', ', $families);
         $observations = "\t\$carrier = \$left instanceof carrier_type_definition ? \$left : \$right;\n"
             . "\tif (\$carrier instanceof carrier_type_definition && in_array(\$carrier->family, [$list], true)) {\n"
             . "\t\t\$peer = \$carrier === \$left ? \$right : \$left;\n"
-            . "\t\tif (\$peer === type_bool::instance()) return new prepared_peer_equality(\$comparator, type_bool::instance(), observation: result_observation::success);\n"
             . "\t\tif (\$peer === type_null::instance()) return new prepared_peer_equality(\$comparator, type_bool::instance(), observation: result_observation::null_payload);\n\t}\n";
     }
     $dispatch = "\tif (\$flavor !== flavor::$flavor) return null;\n"

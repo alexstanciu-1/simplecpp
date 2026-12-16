@@ -12,9 +12,9 @@ function read_quantity(?int $value, int &$calls): int {
     return $value ?? fallback_quantity($calls);
 }
 
-function optional_flag(bool $missing): result_or_false<bool> {
+function optional_flag(bool $missing): result_or_false<int> {
     if ($missing) { return false_sentinel; }
-    return false;
+    return 0;
 }
 
 function category_cycles(int $count): int {

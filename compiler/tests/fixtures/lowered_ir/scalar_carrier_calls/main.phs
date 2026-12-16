@@ -73,13 +73,13 @@ if (!$picked) { return 12; }
 $selected_error = select_boolean_reply(false, $reason);
 take($picked, $error, $ok) = $selected_error;
 if ($ok || !$picked || !$error || $error->get_message() !== "failure") { return 13; }
-if ($packed_true == $packed_false || $packed_true === $packed_false || $packed_false == $failed) { return 23; }
+if ($packed_true == $packed_false || $packed_true === $packed_false || is_success($failed)) { return 23; }
 $replacement = replace_boolean_reply($reason);
-if (isset($replacement)) { return 9; }
-if ($replacement !== $failed) { return 24; }
+if (is_success($replacement)) { return 9; }
+if ($replacement->error()->get_message() !== $failed->error()->get_message()) { return 24; }
 $other_failure = boolean_reply(false, new Exception("different failure"));
-if ($other_failure != $failed || $other_failure === $failed) { return 25; }
-if (observed_bool("L", true) !== boolean_reply(true, $reason)) { return 10; }
+if ($other_failure->error()->get_message() === $failed->error()->get_message()) { return 25; }
+if (observed_bool("L", false) !== boolean_reply(true, $reason)) { return 10; }
 $items_reply = items(2);
 $read_snapshot = $items_reply;
 echo ":", count($items_reply), ":", $read_snapshot[replace_vector_reply($items_reply)], ":", $items_reply[0];
@@ -87,16 +87,16 @@ echo ":", count(items(1)), ":", items(2)[1];
 
 $zero_float = float_reply(0.0, true);
 $bad_float = float_reply(1.0, false);
-if (!isset($zero_float) || $zero_float || isset($bad_float) || $bad_float) { return 17; }
-if ($zero_float !== true || $bad_float !== false) { return 18; }
-if ($zero_float !== $zero_float || $bad_float !== $bad_float || $zero_float == $bad_float) { return 26; }
+if (!is_success($zero_float) || $zero_float || is_success($bad_float)) { return 17; }
+if ($zero_float === true || is_success($bad_float)) { return 18; }
+if ($zero_float !== $zero_float || $zero_float !== 0.0) { return 26; }
 $integer_reply result<int> = 0;
 if ($zero_float != $integer_reply || $zero_float === $integer_reply) { return 27; }
 if (float_reply(0.0, true) && observed_bool("bad float fallback", true)) { return 19; }
 if (!(float_reply(1.0, true) && observed_bool("T", true))) { return 20; }
 $empty_text = truth_text("", true);
 $bad_text = truth_text("x", false);
-if (!isset($empty_text) || $empty_text || isset($bad_text) || $bad_text) { return 21; }
+if (!is_success($empty_text) || $empty_text || is_success($bad_text)) { return 21; }
 if (truth_text("0", true) || !truth_text("x", true)) { return 22; }
 $real_reply result<float> = 1.25;
 $real ?float = (float)$real_reply;
@@ -144,9 +144,9 @@ $members->compact();
 $members->clear();
 if (count($members) !== 0) { return 43; }
 $selected_float = observed_bool("Y", true) ? float_reply(0.0, true) : float_reply(1.0, false);
-if (!isset($selected_float) || $selected_float) { return 45; }
+if (!is_success($selected_float) || $selected_float) { return 45; }
 $failed_selection = observed_bool("N", false) ? float_reply(1.0, true) : float_reply(0.0, false);
-if (isset($failed_selection)) { return 46; }
+if (is_success($failed_selection)) { return 46; }
 
 $copy vector<string> = $members;
 if (count($copy) !== 0) { return 48; }

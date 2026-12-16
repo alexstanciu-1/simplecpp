@@ -2,7 +2,11 @@
 
 Doc Status: planning
 
-Last reviewed: 2026-12-14
+Last reviewed: 2026-12-16
+
+[Result operations](result_operations.md#implementation-order) tracks PHP
+success queries, sentinel conversions and equality on existing publications.
+Nested result payloads remain a separate review.
 
 [Folder guide](README.md) · [Conformance baseline](baseline.md)
 
@@ -55,7 +59,7 @@ audit link and reviewed revision.
 | | Strings and allocation-backed values | **Audited for owned strings.** Local compound write-back preserves the previous value across an aliased RHS. Literal-initialized namespace globals have cross-file and lifetime evidence. The strings audit tracks provider, representation, and adjacent family follow-ups. [Strings coverage audit](strings_audit.md) · [Owned string matrix](matrices/owned_string.md) |
 | | Positional collections | **Partial.** Integer elements, extents, indices, and narrow indexed updates were traced. Audit vectors, fixed arrays and segment bounds, traversal and mutation. [Indexed update evidence](cross_family_ledger.md#narrow-indexed-numeric-updates) · [Float vector gap](cross_family_ledger.md#floating-point-vector-indexed-updates) |
 | | Keyed collections | **Partial.** Integer keys, publication, transport, and narrow indexed updates were traced. Audit key equality, missing entries, insertion, replacement and traversal order. [Indexed update evidence](cross_family_ledger.md#narrow-indexed-numeric-updates) |
-| | Carriers and dynamic values | **Partial.** [Resolved value slices 1–7](carrier_preparation_plan.md#resolved-values-slices-17) cover ordinary modifiers, result separation and payload access. New nested results and runtime kind checks remain open. |
+| | Carriers and dynamic values | **Partial.** [Resolved value slices 1–7](carrier_preparation_plan.md#resolved-values-slices-17) cover ordinary modifiers, result separation and payload access. [Follow-up goals 1–3](carrier_preparation_plan.md#follow-up-evidence-for-goals-13) cover startup cost, read selection and owner transport. New nested results and runtime kind checks remain open. |
 | | Shared, weak, and unique handles | **Audited for settled owner contracts.** Grouped C++ and LLVM tests cover construction rollback and weak publication, presence and identity, owner calls and references, local and field writes, writable traversal, cleanup on control transfer, and formation across the four source flavors. The family matrix links stage and runtime evidence and records source decisions and the LLVM task-result follow-up. [Owner handle matrix](matrices/owner_handles.md#settled-contract-closeout) |
 | | Callable and runtime types | **Partial.** Integer-facing signatures and transport were reviewed. Audit callbacks, generator and async results, and resource handles. |
 | **2. Operators** | Arithmetic and unary signs | **Audited** for active numeric scalars, including power, mixed integer/float promotion, and flavor division. [Numeric operator audit](numeric_operators_audit.md#audit-by-operator-group) |

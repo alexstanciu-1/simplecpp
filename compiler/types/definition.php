@@ -1193,6 +1193,12 @@ abstract class type_definition
 		throw new \LogicException('Literal lowering is unavailable for type: ' . $this->name);
 	}
 
+	/** Generated destinations override this for explicit boolean casts. */
+	public function explicit_boolean_conversion(): ?int /** ?uint16 */
+	{
+		return $this === type_bool::instance() ? value_conversion::identity : null;
+	}
+
 	/** Initialize owned storage from a binding using its published copy contract or its source conversion rules. */
 	final public function prepare_local_initializer(ast_expression $value, conversion_context $context): int /** uint16 */
 	{

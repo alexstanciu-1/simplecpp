@@ -18,8 +18,18 @@ function reject_carrier_use(string $source, string $expected): void
 	throw new RuntimeException("Unexpected admission of $source");
 }
 
+foreach (['result_or_false', 'result_or_bool'] as $protocol) {
+	foreach (['bool', '?bool', 'nullable<bool>'] as $payload) {
+		reject_carrier_use("function invalid(): $protocol<$payload> { return false_sentinel; }", 'Boolean payload overlaps');
+	}
+}
+reject_carrier_use('$x = is_success(1);', 'is_success requires a result');
+reject_carrier_use('$r result<int> = 0; $x = isset($r);', 'Use is_success');
+reject_carrier_use('$r result<int> = 0; $x = $r ?? 1;', 'Use take');
+reject_carrier_use('$r result_or_false<int> = 0; $x = $r == false;', 'Unsupported');
 foreach (['result', 'result_or_false', 'result_or_bool'] as $family) {
 	$type = $family . '<int>';
+	reject_carrier_use("\$a $type = 0; \$b $type = 1; \$x = \$a ?? \$b;", 'Use take');
 	foreach (['class', 'struct'] as $kind) {
 		foreach (['', 'static '] as $storage) {
 			reject_carrier_use("$kind Holder { public $storage$type \$invalid = 1; }", 'Result protocols cannot be stored');

@@ -10,6 +10,8 @@ function forward_boolean(bool $success, Exception $reason): result<bool> {
 
 function compare_boolean_reply(bool $payload, bool $expected, Exception $reason): bool {
     $reply result<bool> = $expected ? packed_bool($payload) : failed_bool($reason);
+    if (!$expected) return !is_success($reply);
+    $expected = $payload;
     $other = !$expected;
     return ($reply == $expected) && ($expected == $reply)
         && ($reply === $expected) && ($expected === $reply)

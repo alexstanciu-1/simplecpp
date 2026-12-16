@@ -2,6 +2,9 @@
 
 Doc Status: normative
 
+For PHP result operations the [active value rules](error_values_and_take.md#php-result-operations)
+supersede earlier presence, truth, fallback, comparison and cast rules below.
+
 The source result rules govern all source flavors. The native API sections
 describe the bounded v0.2 runtime publication and its C++ interface. Source
 admission and generated runtime publication are separate contracts.
@@ -160,8 +163,8 @@ accessor continues to return an owned value.
 
 The native type is `scpp::exception`. Existing native callers can use the compatibility
 alias `scpp::error_t`. Both spellings refer to one type. PHP exposes `Exception`.
-Loose result equality accepts any two failures. Strict result equality compares
-the catalog fields message, file and line, including across different objects.
+PHP result comparisons require checked access to structured results. Use the
+native identity API above for diagnostic identity.
 
 ## Ownership, reuse and limitations
 
@@ -240,7 +243,7 @@ PHP `$result->error()` evaluates the `result<T>` receiver once and returns a
 shared handle to its stored `Exception` on failure, preserving its dynamic
 class and identity. The receiver keeps its state. A successful Result raises
 `result_no_error`, including a success containing a falsy payload. A guard
-such as `!isset($result)` can select error inspection without unpacking it.
+such as `!is_success($result)` can select error inspection without unpacking it.
 If the payload also declares `error()`, extract the payload to call its method.
 
 In PHP, a value return to a declared `result<T>` accepts a present `Exception`

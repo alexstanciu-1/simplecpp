@@ -16,24 +16,36 @@ int test_result_equality() {
     auto line = failure("m\0a", "f\0a", 8);
     result_int64 empty{scpp::error_t{string{}}};
     result_int64 independent_empty{scpp::error_t{string{}}};
-    auto check = [](result_int64& a, result_int64& b, bool equal, bool identical) {
+    auto fails = [](auto op) {
+        try { op(); }
+        catch (const std::runtime_error& error) { return std::string_view(error.what()) == "carrier_no_value"; }
+        return false;
+    };
+    auto check = [&](result_int64& a, result_int64& b, bool equal = false) {
         auto ea = a.has_error() ? a.error() : scpp::exception{};
         auto eb = b.has_error() ? b.error() : scpp::exception{};
         const auto x = a.has_value() ? a.value() : 0;
         const auto y = b.has_value() ? b.value() : 0;
+        if (a.has_error() || b.has_error()) {
+            return fails([&] { scpp_scalar::fn_ordinary(ea, x, eb, y); })
+                && fails([&] { scpp_scalar::fn_different(ea, x, eb, y); })
+                && fails([&] { scpp_scalar::fn_identical(ea, x, eb, y); })
+                && fails([&] { scpp_scalar::fn_distinct(ea, x, eb, y); });
+        }
         return scpp_scalar::fn_ordinary(ea, x, eb, y) == equal && scpp_scalar::fn_different(ea, x, eb, y) == !equal
-            && scpp_scalar::fn_identical(ea, x, eb, y) == identical && scpp_scalar::fn_distinct(ea, x, eb, y) == !identical;
+            && scpp_scalar::fn_identical(ea, x, eb, y) == equal && scpp_scalar::fn_distinct(ea, x, eb, y) == !equal;
     };
     scpp::result_string text_failure{scpp::error_t{string{"m\0a", 3}, int64{7}, string{"f\0a", 3}}};
-    if (!check(zero, zero, true, true) || !check(zero, one, false, false)) return 81;
-    if (!check(zero, empty, false, false) || !check(empty, zero, false, false)) return 82;
-    if (!check(first, same, true, true) || !check(empty, independent_empty, true, true)) return 83;
-    if (!check(first, message, true, false) || !check(first, file, true, false)
-        || !check(first, line, true, false)) return 84;
+    if (!check(zero, zero, true) || !check(zero, one)) return 81;
+    if (!check(zero, empty) || !check(empty, zero)) return 82;
+    if (!check(first, same) || !check(empty, independent_empty)) return 83;
+    if (!check(first, message) || !check(first, file)
+        || !check(first, line)) return 84;
     auto blank = empty.error(), left = first.error(), right = text_failure.error(), other = file.error();
     scpp::exception success{};
-    if (scpp_scalar::fn_error_peers(blank)) return 87;
-    if (!scpp_scalar::fn_cross_error(left, right) || scpp_scalar::fn_cross_error(other, right)
-        || scpp_scalar::fn_cross_error(success, right)) return 88;
+    if (!fails([&] { scpp_scalar::fn_error_peers(blank); })) return 87;
+    if (!fails([&] { scpp_scalar::fn_cross_error(left, right); })
+        || !fails([&] { scpp_scalar::fn_cross_error(other, right); })
+        || !fails([&] { scpp_scalar::fn_cross_error(success, right); })) return 88;
     return scpp_scalar::entry();
 }

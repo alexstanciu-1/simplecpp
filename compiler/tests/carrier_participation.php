@@ -21,8 +21,8 @@ $truth result_or_bool<int> = true_sentinel;
 $present result_or_bool<int> = 0;
 $plain int = 0;
 $negative int = -1;
-$bool_miss result_or_false<bool> = false_sentinel;
-$bool_value result_or_false<bool> = false;
+$bool_miss result_or_false<int> = false_sentinel;
+$bool_value result<bool> = false;
 $flag bool = false;
 SCPP;
 $expected = '';
@@ -35,7 +35,7 @@ foreach ([
 	['plain', 'value', true], ['plain', 'empty', false], ['plain', 'ok', true],
 	['plain', 'hit', true], ['plain', 'miss', false], ['plain', 'present', true],
 	['plain', 'truth', false], ['negative', 'present', false],
-	['flag', 'bool_value', false], ['flag', 'bool_miss', true], ['flag', 'truth', false], ['flag', 'absent', true],
+	['flag', 'bool_value', true],
 ] as [$left, $right, $equal]) {
 	foreach ([[$left, $right], [$right, $left]] as [$a, $b]) {
 		foreach (['==', '!=', '===', '!=='] as $op) {
@@ -45,7 +45,7 @@ foreach ([
 	}
 }
 $source .= <<<'SCPP'
-echo (int)($bool_miss === false), (int)(false === $bool_value), (int)($bool_miss == false), (int)(false == $bool_value);
+echo (int)($bool_miss === false), (int)(false === $bool_value), (int)(is_success($bool_miss)), (int)(false == $bool_value);
 echo (int)(null === $empty), (int)($value === null);
 echo (int)($empty == replace_slot($empty)), (int)(0 === $empty);
 echo (int)($plain === change_plain($plain)), (int)($plain === 4);
@@ -61,4 +61,4 @@ SCPP;
 $program = (new Source_Frontend())->prepare(new source_file('peers', $source, flavor::php), new entry_target(31));
 $cpp = Lowered_Cpp_Program::standalone($program);
 file_put_contents($argv[1], json_encode(['php' => ['cpp' => $cpp,
-	'stdout_hex' => bin2hex($expected . '101010R01P0110111leftS11')]], JSON_THROW_ON_ERROR));
+	'stdout_hex' => bin2hex($expected . '110110R01P0110111leftS11')]], JSON_THROW_ON_ERROR));

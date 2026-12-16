@@ -25,7 +25,7 @@ probes = [
     Probe('opening-tag', '<?php\necho "hello"; return 0;', output='hello'),
     Probe('nullable-zero', '$limit ?int=0; echo $limit ?? 20; return 0;', '0'),
     Probe('result-false-payload', '''$r=json_decode("false");
-if (!isset($r)) { return 1; } $value dynamic=$r;
+if (!is_success($r)) { return 1; } $value dynamic=$r;
 $enabled bool=$value; if (!$enabled) { echo "present false"; } return 0;''',
           'present false', modules=('json',)),
     Probe('json-associative', '$r=json_decode("{}", true); return 0;',
@@ -57,7 +57,7 @@ $c dynamic=["n"=>1]; $d=$c; $d["n"]=2; $y int=$c["n"]; echo $y; return 0;''', '1
     Probe('strict-sentinel-file', '$r=file_get_contents("missing"); if ($r === false) { echo "missing"; } return 0;',
           modules=('filesystem',), output='missing'),
     Probe('guard-search', '''$words vector<string> = ["a","x"]; foreach ($words as $word) { $p=strpos("abc",$word);
-if (isset($p)) { $n int=$p; echo $n; } else { echo "miss"; } } return 0;''', '0miss'),
+if (is_success($p)) { $n int=$p; echo $n; } else { echo "miss"; } } return 0;''', '0miss'),
     Probe('hash-presence', '''function insert_key(hash<int,string> &$h,int &$calls):string {
     $calls+=1; $h["paid"]=0; return "paid";
 }
@@ -121,7 +121,7 @@ $v vector<int> = [4,5]; echo sum(...$v),":",sum(); return 0;''', output='9:0'),
     Probe('byte-label', '$s="é!"; echo strlen($s),":",strpos($s,"!")+0,":",substr($s,0,2); return 0;', output='3:2:é'),
     Probe('byte-index', '$s="ABC"; echo $s[0]; return 0;', output='65'),
     Probe('replace-count', '$n=90; echo str_replace("-","/","a-b-c",$n),"|",$n,"|",str_replace("z","/","a",$n),"|",$n; return 0;', output='a/b/c|2|a|0'),
-    Probe('empty-getenv', '$s=getenv("SCPP_QOS_UNUSED"); if(!isset($s)){echo "missing";} return 0;', output='missing'),
+    Probe('empty-getenv', '$s=getenv("SCPP_QOS_UNUSED"); if(!is_success($s)){echo "missing";} return 0;', output='missing'),
     Probe('bare-getenv', '$all=getenv(); return 0;', reject='Argument count mismatch for function: getenv'),
     Probe('html-escape', '$s=htmlspecialchars("A & B"); echo $s; return 0;', output='A &amp; B'),
     Probe('url-query', '$pairs=[]; parse_str("a=1&b=2",$pairs); echo (string)$pairs["b"];', output='2'),
@@ -146,7 +146,7 @@ $v vector<int> = [4,5]; echo sum(...$v),":",sum(); return 0;''', output='9:0'),
     Probe('json-class', 'class User {public int $id=1;} $u=new User(); $text=json_encode($u); return 0;', modules=('json',), reject='Unsupported first argument type for json_encode'),
     Probe('json-shape', '''$r=json_decode("{}"); $v dynamic=$r; $out string=json_encode($v); echo $out; return 0;''', modules=('json',), output='{}'),
     Probe('json-number-spelling', '''$r=json_decode("1.0"); $v dynamic=$r; $out string=json_encode($v); echo $out; return 0;''', modules=('json',), output='1'),
-    Probe('json-duplicate', '''$r=json_decode('{"count":1,"count":2}'); echo isset($r)?"ok":"bad"; return 0;''', modules=('json',), output='bad'),
+    Probe('json-duplicate', '''$r=json_decode('{"count":1,"count":2}'); echo is_success($r)?"ok":"bad"; return 0;''', modules=('json',), output='bad'),
     Probe('json-pointer', '''$r=json_decode('{"user":{"name":"Ana"}}'); $v dynamic=$r; $name string=$v->user->name; echo $name; return 0;''', modules=('json',), output='Ana'),
     Probe('json-index-path', '''$r=json_decode('{"user":{"name":"Ana"}}'); $v dynamic=$r; $name string=$v["user"]["name"]; echo $name; return 0;''', modules=('json',), output='Ana'),
     Probe('json-direct-chain', '''$diag ?json_parse_error=null; $doc=json_document_parse("[]",$diag);
@@ -199,8 +199,8 @@ $node json_node=json_document_root($doc); $kind string=json_node_kind($node); ec
     Probe('typed-box-int', '$v mixed="42"; $n int=$v; echo $n; return 0;', runtime_error='boxed_scalar_kind'),
     Probe('native-intval', 'echo intval("42"); return 0;', reject='Unknown function: intval'),
     Probe('numeric-validation', 'echo is_numeric("42")?"Y":"N"; return 0;', reject='Unknown function: is_numeric'),
-    Probe('preg-isset-miss', '''$m mixed=[]; $r=preg_match("/[0-9]+/","abc",$m); $n int=$r; echo (int)isset($r),":",$n,":",count($m); return 0;''', modules=('regex',), output='1:0:0'),
-    Probe('preg-invalid', '''$m mixed=["old"]; $r=preg_match("/[/","abc",$m); echo (int)isset($r),":",count($m); return 0;''', modules=('regex',), output='0:0'),
+    Probe('preg-isset-miss', '''$m mixed=[]; $r=preg_match("/[0-9]+/","abc",$m); $n int=$r; echo (int)is_success($r),":",$n,":",count($m); return 0;''', modules=('regex',), output='1:0:0'),
+    Probe('preg-invalid', '''$m mixed=["old"]; $r=preg_match("/[/","abc",$m); echo (int)is_success($r),":",count($m); return 0;''', modules=('regex',), output='0:0'),
     Probe('exclusive-write-flag', '$r=file_put_contents("x","line",FILE_APPEND); return 0;', modules=('filesystem',), reject='Argument count mismatch for function: file_put_contents'),
     Probe('namespace-import', '''namespace Billing {function cents(int $n): int {return $n*100;}}
 namespace {use function Billing\\cents as money; echo money(2); return 0;}''', reject='Only one namespace body per file is supported'),
@@ -227,7 +227,7 @@ function render(Label $view): string{return $view->title();} echo render(new Pag
     Probe('foreach-value-scope', '''$n=9; $v vector<int> = [1,2]; foreach ($v as $n) {} echo $n; return 0;''', output='2'),
     Probe('http-cookie', 'setcookie("theme","dark"); return 0;', reject='Unknown function: setcookie'),
     Probe('php-session', 'session_start(); return 0;', reject='Unknown function: session_start'),
-    Probe('stream-input', '$r=file_get_contents("php://input"); echo isset($r)?"present":"missing"; return 0;', modules=('filesystem',), output='missing'),
+    Probe('stream-input', '$r=file_get_contents("php://input"); echo is_success($r)?"present":"missing"; return 0;', modules=('filesystem',), output='missing'),
     Probe('query-charset', 'echo urlencode("a b"); return 0;', output='a+b'),
     Probe('php-trim-set', 'echo trim("--key--","-"); return 0;', output='key'),
     Probe('php-mb-len', 'echo mb_strlen("é"); return 0;', reject='Unknown function: mb_strlen'),
@@ -279,13 +279,13 @@ $state="open"; $s->bind_param("s",$state); return 0;''', modules=('mysqli',), re
     Probe('float-render', 'echo (string)0.5; return 0;', output='0.5'),
     Probe('text-position-fallback', '$word="abc"; echo strpos($word,"z") ?? -1; return 0;', reject='Coalescing requires a published nullable carrier'),
     Probe('mysqli-guard-bind', '''function read(mysqli $db,string $state):void {
-$maybe=$db->prepare("SELECT ?"); if (!isset($maybe)) {return;} $s mysqli_stmt=$maybe;
+$maybe=$db->prepare("SELECT ?"); if (!is_success($maybe)) {return;} $s mysqli_stmt=$maybe;
 $s->bind_param("s",$state); } return 0;''', modules=('mysqli',)),
     Probe('mysqli-immediate-args', '''function read(mysqli $db,string $state):void {
-$maybe=$db->prepare("SELECT ?"); if (!isset($maybe)) {return;} $s mysqli_stmt=$maybe;
+$maybe=$db->prepare("SELECT ?"); if (!is_success($maybe)) {return;} $s mysqli_stmt=$maybe;
 $values dynamic=[$state]; db_execute($s,"s",$values); } return 0;''', general=True, modules=('mysqli',)),
     Probe('mysqli-fetch-loop', '''function consume(mysqli_result $r):void {while ($row=$r->fetch_assoc()) {echo "row";}} return 0;''', modules=('mysqli',), reject='Expected )'),
-    Probe('isset-json-handle', '''$r=json_decode("null"); if (!isset($r)){return 1;}
+    Probe('isset-json-handle', '''$r=json_decode("null"); if (!is_success($r)){return 1;}
 $v dynamic=$r; echo ($v===null)?"present null":"other"; return 0;''', modules=('json',), output='present null'),
     Probe('php-miss-member', '$row mixed=[]; $x mixed=$row["none"]; echo ($x===null)?"missing":"other"; return 0;', output='missing'),
     Probe('php-match-exhaustive', '$verb="POST"; $n=match($verb){"GET"=>1}; echo $n; return 0;', reject='Match requires a default arm'),
@@ -298,7 +298,7 @@ $v dynamic=$r; echo ($v===null)?"present null":"other"; return 0;''', modules=('
     Probe('inline-struct-copy', 'struct Row {public int $id=1;} $a Row; $b=$a; $b->id=2; echo $a->id,$b->id; return 0;', output='12'),
     Probe('array-spread-call', '''function join_names(string ...$parts):string{return implode(",",$parts);}
 $v vector<string> = ["a","b"]; echo join_names(...$v); return 0;''', output='a,b'),
-    Probe('case-insensitive-search', '$r=stripos("GET /Health","health"); if(isset($r)) { $n int=$r; echo $n; } return 0;', output='5'),
+    Probe('case-insensitive-search', '$r=stripos("GET /Health","health"); if(is_success($r)) { $n int=$r; echo $n; } return 0;', output='5'),
     Probe('replace-literal', '$s=str_replace(".","-","1.2.3"); echo $s; return 0;', output='1-2-3'),
     Probe('csv-shape', '$s=str_getcsv(\'1,"A,B"\'); echo $s[1]; return 0;', output='A,B'),
     Probe('sprintf-template', 'echo sprintf("%s=%d","hits",2); return 0;', reject='Unknown function: sprintf'),
@@ -310,19 +310,17 @@ echo implode("|",$out); return 0;''', output='blue|0|blue'),
     Probe('http-etag', 'echo hash("sha256","catalog"); return 0;', reject='Unknown function: hash'),
     Probe('base64-text', 'echo base64_encode("tag"); return 0;', reject='Unknown function: base64_encode'),
     Probe('error-log', 'error_log("qos"); return 0;', reject='Unknown function: error_log'),
-    Probe('on-empty-scan', 'mkdir("inbox"); $r=scandir("inbox"); if(!isset($r)){return 1;} $files vector<string> = $r; echo count($files); return 0;', modules=('filesystem',), output='0'),
+    Probe('on-empty-scan', 'mkdir("inbox"); $r=scandir("inbox"); if(!is_success($r)){return 1;} $files vector<string> = $r; echo count($files); return 0;', modules=('filesystem',), output='0'),
     Probe('url-decode', 'echo urldecode("A+B%2BC"); return 0;', output='A B+C'),
     Probe('raw-url-decode', 'echo rawurldecode("A+B%2BC"); return 0;', output='A+B+C'),
     Probe('ascii-chr', 'echo chr(65); return 0;', output='A'),
     Probe('ascii-ord', 'echo ord("A"); return 0;', output='65'),
     Probe('byte-construction', 'echo string_byte_from_int(65); return 0;', general=True, output='A'),
-    Probe('utf8-validation', '$s=string_byte_from_int(255); $ok=preg_match("//u",$s); echo isset($ok)?"valid":"bad bytes"; return 0;', general=True, modules=('regex',), output='bad bytes'),
+    Probe('utf8-validation', '$s=string_byte_from_int(255); $ok=preg_match("//u",$s); echo is_success($ok)?"valid":"bad bytes"; return 0;', general=True, modules=('regex',), output='bad bytes'),
     Probe('nullable-sentinel-literal', '$p=strpos("abc","z"); echo ($p === false_sentinel)?"miss":"value"; return 0;', reject='Unsupported binary operands or operator'),
     Probe('reversed-sentinel', '$p=strpos("abc","z"); echo (false === $p)?"miss":"value"; return 0;', output='miss'),
-    Probe('true-status-is-set', '''$r result_or_bool<bool> = true_sentinel;
-if (isset($r)) { $payload bool=$r; echo $payload?"true":"false"; } return 0;''',
-          runtime_error='carrier_no_value'),
-    Probe('false-payload-sentinel', '$value result_or_false<bool> = false; $miss result_or_false<bool> = false_sentinel; echo (int)isset($value),(int)isset($miss); return 0;', output='10'),
+    Probe('true-status-without-payload', '$r result_or_bool<int> = true_sentinel; echo (int)is_success($r),(int)$r; return 0;', output='01'),
+    Probe('false-payload-sentinel', '$value result<bool> = false; $miss result_or_false<int> = false_sentinel; echo (int)is_success($value),(int)is_success($miss); return 0;', output='10'),
     Probe('missing-dynamic-read', '$v dynamic=[]; $raw dynamic=$v["missing"]; echo $raw===null?"absent":"value"; return 0;', output='absent'),
     Probe('box-clear-alias', '$a dynamic=["a"=>1]; $b=$a; $b->clear(); echo count($a); return 0;', output='0'),
     Probe('box-clean-binding', '$a dynamic=["a"=>1]; $b=$a; clean($b); echo count($a),":",($b===null?"null":"live"); return 0;', output='1:null'),
@@ -346,10 +344,10 @@ $diag ?json_parse_error=null; $r=json_document_parse("[]",$diag); echo kind_of($
     Probe('guard-no-narrowing', '$field mixed=true; if (is_bool($field)) { echo $field?"yes":"no"; } return 0;', reject='Unsupported condition type: mixed'),
     Probe('guard-then-typed', '$field mixed=true; if (is_bool($field)) { $flag bool=$field; echo $flag?"yes":"no"; } return 0;', output='yes'),
     Probe('file-result-forward', '''function read_text(string $path):result<string>{ return fs_get($path); }
-$r=read_text("absent"); echo isset($r)?"read":"missing"; return 0;''', modules=('filesystem',), general=True, output='missing'),
-    Probe('file-result-message', '''$r=fs_get("absent"); if (!isset($r)) { echo $r->error()->get_message(); } return 0;''', modules=('filesystem',), general=True, reject='Member calls: unknown method error on result<string>'),
+$r=read_text("absent"); echo is_success($r)?"read":"missing"; return 0;''', modules=('filesystem',), general=True, output='missing'),
+    Probe('file-result-message', '''$r=fs_get("absent"); if (!is_success($r)) { echo $r->error()->get_message(); } return 0;''', modules=('filesystem',), general=True, reject='Member calls: unknown method error on result<string>'),
     Probe('falseable-forward', '''function offset(string $s):result_or_false<int> {return strpos($s,"?");}
-$r=offset("plain"); echo isset($r)?"yes":"miss"; return 0;''', output='miss'),
+$r=offset("plain"); echo is_success($r)?"yes":"miss"; return 0;''', output='miss'),
     Probe('typed-callback-no-arg-type', '''$v vector<int> = [1,2]; $f function<int(int)> = fn($n)=>$n+3;
 $out=collection_map($v,$f); echo $out[0]; return 0;''', general=True, output='4'),
     Probe('php-object-default-zero', 'class C {public int $count;} $c=new C(); echo $c->count; return 0;', output='0'),
@@ -357,7 +355,7 @@ $out=collection_map($v,$f); echo $out[0]; return 0;''', general=True, output='4'
     Probe('nullable-required-param', '''class User {public int $id=1;} function id(User $u):int{return $u->id;}
 $u ?User=null; echo id($u); return 0;''', reject='Required object cannot be null: User'),
     Probe('present-empty-result', '''$n=file_put_contents("empty",""); $r=file_get_contents("empty");
-if (isset($n) && isset($r)) {$len int=$n; $data string=$r; echo $len,":",strlen($data);} return 0;''',
+if (is_success($n) && is_success($r)) {$len int=$n; $data string=$r; echo $len,":",strlen($data);} return 0;''',
           modules=('filesystem',), output='0:0'),
 ]
 

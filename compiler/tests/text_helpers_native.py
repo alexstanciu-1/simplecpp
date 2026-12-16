@@ -14,12 +14,12 @@ $s="é\0x";
 if(string_byte_len($s)!==4 || string_byte_at($s,1)!==169 || string_byte_at($s,-1)!==-1){return 1;}
 $zero=string_byte_find($s,"é"); $miss=string_byte_find($s,"z");
 $end int=string_byte_find($s,"",4);
-if(!isset($zero) || isset($miss) || $end!==4){return 2;}
+if(!is_success($zero) || is_success($miss) || $end!==4){return 2;}
 $high int=string_byte_find_if($s,high_byte(...));
 $nul int=string_byte_find_if($s,is_zero(...),1);
 $at_end=string_byte_find_if($s,is_zero(...),4);
 $miss_byte=string_byte_find_if($s,fn(int $b):bool => $b===255);
-if($high!==0 || $nul!==2 || isset($at_end) || isset($miss_byte)){return 20;}
+if($high!==0 || $nul!==2 || is_success($at_end) || is_success($miss_byte)){return 20;}
 if(cpp_find($s)!==2 || js_find($s)!==2 || py_find($s,is_zero(...))!==2){return 21;}
 class Scan {public static string $text="abc"; public static int $calls=0;}
 function replace_subject(int $byte):bool {

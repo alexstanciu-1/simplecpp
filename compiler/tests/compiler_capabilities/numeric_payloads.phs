@@ -110,11 +110,11 @@ if (($word + $float) !== 18.5 || ($float_result + $word) !== 19.0 || (-$float_fa
     !($float < $float_result) || ($float_result <=> $float) !== 1) { return 17; }
 
 $negative_zero ?float = -0.0;
-$false_payload result_or_bool<bool> = false;
-$true_state result_or_bool<bool> = true_sentinel;
-$false_state result_or_bool<bool> = false_sentinel;
-if ($negative_zero || !isset($negative_zero) || $false_payload || !isset($false_payload)
-    || !$true_state || !isset($true_state) || $false_state || isset($false_state)) { return 19; }
+$false_payload result<bool> = false;
+$true_state result_or_bool<int> = true_sentinel;
+$false_state result_or_bool<int> = false_sentinel;
+if ($negative_zero || !isset($negative_zero) || $false_payload || !is_success($false_payload)
+    || !$true_state || is_success($true_state) || $false_state || is_success($false_state)) { return 19; }
 $checked int = $sentinel;
 if ($checked !== 5) { return 20; }
 $snapshot = $two + right_mutates($two);
@@ -132,4 +132,33 @@ if ((string)$signed !== "-5" || (string)$wide !== "65535") { return 26; }
 if (isset($word)) {
     if (($word + $result) !== 20) { return 24; }
 } else { return 25; }
+function result_left(bool $fail): result<int> {
+    echo "L";
+    if ($fail) { return new Exception("failure"); }
+    return 0;
+}
+function result_right(): result<int> {
+    echo "R";
+    return 0;
+}
+$miss result_or_false<int> = false_sentinel;
+$no result_or_bool<int> = false_sentinel;
+$yes result_or_bool<int> = true_sentinel;
+$active_zero result_or_false<int> = 0;
+$flag result<bool> = false;
+if (is_success($yes) || is_success($no) || is_success($miss) || !is_success($active_zero) || !is_success($flag)) { return 61; }
+if ($miss !== false || false !== $no || true !== $yes || $active_zero === false || $flag !== false) { return 62; }
+if ($no != $miss || $no === $yes || $active_zero == $miss || $miss === $active_zero || $active_zero == $yes) { return 63; }
+if ((int)$yes !== 1 || (int)$miss !== 0 || (bool)$no || !(bool)$yes || (bool)$active_zero) { return 64; }
+if ((string)$yes !== "true" || (string)$miss !== "false" || (string)$active_zero !== "0") { return 65; }
+if ($miss === null || null === $yes || $active_zero === null) { return 66; }
+$text_true result_or_bool<string> = true_sentinel;
+$text_false result_or_bool<string> = false_sentinel;
+if (is_success($text_true) || !$text_true || $text_false || (string)$text_true !== "true" || (string)$text_false !== "false") { return 68; }
+if ((int)strpos("abc", "x") !== 0 || (string)strpos("abc", "x") !== "false") { return 69; }
+if (result_left(false) !== result_right()) { return 67; }
+if (cli_argc() === 9) { echo result_left(true) === result_right(); }
+if (cli_argc() === 10) { if (result_left(true)) { echo "unexpected"; } }
+if (cli_argc() === 11) { echo $miss === result_left(true); }
+if (cli_argc() === 12) { echo result_left(true) === null; }
 return 0;

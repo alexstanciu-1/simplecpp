@@ -6,11 +6,11 @@ namespace scpp\compiler;
 /** C++ runtime spellings for carrier operations called by either IR emitter. */
 final class Native_Carrier_Recipes
 {
-	public static function presence(type_definition $type): cpp_inline_adapter
+	public static function presence(type_definition $type, bool $success = false): cpp_inline_adapter
 	{
 		$parameter = new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference);
 		return new cpp_inline_adapter('carrier_presence', [$parameter], type_bool::instance(),
-			'return ' . $type->lower_cpp_presence('input') . ';', false, headers: $type->cpp_headers());
+			$success ? 'return input.has_value();' : 'return ' . $type->lower_cpp_presence('input') . ';', false, headers: $type->cpp_headers());
 	}
 
 	/**
@@ -30,10 +30,10 @@ final class Native_Carrier_Recipes
 				$parameters[] = new cpp_adapter_parameter(type_bool::instance(), $name . '_present', cpp_adapter_mode::value);
 				$parameters[] = new cpp_adapter_parameter($payload, $name . '_value', cpp_adapter_mode::value);
 				$native = $type->cpp_type();
-				$absent = match ($type->family) {
-					'nullable' => "$native{}",
-					'result_or_false' => "$native::from_false()",
-					'result_or_bool' => "({$name}_value ? $native::from_true() : $native::from_false())",
+				$absent = match ($site->peer_equality->$name) {
+					equality_projection::nullable => "$native{}",
+					equality_projection::false_sentinel => "$native::from_false()",
+					equality_projection::bool_sentinel => "({$name}_value ? $native::from_true() : $native::from_false())",
 					default => Scalar_Lowering::unsupported($operand),
 				};
 				$setup .= "auto $name = {$name}_present ? $native({$name}_value) : $absent; ";
@@ -46,6 +46,8 @@ final class Native_Carrier_Recipes
 		}
 		$carrier = $site->left->type_def() instanceof carrier_type_definition ? $site->left->type_def() : $site->right->type_def();
 		$body = $carrier->lower_prepared_binary($site, ...$expressions);
+		// A fixed identity result still consumes both already evaluated inputs.
+		$setup .= '(void)left; (void)right; ';
 		return new cpp_inline_adapter('compare_carriers', $parameters, type_bool::instance(), $setup . "return $body;", false, headers: array_values(array_unique($headers)));
 	}
 }

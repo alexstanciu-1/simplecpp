@@ -27,7 +27,13 @@ in one frontend process alongside the native builds. It checks all three result
 protocols in instance and static storage on classes and structs, parameter
 binding, forbidden nesting and operations that require explicit extraction.
 It also verifies canonical payload and owner identities, presence proofs
-across a write and preparation reset. The `numeric_payloads` program covers
+across writes, references, aliases, loops, suspension and preparation reset. The `numeric_payloads` program covers
 checked numeric and string reads, narrow formatting, a mutating RHS and
-suppression of later effects after failed extraction.
+suppression of later effects after failed extraction. It compares active
+sentinels, zero and false payloads, null peers, explicit casts and success
+queries. Both backends verify the exact output before a failed left or right
+operand. Admission checks cover overlapping boolean domains, invalid guards
+and result coalescing.
+The `record_field_reads` trace checks destructor timing around numeric and
+string RHS effects for returned shared receivers.
 The positive C++ and LLVM programs share the same source and expected output.

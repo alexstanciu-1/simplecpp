@@ -101,7 +101,7 @@ function check_owned_rows(Exception $reason): int {
         if ($second->child->value !== 102) { return 25; }
 
         { $last = owned_row(4, $reason); if (!$last) { return 26; } }
-        if ($failure || $saved->child->value !== 102 || RowChild::$drops !== 3) { return 26; }
+        if (is_success($failure) || $saved->child->value !== 102 || RowChild::$drops !== 3) { return 26; }
     }
     if (RowChild::$drops !== 4) { return 27; }
     return 0;
@@ -156,7 +156,7 @@ function check_result_arguments(Exception $reason): int {
             || $error->get_line() !== $reason->get_line() || $saved->child->value !== 8) { return 31; }
 
         $replaced = replace_owned_result($original, $reason);
-        if ($replaced || !$source || $original->version !== 8 || $original->child->value !== 109
+        if (is_success($replaced) || !$source || $original->version !== 8 || $original->child->value !== 109
             || $passed->child->value !== 109 || RowChild::$drops !== $drops) { return 32; }
         if (snapshot_owned_result($original, 3) !== 11) { return 33; }
 
@@ -238,14 +238,14 @@ function check_envelope_arguments(): int {
         if ($copy !== $original) { return 45; }
 
         $failed = make_envelope(-1, $reason);
-        if (isset($failed)) { return 46; }
+        if (is_success($failed)) { return 46; }
         try { throw $failed->error(); }
         catch (EnvelopeFailure $error) {
             if ($error !== $reason) { return 47; }
         } catch (Exception $wrong_type) { return 48; }
 
         $replaced = replace_envelope_argument($original, $reason);
-        if (isset($replaced) || !isset($source) || $original->value !== 109 || $copy->value !== 109
+        if (is_success($replaced) || !is_success($source) || $original->value !== 109 || $copy->value !== 109
             || ResultEnvelope::$drops !== 0) { return 49; }
         $after ResultEnvelope = $source;
         if ($after !== $original) { return 50; }

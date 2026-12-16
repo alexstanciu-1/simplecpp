@@ -22,8 +22,8 @@ if (isset($absent)) { echo "present"; }
 ```
 
 Explicit `false_sentinel` and `true_sentinel` literals select only published
-alternate states. `result_or_false<bool>` constructed from ordinary `false` contains
-a successful false payload. Null constructs nullable absence only. Same-carrier initialization preserves the complete state.
+alternate states. Sentinel protocols reject bool and nullable bool payloads.
+Use a structured result for a successful false payload. Null constructs nullable absence only. Same-carrier initialization preserves the complete state.
 
 Strict comparison of a nullable carrier with a null-typed operand reads the
 carrier's presence in either operand order. An empty string is a present value.
@@ -37,16 +37,17 @@ the destination's ordinary boxing capability, including false, zero
 and empty strings. The source is evaluated once. An explicit cast
 to the payload type still performs checked extraction.
 
-PHP equality compares the two states before consulting the scalar payload comparator.
-Arithmetic, ordering, unary signs and bitwise operations use checked one-layer
-extraction and the scalar type handlers in both operand orders.
+PHP uses [active value semantics](../../specs/error_values_and_take.md#php-result-operations).
+Use `is_success($r)` to test for a payload without extracting it. Zero, false
+and empty strings succeed. Both boolean sentinels lack payloads. Ordinary
+`isset` and coalescing require a payload with the corresponding capability.
 
-`isset(carrier)` is true for a successful value or true sentinel. A successful false
-payload is present. Conditions and logical operators preserve alternate-state behavior:
-empty/error/false sentinel is false, true sentinel is true, and successful values use
-T's existing generated truthiness. Queries evaluate their operand once; logical AND/OR
-retain short-circuiting. A value-only operator on an empty/sentinel carrier throws through
-the runtime's checked value binding.
+Preparation selects the payload comparator from the ordinary scalar rules.
+Sentinels compare by boolean value and differ from numeric and text values.
+A reached structured error fails checked access before the next operand.
+Conditions preserve short-circuiting. Explicit scalar casts may select the
+ordinary boolean conversion for a sentinel. Arithmetic, bitwise operations
+and ordering still require numeric payloads.
 
 ## Packed representation and ownership
 

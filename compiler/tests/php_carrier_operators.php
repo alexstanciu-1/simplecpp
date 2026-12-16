@@ -14,7 +14,7 @@ function observed(): bool { echo "R"; return false; }
 $i ?int = 7;
 $j result<int> = 2;
 $s result_or_false<string> = "a\0b";
-$b result_or_bool<bool> = true_sentinel;
+$b result_or_bool<int> = true_sentinel;
 $f ?float = 3.0;
 $byte byte = 7;
 $n ?string = null;
@@ -41,20 +41,20 @@ foreach ([
 	'0.0 === $absent' => 0, '$absent_i !== 0' => 1, '$i === 7.0' => 0, '$i == 7.0' => 1,
 	'$yes === true' => 1, 'false !== $yes' => 1,
 	'$empty === $n' => 1, '$n !== $empty' => 0, '$miss === false' => 1, 'true !== $miss' => 1,
-	'!$b' => 0, '$miss && skipped()' => 0, '$b || skipped()' => 1, '(isset($b) xor $empty)' => 1,
-	'$empty ? 1 : 2' => 2, 'isset($b)' => 1, '$i ?? 9' => 7,
+	'!$b' => 0, '$miss && skipped()' => 0, '$b || skipped()' => 1, '(is_success($b) xor $empty)' => 0,
+	'$empty ? 1 : 2' => 2, 'is_success($b)' => 0, '$i ?? 9' => 7,
 ] as $expression => $answer) {
 	$source .= 'echo (int)(' . $expression . '), "|";';
 	$expected[] = $answer;
 }
 $source .= <<<'SCPP'
-echo $s . "!", (int)(isset($b) xor observed());
+echo $s . "!", (int)(is_success($b) xor observed());
 $n ??= "fallback";
 echo $n ?? "unexpected";
 return 8;
 SCPP;
 $cpp = $compile($source);
-$fixtures = ['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex(implode('|', $expected) . "|a\0b!R1fallback")]];
+$fixtures = ['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex(implode('|', $expected) . "|a\0b!R0fallback")]];
 $numeric = <<<'SCPP'
 function number(): ?float { echo "N"; return 0.0; }
 data class Line { public ?int $position; }

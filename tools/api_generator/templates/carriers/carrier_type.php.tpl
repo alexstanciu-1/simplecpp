@@ -48,7 +48,7 @@ final class @class@ extends @base@
 	{
 		return @presence_expression@;
 	}
-@peer_equality@
+
 	public function lower_cpp_condition(string $value, bool $negated = false): string
 	{
 		return '([&]() { const auto &carrier = ' . $value . '; return carrier.@presence@() ? '

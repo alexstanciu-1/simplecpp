@@ -44,6 +44,17 @@ foreach ($carriers as $carrier => [$name, $parameters, $setup, $argument]) {
 	foreach ($targets as $target) {
 		$fn = $name . '_' . $target;
 		$functions .= "function $fn($parameters): $target { $setup return ($target)\$v; }";
+		if (in_array($name, ['miss', 'sentinel', 'regex_miss'], true) && !in_array($target, ['mixed', 'dynamic'], true)) {
+			$zero = $target === 'string' ? 'scpp::string{"false"}' : '0';
+			$one = match ($target) {
+				'string' => 'scpp::string{"true"}',
+				'float' => '__builtin_bit_cast(int64_t, 1.0)',
+				default => '1',
+			};
+			$checks .= "    if (scpp_scalar::fn_{$fn}($argument) != $zero) return 85;\n";
+			if ($name === 'sentinel') $checks .= "    if (scpp_scalar::fn_{$fn}(true) != $one) return 86;\n";
+			continue;
+		}
 		if ($name === 'empty' && in_array($target, ['mixed', 'dynamic'], true)) {
 			$checks .= "    if (scpp_scalar::fn_{$fn}($argument).kind() != scpp::boxed_kind::null) return 81;\n";
 		} else $checks .= "    if (!throws_missing([&] { scpp_scalar::fn_{$fn}($argument); })) return 81;\n";
@@ -55,7 +66,7 @@ function once(): result<int> { echo "X"; return 7; }
 echo (int)(bool)once();
 $zero ?int = 0;
 echo (int)(bool)$zero;
-$boolean result_or_bool<bool> = false;
+$boolean result<bool> = false;
 echo (string)$boolean;
 $string ?string = "a\0b";
 $boxed = (mixed)$string;

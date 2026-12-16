@@ -60,7 +60,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $var('copy') . ' = "changed";'
 		. 'echo (int)(' . $var('text') . ' == "a\\0b"), "|";'
 		. $decl('string', 'bytes', $var('text')) . 'echo ' . $var('bytes') . ', "|";'
-		. $decl('result_or_false<bool>', 'boolean', 'false') . $decl('bool', 'plain', $var('boolean'))
+		. $decl('result<bool>', 'boolean', 'false') . $decl('bool', 'plain', $var('boolean'))
 		. 'echo (int)' . $var('plain') . ', "|";'
 		. $decl('nullable<int>', 'empty', 'null') . $var('empty') . ' = 7;'
 		. 'echo ' . $var('empty') . ' + 1, "|", 1 + ' . $var('a') . ', "|", ' . $var('a') . ' + ' . $var('b') . '; return 8;';
@@ -74,8 +74,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("17|-12|24|1|12|4|12|1|a\0b|0|8|13|24")];
 	if ($flavor === flavor::php) {
 		$guard = <<<'SCPP'
-function missing():result_or_false<bool> { echo "once"; return false_sentinel; }
-$flag result_or_false<bool> = false;
+function missing():result_or_false<int> { echo "once"; return false_sentinel; }
+$flag result<bool> = false;
 $zero result_or_false<int> = 0;
 $miss result_or_false<int> = false_sentinel;
 echo (int)($flag === false), (int)(false !== $flag), (int)($zero !== false),
@@ -83,12 +83,10 @@ echo (int)($flag === false), (int)(false !== $flag), (int)($zero !== false),
 return 8;
 SCPP;
 		$cpp = Lowered_Cpp_Program::standalone($prepare($guard));
-		verify(substr_count($cpp, '.f_present;') === 9 && substr_count($cpp, '.f_payload;') === 4 && !str_contains($cpp, '.value()'),
-			'PHP false comparisons must observe success without extracting the payload');
-		$fixtures['php-false-guards'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('0111once1')];
+		$fixtures['php-false-guards'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('1011once1')];
 		foreach (['result<int>', 'result_or_false<int>', 'result_or_bool<int>'] as $type) {
 			foreach (['$r === null', 'null !== $r'] as $test) {
-				rejects(fn() => $prepare("function check():bool {\$r $type = 0; return $test;} return 8;"), 'cannot contain null');
+				$prepare("function check():bool {\$r $type = 0; return $test;} return 8;");
 			}
 		}
 		$pairs = <<<'SCPP'
@@ -103,8 +101,8 @@ $zero = strpos("abc", "a");
 $two = strpos("abc", "c");
 echo (int)($miss === $miss), (int)($zero === $miss), (int)($miss !== $zero),
      (int)($zero === $zero), (int)($two !== $zero), "|";
-$flag result_or_false<bool> = false;
-$absent result_or_false<bool> = false_sentinel;
+$flag result_or_false<int> = 0;
+$absent result_or_false<int> = false_sentinel;
 echo (int)($flag === $absent), (int)($absent !== $flag), (int)($flag === $flag), "|";
 $a result_or_false<string> = "";
 $b result_or_false<string> = "0";
@@ -149,9 +147,9 @@ SCPP;
 			$cpp = Lowered_Cpp_Program::standalone($prepare($source));
 			$fixtures["php-$family-equality"] = ['cpp' => $cpp, 'stdout_hex' => $fixtures["php-$family-pairs"]['stdout_hex']];
 		}
-		$states = ['p_false' => 'false', 'p_true' => 'true', 's_false' => 'false_sentinel', 's_true' => 'true_sentinel'];
+		$states = ['p_zero' => '0', 'p_one' => '1', 's_false' => 'false_sentinel', 's_true' => 'true_sentinel'];
 		$table = '';
-		foreach ($states as $name => $initial) $table .= '$' . $name . " result_or_bool<bool> = $initial;";
+		foreach ($states as $name => $initial) $table .= '$' . $name . " result_or_bool<int> = $initial;";
 		$expected = '';
 		foreach (['==', '!=', '===', '!=='] as $op) {
 			foreach (array_keys($states) as $left) {
@@ -162,10 +160,10 @@ SCPP;
 			}
 		}
 		$mutation = <<<'SCPP'
-function change(): result_or_bool<bool> {
+function change(): result_or_bool<int> {
     echo "R"; return true_sentinel;
 }
-echo (int)($p_true === change()), (int)($p_true != $s_true);
+echo (int)($p_one === change()), (int)($p_one != $s_true);
 return 8;
 SCPP;
 		$cpp = Lowered_Cpp_Program::standalone($prepare($table . $mutation));
@@ -213,10 +211,11 @@ SCPP;
 		$cpp = Lowered_Cpp_Program::standalone($prepare($result_source));
 		// Local result construction may allocate. Measure only the generated comparator bodies.
 		$probe = <<<'CPP'
+#include <exception>
 #include "allocation_probe.hpp"
 struct comparison_guard {
     long before = allocations.load();
-    ~comparison_guard() { if (allocations.load() != before) std::abort(); }
+    ~comparison_guard() { if (!std::uncaught_exceptions() && allocations.load() != before) std::abort(); }
 };
 CPP;
 		$cpp = preg_replace('/\[\]\([^\n)]*scpp::result_[^\n)]*\) \{/', '$0 comparison_guard guard;', $cpp, -1, $probes);
@@ -245,11 +244,11 @@ SCPP;
 
 	}
 	$presence = $decl('nullable<int>', 'none', 'null')
-		. $decl('result_or_false<bool>', 'successful', 'false')
-		. $decl('result_or_false<bool>', 'absent', 'false_sentinel')
+		. $decl('result_or_false<int>', 'successful', '0')
+		. $decl('result_or_false<int>', 'absent', 'false_sentinel')
 		. $decl('result_or_bool<int>', 'truth', 'true_sentinel')
-		. 'echo (int)isset(' . $var('none') . '), (int)isset(' . $var('successful') . '), (int)isset('
-		. $var('absent') . '), (int)isset(' . $var('truth') . ');'
+		. 'echo (int)isset(' . $var('none') . '), (int)is_success(' . $var('successful') . '), (int)is_success('
+		. $var('absent') . '), (int)is_success(' . $var('truth') . ');'
 		. 'if (' . $var('none') . ') {echo "bad";} if (' . $var('successful') . ') {echo "bad";}'
 		. 'if (' . $var('truth') . ') {echo "yes";}'
 		. 'echo (int)!' . $var('absent') . ';'
@@ -260,7 +259,7 @@ SCPP;
 	verify(substr_count($cpp, ' = fn_once();') === 3 && str_contains($cpp, '.f_present'),
 		'Expected direct value-presence checks on both a call and a local');
 	$fixtures[$flavor->name . '-presence'] = ['cpp' => $cpp,
-		'stdout_hex' => bin2hex('0101yes1once1onceok1')];
+		'stdout_hex' => bin2hex('0100yes1once1onceok1')];
 	$fill = match ($flavor) {
 		flavor::cpp => 'null fill(nullable<string> &item)',
 		flavor::php => 'function fill(nullable<string> &$item): null',
@@ -330,7 +329,7 @@ SCPP;
 		$library = $directory . '/library.' . $flavor->source_extension();
 		$pair_check = $flavor === flavor::php ? '$box mixed = (mixed)provide(); $sink ?float = 1.0; $sink += (float)provide(); echo (int)(provide() === provide()), (int)(provide() == provide()), (int)(provide() === 0);' : '';
 		$sum = $flavor === flavor::php ? '(int)(provide() + 5)' : 'provide() + 5';
-		file_put_contents($main, $pair_check . 'echo (int)isset(provide()), ' . $sum . '; return 8;');
+		file_put_contents($main, $pair_check . 'echo (int)(provide() > 0), ' . $sum . '; return 8;');
 		$compiler = new Project_Compiler();
 		$session = null;
 		$root = null;

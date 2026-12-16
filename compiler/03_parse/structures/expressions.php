@@ -115,10 +115,27 @@ final class ast_comparison_chain extends ast_expression
 	}
 }
 
-/** Compare a result state with a plain PHP boolean or null. */
+/** Prepare each side independently. Only the ordinary comparator depends on both payload types. */
+enum equality_projection
+{
+	case plain;
+	case nullable;
+	case checked;
+	case false_sentinel;
+	case bool_sentinel;
+
+	public static function resolve(type_definition $type): self
+	{
+		if (!$type instanceof carrier_type_definition) return self::plain;
+		if ($type->result_protocol() === null) return self::nullable;
+		if ($type->sentinel_factory('false') === null) return self::checked;
+		return $type->false_only_sentinel() ? self::false_sentinel : self::bool_sentinel;
+	}
+}
+
+/** Compare a result payload with null after checking structured success. */
 enum result_observation: int
 {
-	case success = 1;
 	case null_payload = 2;
 
 	/** Observe each operand before evaluation of its sibling can replace its storage. */
@@ -135,11 +152,15 @@ enum result_observation: int
  * A null execution type denotes unequal scalar kinds under the strict identity policy. */
 final class prepared_peer_equality
 {
+	/** PROPERTIES */
+	public private(set) equality_projection $left;
+	public private(set) equality_projection $right;
 	public private(set) binary_operator $operator;
 	public private(set) ?type_definition $execution;
 	public private(set) int $left_conversion /** uint16 */;
 	public private(set) int $right_conversion /** uint16 */;
 
+	/** CONSTRUCTOR */
 	public function __construct(binary_operator $operator, ?type_definition $execution,
 		int $left_conversion = value_conversion::identity, int $right_conversion = value_conversion::identity,
 		public private(set) ?result_observation $observation = null)
@@ -148,6 +169,13 @@ final class prepared_peer_equality
 		$this->execution = $execution;
 		$this->left_conversion = $left_conversion;
 		$this->right_conversion = $right_conversion;
+	}
+
+	/** METHODS */
+	public function settle_operands(type_definition $left, type_definition $right): void
+	{
+		$this->left = equality_projection::resolve($left);
+		$this->right = equality_projection::resolve($right);
 	}
 }
 
@@ -218,6 +246,7 @@ class ast_binary_expression extends ast_expression
 		?owner_comparison $owner_comparison = null): void
 	{
 		$this->settle_value($result, $folded);
+		$peer_equality?->settle_operands($this->left->type_def(), $this->right->type_def());
 		$this->peer_equality = $peer_equality;
 		$this->owner_comparison = $owner_comparison;
 		$this->execution_type = $execution ?? $this->left->value_type();
@@ -382,6 +411,8 @@ final class ast_cast_expression extends ast_expression
 	public private(set) ast_expression $operand;
 
 	/** PREP FACTS */
+	/** Prepared fact: conversion of a reached boolean alternative. Null requires checked payload access. */
+	public private(set) ?int $alternative_conversion /** uint16 */ = null;
 	/** Prepared fact: selected text strategy for a string cast, null for other casts or before preparation. */
 	public private(set) ?prepared_text_format $text_format = null;
 	/** Prepared fact: generated conversion decision; null before preparation or after reset. */
@@ -404,6 +435,10 @@ final class ast_cast_expression extends ast_expression
 	{
 		$this->settle_value($type, $type->evaluate_constant($conversion, $this->operand), true);
 		$this->conversion = $conversion;
+		$protocol = $this->operand->type_def()->result_protocol();
+		if ($protocol?->sentinel_factory('false') !== null && $this->source()->flavor === flavor::php) {
+			$this->alternative_conversion = $type->explicit_boolean_conversion();
+		}
 	}
 
 	public function settle_text_cast(type_definition $type, prepared_text_format $format): void
@@ -421,6 +456,7 @@ final class ast_cast_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->conversion = null;
+		$this->alternative_conversion = null;
 		$this->text_format = null;
 	}
 }
@@ -435,7 +471,8 @@ final class ast_isset_expression extends ast_expression
 	public ?ast_index_expression $indexed_entry = null;
 
 	/** $start/$end: token positions including the keyword and closing parenthesis. */
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand)
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand,
+		public private(set) bool $success_query = false)
 	{
 		parent::__construct($start, $end);
 		$this->operand = $operand;

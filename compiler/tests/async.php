@@ -412,11 +412,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		];
 		foreach (['nullable', 'result', 'result_or_false', 'result_or_bool'] as $family) {
 			foreach (['bool' => 'false', 'int' => '21', 'string' => '"text"', 'vector<string>' => $v('items')] as $payload => $init) {
+				if ($payload === 'bool' && str_starts_with($family, 'result_or_')) continue;
 				if ($family === 'nullable' && $payload === 'int') continue; // Already published.
 				$cases[] = ["$family<$payload>", $init, '1'];
 			}
 		}
-		$cases[] = ['result_or_false<bool>', 'false_sentinel', '0'];
+		$cases[] = ['result_or_false<int>', 'false_sentinel', '0'];
 		foreach ($cases as $k => [$type, $init, $expected]) {
 			$is_carrier = str_contains($type, '<');
 			$is_vector = str_contains($type, 'vector<');
@@ -427,7 +428,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				. $decl($type, 'item', $init) . 'await async_sleep_ms(1);return ' . $v('item') . ';}';
 			$group_parent .= 'async ' . $typed_fn($relay_name, $type) . "{return await $leaf();}";
 			$group_entry .= $decl($type, "received$k", "await $relay_name()") . 'echo '
-				. ($is_carrier ? "(int)isset($item)" : ($type === 'null' ? "(int)($item === null)" : "(int)$item")) . ',"|";';
+				. ($is_carrier ? (str_starts_with($type, 'result') ? "(int)is_success($item)" : "(int)isset($item)") : ($type === 'null' ? "(int)($item === null)" : "(int)$item")) . ',"|";';
 			$group_output .= $expected . '|';
 			if ($is_vector && str_starts_with($type, 'nullable')) {
 				$group_entry .= $decl('vector<string>', 'copy', $item) . $v('copy') . '[0]="edited";'

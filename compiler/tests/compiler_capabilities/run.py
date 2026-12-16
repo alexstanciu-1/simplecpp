@@ -17,6 +17,7 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
+    'numeric_payloads': b'LR',
     'carrier_value_arguments': b'NNKNBODKNDHOODMMRMP1IMP2TP0EP0RRCDNEEHWWUTMVBBBM',
     'managed_field_writes': b'SRnew:replacementOPRB1HB2RVB32ERVB4ERB5EHB2AGO4FO1O5O6AGO7O1DDDCDFGDDDFGDDX',
     'owner_capture_lifetime': (b'SDDWDUDODVDDDADBDGDYDIADBDC95DFDHFKDL1L2CBL3AYL4EDDDWVVQ2VQ1BQ3TQ4XSDJF3R3Q2JQ1AF0Q3Q4'
@@ -59,7 +60,8 @@ RUNTIME_FAILURES = {
     'numeric_payloads': [(1, b'L', b'carrier_no_value\n'), (2, b'L', b'carrier_no_value\n'),
                          (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n'),
                          (5, b'L', b'carrier_no_value\n'), (6, b'L', b'carrier_no_value\n'),
-                         (7, b'b', b'carrier_no_value\n')],
+                         (7, b'b', b'carrier_no_value\n'),
+                         *((argc, b'LRL', b'carrier_no_value\n') for argc in range(8, 12))],
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
     'integer_enums': [
         (1, b'3:High', b'Invalid value for enum helper\n'),

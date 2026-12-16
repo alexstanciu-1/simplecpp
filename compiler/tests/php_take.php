@@ -91,7 +91,7 @@ function sentinel(int $state): int {
     return $value;
 }
 function falsy(): int {
-    $r result_or_false<bool> = false;
+    $r result_or_false<int> = 0;
     take($value, $ok) = $r;
     if (!$ok) { return 2; }
     if ($value) { return 1; }
