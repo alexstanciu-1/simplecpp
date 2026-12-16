@@ -137,9 +137,9 @@ final class Type_Resolution
 			}
 			return self::signature($producer->return_type_reference, $symbols, $producer, $dependencies, true, $watcher);
 		}
-		if (in_array($syntax->name, ['shared', 'weak', 'unique'], true) && $syntax->first_child !== null) {
+		if (in_array($syntax->name, ['shared', 'weak', 'unique', 'value'], true) && $syntax->first_child !== null) {
 			if ($watcher === $function) $function->watch_signature($dependencies);
-			return self::handle($syntax, $symbols, $function->namespace, $watcher, $dependencies);
+			return self::record_storage($syntax, $symbols, $function->namespace, $watcher, $dependencies);
 		}
 		if ($syntax->name === 'nullable' && $watcher === $function) $function->watch_signature($dependencies);
 		$optional = self::optional_type($syntax, $symbols, $function->namespace, $watcher, $dependencies);
@@ -235,20 +235,31 @@ final class Type_Resolution
 			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition);
 	}
 
-	/** Explicit handles name one nominal record payload; classes already have shared storage. */
-	private static function handle(ast_type_reference $syntax, scope $symbols, ?string $namespace,
-		dependency_watcher $watcher, ?Dependency_Watches $dependencies): record_handle_definition
+	/** Select storage for a nominal record without changing its declaration or the default for other uses. */
+	private static function record_storage(ast_type_reference $syntax, scope $symbols, ?string $namespace,
+		dependency_watcher $watcher, ?Dependency_Watches $dependencies): record_handle_definition|record_type_definition
 	{
 		$child = $syntax->first_child;
+		if ($syntax->name === 'value') {
+			$target = $child->next_sibling === null && $child->first_child === null
+				? self::named($child, $symbols, $namespace, $watcher, $dependencies) : null;
+			if (!$target instanceof shared_record_type_definition || !$target->required
+				|| $target->payload->declaration->kind !== record_kind::class_type) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'value requires one concrete class');
+			}
+			$target->payload->require_complete_value($syntax, true);
+			$dependencies?->inline_class($watcher, $target->payload, $syntax);
+			return $target->payload;
+		}
 		if ($child->next_sibling === null) {
 			$payload = self::named($child, $symbols, $namespace, $watcher, $dependencies);
 			if ($payload instanceof shared_record_type_definition && $payload->payload->declaration->kind !== record_kind::structure) {
 				if ($syntax->name === 'unique') throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique owner requires a concrete struct payload');
 				if ($syntax->name === 'shared') throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Classes already use shared storage');
 				if (!$payload->required) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Weak target requires a bare record type');
-				$payload = $payload->payload;
+				return $payload->payload->weak;
 			}
-			if ($payload instanceof record_type_definition) {
+			if ($payload instanceof record_type_definition && $payload->default_type() === $payload) {
 				if ($syntax->name === 'unique') {
 					// The unique slot owns deletion even when its initial state is empty.
 					$payload->require_destruction($syntax, true);
@@ -264,8 +275,8 @@ final class Type_Resolution
 	public static function named(ast_type_reference $syntax, scope $symbols, ?string $namespace, dependency_watcher $watcher,
 		?Dependency_Watches $dependencies, bool $allow_void = false): ?type_definition
 	{
-		if (in_array($syntax->name, ['shared', 'weak', 'unique'], true) && $syntax->first_child !== null) {
-			return self::handle($syntax, $symbols, $namespace, $watcher, $dependencies);
+		if (in_array($syntax->name, ['shared', 'weak', 'unique', 'value'], true) && $syntax->first_child !== null) {
+			return self::record_storage($syntax, $symbols, $namespace, $watcher, $dependencies);
 		}
 		$optional = self::optional_type($syntax, $symbols, $namespace, $watcher, $dependencies);
 		if ($optional !== null) return $optional;
@@ -457,6 +468,8 @@ final class Type_Resolution
 	/** Resolve a canonical vector or keyed collection from already prepared element types. */
 	public static function collection(string $family, type_definition $element, ?type_definition $key): ?type_definition
 	{
+		// Collection publication must not turn an explicit inline class back into its default shared type.
+		if ($element instanceof record_type_definition && $element->default_type() !== $element) return null;
 		$family = type_registry::STORAGE_FAMILIES[$family] ?? $family;
 		$published = type_registry::specialize($family, $element, $key);
 		if ($published !== null) return $published;

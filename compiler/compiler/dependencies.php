@@ -114,6 +114,21 @@ final class Dependency_Watches
 	private bool $reference_cycles_checked = false;
 	/** Identities of live bodies that directly publish an owning receiver. */
 	private array $owning_receivers /** array<int,bool> */ = [];
+	/** Explicit uses checked after constructor bodies establish receiver requirements. @var array<int,array<int,array{record_type_definition,ast_type_reference}>> */
+	private array $inline_classes /** array<int,array<int,array{record_type_definition,ast_type_reference}>> */ = [];
+
+	public function inline_class(dependency_watcher $watcher, record_type_definition $type, ast_type_reference $site): void
+	{
+		$this->inline_classes[spl_object_id($watcher)][spl_object_id($type)] = [$type, $site];
+	}
+
+	/** Recheck retained consumers after changes to constructors or inherited layouts. */
+	public function validate_inline_classes(): void
+	{
+		foreach ($this->inline_classes as $uses) {
+			foreach ($uses as [$type, $site]) $type->require_inline_class($site);
+		}
+	}
 
 	public function owning_receiver(ast_function_body $body): void
 	{
@@ -307,7 +322,7 @@ final class Dependency_Watches
 				if ($site instanceof ast_lambda_expression) unset($this->closure_edges->callers[$site]);
 			}
 		}
-		unset($this->reference_callers[$id], $this->callable_sites[$id], $this->owning_receivers[$id]);
+		unset($this->reference_callers[$id], $this->callable_sites[$id], $this->owning_receivers[$id], $this->inline_classes[$id]);
 		if ($this->worker_batches !== []) {
 			unset($this->worker_batches[$id]);
 			$this->workers_checked = false;

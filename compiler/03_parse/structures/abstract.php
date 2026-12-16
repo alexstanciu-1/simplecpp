@@ -424,6 +424,12 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return $this->type_def ?? throw new \LogicException('Expression type is not settled');
 	}
 
+	/** An explicit new with an inline destination follows the same initialization path as a default record. */
+	public function constructs_inline_record(): bool
+	{
+		return $this instanceof ast_struct_default || ($this instanceof ast_new_expression && $this->type_def() instanceof record_type_definition);
+	}
+
 	public function member_type(): type_definition
 	{
 		return $this->member_borrow?->payload_type ?? $this->type_def();

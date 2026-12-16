@@ -134,7 +134,7 @@ trait Lowered_Selection
 		}
 		$this->scoped(function () use ($e, $yes, $no) {
 			$type = $e->type_def();
-			if ($type instanceof record_type_definition && $type->declaration->kind === record_kind::structure) {
+			if ($type instanceof record_type_definition) {
 				// The condition does not copy an lvalue. A produced value still owns its normal cleanup.
 				if ($e instanceof ast_call_expression && $e->reference_origin() !== null) $this->reference($e);
 				else $this->record_source($e);

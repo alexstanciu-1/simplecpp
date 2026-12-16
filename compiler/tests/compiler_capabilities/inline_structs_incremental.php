@@ -55,6 +55,29 @@ foreach ([
 	'struct A { public byte $n = 2; } $a A; $a->n **= 3;' => 'Unsupported compound operands or write-back type',
 	'struct A { public float $scale; } $a A; $a->scale = 2;' => 'Unsupported implicit conversion from int64 to float64',
 	'enum Mode { case Ready = 0; } data struct A { public Mode $mode; public int $n = 0; } $a A = {n:1};' => 'Missing required argument: mode',
+	'class C {} $a unique<C>;' => 'Unique owner requires a concrete struct payload',
+	'class C {} $a shared<C>;' => 'Classes already use shared storage',
+	'class C {} $a weak<value<C>>;' => 'Weak type requires one struct payload',
+	'class C {} $a value<value<C>>;' => 'value requires one concrete class',
+	'struct S {} $a value<S>;' => 'value requires one concrete class',
+	'interface I {} $a value<I>;' => 'value requires one concrete class',
+	'abstract class C {} $a value<C>;' => 'Cannot instantiate an abstract class',
+	'class C { public function __construct() { $w = weak($this); } } $a value<C> = new C();' => 'Inline construction cannot supply',
+	'class C { public function publish():C { return $this; } } $v value<C>; $a = $v->publish();' => 'Method requires an established receiver owner',
+	'class C { public function publish():C { return $this; } public function indirect():C { return $this->publish(); } }
+	 function use_it(value<C> $v):C { return $v->indirect(); }' => 'Method requires an established receiver owner',
+	'struct S { public function f(int $n):void {} } function consume(unique<S> $s):int { return 1; }
+	 $s unique<S> = new S(); $s->f(consume(move($s)));' => 'Argument may invalidate the unique method receiver',
+	'struct S { public function f(int $n):void {} } function replace(unique<S> &$s):int { $s = new S(); return 1; }
+	 $s unique<S> = new S(); $s->f(replace($s));' => 'Argument may invalidate the unique method receiver',
+	'class C {} $a = new C(); $b value<C> = $a;' => 'conversion from C to value<C>',
+	'class C {} $a value<C> = new C(); $b C = $a;' => 'conversion from value<C> to C',
+	'class C {} $a vector<value<C>> = [new C()];' => 'Unavailable runtime specialization',
+	'class C {} $a result<value<C>> = new C();' => 'Unavailable runtime specialization',
+	'class C { public value<C> $field; }' => 'Recursive inline layout',
+	'class C { private function __destruct() {} } $a value<C>;' => 'Inaccessible destructor',
+	'class C {} class D extends C {} $a value<D>;' => 'Inline class storage requires',
+	'struct S { public function f():void {} } $s unique<S> = new S(); $alias =& $s; $s->f();' => 'requires an unaliased owner',
 ] as $text => $message) {
 	$source = new source_file('main', $text . ' return 0;', flavor::php);
 	reject_struct_revision(fn() => $frontend->prepare_sources('main', ['main' => $source], $target), $message);
@@ -92,6 +115,11 @@ $revisions = [
 	[[$provider => $private], 'Cannot access private field Gauge::ticks'],
 	[[$enum_file => $missing, $provider => $record], 'Unknown enum case: Stage::Cold'],
 ];
+$owner_method = str_replace('void { $this->n += $delta;', 'void { $published = $this->identity(); $this->n += $delta;', $record);
+$revisions[] = [[$provider => $owner_method, $enum_file => $enum], 'Method requires an established receiver owner'];
+$revisions[] = [[$provider => str_replace('class InlineCounter', 'struct InlineCounter', $record)], 'value requires one concrete class'];
+$revisions[] = [[$provider => str_replace('class InlineLabel', 'class RemovedLabel', $record)], 'value requires one concrete class'];
+$revisions[] = [[$provider => $record], null];
 foreach ($float_sources as $path => $text) {
 	$invalid_default = str_replace('9007199254740993;', '"invalid";', $text);
 	$revisions[] = [[$path => $invalid_default, $enum_file => $enum] + $float_sources, 'Unsupported explicit conversion from string to float64'];

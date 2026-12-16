@@ -100,8 +100,8 @@ trait Lowered_Collections
 		}
 		if (!$source instanceof ast_field_expression) return $this->reference($source);
 		return match ($source->field_access) {
-			record_field_access::inline, record_field_access::checked_inline, record_field_access::checked_shared,
-			record_field_access::scoped_shared, record_field_access::temporary_shared
+			record_access::inline, record_access::checked_inline, record_access::checked_shared,
+			record_access::scoped_shared, record_access::temporary_shared
 				=> $this->record_field_place($source, retain_shared: true),
 			default => Scalar_Lowering::unsupported($source),
 		};

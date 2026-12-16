@@ -513,7 +513,7 @@ trait Scalar_Calls
 	{
 		foreach ($site->arguments as $operand) {
 			if (!$operand instanceof ast_field_expression || !$operand->call_borrow
-				|| $operand->field_access !== record_field_access::checked_shared) continue;
+				|| $operand->field_access !== record_access::checked_shared) continue;
 			$result = $destination === null && !$signature->void ? $this->function->place($signature->output) : null;
 			$this->scoped(function () use ($site, $signature, $destination, $receiver, $indirect, $blocking, $control, $result) {
 				$value = $this->emit_bound_call($site, $signature, $destination, $receiver, $indirect, $blocking, $control);
@@ -694,16 +694,16 @@ trait Scalar_Calls
 				$record = $parameter?->type_def() ?? $operand->type_def();
 				if ($last_effect !== null && $this->observable_staging_copy($record)) {
 					$staged = $this->record_slot($record);
-					if ($operand instanceof ast_struct_default) $this->initialize_record($staged, $operand);
+					if ($operand->constructs_inline_record()) $this->initialize_record($staged, $operand);
 					else $this->scoped(fn() => $this->initialize_record_value($staged, $operand));
-					$this->complete_record($record, $staged, $operand instanceof ast_struct_default);
+					$this->complete_record($record, $staged, $operand->constructs_inline_record());
 					$staged_records[$slot] = [$record, $staged];
 					continue;
 				}
 				$args[$slot] = $this->record_slot($record);
-				if ($operand instanceof ast_struct_default) $this->initialize_record($args[$slot], $operand);
+				if ($operand->constructs_inline_record()) $this->initialize_record($args[$slot], $operand);
 				else $this->scoped(fn() => $this->initialize_record_value($args[$slot], $operand));
-				$this->complete_record($record, $args[$slot], $operand instanceof ast_struct_default);
+				$this->complete_record($record, $args[$slot], $operand->constructs_inline_record());
 				continue;
 			}
 			if (($conversion & value_conversion::EXTRACT) && ($record = $parameter?->type_def()) instanceof record_type_definition

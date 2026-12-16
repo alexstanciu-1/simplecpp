@@ -276,6 +276,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	/** PREP FACTS */
 	/** Prepared fact: fixed ancestor implementation on the current instance; false before preparation/reset. */
 	public private(set) bool $ancestor_dispatch = false;
+	/** Prepared fact: borrow or retain the selected record through argument evaluation. */
+	public private(set) ?record_access $receiver_access = null;
 	/** Prepared fact: receiver selects an interface slot although the original implementation is nonvirtual. */
 	public bool $interface_dispatch = false;
 	/** Prepared fact: builtin operation when the watched name resolves to a collection query. */
@@ -406,6 +408,9 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->settle_value($result instanceof class_union_type_definition ? ($result->receiver_view($this) ?? $result) : $result, null);
 		$this->function_symbol = $instance ?? $symbol;
 		$this->ancestor_dispatch = $ancestor_dispatch;
+		if (!$ancestor_dispatch && $function->has_receiver() && $this->receiver?->member_type()->receiver_record() !== null) {
+			$this->receiver_access = record_access::select($this->receiver);
+		}
 		$this->conversions = $conversions;
 	}
 
@@ -508,6 +513,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->function_symbol = null;
 		$this->payload_case = null;
 		$this->ancestor_dispatch = false;
+		$this->receiver_access = null;
 		$this->interface_dispatch = false;
 		$this->mt_operation = null;
 		$this->segment_borrow = null;

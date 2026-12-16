@@ -66,17 +66,15 @@ time before and after the pilot, including ordinary programs without carriers.
 
 Slices 1–8 cover existing published payloads. Each entry names the path
 exercised or the admission boundary. **Reject** means the frontend must stop
-before lowering. The Value column covers inline structs only. Source
-`value<Class>` is **open in every row**. A class probe still reports
-“Type does not accept arguments: value”. Native value publication alone cannot
-supply source formation or an inline class layout.
+before lowering. The Value column includes plain structs and eligible
+[`value<Class>` records](matrices/inline_struct.md#explicit-inline-class-values).
 
-| Area | Nullable | Shared | Unique | Weak | Value (inline structs) | Result families |
+| Area | Nullable | Shared | Unique | Weak | Inline values | Result families |
 |---|---|---|---|---|---|---|
 | Formation | Optional and shorthand | Class and explicit handle | Exact struct | From shared | Inline record | Published protocols only |
 | Operators | Checked scalar and string | Through fields | Through fields | Lock first | Through fields | Checked operands, reject updates |
 | Casts and conversions | Wrap and extract | Class upcast | Explicit move | Observe and lock | Exact copy | Cast and exact local extraction |
-| Calls | Value and exact reference | Retain and return | Move and return | Copy and return | Record arguments | Forward return, reject parameters and arguments |
+| Calls | Value and exact reference | Retain and return | Borrow receiver, move and return | Copy and return | Record arguments and methods | Forward return, reject parameters and arguments |
 | Storage, access and lifetime | Absent and present receivers | Retain before release | Empty and temporary receivers | Expired lock | Fields and cleanup | Bind once, reject properties, globals and collection slots |
 | Control structures | Presence and traversal | Branch joins and cleanup | Unwind after move | Match and lock | Return and unwind | State tests and selection, reject direct traversal |
 | Declarations and binding | Reject stacking | Required vs optional class | Reject stacking | Reject stacking | Member binding | Reject aliases, captures and generic storage |
@@ -183,8 +181,9 @@ file and message. Compiler generation verified all 39 artifacts.
 
 The prepared field route still limits early release of returned shared
 receivers to the existing int64 and bool cases. Widening that optimization
-needs lifetime evidence for other field representations. Source
-`value<Class>` formation and the legacy JSON harness remain separate work.
+needs lifetime evidence for other field representations. The legacy JSON
+harness remains separate work. The subsequent inline record pass shares
+the prepared access choice between method receivers and fields.
 
 ## Next goal
 

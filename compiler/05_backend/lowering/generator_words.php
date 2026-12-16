@@ -131,9 +131,9 @@ trait Generator_Words
 	/** Follow inline field paths to the checked owner that gives them storage. */
 	private static function owner_field(ast_field_expression $field): bool
 	{
-		while ($field->field_access === record_field_access::inline && $field->receiver instanceof ast_field_expression)
+		while ($field->field_access === record_access::inline && $field->receiver instanceof ast_field_expression)
 			$field = $field->receiver;
-		return $field->field_access !== null && $field->field_access !== record_field_access::inline;
+		return $field->field_access !== null && $field->field_access !== record_access::inline;
 	}
 
 	/** Select nullsafe member evaluation over an ordinary shared receiver. */

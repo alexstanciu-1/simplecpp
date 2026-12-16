@@ -20,6 +20,39 @@ A required static object field must have a supported initializer that supplies a
 
 A required class or interface local can be declared before assignment. Reading it, binding a reference or capturing it requires successful assignment on every reachable incoming path. Returns and throws remove paths from a normal join. A lazy operand or selection arm cannot establish initialization in its sibling. Loop analysis accounts for zero iterations, breaks and continues. Catch and finally entry conservatively use the facts from before the protected body.
 
+## Record storage and access
+
+A record declaration supplies one nominal identity, its members, and their
+access requirements. A bare struct selects inline storage. A bare class
+selects a required shared handle. `value<C>` selects the exact inline payload
+of an eligible class. The class keeps its field initialization requirements,
+method visibility and constructor contract in both representations. The
+existing exception for shared-object fields declared in structs is unchanged.
+
+A direct `new T(...)` in an exact inline destination constructs a record
+without a shared allocation. An admitted optional inline destination wraps
+the constructed record. An exact unique struct destination selects unique
+construction. Without such a destination, ordinary inferred `new T(...)`
+retains shared construction. Existing shared and inline values have no
+implicit conversion in either direction.
+
+Copying an inline record follows each field's transfer rules. Two inline
+copies have independent scalar and string fields. Copying a shared field
+retains the same object. Only a successfully constructed record runs its
+destructor. Failure releases completed members and leaves incomplete
+records without an authored destructor call.
+
+An ordinary instance method borrows the selected payload. A method that
+publishes an owning `$this`, directly or through other methods, requires an
+established shared receiver. Inline class construction cannot provide the
+control block needed by a constructor that observes `weak($this)`.
+
+Source `value<C>` currently requires a concrete, non-polymorphic class
+without a base, a publicly accessible destructor and supported inline
+field lifetimes. Native resource and exception fields and direct collection
+elements of this form are outside this publication. Redundant `value<Struct>`,
+nested storage overrides and `unique<Class>` remain unavailable.
+
 ## Optional values
 
 An optional inline record stores a genuine optional payload. Absence constructs no payload. Storage requires the payload's storage capability, including for nested applications. Copying requires payload copyability even when the source happens to be absent. Reset destroys a present payload. Presence tests inspect the state without copying. Checked value extraction copies a present payload and fails on absence. A condition additionally requires the appropriate condition capability.

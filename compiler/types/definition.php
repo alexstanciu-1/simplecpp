@@ -695,8 +695,8 @@ abstract class type_definition
 		return null;
 	}
 
-	/** Record whose declared fields this value exposes directly. */
-	public function record_field_type(): ?record_type_definition
+	/** Record whose instance fields and methods this receiver exposes directly. */
+	public function receiver_record(): ?record_type_definition
 	{
 		return null;
 	}

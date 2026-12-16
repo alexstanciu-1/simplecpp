@@ -1,14 +1,24 @@
 # Concrete ownership and inline values
 
 Doc Status: normative
-Scope: native runtime/API generation for registered concrete records. No source
-language admission or compiler adaptation is implemented by this slice.
+Scope: source ownership of application structs and native runtime/API generation
+for registered concrete records. See [record storage and access](type_use_modifiers.md#record-storage-and-access)
+for inline class values and destination-driven construction.
 
 ## Application struct ownership
 
 The source compiler also supports `unique<T>` for an exact concrete application struct. A typed unique local, value parameter or result selects unique construction for `new T()` in that destination. Inferred construction retains its existing shared semantics. A fresh unique result can initialize another unique destination. Transferring a named owner by value, including returning it, requires `move($owner)`. Moving empties the source slot. Reference parameters borrow the slot; a readonly reference cannot be moved from. Field access on an empty owner raises `ownership_empty_access`.
 
 Replacing an owner releases the previous payload exactly once. An argument consumed before a later argument throws is cleaned up before unwinding the caller's enclosing scope. Inheritance conversions belong to Category 7. A unique owner stored as an instance field requires a future move-only aggregate contract.
+
+An ordinary synchronous method may borrow an unaliased unique local, a
+by-value unique parameter, or a fresh unique return. Evaluate the receiver
+once and check it before evaluating arguments. An empty receiver raises
+`ownership_empty_access` and skips the arguments. A fresh owner stays alive
+through the call and is cleaned up on normal or exceptional exit. Borrowing
+does not consume a named owner. Preparation rejects arguments that could
+move, replace, alias or suspend across a selected named owner. Borrowed
+reference parameters and aliased slots need a stronger lifetime proof.
 
 ## Owners and publication
 

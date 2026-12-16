@@ -16,3 +16,8 @@ function js_scalar_defaults(): bool {
     let compound = (value.whole += 2);
     return post === 3 && pre === 3 && compound === 11 && value.whole === 11;
 }
+
+function js_inline_copy(item:value<InlineCounter>):int {
+    item.n += 3;
+    return item.n;
+}

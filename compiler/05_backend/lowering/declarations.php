@@ -630,28 +630,16 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = 'sequence';
 				continue;
 			}
-			if ($managed) {
-				if (($parent !== null && !self::nested_drop_value($type)) || $slots) Scalar_Lowering::unsupported($field);
-				if ($t === type_string::instance() || $t instanceof type_nullable_string) {
-					$fields[$field->short_name] = $t instanceof type_nullable_string ? 'nullable_string' : 'string';
-					continue;
+			if ($t === type_string::instance() || $t instanceof type_nullable_string
+				|| $t === type_vector_int64::instance() || $t === type_vector_string::instance()) {
+				if ($t instanceof vector_type_definition && $field->initializer !== null && !$field->initializer instanceof ast_collection_expression) {
+					Scalar_Lowering::unsupported($field);
 				}
-				if ($t === type_vector_int64::instance() || $t === type_vector_string::instance()) {
-					if ($field->initializer !== null && !$field->initializer instanceof ast_collection_expression) Scalar_Lowering::unsupported($field);
-					$fields[$field->short_name] = $t === type_vector_int64::instance() ? 'vector' : 'vector_string';
-					continue;
-				}
-				if (!($t instanceof vector_type_definition && ($t->element_type instanceof record_type_definition || self::sequence_handle($t->element_type) !== null)) && !$t instanceof record_type_definition && !self::shared_slot($t) && Scalar_Function_Lowering::carrier_name($t) === null && !self::integer($t) && !self::signed_word_integer($t) && !in_array($t, [type_bool::instance(), type_float64::instance()], true)) Scalar_Lowering::unsupported($field);
-			}
-			if ($t === type_vector_int64::instance() && $record->kind === record_kind::class_type
-				&& ($field->initializer === null || $field->initializer instanceof ast_collection_expression)) {
-				$fields[$field->short_name] = 'vector';
-				continue;
-			}
-			if ($t === type_string::instance() || $t === type_vector_string::instance() || $t instanceof type_nullable_string) {
-				if ($record->kind !== record_kind::class_type) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = match (true) {
-					$t instanceof type_nullable_string => 'nullable_string', $t === type_string::instance() => 'string', default => 'vector_string'
+					$t instanceof type_nullable_string => 'nullable_string',
+					$t === type_string::instance() => 'string',
+					$t === type_vector_int64::instance() => 'vector',
+					default => 'vector_string',
 				};
 				continue;
 			}
@@ -867,7 +855,7 @@ final class Lowered_Declarations
 	/** Scalar fields copy directly. Sequence storage can supply the element's own authored drop. */
 	public static function scalar_value_record(type_definition $type, bool $element_drop = false): bool
 	{
-		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure
+		if (!$type instanceof record_type_definition
 			|| (!$element_drop && $type->declaration->method('__destruct') !== null)) return false;
 		$base = $type->base();
 		if ($base !== null && !self::scalar_value_record($base)) return false;
@@ -896,7 +884,7 @@ final class Lowered_Declarations
 	/** Such value records need an owning snapshot at a by-value boundary. */
 	public static function nested_drop_value(type_definition $type): bool
 	{
-		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure) return false;
+		if (!$type instanceof record_type_definition) return false;
 		foreach ($type->declaration->fields as $field) {
 			$member = $field->type_def();
 			if ($member instanceof record_type_definition && ($member->declaration->method('__destruct') !== null || self::nested_drop_value($member))) return true;
@@ -942,7 +930,7 @@ final class Lowered_Declarations
 	/** Identify structures requiring managed storage for a field or base subobject. */
 	public static function managed_record(type_definition $type): bool
 	{
-		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure) return false;
+		if (!$type instanceof record_type_definition || !$type->supports_inline_layout()) return false;
 		if ($type->declaration instanceof ast_payload_enum_declaration) {
 			foreach ($type->declaration->variants as $case) {
 				foreach ($case->payloads as $payload) {

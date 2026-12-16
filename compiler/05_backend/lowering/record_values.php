@@ -140,7 +140,7 @@ trait Lowered_Record_Values
 			if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
 			else $this->function->store($slot, $this->call($source));
 		} elseif ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
-		elseif ($source instanceof ast_struct_default || (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression) && $source->record_call !== null)) $this->initialize_record($slot, $source);
+		elseif ($source->constructs_inline_record() || (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression) && $source->record_call !== null)) $this->initialize_record($slot, $source);
 		else $this->copy_record($slot, $this->record_source($source));
 	}
 
@@ -167,13 +167,12 @@ trait Lowered_Record_Values
 				else $this->function->store($slot, $this->call($source));
 			});
 		}
-		elseif ($source instanceof ast_struct_default
-			|| ($source instanceof ast_new_expression && $source->type_def()->declaration->is_restricted_union)) $this->initialize_record($slot, $source);
+		elseif ($source->constructs_inline_record()) $this->initialize_record($slot, $source);
 		elseif (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression)
 			&& $source->record_call !== null && (!$this->function->layouts[$slot->type]->subobject_drops
 				|| $this->ordered_inline_cleanup($slot))) $this->initialize_record($slot, $source);
 		else Scalar_Lowering::unsupported($source);
-		$this->complete_record($source->type_def(), $slot, $source instanceof ast_struct_default);
+		$this->complete_record($source->type_def(), $slot, $source->constructs_inline_record());
 		return $slot;
 	}
 

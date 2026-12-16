@@ -43,8 +43,8 @@ final class Preparation
 	private array $uninitialized_owners = [];
 	/** Possibly empty slots at break and continue edges, keyed by lexical destination and direction. @var array<int,array<int,true>> */
 	private array $owner_transfers = [];
-	/** @var ast_expression[] Active unique-owner slots whose fields will be written after these RHS expressions. */
-	private array $selected_unique_fields /** array<uint32,ast_expression> */ = [];
+	/** @var ast_node[] Active unique borrows across field updates and method arguments. */
+	private array $selected_unique_slots /** array<uint32,ast_node> */ = [];
 	/** Allocated only for a body that contains a native retaining call. */
 	private ?Bound_Slots $bound_slots = null;
 	/** @var ast_call_expression[] Scoped indexes to verify once the body is settled. */
@@ -329,9 +329,9 @@ final class Preparation
 					$receiver = $statement->target->record_field_root()->field_access;
 					$statement->target->select_write_destination(match (true) {
 						$statement->write_selection === field_write_selection::retain_before_rhs,
-						$receiver === record_field_access::checked_shared && $before !== $this->suspension_count
+						$receiver === record_access::checked_shared && $before !== $this->suspension_count
 							=> field_write_selection::retain_before_rhs,
-						$type === type_string::instance(), $receiver === record_field_access::checked_shared, $receiver === record_field_access::checked_unique
+						$type === type_string::instance(), $receiver === record_access::checked_shared, $receiver === record_access::checked_unique
 							=> field_write_selection::after_rhs,
 						default => field_write_selection::before_rhs,
 					});
@@ -1764,46 +1764,48 @@ final class Preparation
 		$simple = $site->value instanceof ast_integer_expression || $site->value instanceof ast_float_expression
 			|| ($string_append && $site->value instanceof ast_string_expression)
 			|| $this->lexical_reference_slot($site->value) !== null;
-		if ($root?->field_access === record_field_access::checked_unique && !$simple) {
-			$this->prepare_unique_compound_rhs($site, $root->receiver, $initializing);
+		if ($root?->field_access === record_access::checked_unique && !$simple) {
+			$this->with_unique_borrow($root->receiver, $site, fn() => $this->value($site->value, $initializing));
 		} else $this->value($site->value, $initializing, destination: $conditional ? $type : null);
 		if ($conditional) $site->prepare_coalescing_assignment($type);
 		else $site->prepare_storage_compound($type);
 		if ($prepared_field) {
-			$target->select_write_destination(!$site->simple_compound_rhs() && $root->field_access === record_field_access::checked_shared
+			$target->select_write_destination(!$site->simple_compound_rhs() && $root->field_access === record_access::checked_shared
 				? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);
 		}
 		if (!$site->simple_compound_rhs() || $type instanceof carrier_type_definition) $this->retain_member_place($site->target);
 	}
 
-	/** Prove a unique owner remains live while its selected field is borrowed across an effectful RHS. */
-	private function prepare_unique_compound_rhs(ast_property_compound $site, ast_expression $receiver, ?string $initializing): void
+	/** Exclude transfers, aliases and suspension while evaluating a borrowed receiver's arguments or RHS. */
+	private function with_unique_borrow(ast_expression $receiver, ast_property_compound|ast_call_expression $site, \Closure $prepare): mixed
 	{
 		$binding = $receiver instanceof ast_name_expression ? $receiver->local_binding() : null;
 		$owned = $binding instanceof ast_local_declaration && !$binding instanceof ast_local_alias
 			|| ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::value);
 		$id = $binding?->storage_id();
-		$rhs = $site->value;
 		if (!$owned || isset($this->take_borrowed[$id])) {
-			throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Cannot prove unique field owner stays live across the compound RHS');
+			throw new diagnostic($site->source(), $site->byte_start(), $site instanceof ast_call_expression
+				? 'Unique method receiver requires an unaliased owner' : 'Cannot prove unique field owner stays live across the compound RHS');
 		}
-		$previous = $this->selected_unique_fields[$id] ?? null;
-		$this->selected_unique_fields[$id] = $rhs;
+		$previous = $this->selected_unique_slots[$id] ?? null;
+		$this->selected_unique_slots[$id] = $site;
 		$before = $this->suspension_count;
 		try {
-			$this->value($rhs, $initializing);
+			$result = $prepare();
 			if (isset($this->take_borrowed[$id]) || $before !== $this->suspension_count) $this->require_unselected_unique_slot($id);
+			return $result;
 		} finally {
-			if ($previous === null) unset($this->selected_unique_fields[$id]);
-			else $this->selected_unique_fields[$id] = $previous;
+			if ($previous === null) unset($this->selected_unique_slots[$id]);
+			else $this->selected_unique_slots[$id] = $previous;
 		}
 	}
 
 	/** An active field borrow excludes writes, transfers, or new aliases of its owner slot. */
 	private function require_unselected_unique_slot(int $id /** uint32 */): void
 	{
-		$rhs = $this->selected_unique_fields[$id] ?? null;
-		if ($rhs !== null) throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Compound RHS may invalidate the selected unique field owner');
+		$site = $this->selected_unique_slots[$id] ?? null;
+		if ($site instanceof ast_call_expression) throw new diagnostic($site->source(), $site->byte_start(), 'Argument may invalidate the unique method receiver');
+		if ($site !== null) throw new diagnostic($site->value->source(), $site->value->byte_start(), 'Compound RHS may invalidate the selected unique field owner');
 	}
 
 	/** Prepare one property increment or decrement against its selected field. */
@@ -2466,11 +2468,7 @@ final class Preparation
 			if (!($payload instanceof record_type_definition)) {
 				throw new diagnostic($syntax->source(), $syntax->target->byte_start(), 'Shared construction requires a record: ' . $syntax->target->name);
 			}
-			if ($payload->declaration->is_restricted_union) {
-				$this->construction($syntax, $payload, $initializing);
-				return;
-			}
-			$this->construction($syntax, $destination instanceof unique_record_type_definition && $destination->payload === $payload ? $destination : $payload->required, $initializing);
+			$this->construction($syntax, $payload->construction_type($destination), $initializing);
 			return;
 		}
 		if ($syntax instanceof ast_nullsafe_member) {
@@ -2529,7 +2527,7 @@ final class Preparation
 				$syntax->settle_field(type_int64::instance());
 				return;
 			}
-			$record = $type->record_field_type();
+			$record = $type->receiver_record();
 			if ($record === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Member reads are not supported in this slice for type ' . $type->name);
 			}
@@ -3912,7 +3910,7 @@ final class Preparation
 						$receiver->prepare_member_borrow();
 					}
 					$record = $receiver->member_type();
-					if ($record instanceof shared_record_type_definition) $record = $record->payload;
+					$record = $record->receiver_record() ?? $record;
 				}
 				if ($call->generic_arguments !== [] && (!$record instanceof record_type_definition || $record->declaration->generic_origin === null)) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic method: ' . $name);
@@ -4492,13 +4490,17 @@ final class Preparation
 		$receiver = null;
 		if ($function->is_protected && !$function->is_static) {
 			$receiver = $ancestor_dispatch && $context instanceof ast_record_declaration ? $context->definition : $call->receiver?->member_type();
-			if ($receiver instanceof shared_record_type_definition) $receiver = $receiver->payload;
+			$receiver = $receiver?->receiver_record();
 		}
 		$function->require_access($context, $call, $receiver instanceof record_type_definition ? $receiver : null, $this->access_watcher());
 		if (($called !== null || $ancestor_dispatch) && $call instanceof ast_named_call) {
 			$this->dependencies?->watch($symbol, $this->owner, Dependency_Watches::PARAMETER_NAMES);
 		}
-		$conversions = $this->bind_arguments($call, $function, $initializing, $inferred);
+		$unique = $function->has_receiver() && $call->receiver?->type_def() instanceof unique_record_type_definition;
+		if ($unique && !($call->receiver instanceof ast_call_expression && $call->receiver->reference_origin() === null)) {
+			$conversions = $this->with_unique_borrow($call->receiver, $call,
+				fn() => $this->bind_arguments($call, $function, $initializing, $inferred));
+		} else $conversions = $this->bind_arguments($call, $function, $initializing, $inferred);
 		if ($inferred !== null) $this->require_inferred_arguments($call, $function, $inferred->type_def());
 		if ($function->is_direct_final_method()) {
 			if ($this->enclosing_lambda === null) $this->dependencies?->watch_call($symbol, $this->owner);
@@ -4521,6 +4523,8 @@ final class Preparation
 			} else {
 				$this->owner->receiver_calls[] = $call;
 			}
+		} elseif ($call->receiver_access === record_access::inline || $call->receiver_access === record_access::checked_inline) {
+			$this->owner->unavailable_receiver_calls[] = $call;
 		}
 	}
 
@@ -4528,9 +4532,9 @@ final class Preparation
 	private function construction(ast_invocation_expression $site, type_definition $type, ?string $initializing,
 		?symbol_entry $target = null): void
 	{
-		$shared = $site instanceof ast_new_expression || $site instanceof ast_call_expression || ($site instanceof ast_data_construction && $type instanceof shared_record_type_definition);
-		$payload = $type instanceof record_handle_definition && $shared ? $type->payload : $type;
-		if ($payload instanceof record_type_definition && !($site instanceof ast_base_initialization)) $payload->require_complete_value($site, $shared);
+		$allocated = $type instanceof record_handle_definition && !$site instanceof ast_struct_default;
+		$payload = $allocated ? $type->payload : $type;
+		if ($payload instanceof record_type_definition && !$site instanceof ast_base_initialization) $payload->require_complete_value($site, $allocated);
 		if ($payload instanceof record_type_definition && $payload->declaration instanceof ast_payload_enum_declaration) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Construct a payload enum through a named case');
 		}

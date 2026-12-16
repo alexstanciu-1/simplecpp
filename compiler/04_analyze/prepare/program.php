@@ -192,6 +192,7 @@ final class Receiver_Ownership
 	/** @param array<string,ast_file_node> $files */
 	public static function settle(array $files, Dependency_Watches $dependencies, ?preparation_work $work = null): void
 	{
+		$dependencies->validate_inline_classes();
 		if (!$dependencies->has_owning_receivers() && !($work?->has_receiver_contracts() ?? false)) return;
 		$methods = [];
 		$required = [];
@@ -200,7 +201,8 @@ final class Receiver_Ownership
 		foreach ($files as $file) {
 			foreach ($file->declaration_nodes as $node) {
 				if ($node instanceof ast_record_declaration) $records[] = $node;
-				if (!($node instanceof ast_function_declaration) || !$node->has_receiver()) continue;
+				if (!$node instanceof ast_function_declaration) continue;
+				if (!$node->has_receiver() && !$node->optional_body()?->unavailable_receiver_calls) continue;
 				$methods[] = $node;
 				if ($node->optional_body()?->owns_receiver) $pending[] = $node;
 			}

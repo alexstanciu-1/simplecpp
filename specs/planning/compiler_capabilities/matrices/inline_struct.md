@@ -9,6 +9,41 @@ collections, nested lifetime policies, restricted unions, and inheritance
 have separate boundaries. [Struct contract](../../../compact_layout_types.md#structs) ·
 [Typed data initialization](../../../data_initialization.md) · [Audit checklist](../audit_checklist.md)
 
+## Explicit inline class values
+
+The [record storage contract](../../../type_use_modifiers.md#record-storage-and-access)
+extends the inline record path to eligible classes. The compiler retains
+declaration rules for required fields and inheritance. Inferred construction
+continues to select shared storage. An exact inline destination selects
+in-place construction and the existing record cleanup path.
+
+| Area | Grouped evidence |
+|---|---|
+| Formation and binding | Resolve `value<C>` in PHS, C++ and JS signatures. Reject invalid overrides, recursive layout, missing types, non-public destruction and constructors requiring an owner. |
+| Operators and conversions | Independent scalar updates and string append. Reject conversions between the class handle and its inline value in both directions. |
+| Calls | Copy and return through value parameters. Reject direct and transitive owner publication on an inline receiver. Check unique receivers before arguments, including moves and replacement through references. |
+| Storage and lifetime | Inline fields, nullable presence, shared child identity, reverse destruction and throwing constructor rollback. |
+| Control | Inline truth, early return, checked empty receiver and exception unwinding. |
+| Incremental | Change a borrowed method to publish its receiver, change declaration kind and remove a referenced class. Compare failure, retry and recovery with a fresh project. |
+
+The [fixture](../../../../compiler/tests/compiler_capabilities/inline_structs.phs)
+and [incremental checks](../../../../compiler/tests/compiler_capabilities/inline_structs_incremental.php)
+use the existing `compiler_capabilities_inline_structs` registration.
+Inherited and polymorphic class layouts, collection publication of inline
+classes and nested result shapes remain separate work.
+
+On dev002 the expanded fixture passed both backends in 2.71 seconds in
+isolation. All 19 capability fixtures passed. The full default suite passed
+945/970 with the same 25 failing names as the starting revision. The optional
+JSON selection retained its 20/21 result. The legacy `compiler_json_native`
+test still declares result parameters.
+
+Against `469fb5aed`, active compiler lines naming `record_kind::structure`
+or `record_kind::class_type` fell from 70 to 64. Line-leading `if` and
+`elseif` counts across changed compiler files increased by one. This includes
+new admission and lifetime checks. The class byte layout remains word-sized
+to preserve the existing incremental property ABI.
+
 ## Family coverage
 
 | Area | Capability or boundary | Finding and evidence |

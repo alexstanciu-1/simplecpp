@@ -16,3 +16,8 @@ bool cpp_scalar_defaults() {
     int compound = (value->whole += 2);
     return post == 3 && pre == 3 && compound == 11 && value->whole == 11;
 }
+
+int cpp_inline_copy(value<InlineCounter> item) {
+    item->n += 2;
+    return item->n;
+}

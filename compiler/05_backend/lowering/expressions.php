@@ -55,26 +55,32 @@ trait Scalar_Expressions
 		return $this->locals[$id] = $place;
 	}
 
+	/** A temporary owner lives through the complete field operation or method call. */
+	private function record_owner(record_access $access, ast_expression $receiver): scalar_place
+	{
+		return match ($access) {
+			record_access::scoped_shared, record_access::temporary_shared => $this->owner_snapshot(builtin_drop::shared, $receiver),
+			record_access::temporary_unique => $this->owner_snapshot(builtin_drop::unique, $receiver),
+			record_access::checked_shared, record_access::checked_unique => $this->reference($receiver),
+		};
+	}
+
 	/** Project the same declared slot from inline storage or a checked owner. */
 	private function record_field_place(ast_field_expression $field, bool $retain_shared = false): scalar_place
 	{
 		$receiver = $field->receiver;
 		$access = $field->field_access;
-		if ($access === record_field_access::checked_inline) {
+		if ($access === record_access::checked_inline) {
 			$base = $this->checked_record_payload($receiver);
-		} elseif ($access === record_field_access::inline) {
+		} elseif ($access === record_access::inline) {
 			$base = match (true) {
 				$receiver instanceof ast_call_expression && $receiver->reference_origin() === null => $this->record_source($receiver),
 				$retain_shared => $this->collection_place($receiver),
 				default => $this->reference($receiver),
 			};
 		} else {
-			if ($retain_shared && $access === record_field_access::checked_shared) $access = record_field_access::temporary_shared;
-			$owner = match ($access) {
-				record_field_access::scoped_shared, record_field_access::temporary_shared => $this->owner_snapshot(builtin_drop::shared, $receiver),
-				record_field_access::temporary_unique => $this->owner_snapshot(builtin_drop::unique, $receiver),
-				record_field_access::checked_shared, record_field_access::checked_unique => $this->reference($receiver),
-			};
+			if ($retain_shared && $access === record_access::checked_shared) $access = record_access::temporary_shared;
+			$owner = $this->record_owner($access, $receiver);
 			$base = $this->function->require_owner($owner, $this->declarations->layout($field->field_record, $this->function, true));
 		}
 		return $this->function->field($base, $field->field);
@@ -91,7 +97,7 @@ trait Scalar_Expressions
 	private function read_record_field(ast_field_expression $field): string
 	{
 		$access = $field->field_access;
-		if (($access !== record_field_access::temporary_unique && $access !== record_field_access::scoped_shared)
+		if (($access !== record_access::temporary_unique && $access !== record_access::scoped_shared)
 			|| Lowered_Declarations::scalar_storage($field->type_def()) === null) return $this->function->load($this->reference($field));
 		$result = $this->function->place();
 		$this->scoped(fn() => $this->function->store($result, $this->function->load($this->reference($field))));
@@ -287,7 +293,7 @@ trait Scalar_Expressions
 		}
 		if ($value->type_def() === type_segment_range::instance()) return $this->function->load($this->range_place($value));
 		if (Lowered_Declarations::managed_record($value->type_def())) Scalar_Lowering::unsupported($value);
-		if (($value instanceof ast_keyed_collection_expression || $value instanceof ast_collection_expression || $value instanceof ast_struct_default)
+		if (($value instanceof ast_keyed_collection_expression || $value instanceof ast_collection_expression || $value->constructs_inline_record())
 			&& $value->type_def() instanceof record_type_definition) {
 			$place = $this->function->place($this->declarations->layout($value->type_def(), $this->function)->name);
 			$this->initialize_record($place, $value);
@@ -303,10 +309,6 @@ trait Scalar_Expressions
 			return $this->function->load($place);
 		}
 		if ($value instanceof ast_field_expression && $value->field_access !== null) return $this->read_record_field($value);
-		if ($value instanceof ast_new_expression && $value->type_def() instanceof record_type_definition
-			&& $value->type_def()->declaration->is_restricted_union) {
-			return $this->function->load($this->record_source($value));
-		}
 		if ($value->type_def() instanceof record_type_definition || $value instanceof ast_field_expression) {
 			return $this->function->load($this->reference($value));
 		}

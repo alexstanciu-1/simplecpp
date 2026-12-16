@@ -32,3 +32,78 @@ function changed_gauge(Gauge $value): Gauge {
     $value->stage = Stage::Warm;
     return $value;
 }
+
+class InlineCounter {
+    public int $n;
+    public function __construct(int $start) { $this->n = $start; }
+    public function bump(int $delta): void { $this->n += $delta; }
+    public function identity(): InlineCounter { return $this; }
+    public function forward(): InlineCounter { return $this->identity(); }
+}
+
+function counter_copy(value<InlineCounter> $counter): value<InlineCounter> {
+    $counter->bump(3);
+    return $counter;
+}
+
+function counter_new(int $n): value<InlineCounter> {
+    return new InlineCounter($n);
+}
+
+class InlineLabel {
+    public string $text = "start";
+}
+
+struct InlineEnvelope {
+    public value<InlineLabel> $label;
+}
+
+struct LocalCounter {
+    public int $n = 2;
+    public function add(int $delta): int {
+        $this->n += $delta;
+        return $this->n;
+    }
+}
+
+function unique_counter(): unique<LocalCounter> {
+    return new LocalCounter();
+}
+
+function counter_delta(): int {
+    echo "arg";
+    return 3;
+}
+
+class InlineTrack {
+    public string $name = "X";
+    public function __construct(string $name, bool $fail) {
+        $this->name = $name;
+        if ($fail) { throw new Exception("rollback"); }
+    }
+    public function __destruct() { echo $this->name; }
+}
+function exercise_inline_cleanup(bool $fail): int {
+    $a value<InlineTrack> = new InlineTrack("A", false);
+    $b value<InlineTrack> = new InlineTrack("B", $fail);
+    $c = $a;
+    $c->name = "C";
+    return 0;
+}
+
+class InlineChild {
+    public int $n = 1;
+    public function __destruct() { echo "D"; }
+}
+
+class InlineParent {
+    public InlineChild $child;
+    public function __construct() { $this->child = new InlineChild(); }
+}
+
+function copy_inline_parent(): int {
+    $source value<InlineParent> = new InlineParent();
+    $copy = $source;
+    $copy->child->n = 3;
+    return $source->child->n;
+}

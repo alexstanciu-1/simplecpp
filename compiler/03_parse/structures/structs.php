@@ -388,7 +388,7 @@ final class ast_struct_default extends ast_construction_expression
 {
 }
 
-/** Shared construction, e.g. new Point(1, 2). The inherited expression fact holds shared<Point>. */
+/** The prepared destination selects inline, shared or unique construction. */
 final class ast_new_expression extends ast_construction_expression
 {
 	/** Native owning written payload type. */
@@ -409,8 +409,8 @@ final class ast_new_expression extends ast_construction_expression
 
 }
 
-/** Storage route selected for a nominal field occurrence. */
-enum record_field_access
+/** Storage route selected for a record field or method receiver. */
+enum record_access
 {
 	case inline;
 	case checked_shared;
@@ -419,6 +419,34 @@ enum record_field_access
 	case temporary_shared;
 	case scoped_shared;
 	case temporary_unique;
+
+	/** Method calls retain a shared receiver across all arguments. A field may borrow it directly. */
+	public static function select(ast_expression $receiver, ?type_definition $field = null): self
+	{
+		if ($receiver->member_borrow instanceof nullable_record_type_definition) return self::checked_inline;
+		$type = $receiver->type_def();
+		$returned = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null;
+		$mode = $type instanceof record_handle_definition ? $type->storage_mode() : record_storage_mode::inline;
+		return match ($mode) {
+			record_storage_mode::inline => self::inline,
+			record_storage_mode::unique => $returned ? self::temporary_unique : self::checked_unique,
+			record_storage_mode::shared => match (true) {
+				$field === null => self::temporary_shared,
+				$receiver instanceof ast_ownership_expression && $receiver->operation === 'lock',
+				$returned && in_array($field, [type_int64::instance(), type_bool::instance()], true)
+					=> self::scoped_shared,
+				$receiver instanceof ast_index_expression && ($receiver->receiver->type_def() instanceof hash_type_definition
+					|| $receiver->receiver->type_def() instanceof nullable_owner_collection_type),
+				$returned || $receiver instanceof ast_new_expression
+				|| $receiver instanceof ast_nullsafe_member || $receiver instanceof ast_object_access_expression
+				|| $receiver instanceof ast_ternary_expression
+				|| ($receiver instanceof ast_binary_expression && $receiver->operator === binary_operator::coalesce)
+					=> self::temporary_shared,
+				default => self::checked_shared,
+			},
+			record_storage_mode::weak => throw new \LogicException('A weak receiver requires an explicit lock'),
+		};
+	}
 }
 
 /** Timing and lifetime of a field destination relative to its RHS. */
@@ -443,7 +471,7 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	/** Prepared fact: nominal base used for layout projection. */
 	public private(set) ?record_type_definition $field_record = null;
 	/** Prepared fact: storage route for the nominal field. */
-	public private(set) ?record_field_access $field_access = null;
+	public private(set) ?record_access $field_access = null;
 	/** Prepared fact: selection policy for an admitted field write. */
 	public private(set) ?field_write_selection $write_selection = null;
 	/** Prepared fact: the call borrows this whole field under its exact reference contract. */
@@ -506,41 +534,15 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	/** Record how this occurrence obtains the base before projecting its field. */
 	public function prepare_record_field(record_type_definition $record): void
 	{
-		$receiver = $this->receiver;
-		if ($receiver->member_borrow instanceof nullable_record_type_definition) {
-			$this->field_record = $record;
-			$this->field_access = record_field_access::checked_inline;
-			return;
-		}
-		$type = $receiver->type_def();
-		$returned = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null;
 		$this->field_record = $record;
-		$mode = $type instanceof record_handle_definition ? $type->storage_mode() : record_storage_mode::inline;
-		$this->field_access = match ($mode) {
-			record_storage_mode::inline => record_field_access::inline,
-			record_storage_mode::unique => $returned ? record_field_access::temporary_unique : record_field_access::checked_unique,
-			record_storage_mode::shared => match (true) {
-				$receiver instanceof ast_ownership_expression && $receiver->operation === 'lock',
-				$returned && in_array($this->type_def(), [type_int64::instance(), type_bool::instance()], true)
-					=> record_field_access::scoped_shared,
-				$receiver instanceof ast_index_expression && ($receiver->receiver->type_def() instanceof hash_type_definition
-					|| $receiver->receiver->type_def() instanceof nullable_owner_collection_type),
-				$returned || $receiver instanceof ast_new_expression
-				|| $receiver instanceof ast_nullsafe_member || $receiver instanceof ast_object_access_expression
-				|| $receiver instanceof ast_ternary_expression
-				|| ($receiver instanceof ast_binary_expression && $receiver->operator === binary_operator::coalesce)
-					=> record_field_access::temporary_shared,
-				default => record_field_access::checked_shared,
-			},
-			record_storage_mode::weak => throw new \LogicException('A weak receiver requires an explicit lock'),
-		};
+		$this->field_access = record_access::select($this->receiver, $this->type_def());
 	}
 
 	/** Find the field directly on the receiver that supplies this inline path's storage. */
 	public function record_field_root(): self
 	{
 		$field = $this;
-		while ($field->field_access === record_field_access::inline && $field->receiver instanceof self) {
+		while ($field->field_access === record_access::inline && $field->receiver instanceof self) {
 			$field = $field->receiver;
 		}
 		return $field;

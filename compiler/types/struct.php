@@ -87,6 +87,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** METHODS */
 	public function diagnostic_name(): string
 	{
+		if ($this->declaration->kind === record_kind::class_type) return 'value<' . $this->name . '>';
 		$origin = $this->declaration->generic_origin;
 		return $origin === null ? $this->name
 			: $origin->name() . '<' . implode(', ', array_map(static fn(type_definition $type): string => $type->diagnostic_name(),
@@ -139,7 +140,39 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Bare classes/interfaces use required shared values; bare structs retain inline values. */
 	public function default_type(): type_definition
 	{
-		return $this->declaration->kind !== record_kind::structure ? $this->required : $this;
+		return $this->declaration->kind === record_kind::structure ? $this : $this->required;
+	}
+
+	/** An unqualified record must be able to use the shared member-wise copy and cleanup plan. */
+	public function supports_inline_layout(): bool
+	{
+		return $this->default_type() === $this || ($this->base() === null && !$this->polymorphic());
+	}
+
+	/** Inline class storage cannot provide a control block or copy a polymorphic owner layout. */
+	public function require_inline_class(ast_type_reference $site): void
+	{
+		if ($this->needs_construction_control()) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Inline construction cannot supply a weak receiver owner');
+		}
+		if (!$this->supports_inline_layout()) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Inline class storage requires a non-polymorphic record without a base');
+		}
+		foreach ($this->declaration->fields as $field) {
+			$member = $field->storage_type();
+			if ($member instanceof runtime_handle_type || $member instanceof type_exception) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Inline class field requires an inline copy and cleanup contract: ' . $field->short_name);
+			}
+		}
+	}
+
+	/** Inferred new owns a shared allocation. An exact destination may select inline or unique storage. */
+	public function construction_type(?type_definition $destination): type_definition
+	{
+		if ($destination instanceof nullable_record_type_definition) $destination = $destination->payload_type;
+		if ($destination === $this || $this->declaration->is_restricted_union) return $this;
+		if ($destination instanceof unique_record_type_definition && $destination->payload === $this) return $destination;
+		return $this->required;
 	}
 
 	/** Bind the declaration to this publication before following any forward field references. */
@@ -806,10 +839,9 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->async_task() !== null;
 	}
 
-	/** A live inline struct is truthy regardless of its fields. */
+	/** An inline record is always present, independently of its fields. */
 	public function prepare_condition(ast_expression $value): void
 	{
-		if ($this->declaration->kind !== record_kind::structure) parent::prepare_condition($value);
 	}
 
 	/** Check ownership of every base and embedded field before publishing its task binding. */
@@ -924,7 +956,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $prefix . $family . '_' . Cpp_Identifier::qualified_path($this->declaration->short_name);
 	}
 
-	public function record_field_type(): ?self
+	public function receiver_record(): ?self
 	{
 		return $this;
 	}
@@ -1016,7 +1048,7 @@ final class unique_record_type_definition extends record_handle_definition imple
 		return record_storage_mode::unique;
 	}
 
-	public function record_field_type(): ?record_type_definition
+	public function receiver_record(): ?record_type_definition
 	{
 		return $this->payload;
 	}
@@ -1150,7 +1182,7 @@ final class shared_record_type_definition extends record_handle_definition imple
 		return $this;
 	}
 
-	public function record_field_type(): ?record_type_definition
+	public function receiver_record(): ?record_type_definition
 	{
 		return $this->payload;
 	}

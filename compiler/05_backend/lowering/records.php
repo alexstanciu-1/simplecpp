@@ -17,9 +17,9 @@ trait Lowered_Records
 		$drop = $this->declarations->destructors[$record->name()] ?? null;
 		if (Lowered_Declarations::managed_record($type)) {
 			$place = $this->locals[spl_object_id($local)] = $this->record_slot($type);
-			if ($local->initializer instanceof ast_struct_default) $this->initialize_record($place, $local->initializer);
+			if ($local->initializer->constructs_inline_record()) $this->initialize_record($place, $local->initializer);
 			else $this->scoped(fn() => $this->initialize_record_value($place, $local->initializer));
-			$this->complete_record($type, $place, $local->initializer instanceof ast_struct_default);
+			$this->complete_record($type, $place, $local->initializer->constructs_inline_record());
 			return;
 		} elseif ($record->fields || $record->base_reference !== null || $drop === null) {
 			$layout = $this->declarations->layout($type, $this->function, $drop !== null);
@@ -32,7 +32,7 @@ trait Lowered_Records
 				$this->coalesce_hash_record($place, $init);
 			} else $this->initialize_record($place, $init);
 		} else {
-			if (!$local->initializer instanceof ast_struct_default) Scalar_Lowering::unsupported($local);
+			if (!$local->initializer->constructs_inline_record()) Scalar_Lowering::unsupported($local);
 			$place = new scalar_place('guard' . $this->next_guard, $drop->record);
 		}
 		if ($drop !== null) {
@@ -143,13 +143,13 @@ trait Lowered_Records
 			return;
 		}
 		$call = $source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression ? $source->record_call : null;
-		if ($call === null && !$source instanceof ast_struct_default) {
+		if ($call === null && !$source->constructs_inline_record()) {
 			$this->function->store($place, $this->value($source));
 			return;
 		}
 		$type = $source->type_def();
 		if ($type instanceof shared_record_type_definition) $type = $type->payload;
-		if (($construction = $call ?? ($source instanceof ast_struct_default ? $source : null)) !== null
+		if (($construction = $call ?? ($source->constructs_inline_record() ? $source : null)) !== null
 			&& ($constructor = $type->constructor()) !== null) {
 			$signature = $this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($source);
 			$this->scoped(function () use ($construction, $signature, $place, $type, $constructor) {
@@ -166,7 +166,7 @@ trait Lowered_Records
 			return;
 		}
 		$this->initialize_fields($place, $type, $this->record_arguments($type, $source, $call),
-			arm_inline_fields: $source instanceof ast_struct_default && $this->ordered_inline_cleanup($place));
+			arm_inline_fields: $source->constructs_inline_record() && $this->ordered_inline_cleanup($place));
 	}
 
 	/** Evaluate written constructor arguments in order and index their snapshots by field. @return array<string,int|string|scalar_place> */
@@ -218,7 +218,7 @@ trait Lowered_Records
 			} elseif (Lowered_Declarations::managed_record($field_type) && $construction->conversion($i) === value_conversion::identity) {
 				$value = $this->record_slot($field_type);
 				$this->initialize_record_value($value, $argument);
-				$this->complete_record($field_type, $value, $argument instanceof ast_struct_default);
+				$this->complete_record($field_type, $value, $argument->constructs_inline_record());
 				$values[$field->short_name] = $value;
 			} elseif ($field_type instanceof record_type_definition && $construction->conversion($i) === value_conversion::identity
 				&& ($argument instanceof ast_keyed_collection_expression || $argument instanceof ast_collection_expression) && $argument->record_call !== null) {

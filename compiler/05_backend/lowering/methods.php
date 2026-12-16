@@ -70,29 +70,25 @@ trait Lowered_Methods
 		$result = $signature->void || $destination !== null ? null : $this->function->place(
 			$signature->return_origin === null ? $signature->output : 'ref_' . $signature->output);
 		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner) {
-			$type = $receiver->type_def();
-			if ($receiver->member_borrow instanceof nullable_record_type_definition) {
+			$access = $site->receiver_access;
+			if ($access === record_access::checked_inline) {
 				$payload = $this->checked_record_payload($receiver);
-			} elseif ($type instanceof shared_record_type_definition) {
-				$selected = $this->owner_snapshot(builtin_drop::shared, $receiver);
+			} elseif ($access === record_access::inline) {
+				$payload = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null
+					? $this->record_source($receiver) : $this->reference($receiver);
+			} else {
+				$handle = $this->record_owner($access ?? Scalar_Lowering::unsupported($receiver), $receiver);
 				if ($site->implementation()->parent->kind === record_kind::interface_type) {
-					$payload = $this->function->require_owner($selected, null);
-					$slot = $this->function->interface_target($selected, $signature);
-					$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $selected ?? null);
+					$payload = $this->function->require_owner($handle, null);
+					$slot = $this->function->interface_target($handle, $signature);
+					$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $handle);
 					if ($result !== null) $this->function->store($result, $value);
 					return;
 				}
-				$payload = $this->function->require_owner($selected, $this->declarations->layout($type->payload, $this->function, true));
-			} elseif ($type instanceof record_type_definition) {
-				if ($receiver instanceof ast_call_expression && $receiver->reference_origin() === null) {
-					if (Lowered_Declarations::managed_record($type)) $payload = $this->record_source($receiver);
-					else {
-						$payload = $this->function->place($this->declarations->layout($type, $this->function)->name);
-						$this->function->store($payload, $this->value($receiver));
-					}
-				} else $payload = $this->reference($receiver);
+				if ($access === record_access::temporary_shared) $selected = $handle;
+				$record = $receiver->member_type()->receiver_record();
+				$payload = $this->function->require_owner($handle, $this->declarations->layout($record, $this->function, true));
 			}
-			else Scalar_Lowering::unsupported($receiver);
 			$payload = $this->function->base_place($payload, $owner);
 			$method = $site->implementation();
 			$slot = $method->has_virtual_dispatch() ? $this->function->field($payload, '@method_' . $method->short_name) : null;
