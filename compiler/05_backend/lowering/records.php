@@ -68,13 +68,13 @@ trait Lowered_Records
 		if ($this->function->signature->sequence_element !== null && $fn->return_type_def()->element_type instanceof record_type_definition)
 			$this->declarations->layout($fn->return_type_def()->element_type, $this->function, true);
 		if ($fn->return_type_def() === type_segment_range::instance()) $this->range_layout();
-		if (($name = self::carrier_name($fn->return_type_def())) !== null) $this->carrier_layout($name);
+		if (lowered_layout::carrier_layout_name($output = $this->function->signature->output)) $this->carrier_layout($output);
 		foreach ($fn->parameters as $index => $p) {
 			if (($table = lowered_record_table::from($p->type_def())) !== null) {
 				$this->register_record_table($table, $p->type_def());
 			}
 			if ($p->type_def() === type_segment_range::instance()) $this->range_layout();
-			if (($name = self::carrier_name($p->type_def())) !== null) $this->carrier_layout($name);
+			if (lowered_layout::carrier_layout_name($name = $this->function->signature->parameter_types[$index] ?? '')) $this->carrier_layout($name);
 			if ($p->type_def() instanceof record_type_definition) {
 				$record = $p->type_def();
 				$destructible = isset($this->declarations->destructors[$record->declaration->name()]);
@@ -208,10 +208,8 @@ trait Lowered_Records
 				$value = $this->function->place('string');
 				$this->initialize_string($value, $argument, $construction->conversion($i));
 				$values[$field->short_name] = $value;
-			} elseif ($field->type_def() instanceof type_nullable_string) {
-				$value = $this->native_value_slot('nullable_string');
-				$this->write_nullable_string($value, $argument, $construction->conversion($i));
-				$values[$field->short_name] = $value;
+			} elseif (($layout_name = carrier_storage::direct_name($field_type)) !== null) {
+				$values[$field->short_name] = $this->carrier_snapshot($layout_name, $argument, $construction->conversion($i));
 			} elseif (($kind = Lowered_Declarations::sequence_handle($field_type)) !== null
 				&& self::owner_slot_conversion($kind, $construction->conversion($i))) {
 				$values[$field->short_name] = $this->owner_snapshot($kind, $argument, $construction->conversion($i));
@@ -225,8 +223,6 @@ trait Lowered_Records
 				$value = $this->function->place($this->declarations->layout($field_type, $this->function)->name);
 				$this->initialize_record($value, $argument);
 				$values[$field->short_name] = $this->function->load($value);
-			} elseif (($carrier = self::carrier_name($field_type)) !== null) {
-				$values[$field->short_name] = $this->carrier_value($carrier, $argument, $construction->conversion($i));
 			} elseif (Lowered_Declarations::scalar_storage($field_type) !== null) {
 				$values[$field->short_name] = $this->scalar_field_operand($field_type, $argument, $construction->conversion($i));
 			} elseif ($construction->conversion($i) === value_conversion::identity) {
@@ -348,9 +344,12 @@ trait Lowered_Records
 				}
 				continue;
 			}
-			if ($place->type === 'nullable_string') {
-				if (isset($values[$field->short_name])) $this->function->instructions[] = new lowered_nullable_string_write($place, $values[$field->short_name]);
-				elseif ($field->initializer !== null) $this->scoped(fn() => $this->write_nullable_string($place, $field->initializer, $field->conversion));
+			if (lowered_layout::direct_carrier($place->type)) {
+				$input = $values[$field->short_name] ?? null;
+				if ($input instanceof scalar_place) $this->function->instructions[] = new lowered_nullable_string_write($place, $input);
+				elseif ($input !== null) $this->function->store($place, $input);
+				elseif ($field->initializer !== null) $this->commit_direct_carrier($place, $field->initializer, $field->conversion);
+				elseif ($place->type !== 'nullable_string') $this->clear_direct_carrier($place);
 				continue;
 			}
 			if (in_array($place->type, ['string', 'vector_string'], true)) {
@@ -372,13 +371,7 @@ trait Lowered_Records
 			} elseif (isset($values[$field->short_name]) && Lowered_Declarations::managed_record($field->type_def())) {
 				$this->copy_record($place, $values[$field->short_name], true, heap: $heap, arm_inline_fields: $arm_inline_fields);
 			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
-			elseif (lowered_layout::carrier_layout_name($place->type)) {
-				if ($field->initializer !== null) $this->function->store($place, $this->carrier_value($place->type, $field->initializer, $field->conversion));
-				else {
-					$this->function->store($this->function->field($place, 'present'), 0);
-					$this->function->store($this->function->field($place, 'payload'), 0);
-				}
-			} elseif ($field->initializer !== null && Lowered_Declarations::scalar_storage($field->type_def()) !== null) {
+			elseif ($field->initializer !== null && Lowered_Declarations::scalar_storage($field->type_def()) !== null) {
 				$this->function->store($place, $this->scalar_field_operand($field->type_def(), $field->initializer, $field->conversion));
 			} elseif ($field->initializer !== null) {
 				if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);

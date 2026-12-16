@@ -42,11 +42,8 @@ trait Lowered_Storage
 		if ($statement instanceof ast_unset_statement) {
 			if (Lowered_Declarations::handle($type)) {
 				$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::empty, null, null, false);
-			} elseif (self::carrier_name($type) !== null) {
-				$this->function->store($this->function->field($place, 'present'), 0);
-				$this->function->store($this->function->field($place, 'payload'), 0);
-			} elseif ($type instanceof type_nullable_string) {
-				$this->function->instructions[] = new lowered_nullable_string_write($place, null);
+			} elseif (lowered_layout::direct_carrier($place->type)) {
+				$this->clear_direct_carrier($place);
 			} elseif ($type instanceof type_nullable_vector_string) {
 				$empty = $this->native_value_slot($place->type);
 				$this->function->define(scalar_opcode::collection_assign, [$place, $empty]);

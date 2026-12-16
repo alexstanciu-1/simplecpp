@@ -2818,7 +2818,7 @@ final class Preparation
 				$carrier = $left === type_null::instance() ? $right : ($right === type_null::instance() ? $left : null);
 				if (($carrier instanceof carrier_type_definition && $carrier->accepts_empty())
 					|| ($carrier instanceof type_exception && $carrier->nullable)) {
-					$comparison = Resolved_Value::presence($carrier) !== null
+					$comparison = Resolved_Value::ordinary_presence($carrier)
 						? ($carrier === $left ? owner_comparison::left_presence : owner_comparison::right_presence)
 						: null;
 					$syntax->settle_binary(type_bool::instance(), $carrier, owner_comparison: $comparison);

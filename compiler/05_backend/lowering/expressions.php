@@ -113,15 +113,14 @@ trait Scalar_Expressions
 		if ($value instanceof ast_binary_expression && $value->numeric_execution !== null) {
 			return $value->numeric_execution === numeric_execution::integer_predicate ? $this->truth_word($value) : $this->numeric_binary($value);
 		}
-		if ($value instanceof ast_isset_expression && $value->success_query && !self::record_carrier($value->operand->type_def())) {
+		if ($value instanceof ast_isset_expression && $value->success_query) {
 			$source = $value->operand;
-			if (self::carrier_name($source->type_def()) !== null) return $this->carrier_presence($this->carrier_operand($source), false);
-			if (self::text_result($source->type_def()) || self::native_handle($source->type_def()->payload_type)
-				|| self::boxed_carrier($source->type_def())) return $this->native_carrier_presence($source, success: true);
+			$type = $source->type_def();
+			if (self::text_result($type) || self::native_handle($type->payload_type) || self::boxed_carrier($type)) {
+				return $this->native_carrier_presence($source, success: true);
+			}
+			if (($storage = carrier_storage::of($type)) !== null) return $this->slot_presence($this->materialize_carrier($source, $storage), $storage);
 			return $this->function->define(scalar_opcode::result_present, [$this->runtime_carrier_operand($source)]);
-		}
-		if ($value instanceof ast_isset_expression && $value->success_query && self::record_carrier($value->operand->type_def())) {
-			return $this->function->load($this->optional_record_operand($value->operand)->present);
 		}
 		if ($value instanceof ast_name_expression && $value->payload_case !== null) {
 			return $this->function->load($this->payload_enum_value($value->payload_case, null));
@@ -183,9 +182,9 @@ trait Scalar_Expressions
 			&& ($value->operand->type_def() instanceof owned_callable_type || self::uses_owner_presence($value->operand->type_def()))) {
 			return $this->sequence_owner_presence($value->operand);
 		}
-		if ($value instanceof ast_isset_expression && ($read = $value->presence) !== null) {
+		if ($value instanceof ast_isset_expression && $value->ordinary_presence) {
 			$out = $this->function->place();
-			$this->scoped(fn() => $this->function->store($out, $this->observe_presence($value->operand, $read)));
+			$this->scoped(fn() => $this->function->store($out, $this->observe_presence($value->operand)));
 			return $this->function->load($out);
 		}
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof enum_type_definition) {
@@ -217,7 +216,7 @@ trait Scalar_Expressions
 		if ($value instanceof ast_isset_expression && self::error_type($value->operand->type_def()) === 'result_int64')
 			return $this->observe_result($value->operand, scalar_opcode::result_present);
 		if ($value instanceof ast_isset_expression && (self::nullable_handle($value->operand->type_def())
-			|| self::native_structured_scalar_result($value->operand->type_def()) || $value->operand->type_def() instanceof type_result_vector_string)) {
+			|| ($value->operand->type_def()->result_protocol()?->family === 'result' && self::native_scalar_result($value->operand->type_def())) || $value->operand->type_def() instanceof type_result_vector_string)) {
 			return $this->function->define(scalar_opcode::result_present, [$this->runtime_carrier_operand($value->operand)]);
 		}
 		if ($value instanceof ast_isset_expression && (self::opaque_falseable($value->operand->type_def()) || $value->operand->type_def() instanceof type_nullable_json_parse_error)) {

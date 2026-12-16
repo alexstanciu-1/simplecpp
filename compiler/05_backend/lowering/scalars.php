@@ -22,21 +22,23 @@ final class Scalar_Lowering
 		$text_storage = Lowered_Declarations::owned_text_storage($result);
 		$string_result = $text_storage !== null;
 		$void = !$fn->is_implicit_entry && ($result === type_void::instance() || $result instanceof type_never);
-		$optional_record = $result instanceof nullable_record_type_definition || $result instanceof aggregate_result_type_definition;
+		$storage = carrier_storage::of($result);
+		$optional_record = $storage === carrier_storage::aggregate;
+		$error = $storage?->error_slot();
 		if ($result instanceof aggregate_result_type_definition && ($fn->returns_reference || $fn->is_async
 			|| (($fn->has_receiver() || $fn->is_static) && Scalar_Function_Lowering::carrier_name($result->payload_type) === null))) self::unsupported($fn);
 		$owner_hash = $fn->returns_reference ? null : (Scalar_Function_Lowering::application_hash_result($result)
 			?? (!$fn->is_async ? lowered_weak_hash::from_type($result)?->drop() : null));
 		$record_hash = !$fn->returns_reference ? Scalar_Function_Lowering::record_hash($result) : null;
 		$record_table = $record_hash === null ? null : lowered_record_table::from($result);
-		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($result instanceof type_nullable_string || Scalar_Function_Lowering::native_payload_carrier($result) || Scalar_Function_Lowering::error_type($result) === 'result_int64');
-		$native_value_result = !$fn->returns_reference && (Scalar_Function_Lowering::native_scalar_result($result)
+		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_integer);
+		$native_value_result = !$fn->returns_reference && ($storage === carrier_storage::native_scalar
 			|| ($result instanceof type_result_vector_string && !$fn->is_async)
 			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
 			|| (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::stored_native_handle($result)
 				|| Scalar_Function_Lowering::native_nullable_handle_signature($result)
 				|| Scalar_Function_Lowering::nullable_native_vector($result) || Scalar_Function_Lowering::nullable_hash($result))));
-		$native_result = $native_value_result || !$fn->returns_reference && ($task_carrier || Scalar_Function_Lowering::string_result_carrier($result));
+		$native_result = $native_value_result || !$fn->returns_reference && ($task_carrier || $storage === carrier_storage::result_text);
 		$vector_result = Lowered_Declarations::native_vector_storage($result);
 		$sequence_result = !$fn->returns_reference && $result instanceof vector_type_definition
 			&& !Scalar_Function_Lowering::published_text_collection($result)
@@ -44,7 +46,7 @@ final class Scalar_Lowering
 		$scalar_result = (!$fn->returns_reference && Scalar_Function_Lowering::word_scalar($result)) || $result === type_null::instance();
 		if ($fn->is_async) {
 			$native_result_type = $void || $scalar_result || $record_table !== null || ($sequence_result && Lowered_Declarations::sequence_handle($result->element_type) === null) || Lowered_Declarations::integer($result)
-				|| $task_carrier || Scalar_Function_Lowering::carrier_name($result) !== null
+				|| $task_carrier || $storage === carrier_storage::split
 				|| $string_result || $result === type_vector_int64::instance()
 				|| Scalar_Function_Lowering::native_integer_hash($result) === builtin_drop::hash_int64
 				|| in_array(Lowered_Declarations::signature_owner($result), [builtin_drop::shared, builtin_drop::weak], true)
@@ -52,12 +54,12 @@ final class Scalar_Lowering
 			if ($fn->has_receiver() || $fn->returns_reference || !$native_result_type) self::unsupported($fn);
 		}
 		$cursor_result = $result instanceof generator_type_definition;
-		if (!$optional_record && !$cursor_result && !$void && !$fn->is_implicit_entry && ($fn->returns_reference || $fn->is_async || Scalar_Function_Lowering::owner_optional($result) === null) && !Scalar_Function_Lowering::string_hash($result) && Scalar_Function_Lowering::word_hash_storage($result) === null && Scalar_Function_Lowering::box_kind($result) === null && !($result instanceof type_nullable_string && !$fn->returns_reference) && !$native_result && !$scalar_result && $record_hash === null && $owner_hash === null && $vector_result === null && !$sequence_result && !Lowered_Declarations::integer($fn->return_type_def()) && !$string_result && $integer_result === null && $result !== type_segment_range::instance() && !$result instanceof record_type_definition && !$result instanceof record_handle_definition && Scalar_Function_Lowering::error_type($result) === null && Scalar_Function_Lowering::carrier_name($result) === null && !$result instanceof owned_callable_type) self::unsupported($fn);
+		if (!$optional_record && !$cursor_result && !$void && !$fn->is_implicit_entry && ($fn->returns_reference || $fn->is_async || Scalar_Function_Lowering::owner_optional($result) === null) && !Scalar_Function_Lowering::string_hash($result) && Scalar_Function_Lowering::word_hash_storage($result) === null && Scalar_Function_Lowering::box_kind($result) === null && !($storage === carrier_storage::nullable_text && !$fn->returns_reference) && !$native_result && !$scalar_result && $record_hash === null && $owner_hash === null && $vector_result === null && !$sequence_result && !Lowered_Declarations::integer($fn->return_type_def()) && !$string_result && $integer_result === null && $result !== type_segment_range::instance() && !$result instanceof record_type_definition && !$result instanceof record_handle_definition && $error === null && $storage !== carrier_storage::split && !$result instanceof owned_callable_type) self::unsupported($fn);
 		$inputs = [];
 		$parameter_types = $owner_payloads = $callbacks = $native_headers = [];
 		$defaults = $default_symbols = [];
 		if ($fn->returns_reference && Scalar_Function_Lowering::box_kind($result) !== null) self::unsupported($fn);
-		if ($native_result || $result instanceof type_nullable_string || Scalar_Function_Lowering::string_hash($result) || Scalar_Function_Lowering::box_kind($result) !== null || Scalar_Function_Lowering::word_hash_storage($result) !== null) $native_headers = Scalar_Function_Lowering::native_storage_type($result)->cpp_headers();
+		if ($native_result || $storage === carrier_storage::nullable_text || Scalar_Function_Lowering::string_hash($result) || Scalar_Function_Lowering::box_kind($result) !== null || Scalar_Function_Lowering::word_hash_storage($result) !== null) $native_headers = Scalar_Function_Lowering::native_storage_type($result)->cpp_headers();
 		foreach ($fn->parameters as $i => $p) {
 			$integer_input = Lowered_Declarations::integer_word_storage($p->type_def());
 			if ($p->type_def() instanceof generator_type_definition) {
@@ -74,7 +76,8 @@ final class Scalar_Lowering
 				continue;
 			}
 			$type = $p->type_def();
-			if ($type instanceof nullable_record_type_definition) {
+			$input_storage = carrier_storage::of($type);
+			if ($input_storage === carrier_storage::aggregate && $type->accepts_empty()) {
 				if ($default !== null) {
 					if ($p->default_conversion() !== value_conversion::empty_carrier) self::unsupported($p);
 					$defaults[$i] = null;
@@ -90,7 +93,7 @@ final class Scalar_Lowering
 				if ($p->type_def() instanceof hash_type_definition) array_push($native_headers, ...$p->type_def()->cpp_headers());
 				continue;
 			}
-			if (($optional = Scalar_Function_Lowering::owner_optional($p->type_def())) !== null || Scalar_Function_Lowering::nullable_native_vector($p->type_def()) || Scalar_Function_Lowering::native_nullable_handle_signature($p->type_def()) || Scalar_Function_Lowering::nullable_hash($p->type_def()) || $p->type_def() instanceof type_nullable_string || Scalar_Function_Lowering::string_hash($p->type_def())) {
+			if (($optional = Scalar_Function_Lowering::owner_optional($p->type_def())) !== null || Scalar_Function_Lowering::nullable_native_vector($p->type_def()) || Scalar_Function_Lowering::native_nullable_handle_signature($p->type_def()) || Scalar_Function_Lowering::nullable_hash($p->type_def()) || $input_storage === carrier_storage::nullable_text || Scalar_Function_Lowering::string_hash($p->type_def())) {
 				if ($p->effective_default() !== null && $p->default_conversion() === value_conversion::empty_carrier) $defaults[$i] = null;
 				$parameter_types[$i] = $optional ?? Scalar_Function_Lowering::native_value_name($p->type_def());
 				$inputs[] = match ($p->mode) {
@@ -112,7 +115,7 @@ final class Scalar_Lowering
 				continue;
 			}
 			if (Scalar_Function_Lowering::published_text_collection($type = $p->type_def()) || Scalar_Function_Lowering::stored_native_handle($type)
-				|| Scalar_Function_Lowering::native_scalar_result($type)) {
+				|| $input_storage === carrier_storage::native_scalar) {
 				$parameter_types[$i] = Scalar_Function_Lowering::native_value_name($type);
 				$inputs[] = match ($p->mode) {
 					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view',
@@ -143,9 +146,9 @@ final class Scalar_Lowering
 				$defaults[$i] = $default->bytes();
 			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_owner) {
 				$defaults[$i] = null;
-			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_carrier && Scalar_Function_Lowering::carrier_name($p->type_def()) !== null) {
+			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_carrier && $input_storage === carrier_storage::split) {
 				$defaults[$i] = null;
-			} elseif ($default !== null && Scalar_Function_Lowering::carrier_name($p->type_def()) !== null && ($p->default_conversion() & value_conversion::WRAP)) {
+			} elseif ($default !== null && $input_storage === carrier_storage::split && ($p->default_conversion() & value_conversion::WRAP)) {
 				$value = $p->type_def()->payload_type->evaluate_constant($p->default_conversion() & ~value_conversion::WRAP, $default);
 				if (!$value instanceof constant_evaluation) $defaults[$i] = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (int)$value;
 			} elseif ($default !== null && (Scalar_Function_Lowering::word_scalar($p->type_def()) || $integer_input === 'i64' || $p->type_def() === type_null::instance())) {
@@ -188,7 +191,7 @@ final class Scalar_Lowering
 			elseif ($p->type_def() instanceof fixed_array_type && $p->mode !== passing_mode::value) $parameter_types[$i] = 'bytes_' . $p->type_def()->bytes;
 			elseif ($integer_input === 'u64') $parameter_types[$i] = $integer_input;
 			elseif ($p->type_def() === type_segment_range::instance()) $parameter_types[$i] = 'ir_segment_range';
-			elseif (($error_type = Scalar_Function_Lowering::error_type($p->type_def())) !== null) $parameter_types[$i] = $error_type;
+			elseif (($error_type = $input_storage?->error_slot()) !== null) $parameter_types[$i] = $error_type;
 			elseif ($p->type_def() instanceof callback_type_definition) {
 				if ($p->mode !== passing_mode::value) self::unsupported($p);
 				$callbacks[$i] = Lowered_Callables::signature($p->type_def(), $p);
@@ -201,7 +204,7 @@ final class Scalar_Lowering
 				$owner_payloads[$i] = $owner->payload->declaration->name();
 			}
 			elseif ($parameter_text !== null) $parameter_types[$i] = $parameter_text;
-			elseif (($carrier = Scalar_Function_Lowering::carrier_name($p->type_def())) !== null) $parameter_types[$i] = $carrier;
+			elseif ($input_storage === carrier_storage::split) $parameter_types[$i] = carrier_storage::word_layout($type);
 			elseif ($p->type_def() === type_float64::instance() && $p->mode !== passing_mode::value) $parameter_types[$i] = 'f64';
 			elseif ($integer_input === null && !Scalar_Function_Lowering::word_scalar($p->type_def()) && $p->type_def() !== type_null::instance() && !Lowered_Declarations::integer($p->type_def())) self::unsupported($p);
 			$inputs[] = match ($p->mode) {
@@ -224,7 +227,7 @@ final class Scalar_Lowering
 			$cursor_result => 'cursor_frame',
 			$optional_record => Lowered_Declarations::optional_record_name($result),
 			Scalar_Function_Lowering::owner_optional($result) !== null => Scalar_Function_Lowering::owner_optional($result),
-			Scalar_Function_Lowering::error_type($result) !== null => Scalar_Function_Lowering::error_type($result),
+			$error !== null => $error,
 			$integer_result !== null => $integer_result,
 			$result === type_segment_range::instance() => 'ir_segment_range',
 			$result instanceof record_type_definition => 'r_' . Lowered_Declarations::symbol($result->name),
@@ -235,9 +238,10 @@ final class Scalar_Lowering
 			$sequence_result => 'sequence',
 			$vector_result !== null => $vector_result,
 			$native_result => substr(ltrim($result->cpp_type(), ':'), strlen('scpp::')),
-			$result instanceof type_nullable_string => 'nullable_string',
+			$storage === carrier_storage::nullable_text => 'nullable_string',
+			$storage === carrier_storage::split => carrier_storage::word_layout($result),
 			$text_storage !== null => $text_storage,
-			default => Scalar_Function_Lowering::word_hash_storage($result)?->value ?? Scalar_Function_Lowering::box_kind($result)?->value ?? Scalar_Function_Lowering::error_type($result) ?? Scalar_Function_Lowering::carrier_name($result) ?? 'i64',
+			default => Scalar_Function_Lowering::word_hash_storage($result)?->value ?? Scalar_Function_Lowering::box_kind($result)?->value ?? 'i64',
 		};
 		$name = $fn->name();
 		$called = $fn->instance?->called->declaration();

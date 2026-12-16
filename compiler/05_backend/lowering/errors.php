@@ -40,14 +40,12 @@ trait Lowered_Errors
 {
 	public static function string_result_carrier(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && $type->family === 'result' && $type->payload_type === type_string::instance();
+		return carrier_storage::of($type) === carrier_storage::result_text;
 	}
 
 	public static function error_type(type_definition $type): ?string
 	{
-		if ($type instanceof carrier_type_definition && $type->family === 'result' && $type->payload_type === type_int64::instance()) return 'result_int64';
-		if ($type instanceof type_exception || ($type instanceof shared_record_type_definition && $type->payload->exception_descendant())) return 'exception';
-		return null;
+		return carrier_storage::of($type)?->error_slot();
 	}
 
 	private function exception_operand(ast_expression $operand): bool
@@ -59,7 +57,13 @@ trait Lowered_Errors
 	{
 		$place = $this->function->place($type);
 		$this->function->define(scalar_opcode::error_init, [$place]);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $place);
+		return $this->guard_native_slot($place);
+	}
+
+	/** Register only after construction succeeds, before any potentially throwing payload write. */
+	private function guard_native_slot(scalar_place $place): scalar_place
+	{
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($place->type), $place);
 		++$this->next_guard;
 		return $place;
 	}

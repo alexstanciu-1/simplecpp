@@ -197,6 +197,42 @@ function select_owners():int {
     return 0;
 }
 
+struct CarrierPair {
+    public ?int $number = null;
+    public ?string $text = null;
+}
+
+function pass_number(?int $input = null):?int { return $input; }
+function pass_text(?string $input = null):?string { return $input; }
+function unexpected_number():int { throw new Exception("eager number"); }
+function unexpected_text():string { throw new Exception("eager text"); }
+
+function direct_transfers():int {
+    $n = pass_number();
+    $s = pass_text();
+    if (isset($n) || isset($s)) { return 40; }
+    $n ??= 0;
+    $s ??= "";
+    $n ??= unexpected_number();
+    $s ??= unexpected_text();
+    $pair CarrierPair;
+    $pair->number ??= 7;
+    $pair->text ??= "saved";
+    $pair->number ??= unexpected_number();
+    $pair->text ??= unexpected_text();
+    if (($n ?? 1) !== 0 || ($s ?? "bad") !== "") { return 41; }
+    $n = pass_number($pair->number);
+    $s = pass_text($pair->text);
+    $pair->number = null;
+    $pair->text = null;
+    if (($n ?? 0) !== 7 || ($s ?? "") !== "saved") { return 42; }
+    unset($n);
+    unset($s);
+    if (isset($n) || isset($s)) { return 43; }
+    return 0;
+}
+
+if (direct_transfers() !== 0) { return 44; }
 if (select_owners() !== 0) { return 32; }
 copy_nested();
 if (selections() !== 0) { return 27; }

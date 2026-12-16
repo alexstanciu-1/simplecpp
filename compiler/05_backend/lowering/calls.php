@@ -736,11 +736,9 @@ trait Scalar_Calls
 				$args[$slot] = $type === 'nullable_string' ? $out : $this->function->load($out);
 				continue;
 			}
-			if ($type === 'nullable_string') {
-				if ($signature->inputs[$slot] === 'snapshot') {
-					$args[$slot] = $this->native_value_slot('nullable_string');
-					$this->write_nullable_string($args[$slot], $operand, $conversion);
-				} else $args[$slot] = $this->reference($operand);
+			if ($type === 'nullable_string' || (($signature->inputs[$slot] ?? null) === 'value' && lowered_layout::carrier_layout_name($type))) {
+				$args[$slot] = in_array($signature->inputs[$slot], ['snapshot', 'value'], true)
+					? $this->carrier_snapshot($type, $operand, $conversion) : $this->reference($operand);
 				continue;
 			}
 			if (($signature->inputs[$slot] ?? null) === 'snapshot') {
@@ -791,10 +789,6 @@ trait Scalar_Calls
 					$args[$slot] = $this->native_value_slot($type);
 					$this->function->define(scalar_opcode::error_assign, [$args[$slot], $src]);
 				} else $args[$slot] = $src;
-				continue;
-			}
-			if (lowered_layout::carrier_layout_name($signature->parameter_types[$slot] ?? '') && $signature->inputs[$slot] === 'value') {
-				$args[$slot] = $this->carrier_value($signature->parameter_types[$slot], $operand, $conversion);
 				continue;
 			}
 			if (isset($signature->owner_payloads[$slot]) && $signature->inputs[$slot] === 'value'

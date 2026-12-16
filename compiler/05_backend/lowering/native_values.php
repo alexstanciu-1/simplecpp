@@ -95,14 +95,7 @@ trait Lowered_Native_Values
 	/** Scalar result signatures that use the published native carrier storage. */
 	public static function native_scalar_result(type_definition $type): bool
 	{
-		return $type instanceof type_result_bool_t || $type instanceof type_result_float64
-			|| $type instanceof type_result_or_false_float64 || $type instanceof type_result_or_false_string;
-	}
-
-	/** Scalar structured Results observed through their native carrier operations. */
-	private static function native_structured_scalar_result(type_definition $type): bool
-	{
-		return $type instanceof type_result_bool_t || $type instanceof type_result_float64 || self::string_result_carrier($type);
+		return carrier_storage::of($type) === carrier_storage::native_scalar;
 	}
 
 	private static function falseable_string_vector(type_definition $type): bool
@@ -186,13 +179,11 @@ trait Lowered_Native_Values
 	private function opaque_slot(type_definition $type, ?scalar_place $copy = null): scalar_place
 	{
 		$type = self::native_storage_type($type);
-		$name = substr(ltrim($type->cpp_type(), ':'), strlen('scpp::'));
+		$name = self::native_value_name($type);
 		$place = $this->function->place($name);
 		$args = $copy === null ? [] : [new lowered_runtime_argument($name, $copy)];
 		$this->function->instructions[] = new lowered_runtime_call(ltrim($type->cpp_type(), ':'), $type->cpp_headers()[0], $args, $place, native_access::construct);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($name), $place);
-		++$this->next_guard;
-		return $place;
+		return $this->guard_native_slot($place);
 	}
 
 	/** Recognize literals that can use the prepared runtime hash initializer. */

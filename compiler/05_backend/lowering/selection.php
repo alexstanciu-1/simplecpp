@@ -146,14 +146,14 @@ trait Lowered_Selection
 				$this->function->instructions[] = new lowered_branch('ne', $this->native_carrier_presence($e), 0, $yes, $no);
 				return;
 			}
-			if (($type instanceof carrier_type_definition && $type->payload_type === type_string::instance()) || self::native_structured_scalar_result($type) || self::native_scalar_result($type)) {
+			if (($type instanceof carrier_type_definition && $type->payload_type === type_string::instance()) || self::native_scalar_result($type)) {
 				$value = $this->native_payload_operand($e);
 				$truth = $this->native_truth($type, new lowered_runtime_argument($value->type, $value), cpp_adapter_mode::const_reference, $e->source()->flavor === flavor::php);
 				$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
 				return;
 			}
 			if (self::uses_owner_presence($type)) {
-				$this->function->instructions[] = new lowered_branch('ne', $this->observe_presence($e, presence_read::owner), 0, $yes, $no);
+				$this->function->instructions[] = new lowered_branch('ne', $this->observe_presence($e), 0, $yes, $no);
 				return;
 			}
 			if ($e->byte_truth) {
@@ -193,7 +193,7 @@ trait Lowered_Selection
 					$first = $comparison === owner_comparison::left_presence;
 					$owner = $first ? $e->left : $e->right;
 					if (!$first) $this->value($e->left);
-					$present = $this->observe_presence($owner, Resolved_Value::presence($owner->type_def()) ?? Scalar_Lowering::unsupported($owner));
+					$present = $this->observe_presence($owner);
 					if ($first) $this->value($e->right);
 					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
 					return;
@@ -292,25 +292,18 @@ trait Lowered_Selection
 			return $slot;
 		}
 		if ($labels === $type) return $this->value($source);
-		$result = self::string_result_carrier($type) ? 'result_string' : self::error_type($type);
-		if ($type instanceof type_nullable_string || in_array($result, ['result_int64', 'result_string'], true)) {
-			$carrier = $result === null ? $this->nullable_string_operand($source) : $this->error_value($source, $result);
-			if ($default === null) return 0;
-			$payload = $labels === type_string::instance() ? $this->string_literal_slot('') : null;
-			$present = $this->label('dispatch_payload');
-			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::result_present, [$carrier]), 0, $present, $default);
-			$this->function->instructions[] = $present;
-			if ($payload === null) return $this->function->define(scalar_opcode::result_payload, [$carrier]);
-			$this->function->define(scalar_opcode::result_copy_payload, [$payload, $carrier]);
-			return $payload;
-		}
-		if (self::carrier_name($type) === null) Scalar_Lowering::unsupported($source);
-		$carrier = $this->carrier_operand($source);
+		$storage = carrier_storage::of($type) ?? Scalar_Lowering::unsupported($source);
+		$carrier = $this->materialize_carrier($source, $storage);
+		if ($carrier instanceof lowered_optional_record) Scalar_Lowering::unsupported($source);
 		if ($default === null) return 0;
+		$payload = $labels === type_string::instance() ? $this->string_literal_slot('') : null;
 		$present = $this->label('dispatch_payload');
-		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($this->function->field($carrier, 'present')), 0, $present, $default);
+		$this->function->instructions[] = new lowered_branch('ne', $this->slot_presence($carrier, $storage), 0, $present, $default);
 		$this->function->instructions[] = $present;
-		return $this->function->load($this->function->field($carrier, 'payload'));
+		if ($storage === carrier_storage::split) return $this->function->load($this->function->field($carrier, 'payload'));
+		if ($payload === null) return $this->function->define(scalar_opcode::result_payload, [$carrier]);
+		$this->function->define(scalar_opcode::result_copy_payload, [$payload, $carrier]);
+		return $payload;
 	}
 
 	/** Compare prepared case labels in their representation and release the label before entering an arm. */

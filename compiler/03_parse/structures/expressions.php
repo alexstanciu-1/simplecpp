@@ -470,7 +470,7 @@ final class ast_isset_expression extends ast_expression
 
 	/** PREP FACTS */
 	/** Prepared fact: ordinary slot observation, separate from indexed and result probes. */
-	public private(set) ?presence_read $presence = null;
+	public private(set) bool $ordinary_presence = false;
 
 	/** Prepared fact: single-key entry probe, the index remains owned by the operand. */
 	public private(set) ?ast_index_expression $indexed_entry = null;
@@ -489,7 +489,7 @@ final class ast_isset_expression extends ast_expression
 	public function settle_presence(?ast_index_expression $indexed_entry = null): void
 	{
 		$this->indexed_entry = $indexed_entry;
-		$this->presence = $indexed_entry === null && !$this->success_query ? Resolved_Value::presence($this->operand->type_def()) : null;
+		$this->ordinary_presence = $indexed_entry === null && !$this->success_query && Resolved_Value::ordinary_presence($this->operand->type_def());
 		$this->settle_value(type_bool::instance(), null);
 	}
 
@@ -497,7 +497,7 @@ final class ast_isset_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->indexed_entry = null;
-		$this->presence = null;
+		$this->ordinary_presence = false;
 	}
 }
 

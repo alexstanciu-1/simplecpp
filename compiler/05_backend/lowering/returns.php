@@ -94,21 +94,15 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::result;
 			return;
 		}
-		if ($this->function->signature->output === 'nullable_string') {
-			$slot = $this->native_value_slot('nullable_string');
-			$this->write_nullable_string($slot, $statement->value, $statement->conversion());
-			$this->function->return_value = $slot;
-			$this->function->return_kind = scalar_return::result;
+		if (lowered_layout::direct_carrier($layout = $this->function->signature->output)) {
+			$value = $this->carrier_snapshot($layout, $statement->value, $statement->conversion());
+			$this->function->return_value = $value;
+			$this->function->return_kind = $value instanceof scalar_place ? scalar_return::result : scalar_return::integer;
 			return;
 		}
 		if (in_array($this->function->signature->output, ['result_int64', 'result_string', 'exception'], true)) {
 			$this->function->return_value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion());
 			$this->function->return_kind = scalar_return::result;
-			return;
-		}
-		if (lowered_layout::carrier_layout_name($this->function->signature->output)) {
-			$this->function->return_value = $this->carrier_value($this->function->signature->output, $statement->value, $statement->conversion());
-			$this->function->return_kind = scalar_return::integer;
 			return;
 		}
 		if ($this->function->signature->owner_result()) {

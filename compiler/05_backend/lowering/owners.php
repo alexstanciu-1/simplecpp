@@ -343,7 +343,7 @@ trait Lowered_Owners
 	/** Strong application handles use the owner slot presence operation. */
 	public static function uses_owner_presence(type_definition $type): bool
 	{
-		return Resolved_Value::presence($type) === presence_read::owner;
+		return $type instanceof presence_test_type && carrier_storage::of($type) === carrier_storage::owner;
 	}
 
 	/** Both required-owner conversions check presence before exposing the acquired handle. */
@@ -619,7 +619,7 @@ trait Lowered_Owners
 	{
 		$this->begin_flow();
 		$selected = $this->owner_snapshot(builtin_drop::from($slot->type), $left);
-		$this->short_selection($this->slot_presence($selected, presence_read::owner),
+		$this->short_selection($this->slot_presence($selected, carrier_storage::owner),
 			null, fn() => $this->write_owner_arm($selected, $right, $conversion));
 		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, $initialize);
 	}

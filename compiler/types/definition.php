@@ -742,16 +742,6 @@ interface record_owner_type
 	public function record_owner(): record_handle_definition;
 }
 
-/** An ordinary presence read never tests the truth of the payload. */
-enum presence_read
-{
-	case split;
-	case native;
-	case record;
-	case owner;
-	case exception;
-}
-
 /** Query canonical storage without adding members to every generated type. */
 final class Resolved_Value
 {
@@ -781,21 +771,14 @@ final class Resolved_Value
 		return $mode === value_storage_mode::shared || $mode === value_storage_mode::unique;
 	}
 
-	/** Select the state observation independently of any payload truth conversion. */
-	public static function presence(type_definition $type): ?presence_read
+	/** Ordinary absence is independent of truth, indexed membership and result success. */
+	public static function ordinary_presence(type_definition $type): bool
 	{
-		if ($type instanceof type_exception || ($type instanceof shared_record_type_definition && $type->payload->exception_descendant())) {
-			return presence_read::exception;
-		}
-		if ($type instanceof record_handle_definition && $type instanceof presence_test_type) return presence_read::owner;
-		if (!$type instanceof nullable_type_definition) return null;
+		if ($type instanceof type_exception || $type instanceof record_handle_definition) return $type instanceof presence_test_type;
+		if (!$type instanceof nullable_type_definition) return false;
 		$payload = $type->resolved_payload();
-		if ($payload instanceof record_type_definition) return presence_read::record;
-		return match ($payload->scalar_kind()) {
-			value_kind::string => presence_read::native,
-			value_kind::boolean, value_kind::integer, value_kind::floating => presence_read::split,
-			default => $payload instanceof enum_type_definition ? presence_read::split : null,
-		};
+		return $payload instanceof record_type_definition || $payload instanceof enum_type_definition
+			|| in_array($payload->scalar_kind(), [value_kind::string, value_kind::boolean, value_kind::integer, value_kind::floating], true);
 	}
 
 	public static function record_owner(type_definition $type): ?record_handle_definition

@@ -215,6 +215,11 @@ final class lowered_layout
 	}
 
 	/** STATIC METHODS */
+	public static function direct_carrier(string $name): bool
+	{
+		return $name === 'nullable_string' || self::carrier_layout_name($name);
+	}
+
 	public static function carrier_layout_name(string $name): bool
 	{
 		return isset(self::NARROW_NULLABLE_PAYLOADS[$name]) || in_array($name, ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64', 'ir_false_bool', 'ir_bool_sentinel_bool', 'ir_bool_sentinel_int64', 'ir_false_int64'], true);
@@ -981,12 +986,12 @@ final class Lowered_Declarations
 	/** These results use the same return convention for a direct call and a dispatch slot. */
 	public static function dispatch_result(type_definition $type): bool
 	{
-		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(), type_nullable_string::instance(),
+		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(),
 			type_vector_int64::instance(), type_vector_string::instance()], true)
 			|| Scalar_Function_Lowering::stored_native_handle($type)
 			|| ($type instanceof vector_type_definition && !Scalar_Function_Lowering::published_text_collection($type) && Scalar_Function_Lowering::sequence_result_element($type->element_type, true))
 			|| Scalar_Function_Lowering::string_hash($type) || Scalar_Function_Lowering::application_hash_result($type) !== null
-			|| self::scalar_value_record($type) || Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::carrier_name($type) !== null
+			|| self::scalar_value_record($type) || Scalar_Function_Lowering::word_scalar($type) || carrier_storage::direct_name($type) !== null
 			|| ($type instanceof enum_type_definition && self::integer_enum($type))
 			|| Scalar_Function_Lowering::box_kind($type) !== null
 			|| self::retained_owner($type) === builtin_drop::shared;
@@ -999,7 +1004,7 @@ final class Lowered_Declarations
 		if (Scalar_Function_Lowering::word_hash_storage($type) !== null) return true;
 		return $parameter->mode === passing_mode::value && (self::integer($type) || $type === type_string::instance()
 			|| Scalar_Function_Lowering::stored_native_handle($type)
-			|| $type instanceof type_nullable_string || Scalar_Function_Lowering::carrier_name($type) !== null
+			|| carrier_storage::direct_name($type) !== null
 			|| Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::box_kind($type) !== null
 			|| self::retained_owner($type) === builtin_drop::shared);
 	}

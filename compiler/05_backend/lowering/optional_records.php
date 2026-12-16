@@ -36,7 +36,7 @@ trait Lowered_Optional_Records
 
 	private static function record_carrier(type_definition $type): bool
 	{
-		return $type instanceof nullable_record_type_definition || $type instanceof aggregate_result_type_definition;
+		return $type instanceof carrier_type_definition && carrier_storage::of($type) === carrier_storage::aggregate;
 	}
 
 	/** A local and a caller-owned result use exactly the same representation. */
@@ -630,7 +630,7 @@ trait Lowered_Optional_Records
 	{
 		$slot = $this->optional_record_operand($left);
 		$this->begin_flow();
-		$this->short_selection($this->slot_presence($slot->storage, presence_read::record),
+		$this->short_selection($this->slot_presence($slot, carrier_storage::aggregate),
 			fn() => $this->copy_record($target, $slot->payload),
 			fn() => $this->initialize_record_value($target, $right));
 	}

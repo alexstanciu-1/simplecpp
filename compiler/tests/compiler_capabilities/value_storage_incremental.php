@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../boot.php';
+require_once __DIR__ . '/../../05_backend/lowering/scalars.php';
 
-use scpp\compiler\{diagnostic, diagnostic_group, entry_target, flavor, Generic_Capabilities, Incremental_Project, source_file,
+use scpp\compiler\{carrier_storage, diagnostic, diagnostic_group, entry_target, flavor, Generic_Capabilities, Incremental_Project, source_file,
 	Source_Frontend, type_definition, type_registry, Value_Storage};
 
 function check_storage(bool $ok, string $message): void
@@ -27,6 +28,25 @@ $nested = storage_type('struct D { public float $n; public function __destruct()
 check_storage(Generic_Capabilities::supports_copy($nested) && $nested->concrete_storage_support('copy_constructible') === null
 	&& !($nested->storage_facts() & Value_Storage::STAGE), 'Source copy, native proof and staging must remain independent');
 $defs = 'struct S { public int $n; } class C { public string $text; } ';
+// Only the representation is shared. Each occurrence still needs its own proof and transfer.
+foreach (['?int' => 'ir_nullable_int64', '?float' => 'ir_nullable_float64', '?bool' => 'ir_nullable_bool_t',
+	'?string' => 'nullable_string', '?S' => null, '?value<C>' => null, '?C' => null] as $name => $layout) {
+	$optional = storage_type($defs . '$v ' . $name . ' = null;');
+	check_storage(carrier_storage::direct_name($optional) === $layout, $name . ' direct layout');
+	$expected = match ($name) {
+		'?S', '?value<C>' => carrier_storage::aggregate,
+		'?C' => carrier_storage::owner,
+		'?string' => carrier_storage::nullable_text,
+		default => carrier_storage::split,
+	};
+	check_storage(carrier_storage::of($optional) === $expected, $name . ' representation');
+}
+$optional = storage_type($defs . '$v ?S = null;');
+$previous = WeakReference::create($optional);
+check_storage(carrier_storage::of($optional) === carrier_storage::aggregate, 'Optional layout');
+unset($optional);
+gc_collect_cycles();
+check_storage($previous->get() === null, 'Lowering retained an old optional definition');
 foreach (['shared<S>', 'weak<S>', 'unique<S>', 'C', '?C', 'value<C>', '?value<C>'] as $name) {
 	$init = match ($name) {
 		'C', 'value<C>' => ' = new C()',

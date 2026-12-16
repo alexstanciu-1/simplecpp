@@ -18,17 +18,162 @@ final readonly class lowered_nullable_string_write implements lowered_operation
 	}
 }
 
-/** Physical read of an admitted payload. A presence proof belongs to the source occurrence. */
-enum payload_read
+/** Shared physical operations for admitted values. Layout names stay on slots and signatures. */
+enum carrier_storage
 {
-	case split_word;
+	case split;
+	case nullable_text;
+	case aggregate;
+	case native_scalar;
 	case result_integer;
-	case native;
+	case result_text;
+	case owner;
+	case exception;
+
+	/** Classify a canonical value without retaining it or changing the source contract. */
+	public static function of(type_definition $type): ?self
+	{
+		if ($type instanceof type_exception) return self::exception;
+		if ($type instanceof record_handle_definition) {
+			return $type instanceof shared_record_type_definition && $type->payload->exception_descendant() ? self::exception : self::owner;
+		}
+		if (!$type instanceof carrier_type_definition) return null;
+		// Weak keys cannot retain old generations. Owner ancestry and use-site proofs stay outside this cache.
+		/** @var \WeakMap<carrier_type_definition,self|null> $storage */
+		static $storage = new \WeakMap();
+		return $storage[$type] ??= self::classify($type);
+	}
+
+	/** Carrier shape depends only on the immutable protocol and payload identity. */
+	private static function classify(carrier_type_definition $type): ?self
+	{
+		if ($type instanceof aggregate_result_type_definition || $type instanceof nullable_record_type_definition) return self::aggregate;
+		$payload = $type->operand_payload();
+		$kind = $payload->scalar_kind();
+		if ($type->accepts_empty()) {
+			if ($kind === value_kind::string) return self::nullable_text;
+			return $payload instanceof enum_type_definition || $kind === value_kind::boolean || $kind === value_kind::floating
+				|| $payload->integer_fits_int64() ? self::split : null;
+		}
+		if ($type->family === 'result') {
+			return match ($kind) {
+				value_kind::string => self::result_text,
+				value_kind::boolean, value_kind::floating => self::native_scalar,
+				value_kind::integer => $payload->integer_value_bits() === 63 ? self::result_integer : null,
+				default => null,
+			};
+		}
+		if ($type->family !== 'result_or_false' && $type->family !== 'result_or_bool') return null;
+		if ($kind === value_kind::boolean || $payload->integer_value_bits() === 63) return self::split;
+		return $type->false_only_sentinel() && ($kind === value_kind::floating || $kind === value_kind::string) ? self::native_scalar : null;
+	}
+
+	/** A direct slot stores either the split value or the managed nullable text itself. */
+	public static function direct_name(type_definition $type): ?string
+	{
+		if (!$type instanceof carrier_type_definition) return null;
+		return match (self::of($type)) {
+			self::nullable_text => 'nullable_string',
+			self::split => self::word_layout($type),
+			default => null,
+		};
+	}
+
+	public static function split_name(type_definition $type): ?string
+	{
+		return $type instanceof carrier_type_definition && self::of($type) === self::split ? self::word_layout($type) : null;
+	}
+
+	/** Preserve the existing split ABI, including enum identity and exact narrow integer width. */
+	public static function word_layout(carrier_type_definition $type): string
+	{
+		$payload = $type->operand_payload();
+		if (!$type->accepts_empty()) {
+			$prefix = $type->false_only_sentinel() ? 'ir_false_' : 'ir_bool_sentinel_';
+			return $prefix . ($payload->scalar_kind() === value_kind::boolean ? 'bool' : 'int64');
+		}
+		if ($payload instanceof enum_type_definition) return 'ir_nullable_int64';
+		return 'ir_nullable_' . match ($payload->scalar_kind()) {
+			value_kind::floating => 'float64',
+			value_kind::boolean => 'bool_t',
+			default => Lowered_Declarations::subword_integer($payload) ? Lowered_Declarations::integer_layout_kind($payload) : 'int64',
+		};
+	}
+
+	/** Only these slots use the structured error assignment operations. */
+	public function error_slot(): ?string
+	{
+		return match ($this) {
+			self::exception => 'exception',
+			self::result_integer => 'result_int64',
+			default => null,
+		};
+	}
 }
 
 /** Inline scalar carriers have no cleanup obligations. Their presence is independent of their payload. */
 trait Lowered_Carriers
 {
+	/** A managed snapshot owns cleanup. A split value is passed directly in the IR. */
+	private function carrier_snapshot(string $layout, ast_expression $source, int $conversion /** uint16 */): scalar_place|string
+	{
+		if ($layout !== 'nullable_string') return $this->carrier_value($layout, $source, $conversion);
+		$slot = $this->native_value_slot($layout);
+		$this->write_nullable_string($slot, $source, $conversion);
+		return $slot;
+	}
+
+	/** Commit an admitted conversion to an existing direct slot. */
+	private function write_direct_carrier(scalar_place $slot, ast_expression $source, int $conversion /** uint16 */): void
+	{
+		if ($slot->type === 'nullable_string') $this->write_nullable_string($slot, $source, $conversion);
+		else $this->function->store($slot, $this->carrier_value($slot->type, $source, $conversion));
+	}
+
+	/** Only managed writes need an expression scope for temporary cleanup. */
+	private function commit_direct_carrier(scalar_place $slot, ast_expression $source, int $conversion /** uint16 */): void
+	{
+		if ($slot->type === 'nullable_string') $this->scoped(fn() => $this->write_direct_carrier($slot, $source, $conversion));
+		else $this->write_direct_carrier($slot, $source, $conversion);
+	}
+
+	/** Construct the destination before evaluating an initializer that could unwind. */
+	private function direct_carrier_local(ast_local_declaration $local, string $layout): void
+	{
+		$managed = $layout === 'nullable_string';
+		$slot = $this->locals[spl_object_id($local)] = $managed ? $this->native_value_slot($layout) : $this->function->place($layout);
+		$this->commit_direct_carrier($slot, $local->initializer, $local->initialization());
+	}
+
+	/** Test the selected slot before evaluating a lazy RHS. Compound operations require split storage. */
+	private function assign_direct_carrier(ast_assignment_statement $statement): void
+	{
+		$local = $statement->local_def();
+		$slot = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($local)];
+		if ($statement->operator === binary_operator::coalesce) {
+			$this->write_absent_carrier($slot, fn() => $this->write_direct_carrier($slot, $statement->value, $statement->conversion()));
+		} elseif ($statement->operator === null) {
+			$this->commit_direct_carrier($slot, $statement->value, $statement->conversion());
+		} else {
+			if (!lowered_layout::carrier_layout_name($slot->type)
+				|| $statement->left_conversion() !== (value_conversion::EXTRACT | value_conversion::identity)
+				|| $statement->write_back() !== (value_conversion::WRAP | value_conversion::identity)) Scalar_Lowering::unsupported($statement);
+			$this->scalar_compound($statement, $this->function->field($slot, 'payload'), $local->type_def()->payload_type, $slot);
+			$this->function->store($this->function->field($slot, 'present'), 1);
+		}
+	}
+
+	/** Empty split values also clear the payload used by truth tests. */
+	private function clear_direct_carrier(scalar_place $slot): void
+	{
+		if ($slot->type === 'nullable_string') {
+			$this->function->instructions[] = new lowered_nullable_string_write($slot, null);
+			return;
+		}
+		$this->function->store($this->function->field($slot, 'present'), 0);
+		$this->function->store($this->function->field($slot, 'payload'), 0);
+	}
+
 	/** Storage shared by vectors and hashes of published nullable values. */
 	public static function optional_collection_element(type_definition $type): ?string
 	{
@@ -95,19 +240,12 @@ trait Lowered_Carriers
 		return $expr instanceof ast_cast_expression && ($expr->conversion() & value_conversion::EXTRACT) !== 0;
 	}
 
-	/** Select storage once at the common read boundary, independently of the consumer. */
-	private static function payload_read(type_definition $type): payload_read
-	{
-		if (self::carrier_name($type) !== null) return payload_read::split_word;
-		return self::error_type($type) === 'result_int64' ? payload_read::result_integer : payload_read::native;
-	}
-
 	/** Read the exact scalar before later operands, keeping native temporaries scoped to this read. */
-	private function payload_word(ast_expression $source, ?payload_read $read = null): string
+	private function payload_word(ast_expression $source, ?carrier_storage $read = null): string
 	{
-		$read ??= self::payload_read($source->type_def());
-		if ($read === payload_read::split_word) return $this->carrier_extract($source);
-		if ($read === payload_read::result_integer) return $this->observe_result($source, scalar_opcode::result_payload);
+		$read ??= carrier_storage::of($source->type_def());
+		if ($read === carrier_storage::split) return $this->carrier_extract($source);
+		if ($read === carrier_storage::result_integer) return $this->observe_result($source, scalar_opcode::result_payload);
 		$out = $this->function->place();
 		$this->scoped(fn() => $this->write_carrier_conversion($out, $source->value_type(), $source,
 			value_conversion::EXTRACT | value_conversion::identity, $read));
@@ -116,11 +254,12 @@ trait Lowered_Carriers
 
 	/** Check presence once, then apply the conversion selected by preparation to its payload. */
 	private function write_carrier_conversion(scalar_place $out, type_definition $target, ast_expression $source,
-		int $conversion /** uint16 */, ?payload_read $read = null): void
+		int $conversion /** uint16 */, ?carrier_storage $read = null): void
 	{
 		$type = $source->type_def();
 		if (!$type instanceof carrier_type_definition || !($conversion & value_conversion::EXTRACT)) Scalar_Lowering::unsupported($source);
-		if (($read ?? self::payload_read($type)) === payload_read::split_word) {
+		$read ??= carrier_storage::of($type);
+		if ($read === carrier_storage::split) {
 			$input = $type->payload_type;
 			$word = $this->carrier_extract($source);
 			if ($target === type_int64::instance() && $conversion === (value_conversion::EXTRACT | value_conversion::boolean_integer)) {
@@ -133,7 +272,7 @@ trait Lowered_Carriers
 			$conversion &= ~value_conversion::EXTRACT;
 		} else {
 			$input = $type;
-			$slot = $this->native_payload_operand($source);
+			$slot = $this->native_payload_operand($source, $read);
 			$argument = new lowered_runtime_argument($slot->type, $slot);
 			$mode = cpp_adapter_mode::const_reference;
 		}
@@ -318,57 +457,42 @@ trait Lowered_Carriers
 		$this->function->define(scalar_opcode::result_copy_payload, [$destination, $carrier]);
 	}
 
-	/** Materialize the operand once and read its state without borrowing the payload. */
-	private function observe_presence(ast_expression $source, presence_read $read): string
+	/** Materialize the operand once. Aggregates already bind their live flag and payload places. */
+	private function materialize_carrier(ast_expression $source, carrier_storage $read): scalar_place|lowered_optional_record
 	{
-		$slot = match ($read) {
-			presence_read::split => $this->carrier_operand($source),
-			presence_read::native => $this->nullable_string_operand($source),
-			presence_read::record => $this->optional_record_operand($source)->storage,
-			presence_read::owner => $this->owner_read_place($source, Lowered_Declarations::owner_kind($source->type_def())),
-			presence_read::exception => $this->error_value($source, 'exception'),
+		return match ($read) {
+			carrier_storage::result_integer => $this->error_value($source, 'result_int64'),
+			carrier_storage::result_text, carrier_storage::native_scalar => $this->runtime_carrier_operand($source),
+			carrier_storage::split => $this->carrier_operand($source),
+			carrier_storage::nullable_text => $this->nullable_string_operand($source),
+			carrier_storage::aggregate => $this->optional_record_operand($source),
+			carrier_storage::owner => $this->owner_read_place($source, Lowered_Declarations::owner_kind($source->type_def())),
+			carrier_storage::exception => $this->error_value($source, 'exception'),
 		};
-		return $this->slot_presence($slot, $read);
+	}
+
+	private function observe_presence(ast_expression $source): string
+	{
+		$read = carrier_storage::of($source->type_def()) ?? Scalar_Lowering::unsupported($source);
+		return $this->slot_presence($this->materialize_carrier($source, $read), $read);
 	}
 
 	/** Coalescing preserves the materialized slot for the selected arm. */
-	private function slot_presence(scalar_place $slot, presence_read $read): string
+	private function slot_presence(scalar_place|lowered_optional_record $slot, carrier_storage $read): string
 	{
 		return match ($read) {
-			presence_read::split, presence_read::record => $this->carrier_presence($slot, false),
-			presence_read::native => $this->function->define(scalar_opcode::result_present, [$slot]),
-			presence_read::owner => $this->function->define(scalar_opcode::owner_present, [$slot]),
-			presence_read::exception => $this->function->define(scalar_opcode::error_present, [$slot]),
+			carrier_storage::aggregate => $this->function->load($slot->present),
+			carrier_storage::split => $this->carrier_presence($slot, false),
+			carrier_storage::nullable_text, carrier_storage::native_scalar, carrier_storage::result_integer, carrier_storage::result_text => $this->function->define(scalar_opcode::result_present, [$slot]),
+			carrier_storage::owner => $this->function->define(scalar_opcode::owner_present, [$slot]),
+			carrier_storage::exception => $this->function->define(scalar_opcode::error_present, [$slot]),
 		};
 	}
 
-	/** Select the split scalar representation for an admitted carrier type. */
+	/** Existing layout consumers need just the physical split name. */
 	public static function carrier_name(type_definition $type): ?string
 	{
-		if (!$type instanceof carrier_type_definition) return null;
-		$payload = $type->operand_payload();
-		if (Resolved_Value::allows_absence($type)) {
-			if ($payload instanceof enum_type_definition) return 'ir_nullable_int64';
-			if (($width = self::sequence_word_kind($payload)) !== null) return 'ir_nullable_' . $width;
-			return match ($payload) {
-				type_uint8::instance() => 'ir_nullable_u8',
-				type_int64::instance() => 'ir_nullable_int64',
-				type_float64::instance() => 'ir_nullable_float64',
-				type_bool::instance() => 'ir_nullable_bool_t',
-				default => null,
-			};
-		}
-		$prefix = match ($type->family) {
-			'result_or_false' => 'ir_false_',
-			'result_or_bool' => 'ir_bool_sentinel_',
-			default => null,
-		};
-		if ($prefix === null) return null;
-		return match ($payload) {
-			type_int64::instance() => $prefix . 'int64',
-			type_bool::instance() => $prefix . 'bool',
-			default => null,
-		};
+		return carrier_storage::split_name($type);
 	}
 
 	/** Transport a split payload without losing floating-point bits. */
@@ -678,11 +802,12 @@ trait Lowered_Carriers
 	}
 
 	/** Resolve native storage once for checked reads, comparisons and whole-state observations. */
-	private function native_payload_operand(ast_expression $source): scalar_place
+	private function native_payload_operand(ast_expression $source, ?carrier_storage $storage = null): scalar_place
 	{
-		$type = $source->type_def();
-		if ($type instanceof type_nullable_string) return $this->nullable_string_operand($source);
-		return $this->runtime_carrier_operand($source);
+		$storage ??= carrier_storage::of($source->type_def());
+		if ($storage === null) return $this->runtime_carrier_operand($source);
+		$slot = $this->materialize_carrier($source, $storage);
+		return $slot instanceof lowered_optional_record ? $slot->storage : $slot;
 	}
 
 	/** Copy a payload only after its carrier has passed the appropriate presence check. */
@@ -690,7 +815,7 @@ trait Lowered_Carriers
 	{
 		$this->begin_flow();
 		$carrier ??= $this->native_payload_operand($source->left);
-		$this->short_selection($this->slot_presence($carrier, presence_read::native),
+		$this->short_selection($this->function->define(scalar_opcode::result_present, [$carrier]),
 			fn() => $this->function->define(scalar_opcode::result_copy_payload, [$result, $carrier]),
 			function () use ($result, $source) {
 				$right = $source->right;
@@ -741,7 +866,7 @@ trait Lowered_Carriers
 		$this->begin_flow();
 		$value = $this->carrier_operand($source->left);
 		$result = $this->function->place();
-		$this->short_selection($this->slot_presence($value, presence_read::split),
+		$this->short_selection($this->slot_presence($value, carrier_storage::split),
 			fn() => $this->function->store($result, $this->function->load($this->function->field($value, 'payload'))),
 			function () use ($source, $result, $same_carrier, $floating, $throws) {
 				if ($same_carrier) $this->function->store($result, $this->checked_payload($this->carrier_operand($source->right), scalar_opcode::coalesce_checked));
