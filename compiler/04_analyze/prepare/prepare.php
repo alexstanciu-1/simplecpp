@@ -1559,7 +1559,7 @@ final class Preparation
 			}
 			$place = $declaration->initializer;
 			if ($place instanceof ast_field_expression && $place->shares_receiver_storage()
-				&& ($place->receiver->type_def() instanceof shared_record_type_definition || $place->receiver->type_def() instanceof record_type_definition)) {
+				&& Resolved_Value::declared_record($place->receiver->type_def()) !== null) {
 				$place = $place->receiver;
 			}
 			$slot = $place instanceof ast_name_expression ? $place->local_binding() : null;
@@ -1890,14 +1890,7 @@ final class Preparation
 		}
 		$type = $local->type_def();
 		if ($statement instanceof ast_update_statement) {
-			$payload = $type instanceof carrier_type_definition ? carrier_write_payload($type, $statement->source()->flavor) : $type;
-			$php_update = $statement->source()->flavor === flavor::php;
-			$nullable_float = $type instanceof type_nullable_float64 && $php_update;
-			if ($consumes_result && ($local instanceof ast_parameter_declaration
-				|| ($payload !== type_registry::integer() && !$nullable_float))) {
-				throw new diagnostic($statement->source(), $statement->byte_start(), 'Update RHS requires an initialized int64 local');
-			}
-			$statement->require_update_type($type);
+			$statement->require_update_type($type, $consumes_result ? $local : null);
 			$statement->settle_update($local);
 			$this->record_assignment($local, null);
 			return;
@@ -2549,7 +2542,7 @@ final class Preparation
 				$base = $syntax->receiver;
 				while ($base instanceof ast_field_expression && $base->type_def() instanceof record_type_definition) $base = $base->receiver;
 				if (!($base instanceof ast_name_expression && $base->local_binding() !== null
-				&& ($base->type_def() instanceof record_type_definition || $base->type_def() instanceof shared_record_type_definition))) {
+				&& Resolved_Value::declared_record($base->type_def()) !== null)) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Fixed-array field access requires a named record or shared owner');
 				}
 			}
@@ -2632,10 +2625,7 @@ final class Preparation
 				&& !type_registry::is_numeric_scalar($syntax->operand->type_def())) {
 				throw new diagnostic($syntax->source(), $syntax->operand->byte_start(), 'Unsupported unary operand: Python bitwise operators require integer scalars');
 			}
-			if ($syntax->operand->type_def() instanceof carrier_type_definition) {
-				$syntax->operand->type_def()->require_operator_payload($syntax->operand);
-			}
-			$syntax->operand->value_type()->prepare_unary($syntax);
+			$syntax->operand->type_def()->operator_operand($syntax->operand)->prepare_unary($syntax);
 			return;
 		}
 		if ($syntax instanceof ast_isset_expression) {
@@ -2796,12 +2786,9 @@ final class Preparation
 				$syntax->settle_binary(type_bool::instance(), $left, owner_comparison: owner_comparison::identity);
 				return;
 			}
-			if ($left instanceof unique_record_type_definition || $right instanceof unique_record_type_definition) {
-				($left instanceof unique_record_type_definition ? $left : $right)->prepare_binary($syntax);
-				return;
-			}
-			if ($left instanceof shared_record_type_definition || $right instanceof shared_record_type_definition) {
-				$owner = $left instanceof shared_record_type_definition ? $left : $right;
+			// A unique operand owns the diagnostic even when paired with a shared handle.
+			if ($left instanceof strong_record_type_definition || $right instanceof strong_record_type_definition) {
+				$owner = $left instanceof strong_record_type_definition && !$right instanceof unique_record_type_definition ? $left : $right;
 				$owner->prepare_binary($syntax);
 				return;
 			}
@@ -2849,13 +2836,9 @@ final class Preparation
 				$box->prepare_binary($syntax);
 				return;
 			}
-			if ($left instanceof carrier_type_definition) {
-				$left->require_operator_payload($syntax->left);
-			}
-			if ($right instanceof carrier_type_definition) {
-				$right->require_operator_payload($syntax->right);
-			}
-			$syntax->left->value_type()->prepare_binary($syntax);
+			$operand = $left->operator_operand($syntax->left);
+			$right->operator_operand($syntax->right);
+			$operand->prepare_binary($syntax);
 			return;
 		}
 		if ($syntax instanceof ast_lambda_expression) {

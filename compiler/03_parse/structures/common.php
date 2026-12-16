@@ -571,15 +571,15 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		if ($storage->result_protocol() !== null || $right->result_protocol() !== null) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Compound assignment requires an extracted result payload');
 		}
-		$left_payload = $storage instanceof carrier_type_definition ? carrier_write_payload($storage, $this->source()->flavor) : $storage;
-		$right_payload = $right instanceof carrier_type_definition ? carrier_write_payload($right, $this->source()->flavor) : $right;
+		$left_payload = $storage->update_operand($this->source()->flavor);
+		$right_payload = $right->update_operand($this->source()->flavor);
 		if ($left_payload === null || $right_payload === null || $storage instanceof boxed_type_definition
-			|| ($storage instanceof carrier_type_definition && $this instanceof ast_index_compound)) {
+			|| ($left_payload !== $storage && $this instanceof ast_index_compound)) {
 			$storage->prepare_compound($this, $right);
 			return;
 		}
 		if ($left_payload !== $storage) $storage->require_extraction($this, conversion_context::assignment);
-		if ($right_payload !== $right) $right->require_operator_payload($this->value);
+		if ($right_payload !== $right) $right->operator_operand($this->value);
 		$left_payload->prepare_compound($this, $right_payload);
 		if ($left_payload !== $storage) {
 			$this->left_conversion |= value_conversion::EXTRACT;
@@ -685,17 +685,18 @@ class ast_update_statement extends ast_storage_write
 	}
 
 	/** Check writable PHP carrier updates against their scalar payload capability. */
-	public function require_update_type(type_definition $type): void
+	public function require_update_type(type_definition $type, ?ast_local_binding $consumed_local = null): void
 	{
-		if ($type instanceof carrier_type_definition && !($this instanceof ast_index_update)) {
-			$payload = carrier_write_payload($type, $this->source()->flavor);
-			if ($payload !== null) {
-				$type->require_extraction($this, conversion_context::assignment);
-				$type = $payload;
+		$operand = $this instanceof ast_index_update ? $type : ($type->update_operand($this->source()->flavor) ?? $type);
+		if ($consumed_local !== null) {
+			$optional_float = $operand !== $type && $operand->scalar_kind() === value_kind::floating;
+			if ($consumed_local instanceof ast_parameter_declaration || ($operand !== type_registry::integer() && !$optional_float)) {
+				throw new diagnostic($this->source(), $this->byte_start(), 'Update RHS requires an initialized int64 local');
 			}
 		}
-		if (!$type->supports_update($this->operator)) {
-			throw new diagnostic($this->source(), $this->byte_start(), 'Unsupported update type: ' . $type->name);
+		if ($operand !== $type) $type->require_extraction($this, conversion_context::assignment);
+		if (!$operand->supports_update($this->operator)) {
+			throw new diagnostic($this->source(), $this->byte_start(), 'Unsupported update type: ' . $operand->name);
 		}
 	}
 

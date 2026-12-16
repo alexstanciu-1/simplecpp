@@ -250,11 +250,11 @@ class ast_binary_expression extends ast_expression
 		$this->peer_equality = $peer_equality;
 		$this->owner_comparison = $owner_comparison;
 		$this->execution_type = $execution ?? $this->left->value_type();
-		$uses_payload = !$this->operator->logical() && !($this->execution_type instanceof carrier_type_definition);
-		$this->left_conversion = $left | ($uses_payload && $this->left->type_def() instanceof carrier_type_definition ? value_conversion::EXTRACT : 0);
+		$this->left_conversion = $left;
 		$this->right_conversion = $right;
-		if ($uses_payload && !($this->right instanceof ast_throw_expression) && $this->right->type_def() instanceof carrier_type_definition) {
-			$this->right_conversion |= value_conversion::EXTRACT;
+		if (!$this->operator->logical() && $this->execution_type->operand_payload() === $this->execution_type) {
+			$this->left_conversion |= $this->left->operator_extraction();
+			if (!$this->right instanceof ast_throw_expression) $this->right_conversion |= $this->right->operator_extraction();
 		}
 		$conversions = $this->left_conversion | $this->right_conversion;
 		$kind = $result->scalar_kind();
@@ -370,8 +370,7 @@ final class ast_unary_expression extends ast_expression
 	public function settle_unary(type_definition $type, ?int $folded /** ?int64 */ = null): void
 	{
 		$this->settle_value($type, $folded);
-		$this->conversion = $this->operand->type_def() instanceof carrier_type_definition
-			? value_conversion::EXTRACT | value_conversion::identity : value_conversion::identity;
+		$this->conversion = value_conversion::identity | $this->operand->operator_extraction();
 	}
 
 	public function reset_preparation(): void

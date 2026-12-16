@@ -246,13 +246,20 @@ abstract class carrier_type_definition extends type_definition implements presen
 			. "{$type}{payload};$return }($target))";
 	}
 
-	/** Ordinary PHP operators require one participating payload before scalar admission. */
-	public function require_operator_payload(ast_expression $site): void
+	/** Check participation before delegating the operation to the selected payload. */
+	final public function operator_operand(ast_expression $site): type_definition
 	{
-		if ($site->source()->flavor === flavor::php && carrier_operand_payload($this) === null) {
+		$payload = $site->source()->flavor === flavor::php ? carrier_operand_payload($this) : $this->operand_payload();
+		if ($payload === null) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Carrier does not participate in payload operators');
 		}
 		$this->require_extraction($site, conversion_context::assignment);
+		return $payload;
+	}
+
+	final public function update_operand(flavor $flavor): ?type_definition
+	{
+		return carrier_write_payload($this, $flavor);
 	}
 
 	/** Enforce the metadata extraction policy before selecting a payload operation. */

@@ -399,7 +399,7 @@ interface ast_closure_body
 abstract class ast_expression extends ast_node implements ast_closure_body
 {
 	/** Prepared fact: checked projection selected for this occurrence as an arrow receiver. */
-	public ?carrier_type_definition $member_borrow = null;
+	public ?nullable_type_definition $member_borrow = null;
 	/** Prepared fact: the selected payload must stay alive after its carrier can change or expire. */
 	public bool $retain_member_borrow = false;
 
@@ -466,7 +466,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		if ($type->result_protocol() !== null) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Extract the result payload before member access');
 		}
-		if ($type instanceof carrier_type_definition) $this->member_borrow = $type;
+		if ($type instanceof nullable_type_definition) $this->member_borrow = $type;
 	}
 
 	/** Select a checked collection view without changing the receiver's storage type. */
@@ -514,6 +514,13 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return ($this instanceof ast_integer_expression || $this instanceof ast_float_expression
 			|| $this instanceof ast_keyword_expression || $this instanceof ast_string_expression)
 			&& $this->type_def()->copy_has_no_observable_effects();
+	}
+
+	/** Only a delegated operand needs extraction. Strong owners keep their handle identity. */
+	public function operator_extraction(): int /** uint16 */
+	{
+		$type = $this->type_def();
+		return $type->operand_payload() === $type ? 0 : value_conversion::EXTRACT;
 	}
 
 	/** Operator/conversion view of one payload layer; the stored expression type remains unchanged. */

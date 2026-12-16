@@ -114,6 +114,13 @@ operation. A weak payload identity grants no receiver access. Use
 proofs and formatter operand conversions stay on the expression and reset
 with its preparation facts.
 
+For an ordinary unary or binary operand, `operator_operand()` checks participation
+and extraction before the payload selects its operation. Whole-value operations
+such as owner equality and logical selection settle first. Use `update_operand()`
+for the narrower write policy and keep the original destination for write-back.
+A strong owner exposes a borrowed receiver and retains handle semantics for
+comparison. A weak observer requires explicit locking to obtain that receiver.
+
 **Current representation:** integer values, occurrence-specific local bindings/value
 facts, decoded output bytes and return conversions live on their AST nodes.
 There is no parallel prepared expression/statement hierarchy, second statement

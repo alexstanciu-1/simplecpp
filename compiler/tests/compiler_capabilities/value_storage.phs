@@ -232,6 +232,34 @@ function direct_transfers():int {
     return 0;
 }
 
+class Amount {
+    public int $n = 2;
+    public function read():int { return $this->n; }
+}
+
+function delegate_operations():int {
+    $inline value<Amount> = new Amount();
+    $shared Amount = new Amount();
+    $watch = weak($shared);
+    $inline->n += 3;
+    if ($inline->read() !== 5 || lock($watch)->read() !== 2) { return 1; }
+    $owner unique<WordRow> = new WordRow();
+    $owner->n = 4;
+    $left ?int = $inline->read();
+    $right ?int = $owner->n;
+    $left += $right;
+    --$left;
+    if (-$left + $right !== -4) { return 2; }
+    $zero ?int = 0;
+    if (!isset($zero) || $zero || ($zero ?? 3) !== 0) { return 3; }
+    $same = lock($watch);
+    if ($same !== $shared || null === $owner || $owner == null) { return 4; }
+    $moved = move($owner);
+    if (null != $owner || $moved === null || $moved->n !== 4) { return 5; }
+    return 0;
+}
+
+if (delegate_operations() !== 0) { return 45; }
 if (direct_transfers() !== 0) { return 44; }
 if (select_owners() !== 0) { return 32; }
 copy_nested();

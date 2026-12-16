@@ -767,14 +767,13 @@ final class Resolved_Value
 
 	public static function is_strong_owner(type_definition $type): bool
 	{
-		$mode = self::storage_mode($type);
-		return $mode === value_storage_mode::shared || $mode === value_storage_mode::unique;
+		return $type instanceof strong_record_type_definition;
 	}
 
 	/** Ordinary absence is independent of truth, indexed membership and result success. */
 	public static function ordinary_presence(type_definition $type): bool
 	{
-		if ($type instanceof type_exception || $type instanceof record_handle_definition) return $type instanceof presence_test_type;
+		if ($type instanceof type_exception || self::is_strong_owner($type)) return true;
 		if (!$type instanceof nullable_type_definition) return false;
 		$payload = $type->resolved_payload();
 		return $payload instanceof record_type_definition || $payload instanceof enum_type_definition
@@ -817,6 +816,18 @@ abstract class type_definition
 	/** METHODS */
 	/** One layer for operator selection after the use has been admitted. */
 	public function operand_payload(): type_definition
+	{
+		return $this;
+	}
+
+	/** Ordinary operators use the value itself unless a carrier grants checked access. */
+	public function operator_operand(ast_expression $site): type_definition
+	{
+		return $this;
+	}
+
+	/** Compound and update participation is narrower than read access. */
+	public function update_operand(flavor $flavor): ?type_definition
 	{
 		return $this;
 	}
