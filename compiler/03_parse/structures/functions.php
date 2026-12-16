@@ -1019,6 +1019,13 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		return $this->is_virtual || $this->is_override || $this->is_abstract;
 	}
 
+	/** A stable slot can be lent for the duration of this direct call. */
+	public function supports_scoped_borrow(): bool
+	{
+		return !$this->is_async && !$this->returns_reference && !$this->is_constructor()
+			&& !$this->has_virtual_dispatch() && !generator_type_definition::produces($this);
+	}
+
 	/** An explicitly final instance method with a single concrete implementation and no virtual slot. */
 	public function is_direct_final_method(): bool
 	{

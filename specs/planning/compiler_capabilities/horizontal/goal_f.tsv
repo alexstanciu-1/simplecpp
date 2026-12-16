@@ -1,0 +1,6 @@
+case_id	before	after	cpp_exit	cpp_stdout	llvm_exit	llvm_stdout
+5.inline-ref	prepare	emitted	0	8	0	8
+5.shared-ref	emitted	emitted	0	8	0	8
+5.unique-ref	emitted	emitted	0	8	0	8
+5.class-ref	emitted	emitted	0	8	0	8
+5.value-ref	prepare	emitted	0	8	0	8

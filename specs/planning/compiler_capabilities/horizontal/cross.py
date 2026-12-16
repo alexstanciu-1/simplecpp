@@ -49,7 +49,7 @@ for name, prefix, typ, init in [('inline',record,'R','new R()'),('shared',record
                                ('value',cls,'value<C>','new C()')]:
     base = prefix+f'$v {typ} = {init}; '
     add(4,name+'-fields',base+'$v->n += 2; --$v->n; $v->s .= "y"; echo $v->n, $v->s;', '8xy','probe')
-    add(5,name+'-ref',prefix+f'function modify({typ} &$a):void {{ $a->n++; }} '+base[len(prefix):]+'modify($v); echo $v->n;', '8','probe')
+    add(5,name+'-ref',prefix+f'function modify({typ} &$a):void {{ $a->n++; }} '+base[len(prefix):]+'modify($v); echo $v->n;', '8')
     produce = prefix+f'function f():result<{typ}> {{ return {init}; }} $r = f(); '
     add(5,name+'-take',produce+'if (take($a) = $r) { echo $a->n, $a->s; }', '7x','probe')
     add(5,name+'-direct',produce+'echo $r->n;',expected='reject')

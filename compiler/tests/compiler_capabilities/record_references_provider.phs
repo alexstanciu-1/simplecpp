@@ -1,0 +1,106 @@
+struct Row {
+    public int $n = 7;
+    public string $s = "x";
+}
+class Label {
+    public int $n = 7;
+    public string $s = "x";
+}
+struct Plain { public int $n = 4; }
+class Holder {
+    public Row $data;
+    public function __destruct() { echo "H"; }
+}
+
+function update(Row &$a, int $n):void {
+    $a->n += $n;
+    echo $a->n;
+}
+function replace_holder(Holder &$p):int {
+    $p = new Holder();
+    echo "B";
+    return 2;
+}
+function aliases(Row &$a, Row &$b, Row $old):void {
+    $a->s .= "y";
+    $a->n++;
+    echo $b->n, $b->s, $old->n, $old->s;
+    $b = new Row();
+    echo $a->n, $a->s;
+}
+function replace_label(value<Label> &$a):void {
+    $a = new Label();
+    echo $a->n, $a->s;
+}
+function operations(Plain &$p):void {
+    $p->n = 3;
+    $p->n += 2;
+    $p->n -= 1;
+    $p->n *= 3;
+    $p->n /= 2;
+    $p->n %= 4;
+    $p->n **= 3;
+    $p->n |= 1;
+    $p->n &= 15;
+    $p->n ^= 2;
+    $p->n <<= 2;
+    $p->n >>= 1;
+    $first = ++$p->n;
+    $second = $p->n--;
+    $third = --$p->n;
+    $fourth = $p->n++;
+    echo $first, $second, $third, $fourth;
+    $p = new Plain();
+}
+struct Editor {
+    public static function edit(Row &$v):void { update($v, 3); }
+    public function edit_label(value<Label> &$v):void {
+        $v->s .= "z";
+        $v->n *= 2;
+        echo $v->s, $v->n;
+        replace_label($v);
+    }
+}
+struct Receipt {
+    public int $n = 1;
+    public string $text = "a";
+    public function __destruct() { echo "D", $this->n; }
+}
+function fail_receipt():Receipt { throw new Exception("failure"); }
+function replace_receipt(Receipt &$v, Receipt &$other):void {
+    $v = $other;
+    $v->n++;
+    $v->text .= "b";
+    $v = fail_receipt();
+}
+function lifetime():void {
+    $a Receipt;
+    $b Receipt;
+    $b->n = 5;
+    try { replace_receipt($a, $b); } catch (Exception $e) { echo $a->n, $a->text; }
+    echo $b->n, $b->text;
+}
+
+struct Part {
+    public int $n = 8;
+    public function __destruct() { echo "P", $this->n; }
+}
+struct Bag {
+    public shared<Part> $part;
+    public string $s = "ab";
+}
+function replace_bag(Bag &$a, Bag &$b):void {
+    $a = $b;
+    $b->s .= "x";
+    echo $a->part->n, $a->s;
+}
+function replace_members():void {
+    $b Bag;
+    $b->part = new Part();
+    replace_bag($b, $b);
+    $c Bag;
+    $c->part = new Part();
+    $c->part->n = 4;
+    replace_bag($c, $b);
+    echo $b->s;
+}

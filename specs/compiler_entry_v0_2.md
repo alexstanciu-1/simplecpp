@@ -510,20 +510,18 @@ JS:  function replace(&value: int): void { value = 12; }
 The JS spelling is a Simple C++ flavor extension, not JavaScript/TypeScript reference
 semantics. Calls use ordinary variable arguments, without call-site `&`.
 
-A writable reference argument must name a local variable or a value/reference
-parameter of the exact canonical storage type (`int` and `int64` are aliases).
-This rule applies to source functions and runtime functions with writable output
-parameters in all three flavors. Explicit globals, constants, properties, indexed
-elements and temporaries are ineligible. Reference binding performs no conversion.
+A writable reference argument requires writable stable storage of the exact
+canonical type (`int` and `int64` are aliases). Named locals and parameters
+qualify. Direct synchronous source calls also admit selected whole fields
+under the [field borrow rules](native_reference_safety.md#explicit-whole-field-borrows).
+The caller keeps the selected receiver alive even when a later argument
+replaces its owner. Explicit globals, constants, indexed expressions and
+temporaries remain ineligible. Reference binding performs no conversion.
 
-A property reference would borrow the slot inside the containing object. For
-example, in `change($parent->start, $parent)`, the callee could clear or replace
-`$parent` while it still has access to the first argument. Releasing the last
-owner would destroy the slot. Silently retaining the old parent would instead
-let the callee write into an object that the caller has already replaced. The
-same rule covers inline structs, so eligibility never depends on analyzing the
-receiver path or the callee. Reading and assigning a property directly remain
-valid; use `$parent->start = makePoint();` to replace that field explicitly.
+[Inline records](native_reference_safety.md#writable-inline-record-parameters)
+share these rules across structs and `value<C>`. The function borrows the
+original slot and can perform the same field updates and whole assignments
+as the caller, subject to visibility, mutability and ordinary type rules.
 
 Assignments through the parameter modify its target using ordinary assignment
 conversion rules. Forwarding preserves the same storage. Multiple parameters may

@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-[Goal E replay](goal_e.md) and [changed cases](goal_e.tsv) supersede the write and async findings below. The original measurements remain as the baseline.
+[Goal E](goal_e.md) supersedes the write and async findings below. [Goal F](goal_f.md) completes the two writable inline reference probes. The original measurements remain as the baseline.
 
 Reviewed at `67005859a` on dev002. [Program progress](../progress.md) · [Stage checklist](../audit_checklist.md) · [Family matrices](../matrices/README.md)
 

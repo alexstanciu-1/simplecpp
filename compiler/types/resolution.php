@@ -114,7 +114,7 @@ final class Type_Resolution
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unknown yield output type');
 			}
 			if ($element instanceof record_type_definition || $key instanceof record_type_definition) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline struct yield outputs are deferred with inline struct reference parameters');
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline struct yield outputs are deferred');
 			}
 			return new generator_type_definition($function, $element, $key);
 		}

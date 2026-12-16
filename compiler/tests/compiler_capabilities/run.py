@@ -17,6 +17,7 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
+    'record_references': b'8xy7x7x1010xz147x7x23232121476ab5aD5D62O28abxP48abxabxxP8B9H7H',
     'async_delivery': b'1D21D3A4D51D4BD1D4D6C7426x139truetruefalseoktruetrue3RPRRF123R2.5true7D7',
     'value_storage': b'LLLRNNRRRRIIISSSFrollbackDE',
     'numeric_payloads': b'LRLRnan|inf|-inf|-0|-0|0|-0|0',
@@ -349,6 +350,7 @@ REJECTED_CONSTANTS = [
 LLVM_SUPPORT = {
     'required_owner_initialization': ('owners.cpp', 'errors.cpp'),
     'carrier_value_arguments': ('owners.cpp', 'errors.cpp', 'boxed.cpp'),
+    'record_references': ('owners.cpp', 'errors.cpp'),
     'async_delivery': ('owners.cpp', 'errors.cpp', 'tasks.cpp', 'boxed.cpp'),
     'managed_field_writes': ('owners.cpp', 'errors.cpp', 'tasks.cpp'),
     'owner_capture_lifetime': ('owners.cpp', 'errors.cpp'),
@@ -402,13 +404,23 @@ def execute_backend(args, mode, output, clang):
             run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
         units += sorted(output.rglob('*.cpp'))
         helpers = ('entry.cpp', 'cleanup.cpp', *LLVM_SUPPORT.get(args.fixture, ()))
-        if args.fixture in ('nullable_results', 'generalized_results', 'async_delivery', 'value_storage', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
+        if args.fixture in ('nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
             # Compile shared runtime headers once. Separate helper units exceeded 3 s in isolation on dev002.
             support = output / 'owner_support.cpp'
             support.write_text(''.join(f'#include "{NATIVE / helper}"\n' for helper in helpers))
             units.append(support)
         else:
             units += [NATIVE / helper for helper in helpers]
+    if args.fixture == 'record_references':
+        # The two borrows alias, while the value argument has its own caller snapshot.
+        main = next(unit for unit in units if unit.name == ('main.cpp' if mode == 'cpp' else 'main.ll')).read_text()
+        if mode == 'cpp':
+            assert 'void fn_operations(r_Plain& p0);' in main
+            call = re.search(r'fn_aliases\((s\d+), (s\d+), (s\d+)\)', main)
+        else:
+            assert 'declare void @fn_operations(ptr %p0)' in main
+            call = re.search(r'@fn_aliases\(ptr %(s\d+), ptr %(s\d+), ptr %(s\d+)\)', main)
+        assert call and call[1] == call[2] != call[3], mode
     if args.fixture == 'scalar_field_writes' and mode == 'llvm':
         # Only the defining unit owns nullable text construction and shutdown.
         provider = next(unit for unit in units if unit.name == 'provider.ll').read_text()
@@ -500,6 +512,10 @@ def verify(args, work):
     if provider.exists():
         shutil.copyfile(provider, work / 'provider.phs')
         sources.append('provider.phs')
+    if args.fixture == 'record_references':
+        for bridge in ('record_references_cpp.cpp', 'record_references_js.js', 'record_references_cleanup.phs'):
+            shutil.copyfile(FIXTURES / bridge, work / bridge)
+            sources.append(bridge)
     if args.fixture == 'async_delivery':
         for bridge in ('async_delivery_cpp.cpp', 'async_delivery_js.js', 'async_delivery_python.py'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
@@ -542,7 +558,7 @@ def verify(args, work):
             checks.append(pool.submit(run, [args.php, FIXTURES / 'carrier_admission.php'], check=True))
         for check in checks:
             check.result()
-    if args.fixture in ('integer_enums', 'scalar_payload_enums', 'inline_structs', 'owned_strings', 'value_storage'):
+    if args.fixture in ('integer_enums', 'scalar_payload_enums', 'inline_structs', 'owned_strings', 'value_storage', 'record_references'):
         run([args.php, FIXTURES / f'{args.fixture}_incremental.php', work], check=True)
     if cases := REJECTED_SOURCE.get(args.fixture):
         authored = source.read_text()
@@ -582,7 +598,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
-                                            'numeric_payloads', 'nullable_results', 'generalized_results', 'async_delivery', 'value_storage', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
+                                            'numeric_payloads', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
                                             'carrier_value_arguments', 'owner_construction', 'owner_formation', 'owner_collection_storage',
                                             'owner_capture_lifetime', 'required_owner_initialization'])
     parser.add_argument('--php', default='php')

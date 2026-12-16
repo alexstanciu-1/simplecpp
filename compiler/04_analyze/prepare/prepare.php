@@ -3112,10 +3112,7 @@ final class Preparation
 		}
 		if (!($storage instanceof ast_local_binding)) {
 			// A declared whole field has stable storage while its selected receiver lives.
-			if ($argument instanceof ast_field_expression && $target !== null
-				&& !$target->is_async && !$target->returns_reference && !$target->is_constructor()
-				&& !$target->has_virtual_dispatch()
-				&& !generator_type_definition::produces($target)) {
+			if ($argument instanceof ast_field_expression && $target?->supports_scoped_borrow()) {
 				$receiver = $argument->receiver;
 				if (($receiver instanceof ast_this_expression && $receiver->type_def() instanceof record_type_definition)
 					|| ($receiver instanceof ast_name_expression && $receiver->local_binding() !== null

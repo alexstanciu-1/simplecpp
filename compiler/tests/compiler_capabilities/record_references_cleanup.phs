@@ -1,0 +1,13 @@
+// Empty owner fields still need cleanup, even in a unit with no owner writes.
+struct Child { public int $n = 1; }
+struct Observer {
+    public int $n = 1;
+    public shared<Child> $owner;
+    public function __destruct() { echo "O", $this->n; }
+}
+function borrowed_owner(Observer &$v):void { ++$v->n; }
+function observer_lifetime():void {
+    $o Observer;
+    borrowed_owner($o);
+    echo $o->n;
+}

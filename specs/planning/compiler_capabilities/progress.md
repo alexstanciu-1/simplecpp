@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
+**Goal F** — [Writable inline record references](horizontal/goal_f.md). Both struct and value-class reference probes pass on C++ and LLVM. The cross-family sweep has 110 native passes and three open preparation decisions.
+
 **Goal E** — [Async result delivery](horizontal/goal_e.md). All 17 blocked async boundary cases now run on both backends. The [ledger](horizontal/goal_e.tsv) separates transport changes from the 22 corrected numeric expectations.
 
 **Goal D** — [Numeric power and remainder](horizontal/goal_d.md). All 624 writes match the expected output on C++ and LLVM, including the 40 previously rejected cases.

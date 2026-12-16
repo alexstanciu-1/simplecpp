@@ -28,6 +28,30 @@ A local initialized by value from a vector or hash observes the contents at init
 
 A synchronous function can end with an ordinary local initialized from an exact-type named parameter followed immediately by a scalar read of that local as its return value. Earlier statements can write through aliases: the snapshot observes the source when the declaration executes. Lowering inspects at most the final three statements in the top-level function body. Between the snapshot and the return, one ordinary scalar local may save a first read with identity conversion and effect-free copy and destruction. The return may read the snapshot again directly or add the saved scalar to the second read with identity operand conversions. Count, emptiness, checked indexing and key presence use the prepared reader rules. An inert literal or an ordinary by-value scalar parameter may supply the key. An intervening write, a call to compute the key, or an observable element destructor requires the ordinary copy. Checked operations retain their failures at the read.
 
+## Writable inline record parameters
+
+A direct synchronous free function, static method or nonvirtual instance method
+can borrow an inline struct or `value<C>` through a fixed writable reference
+parameter. Both use the same record storage rules. The argument must designate
+writable, stable storage of exactly the declared type. Named locals, parameters
+and fields admitted by the whole-field rule below qualify. Forwarding preserves
+the slot. A temporary, a readonly view, a conversion, a handle to the record
+or an implicitly extracted payload cannot supply that slot.
+
+Binding requires no copy. The caller retains the record lifetime and cleanup
+on both normal and exceptional exit. Field reads, writes and updates obey the
+ordinary field permissions, operator, evaluation order and conversion rules.
+Whole replacement is available exactly where ordinary assignment to that
+record is available. Evaluate the RHS before committing replacement. Preserve
+ordinary assignment cleanup and any earlier effects if evaluation fails.
+
+Two arguments may designate the same slot. A write through one is visible
+through the other, including after whole replacement. A by-value argument
+still observes its independently selected value. Argument selection follows
+written order. This borrow grants no permission to escape, return a reference,
+capture a reference beyond the call, or suspend the callee. It does not extend
+constructor, generator, callback, virtual dispatch or indexed borrow admission.
+
 ## Reference parameters and defaults
 
 A readonly reference borrows exact-type stable storage without copying. A default on an admitted reference parameter supplies call-local storage when the argument is omitted. A writable default is fresh for each call. A return may not escape storage created for a default. Explicit arguments retain the ordinary binding rules.

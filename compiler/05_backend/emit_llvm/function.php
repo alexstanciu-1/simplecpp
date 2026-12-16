@@ -57,6 +57,7 @@ trait Scalar_Llvm_Function
 				$text .= $try ? $flow->call($call, $step->result, $actions) : "  call $call\n";
 				continue;
 			}
+			if ($step instanceof lowered_cleanup_local && in_array($step->destructor, [builtin_drop::shared, builtin_drop::weak, builtin_drop::unique], true)) $this->uses_owners = true;
 			if ($step instanceof lowered_cleanup_local && in_array($step->destructor, [builtin_drop::file_invocation, builtin_drop::file_attempt], true)) {
 				$helper = 'scpp_' . $step->destructor->value;
 				$this->scalar_helpers[$helper] = "declare void @$helper(ptr) nounwind\n";

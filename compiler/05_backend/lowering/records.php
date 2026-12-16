@@ -80,9 +80,10 @@ trait Lowered_Records
 				$destructible = isset($this->declarations->destructors[$record->declaration->name()]);
 				$layout = $this->declarations->layout($record, $this->function, $destructible || Lowered_Declarations::managed_record($record));
 				if ($layout->has_heap_only_subobjects() && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
-				$snapshot = !$fn->is_async && $this->function->signature->inputs[$index] === 'snapshot';
-				if (!$snapshot && $layout->subobject_drops && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
-				if (!$snapshot && $destructible && !$layout->scalar_fields_only($this->function->layouts) && ($fn->is_async || !Lowered_Declarations::word_and_string_fields($record))) Scalar_Lowering::unsupported($p);
+				// A borrowed record keeps the caller's lifetime and needs no parameter copy or drop.
+				if ($p->mode !== passing_mode::value || (!$fn->is_async && $this->function->signature->inputs[$index] === 'snapshot')) continue;
+				if ($layout->subobject_drops) Scalar_Lowering::unsupported($p);
+				if ($destructible && !$layout->scalar_fields_only($this->function->layouts) && ($fn->is_async || !Lowered_Declarations::word_and_string_fields($record))) Scalar_Lowering::unsupported($p);
 			}
 		}
 		if (($result = $fn->return_type_def()) instanceof record_type_definition) {
