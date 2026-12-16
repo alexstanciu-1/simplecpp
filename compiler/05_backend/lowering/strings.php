@@ -513,18 +513,15 @@ trait Lowered_String_Output
 	public static function string_field_mutation(ast_statement $site): bool
 	{
 		return $site instanceof ast_property_compound && $site->string_append
-			&& $site->target instanceof ast_field_expression && $site->target->key_write_root === null
-			&& $site->left_conversion() === value_conversion::identity;
+			&& $site->target instanceof ast_field_expression && $site->target->key_write_root === null;
 	}
 
 	/** Select the destination once. An effectful RHS can replace its owner or change its contents. */
 	private function append_string_field(ast_property_compound $site): void
 	{
-		$direct = $site->simple_compound_rhs();
-		$target = $site->target;
-		$slot = $target->write_selection !== null ? $this->field_write_destination($target)
-			: ($direct ? $this->reference($target) : $this->collection_place($target));
-		$this->append_string_compound($slot, $site, $direct);
+		$slot = $this->field_write_destination($site->target);
+		if ($site->left_conversion() & value_conversion::EXTRACT) $this->append_carried_string($site, $slot);
+		else $this->append_string_compound($slot, $site, $site->simple_compound_rhs());
 	}
 
 	/** Preserve the old value across RHS effects and publish the completed concatenation. */

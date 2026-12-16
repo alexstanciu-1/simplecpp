@@ -387,8 +387,9 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($statement::class === ast_assignment_statement::class && $statement->string_append
-				&& ($carrier_type = $statement->local_def()->type_def()) instanceof carrier_type_definition) {
-				$this->scoped(fn() => $this->append_carried_string($statement, $carrier_type));
+				&& $statement->local_def()->type_def() instanceof carrier_type_definition) {
+				$slot = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
+				$this->scoped(fn() => $this->append_carried_string($statement, $slot));
 				continue;
 			}
 			if ($statement::class === ast_assignment_statement::class && self::native_value($type = $statement->local_def()->type_def())) {
@@ -431,7 +432,7 @@ final class Scalar_Function_Lowering
 				&& $statement->target instanceof ast_field_expression && $statement->target->key_write_root === null
 				&& carrier_storage::direct_name($statement->target->type_def()) !== null) {
 				$this->scoped(function () use ($statement) {
-					$slot = $this->collection_place($statement->target);
+					$slot = $this->field_write_destination($statement->target);
 					$this->write_absent_carrier($slot, fn() => $this->write_direct_carrier($slot, $statement->value, $statement->conversion()));
 				});
 				continue;

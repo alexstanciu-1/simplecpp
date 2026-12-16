@@ -189,3 +189,30 @@ foreach (['shared', 'unique', 'shared'] as $index => $mode) {
 		check_storage($project->run()['preparation']['prepared'] === 0, 'Unchanged result revisited callers');
 	}
 }
+
+// Reprepare an unchanged field operation after changing or deleting its declaration.
+$root = $argv[1] . '/revision-field-write';
+mkdir($root);
+file_put_contents($root . '/module.json', '{"entry":"main.phs","sources":["main.phs","field.phs"]}');
+file_put_contents($root . '/main.phs', '$v Cell; $v->n += 2; $old = $v->n++; return 0;');
+$project = new Incremental_Project($root, $root . '/resident', new entry_target(31));
+$stamp = time();
+$last = [];
+foreach (['?int', '?byte', '?bool', '', '?int'] as $index => $type) {
+	$path = $root . '/field.phs';
+	file_put_contents($path, $type === '' ? '' : "struct Cell { public $type \$n; }");
+	touch($path, ++$stamp);
+	$invalid = $type === '?bool' || $type === '';
+	foreach ([$project, new Incremental_Project($root, $root . '/fresh' . $index, new entry_target(31))] as $build) {
+		try {
+			$build->run();
+			check_storage(!$invalid, 'Invalid field update survived a declaration change');
+		} catch (diagnostic|diagnostic_group $error) {
+			check_storage($invalid && str_contains($error->getMessage(), $type === '' ? 'Cell' : 'compound'), $error->getMessage());
+		}
+	}
+	$units = storage_units($root . '/resident');
+	if ($invalid) check_storage($units === $last, 'Invalid field edit replaced published output');
+	else check_storage($units && $units !== $last && $units === storage_units($root . '/fresh' . $index), 'Stale field write');
+	$last = $units;
+}

@@ -763,17 +763,18 @@ value-only operation, extract a present payload at execution. The
 allows checked access only for listed result operands. PHP `.` accepts
 strings and eligible nullable or result string operands. PHP `.=` uses
 ordinary strings and eligible nullable string operands. A result string can
-also supply the RHS in the local and parameter contexts below. An unavailable
+also supply the RHS in the contexts below. An unavailable
 payload fails checked access.
 
-For PHP locals and writable parameters, including references, derive eager
-compound permission independently for the two operands. A published nullable
-scalar may be updated when it permits checked access and replacement and its
+For PHP locals, writable parameters including references, and writable
+instance fields, derive eager compound permission independently for the two
+operands. A published nullable scalar may be updated when it permits checked
+access and replacement and its
 payload admits that operation and write-back. A RHS needs only the applicable
 read capability. This includes [checked result reads](carrier_slice.md#implicit-checked-payload-access).
 The rule covers arithmetic, power, bitwise, shifts and text append according
 to the payload's existing operator contracts. Storage publication and module
-gates still apply. This rule does not extend field, indexed or static writes.
+gates still apply. Indexed writes and static carrier writes are outside this rule.
 
 For every published nullable integer width, prefix and postfix `++` and `--`
 retain the payload width. A present byte at 255 increments to zero.
@@ -781,7 +782,16 @@ retain the payload width. A present byte at 255 increments to zero.
 whereas `+= (byte)1` retains byte arithmetic. In the existing PHP whole-RHS
 initializer and assignment positions, an updated nullable integer local
 produces the same nullable type. Parameter updates remain statement-only.
-Plain narrow value-producing updates and other flavors are unchanged.
+Plain narrow local value-producing updates and other flavors are unchanged.
+
+Writable PHP numeric instance fields also allow nullable compound and step
+results in the existing numeric property expression positions. Preserve the
+field type, including nullability. A compound or prefix operation yields the
+stored value and postfix yields the old value. Neither aliases the field.
+An absent payload fails before the RHS. Conditional assignment instead tests
+presence and only evaluates and stores its RHS when absent. These rules apply
+to inline records and checked shared and unique receivers. Weak observers
+still require explicit locking and a writable receiver.
 
 A checked compound write evaluates its writable destination once and extracts the
 old payload before running the RHS. Apply the existing scalar operation and

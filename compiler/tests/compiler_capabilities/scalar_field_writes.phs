@@ -167,4 +167,131 @@ $first->n = 12;
 $slot = $first;
 write_reference($slot->n, replace_shared($slot));
 if ($first->n !== 2 || $slot->n !== 8) { return 21; }
+struct OptionalWidths {
+    public ?int32 $signed;
+    public ?uint16 $medium;
+    public ?uint32 $wide;
+}
+struct OptionalFields {
+    public ?byte $small;
+    public ?int $count;
+    public ?float $weight;
+    public ?string $text;
+}
+class FieldOwner {
+    public OptionalFields $data;
+    public static string $title = "first";
+}
+function replace_optional(FieldOwner &$slot): result<int> {
+    $slot->data->count = null;
+    $slot = new FieldOwner();
+    return 3;
+}
+function replace_conditional(FieldOwner &$slot): int {
+    $slot = new FieldOwner();
+    return 7;
+}
+function replace_optional_text(FieldOwner &$slot): result<string> {
+    $slot->data->text = "changed";
+    $slot = new FieldOwner();
+    return "!";
+}
+function reset_title(): string {
+    FieldOwner::$title = "second";
+    return "!";
+}
+function selected_title(int &$calls): FieldOwner {
+    ++$calls;
+    return new FieldOwner();
+}
+function reset_owner(unique<OptionalFields> &$slot): int {
+    $slot = new OptionalFields();
+    return 1;
+}
+function too_large(FieldOwner $slot): int {
+    $slot->data->small = (byte)7;
+    return 300;
+}
+if (cli_argc() === 8) {
+    $absent OptionalFields;
+    $absent->count += loud_rhs();
+}
+if (cli_argc() === 9) {
+    $limit = new FieldOwner();
+    $limit->data->small = (byte)4;
+    try { $limit->data->small += too_large($limit); }
+    finally { echo (int)$limit->data->small; }
+}
+if (cli_argc() === 10) {
+    $pending unique<OptionalFields> = new OptionalFields();
+    $pending->text = "safe";
+    $bad result_or_false<string> = false_sentinel;
+    try { $pending->text .= $bad; }
+    finally { echo (string)$pending->text; }
+}
+if (cli_argc() === 11) {
+    $missing unique<OptionalFields>;
+    $missing->count ??= loud_rhs();
+}
+if (cli_argc() === 12) {
+    $empty_text = new FieldOwner();
+    $empty_text->data->text .= reset_title();
+}
+function optional_writes(): int {
+    $widths OptionalWidths;
+    $widths->signed = (int32)-4;
+    $widths->medium = (uint16)0;
+    $widths->wide = (uint32)4294967295;
+    $widths->signed *= 2;
+    $medium = --$widths->medium;
+    $wide = $widths->wide++;
+    if ((int)$widths->signed !== -8 || (int)$medium !== 65535 || (int)$wide !== 4294967295 || (int)$widths->wide !== 0) { return 39; }
+    $item OptionalFields;
+    $item->small = (byte)255;
+    $old ?byte = $item->small++;
+    $zero = $item->small;
+    $new = --$item->small;
+    if ((int)$old !== 255 || (int)$zero !== 0 || (int)$new !== 255) { return 31; }
+    $item->count = 7;
+    $first_count = $item->count++;
+    $second_count = ++$item->count;
+    if ($first_count + 1 !== 8 || $second_count + 1 !== 10) { return 40; }
+    $factor result_or_bool<int> = 2;
+    $half = ($item->small /= $factor);
+    if ((int)$half !== 127 || (int)$item->small !== 127) { return 32; }
+    $item->weight = 2.5;
+    $amount ?byte = (byte)2;
+    $after = ($item->weight *= $amount);
+    $prior = $item->weight--;
+    if ((float)$after !== 5.0 || (float)$prior !== 5.0 || (float)$item->weight !== 4.0) { return 33; }
+    $held = new FieldOwner();
+    $slot = $held;
+    $held->data->count = 8;
+    $sum = ($slot->data->count += replace_optional($slot));
+    if ((int)$sum !== 11 || (int)$held->data->count !== 11 || $slot->data->count !== null) { return 34; }
+    $held->data->text = "old";
+    $slot = $held;
+    $slot->data->text .= replace_optional_text($slot);
+    if ((string)$held->data->text !== "old!" || $slot->data->text !== null) { return 35; }
+    $held->data->count = null;
+    $slot = $held;
+    $slot->data->count ??= replace_conditional($slot);
+    if ((int)$held->data->count !== 7 || $slot->data->count !== null) { return 36; }
+    $one unique<OptionalFields> = new OptionalFields();
+    $one->count ??= delta();
+    $one->count ??= loud_rhs();
+    $one->count += delta();
+    $one->weight ??= 1.5;
+    $one->small ??= (byte)1;
+    $one->text ??= "";
+    $one->text ??= "wrong";
+    $one->text .= text_suffix();
+    if ((int)$one->count !== 4 || (float)$one->weight !== 1.5 || (int)$one->small !== 1 || (string)$one->text !== "!") { return 37; }
+    $calls = 0;
+    selected_title($calls)::$title .= reset_title();
+    if ($calls !== 1 || FieldOwner::$title !== "first!") { return 38; }
+    return 0;
+}
+$optional_status = optional_writes();
+if ($optional_status !== 0) { return $optional_status; }
 return 0;

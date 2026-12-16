@@ -560,25 +560,24 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	/** Settle the calculation before publishing the local binding. */
 	public function prepare_local_compound(ast_local_binding $local): void
 	{
-		$this->prepare_storage_compound($local->type_def());
+		$this->prepare_storage_compound($local->type_def(), direct: true);
 		$this->settle_binding($local);
 	}
 
 	/** Resolve a scalar compound using the payloads, then attach checked reads and the final rebox. */
-	public function prepare_storage_compound(type_definition $storage): void
+	public function prepare_storage_compound(type_definition $storage, bool $direct = false): void
 	{
 		$right = $this->value->type_def();
 		$flavor = $this->source()->flavor;
-		$local = $this::class === self::class;
-		$checked_rhs = $local && $flavor === flavor::php && !$storage instanceof boxed_type_definition;
+		$checked_rhs = $direct && $flavor === flavor::php && !$storage instanceof boxed_type_definition;
 		if ($storage->result_protocol() !== null || (!$checked_rhs && $right->result_protocol() !== null)) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Compound assignment requires an extracted result payload');
 		}
-		$left_payload = $storage->update_operand($flavor, $local);
+		$left_payload = $storage->update_operand($flavor, $direct);
 		if ($checked_rhs) {
 			$right = $this->value->project_result_payload();
 			$right_payload = $right->operator_operand($this->value);
-		} else $right_payload = $right->update_operand($flavor, $local);
+		} else $right_payload = $right->update_operand($flavor, $direct);
 		if ($left_payload === null || $right_payload === null || $storage instanceof boxed_type_definition
 			|| ($left_payload !== $storage && $this instanceof ast_index_compound)) {
 			$storage->prepare_compound($this, $right);
@@ -691,9 +690,9 @@ class ast_update_statement extends ast_storage_write
 	}
 
 	/** Check writable PHP carrier updates against their scalar payload capability. */
-	public function require_update_type(type_definition $type, ?ast_local_binding $consumed_local = null): void
+	public function require_update_type(type_definition $type, ?ast_local_binding $consumed_local = null, bool $direct = true): void
 	{
-		$operand = $this instanceof ast_index_update ? $type : ($type->update_operand($this->source()->flavor, $this::class === self::class) ?? $type);
+		$operand = $this instanceof ast_index_update ? $type : ($type->update_operand($this->source()->flavor, $direct) ?? $type);
 		if ($consumed_local !== null) {
 			$optional_numeric = $operand !== $type && type_registry::is_numeric_scalar($operand);
 			if ($consumed_local instanceof ast_parameter_declaration || ($operand !== type_registry::integer() && !$optional_numeric)) {

@@ -116,17 +116,18 @@ trait Lowered_Control
 			});
 		} elseif ($s instanceof ast_property_compound && $s->target instanceof ast_name_expression
 			&& $s->target->declaration() instanceof ast_global_declaration
-			&& type_registry::is_numeric_scalar($type = $s->target->type_def())) {
-			$this->scoped(fn() => $this->scalar_compound($s, $this->reference($s->target), $type));
+			&& ($s->string_append || type_registry::is_numeric_scalar($s->target->type_def()))) {
+			$this->scoped(function () use ($s) {
+				$slot = $this->reference($s->target);
+				if ($s->string_append) $this->append_string_compound($slot, $s, $s->simple_compound_rhs());
+				else $this->scalar_compound($s, $slot, $s->target->type_def());
+			});
 		} elseif ($s instanceof ast_property_update && $s->target instanceof ast_name_expression
 			&& $s->target->declaration() instanceof ast_global_declaration
 			&& type_registry::is_numeric_scalar($type = $s->target->type_def())) {
-			$place = $this->reference($s->target);
-			$old = $this->function->load($place);
-			$this->function->store($place, $this->numeric_update($s, $old, $type));
+			$this->update_slot($s, $this->reference($s->target), $type);
 		} elseif (self::numeric_field_mutation($s)) {
-			if ($s instanceof ast_property_compound) $this->numeric_field_compound($s);
-			else $this->numeric_field_update($s);
+			$this->numeric_field_write($s);
 		} elseif ($s::class === ast_update_statement::class) {
 			$this->update_local($s);
 		} else return false;
@@ -136,40 +137,49 @@ trait Lowered_Control
 	/** Select the ordinary numeric field worker from the prepared destination and operation. */
 	public static function numeric_field_mutation(ast_statement $site): bool
 	{
-		return ($site instanceof ast_property_update || ($site instanceof ast_property_compound && $site->calculates_value()))
+		return ($site instanceof ast_property_update || ($site instanceof ast_property_compound && $site->calculates_value() && !$site->string_append))
 			&& $site->target instanceof ast_field_expression && $site->target->key_write_root === null
-			&& type_registry::is_numeric_scalar($site->target->type_def());
+			&& $site->target->write_selection !== null;
 	}
 
-	/** Retain the selected field through RHS evaluation and optionally publish its updated value. */
-	private function numeric_field_compound(ast_property_compound $site, ?scalar_place $result = null): void
+	/** Select the field once and keep its receiver alive until the final store. */
+	private function numeric_field_write(ast_property_compound|ast_property_update $site, ?scalar_place $result = null): void
 	{
 		$this->scoped(function () use ($site, $result) {
-			$slot = $site->target->write_selection !== null ? $this->field_write_destination($site->target)
-				: ($site->simple_compound_rhs() ? $this->reference($site->target) : $this->collection_place($site->target));
-			$this->scalar_compound($site, $slot, $site->target->type_def());
-			if ($result !== null) $this->function->store($result, $this->function->load($slot));
+			$slot = $this->field_write_destination($site->target);
+			$type = $site->target->type_def();
+			if ($site instanceof ast_property_compound) {
+				$this->scalar_compound($site, $slot, $type);
+				if ($result !== null) $this->function->store($result, $this->function->load($slot));
+			} else {
+				$value = $this->update_slot($site, $slot, $type);
+				if ($result !== null) $this->function->store($result, $value);
+			}
 		});
 	}
 
-	/** Update the selected field and optionally carry the independent prefix or postfix snapshot. */
-	private function numeric_field_update(ast_property_update $site, ?scalar_place $result = null): void
+	/** Keep the value snapshot outside the receiver's temporary lifetime. */
+	private function numeric_field_snapshot(ast_property_write_expression $site): scalar_place
 	{
-		$place = $this->field_write_destination($site->target);
-		$old = $this->function->load($place);
-		$value = $this->numeric_update($site, $old, $site->target->type_def());
-		$this->function->store($place, $value);
-		if ($result !== null) $this->function->store($result, $site->postfix ? $old : $value);
+		$result = $this->function->place(self::carrier_name($site->type_def()) ?? 'i64');
+		$this->numeric_field_write($site->write, $result);
+		return $result;
 	}
 
-	/** Keep the value snapshot outside the receiver's temporary lifetime. */
 	private function numeric_field_write_value(ast_property_write_expression $site): string
 	{
-		$result = $this->function->place();
-		$write = $site->write;
-		if ($write instanceof ast_property_compound) $this->numeric_field_compound($write, $result);
-		else $this->scoped(fn() => $this->numeric_field_update($write, $result));
-		return $this->function->load($result);
+		return $this->function->load($this->numeric_field_snapshot($site));
+	}
+
+	/** A step preserves the storage width and snapshots the whole optional for postfix use. */
+	private function update_slot(ast_update_statement $s, scalar_place $slot, type_definition $type): string
+	{
+		$carrier = $type instanceof carrier_type_definition;
+		$old = $carrier ? $this->checked_payload($slot) : $this->function->load($slot);
+		$previous = $s->postfix ? ($carrier ? $this->function->load($slot) : $old) : null;
+		$new = $this->numeric_update($s, $old, $carrier ? $type->payload_type : $type);
+		$this->function->store($carrier ? $this->function->field($slot, 'payload') : $slot, $new);
+		return $previous ?? ($carrier ? $this->function->load($slot) : $new);
 	}
 
 	/** Publish the new local value once and select the snapshot required by prefix or postfix use. */
@@ -177,21 +187,11 @@ trait Lowered_Control
 	{
 		$id = spl_object_id($s->local_def());
 		$type = $s->local_def()->type_def();
-		if ($type instanceof carrier_type_definition) {
-			$slot = $this->aliases[$s->name] ?? $this->locals[$id];
-			$old = $this->checked_payload($slot);
-			$previous = $s->postfix ? $this->function->load($slot) : null;
-			$new = $this->numeric_update($s, $old, $type->payload_type);
-			$this->function->store($this->function->field($slot, 'payload'), $new);
-			return $previous ?? $this->function->load($slot);
-		}
-		if (!type_registry::is_numeric_scalar($type)) Scalar_Lowering::unsupported($s);
 		$place = $this->aliases[$s->name] ?? $this->locals[$id];
-		$value = $place instanceof scalar_place ? $this->function->load($place) : $place;
-		$result = $this->numeric_update($s, $value, $type);
-		if ($place instanceof scalar_place) $this->function->store($place, $result);
-		else $this->locals[$id] = $result;
-		return $s->postfix ? $value : $result;
+		if ($place instanceof scalar_place) return $this->update_slot($s, $place, $type);
+		$result = $this->numeric_update($s, $place, $type);
+		$this->locals[$id] = $result;
+		return $s->postfix ? $place : $result;
 	}
 
 	private function updated_word(update_operator $operator, int|string $old): string

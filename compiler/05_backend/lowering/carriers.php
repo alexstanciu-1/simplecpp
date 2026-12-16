@@ -171,11 +171,7 @@ trait Lowered_Carriers
 		} elseif ($statement->operator === null) {
 			$this->commit_direct_carrier($slot, $statement->value, $statement->conversion());
 		} else {
-			if (!lowered_layout::carrier_layout_name($slot->type)
-				|| !($statement->left_conversion() & value_conversion::EXTRACT)
-				|| !($statement->write_back() & value_conversion::WRAP)) Scalar_Lowering::unsupported($statement);
-			$this->scalar_compound($statement, $this->function->field($slot, 'payload'), $local->type_def()->payload_type, $slot);
-			$this->function->store($this->function->field($slot, 'present'), 1);
+			$this->scalar_compound($statement, $slot, $local->type_def());
 		}
 	}
 
@@ -359,17 +355,14 @@ trait Lowered_Carriers
 	}
 
 	/** Read the previous payload before the RHS, then publish only after append succeeds. */
-	private function append_carried_string(ast_assignment_statement $statement, carrier_type_definition $type): void
+	private function append_carried_string(ast_assignment_statement $statement, scalar_place $target): void
 	{
-		$target = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
 		$value = $this->string_literal_slot('');
 		$this->function->define(scalar_opcode::result_copy_payload, [$value, $target]);
 		$rhs = $this->function->place('string');
 		$this->initialize_string($rhs, $statement->value, $statement->conversion());
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $value, $rhs);
-		$recipe = new cpp_inline_adapter('wrap_string', [new cpp_adapter_parameter(type_string::instance(), 'value', cpp_adapter_mode::const_reference)],
-			$type, 'return ' . $type->lower_cpp_conversion(value_conversion::WRAP | value_conversion::identity, 'value', source_type: type_string::instance()) . ';', false, headers: $type->cpp_headers());
-		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [new lowered_runtime_argument('string', $value)], $target, adapter: new lowered_native_adapter($recipe));
+		$this->function->instructions[] = new lowered_nullable_string_write($target, $value);
 	}
 
 	private function nullable_string_operand(ast_expression $source): scalar_place
@@ -686,6 +679,7 @@ trait Lowered_Carriers
 			return $slot;
 		}
 		if ($source instanceof ast_field_expression || $source instanceof ast_name_expression || ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return $this->reference($source);
+		if ($source instanceof ast_property_write_expression) return $this->numeric_field_snapshot($source);
 		if ($source instanceof ast_update_expression && $source->update::class === ast_update_statement::class) {
 			$place = $this->function->place(self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source));
 			$this->function->store($place, $this->update_local($source->update));

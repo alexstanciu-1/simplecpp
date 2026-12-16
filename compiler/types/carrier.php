@@ -206,7 +206,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return $payload;
 	}
 
-	public function update_operand(flavor $flavor, bool $local = true): ?type_definition
+	public function update_operand(flavor $flavor, bool $direct = true): ?type_definition
 	{
 		return null;
 	}
@@ -303,11 +303,11 @@ trait homogeneous_coalescing
 /** Only published nullable write destinations may rewrap a checked payload update. */
 trait writable_nullable_payload
 {
-	public function update_operand(flavor $flavor, bool $local = true): ?type_definition
+	public function update_operand(flavor $flavor, bool $direct = true): ?type_definition
 	{
 		if ($flavor !== flavor::php) return null;
-		// Narrow writes are currently published only for locals and parameters.
-		if (!$local && $this->payload_type->integer_value_bits() !== null && $this->payload_type !== type_registry::integer()) return null;
+		// Narrow writes are currently limited to locals, parameters and instance fields.
+		if (!$direct && $this->payload_type->integer_value_bits() !== null && $this->payload_type !== type_registry::integer()) return null;
 		return carrier_operand_payload($this);
 	}
 }

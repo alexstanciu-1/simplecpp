@@ -234,9 +234,17 @@ trait Lowered_Numeric
 	}
 
 	/** Read the selected place, apply the compound operator and write it back. */
-	private function scalar_compound(ast_assignment_statement $site, scalar_place $slot, type_definition $target,
-		?scalar_place $carrier = null): void
+	private function scalar_compound(ast_assignment_statement $site, scalar_place $slot, type_definition $target): void
 	{
+		$carrier = null;
+		if ($site->left_conversion() & value_conversion::EXTRACT) {
+			if (!lowered_layout::carrier_layout_name($slot->type) || !($site->write_back() & value_conversion::WRAP)) {
+				Scalar_Lowering::unsupported($site);
+			}
+			$carrier = $slot;
+			$slot = $this->function->field($carrier, 'payload');
+			$target = $target->payload_type;
+		}
 		$old = $carrier === null ? $this->function->load($slot) : $this->checked_payload($carrier);
 		$execution = $site->execution_type();
 		$floating = $target->scalar_kind() === value_kind::floating;
@@ -255,6 +263,7 @@ trait Lowered_Numeric
 			$this->numeric_recipe($recipe, [$old, $rhs], $result_slot, $floating);
 			$this->function->store($slot, $this->function->load($result_slot));
 		} else $this->numeric_recipe($recipe, [$old, $rhs], $slot);
+		if ($carrier !== null) $this->function->store($this->function->field($carrier, 'present'), 1);
 	}
 
 	/** Apply the generated unary operation after evaluating or extracting its operand once. */

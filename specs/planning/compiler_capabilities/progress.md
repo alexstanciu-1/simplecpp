@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
+**Goal B** — [Field write review and case ledger](horizontal/goal_b.md). All 125 late failures from Goal A now pass both backends. Each instance receiver matches locals across the sweep.
+
 **Goal A** — [Compound and update review](horizontal/goal_a.md). The write sweep gained 28 dual native matches. All 125 earlier lowering failures remain open.
 
 **Horizontal review** — [All nine passes and evidence](horizontal/README.md) at `67005859a`. The destination sweep found 125 shared lowering failures in 624 cases. Review nullable field writes and async result transport before implementation. This snapshot supplements the earlier family entries below.

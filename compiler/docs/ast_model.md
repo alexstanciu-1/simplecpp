@@ -118,7 +118,8 @@ For an ordinary unary or binary operand, `operator_operand()` checks participati
 and extraction before the payload selects its operation. Whole-value operations
 such as owner equality and logical selection settle first. Use `update_operand()`
 for the narrower write policy and keep the original destination for write-back.
-A PHP local or parameter compound uses this policy only for its destination.
+A PHP local, parameter or direct instance field compound uses this policy
+only for its destination.
 The RHS projects a checked result where applicable, then uses the ordinary
 operand query. A nullable destination adds extraction and wrapping to the
 scalar conversions already selected by the payload.

@@ -124,7 +124,8 @@ write-back occurs; earlier RHS effects remain. Numeric mixed/dynamic stored-kind
 validation uses the preserved left value's kind, not a kind substituted by the
 RHS. Existing kind-change errors remain; text concatenation keeps its text contract.
 
-For a numeric or plain string field reached through a unique owner, preparation requires proof
+For a numeric or string field, including nullable storage and conditional
+assignment, reached through a unique owner, preparation requires proof
 that the selected allocation stays live through the RHS. A move, replacement, or
 writable reference to the selected owner slot during the RHS is rejected before
 lowering. A call may supply the RHS when it cannot invalidate that slot.
@@ -185,9 +186,12 @@ updates remain visible if a later expression fails. Native runtime prefix may re
 the original carrier by reference, but lowering must copy its result at the source
 expression boundary. Native postfix returns an independent old carrier value.
 
-This bounded admission includes existing locals, reference parameters and admitted
-instance/static properties. It does not admit indexed updates, compounds, fixed-width
-or nested payloads, new writable-target forms, or checked integer overflow semantics.
+For PHP locals, writable parameters and instance fields, the
+[scalar write contract](compiler_scalars_v0_2.md#php-carrier-operands-and-writes)
+also covers published fixed-width payloads and compounds. A consumed field
+step occupies the whole RHS of an existing local initialization or assignment.
+A consumed field compound uses the parenthesized property expression form.
+This does not extend indexed updates, static carrier writes or nested payloads.
 
 
 ## Mixed canonical numeric ordering — 2026-10-19
@@ -460,7 +464,7 @@ other payload capabilities are not expanded by this amendment.
 
 PHP `.` and `.=` operate on strings, including present string payloads of eligible
 nullable carriers under the [PHP scalar contract](compiler_scalars_v0_2.md#php-carrier-operands-and-writes).
-Binary `.` also admits eligible result string operands under the
+Binary `.` and eligible eager `.=` right operands admit result strings under the
 [source result contract](carrier_slice.md#implicit-checked-payload-access).
 Present strings retain all bytes, including embedded NUL. An empty string counts
 as present. An absent nullable, either boolean sentinel, or a structured result

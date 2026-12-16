@@ -209,7 +209,12 @@ qualifier once before accessing type-owned storage, including absent or read-onl
 qualifiers. Instance updates require existing stable receiver storage and respect
 read-only access and explicit weak locking. Temporary receiver support is unchanged.
 
-Compound RHS expressions retain the current order-independent-operand restriction.
+PHP plain static strings support statement `.=`. Evaluate any expression
+qualifier once, snapshot the old string before RHS effects, then commit the
+completed append to the selected type storage. This adds no static result
+extraction. PHP instance fields follow the [scalar write rules](compiler_scalars_v0_2.md#php-carrier-operands-and-writes)
+and [ordered evaluation rules](expression_evaluation.md#compound-updates--2026-10-10).
+Other flavors retain the current order-independent-operand restriction.
 Computation and conversion precede write-back: failure does not perform the final
 assignment, but earlier evaluation effects are not rolled back. Compound and prefix
 updates yield the new value; postfix yields the old value. These are value results,

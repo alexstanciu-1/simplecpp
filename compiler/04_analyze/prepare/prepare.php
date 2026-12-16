@@ -1769,18 +1769,20 @@ final class Preparation
 		$type = $site->target->type_def();
 		if ($consumes_result) $this->require_numeric_field_result($site);
 		$target = $site->target;
-		$string_append = $type === type_string::instance() && $site->operator === binary_operator::concatenate;
-		$prepared_field = !$conditional && $target instanceof ast_field_expression && $target->field_access !== null
-			&& (type_registry::is_numeric_scalar($type) || $string_append);
+		$operand = $type->update_operand($site->source()->flavor) ?? $type;
+		$string_append = $operand->uses_string_append($site->operator);
+		$prepared_field = $target instanceof ast_field_expression && $target->field_access !== null
+			&& $target->key_write_root === null && ($conditional || type_registry::is_numeric_scalar($operand) || $string_append);
 		$root = $prepared_field ? $target->record_field_root() : null;
 		$simple = $site->value instanceof ast_integer_expression || $site->value instanceof ast_float_expression
 			|| ($string_append && $site->value instanceof ast_string_expression)
 			|| $this->lexical_reference_slot($site->value) !== null;
+		$destination = $conditional ? $type : null;
 		if ($root?->field_access === record_access::checked_unique && !$simple) {
-			$this->with_unique_borrow($root->receiver, $site, fn() => $this->value($site->value, $initializing));
-		} else $this->value($site->value, $initializing, destination: $conditional ? $type : null);
+			$this->with_unique_borrow($root->receiver, $site, fn() => $this->value($site->value, $initializing, destination: $destination));
+		} else $this->value($site->value, $initializing, destination: $destination);
 		if ($conditional) $site->prepare_coalescing_assignment($type);
-		else $site->prepare_storage_compound($type);
+		else $site->prepare_storage_compound($type, $prepared_field);
 		if ($prepared_field) {
 			$target->select_write_destination(!$site->simple_compound_rhs() && $root->field_access === record_access::checked_shared
 				? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);
@@ -1825,18 +1827,19 @@ final class Preparation
 	{
 		$this->writable_property($site->target, initializing: $initializing);
 		if ($consumes_result) $this->require_numeric_field_result($site);
-		$site->require_update_type($site->target->type_def());
-		if ($site->target instanceof ast_field_expression && $site->target->field_access !== null
-			&& type_registry::is_numeric_scalar($site->target->type_def())) {
-			$site->target->select_write_destination(field_write_selection::before_rhs);
-		}
+		$target = $site->target;
+		$direct = $target instanceof ast_field_expression && $target->field_access !== null && $target->key_write_root === null;
+		$site->require_update_type($target->type_def(), direct: $direct);
+		if ($direct) $target->select_write_destination(field_write_selection::before_rhs);
 	}
 
 	/** The value-producing form publishes the snapshot of an ordinary numeric instance field. */
 	private function require_numeric_field_result(ast_property_update|ast_property_compound $site): void
 	{
 		if (!$site->target instanceof ast_field_expression || $site->target->key_write_root !== null
-			|| !type_registry::is_numeric_scalar($site->target->type_def())) {
+			|| ($site instanceof ast_property_compound && !$site->calculates_value())
+			|| ($operand = $site->target->type_def()->update_operand($site->source()->flavor)) === null
+			|| !type_registry::is_numeric_scalar($operand)) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Value-producing property updates require a numeric instance field');
 		}
 	}

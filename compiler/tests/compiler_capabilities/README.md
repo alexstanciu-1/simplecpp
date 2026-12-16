@@ -37,6 +37,10 @@ and result coalescing. For eager compounds the frontend check inspects
 extraction, promotion and checked write-back separately. The runtime program
 covers nullable integer widths, prefix and postfix values, all three result
 protocols on the RHS and a failed narrowing that preserves the RHS mutation.
+The `scalar_field_writes` group exercises checked nullable field updates,
+retained receivers, unique borrows, lazy initialization, checked result
+operands and expression-qualified static append. The `value_storage` incremental
+check changes and removes the field declaration under an unchanged write.
 The `record_field_reads` trace checks destructor timing around numeric and
 string RHS effects for returned shared receivers.
 The positive C++ and LLVM programs share the same source and expected output.

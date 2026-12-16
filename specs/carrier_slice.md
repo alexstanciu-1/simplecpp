@@ -65,9 +65,9 @@ ordinary admission rules still apply.
 - An operand of an admitted arithmetic, unary sign, bitwise, ordering or
   concatenation operator. The operation must admit `T` in that operand
   position. Logical `xor` remains outside this list.
-- In PHP, the read-only RHS of an eager scalar compound on a local or
-  writable parameter, including concatenation. Require a successful payload
-  before using its ordinary operand capability. If the payload is nullable,
+- In PHP, the read-only RHS of an eager scalar compound on a local,
+  writable parameter or writable instance field, including concatenation. Require
+  a successful payload before using its ordinary operand capability. If the payload is nullable,
   require presence too. Either sentinel fails this checked read, even when
   it could supply a boolean in a different context. A result cannot be the
   updated destination. Plain assignment and lazy `??=` gain no permission.
