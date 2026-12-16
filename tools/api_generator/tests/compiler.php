@@ -128,7 +128,29 @@ foreach ([false, true] as $enabled) {
         && !isset($asyncRuntime['public/scpp/async_int64.hpp']), 'Frame selection emitted a concrete runtime task');
 }
 $functionPlan = prepareRuntime($functionMetadata, $demand, $facts);
-$registry = renderCompiler($functionMetadata, $facts, $functionPlan)['types/registry.php'];
+$coreFiles = renderCompiler($functionMetadata, $facts, $functionPlan);
+$registry = $coreFiles['types/registry.php'];
+$carrierSource = $coreFiles['types/carriers.php'];
+requireThat(substr_count($carrierSource, 'type_registry::numeric_promotion(') === 1
+    && !str_contains($carrierSource, 'if ($left === type_')
+    && str_contains($carrierSource, 'type_registry::strict_scalar_identity_peer($left)')
+    && !str_contains($carrierSource, 'in_array($left->name')
+    && substr_count($carrierSource, 'use writable_nullable_payload;') === 3,
+    'Complete peer groups must reuse numeric and identity capabilities');
+$narrow = unserialize(serialize($functionMetadata));
+$narrow->carriers->payload_writes->payloads = ['string'];
+$narrow->carriers->homogeneous_coalescing->payloads = ['int64'];
+$narrowSource = renderCompiler($narrow, $facts, prepareRuntime($narrow, $demand, $facts))['types/carriers.php'];
+foreach (['int64', 'string', 'float64'] as $name) {
+    $body = explode("\n}", explode("final class type_nullable_$name ", $narrowSource, 2)[1], 2)[0];
+    requireThat(str_contains($body, 'implements ordinary_presence_type')
+        && str_contains($body, 'use writable_nullable_payload;') === ($name === 'string')
+        && str_contains($body, 'use homogeneous_coalescing;') === ($name === 'int64'),
+        'Narrow publication coupled presence, update and coalescing for ' . $name);
+}
+unset($narrow->carriers->payload_writes);
+requireThat(!str_contains(renderCompiler($narrow, $facts, $functionPlan)['types/carriers.php'], 'use writable_nullable_payload;'),
+    'Removing writes must deny every nullable update');
 requireThat(str_contains($registry, "'func:count_bytes'") && str_contains($registry, "'scpp::str::measured_bytes'")
     && !str_contains($registry, "'func:strlen'"), 'Source function registration ignored runtime metadata');
 requireThat(isset($functionPlan['text_helpers']['stable_hash_string_u64'])
@@ -369,7 +391,7 @@ $asymmetric = clone $limitedGroup;
 $asymmetric->compiler = compilerFamilyPlan($limitedGroup, $definitions, $integerTypes);
 unset($asymmetric->compiler->three_way);
 foreach ($asymmetric->compiler->promotions as $row) {
-    $removed = $row->left === 'int64' && $row->right === 'uint8' ? ['compare', 'subtract'] : ['compare'];
+    $removed = $row->left === 'int64' && $row->right === 'uint8' ? ['compare', 'subtract', 'equal'] : ['compare'];
     $row->operators = array_values(array_diff($row->operators, $removed));
     $row->compound_operators = array_values(array_diff($row->compound_operators ?? [], $removed));
 }
@@ -377,6 +399,11 @@ $asymmetricFiles = renderCompiler($asymmetric, $facts);
 requireThat(!str_contains(strstr($asymmetricFiles['types/registry.php'], '$mask = $left_family | $right_family;'), 'binary_operator::subtract')
     && str_contains($asymmetricFiles['types/uint8.php'], 'binary_operator::subtract => true,'),
     'Incomplete family must retain the explicitly allowed direction');
+$partialPeers = $asymmetricFiles['types/carriers.php'];
+requireThat(str_contains($partialPeers, 'if ($left === type_uint8::instance() && $right === type_int64::instance())')
+    && !str_contains($partialPeers, 'if ($left === type_int64::instance() && $right === type_uint8::instance())')
+    && !str_contains($partialPeers, 'type_registry::numeric_promotion('),
+    'An excluded equality direction must not be reconstructed from a partial family');
 $expanded = compilerMixedNumericOperations(clone $rawMetadata->compiler, $definitions);
 requireThat(count(array_filter($expanded->promotions, static fn($row) => $row->operators !== ['true_divide'])) === 8, 'Expected both integer representations in mixed groups');
 $subset = unserialize(serialize($rawMetadata));
@@ -1379,7 +1406,7 @@ requireThat(!str_contains(renderCompiler($without, $facts)['types/string.php'], 
     'A peer rule must not grant identity to its payload');
 $withoutStrictPeers = renderCompiler($without, $facts)['types/carriers.php'];
 requireThat(!str_contains($withoutStrictPeers, 'new prepared_peer_equality($comparator, null)')
-    && str_contains($withoutStrictPeers, 'value_conversion::numeric_floating'),
+    && str_contains($withoutStrictPeers, 'type_registry::numeric_promotion('),
     'Removing scalar identity must preserve only mixed ordinary peer equality');
 unset($without->carriers->peer_equality->operators->identical);
 $ordinaryOnly = renderCompiler($without, $facts);
@@ -1464,7 +1491,7 @@ $second['from'] = 'uint32';
 $second['binding']['symbol'] = 'scpp::checked_uint32_to_uint8';
 $second['binding']['source_cpp'] = 'scpp::uint32';
 $testDefinitions = $definitions;
-$testDefinitions['uint32'] = ['class' => 'uint32'];
+$testDefinitions['uint32'] = ['class' => 'uint32', 'strategy' => 'integer'];
 $dispatch = compilerConversions([$checked, $second], $testDefinitions, 'uint8');
 requireThat(substr_count($dispatch, 'value_conversion::integer_checked => match') === 1,
     'Checked lowering duplicated the operation arm');

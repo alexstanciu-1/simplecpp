@@ -1,6 +1,6 @@
 
 /** Canonical published @class@ identity; shared transport uses metadata-selected state admission and runtime bindings. */
-final class @class@ extends @base@
+final class @class@ extends @base@@ordinary_presence@
 {
 @storage_traits@	private static ?self $instance = null;
 
@@ -24,7 +24,6 @@ final class @class@ extends @base@
 	{
 		return @coalesce@;
 	}
-@homogeneous_coalesce@
 
 	public function implicit_extraction(): bool
 	{

@@ -125,6 +125,7 @@ foreach ([
 ] as [$type, $payload, $storage, $absent]) {
 	if (Resolved_Value::payload($type) !== $payload || Resolved_Value::storage_mode($type)->name !== $storage || Resolved_Value::allows_absence($type) !== $absent
 		|| $type->result_protocol() !== null || $type->operand_payload() !== $type
+		|| Resolved_Value::record_layout($type) !== $payload || Resolved_Value::ordinary_presence($type) !== in_array($storage, ['shared', 'unique'], true)
 		|| $type->receiver_record() !== ($storage === 'weak' ? null : $payload)
 		|| Resolved_Value::record_owner($type) !== ($storage === 'inline' ? null : $type)) {
 		throw new RuntimeException("Unexpected record view for $type->name");
@@ -132,16 +133,33 @@ foreach ([
 }
 foreach ([$word, $text] as $local) {
 	$type = $local->type_def();
-	if (!Resolved_Value::allows_absence($type) || Resolved_Value::payload($type) !== $local->initializer->type_def()
+	if (!Resolved_Value::ordinary_presence($type) || $type->update_operand(flavor::php) !== $local->initializer->type_def()
+		|| $type->update_operand(flavor::cpp) !== null || !Resolved_Value::allows_absence($type) || Resolved_Value::payload($type) !== $local->initializer->type_def()
 		|| Resolved_Value::implicit_nullable_payload($type) !== Resolved_Value::payload($type) || $type->result_protocol() !== null) {
 		throw new RuntimeException("Unexpected nullable view for $type->name");
 	}
 }
 foreach ([$answer, $flag, $other] as $local) {
 	$type = $local->type_def();
-	if ($type->result_protocol() !== $type || Resolved_Value::payload($type) !== null || Resolved_Value::implicit_nullable_payload($type) !== null
+	if ($type->update_operand(flavor::php) !== null || $type->has_error_alternative() !== ($local === $answer) || $type->consumes_payload()
+		|| $type->result_protocol() !== $type || Resolved_Value::payload($type) !== null || Resolved_Value::implicit_nullable_payload($type) !== null
 		|| $type->operand_payload() !== Resolved_Value::payload($word->type_def()) || Resolved_Value::allows_absence($type)) {
 		throw new RuntimeException("Unexpected result view for $type->name");
+	}
+}
+// Check conversions in both directions independently of which side supplies the carrier.
+$float = scpp\compiler\type_float64::instance();
+foreach ([$answer, $flag, $other, $word] as $local) {
+	foreach ([false, true] as $reverse) {
+		[$left, $right] = $reverse ? [$float, $local->type_def()] : [$local->type_def(), $float];
+		foreach ([scpp\compiler\binary_operator::equal, scpp\compiler\binary_operator::not_equal] as $operator) {
+			$binding = scpp\compiler\peer_equality_binding($left, $right, flavor::php, $operator);
+			if ($binding?->execution !== $float || $binding->operator !== scpp\compiler\binary_operator::equal
+				|| ($reverse ? $binding->right_conversion : $binding->left_conversion) !== scpp\compiler\value_conversion::numeric_floating
+				|| ($reverse ? $binding->left_conversion : $binding->right_conversion) !== scpp\compiler\value_conversion::identity) {
+				throw new RuntimeException('Incorrect mixed peer execution or operand order');
+			}
+		}
 	}
 }
 $reads = $numbers->arms[0]->body->statements;

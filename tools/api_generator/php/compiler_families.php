@@ -296,18 +296,28 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
 		};
 	}
 
+	/** Resolve a validated family without requiring an AST or a particular operand wrapper. */
+	public static function numeric_promotion(type_definition $left, type_definition $right, binary_operator $operator,
+		bool $compound, ?int &$left_conversion, ?int &$right_conversion): ?type_definition
+	{
+		$execution = self::numeric_promotion_execution($left, $right, $operator, $compound);
+		if ($execution === null) return null;
+		$conversion = $execution->scalar_kind() === value_kind::floating ? value_conversion::numeric_floating : value_conversion::integer_widen;
+		$left_conversion = $left === $execution ? value_conversion::identity : $conversion;
+		$right_conversion = $right === $execution ? value_conversion::identity : $conversion;
+		return $execution;
+	}
+
 	/** Settle the binary execution, conversion and result selected by the numeric family. */
 	public static function promote_numeric_binary(type_definition $left, ast_binary_expression $value): bool
 	{
 		if ($value->left->value_type() !== $left) return false;
 		$right = $value->right->value_type();
-		$execution = self::numeric_promotion_execution($left, $right, $value->operator, false);
+		$execution = self::numeric_promotion($left, $right, $value->operator, false, $lc, $rc);
 		if ($execution === null) return false;
 		$result = $execution->binary_result($value->operator, $execution)
 			?? throw new \LogicException('Missing result for a generated numeric promotion');
-		$conversion = $execution->scalar_kind() === value_kind::floating ? value_conversion::numeric_floating : value_conversion::integer_widen;
-		$value->settle_binary($result, $execution, $left === $execution ? value_conversion::identity : $conversion,
-			$right === $execution ? value_conversion::identity : $conversion);
+		$value->settle_binary($result, $execution, $lc, $rc);
 		return true;
 	}
 
@@ -315,12 +325,9 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
 	public static function promote_numeric_compound(type_definition $left, type_definition $right, ast_assignment_statement $value): bool
 	{
 		if (!$left->supports_compound($value->operator)) return false;
-		$execution = self::numeric_promotion_execution($left, $right, $value->operator, true);
+		$execution = self::numeric_promotion($left, $right, $value->operator, true, $lc, $rc);
 		if ($execution === null) return false;
-		$conversion = $execution->scalar_kind() === value_kind::floating ? value_conversion::numeric_floating : value_conversion::integer_widen;
-		$value->settle_compound($execution, $left === $execution ? value_conversion::identity : $conversion,
-			$right === $execution ? value_conversion::identity : $conversion,
-			$left === $execution ? value_conversion::identity : value_conversion::integer_checked);
+		$value->settle_compound($execution, $lc, $rc, $left === $execution ? value_conversion::identity : value_conversion::integer_checked);
 		return true;
 	}
 

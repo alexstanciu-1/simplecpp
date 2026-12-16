@@ -587,8 +587,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     }
     [$vectorCode, $vectorCases, $vectorFamily, $applicationVectors, $fillFactories] = compilerVectorTypes($metadata, $runtime, $definitions);
     $files['types/vectors.php'] = $vectorCode;
-    [$carrierCode, $carrierCases, $carrierLiterals, $carrierTypes] = compilerCarrierTypes($runtime, $definitions);
-    $files['types/carriers.php'] = $carrierCode . compilerPeerEquality($metadata->carriers ?? null, $definitions, $promotions, $binary);
+    [$carrierCode, $carrierCases, $carrierLiterals, $carrierTypes] = compilerCarrierTypes($runtime, $definitions, $metadata->carriers->payload_writes ?? null);
+    $files['types/carriers.php'] = $carrierCode . compilerPeerEquality($metadata->carriers ?? null, $definitions, $promotions, $binary, $numericRows);
     $literalCases = array_merge($literalCases, $carrierLiterals);
     $genericCases = [];
     if ($vectorFamily !== null) $genericCases[$vectorFamily] = $vectorCases;

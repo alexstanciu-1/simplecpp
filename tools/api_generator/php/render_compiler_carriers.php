@@ -3,7 +3,14 @@ declare(strict_types=1);
 namespace Scpp\Api;
 
 /** Generate all carrier families through one payload/export path; inactive or unpublished payloads stay unavailable. */
-function compilerCarrierTypes(?array $runtime, array $definitions): array {
+function compilerCarrierTypes(?array $runtime, array $definitions, ?object $policy): array {
+    $writes = [];
+    if ($policy !== null) {
+        fields($policy, ['flavor', 'operands', 'payloads', 'alternate', 'write_back']);
+        literals($policy, ['flavor' => 'php', 'operands' => 'operand_participation',
+            'alternate' => 'checked_extraction', 'write_back' => 'wrap_after_scalar_operation']);
+        $writes = array_flip(names(at($policy, 'payloads')));
+    }
     $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n\n// Generated from validated runtime publication. Do not edit.\n";
     $payloads = [];
     foreach ($definitions as $identity => $definition) {
@@ -50,9 +57,16 @@ function compilerCarrierTypes(?array $runtime, array $definitions): array {
             : "'(' . \$value . ').{$valuePresence}()'";
         // Published nullable carriers use the generated owning lifecycle for every admitted payload.
         // Their storage contract is independent of the collection that consumes it.
-        $storable = $carrier['family'] === 'nullable' && $carrier['lifecycle'] === 'owned_copy_move_resets_source_to_default';
+        $nullable = $carrier['family'] === 'nullable';
+        $strategy = $definitions[$carrier['payload']]['strategy'] ?? null;
+        $presence = $nullable && in_array($strategy, ['integer', 'floating', 'boolean', 'string'], true);
+        $writable = $nullable && $strategy !== null && isset($writes[$carrier['payload']]);
+        $storable = $nullable && $carrier['lifecycle'] === 'owned_copy_move_resets_source_to_default';
         $code .= strtr(readFile(__DIR__ . '/../templates/carriers/carrier_type.php.tpl'), [
-            '@storage_traits@' => ($storable && isset($runtime['vectors']) ? "\tuse collection_specializations;\n" : '')
+            '@ordinary_presence@' => $presence ? ' implements ordinary_presence_type' : '',
+            '@storage_traits@' => ($writable ? "\tuse writable_nullable_payload;\n" : '')
+                . (($carrier['homogeneous_coalescing'] ?? false) ? "\tuse homogeneous_coalescing;\n" : '')
+                . ($storable && isset($runtime['vectors']) ? "\tuse collection_specializations;\n" : '')
                 . ($storable ? "\tuse concrete_value_storage;\n\n" : ''),
             '@instance_field@' => $carrier['instance_field'] ? 'true' : 'false',
             '@sentinel_cases@' => implode("\n", $sentinelCases),
@@ -63,8 +77,6 @@ function compilerCarrierTypes(?array $runtime, array $definitions): array {
             '@true_presence@' => $truePresence,
             '@dispatch_label_type@' => in_array($carrier['family'], ['nullable', 'result'], true) ? '$this->payload_type' : '$this',
             '@coalesce@' => $carrier['family'] === 'nullable' && count($carrier['states']) === 2 && array_key_exists('value', $carrier['states']) && array_key_exists('empty', $carrier['states']) ? 'true' : 'false',
-            '@homogeneous_coalesce@' => ($carrier['homogeneous_coalescing'] ?? false)
-                ? "\n\tpublic function supports_homogeneous_coalescing(): bool\n\t{\n\t\treturn true;\n\t}\n" : '',
             '@base@' => $carrier['family'] === 'nullable' ? 'nullable_type_definition' : 'result_type_definition',
             '@implicit@' => $carrier['extraction'] === 'implicit_checked_one_layer_value_copy' ? 'true' : 'false',
             '@access@' => $carrier['payload_access'],
@@ -78,7 +90,7 @@ function compilerCarrierTypes(?array $runtime, array $definitions): array {
 }
 
 /** Publish shared operand participation and the equality group that consumes it. */
-function compilerPeerEquality(mixed $carriers, array $definitions, array $promotions, array $binary): string {
+function compilerPeerEquality(mixed $carriers, array $definitions, array $promotions, array $binary, array $numericRows = []): string {
     $template = readFile(__DIR__ . '/../templates/carriers/peer_equality.php.tpl');
     $rule = $carriers->peer_equality ?? null;
     $participation = $carriers->operand_participation ?? null;
@@ -96,18 +108,7 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
         $families = implode(', ', $published);
         $projection = "\tif (\$type instanceof carrier_type_definition && !in_array(\$type->family, [$families], true)) return null;\n" . $projection;
     }
-    $writes = "\treturn null;";
-    if (isset($carriers->payload_writes)) {
-        $policy = $carriers->payload_writes;
-        fields($policy, ['flavor', 'operands', 'payloads', 'alternate', 'write_back']);
-        literals($policy, ['flavor' => 'php', 'operands' => 'operand_participation',
-            'alternate' => 'checked_extraction', 'write_back' => 'wrap_after_scalar_operation']);
-        $types = array_intersect(names(at($policy, 'payloads')), array_keys($definitions));
-        $names = implode(', ', array_map(static fn($name) => var_export($name, true), $types));
-        $writes = "\tif (\$flavor !== flavor::php || \$type->result_protocol() !== null) return null;\n\t\$payload = carrier_operand_payload(\$type);\n"
-            . "\treturn \$payload !== null && in_array(\$payload->name, [$names], true) ? \$payload : null;";
-    }
-    $template = strtr($template, ['@projection@' => $projection, '@writes@' => $writes]);
+    $template = str_replace('@projection@', $projection, $template);
     if ($rule === null) return str_replace('@dispatch@', "\treturn null;", $template);
     requireThat($published !== [], 'Equality requires published carrier operands');
     fields($rule, ['flavor', 'operands', 'payloads', 'evaluation', 'states', 'operators', 'result_observations']);
@@ -123,18 +124,21 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
     }
     requireThat($arms !== [], 'Empty peer equality rule');
     ksort($arms, SORT_STRING);
-    $mixed = compilerMixedPeerBindings(at($rule, 'payloads'), $operators, $definitions, $promotions, $binary);
+    $mixed = compilerMixedPeerBindings(at($rule, 'payloads'), $operators, $definitions, $promotions, $binary, $numericRows);
     $observations = '';
     if (isset($rule->result_observations)) {
         $obs = $rule->result_observations;
         fields($obs, ['families', 'strict_null']);
         literals($obs, ['strict_null' => 'active_value']);
         $resultFamilies = names(at($obs, 'families'));
-        requireThat(array_diff($resultFamilies, ['result', 'result_or_false', 'result_or_bool']) === [], 'Null comparison requires result families');
+        $protocols = array_diff(array_keys(CARRIER_FAMILIES), ['nullable']);
+        requireThat(array_diff($resultFamilies, $protocols) === [], 'Null comparison requires result families');
         $families = array_intersect($published, array_map(static fn($f) => var_export($f, true), $resultFamilies));
         $list = implode(', ', $families);
+        $observe = count($families) === count($protocols) ? '$carrier->result_protocol() !== null'
+            : "\$carrier instanceof carrier_type_definition && in_array(\$carrier->family, [$list], true)";
         $observations = "\t\$carrier = \$left instanceof carrier_type_definition ? \$left : \$right;\n"
-            . "\tif (\$carrier instanceof carrier_type_definition && in_array(\$carrier->family, [$list], true)) {\n"
+            . "\tif ($observe) {\n"
             . "\t\t\$peer = \$carrier === \$left ? \$right : \$left;\n"
             . "\t\tif (\$peer === type_null::instance()) return new prepared_peer_equality(\$comparator, type_bool::instance(), observation: result_observation::null_payload);\n\t}\n";
     }
@@ -149,30 +153,35 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
 }
 
 /** Emit carrier payload recipes from the same normalized scalar plans used by plain comparisons. */
-function compilerMixedPeerBindings(mixed $payloads, array $operators, array $definitions, array $promotions, array $binary): array {
+function compilerMixedPeerBindings(mixed $payloads, array $operators, array $definitions, array $promotions, array $binary, array $numericRows = []): array {
     fields($payloads, ['matching_types', 'scalar_pairs']);
     literals($payloads, ['matching_types' => true]);
     literals($payloads, ['scalar_pairs' => 'admitted_scalar_comparisons']);
     $mixed = [];
     if (isset($operators['identical'])) {
-        $peers = [];
-        foreach ($binary as $name => $bindings) {
+        $strict = false;
+        foreach ($binary as $bindings) {
             if (!isset($bindings['identical']['identity_peers'])) continue;
             requireThat($bindings['identical']['different_result'] === false, 'Unsupported scalar identity policy');
-            $peers[] = var_export($name, true);
+            $strict = true;
         }
-        if ($peers !== []) {
+        if ($strict) {
             $mixed[] = "\tif (\$comparator === binary_operator::identical && \$left !== null && \$right !== null\n"
-                . "\t\t&& in_array(\$left->name, [" . implode(', ', $peers) . "], true)\n"
+                . "\t\t&& type_registry::strict_scalar_identity_peer(\$left)\n"
                 . "\t\t&& \$left->binary_result(\$operator, \$right) === type_bool::instance()) return new prepared_peer_equality(\$comparator, null);";
         }
     }
     $selected = array_merge(array_keys($operators), array_values($operators));
+    $grouped = false;
     foreach ($promotions as $left => $rows) {
         $arms = [];
-        foreach ($rows as $row) {
+        foreach ($rows as $index => $row) {
             foreach (array_intersect($row['operators'], $selected) as $operator) {
                 requireThat($row['result'] === 'bool_t', 'Peer comparison must return bool');
+                if (in_array($operator, $numericRows[$left][$index] ?? [], true)) {
+                    $grouped = true;
+                    continue;
+                }
                 $exec = 'type_' . $definitions[$row['execution']]['class'] . '::instance()';
                 $arms[$row['right']][] = "\t\t\tbinary_operator::$operator => new prepared_peer_equality(\$comparator, $exec, "
                     . "value_conversion::{$row['left_conversion']}, value_conversion::{$row['right_conversion']}),";
@@ -182,6 +191,14 @@ function compilerMixedPeerBindings(mixed $payloads, array $operators, array $def
             $mixed[] = "\tif (\$left === type_{$definitions[$left]['class']}::instance() && \$right === type_{$definitions[$right]['class']}::instance()) {\n"
                 . "\t\treturn match (\$operator) {\n" . implode("\n", $bindings) . "\n\t\t\tdefault => null,\n\t\t};\n\t}";
         }
+    }
+    if ($grouped) {
+        array_unshift($mixed, <<<'PHP'
+	if ($comparator === binary_operator::equal && $left !== null && $right !== null) {
+		$execution = type_registry::numeric_promotion($left, $right, $operator, false, $lc, $rc);
+		if ($execution !== null) return new prepared_peer_equality($comparator, $execution, $lc, $rc);
+	}
+PHP);
     }
     return $mixed;
 }

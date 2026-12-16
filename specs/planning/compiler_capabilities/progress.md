@@ -4,7 +4,7 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
-**Next** — [Carrier capabilities through semantic preparation](carrier_capability_consolidation.md). Review metadata, generated behavior and handwritten decisions together before generics. The [numeric backend worklist](numeric_operators_audit.md#remaining-numeric-and-carrier-lowering-worklist) is parked.
+**Review** — [Carrier consolidation through preparation](carrier_capability_consolidation.md#implementation-review) completed batches A–C. The default generated peer resolver dropped 50 ordered pair guards. Review the measured trade-offs before generics. The [numeric backend worklist](numeric_operators_audit.md#remaining-numeric-and-carrier-lowering-worklist) is parked.
 
 The baseline combines [common value capabilities](value_capability_inventory.md#goal-1-review),
 [carrier composition](carrier_composition_audit.md#implementation-review),

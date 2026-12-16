@@ -47,7 +47,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 	/** The structured error accessor belongs to the Result wrapper. */
 	public function runtime_method(string $name): ?published_runtime_call
 	{
-		return $name === 'error' && $this->family === 'result' ? new result_error_function($this) : parent::runtime_method($name);
+		return $name === 'error' && $this->result_protocol()?->has_error_alternative() ? new result_error_function($this) : parent::runtime_method($name);
 	}
 
 	/** A published carrier can print when its payload has a direct output contract. */
@@ -206,9 +206,9 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return $payload;
 	}
 
-	final public function update_operand(flavor $flavor): ?type_definition
+	public function update_operand(flavor $flavor): ?type_definition
 	{
-		return carrier_write_payload($this, $flavor);
+		return null;
 	}
 
 	/** Enforce the metadata extraction policy before selecting a payload operation. */
@@ -291,6 +291,24 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 }
 
+/** An exact wrapper fallback is published separately from plain payload fallback. */
+trait homogeneous_coalescing
+{
+	public function supports_homogeneous_coalescing(): bool
+	{
+		return true;
+	}
+}
+
+/** Only published nullable write destinations may rewrap a checked payload update. */
+trait writable_nullable_payload
+{
+	public function update_operand(flavor $flavor): ?type_definition
+	{
+		return $flavor === flavor::php ? carrier_operand_payload($this) : null;
+	}
+}
+
 /** The inline optional owns the only ordinary carrier payload. */
 abstract class nullable_type_definition extends carrier_type_definition implements modified_value
 {
@@ -313,9 +331,11 @@ abstract class nullable_type_definition extends carrier_type_definition implemen
 /** Success exposes a separate canonical type only after protocol admission. */
 abstract class result_type_definition extends carrier_type_definition
 {
+	/** PROPERTIES */
 	/** The protocol publishes its alternative once for all prepared uses. */
 	public private(set) value_projection $projection;
 
+	/** CONSTRUCTOR */
 	/** Derive the active alternative from the published sentinel factories. */
 	protected function __construct(string $family, type_definition $payload)
 	{
@@ -325,6 +345,19 @@ abstract class result_type_definition extends carrier_type_definition
 			$this->sentinel_factory('true') === null => value_projection::false_sentinel,
 			default => value_projection::bool_sentinel,
 		};
+	}
+
+	/** METHODS */
+	/** Only the checked protocol publishes a structured error alongside success. */
+	final public function has_error_alternative(): bool
+	{
+		return $this->projection === value_projection::checked;
+	}
+
+	/** Native result reads are repeatable. Authored results derive consumption from transfer. */
+	public function consumes_payload(): bool
+	{
+		return false;
 	}
 
 	/** Successful operand projection follows the admitted operation, independently of absence. */
@@ -396,7 +429,7 @@ abstract class application_optional_type extends nullable_type_definition
 }
 
 /** Nullable nominal enum preserving its dispatch label type. */
-final class nullable_enum_type_definition extends application_optional_type
+final class nullable_enum_type_definition extends application_optional_type implements ordinary_presence_type
 {
 	public function __construct(enum_type_definition $payload)
 	{
@@ -419,7 +452,7 @@ final class nullable_owner_collection_type extends application_optional_type
 }
 
 /** An optional inline record, e.g. nullable<Point>, owns its payload when present. */
-final class nullable_record_type_definition extends application_optional_type
+final class nullable_record_type_definition extends application_optional_type implements ordinary_presence_type
 {
 	use collection_specializations;
 

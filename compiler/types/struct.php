@@ -1082,7 +1082,7 @@ abstract class record_handle_definition extends type_definition implements modif
 }
 
 /** Strong owners borrow the record for members and observe the handle for truth and equality. */
-abstract class strong_record_type_definition extends record_handle_definition implements presence_test_type
+abstract class strong_record_type_definition extends record_handle_definition implements ordinary_presence_type
 {
 	final public function receiver_record(): record_type_definition
 	{

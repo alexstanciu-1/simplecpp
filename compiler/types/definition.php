@@ -48,6 +48,11 @@ interface presence_test_type
 	public function lower_cpp_presence(string $value): string;
 }
 
+/** Ordinary null comparison is narrower than availability of a native presence test. */
+interface ordinary_presence_type extends presence_test_type
+{
+}
+
 /** Whole-value move assignment preserves source value semantics when a private source dies. */
 interface private_value_transfer_type
 {
@@ -773,11 +778,7 @@ final class Resolved_Value
 	/** Ordinary absence is independent of truth, indexed membership and result success. */
 	public static function ordinary_presence(type_definition $type): bool
 	{
-		if ($type instanceof type_exception || self::is_strong_owner($type)) return true;
-		if (!$type instanceof nullable_type_definition) return false;
-		$payload = $type->resolved_payload();
-		return $payload instanceof record_type_definition || $payload instanceof enum_type_definition
-			|| in_array($payload->scalar_kind(), [value_kind::string, value_kind::boolean, value_kind::integer, value_kind::floating], true);
+		return $type instanceof ordinary_presence_type;
 	}
 
 	public static function record_owner(type_definition $type): ?record_handle_definition
@@ -788,6 +789,12 @@ final class Resolved_Value
 	public static function implicit_nullable_payload(type_definition $type): ?type_definition
 	{
 		return $type instanceof nullable_type_definition && $type->implicit_extraction() ? $type->resolved_payload() : null;
+	}
+
+	/** Static qualification and construction can name a weak payload without borrowing it. */
+	public static function record_layout(?type_definition $type): ?record_type_definition
+	{
+		return $type instanceof record_handle_definition ? $type->resolved_payload() : $type?->receiver_record();
 	}
 
 	/** Contextual literals and unresolved declarations can lack a selected type. */
@@ -1298,12 +1305,12 @@ abstract class type_definition
 	{
 		$result = $value->type_def()->result_protocol();
 		if ($context === conversion_context::typed_destination && $result?->payload_type instanceof nullable_type_definition
-			&& ($this === $result->payload_type || ($value->source()->flavor === flavor::php && $result->family === 'result'
+			&& ($this === $result->payload_type || ($value->source()->flavor === flavor::php && $result->has_error_alternative()
 				&& $this === type_int64::instance() && $this === $result->payload_type->payload_type))) {
 			$value->project_result_payload();
 			return $this->prepare_conversion($value, $context);
 		}
-		if ($result instanceof aggregate_result_type_definition && $result->consumes_payload()
+		if ($result?->consumes_payload()
 			&& ($value instanceof ast_name_expression || $this !== $result)) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Use take to consume a move-only result');
 		}

@@ -1541,7 +1541,7 @@ final class Preparation
 			$declaration->initializer->settle_construction($type, []);
 		}
 		elseif ($declaration->initializer instanceof ast_struct_default) {
-			if (!($type instanceof record_type_definition) && !($type instanceof record_handle_definition) && !($type instanceof type_exception) && !($type instanceof owned_callable_type)) {
+			if (Resolved_Value::record_layout($type) === null && !($type instanceof type_exception) && !($type instanceof owned_callable_type)) {
 				throw new diagnostic($source, $declaration->byte_start(), 'A local without an initializer requires a struct type');
 			}
 			if ($type instanceof shared_record_type_definition && $type->required) {
@@ -2209,7 +2209,7 @@ final class Preparation
 	{
 		if ($branch instanceof ast_throw_expression) return;
 		$type = $branch->type_def();
-		if ($branch instanceof ast_name_expression && $type instanceof aggregate_result_type_definition && $type->consumes_payload()) {
+		if ($branch instanceof ast_name_expression && $type->result_protocol()?->consumes_payload()) {
 			throw new diagnostic($branch->source(), $branch->byte_start(), 'Use take before selecting a named move-only result');
 		}
 		if (!$type->supports_inferred_local() || $type instanceof generator_type_definition) throw new diagnostic($branch->source(), $branch->byte_start(), $construct . ' arm requires a supported value result');
@@ -2254,11 +2254,11 @@ final class Preparation
 		$this->value($take->input, $initializing);
 		$type = $take->input->type_def()->result_protocol();
 		$count = count($take->outputs);
-		if ($type === null || $count > ($type->family === 'result' ? 3 : 2)) {
+		if ($type === null || $count > ($type->has_error_alternative() ? 3 : 2)) {
 			throw new diagnostic($take->source(), $take->byte_start(), 'take requires a result and the output count for its family');
 		}
 		foreach ($take->outputs as $index => $output) {
-			$expected = $index === 0 ? $type->payload_type : ($type->family === 'result' && $index === 1 ? type_registry::exception() : type_bool::instance());
+			$expected = $index === 0 ? $type->payload_type : ($type->has_error_alternative() && $index === 1 ? type_registry::exception() : type_bool::instance());
 			if ($output instanceof ast_produced_binding) {
 				$output->settle_type($expected);
 				$this->local_frames[array_key_last($this->local_frames)][$output->declaration_key()] = $output;
@@ -2279,7 +2279,7 @@ final class Preparation
 			for ($index = 1; $index < $count; ++$index) $this->track_take_status($take->slots[$index], $take);
 		}
 		$take->settle_take();
-		if ($type instanceof aggregate_result_type_definition && $type->consumes_payload() && $take->input instanceof ast_name_expression) {
+		if ($type->consumes_payload() && $take->input instanceof ast_name_expression) {
 			$binding = $take->input->local_binding();
 			for ($node = $take->parent; $node !== null && !$node instanceof ast_function_body; $node = $node->parent) {
 				if ($node instanceof ast_repeating_statement && $binding->start < $node->start) {
@@ -2413,7 +2413,7 @@ final class Preparation
 				&& ($source = $syntax->operand->local_binding()) !== null) {
 				$this->require_unselected_unique_slot($source->storage_id());
 				$protocol = $source->type_def()->result_protocol();
-				if ($protocol instanceof aggregate_result_type_definition && $protocol->consumes_payload()) {
+				if ($protocol?->consumes_payload()) {
 					if (!$syntax->parent instanceof ast_return_statement || $destination !== $protocol) {
 						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Move a result only when forwarding the exact return protocol');
 					}
@@ -2767,15 +2767,13 @@ final class Preparation
 				if ($syntax->source()->flavor === flavor::php && ($left->result_protocol() !== null || $right?->result_protocol() !== null)) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a nullable payload. Use take for result recovery');
 				}
-				if ($left instanceof carrier_type_definition && $left === $right && $left->supports_homogeneous_coalescing()) {
+				$matching = $left instanceof carrier_type_definition && $left === $right && $left->supports_homogeneous_coalescing();
+				if ($left instanceof carrier_type_definition && ($matching || $left->supports_coalescing())) {
 					$result = $left->payload_type;
-					$this->retain_member_place($entry);
-				} elseif ($left instanceof carrier_type_definition && $left->supports_coalescing()) {
-					$result = $left->payload_type;
-					if ($right !== null && $right !== $result) {
+					if (!$matching && $right !== null && $right !== $result) {
 						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Coalescing fallback requires the exact payload type or a matching supported wrapper');
 					}
-					$this->retain_member_place($syntax->left);
+					$this->retain_member_place($entry);
 				} elseif ($provider instanceof coalescing_index_read_type && $left instanceof shared_record_type_definition
 					&& $right === type_null::instance()) {
 					$result = $left->payload->shared;
@@ -3265,7 +3263,7 @@ final class Preparation
 			$arg = $operands[0];
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? $runtime->list_context : null);
 			$type = $arg->type_def();
-			$payload = $type instanceof carrier_type_definition && $type->family === 'result' ? $type->payload_type : $type;
+			$payload = $type->result_protocol()?->has_error_alternative() ? $type->payload_type : $type;
 			$seen = [];
 			$this->require_encoding($payload, $arg, $seen);
 			$call->settle_runtime(new dump_function($type));
@@ -3605,9 +3603,8 @@ final class Preparation
 	private function static_qualifier(ast_expression $receiver, ?string $initializing, bool $interface_method = false): record_type_definition
 	{
 		$this->value($receiver, $initializing);
-		$type = $receiver->type_def();
-		if ($type instanceof record_handle_definition) $type = $type->payload;
-		if (!($type instanceof record_type_definition) || (!$interface_method && $type->declaration->kind === record_kind::interface_type)) {
+		$type = Resolved_Value::record_layout($receiver->type_def());
+		if ($type === null || (!$interface_method && $type->declaration->kind === record_kind::interface_type)) {
 			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Static qualifier requires a concrete record type');
 		}
 		return $type;
@@ -3632,15 +3629,16 @@ final class Preparation
 			if ($value->type_def() !== $result) throw new diagnostic($value->source(), $value->byte_start(), 'Void function cannot return a value');
 			return value_conversion::identity;
 		}
-		if ($result instanceof aggregate_result_type_definition && $result->consumes_payload()
+		$protocol = $result->result_protocol();
+		if ($protocol?->consumes_payload()
 			&& $value instanceof ast_name_expression && $value->type_def() === $result) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Forward a named move-only result with return move($r)');
 		}
 		if ($result instanceof class_union_type_definition) $this->watch_union_source($value);
-		if ($result instanceof carrier_type_definition && $result->family === 'result') {
+		if ($protocol?->has_error_alternative()) {
 			$source = $value->type_def();
 			if ($source instanceof type_exception) return value_conversion::forwarded_error;
-			if ($source instanceof shared_record_type_definition && $source !== $result->payload_type) {
+			if ($source instanceof shared_record_type_definition && $source !== $protocol->payload_type) {
 				$this->dependencies?->watch($this->symbols->entry($source->payload->declaration->symbol_key()), $this->owner);
 				if ($source->payload->exception_descendant()) return value_conversion::forwarded_error;
 			}
@@ -3957,7 +3955,7 @@ final class Preparation
 					$this->value($receiver, $initializing);
 					$type = $receiver->type_def();
 					if ($call->member_separator === token_kind::member
-						&& !($name === 'error' && $type instanceof carrier_type_definition && $type->family === 'result')) {
+						&& !($name === 'error' && $type->result_protocol()?->has_error_alternative())) {
 						$receiver->prepare_member_borrow();
 					}
 					$record = $receiver->member_type();
@@ -4543,7 +4541,7 @@ final class Preparation
 			$receiver = $ancestor_dispatch && $context instanceof ast_record_declaration ? $context->definition : $call->receiver?->member_type();
 			$receiver = $receiver?->receiver_record();
 		}
-		$function->require_access($context, $call, $receiver instanceof record_type_definition ? $receiver : null, $this->access_watcher());
+		$function->require_access($context, $call, $receiver, $this->access_watcher());
 		if (($called !== null || $ancestor_dispatch) && $call instanceof ast_named_call) {
 			$this->dependencies?->watch($symbol, $this->owner, Dependency_Watches::PARAMETER_NAMES);
 		}
@@ -4583,18 +4581,19 @@ final class Preparation
 	private function construction(ast_invocation_expression $site, type_definition $type, ?string $initializing,
 		?symbol_entry $target = null): void
 	{
-		$allocated = $type instanceof record_handle_definition && !$site instanceof ast_struct_default;
-		$payload = $allocated ? $type->payload : $type;
-		if ($payload instanceof record_type_definition && !$site instanceof ast_base_initialization) $payload->require_complete_value($site, $allocated);
-		if ($payload instanceof record_type_definition && $payload->declaration instanceof ast_payload_enum_declaration) {
+		$payload = Resolved_Value::record_layout($type);
+		$allocated = $payload !== null && $payload !== $type;
+		if ($allocated && $site instanceof ast_struct_default) $payload = null;
+		if (!$site instanceof ast_base_initialization) $payload?->require_complete_value($site, $allocated);
+		if ($payload?->declaration instanceof ast_payload_enum_declaration) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Construct a payload enum through a named case');
 		}
-		$constructor = $payload instanceof record_type_definition ? $payload->constructor() : null;
+		$constructor = $payload?->constructor();
 		if ($constructor === null && $site instanceof ast_data_construction) {
 			$site->settle_construction($type, $this->bind_arguments($site, $payload->declaration->data_constructor, $initializing));
 			return;
 		}
-		if ($constructor === null && $payload instanceof record_type_definition && $payload->requires_constructor_inputs()) {
+		if ($constructor === null && $payload?->requires_constructor_inputs()) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Record requires named data inputs: ' . $payload->name);
 		}
 		if ($constructor === null && $site->arguments !== []) {
