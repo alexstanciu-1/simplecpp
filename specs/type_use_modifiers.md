@@ -67,6 +67,43 @@ An admitted explicit move transfers a named unique handle immediately, leaving i
 
 The [native ownership slice](ownership_slice.md) records its concrete runtime types. Frontend admission is specific to the operation and source flavor.
 
+## Carrier capability responsibilities
+
+Classify each decision for an operation in its source context. The same
+operation can involve several decisions, each with a different responsibility.
+The categories apply to nullable values, shared, unique and weak handles,
+inline class values and all three result protocols.
+
+| Category | Rule | Example |
+|---|---|---|
+| **Owned** | The carrier supplies behavior introduced by its own state or storage. | Nullable presence, result success, shared retention, unique transfer and weak locking. |
+| **Delegated** | After the carrier admits the requested access, the selected value's ordinary capability determines the operation. | Numeric promotion on a present payload or member lookup on the receiver record. |
+| **Derived** | Combine the applicable carrier and payload requirements to determine the capability of the whole value. | Copying an inline nullable requires a copyable payload. Copying a shared handle retains the allocation even when the record cannot be copied. |
+| **Restricted** | A carrier or use context can forbid an operation that the payload would otherwise support. Preparation must enforce that restriction. | Direct weak dereference, implicit transfer from a named unique owner and ordinary result arguments are forbidden. |
+
+Resolve the exact declared type and the requested access before delegating.
+Knowing the payload identity grants no permission to extract, mutate, copy
+or consume it. Apply each layer's rules in order. Preserve the selected
+value's ordinary operator, conversion and member contracts, including the
+source flavor and destination. A read does not grant write-back. A writable
+update must also satisfy the destination, conversion and lifetime rules.
+Failure of a required check prevents the dependent operation and store.
+Preserve [evaluation order](expression_evaluation.md), including short-circuit
+behavior and the effects of operands already evaluated.
+
+Success, presence, truth, allocation identity and consumption are separate
+observations. For example, in PHP a successful `result<?int>` containing
+zero is successful, present and false in a condition. Coalescing keeps zero.
+A successful null payload selects the fallback. A failed result raises its
+error before nullable selection. Follow the [active alternative rules](error_values_and_take.md#php-result-operations)
+for boolean sentinels. An explicit weak lock yields a shared handle whose
+presence still matters. `value<C>` selects the inline record at resolution
+and adds no further runtime state to observe.
+
+These categories describe existing permissions. They do not add implicit
+unwrapping contexts, publish new specializations or override the
+[result use](carrier_slice.md#source-result-use) and ownership rules.
+
 ## Carrier composition
 
 These are source type formation rules. `ownership` denotes `shared`, `unique` or

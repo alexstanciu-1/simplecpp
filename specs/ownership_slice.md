@@ -4,6 +4,8 @@ Doc Status: normative
 Scope: source ownership of application structs and native runtime/API generation
 for registered concrete records. See [record storage and access](type_use_modifiers.md#record-storage-and-access)
 for inline class values and destination-driven construction.
+The [carrier capability responsibilities](type_use_modifiers.md#carrier-capability-responsibilities)
+distinguish handle operations from access to the underlying record.
 
 ## Application struct ownership
 

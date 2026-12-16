@@ -4,18 +4,17 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
-[Goal 1B](carrier_composition_audit.md#implementation-review) is implemented.
-Review the change in dispatch and memory before generalized results.
-The 98-case probe now has 78 emissions and 20 preparation rejections.
+**Next** — [Carrier capabilities through semantic preparation](carrier_capability_consolidation.md). Review metadata, generated behavior and handwritten decisions together before generics. The [numeric backend worklist](numeric_operators_audit.md#remaining-numeric-and-carrier-lowering-worklist) is parked.
 
-[Common value capabilities](value_capability_inventory.md#goal-1-review) covers
-slices 1–3, 6a and 7a. Review the measurements before extending authored
-results. Owner signature requirements remain unchanged.
-
-[Result operations](result_operations.md#implementation-order) tracks PHP
-success queries, sentinel conversions and equality on existing publications.
-PHP `result<?int>` now has a [grouped regression fixture](../../../compiler/tests/compiler_capabilities/nullable_results.phs).
-Other nested payloads remain a separate review.
+The baseline combines [common value capabilities](value_capability_inventory.md#goal-1-review),
+[carrier composition](carrier_composition_audit.md#implementation-review),
+[payload delegation](payload_delegation.md) and [generalized authored results](generalized_results.md).
+The composition audit recorded 78 emissions and 20 preparation rejections
+in its 98-case probe. [Result operations](result_operations.md#implementation-order)
+tracks PHP success queries, sentinel conversions and equality. The
+[nullable result fixture](../../../compiler/tests/compiler_capabilities/nullable_results.phs)
+and [generalized result fixture](../../../compiler/tests/compiler_capabilities/generalized_results.phs)
+cover distinct success, absence, transfer and failure states.
 
 [Folder guide](README.md) · [Conformance baseline](baseline.md)
 

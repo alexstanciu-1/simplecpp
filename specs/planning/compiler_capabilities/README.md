@@ -10,6 +10,7 @@ Lowering uses those facts and the backend representation to emit code.
 
 | Start here | Use it for |
 |---|---|
+| [Carrier consolidation through preparation](carrier_capability_consolidation.md) | Next work before generics, including metadata, generated dispatch and semantic consumers |
 | [Program progress](progress.md) | Coverage and next work across the seven groups |
 | [Conformance baseline](baseline.md) | What counts as metadata-driven, how to judge a deviation, and the evidence expected |
 | [Family matrices](matrices/README.md) | Coverage and evidence by type family |

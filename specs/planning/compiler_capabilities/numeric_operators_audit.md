@@ -315,3 +315,84 @@ The numeric fixture passed alone in 1.32 seconds. The default suite at
 as the baseline. The mixed arithmetic, compounds, comparison and family
 checks passed incremental edits and fresh recovery. The 303 normalized
 PHP style findings were unchanged.
+
+## Remaining numeric and carrier lowering worklist
+
+Baseline `88a447ed9`. This is a proposed worklist for review. All batches
+are pending. The previous section describes the build and fixture.
+
+### Inventory
+
+The optimized LLVM main module for the [grouped numeric tests](../../../compiler/tests/compiler_capabilities/numeric_payloads.phs)
+contains 129 static calls or invokes to 65 distinct runtime function adapters.
+The counts below classify each site once by the job its generated binding
+performs. A site can contain several operations. Counts indicate coverage
+in this fixture, not runtime frequency or guaranteed savings.
+
+| Batch | Sites | Binding bodies observed |
+| --- | ---: | --- |
+| A. Floating operations | 15 | 10 binary additions, subtractions or multiplications, 3 compound additions, 1 negation and 1 truth test |
+| B. Integer operations | 20 | 5 int64 operations after conversion or extraction, 10 narrow arithmetic operations, 3 narrow bitwise operations and 2 unary operations |
+| C. Checked numeric operations | 10 | 3 floating divisions, 2 integer divisions or remainders, 2 shifts and 3 checked integer conversions |
+| D. Three-way comparison | 4 | 3 integer comparisons and 1 floating comparison |
+| E. Native payload reads | 27 | 14 result float, 11 result bool and 2 result-or-false float reads |
+| F. Active alternatives | 26 | 15 comparisons, 9 casts or formatting operations, 1 truth test and 1 presence test |
+| G. Carrier construction | 16 | Wrapping successful payloads and constructing sentinel states |
+| H. Text and runtime functions | 11 | 5 float outputs, 2 string truth tests, 2 integer formatting calls and 2 string searches |
+| **Total** | **129** | **49 numeric, 53 reads and alternative observations, 16 constructions and 11 text or runtime calls** |
+
+### Proposed order and decisions
+
+**Goal A–D. Shared numeric execution.** Plan these together around the
+prepared operation, scalar representation and failure behavior. Reuse one
+calculation for expression values and write-back. Keep place capture,
+checked extraction, conversion and final storage separate. Do not select
+an operation by enumerating every operand pair.
+
+- [ ] **A.** Lower binary64 signs, addition, subtraction, multiplication
+  and truth directly. Cover admitted compounds and both increment and
+  decrement forms. Preserve NaN, signed zero, infinities and rounding.
+- [ ] **B.** Reuse integer instructions after promotion or extraction where
+  the execution domain permits. Cover arithmetic, bitwise operations,
+  complement and updates by width and signedness. Check narrow wrap and
+  extension rules before reusing a wider instruction.
+- [ ] **C.** Separate the failure check from the calculation where both
+  backends can execute the successful path safely. Cover division, remainder,
+  shift counts and narrowing. Include zero of either sign, signed minima,
+  invalid counts, non-finite inputs, failure cleanup and unchanged destinations.
+  Retain helpers wherever direct execution cannot preserve the contract.
+- [ ] **D.** Share three-way comparison with the predicate machinery where
+  the ordering contract agrees. Verify unordered floating inputs against
+  the existing helper before replacing it.
+
+**Goal E–G. Carrier representation and lifetime.** Review the measured
+numeric changes first. Native access, cleanup and exception behavior set
+the limits on this group. Keep the existing layouts and ABI.
+
+- [ ] **E.** Reuse one checked read per reached operand. Distinguish proven
+  presence from a fresh check and preserve snapshots across RHS mutations.
+- [ ] **F.** Share active-state selection for comparisons, conversions,
+  truth and presence. Delegate the selected payload operation. Keep
+  sentinel booleans, successful absence and structured failure distinct.
+- [ ] **G.** Review construction and forwarding together. Remove redundant
+  temporaries only after demonstrating equivalent ownership, active-state
+  initialization, rollback and destruction.
+
+**H. Separate runtime review.** Count formatting, output and string search
+as real runtime work. Investigate redundant copies or wrappers separately.
+Keep this group out of the numeric savings estimate.
+
+### Coverage and completion
+
+The fixture does not exercise every route. Include other admitted updates,
+integer power, floor and true division, checked casts, all relevant flavors,
+and local, reference, field and indexed destinations in the inventory.
+Record an explicit decision to lower directly, share an existing path, or
+retain a helper for each family. Preserve current admission and the uint64
+deferral. Discuss any proposed source or ABI change before implementation.
+
+For each goal, run grouped C++ and LLVM behavior and failure tests, compare
+incremental recovery with fresh output, and repeat the same optimized probe
+and fixture measurements. Report handwritten additions, changes and
+deletions, adapter sites and distinct targets, support calls, and IR sizes.
+Count helpers moved across an ABI boundary separately from removed work.

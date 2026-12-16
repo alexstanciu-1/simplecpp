@@ -8,6 +8,8 @@ supersede earlier presence, truth, fallback, comparison and cast rules below.
 The source result rules govern all source flavors. The native API sections
 describe the bounded v0.2 runtime publication and its C++ interface. Source
 admission and generated runtime publication are separate contracts.
+Apply the [four carrier capability responsibilities](type_use_modifiers.md#carrier-capability-responsibilities)
+separately to protocol observation, payload access and whole-result transfer.
 
 ## Source result use
 
