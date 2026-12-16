@@ -1,0 +1,147 @@
+expected	stage	cpp	llvm	detail	case_id
+reject	prepare			entry.phs:1:60: An explicit record handle cannot be nullable	1.shared-nullable
+reject	prepare			entry.phs:1:60: Shared type requires one struct payload: shared<shared<R>>	1.shared-nested
+reject	prepare			entry.phs:1:60: An explicit record handle cannot be nullable	1.unique-nullable
+reject	prepare			entry.phs:1:60: Unique type requires one struct payload: unique<shared<R>>	1.unique-nested
+reject	prepare			entry.phs:1:60: An explicit record handle cannot be nullable	1.weak-nullable
+reject	prepare			entry.phs:1:60: Weak type requires one struct payload: weak<shared<R>>	1.weak-nested
+reject	prepare			entry.phs:1:46: Inline class storage requires a non-polymorphic record without a base	1.inherited-inline
+emit	emitted	emitted	emitted		1.class-default
+reject	prepare			entry.phs:1:21: Result protocols cannot be stored in fields or static properties	1.result-field
+reject	prepare			entry.phs:1:14: Unavailable runtime specialization: result<result<int>>	1.result-return-nested
+emit	emitted	emitted	emitted		1.enum-optional
+emit	emitted	emitted	emitted		1.global-enum
+probe	emitted	emitted	emitted		2.read-int
+emit	emitted	emitted	emitted		2.presence-int
+probe	emitted	emitted	emitted		4.write-int
+probe	emitted	emitted	emitted		4.step-int
+probe	emitted	emitted	emitted		7.fallback-int
+probe	emitted	emitted	emitted		2.read-byte
+emit	emitted	emitted	emitted		2.presence-byte
+probe	prepare			entry.phs:1:21: Unsupported compound operands or write-back type	4.write-byte
+probe	prepare			entry.phs:1:21: Unsupported update type: nullable<uint8>	4.step-byte
+probe	emitted	emitted	emitted		7.fallback-byte
+probe	emitted	emitted	emitted		2.read-float
+emit	emitted	emitted	emitted		2.presence-float
+probe	emitted	emitted	emitted		4.write-float
+probe	emitted	emitted	emitted		4.step-float
+probe	emitted	emitted	emitted		7.fallback-float
+probe	emitted	emitted	emitted		2.read-bool
+emit	emitted	emitted	emitted		2.presence-bool
+probe	emitted	emitted	emitted		7.fallback-bool
+probe	emitted	emitted	emitted		2.read-string
+emit	emitted	emitted	emitted		2.presence-string
+probe	emitted	emitted	emitted		4.write-string
+probe	emitted	emitted	emitted		7.fallback-string
+emit	emitted	emitted	emitted		2.result-compare
+emit	emitted	emitted	emitted		2.result-bitwise
+probe	emitted	emitted	emitted		3.result-cast
+reject	prepare			entry.phs:1:21: A result local can only be initialized once	4.result-write
+reject	prepare			entry.phs:1:66: Extract the result payload with take or an explicit cast	5.result-argument
+reject	prepare			entry.phs:1:26: Coalescing requires a nullable payload. Use take for result recovery	7.result-recover
+emit	emitted	emitted	emitted		7.result-optional
+emit	emitted	emitted	emitted		2.result_or_bool-compare
+emit	emitted	emitted	emitted		2.result_or_bool-bitwise
+probe	emitted	emitted	emitted		3.result_or_bool-cast
+reject	prepare			entry.phs:1:29: A result local can only be initialized once	4.result_or_bool-write
+reject	prepare			entry.phs:1:74: Extract the result payload with take or an explicit cast	5.result_or_bool-argument
+reject	prepare			entry.phs:1:34: Coalescing requires a nullable payload. Use take for result recovery	7.result_or_bool-recover
+emit	emitted	emitted	emitted		7.result_or_bool-optional
+emit	emitted	emitted	emitted		2.result_or_false-compare
+emit	emitted	emitted	emitted		2.result_or_false-bitwise
+probe	emitted	emitted	emitted		3.result_or_false-cast
+reject	prepare			entry.phs:1:30: A result local can only be initialized once	4.result_or_false-write
+reject	prepare			entry.phs:1:75: Extract the result payload with take or an explicit cast	5.result_or_false-argument
+reject	prepare			entry.phs:1:35: Coalescing requires a nullable payload. Use take for result recovery	7.result_or_false-recover
+emit	emitted	emitted	emitted		7.result_or_false-optional
+probe	emitted	emitted	emitted		4.inline-fields
+probe	prepare			entry.phs:1:73: Writable inline struct parameters are deferred	5.inline-ref
+probe	emitted	emitted	emitted		5.inline-take
+reject	prepare			entry.phs:1:115: Extract the result payload before member access	5.inline-direct
+emit	emitted	emitted	emitted		6.inline-copy
+probe	emitted	emitted	emitted		4.shared-fields
+probe	emitted	emitted	emitted		5.shared-ref
+probe	emitted	emitted	emitted		5.shared-take
+reject	prepare			entry.phs:1:123: Extract the result payload before member access	5.shared-direct
+emit	emitted	emitted	emitted		6.shared-copy
+probe	emitted	emitted	emitted		4.unique-fields
+probe	emitted	emitted	emitted		5.unique-ref
+probe	emitted	emitted	emitted		5.unique-take
+reject	prepare			entry.phs:1:123: Extract the result payload before member access	5.unique-direct
+reject	prepare			entry.phs:1:86: Cannot copy a local of type unique<R>	6.unique-copy
+probe	emitted	emitted	emitted		4.class-fields
+probe	emitted	emitted	emitted		5.class-ref
+probe	emitted	emitted	emitted		5.class-take
+reject	prepare			entry.phs:1:114: Extract the result payload before member access	5.class-direct
+emit	emitted	emitted	emitted		6.class-copy
+probe	emitted	emitted	emitted		4.value-fields
+probe	prepare			entry.phs:1:72: Writable inline struct parameters are deferred	5.value-ref
+probe	emitted	emitted	emitted		5.value-take
+reject	prepare			entry.phs:1:121: Extract the result payload before member access	5.value-direct
+emit	emitted	emitted	emitted		6.value-copy
+reject	prepare			entry.phs:1:74: Member reads are not supported in this slice for type weak<R>	2.weak-field
+emit	emitted	emitted	emitted		2.locked-field
+probe	prepare			entry.phs:1:47: Unsupported binary operands or operator	2.enum-order
+emit	emitted	emitted	emitted		3.nullable-result-int
+reject	prepare			entry.phs:1:37: Extract the result payload with take or an explicit cast	3.nullable-result-float
+emit	emitted	emitted	emitted		3.checked-text
+probe	emitted	emitted	emitted		3.nullable-text
+reject	prepare			entry.phs:1:64: Unsupported explicit conversion from string to int64	3.typed-text-arg
+emit	emitted	emitted	emitted		3.nullable-class
+emit	emitted	emitted	emitted		4.alias-string
+probe	emitted	emitted	emitted		5.callback
+probe	emitted	emitted	emitted		6.fixed-array
+emit	emitted	emitted	emitted		6.weak-expiry
+reject	prepare			entry.phs:1:144: Move-only result may already be consumed: r	6.unique-reuse
+emit	emitted	emitted	emitted		7.enum-match
+probe	emitted	emitted	emitted		7.tag-match
+probe	emitted	emitted	emitted		7.enum-switch
+emit	emitted	emitted	emitted		7.short-circuit
+emit	emitted	emitted	emitted		7.while-break
+emit	emitted	emitted	emitted		8.exception
+emit	emitted	emitted	emitted		8.rollback
+emit	emitted	emitted	emitted		8.generator
+emit	emitted	emitted	emitted		8.async-owned
+reject	prepare			entry.phs:1:46: Async call requires await	8.async-variable
+emit	llvm	emitted	error	LLVM task result transport does not support shared	9.async-shared
+emit	llvm	emitted	error	LLVM task result transport does not support shared	9.async-class
+probe	llvm	emitted	error	LLVM task result transport does not support r_R	9.async-inline
+probe	prepare			entry.phs:1:111: Transferring a named unique owner requires move	9.async-unique
+probe	llvm	emitted	error	LLVM task result transport does not support weak	9.async-weak
+probe	llvm	emitted	error	LLVM task result transport does not support ir_nullable_int64	9.async-nullable
+emit	emitted	emitted	emitted		9.async-string
+reject	prepare			entry.phs:1:27: Result protocols cannot be stored in fields or static properties	1.field-result-static
+reject	prepare			entry.phs:1:1: Unsupported namespace-global storage type: result<int64>	1.global-result
+reject	prepare			entry.phs:1:12: Result parameters are unavailable; pass the extracted payload	1.arg-result
+reject	prepare			entry.phs:1:67: Required owner local may be uninitialized: v	1.uninitialized-class
+emit	emitted	emitted	emitted		2.sentinel-state
+emit	emitted	emitted	emitted		2.value-zero
+emit	emitted	emitted	emitted		3.text-round-trip
+probe	emitted	emitted	emitted		4.writable-ref
+probe	emitted	emitted	emitted		4.narrow-field
+probe	emitted	emitted	emitted		5.ref-return
+emit	emitted	emitted	emitted		5.default-call
+probe	emitted	emitted	emitted		6.static-owner
+probe	lower			entry.phs:1:47: Unsupported scalar lowering: scpp\compiler\ast_property_compound	6.static-text
+probe	prepare			entry.phs:1:28: Assignment requires an existing local; global writes are deferred: word	6.global-text
+probe	lower			entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	6.nullable-field
+emit	emitted	emitted	emitted		6.captured-owner
+emit	emitted	emitted	emitted		7.conditional-owner
+emit	emitted	emitted	emitted		8.never-catch
+emit	emitted	emitted	emitted		8.void-finally
+probe	prepare			entry.phs:1:32: Yield slice supports locals, writes, conditionals, loops, yields, echo, calls and bare return only	8.generator-cleanup
+probe	emitted	emitted	emitted		4.rhs-add-byte
+probe	emitted	emitted	emitted		4.rhs-assign-byte
+probe	emitted	emitted	emitted		4.rhs-expanded-byte
+probe	emitted	emitted	emitted		4.rhs-add-?byte
+probe	prepare			entry.phs:1:33: Unsupported compound operands or write-back type	4.rhs-assign-?byte
+probe	emitted	emitted	emitted		4.rhs-expanded-?byte
+probe	emitted	emitted	emitted		4.rhs-add-?int
+probe	emitted	emitted	emitted		4.rhs-assign-?int
+probe	emitted	emitted	emitted		4.rhs-expanded-?int
+probe	emitted	emitted	emitted		4.coalesce-field-?int
+probe	emitted	emitted	emitted		4.assign-field-?int
+probe	emitted	emitted	emitted		4.coalesce-field-?float
+probe	emitted	emitted	emitted		4.assign-field-?float
+probe	emitted	emitted	emitted		4.coalesce-field-?string
+probe	emitted	emitted	emitted		4.assign-field-?string

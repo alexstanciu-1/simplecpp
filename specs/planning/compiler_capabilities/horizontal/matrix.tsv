@@ -1,0 +1,1680 @@
+verdict	parse	symbols	prepare	lower	cpp	llvm	case_id
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.add.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.add.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.add.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.add.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.add.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.add.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.add.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.add.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.add.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.add.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.add.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.add.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.add.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.add.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.add.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.add.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.add.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.add.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.add.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.add.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.add.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.add.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.add.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.add.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.add.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.add.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.add.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.add.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.add.string.string
+expected-rejection	ok	ok	diagnostic				BIN.add.string.null
+expected-rejection	ok	ok	diagnostic				BIN.add.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.add.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.add.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.add.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.add.null.string
+expected-rejection	ok	ok	diagnostic				BIN.add.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.subtract.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.subtract.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.subtract.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.subtract.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.subtract.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.subtract.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.subtract.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.subtract.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.subtract.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.subtract.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.subtract.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.subtract.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.subtract.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.subtract.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.subtract.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.subtract.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.subtract.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.subtract.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.subtract.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.subtract.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.subtract.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.subtract.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.subtract.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.subtract.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.subtract.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.subtract.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.subtract.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.subtract.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.subtract.string.string
+expected-rejection	ok	ok	diagnostic				BIN.subtract.string.null
+expected-rejection	ok	ok	diagnostic				BIN.subtract.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.subtract.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.subtract.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.subtract.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.subtract.null.string
+expected-rejection	ok	ok	diagnostic				BIN.subtract.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.multiply.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.multiply.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.multiply.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.multiply.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.multiply.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.multiply.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.multiply.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.multiply.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.multiply.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.multiply.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.multiply.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.multiply.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.multiply.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.multiply.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.multiply.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.multiply.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.multiply.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.multiply.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.multiply.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.multiply.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.multiply.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.multiply.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.multiply.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.multiply.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.multiply.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.multiply.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.multiply.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.multiply.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.multiply.string.string
+expected-rejection	ok	ok	diagnostic				BIN.multiply.string.null
+expected-rejection	ok	ok	diagnostic				BIN.multiply.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.multiply.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.multiply.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.multiply.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.multiply.null.string
+expected-rejection	ok	ok	diagnostic				BIN.multiply.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.divide.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.divide.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.divide.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.divide.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.divide.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.divide.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.divide.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.divide.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.divide.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.divide.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.divide.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.divide.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.divide.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.divide.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.divide.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.divide.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.divide.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.divide.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.divide.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.divide.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.divide.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.divide.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.divide.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.divide.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.divide.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.divide.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.divide.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.divide.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.divide.string.string
+expected-rejection	ok	ok	diagnostic				BIN.divide.string.null
+expected-rejection	ok	ok	diagnostic				BIN.divide.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.divide.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.divide.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.divide.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.divide.null.string
+expected-rejection	ok	ok	diagnostic				BIN.divide.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.remainder.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.remainder.int64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.remainder.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.remainder.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.remainder.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.remainder.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.remainder.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.remainder.uint8.uint8
+expected-rejection	ok	ok	diagnostic				BIN.remainder.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.remainder.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.remainder.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.remainder.uint8.null
+expected-rejection	ok	ok	diagnostic				BIN.remainder.float64.int64
+expected-rejection	ok	ok	diagnostic				BIN.remainder.float64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.remainder.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.remainder.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.remainder.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.remainder.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.remainder.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.remainder.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.remainder.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.remainder.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.remainder.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.remainder.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.remainder.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.remainder.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.remainder.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.remainder.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.remainder.string.string
+expected-rejection	ok	ok	diagnostic				BIN.remainder.string.null
+expected-rejection	ok	ok	diagnostic				BIN.remainder.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.remainder.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.remainder.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.remainder.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.remainder.null.string
+expected-rejection	ok	ok	diagnostic				BIN.remainder.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.power.int64.int64
+expected-rejection	ok	ok	diagnostic				BIN.power.int64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.power.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.power.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.power.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.power.int64.null
+expected-rejection	ok	ok	diagnostic				BIN.power.uint8.int64
+expected-rejection	ok	ok	diagnostic				BIN.power.uint8.uint8
+expected-rejection	ok	ok	diagnostic				BIN.power.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.power.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.power.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.power.uint8.null
+expected-rejection	ok	ok	diagnostic				BIN.power.float64.int64
+expected-rejection	ok	ok	diagnostic				BIN.power.float64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.power.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.power.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.power.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.power.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.power.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.power.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.power.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.power.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.power.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.power.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.power.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.power.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.power.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.power.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.power.string.string
+expected-rejection	ok	ok	diagnostic				BIN.power.string.null
+expected-rejection	ok	ok	diagnostic				BIN.power.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.power.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.power.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.power.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.power.null.string
+expected-rejection	ok	ok	diagnostic				BIN.power.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_and.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_and.int64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_and.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_and.uint8.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.uint8.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.float64.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.float64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.string.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.string.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.null.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_and.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_or.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_or.int64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_or.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_or.uint8.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.uint8.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.float64.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.float64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.string.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.string.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.null.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_or.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_xor.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_xor.int64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_xor.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.bit_xor.uint8.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.uint8.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.float64.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.float64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.string.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.string.null
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.null.string
+expected-rejection	ok	ok	diagnostic				BIN.bit_xor.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.shift_left.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.shift_left.int64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.shift_left.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.shift_left.uint8.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.uint8.null
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.float64.int64
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.float64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.string.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.string.null
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.null.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_left.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.shift_right.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.shift_right.int64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.shift_right.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.shift_right.uint8.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.uint8.null
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.float64.int64
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.float64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.string.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.string.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.string.null
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.null.string
+expected-rejection	ok	ok	diagnostic				BIN.shift_right.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.equal.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.equal.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.equal.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.equal.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.equal.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.equal.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.equal.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.equal.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.equal.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.equal.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.equal.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.equal.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.equal.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.equal.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.equal.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.equal.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.equal.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.equal.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.string.string
+expected-rejection	ok	ok	diagnostic				BIN.equal.string.null
+expected-rejection	ok	ok	diagnostic				BIN.equal.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.equal.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.equal.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.equal.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.equal.null.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.equal.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.string.string
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.string.null
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.not_equal.null.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_equal.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.less.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.less.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.less.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.less.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.less.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.less.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.less.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.less.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.less.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.less.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.less.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.less.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.less.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.less.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.less.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.less.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.less.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.less.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.less.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less.string.string
+expected-rejection	ok	ok	diagnostic				BIN.less.string.null
+expected-rejection	ok	ok	diagnostic				BIN.less.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.less.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.less.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.less.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.less.null.string
+expected-rejection	ok	ok	diagnostic				BIN.less.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less_equal.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less_equal.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less_equal.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less_equal.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less_equal.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less_equal.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less_equal.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less_equal.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less_equal.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.less_equal.string.string
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.string.null
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.null.string
+expected-rejection	ok	ok	diagnostic				BIN.less_equal.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.greater.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.greater.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.greater.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.greater.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.greater.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.greater.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.greater.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.greater.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.greater.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.greater.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.greater.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.greater.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.greater.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.greater.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater.string.string
+expected-rejection	ok	ok	diagnostic				BIN.greater.string.null
+expected-rejection	ok	ok	diagnostic				BIN.greater.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.greater.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.greater.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.greater.null.string
+expected-rejection	ok	ok	diagnostic				BIN.greater.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater_equal.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater_equal.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater_equal.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater_equal.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater_equal.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater_equal.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater_equal.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater_equal.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater_equal.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.greater_equal.string.string
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.string.null
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.null.string
+expected-rejection	ok	ok	diagnostic				BIN.greater_equal.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.int64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.int64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.int64.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.uint8.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.uint8.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.uint8.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.float64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.float64.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.float64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.bool.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.bool.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.bool.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.bool.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.string.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.string.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.string.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.string.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.string.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.null.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.null.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.null.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.null.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.null.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.identical.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.int64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.int64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.int64.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.uint8.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.uint8.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.uint8.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.float64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.float64.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.float64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.bool.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.bool.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.bool.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.bool.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.string.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.string.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.string.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.string.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.string.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.null.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.null.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.null.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.null.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.null.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.not_identical.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.compare.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.compare.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.compare.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.compare.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.compare.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.compare.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.compare.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.compare.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.compare.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.compare.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.compare.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.compare.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.compare.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.compare.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.compare.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.compare.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.compare.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.compare.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.compare.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.compare.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.compare.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.compare.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.compare.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.compare.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.compare.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.compare.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.compare.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.compare.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.compare.string.string
+expected-rejection	ok	ok	diagnostic				BIN.compare.string.null
+expected-rejection	ok	ok	diagnostic				BIN.compare.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.compare.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.compare.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.compare.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.compare.null.string
+expected-rejection	ok	ok	diagnostic				BIN.compare.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.int64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.int64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.uint8.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.uint8.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.float64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.float64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.bool.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.bool.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.bool.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.string.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.string.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.string.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_and.string.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.string.null
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.null.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_and.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.int64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.int64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.uint8.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.uint8.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.float64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.float64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.bool.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.bool.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.bool.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.string.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.string.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.string.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_or.string.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.string.null
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.null.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_or.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.int64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.int64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.uint8.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.uint8.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.float64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.float64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.bool.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.bool.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.bool.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.string.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.string.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.string.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.logical_xor.string.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.string.null
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.null.string
+expected-rejection	ok	ok	diagnostic				BIN.logical_xor.null.null
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.int64.int64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.int64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.int64.float64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.int64.bool
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.int64.string
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.int64.null
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.uint8.int64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.uint8.uint8
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.uint8.float64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.uint8.bool
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.uint8.string
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.uint8.null
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.float64.int64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.float64.uint8
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.float64.float64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.float64.bool
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.float64.string
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.float64.null
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.bool.int64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.bool.uint8
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.bool.float64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.bool.bool
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.bool.string
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.bool.null
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.string.int64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.string.uint8
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.string.float64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	BIN.concatenate.string.string
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.string.null
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.null.int64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.null.uint8
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.null.float64
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.null.bool
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.null.string
+expected-rejection	ok	ok	diagnostic				BIN.concatenate.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.plus.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.plus.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.plus.float64
+expected-rejection	ok	ok	diagnostic				UN.plus.bool
+expected-rejection	ok	ok	diagnostic				UN.plus.string
+expected-rejection	ok	ok	diagnostic				UN.plus.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.minus.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.minus.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.minus.float64
+expected-rejection	ok	ok	diagnostic				UN.minus.bool
+expected-rejection	ok	ok	diagnostic				UN.minus.string
+expected-rejection	ok	ok	diagnostic				UN.minus.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.bit_not.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.bit_not.uint8
+expected-rejection	ok	ok	diagnostic				UN.bit_not.float64
+expected-rejection	ok	ok	diagnostic				UN.bit_not.bool
+expected-rejection	ok	ok	diagnostic				UN.bit_not.string
+expected-rejection	ok	ok	diagnostic				UN.bit_not.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.logical_not.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.logical_not.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.logical_not.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.logical_not.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UN.logical_not.string
+expected-rejection	ok	ok	diagnostic				UN.logical_not.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.add.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.add.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.add.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.add.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.add.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.add.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.add.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.add.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.add.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.add.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.add.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.add.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.add.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.add.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.add.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.add.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.add.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.add.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.add.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.add.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.add.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.add.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.add.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.add.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.add.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.add.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.add.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.add.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.add.string.string
+expected-rejection	ok	ok	diagnostic				CMP.add.string.null
+expected-rejection	ok	ok	diagnostic				CMP.add.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.add.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.add.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.add.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.add.null.string
+expected-rejection	ok	ok	diagnostic				CMP.add.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.subtract.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.subtract.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.subtract.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.subtract.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.subtract.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.subtract.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.subtract.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.subtract.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.subtract.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.subtract.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.subtract.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.subtract.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.subtract.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.subtract.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.subtract.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.subtract.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.subtract.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.subtract.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.subtract.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.subtract.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.subtract.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.subtract.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.subtract.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.subtract.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.subtract.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.subtract.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.subtract.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.subtract.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.subtract.string.string
+expected-rejection	ok	ok	diagnostic				CMP.subtract.string.null
+expected-rejection	ok	ok	diagnostic				CMP.subtract.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.subtract.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.subtract.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.subtract.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.subtract.null.string
+expected-rejection	ok	ok	diagnostic				CMP.subtract.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.multiply.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.multiply.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.multiply.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.multiply.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.multiply.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.multiply.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.multiply.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.multiply.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.multiply.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.multiply.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.multiply.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.multiply.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.multiply.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.multiply.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.multiply.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.multiply.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.multiply.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.multiply.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.multiply.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.multiply.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.multiply.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.multiply.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.multiply.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.multiply.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.multiply.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.multiply.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.multiply.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.multiply.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.multiply.string.string
+expected-rejection	ok	ok	diagnostic				CMP.multiply.string.null
+expected-rejection	ok	ok	diagnostic				CMP.multiply.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.multiply.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.multiply.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.multiply.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.multiply.null.string
+expected-rejection	ok	ok	diagnostic				CMP.multiply.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.divide.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.divide.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.divide.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.divide.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.divide.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.divide.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.divide.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.divide.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.divide.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.divide.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.divide.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.divide.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.divide.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.divide.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.divide.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.divide.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.divide.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.divide.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.divide.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.divide.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.divide.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.divide.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.divide.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.divide.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.divide.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.divide.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.divide.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.divide.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.divide.string.string
+expected-rejection	ok	ok	diagnostic				CMP.divide.string.null
+expected-rejection	ok	ok	diagnostic				CMP.divide.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.divide.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.divide.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.divide.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.divide.null.string
+expected-rejection	ok	ok	diagnostic				CMP.divide.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.remainder.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.remainder.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.remainder.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.remainder.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.remainder.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.remainder.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.remainder.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.remainder.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.remainder.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.remainder.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.remainder.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.remainder.uint8.null
+expected-rejection	ok	ok	diagnostic				CMP.remainder.float64.int64
+expected-rejection	ok	ok	diagnostic				CMP.remainder.float64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.remainder.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.remainder.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.remainder.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.remainder.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.remainder.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.remainder.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.remainder.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.remainder.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.remainder.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.remainder.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.remainder.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.remainder.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.remainder.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.remainder.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.remainder.string.string
+expected-rejection	ok	ok	diagnostic				CMP.remainder.string.null
+expected-rejection	ok	ok	diagnostic				CMP.remainder.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.remainder.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.remainder.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.remainder.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.remainder.null.string
+expected-rejection	ok	ok	diagnostic				CMP.remainder.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.power.int64.int64
+expected-rejection	ok	ok	diagnostic				CMP.power.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.power.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.power.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.power.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.power.int64.null
+expected-rejection	ok	ok	diagnostic				CMP.power.uint8.int64
+expected-rejection	ok	ok	diagnostic				CMP.power.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.power.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.power.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.power.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.power.uint8.null
+expected-rejection	ok	ok	diagnostic				CMP.power.float64.int64
+expected-rejection	ok	ok	diagnostic				CMP.power.float64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.power.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.power.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.power.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.power.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.power.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.power.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.power.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.power.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.power.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.power.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.power.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.power.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.power.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.power.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.power.string.string
+expected-rejection	ok	ok	diagnostic				CMP.power.string.null
+expected-rejection	ok	ok	diagnostic				CMP.power.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.power.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.power.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.power.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.power.null.string
+expected-rejection	ok	ok	diagnostic				CMP.power.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_and.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_and.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_and.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_and.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.uint8.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.float64.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.float64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.string.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.string.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.null.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_and.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_or.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_or.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_or.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_or.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.uint8.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.float64.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.float64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.string.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.string.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.null.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_or.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_xor.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_xor.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_xor.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.bit_xor.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.uint8.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.float64.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.float64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.string.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.string.null
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.null.string
+expected-rejection	ok	ok	diagnostic				CMP.bit_xor.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.shift_left.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.shift_left.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.shift_left.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.shift_left.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.uint8.null
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.float64.int64
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.float64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.string.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.string.null
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.null.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_left.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.shift_right.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.shift_right.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.shift_right.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.shift_right.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.uint8.null
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.float64.int64
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.float64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.string.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.string.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.string.null
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.null.string
+expected-rejection	ok	ok	diagnostic				CMP.shift_right.null.null
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.int64.int64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.int64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.int64.float64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.int64.bool
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.int64.string
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.int64.null
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.uint8.int64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.uint8.uint8
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.uint8.float64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.uint8.bool
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.uint8.string
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.uint8.null
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.float64.int64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.float64.uint8
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.float64.float64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.float64.bool
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.float64.string
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.float64.null
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.bool.int64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.bool.uint8
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.bool.float64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.bool.bool
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.bool.string
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.bool.null
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.string.int64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.string.uint8
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.string.float64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CMP.concatenate.string.string
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.string.null
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.null.int64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.null.uint8
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.null.float64
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.null.bool
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.null.string
+expected-rejection	ok	ok	diagnostic				CMP.concatenate.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.int64.++.prefix.discarded
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.int64.++.prefix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.int64.++.postfix.discarded
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.int64.++.postfix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.int64.--.prefix.discarded
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.int64.--.prefix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.int64.--.postfix.discarded
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.int64.--.postfix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.uint8.++.prefix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.uint8.++.prefix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.uint8.++.postfix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.uint8.++.postfix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.uint8.--.prefix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.uint8.--.prefix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.uint8.--.postfix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.uint8.--.postfix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.float64.++.prefix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.float64.++.prefix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.float64.++.postfix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.float64.++.postfix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.float64.--.prefix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.float64.--.prefix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	UPD.float64.--.postfix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.float64.--.postfix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.bool.++.prefix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.bool.++.prefix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.bool.++.postfix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.bool.++.postfix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.bool.--.prefix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.bool.--.prefix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.bool.--.postfix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.bool.--.postfix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.string.++.prefix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.string.++.prefix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.string.++.postfix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.string.++.postfix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.string.--.prefix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.string.--.prefix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.string.--.postfix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.string.--.postfix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.null.++.prefix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.null.++.prefix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.null.++.postfix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.null.++.postfix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.null.--.prefix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.null.--.prefix.whole-RHS
+expected-rejection	ok	ok	diagnostic				UPD.null.--.postfix.discarded
+expected-rejection	ok	ok	diagnostic				UPD.null.--.postfix.whole-RHS
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.assignment.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.reference.int64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.int64.uint8
+expected-rejection	ok	ok	diagnostic				CONV.assignment.int64.uint8
+expected-rejection	ok	ok	diagnostic				CONV.reference.int64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.int64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.int64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.int64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.int64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.int64.float64
+expected-rejection	ok	ok	diagnostic				CONV.assignment.int64.float64
+expected-rejection	ok	ok	diagnostic				CONV.reference.int64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.int64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.int64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.int64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.int64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.int64.bool
+expected-rejection	ok	ok	diagnostic				CONV.assignment.int64.bool
+expected-rejection	ok	ok	diagnostic				CONV.reference.int64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.int64.string
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.int64.string
+expected-rejection	ok	ok	diagnostic				CONV.argument.int64.string
+expected-rejection	ok	ok	diagnostic				CONV.default.int64.string
+expected-rejection	ok	ok	diagnostic				CONV.return.int64.string
+expected-rejection	ok	ok	diagnostic				CONV.assignment.int64.string
+expected-rejection	ok	ok	diagnostic				CONV.reference.int64.string
+expected-rejection	ok	ok	diagnostic				CONV.cast.int64.null
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.int64.null
+expected-rejection	ok	ok	diagnostic				CONV.argument.int64.null
+expected-rejection	ok	ok	diagnostic				CONV.default.int64.null
+expected-rejection	ok	ok	diagnostic				CONV.return.int64.null
+expected-rejection	ok	ok	diagnostic				CONV.assignment.int64.null
+expected-rejection	ok	ok	diagnostic				CONV.reference.int64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.uint8.int64
+expected-rejection	ok	ok	diagnostic				CONV.assignment.uint8.int64
+expected-rejection	ok	ok	diagnostic				CONV.reference.uint8.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.assignment.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.reference.uint8.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.uint8.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.uint8.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.uint8.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.uint8.float64
+expected-rejection	ok	ok	diagnostic				CONV.assignment.uint8.float64
+expected-rejection	ok	ok	diagnostic				CONV.reference.uint8.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.uint8.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.uint8.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.uint8.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.uint8.bool
+expected-rejection	ok	ok	diagnostic				CONV.assignment.uint8.bool
+expected-rejection	ok	ok	diagnostic				CONV.reference.uint8.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.uint8.string
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.uint8.string
+expected-rejection	ok	ok	diagnostic				CONV.argument.uint8.string
+expected-rejection	ok	ok	diagnostic				CONV.return.uint8.string
+expected-rejection	ok	ok	diagnostic				CONV.assignment.uint8.string
+expected-rejection	ok	ok	diagnostic				CONV.reference.uint8.string
+expected-rejection	ok	ok	diagnostic				CONV.cast.uint8.null
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.uint8.null
+expected-rejection	ok	ok	diagnostic				CONV.argument.uint8.null
+expected-rejection	ok	ok	diagnostic				CONV.return.uint8.null
+expected-rejection	ok	ok	diagnostic				CONV.assignment.uint8.null
+expected-rejection	ok	ok	diagnostic				CONV.reference.uint8.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.float64.int64
+expected-rejection	ok	ok	diagnostic				CONV.assignment.float64.int64
+expected-rejection	ok	ok	diagnostic				CONV.reference.float64.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.float64.uint8
+expected-rejection	ok	ok	diagnostic				CONV.assignment.float64.uint8
+expected-rejection	ok	ok	diagnostic				CONV.reference.float64.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.assignment.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.reference.float64.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.float64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.float64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.float64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.float64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.float64.bool
+expected-rejection	ok	ok	diagnostic				CONV.assignment.float64.bool
+expected-rejection	ok	ok	diagnostic				CONV.reference.float64.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.float64.string
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.float64.string
+expected-rejection	ok	ok	diagnostic				CONV.argument.float64.string
+expected-rejection	ok	ok	diagnostic				CONV.default.float64.string
+expected-rejection	ok	ok	diagnostic				CONV.return.float64.string
+expected-rejection	ok	ok	diagnostic				CONV.assignment.float64.string
+expected-rejection	ok	ok	diagnostic				CONV.reference.float64.string
+expected-rejection	ok	ok	diagnostic				CONV.cast.float64.null
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.float64.null
+expected-rejection	ok	ok	diagnostic				CONV.argument.float64.null
+expected-rejection	ok	ok	diagnostic				CONV.default.float64.null
+expected-rejection	ok	ok	diagnostic				CONV.return.float64.null
+expected-rejection	ok	ok	diagnostic				CONV.assignment.float64.null
+expected-rejection	ok	ok	diagnostic				CONV.reference.float64.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.bool.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.bool.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.bool.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.bool.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.bool.int64
+expected-rejection	ok	ok	diagnostic				CONV.assignment.bool.int64
+expected-rejection	ok	ok	diagnostic				CONV.reference.bool.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.bool.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.bool.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.bool.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.bool.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.bool.uint8
+expected-rejection	ok	ok	diagnostic				CONV.assignment.bool.uint8
+expected-rejection	ok	ok	diagnostic				CONV.reference.bool.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.bool.float64
+expected-rejection	ok	ok	diagnostic				CONV.assignment.bool.float64
+expected-rejection	ok	ok	diagnostic				CONV.reference.bool.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.assignment.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.reference.bool.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.bool.string
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.bool.string
+expected-rejection	ok	ok	diagnostic				CONV.argument.bool.string
+expected-rejection	ok	ok	diagnostic				CONV.default.bool.string
+expected-rejection	ok	ok	diagnostic				CONV.return.bool.string
+expected-rejection	ok	ok	diagnostic				CONV.assignment.bool.string
+expected-rejection	ok	ok	diagnostic				CONV.reference.bool.string
+expected-rejection	ok	ok	diagnostic				CONV.cast.bool.null
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.bool.null
+expected-rejection	ok	ok	diagnostic				CONV.argument.bool.null
+expected-rejection	ok	ok	diagnostic				CONV.default.bool.null
+expected-rejection	ok	ok	diagnostic				CONV.return.bool.null
+expected-rejection	ok	ok	diagnostic				CONV.assignment.bool.null
+expected-rejection	ok	ok	diagnostic				CONV.reference.bool.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.string.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.string.int64
+expected-rejection	ok	ok	diagnostic				CONV.argument.string.int64
+expected-rejection	ok	ok	diagnostic				CONV.default.string.int64
+expected-rejection	ok	ok	diagnostic				CONV.return.string.int64
+expected-rejection	ok	ok	diagnostic				CONV.assignment.string.int64
+expected-rejection	ok	ok	diagnostic				CONV.reference.string.int64
+expected-rejection	ok	ok	diagnostic				CONV.cast.string.uint8
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.string.uint8
+expected-rejection	ok	ok	diagnostic				CONV.argument.string.uint8
+expected-rejection	ok	ok	diagnostic				CONV.default.string.uint8
+expected-rejection	ok	ok	diagnostic				CONV.return.string.uint8
+expected-rejection	ok	ok	diagnostic				CONV.assignment.string.uint8
+expected-rejection	ok	ok	diagnostic				CONV.reference.string.uint8
+expected-rejection	ok	ok	diagnostic				CONV.cast.string.float64
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.string.float64
+expected-rejection	ok	ok	diagnostic				CONV.argument.string.float64
+expected-rejection	ok	ok	diagnostic				CONV.default.string.float64
+expected-rejection	ok	ok	diagnostic				CONV.return.string.float64
+expected-rejection	ok	ok	diagnostic				CONV.assignment.string.float64
+expected-rejection	ok	ok	diagnostic				CONV.reference.string.float64
+expected-rejection	ok	ok	diagnostic				CONV.cast.string.bool
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.string.bool
+expected-rejection	ok	ok	diagnostic				CONV.argument.string.bool
+expected-rejection	ok	ok	diagnostic				CONV.default.string.bool
+expected-rejection	ok	ok	diagnostic				CONV.return.string.bool
+expected-rejection	ok	ok	diagnostic				CONV.assignment.string.bool
+expected-rejection	ok	ok	diagnostic				CONV.reference.string.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.string.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.string.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.string.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.string.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.string.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.assignment.string.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.reference.string.string
+expected-rejection	ok	ok	diagnostic				CONV.cast.string.null
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.string.null
+expected-rejection	ok	ok	diagnostic				CONV.argument.string.null
+expected-rejection	ok	ok	diagnostic				CONV.default.string.null
+expected-rejection	ok	ok	diagnostic				CONV.return.string.null
+expected-rejection	ok	ok	diagnostic				CONV.assignment.string.null
+expected-rejection	ok	ok	diagnostic				CONV.reference.string.null
+expected-rejection	ok	ok	diagnostic				CONV.cast.null.int64
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.null.int64
+expected-rejection	ok	ok	diagnostic				CONV.argument.null.int64
+expected-rejection	ok	ok	diagnostic				CONV.default.null.int64
+expected-rejection	ok	ok	diagnostic				CONV.return.null.int64
+expected-rejection	ok	ok	diagnostic				CONV.assignment.null.int64
+expected-rejection	ok	ok	diagnostic				CONV.reference.null.int64
+expected-rejection	ok	ok	diagnostic				CONV.cast.null.uint8
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.null.uint8
+expected-rejection	ok	ok	diagnostic				CONV.argument.null.uint8
+expected-rejection	ok	ok	diagnostic				CONV.default.null.uint8
+expected-rejection	ok	ok	diagnostic				CONV.return.null.uint8
+expected-rejection	ok	ok	diagnostic				CONV.assignment.null.uint8
+expected-rejection	ok	ok	diagnostic				CONV.reference.null.uint8
+expected-rejection	ok	ok	diagnostic				CONV.cast.null.float64
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.null.float64
+expected-rejection	ok	ok	diagnostic				CONV.argument.null.float64
+expected-rejection	ok	ok	diagnostic				CONV.default.null.float64
+expected-rejection	ok	ok	diagnostic				CONV.return.null.float64
+expected-rejection	ok	ok	diagnostic				CONV.assignment.null.float64
+expected-rejection	ok	ok	diagnostic				CONV.reference.null.float64
+expected-rejection	ok	ok	diagnostic				CONV.cast.null.bool
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.null.bool
+expected-rejection	ok	ok	diagnostic				CONV.argument.null.bool
+expected-rejection	ok	ok	diagnostic				CONV.default.null.bool
+expected-rejection	ok	ok	diagnostic				CONV.return.null.bool
+expected-rejection	ok	ok	diagnostic				CONV.assignment.null.bool
+expected-rejection	ok	ok	diagnostic				CONV.reference.null.bool
+runtime-witness	ok	ok	ok	ok	emitted	emitted	CONV.cast.null.string
+expected-rejection	ok	ok	diagnostic				CONV.typed-local.null.string
+expected-rejection	ok	ok	diagnostic				CONV.argument.null.string
+expected-rejection	ok	ok	diagnostic				CONV.default.null.string
+expected-rejection	ok	ok	diagnostic				CONV.return.null.string
+expected-rejection	ok	ok	diagnostic				CONV.assignment.null.string
+expected-rejection	ok	ok	diagnostic				CONV.reference.null.string
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.cast.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.typed-local.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.argument.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.default.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.return.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.assignment.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	CONV.reference.null.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	INFER.int64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	INFER.uint8
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	INFER.float64
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	INFER.bool
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	INFER.string
+expected-rejection	ok	ok	diagnostic				INFER.null
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	T01.core
+expected-rejection	ok	ok	diagnostic				T01.optional-off
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	T02.alias-store
+expected-rejection	ok	ok	diagnostic				T02.alias-not-promotion
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	T03.int-prefix
+expected-rejection	diagnostic						T03.binary-prefix
+expected-rejection	ok	ok	diagnostic				T03.float-overflow
+runtime-witness	ok	ok	ok	ok	emitted	emitted	T03.embedded-byte
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	T04.const-read
+expected-rejection	ok	ok	diagnostic				T04.const-overflow
+expected-rejection	ok	ok	diagnostic				T06.void-value
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	T07.inline-struct
+expected-rejection	ok	ok	diagnostic				T07.inline-incomplete
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	T10.absent-vs-false
+expected-rejection	ok	ok	diagnostic				T11.provider-off
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O01.divide-zero
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O01.rounding
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O02.power-negative
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O03.shift-width
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O04.byte-unary
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O05.string-nul
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O06.identity-effects
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O07.lazy-and
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O08.presence
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O09.concat-nul
+runtime-witness	ok	ok	ok	ok	emitted	emitted	O10.writeback
+expected-rejection	ok	ok	diagnostic				C01.no-implicit-byte
+expected-rejection	ok	ok	diagnostic				C02.range-known
+runtime-witness	ok	ok	ok	ok	emitted	emitted	C02.range-dynamic
+runtime-witness	ok	ok	ok	ok	emitted	emitted	C03.decimal-local
+expected-rejection	ok	ok	diagnostic				C03.decimal-not-arg
+runtime-witness	ok	ok	ok	ok	emitted	emitted	C04.no-rhs-truncation
+runtime-witness	ok	ok	ok	ok	emitted	emitted	C05.present-zero
+admission-and-emission-match	ok	ok	ok	ok	emitted	emitted	S01.rebind
+runtime-witness	ok	ok	ok	ok	emitted	emitted	S03.float-field-default
+runtime-witness	ok	ok	ok	ok	emitted	emitted	S05.copy-record
+expected-rejection	ok	ok	diagnostic				S06.bad-ref
+runtime-witness	ok	ok	ok	ok	emitted	emitted	S09.string-copy
+runtime-witness	ok	ok	ok	ok	emitted	emitted	S10.chain
+runtime-witness	ok	ok	ok	ok	emitted	emitted	K11.string-byte
+runtime-witness	ok	ok	ok	ok	emitted	emitted	K13.echo-null
+runtime-witness	ok	ok	ok	ok	emitted	emitted	F01.direct-call
+runtime-witness	ok	ok	ok	ok	emitted	emitted	F02.member-receiver
+runtime-witness	ok	ok	ok	ok	emitted	emitted	F03.ctor-argument
+runtime-witness	ok	ok	ok	ok	emitted	emitted	F05.scalar-default
+runtime-witness	ok	ok	ok	ok	emitted	emitted	F08.builtin-strlen
+expected-rejection	ok	ok	diagnostic				F09.typed-builtin-wrong
+runtime-witness	ok	ok	ok	ok	emitted	emitted	B01.short-branch
+runtime-witness	ok	ok	ok	ok	emitted	emitted	B03.continue-update
+runtime-witness	ok	ok	ok	ok	emitted	emitted	B04.finally-before-exit
+runtime-witness	ok	ok	ok	ok	emitted	emitted	B08.entry-early
+expected-rejection	ok	diagnostic					D02.duplicate-function
+expected-rejection	ok	ok	diagnostic				D03.final-base
+runtime-witness	ok	ok	ok	ok	emitted	emitted	D05.trait-diamond
+expected-rejection	ok	ok	diagnostic				D05.trait-cycle
+expected-rejection	ok	ok	diagnostic				D06.trait-collision
+runtime-witness	ok	ok	ok	ok	emitted	emitted	D06.trait-alias
+expected-rejection	ok	ok	diagnostic				D07.requirement-missing
+runtime-witness	ok	ok	ok	ok	emitted	emitted	D07.requirement-provided

@@ -1,0 +1,13 @@
+expected	parse	symbols	prepare	lower	cpp	llvm	message	case_id
+emit	ok	ok	ok	ok	emitted	emitted		C07.nominal-view.upcast
+reject-prepare	ok	ok	diagnostic				entry.phs:1:112: Reference argument requires exact storage type Base, received Child	C07.nominal-view.invariant-reference
+reject-prepare	ok	ok	diagnostic				entry.phs:1:102: Object access requires related classes or related structs	C07.nominal-view.unrelated-cast
+emit	ok	ok	ok	ok	emitted	emitted		S04.named-data.valid
+reject-prepare	ok	ok	diagnostic				entry.phs:1:82: Unknown named argument: other on Owner	S04.named-data.unknown
+reject-prepare	ok	ok	diagnostic				entry.phs:1:102: Parameter supplied twice: input	S04.named-data.duplicate
+reject-prepare	ok	ok	diagnostic				entry.phs:1:99: Missing required argument: input	S04.named-data.missing
+reject-parse	diagnostic						entry.phs:1:56: Constructors cannot take writable reference parameters	S04.named-data.writable-reference
+emit	ok	ok	ok	ok	emitted	emitted		S07.weak-state.lock
+reject-prepare	ok	ok	diagnostic				entry.phs:1:39: Unsupported condition type: weak<Item>	S07.weak-state.condition
+emit	ok	ok	ok	ok	emitted	emitted		S08.finally-cleanup.rollback
+reject-prepare	ok	ok	diagnostic				entry.phs:1:58: Inaccessible destructor: Owner	S08.finally-cleanup.inaccessible

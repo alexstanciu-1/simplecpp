@@ -1,0 +1,5 @@
+expected_stdout	expected_exit	expected_stderr	cpp	cpp_exit	cpp_stderr	cpp_detail	llvm	llvm_exit	llvm_stderr	llvm_detail	case_id
+true	0		generate			<tmp>/main.phs:1:6: Function io_stdout requires module runtime-io	generate			<tmp>/main.phs:1:6: Function io_stdout requires module runtime-io	io.off
+true	0		generate			<tmp>/main.phs:1:33: This isset slice requires a carrier or owned callable	generate			<tmp>/main.phs:1:33: This isset slice requires a carrier or owned callable	io.handle
+2true	0		pass	0		2true	pass	0		2true	io.stream
+	1	unsupported stream mode	pass	1	unsupported stream mode		pass	1	unsupported stream mode		io.invalid

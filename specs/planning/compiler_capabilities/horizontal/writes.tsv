@@ -1,0 +1,625 @@
+payload	place	op	stage	message	case_id
+int	local	=	emitted		int.local.=
+int	ref	=	emitted		int.ref.=
+int	inline	=	emitted		int.inline.=
+int	value	=	emitted		int.value.=
+int	class	=	emitted		int.class.=
+int	shared	=	emitted		int.shared.=
+int	unique	=	emitted		int.unique.=
+int	static	=	emitted		int.static.=
+int	local	+=	emitted		int.local.+=
+int	ref	+=	emitted		int.ref.+=
+int	inline	+=	emitted		int.inline.+=
+int	value	+=	emitted		int.value.+=
+int	class	+=	emitted		int.class.+=
+int	shared	+=	emitted		int.shared.+=
+int	unique	+=	emitted		int.unique.+=
+int	static	+=	emitted		int.static.+=
+int	local	-=	emitted		int.local.-=
+int	ref	-=	emitted		int.ref.-=
+int	inline	-=	emitted		int.inline.-=
+int	value	-=	emitted		int.value.-=
+int	class	-=	emitted		int.class.-=
+int	shared	-=	emitted		int.shared.-=
+int	unique	-=	emitted		int.unique.-=
+int	static	-=	emitted		int.static.-=
+int	local	*=	emitted		int.local.*=
+int	ref	*=	emitted		int.ref.*=
+int	inline	*=	emitted		int.inline.*=
+int	value	*=	emitted		int.value.*=
+int	class	*=	emitted		int.class.*=
+int	shared	*=	emitted		int.shared.*=
+int	unique	*=	emitted		int.unique.*=
+int	static	*=	emitted		int.static.*=
+int	local	/=	emitted		int.local./=
+int	ref	/=	emitted		int.ref./=
+int	inline	/=	emitted		int.inline./=
+int	value	/=	emitted		int.value./=
+int	class	/=	emitted		int.class./=
+int	shared	/=	emitted		int.shared./=
+int	unique	/=	emitted		int.unique./=
+int	static	/=	emitted		int.static./=
+int	local	%=	emitted		int.local.%=
+int	ref	%=	emitted		int.ref.%=
+int	inline	%=	emitted		int.inline.%=
+int	value	%=	emitted		int.value.%=
+int	class	%=	emitted		int.class.%=
+int	shared	%=	emitted		int.shared.%=
+int	unique	%=	emitted		int.unique.%=
+int	static	%=	emitted		int.static.%=
+int	local	**=	emitted		int.local.**=
+int	ref	**=	emitted		int.ref.**=
+int	inline	**=	emitted		int.inline.**=
+int	value	**=	emitted		int.value.**=
+int	class	**=	emitted		int.class.**=
+int	shared	**=	emitted		int.shared.**=
+int	unique	**=	emitted		int.unique.**=
+int	static	**=	emitted		int.static.**=
+int	local	&=	emitted		int.local.&=
+int	ref	&=	emitted		int.ref.&=
+int	inline	&=	emitted		int.inline.&=
+int	value	&=	emitted		int.value.&=
+int	class	&=	emitted		int.class.&=
+int	shared	&=	emitted		int.shared.&=
+int	unique	&=	emitted		int.unique.&=
+int	static	&=	emitted		int.static.&=
+int	local	|=	emitted		int.local.|=
+int	ref	|=	emitted		int.ref.|=
+int	inline	|=	emitted		int.inline.|=
+int	value	|=	emitted		int.value.|=
+int	class	|=	emitted		int.class.|=
+int	shared	|=	emitted		int.shared.|=
+int	unique	|=	emitted		int.unique.|=
+int	static	|=	emitted		int.static.|=
+int	local	^=	emitted		int.local.^=
+int	ref	^=	emitted		int.ref.^=
+int	inline	^=	emitted		int.inline.^=
+int	value	^=	emitted		int.value.^=
+int	class	^=	emitted		int.class.^=
+int	shared	^=	emitted		int.shared.^=
+int	unique	^=	emitted		int.unique.^=
+int	static	^=	emitted		int.static.^=
+int	local	<<=	emitted		int.local.<<=
+int	ref	<<=	emitted		int.ref.<<=
+int	inline	<<=	emitted		int.inline.<<=
+int	value	<<=	emitted		int.value.<<=
+int	class	<<=	emitted		int.class.<<=
+int	shared	<<=	emitted		int.shared.<<=
+int	unique	<<=	emitted		int.unique.<<=
+int	static	<<=	emitted		int.static.<<=
+int	local	>>=	emitted		int.local.>>=
+int	ref	>>=	emitted		int.ref.>>=
+int	inline	>>=	emitted		int.inline.>>=
+int	value	>>=	emitted		int.value.>>=
+int	class	>>=	emitted		int.class.>>=
+int	shared	>>=	emitted		int.shared.>>=
+int	unique	>>=	emitted		int.unique.>>=
+int	static	>>=	emitted		int.static.>>=
+int	local	++	emitted		int.local.++
+int	ref	++	emitted		int.ref.++
+int	inline	++	emitted		int.inline.++
+int	value	++	emitted		int.value.++
+int	class	++	emitted		int.class.++
+int	shared	++	emitted		int.shared.++
+int	unique	++	emitted		int.unique.++
+int	static	++	emitted		int.static.++
+int	local	--	emitted		int.local.--
+int	ref	--	emitted		int.ref.--
+int	inline	--	emitted		int.inline.--
+int	value	--	emitted		int.value.--
+int	class	--	emitted		int.class.--
+int	shared	--	emitted		int.shared.--
+int	unique	--	emitted		int.unique.--
+int	static	--	emitted		int.static.--
+int	local	pre++	emitted		int.local.pre++
+int	ref	pre++	emitted		int.ref.pre++
+int	inline	pre++	emitted		int.inline.pre++
+int	value	pre++	emitted		int.value.pre++
+int	class	pre++	emitted		int.class.pre++
+int	shared	pre++	emitted		int.shared.pre++
+int	unique	pre++	emitted		int.unique.pre++
+int	static	pre++	emitted		int.static.pre++
+int	local	pre--	emitted		int.local.pre--
+int	ref	pre--	emitted		int.ref.pre--
+int	inline	pre--	emitted		int.inline.pre--
+int	value	pre--	emitted		int.value.pre--
+int	class	pre--	emitted		int.class.pre--
+int	shared	pre--	emitted		int.shared.pre--
+int	unique	pre--	emitted		int.unique.pre--
+int	static	pre--	emitted		int.static.pre--
+?int	local	=	emitted		?int.local.=
+?int	ref	=	emitted		?int.ref.=
+?int	inline	=	emitted		?int.inline.=
+?int	value	=	emitted		?int.value.=
+?int	class	=	emitted		?int.class.=
+?int	shared	=	emitted		?int.shared.=
+?int	unique	=	emitted		?int.unique.=
+?int	static	=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.=
+?int	local	+=	emitted		?int.local.+=
+?int	ref	+=	emitted		?int.ref.+=
+?int	inline	+=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline.+=
+?int	value	+=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value.+=
+?int	class	+=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class.+=
+?int	shared	+=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared.+=
+?int	unique	+=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique.+=
+?int	static	+=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.+=
+?int	local	-=	emitted		?int.local.-=
+?int	ref	-=	emitted		?int.ref.-=
+?int	inline	-=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline.-=
+?int	value	-=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value.-=
+?int	class	-=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class.-=
+?int	shared	-=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared.-=
+?int	unique	-=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique.-=
+?int	static	-=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.-=
+?int	local	*=	emitted		?int.local.*=
+?int	ref	*=	emitted		?int.ref.*=
+?int	inline	*=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline.*=
+?int	value	*=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value.*=
+?int	class	*=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class.*=
+?int	shared	*=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared.*=
+?int	unique	*=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique.*=
+?int	static	*=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.*=
+?int	local	/=	emitted		?int.local./=
+?int	ref	/=	emitted		?int.ref./=
+?int	inline	/=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline./=
+?int	value	/=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value./=
+?int	class	/=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class./=
+?int	shared	/=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared./=
+?int	unique	/=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique./=
+?int	static	/=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static./=
+?int	local	%=	emitted		?int.local.%=
+?int	ref	%=	emitted		?int.ref.%=
+?int	inline	%=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline.%=
+?int	value	%=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value.%=
+?int	class	%=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class.%=
+?int	shared	%=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared.%=
+?int	unique	%=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique.%=
+?int	static	%=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.%=
+?int	local	**=	emitted		?int.local.**=
+?int	ref	**=	emitted		?int.ref.**=
+?int	inline	**=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline.**=
+?int	value	**=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value.**=
+?int	class	**=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class.**=
+?int	shared	**=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared.**=
+?int	unique	**=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique.**=
+?int	static	**=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.**=
+?int	local	&=	emitted		?int.local.&=
+?int	ref	&=	emitted		?int.ref.&=
+?int	inline	&=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline.&=
+?int	value	&=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value.&=
+?int	class	&=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class.&=
+?int	shared	&=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared.&=
+?int	unique	&=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique.&=
+?int	static	&=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.&=
+?int	local	|=	emitted		?int.local.|=
+?int	ref	|=	emitted		?int.ref.|=
+?int	inline	|=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline.|=
+?int	value	|=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value.|=
+?int	class	|=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class.|=
+?int	shared	|=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared.|=
+?int	unique	|=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique.|=
+?int	static	|=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.|=
+?int	local	^=	emitted		?int.local.^=
+?int	ref	^=	emitted		?int.ref.^=
+?int	inline	^=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline.^=
+?int	value	^=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value.^=
+?int	class	^=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class.^=
+?int	shared	^=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared.^=
+?int	unique	^=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique.^=
+?int	static	^=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.^=
+?int	local	<<=	emitted		?int.local.<<=
+?int	ref	<<=	emitted		?int.ref.<<=
+?int	inline	<<=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline.<<=
+?int	value	<<=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value.<<=
+?int	class	<<=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class.<<=
+?int	shared	<<=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared.<<=
+?int	unique	<<=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique.<<=
+?int	static	<<=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.<<=
+?int	local	>>=	emitted		?int.local.>>=
+?int	ref	>>=	emitted		?int.ref.>>=
+?int	inline	>>=	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.inline.>>=
+?int	value	>>=	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.value.>>=
+?int	class	>>=	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.class.>>=
+?int	shared	>>=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.shared.>>=
+?int	unique	>>=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?int.unique.>>=
+?int	static	>>=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.>>=
+?int	local	++	emitted		?int.local.++
+?int	ref	++	emitted		?int.ref.++
+?int	inline	++	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.inline.++
+?int	value	++	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.value.++
+?int	class	++	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.class.++
+?int	shared	++	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.shared.++
+?int	unique	++	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.unique.++
+?int	static	++	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.++
+?int	local	--	emitted		?int.local.--
+?int	ref	--	emitted		?int.ref.--
+?int	inline	--	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.inline.--
+?int	value	--	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.value.--
+?int	class	--	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.class.--
+?int	shared	--	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.shared.--
+?int	unique	--	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.unique.--
+?int	static	--	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.--
+?int	local	pre++	emitted		?int.local.pre++
+?int	ref	pre++	emitted		?int.ref.pre++
+?int	inline	pre++	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.inline.pre++
+?int	value	pre++	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.value.pre++
+?int	class	pre++	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.class.pre++
+?int	shared	pre++	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.shared.pre++
+?int	unique	pre++	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.unique.pre++
+?int	static	pre++	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.pre++
+?int	local	pre--	emitted		?int.local.pre--
+?int	ref	pre--	emitted		?int.ref.pre--
+?int	inline	pre--	lower	entry.phs:1:57: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.inline.pre--
+?int	value	pre--	lower	entry.phs:1:63: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.value.pre--
+?int	class	pre--	lower	entry.phs:1:56: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.class.pre--
+?int	shared	pre--	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.shared.pre--
+?int	unique	pre--	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_property_update	?int.unique.pre--
+?int	static	pre--	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.pre--
+?int	local	??=	emitted		?int.local.??=
+?int	ref	??=	prepare	entry.phs:1:34: Coalescing assignment requires a plain local statement	?int.ref.??=
+?int	inline	??=	emitted		?int.inline.??=
+?int	value	??=	emitted		?int.value.??=
+?int	class	??=	emitted		?int.class.??=
+?int	shared	??=	emitted		?int.shared.??=
+?int	unique	??=	lower	entry.phs:1:65: Unsupported scalar lowering: scpp\compiler\ast_field_expression	?int.unique.??=
+?int	static	??=	prepare	entry.phs:1:18: Unsupported static property type: nullable<int>	?int.static.??=
+?byte	local	=	emitted		?byte.local.=
+?byte	ref	=	emitted		?byte.ref.=
+?byte	inline	=	emitted		?byte.inline.=
+?byte	value	=	emitted		?byte.value.=
+?byte	class	=	emitted		?byte.class.=
+?byte	shared	=	emitted		?byte.shared.=
+?byte	unique	=	emitted		?byte.unique.=
+?byte	static	=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.=
+?byte	local	+=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local.+=
+?byte	ref	+=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref.+=
+?byte	inline	+=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline.+=
+?byte	value	+=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value.+=
+?byte	class	+=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class.+=
+?byte	shared	+=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared.+=
+?byte	unique	+=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique.+=
+?byte	static	+=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.+=
+?byte	local	-=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local.-=
+?byte	ref	-=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref.-=
+?byte	inline	-=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline.-=
+?byte	value	-=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value.-=
+?byte	class	-=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class.-=
+?byte	shared	-=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared.-=
+?byte	unique	-=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique.-=
+?byte	static	-=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.-=
+?byte	local	*=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local.*=
+?byte	ref	*=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref.*=
+?byte	inline	*=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline.*=
+?byte	value	*=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value.*=
+?byte	class	*=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class.*=
+?byte	shared	*=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared.*=
+?byte	unique	*=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique.*=
+?byte	static	*=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.*=
+?byte	local	/=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local./=
+?byte	ref	/=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref./=
+?byte	inline	/=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline./=
+?byte	value	/=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value./=
+?byte	class	/=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class./=
+?byte	shared	/=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared./=
+?byte	unique	/=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique./=
+?byte	static	/=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static./=
+?byte	local	%=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local.%=
+?byte	ref	%=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref.%=
+?byte	inline	%=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline.%=
+?byte	value	%=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value.%=
+?byte	class	%=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class.%=
+?byte	shared	%=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared.%=
+?byte	unique	%=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique.%=
+?byte	static	%=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.%=
+?byte	local	**=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local.**=
+?byte	ref	**=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref.**=
+?byte	inline	**=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline.**=
+?byte	value	**=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value.**=
+?byte	class	**=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class.**=
+?byte	shared	**=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared.**=
+?byte	unique	**=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique.**=
+?byte	static	**=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.**=
+?byte	local	&=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local.&=
+?byte	ref	&=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref.&=
+?byte	inline	&=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline.&=
+?byte	value	&=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value.&=
+?byte	class	&=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class.&=
+?byte	shared	&=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared.&=
+?byte	unique	&=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique.&=
+?byte	static	&=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.&=
+?byte	local	|=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local.|=
+?byte	ref	|=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref.|=
+?byte	inline	|=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline.|=
+?byte	value	|=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value.|=
+?byte	class	|=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class.|=
+?byte	shared	|=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared.|=
+?byte	unique	|=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique.|=
+?byte	static	|=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.|=
+?byte	local	^=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local.^=
+?byte	ref	^=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref.^=
+?byte	inline	^=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline.^=
+?byte	value	^=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value.^=
+?byte	class	^=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class.^=
+?byte	shared	^=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared.^=
+?byte	unique	^=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique.^=
+?byte	static	^=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.^=
+?byte	local	<<=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local.<<=
+?byte	ref	<<=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref.<<=
+?byte	inline	<<=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline.<<=
+?byte	value	<<=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value.<<=
+?byte	class	<<=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class.<<=
+?byte	shared	<<=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared.<<=
+?byte	unique	<<=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique.<<=
+?byte	static	<<=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.<<=
+?byte	local	>>=	prepare	entry.phs:1:20: Unsupported compound operands or write-back type	?byte.local.>>=
+?byte	ref	>>=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	?byte.ref.>>=
+?byte	inline	>>=	prepare	entry.phs:1:64: Unsupported compound operands or write-back type	?byte.inline.>>=
+?byte	value	>>=	prepare	entry.phs:1:70: Unsupported compound operands or write-back type	?byte.value.>>=
+?byte	class	>>=	prepare	entry.phs:1:63: Unsupported compound operands or write-back type	?byte.class.>>=
+?byte	shared	>>=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.shared.>>=
+?byte	unique	>>=	prepare	entry.phs:1:72: Unsupported compound operands or write-back type	?byte.unique.>>=
+?byte	static	>>=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.>>=
+?byte	local	++	prepare	entry.phs:1:20: Unsupported update type: nullable<uint8>	?byte.local.++
+?byte	ref	++	prepare	entry.phs:1:35: Unsupported update type: nullable<uint8>	?byte.ref.++
+?byte	inline	++	prepare	entry.phs:1:64: Unsupported update type: nullable<uint8>	?byte.inline.++
+?byte	value	++	prepare	entry.phs:1:70: Unsupported update type: nullable<uint8>	?byte.value.++
+?byte	class	++	prepare	entry.phs:1:63: Unsupported update type: nullable<uint8>	?byte.class.++
+?byte	shared	++	prepare	entry.phs:1:72: Unsupported update type: nullable<uint8>	?byte.shared.++
+?byte	unique	++	prepare	entry.phs:1:72: Unsupported update type: nullable<uint8>	?byte.unique.++
+?byte	static	++	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.++
+?byte	local	--	prepare	entry.phs:1:20: Unsupported update type: nullable<uint8>	?byte.local.--
+?byte	ref	--	prepare	entry.phs:1:35: Unsupported update type: nullable<uint8>	?byte.ref.--
+?byte	inline	--	prepare	entry.phs:1:64: Unsupported update type: nullable<uint8>	?byte.inline.--
+?byte	value	--	prepare	entry.phs:1:70: Unsupported update type: nullable<uint8>	?byte.value.--
+?byte	class	--	prepare	entry.phs:1:63: Unsupported update type: nullable<uint8>	?byte.class.--
+?byte	shared	--	prepare	entry.phs:1:72: Unsupported update type: nullable<uint8>	?byte.shared.--
+?byte	unique	--	prepare	entry.phs:1:72: Unsupported update type: nullable<uint8>	?byte.unique.--
+?byte	static	--	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.--
+?byte	local	pre++	prepare	entry.phs:1:20: Unsupported update type: nullable<uint8>	?byte.local.pre++
+?byte	ref	pre++	prepare	entry.phs:1:35: Unsupported update type: nullable<uint8>	?byte.ref.pre++
+?byte	inline	pre++	prepare	entry.phs:1:64: Unsupported update type: nullable<uint8>	?byte.inline.pre++
+?byte	value	pre++	prepare	entry.phs:1:70: Unsupported update type: nullable<uint8>	?byte.value.pre++
+?byte	class	pre++	prepare	entry.phs:1:63: Unsupported update type: nullable<uint8>	?byte.class.pre++
+?byte	shared	pre++	prepare	entry.phs:1:72: Unsupported update type: nullable<uint8>	?byte.shared.pre++
+?byte	unique	pre++	prepare	entry.phs:1:72: Unsupported update type: nullable<uint8>	?byte.unique.pre++
+?byte	static	pre++	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.pre++
+?byte	local	pre--	prepare	entry.phs:1:20: Unsupported update type: nullable<uint8>	?byte.local.pre--
+?byte	ref	pre--	prepare	entry.phs:1:35: Unsupported update type: nullable<uint8>	?byte.ref.pre--
+?byte	inline	pre--	prepare	entry.phs:1:64: Unsupported update type: nullable<uint8>	?byte.inline.pre--
+?byte	value	pre--	prepare	entry.phs:1:70: Unsupported update type: nullable<uint8>	?byte.value.pre--
+?byte	class	pre--	prepare	entry.phs:1:63: Unsupported update type: nullable<uint8>	?byte.class.pre--
+?byte	shared	pre--	prepare	entry.phs:1:72: Unsupported update type: nullable<uint8>	?byte.shared.pre--
+?byte	unique	pre--	prepare	entry.phs:1:72: Unsupported update type: nullable<uint8>	?byte.unique.pre--
+?byte	static	pre--	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.pre--
+?byte	local	??=	emitted		?byte.local.??=
+?byte	ref	??=	prepare	entry.phs:1:35: Coalescing assignment requires a plain local statement	?byte.ref.??=
+?byte	inline	??=	emitted		?byte.inline.??=
+?byte	value	??=	emitted		?byte.value.??=
+?byte	class	??=	emitted		?byte.class.??=
+?byte	shared	??=	emitted		?byte.shared.??=
+?byte	unique	??=	lower	entry.phs:1:72: Unsupported scalar lowering: scpp\compiler\ast_field_expression	?byte.unique.??=
+?byte	static	??=	prepare	entry.phs:1:18: Unsupported static property type: nullable<byte>	?byte.static.??=
+float	local	=	emitted		float.local.=
+float	ref	=	emitted		float.ref.=
+float	inline	=	emitted		float.inline.=
+float	value	=	emitted		float.value.=
+float	class	=	emitted		float.class.=
+float	shared	=	emitted		float.shared.=
+float	unique	=	emitted		float.unique.=
+float	static	=	emitted		float.static.=
+float	local	+=	emitted		float.local.+=
+float	ref	+=	emitted		float.ref.+=
+float	inline	+=	emitted		float.inline.+=
+float	value	+=	emitted		float.value.+=
+float	class	+=	emitted		float.class.+=
+float	shared	+=	emitted		float.shared.+=
+float	unique	+=	emitted		float.unique.+=
+float	static	+=	emitted		float.static.+=
+float	local	-=	emitted		float.local.-=
+float	ref	-=	emitted		float.ref.-=
+float	inline	-=	emitted		float.inline.-=
+float	value	-=	emitted		float.value.-=
+float	class	-=	emitted		float.class.-=
+float	shared	-=	emitted		float.shared.-=
+float	unique	-=	emitted		float.unique.-=
+float	static	-=	emitted		float.static.-=
+float	local	*=	emitted		float.local.*=
+float	ref	*=	emitted		float.ref.*=
+float	inline	*=	emitted		float.inline.*=
+float	value	*=	emitted		float.value.*=
+float	class	*=	emitted		float.class.*=
+float	shared	*=	emitted		float.shared.*=
+float	unique	*=	emitted		float.unique.*=
+float	static	*=	emitted		float.static.*=
+float	local	/=	emitted		float.local./=
+float	ref	/=	emitted		float.ref./=
+float	inline	/=	emitted		float.inline./=
+float	value	/=	emitted		float.value./=
+float	class	/=	emitted		float.class./=
+float	shared	/=	emitted		float.shared./=
+float	unique	/=	emitted		float.unique./=
+float	static	/=	emitted		float.static./=
+float	local	%=	prepare	entry.phs:1:16: Unsupported compound operands or write-back type	float.local.%=
+float	ref	%=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	float.ref.%=
+float	inline	%=	prepare	entry.phs:1:60: Unsupported compound operands or write-back type	float.inline.%=
+float	value	%=	prepare	entry.phs:1:66: Unsupported compound operands or write-back type	float.value.%=
+float	class	%=	prepare	entry.phs:1:59: Unsupported compound operands or write-back type	float.class.%=
+float	shared	%=	prepare	entry.phs:1:68: Unsupported compound operands or write-back type	float.shared.%=
+float	unique	%=	prepare	entry.phs:1:68: Unsupported compound operands or write-back type	float.unique.%=
+float	static	%=	prepare	entry.phs:1:43: Unsupported compound operands or write-back type	float.static.%=
+float	local	**=	prepare	entry.phs:1:16: Unsupported compound operands or write-back type	float.local.**=
+float	ref	**=	prepare	entry.phs:1:35: Unsupported compound operands or write-back type	float.ref.**=
+float	inline	**=	prepare	entry.phs:1:60: Unsupported compound operands or write-back type	float.inline.**=
+float	value	**=	prepare	entry.phs:1:66: Unsupported compound operands or write-back type	float.value.**=
+float	class	**=	prepare	entry.phs:1:59: Unsupported compound operands or write-back type	float.class.**=
+float	shared	**=	prepare	entry.phs:1:68: Unsupported compound operands or write-back type	float.shared.**=
+float	unique	**=	prepare	entry.phs:1:68: Unsupported compound operands or write-back type	float.unique.**=
+float	static	**=	prepare	entry.phs:1:43: Unsupported compound operands or write-back type	float.static.**=
+float	local	++	emitted		float.local.++
+float	ref	++	emitted		float.ref.++
+float	inline	++	emitted		float.inline.++
+float	value	++	emitted		float.value.++
+float	class	++	emitted		float.class.++
+float	shared	++	emitted		float.shared.++
+float	unique	++	emitted		float.unique.++
+float	static	++	emitted		float.static.++
+float	local	--	emitted		float.local.--
+float	ref	--	emitted		float.ref.--
+float	inline	--	emitted		float.inline.--
+float	value	--	emitted		float.value.--
+float	class	--	emitted		float.class.--
+float	shared	--	emitted		float.shared.--
+float	unique	--	emitted		float.unique.--
+float	static	--	emitted		float.static.--
+float	local	pre++	emitted		float.local.pre++
+float	ref	pre++	emitted		float.ref.pre++
+float	inline	pre++	emitted		float.inline.pre++
+float	value	pre++	emitted		float.value.pre++
+float	class	pre++	emitted		float.class.pre++
+float	shared	pre++	emitted		float.shared.pre++
+float	unique	pre++	emitted		float.unique.pre++
+float	static	pre++	emitted		float.static.pre++
+float	local	pre--	emitted		float.local.pre--
+float	ref	pre--	emitted		float.ref.pre--
+float	inline	pre--	emitted		float.inline.pre--
+float	value	pre--	emitted		float.value.pre--
+float	class	pre--	emitted		float.class.pre--
+float	shared	pre--	emitted		float.shared.pre--
+float	unique	pre--	emitted		float.unique.pre--
+float	static	pre--	emitted		float.static.pre--
+?float	local	=	emitted		?float.local.=
+?float	ref	=	emitted		?float.ref.=
+?float	inline	=	emitted		?float.inline.=
+?float	value	=	emitted		?float.value.=
+?float	class	=	emitted		?float.class.=
+?float	shared	=	emitted		?float.shared.=
+?float	unique	=	emitted		?float.unique.=
+?float	static	=	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.=
+?float	local	+=	emitted		?float.local.+=
+?float	ref	+=	emitted		?float.ref.+=
+?float	inline	+=	lower	entry.phs:1:61: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.inline.+=
+?float	value	+=	lower	entry.phs:1:67: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.value.+=
+?float	class	+=	lower	entry.phs:1:60: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.class.+=
+?float	shared	+=	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.shared.+=
+?float	unique	+=	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.unique.+=
+?float	static	+=	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.+=
+?float	local	-=	emitted		?float.local.-=
+?float	ref	-=	emitted		?float.ref.-=
+?float	inline	-=	lower	entry.phs:1:61: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.inline.-=
+?float	value	-=	lower	entry.phs:1:67: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.value.-=
+?float	class	-=	lower	entry.phs:1:60: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.class.-=
+?float	shared	-=	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.shared.-=
+?float	unique	-=	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.unique.-=
+?float	static	-=	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.-=
+?float	local	*=	emitted		?float.local.*=
+?float	ref	*=	emitted		?float.ref.*=
+?float	inline	*=	lower	entry.phs:1:61: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.inline.*=
+?float	value	*=	lower	entry.phs:1:67: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.value.*=
+?float	class	*=	lower	entry.phs:1:60: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.class.*=
+?float	shared	*=	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.shared.*=
+?float	unique	*=	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.unique.*=
+?float	static	*=	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.*=
+?float	local	/=	emitted		?float.local./=
+?float	ref	/=	emitted		?float.ref./=
+?float	inline	/=	lower	entry.phs:1:61: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.inline./=
+?float	value	/=	lower	entry.phs:1:67: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.value./=
+?float	class	/=	lower	entry.phs:1:60: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.class./=
+?float	shared	/=	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.shared./=
+?float	unique	/=	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?float.unique./=
+?float	static	/=	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static./=
+?float	local	%=	prepare	entry.phs:1:17: Unsupported compound operands or write-back type	?float.local.%=
+?float	ref	%=	prepare	entry.phs:1:36: Unsupported compound operands or write-back type	?float.ref.%=
+?float	inline	%=	prepare	entry.phs:1:61: Unsupported compound operands or write-back type	?float.inline.%=
+?float	value	%=	prepare	entry.phs:1:67: Unsupported compound operands or write-back type	?float.value.%=
+?float	class	%=	prepare	entry.phs:1:60: Unsupported compound operands or write-back type	?float.class.%=
+?float	shared	%=	prepare	entry.phs:1:69: Unsupported compound operands or write-back type	?float.shared.%=
+?float	unique	%=	prepare	entry.phs:1:69: Unsupported compound operands or write-back type	?float.unique.%=
+?float	static	%=	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.%=
+?float	local	**=	prepare	entry.phs:1:17: Unsupported compound operands or write-back type	?float.local.**=
+?float	ref	**=	prepare	entry.phs:1:36: Unsupported compound operands or write-back type	?float.ref.**=
+?float	inline	**=	prepare	entry.phs:1:61: Unsupported compound operands or write-back type	?float.inline.**=
+?float	value	**=	prepare	entry.phs:1:67: Unsupported compound operands or write-back type	?float.value.**=
+?float	class	**=	prepare	entry.phs:1:60: Unsupported compound operands or write-back type	?float.class.**=
+?float	shared	**=	prepare	entry.phs:1:69: Unsupported compound operands or write-back type	?float.shared.**=
+?float	unique	**=	prepare	entry.phs:1:69: Unsupported compound operands or write-back type	?float.unique.**=
+?float	static	**=	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.**=
+?float	local	++	emitted		?float.local.++
+?float	ref	++	emitted		?float.ref.++
+?float	inline	++	lower	entry.phs:1:61: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.inline.++
+?float	value	++	lower	entry.phs:1:67: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.value.++
+?float	class	++	lower	entry.phs:1:60: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.class.++
+?float	shared	++	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.shared.++
+?float	unique	++	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.unique.++
+?float	static	++	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.++
+?float	local	--	emitted		?float.local.--
+?float	ref	--	emitted		?float.ref.--
+?float	inline	--	lower	entry.phs:1:61: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.inline.--
+?float	value	--	lower	entry.phs:1:67: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.value.--
+?float	class	--	lower	entry.phs:1:60: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.class.--
+?float	shared	--	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.shared.--
+?float	unique	--	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.unique.--
+?float	static	--	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.--
+?float	local	pre++	emitted		?float.local.pre++
+?float	ref	pre++	emitted		?float.ref.pre++
+?float	inline	pre++	lower	entry.phs:1:61: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.inline.pre++
+?float	value	pre++	lower	entry.phs:1:67: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.value.pre++
+?float	class	pre++	lower	entry.phs:1:60: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.class.pre++
+?float	shared	pre++	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.shared.pre++
+?float	unique	pre++	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.unique.pre++
+?float	static	pre++	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.pre++
+?float	local	pre--	emitted		?float.local.pre--
+?float	ref	pre--	emitted		?float.ref.pre--
+?float	inline	pre--	lower	entry.phs:1:61: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.inline.pre--
+?float	value	pre--	lower	entry.phs:1:67: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.value.pre--
+?float	class	pre--	lower	entry.phs:1:60: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.class.pre--
+?float	shared	pre--	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.shared.pre--
+?float	unique	pre--	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_property_update	?float.unique.pre--
+?float	static	pre--	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.pre--
+?float	local	??=	emitted		?float.local.??=
+?float	ref	??=	prepare	entry.phs:1:36: Coalescing assignment requires a plain local statement	?float.ref.??=
+?float	inline	??=	emitted		?float.inline.??=
+?float	value	??=	emitted		?float.value.??=
+?float	class	??=	emitted		?float.class.??=
+?float	shared	??=	emitted		?float.shared.??=
+?float	unique	??=	lower	entry.phs:1:69: Unsupported scalar lowering: scpp\compiler\ast_field_expression	?float.unique.??=
+?float	static	??=	prepare	entry.phs:1:18: Unsupported static property type: nullable<float>	?float.static.??=
+string	local	=	emitted		string.local.=
+string	ref	=	emitted		string.ref.=
+string	inline	=	emitted		string.inline.=
+string	value	=	emitted		string.value.=
+string	class	=	emitted		string.class.=
+string	shared	=	emitted		string.shared.=
+string	unique	=	emitted		string.unique.=
+string	static	=	emitted		string.static.=
+string	local	.=	emitted		string.local..=
+string	ref	.=	emitted		string.ref..=
+string	inline	.=	emitted		string.inline..=
+string	value	.=	emitted		string.value..=
+string	class	.=	emitted		string.class..=
+string	shared	.=	emitted		string.shared..=
+string	unique	.=	emitted		string.unique..=
+string	static	.=	lower	entry.phs:1:44: Unsupported scalar lowering: scpp\compiler\ast_property_compound	string.static..=
+?string	local	=	emitted		?string.local.=
+?string	ref	=	emitted		?string.ref.=
+?string	inline	=	emitted		?string.inline.=
+?string	value	=	emitted		?string.value.=
+?string	class	=	emitted		?string.class.=
+?string	shared	=	emitted		?string.shared.=
+?string	unique	=	emitted		?string.unique.=
+?string	static	=	prepare	entry.phs:1:18: Unsupported static property type: nullable<string>	?string.static.=
+?string	local	.=	emitted		?string.local..=
+?string	ref	.=	emitted		?string.ref..=
+?string	inline	.=	lower	entry.phs:1:62: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?string.inline..=
+?string	value	.=	lower	entry.phs:1:68: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?string.value..=
+?string	class	.=	lower	entry.phs:1:61: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?string.class..=
+?string	shared	.=	lower	entry.phs:1:70: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?string.shared..=
+?string	unique	.=	lower	entry.phs:1:70: Unsupported scalar lowering: scpp\compiler\ast_property_compound	?string.unique..=
+?string	static	.=	prepare	entry.phs:1:18: Unsupported static property type: nullable<string>	?string.static..=
+?string	local	??=	emitted		?string.local.??=
+?string	ref	??=	prepare	entry.phs:1:37: Coalescing assignment requires a plain local statement	?string.ref.??=
+?string	inline	??=	emitted		?string.inline.??=
+?string	value	??=	emitted		?string.value.??=
+?string	class	??=	emitted		?string.class.??=
+?string	shared	??=	emitted		?string.shared.??=
+?string	unique	??=	lower	entry.phs:1:70: Unsupported scalar lowering: scpp\compiler\ast_field_expression	?string.unique.??=
+?string	static	??=	prepare	entry.phs:1:18: Unsupported static property type: nullable<string>	?string.static.??=

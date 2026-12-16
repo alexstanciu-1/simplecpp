@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
+**Horizontal review** — [All nine passes and evidence](horizontal/README.md) at `67005859a`. The destination sweep found 125 shared lowering failures in 624 cases. Review nullable field writes and async result transport before implementation. This snapshot supplements the earlier family entries below.
+
 **Review** — [Carrier consolidation through preparation](carrier_capability_consolidation.md#implementation-review) completed batches A–C. The default generated peer resolver dropped 50 ordered pair guards. Review the measured trade-offs before generics. The [numeric backend worklist](numeric_operators_audit.md#remaining-numeric-and-carrier-lowering-worklist) is parked.
 
 The baseline combines [common value capabilities](value_capability_inventory.md#goal-1-review),

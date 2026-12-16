@@ -1,0 +1,47 @@
+expected_stdout	expected_exit	expected_stderr	cpp	cpp_exit	cpp_stderr	cpp_detail	llvm	llvm_exit	llvm_stderr	llvm_detail	case_id
+7	0		pass	0		7	generate			LLVM task result transport does not support shared	9.async-shared
+7	0		pass	0		7	generate			LLVM task result transport does not support shared	9.async-class
+7	0		pass	0		7	generate			LLVM task result transport does not support r_R	9.async-inline
+7	0		generate			<tmp>/main.phs:1:111: Transferring a named unique owner requires move	generate			<tmp>/main.phs:1:111: Transferring a named unique owner requires move	9.async-unique
+7	0		pass	0		7	generate			LLVM task result transport does not support weak	9.async-weak
+7	0		pass	0		7	generate			LLVM task result transport does not support ir_nullable_int64	9.async-nullable
+ok	0		pass	0		ok	pass	0		ok	9.async-string
+4	0		pass	0		4	pass	0		4	numeric.read
+5	0		generate			<tmp>/main.phs:1:23: Unsupported compound operands or write-back type	generate			<tmp>/main.phs:1:23: Unsupported compound operands or write-back type	numeric.write
+5	0		generate			<tmp>/main.phs:1:23: Unsupported update type: nullable<int32>	generate			<tmp>/main.phs:1:23: Unsupported update type: nullable<int32>	numeric.step
+3	0		pass	0		3	pass	0		3	numeric.fallback
+4	0		generate			<tmp>/main.phs:1:5: Type int32 requires module runtime-numeric	generate			<tmp>/main.phs:1:5: Type int32 requires module runtime-numeric	numeric.off
+7	0		pass	0		7	pass	0		7	async.sync-unique
+7	0		pass	0		7	pass	0		7	async.sync-plain
+7	0		pass	0		7	pass	0		7	async.wait-int
+7	0		pass	0		7	generate			LLVM task result transport does not support ir_nullable_int64	async.wait-nullable
+ok	0		pass	0		ok	pass	0		ok	async.wait-string
+7	0		pass	0		7	pass	0		7	async.local-plain
+7	0		pass	0		7	generate			LLVM task result transport does not support r_R	async.wait-inline
+7	0		generate			<tmp>/main.phs:1:146: Unsupported scalar lowering: scpp\compiler\ast_call_expression	generate			<tmp>/main.phs:1:146: Unsupported scalar lowering: scpp\compiler\ast_call_expression	async.wait-weak
+8	0		generate			<tmp>/main.phs:1:51: Unsupported scalar lowering: scpp\compiler\ast_call_expression	generate			<tmp>/main.phs:1:51: Unsupported scalar lowering: scpp\compiler\ast_call_expression	async.wait-result
+7	0		pass	0		7	pass	0		7	async.scalar
+true	0		pass	0		true	pass	0		true	async.enum
+8	0		pass	0		8	generate			LLVM task result transport does not support result_int64	async.result
+7	0		generate			<tmp>/main.phs:1:146: Transferring a named unique owner requires move	generate			<tmp>/main.phs:1:146: Transferring a named unique owner requires move	async.unique-typed
+7	0		generate			<tmp>/main.phs:1:39: Unsupported scalar lowering: scpp\compiler\ast_function_declaration	generate			<tmp>/main.phs:1:39: Unsupported scalar lowering: scpp\compiler\ast_function_declaration	async.inline-plain
+7	0		generate			<tmp>/main.phs:1:111: Unsupported scalar lowering: scpp\compiler\ast_call_expression	generate			<tmp>/main.phs:1:111: Unsupported scalar lowering: scpp\compiler\ast_call_expression	async.blocking
+ok	0		pass	0		ok	pass	0		ok	enum.text
+8	0		pass	0		8	pass	0		8	enum.class
+7	0		generate			<tmp>/main.phs:1:87: Unsupported enum payload type: R	generate			<tmp>/main.phs:1:87: Unsupported enum payload type: R	enum.record
+5	0		pass	0		5	pass	0		5	result.tag
+7	0		pass	0		7	pass	0		7	result.weak
+x	0		pass	0		x	pass	0		x	result.optional-field
+x	0		pass	0		x	pass	0		x	result.shared-field
+truetrue	0		pass	0		truetrue	pass	0		truetrue	result.optional-owner
+L	1	carrier_no_value	pass	1	carrier_no_value	L	pass	1	carrier_no_value	L	result.checked-order
+	0		pass	0			pass	0			C07.nominal-view.upcast
+	0		pass	0			pass	0			S04.named-data.valid
+	0		pass	0			pass	0			S07.weak-state.lock
+PCFOP	0		pass	0		PCFOP	pass	0		PCFOP	S08.finally-cleanup.rollback
+7	0		pass	0		7	pass	0		7	cpp.scalar
+7	0		pass	0		7	pass	0		7	js.scalar
+	0		pass	0			pass	0			py.scalar
+7	0		pass	0		7	generate			LLVM task result transport does not support ir_nullable_int64	cpp.optional
+7	0		pass	0		7	generate			LLVM task result transport does not support ir_nullable_int64	js.optional
+	0		pass	0			generate			LLVM task result transport does not support ir_nullable_int64	py.optional
