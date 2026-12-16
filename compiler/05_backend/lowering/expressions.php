@@ -39,7 +39,9 @@ trait Scalar_Expressions
 		if ($argument instanceof ast_name_expression && ($global = $argument->declaration()) instanceof ast_global_declaration) {
 			if ($argument instanceof ast_qualified_data) $this->discard_static_qualifier($argument->receiver);
 			$name = 'g_' . Lowered_Declarations::symbol($global->name());
-			return $this->function->globals[$name] ??= new scalar_place($name, Lowered_Declarations::storage($global)->type, global: true);
+			$place = $this->function->globals[$name] ??= new scalar_place($name, Lowered_Declarations::storage($global)->type, global: true);
+			if (lowered_layout::carrier_layout_name($place->type)) $this->carrier_layout($place->type);
+			return $place;
 		}
 		if ($argument instanceof ast_call_expression && $argument->reference_origin() !== null) {
 			$result = $this->call($argument);
@@ -87,9 +89,9 @@ trait Scalar_Expressions
 	}
 
 	/** Use the prepared lifetime policy when a write selects its field. */
-	private function field_write_destination(ast_field_expression $field): scalar_place
+	private function field_write_destination(ast_field_expression|ast_name_expression $field): scalar_place
 	{
-		return $field->write_selection === field_write_selection::retain_before_rhs
+		return $field instanceof ast_field_expression && $field->write_selection === field_write_selection::retain_before_rhs
 			? $this->record_field_place($field, retain_shared: true) : $this->reference($field);
 	}
 

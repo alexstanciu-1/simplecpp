@@ -216,3 +216,40 @@ foreach (['?int', '?byte', '?bool', '', '?int'] as $index => $type) {
 	else check_storage($units && $units !== $last && $units === storage_units($root . '/fresh' . $index), 'Stale field write');
 	$last = $units;
 }
+
+// A literal edit or failed republication must not leave stale program-lifetime storage.
+foreach ([
+	'phs' => ['global $seed ?byte = N; class Config { public static ?string $label; }', 'echo (int)$seed, Config::$label ?? "empty";'],
+	'cpp' => ['global ?byte seed = N; struct Config { static ?string label; };', 'echo (int)seed, Config::label ?? "empty";'],
+	'js' => ['global let seed: ?byte = N; class Config { static label: ?string; }', 'echo (int)seed, Config.label ?? "empty";'],
+] as $suffix => [$declarations, $reader]) {
+	$root = $argv[1] . '/revision-program-' . $suffix;
+	mkdir($root);
+	file_put_contents($root . '/module.json', json_encode(['entry' => 'main.' . $suffix,
+		'sources' => ['main.' . $suffix, 'settings.' . $suffix]], JSON_THROW_ON_ERROR));
+	file_put_contents($root . '/main.' . $suffix, $reader . ' return 0;');
+	$project = new Incremental_Project($root, $root . '/resident', new entry_target(31));
+	$stamp = time();
+	$last = [];
+	foreach (['null', '5', '256', '', '0'] as $index => $literal) {
+		$path = $root . '/settings.' . $suffix;
+		file_put_contents($path, $literal === '' ? '' : str_replace('N', $literal, $declarations));
+		touch($path, ++$stamp);
+		$errors = [];
+		foreach ([$project, new Incremental_Project($root, $root . '/fresh' . $index, new entry_target(31))] as $build) {
+			try {
+				$build->run();
+			} catch (diagnostic|diagnostic_group $error) {
+				$errors[] = $error->getMessage();
+			}
+		}
+		$units = storage_units($root . '/resident');
+		if ($literal === '' || $literal === '256') {
+			check_storage(count($errors) === 2 && $errors[0] === $errors[1] && $last === $units, 'Storage failure mismatch ' . $suffix);
+		} else {
+			check_storage(!$errors && $units && $units !== $last && $units === storage_units($root . '/fresh' . $index),
+				'Stale static or global ' . $suffix . implode(' ', $errors));
+		}
+		$last = $units;
+	}
+}

@@ -767,14 +767,14 @@ also supply the RHS in the contexts below. An unavailable
 payload fails checked access.
 
 For PHP locals, writable parameters including references, and writable
-instance fields, derive eager compound permission independently for the two
+instance fields and scalar static properties, derive eager compound permission independently for the two
 operands. A published nullable scalar may be updated when it permits checked
 access and replacement and its
 payload admits that operation and write-back. A RHS needs only the applicable
 read capability. This includes [checked result reads](carrier_slice.md#implicit-checked-payload-access).
 The rule covers arithmetic, power, bitwise, shifts and text append according
 to the payload's existing operator contracts. Storage publication and module
-gates still apply. Indexed writes and static carrier writes are outside this rule.
+gates still apply. Indexed writes remain outside this rule.
 
 For every published nullable integer width, prefix and postfix `++` and `--`
 retain the payload width. A present byte at 255 increments to zero.

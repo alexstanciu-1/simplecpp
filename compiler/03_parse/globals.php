@@ -49,7 +49,7 @@ final class Global_Syntax
 				if ($cursor->tokens->text_at($cursor->position()) !== 'null') throw new diagnostic($cursor->tokens->source, $cursor->offset(), 'Static dynamic property starts as null; assign its container in executable code');
 				$cursor->take($cursor->tokens->tokens[$cursor->position()]->kind, 'null');
 			}
-		} else {
+		} elseif (!$static || $type?->name !== 'nullable' || !$cursor->is(token_kind::semicolon)) {
 			$cursor->take(token_kind::assign, '=');
 			$initializer = $parser->literal_initializer('Expected scalar literal for global initializer', allow_case: !$static, allow_collection: $static);
 		}

@@ -114,18 +114,6 @@ trait Lowered_Control
 				}, fn() => $this->loop($s));
 				else Scalar_Lowering::unsupported($s);
 			});
-		} elseif ($s instanceof ast_property_compound && $s->target instanceof ast_name_expression
-			&& $s->target->declaration() instanceof ast_global_declaration
-			&& ($s->string_append || type_registry::is_numeric_scalar($s->target->type_def()))) {
-			$this->scoped(function () use ($s) {
-				$slot = $this->reference($s->target);
-				if ($s->string_append) $this->append_string_compound($slot, $s, $s->simple_compound_rhs());
-				else $this->scalar_compound($s, $slot, $s->target->type_def());
-			});
-		} elseif ($s instanceof ast_property_update && $s->target instanceof ast_name_expression
-			&& $s->target->declaration() instanceof ast_global_declaration
-			&& type_registry::is_numeric_scalar($type = $s->target->type_def())) {
-			$this->update_slot($s, $this->reference($s->target), $type);
 		} elseif (self::numeric_field_mutation($s)) {
 			$this->numeric_field_write($s);
 		} elseif ($s::class === ast_update_statement::class) {
@@ -138,8 +126,8 @@ trait Lowered_Control
 	public static function numeric_field_mutation(ast_statement $site): bool
 	{
 		return ($site instanceof ast_property_update || ($site instanceof ast_property_compound && $site->calculates_value() && !$site->string_append))
-			&& $site->target instanceof ast_field_expression && $site->target->key_write_root === null
-			&& $site->target->write_selection !== null;
+			&& (($site->target instanceof ast_field_expression && $site->target->key_write_root === null && $site->target->write_selection !== null)
+				|| ($site->target instanceof ast_name_expression && $site->target->declaration() instanceof ast_global_declaration));
 	}
 
 	/** Select the field once and keep its receiver alive until the final store. */

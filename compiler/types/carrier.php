@@ -110,10 +110,16 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return $this->result_protocol()?->projection === value_projection::false_sentinel;
 	}
 
-	/** Instance-field publication does not grant static carrier storage. */
+	/** Only published scalar optionals inherit the payload's program lifetime. */
+	final public function supports_global_storage(): bool
+	{
+		return $this instanceof ordinary_presence_type && $this->payload_type->supports_global_storage()
+			&& $this->concrete_storage_support('nothrow_destructible') === true;
+	}
+
 	final public function supports_static_property(): bool
 	{
-		return false;
+		return $this->supports_global_storage();
 	}
 
 	/** A source-level null box, optional value or optional owner can inhabit a successful result. */
@@ -306,7 +312,7 @@ trait writable_nullable_payload
 	public function update_operand(flavor $flavor, bool $direct = true): ?type_definition
 	{
 		if ($flavor !== flavor::php) return null;
-		// Narrow writes are currently limited to locals, parameters and instance fields.
+		// Narrow writes are currently limited to direct destinations.
 		if (!$direct && $this->payload_type->integer_value_bits() !== null && $this->payload_type !== type_registry::integer()) return null;
 		return carrier_operand_payload($this);
 	}

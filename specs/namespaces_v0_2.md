@@ -144,6 +144,18 @@ the slot is read. A value that contains a borrow must respect the lifetime of
 the referenced storage. For example, a global cannot retain a borrow of a
 function local beyond that local's lifetime.
 
+#### Program-lifetime nullable scalars
+
+Static properties and namespace globals share storage eligibility for
+published nullable integer, floating, boolean and string values whose
+payloads support program lifetime. A written nullable global type requires
+an explicit initializer. Null means absent. A compatible scalar literal
+initializes a present payload using its checked declaration conversion.
+Module and width restrictions still apply. Inference retains the literal
+type. Owned text preserves all bytes and is destroyed once at normal shutdown.
+This does not extend the write permissions of namespace globals or grant
+thread safety. Result protocols remain local.
+
 #### Literal-initialized scalar globals
 
 Globals are admitted at file/namespace level, including in non-entry files. They
@@ -184,7 +196,7 @@ global names are errors; function and variable names occupy separate symbol kind
 #### Owned string globals
 
 An ordinary string literal can initialize a namespace-global slot. With a
-written type the destination must be `string`. With an inferred declaration
+written type the destination can be `string` or its published nullable form. With an inferred declaration
 the slot takes the literal's `string` type. Initialization preserves its exact
 decoded bytes, including embedded NUL, and establishes the owned string before
 entry execution. The slot is destroyed during normal program shutdown.

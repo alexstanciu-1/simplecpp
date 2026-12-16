@@ -29,6 +29,15 @@ initializer. The literal is checked against the declared type. Type-qualified
 reads and plain assignments preserve that identity. Compounds and updates use
 the same numeric rules as local variables of the declared type.
 
+A static property can hold a [program-lifetime nullable scalar](namespaces_v0_2.md#program-lifetime-nullable-scalars).
+An omitted initializer or explicit null establishes absence. An admitted
+literal establishes presence even for zero, false and empty text. PHP plain
+assignment, statement `??=`, eager compounds and discarded steps use the
+same payload operations and checked write-back as instance fields. Evaluate
+an expression qualifier exactly once before reading the property. Static
+storage belongs to the declaring type across calls and source units. This
+adds no general expression initializers, reference escape or atomic updates.
+
 A PHP static property can hold an optional class owner initialized with `null`.
 For example, in class `Item`, `private static ?self $current = null;` and
 `private static ?Item $current = null;` declare the same storage type. An
@@ -211,8 +220,8 @@ read-only access and explicit weak locking. Temporary receiver support is unchan
 
 PHP plain static strings support statement `.=`. Evaluate any expression
 qualifier once, snapshot the old string before RHS effects, then commit the
-completed append to the selected type storage. This adds no static result
-extraction. PHP instance fields follow the [scalar write rules](compiler_scalars_v0_2.md#php-carrier-operands-and-writes)
+completed append to the selected type storage. PHP instance fields and
+scalar static properties follow the [scalar write rules](compiler_scalars_v0_2.md#php-carrier-operands-and-writes)
 and [ordered evaluation rules](expression_evaluation.md#compound-updates--2026-10-10).
 Other flavors retain the current order-independent-operand restriction.
 Computation and conversion precede write-back: failure does not perform the final

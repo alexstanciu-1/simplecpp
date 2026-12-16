@@ -41,6 +41,11 @@ The `scalar_field_writes` group exercises checked nullable field updates,
 retained receivers, unique borrows, lazy initialization, checked result
 operands and expression-qualified static append. The `value_storage` incremental
 check changes and removes the field declaration under an unchanged write.
+The field provider and its caller check program-lifetime nullable scalar
+storage across units, both parameter modes, presence and lazy effects.
+The LLVM check pairs each nullable string constructor with one shutdown
+call in reverse order. Incremental tests compare fresh and recovered output
+after literal edits, invalid values and declaration removal in PHP, C++ and JS.
 The `record_field_reads` trace checks destructor timing around numeric and
 string RHS effects for returned shared receivers.
 The positive C++ and LLVM programs share the same source and expected output.

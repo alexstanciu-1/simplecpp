@@ -123,6 +123,7 @@ final class Scalar_Llvm
 	public function storage(lowered_global $global): void
 	{
 		$this->storage[$global->name] = $global;
+		if (lowered_layout::carrier_layout_name($global->type)) $this->layouts[$global->type] ??= lowered_layout::scalar_carrier($global->type);
 	}
 
 	/** Render one definition and record its direct dependencies. */
@@ -310,14 +311,38 @@ final class Scalar_Llvm
 			$type = match ($place->type) {
 				'dynamic', 'string' => '[3 x i64]',
 				'vector' => '[4 x i64]',
-				'shared' => 'ptr',
-				default => in_array($place->type, [...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS], true) ? 'ptr' : 'i64',
+				'shared', 'nullable_string' => 'ptr',
+				default => lowered_layout::carrier_layout_name($place->type) ? '%' . $place->type
+					: (in_array($place->type, [...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS], true) ? 'ptr' : 'i64'),
 			};
 			$text .= "@$place->name = external global $type\n";
 		}
 		$constructors = $destructors = [];
 		foreach ($this->storage as $global) {
-			if ($global->type === 'dynamic') {
+			if (lowered_layout::carrier_layout_name($global->type)) {
+				$layout = $this->layouts[$global->type];
+				$state = self::layout_member_type($layout, $layout->fields['present']);
+				$payload = self::layout_member_type($layout, $layout->fields['payload']);
+				$value = $global->initial === null ? 'zeroinitializer' : "{ $state 1, $payload $global->initial }";
+				$text .= "@$global->name = global %$global->type $value\n";
+			} elseif ($global->type === 'nullable_string') {
+				$text .= "@$global->name = global ptr null\n";
+				$this->scalar_helpers['scpp_nullable_string_init'] = "declare void @scpp_nullable_string_init(ptr)\n";
+				$this->scalar_helpers['nullable_string'] = "declare void @scpp_nullable_string_drop(ptr)\n";
+				$constructors[] = "call void @scpp_nullable_string_init(ptr @$global->name)";
+				$destructors[] = "call void @scpp_nullable_string_drop(ptr @$global->name)";
+				if ($global->initial !== null) {
+					$this->uses_string_storage = true;
+					$this->scalar_helpers['scpp_nullable_string_wrap'] = "declare void @scpp_nullable_string_wrap(ptr, ptr)\n";
+					$drop = $this->declare_native_drop(type_registry::native_destructor('string'));
+					$literal = $this->literal($global->initial);
+					$length = strlen($global->initial);
+					$constructors[] = "%$global->name.text = alloca [3 x i64], align 8";
+					$constructors[] = "call void @scpp_string_bytes(ptr %$global->name.text, ptr $literal, i64 $length)";
+					$constructors[] = "call void @scpp_nullable_string_wrap(ptr @$global->name, ptr %$global->name.text)";
+					$constructors[] = "call void @$drop(ptr %$global->name.text)";
+				}
+			} elseif ($global->type === 'dynamic') {
 				$text .= "@$global->name = global [3 x i64] zeroinitializer, align 8\n";
 				$constructors[] = "call void @scpp_dynamic_box_null(ptr @$global->name)";
 				$destructors[] = "call void @scpp_dynamic_drop(ptr @$global->name)";

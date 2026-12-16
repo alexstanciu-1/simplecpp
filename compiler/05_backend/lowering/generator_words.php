@@ -251,7 +251,7 @@ trait Generator_Words
 				return $this->computed_operation($s, value_conversion::identity, $capture);
 		}
 		if ((Scalar_Function_Lowering::numeric_field_mutation($s) || Scalar_Function_Lowering::string_field_mutation($s))
-			&& self::owner_field($s->target)) return $this->computed_operation($s, value_conversion::identity, $capture);
+			&& $s->target instanceof ast_field_expression && self::owner_field($s->target)) return $this->computed_operation($s, value_conversion::identity, $capture);
 		if ($s::class === ast_local_declaration::class && ((in_array($s->type_def(), [type_int64::instance(), type_bool::instance()], true) && $s->initialization() === value_conversion::identity)
 			|| ($s->type_def() === type_uint8::instance() && $s->initialization() === value_conversion::integer_checked))) {
 			$rhs = $this->word_expression($s->initializer, $capture);

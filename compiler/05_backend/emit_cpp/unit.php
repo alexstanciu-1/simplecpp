@@ -173,8 +173,10 @@ final class Scalar_Cpp
 	public function storage(lowered_global $global): void
 	{
 		$this->storage[$global->name] = $global;
+		if (lowered_layout::carrier_layout_name($global->type)) $this->layouts[$global->type] ??= lowered_layout::scalar_carrier($global->type);
 		if ($global->type === 'dynamic') $this->box_types['dynamic'] = true;
 		if ($global->type === 'string') $this->uses_repeat = true;
+		if ($global->type === 'nullable_string') $this->uses_carriers = true;
 	}
 
 	/** Render one definition and record its direct dependencies. */
@@ -260,6 +262,7 @@ final class Scalar_Cpp
 		foreach ($fn->globals as $place) {
 			if ($place->type === 'dynamic') $this->box_types['dynamic'] = true;
 			if ($place->type === 'string') $this->uses_repeat = true;
+			if ($place->type === 'nullable_string') $this->uses_carriers = true;
 		}
 		$definition = $this->definition($fn);
 		if ($this->partitionable) $this->partition_definitions[self::signature($fn->signature)] = $definition;
@@ -379,7 +382,10 @@ final class Scalar_Cpp
 		foreach ($this->owned_layouts as $layout) $text .= $this->owned_destruction($layout);
 		foreach (array_diff_key($this->imports, $this->storage) as $place) $text .= 'extern ' . self::result_type($place->type) . " $place->name;\n";
 		foreach ($this->storage as $global) {
-			$value = match ($global->type) {
+			if (lowered_layout::carrier_layout_name($global->type)) {
+				$value = $global->initial === null ? '{}' : '{1, ' . self::operand($global->initial) . '}';
+			} else $value = match ($global->type) {
+				'nullable_string' => $global->initial === null ? '{}' : 'scpp::nullable_string{scpp::string{' . self::literal($global->initial) . ', ' . strlen($global->initial) . '}}',
 				'vector' => !$global->words ? '{}' : '[] { scpp::int64 words[] = {' . implode(', ', array_map(self::operand(...), $global->words)) . '}; return scpp::vector_int64::from_owned(words, ' . count($global->words) . '); }()',
 				'string' => 'scpp::string{' . self::literal($global->initial) . ', ' . strlen($global->initial) . '}',
 				default => $global->initial === null ? '{}' : self::operand($global->initial),

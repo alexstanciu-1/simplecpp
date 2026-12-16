@@ -429,7 +429,7 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($statement instanceof ast_property_compound && $statement->operator === binary_operator::coalesce
-				&& $statement->target instanceof ast_field_expression && $statement->target->key_write_root === null
+				&& ($statement->target instanceof ast_name_expression || $statement->target->key_write_root === null)
 				&& carrier_storage::direct_name($statement->target->type_def()) !== null) {
 				$this->scoped(function () use ($statement) {
 					$slot = $this->field_write_destination($statement->target);

@@ -33,7 +33,10 @@ def prove(work,flavor,libraries, *, quick=False):
     api+=reference_function('fill','nullable<int>',f'echo "M";{v}n=2;return 3;')
     api+=reference_function('change','int',f'echo "I";{v}n=256;return 5;')
     api+=fn('invalidation','int',[],local('x','int','8')+local('n','nullable<int>','null')+f'{v}n ??= change({v}x);return narrow({v}x);')
-    main='echo assign();'+local('zero','nullable<int>','0')+f'{v}zero ??= bad();echo (int){v}zero;'
+    api+=fn('by_copy','int',[('n','nullable<int>')],f'{v}n ??= 2;return (int){v}n;')
+    api+=reference_function('by_slot','nullable<int>',f'{v}n ??= 3;return (int){v}n;')
+    main=local('param','nullable<int>','null')+f'if (by_copy({v}param)!=2 || {v}param!==null || by_slot({v}param)!=3 || (int){v}param!=3) {{return 97;}}'
+    main+='echo assign();'+local('zero','nullable<int>','0')+f'{v}zero ??= bad();echo (int){v}zero;'
     main+=local('flag','nullable<bool>','false')+f'{v}flag ??= true;if ({v}flag) {{return 91;}}'
     main+=local('textValue','nullable<string>','""')+f'{v}textValue ??= text();'+local('plain','string',v+'textValue')+f'if ({v}plain!=="") {{return 92;}}'
     main+=f'{v}textValue=null;{v}textValue ??= text();'+local('copy','string',v+'textValue')+f'{v}textValue="other";if ({v}copy!=="heap backed text\\0tail") {{return 93;}}'
@@ -99,7 +102,6 @@ def prove(work,flavor,libraries, *, quick=False):
         (local('n','nullable<int>','1')+f'{v}n ??= missing();','Unknown'),
         (local('n','nullable<int>','1')+f'{v}n ??= "wrong";','conversion'),
         (local('n','nullable<int>','null')+s['infer']('x',f'({v}n ??= 2)'),'Expected'),
-        (fn('parameter','int',[('n','nullable<int>')],f'{v}n ??= 2;return 0;'),'plain local'),
         (local('n','nullable<int>','null')+f'for ({v}n ??= 2;false;{v}n=3) {{}}','plain local'),
         (local('n','nullable<int>','null')+f'for ({v}n=null;false;{v}n ??= 3) {{}}','plain local'),
         (s['record']('Point',s['field']('x','int','0'))+s['local']('p','Point')+f'{v}p{s["access"]}x ??= 2;','nullable carrier' if flavor=='php' else 'compound'),

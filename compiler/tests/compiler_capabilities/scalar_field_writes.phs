@@ -294,4 +294,62 @@ function optional_writes(): int {
 }
 $optional_status = optional_writes();
 if ($optional_status !== 0) { return $optional_status; }
+function initialize(?int &$n): void { $n ??= 3; }
+function private_copy(?string $text): string { $text ??= "x"; return (string)$text; }
+Settings::$timeout ??= 30;
+Settings::$timeout += 5;
+Settings::$attempts ??= (byte)255;
+Settings::$attempts++;
+Settings::$name .= "!";
+Settings::$factor *= 2;
+Settings::$enabled ??= true;
+$n ?int = null;
+initialize($n);
+$t ?string = null;
+if (private_copy($t) !== "x" || $t !== null || (int)$n !== 3) { return 61; }
+if ((int)Settings::$timeout !== 35 || (int)Settings::$attempts !== 0 || (float)Settings::$factor !== 3.0) { return 62; }
+if ((string)Settings::$name !== "default!" || (bool)Settings::$enabled) { return 63; }
+if ((int)$limit !== 12 || (string)$prefix !== "a\0b" || $maybe !== null) { return 64; }
+Settings::$name = null;
+Settings::$name ??= "again";
+if ((string)Settings::$name !== "again") { return 65; }
+function fallback(int &$hits): int { ++$hits; return 6; }
+function once(?int &$n, int &$hits): void { $n ??= fallback($hits); }
+function copy_number(?int $n, int &$hits): int { $n ??= fallback($hits); return (int)$n; }
+function once_text(?string &$s): void { $s ??= "new"; }
+function once_flag(?bool &$on): void { $on ??= true; }
+function config_ref(int &$visits): Settings { ++$visits; return new Settings(); }
+function touch_static(): result<int> { Settings::$timeout = null; return 2; }
+function optional_config(): int {
+    $hits = 0;
+    $x ?int = null;
+    if (copy_number($x, $hits) !== 6 || $x !== null || $hits !== 1) { return 66; }
+    once($x, $hits);
+    once($x, $hits);
+    $x = 0;
+    once($x, $hits);
+    if ((int)$x !== 0 || $hits !== 2) { return 67; }
+    $empty ?string = "";
+    once_text($empty);
+    $flag ?bool = false;
+    once_flag($flag);
+    if ((string)$empty !== "" || (bool)$flag) { return 68; }
+    $visits = 0;
+    config_ref($visits)::$timeout ??= fallback($hits);
+    if ($visits !== 1 || $hits !== 2) { return 69; }
+    config_ref($visits)::$timeout += touch_static();
+    if ($visits !== 2 || (int)Settings::$timeout !== 37) { return 70; }
+    if ((int)Settings::$wide !== 4294967295 || (int)Settings::$neg !== -3 || (float)Settings::$real !== 2.0) { return 71; }
+    ++Settings::$wide;
+    Settings::$neg -= 2;
+    Settings::$real++;
+    if ((int)Settings::$wide !== 0 || (int)Settings::$neg !== -5 || (float)Settings::$real !== 3.0) { return 72; }
+    if (Settings::$empty !== null || (string)Settings::$bytes !== "p\0q" || (int)$outside_value !== -5) { return 73; }
+    Settings::$empty ??= "";
+    Settings::$empty ??= "wrong";
+    if ((string)Settings::$empty !== "") { return 74; }
+    return 0;
+}
+$cfg = optional_config();
+if ($cfg !== 0) { return $cfg; }
 return 0;

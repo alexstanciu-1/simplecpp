@@ -61,7 +61,10 @@ def proof(work):
     capability.write_text(runner.read_text().split('echo json_encode')[0]
         + "$r=\\scpp\\compiler\\type_registry::specialize('result',\\scpp\\compiler\\type_registry::integer());\n"
         + "$s=\\scpp\\compiler\\type_registry::specialize('nullable',\\scpp\\compiler\\type_registry::string());\n"
-        + "if (!$s->supports_instance_field() || $s->supports_static_property() || !$t->supports_instance_field() || $t->supports_static_property() || $r->supports_instance_field()) throw new RuntimeException('Carrier field capability mismatch');\n"
+        + "foreach ([$s, $t] as $scalar) {\n"
+        + "    if (!$scalar->supports_instance_field() || !$scalar->supports_static_property() || !$scalar->supports_global_storage()) throw new RuntimeException('Nullable scalar storage missing');\n"
+        + "}\n"
+        + "if ($r->supports_instance_field() || $r->supports_static_property() || $r->supports_global_storage()) throw new RuntimeException('Unexpected result storage');\n"
         + "if (!$t->supports_coalescing() || $r->supports_coalescing()) throw new RuntimeException('Carrier capability mismatch');\n")
     run(['php', capability, compiler])
     before = {p.name: p.read_bytes() for p in (compiler / 'types').glob('*.php')}

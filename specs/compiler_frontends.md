@@ -232,8 +232,15 @@ and evaluates the fallback only when absent. Both branches are prepared; zero,
 false and empty string are present values. `??` associates right and binds below
 `||` but above `xor`. Broader wrapper pairs in the conditional matrix and application
 carriers remain deferred here. Statement-form `??=` supports declared nullable
-locals using ordinary assignment conversion and lazy fallback. Parameters, fields,
-indexed targets and for headers remain deferred. See [coalescing](../compiler/docs/coalesce.md).
+locals and writable scalar parameters (by value or by reference). PHP also
+admits instance fields and static properties with the published nullable
+scalar capability. Select
+the destination once and evaluate the fallback and ordinary assignment
+conversion only on absence. A by-value parameter updates its private copy.
+A writable reference updates the caller's slot. Present zero, false and empty
+text skip the fallback. Read-only storage, result destinations, implicit
+result fallback extraction and for headers remain excluded. Indexed stores
+follow their separate collection contracts. See [coalescing](../compiler/docs/coalesce.md).
 
 There is no member access, general string expressions, PHP inline HTML modes, C++ preprocessing, or JS prototypes. Named interpolation uses the bounded [three-flavor grammar](string_interpolation.md#active-v02-flavors).
 

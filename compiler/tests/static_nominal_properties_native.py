@@ -24,7 +24,7 @@ def prove(work):
         ('item', 'namespace Model { struct Item {public int $n=9;} }', 'Unsupported static property type: nullable<Item>'),
         ('item', None, 'Unknown or unsupported type: Item'),
         ('item', item, b'truetrue7'),
-        ('registry', registry.replace('?Item', '?int'), 'Unsupported static property type'),
+        ('registry', registry.replace('?Item', '?int'), 'Unsupported implicit conversion from ?Model\\Item to int64'),
         ('registry', registry.replace('?Item', 'Item'), 'Unsupported static property type'),
         ('registry', registry, b'truetrue7'),
     ])

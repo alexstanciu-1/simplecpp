@@ -1,0 +1,16 @@
+global $limit ?byte = 12;
+global $prefix ?string = "a\0b";
+global $maybe ?int = null;
+global $outside_value ?int32 = -5;
+class Settings {
+    public static ?uint32 $wide = 4294967295;
+    public static ?int32 $neg = -3;
+    public static ?float $real = 2;
+    public static ?string $empty;
+    public static ?string $bytes = "p\0q";
+    public static ?int $timeout;
+    public static ?byte $attempts = null;
+    public static ?float $factor = 1.5;
+    public static ?bool $enabled = false;
+    public static ?string $name = "default";
+}

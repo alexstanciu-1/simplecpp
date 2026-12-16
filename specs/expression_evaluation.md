@@ -186,12 +186,12 @@ updates remain visible if a later expression fails. Native runtime prefix may re
 the original carrier by reference, but lowering must copy its result at the source
 expression boundary. Native postfix returns an independent old carrier value.
 
-For PHP locals, writable parameters and instance fields, the
+For PHP locals, writable parameters, instance fields and scalar static properties, the
 [scalar write contract](compiler_scalars_v0_2.md#php-carrier-operands-and-writes)
 also covers published fixed-width payloads and compounds. A consumed field
 step occupies the whole RHS of an existing local initialization or assignment.
 A consumed field compound uses the parenthesized property expression form.
-This does not extend indexed updates, static carrier writes or nested payloads.
+This does not extend indexed updates or nested payloads.
 
 
 ## Mixed canonical numeric ordering — 2026-10-19

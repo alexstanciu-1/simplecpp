@@ -1098,6 +1098,17 @@ final class Lowered_Declarations
 			return new lowered_global('g_' . self::symbol($global->name()), $global->initial_tag ?? throw new \LogicException('Unprepared enum global'));
 		}
 		$type = $global->type_def();
+		if (($layout = carrier_storage::direct_name($type)) !== null) {
+			$source = $global->initializer;
+			$initial = null;
+			if ($source !== null && $global->initialization() !== value_conversion::empty_carrier) {
+				$value = $source instanceof ast_string_expression ? $source->bytes()
+					: $type->payload_type->evaluate_constant($global->initialization() & ~value_conversion::WRAP, $source);
+				if (!is_scalar($value)) Scalar_Lowering::unsupported($global);
+				$initial = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (is_bool($value) ? (int)$value : $value);
+			}
+			return new lowered_global('g_' . self::symbol($global->name()), $initial, $layout);
+		}
 		if ($global->parent instanceof ast_record_declaration && $type === type_vector_int64::instance()
 			&& ($global->initializer === null || $global->initializer instanceof ast_collection_expression)) {
 			$words = [];

@@ -1282,6 +1282,12 @@ final class shared_record_type_definition extends strong_record_type_definition 
 		return !$this->required;
 	}
 
+	/** Optional class storage still requires an explicit null initializer. */
+	public function supports_default_static_property(): bool
+	{
+		return false;
+	}
+
 	public function accepts_null_default(): bool
 	{
 		return !$this->required && parent::accepts_null_default();

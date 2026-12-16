@@ -1763,8 +1763,7 @@ final class Preparation
 	/** Prepare the receiver and compound calculation for both value and statement uses. */
 	private function prepare_property_compound(ast_property_compound $site, ?string $initializing = null, bool $consumes_result = false): void
 	{
-		$conditional = $site->operator === binary_operator::coalesce && $site->source()->flavor === flavor::php
-			&& $site->target instanceof ast_field_expression;
+		$conditional = $site->operator === binary_operator::coalesce && $site->source()->flavor === flavor::php;
 		$this->writable_property($site->target, conditional_field: $conditional, initializing: $initializing);
 		$type = $site->target->type_def();
 		if ($consumes_result) $this->require_numeric_field_result($site);
@@ -1782,7 +1781,7 @@ final class Preparation
 			$this->with_unique_borrow($root->receiver, $site, fn() => $this->value($site->value, $initializing, destination: $destination));
 		} else $this->value($site->value, $initializing, destination: $destination);
 		if ($conditional) $site->prepare_coalescing_assignment($type);
-		else $site->prepare_storage_compound($type, $prepared_field);
+		else $site->prepare_storage_compound($type, $prepared_field || $target instanceof ast_name_expression);
 		if ($prepared_field) {
 			$target->select_write_destination(!$site->simple_compound_rhs() && $root->field_access === record_access::checked_shared
 				? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);
@@ -1829,7 +1828,7 @@ final class Preparation
 		if ($consumes_result) $this->require_numeric_field_result($site);
 		$target = $site->target;
 		$direct = $target instanceof ast_field_expression && $target->field_access !== null && $target->key_write_root === null;
-		$site->require_update_type($target->type_def(), direct: $direct);
+		$site->require_update_type($target->type_def(), direct: $direct || $target instanceof ast_name_expression);
 		if ($direct) $target->select_write_destination(field_write_selection::before_rhs);
 	}
 
@@ -1913,8 +1912,9 @@ final class Preparation
 		}
 		$this->value($statement->value, destination: $statement->calculates_value() ? null : $type);
 		if ($statement->operator === binary_operator::coalesce) {
-			if (!($local instanceof ast_local_declaration) || $statement->parent instanceof ast_for_statement) {
-				throw new diagnostic($statement->source(), $statement->byte_start(), 'Coalescing assignment requires a plain local statement');
+			$parameter = $local instanceof ast_parameter_declaration && $type instanceof ordinary_presence_type;
+			if ((!$parameter && !$local instanceof ast_local_declaration) || $statement->parent instanceof ast_for_statement) {
+				throw new diagnostic($statement->source(), $statement->byte_start(), 'Coalescing assignment requires a plain local or writable scalar parameter statement');
 			}
 			$statement->prepare_coalescing_assignment($type, $local);
 		}

@@ -384,13 +384,22 @@ def execute_backend(args, mode, output, clang):
             run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
         units += sorted(output.rglob('*.cpp'))
         helpers = ('entry.cpp', 'cleanup.cpp', *LLVM_SUPPORT.get(args.fixture, ()))
-        if args.fixture in ('nullable_results', 'generalized_results', 'value_storage', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
+        if args.fixture in ('nullable_results', 'generalized_results', 'value_storage', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
             # Compile shared runtime headers once. Separate helper units exceeded 3 s in isolation on dev002.
             support = output / 'owner_support.cpp'
             support.write_text(''.join(f'#include "{NATIVE / helper}"\n' for helper in helpers))
             units.append(support)
         else:
             units += [NATIVE / helper for helper in helpers]
+    if args.fixture == 'scalar_field_writes' and mode == 'llvm':
+        # Only the defining unit owns nullable text construction and shutdown.
+        provider = next(unit for unit in units if unit.name == 'provider.ll').read_text()
+        main = next(unit for unit in units if unit.name == 'main.ll').read_text()
+        starts = re.findall(r'call void @scpp_nullable_string_init\(ptr @(\w+)\)', provider)
+        drops = re.findall(r'call void @scpp_nullable_string_drop\(ptr @(\w+)\)', provider)
+        assert len(set(starts)) == len(starts) == 4 and starts[::-1] == drops
+        assert '@llvm.global_ctors' in provider and '@llvm.global_dtors' in provider
+        assert 'call void @scpp_nullable_string_drop(ptr @' not in main
     if args.fixture == 'void_never':
         verify_return_contract(mode, units)
     if args.fixture == 'numeric_payloads':

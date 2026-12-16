@@ -57,11 +57,13 @@ compound calculations from conditional writes, so no fabricated calculation type
 or new AST field is retained. Conditional writes do not publish the RHS as an
 unconditional constant. The usual conservative reference-call invalidation remains.
 
-Declared locals and writable declared PHP instance fields use the same generated nullable capability.
+Declared locals, writable scalar parameters and PHP instance and static fields
+use the same generated nullable capability. A value parameter writes its private
+copy. A writable reference updates the selected caller slot.
 The backend emits a presence-guarded `if` containing ordinary assignment, without
 a lambda, snapshot or payload extraction. Conversions and RHS effects occur only
 in that branch. Null and same-carrier assignments follow existing assignment rules;
-implicit narrowing is not broadened. Parameters, static properties, indexed destinations beyond the supported PHP typed and boxed collection paths,
+implicit narrowing is not broadened. Indexed destinations beyond the supported PHP typed and boxed collection paths,
 for-header writes and assignment expressions remain deferred. For a field, lowering
 retains the selected receiver and binds the field once before checking presence.
 A local PHP hash keeps the normalized key across its entry presence probe and the guarded
