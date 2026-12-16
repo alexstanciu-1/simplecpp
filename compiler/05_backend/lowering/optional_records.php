@@ -163,7 +163,7 @@ trait Lowered_Optional_Records
 			return $result;
 		}
 		if (($source instanceof ast_ternary_expression || $source instanceof ast_match_expression)
-			&& $storage instanceof aggregate_result_type_definition) {
+			&& self::record_carrier($storage)) {
 			$result = $this->optional_record_storage($storage, $source);
 			$this->write_optional_record($result, $source, value_conversion::identity);
 			return $result;
@@ -402,9 +402,9 @@ trait Lowered_Optional_Records
 				$this->write_selected_value($slot->storage, $source);
 				return;
 			}
-			if ($slot->error !== null && $conversion === value_conversion::identity
+			if ($conversion === value_conversion::identity
 				&& ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression)) {
-				if ($source instanceof ast_ternary_expression && $source->when_true === null) {
+				if ($source instanceof ast_ternary_expression && $source->when_true === null && self::record_carrier($source->condition->type_def())) {
 					$this->write_inline_record_elvis($slot, $source);
 				} else {
 					$this->write_conditional($source, fn(ast_expression $arm, int $convert) => $this->write_optional_record($slot, $arm, $convert));
@@ -451,24 +451,16 @@ trait Lowered_Optional_Records
 	{
 		$source = $this->optional_record_operand($site->condition);
 		$this->begin_flow();
-		$keep = $this->label('present');
-		$fallback = $this->label('absent');
-		$done = $this->label('selected');
-		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($source->present), 0, $keep, $fallback);
-		$this->function->instructions[] = $keep;
-		if ($source !== $target && $source->payload->type === 'shared') {
-			$this->copy_optional_record($target, $source);
-		} elseif ($source !== $target) {
-			$this->scoped(function () use ($target, $source) {
-				$stage = $this->record_layout_slot($this->function->layouts[$source->payload->type]);
-				$this->copy_record($stage, $source->payload);
-				$this->publish_optional_record($target, $stage);
-			});
-		}
-		$this->jump($done);
-		$this->function->instructions[] = $fallback;
-		$this->write_optional_record($target, $site->when_false, $site->false_conversion);
-		$this->function->instructions[] = $done;
+		$this->short_selection($this->function->load($source->present), function () use ($target, $source) {
+			if ($source === $target) return;
+			if ($source->payload->type === 'shared') {
+				$this->copy_optional_record($target, $source);
+				return;
+			}
+			$stage = $this->record_layout_slot($this->function->layouts[$source->payload->type]);
+			$this->copy_record($stage, $source->payload);
+			$this->publish_optional_record($target, $stage);
+		}, fn() => $this->write_optional_record($target, $site->when_false, $site->false_conversion));
 	}
 
 	/** Validate the failure before replacing the destination's selected state. */
@@ -543,9 +535,15 @@ trait Lowered_Optional_Records
 			});
 			return true;
 		}
-		if (!$source instanceof ast_binary_expression || $source->operator !== binary_operator::coalesce
-			|| !$source->left->type_def() instanceof nullable_record_type_definition) return false;
-		$this->scoped(fn() => $this->coalesce_optional_record($target, $source));
+		if ($source instanceof ast_ternary_expression && $source->when_true === null) {
+			$left = $source->condition;
+			$right = $source->when_false;
+		} elseif ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce) {
+			$left = $source->left;
+			$right = $source->right;
+		} else return false;
+		if (!$left->type_def() instanceof nullable_record_type_definition) return false;
+		$this->scoped(fn() => $this->coalesce_optional_record($target, $left, $right));
 		return true;
 	}
 
@@ -628,19 +626,12 @@ trait Lowered_Optional_Records
 	}
 
 	/** Keep a returned temporary alive through extraction, then release it at the expression boundary. */
-	private function coalesce_optional_record(scalar_place $target, ast_binary_expression $source): void
+	private function coalesce_optional_record(scalar_place $target, ast_expression $left, ast_expression $right): void
 	{
-		$slot = $this->optional_record_operand($source->left);
+		$slot = $this->optional_record_operand($left);
 		$this->begin_flow();
-		$present = $this->label('optional_extract');
-		$absent = $this->label('optional_fallback');
-		$done = $this->label('optional_selected');
-		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($slot->present), 0, $present, $absent);
-		$this->function->instructions[] = $present;
-		$this->scoped(fn() => $this->copy_record($target, $slot->payload));
-		$this->jump($done);
-		$this->function->instructions[] = $absent;
-		$this->scoped(fn() => $this->initialize_record_value($target, $source->right));
-		$this->function->instructions[] = $done;
+		$this->short_selection($this->slot_presence($slot->storage, presence_read::record),
+			fn() => $this->copy_record($target, $slot->payload),
+			fn() => $this->initialize_record_value($target, $right));
 	}
 }

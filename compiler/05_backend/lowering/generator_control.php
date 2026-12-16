@@ -80,7 +80,7 @@ trait Generator_Control
 		if ($expression instanceof ast_call_expression && $expression->type_def() === type_bool::instance())
 			return self::call_uses_owner($expression);
 		if ($expression instanceof ast_binary_expression) {
-			if ($expression->owner_comparison !== null) return true;
+			if ($expression->owner_comparison !== null && !$expression->execution_type() instanceof nullable_type_definition) return true;
 			if (in_array($expression->operator, [binary_operator::logical_and, binary_operator::logical_or], true))
 				return self::owner_condition($expression->left) || self::owner_condition($expression->right);
 		}

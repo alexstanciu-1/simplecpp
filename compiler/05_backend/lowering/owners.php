@@ -340,17 +340,10 @@ trait Lowered_Owners
 		return $borrow ? $this->reference($value) : $this->owner_snapshot($kind, $value);
 	}
 
-	/** Observe the strong handle without reading its payload. */
-	private function owner_presence(ast_expression $value): string
-	{
-		$slot = $this->owner_read_place($value, Lowered_Declarations::owner_kind($value->type_def()));
-		return $this->function->define(scalar_opcode::owner_present, [$slot]);
-	}
-
 	/** Strong application handles use the owner slot presence operation. */
 	public static function uses_owner_presence(type_definition $type): bool
 	{
-		return $type instanceof record_handle_definition && $type instanceof presence_test_type && self::error_type($type) === null;
+		return Resolved_Value::presence($type) === presence_read::owner;
 	}
 
 	/** Both required-owner conversions check presence before exposing the acquired handle. */
@@ -429,8 +422,7 @@ trait Lowered_Owners
 			return;
 		}
 		if ($e instanceof ast_ternary_expression && $e->when_true === null
-			&& (($e->condition->type_def() instanceof shared_record_type_definition && $e->type_def() instanceof shared_record_type_definition)
-				|| $e->type_def() instanceof unique_record_type_definition)) {
+			&& Resolved_Value::is_strong_owner($e->type_def()) && Resolved_Value::is_strong_owner($e->condition->type_def())) {
 			$this->write_owner_fallback($slot, $e->condition, $e->when_false, $e->false_conversion, $initialize);
 			return;
 		}
@@ -627,14 +619,8 @@ trait Lowered_Owners
 	{
 		$this->begin_flow();
 		$selected = $this->owner_snapshot(builtin_drop::from($slot->type), $left);
-		$absent = $this->label('absent');
-		$done = $this->label('coalesced');
-		$present = $this->function->define(scalar_opcode::owner_present, [$selected]);
-		$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $absent);
-		$this->function->instructions[] = $absent;
-		$this->scoped(fn() => $this->write_owner_arm($selected, $right, $conversion));
-		$this->jump($done);
-		$this->function->instructions[] = $done;
+		$this->short_selection($this->slot_presence($selected, presence_read::owner),
+			null, fn() => $this->write_owner_arm($selected, $right, $conversion));
 		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, $initialize);
 	}
 
@@ -646,7 +632,7 @@ trait Lowered_Owners
 		} elseif (self::requires_owner($conversion)) {
 			$acquired = $this->shared_argument($arm, $conversion);
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $acquired, null, false);
-		} elseif (in_array($conversion, [value_conversion::identity, value_conversion::empty_owner, value_conversion::owner_view], true)) {
+		} elseif (self::owner_slot_conversion(builtin_drop::from($slot->type), $conversion)) {
 			$this->write_owner($slot, $arm, false);
 		} else Scalar_Lowering::unsupported($arm);
 	}

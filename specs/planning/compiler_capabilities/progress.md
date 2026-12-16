@@ -4,6 +4,10 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
+[Goal 1B](carrier_composition_audit.md#implementation-review) is implemented.
+Review the change in dispatch and memory before generalized results.
+The 98-case probe now has 78 emissions and 20 preparation rejections.
+
 [Common value capabilities](value_capability_inventory.md#goal-1-review) covers
 slices 1–3, 6a and 7a. Review the measurements before extending authored
 results. Owner signature requirements remain unchanged.

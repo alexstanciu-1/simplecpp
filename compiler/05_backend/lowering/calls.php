@@ -840,12 +840,12 @@ trait Scalar_Calls
 	/** Check that the native handle representation can implement the prepared argument conversion. */
 	private function owner_argument_conversion(builtin_drop $kind, string $payload, int $conversion /** uint16 */): bool
 	{
-		if ($conversion === value_conversion::identity) return true;
-		if ($kind !== builtin_drop::shared) return $conversion === value_conversion::owner_view;
-		if ($conversion === value_conversion::empty_owner || $conversion === value_conversion::require_owner) return true;
-		// Native base subobjects start at offset zero. Check for the layout needed to use that view.
-		return in_array($conversion, [value_conversion::owner_view, value_conversion::require_owner_view,
-			value_conversion::intersection_base, value_conversion::intersection_capability, value_conversion::guarded_intersection], true)
+		$ordinary = self::owner_slot_conversion($kind, $conversion);
+		if ($kind !== builtin_drop::shared) return $ordinary;
+		if ($ordinary && !in_array($conversion, [value_conversion::owner_view, value_conversion::require_owner_view], true)) return true;
+		// Native base and interface projections require a published layout at the call boundary.
+		return ($ordinary || in_array($conversion, [value_conversion::intersection_base, value_conversion::intersection_capability,
+			value_conversion::guarded_intersection], true))
 			&& ($payload === Stringable_Contract::NAME
 				|| isset($this->declarations->required_layouts['r_' . Lowered_Declarations::symbol($payload)]));
 	}

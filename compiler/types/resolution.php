@@ -253,20 +253,8 @@ final class Type_Resolution
 		}
 		if ($child->next_sibling === null) {
 			$payload = self::named($child, $symbols, $namespace, $watcher, $dependencies);
-			if ($payload instanceof shared_record_type_definition && $payload->payload->declaration->kind !== record_kind::structure) {
-				if ($syntax->name === 'unique') throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique owner requires a concrete struct payload');
-				if ($syntax->name === 'shared') throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Classes already use shared storage');
-				if (!$payload->required) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Weak target requires a bare record type');
-				return $payload->payload->weak;
-			}
-			if ($payload instanceof record_type_definition && $payload->default_type() === $payload) {
-				if ($syntax->name === 'unique') {
-					// The unique slot owns deletion even when its initial state is empty.
-					$payload->require_destruction($syntax, true);
-					return $payload->unique();
-				}
-				return $syntax->name === 'weak' ? $payload->weak : $payload->shared;
-			}
+			$record = $payload instanceof shared_record_type_definition ? $payload->payload : $payload;
+			if ($record instanceof record_type_definition && ($owner = $record->written_owner($syntax, $payload)) !== null) return $owner;
 		}
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), ucfirst($syntax->name) . ' type requires one struct payload: ' . $syntax->spelling());
 	}
@@ -305,10 +293,7 @@ final class Type_Resolution
 	/** Select a resolved payload's published optional representation. */
 	public static function nullable_value(type_definition $target): ?type_definition
 	{
-		if ($target instanceof record_type_definition) return $target->optional_value();
-		if ($target instanceof shared_record_type_definition) return $target->payload->shared;
-		if ($target instanceof type_exception) return $target->nullable_type();
-		if ($target instanceof enum_type_definition) return $target->nullable;
+		if ($target instanceof nullable_provider) return $target->nullable_type();
 		if ($target instanceof application_vector_type) return $target->optional_owner_collection($target->element_type);
 		if ($target instanceof application_hash_type && $target->key_type === type_string::instance()) {
 			return $target->optional_owner_collection($target->value_type);

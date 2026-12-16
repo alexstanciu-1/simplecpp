@@ -2120,14 +2120,8 @@ final class Preparation
 
 		$left = $yes instanceof ast_throw_expression ? null : $yes->type_def();
 		$right = $no instanceof ast_throw_expression ? null : $no->type_def();
-		if ($left instanceof shared_record_type_definition && $right instanceof shared_record_type_definition) {
-			$payload = $this->supplied_selection_payload($left, $right, $no);
-			$type = $left->required && $right->required ? $payload->required : $payload->shared;
-		} elseif ($return_type === null && $left instanceof weak_record_type_definition && $right instanceof weak_record_type_definition) {
-			$type = $this->supplied_selection_payload($left, $right, $no)->weak;
-		} elseif ($left instanceof unique_record_type_definition || $right instanceof unique_record_type_definition) {
-			$type = $this->unique_selection_type($yes, $no, 'Ternary');
-		} else {
+		$type = $this->owner_selection($left, $right, $no, false, $return_type);
+		if ($type === null) {
 			$type = $return_type;
 			$value->true_conversion = $this->ternary_arm_conversion($yes, $return_type, $type);
 			$value->false_conversion = $this->ternary_arm_conversion($no, $return_type, $type);
@@ -2172,18 +2166,26 @@ final class Preparation
 		});
 	}
 
-	/** Resolve the result independently of the surrounding destination. */
-	private function unique_selection_type(ast_expression $left, ast_expression $right, string $construct): unique_record_type_definition
+	/** Join only compatible handles. A coalescing left arm contributes a proven-present owner. */
+	private function owner_selection(?type_definition $left, ?type_definition $right, ast_expression $site,
+		bool $coalesce, ?type_definition $destination = null): ?record_handle_definition
 	{
-		$a = $left instanceof ast_throw_expression ? null : $left->type_def();
-		$b = $right instanceof ast_throw_expression ? null : $right->type_def();
-		if ($a === null && $b instanceof unique_record_type_definition) return $b;
-		if ($b === null && $a instanceof unique_record_type_definition) return $a;
-		if (!$a instanceof unique_record_type_definition || !$b instanceof unique_record_type_definition) {
-			throw new diagnostic($right->source(), $right->byte_start(), $construct . ' requires unique owner alternatives');
+		if ($left instanceof unique_record_type_definition || $right instanceof unique_record_type_definition) {
+			if ($left === null || $right === null) return $left ?? $right;
+			if (!$left instanceof unique_record_type_definition || !$right instanceof unique_record_type_definition) {
+				$construct = $coalesce ? 'Coalescing' : 'Ternary';
+				throw new diagnostic($site->source(), $site->byte_start(), $construct . ' requires unique owner alternatives');
+			}
+			return $this->supplied_selection_payload($left, $right, $site)->unique();
 		}
-		$payload = $this->supplied_selection_payload($a, $b, $right);
-		return $payload === $a->payload ? $a : $b;
+		if ($left instanceof shared_record_type_definition && ($right instanceof shared_record_type_definition || ($coalesce && $right === null))) {
+			$payload = $right === null ? $left->payload : $this->supplied_selection_payload($left, $right, $site);
+			return ($coalesce || $left->required) && ($right === null || $right->required) ? $payload->required : $payload->shared;
+		}
+		if ($destination === null && $left instanceof weak_record_type_definition && $right instanceof weak_record_type_definition) {
+			return $this->supplied_selection_payload($left, $right, $site)->weak;
+		}
+		return null;
 	}
 
 	/** Check one lazy arm without retaining a second result-type or branch-fact structure. */
@@ -2727,7 +2729,7 @@ final class Preparation
 					return;
 				}
 				if ($left instanceof unique_record_type_definition) {
-					$result = $this->unique_selection_type($entry, $syntax->right, 'Coalescing');
+					$result = $this->owner_selection($left, $right, $syntax->right, true);
 					$syntax->settle_binary($result, left: $result->prepare_conversion($entry, conversion_context::typed_destination),
 						right: $right === null ? value_conversion::identity : $result->prepare_conversion($syntax->right, conversion_context::typed_destination));
 					return;
@@ -2754,9 +2756,7 @@ final class Preparation
 					}
 					$result = $left;
 				} elseif ($left instanceof shared_record_type_definition && ($right === null || $right instanceof shared_record_type_definition)) {
-					$payload = $right === null ? $left->payload : $this->supplied_selection_payload($left, $right, $syntax->right);
-					// The left supplies a result only when present. Absence can come only from the fallback.
-					$result = ($right === null || $right->required) ? $payload->required : $payload->shared;
+					$result = $this->owner_selection($left, $right, $syntax->right, true);
 				} else {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a published nullable carrier or a shared class handle');
 				}
@@ -2818,7 +2818,7 @@ final class Preparation
 				$carrier = $left === type_null::instance() ? $right : ($right === type_null::instance() ? $left : null);
 				if (($carrier instanceof carrier_type_definition && $carrier->accepts_empty())
 					|| ($carrier instanceof type_exception && $carrier->nullable)) {
-					$comparison = $carrier instanceof type_exception
+					$comparison = Resolved_Value::presence($carrier) !== null
 						? ($carrier === $left ? owner_comparison::left_presence : owner_comparison::right_presence)
 						: null;
 					$syntax->settle_binary(type_bool::instance(), $carrier, owner_comparison: $comparison);

@@ -294,30 +294,7 @@ trait Lowered_String_Output
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
-			if ($expr instanceof ast_ternary_expression && $expr->when_true === null) {
-				if (!$expr->condition->byte_truth || $expr->true_conversion !== value_conversion::identity) Scalar_Lowering::unsupported($expr);
-				$this->begin_flow();
-				$this->scoped(function () use ($place, $expr) {
-					$source = $this->string_operand($expr->condition);
-					$truth = $this->byte_truth($expr->condition, $source);
-					$keep = $this->label('keep');
-					$fallback = $this->label('fallback');
-					$done = $this->label('selected');
-					$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $keep, $fallback);
-					$this->function->instructions[] = $keep;
-					$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $source);
-					$this->jump($done);
-					$this->function->instructions[] = $fallback;
-					$this->scoped(function () use ($place, $expr) {
-						$source = $this->function->place('string');
-						$this->initialize_string($source, $expr->when_false, $expr->false_conversion);
-						$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $source);
-					});
-					$this->function->instructions[] = $done;
-				});
-				return;
-			}
-			$this->write_conditional($expr, function (ast_expression $arm, int $convert) use ($place) {
+			$write = function (ast_expression $arm, int $convert) use ($place) {
 				if ($arm instanceof ast_throw_expression) {
 					$this->write_selected_value($place, $arm);
 					return;
@@ -328,7 +305,10 @@ trait Lowered_String_Output
 					$this->initialize_string($source, $arm, $convert);
 				}
 				$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $source);
-			});
+			};
+			if ($expr instanceof ast_ternary_expression && $expr->when_true === null) {
+				$this->short_string($place, $expr, $write);
+			} else $this->write_conditional($expr, $write);
 			return;
 		}
 		if ($expr instanceof ast_binary_expression && $expr->operator === binary_operator::coalesce

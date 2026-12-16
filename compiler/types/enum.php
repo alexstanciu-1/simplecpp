@@ -17,7 +17,7 @@ final class enum_type_links
 }
 
 /** Nominal enum identity; storage and backing facts are shared by every occurrence of this declaration. */
-final class enum_type_definition extends type_definition
+final class enum_type_definition extends type_definition implements nullable_provider
 {
 	use nominal_async_task;
 	use collection_specializations;
@@ -170,6 +170,11 @@ final class enum_type_definition extends type_definition
 	public function cpp_namespace(): string
 	{
 		return $this->cpp_scope;
+	}
+
+	public function nullable_type(): type_definition
+	{
+		return $this->nullable;
 	}
 
 	public function cpp_type(): string

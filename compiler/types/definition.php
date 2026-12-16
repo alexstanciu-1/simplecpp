@@ -36,6 +36,12 @@ interface default_reset_type
 {
 }
 
+/** Canonical optional representation supplied by a nominal declaration. */
+interface nullable_provider
+{
+	public function nullable_type(): ?type_definition;
+}
+
 /** Presence can be observed directly without converting or copying the stored payload. */
 interface presence_test_type
 {
@@ -91,6 +97,8 @@ final class Value_Storage
 	public const int DESTROY /** uint16 */ = 8;
 	public const int NATIVE /** uint16 */ = self::COPY | self::MOVE_CONSTRUCT | self::MOVE_ASSIGN | self::DESTROY;
 	public const int MOVE_ONLY /** uint16 */ = (self::NATIVE ^ self::COPY) | (self::COPY << 4);
+	/** Source construction of a distinct value, independent of replacement or native recipe proof. */
+	public const int SOURCE_COPY /** uint16 */ = 8192;
 	/** A complete payload can be staged, committed without throwing and reset. */
 	public const int STAGE /** uint16 */ = 256;
 	/** Only an embedded authored destructor needs separate partial-construction guards. */
@@ -113,10 +121,18 @@ final class Value_Storage
 		return $facts & $bit ? true : null;
 	}
 
+	/** Compose source copy permission without turning a source promise into native evidence. */
+	public static function member(int $facts /** uint16 */, type_definition $member): int /** uint16 */
+	{
+		$operations = $member->storage_facts() & ~self::SOURCE_COPY;
+		if ($member->supports_value_copy()) $operations |= self::SOURCE_COPY;
+		return self::compose($facts, $operations);
+	}
+
 	/** Merge an already bound member. A handle contributes its own operations without visiting its target. */
 	public static function compose(int $facts /** uint16 */, int $member /** uint16 */): int /** uint16 */
 	{
-		$common = self::NATIVE | self::STAGE;
+		$common = self::NATIVE | self::STAGE | self::SOURCE_COPY;
 		if ($member & self::AUTHORED_DROP) {
 			$member &= ~(self::AUTHORED_DROP | self::STAGE);
 			$member |= self::NESTED_DROP | self::MANAGED;
@@ -726,6 +742,16 @@ interface record_owner_type
 	public function record_owner(): record_handle_definition;
 }
 
+/** An ordinary presence read never tests the truth of the payload. */
+enum presence_read
+{
+	case split;
+	case native;
+	case record;
+	case owner;
+	case exception;
+}
+
 /** Query canonical storage without adding members to every generated type. */
 final class Resolved_Value
 {
@@ -753,6 +779,23 @@ final class Resolved_Value
 	{
 		$mode = self::storage_mode($type);
 		return $mode === value_storage_mode::shared || $mode === value_storage_mode::unique;
+	}
+
+	/** Select the state observation independently of any payload truth conversion. */
+	public static function presence(type_definition $type): ?presence_read
+	{
+		if ($type instanceof type_exception || ($type instanceof shared_record_type_definition && $type->payload->exception_descendant())) {
+			return presence_read::exception;
+		}
+		if ($type instanceof record_handle_definition && $type instanceof presence_test_type) return presence_read::owner;
+		if (!$type instanceof nullable_type_definition) return null;
+		$payload = $type->resolved_payload();
+		if ($payload instanceof record_type_definition) return presence_read::record;
+		return match ($payload->scalar_kind()) {
+			value_kind::string => presence_read::native,
+			value_kind::boolean, value_kind::integer, value_kind::floating => presence_read::split,
+			default => $payload instanceof enum_type_definition ? presence_read::split : null,
+		};
 	}
 
 	public static function record_owner(type_definition $type): ?record_handle_definition
@@ -1270,9 +1313,8 @@ abstract class type_definition
 			return value_conversion::EXTRACT | value_conversion::identity;
 		}
 		if ($value instanceof ast_name_expression && $value->local_binding() !== null && $value->type_def() === $this) {
-			$copy = $this->concrete_storage_support('copy_constructible');
-			if ($copy === true) return value_conversion::identity;
-			if ($copy === false) throw new diagnostic($value->source(), $value->byte_start(), 'Cannot copy a local of type ' . $this->name);
+			if ($this->supports_value_copy()) return value_conversion::identity;
+			if ($this->concrete_storage_support('copy_constructible') === false) throw new diagnostic($value->source(), $value->byte_start(), 'Cannot copy a local of type ' . $this->name);
 		}
 		return $this->prepare_declaration_conversion($value, $context);
 	}

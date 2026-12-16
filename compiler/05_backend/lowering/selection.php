@@ -75,13 +75,7 @@ trait Lowered_Selection
 			return;
 		}
 		if (self::carrier_name($e->type_def()) !== null) {
-			// Split storage encodes absence and false as zero, and the true sentinel as one.
-			$value = $this->carrier_operand($e);
-			$word = $this->function->load($this->function->field($value, 'payload'));
-			$payload = $e->value_type();
-			if ($payload->scalar_kind() === value_kind::floating) {
-				$word = $this->native_truth($payload, new lowered_runtime_argument('float64_bits', $word), cpp_adapter_mode::value);
-			}
+			$word = $this->split_truth($this->carrier_operand($e), $e->type_def()->operand_payload());
 			$this->function->instructions[] = new lowered_branch('ne', $word, 0, $yes, $no);
 			return;
 		}
@@ -159,7 +153,7 @@ trait Lowered_Selection
 				return;
 			}
 			if (self::uses_owner_presence($type)) {
-				$this->function->instructions[] = new lowered_branch('ne', $this->owner_presence($e), 0, $yes, $no);
+				$this->function->instructions[] = new lowered_branch('ne', $this->observe_presence($e, presence_read::owner), 0, $yes, $no);
 				return;
 			}
 			if ($e->byte_truth) {
@@ -199,9 +193,7 @@ trait Lowered_Selection
 					$first = $comparison === owner_comparison::left_presence;
 					$owner = $first ? $e->left : $e->right;
 					if (!$first) $this->value($e->left);
-					if (self::error_type($owner->type_def()) === 'exception') {
-						$present = $this->function->define(scalar_opcode::error_present, [$this->error_value($owner, 'exception')]);
-					} else $present = $this->owner_presence($owner);
+					$present = $this->observe_presence($owner, Resolved_Value::presence($owner->type_def()) ?? Scalar_Lowering::unsupported($owner));
 					if ($first) $this->value($e->right);
 					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
 					return;
@@ -443,6 +435,32 @@ trait Lowered_Selection
 		});
 	}
 
+	/** In split storage an absent payload is zero. Floating negative zero also tests false. */
+	private function split_truth(scalar_place $slot, type_definition $payload): string
+	{
+		$word = $this->function->load($this->function->field($slot, 'payload'));
+		return $payload->scalar_kind() === value_kind::floating
+			? $this->native_truth($payload, new lowered_runtime_argument('float64_bits', $word), cpp_adapter_mode::value)
+			: $word;
+	}
+
+	/** Keep the tested value alive until the selected transfer completes. */
+	private function short_selection(int|string $truth, ?\Closure $keep, \Closure $fallback): void
+	{
+		$no = $this->label('fallback');
+		$done = $this->label('selected');
+		$yes = $keep === null ? $done : $this->label('keep');
+		$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
+		if ($keep !== null) {
+			$this->function->instructions[] = $yes;
+			$this->scoped($keep);
+			$this->jump($done);
+		}
+		$this->function->instructions[] = $no;
+		$this->scoped($fallback);
+		$this->function->instructions[] = $done;
+	}
+
 	/** Each selected arm writes the destination before releasing its temporaries. */
 	private function write_conditional(ast_ternary_expression|ast_match_expression $site, \Closure $write): void
 	{
@@ -453,7 +471,12 @@ trait Lowered_Selection
 			$this->function->instructions[] = $end;
 			return;
 		}
-		if ($site->when_true === null) Scalar_Lowering::unsupported($site);
+		if ($site->when_true === null) {
+			// A plain inline record always tests true. Evaluate only the selected source.
+			if (!$site->condition->type_def() instanceof record_type_definition) Scalar_Lowering::unsupported($site);
+			$this->scoped(fn() => $write($site->condition, $site->true_conversion));
+			return;
+		}
 		$yes = $this->label('yes');
 		$no = $this->label('no');
 		$done = $this->label('selected');
@@ -487,13 +510,41 @@ trait Lowered_Selection
 		$this->function->store($place, $this->value($value));
 	}
 
+	/** Short scalar selection observes the original operand before converting the selected word. */
+	private function short_word(ast_ternary_expression $site): string
+	{
+		$this->begin_flow();
+		$type = $site->condition->value_type();
+		$target = $site->type_def();
+		$result = $this->function->place();
+		$conversion = $site->true_conversion;
+		if ($conversion & value_conversion::EXTRACT) {
+			$slot = $this->carrier_operand($site->condition);
+			$word = $this->function->load($this->function->field($slot, 'payload'));
+			$conversion &= ~value_conversion::EXTRACT;
+		} else $word = $this->word_operand($type, $site->condition, value_conversion::identity);
+		$floating = $type->scalar_kind() === value_kind::floating;
+		$input = $floating ? new lowered_runtime_argument('float64_bits', $word) : $word;
+		$truth = $floating ? $this->native_truth($type, $input, cpp_adapter_mode::value) : $word;
+		$this->short_selection($truth, function () use ($result, $type, $target, $conversion, $input) {
+			[, $value] = $this->convert_numeric_input($target, [$type, $conversion, $input]);
+			$this->function->store($result, $value instanceof lowered_runtime_argument ? $value->value : $value);
+		}, fn() => $this->function->store($result, $this->word_operand($target, $site->when_false, $site->false_conversion)));
+		return $this->function->load($result);
+	}
+
 	/** Commit only the selected value to shared result storage. */
 	private function selection(ast_expression $e): string
 	{
+		if (!$e instanceof ast_ternary_expression && !$e instanceof ast_match_expression) return $this->truth_word($e);
+		if ($e instanceof ast_ternary_expression && $e->when_true === null && !$e->type_def() instanceof record_type_definition) {
+			return $this->short_word($e);
+		}
 		$this->begin_flow();
 		$type = $e->type_def();
 		$place = $this->function->place($type instanceof record_type_definition ? $this->declarations->layout($type, $this->function)->name : 'i64');
-		if ($e instanceof ast_ternary_expression && $e->when_true !== null) {
+		if ($type instanceof record_type_definition && $this->initialize_from_optional_record($place, $e)) return $this->function->load($place);
+		if ($e instanceof ast_ternary_expression) {
 			$this->write_conditional($e, function (ast_expression $arm, int $conversion) use ($place, $type) {
 				if ($conversion === value_conversion::identity || $arm instanceof ast_throw_expression) {
 					$this->write_selected_value($place, $arm);
@@ -504,24 +555,7 @@ trait Lowered_Selection
 			return $this->function->load($place);
 		}
 		$end = $this->label('selected');
-		if ($e instanceof ast_match_expression) {
-			$this->write_match($e, $end, fn(ast_expression $arm) => $this->write_selected_value($place, $arm));
-		} else {
-			$yes = $this->label('yes');
-			$no = $this->label('no');
-			if ($e instanceof ast_ternary_expression) {
-				if ((!self::word_scalar($e->condition->type_def()) && $e->condition->type_def() !== type_int64::instance())
-					|| !in_array($e->true_conversion, [value_conversion::identity, value_conversion::boolean_integer], true)) Scalar_Lowering::unsupported($e);
-				$saved = $this->value($e->condition);
-				$this->function->instructions[] = new lowered_branch('ne', $saved, 0, $yes, $no);
-			} else $this->condition($e, $yes, $no);
-			$this->function->instructions[] = $yes;
-			$this->scoped(fn() => $this->function->store($place, $e instanceof ast_ternary_expression ? $saved : 1));
-			$this->jump($end);
-			$this->function->instructions[] = $no;
-			$this->scoped(fn() => $this->function->store($place, $e instanceof ast_ternary_expression ? ($e->false_conversion === value_conversion::identity
-				? $this->value($e->when_false) : $this->word_operand($type, $e->when_false, $e->false_conversion)) : 0));
-		}
+		$this->write_match($e, $end, fn(ast_expression $arm) => $this->write_selected_value($place, $arm));
 		$this->function->instructions[] = $end;
 		return $this->function->load($place);
 	}

@@ -109,6 +109,97 @@ function exercise():int {
     return 0;
 }
 
+struct Leaf {
+    public float $n = 2.0;
+    public function __destruct() { echo "L"; }
+}
+struct Nested { public Leaf $leaf; }
+function identity<T>(T $input):T where T: Copyable { return $input; }
+function copy_nested():void {
+    $original Nested;
+    $copy = identity($original);
+}
+
+function chosen(?WordRow $arg):?WordRow { echo "R"; return $arg; }
+function missing():null { echo "N"; return null; }
+function integer_arm(?int $arg):?int { echo "I"; return $arg; }
+function string_arm(?string $arg):?string { echo "S"; return $arg; }
+
+// A declared return type supplies conversions that inferred arms do not have.
+function as_row(?WordRow $input, WordRow $fallback):WordRow { return $input ?: $fallback; }
+function as_int(?int $input):int { return $input ?: 42; }
+function as_float(?float $input):float { return $input ?: 2.5; }
+function as_text(?string $input):string { return $input ?: "fallback"; }
+function as_optional(?int $input):?int { return $input ?: 11; }
+
+function selections():int {
+    if (as_int(0) !== 42 || as_int(null) !== 42 || as_int(4) !== 4) { return 33; }
+    if (as_float(-0.0) !== 2.5 || as_float(3.5) !== 3.5) { return 34; }
+    if (as_text("") !== "fallback" || as_text(null) !== "fallback" || as_text("yes") !== "yes") { return 35; }
+    if ((as_optional(null) ?? 0) !== 11 || (as_optional(5) ?? 0) !== 5) { return 36; }
+    $row WordRow;
+    $row->n = 9;
+    $plain = $row ?: $row;
+    if ($plain->n !== 9) { return 28; }
+    $present ?WordRow = $row;
+    $empty ?WordRow = null;
+    $default WordRow;
+    $kept = as_row($present, $default);
+    $used = as_row($empty, $row);
+    if ($kept->n !== 9 || $used->n !== 9) { return 37; }
+    if (chosen($present) === missing() || missing() !== chosen($empty)) { return 20; }
+    $a = chosen($present) ?: chosen($empty);
+    $b = chosen($empty) ?: chosen($present);
+    $c = isset($a) ? $b : chosen($empty);
+    $read WordRow = $c;
+    if ($read->n !== 9) { return 21; }
+    $label ?value<Label> = new Label();
+    $none ?value<Label> = null;
+    $d = $none ?: $label;
+    $e = true ? $d : $none;
+    if ($e === null || null !== $none) { return 22; }
+    $zero ?int = 0;
+    $nine ?int = 9;
+    $i = integer_arm($zero) ?: integer_arm($nine);
+    $j = integer_arm($nine) ?: integer_arm($zero);
+    if (!isset($zero) || ($zero ?? 9) !== 0 || ($i ?? 0) !== 9 || ($j ?? 0) !== 9) { return 23; }
+    $off ?bool = false;
+    $on ?bool = true;
+    $flag = $off ?: $on;
+    if (!isset($off) || ($off ?? true) || !($flag ?? false)) { return 24; }
+    $negative ?float = -0.0;
+    $fallback ?float = 1.5;
+    $number = $negative ?: $fallback;
+    if (($number ?? 0.0) !== 1.5 || ($negative ?? 1.5) !== 0.0) { return 25; }
+    $blank ?string = "";
+    $text ?string = "ok";
+    $left = string_arm($blank) ?: string_arm($text);
+    $right = string_arm($text) ?: string_arm($blank);
+    if (!isset($blank) || ($blank ?? "x") !== "" || ($left ?? "") !== "ok" || ($right ?? "") !== "ok") { return 26; }
+    return 0;
+}
+
+function select_owners():int {
+    $one shared<WordRow> = new WordRow();
+    $one->n = 8;
+    $empty shared<WordRow>;
+    $kept = $empty ?? $one;
+    $watch = weak($one);
+    $observer = isset($one) ? $watch : weak($empty);
+    $one = null;
+    if (lock($observer) !== $kept || $kept->n !== 8) { return 29; }
+    $kept = null;
+    if (lock($observer) !== null) { return 30; }
+    $first unique<WordRow> = new WordRow();
+    $second unique<WordRow> = new WordRow();
+    $picked = move($first) ?: move($second);
+    if (isset($first) || !isset($second) || !isset($picked)) { return 31; }
+    return 0;
+}
+
+if (select_owners() !== 0) { return 32; }
+copy_nested();
+if (selections() !== 0) { return 27; }
 if (isolated_shapes() !== 0) { return 15; }
 $reader Reader;
 $label ?value<Label> = new Label();

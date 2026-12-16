@@ -25,7 +25,7 @@ enum record_layout_state: int
 }
 
 /** Nominal record payload/layout identity, distinct from its source value storage contract. */
-final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type
+final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type, nullable_provider
 {
 	use nominal_async_task;
 	use collection_specializations;
@@ -142,6 +142,24 @@ final class record_type_definition extends inheritable_type_definition implement
 	public function default_type(): type_definition
 	{
 		return $this->declaration->kind === record_kind::structure ? $this : $this->required;
+	}
+
+	/** Only a bare struct offers all three explicit owner forms. Classes already own their storage. */
+	public function written_owner(ast_type_reference $syntax, type_definition $written): ?record_handle_definition
+	{
+		if ($this->default_type() !== $this) {
+			if ($written === $this) return null;
+			if ($syntax->name === 'unique') throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique owner requires a concrete struct payload');
+			if ($syntax->name === 'shared') throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Classes already use shared storage');
+			if ($written !== $this->required) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Weak target requires a bare record type');
+			return $this->weak;
+		}
+		if ($written !== $this) return null;
+		if ($syntax->name === 'unique') {
+			$this->require_destruction($syntax, true);
+			return $this->unique();
+		}
+		return $syntax->name === 'weak' ? $this->weak : $this->shared;
 	}
 
 	/** An unqualified record must be able to use the shared member-wise copy and cleanup plan. */
@@ -276,7 +294,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */): record_layout_state
 	{
 		$this->dependencies->forget($this);
-		$storage = Value_Storage::NATIVE | Value_Storage::STAGE;
+		$storage = Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::SOURCE_COPY;
 		if ($this->declaration instanceof ast_payload_enum_declaration) {
 			foreach ($this->declaration->variants as $variant) {
 				foreach ($variant->payloads as $payload) {
@@ -287,7 +305,7 @@ final class record_type_definition extends inheritable_type_definition implement
 						throw new diagnostic($payload->source(), $payload->byte_start(), 'Unsupported enum payload type: ' . $payload->written->spelling());
 					}
 					$payload->settle_type($type);
-					$storage = Value_Storage::compose($storage, $type->storage_facts());
+					$storage = Value_Storage::member($storage, $type);
 				}
 			}
 		}
@@ -374,7 +392,7 @@ final class record_type_definition extends inheritable_type_definition implement
 			throw new diagnostic($this->declaration->source(), $this->declaration->byte_start(), 'Base requires named data inputs');
 		}
 		$bytes = $this->base()?->array_bytes() ?? 0;
-		if (($parent = $this->base()) !== null) $storage = Value_Storage::compose($storage, $parent->storage_facts());
+		if (($parent = $this->base()) !== null) $storage = Value_Storage::member($storage, $parent);
 		if ($this->declaration->is_restricted_union || $this->polymorphic()) $storage &= ~Value_Storage::STAGE;
 		if ($this->declaration->method('__destruct') !== null) $storage |= Value_Storage::AUTHORED_DROP;
 		$field_inputs = [];
@@ -474,7 +492,7 @@ final class record_type_definition extends inheritable_type_definition implement
 					throw new diagnostic($field->source(), $field->byte_start(), 'Record fixed-array storage exceeds uint32 inline payload capacity');
 				}
 				$bytes += $field_bytes;
-				$storage = Value_Storage::compose($storage, $type->storage_facts());
+				$storage = Value_Storage::member($storage, $type);
 				$field->settle_type($type);
 			} catch (diagnostic|diagnostic_group $error) {
 				diagnostic_group::collect($errors, $error);
@@ -504,7 +522,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Source copying may use field operations even where a native recipe has no evidence. */
 	public function supports_value_copy(): bool
 	{
-		return $this->concrete_storage_support('copy_constructible') ?? (bool)($this->storage & Value_Storage::STAGE);
+		return (bool)($this->storage & Value_Storage::SOURCE_COPY);
 	}
 
 	public function require_staged_storage(ast_node $site): void
@@ -964,7 +982,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** Intern the optional for this nominal declaration without retaining old compiler generations. */
-	public function optional_value(): nullable_record_type_definition
+	public function nullable_type(): type_definition
 	{
 		/** @var \WeakMap<self,\WeakReference<nullable_record_type_definition>> $optionals */
 		static $optionals = new \WeakMap();
@@ -1031,6 +1049,13 @@ abstract class record_handle_definition extends type_definition implements modif
 	}
 
 	/** METHODS */
+	/** A view can change the supplied nominal target but cannot change ownership. */
+	final protected function admits_view(type_definition $source): bool
+	{
+		return $source instanceof self && Resolved_Value::storage_mode($source) === Resolved_Value::storage_mode($this)
+			&& $source->payload->derives_from($this->payload);
+	}
+
 	final public function record_owner(): self
 	{
 		return $this;
@@ -1139,8 +1164,7 @@ final class unique_record_type_definition extends record_handle_definition imple
 	{
 		$source = $value->type_def();
 		$view = ($context === conversion_context::assignment || $context === conversion_context::typed_destination)
-			&& $source instanceof self && $source !== $this
-			&& $source->payload->derives_from($this->payload) && $this->payload->polymorphic()
+			&& $source !== $this && $this->admits_view($source) && $this->payload->polymorphic()
 			&& !$value instanceof ast_new_expression
 			&& !($value instanceof ast_call_expression && $value->constructed_record() !== null);
 		if (($source === $this || $view) && !($value instanceof ast_struct_default || $value instanceof ast_new_expression
@@ -1185,7 +1209,7 @@ final class weak_record_type_definition extends record_handle_definition
 	{
 		$source = $value->value_type();
 		if (($context === conversion_context::assignment || $context === conversion_context::typed_destination)
-			&& $source instanceof self && $source !== $this && $source->payload->derives_from($this->payload)) {
+			&& $source !== $this && $this->admits_view($source)) {
 			return value_conversion::owner_view;
 		}
 		return parent::prepare_scalar_conversion($value, $context);
@@ -1201,7 +1225,7 @@ final class weak_record_type_definition extends record_handle_definition
 }
 
 /** Exact record owner contract: explicit shared<Struct>, required Class or optional ?Class. */
-final class shared_record_type_definition extends record_handle_definition implements narrowed_record_view, presence_test_type
+final class shared_record_type_definition extends record_handle_definition implements narrowed_record_view, presence_test_type, nullable_provider
 {
 	use Strong_Owner_Presence;
 	use collection_specializations;
@@ -1310,10 +1334,9 @@ final class shared_record_type_definition extends record_handle_definition imple
 			|| ($expr->left instanceof ast_name_expression && $expr->right instanceof ast_name_expression);
 	}
 
-	/** A view follows settled ancestry and preserves the allocation identity. */
-	private function admits_view(self $source): bool
+	public function nullable_type(): self
 	{
-		return $source->payload->derives_from($this->payload);
+		return $this->payload->shared;
 	}
 
 	/** Same-payload contracts share storage; required destinations check potentially empty owners. */
@@ -1328,11 +1351,10 @@ final class shared_record_type_definition extends record_handle_definition imple
 			if ($source->base->payload->derives_from($this->payload)) return value_conversion::intersection_base;
 			if ($source->capability->payload->derives_from($this->payload)) return value_conversion::intersection_capability;
 		}
-		if ($source instanceof self && $source->payload === $this->payload) {
-			return $this->required && !$source->required ? value_conversion::require_owner : value_conversion::identity;
-		}
-		if ($source instanceof self && $this->admits_view($source)) {
-			return $this->required && !$source->required ? value_conversion::require_owner_view : value_conversion::owner_view;
+		if ($this->admits_view($source)) {
+			$check = $this->required && Resolved_Value::allows_absence($source);
+			if ($source->payload === $this->payload) return $check ? value_conversion::require_owner : value_conversion::identity;
+			return $check ? value_conversion::require_owner_view : value_conversion::owner_view;
 		}
 		if (!$this->required && $source === type_null::instance()
 			&& ($context === conversion_context::assignment || $context === conversion_context::typed_destination)) {

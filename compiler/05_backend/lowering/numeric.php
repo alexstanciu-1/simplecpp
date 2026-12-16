@@ -155,6 +155,7 @@ trait Lowered_Numeric
 		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
 			&& (self::carrier_name($source->left->type_def()) !== null || self::native_scalar_result($source->left->type_def()))) return $this->coalesce_scalar($source);
 		if ($source instanceof ast_ternary_expression) {
+			if ($source->when_true === null) return $this->short_word($source);
 			$result = $this->function->place();
 			$this->write_conditional($source, function (ast_expression $arm, int $conversion) use ($result) {
 				if ($arm instanceof ast_throw_expression) $this->write_selected_value($result, $arm);

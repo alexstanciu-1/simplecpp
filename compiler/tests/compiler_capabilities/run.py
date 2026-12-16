@@ -17,7 +17,7 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
-    'value_storage': b'FrollbackDE',
+    'value_storage': b'LLLRNNRRRRIIISSSFrollbackDE',
     'numeric_payloads': b'LR',
     'nullable_results': b'LLRLRFFFED!unknown||0|25',
     'carrier_value_arguments': b'NNKNBODKNDHOODMMRMP1IMP2TP0EP0RRCDNEEHWWUTMVBBBM',

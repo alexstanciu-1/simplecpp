@@ -188,7 +188,7 @@ enum numeric_execution
 	case native_floating;
 }
 
-/** An admitted owner comparison observes one slot or compares two allocation identities. */
+/** An admitted comparison observes one presence state or compares two allocation identities. */
 enum owner_comparison
 {
 	case left_presence;
@@ -217,7 +217,7 @@ class ast_binary_expression extends ast_expression
 	public private(set) bool $string_append = false;
 	/** Prepared fact: fixed comparison outcome that still requires both operands to be evaluated. */
 	public private(set) ?bool $fixed_comparison = null;
-	/** Prepared fact: owner comparison strategy; null for other comparisons. */
+	/** Prepared fact: presence or owner identity comparison strategy; null for other comparisons. */
 	public private(set) ?owner_comparison $owner_comparison = null;
 	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
 	public ?prepared_peer_equality $peer_equality = null;
@@ -464,12 +464,18 @@ final class ast_cast_expression extends ast_expression
 /** Presence query, e.g. isset(value); retains its carrier operand without extracting the payload. */
 final class ast_isset_expression extends ast_expression
 {
+	/** PROPERTIES */
 	/** Native owning queried expression. */
 	public private(set) ast_expression $operand;
 
-	/** Prepared single-key entry probe; the index remains owned by the operand. */
-	public ?ast_index_expression $indexed_entry = null;
+	/** PREP FACTS */
+	/** Prepared fact: ordinary slot observation, separate from indexed and result probes. */
+	public private(set) ?presence_read $presence = null;
 
+	/** Prepared fact: single-key entry probe, the index remains owned by the operand. */
+	public private(set) ?ast_index_expression $indexed_entry = null;
+
+	/** CONSTRUCTOR */
 	/** $start/$end: token positions including the keyword and closing parenthesis. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand,
 		public private(set) bool $success_query = false)
@@ -479,9 +485,11 @@ final class ast_isset_expression extends ast_expression
 		$operand->attach($this, observe: true);
 	}
 
+	/** METHODS */
 	public function settle_presence(?ast_index_expression $indexed_entry = null): void
 	{
 		$this->indexed_entry = $indexed_entry;
+		$this->presence = $indexed_entry === null && !$this->success_query ? Resolved_Value::presence($this->operand->type_def()) : null;
 		$this->settle_value(type_bool::instance(), null);
 	}
 
@@ -489,6 +497,7 @@ final class ast_isset_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->indexed_entry = null;
+		$this->presence = null;
 	}
 }
 

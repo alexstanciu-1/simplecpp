@@ -23,6 +23,9 @@ $scalar = type_registry::resolve('float');
 check_storage($scalar->concrete_storage_support('copy_constructible') === null && $scalar->supports_value_copy(), 'Unknown native evidence lost source copying');
 check_storage(Value_Storage::evidence(Value_Storage::NATIVE, 'unpublished') === null, 'Unknown native requirement');
 check_storage(Value_Storage::evidence(Value_Storage::compose(0, Value_Storage::MOVE_ONLY), 'copy_constructible') === false, 'Prohibition lost to unknown evidence');
+$nested = storage_type('struct D { public float $n; public function __destruct() {} } struct R { public D $d; } $r R;');
+check_storage(Generic_Capabilities::supports_copy($nested) && $nested->concrete_storage_support('copy_constructible') === null
+	&& !($nested->storage_facts() & Value_Storage::STAGE), 'Source copy, native proof and staging must remain independent');
 $defs = 'struct S { public int $n; } class C { public string $text; } ';
 foreach (['shared<S>', 'weak<S>', 'unique<S>', 'C', '?C', 'value<C>', '?value<C>'] as $name) {
 	$init = match ($name) {
@@ -64,6 +67,11 @@ foreach ([
 	'struct A { public shared<S> $v; } $a vector<?A> = [];' => 'Unavailable runtime specialization',
 	'struct A { public unique<S> $v; } $a A;' => 'move-only aggregate',
 	'function f(?S &$x):void {}' => 'synchronous by-value parameter',
+	'$holder weak<S>; echo isset($holder);' => 'requires a carrier',
+	'$v unique<S>; $u = $v ?: $v;' => 'requires move',
+	'$v shared<shared<S>>;' => 'requires one struct payload',
+	'$v unique<C>;' => 'Unique owner requires a concrete struct payload',
+	'$v ?int = 0; $other = $v ?: 1;' => 'result types must be identical',
 	'function f(?shared<S> $x):void {}' => 'cannot be nullable',
 	'function f():?weak<S> { return null; }' => 'cannot be nullable',
 	'$x ?unique<S> = null;' => 'cannot be nullable',
@@ -91,7 +99,7 @@ function storage_units(string $path): array
 }
 
 foreach ([
-	'phs' => ['struct Leaf { public TYPE $x; }', 'struct Row { public Leaf $leaf; } $r ?Row = null; return 0;'],
+	'phs' => ['struct Leaf { public TYPE $x; }', 'struct Row { public Leaf $leaf; } $r ?Row = null; if ($r !== null) { return 1; } return 0;'],
 	'cpp' => ['struct Leaf { TYPE x; };', 'struct Row { Leaf leaf; }; ?Row r = null; return 0;'],
 	'py' => ["class Leaf:\n    x: TYPE\n", "r: nullable<value<Leaf>> = None\nreturn 0\n"],
 	'js' => ['struct Leaf { x:TYPE; }', 'struct Row { leaf:Leaf; } let r:?Row = null; return 0;'],
