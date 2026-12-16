@@ -1143,13 +1143,13 @@ final class Preparation
 	private function condition(ast_expression $condition, ?string $initializing = null): void
 	{
 		$this->value($condition, $initializing);
-		$condition->type_def()->prepare_condition($condition);
+		$condition->project_nullable_result()->prepare_condition($condition);
 	}
 
 	/** Check an already prepared logical operand against its source flavor's admission rule. */
 	private function logical_operand(ast_expression $operand): void
 	{
-		$type = $operand->type_def();
+		$type = $operand->project_nullable_result();
 		if ($type !== type_bool::instance() && ($source = $operand->source())->flavor === flavor::python) {
 			throw new diagnostic($source, $operand->byte_start(), 'Python logical operand requires bool');
 		}
@@ -2095,7 +2095,7 @@ final class Preparation
 	private function ternary(ast_ternary_expression $value, ?string $initializing, ?type_definition $return_type = null): void
 	{
 		$this->value($value->condition, $initializing);
-		$condition_type = $value->condition->type_def();
+		$condition_type = $value->condition->project_nullable_result();
 		if ($value->when_true !== null || !$condition_type instanceof unique_record_type_definition) {
 			$condition_type->prepare_condition($value->condition);
 		}
@@ -2610,7 +2610,7 @@ final class Preparation
 			if ($type === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported cast target: ' . $syntax->type_reference->spelling());
 			}
-			$source = $syntax->operand->type_def();
+			$source = $syntax->operand->project_nullable_result();
 			if ($type instanceof type_string) {
 				$syntax->settle_text_cast($type, $this->prepare_text_format($syntax->operand, text_use::explicit_cast));
 				return;
@@ -2625,6 +2625,7 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_unary_expression) {
 			$this->value($syntax->operand, $initializing);
+			$syntax->operand->project_nullable_result();
 			if ($syntax->operator === unary_operator::bit_not && $syntax->source()->flavor === flavor::python
 				&& !type_registry::is_numeric_scalar($syntax->operand->type_def())) {
 				throw new diagnostic($syntax->source(), $syntax->operand->byte_start(), 'Unsupported unary operand: Python bitwise operators require integer scalars');
@@ -2644,6 +2645,7 @@ final class Preparation
 				$syntax->settle_presence();
 				return;
 			}
+			$type = $entry->project_nullable_result();
 			if ($entry instanceof ast_index_expression && $type instanceof owned_callable_type) $this->retain_member_place($entry);
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
 				&& $entry->receiver->type_def() instanceof boxed_type_definition) {
@@ -2707,6 +2709,10 @@ final class Preparation
 				$this->prepare_lazy_operand($syntax, $initializing);
 			} else {
 				$this->value($syntax->right, $initializing);
+			}
+			if (!$syntax->operator->membership() && $syntax->operator !== binary_operator::logical_xor) {
+				$syntax->left->project_nullable_result();
+				if (!$syntax->right instanceof ast_throw_expression) $syntax->right->project_nullable_result();
 			}
 			if ($syntax->operator === binary_operator::coalesce) {
 				$entry = $syntax->left;

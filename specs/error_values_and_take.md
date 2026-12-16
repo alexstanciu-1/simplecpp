@@ -10,7 +10,7 @@ The [carrier contract](carrier_slice.md) and [source carrier operations](../comp
 
 These rules supersede earlier PHP result observations, fallback and equality
 rules in the carrier, evaluation and conditional expression specifications.
-They apply to existing publications. They do not publish nested results.
+They apply to existing publications and the nullable integer result below.
 
 - `is_success(r)` evaluates a result once and reports payload availability,
   exactly as single-output `take` would, without copying or consuming it.
@@ -38,3 +38,31 @@ They apply to existing publications. They do not publish nested results.
   before starting the right operand, retaining a snapshot across RHS effects.
   A disjoint comparison still evaluates both operands. A failed left check
   skips the RHS. Successful absence remains distinct from failure.
+
+## PHP result with a nullable integer payload
+
+`result<?int>` and `result<nullable<int>>` denote the same protocol.
+At a construction boundary an exception produces failure, null produces
+successful absence and an integer produces successful presence. A nullable
+integer preserves its presence. Forwarding the same result preserves every
+state and the original diagnostic. Inference preserves the whole result.
+
+| Operation | Failure | Successful null | Successful zero | Successful 25 |
+|---|---|---|---|---|
+| `is_success($r)` or single-output `take` status | false | true | true | true |
+| `isset($r)` or `$r !== null` | throw | false | true | true |
+| `$r === null` | throw | true | false | false |
+| Condition | throw | false | false | true |
+| `$r ?? 10` | throw | 10 | 0 | 25 |
+| `$r + 1` | throw | throw | 1 | 26 |
+| `$r === 0` | throw | false | true | false |
+| `$x ?int = $r` | throw | null | 0 | 25 |
+| `$x int = $r` | throw | throw | 0 | 25 |
+
+Evaluate each reached expression once. Check structured success before
+applying the ordinary nullable operation, including its lazy fallback or
+presence check. Failure skips later operands and fallbacks. Reads of this
+copyable payload may repeat. `take` requires an exact nullable integer output.
+Success assigns it even when absent. Failure preserves an existing output
+and supplies the original error in the diagnostic form. Ordinary local-only
+result restrictions continue to apply. No other nested publication is added.

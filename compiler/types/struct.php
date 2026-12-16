@@ -914,13 +914,13 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** Intern the result while observable without making the payload retain its own carrier. */
-	public function record_result(): record_result_type_definition
+	public function record_result(): aggregate_result_type_definition
 	{
-		/** @var \WeakMap<self,\WeakReference<record_result_type_definition>> $results */
+		/** @var \WeakMap<self,\WeakReference<aggregate_result_type_definition>> $results */
 		static $results = new \WeakMap();
 		$result = ($results[$this] ?? null)?->get();
 		if ($result === null) {
-			$result = new record_result_type_definition($this->default_type());
+			$result = new aggregate_result_type_definition($this->default_type());
 			$results[$this] = \WeakReference::create($result);
 		}
 		return $result;

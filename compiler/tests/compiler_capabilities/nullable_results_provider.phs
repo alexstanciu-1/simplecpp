@@ -1,0 +1,56 @@
+function age(int $id): result<?int> {
+    if ($id < 0) { return new Exception("unknown"); }
+    if ($id === 0) { return null; }
+    return $id - 1;
+}
+
+function forward_age(int $id): result<nullable<int>> {
+    return age($id);
+}
+
+function saved_age(int $id): result<?int> {
+    $saved = forward_age($id);
+    return $saved;
+}
+
+function wrap_age(?int $value): result<?int> {
+    return $value;
+}
+
+function traced_age(int $id): result<?int> {
+    echo "L";
+    return age($id);
+}
+
+function next_value(): int {
+    echo "R";
+    return 10;
+}
+
+class AgeSource {
+    public int $value = 7;
+    public function read(): result<?int> { return $this->value; }
+    public static function absent(): result<?int> { return null; }
+}
+
+function finalized_age(int $id): result<?int> {
+    try {
+        return age($id);
+    } finally { echo "F"; }
+}
+
+class AgeNote { public function __destruct() { echo "D"; } }
+final class AgeFailure extends Exception {
+    public readonly AgeNote $note;
+    public function __construct() { $this->note = new AgeNote(); }
+}
+
+function failed_age(): result<?int> { return new AgeFailure(); }
+
+function check_age_cleanup(): bool {
+    $failed = failed_age();
+    take($payload, $diagnostic, $ok) = $failed;
+    if ($ok || !$diagnostic) { return false; }
+    echo "E";
+    return !is_success($failed);
+}

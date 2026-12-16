@@ -31,7 +31,9 @@ following contexts. The published extraction policy and the operation's
 ordinary admission rules still apply.
 
 - Initialization of an explicitly typed local whose declared type is exactly
-  `T`.
+  `T`. For PHP `result<?int>`, an explicitly typed `int` local can also
+  require presence after checking success. This exception does not widen
+  assignment, argument, return or `take` conversions.
 - An operand of an admitted arithmetic, unary sign, bitwise, ordering or
   concatenation operator. The operation must admit `T` in that operand
   position. Logical `xor` and writable updates are outside this list.

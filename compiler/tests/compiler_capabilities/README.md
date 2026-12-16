@@ -37,3 +37,13 @@ and result coalescing.
 The `record_field_reads` trace checks destructor timing around numeric and
 string RHS effects for returned shared receivers.
 The positive C++ and LLVM programs share the same source and expected output.
+
+[Nullable results](nullable_results.phs) and its [provider](nullable_results_provider.phs)
+exercise PHP `result<?int>` across source units. One executable per backend
+checks four states, both signed endpoints, method and function returns,
+forwarding, typed reads, `take`, output and cleanup. Twelve separate failure
+runs check the exact trace before a failed read. The carrier admission test
+covers invalid uses. [Carrier types](../carrier_types.php) checks canonical
+identity and publication boundaries. [Carrier values](../carrier_values.php)
+edits and deletes the provider and compares incremental recovery with a
+fresh compilation.

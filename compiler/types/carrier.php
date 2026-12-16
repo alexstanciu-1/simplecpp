@@ -455,14 +455,19 @@ final class nullable_record_type_definition extends application_optional_type
 	}
 }
 
-/** Owned result of decoding a nominal data record. */
-final class record_result_type_definition extends result_type_definition
+/** Caller-owned structured result with an inline payload and independent error storage. */
+final class aggregate_result_type_definition extends result_type_definition
 {
+	/** STATIC PROPERTIES */
+	private static ?self $nullable_integer = null;
+
+	/** CONSTRUCTOR */
 	public function __construct(type_definition $payload)
 	{
 		parent::__construct('result', $payload);
 	}
 
+	/** METHODS */
 	public function supports_coalescing(): bool
 	{
 		return false;
@@ -491,6 +496,7 @@ final class record_result_type_definition extends result_type_definition
 	public function cpp_type(): string
 	{
 		$record = Resolved_Value::declared_record($this->payload_type);
+		if ($record === null) return 'ir_result_record_Q_split_' . substr($this->payload_type->cpp_type(), strlen('scpp::'));
 		return 'record_result_' . Cpp_Identifier::qualified_name($record->declaration);
 	}
 
@@ -498,6 +504,12 @@ final class record_result_type_definition extends result_type_definition
 	public function cpp_headers(): array /** list<string> */
 	{
 		return [type_registry::RECORD_RESULT_HEADER];
+	}
+
+	/** STATIC METHODS */
+	public static function nullable_integer(): self
+	{
+		return self::$nullable_integer ??= new self(type_nullable_int64::instance());
 	}
 }
 

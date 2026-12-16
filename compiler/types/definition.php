@@ -1203,6 +1203,11 @@ abstract class type_definition
 	final public function prepare_local_initializer(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$result = $value->type_def()->result_protocol();
+		if ($context === conversion_context::typed_destination && $result?->payload_type instanceof nullable_type_definition
+			&& ($this === $result->payload_type || $this === $result->payload_type->payload_type)) {
+			$value->project_nullable_result();
+			return $this->prepare_conversion($value, $context);
+		}
 		if ($result !== null && $context === conversion_context::typed_destination && $result->payload_type === $this) {
 			$result->require_extraction($value, $context);
 			return value_conversion::EXTRACT | value_conversion::identity;
@@ -1249,6 +1254,9 @@ abstract class type_definition
 			// Scalar conversion, checked extraction and wrapping reuse the typed-destination plan.
 			$context = conversion_context::typed_destination;
 		}
+		if ($this instanceof aggregate_result_type_definition && $this->payload_type instanceof nullable_type_definition && $source !== $this) {
+			return value_conversion::RESULT_SUCCESS | $this->payload_type->prepare_conversion($value, $context);
+		}
 		$transport = 0;
 		if ($source instanceof carrier_type_definition) {
 			if ($source === $this) return value_conversion::identity;
@@ -1258,7 +1266,7 @@ abstract class type_definition
 			}
 			$source->require_extraction($value, $context);
 			$transport = value_conversion::EXTRACT;
-			if ($source instanceof record_result_type_definition && $source->payload_type === $this) return $transport | value_conversion::identity;
+			if ($source instanceof aggregate_result_type_definition && $source->payload_type === $this) return $transport | value_conversion::identity;
 			if ($value->source()->flavor === flavor::php && $context !== conversion_context::inference) {
 				$source = carrier_operand_payload($source)
 					?? throw new diagnostic($value->source(), $value->byte_start(), 'Carrier does not participate in payload conversion');

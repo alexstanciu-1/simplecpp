@@ -1,0 +1,55 @@
+// Reached failures must stop before any RHS, including a lazy fallback.
+if (cli_argc() === 2) { echo traced_age(-1) ?? next_value(); }
+if (cli_argc() === 3) { echo traced_age(-1) + next_value(); }
+if (cli_argc() === 4) { echo traced_age(0) + next_value(); }
+if (cli_argc() === 5) { echo traced_age(-1) === next_value(); }
+if (cli_argc() === 6) { echo isset(traced_age(-1)); }
+if (cli_argc() === 7) { if (traced_age(-1)) { echo "unexpected"; } }
+if (cli_argc() === 8) { $missing int = traced_age(0); echo $missing; }
+if (cli_argc() === 9) { $bad ?int = traced_age(-1); echo isset($bad); }
+if (cli_argc() === 10) { echo traced_age(-1) === null; }
+if (cli_argc() === 11) { echo traced_age(0) === traced_age(-1); }
+if (cli_argc() === 12) { echo failed_age() + next_value(); }
+if (cli_argc() === 13) { echo traced_age(0) ?? traced_age(-1); }
+
+$failure = saved_age(-1);
+$absent = saved_age(0);
+$zero = saved_age(1);
+$present = saved_age(26);
+if (is_success($failure) || !is_success($absent) || !is_success($zero) || !is_success($present)) { return 1; }
+if (isset($absent) || !isset($zero) || !isset($present)) { return 2; }
+if ($absent !== null || null !== $absent || $zero === null || null === $present) { return 3; }
+if ($absent || $zero || !$present || $absent === 0 || $zero !== 0 || $present !== 25) { return 4; }
+if ($zero === $absent || $present != age(26) || $absent !== wrap_age(null)) { return 5; }
+if ($present + $present !== 50 || -$present !== -25 || $zero + 1 !== 1 || $zero >= $present) { return 6; }
+$x int = $present;
+$y ?int = $absent;
+$z int = age(1);
+if ($x !== 25 || isset($y) || $z !== 0) { return 7; }
+$existing ?int = 19;
+take($existing, $error, $ok) = $failure;
+if ($ok || !$error || $error->get_message() !== "unknown" || $existing !== 19) { return 8; }
+take($existing, $error, $ok) = $absent;
+if (!$ok || $error || $existing !== null) { return 9; }
+if (take($fresh) = wrap_age(0)) {
+    if ($fresh !== 0) { return 10; }
+} else { return 11; }
+if (take($existing) = $failure) { return 12; }
+if ($existing !== null || $absent !== null || !is_success($absent)) { return 13; }
+if ((traced_age(1) ?? next_value()) !== 0 || (traced_age(0) ?? next_value()) !== 10) { return 14; }
+if (traced_age(26) + next_value() !== 35) { return 15; }
+if (is_success($failure) && isset($failure)) { return 16; }
+$direct result<?int> = null;
+$lifted result<nullable<int>> = 42;
+if (!is_success($direct) || isset($direct) || $lifted !== 42) { return 17; }
+$source = new AgeSource();
+if ($source->read() !== 7 || AgeSource::absent() !== null) { return 18; }
+if (finalized_age(1) !== 0 || finalized_age(0) !== null || is_success(finalized_age(-1))) { return 19; }
+if ($failure->error()->get_message() !== "unknown" || !check_age_cleanup()) { return 20; }
+if (($zero ?? traced_age(-1)) !== 0 || ($absent ?? $present) !== 25) { return 21; }
+$minimum int = -9223372036854775807 - 1;
+if (wrap_age($minimum) !== $minimum) { return 24; }
+if (wrap_age(9223372036854775807) !== 9223372036854775807 || wrap_age(-1) !== -1) { return 22; }
+if ((int)$present !== 25 || (string)$present !== "25" || $present + 0.5 !== 25.5) { return 23; }
+echo "!", $failure, "|", $absent, "|", $zero, "|", $present;
+return 0;

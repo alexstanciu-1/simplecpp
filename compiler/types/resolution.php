@@ -456,6 +456,9 @@ final class Type_Resolution
 			throw new diagnostic($child->source(), $child->byte_start(), 'Boolean payload overlaps the result sentinel. Use result<bool>');
 		}
 		if ($family === 'result') {
+			if ($syntax->source()->flavor === flavor::php && $element === type_nullable_int64::instance()) {
+				return aggregate_result_type_definition::nullable_integer();
+			}
 			$record = Resolved_Value::declared_record($element);
 			if ($record !== null && $record->default_type() === $element && $record->declaration->is_data
 				&& $syntax->root()->type_availability->allows('runtime-json') && runtime_functions::resolve('php:func:json_decode_as') !== null) {

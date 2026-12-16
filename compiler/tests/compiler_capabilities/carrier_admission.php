@@ -23,6 +23,12 @@ foreach (['result_or_false', 'result_or_bool'] as $protocol) {
 		reject_carrier_use("function invalid(): $protocol<$payload> { return false_sentinel; }", 'Boolean payload overlaps');
 	}
 }
+reject_carrier_use('$r result<?int> = null; $x int = 1; take($x) = $r;', 'take output requires exact');
+reject_carrier_use('$r result<?int> = null; $x ?int = 1; $x = $r;', 'Extract the result payload');
+reject_carrier_use('function pass(?int $x): void {} $r result<?int> = null; pass($r);', 'Extract the result payload');
+reject_carrier_use('function escape(): ?int { $r result<?int> = 1; return $r; }', 'Extract the result payload');
+reject_carrier_use('function nested(): result<result<?int>> { return null; }', 'Unavailable runtime specialization');
+reject_carrier_use('class Nested { public result<?int> $age; }', 'Result protocols cannot be stored');
 reject_carrier_use('$x = is_success(1);', 'is_success requires a result');
 reject_carrier_use('$r result<int> = 0; $x = isset($r);', 'Use is_success');
 reject_carrier_use('$r result<int> = 0; $x = $r ?? 1;', 'Use take');

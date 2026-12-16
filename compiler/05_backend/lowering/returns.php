@@ -64,7 +64,7 @@ trait Lowered_Returns
 			$this->function->return_value = $this->reference($statement->value);
 			return;
 		}
-		if ($statement->value->type_def() instanceof record_result_type_definition
+		if ($statement->value->type_def() instanceof aggregate_result_type_definition
 			&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) {
 			$this->function->return_value = $this->function->load($this->checked_record_payload($statement->value));
 			$this->function->return_kind = scalar_return::integer;

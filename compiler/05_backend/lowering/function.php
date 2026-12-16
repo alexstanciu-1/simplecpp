@@ -172,7 +172,7 @@ final class Scalar_Function_Lowering
 				|| Lowered_Declarations::handle($type) || $type instanceof fixed_array_type || self::record_carrier($type)
 				|| self::owner_optional($type) !== null) continue;
 			if ($type instanceof record_type_definition
-				&& $statement->value->type_def() instanceof record_result_type_definition
+				&& $statement->value->type_def() instanceof aggregate_result_type_definition
 				&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			if (($storage = Lowered_Declarations::scalar_storage($type)) !== null) {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place($storage);
@@ -291,11 +291,14 @@ final class Scalar_Function_Lowering
 			if (!$binding instanceof ast_produced_binding || !$binding->parent instanceof ast_take_expression) continue;
 			if ($binding->type_def() === type_registry::exception()) $slot = $this->native_value_slot('exception');
 			elseif (self::native_handle($binding->type_def())) $slot = $this->opaque_slot($binding->type_def());
-			elseif ($binding->type_def() instanceof record_type_definition
-				&& $binding->parent->input->type_def() instanceof record_result_type_definition) {
+			elseif (($split = self::carrier_name($binding->type_def())) !== null) {
+				$this->carrier_layout($split);
+				$slot = $this->function->place($split);
+			} elseif ($binding->type_def() instanceof record_type_definition
+				&& $binding->parent->input->type_def() instanceof aggregate_result_type_definition) {
 				$slot = $this->take_record_output($binding);
 			} elseif ($binding->type_def() instanceof shared_record_type_definition
-				&& $binding->parent->input->type_def() instanceof record_result_type_definition) {
+				&& $binding->parent->input->type_def() instanceof aggregate_result_type_definition) {
 				$slot = $this->function->place('shared');
 				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
@@ -797,7 +800,7 @@ final class Scalar_Function_Lowering
 				}
 				if ($place instanceof scalar_place && $statement->operator === null
 					&& $statement->local_def()->type_def() instanceof record_type_definition
-					&& $statement->value->type_def() instanceof record_result_type_definition
+					&& $statement->value->type_def() instanceof aggregate_result_type_definition
 					&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) {
 					$this->scoped(fn() => $this->assign_checked_record($place, $statement->value));
 					continue;

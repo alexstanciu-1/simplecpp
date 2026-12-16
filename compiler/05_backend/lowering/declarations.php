@@ -453,17 +453,22 @@ final class Lowered_Declarations
 	}
 
 	/** Publish presence storage after the supported inline payload and its dependencies. */
-	public function collect_optional_record_layout(nullable_record_type_definition|record_result_type_definition $optional, array &$layouts, ast_node $site): lowered_layout
+	public function collect_optional_record_layout(nullable_record_type_definition|aggregate_result_type_definition $optional, array &$layouts, ast_node $site): lowered_layout
 	{
 		$name = self::optional_record_name($optional);
 		if (isset($layouts[$name])) return $layouts[$name];
 		$type = $optional->payload_type;
+		if (($split = Scalar_Function_Lowering::carrier_name($type)) !== null) {
+			$layouts[$split] = $this->layouts[$split] ??= lowered_layout::scalar_carrier($split);
+			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
+				['present' => 'i64', 'payload' => $split, 'error' => 'exception'], managed_value: true);
+		}
 		if ($type instanceof shared_record_type_definition) {
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
 				['present' => 'i64', 'payload' => 'shared', 'error' => 'exception'], managed_value: true);
 		}
 		$payload = $this->collect_layout($type, $layouts);
-		$supported = $optional instanceof record_result_type_definition
+		$supported = $optional instanceof aggregate_result_type_definition
 			? self::result_record_members($payload, $layouts)
 			: !$payload->owned_subobjects && !$payload->union_words
 				&& ($payload->scalar_fields_only($layouts) || ($type->base() === null && self::word_and_string_fields($type)));
@@ -471,7 +476,7 @@ final class Lowered_Declarations
 			Scalar_Lowering::unsupported($site);
 		}
 		$fields = ['present' => 'i64', 'payload' => $payload->name];
-		if ($optional instanceof record_result_type_definition) $fields['error'] = 'exception';
+		if ($optional instanceof aggregate_result_type_definition) $fields['error'] = 'exception';
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
 			$fields, managed_value: true, optional_payload: $type->name);
 	}
@@ -949,9 +954,10 @@ final class Lowered_Declarations
 	}
 
 	/** Use a separate ABI name from every source record layout. */
-	public static function optional_record_name(nullable_record_type_definition|record_result_type_definition $type): string
+	public static function optional_record_name(nullable_record_type_definition|aggregate_result_type_definition $type): string
 	{
-		$prefix = $type instanceof record_result_type_definition ? self::RESULT_RECORD_PREFIX : self::OPTIONAL_RECORD_PREFIX;
+		$prefix = $type instanceof aggregate_result_type_definition ? self::RESULT_RECORD_PREFIX : self::OPTIONAL_RECORD_PREFIX;
+		if (Scalar_Function_Lowering::carrier_name($type->payload_type) !== null) return $type->cpp_type();
 		return $prefix . self::symbol($type->payload_type->name);
 	}
 

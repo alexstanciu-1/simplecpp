@@ -498,6 +498,9 @@ matched their respective baseline byte for byte for `numeric_payloads`,
 Follow the [result operation plan](result_operations.md) for the equality
 decision, migration order and verification before widening publication.
 
+The [nullable integer checkpoint](result_operations.md#nullable-integer-checkpoint)
+covers the first publication. Other payloads still require review.
+
 Begin with `result<nullable<int>>` to distinguish failure, successful
 absence, zero and nonzero. Exercise the same state transitions across all
 three protocols where publishable. Then add representative copyable text,

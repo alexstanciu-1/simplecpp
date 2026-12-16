@@ -661,11 +661,33 @@ trait Lowered_String_Output
 	}
 
 	/** Pass the evaluated box or carrier state to the type's output strategy. */
-	private function tagged_output(ast_expression $value): void
+	private function tagged_output(ast_expression $value, ?scalar_place $payload_slot = null): void
 	{
 		$type = $value->type_def();
+		if ($payload_slot !== null) $type = $type->payload_type;
+		if ($type instanceof aggregate_result_type_definition) {
+			$result = $this->optional_record_operand($value);
+			$success = $this->label('output_payload');
+			$failure = $this->label('output_error');
+			$done = $this->label('output_done');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($result->present), 0, $success, $failure);
+			$this->function->instructions[] = $success;
+			$this->scoped(fn() => $this->tagged_output($value, $result->payload));
+			$this->jump($done);
+			$this->function->instructions[] = $failure;
+			$this->scoped(function () use ($result) {
+				$message = $this->function->place('string');
+				$this->function->define(scalar_opcode::error_message, [$result->error, $message]);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($message);
+				++$this->next_guard;
+				$this->function->instructions[] = new lowered_string_echo($message);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+			return;
+		}
 		if ($type instanceof carrier_type_definition && self::carrier_name($type) !== null) {
-			$slot = $this->carrier_operand($value);
+			$slot = $payload_slot ?? $this->carrier_operand($value);
 			$payload = $type->payload_type;
 			$parameters = [new cpp_adapter_parameter(type_bool::instance(), 'present', cpp_adapter_mode::value),
 				new cpp_adapter_parameter($payload, 'payload', cpp_adapter_mode::value)];

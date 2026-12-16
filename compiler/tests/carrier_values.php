@@ -339,6 +339,9 @@ SCPP;
 		$steps = [['nullable<int>', '12'], ['result<int>', '13.75'], ['nullable<string>', '"wrong"'],
 			['retry', ''], ['result_or_false<int>', '14'], ['delete', ''], ['nullable<int64>', '15']];
 		if ($flavor === flavor::php) {
+			$steps[] = ['result<?int>', '17'];
+			$steps[] = ['delete', ''];
+			$steps[] = ['result<nullable<int64>>', '18'];
 			$steps[] = ['nullable<float>', '16.0'];
 			$steps[] = ['result_or_bool<int>', '16'];
 		}

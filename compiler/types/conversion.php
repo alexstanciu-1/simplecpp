@@ -44,6 +44,7 @@ final class value_conversion
 	public const int OPERATION_MASK /** uint16 */ = 0x00ff;
 	public const int EXTRACT /** uint16 */ = 0x0100;
 	public const int WRAP /** uint16 */ = 0x0200;
+	public const int RESULT_SUCCESS /** uint16 */ = 0x0400;
 	public const int empty_carrier /** uint16 */ = 11;
 	public const int sentinel_carrier /** uint16 */ = 12;
 
@@ -121,6 +122,7 @@ final class value_conversion
 			self::sentinel_carrier => 'sentinel_carrier',
 			default => throw new \LogicException('Unknown conversion operation'),
 		};
-		return (($code & self::EXTRACT) !== 0 ? 'extract|' : '') . $name . (($code & self::WRAP) !== 0 ? '|wrap' : '');
+		return (($code & self::EXTRACT) !== 0 ? 'extract|' : '') . $name . (($code & self::WRAP) !== 0 ? '|wrap' : '')
+			. (($code & self::RESULT_SUCCESS) !== 0 ? '|success' : '');
 	}
 }

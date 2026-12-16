@@ -22,8 +22,9 @@ final class Scalar_Lowering
 		$text_storage = Lowered_Declarations::owned_text_storage($result);
 		$string_result = $text_storage !== null;
 		$void = !$fn->is_implicit_entry && ($result === type_void::instance() || $result instanceof type_never);
-		$optional_record = $result instanceof nullable_record_type_definition || $result instanceof record_result_type_definition;
-		if ($optional_record && ($fn->returns_reference || $fn->is_async || $fn->has_receiver() || $fn->is_static)) self::unsupported($fn);
+		$optional_record = $result instanceof nullable_record_type_definition || $result instanceof aggregate_result_type_definition;
+		if ($optional_record && ($fn->returns_reference || $fn->is_async
+			|| (($fn->has_receiver() || $fn->is_static) && Scalar_Function_Lowering::carrier_name($result->payload_type) === null))) self::unsupported($fn);
 		$owner_hash = $fn->returns_reference ? null : (Scalar_Function_Lowering::application_hash_result($result)
 			?? (!$fn->is_async ? lowered_weak_hash::from_type($result)?->drop() : null));
 		$record_hash = !$fn->returns_reference ? Scalar_Function_Lowering::record_hash($result) : null;

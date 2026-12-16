@@ -18,6 +18,7 @@ NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
     'numeric_payloads': b'LR',
+    'nullable_results': b'LLRLRFFFED!unknown||0|25',
     'carrier_value_arguments': b'NNKNBODKNDHOODMMRMP1IMP2TP0EP0RRCDNEEHWWUTMVBBBM',
     'managed_field_writes': b'SRnew:replacementOPRB1HB2RVB32ERVB4ERB5EHB2AGO4FO1O5O6AGO7O1DDDCDFGDDDFGDDX',
     'owner_capture_lifetime': (b'SDDWDUDODVDDDADBDGDYDIADBDC95DFDHFKDL1L2CBL3AYL4EDDDWVVQ2VQ1BQ3TQ4XSDJF3R3Q2JQ1AF0Q3Q4'
@@ -57,6 +58,8 @@ RUNTIME_FAILURES = {
                             (5, b'Z8', b'division_by_zero\n'), (6, b'changed', b'text RHS failed\n')],
     'record_field_reads': [(1, b'E', b'ownership_empty_access\n'), (2, b'X', b'ownership_empty_access\n'),
                            (3, b'N', b'carrier_no_value\n')],
+    'nullable_results': [(n, trace, b'carrier_no_value\n')
+                         for n, trace in enumerate([b'L'] * 9 + [b'LL', b'D', b'LL'], 1)],
     'numeric_payloads': [(1, b'L', b'carrier_no_value\n'), (2, b'L', b'carrier_no_value\n'),
                          (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n'),
                          (5, b'L', b'carrier_no_value\n'), (6, b'L', b'carrier_no_value\n'),
@@ -322,6 +325,7 @@ LLVM_SUPPORT = {
     'scalar_field_writes': ('owners.cpp', 'errors.cpp', 'packs.cpp'),
     'record_field_reads': ('owners.cpp', 'boxed.cpp'),
     'numeric_payloads': ('errors.cpp', 'boxed.cpp'),
+    'nullable_results': ('errors.cpp', 'owners.cpp', 'boxed.cpp'),
     'floating_boolean': ('owners.cpp',),
     'integer_enums': ('errors.cpp',),
     'scalar_payload_enums': ('errors.cpp',),
@@ -363,7 +367,7 @@ def execute_backend(args, mode, output, clang):
             run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
         units += sorted(output.rglob('*.cpp'))
         helpers = ('entry.cpp', 'cleanup.cpp', *LLVM_SUPPORT.get(args.fixture, ()))
-        if args.fixture in ('owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
+        if args.fixture in ('nullable_results', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
             # Compile shared runtime headers once. Separate helper units exceeded 3 s in isolation on dev002.
             support = output / 'owner_support.cpp'
             support.write_text(''.join(f'#include "{NATIVE / helper}"\n' for helper in helpers))
@@ -492,7 +496,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
-                                            'numeric_payloads', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
+                                            'numeric_payloads', 'nullable_results', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
                                             'carrier_value_arguments', 'owner_construction', 'owner_formation', 'owner_collection_storage',
                                             'owner_capture_lifetime', 'required_owner_initialization'])
     parser.add_argument('--php', default='php')

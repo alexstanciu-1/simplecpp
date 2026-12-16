@@ -36,7 +36,7 @@ trait Lowered_Optional_Records
 
 	private static function record_carrier(type_definition $type): bool
 	{
-		return $type instanceof nullable_record_type_definition || $type instanceof record_result_type_definition;
+		return $type instanceof nullable_record_type_definition || $type instanceof aggregate_result_type_definition;
 	}
 
 	/** A local and a caller-owned result use exactly the same representation. */
@@ -58,10 +58,10 @@ trait Lowered_Optional_Records
 	}
 
 	/** Resolve the concrete payload in both defining and calling units. */
-	private function optional_record_layout(nullable_record_type_definition|record_result_type_definition $optional, ast_node $site): lowered_layout
+	private function optional_record_layout(nullable_record_type_definition|aggregate_result_type_definition $optional, ast_node $site): lowered_layout
 	{
 		if ($this->function->signature->async) Scalar_Lowering::unsupported($site);
-		if ($optional->payload_type instanceof shared_record_type_definition) {
+		if ($optional->payload_type instanceof shared_record_type_definition || self::carrier_name($optional->payload_type) !== null) {
 			return $this->declarations->collect_optional_record_layout($optional, $this->function->layouts, $site);
 		}
 		$this->declarations->layout($optional->payload_type, $this->function, true);
@@ -73,7 +73,7 @@ trait Lowered_Optional_Records
 	}
 
 	/** Initialize storage and arm cleanup before a callee can publish a result. */
-	private function optional_record_storage(nullable_record_type_definition|record_result_type_definition $type, ast_node $site): lowered_optional_record
+	private function optional_record_storage(nullable_record_type_definition|aggregate_result_type_definition $type, ast_node $site): lowered_optional_record
 	{
 		return $this->new_optional_record($this->optional_record_layout($type, $site));
 	}
@@ -147,23 +147,24 @@ trait Lowered_Optional_Records
 	/** Borrow a local or give a direct call an initialized result slot in the current scope. */
 	private function optional_record_operand(ast_expression $source): lowered_optional_record
 	{
+		$storage = $source->checked_result ?? $source->type_def();
 		if ($source instanceof ast_index_expression && $source->type_def() instanceof nullable_record_type_definition) {
 			$type = $source->receiver->type_def();
 			if ($type instanceof vector_type_definition) return $this->optional_record_parts($this->sequence_source($source));
 			if ($type instanceof hash_type_definition) {
-				$result = $this->optional_record_storage($source->type_def(), $source);
+				$result = $this->optional_record_storage($storage, $source);
 				$this->hash_read_into($source, $result->storage);
 				return $result;
 			}
 		}
-		if ($source instanceof ast_call_expression && self::record_carrier($source->type_def())) {
-			$result = $this->optional_record_storage($source->type_def(), $source);
+		if ($source instanceof ast_call_expression && self::record_carrier($storage)) {
+			$result = $this->optional_record_storage($storage, $source);
 			$this->call_optional_record($source, $result->storage);
 			return $result;
 		}
 		if (($source instanceof ast_ternary_expression || $source instanceof ast_match_expression)
-			&& $source->type_def() instanceof record_result_type_definition) {
-			$result = $this->optional_record_storage($source->type_def(), $source);
+			&& $storage instanceof aggregate_result_type_definition) {
+			$result = $this->optional_record_storage($storage, $source);
 			$this->write_optional_record($result, $source, value_conversion::identity);
 			return $result;
 		}
@@ -426,6 +427,13 @@ trait Lowered_Optional_Records
 				$this->function->define(scalar_opcode::error_assign, [$slot->error, $error]);
 				return;
 			}
+			if ($conversion & value_conversion::RESULT_SUCCESS) {
+				$payload = $this->carrier_value($slot->payload->type, $source, $conversion & ~value_conversion::RESULT_SUCCESS);
+				$this->function->store($slot->payload, $payload);
+				$this->clear_record_result_error($slot);
+				$this->function->store($slot->present, 1);
+				return;
+			}
 			if ($conversion === value_conversion::empty_carrier) {
 				$this->value($source);
 				$this->reset_optional_record($slot);
@@ -591,6 +599,10 @@ trait Lowered_Optional_Records
 			$this->scoped(function () use ($type, $slots, $source) {
 				if ($source->payload->type === 'shared') {
 					$this->function->instructions[] = new lowered_owner_write($slots[0], owner_opcode::retain, $source->payload, null, false);
+					return;
+				}
+				if (self::carrier_name($type->payload_type) !== null) {
+					$this->function->store($slots[0], $this->function->load($source->payload));
 					return;
 				}
 				$stage = $this->record_slot($type->payload_type);

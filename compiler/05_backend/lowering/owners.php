@@ -410,7 +410,7 @@ trait Lowered_Owners
 			return;
 		}
 		$e = $this->awaited_operand($e);
-		if ($slot->type === 'shared' && $e->type_def() instanceof record_result_type_definition
+		if ($slot->type === 'shared' && $e->type_def() instanceof aggregate_result_type_definition
 			&& $e->type_def()->payload_type instanceof shared_record_type_definition) {
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain,
 				$this->checked_record_payload($e), null, $initialize);

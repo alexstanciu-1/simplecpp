@@ -69,9 +69,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			rejects(fn() => $resolve($family . '<byte>'), 'Unavailable runtime specialization');
 			rejects(fn() => $resolve($family . '<vector<int>>'), 'Unavailable runtime specialization');
 		}
+		if ($family === 'result' && $flavor === flavor::php) {
+			$protocol = $resolve('result<?int>');
+			verify($protocol === $resolve('result<nullable<int64>>') && $protocol->payload_type === $resolve('?int'),
+				'Nullable integer result must preserve canonical success type');
+		} else rejects(fn() => $resolve($family . '<nullable<int>>'), 'Unavailable runtime specialization');
 		foreach ([$family => 'exactly one', $family . '<int,string>' => 'exactly one',
 			$family . '<null>' => 'Unavailable runtime specialization',
-			$family . '<nullable<int>>' => 'Unavailable runtime specialization', $family . '<Missing>' => 'Unknown or unsupported type'] as $text => $message) {
+			$family . '<nullable<float>>' => 'Unavailable runtime specialization', $family . '<Missing>' => 'Unknown or unsupported type'] as $text => $message) {
 			rejects(fn() => $resolve($text), $message);
 		}
 	}

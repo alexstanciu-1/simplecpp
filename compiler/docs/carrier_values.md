@@ -23,7 +23,18 @@ if (isset($absent)) { echo "present"; }
 
 Explicit `false_sentinel` and `true_sentinel` literals select only published
 alternate states. Sentinel protocols reject bool and nullable bool payloads.
-Use a structured result for a successful false payload. Null constructs nullable absence only. Same-carrier initialization preserves the complete state.
+Use a structured result for a successful false payload. Same-carrier
+initialization preserves the complete state.
+
+PHP publishes [`result<?int>`](../../specs/error_values_and_take.md#php-result-with-a-nullable-integer-payload)
+for synchronous by-value returns and local use. A null initializer constructs
+a successful absent nullable. The outer `RESULT_SUCCESS` conversion bit retains
+the inner conversion, including nullable wrapping or absence. An admitted
+payload use keeps the outer storage in `checked_result` and passes the exact
+nullable type to ordinary preparation. Lowering checks the outer slot once
+before exposing the inner slot. `is_success`, `take`, forwarding and diagnostic
+inspection continue to use the whole result. Direct echo prints the diagnostic
+message on failure and delegates to ordinary nullable output on success.
 
 Strict comparison of a nullable carrier with a null-typed operand reads the
 carrier's presence in either operand order. An empty string is a present value.
@@ -125,8 +136,7 @@ A PHP function returning `result<T>` can explicitly forward the diagnostic with
 Use `return new Exception("invalid port");` to create a failed result at the current source location.
 Throwing the extracted exception preserves its dynamic class and object identity.
 Automatic error propagation and `result<Exception>` remain deferred. PHP nullable numeric writes and string concatenation writes follow the
-checked write contract. Direct carrier echo, general nested carriers and further
-specializations remain deferred. Vector payload copies through a carrier are supported; this does not enable
+checked write contract. Further nested specializations remain deferred. Vector payload copies through a carrier are supported; this does not enable
 arbitrary ordinary vector copying/arguments or new vector operations.
 
 Presence/condition semantics are separate from native C++ implicit conversion behavior.

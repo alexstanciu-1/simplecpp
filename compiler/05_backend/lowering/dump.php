@@ -46,7 +46,7 @@ trait Lowered_Dumps
 			$records = $visited = [];
 			if ($type instanceof carrier_type_definition && $type->family === 'result') {
 				$payload = $this->structural_shape($type->payload_type, $source, $records, $visited);
-				$value = $type instanceof record_result_type_definition ? $this->optional_record_operand($source)->storage
+				$value = $type instanceof aggregate_result_type_definition ? $this->optional_record_operand($source)->storage
 					: $this->runtime_carrier_operand($source);
 				$this->function->instructions[] = new lowered_dump($value,
 					new lowered_structural_shape(encoding_shape::result, $value->type, $payload), $records);

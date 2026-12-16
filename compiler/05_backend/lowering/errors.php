@@ -78,7 +78,7 @@ trait Lowered_Errors
 		$type = $source->type_def();
 		$exception = type_registry::exception();
 		$header = $exception->cpp_headers()[0];
-		if ($type instanceof record_result_type_definition) {
+		if ($type instanceof aggregate_result_type_definition) {
 			$value = $this->optional_record_operand($source)->error ?? Scalar_Lowering::unsupported($source);
 			$argument = new lowered_runtime_argument('exception', $value);
 			$recipe = new cpp_inline_adapter('checked_record_result_error',

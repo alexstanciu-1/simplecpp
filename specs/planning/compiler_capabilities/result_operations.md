@@ -5,8 +5,8 @@ Doc Status: planning
 [Carrier goal 4](carrier_preparation_plan.md#goal-4-publish-nested-results-with-copyable-payloads) · [Stage checklist](audit_checklist.md) · [Current result contract](../../carrier_slice.md#source-result-use)
 
 Slices 1–5 implement [PHP result operations](../../error_values_and_take.md#php-result-operations)
-for existing publications. Review this checkpoint before adding any nested result.
-The equality table includes future nullable payload examples for design review.
+for existing publications. Step 6 adds the PHP nullable integer result.
+Nullable sentinel combinations in the table remain design examples.
 
 ## Equality decision
 
@@ -84,7 +84,7 @@ pause for review instead of silently constructing a dispatch matrix.
 | 3 | Resolve alternative values through bool metadata. Reject overlapping bool and nullable-bool payloads in both sentinel families at source formation, including generic substitution. Retain structured boolean results. Review boxed domains separately. | Verified on existing publications |
 | 4 | Migrate checked access, truth, explicit casts, presence and lazy selection on existing publications. Check the change from result-level fallback to payload coalescing. A sentinel can compare strictly with null as an ordinary bool, so `!== null` alone cannot prove success. | Verified on existing publications |
 | 5 | Replace peer observation and family dispatch with the equality decision above. Exercise both branch and materialized bool consumers. Preserve ordinary nullable and plain scalar behavior. | Verified on existing publications |
-| 6 | Publish `result<nullable<int>>` first. Verify error, successful null, zero and nonzero through creation, forwarding, repeated reads, typed locals, `take`, arithmetic, comparison and fallback. Extend to sentinel protocols and representative copyable payloads after parity. | Queued |
+| 6 | Publish `result<nullable<int>>` first. Verify error, successful null, zero and nonzero through creation, forwarding, repeated reads, typed locals, `take`, arithmetic, comparison and fallback. Extend to sentinel protocols and representative copyable payloads after parity. | PHP structured nullable integer verified. Other combinations deferred. |
 | 7 | Remove superseded generator and lowering paths. Count handwritten and generated predicates separately and compare preparation visits, retained memory and emitted operations with the baseline. | Queued |
 
 ## Review checkpoint, 2026-12-16
@@ -121,8 +121,39 @@ pause for review instead of silently constructing a dispatch matrix.
   LLVM run passed 38/38 and the JSON-enabled subset passed 4/4. The grouped
   numeric payload test took 1.64 seconds in isolation. Rechecking compiler
   style found no additional diagnostics after normalizing line numbers.
-- Step 6 remains unstarted. Its first decision is how to represent failure,
-  successful absence and successful presence independently for
-  `result<nullable<int>>`. Unique consumption, new boxed semantics and
-  general unions remain outside this checkpoint. Step 7 retains the
-  branch counts and preparation and memory measurements.
+- Unique consumption, new boxed semantics and general unions remain outside
+  this checkpoint. Step 7 retains the branch counts and preparation and
+  memory measurements.
+
+## Nullable integer checkpoint
+
+The [contract and state table](../../error_values_and_take.md#php-result-with-a-nullable-integer-payload)
+cover one PHP publication. Both spellings and the int64 alias resolve to the
+same result. Ordinary C++ and JS source formation remains unchanged. The two
+backends compile the same PHP fixture.
+
+| Stage | Evidence |
+|---|---|
+| Parsing and binding | Existing nullable shorthand, canonical payload identity and direct synchronous function, instance and static method returns. |
+| Preparation | The result retains its exact success type. An admitted occurrence selects a checked read and delegates to nullable preparation. Explicit integer initialization additionally requires presence. Whole-result operations preserve diagnostic identity. |
+| Lowering | The caller owns an aggregate containing success, the existing two-word nullable payload and an exception. Direct forwarding passes the caller's slot through. Neither backend requires a new arithmetic, equality or fallback implementation. |
+| Emission | In the inspected provider, C++ embeds the nullable struct. LLVM uses `{ i64, %ir_nullable_int64, [2 x ptr] }`. Successful wrapping uses inline storage. The failure path can allocate a diagnostic. |
+| Tests | [Grouped PHP tests](../../../compiler/tests/compiler_capabilities/nullable_results.phs) and [provider](../../../compiler/tests/compiler_capabilities/nullable_results_provider.phs) check the state table, signed endpoints, repeated reads, exact output, lazy RHS effects, finalization and a diagnostic destructor on normal and exceptional exits. The incremental test switches the return contract, deletes the provider, restores it and checks fresh emission. |
+
+Review the cost of the new per-expression storage reference with the step 7
+memory measurements. In the emitted LLVM for `wrap_age`, clearing the
+diagnostic creates, assigns and drops an empty exception. A proven fresh
+destination could avoid those calls. Preserve clearing on reused storage.
+Asynchronous and reference returns, general generic signatures, other
+nested publications and consuming unique payloads remain outside this pass.
+
+### Verification on dev002, 2026-12-16
+
+The default suite passed 946/971 compared with 945/970 before publication.
+The sorted failure lists matched exactly. All 20 capability fixtures passed.
+The new fixture ran in 1.84 seconds alone and verified both LLVM modules
+with `opt-18` before linking. Its successful output was
+`LLRLRFFFED!unknown||0|25`. Each backend also ran 12 failing invocations
+with independently checked output before `carrier_no_value`. Four additional
+JSON-enabled tests passed, including record results and boxed extraction.
+The existing style failure showed no new diagnostics by file and message.

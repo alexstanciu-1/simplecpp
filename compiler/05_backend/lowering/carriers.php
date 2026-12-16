@@ -363,6 +363,7 @@ trait Lowered_Carriers
 	/** Locate or materialize the carrier before inspecting its components. */
 	private function carrier_operand(ast_expression $source): scalar_place
 	{
+		if ($source->checked_result !== null) return $this->checked_record_payload($source);
 		$source = $this->awaited_operand($source);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition
 			&& self::optional_collection_element($source->type_def()) !== null) return $this->sequence_source($source);
@@ -584,7 +585,7 @@ trait Lowered_Carriers
 	{
 		$input = $take->input;
 		$type = $input->type_def();
-		if ($type instanceof record_result_type_definition && self::record_carrier($type)) return $this->take_record_result($take);
+		if ($type instanceof aggregate_result_type_definition && self::record_carrier($type)) return $this->take_record_result($take);
 		$materialized_result = self::native_scalar_result($type) || self::boxed_carrier($type);
 		$binding_call = !$materialized_result && $input instanceof ast_call_expression && $type instanceof carrier_type_definition
 			&& (self::opaque_falseable($type) || ($type->family === 'result' && $type->payload_type === type_vector_string::instance())

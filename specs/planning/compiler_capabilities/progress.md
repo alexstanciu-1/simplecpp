@@ -6,7 +6,8 @@ Last reviewed: 2026-12-16
 
 [Result operations](result_operations.md#implementation-order) tracks PHP
 success queries, sentinel conversions and equality on existing publications.
-Nested result payloads remain a separate review.
+PHP `result<?int>` now has a [grouped regression fixture](../../../compiler/tests/compiler_capabilities/nullable_results.phs).
+Other nested payloads remain a separate review.
 
 [Folder guide](README.md) · [Conformance baseline](baseline.md)
 

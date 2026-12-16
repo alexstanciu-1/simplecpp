@@ -406,6 +406,9 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Prepared fact: exact payload requested by a required operand use. */
 	private ?type_definition $required_payload = null;
 
+	/** Prepared fact: outer storage checked before this occurrence supplies its nullable value. */
+	public private(set) ?aggregate_result_type_definition $checked_result = null;
+
 	/** Prepared fact: a dominating presence test still applies to this occurrence's storage. */
 	public private(set) bool $nullable_present = false;
 
@@ -422,6 +425,17 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	public function type_def(): type_definition
 	{
 		return $this->type_def ?? throw new \LogicException('Expression type is not settled');
+	}
+
+	/** Delegate the admitted operation to the exact success type, retaining the original storage contract. */
+	public function project_nullable_result(): type_definition
+	{
+		$type = $this->type_def();
+		if ($type instanceof aggregate_result_type_definition && $type->payload_type instanceof nullable_type_definition) {
+			$this->checked_result = $type;
+			$this->type_def = $type->payload_type;
+		}
+		return $this->type_def();
 	}
 
 	public function prove_presence(): void
@@ -537,6 +551,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		$this->member_borrow = null;
 		$this->retain_member_borrow = false;
 		$this->required_payload = null;
+		$this->checked_result = null;
 		$this->nullable_present = false;
 		$this->byte_truth = false;
 		$this->type_def = null;
