@@ -434,7 +434,7 @@ final class ast_cast_expression extends ast_expression
 	{
 		$this->settle_value($type, $type->evaluate_constant($conversion, $this->operand), true);
 		$this->conversion = $conversion;
-		$protocol = $this->operand->type_def()->result_protocol();
+		$protocol = $this->operand->checked_result ?? $this->operand->type_def()->result_protocol();
 		if ($protocol?->sentinel_factory('false') !== null && $this->source()->flavor === flavor::php) {
 			$this->alternative_conversion = $type->explicit_boolean_conversion();
 		}

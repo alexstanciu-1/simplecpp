@@ -100,7 +100,7 @@ foreach ([
 	'function f(?shared<S> $x):void {}' => 'cannot be nullable',
 	'function f():?weak<S> { return null; }' => 'cannot be nullable',
 	'$x ?unique<S> = null;' => 'cannot be nullable',
-	'function f():result<?string> { return null; }' => 'Unavailable runtime specialization',
+	'function f():result<result<string>> { return null; }' => 'Unavailable runtime specialization',
 ] as $source => $reason) {
 	try {
 		storage_type($defs . $source);
@@ -159,5 +159,33 @@ foreach ([
 		check_storage($units && $units === storage_units($root . '/fresh' . $index) && $units !== $last, 'Changed layout differs from fresh ' . $suffix);
 		check_storage($project->run()['preparation']['prepared'] === 0, 'No-op revisited unchanged storage');
 		$last = $units;
+	}
+}
+
+// A changed result transfer contract invalidates its callers even when the record is unchanged.
+$root = $argv[1] . '/revision-results';
+mkdir($root);
+file_put_contents($root . '/module.json', '{"entry":"main.phs","sources":["main.phs","provider.phs"]}');
+file_put_contents($root . '/main.phs', '$r = make(); take($a) = $r; take($b) = $r; return 0;');
+$project = new Incremental_Project($root, $root . '/resident', new entry_target(31));
+$stamp = time();
+foreach (['shared', 'unique', 'shared'] as $index => $mode) {
+	$path = $root . '/provider.phs';
+	file_put_contents($path, 'struct S { public int $n; } function make():result<' . $mode . '<S>> { return new S(); }');
+	touch($path, ++$stamp);
+	foreach ([$project, new Incremental_Project($root, $root . '/fresh' . $index, new entry_target(31))] as $build) {
+		try {
+			$build->run();
+			check_storage($mode === 'shared', 'Repeated unique extraction survived a signature change');
+		} catch (diagnostic|diagnostic_group $error) {
+			check_storage($mode === 'unique' && str_contains($error->getMessage(), 'may already be consumed'), $error->getMessage());
+		}
+	}
+	$units = storage_units($root . '/resident');
+	if ($index === 0) $published = $units;
+	check_storage($units && $units === $published, 'Failed revision changed the published result');
+	if ($mode === 'shared') {
+		check_storage($units === storage_units($root . '/fresh' . $index), 'Recovered result differs from fresh');
+		check_storage($project->run()['preparation']['prepared'] === 0, 'Unchanged result revisited callers');
 	}
 }

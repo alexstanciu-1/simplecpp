@@ -25,8 +25,7 @@ final class Scalar_Lowering
 		$storage = carrier_storage::of($result);
 		$optional_record = $storage === carrier_storage::aggregate;
 		$error = $storage?->error_slot();
-		if ($result instanceof aggregate_result_type_definition && ($fn->returns_reference || $fn->is_async
-			|| (($fn->has_receiver() || $fn->is_static) && Scalar_Function_Lowering::carrier_name($result->payload_type) === null))) self::unsupported($fn);
+		if ($result instanceof aggregate_result_type_definition && ($fn->returns_reference || $fn->is_async)) self::unsupported($fn);
 		$owner_hash = $fn->returns_reference ? null : (Scalar_Function_Lowering::application_hash_result($result)
 			?? (!$fn->is_async ? lowered_weak_hash::from_type($result)?->drop() : null));
 		$record_hash = !$fn->returns_reference ? Scalar_Function_Lowering::record_hash($result) : null;

@@ -1298,9 +1298,14 @@ abstract class type_definition
 	{
 		$result = $value->type_def()->result_protocol();
 		if ($context === conversion_context::typed_destination && $result?->payload_type instanceof nullable_type_definition
-			&& ($this === $result->payload_type || $this === $result->payload_type->payload_type)) {
-			$value->project_nullable_result();
+			&& ($this === $result->payload_type || ($value->source()->flavor === flavor::php && $result->family === 'result'
+				&& $this === type_int64::instance() && $this === $result->payload_type->payload_type))) {
+			$value->project_result_payload();
 			return $this->prepare_conversion($value, $context);
+		}
+		if ($result instanceof aggregate_result_type_definition && $result->consumes_payload()
+			&& ($value instanceof ast_name_expression || $this !== $result)) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Use take to consume a move-only result');
 		}
 		if ($result !== null && $context === conversion_context::typed_destination && $result->payload_type === $this) {
 			$result->require_extraction($value, $context);
@@ -1347,7 +1352,10 @@ abstract class type_definition
 			// Scalar conversion, checked extraction and wrapping reuse the typed-destination plan.
 			$context = conversion_context::typed_destination;
 		}
-		if ($this instanceof aggregate_result_type_definition && $this->payload_type instanceof nullable_type_definition && $source !== $this) {
+		if ($this instanceof aggregate_result_type_definition && $source !== $this && !$source instanceof carrier_sentinel_type_definition) {
+			if ($this->consumes_payload() && $value instanceof ast_name_expression && $source === $this->payload_type) {
+				throw new diagnostic($value->source(), $value->byte_start(), 'Move a named owner into the result with move()');
+			}
 			return value_conversion::RESULT_SUCCESS | $this->payload_type->prepare_conversion($value, $context);
 		}
 		$transport = 0;

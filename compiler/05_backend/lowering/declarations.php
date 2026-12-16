@@ -465,36 +465,31 @@ final class Lowered_Declarations
 		$name = self::optional_record_name($optional);
 		if (isset($layouts[$name])) return $layouts[$name];
 		$type = $optional->payload_type;
-		if (($split = Scalar_Function_Lowering::carrier_name($type)) !== null) {
-			$layouts[$split] = $this->layouts[$split] ??= lowered_layout::scalar_carrier($split);
-			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
-				['present' => 'i64', 'payload' => $split, 'error' => 'exception'], managed_value: true);
-		}
-		if ($type instanceof shared_record_type_definition) {
-			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
-				['present' => 'i64', 'payload' => 'shared', 'error' => 'exception'], managed_value: true);
+		if ($optional instanceof aggregate_result_type_definition) {
+			$kind = self::owner_kind($type)?->value ?? carrier_storage::direct_name($type);
+			if ($kind !== null && $kind !== 'nullable_string' && self::owner_kind($type) === null) {
+				$layouts[$kind] = $this->layouts[$kind] ??= lowered_layout::scalar_carrier($kind);
+			} elseif ($type instanceof nullable_record_type_definition) {
+				$kind = $this->collect_optional_record_layout($type, $layouts, $site)->name;
+			} elseif ($type instanceof record_type_definition) {
+				$kind = $this->collect_layout($type, $layouts)->name;
+			} elseif ($kind === null) {
+				$kind = match ($type->scalar_kind()) {
+					value_kind::string => 'string',
+					value_kind::floating => 'f64',
+					default => 'i64',
+				};
+			}
+			$fields = ['present' => 'i64', 'payload' => $kind];
+			if ($optional->family === 'result') $fields['error'] = 'exception';
+			else $fields['alternate'] = 'i64';
+			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields,
+				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null);
 		}
 		$payload = $this->collect_layout($type, $layouts);
-		if ($optional instanceof aggregate_result_type_definition && !self::result_record_members($payload, $layouts)) {
-			Scalar_Lowering::unsupported($site);
-		}
 		$fields = ['present' => 'i64', 'payload' => $payload->name];
-		if ($optional instanceof aggregate_result_type_definition) $fields['error'] = 'exception';
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
 			$fields, managed_value: true, optional_payload: $type->name);
-	}
-
-	/** @param array<string,lowered_layout> $layouts Validate the field-wise copy and nonthrowing commit. */
-	private static function result_record_members(lowered_layout $layout, array $layouts, bool $allow_shared = true): bool
-	{
-		if ($layout->owned_subobjects || $layout->union_words || $layout->subobject_drops) return false;
-		if ($layout->scalar_fields_only($layouts)) return true;
-		foreach ($layout->fields as $kind) {
-			if (in_array($kind, ['i64', 'bool', 'f64', 'string', 'vector', 'vector_string', 'sequence'], true)) continue;
-			if ($allow_shared && $kind === 'shared') continue;
-			if (!isset($layouts[$kind]) || !self::result_record_members($layouts[$kind], $layouts, allow_shared: false)) return false;
-		}
-		return true;
 	}
 
 	/** @param array<string,lowered_layout> $layouts Collect the transitive layouts needed by a consumer in definition order. */
@@ -939,9 +934,8 @@ final class Lowered_Declarations
 	/** Use a separate ABI name from every source record layout. */
 	public static function optional_record_name(nullable_record_type_definition|aggregate_result_type_definition $type): string
 	{
-		$prefix = $type instanceof aggregate_result_type_definition ? self::RESULT_RECORD_PREFIX : self::OPTIONAL_RECORD_PREFIX;
-		if (Scalar_Function_Lowering::carrier_name($type->payload_type) !== null) return $type->cpp_type();
-		return $prefix . self::symbol($type->payload_type->name);
+		if ($type instanceof aggregate_result_type_definition) return $type->cpp_type();
+		return self::OPTIONAL_RECORD_PREFIX . self::symbol($type->payload_type->name);
 	}
 
 	/** Keep simple identifiers readable and encode all qualified names without collisions. */

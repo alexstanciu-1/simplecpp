@@ -608,7 +608,7 @@ final class Scalar_Llvm
 		return match ($type) {
 			'optional_sequence', 'optional_owner_hash' => '[' . lowered_layout::OPTIONAL_COLLECTION_WORDS[$type] . ' x i64]',
 			'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double',
-			'shared', 'weak', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr',
+			'shared', 'weak', 'unique', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr',
 			'sequence', 'mixed', 'dynamic' => '[3 x i64]',
 			default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type,
 		};

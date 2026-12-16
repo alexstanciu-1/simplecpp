@@ -35,8 +35,14 @@ final class Preparation
 	/** Initializer facts are unavailable after a branch barrier unless re-established by a local write. */
 	/** Definitely initialized fresh payloads by binding identity. @var bool[] */
 	private array $take_ready /** array<int,bool> */ = [];
-	/** Status storage ID to its payload. A true bool or an absent Exception proves initialization. @var int[] */
+	/** Status storage ID to its take. A true bool or an absent Exception proves initialization. @var int[] */
 	private array $take_status /** array<int,int> */ = [];
+	/** A private status identifies one exact take, even when two takes share an output. @var ast_take_expression[] */
+	private array $take_sites /** array<int,ast_take_expression> */ = [];
+	/** Local storage to consuming take identity, or zero for unconditional transfer. @var int[] */
+	private array $consumed_results /** array<int,int> */ = [];
+	/** Possible transfers on exceptional and nonlocal exits from protected regions. @var int[] */
+	private array $result_transfers /** array<int,int> */ = [];
 	/** Slots exposed by local aliases or reference captures; shared by take and object guards. @var bool[] */
 	private array $take_borrowed /** array<int,bool> */ = [];
 	/** Required owner slots that may still be empty at the current statement. @var array<int,true> */
@@ -119,6 +125,7 @@ final class Preparation
 		$this->symbols = $symbols;
 		$this->owner = $syntax;
 		$this->take_ready = $this->take_status = $this->take_borrowed = [];
+		$this->take_sites = $this->consumed_results = $this->result_transfers = [];
 		$this->uninitialized_owners = $this->owner_transfers = [];
 		$this->dependencies = $dependencies;
 		$dependencies?->forget($syntax);
@@ -558,6 +565,8 @@ final class Preparation
 		$prior = $this->outward;
 		$owner_entry = $this->uninitialized_owners;
 		$outer_owner_transfers = $this->owner_transfers;
+		$outer_results = $this->result_transfers;
+		$this->result_transfers = [];
 		if ($syntax->finalizer !== null) {
 			$this->outward = [];
 			$this->owner_transfers = [];
@@ -577,6 +586,7 @@ final class Preparation
 				$handler->binding->settle_type($caught);
 				$this->in_catch = true;
 				$this->uninitialized_owners = $owner_entry;
+				$this->consumed_results += $this->result_transfers;
 				$caught_completion = $this->lexical_block($handler->body, $target, $function, $handler->binding);
 				if ($caught_completion & statement_completion::fallthrough) $owner_join += $this->uninitialized_owners;
 				$completion |= $caught_completion;
@@ -599,6 +609,7 @@ final class Preparation
 				$protected_owner_transfers = $this->owner_transfers;
 				$this->owner_transfers = $outer_owner_transfers;
 				$this->uninitialized_owners = $owner_entry;
+				$this->consumed_results += $this->result_transfers;
 				$final = $this->lexical_block($syntax->finalizer, $target, $function);
 				$owner_join = array_intersect_key($owner_join, $this->uninitialized_owners);
 				if ($final & statement_completion::fallthrough) {
@@ -616,6 +627,7 @@ final class Preparation
 			$syntax->completion = $completion;
 			return $completion & ~statement_completion::numbered;
 		} finally {
+			$this->result_transfers += $outer_results;
 			$this->finalizer_block = $outer_finalizer;
 			$this->in_finalizer = $in_finalizer;
 			$this->in_catch = $outer_catch;
@@ -950,6 +962,8 @@ final class Preparation
 		$surviving = $remaining;
 		$remaining_ready = $this->take_ready;
 		$remaining_status = $this->take_status;
+		$remaining_results = $this->consumed_results;
+		$result_join = [];
 		$ready_join = $status_join = null;
 		$remaining_owners = $this->uninitialized_owners;
 		$owner_join = [];
@@ -960,6 +974,7 @@ final class Preparation
 			$this->guards = $remaining;
 			$this->take_ready = $remaining_ready;
 			$this->take_status = $remaining_status;
+			$this->consumed_results = $remaining_results;
 			$this->uninitialized_owners = $remaining_owners;
 			$guard = $presence = null;
 			if ($arm->condition !== null) {
@@ -978,7 +993,8 @@ final class Preparation
 				$remaining = $this->guards;
 				$remaining_status = $this->take_status;
 				$remaining_ready = $this->take_ready;
-				$this->take_paths($arm->condition, $remaining_ready);
+				$remaining_results = $this->consumed_results;
+				$this->take_paths($arm->condition, $remaining_ready, $remaining_results);
 				if ($surviving !== []) $surviving = array_intersect_key($surviving, $remaining);
 				$guard = $this->branch_guard($arm->condition, $function, $paired);
 				if ($guard !== null && $paired && ($union = $guard->operand->type_def()) instanceof class_union_type_definition) {
@@ -1006,6 +1022,7 @@ final class Preparation
 			$completion |= $arm_completion;
 			if (($arm_completion & statement_completion::fallthrough) !== 0) {
 				$owner_join += $this->uninitialized_owners;
+				$result_join += $this->consumed_results;
 				$ready_join = $ready_join === null ? $this->take_ready : array_intersect_key($ready_join, $this->take_ready);
 				$status_join = $status_join === null ? $this->take_status : array_intersect_assoc($status_join, $this->take_status);
 				foreach ($surviving as $id => $previous) {
@@ -1037,19 +1054,31 @@ final class Preparation
 		$this->forget_values();
 		$this->guards = $surviving;
 		$this->uninitialized_owners = $has_else ? $owner_join : $owner_join + $remaining_owners;
+		$this->consumed_results = $has_else ? $result_join : $result_join + $remaining_results;
 		$this->take_ready = $has_else ? ($ready_join ?? []) : ($ready_join === null ? $remaining_ready : array_intersect_key($ready_join, $remaining_ready));
 		$this->take_status = $has_else ? ($status_join ?? []) : ($status_join === null ? $remaining_status : array_intersect_assoc($status_join, $remaining_status));
 		return $completion | ($has_else ? 0 : statement_completion::fallthrough);
 	}
 
-	/** Add the payload proof only on the edge where extraction succeeded. @param bool[] $otherwise */
-	private function take_paths(ast_expression $condition, array &$otherwise /** array<int,bool> */): void
+	/** Add the payload proof only on the edge where extraction succeeded. @param bool[] $otherwise @param int[] $failed */
+	private function take_paths(ast_expression $condition, array &$otherwise /** array<int,bool> */,
+		array &$failed /** array<int,int> */): void
 	{
 		$positive = true;
 		$proof = $this->take_guard($condition, $positive);
 		if ($proof === null) return;
-		if ($positive) $this->take_ready[$proof] = true;
-		else $otherwise[$proof] = true;
+		$take = $this->take_sites[$proof];
+		$output = spl_object_id($take->slots[0]);
+		if ($positive) $this->take_ready[$output] = true;
+		else $otherwise[$output] = true;
+		// Only the failure edge preserves the original move-only result.
+		if ($take->input instanceof ast_name_expression && ($binding = $take->input->local_binding()) !== null) {
+			$id = $binding->storage_id();
+			if (($this->consumed_results[$id] ?? null) === $proof) {
+				if ($positive) unset($failed[$id]);
+				else unset($this->consumed_results[$id]);
+			}
+		}
 	}
 
 	/** The RHS can borrow an initialized take output on its reachable edge only. */
@@ -1068,7 +1097,7 @@ final class Preparation
 		$positive = true;
 		$proof = $this->take_guard($condition->left, $positive);
 		if ($proof !== null && $positive === ($condition->operator === binary_operator::logical_and)) {
-			$this->take_ready[$proof] = true;
+			$this->take_ready[spl_object_id($this->take_sites[$proof]->slots[0])] = true;
 		}
 		$this->value($condition->right, $initializing);
 		$this->uninitialized_owners += $skipped_owners;
@@ -1090,7 +1119,7 @@ final class Preparation
 			$operand = $condition->left === $literal ? $condition->right : $condition->left;
 			return $operand->type_def() === type_bool::instance() ? $this->take_guard($operand, $positive) : null;
 		}
-		if ($condition instanceof ast_take_expression) return spl_object_id($condition->slots[0]);
+		if ($condition instanceof ast_take_expression) return spl_object_id($condition);
 		if (!$condition instanceof ast_name_expression || ($local = $condition->local_binding()) === null) return null;
 		$id = $local->storage_id();
 		if (!isset($this->take_status[$id]) || isset($this->take_borrowed[$id])) return null;
@@ -1143,13 +1172,13 @@ final class Preparation
 	private function condition(ast_expression $condition, ?string $initializing = null): void
 	{
 		$this->value($condition, $initializing);
-		$condition->project_nullable_result()->prepare_condition($condition);
+		$condition->project_result_payload()->prepare_condition($condition);
 	}
 
 	/** Check an already prepared logical operand against its source flavor's admission rule. */
 	private function logical_operand(ast_expression $operand): void
 	{
-		$type = $operand->project_nullable_result();
+		$type = $operand->project_result_payload();
 		if ($type !== type_bool::instance() && ($source = $operand->source())->flavor === flavor::python) {
 			throw new diagnostic($source, $operand->byte_start(), 'Python logical operand requires bool');
 		}
@@ -2088,26 +2117,34 @@ final class Preparation
 	private function ternary(ast_ternary_expression $value, ?string $initializing, ?type_definition $return_type = null): void
 	{
 		$this->value($value->condition, $initializing);
-		$condition_type = $value->condition->project_nullable_result();
+		$condition_type = $value->condition->project_result_payload();
+		if ($value->when_true === null && $value->condition->checked_result?->consumes_payload()) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Use take before selecting a move-only result payload');
+		}
 		if ($value->when_true !== null || !$condition_type instanceof unique_record_type_definition) {
 			$condition_type->prepare_condition($value->condition);
 		}
 		$otherwise = $this->take_ready;
 		$status = $this->take_status;
 		$owner_entry = $this->uninitialized_owners;
-		$this->take_paths($value->condition, $otherwise);
+		$failed = $this->consumed_results;
+		$this->take_paths($value->condition, $otherwise, $failed);
 		$yes = $value->when_true ?? $value->condition;
 		$no = $value->when_false;
 		if ($value->when_true !== null) $this->prepare_ternary_arm($yes, $initializing, $return_type);
 		$yes_owners = $this->uninitialized_owners;
 		$yes_ready = $this->take_ready;
 		$yes_status = $this->take_status;
+		$yes_results = $this->consumed_results;
+		$this->consumed_results = $failed;
 		$this->take_ready = $otherwise;
 		$this->take_status = $status;
 		$this->uninitialized_owners = $owner_entry;
 		$this->prepare_ternary_arm($no, $initializing, $return_type);
 		if (!$yes instanceof ast_throw_expression) $this->uninitialized_owners = $no instanceof ast_throw_expression
 			? $yes_owners : $yes_owners + $this->uninitialized_owners;
+		if (!$yes instanceof ast_throw_expression) $this->consumed_results = $no instanceof ast_throw_expression
+			? $yes_results : $yes_results + $this->consumed_results;
 		$this->take_ready = array_intersect_key($yes_ready, $this->take_ready);
 		$this->take_status = array_intersect_assoc($yes_status, $this->take_status);
 
@@ -2193,6 +2230,9 @@ final class Preparation
 	{
 		if ($branch instanceof ast_throw_expression) return;
 		$type = $branch->type_def();
+		if ($branch instanceof ast_name_expression && $type instanceof aggregate_result_type_definition && $type->consumes_payload()) {
+			throw new diagnostic($branch->source(), $branch->byte_start(), 'Use take before selecting a named move-only result');
+		}
 		if (!$type->supports_inferred_local() || $type instanceof generator_type_definition) throw new diagnostic($branch->source(), $branch->byte_start(), $construct . ' arm requires a supported value result');
 		if ($result !== null && !$result->matches($type)) throw new diagnostic($branch->source(), $branch->byte_start(), $construct . ' result types must be identical');
 		$result ??= $type;
@@ -2259,6 +2299,18 @@ final class Preparation
 			for ($index = 1; $index < $count; ++$index) $this->track_take_status($take->slots[$index], $take);
 		}
 		$take->settle_take();
+		$this->take_sites[spl_object_id($take)] = $take;
+		if ($type instanceof aggregate_result_type_definition && $type->consumes_payload() && $take->input instanceof ast_name_expression) {
+			$binding = $take->input->local_binding();
+			for ($node = $take->parent; $node !== null && !$node instanceof ast_function_body; $node = $node->parent) {
+				if ($node instanceof ast_repeating_statement && $binding->start < $node->start) {
+					throw new diagnostic($take->source(), $take->byte_start(), 'Cannot repeatedly consume a move-only result from outside the loop');
+				}
+			}
+			$id = $binding->storage_id();
+			$this->consumed_results[$id] = spl_object_id($take);
+			$this->result_transfers[$id] = 0;
+		}
 	}
 
 	/** Only private status storage can witness initialization across subsequent statements. */
@@ -2268,7 +2320,7 @@ final class Preparation
 		if ($slot->type_def() !== type_bool::instance() && !$slot->type_def() instanceof type_exception) return;
 		if ($slot instanceof ast_parameter_declaration && $slot->mode !== passing_mode::value) return;
 		if ($slot instanceof ast_closure_capture || ast_writable_element::origin($slot) !== null) return;
-		$this->take_status[$slot->storage_id()] = spl_object_id($take->slots[0]);
+		$this->take_status[$slot->storage_id()] = spl_object_id($take);
 	}
 
 	/** Resolve each expression once; a reference retains its exact declaration binding. */
@@ -2381,6 +2433,15 @@ final class Preparation
 			if ($syntax->operation === 'move' && $syntax->operand instanceof ast_name_expression
 				&& ($source = $syntax->operand->local_binding()) !== null) {
 				$this->require_unselected_unique_slot($source->storage_id());
+				$protocol = $source->type_def()->result_protocol();
+				if ($protocol instanceof aggregate_result_type_definition && $protocol->consumes_payload()) {
+					if (!$syntax->parent instanceof ast_return_statement || $destination !== $protocol) {
+						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Move a result only when forwarding the exact return protocol');
+					}
+					$syntax->prepare(verified_transfer: true);
+					$this->consumed_results[$source->storage_id()] = $this->result_transfers[$source->storage_id()] = 0;
+					return;
+				}
 			}
 			if ($syntax->operation === 'move' && ($cursor = $syntax->operand->type_def()) instanceof generator_type_definition) {
 				$source = $syntax->operand instanceof ast_name_expression ? $syntax->operand->local_binding() : null;
@@ -2389,7 +2450,7 @@ final class Preparation
 						|| ($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value))) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Cursor move requires an owned named cursor and a matching cursor destination');
 				}
-				$syntax->prepare(cursor_move: true);
+				$syntax->prepare(verified_transfer: true);
 				return;
 			}
 			$syntax->prepare();
@@ -2462,7 +2523,7 @@ final class Preparation
 			if ($record === null || Resolved_Value::allows_absence($payload)) {
 				throw new diagnostic($syntax->source(), $syntax->target->byte_start(), 'Shared construction requires a record: ' . $syntax->target->name);
 			}
-			$this->construction($syntax, $record->construction_type($destination), $initializing);
+			$this->construction($syntax, $record->construction_type($destination?->result_protocol()?->payload_type ?? $destination), $initializing);
 			return;
 		}
 		if ($syntax instanceof ast_nullsafe_member) {
@@ -2605,7 +2666,7 @@ final class Preparation
 			if ($type === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported cast target: ' . $syntax->type_reference->spelling());
 			}
-			$source = $syntax->operand->project_nullable_result();
+			$source = $syntax->operand->project_result_payload();
 			if ($type instanceof type_string) {
 				$syntax->settle_text_cast($type, $this->prepare_text_format($syntax->operand, text_use::explicit_cast));
 				return;
@@ -2620,7 +2681,7 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_unary_expression) {
 			$this->value($syntax->operand, $initializing);
-			$syntax->operand->project_nullable_result();
+			$syntax->operand->project_result_payload();
 			if ($syntax->operator === unary_operator::bit_not && $syntax->source()->flavor === flavor::python
 				&& !type_registry::is_numeric_scalar($syntax->operand->type_def())) {
 				throw new diagnostic($syntax->source(), $syntax->operand->byte_start(), 'Unsupported unary operand: Python bitwise operators require integer scalars');
@@ -2637,7 +2698,7 @@ final class Preparation
 				$syntax->settle_presence();
 				return;
 			}
-			$type = $entry->project_nullable_result();
+			$type = $entry->project_result_payload();
 			if ($entry instanceof ast_index_expression && $type instanceof owned_callable_type) $this->retain_member_place($entry);
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
 				&& $entry->receiver->type_def() instanceof boxed_type_definition) {
@@ -2703,8 +2764,8 @@ final class Preparation
 				$this->value($syntax->right, $initializing);
 			}
 			if (!$syntax->operator->membership() && $syntax->operator !== binary_operator::logical_xor) {
-				$syntax->left->project_nullable_result();
-				if (!$syntax->right instanceof ast_throw_expression) $syntax->right->project_nullable_result();
+				$syntax->left->project_result_payload();
+				if (!$syntax->right instanceof ast_throw_expression) $syntax->right->project_result_payload();
 			}
 			if ($syntax->operator === binary_operator::coalesce) {
 				$entry = $syntax->left;
@@ -2775,6 +2836,13 @@ final class Preparation
 				&& $syntax->source()->flavor === flavor::python
 				&& !(type_registry::is_numeric_scalar($left) && type_registry::is_numeric_scalar($right))) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported binary operands: Python bitwise operators require integer scalars');
+			}
+			// A successful sentinel protocol cannot contain a boolean payload.
+			if (($syntax->operator === binary_operator::identical || $syntax->operator === binary_operator::not_identical)
+				&& (($syntax->left->has_projected_sentinel() && $right === type_bool::instance())
+					|| ($syntax->right->has_projected_sentinel() && $left === type_bool::instance()))) {
+				$syntax->settle_binary(type_bool::instance(), $syntax->left->checked_result ?? $syntax->right->checked_result);
+				return;
 			}
 			// A Python owner identity test accepts any two shared views of an allocation.
 			if (($syntax->operator === binary_operator::identical || $syntax->operator === binary_operator::not_identical)
@@ -2963,6 +3031,9 @@ final class Preparation
 		}
 		$binding = $syntax->constant_only ? null : $this->find_local($name);
 		if ($binding !== null) {
+			if (isset($this->consumed_results[$binding->storage_id()])) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Move-only result may already be consumed: ' . $name);
+			}
 			$this->require_take_ready($syntax, $binding);
 			$this->require_owner_initialized($syntax, $binding);
 			if ($syntax->parent instanceof ast_closure_capture && $syntax->parent->by_reference) {
@@ -3584,6 +3655,10 @@ final class Preparation
 		if ($result === type_void::instance()) {
 			if ($value->type_def() !== $result) throw new diagnostic($value->source(), $value->byte_start(), 'Void function cannot return a value');
 			return value_conversion::identity;
+		}
+		if ($result instanceof aggregate_result_type_definition && $result->consumes_payload()
+			&& $value instanceof ast_name_expression && $value->type_def() === $result) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Forward a named move-only result with return move($r)');
 		}
 		if ($result instanceof class_union_type_definition) $this->watch_union_source($value);
 		if ($result instanceof carrier_type_definition && $result->family === 'result') {

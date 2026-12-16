@@ -203,3 +203,24 @@ foreach ([
 ] as $case => [$echo, $expected]) {
 	if ($echo->values[0]->left->nullable_present !== $expected) throw new RuntimeException("Unexpected proof for $case");
 }
+reject_carrier_use('function scale():result<?float> { return 1.25; } $v float = scale();', 'Extract the result payload');
+reject_carrier_use('function age():result_or_false<?int> { return 12; } $v int = age();', 'Extract the result payload');
+foreach (['result', 'result_or_false', 'result_or_bool'] as $protocol) {
+	$prefix = 'struct P { public int $n; } function acquire(): ' . $protocol . '<unique<P>> { return new P(); } ';
+	foreach ([
+		'$r = acquire(); take($a) = $r; take($b) = $r;' => 'may already be consumed',
+		'$r = acquire(); $copy = $r;' => 'Use take',
+		'$r = acquire(); $copy = $r ?: new P();' => 'Use take',
+		'$r = acquire(); $copy = true ? $r : $r;' => 'Use take',
+		'$r = acquire(); $x unique<P> = $r;' => 'Use take',
+		'$r = acquire(); if (take($x) = $r) { echo is_success($r); }' => 'may already be consumed',
+		'$r = acquire(); if (cli_argc() === 1) { take($a) = $r; } echo is_success($r);' => 'may already be consumed',
+		'$r = acquire(); while (take($a) = $r) { echo $a->n; }' => 'Cannot repeatedly consume',
+		'$r = acquire(); $f = move($r);' => 'only when forwarding',
+		'function bad(): ' . $protocol . '<unique<P>> { $r = acquire(); return $r; }' => 'return move',
+		'function bad(): ' . $protocol . '<unique<P>> { $p unique<P> = new P(); return $p; }' => 'Move a named owner',
+		'function bad(): ' . $protocol . '<unique<P>> { $r = acquire(); try { return move($r); } finally { echo is_success($r); } }' => 'may already be consumed',
+	] as $body => $expected) {
+		reject_carrier_use($prefix . $body, $expected);
+	}
+}

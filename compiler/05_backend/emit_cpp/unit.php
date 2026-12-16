@@ -503,7 +503,7 @@ final class Scalar_Cpp
 		$stored_header = '';
 		if ($this->uses_stored_optional) $this->module_headers['stored_optional'] = file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
 		foreach ($this->layouts as $layout) {
-			if (array_intersect(['shared', 'weak'], $layout->fields)) $this->uses_owners = true;
+			if (array_intersect(['shared', 'weak', 'unique'], $layout->fields)) $this->uses_owners = true;
 			foreach ($layout->slots as $slot) {
 				$types = [$slot->output, ...$slot->parameter_types];
 				if (array_intersect(['shared', 'weak', 'unique'], $types)) $this->uses_owners = true;

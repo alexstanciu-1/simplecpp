@@ -24,6 +24,32 @@ or parameters, including reference parameters. Neither classes nor structs can
 store results in instance fields or static properties. Globals and collection
 slots cannot store results. An inferred initializer never implicitly extracts a result.
 
+### Authored result payloads and transfer
+
+For synchronous authored returns each protocol uses the exact canonical
+success type. Its storage, initialization, transfer and cleanup must be
+available at that boundary. Failure constructs no live payload. Destroy
+only the active alternative, including on exceptional exit. Published
+runtime functions retain their existing ABI. Collections, mixed and dynamic
+gain no additional publications here.
+
+For a copyable success type, repeated extraction produces independent value
+copies under its usual rules, including retaining shared handles. For a
+move-only success type the following rules apply to all three protocols.
+
+- Observe success without consuming. Extract ownership with explicit
+  `take($out) = $r`. Implicit initialization cannot transfer ownership.
+- Success transfers the payload exactly once, including a successful empty
+  handle. Failure preserves an existing destination and leaves the original
+  failure available for inspection.
+- Forward a named move-only result with `return move($r);` to the same
+  protocol and payload. Forwarding transfers the active alternative unchanged.
+  A fresh result temporary can be returned directly.
+- Reject use after consumption or possible consumption during preparation.
+  A proven failed take leaves the source available. At joins consider only
+  reachable predecessors. A fresh initialization starts a new lifetime.
+  Neither a copied binding nor a borrowed view may bypass consumption.
+
 ### Implicit checked payload access
 
 A `result*<T>` expression may implicitly supply its payload only in the

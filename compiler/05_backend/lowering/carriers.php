@@ -237,13 +237,15 @@ trait Lowered_Carriers
 
 	private static function extracted_cast(ast_expression $expr): bool
 	{
-		return $expr instanceof ast_cast_expression && ($expr->conversion() & value_conversion::EXTRACT) !== 0;
+		return $expr instanceof ast_cast_expression && (($expr->conversion() & value_conversion::EXTRACT) !== 0
+			|| ($expr->operand->has_projected_sentinel() && $expr->alternative_conversion !== null));
 	}
 
 	/** Read the exact scalar before later operands, keeping native temporaries scoped to this read. */
 	private function payload_word(ast_expression $source, ?carrier_storage $read = null): string
 	{
 		$read ??= carrier_storage::of($source->type_def());
+		if ($read === carrier_storage::aggregate) return $this->function->load($this->checked_record_payload($source));
 		if ($read === carrier_storage::split) return $this->carrier_extract($source);
 		if ($read === carrier_storage::result_integer) return $this->observe_result($source, scalar_opcode::result_payload);
 		$out = $this->function->place();
@@ -289,12 +291,24 @@ trait Lowered_Carriers
 		// Split storage already carries the integer conversion of either sentinel (0 or 1).
 		if ($cast->conversion() === (value_conversion::EXTRACT | value_conversion::identity)
 			&& $cast->alternative_conversion === value_conversion::boolean_integer
+			&& !$cast->operand->has_projected_sentinel()
 			&& self::carrier_name($cast->operand->type_def()) !== null) {
 			return $this->function->load($this->function->field($this->carrier_operand($cast->operand), 'payload'));
 		}
 		$out = $this->function->place();
 		$this->scoped(fn() => $this->convert_active_value($out, $cast));
 		return $this->function->load($out);
+	}
+
+	/** Apply the explicit conversion of the active boolean alternative. */
+	private function convert_sentinel(scalar_place $out, ast_cast_expression $cast, string $word): void
+	{
+		$target = $cast->type_def();
+		$bool = type_bool::instance();
+		$body = $target->lower_cpp_conversion($cast->alternative_conversion, 'input', source_type: $bool);
+		$recipe = new cpp_inline_adapter('convert_alternative', [new cpp_adapter_parameter($bool, 'input', cpp_adapter_mode::value)],
+			$target, "return $body;", false, headers: $target->conversion_headers($cast->alternative_conversion));
+		$this->numeric_recipe($recipe, [new lowered_runtime_argument('bool', $word)], $out, $target === type_float64::instance());
 	}
 
 	/** Join the two prepared conversions after evaluating a sentinel result once. */
@@ -306,6 +320,11 @@ trait Lowered_Carriers
 		$bool = type_bool::instance();
 		$conversion = $cast->conversion();
 		$alternate = $cast->alternative_conversion;
+		if ($source->has_projected_sentinel()) {
+			$this->active_result($source, fn() => $this->function->store($out, $this->word_operand($target, $source, $conversion)),
+				fn($word) => $this->convert_sentinel($out, $cast, $word));
+			return;
+		}
 		if (self::carrier_name($type) !== null) {
 			$slot = $this->carrier_operand($source);
 			$input = $type->payload_type;
@@ -348,6 +367,7 @@ trait Lowered_Carriers
 
 	private function nullable_string_operand(ast_expression $source): scalar_place
 	{
+		if ($source->checked_result !== null) return $this->checked_record_payload($source);
 		if ($source instanceof ast_name_expression) return $this->reference($source);
 		$slot = $this->native_value_slot('nullable_string');
 		$this->write_nullable_string($slot, $source, value_conversion::identity);
@@ -380,6 +400,10 @@ trait Lowered_Carriers
 	/** Assign presence and string payload together at the destination. */
 	private function write_nullable_string(scalar_place $destination, ast_expression $source, int $conversion): void
 	{
+		if ($source->checked_result !== null && $conversion === value_conversion::identity) {
+			$this->function->instructions[] = new lowered_nullable_string_write($destination, $this->checked_record_payload($source));
+			return;
+		}
 		if ($source instanceof ast_call_expression && $conversion === value_conversion::identity && $this->copied_hash_lookup($source, $destination)) return;
 		$source = $this->awaited_operand($source);
 		if ($conversion === value_conversion::identity && $source instanceof ast_ternary_expression) {
@@ -536,6 +560,7 @@ trait Lowered_Carriers
 	/** Locate or materialize the carrier before inspecting its components. */
 	private function carrier_operand(ast_expression $source): scalar_place
 	{
+		if (isset($this->active_payloads[spl_object_id($source)])) return $this->active_payloads[spl_object_id($source)];
 		if ($source->checked_result !== null) return $this->checked_record_payload($source);
 		$source = $this->awaited_operand($source);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition
@@ -804,6 +829,7 @@ trait Lowered_Carriers
 	/** Resolve native storage once for checked reads, comparisons and whole-state observations. */
 	private function native_payload_operand(ast_expression $source, ?carrier_storage $storage = null): scalar_place
 	{
+		if (isset($this->active_payloads[spl_object_id($source)])) return $this->active_payloads[spl_object_id($source)];
 		$storage ??= carrier_storage::of($source->type_def());
 		if ($storage === null) return $this->runtime_carrier_operand($source);
 		$slot = $this->materialize_carrier($source, $storage);

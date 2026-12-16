@@ -148,6 +148,9 @@ trait Lowered_Numeric
 	/** Transport binary64 by its exact bits until a native parameter consumes it. */
 	private function float_operand(ast_expression $source): int|string
 	{
+		if (($source->checked_result !== null || isset($this->active_payloads[spl_object_id($source)])) && !$source->type_def() instanceof carrier_type_definition) {
+			return $this->function->load($this->checked_record_payload($source));
+		}
 		if ($source instanceof ast_property_write_expression) return $this->numeric_field_write_value($source);
 		if ($source instanceof ast_binary_expression && $source->numeric_execution === numeric_execution::native_floating) {
 			return $this->value($source);

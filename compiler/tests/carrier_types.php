@@ -66,17 +66,22 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			verify($resolve('nullable<byte>')->payload_type === type_registry::resolve('byte'), 'Byte hash lookup payload missing');
 			verify($resolve('nullable<vector<int>>')->payload_type === $resolve('vector<int>'), 'Integer vector payload is not canonical');
 		} else {
-			rejects(fn() => $resolve($family . '<byte>'), 'Unavailable runtime specialization');
+			verify($resolve($family . '<byte>')->payload_type === $resolve('byte'), 'Missing authored byte payload');
 			rejects(fn() => $resolve($family . '<vector<int>>'), 'Unavailable runtime specialization');
 		}
 		if ($family === 'result' && $flavor === flavor::php) {
 			$protocol = $resolve('result<?int>');
 			verify($protocol === $resolve('result<nullable<int64>>') && $protocol->payload_type === $resolve('?int'),
 				'Nullable integer result must preserve canonical success type');
-		} else rejects(fn() => $resolve($family . '<nullable<int>>'), 'Unavailable runtime specialization');
+		}
+		foreach (['int', 'float'] as $scalar) {
+			$nested = $family . '<nullable<' . $scalar . '>>';
+			if ($family === 'nullable') rejects(fn() => $resolve($nested), 'Unavailable runtime specialization');
+			else verify($resolve($nested)->payload_type === $resolve('nullable<' . $scalar . '>'), 'Wrong nested payload');
+		}
 		foreach ([$family => 'exactly one', $family . '<int,string>' => 'exactly one',
 			$family . '<null>' => 'Unavailable runtime specialization',
-			$family . '<nullable<float>>' => 'Unavailable runtime specialization', $family . '<Missing>' => 'Unknown or unsupported type'] as $text => $message) {
+			$family . '<result<float>>' => 'Unavailable runtime specialization', $family . '<Missing>' => 'Unknown or unsupported type'] as $text => $message) {
 			rejects(fn() => $resolve($text), $message);
 		}
 	}
@@ -107,7 +112,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$slot = null;
 		$target = new entry_target(31);
 		foreach (['nullable<int>', 'result<string>', 'result_or_false<int>', 'result_or_bool<int>',
-			'result<byte>', 'retry', 'result_or_bool<bool>', null, 'nullable<int64>'] as $step => $text) {
+			'result<result<byte>>', 'retry', 'result_or_bool<bool>', null, 'nullable<int64>'] as $step => $text) {
 			if ($text !== 'retry') {
 				$write($text);
 				$session = $compiler->frontend($directory, $session);
@@ -115,7 +120,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$root ??= $session->entry->entry->ast;
 			$slot ??= $session->scope->entry('func:inspect');
 			verify($root === $session->entry->entry->ast, 'Unchanged AST replaced');
-			if ($text === 'result<byte>' || $text === 'retry') {
+			if ($text === 'result<result<byte>>' || $text === 'retry') {
 				rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unavailable runtime specialization');
 				continue;
 			}

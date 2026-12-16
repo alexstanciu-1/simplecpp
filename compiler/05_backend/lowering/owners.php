@@ -333,6 +333,7 @@ trait Lowered_Owners
 	/** Borrow a selected slot or guard a produced handle through its observation. */
 	private function owner_read_place(ast_expression $value, builtin_drop $kind): scalar_place
 	{
+		if ($value->checked_result !== null) return $this->checked_record_payload($value);
 		$borrow = $value instanceof ast_name_expression || $value instanceof ast_field_expression
 			|| ($value instanceof ast_call_expression && $value->reference_origin() !== null)
 			|| ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof vector_type_definition
@@ -403,8 +404,7 @@ trait Lowered_Owners
 			return;
 		}
 		$e = $this->awaited_operand($e);
-		if ($slot->type === 'shared' && $e->type_def() instanceof aggregate_result_type_definition
-			&& $e->type_def()->payload_type instanceof shared_record_type_definition) {
+		if ($e->checked_result !== null || isset($this->active_payloads[spl_object_id($e)]) || $e->type_def() instanceof aggregate_result_type_definition) {
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain,
 				$this->checked_record_payload($e), null, $initialize);
 			return;

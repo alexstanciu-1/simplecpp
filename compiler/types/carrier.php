@@ -483,13 +483,10 @@ final class nullable_record_type_definition extends application_optional_type
 /** Caller-owned structured result with an inline payload and independent error storage. */
 final class aggregate_result_type_definition extends result_type_definition
 {
-	/** STATIC PROPERTIES */
-	private static ?self $nullable_integer = null;
-
 	/** CONSTRUCTOR */
-	public function __construct(type_definition $payload)
+	private function __construct(string $family, type_definition $payload)
 	{
-		parent::__construct('result', $payload);
+		parent::__construct($family, $payload);
 	}
 
 	/** METHODS */
@@ -505,7 +502,13 @@ final class aggregate_result_type_definition extends result_type_definition
 
 	public function sentinel_factory(string $state): ?string
 	{
-		return null;
+		if ($this->family === 'result' || ($state === 'true' && $this->family === 'result_or_false')) return null;
+		return $state . '_sentinel';
+	}
+
+	public function consumes_payload(): bool
+	{
+		return !$this->payload_type->supports_value_copy();
 	}
 
 	public function lower_cpp_extract(string $value): string
@@ -520,9 +523,7 @@ final class aggregate_result_type_definition extends result_type_definition
 
 	public function cpp_type(): string
 	{
-		$record = Resolved_Value::declared_record($this->payload_type);
-		if ($record === null) return 'ir_result_record_Q_split_' . substr($this->payload_type->cpp_type(), strlen('scpp::'));
-		return 'record_result_' . Cpp_Identifier::qualified_name($record->declaration);
+		return 'ir_result_record_Q_' . Resolved_Value::storage_mode($this->payload_type)->name . '_' . bin2hex($this->name);
 	}
 
 	/** @return string[] */
@@ -532,9 +533,29 @@ final class aggregate_result_type_definition extends result_type_definition
 	}
 
 	/** STATIC METHODS */
-	public static function nullable_integer(): self
+	/** Intern by protocol and exact success type without keeping old revisions alive. */
+	public static function of(string $family, type_definition $payload): self
 	{
-		return self::$nullable_integer ??= new self(type_nullable_int64::instance());
+		/** @var array<string,\WeakMap<type_definition,\WeakReference<self>>> $families */
+		static $families = [];
+		$types = $families[$family] ??= new \WeakMap();
+		$type = ($types[$payload] ?? null)?->get();
+		if ($type === null) {
+			$type = new self($family, $payload);
+			$types[$payload] = \WeakReference::create($type);
+		}
+		return $type;
+	}
+
+	/** Source publication requires a complete transfer strategy for the success slot. */
+	public static function eligible(type_definition $type): bool
+	{
+		if ($type instanceof nullable_type_definition) $type = $type->resolved_payload();
+		if ($type instanceof record_type_definition) return (bool)($type->storage_facts() & Value_Storage::STAGE);
+		if ($type instanceof record_handle_definition) return !$type->payload->exception_descendant()
+			&& ($type->supports_value_copy() || $type->concrete_storage_support('nothrow_move_constructible') === true);
+		return $type instanceof enum_type_definition || $type->integer_fits_int64()
+			|| in_array($type->scalar_kind(), [value_kind::boolean, value_kind::string, value_kind::floating], true);
 	}
 }
 

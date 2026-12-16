@@ -73,7 +73,7 @@ foreach ([
 	'class C {} $a = new C(); $b value<C> = $a;' => 'conversion from C to value<C>',
 	'class C {} $a value<C> = new C(); $b C = $a;' => 'conversion from value<C> to C',
 	'class C {} $a vector<value<C>> = [new C()];' => 'Unavailable runtime specialization',
-	'class C {} $a result<value<C>> = new C();' => 'Unavailable runtime specialization',
+	'class C {} $a result<result<value<C>>> = new C();' => 'Unavailable runtime specialization',
 	'class C { public value<C> $field; }' => 'Recursive inline layout',
 	'class C { private function __destruct() {} } $a value<C>;' => 'Inaccessible destructor',
 	'class C {} class D extends C {} $a value<D>;' => 'Inline class storage requires',

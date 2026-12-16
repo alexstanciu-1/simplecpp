@@ -1,0 +1,129 @@
+struct Row { public int $n = 6; public string $s = "row"; }
+class Label { public string $name = "hello"; }
+function row():result<Row> { $a Row; return $a; }
+function opt(bool $empty):result<?Row> { if ($empty) { return null; } $a Row; return $a; }
+function label():result<value<Label>> { $v value<Label> = new Label(); return $v; }
+function text(bool $empty):result<?string> { if ($empty) { return null; } return "hello"; }
+function scale():result<?float> { return 2.5; }
+function small():result<int32> { return 23; }
+function share(bool $empty):result<shared<Row>> { if ($empty) { return null; } return new Row(); }
+function watch(shared<Row> $a):result<weak<Row>> { return weak($a); }
+function maybe(bool $none):result_or_false<shared<Row>> { if ($none) { return false_sentinel; } return new Row(); }
+function flag(bool $none):result_or_bool<unique<Row>> { if ($none) { return true_sentinel; } return new Row(); }
+enum Color:int { case Red = 12; case Blue = 20; }
+function color():result<Color> { return Color::Blue; }
+function maybe_color():result<?Color> { return Color::Red; }
+function false_value():result<?bool> { return false; }
+function ratio():result_or_bool<float> { return 1.25; }
+function narrow_failure():result_or_false<int32> { return false_sentinel; }
+function plain_failure():result_or_false<int> { return false_sentinel; }
+function scalar_states():int {
+    if (narrow_failure() !== plain_failure() || alt(2) !== plain_failure()) { return 9; }
+    echo ratio(), narrow_failure();
+    if (!(take($x) = color())) { return 1; }
+    if ($x !== Color::Blue) { return 2; }
+    if (!(take($y) = maybe_color())) { return 3; }
+    if (!isset($y)) { return 4; }
+    if (!(take($z) = false_value())) { return 5; }
+    if (!isset($z) || $z) { return 6; }
+    if (!(take($a) = ratio())) { return 7; }
+    if ($a !== 1.25) { return 8; }
+    return 0;
+}
+function check():int {
+    $record = row();
+    if (! (take($a) = $record)) { return 1; }
+    $a->s = "edit";
+    if (! (take($b) = $record)) { return 2; }
+    if ($b->s !== "row") { return 3; }
+    $owner = share(false);
+    if (! (take($first) = $owner)) { return 4; }
+    if (! (take($second) = $owner)) { return 5; }
+    if ($first !== $second) { return 6; }
+    $weak = watch($first);
+    if (! (take($observer) = $weak)) { return 7; }
+    if (lock($observer) !== $first) { return 8; }
+    if (! (take($empty) = share(true))) { return 9; }
+    if ($empty !== null) { return 10; }
+    if (! (take($v) = label())) { return 11; }
+    if ($v->name !== "hello") { return 12; }
+    if (! (take($o) = opt(true))) { return 13; }
+    if (isset($o)) { return 14; }
+    if (! (take($p) = opt(false))) { return 15; }
+    if ($p->n !== 6) { return 16; }
+    if (! (take($s) = text(false))) { return 17; }
+    if (($s ?? "bad") !== "hello") { return 18; }
+    if (scale() + 1.5 !== 4.0) { return 19; }
+    if (! (take($i) = small())) { return 20; }
+    if ($i != 23) { return 21; }
+    if (is_success(maybe(true)) || is_success(flag(true))) { return 22; }
+    if (! (take($one) = flag(false))) { return 23; }
+    if ($one->n !== 6) { return 24; }
+    $maybe_owner = share(true);
+    if (!is_success($maybe_owner) || isset($maybe_owner) || $maybe_owner !== null || $maybe_owner) { return 31; }
+    $held shared<Row> = $owner;
+    if ($held !== $first) { return 32; }
+    $view weak<Row> = $weak;
+    if (lock($view) !== $held) { return 33; }
+    $inline Row = $record;
+    if ($inline->n !== 6) { return 34; }
+    $nested ?Row = opt(false);
+    if (!isset($nested) || !isset(opt(false)) || isset(opt(true))) { return 35; }
+    $str ?string = text(false);
+    if (!isset($str) || (text(false) ?? "none") !== "hello") { return 36; }
+    if ((text(true) ?? "none") !== "none" || !isset(text(false))) { return 37; }
+    if (small() + 1 != 24) { return 38; }
+    return 0;
+}
+function alt(int $state):result_or_bool<?int> {
+    if ($state === 1) { return true_sentinel; }
+    if ($state === 2) { return false_sentinel; }
+    if ($state === 3) { return null; }
+    return 17;
+}
+function peer():?int { echo "P"; return 17; }
+function alternatives():int {
+    $a = alt(1);
+    $b = alt(2);
+    if (!$a || $b || alt(3) || !alt(4)) { return 1; }
+    if ($a !== true || false !== $b || alt(4) === false) { return 2; }
+    if ((int)$a !== 1 || (int)$b !== 0 || (int)alt(4) !== 17) { return 3; }
+    if ((string)$a !== "true" || (string)alt(4) !== "17") { return 4; }
+    if ($a === null || null === $b || alt(3) !== null || $a === $b || $a !== alt(1)) { return 5; }
+    if ($a === peer() || peer() === $b || peer() !== alt(4)) { return 7; }
+    echo $a, $b, alt(4);
+    return 0;
+}
+if (scalar_states() !== 0 || check() !== 0 || alternatives() !== 0) { return 25; }
+
+struct S { public int $n = 9; public function __destruct() { echo "D"; } }
+function make(bool $fail):result<unique<S>> { if ($fail) { return new Exception("X"); } return new S(); }
+function pass(bool $fail):result<unique<S>> { $v = make($fail); return move($v); }
+function empty_result():result<unique<S>> { $v unique<S>; return move($v); }
+function through_finally():result<unique<S>> {
+    $v = empty_result();
+    try { return move($v); } finally { echo "F"; }
+}
+function recover():int {
+    $empty = through_finally();
+    if (!is_success($empty)) { return 3; }
+    if (take($item) = $empty) {
+        if ($item !== null) { return 4; }
+    } else { return 5; }
+    $out unique<S> = new S();
+    $fail = pass(true);
+    if (take($out) = $fail) { return 1; }
+    if ($out->n !== 9 || $fail->error()->get_message() !== "X") { return 2; }
+    return 0;
+}
+function unwind():void {
+    $pending = pass(false);
+    if (is_success($pending)) { throw new Exception("U"); }
+}
+if (recover() !== 0) { return 26; }
+try { unwind(); } catch (Exception $error) { echo $error->get_message(); }
+$r = pass(false);
+if (take($x) = $r) { echo $x->n; } else { echo $r->error()->get_message(); }
+$t = pass(true);
+if (! (take($y) = $t)) { echo $t->error()->get_message(); }
+return 0;

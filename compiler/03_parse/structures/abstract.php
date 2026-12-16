@@ -427,11 +427,17 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return $this->type_def ?? throw new \LogicException('Expression type is not settled');
 	}
 
+	/** Only a projected boolean alternative can replace ordinary truth on failure. */
+	public function has_projected_sentinel(): bool
+	{
+		return $this->checked_result?->sentinel_factory('false') !== null;
+	}
+
 	/** Delegate the admitted operation to the exact success type, retaining the original storage contract. */
-	public function project_nullable_result(): type_definition
+	public function project_result_payload(): type_definition
 	{
 		$type = $this->type_def();
-		if ($type instanceof aggregate_result_type_definition && $type->payload_type instanceof nullable_type_definition) {
+		if ($type instanceof aggregate_result_type_definition) {
 			$this->checked_result = $type;
 			$this->type_def = $type->payload_type;
 		}

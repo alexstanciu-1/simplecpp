@@ -10,7 +10,11 @@ The [carrier contract](carrier_slice.md) and [source carrier operations](../comp
 
 These rules supersede earlier PHP result observations, fallback and equality
 rules in the carrier, evaluation and conditional expression specifications.
-They apply to existing publications and the nullable integer result below.
+They apply to authored results and existing publications. Check the outer
+protocol before delegating an admitted operation to the exact success type.
+A successful empty owner or absent nullable succeeds for both observation and
+extraction. The [transfer rules](carrier_slice.md#authored-result-payloads-and-transfer)
+govern repeated reads and explicit consumption.
 
 - `is_success(r)` evaluates a result once and reports payload availability,
   exactly as single-output `take` would, without copying or consuming it.
@@ -65,4 +69,4 @@ presence check. Failure skips later operands and fallbacks. Reads of this
 copyable payload may repeat. `take` requires an exact nullable integer output.
 Success assigns it even when absent. Failure preserves an existing output
 and supplies the original error in the diagnostic form. Ordinary local-only
-result restrictions continue to apply. No other nested publication is added.
+result restrictions continue to apply.

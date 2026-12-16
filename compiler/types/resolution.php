@@ -146,6 +146,9 @@ final class Type_Resolution
 		if ($optional !== null) return $optional;
 		if ($syntax->first_child !== null && $watcher === $function) $function->watch_signature($dependencies);
 		$type = self::resolve($syntax, $allow_void, $symbols, $function->namespace, $watcher, $dependencies);
+		if ($type instanceof aggregate_result_type_definition && $allow_void && ($function->is_async || $function->returns_reference)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Authored result storage requires a synchronous by-value return');
+		}
 		if ($type !== null) return $type;
 		if ($watcher === $function) $function->watch_signature($dependencies);
 		$type = self::application($syntax, $symbols, $watcher, $dependencies);
@@ -442,9 +445,6 @@ final class Type_Resolution
 			throw new diagnostic($child->source(), $child->byte_start(), 'Boolean payload overlaps the result sentinel. Use result<bool>');
 		}
 		if ($family === 'result') {
-			if ($syntax->source()->flavor === flavor::php && $element === type_nullable_int64::instance()) {
-				return aggregate_result_type_definition::nullable_integer();
-			}
 			$record = Resolved_Value::declared_record($element);
 			if ($record !== null && $record->default_type() === $element && $record->declaration->is_data
 				&& $syntax->root()->type_availability->allows('runtime-json') && runtime_functions::resolve('php:func:json_decode_as') !== null) {
@@ -453,8 +453,18 @@ final class Type_Resolution
 				return $record->record_result();
 			}
 		}
-		return self::collection($family, $element, $key)
-			?? throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
+		$published = self::collection($family, $element, $key);
+		if ($published !== null) return $published;
+		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
+			&& $element->result_protocol() === null && aggregate_result_type_definition::eligible($element)) {
+			$record = Resolved_Value::payload($element);
+			if ($record instanceof record_type_definition) {
+				if (!$element instanceof record_handle_definition) $record->require_destruction($syntax, true);
+				if ($watcher !== null) $dependencies?->watch($symbols->entry($record->declaration->symbol_key()), $watcher, dependency_use::record_result->value);
+			}
+			return aggregate_result_type_definition::of($family, $element);
+		}
+		throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
 	}
 
 	/** Resolve a canonical vector or keyed collection from already prepared element types. */

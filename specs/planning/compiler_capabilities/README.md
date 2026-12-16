@@ -17,6 +17,7 @@ Lowering uses those facts and the backend representation to emit code.
 | [Carrier composition audit](carrier_composition_audit.md) | Goal 1B implementation, verification and measurements for nullable and owner operations |
 | [Lowering representation](lowering_representation.md) | Goal 1C measurements and the boundary between carrier and payload decisions |
 | [Payload delegation](payload_delegation.md) | Goal 1D decisions, remaining limits and measurements |
+| [Generalized authored results](generalized_results.md) | Goal 2 transfer, active alternatives, tests and measurements |
 | [Value capability inventory](value_capability_inventory.md) | Cross-family evidence, owner boundary rules and the seven-slice generalization plan |
 | [Carrier preparation plan](carrier_preparation_plan.md) | Prepared access, packed facts, [measurements](carrier_preparation_plan.md#cost-and-dispatch) and [follow-up goals](carrier_preparation_plan.md#follow-up-goals) and [results for goals 1–3](carrier_preparation_plan.md#follow-up-evidence-for-goals-13) |
 | [Strings coverage audit](strings_audit.md) | String capabilities across all seven areas, published text providers, evidence, and remaining work |

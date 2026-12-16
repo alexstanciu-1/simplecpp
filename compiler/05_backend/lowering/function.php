@@ -302,12 +302,18 @@ final class Scalar_Function_Lowering
 			} elseif ($binding->type_def() instanceof record_type_definition
 				&& $binding->parent->input->type_def() instanceof aggregate_result_type_definition) {
 				$slot = $this->take_record_output($binding);
-			} elseif ($binding->type_def() instanceof shared_record_type_definition
+			} elseif (($owner = Lowered_Declarations::owner_kind($binding->type_def())) !== null
 				&& $binding->parent->input->type_def() instanceof aggregate_result_type_definition) {
-				$slot = $this->function->place('shared');
+				$slot = $this->function->place($owner->value);
 				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
+				$this->function->instructions[] = new lowered_cleanup_local($owner, $slot);
 				++$this->next_guard;
+			} elseif ($binding->type_def() instanceof nullable_record_type_definition) {
+				$optional = $this->optional_record_storage($binding->type_def(), $binding);
+				$this->optional_records[spl_object_id($binding)] = $optional;
+				$slot = $optional->storage;
+			} elseif (carrier_storage::of($binding->type_def()) === carrier_storage::nullable_text) {
+				$slot = $this->native_value_slot('nullable_string');
 			} elseif (($box = self::box_kind($binding->type_def())) !== null) {
 				$slot = $this->function->place($box->value);
 				$this->function->define(scalar_opcode::box_null, [$slot]);
@@ -317,7 +323,7 @@ final class Scalar_Function_Lowering
 			elseif ($binding->type_def() === type_string::instance()) $slot = $this->string_literal_slot('');
 			elseif ($binding->type_def() === type_float64::instance()) $slot = $this->function->place('f64');
 			else {
-				if (!in_array($binding->type_def(), [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($binding);
+				if (!$binding->type_def()->integer_fits_int64() && !$binding->type_def() instanceof enum_type_definition && $binding->type_def() !== type_bool::instance()) Scalar_Lowering::unsupported($binding);
 				$slot = $this->function->place();
 				$this->function->store($slot, 0);
 			}

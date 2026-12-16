@@ -273,7 +273,22 @@ trait Lowered_String_Output
 	{
 		$expr = $this->awaited_operand($expr);
 		if ($expr instanceof ast_cast_expression && $expr->text_format !== null) {
-			if ($expr->alternative_conversion !== null) {
+			if ($expr->operand->has_projected_sentinel() && $expr->alternative_conversion !== null) {
+				$this->function->instructions[] = new lowered_string_init($place, '', null);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
+				++$this->next_guard;
+				$this->active_result($expr->operand, function () use ($place, $expr) {
+					$part = $this->function->place('string');
+					$this->initialize_formatted_text($part, $expr->operand, $expr->text_format);
+					$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $place, $part);
+				}, function ($word) use ($place, $expr) {
+					$part = $this->function->place('string');
+					$this->convert_sentinel($part, $expr, $word);
+					$this->function->instructions[] = lowered_cleanup_local::owned_storage($part);
+					++$this->next_guard;
+					$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $place, $part);
+				});
+			} elseif ($expr->alternative_conversion !== null) {
 				$this->convert_active_value($place, $expr);
 				$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 				++$this->next_guard;
@@ -655,7 +670,12 @@ trait Lowered_String_Output
 			$this->scoped(fn() => $this->tagged_output($value, $result->payload));
 			$this->jump($done);
 			$this->function->instructions[] = $failure;
-			$this->scoped(function () use ($result) {
+			$this->scoped(function () use ($result, $type) {
+				if ($type->false_only_sentinel()) return;
+				if ($result->alternate !== null) {
+					$this->function->define(scalar_opcode::echo_php_bool, [$this->function->load($result->alternate)]);
+					return;
+				}
 				$message = $this->function->place('string');
 				$this->function->define(scalar_opcode::error_message, [$result->error, $message]);
 				$this->function->instructions[] = lowered_cleanup_local::owned_storage($message);
@@ -666,7 +686,15 @@ trait Lowered_String_Output
 			$this->function->instructions[] = $done;
 			return;
 		}
-		if ($type instanceof carrier_type_definition && self::carrier_name($type) !== null) {
+		if ($payload_slot !== null && $type->integer_fits_int64()) {
+			$this->function->define(scalar_opcode::echo_int, [$this->function->load($payload_slot)]);
+			return;
+		}
+		if ($payload_slot !== null && $type->scalar_kind() === value_kind::floating) {
+			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::value)];
+			$args = [new lowered_runtime_argument(self::payload_argument($type), $this->function->load($payload_slot))];
+			$body = $type->lower_cpp_output($value, 'input');
+		} elseif ($type instanceof carrier_type_definition && self::carrier_name($type) !== null) {
 			$slot = $payload_slot ?? $this->carrier_operand($value);
 			$payload = $type->payload_type;
 			$parameters = [new cpp_adapter_parameter(type_bool::instance(), 'present', cpp_adapter_mode::value),
@@ -677,7 +705,7 @@ trait Lowered_String_Output
 			$body = 'if (present) { ' . $payload->lower_cpp_output($value, 'payload') . ' }';
 			if ($type->family === 'result_or_bool') $body .= ' else scpp::echo_php_bool(bool(payload));';
 		} else {
-			$slot = $type instanceof boxed_type_definition ? $this->box_operand($value) : $this->native_payload_operand($value);
+			$slot = $payload_slot ?? ($type instanceof boxed_type_definition ? $this->box_operand($value) : $this->native_payload_operand($value));
 			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];
 			$args = [new lowered_runtime_argument($slot->type, $slot)];
 			$body = $type->lower_cpp_output($value, 'input');
