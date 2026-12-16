@@ -710,6 +710,7 @@ trait Scalar_Cpp_Function
 				scalar_opcode::owner_present => "($args[0] != nullptr)",
 				scalar_opcode::view_size, scalar_opcode::string_size => "$args[0].size()",
 				scalar_opcode::string_compare => "scpp::str::compare_bytes($args[0], $args[1], false)",
+				scalar_opcode::integer_to_float => "__builtin_bit_cast(int64_t, static_cast<double>($args[0]))",
 				scalar_opcode::is_zero => "($args[0] == 0)",
 				scalar_opcode::sign => "(($args[0] > 0) - ($args[0] < 0))",
 				scalar_opcode::add => implode(' + ', $args),
@@ -777,9 +778,16 @@ trait Scalar_Cpp_Function
 	/** @param array<string,string> $local Expressions scoped to this comparison. */
 	private function comparison(lowered_branch $step, array $local = []): string
 	{
-		$op = ['eq' => '==', 'ne' => '!=', 'slt' => '<', 'sle' => '<=', 'sgt' => '>', 'sge' => '>='][$step->predicate];
+		$op = match ($step->predicate) {
+			'eq', 'oeq' => '==', 'ne', 'une' => '!=', 'slt', 'olt' => '<',
+			'sle', 'ole' => '<=', 'sgt', 'ogt' => '>', 'sge', 'oge' => '>=',
+		};
 		$left = is_string($step->left) && isset($local[$step->left]) ? $local[$step->left] : $this->value($step->left);
 		$right = is_string($step->right) && isset($local[$step->right]) ? $local[$step->right] : $this->value($step->right);
+		if ($step->floating()) {
+			$left = "__builtin_bit_cast(double, static_cast<int64_t>($left))";
+			$right = "__builtin_bit_cast(double, static_cast<int64_t>($right))";
+		}
 		return "$left $op $right";
 	}
 

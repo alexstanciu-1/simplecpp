@@ -327,9 +327,17 @@ trait Lowered_Numeric
 			return $this->function->define(self::integer_word_opcode($site->operator), [$left, $right]);
 		}
 		$execution = $site->execution_type();
-		$left = $this->convert_numeric_input($execution, $this->numeric_input($site->left, $site->left_conversion));
-		$right = $this->convert_numeric_input($execution, $this->numeric_input($site->right, $site->right_conversion));
-		return $this->numeric_binary_values($site, $left, $right);
+		[$left_type, $left] = $this->convert_numeric_input($execution, $this->numeric_input($site->left, $site->left_conversion));
+		[$right_type, $right] = $this->convert_numeric_input($execution, $this->numeric_input($site->right, $site->right_conversion));
+		$body = $execution->lower_prepared_binary($site, 'left', 'right');
+		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
+			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
+			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
+		], $site->type_def(), "return $body;", false, headers: $execution->binary_headers($site->operator));
+		$out = $this->function->place();
+		$floating = $site->type_def()->scalar_kind() === value_kind::floating;
+		$this->numeric_recipe($recipe, [$left, $right], $out, $floating);
+		return $this->function->load($out);
 	}
 
 	/** Translate the operations selecting the integer-word strategy to private IR. */
@@ -342,26 +350,5 @@ trait Lowered_Numeric
 			binary_operator::bit_or => scalar_opcode::bit_or,
 			binary_operator::bit_xor => scalar_opcode::bit_xor,
 		};
-	}
-
-	/**
-	 * Apply the prepared operation to evaluated and converted operands.
-	 * @param array{type_definition, int|string|lowered_runtime_argument} $left_input
-	 * @param array{type_definition, int|string|lowered_runtime_argument} $right_input
-	 */
-	private function numeric_binary_values(ast_binary_expression $site, array $left_input, array $right_input): string
-	{
-		$execution = $site->execution_type();
-		[$left_type, $left] = $left_input;
-		[$right_type, $right] = $right_input;
-		$body = $execution->lower_prepared_binary($site, 'left', 'right');
-		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
-			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
-			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
-		], $site->type_def(), "return $body;", false, headers: $execution->binary_headers($site->operator));
-		$out = $this->function->place();
-		$floating = $site->type_def()->scalar_kind() === value_kind::floating;
-		$this->numeric_recipe($recipe, [$left, $right], $out, $floating);
-		return $this->function->load($out);
 	}
 }

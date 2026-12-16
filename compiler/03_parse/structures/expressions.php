@@ -195,7 +195,7 @@ final class prepared_peer_equality
 enum numeric_execution
 {
 	case integer_word;
-	case integer_predicate;
+	case predicate;
 	case native_word;
 	case native_floating;
 }
@@ -270,17 +270,11 @@ class ast_binary_expression extends ast_expression
 		}
 		$conversions = $this->left_conversion | $this->right_conversion;
 		$kind = $result->scalar_kind();
-		$observes_state = ($conversions & value_conversion::EXTRACT) && in_array($this->operator, [
-			binary_operator::equal, binary_operator::not_equal, binary_operator::identical, binary_operator::not_identical,
-		], true);
-		if ($folded === null && $peer_equality === null && !$observes_state) {
+		// Peer bindings own alternative states. Ordinary numeric predicates can extract checked operands.
+		if ($folded === null && $peer_equality === null) {
 			$this->numeric_execution = $this->execution_type->numeric_execution_strategy($this->operator);
-			if ($this->numeric_execution === numeric_execution::integer_word && $conversions !== value_conversion::identity) {
-				$this->numeric_execution = numeric_execution::native_word;
-			}
-			if ($this->numeric_execution === numeric_execution::integer_predicate
-				&& (!in_array($left, [value_conversion::identity, value_conversion::integer_widen], true)
-					|| !in_array($right, [value_conversion::identity, value_conversion::integer_widen], true))) {
+			if (($this->numeric_execution === numeric_execution::integer_word && $conversions !== value_conversion::identity)
+				|| ($this->numeric_execution === numeric_execution::predicate && !value_conversion::predicate_inputs($left, $right))) {
 				$this->numeric_execution = numeric_execution::native_word;
 			}
 		}
@@ -292,7 +286,7 @@ class ast_binary_expression extends ast_expression
 		$this->string_append = $this->execution_type->uses_string_append($this->operator);
 	}
 
-	/** Plain scalar equality can use normalized boolean words or have a fixed outcome. */
+	/** Same-domain scalar equality uses a direct predicate. Distinct strict identities can have a fixed outcome. */
 	private function settle_scalar_equality(): void
 	{
 		$equal = match ($this->operator) {
@@ -304,9 +298,11 @@ class ast_binary_expression extends ast_expression
 		$left = value_projection::comparison_type($this->left);
 		$right = value_projection::comparison_type($this->right);
 		if ($left === $right) {
-			if ($this->peer_equality !== null) return;
+			if ($this->peer_equality !== null || $this->numeric_execution !== null) return;
 			if ($left->scalar_kind() === value_kind::null) $this->fixed_comparison = $equal;
-			elseif ($left->scalar_kind() === value_kind::boolean) $this->numeric_execution = numeric_execution::integer_predicate;
+			elseif ($left->integer_fits_int64() || in_array($left->scalar_kind(), [value_kind::boolean, value_kind::floating], true)) {
+				$this->numeric_execution = numeric_execution::predicate;
+			}
 		} elseif (in_array($this->operator, [binary_operator::identical, binary_operator::not_identical], true)
 			&& type_registry::strict_scalar_identity_peer($left) && type_registry::strict_scalar_identity_peer($right)) {
 			$this->fixed_comparison = !$equal;

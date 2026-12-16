@@ -110,7 +110,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$before = serialize($entry);
 	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated facts');
-	verify(str_contains($cpp, 'static_cast<scpp::float64>'), 'Missing shared numeric conversion');
+	verify(str_contains($cpp, 'static_cast<double>('), 'Missing direct numeric promotion');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected)];
 	foreach (['true == 1.0', '1.0 != true', '1.0 == null', '1 == "1"'] as $invalid) {
 		rejects(fn() => $prepare('if (' . $invalid . ') {} return 8;'), 'Unsupported binary');

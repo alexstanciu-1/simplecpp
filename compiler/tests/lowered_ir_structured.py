@@ -59,10 +59,12 @@ with tempfile.TemporaryDirectory(prefix='scpp-structured-') as tmp:
         for mode, ext in [('structured-cpp', 'cpp'), ('structured-llvm', 'll')]:
             target = work / f'float.{ext}'
             emit(mode, floating, target)
+            if ext == 'll':
+                assert 'fcmp oeq double' in target.read_text() and not (work / 'float.ll.bindings.cpp').exists()
             entry = root / 'compiler/05_backend/emit_llvm/native/entry.cpp'
             exe = work / 'float'
             subprocess.run([args.clang, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
-                            target, *([entry, work / 'float.ll.bindings.cpp'] if ext == 'll' else []), args.archive, '-o', exe], check=True)
+                            target, *([entry] if ext == 'll' else []), args.archive, '-o', exe], check=True)
             result = subprocess.run([exe], capture_output=True)
             assert (result.returncode, result.stdout, result.stderr) == (7, b'', b''), mode
         unsupported.write_text('function temperatures(): Iterator<float> { yield 1.5; } return 0;')

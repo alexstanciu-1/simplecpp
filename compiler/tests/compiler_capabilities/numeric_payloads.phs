@@ -239,4 +239,25 @@ function state_matrix(): int {
 }
 $states = state_matrix();
 if ($states !== 0) { return $states; }
+function plain_less(int $left, float $right): bool { return $left < $right; }
+function reversed_equal(float $left, ?int $right): bool { return $left == $right; }
+function checked_order(?float $left, int $right): bool { return $left >= $right; }
+function replace_number(?float &$slot): int {
+    $slot = null;
+    return 7;
+}
+function numeric_predicates(): int {
+    $inf float = 1e300 * 1e300;
+    $nan float = $inf - $inf;
+    if ($nan == 0 || !($nan != 1) || $nan < 2 || 3 <= $nan || $nan > 4 || 5 >= $nan) { return 90; }
+    if ($nan === $nan || !($nan !== $nan) || -0.0 !== 0.0 || 0 === 0.0) { return 91; }
+    if (!plain_less(-1, -0.0) || plain_less(9007199254740993, 9007199254740992.0)) { return 92; }
+    if (!mixed_equal(9007199254740993, 9007199254740992.0) || mixed_equal(0, $nan)) { return 93; }
+    if (!reversed_equal(-0.0, 0) || reversed_equal(0.0, null) || !checked_order($inf, 1)) { return 94; }
+    $slot ?float = 7.0;
+    if ($slot != replace_number($slot) || $slot !== null) { return 95; }
+    return 0;
+}
+$predicates = numeric_predicates();
+if ($predicates !== 0) { return $predicates; }
 return 0;

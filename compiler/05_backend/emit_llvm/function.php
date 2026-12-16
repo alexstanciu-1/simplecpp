@@ -746,6 +746,11 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call(self::call($step), $result, $actions) . "  store ptr %$result, ptr %$step->result\n";
 				continue;
 			}
+			if ($step->op === scalar_opcode::integer_to_float) {
+				$value = self::operand($step->arguments[0]);
+				$text .= "  %$step->result.fp = sitofp i64 $value to double\n  %$step->result = bitcast double %$step->result.fp to i64\n";
+				continue;
+			}
 			if ($step->op === scalar_opcode::is_zero) {
 				$value = self::operand($step->arguments[0]);
 				$text .= "  %$step->result.test = icmp eq i64 $value, 0\n  %$step->result = zext i1 %$step->result.test to i64\n";

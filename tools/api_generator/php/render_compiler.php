@@ -1372,7 +1372,7 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
         if (in_array($family, ['integer', 'floating'], true) && !isset($operation['identity_peers'])) {
             $strategy = match (true) {
                 $definitions[$operation['result']]['strategy'] === 'floating' => 'native_floating',
-                $family === 'integer' && in_array($op, COMPARISONS, true) => 'integer_predicate',
+                in_array($op, COMPARISONS, true) => 'predicate',
                 $family === 'integer' && $types[$identity]['signed'] && $types[$identity]['bits'] === 64
                     && in_array($op, ['add', 'subtract', 'multiply', 'bit_or', 'bit_xor'], true) => 'integer_word',
                 default => 'native_word',

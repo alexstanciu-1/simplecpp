@@ -69,7 +69,10 @@ final class Llvm_Control
 		$flag = $this->name('cond');
 		$lhs = is_string($step->left) ? '%' . $step->left : $step->left;
 		$rhs = is_string($step->right) ? '%' . $step->right : $step->right;
-		$text = "  %$flag = icmp $step->predicate i64 $lhs, $rhs\n";
+		if ($step->floating()) {
+			$text = "  %$flag.l = bitcast i64 $lhs to double\n  %$flag.r = bitcast i64 $rhs to double\n"
+				. "  %$flag = fcmp $step->predicate double %$flag.l, %$flag.r\n";
+		} else $text = "  %$flag = icmp $step->predicate i64 $lhs, $rhs\n";
 		$yes = $step->yes->name;
 		$no = $step->no->name;
 		$cleanup = '';

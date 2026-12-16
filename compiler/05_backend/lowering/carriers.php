@@ -786,10 +786,11 @@ trait Lowered_Carriers
 			$sentinel = $left === type_bool::instance() ? $right : ($right === type_bool::instance() ? $left : null);
 			if ($sentinel === null || self::carrier_name($sentinel) === null || !$sentinel->result_protocol()?->projection->has_sentinel()) return false;
 		} else {
-			if (($peer->left_conversion | $peer->right_conversion) !== value_conversion::identity
-				|| (!$execution instanceof enum_type_definition && !in_array($execution, [type_int64::instance(), type_bool::instance()], true))) return false;
+			if (!value_conversion::predicate_inputs($peer->left_conversion, $peer->right_conversion)) return false;
+			if (!$execution instanceof enum_type_definition && !$execution->integer_fits_int64()
+				&& !in_array($execution->scalar_kind(), [value_kind::floating, value_kind::boolean], true)) return false;
 			foreach ([$left, $right] as $type) {
-				if ($type !== $execution && (self::carrier_name($type) === null || $type->payload_type !== $execution)) return false;
+				if ($type instanceof carrier_type_definition && carrier_storage::of($type) !== carrier_storage::split) return false;
 			}
 		}
 		$states = $words = [];
@@ -809,7 +810,8 @@ trait Lowered_Carriers
 		}
 		$boolean = $execution === null ? $words[$left === type_bool::instance() ? 0 : 1] : null;
 		if ($this->comparison_states($states, $boolean, $predicate, $yes, $no)) {
-			$this->function->instructions[] = new lowered_branch($predicate, $words[0], $words[1], $yes, $no);
+			$this->function->instructions[] = new lowered_branch(self::predicate($e->operator, $execution),
+				$this->promote_comparison($words[0], $peer->left_conversion), $this->promote_comparison($words[1], $peer->right_conversion), $yes, $no);
 		}
 		return true;
 	}

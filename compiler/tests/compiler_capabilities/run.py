@@ -399,6 +399,14 @@ def execute_backend(args, mode, output, clang):
         split = authored.split(start, 1)[1].split('\n}', 1)[0]
         assert (' == ' if cpp else 'icmp eq i64') in split, split
         assert not any(token in split for token in ('has_value(', 'left_present', '@scpp_runtime_function_call_')), split
+        if not cpp:
+            for name, predicate in (('plain_less', 'olt'), ('mixed_equal', 'oeq'), ('reversed_equal', 'oeq'),
+                                    ('checked_order', 'oge')):
+                body = authored.split(f'define i64 @fn_{name}(', 1)[1].split('\n}', 1)[0]
+                assert body.count('sitofp i64') == 1 and f'fcmp {predicate} double' in body, body
+                assert '@scpp_runtime_function_call_' not in body, body
+                assert body.count('@scpp_carrier_checked(') == int(name == 'checked_order'), body
+            assert all(f'fcmp {op} double' in authored for op in ('oeq', 'une', 'olt', 'ole', 'ogt', 'oge'))
     if args.fixture == 'owned_strings' and mode == 'llvm':
         slot = 'g_owned_banner'
         owner = next(unit for unit in units if unit.name == 'provider.ll').read_text()

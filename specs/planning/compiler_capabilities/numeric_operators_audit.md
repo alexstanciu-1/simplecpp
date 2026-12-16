@@ -192,3 +192,69 @@ and structured emission, checked writes, and the generator's asymmetric
 family fixture. The three standalone instance-field fixtures executed under
 Clang for C++, PHP, and JS. Full dev002 matrices and performance comparisons
 were not run.
+
+## Direct numeric predicates
+
+Compared with `b45917697` using the same expanded
+[numeric payload fixture](../../../compiler/tests/compiler_capabilities/numeric_payloads.phs)
+on both revisions. This continues the [carrier equality review](generalized_results.md#carrier-equality-control-flow).
+The source contracts, carrier layouts and native ABI are unchanged.
+
+The generator selects one predicate strategy for the six ordinary numeric
+comparisons. Preparation supplies the execution type and conversions. Plain
+operands and comparison chains finish left extraction and promotion before
+the right operand runs. Chains retain the original middle word for the next
+link. Split peers capture both inputs in order and promote on the active
+payload edge. Native objects retain their access and lifetime rules.
+
+Integer inputs already arrive sign or zero extended to i64. Every admitted
+integer width fits that signed word, so a single signed conversion covers
+both families. LLVM uses sitofp and fcmp without fast math. Inequality
+includes unordered inputs. The other five predicates are ordered. C++ uses
+a direct double conversion and comparison. Three-way comparison, checked
+arithmetic and full-width unsigned support remain outside this change.
+
+### Measurements
+
+Clang 18 with libc++ and opt 18 at O2, separate bindings and no LTO. Both
+versions of both optimized executables returned zero and printed `LRLR`.
+The table counts static non-intrinsic call and invoke sites in each optimized
+function, including cleanup. The remaining call in checked LLVM ordering is
+the required carrier check.
+
+| Probe | C++ before → after | LLVM before → after |
+| --- | --- | --- |
+| int less than float | 0 → 0 | 2 → 0 |
+| nullable int equal to nullable float | 0 → 0 | 1 → 0 |
+| float equal to nullable int | 0 → 0 | 1 → 0 |
+| checked nullable float at least int | 3 → 3 | 3 → 1 |
+
+The checked integer pair still reads each payload once. Across the expanded
+LLVM main module, optimized runtime function adapter sites fell from 160
+to 118. These counts do not measure elapsed execution time.
+
+| Bytes | Before | After |
+| --- | ---: | ---: |
+| Warm retained preparation | 1,318,696 | 1,318,696 |
+| Warm retained lowered IR | 1,037,440 | 996,776 |
+| Emitted LLVM main text | 332,258 | 320,745 |
+| Optimized LLVM main bitcode | 73,264 | 67,140 |
+| Optimized LLVM binding bitcode | 33,788 | 29,172 |
+| Optimized C++ main bitcode | 86,764 | 86,044 |
+
+Bitcode sizes use llvm-as 18 on optimized textual IR with matching source
+path lengths. The six changed shared lowering files lost 16 lines. The
+three emitters gained 16 and preparation and conversion code gained three.
+Across eleven handwritten compiler files, 5,887 lines became 5,890. The
+generator changed one line. The generated definitions remain build products.
+
+### Verification
+
+On dev002 the default suite passed 948 of 973 in 88.78 seconds at 24 jobs.
+The 25 failing names matched the baseline. All 22 capability tests passed
+at four jobs in 10.21 seconds. Numeric payloads passed alone in 1.28 seconds
+and structured IR in 1.77 seconds. Mixed equality, ordering and numeric
+family checks passed incremental edits and fresh recovery. A separate local
+C++ and LLVM probe covered the uint32 maximum and int32 minimum. The
+generator verified all 39 local compiler artifacts. The 303 normalized
+PHP style findings were unchanged.

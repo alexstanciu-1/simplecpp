@@ -21,12 +21,17 @@ final readonly class lowered_jump
 	}
 }
 
-/** Compare two evaluated i64 operands and transfer to exactly one successor. */
+/** Compare two i64 words as integers or binary64 bits and transfer to exactly one successor. */
 final readonly class lowered_branch
 {
 	public function __construct(public string $predicate, public int|string $left, public int|string $right,
 		public lowered_label $yes, public lowered_label $no)
 	{
+	}
+
+	public function floating(): bool
+	{
+		return in_array($this->predicate, ['oeq', 'une', 'olt', 'ole', 'ogt', 'oge'], true);
 	}
 }
 

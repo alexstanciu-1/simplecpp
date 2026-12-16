@@ -81,7 +81,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$binary = $entry->body()->statements[0]->value->operand;
 			verify($binary->execution_type() === \scpp\compiler\type_float64::instance(), 'Wrong execution representation');
 			verify($binary->type_def() === ($result === 'float' ? \scpp\compiler\type_float64::instance() : \scpp\compiler\type_bool::instance()), 'Wrong result identity');
-			$strategy = $result === 'float' ? numeric_execution::native_floating : numeric_execution::native_word;
+			$strategy = $result === 'float' ? numeric_execution::native_floating : numeric_execution::predicate;
 			verify($binary->numeric_execution === $strategy, 'Wrong prepared arithmetic strategy');
 			verify(!$binary->constant_known(), 'Introduced binary folding');
 			$before = Lowered_Cpp_Program::standalone($entry);

@@ -114,7 +114,7 @@ trait Scalar_Expressions
 			return $this->word_operand($value->operand_type(), $value, $value->operand_conversion());
 		}
 		if ($value instanceof ast_binary_expression && $value->numeric_execution !== null) {
-			return $value->numeric_execution === numeric_execution::integer_predicate ? $this->truth_word($value) : $this->numeric_binary($value);
+			return $value->numeric_execution === numeric_execution::predicate ? $this->truth_word($value) : $this->numeric_binary($value);
 		}
 		if ($value instanceof ast_isset_expression && $value->success_query) return $this->observe_success($value->operand);
 		if ($value instanceof ast_name_expression && $value->payload_case !== null) {

@@ -6,16 +6,17 @@ namespace scpp\compiler;
 /** Select successors directly in condition context and materialize values only at joins. */
 trait Lowered_Selection
 {
-	/** Resolve same-type integer comparisons to signed branch predicates. */
-	private static function predicate(binary_operator $op): ?string
+	/** Floating inequality includes unordered operands. Other floating predicates are ordered. */
+	private static function predicate(binary_operator $op, ?type_definition $execution = null): ?string
 	{
+		$float = $execution?->scalar_kind() === value_kind::floating;
 		return match ($op) {
-			binary_operator::identical, binary_operator::equal => 'eq',
-			binary_operator::not_identical, binary_operator::not_equal => 'ne',
-			binary_operator::less => 'slt',
-			binary_operator::less_equal => 'sle',
-			binary_operator::greater => 'sgt',
-			binary_operator::greater_equal => 'sge',
+			binary_operator::identical, binary_operator::equal => $float ? 'oeq' : 'eq',
+			binary_operator::not_identical, binary_operator::not_equal => $float ? 'une' : 'ne',
+			binary_operator::less => $float ? 'olt' : 'slt',
+			binary_operator::less_equal => $float ? 'ole' : 'sle',
+			binary_operator::greater => $float ? 'ogt' : 'sgt',
+			binary_operator::greater_equal => $float ? 'oge' : 'sge',
 			default => null,
 		};
 	}
@@ -200,20 +201,12 @@ trait Lowered_Selection
 		}
 		if ($e instanceof ast_comparison_chain) {
 			$this->scoped(function () use ($e, $yes, $no) {
-				$left = $this->numeric_input($e->links[0]->left, $e->links[0]->left_conversion);
+				$left = null;
 				foreach ($e->links as $i => $link) {
-					if (!in_array($link->numeric_execution, [numeric_execution::integer_predicate, numeric_execution::native_word], true)) {
-						Scalar_Lowering::unsupported($link);
-					}
-					$execution = $link->execution_type();
-					$previous = $this->convert_numeric_input($execution, [$left[0], $link->left_conversion & ~value_conversion::EXTRACT, $left[2]]);
-					$right = $this->numeric_input($link->right, $link->right_conversion);
-					$current = $this->convert_numeric_input($execution, $right);
+					if ($link->numeric_execution !== numeric_execution::predicate) Scalar_Lowering::unsupported($link);
 					$next = $i === array_key_last($e->links) ? $yes : $this->label('compare');
-					$this->branch_numeric_comparison($link, $previous, $current, $next, $no);
+					$left = $this->branch_numeric_comparison($link, $next, $no, $left);
 					if ($next !== $yes) $this->function->instructions[] = $next;
-					// The next link observes the original operand even if this one rounded it.
-					$left = $right;
 				}
 			});
 			return;
@@ -300,11 +293,8 @@ trait Lowered_Selection
 					$this->jump($e->fixed_comparison ? $yes : $no);
 					return;
 				}
-				if ($e->numeric_execution !== null) {
-					$execution = $e->execution_type();
-					$left = $this->convert_numeric_input($execution, $this->numeric_input($e->left, $e->left_conversion));
-					$right = $this->convert_numeric_input($execution, $this->numeric_input($e->right, $e->right_conversion));
-					$this->branch_numeric_comparison($e, $left, $right, $yes, $no);
+				if ($e->numeric_execution === numeric_execution::predicate) {
+					$this->branch_numeric_comparison($e, $yes, $no);
 					return;
 				}
 				$comparison = $e->owner_comparison;
@@ -340,10 +330,10 @@ trait Lowered_Selection
 				}
 				$left_type = $e->left->type_def();
 				$right_type = $e->right->type_def();
-				$strict = in_array($e->operator, [binary_operator::identical, binary_operator::not_identical], true);
 				if (in_array($predicate, ['eq', 'ne'], true) && $this->carrier_comparison($e, $predicate, $yes, $no)) return;
-				if ((($e->left_conversion | $e->right_conversion) & value_conversion::EXTRACT) && $e->peer_equality === null
-					&& ($e->execution_type() === type_int64::instance() || self::word_scalar($e->execution_type()))) {
+				if ($e->numeric_execution === numeric_execution::native_word || ($e->peer_equality === null
+					&& (($e->left_conversion | $e->right_conversion) & value_conversion::EXTRACT)
+					&& ($e->execution_type() === type_int64::instance() || self::word_scalar($e->execution_type())))) {
 					$this->function->instructions[] = new lowered_branch('ne', $this->numeric_binary($e), 0, $yes, $no);
 					return;
 				}
@@ -352,10 +342,6 @@ trait Lowered_Selection
 					$out = $this->function->place();
 					$this->boxed_operation($e, $out);
 					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
-					return;
-				}
-				if ($strict && $left_type === $right_type && $left_type->scalar_kind() === value_kind::floating) {
-					$this->function->instructions[] = new lowered_branch('ne', $this->numeric_binary($e), 0, $yes, $no);
 					return;
 				}
 				if (($left_type instanceof type_result_or_bool_mysqli_result || $right_type instanceof type_result_or_bool_mysqli_result)
@@ -379,25 +365,28 @@ trait Lowered_Selection
 					$this->prepared_carrier_comparison($e, $yes, $no);
 					return;
 				}
-				if ($left_type !== $right_type || !(Lowered_Declarations::integer($left_type)
-					|| ($strict && Lowered_Declarations::signed_word_integer($left_type)))) Scalar_Lowering::unsupported($e);
+				if ($left_type !== $right_type || !Lowered_Declarations::integer($left_type)) Scalar_Lowering::unsupported($e);
 				$branch = new lowered_branch($predicate, $this->value($e->left), $this->value($e->right), $yes, $no);
 			} else $branch = new lowered_branch('ne', $this->value($e), 0, $yes, $no);
 			$this->function->instructions[] = $branch;
 		});
 	}
 
-	/**
-	 * Test a prepared numeric comparison on snapshots, including the shared middle value of a chain.
-	 * @param array{type_definition, int|string|lowered_runtime_argument} $left
-	 * @param array{type_definition, int|string|lowered_runtime_argument} $right
-	 */
-	private function branch_numeric_comparison(ast_binary_expression $site, array $left, array $right, lowered_label $yes, lowered_label $no): void
+	/** Finish the left promotion before the RHS. A chain reuses the original right word before rounding. */
+	private function branch_numeric_comparison(ast_binary_expression $site, lowered_label $yes, lowered_label $no, int|string|null $left = null): int|string
 	{
-		$predicate = self::predicate($site->operator) ?? Scalar_Lowering::unsupported($site);
-		$this->function->instructions[] = $site->numeric_execution === numeric_execution::integer_predicate
-			? new lowered_branch($predicate, $left[1], $right[1], $yes, $no)
-			: new lowered_branch('ne', $this->numeric_binary_values($site, $left, $right), 0, $yes, $no);
+		$left ??= $this->numeric_operand_word($site->left, $site->left_conversion, $site->left->value_type());
+		$left = $this->promote_comparison($left, $site->left_conversion);
+		$right = $this->numeric_operand_word($site->right, $site->right_conversion, $site->right->value_type());
+		$this->function->instructions[] = new lowered_branch(self::predicate($site->operator, $site->execution_type()),
+			$left, $this->promote_comparison($right, $site->right_conversion), $yes, $no);
+		return $right;
+	}
+
+	private function promote_comparison(int|string $word, int $conversion): int|string
+	{
+		return ($conversion & ~value_conversion::EXTRACT) === value_conversion::numeric_floating
+			? $this->function->define(scalar_opcode::integer_to_float, [$word]) : $word;
 	}
 
 	/** Snapshot one dispatch subject and send an absent carrier directly to the default clause. */

@@ -78,6 +78,13 @@ final class value_conversion
 	public const int decimal_literal /** uint16 */ = 30;
 	public const int boxed_nullable_argument /** uint16 */ = 28;
 
+	/** Already extended integer words fit signed i64, including the supported unsigned widths. */
+	public static function predicate_inputs(int $left /** uint16 */, int $right /** uint16 */): bool
+	{
+		$direct = [self::identity, self::integer_widen, self::numeric_floating];
+		return in_array($left, $direct, true) && in_array($right, $direct, true);
+	}
+
 	/** Inspection only; preparation and lowering use numeric operations directly. */
 	public static function name(int $code /** uint16 */): string
 	{
