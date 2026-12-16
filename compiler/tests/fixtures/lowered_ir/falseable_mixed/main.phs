@@ -1,5 +1,5 @@
 $value mixed = "old";
-$ok result_or_false<mixed> = forward(load(false));
+$ok result_or_false<mixed> = forward(false);
 if ($ok !== false) echo "present:";
 if (take($value) = $ok) echo "{$value}:";
 $missing result_or_false<mixed> = load(true);

@@ -415,7 +415,9 @@ enum record_field_access
 	case inline;
 	case checked_shared;
 	case checked_unique;
+	case checked_inline;
 	case temporary_shared;
+	case scoped_shared;
 	case temporary_unique;
 }
 
@@ -505,20 +507,32 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	public function prepare_record_field(record_type_definition $record): void
 	{
 		$receiver = $this->receiver;
-		if ($receiver->member_borrow !== null) return;
+		if ($receiver->member_borrow instanceof nullable_record_type_definition) {
+			$this->field_record = $record;
+			$this->field_access = record_field_access::checked_inline;
+			return;
+		}
 		$type = $receiver->type_def();
 		$returned = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null;
 		$this->field_record = $record;
-		$this->field_access = match (true) {
-			$type === $record => record_field_access::inline,
-			$type instanceof unique_record_type_definition && $returned => record_field_access::temporary_unique,
-			$type instanceof shared_record_type_definition && ($returned || $receiver instanceof ast_new_expression
+		$mode = $type instanceof record_handle_definition ? $type->storage_mode() : record_storage_mode::inline;
+		$this->field_access = match ($mode) {
+			record_storage_mode::inline => record_field_access::inline,
+			record_storage_mode::unique => $returned ? record_field_access::temporary_unique : record_field_access::checked_unique,
+			record_storage_mode::shared => match (true) {
+				$receiver instanceof ast_ownership_expression && $receiver->operation === 'lock',
+				$returned && in_array($this->type_def(), [type_int64::instance(), type_bool::instance()], true)
+					=> record_field_access::scoped_shared,
+				$receiver instanceof ast_index_expression && ($receiver->receiver->type_def() instanceof hash_type_definition
+					|| $receiver->receiver->type_def() instanceof nullable_owner_collection_type),
+				$returned || $receiver instanceof ast_new_expression
 				|| $receiver instanceof ast_nullsafe_member || $receiver instanceof ast_object_access_expression
 				|| $receiver instanceof ast_ternary_expression
 				|| ($receiver instanceof ast_binary_expression && $receiver->operator === binary_operator::coalesce)
-				|| ($receiver instanceof ast_ownership_expression && $receiver->operation === 'lock')) => record_field_access::temporary_shared,
-			$type instanceof unique_record_type_definition => record_field_access::checked_unique,
-			default => record_field_access::checked_shared,
+					=> record_field_access::temporary_shared,
+				default => record_field_access::checked_shared,
+			},
+			record_storage_mode::weak => throw new \LogicException('A weak receiver requires an explicit lock'),
 		};
 	}
 

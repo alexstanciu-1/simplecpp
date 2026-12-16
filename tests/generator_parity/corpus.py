@@ -158,7 +158,7 @@ def cases(root: Path):
     reject("ownership_const_value", ["ownership", "records", 0, "const_families"], ["value"], "invalid or duplicate family", base=ownership)
     reject("ownership_record_keyword", ["ownership", "records", 0, "name"], "class", "invalid or conflicting record name", base=ownership)
     reject("ownership_constructor", ["ownership", "records", 0, "constructors"], [["string"]], "constructor argument must be a published scalar", base=ownership)
-    reject("ownership_throw_policy", ["ownership", "value", "special_members"], "always_noexcept", "unsupported special_members", base=ownership, on_metadata=True)
+    reject("ownership_throw_policy", ["ownership", "value"], {"special_members": "always_noexcept"}, "Unknown field", base=ownership, on_metadata=True)
 
     raw = [
         ("json_duplicate_decoded_key", b'{"version":1,"\\u0076ersion":1}', "duplicate object key"),

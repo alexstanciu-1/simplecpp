@@ -7,6 +7,6 @@ function load(bool $missing): result_or_false<mixed> {
     return false;
 }
 
-function forward(result_or_false<mixed> $input): result_or_false<mixed> {
-    return $input;
+function forward(bool $missing): result_or_false<mixed> {
+    return load($missing);
 }

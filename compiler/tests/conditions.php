@@ -102,8 +102,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$fixtures[$flavor->name . '_assigned_range'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($guard)),
 		'stdout_hex' => bin2hex('L'), 'catch_out_of_range' => true];
 	if ($flavor === flavor::php) {
-		$search = '$pos result_or_false<int> = false_sentinel;$offset int=0;'
-			. 'while (isset(($pos=strpos("a.a","a",$offset)))) {$offset=(int)$pos+1; echo (int)$pos;} return 8;';
+		$search = '$offset int=0;'
+			. 'while (take($pos)=strpos("a.a","a",$offset)) {$offset=(int)$pos+1; echo (int)$pos;} return 8;';
 		$fixtures['php_search_assignment'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($search)), 'stdout_hex' => bin2hex('02')];
 	}
 	$single_pass = $prepare('if (true) { echo 1; } elseif (false) { echo 2; } else { echo 3; } return 8;');

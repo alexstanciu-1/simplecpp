@@ -377,13 +377,6 @@ final class Scalar_Function_Lowering
 				$this->scoped(fn() => $this->append_carried_string($statement, $carrier_type));
 				continue;
 			}
-			if ($statement::class === ast_assignment_statement::class && $statement->operator !== null
-				&& ($type = $statement->local_def()->type_def()) instanceof carrier_type_definition
-				&& ($type instanceof type_result_int64 || $type instanceof type_result_float64)) {
-				$slot = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
-				$this->scoped(fn() => $this->scalar_compound($statement, $slot, $type->payload_type, native_result: $type));
-				continue;
-			}
 			if ($statement::class === ast_assignment_statement::class && self::native_value($type = $statement->local_def()->type_def())) {
 				$slot = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
 				$write = fn() => $this->write_native_value($slot, $type, $statement->value, $statement->conversion());
@@ -627,24 +620,14 @@ final class Scalar_Function_Lowering
 				$this->initialize($statement, $this->function->load($output));
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_float64::instance()
 				&& (in_array($statement->initialization(), [value_conversion::identity, value_conversion::numeric_floating, value_conversion::unbox_typed], true)
-					|| (($statement->initialization() & value_conversion::EXTRACT)
-						&& (self::carrier_name($statement->initializer->type_def()) !== null || self::native_scalar_result($statement->initializer->type_def())
-							|| $statement->initializer->type_def() instanceof type_result_int64)))) {
+					|| ($statement->initialization() & value_conversion::EXTRACT))) {
 				$slot = $this->locals[spl_object_id($statement)] ??= $this->function->place('f64');
 				$this->function->store($slot, $this->word_operand(type_float64::instance(), $statement->initializer, $statement->initialization()));
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_int64::instance()
-				&& ($statement->initialization() & value_conversion::EXTRACT)
-				&& (self::native_structured_scalar_result($statement->initializer->type_def()) || $statement->initializer->type_def() instanceof type_result_int64
-					|| in_array(self::carrier_name($statement->initializer->type_def()), ['ir_false_int64', 'ir_nullable_int64'], true))) {
+			} elseif ($plain_local && ($statement->initialization() & value_conversion::EXTRACT)
+				&& (Lowered_Declarations::scalar_storage($statement->type_def()) !== null || $statement->type_def() instanceof enum_type_definition)) {
 				$output = $this->function->place();
 				$this->scoped(fn() => $this->function->store($output, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization())));
 				$this->initialize($statement, $this->function->load($output));
-			} elseif ($statement instanceof ast_local_declaration && $statement->type_def() === type_bool::instance()
-				&& $statement->initialization() === (value_conversion::EXTRACT | value_conversion::identity) && $statement->initializer->type_def() instanceof type_result_bool_t) {
-				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
-			} elseif ($plain_local && $statement->type_def() instanceof enum_type_definition
-				&& ($statement->initialization() & value_conversion::EXTRACT)) {
-				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
 			} elseif ($statement::class === ast_local_declaration::class && Lowered_Declarations::subword_integer($statement->type_def())) {
 				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
 			} elseif ($plain_local && Lowered_Declarations::handle($statement->type_def())) {

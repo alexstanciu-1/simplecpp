@@ -108,8 +108,8 @@ def proof(work):
         if invalid == 'access': m['carriers']['payload_access'] = 'unchecked_value'
         if invalid == 'presence': m['carriers']['presence']['value'] = 'is_false'
         if invalid == 'sentinel': m['carriers']['sentinels']['false']['factory'] = 'from_true'
-        if invalid == 'states': m['carriers']['families']['nullable']['states']['error'] = 'exception'
-        if invalid == 'default': m['carriers']['families']['result']['default_state'] = 'error'
+        if invalid == 'states': m['carriers']['families'] = {'nullable': {'states': {'error': 'exception'}}}
+        if invalid == 'default': m['carriers']['families'] = {'result': {'default_state': 'error'}}
         if invalid == 'provider': m['carriers']['provider'] = 'missing'
         if invalid == 'legacy_header': p['carriers']['header'] = 'scpp/wrong.hpp'
         stable = (compiler / 'types/carriers.php').read_bytes()
@@ -121,7 +121,7 @@ def proof(work):
     def needs_carrier(name):
         function = metadata['string']['functions'][name]
         types = [*function['parameters'], function['result'], *(sig.get('result', '') for sig in function.get('signatures', {}).values())]
-        return any(result.partition('<')[0] in metadata['carriers']['families'] for result in types)
+        return any(result.partition('<')[0] in default['carrier_families'] for result in types)
     absent['string']['functions'] = [name for name in absent['string']['functions'] if not needs_carrier(name)]
     del absent['cli_helpers']['environment']
     # The query builder's separator is a nullable string.

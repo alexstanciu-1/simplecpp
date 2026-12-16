@@ -120,8 +120,6 @@ trait Lowered_Errors
 		}
 		if ($type === 'exception' && $e instanceof ast_ownership_expression && $e->operation === 'lock') {
 			$this->function->define(scalar_opcode::error_lock, [$slot, $this->reference($e->operand)]);
-		} elseif ($e instanceof ast_update_expression && $e->update::class === ast_update_statement::class && $source instanceof type_result_int64 && $same) {
-			$this->update_numeric_result($e->update, $source, $slot);
 		} elseif (($e instanceof ast_ternary_expression || $e instanceof ast_match_expression) && $same && $conversion === value_conversion::identity) {
 			if ($e instanceof ast_ternary_expression && $e->when_true === null) $this->write_result_elvis($slot, $e);
 			else $this->write_conditional($e, function (ast_expression $arm, int $convert) use ($slot, $type) {

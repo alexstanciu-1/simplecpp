@@ -951,14 +951,20 @@ abstract class record_handle_definition extends type_definition
 	use concrete_value_storage;
 	use concrete_async_task;
 
+	/** PROPERTIES */
 	/** Native non-owning payload identity. */
 	public private(set) record_type_definition $payload;
 
+	/** CONSTRUCTOR */
 	protected function __construct(string $family, record_type_definition $payload, ?string $name = null)
 	{
 		parent::__construct($name ?? $family . '<' . $payload->name . '>');
 		$this->payload = $payload;
 	}
+
+	/** METHODS */
+	/** Select record access without treating a weak observer as a strong receiver. */
+	abstract public function storage_mode(): record_storage_mode;
 
 	public function supports_async_parameter(): bool
 	{
@@ -1003,6 +1009,11 @@ final class unique_record_type_definition extends record_handle_definition imple
 	public function __construct(record_type_definition $payload)
 	{
 		parent::__construct('unique', $payload);
+	}
+
+	public function storage_mode(): record_storage_mode
+	{
+		return record_storage_mode::unique;
 	}
 
 	public function record_field_type(): ?record_type_definition
@@ -1069,11 +1080,19 @@ final class weak_record_type_definition extends record_handle_definition
 {
 	use collection_specializations;
 
+	/** PROPERTIES */
 	private ?runtime_function $emptiness = null;
 
+	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $payload)
 	{
 		parent::__construct('weak', $payload);
+	}
+
+	/** METHODS */
+	public function storage_mode(): record_storage_mode
+	{
+		return record_storage_mode::weak;
 	}
 
 	public function cpp_type(): string
@@ -1121,6 +1140,11 @@ final class shared_record_type_definition extends record_handle_definition imple
 	}
 
 	/** METHODS */
+	public function storage_mode(): record_storage_mode
+	{
+		return record_storage_mode::shared;
+	}
+
 	public function target_type(): self
 	{
 		return $this;

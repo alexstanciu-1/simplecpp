@@ -26,13 +26,44 @@ An optional inline record stores a genuine optional payload. Absence constructs 
 
 ## Owning and observing handles
 
-Explicit shared, unique and weak handles already admit emptiness. An additional nullable layer, immediate ownership-wrapper nesting, and redundant storage overrides are rejected. Shared and unique owning targets must have a value type. A copyable handle parameter can default to null. A required ordinary object parameter and a unique parameter cannot use that default.
+Explicit shared, unique and weak handles already admit emptiness. Carrier formation follows the [composition rules](#carrier-composition). Redundant storage overrides are rejected. Shared and unique owning targets must have a value type. A copyable handle parameter can default to null. A required ordinary object parameter and a unique parameter cannot use that default.
 
 Construction uses the declared storage. An admitted local shortcut can infer its payload from a direct constructor initializer. Parameters, returns and fields require complete storage types. Inline construction does not copy an existing shared object into value storage.
 
 An admitted explicit move transfers a named unique handle immediately, leaving its source empty and valid. Aliases observe the empty state. Self-transfer preserves ownership. Consuming calls and returns require explicit transfer from named storage. An owning temporary can pass directly to an admitted consuming boundary. Deriving a weak handle preserves observation without extending the object's lifetime. Explicit locking returns strong ownership on success and an empty handle after expiry.
 
 The [native ownership slice](ownership_slice.md) records its concrete runtime types. Frontend admission is specific to the operation and source flavor.
+
+## Carrier composition
+
+These are source type formation rules. `ownership` denotes `shared`, `unique` or
+`weak`. `result*` denotes `result`, `result_or_bool` or `result_or_false`.
+In this table, `T` has none of those wrappers or `nullable` as its outer type.
+
+| Outer type | Permitted forms |
+| --- | --- |
+| No carrier | `T` |
+| Nullable | `nullable<T>` |
+| Ownership | `shared<T>`, `unique<T>`, `weak<T>` |
+| Result | `result*<T>`, `result*<nullable<T>>`, `result*<shared<T>>`, `result*<unique<T>>`, `result*<weak<T>>` |
+
+Reject nested nullable wrappers, ownership combined with nullable in either
+order, any nested ownership wrappers, and any result wrapper inside another
+carrier. Check the resolved types after aliases, shorthand and generic
+substitution. Ordinary optional class syntax retains its optional shared-handle
+meaning. That syntax uses one handle representation for emptiness.
+
+`value<Class>` selects the inline record type of the class. It can stand for
+`T`, including in `nullable<value<Class>>`, `result*<value<Class>>` and
+`result*<nullable<value<Class>>>`. Each layer requires an eligible payload
+and its own storage, transfer and lifetime capabilities. A permitted shape
+does not publish a specialization or establish backend support.
+
+A result with a nullable or empty-capable ownership payload preserves the
+outer success state independently of the payload state. A successful empty
+handle or absent nullable is still a success. The
+[result use contract](carrier_slice.md#source-result-use) defines how source
+expressions may observe or extract these states.
 
 ## Authored generic free functions
 

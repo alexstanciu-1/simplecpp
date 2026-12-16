@@ -52,9 +52,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $function('float', 'number', 'return 12.75;')
 		. $function('nullable<int>', 'wrapped', 'return number();')
 		. $decl('?int', 'a', 'wrapped()') . $decl('result<int>', 'b', $var('a'))
-		. $decl('result_or_false<int>', 'c', $var('b')) . $decl('result_or_bool<int>', 'd', $var('c'))
+		. $decl('result_or_false<int>', 'c', '(int)' . $var('b')) . $decl('result_or_bool<int>', 'd', '(int)' . $var('c'))
 		. 'echo ' . $var('a') . ' + 5, "|", -' . $var('b') . ', "|", ' . $var('c') . ' * 2, "|", '
-		. '(int)(' . $var('d') . ' > 10), "|", consume(' . $var('d') . '), "|", consume(), "|";'
+		. '(int)(' . $var('d') . ' > 10), "|", consume((int)' . $var('d') . '), "|", consume(), "|";'
 		. $decl('byte', 'small', $var('a')) . 'echo (int)' . $var('small') . ', "|";'
 		. $decl('nullable<string>', 'text', '"a\\0b"') . $decl('string', 'copy', $var('text'))
 		. $var('copy') . ' = "changed";'
@@ -88,15 +88,15 @@ SCPP;
 		$fixtures['php-false-guards'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('0111once1')];
 		foreach (['result<int>', 'result_or_false<int>', 'result_or_bool<int>'] as $type) {
 			foreach (['$r === null', 'null !== $r'] as $test) {
-				rejects(fn() => $prepare("function check($type \$r):bool {return $test;} return 8;"), 'cannot contain null');
+				rejects(fn() => $prepare("function check():bool {\$r $type = 0; return $test;} return 8;"), 'cannot contain null');
 			}
 		}
 		$pairs = <<<'SCPP'
 function lookup(string $tag, string $needle): result_or_false<int> {
     echo $tag; return strpos("abc", $needle);
 }
-function replace_hit(result_or_false<int> &$slot): result_or_false<int> {
-    $slot = false_sentinel; return $slot;
+function missing_hit(): result_or_false<int> {
+    return false_sentinel;
 }
 $miss = strpos("abc", "x");
 $zero = strpos("abc", "a");
@@ -110,7 +110,7 @@ $a result_or_false<string> = "";
 $b result_or_false<string> = "0";
 echo (int)($a === $a), (int)($a === $b), "|";
 echo (int)(lookup("L","x") === lookup("R","z")), "|";
-echo (int)($zero === replace_hit($zero)), (int)($zero === $miss);
+echo (int)($zero === missing_hit()), (int)($zero !== $miss);
 return 8;
 SCPP;
 		$fixtures['php-false-pairs'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($pairs)),
@@ -162,10 +162,10 @@ SCPP;
 			}
 		}
 		$mutation = <<<'SCPP'
-function change(result_or_bool<bool> &$slot): result_or_bool<bool> {
-    echo "R"; $slot=true_sentinel; return $slot;
+function change(): result_or_bool<bool> {
+    echo "R"; return true_sentinel;
 }
-echo (int)($p_true === change($p_true)), (int)($p_true == $s_true);
+echo (int)($p_true === change()), (int)($p_true != $s_true);
 return 8;
 SCPP;
 		$cpp = Lowered_Cpp_Program::standalone($prepare($table . $mutation));
@@ -173,26 +173,55 @@ SCPP;
 		rejects(fn() => $prepare('$a result_or_bool<vector<string>> = true_sentinel; return (int)($a == $a);'),
 			'Unsupported binary operands');
 		$result_source = <<<'SCPP'
-function cross_error(result<int> &$a, result<string> &$b): bool { return $a === $b && $b === $a; }
-function error_peers(result<int> &$a): bool {
+function int_reply(Exception $failure, int $number): result<int> {
+    if ($failure) { return $failure; }
+    return $number;
+}
+function text_reply(Exception $failure): result<string> { return $failure; }
+function cross_error(Exception $left, Exception $right): bool {
+    $a = int_reply($left, 0);
+    $b = text_reply($right);
+    return $a === $b && $b === $a; }
+function error_peers(Exception $failure): bool {
+    $a = int_reply($failure, 0);
     $empty ?int = null;
     $floating ?float = null;
     return $a == $empty || $empty === $a || $a === 0 || 0 == $a
         || $a == $floating || $floating === $a || 0.0 == $a || $a === 0.0;
 }
-function ordinary(result<int> &$a, result<int> &$b): bool { return $a == $b; }
-function different(result<int> &$a, result<int> &$b): bool { return $a != $b; }
-function identical(result<int> &$a, result<int> &$b): bool { return $a === $b; }
-function distinct(result<int> &$a, result<int> &$b): bool { return $a !== $b; }
-function replace_result(result<int> &$a): result<int> { $a = 9; return $a; }
-function before_replace(result<int> &$a): bool { return $a === replace_result($a); }
+function ordinary(Exception $left, int $x, Exception $right, int $y): bool {
+    $a = int_reply($left, $x);
+    $b = int_reply($right, $y);
+    return $a == $b; }
+function different(Exception $left, int $x, Exception $right, int $y): bool {
+    $a = int_reply($left, $x);
+    $b = int_reply($right, $y);
+    return $a != $b; }
+function identical(Exception $left, int $x, Exception $right, int $y): bool {
+    $a = int_reply($left, $x);
+    $b = int_reply($right, $y);
+    return $a === $b; }
+function distinct(Exception $left, int $x, Exception $right, int $y): bool {
+    $a = int_reply($left, $x);
+    $b = int_reply($right, $y);
+    return $a !== $b; }
 function fail_result(): result<int> { throw new Exception("left"); }
 function right_result(): result<int> { echo "R"; return 1; }
 try { echo (int)(fail_result() === right_result()); } catch (Exception $e) { echo $e->get_message(); }
 return 8;
 SCPP;
 		$cpp = Lowered_Cpp_Program::standalone($prepare($result_source));
-		// Native callers supply independent structured errors to the source-defined comparators.
+		// Local result construction may allocate. Measure only the generated comparator bodies.
+		$probe = <<<'CPP'
+#include "allocation_probe.hpp"
+struct comparison_guard {
+    long before = allocations.load();
+    ~comparison_guard() { if (allocations.load() != before) std::abort(); }
+};
+CPP;
+		$cpp = preg_replace('/\[\]\([^\n)]*scpp::result_[^\n)]*\) \{/', '$0 comparison_guard guard;', $cpp, -1, $probes);
+		verify($probes >= 4, 'Expected generated result comparators');
+		$cpp = $probe . "\n" . $cpp;
 		$cpp = "int test_result_equality();\n" . str_replace('::scpp_scalar::entry,', '::test_result_equality,', $cpp)
 			. "\n" . '#include "result_equality_driver.hpp"';
 		$fixtures['php-result-peers'] = ['files' => [
@@ -200,10 +229,10 @@ SCPP;
 			'result_equality_driver.hpp' => file_get_contents(__DIR__ . '/result_equality_driver.hpp'),
 			'allocation_probe.hpp' => file_get_contents(__DIR__ . '/../../tests/ownership/allocation_probe.hpp'),
 		], 'stdout_hex' => bin2hex('left')];
-		rejects(fn() => $prepare('function invalid(result<vector<string>> &$a): bool { return $a == $a; } return 8;'),
+		rejects(fn() => $prepare('function invalid(): bool { $v vector<string> = []; $a result<vector<string>> = $v; return $a == $a; } return 8;'),
 			'Unsupported binary operands');
 
-		rejects(fn() => $prepare('function invalid(result<vector<string>> &$a, vector<string> &$b): bool { return $b == $a; } return 8;'),
+		rejects(fn() => $prepare('function invalid(vector<string> &$b): bool { $a result<vector<string>> = $b; return $b == $a; } return 8;'),
 			'Unsupported binary operands');
 		$throws = <<<'SCPP'
 function fail_left(): ?int { throw new Exception("left"); }
@@ -299,7 +328,7 @@ SCPP;
 		file_put_contents($directory . '/module.json', '{}');
 		$main = $directory . '/main.' . $flavor->source_extension();
 		$library = $directory . '/library.' . $flavor->source_extension();
-		$pair_check = $flavor === flavor::php ? '$box mixed = provide(); $sink ?float = 1.0; $sink += provide(); echo (int)(provide() === provide()), (int)(provide() == provide()), (int)(provide() === 0);' : '';
+		$pair_check = $flavor === flavor::php ? '$box mixed = (mixed)provide(); $sink ?float = 1.0; $sink += (float)provide(); echo (int)(provide() === provide()), (int)(provide() == provide()), (int)(provide() === 0);' : '';
 		$sum = $flavor === flavor::php ? '(int)(provide() + 5)' : 'provide() + 5';
 		file_put_contents($main, $pair_check . 'echo (int)isset(provide()), ' . $sum . '; return 8;');
 		$compiler = new Project_Compiler();

@@ -12,7 +12,7 @@ function load_dynamic(bool $fail): result<dynamic> {
     return $payload;
 }
 
-function replace_boxed_receiver(result<mixed> &$slot): string {
+function replace_boxed_receiver(mixed &$slot): string {
     echo "K";
     $replacement mixed = ["key" => 9];
     $slot = $replacement;
@@ -30,42 +30,50 @@ if (cli_argc() === 3) {
 }
 if (cli_argc() === 4) {
     $failure = load_mixed(true);
-    echo "prior:", "unprinted {$failure}";
+    echo "prior:";
+    $required mixed = $failure;
+    echo "unprinted {$required}";
     return 99;
 }
 if (cli_argc() === 5) {
     $null_payload mixed = null;
     $present_null result<mixed> = $null_payload;
-    echo "prior:", "unprinted {$present_null}";
-    return 99;
+    echo "prior:";
+    $null_value mixed = $present_null;
+    echo "value={$null_value}";
+    return 0;
 }
 if (cli_argc() === 6) {
-    $failure = load_mixed(true);
+    $failure mixed = load_mixed(true);
     echo (int)$failure[replace_boxed_receiver($failure)];
     return 99;
 }
 if (cli_argc() === 7) {
     $row mixed = ["key" => 1];
     $wrapped result<mixed> = $row;
-    echo "prior:", "unprinted {$wrapped['missing']}";
+    $required mixed = $wrapped;
+    echo "prior:", "unprinted {$required['missing']}";
     return 99;
 }
 if (cli_argc() === 8) {
-    $scalar = load_mixed(false);
-    echo (int)$scalar[replace_boxed_receiver($scalar)];
+    $scalar mixed = load_mixed(false);
+    $previous = $scalar;
+    echo (int)$previous[replace_boxed_receiver($scalar)];
     return 99;
 }
 if (cli_argc() === 9) {
-    echo count(load_dynamic(true));
+    $required dynamic = load_dynamic(true);
+    echo count($required);
     return 99;
 }
 if (cli_argc() === 10) {
-    $failure = load_mixed(true);
+    $failure mixed = load_mixed(true);
     echo (int)isset($failure[replace_boxed_receiver($failure)]);
     return 99;
 }
 if (cli_argc() === 11) {
-    foreach (load_dynamic(true) as $unused) { echo "unexpected"; }
+    $required dynamic = load_dynamic(true);
+    foreach ($required as $unused) { echo "unexpected"; }
     return 99;
 }
 if (cli_argc() === 12) {
@@ -76,7 +84,7 @@ if (cli_argc() === 12) {
 $successful_mixed = load_mixed(false);
 if (!isset($successful_mixed) || $successful_mixed === null || $successful_mixed !== true) { return 4; }
 $value mixed = $successful_mixed;
-if ("{$successful_mixed}" !== "false") { return 5; }
+if ("{$value}" !== "false") { return 5; }
 echo "{$value}:";
 $result result<dynamic> = load_dynamic(false);
 if (!isset($result) || $result !== null || $result !== true) { return 1; }
@@ -125,22 +133,26 @@ if ($missing_dynamic->error()->get_message() !== "boxed extraction failed") { re
 if (!(take($target) = $missing_dynamic)) {
     echo (string)$target;
 }
-$byte = (int)$mixed_result[replace_boxed_receiver($mixed_result)];
-if ($byte !== 1 || (int)$mixed_result["key"] !== 9) { return 6; }
-$absent = $mixed_result["missing"];
-if (!is_null($absent) || isset($mixed_result["missing"]) || !isset($mixed_result["key"])
-    || "{$mixed_result['key']}" !== "9" || (int)$dynamic_result["key"] !== 2) { return 7; }
-if (!is_null($result["missing"])) { return 8; }
+$current mixed = $mixed_result;
+$previous = $current;
+$byte = (int)$previous[replace_boxed_receiver($current)];
+if ($byte !== 1 || (int)$current["key"] !== 9) { return 6; }
+$absent = $current["missing"];
+if (!is_null($absent) || isset($current["missing"]) || !isset($current["key"])
+    || "{$current['key']}" !== "9" || (int)$dynamic_again["key"] !== 2) { return 7; }
+if (!is_null($payload["missing"])) { return 8; }
 $list dynamic = [7];
 $wrapped_list result<dynamic> = $list;
-if ((int)$wrapped_list[0] !== 7 || count($wrapped_list) !== 1 || count($mixed_result) !== 1) { return 9; }
+$values dynamic = $wrapped_list;
+if ((int)$values[0] !== 7 || count($values) !== 1 || count($current) !== 1) { return 9; }
 
 $m_items mixed = [2, 3];
 $m_loop result<mixed> = $m_items;
 $m_total = 0;
-foreach ($m_loop as $mk => $mv) {
+$m_values mixed = $m_loop;
+foreach ($m_values as $mk => $mv) {
     if ((int)$mk === 0) {
-        $m_loop = load_mixed(false);
+        $m_replacement mixed = load_mixed(false);
         $m_items[1] = 9;
     }
     $m_total += (int)$mv;
@@ -150,9 +162,10 @@ if ($m_total !== 5) { return 10; }
 $d_items dynamic = [4, 5];
 $d_loop result<dynamic> = $d_items;
 $d_total = 0;
-foreach ($d_loop as $dv) {
+$d_values dynamic = $d_loop;
+foreach ($d_values as $dv) {
     if ((int)$dv === 4) {
-        $d_loop = load_dynamic(false);
+        $d_replacement dynamic = load_dynamic(false);
         $d_items[1] = 6;
     }
     $d_total += (int)$dv;

@@ -49,7 +49,11 @@ final class Type_Resolution
 			}
 			return fixed_array_type::resolve($element, $bound, $extent);
 		}
-		return self::named($syntax, $symbols, $namespace, $watcher, $dependencies);
+		$type = self::named($syntax, $symbols, $namespace, $watcher, $dependencies);
+		if ($watcher instanceof record_type_definition && $type?->result_protocol() !== null) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Result protocols cannot be stored in fields or static properties');
+		}
+		return $type;
 	}
 
 	/** Resolve runtime signature types directly; callables watch the nominal records named in their signatures. */
@@ -186,6 +190,7 @@ final class Type_Resolution
 		$variadic = null;
 		for ($part = $syntax->first_child; $part !== null; $part = $part->next_sibling) {
 			$type = self::named($part, $symbols, $namespace, $watcher, $dependencies, $types === []);
+			if ($types !== [] && $type !== null) self::require_parameter($type, $part);
 			if ($part instanceof ast_variadic_type_reference) {
 				if ($types === [] || !self::supports_variadic_pack($type)) {
 					throw new diagnostic($part->source(), $part->byte_start(), 'Variadic marker requires a trailing input with a supported vector element');
@@ -213,6 +218,14 @@ final class Type_Resolution
 			}
 		}
 		return new callback_type_definition($result, $types, $modes, $origin, $variadic);
+	}
+
+	/** A result protocol belongs to the return slot, never to an input slot. */
+	public static function require_parameter(type_definition $type, ast_node $site): void
+	{
+		if ($type->result_protocol() !== null) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Result parameters are unavailable; pass the extracted payload');
+		}
 	}
 
 	/** Inline values and intersection projection are outside the fixed by-value callback ABI. */

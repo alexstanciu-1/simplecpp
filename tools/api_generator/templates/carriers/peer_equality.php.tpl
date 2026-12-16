@@ -2,11 +2,7 @@
 /** Project a participating operand to its source payload type. */
 function carrier_operand_payload(type_definition $type): ?type_definition
 {
-	if (!($type instanceof carrier_type_definition)) return $type;
-	return match ($type->family) {
-@families@
-		default => null,
-	};
+@projection@
 }
 
 /** Project a carrier storage operand for a checked update or compound write. */

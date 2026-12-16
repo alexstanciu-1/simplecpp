@@ -54,7 +54,7 @@ def verify(work, cxx, linker):
             assert '6,2,7|' in expected, expected
         if source == "x 'end":
             assert expected == '2:Unterminated quoted string', expected
-        main.append(f'show(hex2bin("{source.encode().hex()}"), Scan_Flavor::{mode});')
+        main.append(f'show((string)hex2bin("{source.encode().hex()}"), Scan_Flavor::{mode});')
     for mode in ('php', 'cpp', 'js', 'python'):
         main.append(f'repair(Scan_Flavor::{mode});')
     (app/'main.phs').write_text('\n'.join([*main, 'return 8;']))

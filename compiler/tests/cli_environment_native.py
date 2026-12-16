@@ -53,7 +53,7 @@ $boxed[0]="changed"; $values[0]="changed"; $fresh=read_arguments();
 $again=cli_argv(); $original string=$again[0];
 $first string=$other[0]; if($original!==$first){return 7;} if($first!==$fresh[0] || $first==="changed"){return 4;}
 $present=getenv("SCPP_CLI_PROBE");
-$bytes=""; if(isset($present)){ $bytes=$present; echo "present|",$bytes; } else {echo "absent";}
+$bytes=""; if(isset($present)){ $bytes=(string)$present; echo "present|",$bytes; } else {echo "absent";}
 $general=env_get("SCPP_CLI_PROBE"); if(isset($general)!==isset($present)){return 5;}
 if(isset($general)){$owned string=$general; if($owned!==$bytes){return 6;}}
 return 0;

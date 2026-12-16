@@ -1180,11 +1180,6 @@ final class Preparation
 			}
 			Readonly_Access::require_writable($statement->source_value, $collection);
 			$this->require_collection_available($statement, $collection);
-		} elseif ($source->flavor === flavor::php && $source_type instanceof carrier_type_definition && $source_type->family === 'result'
-			&& ($source_type instanceof type_result_vector_string || $source_type->payload_type instanceof boxed_type_definition)) {
-			$source_type->require_extraction($statement->source_value, conversion_context::assignment);
-			$source_type = $source_type->payload_type;
-			$statement->prepare_result_payload($source_type);
 		}
 		$segment = $source_type instanceof segment_type && $source_type->key !== null;
 		$type = $source_type->iteration();
@@ -1487,6 +1482,9 @@ final class Preparation
 		if (!($origin instanceof ast_local_declaration) && !$take_slot && !$reference_parameter && !($origin instanceof ast_parameter_declaration && $origin->is_readonly_pack())) {
 			throw new diagnostic($source, $target->byte_start(), 'Local alias requires a previously initialized named local or a writable parameter of a free function or final instance method');
 		}
+		if ($origin->type_def()->result_protocol() !== null) {
+			throw new diagnostic($source, $target->byte_start(), 'A local result cannot be aliased');
+		}
 		$this->require_owner_initialized($target, $origin);
 		$this->take_borrowed[$origin->storage_id()] = true;
 		unset($this->guards[$origin->storage_id()], $this->take_status[$origin->storage_id()]);
@@ -1685,9 +1683,6 @@ final class Preparation
 		$borrow = $place->member_borrow;
 		if ($borrow === null || $borrow instanceof nullable_enum_type_definition || $borrow->payload_type instanceof shared_record_type_definition) return;
 		$place->retain_member_borrow = true;
-		if ($borrow instanceof record_result_type_definition) {
-			$this->dependencies?->watch($this->symbols->entry($borrow->payload_type->declaration->symbol_key()), $this->owner, dependency_use::record_borrow_storage->value);
-		}
 	}
 
 	/** A checked lookup yields an independent handle that field lowering retains through the write. */
@@ -1889,16 +1884,16 @@ final class Preparation
 			$this->record_assignment($local, null);
 			return;
 		}
+		if ($local->type_def()->result_protocol() !== null) {
+			throw new diagnostic($statement->source(), $statement->byte_start(), 'A result local can only be initialized once');
+		}
 		$type = $local->type_def();
 		if ($statement instanceof ast_update_statement) {
 			$payload = $type instanceof carrier_type_definition ? carrier_write_payload($type, $statement->source()->flavor) : $type;
 			$php_update = $statement->source()->flavor === flavor::php;
-			$float_result = $type instanceof type_result_float64 && $php_update;
 			$nullable_float = $type instanceof type_nullable_float64 && $php_update;
-			$numeric_result_reference = $local instanceof ast_parameter_declaration && $local->mode === passing_mode::reference
-				&& ($float_result || ($type instanceof type_result_int64 && $php_update));
-			if ($consumes_result && (($local instanceof ast_parameter_declaration && !$numeric_result_reference)
-				|| ($payload !== type_registry::integer() && !$float_result && !$nullable_float))) {
+			if ($consumes_result && ($local instanceof ast_parameter_declaration
+				|| ($payload !== type_registry::integer() && !$nullable_float))) {
 				throw new diagnostic($statement->source(), $statement->byte_start(), 'Update RHS requires an initialized int64 local');
 			}
 			$statement->require_update_type($type);
@@ -2241,10 +2236,9 @@ final class Preparation
 		}
 		if (generator_type_definition::produces($this->owner->parent)) throw new diagnostic($take->source(), $take->byte_start(), 'take outputs across generator suspension are unsupported');
 		$this->value($take->input, $initializing);
-		$type = $take->input->type_def();
+		$type = $take->input->type_def()->result_protocol();
 		$count = count($take->outputs);
-		if (!$type instanceof carrier_type_definition || !in_array($type->family, ['result','result_or_bool','result_or_false'], true)
-			|| $count > ($type->family === 'result' ? 3 : 2)) {
+		if ($type === null || $count > ($type->family === 'result' ? 3 : 2)) {
 			throw new diagnostic($take->source(), $take->byte_start(), 'take requires a result and the output count for its family');
 		}
 		foreach ($take->outputs as $index => $output) {
@@ -2574,12 +2568,6 @@ final class Preparation
 			if ($syntax instanceof ast_computed_member_read) {
 				if (!($type instanceof type_dynamic)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
 			}
-			if ($syntax->source()->flavor === flavor::php && ($type instanceof type_result_vector_string || $type instanceof type_result_string
-				|| ($type instanceof carrier_type_definition && $type->family === 'result' && $type->payload_type instanceof boxed_type_definition))) {
-				$type->require_extraction($syntax->receiver, conversion_context::assignment);
-				$type = $type->payload_type;
-				$syntax->extract_receiver_payload();
-			}
 			if (!($type instanceof index_read_type)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Indexed read requires a vector, hash, boxed container or readable string');
 			}
@@ -2602,7 +2590,7 @@ final class Preparation
 				$this->value($value, $initializing);
 				if ($part instanceof ast_interpolation_expression) {
 					if ($value instanceof ast_index_expression && $value->index instanceof ast_string_expression) {
-						$receiver = $value->read_receiver_type();
+						$receiver = $value->receiver->type_def();
 						if (!$receiver instanceof literal_key_interpolation_type) {
 							throw new diagnostic($value->source(), $value->receiver->byte_start(), 'Keyed interpolation requires a hash or mixed row');
 						}
@@ -2656,7 +2644,7 @@ final class Preparation
 			$entry = $syntax->operand;
 			if ($entry instanceof ast_index_expression && $type instanceof owned_callable_type) $this->retain_member_place($entry);
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
-				&& $entry->read_receiver_type() instanceof boxed_type_definition) {
+				&& $entry->receiver->type_def() instanceof boxed_type_definition) {
 				$syntax->settle_presence($entry);
 				return;
 			}
@@ -2764,6 +2752,10 @@ final class Preparation
 				return;
 			}
 			if ($syntax->operator->logical()) {
+				if ($syntax->operator === binary_operator::logical_xor
+					&& ($syntax->left->type_def()->result_protocol() !== null || $syntax->right->type_def()->result_protocol() !== null)) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Logical xor requires an extracted result payload');
+				}
 				$this->logical_operand($syntax->left);
 				$this->logical_operand($syntax->right);
 				$syntax->settle_binary(type_bool::instance());
@@ -3418,13 +3410,9 @@ final class Preparation
 			return new prepared_text_format(conversion: $string->prepare_conversion($value, conversion_context::explicit_cast));
 		}
 		if ($type instanceof carrier_type_definition) {
-			if ($flavor !== flavor::php || $type->family !== 'result'
-				|| !in_array($type->payload_type, [$string, type_bool::instance(), type_int64::instance(), type_float64::instance(), type_mixed::instance()], true)) {
-				throw new diagnostic($site->source(), $site->byte_start(), 'Interpolation requires a scalar local or parameter');
-			}
-			$type->require_extraction($site, conversion_context::assignment);
+			throw new diagnostic($site->source(), $site->byte_start(), 'Interpolation requires a scalar local or parameter');
 		}
-		$conversion = $type instanceof carrier_type_definition || ($flavor === flavor::php && $type instanceof type_mixed)
+		$conversion = $flavor === flavor::php && $type instanceof type_mixed
 			? $string->prepare_conversion($site, conversion_context::explicit_cast)
 			: $string->prepare_scalar_conversion($site, conversion_context::explicit_cast);
 		return new prepared_text_format(conversion: $conversion);
@@ -3682,6 +3670,7 @@ final class Preparation
 			$type = ($syntax === null || ($index === $variadic && $syntax->first_child === null))
 				? ($expected?->inputs[$index] ?? $transform_element ?? throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires an explicit parameter type without a callback context'))
 				: Type_Resolution::signature($syntax, $this->symbols, $function, $this->dependencies, watcher: $this->owner);
+			if ($type !== null) Type_Resolution::require_parameter($type, $parameter);
 			if ($index === $variadic) Function_Preparation::require_pack_type($parameter, $type);
 			if ($parameter->mode === passing_mode::readonly_reference && $type === type_void::instance()) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Read-only callable references require a value input');
@@ -3712,6 +3701,9 @@ final class Preparation
 				throw new diagnostic($capture->source(), $capture->byte_start(), 'Nested by-value capture of a borrowed foreach element is deferred');
 			}
 			$capture_type = $capture->initializer->type_def();
+			if ($capture_type->result_protocol() !== null) {
+				throw new diagnostic($capture->source(), $capture->byte_start(), 'Extract the result payload before closure capture');
+			}
 			$conversion = $capture->by_reference ? value_conversion::identity : $this->prepare_local_initialization($capture, $capture_type);
 			$capture->settle_type($capture_type, constant_evaluation::unavailable, true, $conversion);
 			if ($capture->by_reference) {
@@ -4200,14 +4192,7 @@ final class Preparation
 			$receiver = $call->arguments[0];
 			$this->value($receiver, $initializing);
 			$type = $receiver->type_def();
-			$conversion = value_conversion::identity;
-			if ($operation === collection_cardinality::count && $call->source()->flavor === flavor::php
-				&& $type instanceof carrier_type_definition && $type->family === 'result'
-				&& ($type instanceof type_result_vector_string || $type->payload_type instanceof boxed_type_definition)) {
-				$type->require_extraction($receiver, conversion_context::assignment);
-				$type = $type->payload_type;
-				$conversion |= value_conversion::EXTRACT;
-			} elseif ($type instanceof carrier_type_definition && $type->implicit_nullable_payload() instanceof counted_collection_type) {
+			if ($type instanceof carrier_type_definition && $type->implicit_nullable_payload() instanceof counted_collection_type) {
 				$receiver->prepare_member_borrow();
 				$type = $receiver->member_type();
 			}
@@ -4217,7 +4202,7 @@ final class Preparation
 					? 'empty requires a string or collection' : 'count requires a type that supports counting';
 				throw new diagnostic($receiver->source(), $receiver->byte_start(), $message);
 			}
-			$call->settle_cardinality($operation, $result, $conversion);
+			$call->settle_cardinality($operation, $result);
 			return;
 		}
 		$this->source_call($call, $symbol, $function, $initializing, async_use: $async_use);

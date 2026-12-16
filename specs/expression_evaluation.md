@@ -13,6 +13,10 @@ This amendment supersedes the eager operand ordering and snapshot requirements
 in the earlier decisions below and in operator-specific descriptions. A backend
 may still sequence operands. Such sequencing describes that lowering only.
 
+The [source result contract](carrier_slice.md#implicit-checked-payload-access)
+requires source-order evaluation when an operation implicitly accesses a result
+payload. Each reached check completes before the next operand is evaluated.
+
 ## PHP scalar field stores through selected shared owners
 
 For `$owners[key()]->x = rhs()`, `($owners[key()])->x = rhs()` and
@@ -154,23 +158,22 @@ save that bool value, then evaluate and complete the right truth conversion.
 Either left truth value reaches the RHS; a failure stops subsequent work and
 preserves earlier effects. XOR retains its lower-than-assignment precedence.
 
-The same four payload pairings apply with nullable, result, result_or_false and
-result_or_bool carriers in either operand, including distinct carrier families.
-Each reached carrier must first supply its payload through checked extraction;
-missing/error/sentinel states retain their existing extraction failures. Both
-boolean sentinel states are unavailable payloads. This is independent of direct
-wrapper condition/presence semantics. Bool/numeric mixing, strings, fixed-width
-expansion, equality and writable updates are not admitted by this amendment.
+The same four payload pairings apply to admitted nullable carriers. Each
+reached nullable operand must first supply its payload through checked
+extraction. A result operand requires explicit extraction under the
+[source result contract](carrier_slice.md#implicit-checked-payload-access).
+Bool/numeric mixing, strings, fixed-width expansion, equality and writable
+updates are outside this amendment.
 
 
 ## Canonical numeric carrier updates — 2026-10-19
 
-Prefix/postfix `++` and `--` admit nullable, result, result_or_false and result_or_bool
-with canonical int or float payloads on established writable destinations. Resolve
-the destination once, require its present/success payload, then update that payload
-once using scalar numeric mutation. The carrier remains present/successful.
-Empty/error/sentinel states raise their existing unwrap failure before mutation,
-preserving the entire destination state, including structured error details.
+Prefix/postfix `++` and `--` admit nullable carriers with canonical int or float
+payloads on established writable destinations. Resolve the destination once,
+require its present payload, then update that payload once using scalar numeric
+mutation. The carrier remains present. An empty carrier fails before mutation.
+The [source result contract](carrier_slice.md#source-result-use) requires
+extracting a result payload into ordinary writable storage before updating it.
 
 The source result is a carrier value snapshot: prefix returns the updated value;
 postfix returns the old value. Neither result is addressable or aliases storage.
@@ -453,10 +456,12 @@ other payload capabilities are not expanded by this amendment.
 ## Bounded scalar and carrier text contexts — 2026-10-20
 
 PHP `.` and `.=` operate on strings, including present string payloads of eligible
-carriers under the [PHP scalar contract](compiler_scalars_v0_2.md#php-carrier-operands-and-writes).
+nullable carriers under the [PHP scalar contract](compiler_scalars_v0_2.md#php-carrier-operands-and-writes).
+Binary `.` also admits eligible result string operands under the
+[source result contract](carrier_slice.md#implicit-checked-payload-access).
 Present strings retain all bytes, including embedded NUL. An empty string counts
-as present. An absent nullable, either boolean sentinel, or a structured Result
-failure raises `carrier_no_value` during extraction.
+as present. An absent nullable, either boolean sentinel, or a structured result
+failure raises `carrier_no_value` when checked access is required.
 
 For `.=` capture the destination once and extract and snapshot its old payload
 before evaluating the right operand. If that first extraction fails, skip the

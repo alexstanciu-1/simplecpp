@@ -1,3 +1,7 @@
+struct OptionalReading {
+    public int $reading = 6;
+}
+
 struct InlineReading {
     public int $reading = 5;
     public string $label = "inline";
@@ -55,6 +59,14 @@ if (cli_argc() === 3) {
     return 0;
 }
 
+if (cli_argc() === 4) {
+    $absent ?OptionalReading = null;
+    echo "N", $absent->reading;
+    return 13;
+}
+$plain OptionalReading;
+$maybe ?OptionalReading = $plain;
+if ($maybe->reading !== 6) { return 14; }
 $inline InlineReading;
 $owner SharedReading = make_shared_reading();
 $watch = weak($owner);

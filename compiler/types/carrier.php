@@ -20,6 +20,16 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 
 	/** METHODS */
+	public function operand_payload(): type_definition
+	{
+		return $this->payload_type;
+	}
+
+	public function result_protocol(): ?carrier_type_definition
+	{
+		return $this->accepts_empty() ? null : $this;
+	}
+
 	/** An ordinary nullable value owns either an empty state or its copyable payload. */
 	public function supports_value_copy(): bool
 	{

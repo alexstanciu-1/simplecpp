@@ -121,7 +121,7 @@ trait Lowered_Optional_Records
 	}
 
 	/** Finish the snapshot at the written argument position, before the next operand can change its source. */
-	private function optional_record_argument(nullable_record_type_definition|record_result_type_definition $type,
+	private function optional_record_argument(nullable_record_type_definition $type,
 		ast_expression $source, int $conversion /** uint16 */): scalar_place
 	{
 		$slot = $this->optional_record_storage($type, $source);
@@ -556,18 +556,6 @@ trait Lowered_Optional_Records
 		$slot = $this->optional_record_operand($source);
 		$this->function->define(scalar_opcode::carrier_checked, [$this->function->load($slot->present), 0]);
 		return $slot->payload;
-	}
-
-	/** A shared payload needs an independent owner while evaluating a member's operands. */
-	private function record_result_receiver(ast_expression $source, ?scalar_place &$owner = null): scalar_place
-	{
-		$payload = $this->checked_record_payload($source);
-		if ($payload->type !== 'shared') return $payload;
-		$owner = $this->function->place('shared');
-		$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::retain, $payload, null, true);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
-		++$this->next_guard;
-		return $this->function->require_owner($owner, $this->declarations->layout($source->member_type()->payload, $this->function, true));
 	}
 
 	/** Complete the checked copy before replacing any field of an existing destination. */

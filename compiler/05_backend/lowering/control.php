@@ -128,10 +128,7 @@ trait Lowered_Control
 			if ($s instanceof ast_property_compound) $this->numeric_field_compound($s);
 			else $this->numeric_field_update($s);
 		} elseif ($s::class === ast_update_statement::class) {
-			$type = $s->local_def()->type_def();
-			if ($type instanceof type_result_int64 || $type instanceof type_result_float64) {
-				$this->update_numeric_result($s, $type);
-			} else $this->update_local($s);
+			$this->update_local($s);
 		} else return false;
 		return true;
 	}
@@ -175,23 +172,12 @@ trait Lowered_Control
 		return $this->function->load($result);
 	}
 
-	/** Store a packed update and optionally capture its independent prefix or postfix value. */
-	private function update_numeric_result(ast_update_statement $site, carrier_type_definition $type, ?scalar_place $output = null): void
-	{
-		$slot = $this->aliases[$site->name] ?? $this->locals[spl_object_id($site->local_def())];
-		$old = $this->result_numeric_payload($slot, $type);
-		if ($output !== null && $site->postfix) $this->function->define(scalar_opcode::error_assign, [$output, $slot]);
-		$updated = $this->numeric_update($site, $old, $type->payload_type);
-		$this->write_result_numeric_payload($slot, $type, $updated);
-		if ($output !== null && !$site->postfix) $this->function->define(scalar_opcode::error_assign, [$output, $slot]);
-	}
-
 	/** Publish the new local value once and select the snapshot required by prefix or postfix use. */
 	private function update_local(ast_update_statement $s): int|string
 	{
 		$id = spl_object_id($s->local_def());
 		$type = $s->local_def()->type_def();
-		if (self::carrier_name($type) !== null && in_array($type->payload_type, [type_int64::instance(), type_float64::instance()], true)) {
+		if ($type instanceof carrier_type_definition) {
 			$slot = $this->aliases[$s->name] ?? $this->locals[$id];
 			$old = $this->checked_payload($slot);
 			$previous = $s->postfix ? $this->function->load($slot) : null;

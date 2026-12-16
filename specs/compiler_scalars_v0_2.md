@@ -758,14 +758,17 @@ contract](expression_evaluation.md#compound-updates--2026-10-10).
 ## PHP carrier operands and writes
 
 Project one participating carrier layer to select the scalar operation. For a
-value-only operation, extract a present payload at execution. PHP concatenation
-accepts two strings, including present string payloads. Null, either sentinel and
-a structured failure raise the checked extraction error for both `.` and `.=`.
+value-only operation, extract a present payload at execution. The
+[source result contract](carrier_slice.md#implicit-checked-payload-access)
+allows checked access only for listed result operands. PHP `.` accepts
+strings and eligible nullable or result string operands. PHP `.=` uses
+ordinary strings and eligible nullable string operands. An unavailable payload
+fails checked access.
 
 A checked compound write evaluates its writable destination once and extracts the
 old payload before running the RHS. Apply the existing scalar operation and
-destination conversion, then wrap the new payload in the destination's original
-family. If extraction, conversion or computation fails, skip the final store.
+destination conversion, then wrap the new payload in the nullable destination.
+If extraction, conversion or computation fails, skip the final store.
 Effects already performed by the RHS remain observable, including changes it
 made to that same slot. Numeric updates follow the scalar update domain. A consumed
 update of an admitted integer carrier local produces the old carrier value for
@@ -790,7 +793,9 @@ raises on an explicit bool cast.
 
 ## PHP implicit conversions of carrier operands
 
-Typed initialization and declared returns select the published typed-destination
+The [source result contract](carrier_slice.md#implicit-checked-payload-access)
+owns implicit result conversion. For nullable operands, typed initialization
+and declared returns select the published typed-destination
 conversion. By-value calls apply the argument rules below, then reuse the same
 payload conversion. Reassignment selects the published
 assignment conversion. Copying into the identical carrier type preserves its
@@ -858,25 +863,21 @@ a directly supplied string or the result of an admitted conversion for the call.
 
 For a supplied argument to a function, method or typed builtin parameter,
 preparation distinguishes passing a value from constructing a declared local
-or return value. An exact carrier argument preserves its entire state.
+or return value. An exact nullable argument preserves its entire state.
+Result carriers must be handled under the
+[source result contract](carrier_slice.md#source-result-use) before the call.
 
-* A plain parameter uses the published typed conversion and implicit extraction
-  policy. If it needs a payload, absence, a sentinel and a structured failure
-  raise `carrier_no_value` before the callee starts.
+* A plain parameter uses the published typed conversion and nullable extraction
+  policy. If a required nullable payload is absent, the check raises
+  `carrier_no_value` before the callee starts.
 * A `?T` parameter accepts plain values under its existing typed rules, null,
-  and an existing `?T`. Passing a result carrier with the same canonical payload
-  type T checks for a payload and wraps it as present. Zero, false and the empty
-  string remain present values. A failed result or either boolean sentinel
-  raises during argument evaluation. Different carrier payload types do not
-  implicitly rewrap at calls.
+  and an existing `?T`. Zero, false and the empty string remain present values.
+  Different nullable payload types do not implicitly rewrap at calls.
 * A direct mixed or dynamic argument can supply `?T` only if its family
   publishes a typed-destination conversion to T. Boxed null supplies an empty
   nullable. Other kinds use that conversion and supply a present payload on
   success. A wrong kind or out-of-range value raises before the callee starts.
   The argument is evaluated once.
-* A result, falseable result or boolean-sentinel result parameter requires its
-  exact concrete result type. To pass an ordinary value, first construct the
-  intended result in a typed declaration or return it from a producer.
 
 Exact-inspection and reference parameters continue to use their declared modes.
 

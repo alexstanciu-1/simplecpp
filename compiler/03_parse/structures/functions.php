@@ -336,10 +336,10 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->settle_value($type, null);
 	}
 
-	public function settle_cardinality(collection_cardinality $operation, type_definition $result, int $conversion = value_conversion::identity): void
+	public function settle_cardinality(collection_cardinality $operation, type_definition $result): void
 	{
 		$this->cardinality = $operation;
-		$this->conversions = [$conversion];
+		$this->conversions = [value_conversion::identity];
 		$this->settle_value($result, null);
 	}
 

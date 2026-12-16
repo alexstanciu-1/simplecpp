@@ -407,14 +407,13 @@ function read_nullable(int $later, ?int $number): int {
     return $number + $later;
 }
 
-function replace_result(result<int> &$number): int {
+function replace_payload(int &$number): int {
     echo "E";
     $number = 20;
     return 2;
 }
 
-function read_result(int $later, result<int> $number): int {
-    if (!isset($number)) { return $later; }
+function read_payload(int $later, int $number): int {
     return $number + $later;
 }
 
@@ -459,9 +458,11 @@ function return_nullable(?int $number): ?int {
     finally { $number = 34; }
 }
 
-function return_result(result<int> $number): result<int> {
-    try { return $number; }
-    finally { $number = 35; }
+function return_result(bool $success): result<int> {
+    try {
+        if (!$success) { return failed_result(); }
+        return 29;
+    } finally { $success = false; }
 }
 
 function replace_owner_slot(ArgumentRecord &$target, ?DerivedArgumentRecord $source): void {
@@ -569,9 +570,10 @@ if (consume_owner(owner: move($owned), later: 2) !== 2 || $owned !== null) { ret
 $optional ?int = 7;
 if (read_nullable(number: $optional, later: clear_number($optional)) !== 9 || isset($optional)) { return 14; }
 
-$number = failed_result();
-if (read_result(number: $number, later: replace_result($number)) !== 2 || !isset($number)) { return 15; }
-if (read_result(number: $number, later: replace_result($number)) !== 22) { return 16; }
+$number = 0;
+if (take($number) = failed_result()) { return 15; }
+if (read_payload(number: $number, later: replace_payload($number)) !== 2 || $number !== 20) { return 15; }
+if (read_payload(number: $number, later: replace_payload($number)) !== 22) { return 16; }
 
 if (return_shared(true)->value !== 7) { return 19; }
 
@@ -586,10 +588,9 @@ $empty_number = return_nullable(null);
 $wrapped_number = return_nullable(28);
 if (isset($empty_number) || $wrapped_number + 1 !== 29) { return 23; }
 
-$present_result result<int> = 29;
-$wrapped_result = return_result($present_result);
+$wrapped_result = return_result(true);
 if ($wrapped_result + 1 !== 30) { return 24; }
-$failed = return_result(failed_result());
+$failed = return_result(false);
 if (isset($failed)) { return 25; }
 try {
     throw $failed->error();

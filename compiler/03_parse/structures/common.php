@@ -568,6 +568,9 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	public function prepare_storage_compound(type_definition $storage): void
 	{
 		$right = $this->value->type_def();
+		if ($storage->result_protocol() !== null || $right->result_protocol() !== null) {
+			throw new diagnostic($this->source(), $this->byte_start(), 'Compound assignment requires an extracted result payload');
+		}
 		$left_payload = $storage instanceof carrier_type_definition ? carrier_write_payload($storage, $this->source()->flavor) : $storage;
 		$right_payload = $right instanceof carrier_type_definition ? carrier_write_payload($right, $this->source()->flavor) : $right;
 		if ($left_payload === null || $right_payload === null || $storage instanceof boxed_type_definition

@@ -74,6 +74,14 @@ $float_falseable result_or_false<float> = 2.5;
 if (($word + $float) !== 18.5 || ($float_result + $word) !== 19.0 || (-$float_falseable) !== -2.5 ||
     !($float < $float_result) || ($float_result <=> $float) !== 1) { return 17; }
 
+$negative_zero ?float = -0.0;
+$false_payload result_or_bool<bool> = false;
+$true_state result_or_bool<bool> = true_sentinel;
+$false_state result_or_bool<bool> = false_sentinel;
+if ($negative_zero || !isset($negative_zero) || $false_payload || !isset($false_payload)
+    || !$true_state || !isset($true_state) || $false_state || isset($false_state)) { return 19; }
+$checked int = $sentinel;
+if ($checked !== 5) { return 20; }
 $snapshot = $two + right_mutates($two);
 if ($snapshot !== (byte)4 || isset($two)) { return 18; }
 return 0;

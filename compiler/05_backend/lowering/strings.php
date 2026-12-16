@@ -131,7 +131,7 @@ trait Lowered_String_Output
 		if ($formatter instanceof runtime_function && $type->scalar_kind() === value_kind::null) {
 			$this->function->instructions[] = $this->converted_text($place, $input, value_conversion::format_null_t);
 		} elseif ($formatter instanceof runtime_function) {
-			$payload = $type instanceof carrier_type_definition ? carrier_operand_payload($type) : $type;
+			$payload = $input->value_type();
 			$argument = match (true) {
 				$payload === type_string::instance() && $type === $payload => new lowered_runtime_argument('string', $this->string_operand($input)),
 				$payload instanceof type_uint64 && $type === $payload => new lowered_runtime_argument('uint64', $this->value($input)),
@@ -336,7 +336,7 @@ trait Lowered_String_Output
 			$this->write_native_coalesce($place, $expr, $carrier);
 			return;
 		}
-		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $expr->type_def() instanceof carrier_type_definition && $expr->type_def()->payload_type === type_string::instance()) {
+		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $expr->value_type() === type_string::instance()) {
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
@@ -369,9 +369,8 @@ trait Lowered_String_Output
 			$init = null;
 		} elseif ($expr instanceof ast_index_expression && self::string_hash($expr->receiver->type_def())) {
 			$init = $this->native_collection_call($expr->receiver, 'at', $expr->index, $place);
-		} elseif ($expr instanceof ast_index_expression && ($expr->receiver->type_def() === type_vector_string::instance()
-			|| ($expr->extract_receiver && $expr->receiver->type_def() instanceof type_result_vector_string))) {
-			$vector = $expr->extract_receiver ? $this->checked_string_vector($expr->receiver) : $this->string_vector_operand($expr->receiver, false);
+		} elseif ($expr instanceof ast_index_expression && $expr->receiver->type_def() === type_vector_string::instance()) {
+			$vector = $this->string_vector_operand($expr->receiver, false);
 			$this->function->define(scalar_opcode::vector_read_string, [$vector, $this->value($expr->index), $place]);
 			$init = null;
 		} elseif ($expr instanceof ast_call_expression && $expr->receiver !== null && $this->exception_operand($expr->receiver) && $expr->implementation() instanceof runtime_function && in_array($expr->name, ['get_message', 'get_file'], true) && !$expr->arguments) {
@@ -458,9 +457,9 @@ trait Lowered_String_Output
 				return $this->function->define(scalar_opcode::view_at, [$this->byte_view, $this->value($expr->index)]);
 			}
 		}
-		$conversion = value_conversion::identity | ($expr->extract_receiver ? value_conversion::EXTRACT : 0);
+		$conversion = value_conversion::identity;
 		if ($expr->byte_access === byte_index_access::native_member) {
-			$type = $expr->read_receiver_type();
+			$type = $expr->receiver->type_def();
 			$spelling = $type->lower_cpp_index($expr->index, 'input', 'index');
 			$out = $this->function->place();
 			$this->scoped(function () use ($expr, $type, $spelling, $out, $conversion) {
@@ -472,7 +471,7 @@ trait Lowered_String_Output
 			return $this->function->load($out);
 		}
 		$read = fn() => $this->function->define(scalar_opcode::string_at, [$this->string_operand($expr->receiver, $conversion), $this->value($expr->index)]);
-		if (!$expr->extract_receiver && $expr->receiver instanceof ast_name_expression) return $read();
+		if ($expr->receiver instanceof ast_name_expression) return $read();
 		$result = $this->function->place();
 		$this->scoped(fn() => $this->function->store($result, $read()));
 		return $this->function->load($result);

@@ -8,7 +8,9 @@ $data mixed = ["false" => false, "zero" => 0, "empty" => "", "nil" => null];
 
 if (cli_argc() > 2) {
     $failure = missing_result_text();
-    echo "prior:", "unused {$failure}";
+    echo "prior:";
+    $required string = $failure;
+    echo "unused {$required}";
     return 99;
 }
 
@@ -26,5 +28,9 @@ $wrapped_text result<string> = "";
 $wrapped_count result<int> = 0;
 $wrapped_flag result<bool> = false;
 $wrapped_ratio result<float> = 1.25;
-echo "|[$wrapped_text]:{$wrapped_count}:$wrapped_flag:{$wrapped_ratio}";
+$text string = $wrapped_text;
+$count int = $wrapped_count;
+$flag bool = $wrapped_flag;
+$ratio float = $wrapped_ratio;
+echo "|[$text]:{$count}:$flag:{$ratio}";
 return 0;

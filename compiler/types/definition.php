@@ -661,6 +661,15 @@ enum constant_dispatch
 	}
 }
 
+/** Source record storage, independent of temporary lifetime and native layout. */
+enum record_storage_mode
+{
+	case inline;
+	case shared;
+	case unique;
+	case weak;
+}
+
 /** Shared semantic type contract; canonical definitions own type-specific behavior, never occurrence facts. */
 abstract class type_definition
 {
@@ -674,6 +683,18 @@ abstract class type_definition
 	}
 
 	/** METHODS */
+	/** One layer for operator selection after the use has been admitted. */
+	public function operand_payload(): type_definition
+	{
+		return $this;
+	}
+
+	/** Whole result protocol, including both sentinel variants. */
+	public function result_protocol(): ?carrier_type_definition
+	{
+		return null;
+	}
+
 	/** Record whose declared fields this value exposes directly. */
 	public function record_field_type(): ?record_type_definition
 	{
@@ -1112,6 +1133,11 @@ abstract class type_definition
 	/** Initialize owned storage from a binding using its published copy contract or its source conversion rules. */
 	final public function prepare_local_initializer(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
+		$result = $value->type_def()->result_protocol();
+		if ($result !== null && $context === conversion_context::typed_destination && $result->payload_type === $this) {
+			$result->require_extraction($value, $context);
+			return value_conversion::EXTRACT | value_conversion::identity;
+		}
 		if ($value instanceof ast_name_expression && $value->local_binding() !== null && $value->type_def() === $this) {
 			$copy = $this->concrete_storage_support('copy_constructible');
 			if ($copy === true) return value_conversion::identity;
@@ -1134,6 +1160,10 @@ abstract class type_definition
 	final public function prepare_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$source = $value->type_def();
+		if ($source->result_protocol() !== null && $context !== conversion_context::explicit_cast
+			&& ($source !== $this || $context === conversion_context::value_argument || $context === conversion_context::assignment)) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Extract the result payload with take or an explicit cast');
+		}
 		if ($context === conversion_context::value_argument) {
 			if ($value->source()->flavor === flavor::php && $this instanceof carrier_type_definition && $source !== $this) {
 				if (!$this->accepts_empty() || ($source instanceof carrier_type_definition && $source->payload_type !== $this->payload_type)) {

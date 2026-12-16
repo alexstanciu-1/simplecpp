@@ -97,14 +97,18 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
         fields($participation, ['families', 'carrier', 'plain']);
         literals($participation, ['carrier' => 'payload_type', 'plain' => 'own_type']);
         foreach (names(at($participation, 'families')) as $name) {
-            $states = object(at(at($carriers->families, $name), 'states'));
+            $states = CARRIER_FAMILIES[$name]['states'] ?? throw new RuntimeException('Unknown carrier family: ' . $name);
             foreach (array_keys($states) as $state) {
                 if ($state !== 'value') $stateCounts[$state] = ($stateCounts[$state] ?? 0) + 1;
             }
             $published[] = var_export($name, true);
         }
     }
-    $familyArm = $published === [] ? '' : "\t\t" . implode(', ', $published) . ' => $type->payload_type,';
+    $projection = "\treturn \$type->operand_payload();";
+    if (count($published) !== count(CARRIER_FAMILIES)) {
+        $families = implode(', ', $published);
+        $projection = "\tif (\$type instanceof carrier_type_definition && !in_array(\$type->family, [$families], true)) return null;\n" . $projection;
+    }
     $shared = [];
     foreach ($stateCounts as $state => $count) {
         if ($count < 2) continue;
@@ -121,10 +125,10 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
             'alternate' => 'checked_extraction', 'write_back' => 'wrap_after_scalar_operation']);
         $types = array_intersect(names(at($policy, 'payloads')), array_keys($definitions));
         $names = implode(', ', array_map(static fn($name) => var_export($name, true), $types));
-        $writes = "\tif (\$flavor !== flavor::php) return null;\n\t\$payload = carrier_operand_payload(\$type);\n"
+        $writes = "\tif (\$flavor !== flavor::php || \$type->result_protocol() !== null) return null;\n\t\$payload = carrier_operand_payload(\$type);\n"
             . "\treturn \$payload !== null && in_array(\$payload->name, [$names], true) ? \$payload : null;";
     }
-    $template = strtr($template, ['@families@' => $familyArm, '@writes@' => $writes, '@shared_states@' => implode("\n", $shared)]);
+    $template = strtr($template, ['@projection@' => $projection, '@writes@' => $writes, '@shared_states@' => implode("\n", $shared)]);
     if ($rule === null) return str_replace('@dispatch@', "\treturn null;", $template);
     requireThat($published !== [], 'Equality requires published carrier operands');
     fields($rule, ['flavor', 'operands', 'payloads', 'evaluation', 'states', 'operators', 'result_observations']);

@@ -37,7 +37,9 @@ function make_{name}(string $label, int $state): {wrapper} {{
     if ($state === 1) {{ return {wrapped_zero}; }}
     return {fallback};
 }}
-function select_{name}({wrapper} $first, {wrapper} $second): {scalar} {{
+function select_{name}(int $left, int $right): {scalar} {{
+    $first = make_{name}("", $left);
+    $second = make_{name}("", $right);
     return $first ?? $second;
 }}
 """)
@@ -45,7 +47,7 @@ function select_{name}({wrapper} $first, {wrapper} $second): {scalar} {{
 $left_{name} = make_{name}("L", 1) ?? make_{name}("R", 2);
 $right_{name} = make_{name}("L", 0) ?? make_{name}("R", 2);
 if (!same_{scalar}($left_{name}, {zero}) || !same_{scalar}($right_{name}, {fallback})) {{ return 90; }}
-if (select_{name}(make_{name}("", 0), make_{name}("", 2)) !== {fallback}) {{ return 91; }}
+if (select_{name}(0, 2) !== {fallback}) {{ return 91; }}
 echo "|";
 """)
             if family == 'result':

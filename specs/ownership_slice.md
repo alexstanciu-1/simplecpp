@@ -12,7 +12,8 @@ Replacing an owner releases the previous payload exactly once. An argument consu
 
 ## Owners and publication
 
-`runtime/metadata/runtime.json` defines the supported ownership policy.
+The generator defines the fixed ownership and inline value recipes.
+Runtime metadata supplies publication requests and provider routing.
 `tools/api_generator/php/families.php` prepares concrete record specializations,
 qualification conversions and layouts from validated native C++ probe facts.
 `tools/api_generator/php/render_modules.php` emits the concrete lifecycle/API.
@@ -144,18 +145,9 @@ through such a forwarding call.
 
 ## Inline values and const pointees
 
-Metadata enables inline values with a separate policy, so handle-empty and weak-lock
-rules never apply to them:
-
-```json
-"value": {
-  "binding": "inline_record",
-  "construction": "explicit",
-  "special_members": "payload",
-  "access": "borrow"
-},
-"const_pointee": "explicit_add_const"
-```
+The generator defines inline values with explicit construction, payload-defined
+special members and borrowed access. Handle emptiness and weak locking do not
+apply. Metadata retains the `const_pointee` policy `explicit_add_const`.
 
 `value_record_probe` contains a direct `record_probe` member. Requested constructors
 are explicit; `constructors: [[]]` requests default value initialization only if the

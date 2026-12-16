@@ -65,12 +65,12 @@ $cpp = compile_decimal(<<<'SCPP'
 function read_text(string $text, int &$count): string { $count++; return $text; }
 function parse_text(string $text, int &$slot, int &$count): void { $slot = (int)read_text($text, $count); }
 function declare_int(string $text): int { $n int = $text; return $n; }
-function fmt_miss(result_or_false<int> $v): string { return number_format($v); }
-function fmt(result<int> $v): string { return number_format($v); }
+function fmt_miss(): string { $v result_or_false<int> = false_sentinel; return number_format((int)$v); }
+function fmt(int $v): string { return number_format($v); }
 function fmt_mixed(mixed $v): string { return number_format($v, 0, ".", ""); }
 function fmt_dynamic(dynamic $v): string { return number_format($v, 2); }
 $n int = "1234"; echo $n; $n = (int)"654"; echo $n;
-$r result<int> = 9007199254740993; echo fmt($r);
+$r result<int> = 9007199254740993; echo fmt((int)$r);
 $m mixed = 9007199254740993; echo fmt_mixed($m);
 $d dynamic = 1.25; echo fmt_dynamic($d); return 8;
 SCPP);
@@ -93,7 +93,7 @@ int audit() {
     scpp::string embedded_zero{"42\0", 3};
     try { scpp_scalar::fn_parse_text(embedded_zero, n, count); return 98; }
     catch (const std::invalid_argument&) { if (n != 17 || count != ++expected) return 99; }
-    try { scpp_scalar::fn_fmt_miss(scpp_scalar::ir_false_int64{0, 0}); return 100; }
+    try { scpp_scalar::fn_fmt_miss(); return 100; }
     catch (const std::runtime_error& e) { if (std::string_view{e.what()} != "carrier_no_value") return 101; }
     auto text_box = scpp::mixed::from_string(scpp::string{"123"});
     try { scpp_scalar::fn_fmt_mixed(text_box); return 95; }

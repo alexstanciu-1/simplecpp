@@ -18,13 +18,13 @@ function fail_box(mixed $s, int &$n): void { str_replace("x", $s, "x", $n); }
 function late(?string &$slot): string { echo "L"; $slot = "z"; return "!"; }
 $boxed mixed = "a\0b";
 $s result<string> = "é";
-echo strlen($boxed), strlen($s), length("");
+echo strlen($boxed), strlen((string)$s), length("");
 $key ?string = "x";
 $n int = 99;
 echo str_replace($key, late($key), "xx", $n), $n;
 $replace dynamic = "+";
 $subject result_or_false<string> = "zz";
-echo str_replace($key, $replace, $subject);
+echo str_replace($key, $replace, (string)$subject);
 $flag mixed = false;
 echo (int)is_bool($flag);
 $check=new LengthCheck();
@@ -32,7 +32,7 @@ $text mixed = " ab ";
 echo length($text), $check->measure($text), trim($text);
 $v vector<int> = [1,2];
 $index result<int> = 1;
-$v->remove($index);
+$v->remove((int)$index);
 echo count($v);
 return 8;
 SCPP;

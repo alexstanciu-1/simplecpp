@@ -16,31 +16,6 @@ final readonly class lowered_vector_binding implements lowered_operation
 	}
 }
 
-/** Keep a checked string vector alive while a method consumes its receiver. */
-final class lowered_vector_result_borrow implements lowered_operation
-{
-	/** PROPERTIES */
-	public private(set) scalar_place $source;
-	public private(set) scalar_place $guard;
-	public private(set) scalar_place $payload;
-	public private(set) bool $writable;
-
-	/** CONSTRUCTOR */
-	public function __construct(scalar_place $source, scalar_place $guard, scalar_place $payload, bool $writable)
-	{
-		$this->source = $source;
-		$this->guard = $guard;
-		$this->payload = $payload;
-		$this->writable = $writable;
-	}
-
-	/** METHODS */
-	public function may_throw(): bool
-	{
-		return true;
-	}
-}
-
 /** Select and copy the current element before entering a by-value traversal body. */
 trait Lowered_Collections
 {
@@ -52,7 +27,6 @@ trait Lowered_Collections
 			$native = in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true);
 			$writable = $site->runtime_binding()->is_reference(0);
 			$receiver = match (true) {
-				$site->receiver->member_borrow instanceof type_result_vector_string => $this->borrow_result_vector($site->receiver, $writable),
 				$type === type_vector_int64::instance() => $this->scalar_collection_operand($site->receiver),
 				$type === type_vector_string::instance() => $this->string_vector_operand($site->receiver, false),
 				default => $this->sequence_source($site->receiver),
@@ -80,19 +54,6 @@ trait Lowered_Collections
 			$this->function->instructions[] = new lowered_runtime_call($site->name, $type->cpp_headers()[0], $args, $out, native_access::method);
 		});
 		return $out === null ? 0 : $this->function->load($out);
-	}
-
-	/** Pin the selected payload before any argument can replace the source Result. */
-	private function borrow_result_vector(ast_expression $source, bool $writable): scalar_place
-	{
-		$carrier = $this->runtime_carrier_operand($source);
-		$destructor = $writable ? builtin_drop::result_vector_writable_borrow : builtin_drop::result_vector_borrow;
-		$guard = $this->function->place($destructor->value);
-		$payload = $this->function->temporary_place('vector_string');
-		$this->function->instructions[] = new lowered_vector_result_borrow($carrier, $guard, $payload, $writable);
-		$this->function->instructions[] = new lowered_cleanup_local($destructor, $guard);
-		++$this->next_guard;
-		return $payload;
 	}
 
 	/** Trivial record and shared-owner fills reuse the typed sequence copy rules. */
@@ -138,12 +99,9 @@ trait Lowered_Collections
 			}
 		}
 		if (!$source instanceof ast_field_expression) return $this->reference($source);
-		if ($source->receiver->member_borrow instanceof record_result_type_definition && self::record_carrier($source->receiver->type_def())) {
-			$base = $this->record_result_receiver($source->receiver);
-			return $this->function->field($base, $source->field);
-		}
 		return match ($source->field_access) {
-			record_field_access::inline, record_field_access::checked_shared, record_field_access::temporary_shared
+			record_field_access::inline, record_field_access::checked_inline, record_field_access::checked_shared,
+			record_field_access::scoped_shared, record_field_access::temporary_shared
 				=> $this->record_field_place($source, retain_shared: true),
 			default => Scalar_Lowering::unsupported($source),
 		};
@@ -760,14 +718,6 @@ trait Lowered_Collections
 		return $place;
 	}
 
-	/** Keep the checked vector alive independently of replacement of its source Result. */
-	private function checked_string_vector(ast_expression $source): scalar_place
-	{
-		$vector = $this->string_vector_slot();
-		$this->write_string_vector($vector, $source, value_conversion::EXTRACT | value_conversion::identity);
-		return $vector;
-	}
-
 	/** Extract a checked vector before replacement, preserving the destination on failure. */
 	private function write_string_vector(scalar_place $slot, ast_expression $source, int $conversion): void
 	{
@@ -1002,8 +952,7 @@ trait Lowered_Collections
 	private function string_vector_loop(ast_foreach_statement $s, ?scalar_place $table = null, ?\Closure $select = null): void
 	{
 		if ($s->keys_only || $s->value instanceof ast_writable_element || $s->destination !== $s->value || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
-		$table ??= $s->result_payload_type === null ? $this->string_vector_operand($s->source_value, false)
-			: $this->borrow_result_vector($s->source_value, false);
+		$table ??= $this->string_vector_operand($s->source_value, false);
 		$limit = $this->function->define(scalar_opcode::vector_size, [$table]);
 		$position = $this->function->place();
 		$this->function->store($position, 0);

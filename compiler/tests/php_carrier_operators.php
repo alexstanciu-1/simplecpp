@@ -41,14 +41,14 @@ foreach ([
 	'0.0 === $absent' => 0, '$absent_i !== 0' => 1, '$i === 7.0' => 0, '$i == 7.0' => 1,
 	'$yes === true' => 1, 'false !== $yes' => 1,
 	'$empty === $n' => 1, '$n !== $empty' => 0, '$miss === false' => 1, 'true !== $miss' => 1,
-	'!$b' => 0, '$miss && skipped()' => 0, '$b || skipped()' => 1, '($b xor $empty)' => 1,
+	'!$b' => 0, '$miss && skipped()' => 0, '$b || skipped()' => 1, '(isset($b) xor $empty)' => 1,
 	'$empty ? 1 : 2' => 2, 'isset($b)' => 1, '$i ?? 9' => 7,
 ] as $expression => $answer) {
 	$source .= 'echo (int)(' . $expression . '), "|";';
 	$expected[] = $answer;
 }
 $source .= <<<'SCPP'
-echo $s . "!", (int)($b xor observed());
+echo $s . "!", (int)(isset($b) xor observed());
 $n ??= "fallback";
 echo $n ?? "unexpected";
 return 8;

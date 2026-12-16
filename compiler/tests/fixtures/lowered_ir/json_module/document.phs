@@ -34,8 +34,8 @@ data class RequiredEnvelope {
 function check_required_header(): int {
     {
         $decoded = json_decode_as<RequiredEnvelope>('{"header":{"label":"ready"},"version":3}');
-        if (!$decoded || $decoded->header->label !== "ready" || $decoded->version !== 3) { return 101; }
         $saved RequiredEnvelope = $decoded;
+        if (!$decoded || $saved->header->label !== "ready" || $saved->version !== 3) { return 101; }
         $header RequiredHeader = $saved->header;
         $header->label = "alias";
         if ($saved->header->label !== "alias") { return 102; }
@@ -66,8 +66,8 @@ function check_nullable_header(): int {
     $drops = RequiredHeader::$drops;
     {
         $decoded = json_decode_as<NullableEnvelope>('{"header":{"label":"ready"}}');
-        if (!$decoded || $decoded->version !== 7) { return 111; }
         $saved NullableEnvelope = $decoded;
+        if (!$decoded || $saved->version !== 7) { return 111; }
         $header = $saved->header;
         if (!$header || $header->label !== "ready") { return 112; }
         $header->label = "alias";
@@ -75,9 +75,11 @@ function check_nullable_header(): int {
         if (!$alias || $alias->label !== "alias") { return 113; }
 
         $missing = json_decode_as<NullableEnvelope>('{}');
-        if (!$missing || $missing->version !== 7 || $missing->header) { return 114; }
+        $missingValue NullableEnvelope = $missing;
+        if (!$missing || $missingValue->version !== 7 || $missingValue->header) { return 114; }
         $empty = json_decode_as<NullableEnvelope>('{"header":null,"version":3}');
-        if (!$empty || $empty->version !== 3 || $empty->header) { return 115; }
+        $emptyValue NullableEnvelope = $empty;
+        if (!$empty || $emptyValue->version !== 3 || $emptyValue->header) { return 115; }
         if (RequiredHeader::$drops !== $drops || NullableEnvelope::$drops !== 0) { return 116; }
 
         take($saved, $error, $ok) = json_decode_as<NullableEnvelope>('{"header":{"label":"discard"},"version":false}');
@@ -106,13 +108,16 @@ data class SharedStructEnvelope {
 
 function check_json_shared_struct(): int {
     $result = json_decode_as<SharedStructEnvelope>('{"shared":{"label":"shared"},"inline":{"label":"inline"},"explicit":null}');
-    if (!$result || $result->inline->label !== "inline" || $result->explicit) { return 122; }
-    $shared = $result->shared;
+    $resultValue SharedStructEnvelope = $result;
+    if (!$result || $resultValue->inline->label !== "inline" || $resultValue->explicit) { return 122; }
+    $shared = $resultValue->shared;
     if (!$shared || $shared->label !== "shared") { return 123; }
     $empty = json_decode_as<SharedStructEnvelope>('{"explicit":null}');
-    if (!$empty || $empty->shared || $empty->inline->label !== "default") { return 124; }
-    $empty = json_decode_as<SharedStructEnvelope>('{"shared":null,"explicit":null}');
-    if (!$empty || $empty->shared) { return 125; }
+    $emptyValue SharedStructEnvelope = $empty;
+    if (!$empty || $emptyValue->shared || $emptyValue->inline->label !== "default") { return 124; }
+    $explicitNull = json_decode_as<SharedStructEnvelope>('{"shared":null,"explicit":null}');
+    $explicitValue SharedStructEnvelope = $explicitNull;
+    if (!$explicitNull || $explicitValue->shared) { return 125; }
     take($saved, $error, $ok) = json_decode_as<SharedStructEnvelope>('{}');
     if ($ok || !$error || !str_contains($error->get_message(), "missing required field: explicit")) { return 126; }
     return 0;
@@ -127,12 +132,13 @@ function check_inline_envelope(): int {
     $drops = RequiredHeader::$drops;
     {
         $decoded = json_decode_as<InlineEnvelope>('{"header":{"label":"ready"}}');
-        if (!$decoded || $decoded->version !== 7) { return 129; }
         $saved InlineEnvelope = $decoded;
+        if (!$decoded || $saved->version !== 7) { return 129; }
         $header = $saved->header;
         if (!$header || $header->label !== "ready") { return 130; }
         $empty = json_decode_as<InlineEnvelope>('{"header":null}');
-        if (!$empty || $empty->header) { return 131; }
+        $emptyValue InlineEnvelope = $empty;
+        if (!$empty || $emptyValue->header) { return 131; }
         take($saved, $error, $ok) = json_decode_as<InlineEnvelope>('{"header":{"label":"discard"},"version":false}');
         if ($ok || !$error || !str_contains($error->get_message(), '$["version"]')) { return 132; }
         $selected = $saved->header;
@@ -160,8 +166,8 @@ function decode_packet(string $text): result<Packet> {
     return json_decode_as<Packet>($text);
 }
 
-function pass_decoded_owner(result<PacketOwner> $input): result<PacketOwner> {
-    return $input;
+function pass_decoded_owner(string $input): result<PacketOwner> {
+    return json_decode_as<PacketOwner>($input);
 }
 
 function packet_text(int &$calls): string {
@@ -172,23 +178,23 @@ function packet_text(int &$calls): string {
 function check_typed_json(): int {
     $calls = 0;
     $result = json_decode_as<Packet>(packet_text($calls));
-    if ($calls !== 1 || !$result || $result->version !== 7 || $result->meta->active || $result->data[1] !== 9) { return 85; }
     if (!(take($value) = $result)) { return 86; }
+    if ($calls !== 1 || !$result || $value->version !== 7 || $value->meta->active || $value->data[1] !== 9) { return 85; }
     if ($value->label !== "A\0B") { return 89; }
-    $result = json_decode_as<Packet>('{"meta":{"active":true},"label":"changed","data":[2,false]}');
-    take($value, $error, $ok) = $result;
-    if ($ok || isset($result) || !$error || !str_contains($error->get_message(), '$["data"][1]')
+    $invalid = json_decode_as<Packet>('{"meta":{"active":true},"label":"changed","data":[2,false]}');
+    take($value, $error, $ok) = $invalid;
+    if ($ok || isset($invalid) || !$error || !str_contains($error->get_message(), '$["data"][1]')
         || $value->label !== "A\0B" || $value->data[1] !== 9) { return 87; }
     $trailing = decode_packet('{"meta":{"active":true},"label":"changed","data":[]} trailing');
     take($value, $error, $ok) = $trailing;
     if ($ok || !$error || !str_contains($error->get_message(), "trailing") || $value->label !== "A\0B") { return 88; }
 
-    $owned = pass_decoded_owner(json_decode_as<PacketOwner>('{"id":2,"label":"original"}'));
+    $owned = pass_decoded_owner('{"id":2,"label":"original"}');
     $alias PacketOwner = $owned;
     $alias->id = 7;
-    if ($owned->id !== 7 || $owned->label !== "original") { return 90; }
-    $owned = pass_decoded_owner(json_decode_as<PacketOwner>('{"id":"invalid","label":"discard"}'));
-    take($alias, $error, $ok) = $owned;
+    if ($alias->id !== 7 || $alias->label !== "original") { return 90; }
+    $bad_owner = pass_decoded_owner('{"id":"invalid","label":"discard"}');
+    take($alias, $error, $ok) = $bad_owner;
     if ($ok || !$error || $alias->id !== 7 || $alias->label !== "original") { return 91; }
 
     return 0;
@@ -197,12 +203,13 @@ function check_typed_json(): int {
 function check_inherited_json(): int {
     {
         $decoded = json_decode_as<InheritedPacket>('{"label":"ready","id":9}');
-        if (!$decoded || $decoded->id !== 9 || $decoded->origin !== "base"
-            || $decoded->label !== "ready" || $decoded->revision !== 7) { return 92; }
         $saved InheritedPacket = $decoded;
+        if (!$decoded || $saved->id !== 9 || $saved->origin !== "base"
+            || $saved->label !== "ready" || $saved->revision !== 7) { return 92; }
         $override = json_decode_as<InheritedPacket>('{"revision":8,"label":"changed","origin":"wire","id":3}');
-        if (!$override || $override->id !== 3 || $override->origin !== "wire"
-            || $override->label !== "changed" || $override->revision !== 8) { return 93; }
+        $overrideValue InheritedPacket = $override;
+        if (!$override || $overrideValue->id !== 3 || $overrideValue->origin !== "wire"
+            || $overrideValue->label !== "changed" || $overrideValue->revision !== 8) { return 93; }
         take($saved, $error, $ok) = json_decode_as<InheritedPacket>('{"id":false,"label":"bad"}');
         if ($ok || !$error || !str_contains($error->get_message(), '$["id"]') || $saved->id !== 9) { return 94; }
         take($saved, $error, $ok) = json_decode_as<InheritedPacket>('{"id":4,"label":false}');
@@ -245,7 +252,7 @@ function check_document(): int {
                 if (!isset(json_node_member($root, "total")) || isset(json_node_member($root, "missing"))) { return 84; }
                 if (!json_node_has($root, "total") || json_node_has($root, "missing")
                     || json_node_has($items, "total")) { return 79; }
-                $present = json_node_has($root, "total");
+                $present = (bool)json_node_has($root, "total");
                 if (!$present || $diagnostic !== null) { return 80; }
                 take($number, $error, $ok) = json_node_size($items);
                 if (!$ok || $number !== 3) { return 54; }
@@ -293,22 +300,27 @@ function check_document(): int {
     } else { return 69; }
     $checked = json_document_parse("[7]", $diagnostic);
     $active json_document = $checked;
-    $node json_node = json_document_root($checked);
-    $active = json_document_parse("{}", $diagnostic);
+    $node json_node = json_document_root($active);
+    $updated json_document = json_document_parse("{}", $diagnostic);
+    $active = $updated;
     $saved json_node = $node;
-    $node = json_document_root($active);
+    $updated_node json_node = json_document_root($active);
+    $node = $updated_node;
     take($number, $error, $ok) = json_node_size($saved);
     if (!$ok || $number !== 1) { return 74; }
     if (cli_argc() > 1) {
         try {
-            $active = json_document_parse("[}", $diagnostic);
+            $invalid json_document = json_document_parse("[}", $diagnostic);
+            $active = $invalid;
         } finally {
-            take($text, $error, $ok) = json_node_kind(json_document_root($active));
+            take($node, $error, $ok) = json_document_root($active);
+            take($text, $error, $ok) = json_node_kind($node);
             if ($ok && isset($diagnostic)) { echo "|retained:", $text; }
         }
         return 75;
     }
-    take($text, $error, $ok) = json_node_kind(json_document_root($active));
+    take($node, $error, $ok) = json_document_root($active);
+    take($text, $error, $ok) = json_node_kind($node);
     if (!$ok || $text !== "object") { return 76; }
     return 0;
 }

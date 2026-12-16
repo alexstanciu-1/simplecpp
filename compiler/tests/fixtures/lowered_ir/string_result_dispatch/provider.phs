@@ -1,5 +1,9 @@
 function subject(int $state): result<string> {
     echo "S";
+    return reply($state);
+}
+
+function reply(int $state): result<string> {
     if ($state === 0) { return ""; }
     if ($state === 1) { return "a\0b"; }
     if ($state === 2) { return "a"; }
@@ -7,11 +11,13 @@ function subject(int $state): result<string> {
     return "a\0";
 }
 
-function direct_match(result<string> $value): int {
+function direct_match(int $state): int {
+    $value = subject($state);
     return match ($value) { "" => 42, "a\0b" => 13, "a" => 7, default => -1 };
 }
 
-function direct_switch(result<string> $value): int {
+function direct_switch(int $state): int {
+    $value = reply($state);
     switch ($value) {
         case "": return 42;
         case "a\0b": return 13;
@@ -20,14 +26,16 @@ function direct_switch(result<string> $value): int {
     }
 }
 
-function take_match(result<string> $value): int {
+function take_match(int $state): int {
+    $value = reply($state);
     if (take($text) = $value) {
         return match ($text) { "" => 42, "a\0b" => 13, "a" => 7, default => -1 };
     }
     return -1;
 }
 
-function take_switch(result<string> $value): int {
+function take_switch(int $state): int {
+    $value = reply($state);
     if (take($text) = $value) {
         switch ($text) {
             case "": return 42;
@@ -42,19 +50,19 @@ function packed_match(int $state): result<string> {
     return match ($state) { 0 => subject(0), default => subject(3) };
 }
 
-function replace_for_byte(result<string> &$slot): int {
+function replace_for_byte(string &$slot): int {
     echo "X";
     $slot = "z";
     return 0;
 }
 
-function replace_for_append(result<string> &$slot): result<string> {
+function replace_for_append(string &$slot): result<string> {
     echo "R";
     $slot = "replacement";
     return "x\0";
 }
 
-function throw_after_replacement(result<string> &$slot): string {
+function throw_after_replacement(string &$slot): string {
     echo "E";
     $slot = "side effect";
     throw new Exception("append operand failed");

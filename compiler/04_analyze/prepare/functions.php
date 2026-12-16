@@ -46,7 +46,6 @@ final class Function_Preparation
 				$statement->destination = null;
 				$statement->conversion = null;
 				$statement->keys_only = false;
-				$statement->prepare_result_payload(null);
 				$statement->key?->reset_preparation();
 				$statement->value->reset_preparation();
 				self::expression($statement->source_value);
@@ -385,6 +384,7 @@ final class Function_Preparation
 					$start = $syntax->byte_start();
 					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
 				}
+				Type_Resolution::require_parameter($parameter_type, $parameter);
 				if ($parameter_type instanceof generator_type_definition && ($declaration->is_async || $declaration->returns_reference
 					|| $declaration->parent instanceof ast_method_owner || $is_producer
 					|| $parameter->mode === passing_mode::readonly_reference || $parameter->default_value !== null

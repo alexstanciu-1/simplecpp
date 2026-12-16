@@ -990,10 +990,10 @@ final class Lowered_Declarations
 	/** Map an admitted owner to its native slot and release policy. */
 	public static function owner_kind(record_handle_definition $owner): builtin_drop
 	{
-		return match (true) {
-			$owner instanceof unique_record_type_definition => builtin_drop::unique,
-			$owner instanceof weak_record_type_definition => builtin_drop::weak,
-			default => builtin_drop::shared,
+		return match ($owner->storage_mode()) {
+			record_storage_mode::unique => builtin_drop::unique,
+			record_storage_mode::weak => builtin_drop::weak,
+			record_storage_mode::shared => builtin_drop::shared,
 		};
 	}
 

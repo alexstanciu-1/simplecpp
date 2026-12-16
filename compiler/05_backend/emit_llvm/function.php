@@ -42,14 +42,6 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if (!$flow->open) continue;
-			if ($step instanceof lowered_vector_result_borrow) {
-				$helper = 'scpp_' . $step->guard->type;
-				$this->scalar_helpers[$helper] = "declare ptr @{$helper}_open(ptr, ptr)\ndeclare void @{$helper}_drop(ptr) nounwind\n";
-				$guard = self::operand($step->guard);
-				$source = self::operand($step->source);
-				$text .= $flow->call("ptr @{$helper}_open(ptr $guard, ptr $source)", $step->payload->name, $actions);
-				continue;
-			}
 			if ($step instanceof scalar_instruction && in_array($step->op, [scalar_opcode::file_enter, scalar_opcode::file_try, scalar_opcode::file_finish], true)) {
 				$helper = 'scpp_' . $step->op->name;
 				$try = $step->op === scalar_opcode::file_try;
@@ -861,7 +853,7 @@ trait Scalar_Llvm_Function
 		if ($place->type === 'file_stamp') return '[2 x i64], align 8';
 		if ($place->type === 'process_output') return '[9 x i64], align 8';
 		if ($place->type === 'json_parse_error') return '[7 x i64], align 8';
-		if (in_array($place->type, ['exception', 'json_node', builtin_drop::result_vector_borrow->value, builtin_drop::result_vector_writable_borrow->value], true)) return '[2 x ptr]';
+		if (in_array($place->type, ['exception', 'json_node'], true)) return '[2 x ptr]';
 		if (in_array($place->type, ['fragment_session', 'process_channel', 'nullable_process_channel', 'process_handle', 'result_process_handle', 'result_process_output', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_listener', 'fcgi_exchange', 'nullable_fcgi_exchange', 'curl_handle', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'unix_listener', 'unix_connection', 'file_pin_handle', 'file_lock_handle', 'result_file_stamp', 'result_file_pin_handle', 'result_file_lock_handle', 'json_document', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'json_pull_reader', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'nullable_string', 'result_int64', 'result_dynamic', 'result_mixed', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string', 'result_string', 'result_or_bool_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_int64', 'nullable_vector_string', 'result_vector_string', 'result_or_false_string', 'pending'], true)) return 'ptr';
 		if (in_array($place->type, ['sequence', 'vector', 'vector_string'], true)) return '[4 x i64], align 8';
 		if (in_array($place->type, ['mixed', 'dynamic', 'string'], true)) return '[3 x i64], align 8';

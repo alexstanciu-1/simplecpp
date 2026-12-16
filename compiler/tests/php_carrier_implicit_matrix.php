@@ -8,11 +8,16 @@ use scpp\compiler\{Lowered_Cpp_Program, value_conversion, Source_Frontend, entry
 /** Compare admission and the selected checked conversion on the complete source path for this storage context. */
 function implicit_body(string $source, string $target, string $context): ?int
 {
-	$body = match ($context) {
-		'init' => "function f($source &\$v): $target { \$x $target = \$v; return \$x; }",
-		'assign' => "function f($source &\$v, $target &\$x): void { \$x = \$v; }",
-		'arg' => "function sink($target \$x): void {} function f($source &\$v): void { sink(\$v); }",
-		'return' => "function f($source &\$v): $target { return \$v; }",
+	$is_result = str_starts_with($source, 'result');
+	$input = $is_result ? '' : "$source &\$v";
+	$prefix = $is_result ? "function produce(): $source { throw new Exception(\"producer\"); } " : '';
+	$init = $is_result ? "\$v $source = produce(); " : '';
+	$parameters = $input === '' ? "$target &\$x" : "$input, $target &\$x";
+	$body = $prefix . match ($context) {
+		'init' => "function f($input): $target { $init\$x $target = \$v; return \$x; }",
+		'assign' => "function f($parameters): void { $init\$x = \$v; }",
+		'arg' => "function sink($target \$x): void {} function f($input): void { {$init}sink(\$v); }",
+		'return' => "function f($input): $target { {$init}return \$v; }",
 	};
 	try {
 		$entry = (new Source_Frontend())->prepare(new source_file('implicit', $body . 'return 8;', flavor::php), new entry_target(31));
@@ -20,7 +25,7 @@ function implicit_body(string $source, string $target, string $context): ?int
 		return null;
 	}
 	$functions = $entry->file->functions();
-	$first = $functions[array_key_last($functions)]->body()->statements[0];
+	$first = $functions[array_key_last($functions)]->body()->statements[(int)$is_result];
 	return match ($context) {
 		'init' => $first->initialization(),
 		'arg' => $first->value->conversion(0),
@@ -79,7 +84,8 @@ foreach (['int', 'bool', 'string', 'float', 'mixed', 'dynamic'] as $payload) {
 		if ($carrier === null) continue;
 		foreach (['init', 'assign', 'arg', 'return'] as $context) {
 			$copy = implicit_body("$family<$payload>", "$family<$payload>", $context);
-			if ($copy === null || $copy !== value_conversion::identity) throw new RuntimeException("State copy failed in $context");
+			$whole = $family === 'nullable' || $context === 'init' || $context === 'return';
+			if ($copy !== ($whole ? value_conversion::identity : null)) throw new RuntimeException("State copy failed in $context");
 		}
 		if (!$carrier->accepts_empty()) {
 			foreach ([$payload, "?$payload"] as $input) {
@@ -89,7 +95,7 @@ foreach (['int', 'bool', 'string', 'float', 'mixed', 'dynamic'] as $payload) {
 			foreach (['nullable', 'result', 'result_or_false', 'result_or_bool'] as $other) {
 				if ($other === $family || type_registry::specialize($other, type_registry::resolve($payload)) === null) continue;
 				$conversion = implicit_body("$family<$payload>", "$other<$payload>", 'arg');
-				$expected = $other === 'nullable' && $carrier->implicit_extraction();
+				$expected = false;
 				if (($conversion !== null) !== $expected || ($conversion !== null && !($conversion & value_conversion::EXTRACT))) {
 					throw new RuntimeException("Unexpected carrier call from $family<$payload> to $other<$payload>");
 				}
@@ -97,7 +103,8 @@ foreach (['int', 'bool', 'string', 'float', 'mixed', 'dynamic'] as $payload) {
 		}
 		foreach (['bool', 'int', 'byte', 'float', 'string', 'mixed', 'dynamic'] as $target) {
 			foreach (['init', 'assign', 'arg', 'return'] as $context) {
-				$expected = $carrier->implicit_extraction() && implicit_body($payload, $target, $context) !== null;
+				$expected = $carrier->implicit_extraction() && ($family === 'nullable'
+					? implicit_body($payload, $target, $context) !== null : $context === 'init' && $payload === $target);
 				$conversion = implicit_body("$family<$payload>", $target, $context);
 				$box_nullable = $family === 'nullable' && in_array($target, ['mixed', 'dynamic'], true);
 				$wrong_transport = $conversion !== null && ($box_nullable

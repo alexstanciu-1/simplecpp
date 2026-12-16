@@ -203,9 +203,6 @@ trait Scalar_Calls
 			});
 			return 0;
 		}
-		if ($method?->receiver_method && $site->receiver?->member_borrow instanceof type_result_vector_string) {
-			return $this->vector_member_call($site, type_vector_string::instance());
-		}
 		if ($method?->receiver_method && ($vector = $site->receiver?->type_def()) instanceof vector_type_definition
 			&& in_array($site->name, ['resize', 'compact', 'capacity'], true)) return $this->vector_member_call($site, $vector);
 		if ($method?->receiver_method && ($method->parameters[0] ?? null) instanceof weak_record_type_definition
@@ -313,24 +310,6 @@ trait Scalar_Calls
 			$source = $site->arguments[0];
 			$type = $source->type_def();
 			if ($source->member_borrow !== null) return $this->nullable_cardinality($site, $source);
-			if ($site->conversion(0) & value_conversion::EXTRACT) {
-				$out = $this->function->place();
-				$this->scoped(function () use ($source, $out) {
-					if (($kind = self::box_kind($source->type_def()->payload_type)) !== null) {
-						$box = $this->converted_carrier_box($kind, $source, value_conversion::EXTRACT | value_conversion::identity);
-						$this->function->store($out, $this->function->define(scalar_opcode::box_size, [$box]));
-						return;
-					}
-					$carrier = $this->runtime_carrier_operand($source);
-					$type = $source->type_def();
-					$payload = $type->lower_cpp_borrow('input');
-					$recipe = new cpp_inline_adapter('count_result', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
-						type_int64::instance(), 'return ' . $type->payload_type->lower_cpp_cardinality(collection_cardinality::count, $payload) . ';',
-						false, headers: $type->cpp_headers());
-					$this->numeric_recipe($recipe, [new lowered_runtime_argument($carrier->type, $carrier)], $out);
-				});
-				return $this->function->load($out);
-			}
 			if ($site->cardinality === collection_cardinality::empty && ($type === type_string::instance() || self::box_kind($type) !== null)) {
 				$out = $this->function->place();
 				$this->scoped(function () use ($out, $type, $source, $site) {
@@ -646,7 +625,7 @@ trait Scalar_Calls
 				$args[$slot] = $this->cursor_argument($parameter, $operand);
 				continue;
 			}
-			if (($parameter_type = $parameter?->type_def()) !== null && self::record_carrier($parameter_type)) {
+			if (($parameter_type = $parameter?->type_def()) instanceof nullable_record_type_definition) {
 				$args[$slot] = $this->optional_record_argument($parameter_type, $operand, $conversion);
 				continue;
 			}
@@ -670,11 +649,6 @@ trait Scalar_Calls
 					$args[$slot] = $this->native_value_slot($type);
 					$this->function->define(scalar_opcode::error_assign, [$args[$slot], $this->optional_operand($operand, $type, $conversion)]);
 				} else $args[$slot] = $this->collection_place($operand);
-				continue;
-			}
-			if ($type === 'vector_string' && $conversion === (value_conversion::EXTRACT | value_conversion::identity)
-				&& $operand->type_def() instanceof type_result_vector_string) {
-				$args[$slot] = $this->checked_string_vector($operand);
 				continue;
 			}
 			if ($parameter !== null && (self::published_text_collection($parameter->type_def()) || self::stored_native_handle($parameter->type_def())
@@ -730,16 +704,6 @@ trait Scalar_Calls
 				if ($operand instanceof ast_struct_default) $this->initialize_record($args[$slot], $operand);
 				else $this->scoped(fn() => $this->initialize_record_value($args[$slot], $operand));
 				$this->complete_record($record, $args[$slot], $operand instanceof ast_struct_default);
-				continue;
-			}
-			if ($parameter?->type_def() instanceof record_type_definition && $operand->type_def() instanceof record_result_type_definition
-				&& $conversion === (value_conversion::EXTRACT | value_conversion::identity)) {
-				$args[$slot] = $this->function->load($this->checked_record_payload($operand));
-				continue;
-			}
-			if ($parameter?->type_def() instanceof shared_record_type_definition && $operand->type_def() instanceof record_result_type_definition
-				&& ($conversion & value_conversion::EXTRACT)) {
-				$args[$slot] = $this->shared_argument($operand, $conversion);
 				continue;
 			}
 			if (($conversion & value_conversion::EXTRACT) && ($record = $parameter?->type_def()) instanceof record_type_definition
@@ -821,7 +785,7 @@ trait Scalar_Calls
 				$this->write_native_value($copy, $operand->type_def(), $operand, $conversion);
 				continue;
 			}
-			if (in_array($type, ['result_int64', 'exception'], true)) {
+			if ($type === 'exception') {
 				$src = $this->error_value($operand, $type, $conversion);
 				if ($signature->inputs[$slot] === 'value') {
 					$args[$slot] = $this->native_value_slot($type);

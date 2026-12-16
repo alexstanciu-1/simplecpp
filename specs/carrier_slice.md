@@ -2,13 +2,70 @@
 
 Doc Status: normative
 
-Scope: v0.2 runtime/API generation. This is the user-requested follow-on to the
-completed numeric/string/vector goal; source compiler integration remains separate.
+The source result rules govern all source flavors. The native API sections
+describe the bounded v0.2 runtime publication and its C++ interface. Source
+admission and generated runtime publication are separate contracts.
+
+## Source result use
+
+`result*` means `result`, `result_or_bool` or `result_or_false`. The
+[carrier composition rules](type_use_modifiers.md#carrier-composition) define
+their permitted payload shapes.
+
+A result is a return protocol with local use. An admitted callable can declare
+a result return type, construct a result at the return boundary or forward a
+compatible result without extracting its payload. A local may bind a result
+once at initialization for local handling. Reassignment and updates of the
+whole result are rejected. Result values cannot be ordinary call arguments
+or parameters, including reference parameters. Neither classes nor structs can
+store results in instance fields or static properties. Globals and collection
+slots cannot store results. An inferred initializer never implicitly extracts a result.
+
+### Implicit checked payload access
+
+A `result*<T>` expression may implicitly supply its payload only in the
+following contexts. The published extraction policy and the operation's
+ordinary admission rules still apply.
+
+- Initialization of an explicitly typed local whose declared type is exactly
+  `T`.
+- An operand of an admitted arithmetic, unary sign, bitwise, ordering or
+  concatenation operator. The operation must admit `T` in that operand
+  position. Logical `xor` and writable updates are outside this list.
+
+Evaluate each operand once. An operation using implicit result access
+evaluates operands in source order and completes the check on each reached
+operand before evaluating the next one. An error or either boolean sentinel
+fails checked access and skips later operands and the final operation. Effects
+already performed remain observable. This is a source ordering requirement
+for these operations under the [evaluation contract](expression_evaluation.md#current-eager-operand-order-2026-11-08).
+Successful access yields exactly one payload layer under `T`'s ordinary
+copy, move and lifetime rules.
+
+All other uses that require the payload use `take(...) = expression`, an
+admitted explicit cast, or another separately specified result operation
+that produces a payload, such as admitted coalescing. A plain assignment,
+call argument, plain return, collection element, index, member receiver,
+iteration source or interpolation does not authorize implicit extraction.
+The restrictions also apply when the destination would box or rewrap the
+payload.
+
+An admitted result-aware operation follows its own state contract.
+`take` and its admitted multi-output spelling observe payload success.
+Presence, conditions, equality and identity, coalescing, constant-label
+dispatch, explicit error inspection and result-aware output may observe
+result states according to their respective rules. A successful absent
+nullable or empty handle remains a payload success for `take`. Observing
+the outer state grants no further implicit extraction.
+
+These source rules supersede broader result conversion, borrowing and writing
+admission in earlier source slices. Native C++ constructors, conversions,
+assignment and lifetime remain governed by the native API sections below.
 
 ## Metadata and public surface
 
-The carriers metadata record owns enabled families, default states, explicit boxing,
-extraction policy and structured-error field identities. Publication selects concrete
+The generator defines the four carrier families, their states and defaults.
+Metadata selects explicit boxing, extraction policy and structured-error field identities. Publication selects concrete
 family/payload pairs. Defaults publish nullable, result, result_or_false and
 result_or_bool for int64, bool_t, string and vector_string: sixteen concrete classes
 in scpp/carriers.hpp, with short names available through short_names.hpp.
@@ -228,11 +285,10 @@ return (($text, $error) = fs_get($path)) ? strlen($text) : $error;
 For a PHP falseable runtime handle such as the return of `mysqli::prepare`,
 a boolean guard tests payload presence.
 
-Member access through `->` on a nullable or result carrier resolves fields and
+Member access through `->` on an admitted nullable carrier resolves fields and
 methods on its declared payload type. The receiver is evaluated once. Access
 checks for a present payload and borrows it with the receiver's readonly or
-writable access. Absence, failure and either boolean sentinel raise an error
-before the selected member is used. A prior condition is optional.
+writable access. Absence raises an error before the selected member is used. A prior condition is optional.
 
 Borrowing preserves the identity of the selected payload. When a method
 argument or the RHS of a compound field update replaces the carrier, the
@@ -240,26 +296,19 @@ operation finishes on the originally selected payload. A plain field store
 evaluates its RHS before selecting the destination. These rules also apply
 when the receiver comes from a call or a nested field.
 
-With the nominal record Result publication, a synchronous authored
+The earlier nominal record Result publication demonstrated that a synchronous authored
 `result<T>` for an inline data struct with scalar or string fields carries
 the constructed record or the original Exception across source units.
-Checked field reads and method calls use the live payload. A failed method
-receiver raises `carrier_no_value` before argument evaluation. Typed by-value
-extraction and `take` copy the record using its ordinary field ownership.
-Only a live payload runs its authored cleanup when the Result is replaced or
-leaves scope.
+Under the [source result rules](#source-result-use), member access requires
+prior extraction. Typed by-value extraction and `take` use the record's
+ordinary field ownership. Only a live payload runs its authored cleanup when
+the result leaves scope.
 
-## PHP indexed reads on string and string-vector Results
+## PHP indexed reads on extracted result payloads
 
-A published `result<vector<string>>` supports `count($result)` and
-`$result[$index]` in PHP. A published `result<string>` supports an indexed
-byte read. Evaluate the Result once and require a present payload. A stored
-failure raises `carrier_no_value`. Counting borrows the vector for the
-duration of the operation and an empty vector counts as zero. An indexed
-read takes an owned payload snapshot before evaluating the index, so
-replacement of the Result by the index expression cannot change the
-selection. Failed extraction skips the index. The payload's ordinary
-index type and bounds checks apply.
+Extract a `result<vector<string>>` before counting or indexing the vector.
+Extract a `result<string>` before reading a byte. An empty vector counts as
+zero and the extracted payload's ordinary index type and bounds rules apply.
 
 ## Nullable scalar instance fields
 

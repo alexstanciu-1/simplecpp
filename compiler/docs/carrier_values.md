@@ -4,11 +4,11 @@ Doc Status: supporting
 
 ## Implemented boundary
 
-The four published families share one transport path: nullable<T>, result<T>,
-result_or_false<T> and result_or_bool<T>. Construction, same-identity copying,
-assignment, by-value arguments/defaults/returns and checked one-layer extraction
-use canonical published types. Exact carrier reference arguments bind their original
-storage; extracted payload copies cannot bind a mutable payload reference.
+Nullable and the three result families use the same packed conversions.
+Nullable supports ordinary assignment and exact reference arguments.
+Results support local initialization and compatible return forwarding.
+[Source result use](../../specs/carrier_slice.md#source-result-use) defines
+the checked operand list and excluded storage and argument contexts.
 
 `?T` normalizes to the existing nullable<T> type-reference tree. PHP locals retain
 this compiler's existing name-first grammar (`$item ?int = 12;`); parameters use
@@ -21,11 +21,9 @@ $absent ?int = null;
 if (isset($absent)) { echo "present"; }
 ```
 
-Explicit `false_sentinel` and `true_sentinel` literals select only metadata-supported
+Explicit `false_sentinel` and `true_sentinel` literals select only published
 alternate states. `result_or_false<bool>` constructed from ordinary `false` contains
-a successful false payload. Null constructs nullable absence only. Same-carrier copying
-preserves the complete state; converting between carrier identities extracts and rewraps
-an admitted payload, and does not silently propagate absence or failure.
+a successful false payload. Null constructs nullable absence only. Same-carrier initialization preserves the complete state.
 
 Strict comparison of a nullable carrier with a null-typed operand reads the
 carrier's presence in either operand order. An empty string is a present value.
@@ -86,7 +84,7 @@ presence operands; no new retained session state or cleanup owner was added.
 
 ## Metadata and generated code
 
-Runtime metadata supplies family states/defaults, extraction policy, payload access,
+The generator defines family states and defaults. Metadata supplies extraction policy, payload access,
 presence bindings and sentinel spellings/factories. Generator validation currently accepts
 the reviewed ABI methods (value, has_value, is_true, from_false/from_true), rejecting unknown
 bindings before output publication. The generated carrier definitions consume those bindings
@@ -112,27 +110,20 @@ Two accepted departures from the donor are explicit:
 - Null does not act as a false sentinel. Use false_sentinel explicitly.
 
 PHP `take` extracts an exact payload and can expose the structured error from
-`result<T>`. The diagnostic has type `Exception` and supports message, file and line inspection. Member
-access through `->` borrows a present payload. See the [PHP extraction and
-member-access contract](../../specs/carrier_slice.md#php-take-outputs).
+`result<T>`. The diagnostic has type `Exception` and supports message, file and line inspection. Extract a result before member access, except for its
+structured error. Nullable record access uses a checked receiver. See the
+[PHP extraction contract](../../specs/carrier_slice.md#php-take-outputs).
 
-An inline `result<Struct>` can hold a struct with direct shared fields. Copying
-the result or extracting its payload copies the struct and retains its shared
-children. Replacing the result releases its old references. A failed `take`
-preserves an existing destination and its shared children.
-
-A synchronous free function can take `result<Struct>` or `result<Class>` by
-value. The caller copies the complete Result at the argument's written
-position. Replacing the parameter changes only that copy. A successful class
-Result retains the same object, while a failed Result retains the same
-exception. The caller releases the copy on return or if a later argument throws.
+An inline `result<Struct>` can hold a struct with direct shared fields.
+Extraction copies the struct and retains its shared children. A failed
+`take` preserves an existing destination and its shared children.
 
 A PHP function returning `result<T>` can explicitly forward the diagnostic with
 `return $error;`. The result constructor checks that the diagnostic is present.
 
 Use `return new Exception("invalid port");` to create a failed result at the current source location.
 Throwing the extracted exception preserves its dynamic class and object identity.
-Automatic error propagation and `result<Exception>` remain deferred. PHP numeric carrier writes and string concatenation writes follow the
+Automatic error propagation and `result<Exception>` remain deferred. PHP nullable numeric writes and string concatenation writes follow the
 checked write contract. Direct carrier echo, general nested carriers and further
 specializations remain deferred. Vector payload copies through a carrier are supported; this does not enable
 arbitrary ordinary vector copying/arguments or new vector operations.

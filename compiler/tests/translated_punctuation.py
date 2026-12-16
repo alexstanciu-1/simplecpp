@@ -136,7 +136,7 @@ def verify(work):
     assert expected['php', 'let letValue'] != expected['js', 'let letValue']
     main = [DRIVER, LAYOUT_REPAIR, 'repair_layout();']
     for mode, source, _ in rows:
-        main.append(f'show(hex2bin("{source.encode().hex()}"), Scan_Flavor::{mode});')
+        main.append(f'show((string)hex2bin("{source.encode().hex()}"), Scan_Flavor::{mode});')
     (app/'main.phs').write_text('\n'.join([*main, 'return 8;']))
     generated = work/'generated'
     result = fresh_build(app, generated)

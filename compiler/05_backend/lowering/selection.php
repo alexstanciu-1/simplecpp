@@ -68,9 +68,14 @@ trait Lowered_Selection
 			return;
 		}
 		if (self::carrier_name($e->type_def()) !== null) {
-			// Both supported layouts initialize the payload to zero on the absent path.
+			// Split storage encodes absence and false as zero, and the true sentinel as one.
 			$value = $this->carrier_operand($e);
-			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($this->function->field($value, 'payload')), 0, $yes, $no);
+			$word = $this->function->load($this->function->field($value, 'payload'));
+			$payload = $e->value_type();
+			if ($payload->scalar_kind() === value_kind::floating) {
+				$word = $this->native_truth($payload, new lowered_runtime_argument('float64_bits', $word), cpp_adapter_mode::value);
+			}
+			$this->function->instructions[] = new lowered_branch('ne', $word, 0, $yes, $no);
 			return;
 		}
 		if ($e instanceof ast_comparison_chain) {
@@ -140,14 +145,8 @@ trait Lowered_Selection
 				$this->function->instructions[] = new lowered_branch('ne', $this->native_carrier_presence($e), 0, $yes, $no);
 				return;
 			}
-			if ($type instanceof type_nullable_string) {
-				$value = $this->nullable_string_operand($e);
-				$truth = $this->native_truth($type, new lowered_runtime_argument($value->type, $value), cpp_adapter_mode::const_reference);
-				$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
-				return;
-			}
-			if (self::native_structured_scalar_result($type)) {
-				$value = $this->runtime_carrier_operand($e);
+			if ($type instanceof type_nullable_string || self::native_structured_scalar_result($type)) {
+				$value = $this->native_payload_operand($e);
 				$truth = $this->native_truth($type, new lowered_runtime_argument($value->type, $value), cpp_adapter_mode::const_reference);
 				$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
 				return;

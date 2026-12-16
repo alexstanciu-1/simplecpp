@@ -775,12 +775,6 @@
       "false": {"literal": "false_sentinel", "factory": "from_false"},
       "true": {"literal": "true_sentinel", "factory": "from_true"}
     },
-    "families": {
-      "nullable": { "default_state": "empty", "states": { "value": "payload", "empty": null } },
-      "result": { "default_state": "value", "states": { "value": "payload", "error": "exception" } },
-      "result_or_false": { "default_state": "false", "states": { "value": "payload", "false": null } },
-      "result_or_bool": { "default_state": "false", "states": { "value": "payload", "false": null, "true": null } }
-    },
     "error": {
       "type": "exception",
       "message": "string",
@@ -792,23 +786,6 @@
   },
   "ownership": {
     "binding": "std_smart_pointer_inline",
-    "families": [
-      "shared",
-      "weak",
-      "unique"
-    ],
-    "default": "empty",
-    "construction": "explicit_factory",
-    "access": "checked_borrow",
-    "empty_access": "throw_runtime_error",
-    "weak_access": "explicit_lock",
-    "payload": "registered_record",
-    "value": {
-      "binding": "inline_record",
-      "construction": "explicit",
-      "special_members": "payload",
-      "access": "borrow"
-    },
     "const_pointee": "explicit_add_const"
   },
   "hash": {

@@ -559,8 +559,8 @@ SCPP;
 	$expected = '0,1,0,-1,2,1,2,-1';
 	if ($flavor === flavor::php) {
 		$source = '';
-		foreach ($searches as $call) {
-			$source .= '$pos = ' . $call . '; if (isset($pos)) { echo $pos + 0; } else { echo "false"; } echo ",";';
+		foreach ($searches as $i => $call) {
+			$source .= '$pos' . $i . ' = ' . $call . '; if (isset($pos' . $i . ')) { echo $pos' . $i . ' + 0; } else { echo "false"; } echo ",";';
 		}
 		$search = $prepare($source . 'return 8;');
 		verify($search->file->main()->body()->statements[0]->type_def() === scpp\compiler\type_result_or_false_int64::instance(),
@@ -576,9 +576,22 @@ SCPP;
 		&& str_contains($search_cpp, $last . '('), 'Byte search selected the wrong binding');
 	$fixtures[$flavor->name . '-search'] = ['cpp' => $search_cpp, 'stdout_hex' => bin2hex($expected)];
 	if ($flavor === flavor::php) {
-		$source = 'function show_position(result_or_false<int> $p): void { if (isset($p)) { echo $p + 0; } else { echo "F"; } echo ","; }';
-		$source .= 'function probe_search(string $s, string $n): void { show_position(stripos($s,$n)); show_position(strripos($s,$n));'
-			. '$i = -strlen($s); while ($i <= strlen($s)) { show_position(stripos($s,$n,$i)); show_position(strripos($s,$n,$i)); $i += 1; } }';
+		$source = <<<'SCPP'
+function probe_search(string $s, string $n): void {
+    if (take($first) = stripos($s, $n)) { echo $first; } else { echo "F"; }
+    echo ",";
+    if (take($last) = strripos($s, $n)) { echo $last; } else { echo "F"; }
+    echo ",";
+    $i = -strlen($s);
+    while ($i <= strlen($s)) {
+        if (take($forward) = stripos($s, $n, $i)) { echo $forward; } else { echo "F"; }
+        echo ",";
+        if (take($backward) = strripos($s, $n, $i)) { echo $backward; } else { echo "F"; }
+        echo ",";
+        $i += 1;
+    }
+}
+SCPP;
 		$expected = '';
 		$literal = static function (string $bytes): string {
 			$parts = [];
@@ -635,7 +648,7 @@ SCPP;
 	foreach ($cases as [$subject, $needle, $offset, $forward, $reverse]) {
 		foreach ([$first => $forward, $last => $reverse] as $op => $answer) {
 			$call = $position_call($op, $subject, $needle, $offset);
-			$source .= $php ? '$pos = ' . $call . '; if (isset($pos)) { echo $pos + 0; } else { echo "false"; } echo ",";'
+			$source .= $php ? 'if (take($pos) = ' . $call . ') { echo $pos + 0; } else { echo "false"; } echo ",";'
 				: "echo $call, \",\";";
 			$expected .= ($php && $answer === -1 ? 'false' : $answer) . ',';
 		}

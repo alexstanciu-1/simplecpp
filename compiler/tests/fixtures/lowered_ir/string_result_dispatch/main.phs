@@ -1,24 +1,24 @@
 if (cli_argc() === 2) {
-    $missing = subject(3);
+    $missing string = subject(3);
     echo (int)$missing[replace_for_byte($missing)];
     return 13;
 }
 if (cli_argc() === 3) {
-    $missing = subject(3);
-    $missing .= replace_for_append($missing);
+    $missing string = subject(3);
+    $missing .= (string)replace_for_append($missing);
     return 15;
 }
 if (cli_argc() === 4) {
-    $missing = subject(3);
-    echo $missing . replace_for_append($missing);
+    $missing_result = subject(3);
+    $slot = "";
+    echo $missing_result . replace_for_append($slot);
     return 16;
 }
 
 for ($state = 0; $state < 5; $state++) {
-    $value = subject($state);
-    $matched = direct_match($value);
-    if ($matched !== take_match($value) || direct_switch($value) !== take_switch($value)
-        || $matched !== direct_switch($value)) { return 1; }
+    $matched = direct_match($state);
+    if ($matched !== take_match($state) || direct_switch($state) !== take_switch($state)
+        || $matched !== direct_switch($state)) { return 1; }
     echo $matched, ",";
 }
 
@@ -43,7 +43,7 @@ if ($number !== 0) { return 7; }
 take($number, $error) = packed_number_match(1);
 if (!$error || $error->get_message() !== "stored number error" || $number !== 0) { return 8; }
 try {
-    $selected = packed_number_match(2);
+    $thrown_result = packed_number_match(2);
     return 9;
 } catch (Exception $thrown) {
     echo $thrown->get_message();
@@ -54,10 +54,11 @@ for ($state = 1; $state <= 2; $state++) {
     take($kept, $error) = packed_elvis($state);
     if (!$error || $error->get_message() !== "stored number error" || $kept !== 7) { return 12; }
 }
-$indexed = subject(2);
-if ((int)$indexed[replace_for_byte($indexed)] !== 97 || $indexed . "" !== "z") { return 14; }
-$append = subject(0);
-$append .= replace_for_append($append);
+$indexed string = subject(2);
+$snapshot = $indexed;
+if ((int)$snapshot[replace_for_byte($indexed)] !== 97 || $indexed . "" !== "z") { return 14; }
+$append string = subject(0);
+$append .= (string)replace_for_append($append);
 if (($append . "!") !== "x\0!") { return 17; }
 try {
     $append .= throw_after_replacement($append);

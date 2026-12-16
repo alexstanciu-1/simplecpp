@@ -123,14 +123,7 @@ trait Lowered_Carriers
 	/** Extract a checked scalar payload or apply the prepared cast recipe. */
 	private function converted_carrier_word(ast_cast_expression $cast): string
 	{
-		$source = $cast->operand;
-		if ($cast->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) {
-			if (self::carrier_name($source->type_def()) !== null) return $this->carrier_extract($source);
-			if (self::error_type($source->type_def()) === 'result_int64') return $this->observe_result($source, scalar_opcode::result_payload);
-		}
-		$out = $this->function->place();
-		$this->write_carrier_conversion($out, $cast->type_def(), $cast->operand, $cast->conversion());
-		return $this->function->load($out);
+		return $this->word_operand($cast->type_def(), $cast->operand, $cast->conversion());
 	}
 
 	/** Read the previous payload before the RHS, then publish only after append succeeds. */
@@ -140,7 +133,7 @@ trait Lowered_Carriers
 		$value = $this->string_literal_slot('');
 		$this->function->define(scalar_opcode::result_copy_payload, [$value, $target]);
 		$rhs = $this->function->place('string');
-		$this->initialize_string($rhs, $statement->value, $statement->value->type_def() instanceof carrier_type_definition ? value_conversion::EXTRACT | value_conversion::identity : value_conversion::identity);
+		$this->initialize_string($rhs, $statement->value, $statement->conversion());
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $value, $rhs);
 		$recipe = new cpp_inline_adapter('wrap_string', [new cpp_adapter_parameter(type_string::instance(), 'value', cpp_adapter_mode::const_reference)],
 			$type, 'return ' . $type->lower_cpp_conversion(value_conversion::WRAP | value_conversion::identity, 'value', source_type: type_string::instance()) . ';', false, headers: $type->cpp_headers());
@@ -229,13 +222,7 @@ trait Lowered_Carriers
 	/** A checked extraction writes only after the source has produced a present string. */
 	private function extract_string(scalar_place $destination, ast_expression $source): void
 	{
-		if ($source instanceof ast_call_expression) {
-			$type = $source->type_def();
-			if ($type instanceof type_nullable_string) {
-				$carrier = $this->native_value_slot('nullable_string');
-				$this->write_nullable_string($carrier, $source, value_conversion::identity);
-			} else $carrier = $this->runtime_carrier_operand($source);
-		} else $carrier = $this->reference($source);
+		$carrier = $this->native_payload_operand($source);
 		$this->function->define(scalar_opcode::result_copy_payload, [$destination, $carrier]);
 	}
 
@@ -577,7 +564,7 @@ trait Lowered_Carriers
 	}
 
 	/** Use the native storage of a string carrier or an exception-bearing scalar result. */
-	private function native_coalescing_operand(ast_expression $source): scalar_place
+	private function native_payload_operand(ast_expression $source): scalar_place
 	{
 		$type = $source->type_def();
 		if ($type instanceof type_nullable_string) return $this->nullable_string_operand($source);
@@ -591,7 +578,7 @@ trait Lowered_Carriers
 	private function write_native_coalesce(scalar_place $result, ast_binary_expression $source, ?scalar_place $carrier = null): void
 	{
 		$this->begin_flow();
-		$carrier ??= $this->native_coalescing_operand($source->left);
+		$carrier ??= $this->native_payload_operand($source->left);
 		$yes = $this->label('present');
 		$no = $this->label('absent');
 		$end = $this->label('selected');
@@ -606,7 +593,7 @@ trait Lowered_Carriers
 			if ($right instanceof ast_throw_expression) {
 				$this->write_selected_value($result, $right);
 			} elseif ($right->type_def() instanceof carrier_type_definition) {
-				$fallback = $this->native_coalescing_operand($right);
+				$fallback = $this->native_payload_operand($right);
 				$present = $this->function->define(scalar_opcode::result_present, [$fallback]);
 				$this->function->define(scalar_opcode::coalesce_checked, [$present, 0]);
 				$this->function->define(scalar_opcode::result_copy_payload, [$result, $fallback]);

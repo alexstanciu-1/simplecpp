@@ -21,3 +21,9 @@ Run the grouped family fixtures with
 `ctest --preset default -R '^compiler_capabilities_'` after configuring and
 building the default preset. The driver also accepts an individual fixture
 name, for example `python3 -B compiler/tests/compiler_capabilities/run.py integer_control`.
+
+The `carrier_value_arguments` fixture also runs [carrier admission](carrier_admission.php)
+in one frontend process alongside the native builds. It checks all three result
+protocols in instance and static storage on classes and structs, parameter
+binding, forbidden nesting and operations that require explicit extraction.
+The positive C++ and LLVM programs share the same source and expected output.

@@ -19,7 +19,7 @@ foreach (json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERRO
     echo \scpp\compiler\Cpp_String_Literals::bytes(hex2bin($hex)), "\n";
 }
 ''', BOOT], input=json.dumps(hex_inputs).encode())
-    entry = ''.join(f'echo cpp_literal_bytes(hex2bin("{value}")), "\\n";' for value in hex_inputs)
+    entry = ''.join(f'echo cpp_literal_bytes((string)hex2bin("{value}")), "\\n";' for value in hex_inputs)
     return entry + 'return 8;', oracle
 
 

@@ -80,9 +80,9 @@ with tempfile.TemporaryDirectory(prefix='text-helpers-') as tmp:
     app.mkdir()
     main = app/'main.phs'
     main.write_text(source)
-    (app/'scan.cpp').write_text('int cpp_find(string s) { return string_byte_find_if(s,is_zero(...)); }')
-    (app/'scan.js').write_text('function js_find(s:string): int { return string_byte_find_if(s,is_zero(...)); }')
-    (app/'scan.py').write_text('def py_find(s: string, predicate: callback<bool,int>) -> int:\n    return string_byte_find_if(s,predicate)\n')
+    (app/'scan.cpp').write_text('int cpp_find(string s) { return (int)string_byte_find_if(s,is_zero(...)); }')
+    (app/'scan.js').write_text('function js_find(s:string): int { return (int)string_byte_find_if(s,is_zero(...)); }')
+    (app/'scan.py').write_text('def py_find(s: string, predicate: callback<bool,int>) -> int:\n    return string_byte_find_if(s,predicate) + 0\n')
     declarations = """
 function high_byte(int $b): bool { return $b===195; }
 function is_zero(int $b): bool { return $b===0; }

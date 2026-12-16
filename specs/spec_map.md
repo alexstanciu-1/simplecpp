@@ -4,6 +4,8 @@ Doc Status: normative
 
 Language contracts under this directory own source meaning. The [frontend contract](compiler_frontends.md) describes source flavors. The [registered expression provider contract](expression_providers.md) describes module-selected braced expressions. Read the contract for the operation being changed, including the [evaluation rules](expression_evaluation.md), [type-use modifiers](type_use_modifiers.md), [async calls](async_await.md) and [collection traversal](collection_traversal.md).
 
+[Carrier composition](type_use_modifiers.md#carrier-composition) defines permitted wrapper shapes. [Source result use](carrier_slice.md#source-result-use) defines local use, state observation and implicit checked payload access.
+
 The [runtime API summary](runtime_api_summary.md) and its family specifications, including the [filesystem](filesystem_module.md), [JSON](json_module.md), [regex](regex_module.md), [mysqli, UI and Webview](database_desktop_modules.md) and [Stream I/O, Process and curl](stream_process_curl_modules.md), and [FastCGI](fastcgi_module.md) modules, define the published native surfaces. The [compiler documentation](../compiler/README.md) explains preparation, lowering and implementation coverage. A source rule may have a smaller implemented surface in a particular frontend.
 
 [Native selector writers](selector_writers.md) defines selector catalogs for JSON output and ORM row binding.

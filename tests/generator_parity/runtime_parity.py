@@ -182,18 +182,17 @@ def carrier_cases(proof, m, p):
     full['operators'] = []
     full['vectors']['specializations'] = [dict(element=t,native_index=False,native_value='none',operations=[],casts_from=[]) for t in elements]
     payloads = [t for t in elements if t != 'null_t'] + ['vector_' + t for t in elements]
-    full['carriers']['specializations'] = [dict(family=f,payload=t) for f in m['carriers']['families'] for t in payloads]
+    full['carriers']['specializations'] = [dict(family=f,payload=t) for f in ('nullable', 'result', 'result_or_false', 'result_or_bool') for t in payloads]
     all_carriers = proof.check('all-carrier-payloads',m,full)
     assert len(all_carriers['carriers']) == 92 and not all_carriers['operations']
     proof.check('all-explicit-carrier-payloads',changed,full)
-    for family in m['carriers']['families']:
+    for family in ('nullable', 'result', 'result_or_false', 'result_or_bool'):
         q = copy.deepcopy(full); q['carriers']['specializations'] = [dict(family=family,payload='int64')]
         result = proof.check('only-' + family,m,q)
         assert ('error' in result) == (family == 'result')
     for path, value in [
         (['carriers','extraction'],'unchecked'), (['carriers','construction'],'implicit'),
-        (['carriers','families','result'],'error'), (['carriers','families','nullable'],'value'),
-        (['carriers','families','result_or_bool'],'true'), (['carriers','families','other'],'value'),
+        (['carriers','families'], {'result': {'default_state': 'error'}}),
         (['carriers','error','state'],'message_not_empty'), (['carriers','error','line'],'int32'),
         (['carriers','error','type'],'string'), (['carriers','error','message'],'native'),
     ]:
@@ -265,8 +264,8 @@ def ownership_cases(proof, m, p, default):
         (['ownership','default'],'value'), (['ownership','construction'],'implicit'),
         (['ownership','access'],'unchecked'), (['ownership','weak_access'],'implicit'),
         (['ownership','payload'],'generic'), (['ownership','const_pointee'],'implicit'),
-        (['ownership','value','special_members'],'always_noexcept'),
-        (['ownership','value','binding'],'heap_record'), (['ownership','extra'],True),
+        (['ownership','value'],{'special_members':'always_noexcept'}),
+        (['ownership','value'],{'binding':'heap_record'}), (['ownership','extra'],True),
     ]:
         proof.mutations(m,p,[(path,value)],'metadata')
         proof.mutations(m,default,[(path,value)],'metadata')
@@ -294,7 +293,7 @@ def ownership_cases(proof, m, p, default):
         proof.check('owner-name-collision-' + collision,m,q,False)
     q = copy.deepcopy(p); q['ownership']['records'][1]['name'] = 'shared_record_probe'
     proof.check('record-specialization-collision',m,q,False)
-    for missing in ['value','const_pointee']:
+    for missing in ['const_pointee']:
         changed = copy.deepcopy(m); del changed['ownership'][missing]
         proof.check('missing-owner-policy-' + missing,changed,p,False)
         q = copy.deepcopy(p); q['ownership']['records'] = [q['ownership']['records'][0]]

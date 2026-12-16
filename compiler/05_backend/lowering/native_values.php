@@ -241,13 +241,6 @@ trait Lowered_Native_Values
 	private function write_native_value(scalar_place $slot, type_definition $target, ast_expression $source, int $conversion): void
 	{
 		$source = $this->awaited_operand($source);
-		if ($target instanceof type_result_float64 && $source instanceof ast_update_expression
-			&& $source->type_def() === $target && $source->update::class === ast_update_statement::class && $conversion === value_conversion::identity) {
-			$snapshot = $this->opaque_slot($target);
-			$this->update_numeric_result($source->update, $target, $snapshot);
-			$this->function->define(scalar_opcode::error_assign, [$slot, $snapshot]);
-			return;
-		}
 		if ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) {
 			if ($conversion !== value_conversion::identity || $source->type_def() !== $target) Scalar_Lowering::unsupported($source);
 			if ($source instanceof ast_ternary_expression && $source->when_true === null) $this->write_result_elvis($slot, $source);

@@ -74,10 +74,10 @@ final class Scalar_Lowering
 				continue;
 			}
 			$type = $p->type_def();
-			if ($type instanceof nullable_record_type_definition || $type instanceof record_result_type_definition) {
+			if ($type instanceof nullable_record_type_definition) {
 				if ($p->mode !== passing_mode::value || $fn->is_async || $fn->has_receiver() || $fn->is_static) self::unsupported($p);
 				if ($default !== null) {
-					if (!$type instanceof nullable_record_type_definition || $p->default_conversion() !== value_conversion::empty_carrier) self::unsupported($p);
+					if ($p->default_conversion() !== value_conversion::empty_carrier) self::unsupported($p);
 					$defaults[$i] = null;
 				}
 				$parameter_types[$i] = Lowered_Declarations::optional_record_name($type);
@@ -174,8 +174,8 @@ final class Scalar_Lowering
 				continue;
 			}
 			if (!$p->type_reference instanceof ast_variadic_type_reference && !$fn->is_async && !$fn->has_receiver()
-				&& (Scalar_Function_Lowering::text_result($p->type_def()) || Scalar_Function_Lowering::boxed_carrier($p->type_def()) || (Scalar_Function_Lowering::native_handle($p->type_def())
-					&& ($p->mode === passing_mode::value || $p->type_def() instanceof text_builder_type)))) {
+				&& Scalar_Function_Lowering::native_handle($p->type_def())
+					&& ($p->mode === passing_mode::value || $p->type_def() instanceof text_builder_type)) {
 				$inputs[] = match ($p->mode) {
 					passing_mode::value => 'snapshot',
 					passing_mode::reference => 'place',

@@ -13,12 +13,12 @@ $source = <<<'SCPP'
 class PortFailure extends Exception { public int $port = 0; public function __construct() { $this->port = $this->get_line(); } }
 function validated(PortFailure $failure): result<int> { return $failure; }
 function bad_port(): result<int> { return new Exception("port"); }
-function rethrow_result(result<int> $result): void {
-    take($value, $error, $ok) = $result;
+function rethrow_result(PortFailure $original): void {
+    take($value, $error, $ok) = validated($original);
     if (!$ok) { throw $error; }
 }
 $original = new PortFailure();
-try { rethrow_result(validated($original)); }
+try { rethrow_result($original); }
 catch (PortFailure $caught) {
     if ($caught->port !== 8 || $original !== $caught || $caught->get_line() !== 8 || $caught->get_file() !== "take") { return 83; }
     $caught->port = 42;
@@ -29,31 +29,50 @@ $bad = bad_port();
 if ($valid || $problem->get_line() !== 3 || $problem->get_message() !== "port") { return 85; }
 $factory = Exception::make("factory");
 if ($factory->get_line() !== 18 || $factory->get_file() !== "take") { return 86; }
-function length_or_error(result<string> $input): result<int> {
+function text_result(Exception $failure): result<string> {
+    if ($failure) { return $failure; }
+    return "";
+}
+function number_result(Exception $failure): result<int> {
+    if ($failure) { return $failure; }
+    return 0;
+}
+function state_result(int $state): result_or_bool<int> {
+    if ($state === 1) { return true_sentinel; }
+    if ($state === 2) { return false_sentinel; }
+    return 0;
+}
+function length_or_error(Exception $failure): result<int> {
+    $input = text_result($failure);
     return (($text, $diagnostic) = $input) ? strlen($text) : $diagnostic;
 }
-function diagnostic_guard(result<string> $input): result<int> {
+function diagnostic_guard(Exception $failure): result<int> {
+    $input = text_result($failure);
     ($text, $error) = $input;
     if ($error) { return $error; }
     return strlen($text);
 }
-function diagnostic_arm(result<string> $input): result<int> {
+function diagnostic_arm(Exception $failure): result<int> {
+    $input = text_result($failure);
     ($text, $error, $ok) = $input;
     $ok = false;
     return !$error ? strlen($text) : $error;
 }
-function forward_unchecked(result<string> $input): result<int> {
+function forward_unchecked(Exception $failure): result<int> {
+    $input = text_result($failure);
     take($text, $diagnostic, $ok) = $input;
     return $diagnostic;
 }
 function hit(int &$calls): result_or_false<int> { $calls++; return 0; }
-function guarded(result_or_false<int> $r): int {
+function guarded(string $text): int {
+    $r = strpos($text, "a");
     ($value, $ok) = $r;
     if (!$ok) { return -1; }
     $ok = false;
     return $value;
 }
-function structured(result<int> $r): int {
+function structured(Exception $failure): int {
+    $r = number_result($failure);
     ($value, $error, $ok) = $r;
     if ($error) {
         if (!$error) { return -98; }
@@ -65,12 +84,14 @@ function structured(result<int> $r): int {
     }
     return -97;
 }
-function sentinel(result_or_bool<int> $r): int {
+function sentinel(int $state): int {
+    $r = state_result($state);
     $value int = 17;
     take($value, $ok) = $r;
     return $value;
 }
-function falsy(result_or_false<bool> $r): int {
+function falsy(): int {
+    $r result_or_false<bool> = false;
     take($value, $ok) = $r;
     if (!$ok) { return 2; }
     if ($value) { return 1; }
@@ -84,11 +105,13 @@ function position(string $s, int &$calls, int &$hits): int {
     return (take($p) = counted_position($s, $calls)) ? bumped($p, $hits) : -1;
 }
 function bumped(int $p, int &$hits): int { $hits++; return $p; }
-function kept(result<string> $r): string {
+function kept(Exception $failure): string {
+    $r = text_result($failure);
     $text = "fallback";
     return !(($text,$error)=$r) ? $text : $text;
 }
-function bool_state(result_or_bool<int> $r): int {
+function bool_state(int $state): int {
+    $r = state_result($state);
     ($n,$ok)=$r;
     return $ok ? $n : -1;
 }
@@ -120,23 +143,22 @@ function existing_loop(int &$calls, int $hits, bool $stop): string {
     if ($ok) {return "hit:" . $row;}
     return "bad status";
 }
-$falsePayload result_or_false<bool> = false;
-echo falsy($falsePayload);
+echo falsy();
 $calls int = 0;
 $ok = take($first) = hit($calls);
 if (!$ok) { return 90; }
 echo $first, $calls;
 $miss result_or_false<int> = false_sentinel;
-echo guarded($miss), guarded(hit($calls)), $calls;
+echo guarded(""), guarded("a");
+$again = hit($calls);
+echo $calls;
 $previous int = 81;
 take($previous) = $miss;
 echo $previous;
 ($fallback, $unused) = $miss;
 $fallback = 6;
 echo $fallback;
-$t result_or_bool<int> = true_sentinel;
-$f result_or_bool<int> = false_sentinel;
-$payload result_or_bool<int> = 0; echo sentinel($t), sentinel($f), sentinel($payload);
+echo sentinel(1), sentinel(2), sentinel(0);
 if (!(take($next) = hit($calls))) { return 90; }
 echo $next;
 return 8;
@@ -145,11 +167,10 @@ $cpp = $compile($source);
 $cpp = "#include <stdexcept>\n#include <string_view>\nint verify_take();\n" . str_replace('::scpp_scalar::entry,', '::verify_take,', $cpp) . <<<'CPP'
 
 int verify_take() {
-    scpp::result_int64 zero{scpp::int64{0}};
-    scpp::result_int64 failed{scpp::error_t{scpp::string{"failure"}, scpp::int64{37}}};
-    if (scpp_scalar::fn_structured(zero) != 0) return 91;
+    scpp::exception empty{};
+    scpp::exception failed{scpp::string{"failure"}, scpp::int64{37}};
+    if (scpp_scalar::fn_structured(empty) != 0) return 91;
     if (scpp_scalar::fn_structured(failed) != 37) return 92;
-    scpp::result_string empty{scpp::string{}};
     if (scpp_scalar::fn_length_or_error(empty).value() != 0) return 93;
     if (scpp_scalar::fn_diagnostic_guard(empty).value() != 0 || scpp_scalar::fn_diagnostic_arm(empty).value() != 0) return 87;
     scpp::int64 calls = 0, hits = 0;
@@ -168,16 +189,15 @@ int verify_take() {
     scpp::string found{"abc"}, missing{"zzz"};
     if (scpp_scalar::fn_position(found, calls, hits) != 0 ||
         scpp_scalar::fn_position(missing, calls, hits) != -1 || calls != 2 || hits != 1) return 97;
-    if (scpp_scalar::fn_bool_state(scpp_scalar::ir_bool_sentinel_int64{0, 1}) != -1 ||
-        scpp_scalar::fn_bool_state(scpp_scalar::ir_bool_sentinel_int64{0, 0}) != -1) return 98;
+    if (scpp_scalar::fn_bool_state(1) != -1 ||
+        scpp_scalar::fn_bool_state(2) != -1) return 98;
     for (const auto& message : {scpp::string{"failure"}, scpp::string{}}) {
         scpp::error_t error{message, scpp::int64{37}, scpp::string{"input.phs"}};
         const scpp::result_int64 expected{error};
-        scpp::result_string guarded{error}, arm{error}, kept{error}, length{error};
-        if (scpp_scalar::fn_diagnostic_guard(guarded).error().ptr != error.ptr ||
-            scpp_scalar::fn_diagnostic_arm(arm).error().ptr != error.ptr) return 88;
-        if (scpp_scalar::fn_kept(kept) != scpp::string{"fallback"}) return 99;
-        if (!scpp_scalar::fn_length_or_error(length).same_error_identity(expected)) return 94;
+        if (scpp_scalar::fn_diagnostic_guard(error).error().ptr != error.ptr ||
+            scpp_scalar::fn_diagnostic_arm(error).error().ptr != error.ptr) return 88;
+        if (scpp_scalar::fn_kept(error) != scpp::string{"fallback"}) return 99;
+        if (!scpp_scalar::fn_length_or_error(error).same_error_identity(expected)) return 94;
     }
     try { (void)scpp_scalar::fn_forward_unchecked(empty); return 95; }
     catch (const std::invalid_argument& error) {
@@ -188,7 +208,7 @@ int verify_take() {
 CPP;
 foreach (['int', '?int', 'result_or_false<int>', 'result_or_bool<int>'] as $destination) {
 	try {
-		$compile('function bad(result<string> $r): ' . $destination . ' { take($v,$e,$ok)=$r; return $e; } return 8;');
+		$compile('function bad(): ' . $destination . ' { $r result<string> = ""; take($v,$e,$ok)=$r; return $e; } return 8;');
 	} catch (diagnostic|diagnostic_group $e) {
 		if (!str_contains($e->getMessage(), 'Exception')) throw $e;
 		continue;
@@ -212,7 +232,7 @@ foreach ([
 ] as $body) {
 	try {
 		$compile('function overwrite_error(Exception &$slot, Exception $other): void { $slot=$other; } '
-			. 'function invalid(result<string> $r, Exception $other, bool $flag): int {' . $body . 'return strlen($v);} return 8;');
+			. 'function invalid(Exception $other, bool $flag): int { $r result<string> = ""; ' . $body . 'return strlen($v);} return 8;');
 	} catch (diagnostic|diagnostic_group $e) {
 		if (!str_contains($e->getMessage(), 'Check take success before using fresh output: v')) throw $e;
 		continue;
@@ -236,7 +256,7 @@ foreach ([
 	'($v,$ok)=$r; echo $v;',
 	'($v,$ok)=$r; $ok=true; if (!$ok) { return 8; } echo $v;',
 	'($v,$ok)=$r; $alias =& $ok; $alias=true; if (!$ok) { return 8; } echo $v;',
-	'function unsafe(bool &$a, bool &$b, result_or_false<int> $r): void { $a=take($v)=$r; $b=true; if ($a) { echo $v; } }',
+	'function unsafe(bool &$a, bool &$b): void { $r result_or_false<int> = false_sentinel; $a=take($v)=$r; $b=true; if ($a) { echo $v; } }',
 	'($v,$ok)=$r; overwrite($ok); if (!$ok) { return 8; } echo $v;',
 	'($v,$ok)=$r; if ($ok) { echo $v; } echo $v;',
 	'$v float=2.0; take($v)=$r;',

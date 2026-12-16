@@ -35,10 +35,6 @@ trait Scalar_Expressions
 			return $this->function->field($this->range_place($argument->receiver), $argument->field);
 		}
 		if ($argument instanceof ast_this_expression) return $this->receiver ?? Scalar_Lowering::unsupported($argument);
-		if ($argument instanceof ast_field_expression && $argument->receiver->member_borrow instanceof record_result_type_definition
-			&& self::record_carrier($argument->receiver->type_def())) {
-			return $this->function->field($this->record_result_receiver($argument->receiver), $argument->field);
-		}
 		if ($argument instanceof ast_field_expression && $argument->field_access !== null) return $this->record_field_place($argument);
 		if ($argument instanceof ast_name_expression && ($global = $argument->declaration()) instanceof ast_global_declaration) {
 			if ($argument instanceof ast_qualified_data) $this->discard_static_qualifier($argument->receiver);
@@ -64,19 +60,18 @@ trait Scalar_Expressions
 	{
 		$receiver = $field->receiver;
 		$access = $field->field_access;
-		if ($access === record_field_access::inline) {
+		if ($access === record_field_access::checked_inline) {
+			$base = $this->checked_record_payload($receiver);
+		} elseif ($access === record_field_access::inline) {
 			$base = match (true) {
 				$receiver instanceof ast_call_expression && $receiver->reference_origin() === null => $this->record_source($receiver),
 				$retain_shared => $this->collection_place($receiver),
 				default => $this->reference($receiver),
 			};
 		} else {
-			// Some indexed reads produce a retained handle instead of a stable slot.
-			if ($access === record_field_access::checked_shared && ($retain_shared || ($receiver instanceof ast_index_expression
-				&& (self::owner_hash_kind($receiver->receiver->type_def()) !== null
-					|| self::owner_optional($receiver->receiver->type_def()) !== null)))) $access = record_field_access::temporary_shared;
+			if ($retain_shared && $access === record_field_access::checked_shared) $access = record_field_access::temporary_shared;
 			$owner = match ($access) {
-				record_field_access::temporary_shared => $this->owner_snapshot(builtin_drop::shared, $receiver),
+				record_field_access::scoped_shared, record_field_access::temporary_shared => $this->owner_snapshot(builtin_drop::shared, $receiver),
 				record_field_access::temporary_unique => $this->owner_snapshot(builtin_drop::unique, $receiver),
 				record_field_access::checked_shared, record_field_access::checked_unique => $this->reference($receiver),
 			};
@@ -96,12 +91,8 @@ trait Scalar_Expressions
 	private function read_record_field(ast_field_expression $field): string
 	{
 		$access = $field->field_access;
-		$receiver = $field->receiver;
-		$type = $field->type_def();
-		$short_lived = $access === record_field_access::temporary_unique
-			|| ($access === record_field_access::temporary_shared && ($receiver instanceof ast_ownership_expression
-				|| ($receiver instanceof ast_call_expression && in_array($type, [type_int64::instance(), type_bool::instance()], true))));
-		if (!$short_lived || Lowered_Declarations::scalar_storage($type) === null) return $this->function->load($this->reference($field));
+		if (($access !== record_field_access::temporary_unique && $access !== record_field_access::scoped_shared)
+			|| Lowered_Declarations::scalar_storage($field->type_def()) === null) return $this->function->load($this->reference($field));
 		$result = $this->function->place();
 		$this->scoped(fn() => $this->function->store($result, $this->function->load($this->reference($field))));
 		return $this->function->load($result);
@@ -166,7 +157,7 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_take_expression) return $this->take_scalar($value);
 		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null
-			&& ($receiver = $entry->read_receiver_type()) instanceof boxed_type_definition) {
+			&& ($receiver = $entry->receiver->type_def()) instanceof boxed_type_definition) {
 			return $this->boxed_entry_isset($entry, $receiver);
 		}
 		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null && $entry->receiver->member_borrow !== null) {

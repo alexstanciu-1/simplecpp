@@ -215,7 +215,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
             (['mixed'], (1, b'F', b'carrier_no_value\n')),
             (['dynamic', 'failure'], (1, b'F', b'carrier_no_value\n')),
             (['mixed', 'interpolation', 'failure'], (1, b'Fprior:', b'carrier_no_value\n')),
-            (['mixed', 'interpolation', 'successful', 'null'], (1, b'prior:', b'boxed_scalar_kind\n')),
+            (['mixed', 'interpolation', 'successful', 'null'], (0, b'prior:value=null', b'')),
             (['mixed-index-failure'] * 5, (1, b'F', b'carrier_no_value\n')),
             (['strict-key'] * 6, (1, b'prior:', b'boxed_missing_key\n')),
             (['scalar-index'] * 7, (1, b'MK', b'boxed_expected_container\n')),

@@ -9,7 +9,7 @@ $source = <<<'SCPP'
 function replace_slot(?int &$slot): int { echo "R"; $slot = 0; return 0; }
 function change_plain(int &$slot): result<int> { echo "P"; $slot = 4; return 4; }
 function fail_left(): ?int { throw new Exception("left"); }
-function replace_result(result_or_false<int> &$slot): bool { echo "S"; $slot=5; return false; }
+function observe_false(): bool { echo "S"; return false; }
 function right_plain(): int { echo "unexpected"; return 0; }
 $empty ?int = null;
 $value ?int = 0;
@@ -55,7 +55,7 @@ $other result_or_bool<string> = "a\0c";
 echo (int)($text !== $other), (int)("a\0b" === $text);
 try { echo (int)(fail_left() === right_plain()); } catch (Exception $e) { echo $e->get_message(); }
 $failed result_or_false<int> = false_sentinel;
-echo (int)($failed === replace_result($failed)), (int)($failed !== false);
+echo (int)($failed === observe_false()), (int)($failed === false);
 return 8;
 SCPP;
 $program = (new Source_Frontend())->prepare(new source_file('peers', $source, flavor::php), new entry_target(31));

@@ -121,8 +121,6 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	/** PREP FACTS */
 	/** Prepared fact: provider for the direct indexed operand of PHP ??; selects an owned hit/miss snapshot. */
 	public ?coalescing_index_read_type $coalescing_lookup = null;
-	/** Prepared fact: index the checked payload of a structured Result. */
-	public private(set) bool $extract_receiver = false;
 	/** Prepared fact: checked byte read, or null for a different indexed operation. */
 	public private(set) ?byte_index_access $byte_access = null;
 
@@ -141,20 +139,7 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	{
 		parent::reset_preparation();
 		$this->coalescing_lookup = null;
-		$this->extract_receiver = false;
 		$this->byte_access = null;
-	}
-
-	public function extract_receiver_payload(): void
-	{
-		$this->extract_receiver = true;
-	}
-
-	/** Use the prepared payload type for a checked Result receiver. */
-	public function read_receiver_type(): type_definition
-	{
-		$type = $this->receiver->type_def();
-		return $this->extract_receiver ? $type->payload_type : $type;
 	}
 
 	/** A run of successive receivers ends at its guard; an index inside a key is a separate expression. */

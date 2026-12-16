@@ -58,7 +58,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		verify($nested->name === $family . '<vector<string>>', 'Source name contains runtime spelling');
 		$returning = str_replace('void', $family . '<int>', signature($flavor, $family . '<int>'));
 		$returning = str_replace('return;', 'return ' . ($flavor === flavor::php ? '$value' : 'value') . ';', $returning);
-		$frontend->prepare(new source_file('carrier-values', $returning . 'return 8;', $flavor), new entry_target(31));
+		$prepare = static fn() => $frontend->prepare(new source_file('carrier-values', $returning . 'return 8;', $flavor), new entry_target(31));
+		if ($family === 'nullable') $prepare();
+		else rejects($prepare, 'Result parameters');
 		if ($family === 'nullable') {
 			verify($resolve('nullable<byte>')->payload_type === type_registry::resolve('byte'), 'Byte hash lookup payload missing');
 			verify($resolve('nullable<vector<int>>')->payload_type === $resolve('vector<int>'), 'Integer vector payload is not canonical');
@@ -85,7 +87,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				unlink($library);
 				return;
 			}
-			file_put_contents($library, signature($flavor, $type));
+			$value = str_starts_with($type, 'nullable') ? 'null' : (str_starts_with($type, 'result_or_') ? 'false_sentinel' : '""');
+			$declaration = match ($flavor) {
+				flavor::cpp => "$type inspect() { return $value; }",
+				flavor::php, flavor::js => "function inspect(): $type { return $value; }",
+			};
+			file_put_contents($library, $declaration);
 			touch($library, ++$revision);
 		};
 		$compiler = new Project_Compiler();
@@ -93,7 +100,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$root = null;
 		$slot = null;
 		$target = new entry_target(31);
-		foreach (['nullable<int>', 'result<string>', 'result_or_false<bool>', 'result_or_bool<vector<string>>',
+		foreach (['nullable<int>', 'result<string>', 'result_or_false<bool>', 'result_or_bool<int>',
 			'result<byte>', 'retry', null, 'nullable<int64>'] as $step => $text) {
 			if ($text !== 'retry') {
 				$write($text);

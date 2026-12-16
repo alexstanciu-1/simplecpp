@@ -53,7 +53,8 @@ RUNTIME_FAILURES = {
     'scalar_field_writes': [(1, b'S', b'ownership_empty_access\n'), (2, b'R', b'ownership_empty_access\n'),
                             (3, b'R', b'ownership_empty_access\n'), (4, b'', b'ownership_empty_access\n'),
                             (5, b'Z8', b'division_by_zero\n'), (6, b'changed', b'text RHS failed\n')],
-    'record_field_reads': [(1, b'E', b'ownership_empty_access\n'), (2, b'X', b'ownership_empty_access\n')],
+    'record_field_reads': [(1, b'E', b'ownership_empty_access\n'), (2, b'X', b'ownership_empty_access\n'),
+                           (3, b'N', b'carrier_no_value\n')],
     'numeric_payloads': [(1, b'L', b'carrier_no_value\n'), (2, b'L', b'carrier_no_value\n'),
                          (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n')],
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
@@ -313,7 +314,7 @@ LLVM_SUPPORT = {
     'owner_formation': ('owners.cpp', 'errors.cpp'),
     'owner_collection_storage': ('owners.cpp', 'errors.cpp', 'hashes.cpp', 'packs.cpp'),
     'scalar_field_writes': ('owners.cpp', 'errors.cpp', 'packs.cpp'),
-    'record_field_reads': ('owners.cpp',),
+    'record_field_reads': ('owners.cpp', 'boxed.cpp'),
     'numeric_payloads': ('errors.cpp', 'boxed.cpp'),
     'floating_boolean': ('owners.cpp',),
     'integer_enums': ('errors.cpp',),
@@ -438,8 +439,11 @@ def verify(args, work):
     for mode in modes:
         lower(args.php, mode, manifest, work / mode, check=True, stdout=subprocess.PIPE)
     # Lowering shares the manifest cache. Native builds have independent outputs.
-    with ThreadPoolExecutor(max_workers=len(modes)) as pool:
+    admission = args.fixture == 'carrier_value_arguments'
+    with ThreadPoolExecutor(max_workers=len(modes) + int(admission)) as pool:
         checks = [pool.submit(execute_backend, args, mode, work / mode, clang) for mode in modes]
+        if admission:
+            checks.append(pool.submit(run, [args.php, FIXTURES / 'carrier_admission.php'], check=True))
         for check in checks:
             check.result()
     if args.fixture in ('integer_enums', 'scalar_payload_enums', 'inline_structs', 'owned_strings'):

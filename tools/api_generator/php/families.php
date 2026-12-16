@@ -728,13 +728,18 @@ function carrierPayload(array $plan, string $name): ?array {
     return null;
 }
 
-const CARRIER_DEFAULTS = ['nullable' => 'empty', 'result' => 'value', 'result_or_false' => 'false', 'result_or_bool' => 'false'];
+const CARRIER_FAMILIES = [
+    'nullable' => ['default_state' => 'empty', 'states' => ['value' => 'payload', 'empty' => null]],
+    'result' => ['default_state' => 'value', 'states' => ['value' => 'payload', 'error' => 'exception']],
+    'result_or_false' => ['default_state' => 'false', 'states' => ['value' => 'payload', 'false' => null]],
+    'result_or_bool' => ['default_state' => 'false', 'states' => ['value' => 'payload', 'false' => null, 'true' => null]],
+];
 function prepareCarriers(mixed $metadata, mixed $publication, array &$plan): void {
     $m = familyMetadata($metadata, $publication, 'carriers', 'carriers', 'Carrier');
     if($m === null) {
         return;
     }
-    fields($m, ['provider', 'specialization_providers', 'extraction', 'payload_access', 'presence', 'homogeneous_coalescing', 'operand_participation', 'payload_writes', 'peer_equality', 'sentinels', 'construction', 'families', 'error']);
+    fields($m, ['provider', 'specialization_providers', 'extraction', 'payload_access', 'presence', 'homogeneous_coalescing', 'operand_participation', 'payload_writes', 'peer_equality', 'sentinels', 'construction', 'error']);
     $coalescing = at($m, 'homogeneous_coalescing');
     fields($coalescing, ['families', 'payloads']);
     $coalescingFamilies = names(at($coalescing, 'families'));
@@ -757,27 +762,9 @@ function prepareCarriers(mixed $metadata, mixed $publication, array &$plan): voi
     $identityFields = names(at($identity, 'fields'));
     requireThat($identityFields !== [] && array_diff($identityFields, ['message', 'file', 'line']) === [],
         'Invalid error identity fields');
-    $families = at($m, 'families');
-    fields($families, array_keys(CARRIER_DEFAULTS));
-    $familyPlans = [];
-    foreach(object($families) as $f => $policy) {
-        fields($policy, ['default_state', 'states']);
-        $default = textValue(at($policy, 'default_state'));
-        requireThat($default === CARRIER_DEFAULTS[$f], 'Unsupported carrier default state');
-        $states = object(at($policy, 'states'));
-        $expected = match ($f) {
-            'nullable' => ['value' => 'payload', 'empty' => null],
-            'result' => ['value' => 'payload', 'error' => 'exception'],
-            'result_or_false' => ['value' => 'payload', 'false' => null],
-            'result_or_bool' => ['value' => 'payload', 'false' => null, 'true' => null],
-        };
-        ksort($states); ksort($expected);
-        requireThat($states === $expected, 'Unsupported carrier states');
-        $familyPlans[$f] = ['default_state' => $default, 'states' => $states];
-    }
     fields(at($m, 'presence'), ['value', 'true']);
     literals($m->presence, ['value' => 'has_value', 'true' => 'is_true']);
-    $plan['carrier_families'] = $familyPlans;
+    $plan['carrier_families'] = CARRIER_FAMILIES;
     $sentinels = at($m, 'sentinels');
     fields($sentinels, ['false', 'true']);
     $plan['carrier_sentinels'] = [];
@@ -799,7 +786,7 @@ function prepareCarriers(mixed $metadata, mixed $publication, array &$plan): voi
     foreach(listValue(at($p, 'specializations')) as $item) {
         fields($item, ['family', 'payload', 'instance_field']);
         $family = textValue(at($item, 'family'));
-        at($families, $family);
+        requireThat(isset(CARRIER_FAMILIES[$family]), 'Unknown carrier family: ' . $family);
         $payload = textValue(at($item, 'payload'));
         requireThat($family !== 'nullable' || hasValue($plan, 'null_t'), 'Nullable requires published null_t');
         $payloadInfo = carrierPayload($plan, $payload);
@@ -808,7 +795,7 @@ function prepareCarriers(mixed $metadata, mixed $publication, array &$plan): voi
         requireThat($family !== 'result' || (isset($plan['string']) && hasType($plan, 'int64')), 'Result error payload requires string and int64');
         $name = $family . '_' . $payload;
         requireThat(!isset($carriers[$name]), 'Duplicate carrier specialization');
-        $carriers[$name] = compact('name', 'family', 'payload', 'extraction') + ['payload_access' => $payloadAccess, 'presence' => object($m->presence)] + $familyPlans[$family] + [ 'boxing' => 'explicit', 'extraction_can_fail' => true, 'non_payload_extraction' => 'throw_runtime_error', 'condition' => 'cpp_payload_conversion_rules', 'lifecycle' => 'owned_copy_move_resets_source_to_default', 'lifted_operators' => false, 'result_category' => 'value', 'explicit_lowering' => 'value_then_payload_operation'];
+        $carriers[$name] = compact('name', 'family', 'payload', 'extraction') + ['payload_access' => $payloadAccess, 'presence' => object($m->presence)] + CARRIER_FAMILIES[$family] + [ 'boxing' => 'explicit', 'extraction_can_fail' => true, 'non_payload_extraction' => 'throw_runtime_error', 'condition' => 'cpp_payload_conversion_rules', 'lifecycle' => 'owned_copy_move_resets_source_to_default', 'lifted_operators' => false, 'result_category' => 'value', 'explicit_lowering' => 'value_then_payload_operation'];
         $carriers[$name]['instance_field'] = property_exists($item, 'instance_field') && boolean($item->instance_field);
         $carriers[$name]['homogeneous_coalescing'] = in_array($family, $coalescingFamilies, true) && in_array($payload, $coalescingPayloads, true);
         if ($payloadInfo['kind'] === 'boxed') {
@@ -1055,13 +1042,8 @@ function prepareOwnership(mixed $metadata, mixed $publication, array $facts, arr
     if($m === null) {
         return;
     }
-    fields($m, ['binding', 'families', 'default', 'construction', 'access', 'empty_access', 'weak_access', 'payload', 'value', 'const_pointee']);
-    literals($m, ['binding' => 'std_smart_pointer_inline', 'default' => 'empty', 'construction' => 'explicit_factory', 'access' => 'checked_borrow', 'empty_access' => 'throw_runtime_error', 'weak_access' => 'explicit_lock', 'payload' => 'registered_record']);
-    requireThat(names(at($m, 'families'), 'Ownership: duplicate family') === ['shared', 'unique', 'weak'], 'Ownership: unsupported families');
-    if(property_exists($m, 'value')) {
-        fields($m->value, ['binding', 'construction', 'special_members', 'access']);
-        literals($m->value, ['binding' => 'inline_record', 'construction' => 'explicit', 'special_members' => 'payload', 'access' => 'borrow']);
-    }
+    fields($m, ['binding', 'const_pointee']);
+    literals($m, ['binding' => 'std_smart_pointer_inline']);
     if(property_exists($m, 'const_pointee')) {
         literals($m, ['const_pointee' => 'explicit_add_const']);
     }
@@ -1098,7 +1080,7 @@ function prepareOwnership(mixed $metadata, mixed $publication, array $facts, arr
             }
             $requested = names($r->{$field}, 'Ownership: invalid or duplicate family');
             foreach($requested as $family) {
-                requireThat(in_array($family, ['shared', 'weak', 'unique'], true) || (!$const && $family === 'value' && property_exists($m, 'value')), 'Ownership: invalid or duplicate family');
+                requireThat(in_array($family, ['shared', 'weak', 'unique'], true) || (!$const && $family === 'value'), 'Ownership: invalid or duplicate family');
                 requireThat(!$const || property_exists($m, 'const_pointee'), 'Ownership: missing const-pointee policy');
                 $identity = $family . '_' . ($const ? 'const_':'') . $name;
                 requireThat(!in_array($identity, $used, true), 'Ownership: conflicting specialization');

@@ -17,8 +17,8 @@ for name in ('strstr', 'strchr', 'stristr', 'strrchr'):
     calls += [f'{name}(needle:"b",haystack:"abc")',
               f'{name}(before_needle:true,needle:"b",haystack:"abc")']
 calls += [r'strpbrk("a\0c","\0b")', 'strpbrk("abc","zb")', 'strpbrk("abc","z")', 'strpbrk("","x")']
-body = '\n'.join(f'$r={call}; if ($r === false) {{ echo "F;"; }} else {{ echo "H",bin2hex((string)$r),";"; }}'
-                 for call in calls)
+body = '\n'.join(f'$r{i}={call}; if ($r{i} === false) {{ echo "F;"; }} else {{ echo "H",bin2hex((string)$r{i}),";"; }}'
+                 for i, call in enumerate(calls))
 # Run identical calls through PHP and the native executable. The typed helper covers a
 # runtime nullable as well as the literal null, zero and omitted argument paths.
 for name in ('strspn', 'strcspn'):

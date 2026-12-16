@@ -133,8 +133,6 @@ enum builtin_drop: string
 	case result_or_false_hash_string_int64 = 'result_or_false_hash_string_int64';
 	case result_or_false_hash_string_string = 'result_or_false_hash_string_string';
 	case result_vector_string = 'result_vector_string';
-	case result_vector_borrow = 'result_vector_borrow';
-	case result_vector_writable_borrow = 'result_vector_writable_borrow';
 	case json_parse_error = 'json_parse_error';
 	case function_fragment = 'function_fragment';
 	case fragment_session = 'fragment_session';

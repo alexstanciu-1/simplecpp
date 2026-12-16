@@ -438,6 +438,9 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	public function prepare_member_borrow(): void
 	{
 		$type = $this->type_def();
+		if ($type->result_protocol() !== null) {
+			throw new diagnostic($this->source(), $this->byte_start(), 'Extract the result payload before member access');
+		}
 		if ($type instanceof carrier_type_definition) $this->member_borrow = $type;
 	}
 
@@ -484,8 +487,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Operator/conversion view of one payload layer; the stored expression type remains unchanged. */
 	public function value_type(): type_definition
 	{
-		$type = $this->type_def();
-		return $type instanceof carrier_type_definition ? $type->payload_type : $type;
+		return $this->type_def()->operand_payload();
 	}
 
 	public function constant(): int|float|bool|null /** int64|float64|bool|null */

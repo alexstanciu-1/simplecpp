@@ -25,9 +25,9 @@ if (cli_argc() === 3) {
     return 40;
 }
 if (cli_argc() === 1) {
-    $failure = forward_error(reservation_price(true, $reason));
+    $failure = forward_error($reason);
     $original_error = $failure->error();
-    $failure = reservation_price(false, $reason);
+    $success_price = reservation_price(false, $reason);
     try { throw $original_error; }
     catch (BookingFailure $caught_reason) {
         if ($caught_reason !== $reason) { return 41; }
@@ -39,7 +39,7 @@ take($price, $error, $ok) = reservation_price(true, $reason);
 if (!$ok) { echo $error->get_message(); }
 $another = make_error();
 echo ":", $another->get_file(), ":", $another->get_line();
-if (take($n,$e,$hit) = forward(reservation_price(true, $reason))) { echo "wrong"; }
+if (take($n,$e,$hit) = forward($reason)) { echo "wrong"; }
 if ($e) { echo ":", $e->get_message(); }
 $detail = str_repeat("A\0B", 24);
 try {

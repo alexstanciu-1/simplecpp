@@ -44,7 +44,9 @@ Missing payloads, duplicate requests and header conflicts reject before output.
 
 ## States and API for result<T>
 
-The [carrier contract](carrier_slice.md) applies unchanged:
+The [native carrier contract](carrier_slice.md#metadata-and-public-surface)
+defines the API. The [source result contract](carrier_slice.md#source-result-use)
+defines source-language uses:
 
 - Default construction is successful with a same-family null payload and allocates
   nothing. Explicit null and boolean-false payloads are also successes.
@@ -75,13 +77,11 @@ cheap. Error strings are independently owned under the error contract.
 
 ## PHP indexed reads, presence and count
 
-PHP permits a bracket read, an indexed `isset`, and `count` on a published
-`result<mixed>` or `result<dynamic>`. Each operation checks and captures the
-payload once before any key expression. A stored failure raises
-`carrier_no_value` and skips the key. A successful payload follows its boxed
+Extract a published `result<mixed>` or `result<dynamic>` before a bracket read,
+indexed `isset`, `count` or interpolation. The payload follows its boxed
 family's ordinary rules. A bracket read of a missing table key yields boxed null.
 An indexed `isset` is false for a missing key or stored null. Literal keyed
-interpolation on mixed retains the strict missing-key error. The captured
+interpolation on mixed retains the strict missing-key error. The extracted
 mixed value has copy-on-write semantics, and dynamic retains shared identity.
 
 ## JSON boundary and non-goals

@@ -4,11 +4,12 @@ function boolean_reply(bool $success, Exception $reason): result<bool> {
     return $reason;
 }
 
-function forward_boolean(result<bool> $reply): result<bool> {
-    return $reply;
+function forward_boolean(bool $success, Exception $reason): result<bool> {
+    return boolean_reply($success, $reason);
 }
 
-function compare_boolean_reply(result<bool> &$reply, bool $expected): bool {
+function compare_boolean_reply(bool $payload, bool $expected, Exception $reason): bool {
+    $reply result<bool> = $expected ? packed_bool($payload) : failed_bool($reason);
     $other = !$expected;
     return ($reply == $expected) && ($expected == $reply)
         && ($reply === $expected) && ($expected === $reply)
@@ -25,14 +26,15 @@ function observed_bool(string $tag, bool $value): bool {
     return $value;
 }
 
-function replace_boolean_reply(result<bool> &$reply, Exception $reason): bool {
+function packed_bool(bool $value): result<bool> { return $value; }
+function failed_bool(Exception $reason): result<bool> { return $reason; }
+function replace_boolean_reply(Exception $reason): result<bool> {
     echo "R";
-    $reply = boolean_reply(false, $reason);
-    return true;
+    return boolean_reply(false, $reason);
 }
 
-function select_boolean_reply(result<bool> $left, result<bool> $right): result<bool> {
-    return $left ?: $right;
+function select_boolean_reply(bool $payload, Exception $reason): result<bool> {
+    return packed_bool($payload) ?: failed_bool($reason);
 }
 
 function float_reply(float $value, bool $success): result<float> {
@@ -42,21 +44,21 @@ function float_reply(float $value, bool $success): result<float> {
 }
 
 function float_arg(float $value): float { return $value; }
-function float_return(result<float> $value): float { return $value; }
+function float_return(float $value): float { $reply result<float> = $value; return (float)$reply; }
 
-function replace_float_reply(result<float> &$reply): float {
+function replace_float_reply(?float &$reply): float {
     echo "R";
     $reply = 99.0;
     return 0.5;
 }
 
-function increment_float_reply(result<float> &$reply): result<float> {
-    $previous = $reply++;
+function increment_float_reply(?float &$reply): result<float> {
+    $previous float = $reply; $reply += 1;
     return $previous;
 }
 
-function increment_int_reply(result<int> &$reply): result<int> {
-    $previous = $reply++;
+function increment_int_reply(int &$reply): result<int> {
+    $previous = $reply; $reply += 1;
     return $previous;
 }
 
@@ -74,14 +76,14 @@ function vector_reply(int $state): result<vector<string>> {
     return $values;
 }
 
-function replace_vector_reply(result<vector<string>> &$reply): int {
+function replace_vector_reply(vector<string> &$reply): int {
     echo "I";
     $values vector<string> = ["replacement"];
     $reply = $values;
     return 0;
 }
 
-function replace_vector_and_select_second(result<vector<string>> &$reply): int {
+function replace_vector_and_select_second(vector<string> &$reply): int {
     replace_vector_reply($reply);
     return 1;
 }
@@ -91,11 +93,11 @@ function throw_vector_argument(): int {
     throw new Exception("vector argument failed");
 }
 
-function vector_contains_second(const result<vector<string>> &$reply): bool {
+function vector_contains_second(const vector<string> &$reply): bool {
     return $reply->has(1);
 }
 
-function vector_from_reply(result<vector<string>> &$reply): vector<string> {
+function vector_from_reply(vector<string> &$reply): vector<string> {
     return $reply;
 }
 
@@ -111,6 +113,11 @@ function text_reply(int $state): result_or_false<string> {
     return "a\0b";
 }
 
-function forward_text(result_or_false<string> $reply): result_or_false<string> {
-    return $reply;
+function forward_text(int $state): result_or_false<string> {
+    return text_reply($state);
+}
+
+function items(int $state): vector<string> {
+    $payload vector<string> = vector_reply($state);
+    return $payload;
 }
