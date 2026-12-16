@@ -227,7 +227,27 @@ paths contain no `$`. JS dotted paths must not bypass a visible local in the fir
 component: such member reads are currently unsupported; root qualification removes
 that ambiguity. A local remains unavailable in its own initializer.
 
-Direct global assignment syntax remains deferred. Globals are ineligible as writable
+#### Qualified namespace-global mutation
+
+In PHP, C++ and JS a namespace-qualified or rooted name selects the same
+program-lifetime slot for statement writes as for reads. Examples include
+`App\$word .= "b";`, `::App::word += "b";` and `App.word += "b";`.
+Root qualification alone suffices for a root global (`\$word`, `::word`, `\word`).
+A bare write never falls back to a global. PHP first assignment still introduces
+a local. Qualification cannot turn a constant into a writable place.
+
+Every admitted global uses its declared storage type's ordinary assignment,
+compound and discarded prefix/postfix update capabilities, including checked
+write-back and PHP nullable `??=`. This grants no additional operators or
+conversions. Select storage once. Snapshot the old operand before RHS effects
+for compounds and skip the fallback on a present coalescing destination.
+Publish only after success. Earlier RHS effects survive failure. Replacing
+owned text releases the previous value and shutdown destroys the final value.
+Declaration initializers retain the restrictions above.
+
+Joined workers, including inline jobs and transitively called helpers, cannot
+read or write global or static storage. No synchronization is implied.
+Globals are ineligible as writable
 reference arguments; see `compiler_entry_v0_2.md`.
 Their initializers are not constant facts at read sites: lowering reads storage and
 entry returns retain checked native-int conversion. Variable imports are deferred;

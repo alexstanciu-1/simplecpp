@@ -142,7 +142,7 @@ Null and same-carrier fallbacks retain ordinary assignment behavior; they can le
 the destination empty. There is no new implicit float-to-int conversion. A failed
 fallback or conversion performs no final store; any earlier fallback effects remain.
 If fallback modifies the same local, successful completion still stores its result.
-This statement does not yield a value. PHP also accepts the statement on a writable declared nullable instance field.
+This statement does not yield a value. PHP applies the same rule to a qualified nullable namespace global. PHP also accepts the statement on a writable declared nullable instance field.
 It evaluates the receiver once and retains the selected owner through the store or
 exception. Rebinding the receiver during fallback leaves the store directed at the
 original field. A write to that field by the fallback survives if the fallback throws.

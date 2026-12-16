@@ -1,0 +1,29 @@
+namespace Data;
+enum Phase : int { case Start = 1; case End = 10; }
+global $phase Phase = Phase::Start;
+global $label = "a";
+global $count int = 8;
+global $small ?byte = 7;
+global $note ?string = null;
+global $flag ?bool = false;
+global $real ?float = 1.5;
+
+function change_label(bool $fail): string {
+    \Data\$label = "changed";
+    if ($fail) { throw new Exception("text failed"); }
+    return "b";
+}
+function change_count(): int {
+    \Data\$count = 40;
+    return 2;
+}
+function fallback(): string {
+    echo "F";
+    \Data\$note = "side";
+    return "ok";
+}
+function shadow(): string {
+    $label = "local";
+    $label .= "!";
+    return $label;
+}

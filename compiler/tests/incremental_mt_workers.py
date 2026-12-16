@@ -71,6 +71,13 @@ while (fgets(STDIN) !== false) {
             check('batch', batch)
             check(noop=True)
             reason = 'MT safety: worker cannot access global or static storage'
+            name, body = ('batch', INLINE) if batch == INLINE else ('worker', DIRECT)
+            check(name, body.replace('return relay();', r'\$counter = 3; return relay();'), reason)
+            check(name, body)
+            for write in (r'\$counter = 3;', r'\$counter += 1;'):
+                check('leaf', SAFE.replace('return', write + ' return'), reason)
+            # Property updates are outside the worker traversal allowlist.
+            check('leaf', SAFE.replace('return', r'++\$counter; return'), 'MT safety:')
             check('leaf', UNSAFE, reason)
             check(error=reason)
             check('leaf', SAFE)

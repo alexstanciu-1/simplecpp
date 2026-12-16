@@ -13,8 +13,11 @@ for typ, initial, operators in [('int','4',numbers), ('?int','4',numbers), ('?by
         extra.append('??=')
     for op in operators+extra:
         rhs = initial if op in ('=','??=') else ('"y"' if 'string' in typ else '2')
-        for place in ['local','ref','inline','value','class','shared','unique','static']:
+        for place in ['local','ref','inline','value','class','shared','unique','static','global']:
             slot = '$v' if place in ('local','ref') else 'A::$v' if place=='static' else '$a->v'
+            if place == 'global':
+                namespace = f'GlobalWrite{len(cases)}'
+                slot = f'\\{namespace}\\$v'
             update = f'{slot}{op};' if op in ('++','--') else f'{slot} {op} {rhs};'
             if op.startswith('pre'):
                 update = f'{op[3:]}{slot};'
@@ -23,12 +26,12 @@ for typ, initial, operators in [('int','4',numbers), ('?int','4',numbers), ('?by
                 source = init+update
             elif place=='ref':
                 source = f'function change({typ} &$v):void {{ {update} }} '+init+' change($v);'
-            elif place=='static':
-                if typ == '?byte':
-                    initial_literal = '4'
+            elif place in ('global', 'static'):
+                initial_literal = '4' if typ == '?byte' else initial
+                if place == 'global':
+                    source = f'namespace {namespace}; global $v {typ} = {initial_literal}; '+update
                 else:
-                    initial_literal = initial
-                source = f'class A {{ public static {typ} $v = {initial_literal}; }} '+update
+                    source = f'class A {{ public static {typ} $v = {initial_literal}; }} '+update
             else:
                 kind = 'class' if place in ('class','value') else 'struct'
                 owner = 'A' if place in ('inline','class') else place+'<A>'

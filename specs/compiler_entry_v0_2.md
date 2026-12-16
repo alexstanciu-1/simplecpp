@@ -534,7 +534,7 @@ reads are conservatively unknown even after assignment, since another reference 
 exclusive borrowing claim or general alias graph is required by this bounded slice.
 
 Passing mode participates in signature-change invalidation. The [native reference contract](native_reference_safety.md) specifies readonly inputs, stable places, lexical aliases and reference-return origins. Value-parameter defaults continue
-to work after required reference parameters. Global assignment syntax remains deferred.
+to work after required reference parameters. [Qualified global writes](namespaces_v0_2.md#qualified-namespace-global-mutation) confer no reference permission.
 
 ### Braced conditional bodies
 

@@ -8,9 +8,9 @@ from extends_native import source_edit
 CASES = [
     ('function probe(mixed $b):void {$b["x"]["y"] ??= 3;}', 'requires a local'),
     ('function probe(dynamic &$b):void {$b["x"] ??= 3;}', 'requires a local'),
-    ('global $n int = 1; $n ??= 2;', 'global writes are deferred'),
+    ('global $n int = 1; $n ??= 2;', 'global writes require qualification'),
     ('class H {public static int $n = 1;} H::$n ??= 3;', 'nullable carrier'),
-    ('global $n ?int = null; $n ??= 2;', 'global writes are deferred'),
+    ('global $n ?int = null; $n ??= 2;', 'global writes require qualification'),
     ('function f(const ?int &$n):void { $n ??= 3; }', 'read-only reference'),
     ('function f(?int &$n):void { $r result<int> = 3; $n ??= $r; }', 'Extract the result payload'),
     ('class H { public static ?byte $n = 256; }', 'outside uint8 range'),

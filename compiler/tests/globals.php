@@ -159,7 +159,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$prepare($case); // Bare PHP writes declare local storage, leaving the global unchanged.
 	}
 	else {
-		rejects(fn() => $prepare($case), 'global writes are deferred');
+		rejects(fn() => $prepare($case), 'global writes require qualification');
 	}
 	$duplicate_file = $parser->collect(new source_file('dup', global_text($flavor, 'value', '1')
 		. global_text($flavor, 'value', '2') . function_text($flavor, 'value'), $flavor));
@@ -176,14 +176,16 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		file_put_contents($directory . '/module.json', json_encode(['entry' => 'main.' . $flavor->source_extension()], JSON_THROW_ON_ERROR));
 		$main_path = $directory . '/main.' . $flavor->source_extension();
 		$lib_path = $directory . '/lib.' . $flavor->source_extension();
-		file_put_contents($main_path, 'echo ' . variable($flavor, '\Lib\value') . '; return 8;');
+		$qualified = variable($flavor, '\Lib\value');
+		file_put_contents($main_path, $qualified . ' += 1; echo ' . $qualified . '; return 8;');
 		file_put_contents($lib_path, wrap($flavor, 'Lib', global_text($flavor, 'value', '10')));
 		$compiler = new Project_Compiler();
 		$session = $compiler->frontend($directory);
 		$target = new entry_target(31);
 		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(1, 0), 'Cold globals');
 		$caller = $session->entry->entry->ast;
-		$read = $caller->main()->body()->statements[0]->values[0];
+		$write = $caller->main()->body()->statements[0]->target;
+		$read = $caller->main()->body()->statements[1]->values[0];
 		$slot = $session->scope->entry('var:Lib\value');
 		$old = $read->declaration();
 		file_put_contents($lib_path, wrap($flavor, 'Lib', global_text($flavor, 'value', '100')));
@@ -191,6 +193,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(0, 1), 'Initializer edit invalidated storage read');
 		verify($session->entry->entry->ast === $caller, 'Unchanged caller replaced');
 		verify(($read->declaration() !== $old) && ($read->declaration()->initializer->integer() === 100), 'Read retained old declaration');
+		verify($write->declaration() === $read->declaration(), 'Write retained old declaration');
 		file_put_contents($lib_path, '// removed global');
 		$session = $compiler->frontend($directory, $session);
 		verify($slot->status === change_status::removed, 'Removed global lacks tombstone');
@@ -207,6 +210,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$session = $compiler->frontend($directory, $session);
 		verify($session->scope->entry('var:Lib\value') === $slot, 'Global identity not reactivated');
 		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(1, 0), 'Reader not repaired');
+		verify($write->declaration() === $read->declaration(), 'Writer not repaired');
 		file_put_contents($lib_path, wrap($flavor, 'Lib', global_text($flavor, 'value', '1', 'vector')));
 		touch($lib_path, time() + 2);
 		$session = $compiler->frontend($directory, $session);

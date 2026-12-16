@@ -1,0 +1,81 @@
+global $root int = 3;
+global $enabled bool = false;
+global $nothing null = null;
+global $number float = 1.0;
+global $bytes byte = 0;
+global $wide uint32 = 1;
+global $optional ?int = null;
+
+function pair(string $left, string $right): string { return $left . $right; }
+function large_delta(): int { return 300; }
+function replace_ref(int &$x): void { $x = 0; }
+
+if (cli_argc() === 2) {
+    try { Data\$label .= Data\change_label(true); }
+    finally { echo Data\$label; }
+    return 0;
+}
+if (cli_argc() === 3) {
+    try { Data\$small += large_delta(); }
+    finally { echo Data\$small ?? (byte)0; }
+    return 0;
+}
+if (cli_argc() === 4) {
+    \$optional += Data\change_count();
+    return 0;
+}
+
+if (pair(Data\$label, Data\change_label(false)) !== "ab") { return 11; }
+Data\$label = "a";
+Data\$label = Data\$label . Data\change_label(false);
+if (Data\$label !== "ab") { return 12; }
+Data\$label = "a";
+Data\$label .= Data\change_label(false);
+echo Data\shadow(), Data\$label;
+\Data\$label .= Data\$label;
+echo Data\$label;
+Data\$label = "p\0q";
+echo Data\$label;
+Data\$note ??= Data\fallback();
+Data\$note ??= Data\fallback();
+Data\$note .= "!";
+echo Data\$note ?? "";
+Data\$note = null;
+Data\$note ??= "";
+Data\$note ??= Data\fallback();
+Data\$flag ??= true;
+echo Data\$flag ?? true;
+Data\$phase = Data\Phase::End;
+echo Data\$phase === Data\Phase::End;
+
+Data\$count += Data\change_count();
+if (Data\$count !== 10) { return 13; }
+Data\$count -= 2;
+Data\$count *= 2;
+Data\$count /= 4;
+Data\$count %= 3;
+Data\$count **= 3;
+Data\$count &= 7;
+Data\$count |= 4;
+Data\$count ^= 2;
+Data\$count <<= 2;
+Data\$count >>= 1;
+++Data\$count;
+\Data\$count--;
+echo Data\$count;
+--Data\$small;
+Data\$small += 3;
+echo Data\$small ?? (byte)0;
+Data\$real *= 2.0;
+echo Data\$real ?? 0.0;
+\$number = 2.5;
+\$number += 1.0;
+\$enabled = true;
+\$nothing = null;
+\$bytes = (byte)6;
+\$wide++;
+\$optional ??= 0;
+\$optional ??= Data\change_count();
+echo $number, $enabled, $nothing, $bytes, $wide, $optional ?? 99, Data\$count;
+echo update_cpp(), update_js(), $root;
+return 0;

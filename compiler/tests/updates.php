@@ -160,7 +160,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		flavor::cpp => 'global int x=1;',
 		flavor::js => 'global let x:int=1;',
 	};
-	rejects(fn() => $prepare($global . $x . '++; return 8;'), 'global writes are deferred');
+	rejects(fn() => $prepare($global . $x . '++; return 8;'), 'global writes require qualification');
 	rejects(fn() => $prepare('for (' . $decl('i', 'int', '0') . 'false;' . $var('inside') . '++) {'
 		. $decl('inside', 'int', '0') . '} return 8;'), 'existing local');
 	rejects(fn() => $prepare('for (' . $decl('i', 'int', '0') . 'false;' . $var('i') . '++) {} ' . $var('i') . '++; return 8;'), 'existing local');

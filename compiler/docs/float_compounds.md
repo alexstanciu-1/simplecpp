@@ -6,8 +6,7 @@ The [scalar contract](../../specs/compiler_scalars_v0_2.md#float64-compound-stat
 owns this slice. All flavors now support `+= -= *= /=` on float/float64 locals,
 value parameters and mutable-reference parameters, including supported `for`
 initializer/update clauses. [Mixed int64 RHS](mixed_compounds.md) now uses the same path.
-Remainder, global writes, complex
-lvalues and assignment expression results remain deferred.
+See [qualified global writes](globals.md#qualified-writes) for namespace storage.
 
 ## Implementation and structures
 

@@ -1626,13 +1626,14 @@ final class Preparation
 		return $type->prepare_local_initializer($declaration->initializer, $declaration->type_reference !== null ? conversion_context::typed_destination : conversion_context::inference);
 	}
 
-	/** Resolve both forms of type-qualified writes through the ordinary watched name lookup. */
+	/** Resolve static properties and explicitly qualified globals through the watched read lookup. */
 	private function static_destination(ast_name_expression $target): void
 	{
 		$this->value($target);
 		$property = $target->declaration();
-		if (!($property instanceof ast_global_declaration) || !($property->parent instanceof ast_record_declaration)) {
-			throw new diagnostic($target->source(), $target->byte_start(), 'Assignment requires a writable static property');
+		if (!$property instanceof ast_global_declaration
+			|| (!$property->parent instanceof ast_record_declaration && !str_contains($target->name, '\\'))) {
+			throw new diagnostic($target->source(), $target->byte_start(), 'Assignment requires a writable static property or qualified global');
 		}
 	}
 
@@ -1854,7 +1855,7 @@ final class Preparation
 				throw new diagnostic($site->source(), $site->byte_start(), 'Cannot assign to a constant');
 			}
 			throw new diagnostic($site->source(), $site->byte_start(),
-				'Assignment requires an existing local; global writes are deferred: ' . $name);
+				'Assignment requires an existing local; global writes require qualification: ' . $name);
 		}
 		if (!$site->parent instanceof ast_take_expression && !($site instanceof ast_assignment_statement && !$site->calculates_value())) {
 			$this->require_take_ready($site, $local);

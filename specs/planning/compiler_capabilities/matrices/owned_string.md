@@ -94,7 +94,9 @@ an owned result into a reference parameter.
   literal initializer. Namespace globals reuse the static string storage
   lifecycle used by record properties. Grouped C++ and LLVM evidence covers
   allocated strings with embedded NUL, cross-file reads and copying, and
-  recovery after initializer edits and removal.
+  recovery after initializer edits and removal. [Qualified writes](../horizontal/qualified_globals.md)
+  cover replacement, append with a reentrant RHS, nullable fallback and failure.
+  Bare writes retain local semantics.
   [Namespace contract](../../../namespaces_v0_2.md#explicit-globals) ·
   [Generated admission](../../../../compiler/generated/types/string.php#L65)
 - **Representation selection.** Field writes still have handwritten routing.

@@ -91,13 +91,13 @@ final class Namespace_Syntax
 			&& (($tokens[$index + 1]->kind ?? null) === token_kind::lparen);
 	}
 
-	/** Recognize a qualified plain assignment without consuming a qualified C++ declaration or call. */
+	/** Recognize a qualified statement write without consuming a qualified C++ declaration or call. */
 	public function qualified_write(): bool
 	{
 		$i = $this->cursor->position();
 		$tokens = $this->cursor->tokens->tokens;
-		if (($tokens[$i]->kind ?? null) === $this->root_marker) $i++;
-		$qualified = false;
+		$qualified = ($tokens[$i]->kind ?? null) === $this->root_marker;
+		if ($qualified) $i++;
 		while (($tokens[$i]->kind ?? null) === token_kind::identifier) {
 			$next = $tokens[++$i]->kind ?? null;
 			if ($qualified && self::write_operator($next)) return true;
@@ -110,7 +110,8 @@ final class Namespace_Syntax
 			$qualified = true;
 			$i++;
 		}
-		return false;
+		return $qualified && $this->cursor->tokens->source->flavor === flavor::php
+			&& ($tokens[$i]->kind ?? null) === token_kind::variable && self::write_operator($tokens[$i + 1]->kind ?? null);
 	}
 
 	/** A type argument list is a call only when immediately followed by an argument list. */

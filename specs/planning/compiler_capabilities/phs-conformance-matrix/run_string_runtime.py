@@ -29,7 +29,10 @@ def prepare_app(work, cases):
         # Isolate identical helper names while keeping the archived body intact.
         name = f'witness_{argc}.phs'
         sources.append(name)
-        (work / name).write_text(f'namespace Witness{argc};\n{source}\n')
+        # A witness with rooted references already owns its namespace.
+        if not source.lstrip().startswith('namespace '):
+            source = f'namespace Witness{argc};\n{source}'
+        (work / name).write_text(source + '\n')
         entry.append(f'if (cli_argc() === {argc}) {{ require "{name}"; return 0; }}')
     (work / 'main.phs').write_text('\n'.join([*entry, 'return 127;']))
     manifest = work / 'module.json'

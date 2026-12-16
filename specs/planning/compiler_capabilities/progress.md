@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
+**Qualified global writes** — [Storage and worker checks](horizontal/qualified_globals.md). All 78 global cases match their static property peers. Both backends pass 702 write cases and 112 cross-family witnesses. Generator cleanup across yield remains open.
+
 **Integer-backed enum ordering** — [Comparison coverage](matrices/integer_backed_enum.md). All five ordering operators delegate to integer comparisons for same-type peers. The cross-family sweep now has 111 dual native passes and two exploratory preparation stops.
 
 **Goal F** — [Writable inline record references](horizontal/goal_f.md). Both struct and value-class reference probes pass on C++ and LLVM. The cross-family sweep has 110 native passes and three open preparation decisions.

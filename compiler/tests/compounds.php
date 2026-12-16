@@ -164,7 +164,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		flavor::cpp => 'global int x = 1;',
 		flavor::js => 'global let x: int = 1;',
 	};
-	rejects(fn() => $prepare($global . $x . '+=1; return 8;'), 'global writes are deferred');
+	rejects(fn() => $prepare($global . $x . '+=1; return 8;'), 'global writes require qualification');
 	// A successful compound destroys the old literal fact; the later byte conversion must check at runtime.
 	$stale = $decl('x', 'int', '1') . $x . '+=300;' . $decl('b', 'byte', $x) . 'return 8;';
 	$fixtures[$flavor->name . '_facts'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($stale)),

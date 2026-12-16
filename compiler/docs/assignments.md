@@ -51,7 +51,7 @@ String copy assignment and destruction remain owned by the existing public runti
 CLI/panel preparation inspection now includes assignment destination IDs and conversions.
 
 Initializer-based local inference is now supported; see [inference](inference.md).
-Direct global writes, compound assignments, member/index writes and assignment expressions remain deferred. There is no new watcher graph or cross-file ownership.
+See [qualified global writes](globals.md#qualified-writes) for namespace storage. There is no new watcher graph or cross-file ownership.
 
 ## Verification
 

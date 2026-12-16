@@ -17,6 +17,7 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
+    'global_writes': b'local!abababp\0qFok!falsetrue14933.5truenull62014p\0qC5p\0qCJ1655',
     'record_references': b'8xy7x7x1010xz147x7x23232121476ab5aD5D62O28abxP48abxabxxP8B9H7H',
     'async_delivery': b'1D21D3A4D51D4BD1D4D6C7426x139truetruefalseoktruetrue3RPRRF123R2.5true7D7',
     'value_storage': b'LLLRNNRRRRIIISSSFrollbackDE',
@@ -38,6 +39,8 @@ SUCCESS_OUTPUT = {
                      + b'true:false:nan:inf:-inf:-0:null|-32768:4294967295|N:null|owned namespace global: \0\xc3\xa9',
 }
 RUNTIME_FAILURES = {
+    'global_writes': [(1, b'changed', b'text failed\n'), (2, b'7', b'integer_cast_out_of_range\n'),
+                      (3, b'', b'carrier_no_value\n')],
     'generalized_results': [(1, b'E', b'carrier_no_value\n'), (2, b'SE', b'carrier_no_value\n')],
     'required_owner_initialization': [(1, b'', b'ownership_empty_access\n'), (2, b'1:7', b'ownership_empty_access\n')],
     'owner_formation': [(1, b'E:4C4', b'invalid_object_cast\n'), (2, b'E:4C8C4', b'invalid_object_cast\n'),
@@ -103,6 +106,12 @@ RUNTIME_FAILURES = {
                       (3, b'[]:12', b'sequence_index_out_of_range\n'), (4, b'[]:12', b'integer_cast_out_of_range\n')],
 }
 REJECTED_SOURCE = {
+    'global_writes': [
+        (r'\$wide++;', r'replace_ref(\$root);', 'named local or parameter'),
+        (r'\$number += 1.0;', '$number += 1.0;', 'global writes require qualification'),
+        (r'\$enabled = true;', r'\$enabled++;', 'Unsupported update type'),
+        (r'\$nothing = null;', r'\$nothing = 1;', 'Unsupported implicit conversion'),
+    ],
     'required_owner_initialization': [
         ('function blocks(bool', 'function fail_if(bool $condition):int { $branch Item; if ($condition) { $branch = new Item(); } return $branch->n; }\nfunction blocks(bool',
          'Required owner local may be uninitialized: branch'),
@@ -348,6 +357,7 @@ REJECTED_CONSTANTS = [
     ('1 << 2', 'Unsupported integer constant expression'),
 ]
 LLVM_SUPPORT = {
+    'global_writes': ('errors.cpp', 'boxed.cpp'),
     'required_owner_initialization': ('owners.cpp', 'errors.cpp'),
     'carrier_value_arguments': ('owners.cpp', 'errors.cpp', 'boxed.cpp'),
     'record_references': ('owners.cpp', 'errors.cpp'),
@@ -404,7 +414,7 @@ def execute_backend(args, mode, output, clang):
             run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
         units += sorted(output.rglob('*.cpp'))
         helpers = ('entry.cpp', 'cleanup.cpp', *LLVM_SUPPORT.get(args.fixture, ()))
-        if args.fixture in ('nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
+        if args.fixture in ('global_writes', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
             # Compile shared runtime headers once. Separate helper units exceeded 3 s in isolation on dev002.
             support = output / 'owner_support.cpp'
             support.write_text(''.join(f'#include "{NATIVE / helper}"\n' for helper in helpers))
@@ -512,6 +522,10 @@ def verify(args, work):
     if provider.exists():
         shutil.copyfile(provider, work / 'provider.phs')
         sources.append('provider.phs')
+    if args.fixture == 'global_writes':
+        for bridge in ('global_writes_cpp.cpp', 'global_writes_js.js'):
+            shutil.copyfile(FIXTURES / bridge, work / bridge)
+            sources.append(bridge)
     if args.fixture == 'record_references':
         for bridge in ('record_references_cpp.cpp', 'record_references_js.js', 'record_references_cleanup.phs'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
@@ -563,7 +577,7 @@ def verify(args, work):
     if cases := REJECTED_SOURCE.get(args.fixture):
         authored = source.read_text()
         groups = [(case,) for case in cases] if args.fixture in (
-            'numeric_payloads', 'scalar_field_writes', 'carrier_value_arguments', 'owner_capture_lifetime', 'managed_field_writes', 'async_delivery') else [cases]
+            'global_writes', 'numeric_payloads', 'scalar_field_writes', 'carrier_value_arguments', 'owner_capture_lifetime', 'managed_field_writes', 'async_delivery') else [cases]
         if args.fixture == 'owner_construction':
             # Type resolution must finish before override compatibility is checked.
             groups = [list(group) for _, group in groupby(cases, key=lambda case: case[0])]
@@ -596,7 +610,7 @@ def verify(args, work):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
+    parser.add_argument('fixture', choices=['global_writes', 'integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
                                             'numeric_payloads', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
                                             'carrier_value_arguments', 'owner_construction', 'owner_formation', 'owner_collection_storage',

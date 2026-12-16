@@ -114,8 +114,8 @@ Strings preserve bytes, including embedded NUL; echo writes their full length.
 Direct literal echo may avoid materializing owning storage.
 
 Existing quoted escape rules and UTF-8 source validation remain unchanged. No
-implicit or typed-destination text conversions are admitted in this slice. String
-globals, uninitialized locals, operators, indexing, methods and interpolation remain deferred. String value parameters and
+implicit or typed-destination text conversions are admitted in this slice. String globals follow the namespace contract.
+Uninitialized locals, operators, indexing, methods and interpolation remain deferred. String value parameters and
 returns follow the typed-function contract. Runtime capabilities alone do not
 activate these compiler features.
 
@@ -134,7 +134,7 @@ is valid and has no observable effect for the supported built-in value types.
 Reads use source-order value facts; a write does not change earlier read facts or
 the declaration's initializer facts. Unknown values retain required runtime checks.
 
-Direct global writes, assignment expressions and member/index writes remain deferred.
+Qualified global writes follow the [namespace contract](namespaces_v0_2.md#qualified-namespace-global-mutation). Assignment expressions and member/index writes have separate rules.
 The bounded compound-statement extension is defined below. PHP first-write declarations follow the local inference rules below.
 
 ### PHP, C++ and JavaScript chained assignment statements
@@ -298,7 +298,7 @@ This slice discards results. The bounded update RHS amendment above admits
 value results on simple locals. The general value-snapshot contract is that prefix yields
 the new value and postfix yields the old value, neither addressable. Repeated
 updates such as `++x++` and non-simple targets (calls, casts, literals, fields, indexes) are rejected.
-Constants, direct global writes, other types and parenthesized-target spelling
+Constants, unqualified global writes, other types and parenthesized-target spelling
 remain outside this slice.
 
 For header initialization runs once; updates run after normal body completion or
@@ -626,10 +626,9 @@ sequences, embedded NUL and empty operands. No implicit scalar-to-text conversio
 is admitted. PHP dot binds below shifts and above ordering, following the reviewed
 donor precedence; C++/JS addition retains additive precedence.
 
-Compound concatenation uses existing local/reference-parameter writable locations,
-including existing for-header positions. It snapshots the previous left string,
-computes the new value, and assigns only after successful computation. String
-globals, value-producing assignments, new writable locations and text conversions
+Compound concatenation accepts qualified global statements and existing local/reference-parameter writable locations,
+including existing local for-header positions. It snapshots the previous left string,
+computes the new value, and assigns only after successful computation. Value-producing assignments, new writable locations and text conversions
 remain deferred. Existing operand sequencing and string value-copy contracts apply.
 
 ## Eager logical xor — 2026-11-06

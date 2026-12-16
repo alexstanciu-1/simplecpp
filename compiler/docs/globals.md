@@ -11,7 +11,7 @@ admit scalar literal initialization. Selecting the numeric module also supports
 literal initializers. Omitted types infer the literal type. Written types
 authorize metadata-driven checked conversion for supported initializers.
 An ordinary string literal initializes owned `string` storage with its decoded bytes.
-See [the scalar contract](../../specs/compiler_scalars_v0_2.md). Direct namespace-global writes remain deferred. A global cannot supply a writable reference argument.
+See [the scalar contract](../../specs/compiler_scalars_v0_2.md). Statement writes require namespace or root qualification. A global cannot supply a writable reference argument.
 
 ## Ownership and preparation
 
@@ -41,17 +41,32 @@ foreign bodies. Ordinary top-level variables remain implicit-main locals and are
 captured by other functions. Shadowing/visibility settings remain
 [configuration debt](../../specs/planning/variable_visibility_debt.md).
 
+## Qualified writes
+
+The parser routes rooted and namespace-qualified destinations through the
+same statement nodes as static properties. Preparation resolves the name once,
+requires writable program storage and delegates assignment, compound conversion,
+coalescing and update checks to the existing property path. A bare PHP first
+assignment still declares a local. No global enters local write tracking.
+
+Joined workers cannot access these slots. The worker traversal visits assignment
+and compound targets, rejects unaudited updates and follows direct helpers,
+including after incremental replacement. The grouped
+[global writes fixture](../tests/compiler_capabilities/global_writes.phs)
+exercises both emitters and the [worker test](../tests/incremental_mt_workers.py)
+checks retained and fresh diagnostics.
+
 ## Incremental behavior
 
 Publication compares global existence, ambiguity and written storage-type contracts,
-alongside existing function contracts. Removal/type change invalidates readers; a
-reintroduced key reuses its stable entry. No global-specific dependency coordinator
+alongside existing function contracts. Removal or type change invalidates readers and writers.
+A reintroduced key reuses its stable entry. No global-specific dependency coordinator
 or observer type is introduced.
 
 An initializer-only edit replaces the declaration and prepares its initializer but
-does not invalidate an unchanged reader body: it consumes storage type, not the
-initializer value. Its stable handle follows the replacement declaration. Future
-constant propagation or writes must revisit dependencies if they introduce new facts.
+leaves an unchanged reader or writer body valid because it consumes only the
+storage type. Its stable handle follows the replacement declaration. Future
+constant propagation must revisit dependencies if it introduces new facts.
 Unsupported types and literal overflow are diagnosed even for unused globals.
 The existing mtime-plus-size file detection limitation remains unchanged.
 
@@ -62,7 +77,7 @@ functions. Integer namespace globals use the existing signed 64-bit backend
 slot after preparation checks the initializer against the exact source type.
 All supported integer values fit that slot, including the full unsigned 32-bit
 range. Reads keep the prepared source type and load the value from storage.
-Cross-file reads import the same slot representation. Names use a global-specific
+Cross-file reads and writes import the same slot representation. Names use a global-specific
 prefix and encode namespace-qualified names. Owned string globals share static
 string storage with record properties. C++ uses ordinary static object lifetime.
 LLVM registers the byte constructor and the generated native destructor for the
