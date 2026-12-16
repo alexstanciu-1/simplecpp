@@ -88,7 +88,9 @@ final class Scalar_Function_Lowering
 		$this->begin_flow();
 		$this->scoped(function () use ($source, $signature, $conversion, $text_result, $destination, $condition) {
 			if ($source instanceof ast_statement) {
-				if ($source instanceof ast_call_statement) $this->scoped_call_statement($source->value);
+				if ($source instanceof ast_try_statement) $this->block_statements($source->finalizer);
+				elseif ($source instanceof ast_throw_statement) $this->statements([$source]);
+				elseif ($source instanceof ast_call_statement) $this->scoped_call_statement($source->value);
 				elseif ($source instanceof ast_echo_statement) $this->output($source);
 				elseif ($source::class === ast_assignment_statement::class)
 					$this->write_scalar_local($source, $this->locals[spl_object_id($source->local_def())], $source->local_def()->type_def());

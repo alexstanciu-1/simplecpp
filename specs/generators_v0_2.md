@@ -60,8 +60,8 @@ User-authored Iterator structs remain copyable and retain their existing semanti
 ## Current implementation boundary
 
 Producer bodies admit local declarations, local storage writes (including existing
-compounds/updates), braced `if/elseif/else`, `while`, `do-while`, `for`, `foreach`, yield, echo, ordinary call statements and
-bare return. Parameters are by value; existing literal defaults use the ordinary binder.
+compounds/updates), braced `if/elseif/else`, `while`, `do-while`, `for`, `foreach`, yield, echo, ordinary calls,
+throw statements, protected suspension and bare return. Parameters are by value; existing literal defaults use the ordinary binder.
 Nested conditionals use ordinary generated truthiness. Conditions execute when reached;
 resuming after a yield does not repeat a condition or reselect its arm.
 
@@ -93,8 +93,34 @@ Mutation retains the ordinary bounded traversal contract, without snapshots or s
 visitation guarantees. Concurrent mutation remains deferred. Loop exit, return,
 exception and abandonment release active traversal resources; continue retains them.
 Nested foreach over supported collections/custom iterators is allowed. Traversing
-another generated cursor inside a producer, nested cursor locals and
-exception-handling regions remain deferred.
+another generated cursor inside a producer and nested cursor locals remain deferred.
+
+## Protected suspension
+
+Synchronous producers admit nested `try { ... } finally { ... }` regions.
+Entering the protected block activates its finalizer. Yield suspends without
+leaving the region, including at the last yield. Resume continues with the
+same active regions. A consumer break leaves a borrowed cursor resumable.
+Destroying a temporary cursor at loop exit abandons it.
+
+Each activated finalizer runs exactly once on exit from its region through
+fallthrough, bare return, break, continue, exception, runtime failure or
+abandonment. Transfers within the region retain it. Unwind from inner to outer,
+dropping protected locals before the sibling finalizer and retaining enclosing
+locals and captures through it. Finalizer locals end before the pending exit
+resumes. Moving the cursor transfers this obligation. Unstarted and moved-from
+cursors have no active finalizers.
+
+Ordinary exits follow the [exception rules](exceptions_v0_2.md#finally-and-delayed-exits--v02).
+An exception escaping a finalizer replaces the pending exit. A failed advance
+closes the cursor before propagating. Abandonment through destruction has the
+nonthrowing destructor boundary, including destruction during unwinding.
+An exception escaping that boundary terminates the process.
+
+A finalizer cannot suspend, return or transfer outside itself. Catch arms in
+producers, explicit cursor close and asynchronous producers remain deferred.
+
+## Other boundaries
 Methods, references, yield expressions receiving sent values, yield from, asynchronous
 waiting and optimizing suspended-local liveness are separate slices.
 

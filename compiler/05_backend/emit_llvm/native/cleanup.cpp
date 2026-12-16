@@ -1,9 +1,31 @@
+#include <cxxabi.h>
+#include <exception>
 #include <new>
 #include <stdexcept>
 #include <scpp/conversions.hpp>
 #include <scpp/exception.hpp>
 #include <scpp/output.hpp>
 #include <scpp/string.hpp>
+
+// A throwing finalizer has already popped itself. Resume at its parent,
+// retaining only the most recent failure until the frame is released.
+extern "C" void scpp_cursor_finish(void* frame, void (*drain)(void*), void* exception) {
+    std::exception_ptr pending;
+    if (exception) {
+        __cxxabiv1::__cxa_begin_catch(exception);
+        pending = std::current_exception();
+        __cxxabiv1::__cxa_end_catch();
+    }
+    for (;;) {
+        try {
+            drain(frame);
+            break;
+        } catch (...) {
+            pending = std::current_exception();
+        }
+    }
+    if (pending) std::rethrow_exception(pending);
+}
 
 // An escaping source exception terminates at the destructor boundary.
 extern "C" void scpp_destructor_call(void (*body)(void*), void* receiver) noexcept {

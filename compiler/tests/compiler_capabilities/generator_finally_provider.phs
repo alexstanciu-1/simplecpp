@@ -1,0 +1,80 @@
+struct InnerGuard { public function __destruct() { echo "D"; } }
+struct OuterGuard { public function __destruct() { echo "E"; } }
+
+function sequence(): Iterator<int> {
+    try {
+        yield 1;
+        yield 2;
+    } finally { echo "F"; }
+}
+
+function forward_sequence(cursor<sequence> $source): cursor<sequence> {
+    return move($source);
+}
+
+function nested(int $mode, string $suffix): Iterator<int> {
+    $outer OuterGuard;
+    $label = "S";
+    $a = 3;
+    try {
+        try {
+            $inner InnerGuard;
+            yield 1;
+            if ($mode === 1) { return; }
+            if ($mode === 2) { throw new Exception("old"); }
+            if ($mode === 4) { throw new Exception("kept"); }
+            yield 2;
+        } finally {
+            $a += 2;
+            echo "I", $label, $a;
+            if ($mode === 2) { throw new Exception("new"); }
+        }
+        echo "R";
+    } finally { echo "O", $a, $suffix; }
+}
+
+function repeat_regions(): Iterator<int> {
+    $i = 0;
+    try {
+        while ($i < 4) {
+            $i++;
+            try {
+                $guard InnerGuard;
+                yield $i;
+                if ($i === 1) { continue; }
+                if ($i === 3) { break; }
+                echo "X";
+            } finally { echo "F", $i; }
+        }
+        yield 9;
+    } finally { echo "O"; }
+}
+
+function checked_output(int $n): Iterator<byte> {
+    try { yield $n; }
+    finally { echo "G"; }
+}
+
+function fail_on_close(): Iterator<int> {
+    try {
+        try { yield 7; return; }
+        finally { echo "T"; throw new Exception("inner"); }
+    } finally { echo "U"; throw new Exception("outer"); }
+}
+
+// A finalizer can have lexical cleanup and internal transfers of its own.
+function local_cleanup(int $limit): Iterator<int> {
+    $i = 0;
+    try {
+        try { yield 5; return; }
+        finally {
+            $local InnerGuard;
+            try {
+                while ($i < $limit) {
+                    $i++;
+                    if ($i === 2) { break; }
+                }
+            } finally { echo "N"; }
+        }
+    } finally { echo "L", $i; }
+}

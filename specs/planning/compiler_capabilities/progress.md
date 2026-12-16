@@ -4,7 +4,9 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
-**Qualified global writes** — [Storage and worker checks](horizontal/qualified_globals.md). All 78 global cases match their static property peers. Both backends pass 702 write cases and 112 cross-family witnesses. Generator cleanup across yield remains open.
+**Generator finalization** — [Protected suspension](horizontal/generator_finally.md). All 147 cross-family witnesses now have settled outcomes. Both backends passed 113 native cases and preparation rejected 34 intended negatives.
+
+**Qualified global writes** — [Storage and worker checks](horizontal/qualified_globals.md). All 78 global cases match their static property peers. Both backends pass 702 write cases and 112 cross-family witnesses.
 
 **Integer-backed enum ordering** — [Comparison coverage](matrices/integer_backed_enum.md). All five ordering operators delegate to integer comparisons for same-type peers. The cross-family sweep now has 111 dual native passes and two exploratory preparation stops.
 

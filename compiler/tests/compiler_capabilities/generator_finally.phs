@@ -1,0 +1,48 @@
+function run_nested(int $mode): void {
+    $cursor = nested($mode, "!");
+    foreach ($cursor as $v) { echo $v; break; }
+    echo "A";
+    if ($mode === 3) { return; }
+    try { foreach ($cursor as $v) { echo $v; } }
+    catch (Exception $e) { echo "C", $e->get_message(); }
+    foreach ($cursor as $v) { echo "bad"; }
+}
+
+function consumer_failure(): void {
+    $cursor = sequence();
+    foreach ($cursor as $v) { throw new Exception("consumer"); }
+}
+
+if (cli_argc() === 2) {
+    foreach (checked_output(256) as $v) { echo "bad"; }
+    return 0;
+}
+if (cli_argc() === 3) {
+    foreach (fail_on_close() as $v) { break; }
+    return 0;
+}
+foreach (protected_cpp("C") as $v) { echo $v; break; }
+foreach (protected_js() as $v) { echo $v; }
+$unstarted = sequence();
+foreach (sequence() as $v) { echo $v; break; }
+$named = sequence();
+foreach ($named as $v) { echo $v; break; }
+echo "A";
+$moved = forward_sequence(move($named));
+foreach ($moved as $v) { echo $v; break; }
+echo "B";
+foreach ($moved as $v) { echo "bad"; }
+echo "|";
+run_nested(0);
+run_nested(1);
+run_nested(2);
+run_nested(3);
+run_nested(4);
+echo "|";
+foreach (repeat_regions() as $v) { echo $v; }
+foreach (repeat_regions() as $v) { echo $v; break; }
+foreach (local_cleanup(4) as $v) { echo $v; break; }
+try { consumer_failure(); } catch (Exception $e) { echo $e->get_message(); }
+try { foreach (fail_on_close() as $v) { echo $v; } }
+catch (Exception $e) { echo $e->get_message(); }
+return 0;

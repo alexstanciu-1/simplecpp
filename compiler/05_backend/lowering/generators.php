@@ -318,7 +318,7 @@ enum generator_vector_step
 /** Release the iteration scope before jumping back to its advance state. */
 final readonly class generator_backedge
 {
-	/** @param lowered_destructor[] $drops */
+	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer> $drops */
 	public function __construct(public int $target, public array $drops, public int $live)
 	{
 	}
@@ -335,7 +335,9 @@ final class lowered_generator
 	public array $states = [];
 	/** @var array<string,lowered_layout> Concrete layouts read while resuming. */
 	public array $layouts = [];
-	/** @var list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot> Frame cleanup actions in activation order. */
+	/** Only protected cursors need a throwing completion path. */
+	public private(set) bool $has_finalizers = false;
+	/** @var list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer> Frame cleanup actions in activation order. */
 	public array $locals = [];
 	/** @var int[] Parent cleanup chain for each activated local, zero means only the capture is live. */
 	public array $parents = [];
@@ -429,12 +431,39 @@ final class lowered_generator
 	/** @return \Generator<int,ast_local_binding> Resolved frame bindings used by the source operation. */
 	private function frame_bindings(ast_expression|ast_statement $source): \Generator
 	{
+		if ($source instanceof ast_try_statement) {
+			yield from $this->finalizer_bindings($source->finalizer);
+			return;
+		}
 		if ($source::class === ast_assignment_statement::class || $source::class === ast_update_statement::class) yield $source->local_def();
 		$block = $source->parent;
 		while ($block !== null && !$block instanceof ast_statement_block) $block = $block->parent;
 		foreach ($block?->references ?? [] as $reference) {
 			if ($reference->start < $source->start || $reference->end > $source->end || ($binding = $reference->local_binding()) === null) continue;
 			yield $binding;
+		}
+	}
+
+	/**
+	 * Visit finalizer reads and write-only targets, including nested lexical scopes.
+	 * @return \Generator<int,ast_local_binding>
+	 */
+	private function finalizer_bindings(ast_block $block): \Generator
+	{
+		foreach ($block->references as $read) if (($local = $read->local_binding()) !== null) yield $local;
+		foreach ($block->statements as $s) {
+			if ($s::class === ast_assignment_statement::class || $s::class === ast_update_statement::class) yield $s->local_def();
+			if ($s instanceof ast_if_statement) {
+				foreach ($s->arms as $arm) yield from $this->finalizer_bindings($arm->body);
+			} elseif ($s instanceof ast_try_statement) {
+				yield from $this->finalizer_bindings($s->body);
+				yield from $this->finalizer_bindings($s->finalizer);
+			} elseif ($s instanceof ast_repeating_statement || $s instanceof ast_block_statement) {
+				if ($s instanceof ast_for_statement) {
+					foreach ([...$s->initializers, ...$s->updates] as $op) yield from $this->frame_bindings($op);
+				}
+				yield from $this->finalizer_bindings($s->body);
+			}
 		}
 	}
 
@@ -564,8 +593,19 @@ final class lowered_generator
 				$this->destructure_vectors[spl_object_id($s)] = true;
 			} elseif (($write = $this->frame_statement($s, $capture)) !== null) {
 				$state[] = $write;
-			} elseif ($s instanceof ast_block_statement) {
-				$inner = $this->steps($s->body->statements, $capture, $element, $declarations, $state, $live);
+			} elseif ($s instanceof ast_throw_statement) {
+				$state[] = $this->computed_operation($s, value_conversion::identity, $capture);
+				break;
+			} elseif ($s instanceof ast_block_statement || $s instanceof ast_try_statement) {
+				$scope = $live;
+				if ($s instanceof ast_try_statement) {
+					$this->has_finalizers = true;
+					$scope = count($this->locals) + 1;
+					$this->parents[] = $live;
+					$operation = $this->computed_operation($s, value_conversion::identity, $capture);
+					$this->locals[] = $state[] = new generator_finalizer($operation, $scope, $live);
+				}
+				$inner = $this->steps($s->body->statements, $capture, $element, $declarations, $state, $scope);
 				if ($live !== $inner) {
 					$after = new generator_target($live);
 					$this->goto_state($state, $after, $inner);
@@ -790,6 +830,7 @@ final class lowered_generator
 			foreach ($state as $step) {
 				if ($step instanceof generator_jump) $text .= "    jump {$step->target->state} cleanup " . count($step->drops) . "\n";
 				elseif ($step instanceof generator_test) $text .= '    branch ' . self::dump_word($step->left) . " $step->predicate " . self::dump_word($step->right) . " ? {$step->yes->state} : {$step->no->state}\n";
+				elseif ($step instanceof generator_finalizer) $text .= "    enter finally $step->live parent $step->parent\n";
 				elseif ($step === generator_exit::complete) $text .= "    close; return\n";
 				elseif ($step instanceof generator_text_write) {
 					if ($step->activate !== null) array_unshift($live, 'text.' . $step->target->index);

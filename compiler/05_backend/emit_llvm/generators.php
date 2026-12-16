@@ -139,7 +139,7 @@ $ok:
 	}
 
 	/** Borrow frame slots while the synchronous helper evaluates the expression. */
-	private function cursor_operation(generator_operation $source, string &$text, int &$serial, string $result = '', ?string $destination = null): void
+	private function cursor_operation(generator_operation $source, string &$text, int &$serial, string $result = '', ?string $destination = null, bool $closing = false): void
 	{
 		$fn = $source->signature;
 		$this->called[$fn->name] = $fn;
@@ -152,6 +152,10 @@ $ok:
 				'i64' => '%word.capture', 'string' => '%buffer', default => '%capture.slot',
 			};
 			$args[] = "ptr $slot";
+		}
+		if ($closing) {
+			$text .= "  call void @fn_$fn->name(" . implode(', ', $args) . ")\n";
+			return;
 		}
 		$ready = 'evaluated' . ++$serial;
 		$text .= '  ' . ($result === '' ? '' : "$result = ") . 'invoke ' . self::result_type($fn) . " @fn_$fn->name(" . implode(', ', $args) . ") to label %$ready unwind label %failure\n$ready:\n";
@@ -188,6 +192,40 @@ $ok:
 		$text .= "  invoke void @$call to label %written$id unwind label %failure\nwritten$id:\n";
 	}
 
+	/** A jump may cross several regions. A failed finalizer resumes cleanup at its parent. */
+	private function cursor_transfer(generator_jump|generator_backedge $step, string &$text, int &$serial): void
+	{
+		foreach ($step->drops as $drop) {
+			if ($drop instanceof generator_finalizer) {
+				$text .= "  store i64 $drop->parent, ptr %live\n";
+				$this->cursor_operation($drop->operation, $text, $serial);
+			} else $text .= '  ' . self::cursor_drop($drop) . "\n";
+		}
+	}
+
+	/** Expose the same borrowed addresses on close as on resume, without allocating a frame. */
+	private function finalizer_frame(lowered_generator $generator): string
+	{
+		$text = "  %word.capture = getelementptr %cursor_frame, ptr %frame, i32 0, i32 3\n"
+			. "  %capture.slot = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n";
+		if ($generator->contract->packed_captures()) $text .= "  %parameters = load ptr, ptr %capture.slot\n";
+		elseif ($generator->contract->capture_type === 'string') $text .= "  %buffer = load ptr, ptr %capture.slot\n";
+		if ($generator->word_count()) $text .= "  %saved.words = getelementptr %cursor_frame, ptr %frame, i32 0, i32 8\n  %words = load ptr, ptr %saved.words\n";
+		return $text;
+	}
+
+	/** Only destruction enforces the nonthrowing cursor boundary. */
+	private function protected_close(string $name): string
+	{
+		$this->scalar_helpers['destructor_call'] = "declare void @scpp_destructor_call(ptr, ptr) nounwind\n";
+		$this->scalar_helpers['cursor_finish'] = "declare void @scpp_cursor_finish(ptr, ptr, ptr)\n";
+		return "define void @cursor_close_$name(ptr %frame) nounwind {\n"
+			. "  call void @scpp_destructor_call(ptr @cursor_finish_$name, ptr %frame)\n  ret void\n}\n"
+			. "define internal void @cursor_finish_$name(ptr %frame) {\n"
+			. "  call void @scpp_cursor_finish(ptr %frame, ptr @cursor_drain_$name, ptr null)\n  ret void\n}\n"
+			. "define internal void @cursor_drain_$name(ptr %frame) {\n";
+	}
+
 	/** Emit the producer resume dispatch and its idempotent close operation. */
 	public function generator(lowered_generator $generator): void
 	{
@@ -199,9 +237,11 @@ $ok:
 		$this->layouts += $generator->layouts;
 		$name = $generator->contract->name;
 		$this->defined['Q_cursor_next_' . $name] = $this->cursor_closes[$name] = true;
-		$text = "define void @cursor_close_$name(ptr %frame) nounwind {\n"
-			. "  %resume = load i64, ptr %frame\n  %closed = icmp eq i64 %resume, -1\n"
-			. "  br i1 %closed, label %done, label %close\nclose:\n  store i64 -1, ptr %frame\n"
+		$finish = $generator->has_finalizers ? "cursor_finish_$name" : "cursor_close_$name";
+		$text = $generator->has_finalizers ? $this->protected_close($name) : "define void @cursor_close_$name(ptr %frame) nounwind {\n";
+		$text .= "  %resume = load i64, ptr %frame\n  %closed = icmp eq i64 %resume, -1\n"
+			. "  br i1 %closed, label %done, label %close\nclose:\n"
+			. ($generator->has_finalizers ? $this->finalizer_frame($generator) : "  store i64 -1, ptr %frame\n")
 			. "  %live = getelementptr %cursor_frame, ptr %frame, i32 0, i32 1\n";
 		if ($generator->text_count()) {
 			$this->scalar_helpers['cursor_text'] = "declare void @scpp_cursor_init_text(ptr, i64)\ndeclare ptr @scpp_cursor_text_at(ptr, i64) nounwind\ndeclare void @scpp_cursor_clear_text(ptr, i64) nounwind\ndeclare void @scpp_cursor_drop_text(ptr) nounwind\n";
@@ -229,8 +269,12 @@ $ok:
 			$this->scalar_helpers['vector_result_cursor'] = "declare ptr @scpp_cursor_vector_result(ptr)\ndeclare void @scpp_cursor_release_vector_result(ptr) nounwind\n";
 			$text .= "  %field.slot = getelementptr %cursor_frame, ptr %frame, i32 0, i32 5\n";
 		}
+		$serial = 0;
 		foreach (array_reverse($generator->locals, true) as $i => $drop) {
-			if ($drop instanceof generator_collection_temporary) $drop_action = self::cursor_drop($drop);
+			if ($drop instanceof generator_finalizer) {
+				$drop_action = '';
+				$this->cursor_operation($drop->operation, $drop_action, $serial, closing: true);
+			} elseif ($drop instanceof generator_collection_temporary) $drop_action = self::cursor_drop($drop);
 			elseif ($drop instanceof generator_iteration_pin) {
 				$drop_action = "%pin$i = getelementptr %cursor_frame, ptr %frame, i32 0, i32 4\n  call void @scpp_owner_replace_shared(ptr %pin$i, ptr null)";
 			} elseif ($drop instanceof generator_text_slot || $drop instanceof generator_owner_slot) $drop_action = self::cursor_drop($drop);
@@ -240,8 +284,9 @@ $ok:
 			}
 			$parent = $generator->parents[$i];
 			$text .= "  %count$i = load i64, ptr %live\n  %active$i = icmp eq i64 %count$i, " . ($i + 1) . "\n  br i1 %active$i, label %drop$i, label %after$i\ndrop$i:\n"
-				. "  $drop_action\n  store i64 $parent, ptr %live\n  br label %after$i\nafter$i:\n";
+				. "  store i64 $parent, ptr %live\n  $drop_action\n  br label %after$i\nafter$i:\n";
 		}
+		if ($generator->has_finalizers) $text .= "  store i64 -1, ptr %frame\n";
 		$owner = $generator->contract->owner_capture();
 		$release = $owner !== null || $generator->contract->capture_type === 'record'
 			? '  call void @scpp_owner_drop_' . ($owner?->value ?? 'shared') . "(ptr %capture)\n" : '';
@@ -261,12 +306,12 @@ $ok:
 		}
 		if ($generator->contract->capture_type === 'string') {
 			$this->scalar_helpers['scpp_cursor_drop_string'] = "declare void @scpp_cursor_drop_string(ptr) nounwind\n";
-			$release = "  %buffer = load ptr, ptr %capture\n  call void @scpp_cursor_drop_string(ptr %buffer)\n";
+			$release = ($generator->has_finalizers ? "" : "  %buffer = load ptr, ptr %capture\n") . "  call void @scpp_cursor_drop_string(ptr %buffer)\n";
 		}
 		$packed = $generator->contract->packed_captures();
 		if ($packed) {
 			$this->scalar_helpers['cursor_words'] = "declare ptr @scpp_cursor_words(ptr, i64)\ndeclare void @scpp_cursor_drop_words(ptr) nounwind\n";
-			$release = "  %parameters = load ptr, ptr %capture\n";
+			$release = $generator->has_finalizers ? "" : "  %parameters = load ptr, ptr %capture\n";
 			foreach (array_reverse($generator->contract->capture_types, true) as $position => $type) {
 				$offset = $generator->contract->capture_offsets[$position];
 				$slot = "%parameter$position";
@@ -316,14 +361,17 @@ $ok:
 			if ($i === 0 && $generator->owner_count()) $text .= '  invoke void @scpp_cursor_init_owners(ptr %owners.slot, i64 ' . $generator->owner_count() . ") to label %owners.ready unwind label %failure\nowners.ready:\n";
 			if ($i === 0 && $generator->text_count()) $text .= '  invoke void @scpp_cursor_init_text(ptr %texts.slot, i64 ' . $generator->text_count() . ") to label %texts.ready unwind label %failure\ntexts.ready:\n";
 			foreach ($state as $step) {
-				if ($step instanceof generator_jump) {
-					foreach ($step->drops as $drop) $text .= '  ' . self::cursor_drop($drop) . "\n";
+				if ($step instanceof generator_finalizer) {
+					$live = $step->live;
+					$text .= "  store i64 $step->live, ptr %live\n";
+				} elseif ($step instanceof generator_jump) {
+					$this->cursor_transfer($step, $text, $serial);
 					$text .= "  store i64 {$step->target->live}, ptr %live\n  br label %state{$step->target->state}\n";
 				} elseif ($step instanceof generator_test) {
 					$left = $this->cursor_word($step->left, $text, $serial);
 					$right = $this->cursor_word($step->right, $text, $serial);
 					$text .= "  %test$i = icmp $step->predicate i64 $left, $right\n  br i1 %test$i, label %state{$step->yes->state}, label %state{$step->no->state}\n";
-				} elseif ($step === generator_exit::complete) $text .= "  call void @cursor_close_$name(ptr %frame)\n  ret i64 0\n";
+				} elseif ($step === generator_exit::complete) $text .= "  call void @$finish(ptr %frame)\n  ret i64 0\n";
 				elseif ($step instanceof generator_text_write) {
 					$target = self::cursor_text_slot($step->target, $text, $serial);
 					$this->cursor_text_write($step->value, $target, $text, $serial);
@@ -466,7 +514,7 @@ $ok:
 					$text .= "  %ready$i = invoke i1 @scpp_cursor_next_{$collection}(ptr %buffer$keyed) to label %check$i unwind label %failure\n"
 					. "check$i:\n  br i1 %ready$i, label %state" . ($i+1) . ", label %state$step->exhausted\n";
 				} elseif ($step instanceof generator_backedge) {
-					foreach ($step->drops as $drop) $text .= '  ' . self::cursor_drop($drop) . "\n";
+					$this->cursor_transfer($step, $text, $serial);
 					$text .= "  store i64 $step->live, ptr %live\n  br label %state$step->target\n";
 				} elseif ($step === generator_vector_step::temporary_hash_key) {
 					$text .= "  %yield.table$i = load ptr, ptr %field.slot\n  invoke void @scpp_cursor_key_hash(ptr %yield.table$i, ptr %out) to label %yield$i unwind label %failure\nyield$i:\n"
@@ -500,8 +548,10 @@ $ok:
 			}
 		}
 		$this->uses_personality = true;
-		$text .= "  call void @cursor_close_$name(ptr %frame)\n  br label %done\n";
-		$this->definitions .= $text . "done:\n  ret i64 0\nfailure:\n"
-			. "  %exception = landingpad {ptr, i32} cleanup\n  call void @cursor_close_$name(ptr %frame)\n  resume {ptr, i32} %exception\n}\n";
+		$text .= "  call void @$finish(ptr %frame)\n  br label %done\ndone:\n  ret i64 0\nfailure:\n";
+		$this->definitions .= $text . ($generator->has_finalizers
+			? "  %exception = landingpad {ptr, i32} catch ptr null\n  %object = extractvalue {ptr, i32} %exception, 0\n"
+				. "  call void @scpp_cursor_finish(ptr %frame, ptr @cursor_drain_$name, ptr %object)\n  unreachable\n}\n"
+			: "  %exception = landingpad {ptr, i32} cleanup\n  call void @cursor_close_$name(ptr %frame)\n  resume {ptr, i32} %exception\n}\n");
 	}
 }

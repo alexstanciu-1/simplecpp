@@ -119,6 +119,11 @@ an exception escaping a destructor terminates the process.
 run finally once after normal completion or an exit from the protected try/catch.
 An empty finally is present syntax and follows the same rules.
 
+In [synchronous producers](generators_v0_2.md#protected-suspension), suspension
+retains active finalizers. Ordinary exits and failed advances apply the same
+replacement rules on C++ and LLVM. A finalizer escaping cursor destruction
+crosses the nonthrowing destructor boundary and terminates the process.
+
 - A protected return evaluates its expression and performs the ordinary prepared
   return conversion once, before cleanup/finally. The saved value is independent of
   later replacement of its source local. Supported non-reference value types and

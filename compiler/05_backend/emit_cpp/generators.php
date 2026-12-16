@@ -241,14 +241,37 @@ CPP;
 		return "cleanup_{$drop->record}::drop();";
 	}
 
+	/** A jump can cross several regions. Pop each finalizer before running its body. */
+	private function cursor_transfer(generator_jump|generator_backedge $step, string &$text, int &$serial): void
+	{
+		foreach ($step->drops as $drop) {
+			if ($drop instanceof generator_finalizer) {
+				$call = $this->cursor_operation($drop->operation, $text, $serial);
+				$text .= "            frame.live = $drop->parent; $call;\n";
+			} else $text .= '            ' . self::cursor_drop($drop) . "\n";
+		}
+	}
+
 	/** Emit the producer resume dispatch and its idempotent close operation. */
 	public function generator(lowered_generator $generator): void
 	{
 		$this->cursor_contract($generator->contract);
 		$this->layouts += $generator->layouts;
 		$name = $generator->contract->name;
-		$text = "void cursor_close_$name(cursor_frame& frame) noexcept {\n    frame.resume = -1;\n";
+		if ($generator->has_finalizers) $this->module_headers['exception'] = "#include <exception>\n";
+		$finish = $generator->has_finalizers ? "cursor_finish_$name" : "cursor_close_$name";
+		$serial = 0;
+		$text = $generator->has_finalizers
+			? "static void $finish(cursor_frame& frame) {\n    if (frame.resume == -1) return;\n    std::exception_ptr pending;\n"
+			: "void $finish(cursor_frame& frame) noexcept {\n";
+		$text .= "    frame.resume = -1;\n";
 		foreach (array_reverse($generator->locals, true) as $index => $drop) {
+			if ($drop instanceof generator_finalizer) {
+				$call = $this->cursor_operation($drop->operation, $text, $serial);
+				$text .= "    if (frame.live == $drop->live) { frame.live = $drop->parent;\n"
+					. "        try { $call; } catch (...) { pending = std::current_exception(); }\n    }\n";
+				continue;
+			}
 			if ($drop instanceof lowered_destructor) $this->destructor($drop);
 			$release_local = self::cursor_drop($drop);
 			$parent = $generator->parents[$index];
@@ -291,6 +314,8 @@ CPP;
 			$text .= "        delete[] static_cast<unsigned char*>(frame.capture);\n        frame.capture = nullptr;\n    }\n";
 		}
 		if ($generator->word_count()) $text .= "    delete[] frame.words; frame.words = nullptr;\n";
+		if ($generator->has_finalizers) $text .= "    if (pending) std::rethrow_exception(pending);\n}\n"
+			. "void cursor_close_$name(cursor_frame& frame) noexcept {\n    $finish(frame);\n";
 		$text .= "}\n";
 		$collection = in_array($generator->contract->capture_type, ['hash', 'mixed', 'dynamic'], true) ? $generator->contract->capture_type : 'vector';
 		$vector = "static_cast<scpp_ir::generator_$collection*>(frame.capture)";
@@ -310,8 +335,11 @@ CPP;
 			if ($i === 0 && $generator->record_count()) $text .= '            if (!frame.records) frame.records = new void*[' . $generator->record_count() . "]{};\n";
 			if ($i === 0 && $generator->text_count()) $text .= '            if (!frame.strings) frame.strings = new scpp::string[' . $generator->text_count() . "];\n";
 			foreach ($state as $step) {
-				if ($step instanceof generator_jump) {
-					foreach ($step->drops as $drop) $text .= '            ' . self::cursor_drop($drop) . "\n";
+				if ($step instanceof generator_finalizer) {
+					$active = $step->live;
+					$text .= "            frame.live = $step->live;\n";
+				} elseif ($step instanceof generator_jump) {
+					$this->cursor_transfer($step, $text, $serial);
 					$text .= "            frame.live = {$step->target->live}; frame.resume = {$step->target->state}; continue;\n";
 				} elseif ($step instanceof generator_test) {
 					$op = match ($step->predicate) {
@@ -320,7 +348,7 @@ CPP;
 					[$left, $right] = $this->cursor_word_pair($step->left, $step->right, $text, $serial);
 					$text .= "            frame.resume = $left $op $right"
 						. " ? {$step->yes->state} : {$step->no->state}; continue;\n";
-				} elseif ($step === generator_exit::complete) $text .= "            cursor_close_$name(frame); return 0;\n";
+				} elseif ($step === generator_exit::complete) $text .= "            $finish(frame); return 0;\n";
 				elseif ($step instanceof generator_text_write) {
 					$target = self::cursor_text_slot($step->target);
 					$this->cursor_text_write($step->value, $target, $text, $serial);
@@ -435,7 +463,7 @@ CPP;
 					$text .= "            frame.resume = {$vector}->advance($keyed) ? " . ($i+1) . " : $step->exhausted; continue;\n";
 				}
 				elseif ($step instanceof generator_backedge) {
-					foreach ($step->drops as $drop) $text .= '            ' . self::cursor_drop($drop) . "\n";
+					$this->cursor_transfer($step, $text, $serial);
 					$text .= "            frame.live = $step->live; frame.resume = $step->target; continue;\n";
 				} elseif ($step === generator_vector_step::temporary_hash_key) {
 					$text .= "            value = static_cast<scpp_ir::generator_hash*>(frame.vector)->key; frame.resume = " . ($i+1) . "; return 1;\n";
@@ -459,7 +487,7 @@ CPP;
 			}
 			$text .= "        }\n";
 		}
-		$this->definitions .= $text . "            cursor_close_$name(frame);\n        default: return 0;\n        }\n    } catch (...) { cursor_close_$name(frame); throw; }\n}\n";
+		$this->definitions .= $text . "            $finish(frame);\n        default: return 0;\n        }\n    } catch (...) { $finish(frame); throw; }\n}\n";
 	}
 
 	/** The local becomes live only after all constructor arguments and the call succeed. */

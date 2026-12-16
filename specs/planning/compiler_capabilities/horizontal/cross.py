@@ -108,7 +108,7 @@ add(6,'captured-owner',record+'$a shared<R> = new R(); $f = function() use ($a):
 add(7,'conditional-owner',record+'$a shared<R> = new R(); $b shared<R>; $c = $b ?? $a; echo $c === $a;', 'true')
 add(8,'never-catch','function stop():never { throw new Exception("stop"); } try { stop(); } catch (Exception $e) { echo "C"; } finally { echo "F"; }','CF')
 add(8,'void-finally','function step(int &$v):void { ++$v; } function f(int &$v):void { try { return step($v); } finally { $v *= 2; } } $n int = 3; f($n); echo $n;', '8')
-add(8,'generator-cleanup','function seq():Iterator<int> { try { yield 1; yield 2; } finally { echo "F"; } } foreach (seq() as $v) { echo $v; break; }','1F','probe')
+add(8,'generator-cleanup','function seq():Iterator<int> { try { yield 1; yield 2; } finally { echo "F"; } } foreach (seq() as $v) { echo $v; break; }','1F')
 
 
 for typ in ['byte','?byte','?int']:

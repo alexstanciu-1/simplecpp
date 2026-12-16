@@ -227,13 +227,17 @@ final class Preparation
 			if ($view !== null && !($statement instanceof ast_call_statement || $statement instanceof ast_if_statement)) {
 				throw new diagnostic($source, $statement->byte_start(), 'A callback view consumer permits only direct invocation or forwarding, optionally guarded by its bool parameter');
 			}
+			if ($generator instanceof generator_type_definition && $statement instanceof ast_try_statement && $statement->handlers) {
+				throw new diagnostic($source, $statement->byte_start(), 'Catch arms in yield producers are deferred');
+			}
 			if ($generator instanceof generator_type_definition
-				&& !($statement instanceof ast_yield_statement || $statement instanceof ast_echo_statement
+				&& !($statement instanceof ast_try_statement || $statement instanceof ast_throw_statement
+					|| $statement instanceof ast_yield_statement || $statement instanceof ast_echo_statement
 					|| $statement instanceof ast_call_statement || ($statement instanceof ast_discard_statement && $statement->value instanceof ast_nullsafe_member) || $statement instanceof ast_return_statement
 					|| $statement instanceof ast_local_declaration || $statement instanceof ast_storage_write
 					|| $statement instanceof ast_block_statement || $statement instanceof ast_foreach_statement || $statement instanceof ast_if_statement || $statement instanceof ast_loop_statement
 					|| $statement instanceof ast_break_statement || $statement instanceof ast_continue_statement)) {
-				throw new diagnostic($source, $statement->byte_start(), 'Yield slice supports locals, writes, conditionals, loops, yields, echo, calls and bare return only');
+				throw new diagnostic($source, $statement->byte_start(), 'Yield slice supports locals, writes, conditionals, loops, yields, echo, calls, try/finally, throw and bare return only');
 			}
 			$next = statement_completion::fallthrough;
 			$barrier = $statement instanceof ast_repeating_statement || $statement instanceof ast_try_statement || $statement instanceof ast_switch_statement;
@@ -242,6 +246,7 @@ final class Preparation
 				$this->take_status = [];
 			}
 			if ($statement instanceof ast_yield_statement) {
+				if ($this->in_finalizer) throw new diagnostic($source, $statement->byte_start(), 'Cannot yield inside finally');
 				if (!($generator instanceof generator_type_definition)) {
 					throw new diagnostic($source, $statement->byte_start(), 'Yield requires an Iterator return contract');
 				}
@@ -597,7 +602,8 @@ final class Preparation
 			$syntax->suspending_handlers = $before_handlers !== $this->suspension_count;
 			$syntax->protected_completion = $completion;
 			if ($syntax->finalizer !== null) {
-				if (($completion & statement_completion::returns) && $function->return_type_def() instanceof generator_type_definition) {
+				if (($completion & statement_completion::returns) && $function->return_type_def() instanceof generator_type_definition
+					&& !generator_type_definition::produces($function)) {
 					throw new diagnostic($source, $syntax->byte_start(), 'Cursor returns across finally are deferred');
 				}
 				if ($function->returns_reference && ($completion & statement_completion::returns)) {

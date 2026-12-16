@@ -35,41 +35,39 @@ Keyed spelling: `Iterator<int,string>` with `yield "first" => value;` in all fla
 - Body preparation visits each statement once, verifies this bounded statement set,
   and calls existing generated typed-destination conversions. No liveness solver,
   copied prepared body or per-loop descriptor is retained.
-- Cpp_Generator owns layout/factory/resume emission. The ordinary statement emitter
-  owns the shared statement/control-flow traversal. State numbers and temporary
-  statement selections are local to lowering. It reuses the emitter's expression,
-  declaration/write, echo/call and signature paths, without synthetic AST parents.
-- `cpp_generator_layout` is an ephemeral backend publication record: emitted layout
-  text, required public headers and non-owning application-type dependencies. Each
-  source produces it before header publication. Header planning never reads foreign
-  executable bodies. There are no new AST nodes or retained preparation facts.
-
-The function's ordinary publication header includes its cursor layout. Body-only
-edits change next's definition; output/capture signature and local-type changes
-can also change the published layout. Consumers include the published cursor header
-rather than duplicating its private local-type dependencies. Existing incremental publication/emission handles both. Keyedness
-edits, failure/deletion and restoration are compared with fresh builds in the tests.
+- [Shared lowering](../05_backend/lowering/generators.php) numbers resume states
+  and records a parent link for each live cleanup. A [finalizer](../05_backend/lowering/generator_control.php)
+  is one such action. The prepared sibling block becomes a synchronous operation
+  borrowing the enclosing frame slots it uses. Its locals belong to that operation.
+  No finalizer flag or exception pointer is stored in the suspended frame.
 
 ## Native storage and cleanup
 
-A cursor contains a uint32-intended state and a union holding its concrete argument
-record. No separate heap allocation is introduced for the frame. Captured string,
-collection and shared values retain their own existing allocation/copy contracts.
+The cursor retains a resume position, the active cleanup index, captures and
+backing storage for suspended values. A move transfers the active chain to the
+destination. Neither a yield nor a consumer break on a borrowed cursor runs a
+finalizer. Destroying a temporary at loop exit closes that cursor.
 
-The constructor initializes captures; next accesses them through local aliases and
-dispatches resume states to labels inside ordinary native conditional blocks. Outputs are converted into exact-type
-native temporaries before being written. Each yield records the next state and returns
-true. Completion and exception handling call close, which marks the cursor closed
-before destroying its initialized locals in reverse order and then its argument record. The destructor also calls close.
+On a lexical transfer the emitter runs only the cleanup actions crossed by
+the transfer. It records the parent before calling a finalizer. A failure
+therefore leaves the next outer cleanup active. A bare producer return ends
+the iteration. Returning an owned cursor through a helper's own finally
+remains a separate restriction.
 
-Move construction uses placement new for active captured arguments, then closes the
-source. Moving a closed cursor does not touch inactive storage. `<new>` supplies
-standard placement construction; generated cursor code uses no C++ templates or
-co_yield. Native copy construction/assignment are deleted. Source-level named moves
-and reassignment remain deferred; initial producer results use native copy elision.
+- [C++](../05_backend/emit_cpp/generators.php) keeps the latest exception
+  during completion, releases the frame and rethrows. Destruction calls
+  completion through a nonthrowing close function.
+- [LLVM](../05_backend/emit_llvm/generators.php) emits the frame cleanup
+  function. The [native exception bridge](../05_backend/emit_llvm/native/cleanup.cpp)
+  retains a pending exception, reenters cleanup at the parent after failure
+  and rethrows after release. Abandonment uses the existing destructor boundary.
+  Ordinary cursors without finalizers keep their direct close path.
 
-This concrete union pattern is only argument storage. It does not yet implement
-arbitrary locals becoming live at different source positions or nested child cursors.
+The [grouped fixture](../tests/compiler_capabilities/generator_finally.phs)
+and [producer definitions](../tests/compiler_capabilities/generator_finally_provider.phs)
+check resumability, moves, lexical order, checked failures and exception
+replacement. The test executable installs a termination handler to distinguish
+a destructor-boundary violation from a catchable failure without core dumps.
 
 ## Verification
 
