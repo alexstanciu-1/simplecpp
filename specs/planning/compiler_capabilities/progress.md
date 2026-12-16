@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
+**Semantic coverage** — [Goal 1 architecture review](coverage_architecture.md). The write pilot awaits review.
+
 **Generator finalization** — [Protected suspension](horizontal/generator_finally.md). All 147 cross-family witnesses now have settled outcomes. Both backends passed 113 native cases and preparation rejected 34 intended negatives.
 
 **Qualified global writes** — [Storage and worker checks](horizontal/qualified_globals.md). All 78 global cases match their static property peers. Both backends pass 702 write cases and 112 cross-family witnesses.
