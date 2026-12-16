@@ -407,7 +407,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	private ?type_definition $required_payload = null;
 
 	/** Prepared fact: a dominating presence test still applies to this occurrence's storage. */
-	public bool $nullable_present = false;
+	public private(set) bool $nullable_present = false;
 
 	/** Prepared fact: this condition uses the owned byte sequence directly. */
 	public private(set) bool $byte_truth = false;
@@ -422,6 +422,11 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	public function type_def(): type_definition
 	{
 		return $this->type_def ?? throw new \LogicException('Expression type is not settled');
+	}
+
+	public function prove_presence(): void
+	{
+		if ($this->type_def() instanceof nullable_type_definition) $this->nullable_present = true;
 	}
 
 	/** An explicit new with an inline destination follows the same initialization path as a default record. */
@@ -454,7 +459,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	public function prepare_collection_borrow(): type_definition
 	{
 		$type = $this->type_def();
-		if ($type instanceof carrier_type_definition && $type->implicit_nullable_payload() instanceof index_read_type) {
+		if ($type->implicit_nullable_payload() instanceof index_read_type) {
 			$this->prepare_member_borrow();
 		}
 		return $this->member_type();
@@ -465,9 +470,16 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	{
 		$type = $this->type_def();
 		if ($type === $required) return true;
-		if (!$type instanceof carrier_type_definition || $type->implicit_nullable_payload() !== $required) return false;
+		if ($type->implicit_nullable_payload() !== $required) return false;
 		$this->required_payload = $required;
 		return true;
+	}
+
+	/** Bind the already admitted payload of an explicit formatting cast. */
+	public function settle_formatter_payload(type_definition $payload): void
+	{
+		if ($payload !== $this->value_type()) throw new \LogicException('Formatter payload does not match the selected operand');
+		$this->required_payload = $payload;
 	}
 
 	/** Type seen by an operation after its prepared value read. */

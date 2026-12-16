@@ -198,7 +198,7 @@ trait Lowered_Closures
 	private static function capture_owner_kind(type_definition $type): ?builtin_drop
 	{
 		if ($type instanceof owned_callable_type) return builtin_drop::shared;
-		$owner = Lowered_Declarations::owner($type);
+		$owner = $type->record_owner();
 		return $owner !== null && self::error_type($type) === null ? Lowered_Declarations::owner_kind($owner) : null;
 	}
 

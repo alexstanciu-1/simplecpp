@@ -55,7 +55,7 @@ function selected_fields(ast_file_node $schema, ast_field_selector $selector): a
 	foreach (array_slice($nodes, 1) as $node) {
 		$type = $node->type;
 		if ($type instanceof record_type_definition && !$node->explicit) continue;
-		$leaf = $type instanceof carrier_type_definition && $type->family === 'nullable' ? $type->payload_type : $type;
+		$leaf = $type instanceof nullable_type_definition ? $type->payload_type : $type;
 		if ($node->children === [] && ($leaf->scalar_kind() !== null || in_array($leaf->structural_encoding(),
 			[encoding_shape::signed_integer, encoding_shape::unsigned_integer], true))) continue;
 		throw new diagnostic($selector->source(), $node->offset, 'Select explicit fields of a record or a supported scalar leaf');

@@ -197,10 +197,10 @@ trait Generator_Words
 		$callee = $target instanceof ast_function_declaration && !$target->is_async ? $target : null;
 		if ($call->receiver !== null && ($callee?->has_receiver() || $call->runtime_binding()?->receiver_method)) {
 			$receiver = $call->receiver->type_def();
-			if (Lowered_Declarations::owner($receiver) !== null && Scalar_Function_Lowering::error_type($receiver) === null) return true;
+			if ($receiver->record_owner() !== null && Scalar_Function_Lowering::error_type($receiver) === null) return true;
 		}
 		foreach ($callee?->parameters ?? [] as $parameter) {
-			if (Lowered_Declarations::owner($parameter->type_def()) !== null) return true;
+			if ($parameter->type_def()->record_owner() !== null) return true;
 		}
 		return false;
 	}

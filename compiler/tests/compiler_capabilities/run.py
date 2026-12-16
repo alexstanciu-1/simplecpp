@@ -57,7 +57,8 @@ RUNTIME_FAILURES = {
     'record_field_reads': [(1, b'E', b'ownership_empty_access\n'), (2, b'X', b'ownership_empty_access\n'),
                            (3, b'N', b'carrier_no_value\n')],
     'numeric_payloads': [(1, b'L', b'carrier_no_value\n'), (2, b'L', b'carrier_no_value\n'),
-                         (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n')],
+                         (3, b'L', b'carrier_no_value\n'), (4, b'L', b'carrier_no_value\n'),
+                         (5, b'L', b'carrier_no_value\n'), (6, b'L', b'carrier_no_value\n')],
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
     'integer_enums': [
         (1, b'3:High', b'Invalid value for enum helper\n'),
@@ -359,9 +360,9 @@ def execute_backend(args, mode, output, clang):
             run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
         units += sorted(output.rglob('*.cpp'))
         helpers = ('entry.cpp', 'cleanup.cpp', *LLVM_SUPPORT.get(args.fixture, ()))
-        if args.fixture == 'owner_collection_storage':
-            # Share common native headers across the hash and vector helpers.
-            support = output / 'owner_collection_support.cpp'
+        if args.fixture in ('owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
+            # Compile shared runtime headers once. Separate helper units exceeded 3 s in isolation on dev002.
+            support = output / 'owner_support.cpp'
             support.write_text(''.join(f'#include "{NATIVE / helper}"\n' for helper in helpers))
             units.append(support)
         else:

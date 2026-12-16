@@ -291,7 +291,7 @@ trait Lowered_Owners
 	/** Give the local one cleanup action after acquiring its initial reference. */
 	private function owner_local(ast_local_declaration $s): void
 	{
-		$type = Lowered_Declarations::owner($s->type_def());
+		$type = $s->type_def()->record_owner();
 		$kind = $type === null ? builtin_drop::shared : Lowered_Declarations::owner_kind($type);
 		$this->locals[spl_object_id($s)] = $this->owner_snapshot($kind, $s->initializer, $s->initialization(),
 			scope_source: self::ownership_temporary($s->initializer));
@@ -423,7 +423,7 @@ trait Lowered_Owners
 			return;
 		}
 		if ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce
-			&& ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof unique_record_type_definition)) {
+			&& $e->type_def()->is_strong_owner()) {
 			if ($e->left instanceof ast_index_expression && $e->left->coalescing_lookup !== null) Scalar_Lowering::unsupported($e);
 			$this->write_owner_fallback($slot, $e->left, $e->right, $e->right_conversion, $initialize);
 			return;
@@ -562,9 +562,9 @@ trait Lowered_Owners
 			return;
 		}
 		if (($e instanceof ast_new_expression || $e instanceof ast_call_expression && $e->constructed_record() !== null)
-			&& ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof unique_record_type_definition)) {
-			$record = $e->type_def()->payload->declaration;
-			$type = $e->type_def()->payload;
+			&& $e->type_def()->is_strong_owner()) {
+			$type = $e->type_def()->resolved_payload();
+			$record = $type->declaration;
 			$layout = null;
 			if (Lowered_Declarations::nested_drop_value($type)) {
 				$layout = $this->declarations->layout($type, $this->function, true);

@@ -94,7 +94,7 @@ trait Lowered_Dumps
 			}
 			return new lowered_structural_shape($shape, $shape === encoding_shape::owner ? 'shared' : $layout->name, record: $layout->name);
 		}
-		if ($shape === encoding_shape::optional || ($type instanceof carrier_type_definition && $type->family === 'nullable')) {
+		if ($shape === encoding_shape::optional || ($type instanceof nullable_type_definition)) {
 			$storage = self::carrier_name($type);
 			$storage ??= $type instanceof type_nullable_string ? 'nullable_string'
 				: ($type instanceof type_nullable_vector_string ? 'nullable_vector_string' : Scalar_Lowering::unsupported($site));

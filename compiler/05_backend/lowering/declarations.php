@@ -674,7 +674,7 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = $integer_word ?? 'f64';
 				continue;
 			}
-			if ($t instanceof carrier_type_definition && $t->family === 'nullable' && ($carrier = Scalar_Function_Lowering::carrier_name($t)) !== null) {
+			if ($t instanceof nullable_type_definition && ($carrier = Scalar_Function_Lowering::carrier_name($t)) !== null) {
 				$layouts[$carrier] = $this->layouts[$carrier] ??= lowered_layout::scalar_carrier($carrier);
 				$fields[$field->short_name] = $carrier;
 				continue;
@@ -968,27 +968,20 @@ final class Lowered_Declarations
 		}, $parts));
 	}
 
-	/** All prepared union and intersection views keep one strong owner of the selected allocation. */
-	public static function owner(type_definition $type): ?record_handle_definition
-	{
-		if ($type instanceof class_union_type_definition || $type instanceof intersection_type_definition) return $type->base;
-		return $type instanceof record_handle_definition ? $type : null;
-	}
-
 	/** Map an admitted owner to its native slot and release policy. */
 	public static function owner_kind(record_handle_definition $owner): builtin_drop
 	{
 		return match ($owner->storage_mode()) {
-			record_storage_mode::unique => builtin_drop::unique,
-			record_storage_mode::weak => builtin_drop::weak,
-			record_storage_mode::shared => builtin_drop::shared,
+			value_storage_mode::unique => builtin_drop::unique,
+			value_storage_mode::weak => builtin_drop::weak,
+			value_storage_mode::shared => builtin_drop::shared,
 		};
 	}
 
 	/** These results use the same return convention for a direct call and a dispatch slot. */
 	public static function dispatch_result(type_definition $type): bool
 	{
-		$owner = self::owner($type);
+		$owner = $type->record_owner();
 		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(), type_nullable_string::instance(),
 			type_vector_int64::instance(), type_vector_string::instance()], true)
 			|| Scalar_Function_Lowering::stored_native_handle($type)
@@ -1004,7 +997,7 @@ final class Lowered_Declarations
 	public static function dispatch_parameter(ast_parameter_declaration $parameter): bool
 	{
 		$type = $parameter->type_def();
-		$owner = self::owner($type);
+		$owner = $type->record_owner();
 		if (Scalar_Function_Lowering::word_hash_storage($type) !== null) return true;
 		return $parameter->mode === passing_mode::value && (self::integer($type) || $type === type_string::instance()
 			|| Scalar_Function_Lowering::stored_native_handle($type)
@@ -1022,12 +1015,12 @@ final class Lowered_Declarations
 
 	public static function shared_slot(type_definition $type): bool
 	{
-		return self::owner($type) instanceof shared_record_type_definition || $type instanceof owned_callable_type;
+		return $type->record_owner() instanceof shared_record_type_definition || $type instanceof owned_callable_type;
 	}
 
 	public static function handle(type_definition $type): bool
 	{
-		return $type instanceof owned_callable_type || self::owner($type) !== null;
+		return $type instanceof owned_callable_type || $type->record_owner() !== null;
 	}
 
 	/** Storage for the full integer domain in the private IR. */

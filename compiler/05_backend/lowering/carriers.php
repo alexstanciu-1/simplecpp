@@ -24,7 +24,7 @@ trait Lowered_Carriers
 	/** Storage shared by vectors and hashes of published nullable values. */
 	public static function optional_collection_element(type_definition $type): ?string
 	{
-		if (!$type instanceof carrier_type_definition || $type->family !== 'nullable'
+		if (!$type instanceof nullable_type_definition
 			|| $type->concrete_storage_support('copy_constructible') !== true) return null;
 		if (self::nullable_native_vector($type)) return self::native_value_name($type);
 		return $type instanceof type_nullable_string ? 'nullable_string' : self::carrier_name($type);
@@ -99,18 +99,13 @@ trait Lowered_Carriers
 				$this->function->store($out, $word);
 				return;
 			}
-			$kind = $input === type_float64::instance() ? 'float64_bits' : ($input === type_bool::instance() ? 'bool' : 'int');
+			$kind = self::payload_argument($input);
 			$argument = new lowered_runtime_argument($kind, $word);
 			$mode = cpp_adapter_mode::value;
 			$conversion &= ~value_conversion::EXTRACT;
 		} else {
 			$input = $type;
-			$slot = match (true) {
-				self::error_type($type) === 'result_int64' => $this->error_value($source, 'result_int64'),
-				$type instanceof type_nullable_string => $this->nullable_string_operand($source),
-				self::native_scalar_result($type), self::text_result($type), self::boxed_carrier($type) => $this->runtime_carrier_operand($source),
-				default => Scalar_Lowering::unsupported($source),
-			};
+			$slot = $this->native_payload_operand($source);
 			$argument = new lowered_runtime_argument($slot->type, $slot);
 			$mode = cpp_adapter_mode::const_reference;
 		}
@@ -230,18 +225,38 @@ trait Lowered_Carriers
 	public static function carrier_name(type_definition $type): ?string
 	{
 		if (!$type instanceof carrier_type_definition) return null;
-		if ($type instanceof nullable_enum_type_definition) return 'ir_nullable_int64';
-		if ($type->family === 'nullable' && ($width = self::sequence_word_kind($type->payload_type)) !== null) return 'ir_nullable_' . $width;
-		if ($type->family === 'nullable' && $type->payload_type === type_uint8::instance()) return 'ir_nullable_u8';
-		return match (true) {
-			$type->family === 'nullable' && $type->payload_type === type_int64::instance() => 'ir_nullable_int64',
-			$type->family === 'nullable' && $type->payload_type === type_float64::instance() => 'ir_nullable_float64',
-			$type->family === 'nullable' && $type->payload_type === type_bool::instance() => 'ir_nullable_bool_t',
-			$type->family === 'result_or_false' && $type->payload_type === type_int64::instance() => 'ir_false_int64',
-			$type->family === 'result_or_false' && $type->payload_type === type_bool::instance() => 'ir_false_bool',
-			$type->family === 'result_or_bool' && $type->payload_type === type_int64::instance() => 'ir_bool_sentinel_int64',
-			$type->family === 'result_or_bool' && $type->payload_type === type_bool::instance() => 'ir_bool_sentinel_bool',
+		$payload = $type->operand_payload();
+		if ($type->allows_absence()) {
+			if ($payload instanceof enum_type_definition) return 'ir_nullable_int64';
+			if (($width = self::sequence_word_kind($payload)) !== null) return 'ir_nullable_' . $width;
+			return match ($payload) {
+				type_uint8::instance() => 'ir_nullable_u8',
+				type_int64::instance() => 'ir_nullable_int64',
+				type_float64::instance() => 'ir_nullable_float64',
+				type_bool::instance() => 'ir_nullable_bool_t',
+				default => null,
+			};
+		}
+		$prefix = match ($type->family) {
+			'result_or_false' => 'ir_false_',
+			'result_or_bool' => 'ir_bool_sentinel_',
 			default => null,
+		};
+		if ($prefix === null) return null;
+		return match ($payload) {
+			type_int64::instance() => $prefix . 'int64',
+			type_bool::instance() => $prefix . 'bool',
+			default => null,
+		};
+	}
+
+	/** Transport a split payload without losing floating-point bits. */
+	private static function payload_argument(type_definition $payload, string $integer = 'int'): string
+	{
+		return match ($payload->scalar_kind()) {
+			value_kind::floating => 'float64_bits',
+			value_kind::boolean => 'bool',
+			default => $integer,
 		};
 	}
 
@@ -360,16 +375,11 @@ trait Lowered_Carriers
 				$payload = $type->payload_type;
 				$split[$name] = true;
 				$arguments[] = new lowered_runtime_argument('bool', $this->function->load($this->function->field($slot, 'present')));
-				$kind = $payload === type_float64::instance() ? 'float64_bits' : ($payload === type_bool::instance() ? 'bool' : 'int');
+				$kind = self::payload_argument($payload);
 				$word = $this->function->load($this->function->field($slot, 'payload'));
 				$arguments[] = new lowered_runtime_argument($kind, $word);
 			} elseif ($type instanceof carrier_type_definition) {
-				$from = match (true) {
-					self::error_type($type) === 'result_int64' => $this->error_value($operand, 'result_int64'),
-					$type instanceof type_nullable_string => $this->nullable_string_operand($operand),
-					self::native_structured_scalar_result($type), self::text_result($type), self::opaque_falseable($type), self::boxed_carrier($type) => $this->runtime_carrier_operand($operand),
-					default => Scalar_Lowering::unsupported($operand),
-				};
+				$from = $this->native_payload_operand($operand);
 				// Reading a local or a literal cannot replace the left carrier before comparison.
 				$right = $site->right;
 				if ($name === 'left' && !($right instanceof ast_name_expression && $right->local_binding() !== null)
@@ -384,7 +394,7 @@ trait Lowered_Carriers
 				$this->value($operand);
 			} else {
 				if ($type !== type_int64::instance() && !self::word_scalar($type)) Scalar_Lowering::unsupported($operand);
-				$kind = $type === type_float64::instance() ? 'float64_bits' : ($type === type_bool::instance() ? 'bool' : 'int');
+				$kind = self::payload_argument($type);
 				$arguments[] = new lowered_runtime_argument($kind, $this->word_operand($type, $operand, value_conversion::identity));
 			}
 		}
@@ -563,14 +573,11 @@ trait Lowered_Carriers
 		]);
 	}
 
-	/** Use the native storage of a string carrier or an exception-bearing scalar result. */
+	/** Resolve native storage once for checked reads, comparisons and whole-state observations. */
 	private function native_payload_operand(ast_expression $source): scalar_place
 	{
 		$type = $source->type_def();
 		if ($type instanceof type_nullable_string) return $this->nullable_string_operand($source);
-		if (($result = self::error_type($type)) === 'result_int64' || self::string_result_carrier($type)) {
-			return $this->error_value($source, $result ?? 'result_string');
-		}
 		return $this->runtime_carrier_operand($source);
 	}
 

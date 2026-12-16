@@ -453,8 +453,8 @@ final class Type_Resolution
 			return $type;
 		}
 		if ($family === 'result') {
-			$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
-			if ($record instanceof record_type_definition && $record->default_type() === $element && $record->declaration->is_data
+			$record = $element->declared_record();
+			if ($record !== null && $record->default_type() === $element && $record->declaration->is_data
 				&& $syntax->root()->type_availability->allows('runtime-json') && runtime_functions::resolve('php:func:json_decode_as') !== null) {
 				$record->require_destruction($syntax, true);
 				if ($watcher !== null) $dependencies?->watch($symbols->entry($record->declaration->symbol_key()), $watcher, dependency_use::record_result->value);

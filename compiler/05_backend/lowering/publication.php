@@ -285,7 +285,7 @@ final class Lowering_Publication
 				$constructors = [];
 				$symbol->lower($this->generators[$key], $this->layouts, function (ast_expression|ast_statement $source, int $conversion /** uint16 */, ?builtin_drop $kind,
 					array $types /** array<uint64,string> */, ?type_definition $destination, bool $condition) use ($unit, &$next_expression, &$constructors, $symbol): scalar_signature {
-					$payload = $kind === null ? null : (Lowered_Declarations::owner($source->type_def())?->payload->name ?? Scalar_Lowering::unsupported($source));
+					$payload = $kind === null ? null : ($source->type_def()->record_owner()?->payload->name ?? Scalar_Lowering::unsupported($source));
 					$constructor = $kind !== null && $source instanceof ast_new_expression && !$source->arguments ? "$kind->value:$payload:$conversion" : null;
 					if ($constructor !== null && isset($constructors[$constructor])) return $constructors[$constructor];
 					$name = 'Q_cursor_operation_' . $symbol->contract->name . '_' . $next_expression++;

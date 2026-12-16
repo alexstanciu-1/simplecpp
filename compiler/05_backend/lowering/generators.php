@@ -399,7 +399,7 @@ final class lowered_generator
 	/** Resolve a named handle to its frame storage using the prepared handle conversion. */
 	private function owner_value(ast_expression $e, int $conversion /** uint16 */, ?ast_parameter_declaration $capture, builtin_drop $kind = builtin_drop::shared): generator_owner_value
 	{
-		$type = Lowered_Declarations::owner($e->type_def());
+		$type = $e->type_def()->record_owner();
 		if (!$e instanceof ast_name_expression || $type === null || Lowered_Declarations::owner_kind($type) !== $kind
 			|| ($binding = $e->local_binding()) === null
 			|| !in_array($conversion, [value_conversion::identity, value_conversion::owner_view, value_conversion::require_owner_view, value_conversion::require_owner], true)) Scalar_Lowering::unsupported($e);
@@ -571,7 +571,7 @@ final class lowered_generator
 					$this->goto_state($state, $after, $inner);
 					$after->state = count($this->states);
 				}
-			} elseif ($s::class === ast_local_declaration::class && ($owner = Lowered_Declarations::owner($s->type_def())) !== null
+			} elseif ($s::class === ast_local_declaration::class && ($owner = $s->type_def()->record_owner()) !== null
 				&& Scalar_Function_Lowering::error_type($s->type_def()) === null) {
 				$kind = Lowered_Declarations::owner_kind($owner);
 				$value = $this->owner_source($s->initializer, $s->initialization(), $capture, $kind);

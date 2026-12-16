@@ -17,7 +17,7 @@ final class Scalar_Lowering
 	/** Translate a prepared free-function signature, including the returned borrow origin. */
 	public static function signature(ast_function_declaration $fn): scalar_signature
 	{
-		$result = Lowered_Declarations::owner($fn->return_type_def()) ?? $fn->return_type_def();
+		$result = $fn->return_type_def()->record_owner() ?? $fn->return_type_def();
 		$integer_result = Lowered_Declarations::integer_word_storage($result);
 		$text_storage = Lowered_Declarations::owned_text_storage($result);
 		$string_result = $text_storage !== null;
@@ -197,7 +197,7 @@ final class Scalar_Lowering
 				$parameter_types[$i] = 'shared';
 				$owner_payloads[$i] = $p->type_def()->name;
 			} elseif ($p->type_def() instanceof record_type_definition) $parameter_types[count($inputs)] = 'r_' . Lowered_Declarations::symbol($p->type_def()->name);
-			elseif (($owner = Lowered_Declarations::owner($p->type_def())) !== null) {
+			elseif (($owner = $p->type_def()->record_owner()) !== null) {
 				$parameter_types[$i] = Lowered_Declarations::owner_kind($owner)->value;
 				$owner_payloads[$i] = $owner->payload->declaration->name();
 			}

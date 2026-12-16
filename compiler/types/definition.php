@@ -661,18 +661,22 @@ enum constant_dispatch
 	}
 }
 
-/** Source record storage, independent of temporary lifetime and native layout. */
-enum record_storage_mode
+/** Storage of an ordinary resolved value, independent of temporary lifetime and native layout. */
+enum value_storage_mode: int /** uint8 */
 {
-	case inline;
-	case shared;
-	case unique;
-	case weak;
+	case inline = 0;
+	case shared = 1;
+	case unique = 2;
+	case weak = 3;
 }
 
-/** Shared semantic type contract; canonical definitions own type-specific behavior, never occurrence facts. */
+/** Canonical definitions own the resolved value view. Flow proofs belong to individual reads. */
 abstract class type_definition
 {
+	/** CONSTANTS */
+	/** Low two bits encode storage. Bit two permits absence. */
+	protected const int ABSENT_ALLOWED /** uint8 */ = 4;
+
 	/** PROPERTIES */
 	public private(set) string $name;
 
@@ -683,6 +687,46 @@ abstract class type_definition
 	}
 
 	/** METHODS */
+	/** Fixed modes require no instance slot in the PHP compiler. */
+	protected function value_modifiers(): int /** uint8 */
+	{
+		return 0;
+	}
+
+	/** Ordinary payload identity only. This grants no permission to borrow, extract or dereference. */
+	public function resolved_payload(): ?type_definition
+	{
+		return $this;
+	}
+
+	final public function storage_mode(): value_storage_mode
+	{
+		return value_storage_mode::from($this->value_modifiers() & 3);
+	}
+
+	final public function allows_absence(): bool
+	{
+		return ($this->value_modifiers() & self::ABSENT_ALLOWED) !== 0;
+	}
+
+	final public function is_strong_owner(): bool
+	{
+		$mode = $this->storage_mode();
+		return $mode === value_storage_mode::shared || $mode === value_storage_mode::unique;
+	}
+
+	/** Native allocation retained by this value, including narrowed class views. */
+	public function record_owner(): ?record_handle_definition
+	{
+		return null;
+	}
+
+	/** An ordinary nullable may provide an implicit, checked read of exactly one payload. */
+	public function implicit_nullable_payload(): ?type_definition
+	{
+		return null;
+	}
+
 	/** One layer for operator selection after the use has been admitted. */
 	public function operand_payload(): type_definition
 	{
@@ -690,9 +734,18 @@ abstract class type_definition
 	}
 
 	/** Whole result protocol, including both sentinel variants. */
-	public function result_protocol(): ?carrier_type_definition
+	public function result_protocol(): ?result_type_definition
 	{
 		return null;
+	}
+
+	/** Record identity exposed by inline values and shared class or struct declarations. */
+	final public function declared_record(): ?record_type_definition
+	{
+		return match ($this->storage_mode()) {
+			value_storage_mode::inline, value_storage_mode::shared => $this->receiver_record(),
+			default => null,
+		};
 	}
 
 	/** Record whose instance fields and methods this receiver exposes directly. */

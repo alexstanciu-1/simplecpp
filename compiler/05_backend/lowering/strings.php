@@ -131,20 +131,20 @@ trait Lowered_String_Output
 		if ($formatter instanceof runtime_function && $type->scalar_kind() === value_kind::null) {
 			$this->function->instructions[] = $this->converted_text($place, $input, value_conversion::format_null_t);
 		} elseif ($formatter instanceof runtime_function) {
-			$payload = $input->value_type();
+			$payload = $input->operand_type();
+			$conversion = $input->operand_conversion();
 			$argument = match (true) {
 				$payload === type_string::instance() && $type === $payload => new lowered_runtime_argument('string', $this->string_operand($input)),
 				$payload instanceof type_uint64 && $type === $payload => new lowered_runtime_argument('uint64', $this->value($input)),
-				$payload === type_float64::instance() => new lowered_runtime_argument('float64_bits', $type === $payload ? $this->float_operand($input) : $this->carrier_extract($input)),
-				$payload === type_bool::instance() => new lowered_runtime_argument('bool', $type === $payload ? $this->value($input) : $this->carrier_extract($input)),
-				$payload === type_int64::instance(), $payload === type_uint8::instance(), $payload !== null && self::narrow_integer($payload) => new lowered_runtime_argument('exact_int', $type === $payload ? $this->value($input) : $this->carrier_extract($input)),
+				$payload === type_int64::instance(), self::word_scalar($payload) => new lowered_runtime_argument(
+					self::payload_argument($payload, 'exact_int'), $this->numeric_operand_word($input, $conversion, $payload)),
 				self::native_handle($type), $type instanceof string_parts_builder_type => $this->native_formatter_input($input),
 				default => Scalar_Lowering::unsupported($input),
 			};
 			$this->function->instructions[] = new lowered_runtime_call(ltrim($formatter->symbol, ':'), $formatter->header, [$argument], $place,
 				$formatter->receiver_method ? native_access::method : native_access::function_call);
 		} else {
-			$owner = Lowered_Declarations::owner($type);
+			$owner = $type->record_owner();
 			if (!$owner instanceof shared_record_type_definition) Scalar_Lowering::unsupported($input);
 			$this->function->instructions[] = new lowered_string_result($place);
 			$this->scoped(function () use ($place, $input, $owner, $formatter) {
@@ -665,18 +665,13 @@ trait Lowered_String_Output
 			$payload = $type->payload_type;
 			$parameters = [new cpp_adapter_parameter(type_bool::instance(), 'present', cpp_adapter_mode::value),
 				new cpp_adapter_parameter($payload, 'payload', cpp_adapter_mode::value)];
-			$kind = $payload === type_float64::instance() ? 'float64_bits' : ($payload === type_bool::instance() ? 'bool' : 'int');
+			$kind = self::payload_argument($payload);
 			$args = [new lowered_runtime_argument('bool', $this->function->load($this->function->field($slot, 'present'))),
 				new lowered_runtime_argument($kind, $this->function->load($this->function->field($slot, 'payload')))];
 			$body = 'if (present) { ' . $payload->lower_cpp_output($value, 'payload') . ' }';
 			if ($type->family === 'result_or_bool') $body .= ' else scpp::echo_php_bool(bool(payload));';
 		} else {
-			$slot = match (true) {
-				$type instanceof boxed_type_definition => $this->box_operand($value),
-				$type instanceof type_nullable_string => $this->nullable_string_operand($value),
-				self::error_type($type) === 'result_int64' => $this->error_value($value, 'result_int64'),
-				default => $this->runtime_carrier_operand($value),
-			};
+			$slot = $type instanceof boxed_type_definition ? $this->box_operand($value) : $this->native_payload_operand($value);
 			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];
 			$args = [new lowered_runtime_argument($slot->type, $slot)];
 			$body = $type->lower_cpp_output($value, 'input');

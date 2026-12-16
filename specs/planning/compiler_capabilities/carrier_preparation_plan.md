@@ -185,6 +185,96 @@ needs lifetime evidence for other field representations. The legacy JSON
 harness remains separate work. The subsequent inline record pass shares
 the prepared access choice between method receivers and fields.
 
+## Resolved values, slices 1–7
+
+This follow-up compares the implementation with `d540d0bd0`. It preserves
+the existing source surface. Slice 8, including new nested results, stays open.
+
+| Slice | Outcome |
+|---|---|
+| 1. Ordinary value contract | Canonical definitions expose payload identity, storage mode and permission for absence. A payload reference alone grants no read or transfer. |
+| 2. Representation | Plain and inline values use themselves. Nullable and handle definitions reuse their existing payload link. Fixed modifiers need no PHP slot. Shared handles replace their required flag with a packed integer and derive requiredness from it. |
+| 3. Result protocols | Generated and application-defined results implement a separate protocol. They have no ordinary resolved payload. Admitted operations can project one success type. A future nullable success keeps its own presence rules. |
+| 4. Payload reads | Preparation scopes presence proofs to eligible reads, clears them on reset and supplies the existing conversion for formatter operands. Numeric reads and formatting share word transport. Managed string reads preserve checked copying and ownership across RHS effects. |
+| 5. Records and lifetime | Declared records, instance receivers and retained owners have separate queries. Unique receivers remain usable without becoming default declarations. Weak observers require a lock. Union and intersection views retain their base owner. |
+| 6. Lowering | Conversions, peer comparisons, state output and extraction share native operand selection. Split representations share argument transport and factor sentinel family from payload width. Native ABI choices remain in the backend. |
+| 7. Evidence | Grouped positive and negative tests, emitted-file comparison, incremental recovery, dispatch counts and paired preparation probes are recorded below. |
+
+### Cost and dispatch
+
+The dev002 probe used PHP 8.5.12 with CLI OPcache and Xdebug disabled on
+CPU 0. Three rounds of baseline, candidate, candidate, baseline gave 18 warm
+observations per version and sample. Each process discarded the first run,
+released the prior program and collected cycles before the next preparation.
+Each PHS source repeated one echo 200 times and returned zero. The classes
+sample prepended 100 distinct empty class declarations to the plain program.
+Times are frontend medians in milliseconds. Byte deltas use
+`memory_get_usage()` across preparation and include the retained source.
+
+| Sample | Visits, both | Retained bytes, both | Before ms | After ms |
+|---|---:|---:|---:|---:|
+| Two int locals | 603 | 581,208 | 7.552 | 7.510 |
+| Nullable int plus structured int result | 603 | 581,952 | 8.246 | 8.238 |
+| Inline plus shared int fields | 1,003 | 856,848 | 11.245 | 11.395 |
+| 100 classes plus two int locals | 603 | 865,920 | 9.129 | 9.165 |
+
+The fixed cost of loading `compiler/boot.php` rose from 15,348,272 to
+15,555,112 bytes (+206,840, 1.35%). Both snapshots used equal-length paths
+and the same publication. A local PHP 8.5.7 prototype with an integer on
+every definition cost another 3,200 retained bytes for the classes sample.
+Keeping constant modifiers on their families removed that per-program cost.
+The data shows no traversal reduction or consistent speedup. It does not
+measure native compiler layout or end-to-end build time.
+
+| PHP source | Before | After | Change |
+|---|---:|---:|---:|
+| Parse, analysis, types and compiler services | 3,089 | 3,092 | +3 |
+| Backend | 3,662 | 3,661 | −1 |
+| Generator PHP | 956 | 956 | 0 |
+| Generated compiler PHP | 354 | 354 | 0 |
+
+Counts use the previous line-leading `if` and `elseif` convention. The net
+handwritten count grew by two, including proof and formatter validation.
+Across those compiler directories, lines testing concrete shared, unique or
+weak definitions fell from 155 to 144. Lines comparing `->family` with
+nullable or result spellings fell from 54 to 27. Ten lines now test the
+nullable base class. These overlapping predicate counts include expressions
+and match arms and cannot be added to the branch count. Generation removed
+46 constant `accepts_empty()` methods (230 lines) and zero conditional
+branches. The shared implementation reads the absence bit.
+
+### Verification and remaining gaps
+
+On dev002 all 19 capability fixtures passed on C++ and LLVM. The default
+suite passed 945/970 with exactly the same failing names as the prior record
+closeout. The JSON selection passed 20/21 with the existing result-parameter
+diagnostic in `compiler_json_native`. Both incremental failures seen during
+migration now pass. Missing contextual types and deleted declarations reach
+the normal fallback or source diagnostic. All 39 generated artifacts verified.
+The style checker retained 307 findings grouped identically by file and message.
+
+For identical inputs, C++ and LLVM output trees each matched their own
+baseline byte for byte for `numeric_payloads`, `record_field_reads` and
+`carrier_value_arguments`. The expanded payload fixture covers a mutating
+string RHS, absent and failed LHS reads suppressing later effects, successful
+results, guarded arithmetic and narrow formatting. The admission fixture
+checks identities, read proofs, invalidation and reset. Sequential reruns of
+three slow owner tests took 3.18–3.31 s. Compiling their LLVM support sources
+together brought those times to 2.72–2.97 s with the same assertions.
+
+- The native string copy ABI still calls checked `value()` even under a
+  valid proof. Split scalar reads can omit that check. Any faster string
+  path must preserve ownership and invalidation across mutation.
+- Layout selection still distinguishes split words, native wrappers and
+  structured int results. Some signatures, dedicated exception storage,
+  collection adapters and early release of shared receivers still use
+  concrete types. The queries cover ordinary values and record owners.
+  They do not describe all runtime representations.
+- Audit fixed PHP startup cost before expanding the common base further.
+  Check the enclosing native structure size when a native port exists.
+- Keep the outer result state independent from payload absence. Agree on
+  move-only success consumption before adding unique result payloads.
+
 ## Next goal
 
 Enable new nested result shapes by payload capability only after this goal.

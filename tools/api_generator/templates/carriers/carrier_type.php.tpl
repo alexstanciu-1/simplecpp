@@ -1,6 +1,6 @@
 
 /** Canonical published @class@ identity; shared transport uses metadata-selected state admission and runtime bindings. */
-final class @class@ extends carrier_type_definition
+final class @class@ extends @base@
 {
 @storage_traits@	private static ?self $instance = null;
 
@@ -18,11 +18,6 @@ final class @class@ extends carrier_type_definition
 	public function supports_instance_field(): bool
 	{
 		return @instance_field@;
-	}
-
-	public function accepts_empty(): bool
-	{
-		return @empty@;
 	}
 
 	public function supports_coalescing(): bool

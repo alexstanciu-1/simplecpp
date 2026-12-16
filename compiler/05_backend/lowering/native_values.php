@@ -74,9 +74,8 @@ trait Lowered_Native_Values
 	/** Published, owning result types whose by-value call arguments need independent storage. */
 	public static function text_result(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && (
-			(in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) && $type->payload_type === type_string::instance())
-			|| (in_array($type->family, ['result', 'result_or_false', 'result_or_bool', 'nullable'], true) && $type->payload_type === type_vector_string::instance()));
+		return $type instanceof carrier_type_definition && ($type->payload_type === type_vector_string::instance()
+			|| ($type->result_protocol() !== null && $type->payload_type === type_string::instance()));
 	}
 
 	/** Runtime carriers constructed and copied by their published native operations. */
@@ -89,7 +88,7 @@ trait Lowered_Native_Values
 	/** Published nullable vectors copy the payload through the native vector ABI. */
 	public static function nullable_native_vector(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && $type->family === 'nullable'
+		return $type instanceof nullable_type_definition
 			&& ($type->payload_type === type_vector_int64::instance() || $type->payload_type === type_vector_string::instance());
 	}
 
@@ -121,7 +120,7 @@ trait Lowered_Native_Values
 	/** Resource publications mark their concrete payloads as runtime handles. */
 	private static function nullable_handle(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && $type->family === 'nullable'
+		return $type instanceof nullable_type_definition
 			&& $type->payload_type instanceof runtime_handle_type && self::native_handle($type->payload_type);
 	}
 
@@ -133,7 +132,7 @@ trait Lowered_Native_Values
 
 	private static function native_value(type_definition $type): bool
 	{
-		return self::native_payload_carrier($type) || self::opaque_falseable($type) || self::nullable_handle($type) || $type instanceof type_json_parse_error || self::native_handle($type) || ($type instanceof carrier_type_definition && in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) && self::native_handle($type->payload_type));
+		return self::native_payload_carrier($type) || self::opaque_falseable($type) || self::nullable_handle($type) || $type instanceof type_json_parse_error || self::native_handle($type) || ($type->result_protocol() !== null && self::native_handle($type->payload_type));
 	}
 
 	private static function native_extract(type_definition $target, ast_expression $source, int $conversion): bool

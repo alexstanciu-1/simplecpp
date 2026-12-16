@@ -147,11 +147,11 @@ class runtime_overloads implements published_runtime_call
 	public function selector_type(type_definition $source, array $variants /** array<class-string<type_definition>,runtime_function> */, flavor $flavor): type_definition
 	{
 		if (isset($variants[$source::class]) || !$source instanceof carrier_type_definition) return $source;
-		if ($flavor !== flavor::php || ($this->project_selector && $source->family !== 'nullable')) {
+		if ($flavor !== flavor::php || ($this->project_selector && $source->result_protocol() !== null)) {
 			return $this->project_selector ? $source->payload_type : $source;
 		}
 
-		$payload = $source->family === 'nullable' ? $source->implicit_nullable_payload() : carrier_operand_payload($source);
+		$payload = $source->result_protocol() === null ? $source->implicit_nullable_payload() : carrier_operand_payload($source);
 		if ($payload === null) return $source;
 		$candidate = $variants[$payload::class] ?? null;
 		if ($candidate?->php_value_input($this->argument_index) || ($candidate === null && $this instanceof json_encoder_overloads)) {

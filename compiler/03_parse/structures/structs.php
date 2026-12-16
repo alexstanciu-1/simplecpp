@@ -426,11 +426,11 @@ enum record_access
 		if ($receiver->member_borrow instanceof nullable_record_type_definition) return self::checked_inline;
 		$type = $receiver->type_def();
 		$returned = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null;
-		$mode = $type instanceof record_handle_definition ? $type->storage_mode() : record_storage_mode::inline;
+		$mode = $type->storage_mode();
 		return match ($mode) {
-			record_storage_mode::inline => self::inline,
-			record_storage_mode::unique => $returned ? self::temporary_unique : self::checked_unique,
-			record_storage_mode::shared => match (true) {
+			value_storage_mode::inline => self::inline,
+			value_storage_mode::unique => $returned ? self::temporary_unique : self::checked_unique,
+			value_storage_mode::shared => match (true) {
 				$field === null => self::temporary_shared,
 				$receiver instanceof ast_ownership_expression && $receiver->operation === 'lock',
 				$returned && in_array($field, [type_int64::instance(), type_bool::instance()], true)
@@ -444,7 +444,7 @@ enum record_access
 					=> self::temporary_shared,
 				default => self::checked_shared,
 			},
-			record_storage_mode::weak => throw new \LogicException('A weak receiver requires an explicit lock'),
+			value_storage_mode::weak => throw new \LogicException('A weak receiver requires an explicit lock'),
 		};
 	}
 }
@@ -680,10 +680,11 @@ final class ast_ownership_expression extends ast_expression
 			return;
 		}
 		$lock = $this->operation === 'lock';
-		if ($lock ? !($type instanceof weak_record_type_definition) : !($type instanceof shared_record_type_definition)) {
+		if ($type->storage_mode() !== ($lock ? value_storage_mode::weak : value_storage_mode::shared)) {
 			throw new diagnostic($this->source(), $this->byte_start(), $lock ? 'lock() requires weak<T>' : 'weak() requires shared<T>');
 		}
-		$this->settle_value($lock ? $type->payload->shared : $type->payload->weak, null);
+		$record = $type->resolved_payload();
+		$this->settle_value($lock ? $record->shared : $record->weak, null);
 	}
 }
 

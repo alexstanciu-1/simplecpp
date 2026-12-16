@@ -988,15 +988,27 @@ abstract class record_handle_definition extends type_definition
 	public private(set) record_type_definition $payload;
 
 	/** CONSTRUCTOR */
-	protected function __construct(string $family, record_type_definition $payload, ?string $name = null)
+	protected function __construct(record_type_definition $payload, ?string $name = null)
 	{
-		parent::__construct($name ?? $family . '<' . $payload->name . '>');
+		parent::__construct($name ?? $this->storage_mode()->name . '<' . $payload->name . '>');
 		$this->payload = $payload;
 	}
 
 	/** METHODS */
-	/** Select record access without treating a weak observer as a strong receiver. */
-	abstract public function storage_mode(): record_storage_mode;
+	final public function record_owner(): self
+	{
+		return $this;
+	}
+
+	final public function resolved_payload(): record_type_definition
+	{
+		return $this->payload;
+	}
+
+	public function receiver_record(): ?record_type_definition
+	{
+		return $this->is_strong_owner() ? $this->resolved_payload() : null;
+	}
 
 	public function supports_async_parameter(): bool
 	{
@@ -1040,17 +1052,12 @@ final class unique_record_type_definition extends record_handle_definition imple
 
 	public function __construct(record_type_definition $payload)
 	{
-		parent::__construct('unique', $payload);
+		parent::__construct($payload);
 	}
 
-	public function storage_mode(): record_storage_mode
+	protected function value_modifiers(): int /** uint8 */
 	{
-		return record_storage_mode::unique;
-	}
-
-	public function receiver_record(): ?record_type_definition
-	{
-		return $this->payload;
+		return value_storage_mode::unique->value | self::ABSENT_ALLOWED;
 	}
 
 	/** Record which operand supplies the unique owner's presence test. */
@@ -1118,13 +1125,13 @@ final class weak_record_type_definition extends record_handle_definition
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $payload)
 	{
-		parent::__construct('weak', $payload);
+		parent::__construct($payload);
 	}
 
 	/** METHODS */
-	public function storage_mode(): record_storage_mode
+	protected function value_modifiers(): int /** uint8 */
 	{
-		return record_storage_mode::weak;
+		return value_storage_mode::weak->value | self::ABSENT_ALLOWED;
 	}
 
 	public function cpp_type(): string
@@ -1161,30 +1168,28 @@ final class shared_record_type_definition extends record_handle_definition imple
 
 	/** PROPERTIES */
 	/** Semantic presence contract; both variants use the same native owner. */
-	public private(set) bool $required;
+	private int $modifiers /** uint8 */;
+	public bool $required {
+		get => !$this->allows_absence();
+	}
 
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $payload, bool $required = false)
 	{
-		$this->required = $required;
 		$name = $payload->declaration->kind !== record_kind::structure ? ($required ? '' : '?') . $payload->name : null;
-		parent::__construct('shared', $payload, $name);
+		$this->modifiers = value_storage_mode::shared->value | ($required ? 0 : self::ABSENT_ALLOWED);
+		parent::__construct($payload, $name);
 	}
 
 	/** METHODS */
-	public function storage_mode(): record_storage_mode
+	protected function value_modifiers(): int /** uint8 */
 	{
-		return record_storage_mode::shared;
+		return $this->modifiers;
 	}
 
 	public function target_type(): self
 	{
 		return $this;
-	}
-
-	public function receiver_record(): ?record_type_definition
-	{
-		return $this->payload;
 	}
 
 	public function supports_static_property(): bool
@@ -1345,6 +1350,11 @@ final class class_union_type_definition extends type_definition
 	}
 
 	/** METHODS */
+	public function record_owner(): shared_record_type_definition
+	{
+		return $this->base;
+	}
+
 	public function cpp_type(): string
 	{
 		return $this->base->cpp_type();
@@ -1407,6 +1417,11 @@ final class intersection_type_definition extends type_definition
 	}
 
 	/** METHODS */
+	public function record_owner(): shared_record_type_definition
+	{
+		return $this->base;
+	}
+
 	public function cpp_type(): string
 	{
 		return 'scpp_intersection_' . bin2hex($this->name);

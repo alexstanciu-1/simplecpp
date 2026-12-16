@@ -1130,7 +1130,7 @@ final class Preparation
 		} else return null;
 		if (!$operand instanceof ast_name_expression) return null;
 		$type = $operand->type_def();
-		if (!$type instanceof carrier_type_definition || $type->implicit_nullable_payload() === null) return null;
+		if ($type->implicit_nullable_payload() === null) return null;
 		$local = $operand->local_binding();
 		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return null;
 		if ($local instanceof ast_parameter_declaration && $local->mode === passing_mode::value) return $local;
@@ -1164,7 +1164,6 @@ final class Preparation
 		$this->retain_member_place($statement->source_value);
 		$source_type = $statement->source_value->type_def();
 		if ($source->flavor === flavor::php && !$statement->value instanceof ast_writable_element
-			&& $source_type instanceof carrier_type_definition
 			&& (($payload = $source_type->implicit_nullable_payload()) instanceof native_sequence_type
 				|| ($source_type instanceof nullable_owner_collection_type && $payload?->iteration() !== null)
 				|| ($payload instanceof hash_type_definition && !$payload instanceof application_collection_type && $payload instanceof iterable_type))) {
@@ -2011,11 +2010,11 @@ final class Preparation
 	{
 		$syntax->suspends = false;
 		$syntax->record_call = null;
-		if ($type instanceof carrier_type_definition && $type->family === 'nullable' && $type->payload_type instanceof indexed_collection_type) {
+		if ($type instanceof nullable_type_definition && $type->payload_type instanceof indexed_collection_type) {
 			$type = $type->payload_type;
 		}
-		$record = $type instanceof shared_record_type_definition ? $type->payload : $type;
-		if ($record instanceof record_type_definition && $record->declaration->is_data) {
+		$record = $type?->declared_record();
+		if ($record !== null && $record->declaration->is_data) {
 			$this->record_literal($syntax, $record, $type, $initializing);
 			return;
 		}
@@ -2318,7 +2317,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_ternary_expression) {
-			$vector_context = $destination instanceof carrier_type_definition && $destination->family === 'nullable'
+			$vector_context = $destination instanceof nullable_type_definition
 				&& $destination->payload_type instanceof vector_type_definition && $syntax->when_true !== null;
 			$this->ternary($syntax, $initializing, $vector_context ? $destination : null);
 			return;
@@ -2464,11 +2463,11 @@ final class Preparation
 				$syntax->settle_construction($factory->return_type_def(), [value_conversion::identity]);
 				return;
 			}
-			if ($payload instanceof shared_record_type_definition && $payload->required) $payload = $payload->payload;
-			if (!($payload instanceof record_type_definition)) {
+			$record = $payload?->declared_record();
+			if ($record === null || $payload->allows_absence()) {
 				throw new diagnostic($syntax->source(), $syntax->target->byte_start(), 'Shared construction requires a record: ' . $syntax->target->name);
 			}
-			$this->construction($syntax, $payload->construction_type($destination), $initializing);
+			$this->construction($syntax, $record->construction_type($destination), $initializing);
 			return;
 		}
 		if ($syntax instanceof ast_nullsafe_member) {
@@ -2487,7 +2486,7 @@ final class Preparation
 				}
 				if ($hop instanceof ast_call_expression) $this->check_nullsafe_call($hop);
 			}
-			$result = $payload === type_void::instance() || ($payload instanceof carrier_type_definition && $payload->family === 'nullable')
+			$result = $payload === type_void::instance() || ($payload instanceof nullable_type_definition)
 				|| ($member instanceof ast_field_expression && $payload instanceof owned_callable_type)
 				? $payload : Type_Resolution::nullable_value($payload);
 			if ($result === null) {
@@ -3007,7 +3006,9 @@ final class Preparation
 			}
 			$syntax->settle_local($binding, $write, $unknown, $view);
 			$proof = $this->guards[$id] ?? null;
-			$syntax->nullable_present = $proof !== null && !$proof instanceof narrowed_record_view && !isset($this->take_borrowed[$id]);
+			if ($proof !== null && !$proof instanceof narrowed_record_view && !isset($this->take_borrowed[$id])) {
+				$syntax->prove_presence();
+			}
 			return true;
 		}
 		if ($syntax->parent instanceof ast_closure_capture) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Capture requires an initialized local: ' . $name);
@@ -3364,8 +3365,8 @@ final class Preparation
 		}
 		$type_site = $call->generic_arguments[0];
 		$type = Type_Resolution::named($type_site, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies);
-		$record = $type instanceof shared_record_type_definition ? $type->payload : $type;
-		if (!$record instanceof record_type_definition || $record->default_type() !== $type) {
+		$record = $type?->declared_record();
+		if ($record === null || $record->default_type() !== $type) {
 			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'json_decode_as requires a concrete data record type');
 		}
 		return $this->decode_binding($record->declaration, $contract, $type_site, false);
@@ -3430,6 +3431,7 @@ final class Preparation
 			$this->dependencies?->watch($this->symbols->entry($type->payload->declaration->symbol_key()), $this->owner);
 		}
 		$target = Stringable_Contract::target($type, $this->symbols, fallback: true);
+		if ($target !== null && $type !== $value->type_def()) $value->settle_formatter_payload($type);
 		if ($target instanceof ast_function_declaration) Readonly_Access::write($value, true);
 		return $target;
 	}
@@ -3491,8 +3493,8 @@ final class Preparation
 	/** Resolve field encoders using the active module's published overloads. */
 	private function record_encoder(json_encoder_overloads $encoders, type_definition $input, ast_expression $site): ?runtime_function
 	{
-		$record = $input instanceof shared_record_type_definition ? $input->payload : $input;
-		if (!($record instanceof record_type_definition)) return null;
+		$record = $input->declared_record();
+		if ($record === null) return null;
 		if ($record->declaration->data_constructor === null || $record->constructor() !== null) return null;
 		$seen = [];
 		$this->check_encode_schema($record, $encoders->by_arity[1], $site, $seen, 'JSON');
@@ -3514,8 +3516,8 @@ final class Preparation
 			$type = $field->type_def();
 			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
 			if (isset($leaves[$leaf::class])) continue;
-			$nested = $leaf instanceof shared_record_type_definition ? $leaf->payload : $leaf;
-			if ($nested instanceof record_type_definition && $nested->declaration->data_constructor !== null && $nested->constructor() === null) {
+			$nested = $leaf->declared_record();
+			if ($nested !== null && $nested->declaration->data_constructor !== null && $nested->constructor() === null) {
 				$this->check_encode_schema($nested, $leaves, $site, $seen, $format);
 				continue;
 			}
@@ -4190,7 +4192,7 @@ final class Preparation
 			$receiver = $call->arguments[0];
 			$this->value($receiver, $initializing);
 			$type = $receiver->type_def();
-			if ($type instanceof carrier_type_definition && $type->implicit_nullable_payload() instanceof counted_collection_type) {
+			if ($type->implicit_nullable_payload() instanceof counted_collection_type) {
 				$receiver->prepare_member_borrow();
 				$type = $receiver->member_type();
 			}
@@ -4257,8 +4259,8 @@ final class Preparation
 	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */
 	private function require_generic_capabilities(type_definition $element, ast_node $type_site, bool $equatable): void
 	{
-		$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
-		if ($record instanceof record_type_definition) {
+		$record = $element->declared_record();
+		if ($record !== null) {
 			$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner);
 		}
 		if (!Generic_Capabilities::supports_copy($element)) {

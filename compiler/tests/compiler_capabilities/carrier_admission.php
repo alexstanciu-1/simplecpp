@@ -74,3 +74,66 @@ foreach ([
 ] as $use => $diagnostic) {
 	reject_carrier_use('$items vector<string> = []; $r result<vector<string>> = $items; ' . $use, $diagnostic);
 }
+
+// Inspect canonical identities and occurrence proofs through the ordinary frontend.
+$source = <<<'PHS'
+struct Item { public int $n; }
+class Box { public int $n = 0; }
+$item Item;
+$box Box = new Box();
+$word ?int = 1;
+$text ?string = "a";
+$answer result<int> = 2;
+$flag result_or_bool<int> = 3;
+$other result_or_false<int> = 4;
+if (isset($word)) {
+    echo $word + $answer;
+    $word = null;
+    echo $word + $answer;
+}
+if (isset($text)) { echo $text . "b"; }
+return 0;
+PHS;
+$body = (new Source_Frontend())->prepare(new source_file('resolved-values', $source, flavor::php), new entry_target(31))->body();
+[$item, $box, $word, $text, $answer, $flag, $other, $numbers, $strings] = $body->statements;
+$record = $item->type_def();
+$class = $box->type_def()->resolved_payload();
+foreach ([
+	[$record, $record, 'inline', false],
+	[$record->shared, $record, 'shared', true],
+	[$record->weak, $record, 'weak', true],
+	[$record->unique(), $record, 'unique', true],
+	[$box->type_def(), $class, 'shared', false],
+	[$class->shared, $class, 'shared', true],
+	[$class, $class, 'inline', false],
+] as [$type, $payload, $storage, $absent]) {
+	if ($type->resolved_payload() !== $payload || $type->storage_mode()->name !== $storage || $type->allows_absence() !== $absent
+		|| $type->result_protocol() !== null || $type->operand_payload() !== $type
+		|| $type->receiver_record() !== ($storage === 'weak' ? null : $payload)
+		|| $type->record_owner() !== ($storage === 'inline' ? null : $type)) {
+		throw new RuntimeException("Unexpected record view for $type->name");
+	}
+}
+foreach ([$word, $text] as $local) {
+	$type = $local->type_def();
+	if (!$type->allows_absence() || $type->resolved_payload() !== $local->initializer->type_def()
+		|| $type->implicit_nullable_payload() !== $type->resolved_payload() || $type->result_protocol() !== null) {
+		throw new RuntimeException("Unexpected nullable view for $type->name");
+	}
+}
+foreach ([$answer, $flag, $other] as $local) {
+	$type = $local->type_def();
+	if ($type->result_protocol() !== $type || $type->resolved_payload() !== null || $type->implicit_nullable_payload() !== null
+		|| $type->operand_payload() !== $word->type_def()->resolved_payload() || $type->allows_absence()) {
+		throw new RuntimeException("Unexpected result view for $type->name");
+	}
+}
+$reads = $numbers->arms[0]->body->statements;
+$sum = $reads[0]->values[0];
+$concat = $strings->arms[0]->body->statements[0]->values[0];
+if (!$sum->left->nullable_present || !$concat->left->nullable_present || $sum->right->nullable_present
+	|| $reads[2]->values[0]->left->nullable_present) {
+	throw new RuntimeException('Presence proof crossed a write or a protocol boundary');
+}
+$sum->left->reset_preparation();
+if ($sum->left->nullable_present) throw new RuntimeException('Presence proof survived preparation reset');

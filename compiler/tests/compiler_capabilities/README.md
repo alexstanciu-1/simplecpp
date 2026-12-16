@@ -26,4 +26,8 @@ The `carrier_value_arguments` fixture also runs [carrier admission](carrier_admi
 in one frontend process alongside the native builds. It checks all three result
 protocols in instance and static storage on classes and structs, parameter
 binding, forbidden nesting and operations that require explicit extraction.
+It also verifies canonical payload and owner identities, presence proofs
+across a write and preparation reset. The `numeric_payloads` program covers
+checked numeric and string reads, narrow formatting, a mutating RHS and
+suppression of later effects after failed extraction.
 The positive C++ and LLVM programs share the same source and expected output.
