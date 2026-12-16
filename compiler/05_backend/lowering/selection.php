@@ -28,9 +28,9 @@ trait Lowered_Selection
 		foreach ([$site->left, $site->right] as $operand) {
 			$id = spl_object_id($operand);
 			if ($operand->has_projected_sentinel()) {
-				$slot = $this->optional_record_operand($operand, outer: true);
-				$alternatives[] = [$this->function->load($slot->present), $this->function->load($slot->alternate)];
-				$slots[$id] = $slot->payload;
+				$carrier = $this->evaluate_carrier($operand, outer: true);
+				$alternatives[] = [$this->carrier_success($carrier), $this->sentinel_word($carrier)];
+				$slots[$id] = $carrier->slot->payload;
 			} elseif ($operand->type_def() === type_bool::instance()) {
 				// Boolean peers can only match the alternative, never a successful payload.
 				$boolean = $this->value($operand);
@@ -38,16 +38,11 @@ trait Lowered_Selection
 				$peer = $slots[$id] = $this->comparison_snapshot($operand);
 				$protocol = $operand->type_def()->result_protocol();
 				if ($protocol === null) continue;
-				$storage = carrier_storage::of($protocol);
-				$present = $storage === carrier_storage::split ? $this->carrier_presence($peer, false)
-					: $this->native_carrier_presence($operand, $peer, success: true);
+				$carrier = new lowered_carrier_operand($operand, carrier_storage::of($protocol) ?? carrier_storage::opaque, $peer);
+				$present = $this->snapshot_success($carrier);
 				if ($protocol->projection === value_projection::checked) {
 					$this->function->define(scalar_opcode::carrier_checked, [$present, 0]);
-				} else {
-					$alternatives[] = [$present, $protocol->false_only_sentinel() ? 0
-						: ($storage === carrier_storage::split ? $this->function->load($this->function->field($peer, 'payload'))
-							: $this->native_carrier_presence($operand, $peer))];
-				}
+				} else $alternatives[] = [$present, $this->sentinel_word($carrier)];
 			}
 		}
 		[$present, $word] = $alternatives[0];
@@ -136,8 +131,7 @@ trait Lowered_Selection
 					$this->jump($yes);
 					return;
 				}
-				$slot = $this->optional_record_operand($e);
-				$this->function->instructions[] = new lowered_branch('ne', $this->function->load($slot->present), 0, $yes, $no);
+				$this->function->instructions[] = new lowered_branch('ne', $this->observe_presence($e), 0, $yes, $no);
 			});
 			return;
 		}
@@ -147,23 +141,22 @@ trait Lowered_Selection
 		}
 		if (self::error_type($e->type_def()) !== null) {
 			$this->scoped(function () use ($e, $yes, $no) {
-				$type = self::error_type($e->type_def());
-				$slot = $this->error_value($e, $type);
-				if ($type === 'result_int64') {
+				$operand = $this->evaluate_carrier($e);
+				if ($operand->storage === carrier_storage::result_integer) {
 					if ($e->source()->flavor !== flavor::php) {
-						$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+						$present = $this->carrier_success($operand);
 						$has = $this->label('has_value');
 						$this->function->instructions[] = new lowered_branch('ne', $present, 0, $has, $no);
 						$this->function->instructions[] = $has;
 					}
-					$value = $this->function->define(scalar_opcode::result_payload, [$slot]);
-				} else $value = $this->function->define(scalar_opcode::error_present, [$slot]);
+					$value = $this->carrier_word($operand, false);
+				} else $value = $this->carrier_success($operand);
 				$this->function->instructions[] = new lowered_branch('ne', $value, 0, $yes, $no);
 			});
 			return;
 		}
 		if (self::carrier_name($e->type_def()) !== null) {
-			$word = $this->split_truth($this->carrier_operand($e), $e->type_def()->operand_payload());
+			$word = $this->split_truth($this->evaluate_carrier($e)->place(), $e->type_def()->operand_payload());
 			$this->function->instructions[] = new lowered_branch('ne', $word, 0, $yes, $no);
 			return;
 		}
@@ -381,17 +374,14 @@ trait Lowered_Selection
 			return $slot;
 		}
 		if ($labels === $type) return $this->value($source);
-		$storage = carrier_storage::of($type) ?? Scalar_Lowering::unsupported($source);
-		$carrier = $this->materialize_carrier($source, $storage);
-		if ($carrier instanceof lowered_optional_record) Scalar_Lowering::unsupported($source);
+		$carrier = $this->evaluate_carrier($source);
 		if ($default === null) return 0;
 		$payload = $labels === type_string::instance() ? $this->string_literal_slot('') : null;
 		$present = $this->label('dispatch_payload');
-		$this->function->instructions[] = new lowered_branch('ne', $this->slot_presence($carrier, $storage), 0, $present, $default);
+		$this->function->instructions[] = new lowered_branch('ne', $this->carrier_success($carrier), 0, $present, $default);
 		$this->function->instructions[] = $present;
-		if ($storage === carrier_storage::split) return $this->function->load($this->function->field($carrier, 'payload'));
-		if ($payload === null) return $this->function->define(scalar_opcode::result_payload, [$carrier]);
-		$this->function->define(scalar_opcode::result_copy_payload, [$payload, $carrier]);
+		if ($payload === null) return $this->carrier_word($carrier, true);
+		$this->transfer_carrier_payload($carrier, $payload);
 		return $payload;
 	}
 

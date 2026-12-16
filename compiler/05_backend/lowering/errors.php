@@ -69,10 +69,13 @@ trait Lowered_Errors
 	}
 
 	/** Only the observed word escapes the lifetime of a temporary result. */
-	private function observe_result(ast_expression $source, scalar_opcode $operation, string $type = 'result_int64'): string
+	private function observe_result(ast_expression $source, bool $payload = false): string
 	{
 		$out = $this->function->place();
-		$this->scoped(fn() => $this->function->store($out, $this->function->define($operation, [$this->error_value($source, $type)])));
+		$this->scoped(function () use ($out, $source, $payload) {
+			$operand = $this->evaluate_carrier($source);
+			$this->function->store($out, $payload ? $this->carrier_word($operand, false) : $this->carrier_success($operand));
+		});
 		return $this->function->load($out);
 	}
 
@@ -82,15 +85,16 @@ trait Lowered_Errors
 		$type = $source->type_def();
 		$exception = type_registry::exception();
 		$header = $exception->cpp_headers()[0];
-		if ($type instanceof aggregate_result_type_definition) {
-			$value = $this->optional_record_operand($source)->error ?? Scalar_Lowering::unsupported($source);
+		$operand = $this->evaluate_carrier($source);
+		if ($operand->slot instanceof lowered_optional_record) {
+			$value = $operand->slot->error ?? Scalar_Lowering::unsupported($source);
 			$argument = new lowered_runtime_argument('exception', $value);
 			$recipe = new cpp_inline_adapter('checked_record_result_error',
 				[new cpp_adapter_parameter($exception, 'error', cpp_adapter_mode::const_reference)], $exception,
 				'if (!error.has_error()) throw std::runtime_error("result_no_error"); return error;', false,
 				headers: [$header, 'stdexcept']);
 		} else {
-			$value = $this->runtime_carrier_operand($source);
+			$value = $operand->place();
 			$argument = new lowered_runtime_argument('native_result', $value);
 			$recipe = new cpp_inline_adapter('checked_native_result_error',
 				[new cpp_adapter_parameter($type, 'result', cpp_adapter_mode::const_reference)], $exception,

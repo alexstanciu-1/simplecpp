@@ -155,4 +155,33 @@ $r = pass(false);
 if (take($x) = $r) { echo $x->n; } else { echo $r->error()->get_message(); }
 $t = pass(true);
 if (! (take($y) = $t)) { echo $t->error()->get_message(); }
+function transfer_number(bool $fail):result<int> {
+    if ($fail) { return new Exception("number"); }
+    return 0;
+}
+function transfer_text(bool $fail):result<string> {
+    if ($fail) { return new Exception("text"); }
+    return "";
+}
+function transfer_states():int {
+    $n int = 41;
+    if (take($n) = plain_failure()) { return 1; }
+    if ($n !== 41) { return 2; }
+    take($n, $error, $ok) = transfer_number(true);
+    if ($ok || $n !== 41 || $error->get_message() !== "number") { return 3; }
+    $number = transfer_number(false);
+    take($n, $error, $ok) = $number;
+    if (!$ok || $error || $n !== 0 || !is_success($number)) { return 4; }
+    $s string = "keep";
+    $failed = transfer_text(true);
+    take($s, $error, $ok) = $failed;
+    if ($ok || $s !== "keep" || $error->get_message() !== "text") { return 5; }
+    take($s, $error, $ok) = transfer_text(false);
+    if (!$ok || $error || $s !== "") { return 6; }
+    $optional ?string = "keep";
+    take($optional, $error, $ok) = text(true);
+    if (!$ok || $error || isset($optional)) { return 7; }
+    return 0;
+}
+if (transfer_states() !== 0) { return 91; }
 return 0;

@@ -684,13 +684,12 @@ trait Lowered_String_Output
 			$args = [new lowered_runtime_argument(self::payload_argument($type), $this->function->load($payload_slot))];
 			$body = $type->lower_cpp_output($value, 'input');
 		} elseif ($type instanceof carrier_type_definition && self::carrier_name($type) !== null) {
-			$slot = $payload_slot ?? $this->carrier_operand($value);
+			$carrier = $payload_slot === null ? $this->evaluate_carrier($value)
+				: new lowered_carrier_operand($value, carrier_storage::split, $payload_slot);
 			$payload = $type->payload_type;
 			$parameters = [new cpp_adapter_parameter(type_bool::instance(), 'present', cpp_adapter_mode::value),
 				new cpp_adapter_parameter($payload, 'payload', cpp_adapter_mode::value)];
-			$kind = self::payload_argument($payload);
-			$args = [new lowered_runtime_argument('bool', $this->function->load($this->function->field($slot, 'present'))),
-				new lowered_runtime_argument($kind, $this->function->load($this->function->field($slot, 'payload')))];
+			$args = $this->split_arguments($carrier, $payload);
 			$body = 'if (present) { ' . $payload->lower_cpp_output($value, 'payload') . ' }';
 			if ($type->family === 'result_or_bool') $body .= ' else scpp::echo_php_bool(bool(payload));';
 		} else {

@@ -116,15 +116,7 @@ trait Scalar_Expressions
 		if ($value instanceof ast_binary_expression && $value->numeric_execution !== null) {
 			return $value->numeric_execution === numeric_execution::integer_predicate ? $this->truth_word($value) : $this->numeric_binary($value);
 		}
-		if ($value instanceof ast_isset_expression && $value->success_query) {
-			$source = $value->operand;
-			$type = $source->type_def();
-			if (self::text_result($type) || self::native_handle($type->payload_type) || self::boxed_carrier($type)) {
-				return $this->native_carrier_presence($source, success: true);
-			}
-			if (($storage = carrier_storage::of($type)) !== null) return $this->slot_presence($this->materialize_carrier($source, $storage), $storage);
-			return $this->function->define(scalar_opcode::result_present, [$this->runtime_carrier_operand($source)]);
-		}
+		if ($value instanceof ast_isset_expression && $value->success_query) return $this->observe_success($value->operand);
 		if ($value instanceof ast_name_expression && $value->payload_case !== null) {
 			return $this->function->load($this->payload_enum_value($value->payload_case, null));
 		}
@@ -170,7 +162,7 @@ trait Scalar_Expressions
 			if ($operand instanceof boxed_type_definition && $value->operator === unary_operator::bit_not) return $this->boxed_complement($value->operand);
 			if (type_registry::is_numeric_scalar($value->type_def())) return $this->numeric_unary($value);
 		}
-		if ($value instanceof ast_take_expression) return $this->take_scalar($value);
+		if ($value instanceof ast_take_expression) return $this->take_value($value);
 		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null
 			&& ($receiver = $entry->receiver->type_def()) instanceof boxed_type_definition) {
 			return $this->boxed_entry_isset($entry, $receiver);
@@ -197,11 +189,6 @@ trait Scalar_Expressions
 		if ($value instanceof ast_isset_expression && ($kind = self::owner_optional($value->operand->type_def())) !== null) {
 			return $this->function->define(scalar_opcode::result_present, [$this->optional_operand($value->operand, $kind, value_conversion::identity)]);
 		}
-		if ($value instanceof ast_isset_expression && (self::text_result($type = $value->operand->type_def())
-			|| self::nullable_native_vector($type) || self::nullable_hash($type)
-			|| ($type instanceof carrier_type_definition && $type->family === 'result' && (self::native_handle($type->payload_type) || self::boxed_carrier($type))))) {
-			return $this->native_carrier_presence($value->operand);
-		}
 		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
 			&& $value->operand->type_def() instanceof owned_callable_type) {
 			$entry = $value->operand;
@@ -216,16 +203,7 @@ trait Scalar_Expressions
 			});
 			return $this->function->load($out);
 		}
-		if ($value instanceof ast_isset_expression && self::error_type($value->operand->type_def()) === 'result_int64')
-			return $this->observe_result($value->operand, scalar_opcode::result_present);
-		if ($value instanceof ast_isset_expression && (self::nullable_handle($value->operand->type_def())
-			|| ($value->operand->type_def()->result_protocol()?->family === 'result' && self::native_scalar_result($value->operand->type_def())) || $value->operand->type_def() instanceof type_result_vector_string)) {
-			return $this->function->define(scalar_opcode::result_present, [$this->runtime_carrier_operand($value->operand)]);
-		}
-		if ($value instanceof ast_isset_expression && (self::opaque_falseable($value->operand->type_def()) || $value->operand->type_def() instanceof type_nullable_json_parse_error)) {
-			return $this->function->define(scalar_opcode::result_present, [$this->reference($value->operand)]);
-		}
-		if ($value instanceof ast_isset_expression && self::carrier_name($value->operand->type_def()) !== null) return $this->carrier_presence($this->carrier_operand($value->operand), true);
+		if ($value instanceof ast_isset_expression) return $this->observe_isset($value->operand);
 		if (self::extracted_cast($value) && (self::word_scalar($value->type_def()) || $value->type_def() === type_int64::instance())) return $this->converted_carrier_word($value);
 		if (self::carrier_name($value->type_def()) !== null) return $this->function->load($this->carrier_operand($value));
 		if ($value instanceof ast_object_access_expression && $value->test) {

@@ -541,7 +541,7 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($statement instanceof ast_take_statement) {
-				$this->take_scalar($statement->value);
+				$this->take_value($statement->value);
 				continue;
 			}
 			if ($statement instanceof ast_try_statement) {

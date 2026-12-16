@@ -134,3 +134,67 @@ Final dev002 verification passed 948 of 973 default tests in 91.37 seconds
 with 24 jobs. All 25 failing names matched the baseline. All 22 capability
 tests passed in 10.23 seconds with four jobs. The expanded result fixture
 passed in 1.47 seconds in isolation.
+
+## Physical adapters after consumption tracking
+
+Baseline `87088fcb7`. This pass keeps the prepared protocols, layouts, native
+ABI and source contracts. No change to either emitter or generated sources.
+
+| Physical storage | Observation and transfer |
+| --- | --- |
+| Split scalar words | Read the presence flag separately from the payload. A true sentinel can satisfy presence without being a success. Preserve width and enum identity. |
+| Structured integer result | Use the existing result operations for presence, checked word access and the original diagnostic. |
+| Native scalar, text and opaque wrappers | Use the published result operations or C++ recipe, including for LLVM snapshots. Copy through the existing native payload operation. |
+| Aggregate result or nullable record | Read the outer tag, then stage record copies or use the prepared payload transfer. Preserve a successful inner absence and move unique payloads only on success. |
+| Owner and exception slots | Preserve the distinct owner and error presence operations. Neither slot acquires a result tag. |
+
+An evaluated operand borrows storage inside its existing lifetime. It is local
+to lowering. Success, presence, sentinel, diagnostic and payload reads share
+that view. A proven split read loads its word directly. Checked native access
+can still check again inside the published wrapper. A single take operation
+now selects the success edge, transfers the payload, arms cleanup after a
+successful write and publishes the diagnostic and status. Failure preserves
+the destination. Comparison snapshots, casts, conditions, output and selection
+reuse these operations or their argument adapters. Indexed presence and native
+recipe selection retain their specialized storage rules.
+
+### Measurements against 87088fcb7
+
+Counts cover PHP tokens in the seven changed lowering files. The rows overlap.
+The new opaque enum member identifies a published wrapper for an evaluated
+operand. It adds no runtime tag or layout.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| if and elseif | 660 | 651 |
+| instanceof | 528 | 520 |
+| match expressions | 17 | 17 |
+| Generated branches changed | 0 | 0 |
+| PHP bytes after loading lowering | 22,221,648 | 22,210,064 |
+| Value storage warm preparation / IR bytes | 1,195,144 / 1,288,520 | 1,195,144 / 1,288,520 |
+| Generalized results warm preparation / IR bytes | 1,116,600 / 900,184 | 1,116,600 / 900,184 |
+| Value storage process bytes between warm iterations | 22,897,016 | 22,950,928 |
+
+All eight preparation probes retained their visit counts and bytes. The value
+storage process retained 53,912 additional bytes between iterations. The
+difference appeared on the first lowering and stayed flat through 16 rounds.
+The cause remains unconfirmed. These figures do not establish a speedup.
+
+For the unchanged generalized results, nullable results, numeric payloads and
+value storage fixtures, all five C++ files and nine LLVM output files matched
+after normalizing the internal label take_record to take_value. That rename
+accounts for 54 fewer bytes per backend across the fixtures. All four LLVM
+binding files matched byte for byte. LLVM 18 verified the five IR modules.
+The grouped transfer checks exercise preserved destinations, diagnostic reset,
+zero, empty text, and successful inner absence on both backends.
+
+For the expanded fixture, the two compilers also emitted identical LLVM
+bindings and equivalent IR after label normalization. The unified success
+scope adds braces around two native C++ string writes. Clang 18 at -O0
+produced byte-identical object files using the same input path. The style
+checker reported the same 303 pre-existing findings after line normalization.
+
+Final dev002 validation passed 948 of 973 default tests in 95.55 seconds with
+24 jobs. All 25 failing names matched the baseline. All 22 capability tests
+passed in 10.79 seconds with four jobs. The expanded generalized results test
+passed in 1.48 seconds in isolation.

@@ -575,9 +575,9 @@ trait Lowered_Optional_Records
 	private function checked_record_payload(ast_expression $source): scalar_place
 	{
 		if (isset($this->staged_operands[spl_object_id($source)])) return $this->staged_operands[spl_object_id($source)];
-		$slot = $this->optional_record_operand($source, outer: true);
-		$this->function->define(scalar_opcode::carrier_checked, [$this->function->load($slot->present), 0]);
-		return $slot->payload;
+		$operand = $this->evaluate_carrier($source, outer: true);
+		$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
+		return $operand->slot->payload;
 	}
 
 	/** Complete the checked copy before replacing any field of an existing destination. */
@@ -612,53 +612,12 @@ trait Lowered_Optional_Records
 	/** Visit one active state. A condition sends both arms directly to their successors. */
 	private function active_result(ast_expression $source, \Closure $success, \Closure $failure, bool $branches = false): void
 	{
-		$slot = $this->optional_record_operand($source, outer: true);
+		$operand = $this->evaluate_carrier($source, outer: true);
+		$slot = $operand->slot;
 		$this->begin_flow();
-		$this->short_selection($this->function->load($slot->present),
+		$this->short_selection($this->carrier_success($operand),
 			fn() => $this->with_operands([spl_object_id($source) => $slot->payload], fn() => $success($slot->payload)),
-			fn() => $failure($slot->alternate === null ? $slot->error : $this->function->load($slot->alternate)), $branches);
-	}
-
-	/** Publish a copied record only on success and preserve the stored Exception handle. */
-	private function take_record_result(ast_take_expression $take): string
-	{
-		$type = $take->input->type_def();
-		$slots = [];
-		foreach ($take->slots as $binding) {
-			$slot = $this->aliases[$binding->declaration_key()] ?? $this->locals[spl_object_id($binding)] ?? $this->optional_records[spl_object_id($binding)]->storage ?? null;
-			if (!$slot instanceof scalar_place) Scalar_Lowering::unsupported($take);
-			$slots[] = $slot;
-		}
-		$this->begin_flow();
-		$status = $this->function->place();
-		$cleanup = $this->take_record_presence[spl_object_id($take->slots[0])] ?? null;
-		$this->scoped(function () use ($take, $type, $slots, $status, $cleanup) {
-			$source = $this->optional_record_operand($take->input);
-			$present = $this->function->load($source->present);
-			$this->function->store($status, $present);
-			$copy = $this->label('take_record');
-			$done = $this->label('take_status');
-			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $copy, $done);
-			$this->function->instructions[] = $copy;
-			$this->scoped(function () use ($type, $slots, $source) {
-				if (!$type->payload_type instanceof record_type_definition) {
-					$this->transfer_success($slots[0], $source, $type->consumes_payload());
-					return;
-				}
-				$stage = $this->record_slot($type->payload_type);
-				$this->copy_record($stage, $source->payload);
-				$this->copy_record($slots[0], $stage, move_strings: true, move_collections: true);
-			});
-			if ($cleanup !== null) $this->function->store($cleanup, 1);
-			$this->jump($done);
-			$this->function->instructions[] = $done;
-			if (isset($slots[1]) && $slots[1]->type === 'exception') {
-				$this->function->define(scalar_opcode::error_assign, [$slots[1], $source->error]);
-			}
-			$last = end($slots);
-			if (count($slots) > 1 && $last->type === 'i64') $this->function->store($last, $present);
-		});
-		return $this->function->load($status);
+			fn() => $failure($slot->error ?? $this->sentinel_word($operand)), $branches);
 	}
 
 	/** A fresh output owns authored cleanup only after its first successful take. */
@@ -679,10 +638,10 @@ trait Lowered_Optional_Records
 	/** Keep a returned temporary alive through extraction, then release it at the expression boundary. */
 	private function coalesce_optional_record(scalar_place $target, ast_expression $left, ast_expression $right): void
 	{
-		$slot = $this->optional_record_operand($left);
+		$operand = $this->evaluate_carrier($left);
 		$this->begin_flow();
-		$this->short_selection($this->slot_presence($slot, carrier_storage::aggregate),
-			fn() => $this->copy_record($target, $slot->payload),
+		$this->short_selection($this->carrier_success($operand),
+			fn() => $this->copy_record($target, $operand->slot->payload),
 			fn() => $this->initialize_record_value($target, $right));
 	}
 }
