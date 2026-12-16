@@ -258,3 +258,60 @@ family checks passed incremental edits and fresh recovery. A separate local
 C++ and LLVM probe covered the uint32 maximum and int32 minimum. The
 generator verified all 39 local compiler artifacts. The 303 normalized
 PHP style findings were unchanged.
+
+## Direct numeric promotion outside comparisons
+
+Baseline `efd4297ed`. The same prepared conversion now drives comparison,
+arithmetic, short selection, casts, storage, fields, arguments and returns.
+Compound updates capture the old value before evaluating the RHS, promote
+both inputs before arithmetic and retain independent checked write-back.
+The standalone `numeric_operand_conversion` recipe and the compound RHS
+conversion expression were removed. The shared scalar adapter still
+handles conversions such as checked narrowing.
+
+Integer words use the existing integer-to-float instruction. Boolean cast
+inputs are normalized first. Split integer results already hold either
+the integer or the canonical sentinel word. A projected result chooses
+its active arm before converting. Ordinary nullable and result reads keep
+their existing checks, including proven presence and failure order. Source
+admission, physical layouts and native ABI are unchanged.
+
+### Optimized calls and IR
+
+Clang 18 with libc++ and opt 18 at O2, separate bindings and no LTO.
+The review probe covers mixed addition and division, casts from int, bool,
+nullable int and result int, typed initialization, a call argument, a return
+and compound addition. LLVM adapter call sites fell from 12 to 3 and
+distinct targets fell from 8 to 3. Only addition, checked division and
+compound addition remain. The result cast uses one checked payload read.
+Including support and cleanup, static non-intrinsic call and invoke sites
+in the probe went from 22 to 14 in LLVM and stayed at 14 in C++.
+
+The larger [numeric fixture](../../../compiler/tests/compiler_capabilities/numeric_payloads.phs)
+uses identical inputs on both revisions, including the new tests.
+LLVM adapter sites fell from 165 to 129 and distinct targets from 75 to 65.
+The following sizes use the same path normalization and toolchain as the
+predicate measurements above. Call counts and sizes do not measure speed.
+
+| Bytes | Before | After |
+| --- | ---: | ---: |
+| Warm retained preparation | 1,680,776 | 1,680,776 |
+| Warm retained lowered IR | 1,160,168 | 1,142,816 |
+| Emitted LLVM main text | 356,778 | 351,393 |
+| Optimized LLVM main bitcode | 77,028 | 73,288 |
+| Optimized LLVM binding bitcode | 31,868 | 29,512 |
+| Optimized C++ main bitcode | 90,004 | 89,720 |
+
+The three handwritten lowering files went from 1,991 to 1,984 lines.
+Pairing replacements within zero-context hunks gives 18 added, 45 changed
+and 25 removed. No emitter, generator or runtime changes were needed.
+Both optimized executables on both revisions returned zero and printed
+`LRLR` on success. All 17 failure cases matched their expected exit code,
+output and diagnostic in each build.
+
+On dev002 all 22 capability tests passed in 10.30 seconds at four jobs.
+The numeric fixture passed alone in 1.32 seconds. The default suite at
+24 jobs passed 948 of 973 in 88.44 seconds with the same 25 failing names
+as the baseline. The mixed arithmetic, compounds, comparison and family
+checks passed incremental edits and fresh recovery. The 303 normalized
+PHP style findings were unchanged.

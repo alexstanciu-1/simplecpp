@@ -305,12 +305,14 @@ trait Lowered_Carriers
 	private function converted_carrier_word(ast_cast_expression $cast): string
 	{
 		if ($cast->alternative_conversion === null) return $this->word_operand($cast->type_def(), $cast->operand, $cast->conversion());
-		// Split storage already carries the integer conversion of either sentinel (0 or 1).
-		if ($cast->conversion() === (value_conversion::EXTRACT | value_conversion::identity)
-			&& $cast->alternative_conversion === value_conversion::boolean_integer
-			&& !$cast->operand->has_projected_sentinel()
-			&& self::carrier_name($cast->operand->type_def()) !== null) {
-			return $this->function->load($this->function->field($this->carrier_operand($cast->operand), 'payload'));
+		// Split integer results store the active integer or the sentinel's normalized 0/1 word.
+		$conversion = $cast->conversion();
+		$alternate = $cast->alternative_conversion;
+		if ((($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $alternate === value_conversion::boolean_integer)
+			|| ($conversion === (value_conversion::EXTRACT | value_conversion::numeric_floating) && $alternate === value_conversion::numeric_floating))
+			&& !$cast->operand->has_projected_sentinel() && carrier_storage::of($cast->operand->type_def()) === carrier_storage::split) {
+			$word = $this->function->load($this->function->field($this->carrier_operand($cast->operand), 'payload'));
+			return $this->promote_word($word, $conversion);
 		}
 		$out = $this->function->place();
 		$this->scoped(fn() => $this->convert_active_value($out, $cast));
@@ -339,7 +341,7 @@ trait Lowered_Carriers
 		$alternate = $cast->alternative_conversion;
 		if ($source->has_projected_sentinel()) {
 			$this->active_result($source, fn() => $this->function->store($out, $this->word_operand($target, $source, $conversion)),
-				fn($word) => $this->convert_sentinel($out, $cast, $word));
+				fn($word) => $this->function->store($out, $this->convert_word($target, $bool, $alternate, $word)));
 			return;
 		}
 		$parameters = $args = [];
@@ -811,7 +813,7 @@ trait Lowered_Carriers
 		$boolean = $execution === null ? $words[$left === type_bool::instance() ? 0 : 1] : null;
 		if ($this->comparison_states($states, $boolean, $predicate, $yes, $no)) {
 			$this->function->instructions[] = new lowered_branch(self::predicate($e->operator, $execution),
-				$this->promote_comparison($words[0], $peer->left_conversion), $this->promote_comparison($words[1], $peer->right_conversion), $yes, $no);
+				$this->promote_word($words[0], $peer->left_conversion), $this->promote_word($words[1], $peer->right_conversion), $yes, $no);
 		}
 		return true;
 	}

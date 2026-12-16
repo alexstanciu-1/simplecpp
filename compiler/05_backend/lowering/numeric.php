@@ -35,8 +35,9 @@ trait Lowered_Numeric
 	private function word_operand(type_definition $target, ast_expression $source, int $conversion): int|string
 	{
 		if ($conversion & value_conversion::EXTRACT) {
-			if ($conversion === (value_conversion::EXTRACT | value_conversion::identity)) {
-				return $this->payload_word($source);
+			$operation = $conversion & ~value_conversion::EXTRACT;
+			if (in_array($operation, [value_conversion::identity, value_conversion::integer_widen, value_conversion::numeric_floating], true)) {
+				return $this->convert_word($target, $source->value_type(), $operation, $this->payload_word($source));
 			}
 			$out = $this->function->place();
 			$this->write_carrier_conversion($out, $target, $source, $conversion);
@@ -65,17 +66,32 @@ trait Lowered_Numeric
 			value_conversion::boolean_integer, value_conversion::integer_checked, value_conversion::numeric_floating,
 			value_conversion::integer_boolean, value_conversion::floating_boolean, value_conversion::floating_integer_proven,
 			value_conversion::floating_integer_checked], true)) Scalar_Lowering::unsupported($source);
-		$float_input = $input->scalar_kind() === value_kind::floating;
-		$value = $float_input ? $this->float_operand($source) : $this->value($source);
-		if (in_array($conversion, [value_conversion::identity, value_conversion::integer_widen,
-			value_conversion::integer_proven, value_conversion::boolean_integer], true)) return $value;
+		return $this->convert_word($target, $input, $conversion, $this->numeric_operand_word($source, $conversion, $input));
+	}
+
+	/** Admitted integer words already fit signed i64. Preserve the normalized boolean domain at a cast boundary. */
+	private function promote_word(int|string $word, int $conversion, ?type_definition $input = null): int|string
+	{
+		if (($conversion & ~value_conversion::EXTRACT) !== value_conversion::numeric_floating) return $word;
+		if ($input?->scalar_kind() === value_kind::boolean) {
+			$zero = $this->function->define(scalar_opcode::is_zero, [$word]);
+			$word = $this->function->define(scalar_opcode::is_zero, [$zero]);
+		}
+		return $this->function->define(scalar_opcode::integer_to_float, [$word]);
+	}
+
+	/** Apply a prepared scalar conversion to one captured word, before adapting the result to any native parameter. */
+	private function convert_word(type_definition $target, type_definition $input, int $conversion, int|string $value): int|string
+	{
+		if (in_array($conversion, [value_conversion::identity, value_conversion::integer_widen, value_conversion::integer_proven,
+			value_conversion::boolean_integer, value_conversion::numeric_floating], true)) return $this->promote_word($value, $conversion, $input);
 		if ($conversion === value_conversion::integer_checked && Lowered_Declarations::integer_layout_kind($target) === 'u8') {
 			return $this->function->define(scalar_opcode::checked_byte, [$value]);
 		}
-		if ($float_input) $value = new lowered_runtime_argument('float64_bits', $value);
+		if ($input->scalar_kind() === value_kind::floating) $value = new lowered_runtime_argument('float64_bits', $value);
 		$body = $target->lower_scalar_conversion($conversion, 'input', source_type: $input);
 		$recipe = new cpp_inline_adapter('scalar_conversion', [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::value)],
-			$target, "return $body;", false, headers: $target->scalar_conversion_headers($conversion));
+			$target, "return $body;", false, headers: [...$input->cpp_headers(), ...$target->scalar_conversion_headers($conversion)]);
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$value], $out, $target->scalar_kind() === value_kind::floating);
 		return $this->function->load($out);
@@ -223,27 +239,20 @@ trait Lowered_Numeric
 	{
 		$old = $carrier === null ? $this->function->load($slot) : $this->checked_payload($carrier);
 		$execution = $site->execution_type();
-		$float = type_float64::instance();
-		if ($target === $float) $old = new lowered_runtime_argument('float64_bits', $old);
-		$packed = $carrier !== null;
-		$lc = $packed ? $site->left_conversion() & ~value_conversion::EXTRACT : $site->left_conversion();
-		$write_back = $packed ? $site->write_back() & ~value_conversion::WRAP : $site->write_back();
-		[$left_type, $old] = $this->convert_numeric_input($execution, [$target, $lc, $old]);
-		[$right_type, $right_conversion, $rhs] = $this->numeric_input($site->value, $site->conversion());
-		if (!type_registry::is_numeric_scalar($right_type) || !type_registry::is_numeric_scalar($execution)) Scalar_Lowering::unsupported($site);
-		$right = $right_conversion === value_conversion::identity ? 'right'
-			: $execution->lower_scalar_conversion($right_conversion, 'right', source_type: $right_type);
-		$result = $execution->lower_prepared_compound($site, 'left', $right);
+		$floating = $target->scalar_kind() === value_kind::floating;
+		$write_back = $carrier === null ? $site->write_back() : $site->write_back() & ~value_conversion::WRAP;
+		[$left_type, $old] = $this->numeric_argument($execution, $target, $site->left_conversion(), $old);
+		[$right_type, $rhs] = $this->numeric_input($execution, $site->value, $site->conversion());
+		$result = $execution->lower_prepared_compound($site, 'left', 'right');
 		if ($write_back !== value_conversion::identity) $result = $target->lower_scalar_conversion($write_back, $result, source_type: $execution);
-		$headers = [...$execution->binary_headers($site->operator), ...$target->scalar_conversion_headers($write_back),
-			...$execution->scalar_conversion_headers($right_conversion)];
+		$headers = [...$execution->binary_headers($site->operator), ...$target->scalar_conversion_headers($write_back)];
 		$recipe = new cpp_inline_adapter('scalar_compound', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
 		], $target, "return $result;", false, headers: $headers);
-		if ($target === $float || in_array($slot->type, lowered_layout::NARROW_WORDS, true)) {
+		if ($floating || in_array($slot->type, lowered_layout::NARROW_WORDS, true)) {
 			$result_slot = $this->function->place();
-			$this->numeric_recipe($recipe, [$old, $rhs], $result_slot, $target === $float);
+			$this->numeric_recipe($recipe, [$old, $rhs], $result_slot, $floating);
 			$this->function->store($slot, $this->function->load($result_slot));
 		} else $this->numeric_recipe($recipe, [$old, $rhs], $slot);
 	}
@@ -289,33 +298,23 @@ trait Lowered_Numeric
 		return $payload->scalar_kind() === value_kind::floating ? $this->float_operand($operand) : $this->value($operand);
 	}
 
-	/** @return array{type_definition,int,int|string|lowered_runtime_argument} */
-	private function numeric_input(ast_expression $operand, int $conversion): array
+	/** @return array{type_definition,int|string|lowered_runtime_argument} */
+	private function numeric_input(type_definition $execution, ast_expression $operand, int $conversion): array
 	{
 		$type = ($conversion & value_conversion::EXTRACT) ? $operand->value_type() : $operand->type_def();
-		$value = $this->numeric_operand_word($operand, $conversion, $type);
-		if ($type->scalar_kind() === value_kind::floating) $value = new lowered_runtime_argument('float64_bits', $value);
-		return [$type, $conversion & ~value_conversion::EXTRACT, $value];
+		return $this->numeric_argument($execution, $type, $conversion, $this->numeric_operand_word($operand, $conversion, $type));
 	}
 
-	/**
-	 * Apply a prepared promotion while the operand is current.
-	 * @param array{type_definition,int,int|string|lowered_runtime_argument} $input
-	 * @return array{type_definition,int|string|lowered_runtime_argument}
-	 */
-	private function convert_numeric_input(type_definition $execution, array $input): array
+	/** Keep the declared operand type for unconverted arguments such as shift counts.
+	 * @return array{type_definition,int|string|lowered_runtime_argument} */
+	private function numeric_argument(type_definition $execution, type_definition $type, int $conversion, int|string $word): array
 	{
-		[$type, $conversion, $value] = $input;
-		if ($conversion === value_conversion::identity) return [$type, $value];
-		if ($conversion === value_conversion::integer_widen) return [$execution, $value];
-		$body = $execution->lower_scalar_conversion($conversion, 'input', source_type: $type);
-		$recipe = new cpp_inline_adapter('numeric_operand_conversion', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::value)],
-			$execution, "return $body;", false, headers: [...$type->cpp_headers(), ...$execution->scalar_conversion_headers($conversion)]);
-		$out = $this->function->place();
-		$floating = $execution->scalar_kind() === value_kind::floating;
-		$this->numeric_recipe($recipe, [$value], $out, $floating);
-		$value = $this->function->load($out);
-		return [$execution, $floating ? new lowered_runtime_argument('float64_bits', $value) : $value];
+		$conversion &= ~value_conversion::EXTRACT;
+		if ($conversion !== value_conversion::identity) {
+			$word = $this->convert_word($execution, $type, $conversion, $word);
+			$type = $execution;
+		}
+		return [$type, $type->scalar_kind() === value_kind::floating ? new lowered_runtime_argument('float64_bits', $word) : $word];
 	}
 
 	/** Evaluate operands once in order and emit the prepared word instruction or numeric adapter. */
@@ -327,8 +326,8 @@ trait Lowered_Numeric
 			return $this->function->define(self::integer_word_opcode($site->operator), [$left, $right]);
 		}
 		$execution = $site->execution_type();
-		[$left_type, $left] = $this->convert_numeric_input($execution, $this->numeric_input($site->left, $site->left_conversion));
-		[$right_type, $right] = $this->convert_numeric_input($execution, $this->numeric_input($site->right, $site->right_conversion));
+		[$left_type, $left] = $this->numeric_input($execution, $site->left, $site->left_conversion);
+		[$right_type, $right] = $this->numeric_input($execution, $site->right, $site->right_conversion);
 		$body = $execution->lower_prepared_binary($site, 'left', 'right');
 		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),

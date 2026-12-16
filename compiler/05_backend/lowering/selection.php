@@ -376,17 +376,11 @@ trait Lowered_Selection
 	private function branch_numeric_comparison(ast_binary_expression $site, lowered_label $yes, lowered_label $no, int|string|null $left = null): int|string
 	{
 		$left ??= $this->numeric_operand_word($site->left, $site->left_conversion, $site->left->value_type());
-		$left = $this->promote_comparison($left, $site->left_conversion);
+		$left = $this->promote_word($left, $site->left_conversion);
 		$right = $this->numeric_operand_word($site->right, $site->right_conversion, $site->right->value_type());
 		$this->function->instructions[] = new lowered_branch(self::predicate($site->operator, $site->execution_type()),
-			$left, $this->promote_comparison($right, $site->right_conversion), $yes, $no);
+			$left, $this->promote_word($right, $site->right_conversion), $yes, $no);
 		return $right;
-	}
-
-	private function promote_comparison(int|string $word, int $conversion): int|string
-	{
-		return ($conversion & ~value_conversion::EXTRACT) === value_conversion::numeric_floating
-			? $this->function->define(scalar_opcode::integer_to_float, [$word]) : $word;
 	}
 
 	/** Snapshot one dispatch subject and send an absent carrier directly to the default clause. */
@@ -621,13 +615,11 @@ trait Lowered_Selection
 			$word = $this->function->load($this->function->field($slot, 'payload'));
 			$conversion &= ~value_conversion::EXTRACT;
 		} else $word = $this->word_operand($type, $site->condition, value_conversion::identity);
-		$floating = $type->scalar_kind() === value_kind::floating;
-		$input = $floating ? new lowered_runtime_argument('float64_bits', $word) : $word;
-		$truth = $floating ? $this->native_truth($type, $input, cpp_adapter_mode::value) : $word;
-		$this->short_selection($truth, function () use ($result, $type, $target, $conversion, $input) {
-			[, $value] = $this->convert_numeric_input($target, [$type, $conversion, $input]);
-			$this->function->store($result, $value instanceof lowered_runtime_argument ? $value->value : $value);
-		}, fn() => $this->function->store($result, $this->word_operand($target, $site->when_false, $site->false_conversion)));
+		$truth = $type->scalar_kind() === value_kind::floating
+			? $this->native_truth($type, new lowered_runtime_argument('float64_bits', $word), cpp_adapter_mode::value) : $word;
+		$this->short_selection($truth,
+			fn() => $this->function->store($result, $this->convert_word($target, $type, $conversion, $word)),
+			fn() => $this->function->store($result, $this->word_operand($target, $site->when_false, $site->false_conversion)));
 		return $this->function->load($result);
 	}
 

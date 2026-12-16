@@ -260,4 +260,62 @@ function numeric_predicates(): int {
 }
 $predicates = numeric_predicates();
 if ($predicates !== 0) { return $predicates; }
+
+function add_pair(int $x, float $y): float { return $x + $y; }
+function div_pair(float $x, int $y): float { return $x / $y; }
+function cast_int(int $x): float { return (float)$x; }
+function cast_bool(bool $x): float { return (float)$x; }
+function cast_optional(?int $x): float { return (float)$x; }
+function cast_result(): float { $x result<int> = 3; return (float)$x; }
+function declare_value(int $x): float { $v float = $x; return $v; }
+function pass_value(float $x): float { return $x; }
+function argument(int $x): float { return pass_value($x); }
+function compound(float &$x, int $rhs): void { $x += $rhs; }
+function as_return(int $x): float { return $x; }
+function proven_float(?int $x): float {
+    if (isset($x)) { return (float)$x; }
+    return -1.0;
+}
+function promote_short(int $x): float { return $x ?: 0.5; }
+function promote_rhs(float &$x): int { $x = 100.0; return 3; }
+function projected_float(bool $miss): float { return (float)maybe_count($miss); }
+function sentinel_float(bool $active): float {
+    $yes result_or_bool<int> = true_sentinel;
+    $miss result_or_false<int> = false_sentinel;
+    if ($active) { return (float)$yes; }
+    return (float)$miss;
+}
+struct Reading {
+    public float $scale = 9007199254740993;
+}
+function store_float(int $x): float {
+    $r Reading;
+    if ($r->scale !== 9007199254740992.0) { return -1.0; }
+    $r->scale = (float)$x;
+    return $r->scale;
+}
+function promotions(): int {
+    $x float = 7.0;
+    $x += promote_rhs($x);
+    if ($x !== 10.0) { return 96; }
+    compound($x, -2);
+    if ($x !== 8.0 || add_pair(-4, 0.5) !== -3.5 || div_pair($x, 2) !== 4.0) { return 97; }
+    if (cast_int(9007199254740993) !== 9007199254740992.0 || cast_bool(true) !== 1.0 || cast_bool(false) !== 0.0) { return 98; }
+    if (cast_optional(5) !== 5.0 || cast_result() !== 3.0 || proven_float(null) !== -1.0 || proven_float(0) !== 0.0) { return 99; }
+    if (declare_value(7) !== 7.0 || argument(-8) !== -8.0 || as_return(9) !== 9.0) { return 100; }
+    if (promote_short(0) !== 0.5 || promote_short(-1) !== -1.0) { return 101; }
+    $ok result_or_bool<int> = -7;
+    if (sentinel_float(true) !== 1.0 || sentinel_float(false) !== 0.0 || (float)$ok !== -7.0) { return 103; }
+    if (projected_float(true) !== 0.0 || projected_float(false) !== 3.0) { return 105; }
+    if (store_float(8) !== 8.0) { return 104; }
+    $max uint32 = (uint32)4294967295;
+    $min int32 = (int32)-2147483648;
+    if ((float)$max !== 4294967295.0 || (float)$min !== -2147483648.0) { return 102; }
+    return 0;
+}
+if (cli_argc() === 16) { echo (float)result_left(true) + right_float(); }
+if (cli_argc() === 17) { echo cast_optional(null) + right_float(); }
+if (cli_argc() === 18) { echo div_pair(7.0, 0); }
+$promotion_status = promotions();
+if ($promotion_status !== 0) { return $promotion_status; }
 return 0;

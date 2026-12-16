@@ -69,7 +69,8 @@ RUNTIME_FAILURES = {
                          (7, b'b', b'carrier_no_value\n'),
                          *((argc, b'LRL', b'carrier_no_value\n') for argc in range(8, 12)),
                          (12, b'LRF', b'carrier_no_value\n'), (13, b'LRB', b'carrier_no_value\n'),
-                         (14, b'LRLF', b'carrier_no_value\n')],
+                         (14, b'LRLF', b'carrier_no_value\n'), (15, b'LRL', b'carrier_no_value\n'),
+                         (16, b'LR', b'carrier_no_value\n'), (17, b'LR', b'division_by_zero\n')],
     'floating_boolean': [(1, b'', b'integer_cast_out_of_range\n'), (2, b'', b'division_by_zero\n')],
     'integer_enums': [
         (1, b'3:High', b'Invalid value for enum helper\n'),
@@ -407,6 +408,17 @@ def execute_backend(args, mode, output, clang):
                 assert '@scpp_runtime_function_call_' not in body, body
                 assert body.count('@scpp_carrier_checked(') == int(name == 'checked_order'), body
             assert all(f'fcmp {op} double' in authored for op in ('oeq', 'une', 'olt', 'ole', 'ogt', 'oge'))
+            # The only adapters in these probes are the underlying arithmetic operations.
+            for name in ('add_pair', 'div_pair', 'compound', 'cast_int', 'cast_bool', 'cast_optional', 'cast_result',
+                         'declare_value', 'argument', 'as_return', 'proven_float', 'promote_short', 'sentinel_float',
+                         'projected_float', 'store_float'):
+                result = 'void' if name == 'compound' else 'i64'
+                body = authored.split(f'define {result} @fn_{name}(', 1)[1].split('\n}', 1)[0]
+                arithmetic = name in ('add_pair', 'div_pair', 'compound')
+                assert body.count('@scpp_runtime_function_call_') == int(arithmetic), body
+                assert 'sitofp i64' in body, body
+                assert body.count('@scpp_carrier_checked(') == int(name in ('cast_optional', 'projected_float')), body
+                assert body.count('@scpp_result_payload(') == int(name == 'cast_result'), body
     if args.fixture == 'owned_strings' and mode == 'llvm':
         slot = 'g_owned_banner'
         owner = next(unit for unit in units if unit.name == 'provider.ll').read_text()
