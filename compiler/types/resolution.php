@@ -146,8 +146,8 @@ final class Type_Resolution
 		if ($optional !== null) return $optional;
 		if ($syntax->first_child !== null && $watcher === $function) $function->watch_signature($dependencies);
 		$type = self::resolve($syntax, $allow_void, $symbols, $function->namespace, $watcher, $dependencies);
-		if ($type instanceof aggregate_result_type_definition && $allow_void && ($function->is_async || $function->returns_reference)) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Authored result storage requires a synchronous by-value return');
+		if ($type instanceof aggregate_result_type_definition && $allow_void && $function->returns_reference) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Authored result storage requires a by-value return');
 		}
 		if ($type !== null) return $type;
 		if ($watcher === $function) $function->watch_signature($dependencies);

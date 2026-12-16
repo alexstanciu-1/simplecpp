@@ -297,6 +297,8 @@ final class scalar_signature
 	public private(set) array $default_symbols;
 	public private(set) ?string $sequence_element;
 	public private(set) ?lowered_record_table $record_table;
+	/** A private caller slot stays alive until completion and owns the delivered payload. */
+	public private(set) bool $task_slot;
 	public private(set) bool $native_task_carrier;
 	public private(set) bool $noreturn;
 	public private(set) bool $static_method;
@@ -308,7 +310,7 @@ final class scalar_signature
 	 * @param list<string> $inputs @param array<int,string> $parameter_types @param array<int,int|string|null> $defaults @param array<int,string> $owner_payloads @param array<int,scalar_signature> $callbacks @param string[] $native_headers
 	 * @param array<int,string> $default_symbols
 	 */
-	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], ?string $owner_result_payload = null, bool $async = false, array $callbacks = [], array $native_headers = [], bool $record_result = false, array $default_symbols = [], ?string $sequence_element = null, ?lowered_record_table $record_table = null, bool $native_task_carrier = false, bool $noreturn = false, bool $static_method = false, ?type_definition $native_result_storage = null)
+	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], ?string $owner_result_payload = null, bool $async = false, array $callbacks = [], array $native_headers = [], bool $record_result = false, array $default_symbols = [], ?string $sequence_element = null, ?lowered_record_table $record_table = null, bool $native_task_carrier = false, bool $noreturn = false, bool $static_method = false, ?type_definition $native_result_storage = null, bool $task_slot = false)
 	{
 		$this->name = $name;
 		$this->inputs = $inputs;
@@ -327,6 +329,7 @@ final class scalar_signature
 		$this->default_symbols = $default_symbols;
 		$this->sequence_element = $sequence_element;
 		$this->record_table = $record_table;
+		$this->task_slot = $task_slot;
 		$this->native_task_carrier = $native_task_carrier;
 		$this->noreturn = $noreturn;
 		$this->static_method = $static_method;
@@ -348,7 +351,8 @@ final class scalar_signature
 	/** These task results own a native payload until delivery or frame destruction. */
 	public function owned_task_result(): bool
 	{
-		return $this->async && ($this->native_task_carrier || lowered_layout::carrier_layout_name($this->output) || $this->record_table !== null || $this->record_result || in_array($this->output, ['shared', 'weak', 'sequence', 'vector', 'hash_int64', 'mixed', 'dynamic'], true));
+		return $this->async && !$this->task_slot && ($this->record_table !== null
+			|| in_array($this->output, ['sequence', 'vector', 'hash_int64', 'mixed', 'dynamic'], true));
 	}
 
 	public function boxed_result(): bool

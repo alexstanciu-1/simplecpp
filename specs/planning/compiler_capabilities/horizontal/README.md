@@ -2,6 +2,8 @@
 
 Doc Status: planning
 
+[Goal E replay](goal_e.md) and [changed cases](goal_e.tsv) supersede the write and async findings below. The original measurements remain as the baseline.
+
 Reviewed at `67005859a` on dev002. [Program progress](../progress.md) · [Stage checklist](../audit_checklist.md) · [Family matrices](../matrices/README.md)
 
 **Decision requested** — review field mutation first. The same nullable value

@@ -27,7 +27,7 @@ Use a structured result for a successful false payload. Same-carrier
 initialization preserves the complete state.
 
 PHP publishes [`result<?int>`](../../specs/error_values_and_take.md#php-result-with-a-nullable-integer-payload)
-for synchronous by-value returns and local use. A null initializer constructs
+for by-value returns, including direct async delivery, and local use. A null initializer constructs
 a successful absent nullable. The outer `RESULT_SUCCESS` conversion bit retains
 the inner conversion, including nullable wrapping or absence. An admitted
 payload use keeps the outer storage in `checked_result` and passes the exact

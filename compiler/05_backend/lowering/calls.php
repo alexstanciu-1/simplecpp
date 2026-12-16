@@ -34,6 +34,7 @@ trait Scalar_Calls
 	/** An await resumes in its current coroutine or drives the scheduler from a synchronous caller. */
 	private function awaited_operand(ast_expression $expression): ast_expression
 	{
+		if ($expression instanceof ast_call_expression) return $expression->blocking_producer() ?? $expression;
 		if (!$expression instanceof ast_await_expression) return $expression;
 		if ($expression->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($expression);
 		return $expression->operand;
@@ -219,12 +220,7 @@ trait Scalar_Calls
 		if ($built instanceof enum_type_definition && $site->runtime_binding() === $built->helper_function(dependency_use::enum_from_value)) {
 			return $this->checked_enum_value($built, $site);
 		}
-		if (($producer = $site->blocking_producer()) !== null) {
-			$callable = $producer->implementation();
-			$signature = $this->signatures[spl_object_id($callable)] ?? Scalar_Lowering::unsupported($site);
-			if ($signature->string_result() && $destination === null) return $this->string_operand($site);
-			return $this->bound_call($producer, $signature, $destination, blocking: true);
-		}
+		if (($producer = $site->blocking_producer()) !== null) return $this->call($producer, $destination);
 		if (($binding = $site->callable_binding()) !== null) {
 			if ($binding->type_def() instanceof callback_view_type) {
 				$this->function->instructions[] = new lowered_view_invoke($this->locals[spl_object_id($binding)]);
@@ -421,7 +417,7 @@ trait Scalar_Calls
 		if ($destination === null && $signature->output === 'nullable_string') return $this->nullable_string_operand($site);
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
 		if ($destination === null && $signature->record_result) {
-			if (self::record_carrier($site->type_def())) Scalar_Lowering::unsupported($site);
+			if (self::record_carrier($site->type_def())) return $this->optional_record_operand($site, true)->storage;
 			return $this->record_source($site);
 		}
 		if ($destination === null && $signature->sequence_element !== null) return $this->sequence_source($site);
@@ -509,24 +505,24 @@ trait Scalar_Calls
 	}
 
 	/** End a borrowed field's receiver lifetime before the enclosing expression continues. */
-	private function bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination, ?scalar_place $receiver = null, ?scalar_place $indirect = null, bool $blocking = false, ?scalar_place $control = null): string|scalar_place
+	private function bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination, ?scalar_place $receiver = null, ?scalar_place $indirect = null, ?scalar_place $control = null): string|scalar_place
 	{
 		foreach ($site->arguments as $operand) {
 			if (!$operand instanceof ast_field_expression || !$operand->call_borrow
 				|| $operand->field_access !== record_access::checked_shared) continue;
 			$result = $destination === null && !$signature->void ? $this->function->place($signature->output) : null;
-			$this->scoped(function () use ($site, $signature, $destination, $receiver, $indirect, $blocking, $control, $result) {
-				$value = $this->emit_bound_call($site, $signature, $destination, $receiver, $indirect, $blocking, $control);
+			$this->scoped(function () use ($site, $signature, $destination, $receiver, $indirect, $control, $result) {
+				$value = $this->emit_bound_call($site, $signature, $destination, $receiver, $indirect, $control);
 				if ($result !== null) $this->function->store($result, $value);
 			});
 			return $result === null ? ($destination?->name ?? '') : $this->function->load($result);
 		}
-		return $this->emit_bound_call($site, $signature, $destination, $receiver, $indirect, $blocking, $control);
+		return $this->emit_bound_call($site, $signature, $destination, $receiver, $indirect, $control);
 	}
 
 	/** Evaluate the qualifier and supplied arguments before invoking the selected signature. */
 	private function emit_bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
-		?scalar_place $receiver, ?scalar_place $indirect, bool $blocking, ?scalar_place $control): string|scalar_place
+		?scalar_place $receiver, ?scalar_place $indirect, ?scalar_place $control): string|scalar_place
 	{
 		if ($site->interface_dispatch && $site->implementation()->is_static) {
 			// Select the original owner before any argument can replace the qualifier.
@@ -540,7 +536,13 @@ trait Scalar_Calls
 			if ($site->implementation()->needs_receiver_control) $ordered[] = $control ?? $this->receiver_control ?? Scalar_Lowering::unsupported($site);
 			$ordered[] = $receiver;
 		}
-		$op = $signature->async ? (!$blocking && $this->function->signature->async ? scalar_opcode::await_child : scalar_opcode::wait_child) : scalar_opcode::call;
+		$op = $signature->async ? ($site->parent instanceof ast_await_expression && $site->parent->suspends ? scalar_opcode::await_child : scalar_opcode::wait_child) : scalar_opcode::call;
+		// Direct aggregate values have no existing destination. Reload only on the success edge.
+		if ($signature->task_slot && $destination === null && !$signature->indirect_result() && !$signature->owner_result()) {
+			$slot = $this->function->place($signature->output);
+			$this->function->define($op, $ordered, $signature, $slot, $indirect);
+			return $this->function->load($slot);
+		}
 		$result = $this->function->define($op, $ordered, $signature, $destination, $indirect);
 		if ($signature->noreturn) $this->function->instructions[] = new lowered_exit(scalar_return::unreachable, 0);
 		return $signature->return_origin !== null ? new scalar_place($result, $signature->output) : $result;

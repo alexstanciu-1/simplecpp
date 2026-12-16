@@ -35,8 +35,6 @@ final class Scalar_Cpp
 	private array $dump_visitors = [];
 	/** @var array<string,string> Task definitions requiring a complete application layout. */
 	private array $record_tasks = [];
-	/** @var array<string,lowered_layout> */
-	private array $task_payloads = [];
 	/** @var array<string,lowered_record_table> */
 	private array $record_tables = [];
 	private bool $uses_stored_optional = false;
@@ -202,20 +200,11 @@ final class Scalar_Cpp
 			if (array_intersect(lowered_layout::APPLICATION_HASH_MEMBERS, [...$contract->parameter_types, $contract->output])) $this->uses_application_hashes = true;
 			if (in_array('optional_owner_hash', $contract->parameter_types, true) || $contract->output === 'optional_owner_hash') $this->uses_application_hashes = true;
 			if (array_intersect(['hash_integer_sequence', 'hash_string_sequence'], [...$contract->parameter_types, $contract->output]) || in_array('optional_sequence', $contract->parameter_types, true) || $contract->output === 'optional_sequence' || $contract->sequence_element !== null || in_array('sequence', $contract->parameter_types, true)) $this->uses_sequences = true;
-			$local_payload = $contract->record_table !== null || $contract->record_result || lowered_layout::carrier_layout_name($contract->output);
-			if ($contract->native_task_carrier) {
+			if ($contract->async && ($contract->record_table !== null || $contract->sequence_element !== null)) {
 				$name = 'task_' . $contract->output;
-				$this->record_tasks[$name] ??= \Scpp\Api\asyncTaskHeader(new cpp_task_record($contract->output, 'scpp'), $name, true, 'scpp_ir', standalone: false);
-			} elseif ($contract->async && ($local_payload || $contract->sequence_element !== null || $contract->owner_result())) {
-				$name = 'task_' . $contract->output;
-				$payload = $contract->output;
-				if (($layout = $fn->layouts[$payload] ?? null)?->subobject_drops) {
-					$this->task_payloads[$payload] = $layout;
-					$payload = 'task_payload_' . $payload;
-				}
 				$this->record_tasks[$name] ??= \Scpp\Api\asyncTaskHeader(
-					new cpp_task_record($contract->owner_result() ? 'task_' . $contract->output . '_value' : $payload,
-						$local_payload ? ($this->cross_unit ? $this->application_scope : '') : 'scpp_ir'), $name, true, 'scpp_ir', standalone: false);
+					new cpp_task_record($contract->output, $contract->record_table !== null
+						? ($this->cross_unit ? $this->application_scope : '') : 'scpp_ir'), $name, true, 'scpp_ir', standalone: false);
 			} elseif ($contract->owned_task_result()) {
 				$name = 'task_' . $contract->output;
 				if (!isset($this->module_headers[$name])) {
@@ -357,7 +346,6 @@ final class Scalar_Cpp
 			}
 			$text .= "    }\n};\n";
 		}
-		foreach ($this->task_payloads as $layout) $text .= $this->task_payload($layout);
 		foreach ($this->record_tables as $table) {
 			if ($table->optional) {
 				$key = $table->kind === builtin_drop::hash_record_string ? lowered_nullable_hash_key::text : lowered_nullable_hash_key::integer;
@@ -434,23 +422,6 @@ final class Scalar_Cpp
 			$text .= "inline void destroy_completed_$name(void* raw) noexcept {\n" . $call . $fields . $native . "}\n";
 		}
 		return $text;
-	}
-
-	/** The promise owns each constructed result until the task delivers or destroys it. */
-	private function task_payload(lowered_layout $layout): string
-	{
-		$type = $layout->name;
-		$name = 'task_payload_' . $type;
-		$out = "struct $name {\n    $type value;\n    bool live = true;\n"
-			. "    $name(const $type& input) noexcept : value(input) {}\n"
-			. "    $name($name&& other) noexcept : value(static_cast<$type&&>(other.value)) {}\n"
-			. "    ~$name() noexcept {\n        if (!live) return;\n";
-		foreach (array_reverse($layout->subobject_drops) as $step) {
-			$member = 'value.' . implode('.', array_map(self::field_name(...), $step->path));
-			$record = $step->layout;
-			$out .= "        cleanup_$record::drop(&$member);\n";
-		}
-		return $out . "    }\n    void deliver($type& out) && noexcept { out = static_cast<$type&&>(value); live = false; }\n};\n";
 	}
 
 	/** Emit each concrete table after its target functions have been declared. */

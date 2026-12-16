@@ -61,6 +61,8 @@ def binary(operation, left, right):
         ok = pair <= NUMERIC
         result = promoted(left, right)
         return ok, result, result, "selected numeric domain and checked zero for divide"
+    if operation == "remainder" and "float64" in pair:
+        return pair <= NUMERIC, "float64", "float64", "truncating remainder, check either sign of zero"
     if operation in {"remainder", "bit_and", "bit_or", "bit_xor"}:
         ok = pair <= INTEGER
         result = promoted(left, right)
@@ -68,7 +70,9 @@ def binary(operation, left, right):
     if operation in {"shift_left", "shift_right"}:
         return pair <= INTEGER, left, left, "preserve left width and check count against that width"
     if operation == "power":
-        return pair == {"int64"}, "int64", "int64", "check exponent domain and overflow"
+        if "float64" in pair:
+            return pair <= NUMERIC, "float64", "float64", "retain integer exponents and reject zero to negative powers"
+        return pair <= INTEGER, "int64", "int64", "check exponent domain and overflow"
     if operation in {"equal", "not_equal", "less", "less_equal", "greater", "greater_equal", "compare"}:
         equality = operation in {"equal", "not_equal"}
         ok = pair <= NUMERIC or pair == {"string"} or (equality and pair in ({"bool"}, {"null"}))
@@ -96,7 +100,8 @@ def operand_conversions(operation, left, right, execution):
             return "numeric_floating"
         return "integer_widen"
     write_back = "integer_checked" if left == "uint8" and execution == "int64" else "identity"
-    return dict(expected_left_conversion=select(left), expected_right_conversion=select(right)), write_back
+    exponent = operation == "power" and execution == "float64"
+    return dict(expected_left_conversion=select(left), expected_right_conversion="identity" if exponent else select(right)), write_back
 
 
 def case(case_id, capability, kind, expected_stage, source, **fields):

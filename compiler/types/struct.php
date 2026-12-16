@@ -903,7 +903,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	protected function supports_async_storage(): bool
 	{
 		$node = $this->declaration;
-		if ($node->kind !== record_kind::structure || $node->is_abstract) return false;
+		if (!$this->supports_inline_layout() || $node->is_abstract) return false;
 		$destructor = $node->methods['__destruct'] ?? null;
 		if ($destructor !== null && ($destructor->is_private || $destructor->is_protected)) return false;
 		// Layout preparation already checks base destruction and rejects inline cycles.
@@ -1187,7 +1187,7 @@ final class unique_record_type_definition extends strong_record_type_definition
 			&& !($value instanceof ast_call_expression && $value->constructed_record() !== null);
 		if (($source === $this || $view) && !($value instanceof ast_struct_default || $value instanceof ast_new_expression
 			|| ($value instanceof ast_ownership_expression && $value->operation === 'move')
-			|| $value instanceof ast_ternary_expression
+			|| $value instanceof ast_ternary_expression || $value instanceof ast_await_expression
 			|| ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce && $value->left->type_def() instanceof self)
 			|| ($value instanceof ast_call_expression && $value->reference_origin() === null))) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Transferring a named unique owner requires move');

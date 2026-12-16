@@ -54,6 +54,7 @@ trait Lowered_Optional_Records
 	/** Give a direct call the fresh slot, or initialize it with the prepared conversion. */
 	private function initialize_optional_record(lowered_optional_record $slot, ast_expression $source, int $conversion /** uint16 */): void
 	{
+		$source = $this->awaited_operand($source);
 		if ($source->checked_result === null && $source instanceof ast_call_expression && self::record_carrier($source->type_def())
 			&& $conversion === value_conversion::identity) {
 			$this->scoped(fn() => $this->call_optional_record($source, $slot->storage));
@@ -65,7 +66,6 @@ trait Lowered_Optional_Records
 	/** Resolve the concrete payload in both defining and calling units. */
 	private function optional_record_layout(nullable_record_type_definition|aggregate_result_type_definition $optional, ast_node $site): lowered_layout
 	{
-		if ($this->function->signature->async) Scalar_Lowering::unsupported($site);
 		$payload = $optional->payload_type;
 		if ($payload instanceof nullable_record_type_definition) $this->optional_record_layout($payload, $site);
 		if ($payload instanceof record_type_definition) {
@@ -155,6 +155,7 @@ trait Lowered_Optional_Records
 	/** Borrow a local or give a direct call an initialized result slot in the current scope. */
 	private function optional_record_operand(ast_expression $source, bool $outer = false): lowered_optional_record
 	{
+		$source = $this->awaited_operand($source);
 		if (!$outer && $source->checked_result !== null) return $this->optional_record_parts($this->checked_record_payload($source));
 		$storage = $source->checked_result ?? $source->type_def();
 		if ($source instanceof ast_index_expression && $source->type_def() instanceof nullable_record_type_definition) {
@@ -399,6 +400,7 @@ trait Lowered_Optional_Records
 	/** Stage all potentially throwing work before retiring the destination. */
 	private function write_optional_record(lowered_optional_record $slot, ast_expression $source, int $conversion /** uint16 */): void
 	{
+		$source = $this->awaited_operand($source);
 		$this->scoped(function () use ($slot, $source, $conversion) {
 			if ($source instanceof ast_throw_expression) {
 				$this->write_selected_value($slot->storage, $source);

@@ -17,7 +17,7 @@ trait Scalar_Cpp_Function
 	use Cpp_Parallel, Cpp_Conditions, Cpp_Boxes, Cpp_Errors;
 
 	private Cpp_Scalar_Uses $uses;
-	private ?string $task_output = null;
+	private ?scalar_signature $task_output = null;
 	/** @var array<string,string> Single-use scalar expressions keyed by their local IR value. */
 	private array $expressions = [];
 
@@ -43,7 +43,7 @@ trait Scalar_Cpp_Function
 	private function definition(scalar_function $fn): string
 	{
 		$signature = self::signature($fn->signature, definition: true);
-		$this->task_output = $fn->signature->async ? $fn->signature->output : null;
+		$this->task_output = $fn->signature->async ? $fn->signature : null;
 		$text = "$signature {\n";
 		foreach ($fn->places as $place) {
 			if (isset($fn->record_tables[$place->type]) || ($fn->layouts[$place->type] ?? null)?->managed_value) continue;
@@ -606,7 +606,7 @@ trait Scalar_Cpp_Function
 				if ($step->callee->inputs[$i] === 'snapshot' && self::collection_value_parameter($type, $step->callee->async))
 					$args[$i] = 'static_cast<' . self::result_type($type) . "&&>($args[$i])";
 			}
-			if ($step->callee?->async && $step->callee->string_result()) array_unshift($args, $step->result);
+			if ($step->callee?->task_slot) array_unshift($args, $step->result);
 			if (in_array($step->op, [scalar_opcode::segment_string_key, scalar_opcode::segment_next, scalar_opcode::segment_key, scalar_opcode::segment_value, scalar_opcode::worker_limit, scalar_opcode::segment_size, scalar_opcode::segment_read, scalar_opcode::segment_write], true)) $this->uses_parallel = true;
 			if ($step->op->is_error_operation()) {
 				$text .= $this->error_instruction($step, $args);
@@ -738,13 +738,8 @@ trait Scalar_Cpp_Function
 			}
 			if ($step->op === scalar_opcode::checked_byte) $this->uses_byte_conversion = true;
 			if ($step->op === scalar_opcode::argument_count) $this->uses_arguments = true;
-			if ($step->callee?->async && $step->callee->owner_result()) $rhs = "($rhs).release()";
-			if ($step->callee?->async && $step->callee->string_result()) {
+			if ($step->callee?->task_slot) {
 				$text .= "    $rhs;\n";
-				continue;
-			}
-			if ($step->callee?->async && isset($this->task_payloads[$step->callee->output])) {
-				$text .= "    ($rhs).deliver($step->result);\n";
 				continue;
 			}
 			if ($step->callee?->indirect_result() || $step->callee?->owner_result()) {
@@ -802,8 +797,7 @@ trait Scalar_Cpp_Function
 		if ($kind === scalar_return::owner && $value->type === 'unique') $result = "scpp_ir::take($result)";
 		elseif ($kind === scalar_return::owner) $result = "scpp_ir::retain_{$value->type}($result)";
 		if ($kind === scalar_return::checked) $result = "scpp::entry_exit_checked($result)";
-		if ($this->task_output !== null && $kind === scalar_return::string) return "    task_result = $result;\n    co_return 0;\n";
-		if ($this->task_output !== null && $kind === scalar_return::owner) return "    co_return scpp_ir::task_{$this->task_output}_value($result);\n";
+		if ($this->task_output?->task_slot) return "    result = $result;\n    co_return 0;\n";
 		if ($this->task_output !== null) return "    co_return $result;\n";
 		return "    return $result;\n";
 	}
@@ -875,8 +869,7 @@ trait Scalar_Cpp_Function
 		if ($blocking) $name = 'int64_t wait_' . $signature->name;
 		$params = $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ',
 			static fn(string $kind, string $type): string => self::record_parameter($kind, $type, $signature->async), self::callback_parameter(...));
-		if ($signature->record_result && !$signature->async) array_unshift($params, $signature->output . '& result');
-		if ($signature->async && $signature->string_result()) array_unshift($params, 'scpp::string& task_result');
+		if ($signature->record_result || $signature->task_slot) array_unshift($params, self::result_type($signature->output) . '& result');
 		if ($definition) foreach ($params as $i => $parameter) $params[$i] = '[[maybe_unused]] ' . $parameter;
 		return ($signature->noreturn ? '[[noreturn]] ' : '') . $name . '(' . implode(', ', $params) . ')';
 	}

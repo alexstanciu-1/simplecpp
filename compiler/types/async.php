@@ -81,3 +81,16 @@ trait nominal_async_task
 		return $this->declaration->symbol_key();
 	}
 }
+
+/** The outer alternative owns its state. Its active payload must independently support delivery. */
+trait composed_async_task
+{
+	private ?async_task_binding $task_binding = null;
+
+	/** The payload layout can be invalidated independently of this canonical wrapper. */
+	public function async_task(): ?async_task_binding
+	{
+		if ($this->payload_type->async_task() === null) return null;
+		return $this->task_binding ??= new async_task_binding($this->concrete_identity());
+	}
+}

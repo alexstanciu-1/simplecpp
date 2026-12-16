@@ -48,6 +48,30 @@ transfer and destruction of an admitted payload must be nonthrowing. For an inli
 record, its fields and base subobjects travel with the value. A class handle
 preserves allocation identity and the presence contract of the declared result.
 
+### Direct delivery and ownership
+
+Both consumption forms use the same result eligibility and destination
+conversion. A parent coroutine may suspend at `await`. A blocking consumer
+drives the scheduler. Neither may publish or reuse an intermediate task.
+The producer can construct into private caller staging storage whose lifetime
+covers the entire call. Only normal completion makes that value observable.
+Failure releases completed temporaries and leaves a replacement destination
+unchanged except for effects already performed by the source.
+
+Ordinary value rules govern scalar and enum values, strings, inline records
+(including value-class storage), and nullable payloads. Transfer the presence
+state as well as the payload. Shared handles preserve identity. Weak handles
+remain observers and do not keep the target alive. A fresh unique result
+transfers exactly once through either consumer, with no implicit copy.
+Named unique values still require `move`. Discard or abandonment releases
+any undelivered ownership exactly once. Failure before construction owes
+no result destruction. This does not introduce cancellation syntax.
+
+An admitted result protocol delivers the whole active alternative. A failed
+result is a normal return, distinct from an exception escaping the producer.
+The usual restrictions on result locals, extraction and consumption apply.
+No task reference or borrowed result escapes the producing frame.
+
 In v0.2 a typed catch handler can suspend. Its binding and locals survive the
 await. Bare `throw;` propagates the exception originally caught by that handler,
 including after reassignment of the binding.

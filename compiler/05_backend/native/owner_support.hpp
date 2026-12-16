@@ -148,19 +148,6 @@ inline void replace(control*& slot, control* acquired, void (*release)(control*)
     slot = acquired;
     release(previous);
 }
-// Hold the acquired reference until the awaiting caller accepts it or the frame is destroyed.
-template<void (*Drop)(control*) noexcept> class task_owner_value {
-    control* owned;
-public:
-    explicit task_owner_value(control* acquired) noexcept : owned(acquired) {}
-    task_owner_value(task_owner_value&& other) noexcept : owned(take(other.owned)) {}
-    ~task_owner_value() { Drop(owned); }
-    control* release() noexcept { return take(owned); }
-};
-
-using task_shared_value = task_owner_value<drop_shared>;
-using task_weak_value = task_owner_value<drop_weak>;
-
 struct scope_drop {
     control*& slot;
     void (*release)(control*) noexcept;

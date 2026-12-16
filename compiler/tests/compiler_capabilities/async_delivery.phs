@@ -1,0 +1,57 @@
+async function test():void {
+    $x = await issue(1, false);
+    echo $x->n;
+    try { $x = await issue(2, true); } catch (Exception $e) { echo $x->n; }
+    await issue(3, false);
+    echo "A";
+    $v = await attempt(false);
+    if (take($o) = $v) { echo $o->n; }
+    try { $x = await canceled(); } catch (Exception $e) { echo $x->n; }
+    await attempt(false); echo "B";
+}
+await test();
+async_wait(issue(6, false));
+echo "C";
+async function values():int {
+    $q = await get();
+    echo $q->n;
+    $s = await maybe();
+    echo $s ?? 0;
+    $p = await plain();
+    echo $p->n;
+    $r = await rec();
+    echo $r->s;
+    $v = await val();
+    echo $v + 1;
+    $b = await boxed();
+    $o = await optional();
+    echo $b->n, $o !== null;
+    $nothing = await absent();
+    $failure = await attempt(true);
+    echo is_success($nothing), is_success($failure);
+    $word = await text();
+    if (take($contents) = $word) { echo $contents; }
+    $no = await negative();
+    $yes = await positive();
+    echo $no === false, $yes === true;
+    $a shared<R> = new R();
+    $w = await observe($a);
+    $alias = await identity($a);
+    $alias->n = 3;
+    echo lock($w)->n;
+    $first = await finalize(false);
+    echo $first->s;
+    try { $lost = await finalize(true); } catch (Exception $e) { echo "F"; }
+    $i = await cpp_number();
+    $j = await js_number();
+    $k = await py_number();
+    echo $i ?? 0, $j ?? 0, $k ?? 0;
+    return 0;
+}
+await values();
+$ratio = async_wait(fraction());
+$info = async_wait(optional());
+echo $ratio, $info !== null;
+$ticket = async_wait(issue(7, false));
+echo $ticket->n;
+return 0;

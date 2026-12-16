@@ -463,6 +463,7 @@ final class nullable_owner_collection_type extends application_optional_type
 /** An optional inline record, e.g. nullable<Point>, owns its payload when present. */
 final class nullable_record_type_definition extends application_optional_type implements ordinary_presence_type
 {
+	use composed_async_task;
 	use collection_specializations;
 
 	public function __construct(record_type_definition $payload)
@@ -490,6 +491,8 @@ final class nullable_record_type_definition extends application_optional_type im
 /** Caller-owned structured result with an inline payload and independent error storage. */
 final class aggregate_result_type_definition extends result_type_definition
 {
+	use composed_async_task;
+
 	/** CONSTRUCTOR */
 	private function __construct(string $family, type_definition $payload)
 	{

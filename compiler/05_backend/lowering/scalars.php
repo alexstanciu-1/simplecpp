@@ -25,12 +25,12 @@ final class Scalar_Lowering
 		$storage = carrier_storage::of($result);
 		$optional_record = $storage === carrier_storage::aggregate;
 		$error = $storage?->error_slot();
-		if ($result instanceof aggregate_result_type_definition && ($fn->returns_reference || $fn->is_async)) self::unsupported($fn);
+		if ($result instanceof aggregate_result_type_definition && $fn->returns_reference) self::unsupported($fn);
 		$owner_hash = $fn->returns_reference ? null : (Scalar_Function_Lowering::application_hash_result($result)
 			?? (!$fn->is_async ? lowered_weak_hash::from_type($result)?->drop() : null));
 		$record_hash = !$fn->returns_reference ? Scalar_Function_Lowering::record_hash($result) : null;
 		$record_table = $record_hash === null ? null : lowered_record_table::from($result);
-		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_integer);
+		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_integer || $storage === carrier_storage::result_text);
 		$native_value_result = !$fn->returns_reference && ($storage === carrier_storage::native_scalar
 			|| ($result instanceof type_result_vector_string && !$fn->is_async)
 			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
@@ -43,16 +43,9 @@ final class Scalar_Lowering
 			&& !Scalar_Function_Lowering::published_text_collection($result)
 			&& Scalar_Function_Lowering::sequence_result_element($result->element_type, !$fn->is_async);
 		$scalar_result = (!$fn->returns_reference && Scalar_Function_Lowering::word_scalar($result)) || $result === type_null::instance();
-		if ($fn->is_async) {
-			$native_result_type = $void || $scalar_result || $record_table !== null || ($sequence_result && Lowered_Declarations::sequence_handle($result->element_type) === null) || Lowered_Declarations::integer($result)
-				|| $task_carrier || $storage === carrier_storage::split
-				|| $string_result || $result === type_vector_int64::instance()
-				|| Scalar_Function_Lowering::native_integer_hash($result) === builtin_drop::hash_int64
-				|| in_array(Lowered_Declarations::signature_owner($result), [builtin_drop::shared, builtin_drop::weak], true)
-				|| Scalar_Function_Lowering::box_kind($result) !== null || Lowered_Declarations::native_member_record($result) || (Lowered_Declarations::nested_drop_value($result) && $result->declaration->method('__destruct') === null);
-			if ($fn->has_receiver() || $fn->returns_reference || !$native_result_type) self::unsupported($fn);
-		}
 		$cursor_result = $result instanceof generator_type_definition;
+		// Preparation publishes eligible task results. Use the same physical storage as a synchronous return.
+		if ($fn->is_async && ($fn->has_receiver() || $fn->returns_reference)) self::unsupported($fn);
 		if (!$optional_record && !$cursor_result && !$void && !$fn->is_implicit_entry && ($fn->returns_reference || $fn->is_async || Scalar_Function_Lowering::owner_optional($result) === null) && !Scalar_Function_Lowering::string_hash($result) && Scalar_Function_Lowering::word_hash_storage($result) === null && Scalar_Function_Lowering::box_kind($result) === null && !($storage === carrier_storage::nullable_text && !$fn->returns_reference) && !$native_result && !$scalar_result && $record_hash === null && $owner_hash === null && $vector_result === null && !$sequence_result && !Lowered_Declarations::integer($fn->return_type_def()) && !$string_result && $integer_result === null && $result !== type_segment_range::instance() && !$result instanceof record_type_definition && !$result instanceof record_handle_definition && $error === null && $storage !== carrier_storage::split && !$result instanceof owned_callable_type) self::unsupported($fn);
 		$inputs = [];
 		$parameter_types = $owner_payloads = $callbacks = $native_headers = [];
@@ -245,10 +238,12 @@ final class Scalar_Lowering
 		$name = $fn->name();
 		$called = $fn->instance?->called->declaration();
 		if ($called !== null && $called !== $fn->parent) $name = $called->name() . '::' . $name;
+		$task_slot = $fn->is_async && ($string_result || $optional_record || $task_carrier || $storage === carrier_storage::split
+			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
 		$record_result = $optional_record || $cursor_result || (!$fn->returns_reference && Lowered_Declarations::managed_record($result));
 		return new scalar_signature($fn->is_implicit_entry ? '@entry' : Lowered_Declarations::symbol($name), $inputs, $fn->reference_return_origin, $void, $parameter_types,
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? (Lowered_Declarations::sequence_handle($result->element_type)?->value ?? (Scalar_Function_Lowering::sequence_word_kind($result->element_type) ?? Scalar_Function_Lowering::sequence_collection_element($result->element_type) ?? 'r_' . Lowered_Declarations::symbol($result->element_type->name))) : null, $record_table, $task_carrier,
-			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null);
+			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot);
 	}
 
 }

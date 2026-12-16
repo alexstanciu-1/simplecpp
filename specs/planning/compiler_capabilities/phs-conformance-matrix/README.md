@@ -2,6 +2,8 @@
 
 Doc Status: planning
 
+The [Goal E replay](../horizontal/goal_e.md) uses the current numeric power and remainder contract for 22 rows in the expected cases. Historical comparison files below retain their original revision.
+
 This package covers **Simple C++ v0.2 PHP-flavor source** on the active PHP compiler. It lives in the side conversation’s workspace. The source contracts, compiler, and published test fixtures are read-only inputs. The comparison snapshot is `1c5df5b6188d508f56d8810b26c5db89fdff7fb6` on `v0.2/develop-php`.
 
 [Summary and findings](summary.md) · [Capability index](capabilities.tsv) · [Expected cases](cases-expected.tsv) · [Case comparison](cases-comparison.tsv) · [Implementation crosswalk](implementation-crosswalk.tsv)

@@ -22,9 +22,16 @@ final class finalizer_exits
 	/** @var array<int,lowered_label> */
 	public array $jumps = [];
 	public ?scalar_return $return_kind = null;
+	/** @var list<scalar_place> One live flag per authored destructor on a pending record. */
+	public private(set) array $pending_drops = [];
 
 	public function __construct(public readonly lowered_label $entry, public readonly scalar_place $reason, public readonly ?scalar_place $saved)
 	{
+	}
+
+	public function guard(scalar_place $live): void
+	{
+		$this->pending_drops[] = $live;
 	}
 }
 
@@ -108,6 +115,33 @@ trait Lowered_Handlers
 		return $slot;
 	}
 
+	/** A finalizer can suspend or replace a completed return. Native members already have slot cleanup. */
+	private function guard_saved_record(finalizer_exits $frame): void
+	{
+		$slot = $frame->saved;
+		$layout = $this->function->layouts[$slot->type] ?? null;
+		if ($layout === null || $this->optional_record_result !== null) return;
+		foreach ($layout->subobject_drops as $step) {
+			$member = $slot;
+			foreach ($step->path as $field) $member = $this->function->field($member, $field);
+			$this->guard_pending_drop($frame, $member, $this->declarations->destructors[$step->record]);
+		}
+		if (isset($this->function->destructors[$slot->type])) {
+			$this->guard_pending_drop($frame, $slot, $this->function->destructors[$slot->type]);
+		}
+	}
+
+	/** Arm each authored drop only after the return expression finishes. */
+	private function guard_pending_drop(finalizer_exits $frame, scalar_place $slot, lowered_destructor $drop): void
+	{
+		$live = $this->function->place();
+		$frame->guard($live);
+		$this->function->store($live, 0);
+		$this->function->destructors[$drop->record] = $drop;
+		$this->function->instructions[] = new lowered_cleanup_local($drop, $slot, present: $live);
+		++$this->next_guard;
+	}
+
 	/** Preserve the selected return value while crossing active handlers. */
 	private function route_return(scalar_return $kind, int|string|scalar_place $value): void
 	{
@@ -123,12 +157,12 @@ trait Lowered_Handlers
 		}
 		elseif ($kind === scalar_return::result && (lowered_hash_storage::tryFrom($frame->saved->type) !== null || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->record_table !== null) $this->function->define(scalar_opcode::hash_take, [$frame->saved, $value]);
-		elseif ($kind === scalar_return::result && $this->function->signature->record_result) $this->copy_record($frame->saved, $value);
 		elseif ($kind === scalar_return::result) $this->function->define($this->function->signature->boxed_result() ? scalar_opcode::box_assign : scalar_opcode::error_assign, [$frame->saved, $value]);
 		elseif ($kind !== scalar_return::absent) {
 			if ($kind === scalar_return::checked) $value = $this->function->define(scalar_opcode::exit_check, [$value]);
 			$this->function->store($frame->saved, $value);
 		}
+		foreach ($frame->pending_drops as $live) $this->function->store($live, 1);
 		$frame->return_kind = $kind === scalar_return::checked ? scalar_return::proven : $kind;
 		$this->function->store($frame->reason, 2);
 		$this->jump($frame->entry);
@@ -138,6 +172,12 @@ trait Lowered_Handlers
 	private function resume_return(finalizer_exits $frame): void
 	{
 		if ($this->optional_record_result !== null) $this->resume_optional_record($frame->saved);
+		elseif ($this->function->signature->async && $this->function->signature->record_result) {
+			$outer = end($this->finalizers);
+			$slot = $outer ? $outer->saved : new scalar_place('result', $frame->saved->type);
+			$this->copy_record($slot, $frame->saved, move_strings: true, move_collections: true);
+		}
+		foreach ($frame->pending_drops as $live) $this->function->store($live, 0);
 		$this->route_return($frame->return_kind, match ($frame->return_kind) {
 			scalar_return::absent => 0,
 			scalar_return::owner, scalar_return::string, scalar_return::result => $frame->saved,
@@ -190,6 +230,7 @@ trait Lowered_Handlers
 				return;
 			}
 			$frame = new finalizer_exits($this->label('finally'), $this->function->place(), ($s->protected_completion & statement_completion::returns) && !$this->function->signature->void ? $this->saved_result() : null);
+			if ($frame->saved !== null && $this->function->signature->task_slot) $this->guard_saved_record($frame);
 			$pending = $this->native_value_slot('pending');
 			$failed = $this->label('unwind_finally');
 			$done = $this->label('finally_done');

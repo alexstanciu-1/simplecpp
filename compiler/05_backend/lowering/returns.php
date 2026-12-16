@@ -43,13 +43,9 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::absent;
 			return;
 		}
-		if ($this->function->signature->async && $this->function->signature->record_result) {
-			$this->function->return_value = $this->record_source($statement->value);
-			$this->function->return_kind = scalar_return::result;
-			return;
-		}
 		if ($this->function->signature->record_result) {
-			$result = new scalar_place('result', $this->function->signature->output);
+			$frame = $this->function->signature->async ? end($this->finalizers) : false;
+			$result = $frame ? $frame->saved : new scalar_place('result', $this->function->signature->output);
 			$field = $this->returned_sequence_field($statement);
 			if ($field === null) $this->initialize_record_value($result, $statement->value);
 			else $this->copy_record($result, $this->reference($statement->value), move_sequence: $field);

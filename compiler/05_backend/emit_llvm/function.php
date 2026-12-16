@@ -407,7 +407,8 @@ trait Scalar_Llvm_Function
 					if ($step->value->type === 'unique') $text .= "  %$result = call ptr @scpp_owner_take(ptr %{$step->value->name})\n";
 					else $text .= "  %$source = load ptr, ptr %{$step->value->name}\n"
 						. "  %$result = call ptr @scpp_owner_retain_{$step->value->type}(ptr %$source)\n";
-					$text .= $flow->drops($actions) . "  ret ptr %$result\n";
+					if ($task) $text .= "  store ptr %$result, ptr %result\n";
+					$text .= $flow->drops($actions) . ($task ? "  br label %complete\n" : "  ret ptr %$result\n");
 					$flow->open = false;
 					continue;
 				}
@@ -423,7 +424,7 @@ trait Scalar_Llvm_Function
 					if ($fn->signature->record_table !== null || in_array($fn->signature->output, ['hash_record', 'hash_record_string'], true)) $symbol = 'scpp_' . $fn->signature->output . '_take';
 					$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr)\n";
 					$text .= $flow->call("void @$symbol(ptr %result, ptr " . self::operand($step->value) . ')', '', $on_failure)
-						. $flow->drops($actions) . "  ret void\n";
+						. $flow->drops($actions) . ($task ? "  br label %complete\n" : "  ret void\n");
 					$flow->open = false;
 					continue;
 				}
@@ -741,7 +742,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step->indirect?->type === 'method') $text .= "  %target_{$step->indirect->name} = load ptr, ptr %{$step->indirect->name}\n";
-			if ($step->callee?->owner_result()) {
+			if ($step->callee?->owner_result() && !$step->callee->async) {
 				$result = $flow->name('returned');
 				$text .= $flow->call(self::call($step), $result, $actions) . "  store ptr %$result, ptr %$step->result\n";
 				continue;
@@ -792,6 +793,9 @@ trait Scalar_Llvm_Function
 	private static function exit_code(scalar_function $fn, scalar_return $kind, int|string|scalar_place $operand, string $exit): string
 	{
 		$value = self::operand($operand);
+		if ($kind === scalar_return::integer && $fn->signature->task_slot) {
+			return "  store %{$fn->signature->output} $value, ptr %result\n  br label %complete\n";
+		}
 		return match ($kind) {
 			scalar_return::absent => $fn->signature->async ? "  br label %complete\n" : "  ret void\n",
 			scalar_return::unreachable => "  unreachable\n",
@@ -811,7 +815,7 @@ trait Scalar_Llvm_Function
 	/** Spell the positional call using the already evaluated actuals. */
 	private static function call(scalar_instruction $step): string
 	{
-		$args = $step->callee->indirect_result() ? ["ptr %$step->result"] : [];
+		$args = $step->callee->indirect_result() || $step->callee->task_slot ? ["ptr %$step->result"] : [];
 		foreach ($step->arguments as $i => $operand) {
 			$type = isset($step->callee->callbacks[$i]) ? 'ptr'
 				: self::parameter_type($step->callee->inputs[$i], $step->callee->parameter_types[$i] ?? 'i64');
@@ -877,7 +881,7 @@ trait Scalar_Llvm_Function
 	private static function parameters(scalar_signature $signature): string
 	{
 		$args = $signature->parameters('i64 %', 'ptr %', 'ptr %', '%pack %', self::record_parameter(...), static fn($cb, $name) => "ptr %$name");
-		if ($signature->indirect_result()) array_unshift($args, 'ptr %result');
+		if ($signature->indirect_result() || $signature->task_slot) array_unshift($args, 'ptr %result');
 		return implode(', ', $args);
 	}
 

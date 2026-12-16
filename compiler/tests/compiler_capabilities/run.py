@@ -17,6 +17,7 @@ FIXTURES = Path(__file__).resolve().parent
 NATIVE = ROOT / 'compiler/05_backend/emit_llvm/native'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
 SUCCESS_OUTPUT = {
+    'async_delivery': b'1D21D3A4D51D4BD1D4D6C7426x139truetruefalseoktruetrue3RPRRF123R2.5true7D7',
     'value_storage': b'LLLRNNRRRRIIISSSFrollbackDE',
     'numeric_payloads': b'LRLRnan|inf|-inf|-0|-0|0|-0|0',
     'generalized_results': b'1.25PPPtruefalse17PPFDFDFDDU9XD',
@@ -122,6 +123,13 @@ REJECTED_SOURCE = {
          'Required owner local may be uninitialized: captured'),
         ('function recover_first_assignment()', 'function fail_borrow():int { $borrowed Item; return get($borrowed); }\nfunction recover_first_assignment()',
          'Required owner local may be uninitialized: borrowed'),
+    ],
+    'async_delivery': [
+        ('$x = await issue(1, false);', '$x = await issue(1, false); $bad = $x;',
+         'Cannot copy a local of type unique<Ticket>'),
+        ('await issue(3, false);', '$task = issue(3, false);', 'Async call requires await'),
+        ('if (take($o) = $v) { echo $o->n; }', 'take($one) = $v; take($two) = $v;',
+         'Move-only result may already be consumed: v'),
     ],
     'managed_field_writes': [
         ('$owner->clear_observer();', 'unset($owner->observer);',
@@ -341,6 +349,7 @@ REJECTED_CONSTANTS = [
 LLVM_SUPPORT = {
     'required_owner_initialization': ('owners.cpp', 'errors.cpp'),
     'carrier_value_arguments': ('owners.cpp', 'errors.cpp', 'boxed.cpp'),
+    'async_delivery': ('owners.cpp', 'errors.cpp', 'tasks.cpp', 'boxed.cpp'),
     'managed_field_writes': ('owners.cpp', 'errors.cpp', 'tasks.cpp'),
     'owner_capture_lifetime': ('owners.cpp', 'errors.cpp'),
     'owner_construction': ('owners.cpp', 'errors.cpp'),
@@ -393,7 +402,7 @@ def execute_backend(args, mode, output, clang):
             run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
         units += sorted(output.rglob('*.cpp'))
         helpers = ('entry.cpp', 'cleanup.cpp', *LLVM_SUPPORT.get(args.fixture, ()))
-        if args.fixture in ('nullable_results', 'generalized_results', 'value_storage', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
+        if args.fixture in ('nullable_results', 'generalized_results', 'async_delivery', 'value_storage', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
             # Compile shared runtime headers once. Separate helper units exceeded 3 s in isolation on dev002.
             support = output / 'owner_support.cpp'
             support.write_text(''.join(f'#include "{NATIVE / helper}"\n' for helper in helpers))
@@ -491,6 +500,10 @@ def verify(args, work):
     if provider.exists():
         shutil.copyfile(provider, work / 'provider.phs')
         sources.append('provider.phs')
+    if args.fixture == 'async_delivery':
+        for bridge in ('async_delivery_cpp.cpp', 'async_delivery_js.js', 'async_delivery_python.py'):
+            shutil.copyfile(FIXTURES / bridge, work / bridge)
+            sources.append(bridge)
     if args.fixture == 'numeric_payloads':
         shutil.copyfile(FIXTURES / 'numeric_payloads_python.py', work / 'remainder.py')
         sources.append('remainder.py')
@@ -534,7 +547,7 @@ def verify(args, work):
     if cases := REJECTED_SOURCE.get(args.fixture):
         authored = source.read_text()
         groups = [(case,) for case in cases] if args.fixture in (
-            'numeric_payloads', 'scalar_field_writes', 'carrier_value_arguments', 'owner_capture_lifetime', 'managed_field_writes') else [cases]
+            'numeric_payloads', 'scalar_field_writes', 'carrier_value_arguments', 'owner_capture_lifetime', 'managed_field_writes', 'async_delivery') else [cases]
         if args.fixture == 'owner_construction':
             # Type resolution must finish before override compatibility is checked.
             groups = [list(group) for _, group in groupby(cases, key=lambda case: case[0])]
@@ -569,7 +582,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
-                                            'numeric_payloads', 'nullable_results', 'generalized_results', 'value_storage', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
+                                            'numeric_payloads', 'nullable_results', 'generalized_results', 'async_delivery', 'value_storage', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
                                             'carrier_value_arguments', 'owner_construction', 'owner_formation', 'owner_collection_storage',
                                             'owner_capture_lifetime', 'required_owner_initialization'])
     parser.add_argument('--php', default='php')

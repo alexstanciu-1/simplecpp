@@ -28,7 +28,8 @@ slots cannot store results. An inferred initializer never implicitly extracts a 
 
 ### Authored result payloads and transfer
 
-For synchronous authored returns each protocol uses the exact canonical
+For synchronous and [directly consumed async](async_await.md) authored
+returns each protocol uses the exact canonical
 success type. Its storage, initialization, transfer and cleanup must be
 available at that boundary. Failure constructs no live payload. Destroy
 only the active alternative, including on exceptional exit. Published

@@ -1,0 +1,48 @@
+struct Ticket {
+    public int $n = 8;
+    public function __destruct() { echo "D", $this->n; }
+}
+async function issue(int $n, bool $fail):unique<Ticket> {
+    $v unique<Ticket> = new Ticket();
+    $v->n = $n;
+    await async_sleep_ms(1);
+    if ($fail) { throw new Exception("failed"); }
+    return move($v);
+}
+async function attempt(bool $fail):result<unique<Ticket>> {
+    if ($fail) { return new Exception("no"); }
+    return await issue(4, false);
+}
+async function canceled():unique<Ticket> {
+    try { return await issue(5, false); } finally { await async_sleep_ms(1); throw new Exception("lost"); }
+}
+struct R { public int $n = 7; public string $s = "x"; }
+struct P { public int $n = 6; }
+async function get():unique<R> { await async_sleep_ms(1); return new R(); }
+async function maybe():?int { await async_sleep_ms(1); return 42; }
+async function plain():P { $p P; return $p; }
+async function rec():R { $r R; return $r; }
+async function val():result<int> { return 12; }
+class Box { public int $n = 9; }
+async function boxed():value<Box> { $x value<Box>; return $x; }
+async function optional():?R { $x R; return $x; }
+async function absent():result<?int> { return null; }
+async function text():result<string> { return "ok"; }
+async function negative():result_or_false<int> { return false_sentinel; }
+async function positive():result_or_bool<int> { return true_sentinel; }
+async function fraction():float { return 2.5; }
+async function observe(shared<R> $v):weak<R> { await async_sleep_ms(1); return weak($v); }
+async function identity(shared<R> $v):shared<R> { await async_sleep_ms(1); return $v; }
+
+struct Receipt {
+    public string $s = "P";
+    public function __destruct() { echo "R"; }
+}
+async function receipt():Receipt { $r Receipt; return $r; }
+async function finalize(bool $fail):Receipt {
+    try { return await receipt(); }
+    finally {
+        await async_sleep_ms(1);
+        if ($fail) { throw new Exception("rollback"); }
+    }
+}

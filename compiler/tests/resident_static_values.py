@@ -53,7 +53,7 @@ def verify(work):
                 if i == 0:
                     assert b'fn_readValue(' not in entry and model_unit not in files
                 elif i == 2:
-                    assert b'scpp::string& task_result' in entry and b'fn_model(' not in entry
+                    assert b'scpp::string& result' in entry and b'fn_model(' not in entry
                     assert model_unit not in files
                 else:
                     assert b'scpp_ir::task_i64 fn_readValue()' in entry

@@ -86,7 +86,9 @@ trait Lowered_Records
 			}
 		}
 		if (($result = $fn->return_type_def()) instanceof record_type_definition) {
-			$destructible = isset($this->declarations->destructors[$result->declaration->name()]);
+			$drop = $this->declarations->destructors[$result->declaration->name()] ?? null;
+			$destructible = $drop !== null;
+			if ($fn->is_async && $drop !== null) $this->function->destructors[$drop->record] = $drop;
 			$layout = $this->declarations->layout($result, $this->function, $destructible || Lowered_Declarations::managed_record($result));
 			if ($layout->has_heap_only_subobjects() && !$fn->returns_reference) Scalar_Lowering::unsupported($fn);
 			if ($destructible && !$layout->scalar_fields_only($this->function->layouts)

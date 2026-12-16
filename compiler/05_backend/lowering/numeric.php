@@ -183,7 +183,7 @@ trait Lowered_Numeric
 			return $this->function->load($result);
 		}
 		if (self::extracted_cast($source)) return $this->converted_carrier_word($source);
-		if ($source instanceof ast_await_expression && $source->type_def() === type_float64::instance()) return $this->value($source);
+		$source = $this->awaited_operand($source);
 		if ($source instanceof ast_call_expression && ($fn = $this->runtime_binding($source, type_float64::instance())) !== null) {
 			$out = $this->function->place();
 			$this->function->instructions[] = $this->runtime_call($fn, $source, $out);
