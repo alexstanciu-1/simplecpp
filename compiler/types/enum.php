@@ -144,11 +144,31 @@ final class enum_type_definition extends type_definition implements nullable_pro
 		return true;
 	}
 
+	/** Nominal equality is universal. Ordering delegates its result type to the integer comparison family. */
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
-		return $right === $this && in_array($operator,
+		if ($right !== $this) return null;
+		if ($operator->ordering() && $this->backing()->integer_fits_int64()) {
+			$integer = type_registry::integer();
+			return $integer->binary_result($operator, $integer);
+		}
+		return in_array($operator,
 			[binary_operator::equal, binary_operator::not_equal, binary_operator::identical, binary_operator::not_identical], true)
 			? type_bool::instance() : null;
+	}
+
+	/** Order only plain peers. All admitted integer backing domains fit the normalized signed word. */
+	public function prepare_binary(ast_binary_expression $value): void
+	{
+		if (!$value->operator->ordering()) {
+			parent::prepare_binary($value);
+			return;
+		}
+		$result = $this->binary_result($value->operator, $value->right->type_def());
+		if ($result === null || $value->left->type_def() !== $this) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported binary operands or operator');
+		}
+		$value->settle_binary($result, type_registry::integer(), value_conversion::integer_widen, value_conversion::integer_widen);
 	}
 
 	/** Emit only the equality operators admitted for this nominal identity. */
@@ -164,7 +184,7 @@ final class enum_type_definition extends type_definition implements nullable_pro
 
 	public function cpp_binary_reorderable(binary_operator $operator, bool $same_spelling = false): bool
 	{
-		return $this->binary_result($operator, $this) !== null;
+		return !$operator->ordering() && $this->binary_result($operator, $this) !== null;
 	}
 
 	public function cpp_namespace(): string

@@ -78,6 +78,21 @@ foreach ([[$original, null], [$narrowed, null], [$expanded, 'Non-exhaustive matc
 $main = $directory . '/main.phs';
 $original_main = file_get_contents($main);
 foreach ([
+	'echo Compact::High < Peer::High;',
+	'echo Peer::Zero <=> Compact::Zero;',
+	'echo Compact::Zero <= 1;',
+	'echo 1 > Compact::Zero;',
+	'echo Compact::Zero + Compact::High;',
+	'echo Compact::High & Compact::Zero;',
+	'enum Text : string { case A = "z"; case B = "a"; } echo Text::A >= Text::B;',
+	'enum Variant { case Some(int); case None; } echo Variant::None <=> Variant::None;',
+	'$x ?Compact = Compact::Zero; echo $x < Compact::High;',
+] as $code) {
+	file_put_contents($main, str_replace('$calls = 0;', $code . ' $calls = 0;', $original_main));
+	touch($main, ++$stamp);
+	rejects($project, 'Unsupported binary operands');
+}
+foreach ([
 	[str_replace('$initial Compact = Compact::High;', '$initial Compact = Peer::High;', $original_main), 'Global initializer requires a case of Compact'],
 	['enum Text : string { case Ready = "ready"; } global $text = Text::Ready;' . "\n" . $original_main, 'Global initializer requires an integer-backed enum case'],
 ] as [$code, $diagnostic]) {
@@ -106,7 +121,7 @@ foreach ([flavor::cpp, flavor::js] as $flavor) {
 	$inferred = $cpp ? 'Store::inferred' : 'Store.inferred';
 	$slot = $cpp ? 'global State state = State::Selected; global auto inferred = State::Zero;'
 		: 'global let state: State = State.Selected; global let inferred = State.Zero;';
-	file_put_contents($project_path . '/' . $entry, "echo enum_value($read), enum_value($inferred); return 0;");
+	file_put_contents($project_path . '/' . $entry, "if ($read > $inferred) { echo enum_value($read), enum_value($inferred), $read <=> $inferred; } return 0;");
 	file_put_contents($project_path . '/' . $store, "namespace Store { $slot }");
 	$provider = $project_path . '/' . $state;
 	$old = 'namespace Store { enum State { Zero = 0, Selected = 126 }' . ($cpp ? ';' : '') . ' }';

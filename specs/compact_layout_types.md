@@ -16,6 +16,19 @@ In PHP flavor, `public`, `protected`, `private`, `move` and `empty` may name cas
 
 A case is immutable. By-value arguments, returns, fields, declared case defaults, equality and selection preserve enum identity. Equality requires the same enum type. A selection returning enum values preserves that type. Nullable and result payloads retain the carrier's presence or failure state. Operators on a plain enum do not implicitly unwrap a carrier. Public instance methods receive the nominal enum value.
 
+Integer-backed cases of the same nominal enum support `<`, `<=`, `>`, `>=`
+and `<=>` wherever the source flavor provides the operator. Compare their
+declared integer backing values, independently of declaration order and
+compact storage. Relational operators produce `bool`. Three-way comparison
+produces `int64` equal to -1, 0 or 1 for less, equal or greater, respectively.
+Evaluate each operand once in source order. The comparison never subtracts
+the backing values.
+
+Ordering requires two operands of the same enum. An integer, a different
+enum with matching backing values, a string-backed enum or a payload enum
+cannot participate. This permission grants no arithmetic, bitwise operations,
+implicit integer conversions or new carrier extraction.
+
 `enum_name` returns the case name. `enum_value` returns its backing value. `enum_from_value` checks membership in the requested enum and throws for an unknown backing value. No implicit assignment conversion exists between an enum and its backing. See [compiler coverage and frontend spellings](../compiler/docs/enums.md).
 
 ## Enum cases with payloads

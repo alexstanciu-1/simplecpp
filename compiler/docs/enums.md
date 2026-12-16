@@ -44,6 +44,20 @@ integer. They do not copy a numeric constant fact. `enum_value` uses the existin
 runtime-call binding and lowers to `static_cast<backing>(value)`; no runtime helper,
 table lookup or generated scalar conversion matrix is added.
 
+## Integer ordering
+
+The nominal enum definition admits ordering only for plain peers of the
+same integer-backed declaration. Every admitted backing fits the signed
+64-bit word. Preparation selects the generated integer result and execution
+strategy, using the existing word widening operation internally. This does
+not publish an implicit conversion to the backing type. Compact physical
+width and case position play no part in the comparison.
+
+Relational tests use integer predicates. Three-way comparison reuses the
+ordinary integer operation on two captured words, so side effects happen
+once in source order. The C++ expression subtracts the two predicate results.
+LLVM currently calls the same adapter used by ordinary integer `<=>`.
+
 ## Incremental behavior and emission
 
 Case references and signatures watch the stable enum symbol. Replacement, deletion

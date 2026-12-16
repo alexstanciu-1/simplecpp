@@ -62,6 +62,21 @@ if ($slots->compact !== Compact::High || !is_zero_compact($copy->compact)) { ret
 replace_compact($selected, Compact::Zero);
 if ($selected !== Compact::Zero) { return 33; }
 
+// Comparisons see backing values even when native field storage is compact.
+if (!($slots->signed < Signed::Zero) || !($slots->fixed > Fixed::Zero)) { return 41; }
+if (!(Compact::High <= $slots->compact) || !(ByteCode::Last >= ByteCode::Zero)) { return 42; }
+if (Compact::High < Compact::Zero || Fixed::Zero > Fixed::High) { return 43; }
+if (order_limits(Limits::Top, Limits::Bottom) !== 1
+    || order_limits(Limits::Bottom, Limits::Top) !== -1
+    || order_limits(Limits::Top, Limits::Top) !== 0) { return 44; }
+if (($slots->fixed <=> Fixed::Zero) !== 1 || ($slots->signed <=> Signed::Zero) !== -1) { return 45; }
+$trace = 0;
+$ordered bool = mark_case($trace, 1, Compact::Zero) < mark_case($trace, 2, Compact::High);
+if (!$ordered || $trace !== 12) { return 46; }
+$rank int = mark_case($trace, 3, Compact::High) <=> mark_case($trace, 4, Compact::Zero);
+if ($rank !== 1 || $trace !== 1234) { return 47; }
+if ($selected >= Compact::High || $selected > Compact::Zero || !($selected <= Compact::Zero)) { return 48; }
+
 if (cli_argc() === 2) {
     try { $loaded = enum_from_value(Fixed::class, lookup_input(4294967296, $calls)); }
     finally { echo $calls, ":", enum_name($loaded); }

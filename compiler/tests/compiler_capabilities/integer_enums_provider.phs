@@ -52,3 +52,18 @@ function select_signed(Signed $value): int {
     }
     return 9;
 }
+
+// Deliberately reverse declaration order and span the signed word.
+enum Limits : int64 {
+    case Top = 9223372036854775807;
+    case Bottom = -9223372036854775808;
+}
+
+function order_limits(Limits $left, Limits $right): int {
+    return $left <=> $right;
+}
+
+function mark_case(int &$trace, int $digit, Compact $value): Compact {
+    $trace = $trace * 10 + $digit;
+    return $value;
+}

@@ -37,6 +37,11 @@ enum binary_operator: int
 	case key_in = 29;
 	case key_not_in = 30;
 
+	public function ordering(): bool
+	{
+		return in_array($this, [self::less, self::less_equal, self::greater, self::greater_equal, self::compare], true);
+	}
+
 	public function membership(): bool
 	{
 		return $this === self::key_in || $this === self::key_not_in;

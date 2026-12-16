@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-16
 
+**Integer-backed enum ordering** — [Comparison coverage](matrices/integer_backed_enum.md). All five ordering operators delegate to integer comparisons for same-type peers. The cross-family sweep now has 111 dual native passes and two exploratory preparation stops.
+
 **Goal F** — [Writable inline record references](horizontal/goal_f.md). Both struct and value-class reference probes pass on C++ and LLVM. The cross-family sweep has 110 native passes and three open preparation decisions.
 
 **Goal E** — [Async result delivery](horizontal/goal_e.md). All 17 blocked async boundary cases now run on both backends. The [ledger](horizontal/goal_e.tsv) separates transport changes from the 22 corrected numeric expectations.

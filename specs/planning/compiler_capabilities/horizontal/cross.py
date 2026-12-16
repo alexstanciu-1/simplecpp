@@ -57,7 +57,7 @@ for name, prefix, typ, init in [('inline',record,'R','new R()'),('shared',record
         None if name=='unique' else ('7' if name in ['inline','value'] else '8'),'reject' if name=='unique' else 'emit')
 add(2,'weak-field',record+'$v weak<R>; echo $v->n;',expected='reject')
 add(2,'locked-field',record+'$v shared<R> = new R(); $w = weak($v); echo lock($w)->n;', '7')
-add(2,'enum-order',enum+'echo E::A < E::B;', 'true','probe')
+add(2,'enum-order',enum+'echo E::A < E::B;', 'true')
 add(3,'nullable-result-int','$r result<?int> = 3; $x int = $r; echo $x;', '3')
 add(3,'nullable-result-float','$r result<?float> = 3.0; $x float = $r; echo $x;',expected='reject')
 add(3,'checked-text','$s string = "+17"; echo (int)$s;', '17')
