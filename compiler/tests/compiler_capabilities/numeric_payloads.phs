@@ -200,4 +200,43 @@ if (cli_argc() === 13) { echo checked_real(true) === result_right(); }
 if (cli_argc() === 14) { echo checked_flag(true) === null; }
 if (cli_argc() === 15) { echo result_left(false) == checked_real(true); }
 if (cli_argc() === 1 && result_left(false) === right_float()) { return 78; }
+function split_input(bool $on): result_or_bool<int> {
+    if ($on) { return true_sentinel; }
+    return false_sentinel;
+}
+function split_equal(bool $on): bool {
+    $left = split_input($on);
+    $right result_or_false<int> = false_sentinel;
+    return $left === $right;
+}
+function mixed_equal(?int $left, ?float $right): bool {
+    return $left == $right;
+}
+function alt_null(): result_or_bool<?int> { return null; }
+function state_matrix(): int {
+    $none ?int = null;
+    $also_none ?int = null;
+    $zero ?int = 0;
+    $miss result_or_false<int> = false_sentinel;
+    $on result_or_bool<int> = true_sentinel;
+    $off result_or_bool<int> = false_sentinel;
+    $value result_or_bool<int> = 0;
+    $real result_or_false<float> = false_sentinel;
+    $text result_or_bool<string> = true_sentinel;
+    $absent ?float = null;
+    $flag ?bool = false;
+    $no_flag ?bool = null;
+    if (!split_equal(false) || split_equal(true) || $on === $miss || $miss !== $off || $off === $on) { return 81; }
+    if ($none !== $also_none || $none === $zero || $zero !== $value || $value === $off) { return 82; }
+    if ($miss === $none || $none === $off || $on === $none || $off === $zero) { return 83; }
+    if ($miss != $real || $on == $real || $real != $off || $real == $value) { return 84; }
+    if ($on !== $text || $text === $off || $text === $value) { return 85; }
+    if ($no_flag !== alt_null() || alt_null() === $flag || maybe_count(true) !== $flag) { return 89; }
+    if ($flag !== maybe_count(true) || maybe_count(true) === $no_flag) { return 86; }
+    if ($flag !== $miss || $off !== $flag || $no_flag === $off || $on === $flag) { return 87; }
+    if ($none != $absent || $absent == $zero || !mixed_equal(3, 3.0) || mixed_equal(3, 3.5)) { return 88; }
+    return 0;
+}
+$states = state_matrix();
+if ($states !== 0) { return $states; }
 return 0;

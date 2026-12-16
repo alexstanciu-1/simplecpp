@@ -138,73 +138,32 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return '([](const auto& r) { return r.has_value() && (' . $null . '); }(' . $value . '))';
 	}
 
-	/** Match shared alternate states and compare present payloads using the prepared scalar conversions. */
-	private function lower_peer_equality(ast_binary_expression $expr, string $left, string $right): string
-	{
-		$comparison = $expr->peer_equality;
-		$left_type = value_projection::comparison_type($expr->left);
-		$right_type = value_projection::comparison_type($expr->right);
-		$left_carried = $left_type instanceof self;
-		$right_carried = $right_type instanceof self;
-		$execution = $comparison->execution;
-		$payloads_equal = 'false';
-		if ($execution !== null) {
-			$left_value = $left_carried ? $left_type->lower_cpp_extract($left) : $left;
-			$right_value = $right_carried ? $right_type->lower_cpp_extract($right) : $right;
-			$payloads_equal = $execution->lower_cpp_binary($comparison->operator,
-				$execution->lower_scalar_conversion($comparison->left_conversion, $left_value),
-				$execution->lower_scalar_conversion($comparison->right_conversion, $right_value), $execution);
-		}
-		// Compare the active domains. Structured errors have already failed at the operand boundary.
-		$lp = $left_carried ? "($left).has_value()" : 'true';
-		$rp = $right_carried ? "($right).has_value()" : 'true';
-		$equal = $execution === null ? 'false' : "($lp && $rp && $payloads_equal)";
-		if ($comparison->left === value_projection::nullable && $comparison->right === value_projection::nullable) {
-			return "($equal || (!$lp && !$rp))";
-		}
-		$lb = self::active_boolean($comparison->left, $left_type, $left, $lp);
-		$rb = self::active_boolean($comparison->right, $right_type, $right, $rp);
-		if ($lb !== null && $rb !== null && $execution !== type_bool::instance()) {
-			return "($equal || ($lb[0] && $rb[0] && ($lb[1] == $rb[1])))";
-		}
-		return $equal;
-	}
-
-	/** Select a single-evaluation comparison only for exact scalar peers with no conversion or competing effects. */
-	private function nullable_comparison_method(ast_binary_expression $expr): ?string
-	{
-		$comparison = $expr->peer_equality;
-		if (!Resolved_Value::allows_absence($this) || $comparison?->execution !== $this->payload_type || $comparison->observation !== null
-			|| $comparison->left_conversion !== value_conversion::identity || $comparison->right_conversion !== value_conversion::identity) return null;
-		[$carrier, $peer] = $expr->left->type_def() === $this ? [$expr->left, $expr->right] : [$expr->right, $expr->left];
-		if ($peer->type_def() !== $this->payload_type) return null;
-		if ($this->payload_type === type_bool::instance())
-			return $peer instanceof ast_keyword_expression && in_array($peer->word, ['true', 'false'], true) ? 'equals_bool' : null;
-		if (!($this instanceof type_nullable_int64 || $this instanceof type_nullable_float64)) return null;
-		if ($peer instanceof ast_integer_expression || $peer instanceof ast_float_expression) return 'equals_number';
-		if ($peer instanceof ast_name_expression && $peer->local_binding() !== null
-			&& $carrier instanceof ast_field_expression && $carrier->receiver instanceof ast_name_expression
-			&& $carrier->receiver->local_binding() !== null) return 'equals_number';
-		return null;
-	}
-
-	/** Compare prepared carrier states before reading any payload. */
+	/** Compare only active payloads and negate the completed equality once.
+	 * @param array<string,bool> $split */
 	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
-		bool $bare_comparison = false): string
+		bool $bare_comparison = false, array $split = []): string
 	{
-		if ($expr->peer_equality?->observation !== null) {
+		$peer = $expr->peer_equality;
+		if ($peer?->observation !== null) {
 			$bool = type_bool::instance();
 			return $bool->lower_cpp_binary($expr->operator, $left, $right, $bool);
 		}
-		if ($expr->peer_equality !== null) {
-			$method = $this->nullable_comparison_method($expr);
-			if ($method !== null) {
-				[$carrier, $peer] = $expr->left->type_def() === $this ? [$left, $right] : [$right, $left];
-				$equal = "($carrier).{$method}($peer)";
-			} else {
-				$equal = $this->lower_peer_equality($expr, $left, $right);
+		if ($peer !== null) {
+			[$lp, $lv, $lb] = self::peer_input($expr->left, $peer->left, $left, isset($split['left']));
+			[$rp, $rv, $rb] = self::peer_input($expr->right, $peer->right, $right, isset($split['right']));
+			$execution = $peer->execution;
+			$equal = 'false';
+			if ($execution !== null) {
+				$test = $execution->lower_cpp_binary($peer->operator, $execution->lower_scalar_conversion($peer->left_conversion, $lv),
+					$execution->lower_scalar_conversion($peer->right_conversion, $rv), $execution);
+				$equal = "($lp && $rp && $test)";
 			}
-			return $expr->operator !== $expr->peer_equality->operator ? '!' . $equal : $equal;
+			if ($peer->left === value_projection::nullable && $peer->right === value_projection::nullable) {
+				$equal = "($equal || (!$lp && !$rp))";
+			} elseif ($lb !== null && $rb !== null && $execution !== type_bool::instance()) {
+				$equal = "($equal || ($lb[0] && $rb[0] && ($lb[1] == $rb[1])))";
+			}
+			return $expr->operator !== $peer->operator ? '!' . $equal : $equal;
 		}
 		$carrier_first = $expr->left->type_def() === $this;
 		$literal = $carrier_first ? $expr->right : $expr->left;
@@ -214,16 +173,6 @@ abstract class carrier_type_definition extends type_definition implements presen
 		}
 		return $this->lower_null_presence_comparison($expr, $this->lower_cpp_presence($carrier_first ? $left : $right),
 			$carrier_first ? $right : $left);
-	}
-
-	/** Two local reads need no snapshots. Stage effectful pairs before inspecting either state. */
-	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
-	{
-		return $this->nullable_comparison_method($expr) !== null
-			|| ($expr->peer_equality?->observation !== null && ($expr->left instanceof ast_keyword_expression || $expr->right instanceof ast_keyword_expression))
-			|| $expr->peer_equality === null
-			|| (!($expr->left instanceof ast_string_expression) && !($expr->right instanceof ast_string_expression)
-				&& self::stable_cpp_operand($expr->left) && self::stable_cpp_operand($expr->right));
 	}
 
 	/** Ordinary updates discard the carrier result. */
@@ -326,17 +275,19 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 
 	/** STATIC METHODS */
-	/** @return array{string,string}|null Availability and value of a boolean identity. */
-	private static function active_boolean(value_projection $projection, type_definition $type, string $input, string $present): ?array
+	/** Read a split input directly, or borrow the native wrapper only on its active edge.
+	 * @return array{string,string,array{string,string}|null} Presence, payload and optional boolean test/value. */
+	private static function peer_input(ast_expression $operand, value_projection $projection, string $name, bool $split): array
 	{
-		if ($type === type_bool::instance()) return ['true', $input];
-		if (!$type instanceof self) return null;
-		if ($type->payload_type === type_bool::instance()) return [$present, $type->lower_cpp_extract($input)];
-		return match ($projection) {
+		$type = value_projection::comparison_type($operand);
+		$present = $split ? $name . '_present' : ($type instanceof self ? "($name).has_value()" : 'true');
+		$value = $split ? $name . '_value' : ($type instanceof self ? $type->lower_cpp_extract($name) : $name);
+		$boolean = match ($projection) {
 			value_projection::false_sentinel => ["!$present", 'false'],
-			value_projection::bool_sentinel => ["!$present", "($input).is_true()"],
-			default => null,
+			value_projection::bool_sentinel => ["!$present", $split ? "bool($value)" : "($name).is_true()"],
+			default => $type->operand_payload() === type_bool::instance() ? [$present, $value] : null,
 		};
+		return [$present, $value, $boolean];
 	}
 }
 

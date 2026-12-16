@@ -779,35 +779,38 @@ trait Lowered_Carriers
 			return true;
 		}
 		$peer = $e->peer_equality;
-		$lc = self::carrier_name($left) !== null;
-		$rc = self::carrier_name($right) !== null;
-		if ($peer === null || $peer->observation !== null
-			|| (!$peer->execution instanceof enum_type_definition && !in_array($peer->execution, [type_int64::instance(), type_bool::instance()], true))
-			|| ($peer->left_conversion | $peer->right_conversion) !== value_conversion::identity
-			|| ($lc ? $left->payload_type : $left) !== $peer->execution || ($rc ? $right->payload_type : $right) !== $peer->execution
-			|| ($lc && $rc && $peer->left !== $peer->right)) return false;
-		$read = function (ast_expression $operand, bool $carried) use ($peer): array {
-			if (!$carried) return [1, $this->comparison_word($operand, $peer->execution)];
-			$slot = $this->carrier_operand($operand);
-			return [$this->function->load($this->function->field($slot, 'present')), $this->function->load($this->function->field($slot, 'payload'))];
-		};
-		[$lp, $lv] = $read($e->left, $lc);
-		[$rp, $rv] = $read($e->right, $rc);
-		if (!$lc && !$rc) {
-			$this->function->instructions[] = new lowered_branch($predicate, $lv, $rv, $yes, $no);
-			return true;
+		if ($peer === null || $peer->observation !== null) return false;
+		// Decide eligibility before either operand can have effects.
+		$execution = $peer->execution;
+		if ($execution === null) {
+			$sentinel = $left === type_bool::instance() ? $right : ($right === type_bool::instance() ? $left : null);
+			if ($sentinel === null || self::carrier_name($sentinel) === null || !$sentinel->result_protocol()?->projection->has_sentinel()) return false;
+		} else {
+			if (($peer->left_conversion | $peer->right_conversion) !== value_conversion::identity
+				|| (!$execution instanceof enum_type_definition && !in_array($execution, [type_int64::instance(), type_bool::instance()], true))) return false;
+			foreach ([$left, $right] as $type) {
+				if ($type !== $execution && (self::carrier_name($type) === null || $type->payload_type !== $execution)) return false;
+			}
 		}
-		[$equal, $different] = $predicate === 'eq' ? [$yes, $no] : [$no, $yes];
-		$compare = $this->label('compare_payloads');
-		if ($lc && $rc) {
-			$same = $this->label('same_presence');
-			$this->function->instructions[] = new lowered_branch('eq', $lp, $rp, $same, $different);
-			$this->function->instructions[] = $same;
+		$states = $words = [];
+		foreach (['left' => $left, 'right' => $right] as $name => $type) {
+			$operand = $e->$name;
+			if (!$type instanceof carrier_type_definition) {
+				$words[] = $this->comparison_word($operand, $type);
+				continue;
+			}
+			$input = $this->evaluate_carrier($operand);
+			$words[] = $word = $this->carrier_word($input, true);
+			$states[] = [$this->carrier_success($input), match ($peer->$name) {
+				value_projection::bool_sentinel => $word,
+				value_projection::false_sentinel => 0,
+				default => null,
+			}];
 		}
-		if ($lc && $rc && $peer->left === value_projection::bool_sentinel) $this->jump($compare);
-		else $this->function->instructions[] = new lowered_branch('ne', $lc ? $lp : $rp, 0, $compare, $lc && $rc ? $equal : $different);
-		$this->function->instructions[] = $compare;
-		$this->function->instructions[] = new lowered_branch('eq', $lv, $rv, $equal, $different);
+		$boolean = $execution === null ? $words[$left === type_bool::instance() ? 0 : 1] : null;
+		if ($this->comparison_states($states, $boolean, $predicate, $yes, $no)) {
+			$this->function->instructions[] = new lowered_branch($predicate, $words[0], $words[1], $yes, $no);
+		}
 		return true;
 	}
 

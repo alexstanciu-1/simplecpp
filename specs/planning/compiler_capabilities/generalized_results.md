@@ -333,3 +333,57 @@ with 24 jobs. The 25 failing names matched the baseline. All 22 capability
 tests passed in 10.15 seconds with four jobs. The numeric payload fixture
 passed alone in 1.24 seconds. Style findings remained at the same 303 after
 line normalization.
+
+## Carrier equality control flow
+
+Measured against `0b8c68ac3`. The source contracts, native ABI and physical
+layouts stay unchanged. The seven steps covered the state inventory, ordered
+operand capture, common branching, split comparisons, aggregate comparisons,
+native expression generation and verification.
+
+| Active operands | Equality decision |
+| --- | --- |
+| Two successful payloads | Delegate to the prepared comparator with its conversions |
+| Two absent nullable values | Equal |
+| Two boolean alternatives, or an alternative and an active boolean | Compare boolean values |
+| Absence versus a sentinel or an incompatible active value | Different |
+| Checked failure | Fail at that operand before proceeding |
+
+Lowering captures each operand in source order. Split words and deferred
+aggregate snapshots use the same state branches. Inequality swaps the state
+destinations once and keeps the prepared predicate on the payload edge.
+An absent `?bool` can equal a successful null payload. A present false value
+can equal a false sentinel in `result_or_bool<?int>`. The latter failed in
+an isolated baseline probe. The grouped numeric fixture tests both orders.
+Native expressions use the split flags and words directly. Physical adapters
+still handle mixed promotion and native objects.
+
+Across the four handwritten PHP files, 2,278 lines became 2,237. Pairing
+replacements within zero-context hunks gives 48 added, 53 changed and 89
+removed. Token counts for `if` plus `elseif` fell from 244 to 241 and
+`instanceof` from 146 to 134. The generator and generated files did not change.
+Eight preparation probes retained the same visits and bytes. Warm PHP
+retained preparation for the expanded numeric fixture stayed at 1,188,400
+bytes and lowered IR fell from 963,240 to 951,368 bytes.
+
+Clang 18 with libc++ and opt 18 at O2, separate bindings and no LTO, on the
+same expanded numeric source before and after. Counts are static call and
+invoke sites excluding LLVM intrinsics, including exceptional paths. The
+binding column counts sites inside the exact adapter called by the LLVM
+function. These counts do not measure execution time.
+
+| Probe | C++ function | LLVM function | LLVM binding |
+| --- | --- | --- | --- |
+| Split bool and false sentinels | 14 → 0 | 1 → 0 | 16 → removed |
+| Nullable integer and float | 12 → 0 | 1 → 1 | 12 → 0 |
+| Checked integer pair | 20 → 20 | 14 → 14 | No comparison binding |
+
+The checked pair totals include the producers and cleanup. Both builds keep
+exactly two checked reads followed by direct integer inequality. The grouped
+test checks read order and guards against a split comparison adapter.
+
+On dev002 the default suite passed 948 of 973 in 88.85 seconds at 24 jobs.
+The 25 failing names matched the baseline. All 22 capability tests passed
+in 10.24 seconds at four jobs. Numeric payloads passed alone in 1.26 seconds.
+Local C++ and LLVM runs passed numeric payloads, generalized results and
+nullable results. The 303 normalized style findings were unchanged.

@@ -394,6 +394,11 @@ def execute_backend(args, mode, output, clang):
         assert left.count(read) == right.count(read) == 1, pair
         assert (' != ' if cpp else 'icmp ne i64') in right, pair
         assert not any(token in pair for token in ('checked_ref(', 'has_value(', '@scpp_runtime_function_call_')), pair
+        # Split alternatives already carry both words. Compare them directly.
+        start = 'int64_t fn_split_equal([[maybe_unused]]' if cpp else 'define i64 @fn_split_equal('
+        split = authored.split(start, 1)[1].split('\n}', 1)[0]
+        assert (' == ' if cpp else 'icmp eq i64') in split, split
+        assert not any(token in split for token in ('has_value(', 'left_present', '@scpp_runtime_function_call_')), split
     if args.fixture == 'owned_strings' and mode == 'llvm':
         slot = 'g_owned_banner'
         owner = next(unit for unit in units if unit.name == 'provider.ll').read_text()

@@ -23,7 +23,6 @@ trait Lowered_Selection
 	/** Snapshot both operands in order, then use the ordinary comparator only on the success edge. */
 	private function alternative_comparison(ast_binary_expression $site, string $predicate, lowered_label $yes, lowered_label $no): void
 	{
-		$different = $predicate === 'eq' ? $no : $yes;
 		$alternatives = $slots = [];
 		foreach ([$site->left, $site->right] as $operand) {
 			$id = spl_object_id($operand);
@@ -38,7 +37,14 @@ trait Lowered_Selection
 			} elseif (!$operand instanceof ast_keyword_expression) {
 				$peer = $slots[$id] = $this->comparison_snapshot($operand, $type);
 				$protocol = $type->result_protocol();
-				if ($protocol === null) continue;
+				if ($protocol === null) {
+					// A present nullable bool can match only the sentinel. Absence still compares with the success payload.
+					if (Resolved_Value::allows_absence($type) && $type->operand_payload() === type_bool::instance()) {
+						$absent = $this->function->define(scalar_opcode::is_zero, [$this->carrier_presence($peer, false)]);
+						$alternatives[] = [$absent, $this->function->load($this->function->field($peer, 'payload'))];
+					}
+					continue;
+				}
 				$carrier = new lowered_carrier_operand($operand, carrier_storage::of($protocol) ?? carrier_storage::opaque, $peer);
 				$present = $this->snapshot_success($carrier);
 				if ($protocol->projection === value_projection::checked) {
@@ -46,27 +52,37 @@ trait Lowered_Selection
 				} else $alternatives[] = [$present, $this->sentinel_word($carrier)];
 			}
 		}
-		[$present, $word] = $alternatives[0];
-		if (isset($boolean)) {
-			$compare = $this->label('compare_boolean');
-			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $different, $compare);
-			$this->function->instructions[] = $compare;
-			$this->function->instructions[] = new lowered_branch($predicate, $word, $boolean, $yes, $no);
-			return;
+		if ($this->comparison_states($alternatives, $boolean ?? null, $predicate, $yes, $no)) {
+			$this->with_operands($slots, fn() => $this->payload_condition($site, $yes, $no));
 		}
-		$success = $this->label('compare_success');
-		if (isset($alternatives[1])) {
-			[$other, $other_word] = $alternatives[1];
+	}
+
+	/** Emit the state tests and continue only on the payload edge. A null alternative denotes absence.
+	 * @param list<array{int|string,int|string|null}> $states */
+	private function comparison_states(array $states, int|string|null $boolean, string $predicate, lowered_label $yes, lowered_label $no): bool
+	{
+		if (!$states) return true;
+		[$equal, $different] = $predicate === 'eq' ? [$yes, $no] : [$no, $yes];
+		[$present, $word] = $states[0];
+		$payload = $boolean === null ? $this->label('compare_payloads') : $different;
+		$miss = $different;
+		if (isset($states[1])) {
+			[$other, $alternate] = $states[1];
 			$same = $this->label('same_state');
-			$alternate = $this->label('compare_alternatives');
 			$this->function->instructions[] = new lowered_branch('eq', $present, $other, $same, $different);
 			$this->function->instructions[] = $same;
-			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $success, $alternate);
-			$this->function->instructions[] = $alternate;
-			$this->function->instructions[] = new lowered_branch($predicate, $word, $other_word, $yes, $no);
-		} else $this->function->instructions[] = new lowered_branch('ne', $present, 0, $success, $different);
-		$this->function->instructions[] = $success;
-		$this->with_operands($slots, fn() => $this->payload_condition($site, $yes, $no));
+			if ($word === $alternate) $miss = $equal;
+			elseif ($word !== null && $alternate !== null) $boolean = $alternate;
+		}
+		if ($boolean !== null) $miss = $this->label('compare_boolean');
+		$this->function->instructions[] = new lowered_branch('ne', $present, 0, $payload, $miss);
+		if ($boolean !== null) {
+			$this->function->instructions[] = $miss;
+			$this->function->instructions[] = new lowered_branch('eq', $word, $boolean, $equal, $different);
+		}
+		if ($payload === $different) return false;
+		$this->function->instructions[] = $payload;
+		return true;
 	}
 
 	/** A deferred peer may already hold the checked word from before the sibling ran. */
