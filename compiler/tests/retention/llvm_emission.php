@@ -11,6 +11,11 @@ while (($line = fgets(STDIN)) !== false) {
 	$start = hrtime(true);
 	try {
 		$result = $project->run();
+		if (isset($argv[3])) {
+			require_once __DIR__ . '/../../host/llvm_build.php';
+			$result['native'] = Llvm_Build::run($argv[2], $argv[3], Native_Build::configuration($argv[4]),
+				$argv[5], $project->llvm_identity);
+		}
 	} catch (\Throwable $error) {
 		$result = ['error' => $error->getMessage()];
 	}

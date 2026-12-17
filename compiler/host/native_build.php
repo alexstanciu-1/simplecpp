@@ -210,6 +210,7 @@ final class Native_Build
 		$temporary = null;
 		try
 		{
+			if (is_link('llvm-current') || is_link('program')) throw new \RuntimeException('Use a dedicated C++ build directory');
 			Cpp_Publication::write($directory . '/build.ninja', $graph);
 			if ($publish_only) {
 				return native_build_report::graph($directory . '/build.ninja');
@@ -241,7 +242,7 @@ final class Native_Build
 	}
 
 	/** Files capture both streams without pipe deadlocks; the only warm invocation is Ninja. @param string[] $command */
-	private static function execute(array $command /** list<string> */, string $directory): native_process_result
+	public static function execute(array $command /** list<string> */, string $directory): native_process_result
 	{
 		$out = tmpfile();
 		$err = tmpfile();
@@ -252,7 +253,7 @@ final class Native_Build
 		{
 			$process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => $out, 2 => $err], $pipes, $directory);
 			if (!is_resource($process)) {
-				throw new \RuntimeException('Cannot launch Ninja');
+				throw new \RuntimeException('Cannot launch native build command');
 			}
 			$status = proc_close($process);
 			rewind($out);
@@ -269,7 +270,7 @@ final class Native_Build
 	}
 
 	/** Resolve executable spelling without invoking which/version tools and without collapsing symlink identity. */
-	private static function executable(string $name): string
+	public static function executable(string $name): string
 	{
 		$paths = str_contains($name, '/') ? [$name]
 			: array_map(static fn(string $path): string => ($path === '' ? '.' : $path) . '/' . $name, explode(':', getenv('PATH') ?: ''));
@@ -285,13 +286,13 @@ final class Native_Build
 	}
 
 	/** @param string[] $arguments */
-	private static function shell(array $arguments /** list<string> */): string
+	public static function shell(array $arguments /** list<string> */): string
 	{
 		return str_replace('$', '$$', implode(' ', array_map('escapeshellarg', $arguments)));
 	}
 
 	/** Escape literal dollars first so Ninja interprets the prefixes on spaces and colons exactly once. */
-	private static function ninja_path(string $path): string
+	public static function ninja_path(string $path): string
 	{
 		// Quotes/backslashes in input names are not round-tripped by the current Ninja/Make depfile parser.
 		if (strpbrk($path, "\"'\\|\r\n\0") !== false) {

@@ -8,27 +8,31 @@ final class Llvm_Bundle
 {
 	/** CONSTANTS */
 	private const FORMAT = 'scpp-llvm-text-v1';
-	private const SUPPORT = ['entry', 'cleanup', 'errors', 'owners', 'boxed', 'hashes', 'packs', 'parallel', 'tasks'];
+
 
 	/** PROPERTIES */
 	private cpp_bundle_reservation $reservation;
 	private string $directory;
 	public private(set) string $manifest;
+	public private(set) string $identity;
 	/** @var array<string,mixed> */
 	private array $old = [];
 
 	/** CONSTRUCTOR */
 	/** Pin the output inventory and validate ownership before replacing any artifact. */
-	public function __construct(string $directory)
+	public function __construct(string $directory, bool $writing = true)
 	{
-		if (!is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory)) {
+		if ($writing && !is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory)) {
 			throw new \RuntimeException('Cannot create LLVM bundle directory');
 		}
-		$this->reservation = cpp_bundle_reservation::acquire($directory, true);
+		$this->reservation = cpp_bundle_reservation::acquire($directory, $writing);
 		$this->directory = $directory;
 		$this->manifest = $directory . '/llvm-manifest.json';
 		if (is_link($this->manifest) || (file_exists($this->manifest) && !is_file($this->manifest))) throw new \RuntimeException('Invalid LLVM manifest path');
-		if (!file_exists($this->manifest)) return;
+		if (!file_exists($this->manifest)) {
+			if (!$writing) throw new \RuntimeException('Missing LLVM manifest');
+			return;
+		}
 		$old = json_decode(file_get_contents($this->manifest), true, 512, \JSON_THROW_ON_ERROR);
 		if (($old['format'] ?? null) !== self::FORMAT || !is_array($old['sources'] ?? null) || !is_array($old['artifacts'] ?? null)) {
 			throw new \RuntimeException('Invalid LLVM manifest');
@@ -44,24 +48,41 @@ final class Llvm_Bundle
 		if (isset($old['bindings'])) $expected[] = 'runtime_bindings.cpp';
 		if (array_keys($old['artifacts']) !== $expected) throw new \RuntimeException('Invalid LLVM artifact inventory');
 		$this->old = $old;
+		$this->identity = $seal;
 	}
 
 	/** METHODS */
+	/** A native build holds this reader until the last object and link inputs have been consumed.
+	 * @return array<string,mixed>
+	 */
+	public function inputs(): array
+	{
+		if (($this->old['entry_digits'] ?? null) !== 31 || !$this->valid_artifacts()) throw new \RuntimeException('LLVM artifacts changed, republish the project');
+		return $this->old;
+	}
+
 	/** Revalidate the actual files as well as the project snapshot before skipping preparation. */
 	public function reuse(string $key): ?project_build_report
 	{
-		if (($this->old['inputs'] ?? null) !== $key) return null;
+		if (($this->old['inputs'] ?? null) !== $key || !$this->valid_artifacts()) return null;
+		return new project_build_report($this->manifest, count($this->old['sources']), count($this->old['artifacts']), false, llvm_identity: $this->identity);
+	}
+
+	/** Validate active text and the SDK inventory under either reservation. */
+	private function valid_artifacts(): bool
+	{
+		if (($this->old['support_sources'] ?? []) !== self::support()) return false;
 		foreach ($this->old['artifacts'] as $name => $digest) {
 			$file = $this->directory . '/' . $name;
-			if (is_link($file) || !is_file($file) || hash_file('sha256', $file) !== $digest) return null;
+			if (is_link($file) || !is_file($file) || hash_file('sha256', $file) !== $digest) return false;
 		}
-		return new project_build_report($this->manifest, count($this->old['sources']), count($this->old['artifacts']), false);
+		return true;
 	}
 
 	/** Publish one complete generation. The support list is an archive inventory, separate from application inputs. */
 	public function publish(prepared_program $program, llvm_program_output $output, ?string $key = null): void
 	{
-		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program);
+		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program, preserve_ordered_duplicates: true);
 		$files = $sources = $adapters = [];
 		foreach ($output->sources as $path => $unit) {
 			$name = self::unit($path);
@@ -74,12 +95,7 @@ final class Llvm_Bundle
 			$bindings = 'runtime_bindings.cpp';
 			$files[$bindings] = $output->bindings;
 		}
-		$support = [];
-		foreach (self::SUPPORT as $name) {
-			$path = __DIR__ . '/native/' . $name . '.cpp';
-			if (!is_file($path)) throw new \RuntimeException('Missing LLVM support source: ' . $path);
-			$support[] = $path;
-		}
+		$support = self::support();
 		$owned = $this->old['artifacts'] ?? [];
 		$staged = $artifacts = $withdrawn = [];
 		try {
@@ -100,7 +116,7 @@ final class Llvm_Bundle
 				'sources' => $sources, 'artifacts' => $artifacts, 'bindings' => $bindings, 'adapters' => $adapters,
 				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
 			if (!$staged && $data === $this->old) return;
-			$data['inventory_digest'] = self::digest($data);
+			$data['inventory_digest'] = $this->identity = self::digest($data);
 			$text = json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n";
 			Cpp_Publication::commit($this->manifest, $text, $staged, $withdrawn);
 		}
@@ -110,6 +126,18 @@ final class Llvm_Bundle
 	}
 
 	/** STATIC METHODS */
+	/** Read the SDK target's source list. @return string[] */
+	private static function support(): array /** list<string> */
+	{
+		$support = [];
+		foreach (file(__DIR__ . '/native/sources.txt', \FILE_IGNORE_NEW_LINES | \FILE_SKIP_EMPTY_LINES) as $name) {
+			$path = __DIR__ . '/native/' . $name;
+			if (!is_file($path)) throw new \RuntimeException('Missing LLVM support source: ' . $path);
+			$support[] = $path;
+		}
+		return $support;
+	}
+
 	/** @param array<string,mixed> $data */
 	private static function digest(array $data): string
 	{

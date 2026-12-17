@@ -15,6 +15,7 @@ final class Incremental_Project
 	/** Native owning; last successfully published text, not a second AST or preparation model. */
 	private cpp_program_output|llvm_program_output|null $output = null;
 	private bool $llvm;
+	public private(set) ?string $llvm_identity = null;
 	/** Executable builds confirm recent same-size edits against the last adopted frontend generation. */
 	private ?int $previous_read /** int64 */ = null;
 	/** @var array<string,array<string,Destination_Plan>> Last successfully published selection. */
@@ -86,6 +87,7 @@ final class Incremental_Project
 			$output = new llvm_program_output($program, $session->previous === null ? null : $this->output, $changed, $plans);
 			$bundle->publish($program, $output);
 			$manifest = $bundle->manifest;
+			$this->llvm_identity = $bundle->identity;
 		} else {
 			$prior_partitions = $this->output === null ? Cpp_Bundle::with_reader($this->directory,
 				fn(bool $present): array => $present ? Cpp_Bundle::partition_history(Cpp_Bundle::read($this->directory)) : []) : [];

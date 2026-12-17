@@ -9,7 +9,7 @@ abstract class Cpp_Bundle_Assembly
 	/** Collect external sources and dependency archives in native link order.
 	 * @return array{list<string>,list<string>}
 	 */
-	public static function native_inputs(prepared_program $program): array
+	public static function native_inputs(prepared_program $program, bool $preserve_ordered_duplicates = false): array
 	{
 		$native = [];
 		foreach ($program->session?->units() ?? [] as $unit) {
@@ -24,7 +24,7 @@ abstract class Cpp_Bundle_Assembly
 			}
 		}
 		sort($native, \SORT_STRING);
-		return [$native, array_values(array_unique($links))];
+		return [$native, $preserve_ordered_duplicates ? $links : array_values(array_unique($links))];
 	}
 
 	/**

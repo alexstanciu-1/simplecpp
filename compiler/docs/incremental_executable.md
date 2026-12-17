@@ -124,7 +124,7 @@ php compiler/main.php project app build/clang/native-layout/facts.json generated
 
 This optional emission path requires 31 signed native int value bits for the
 existing entry adapter. This validates the entry contract only. Native toolchain
-qualification, LLVM object selection and executable linking are separate work.
+qualification, object selection and linking run in the [LLVM native build](native_build.md#llvm-native-builds).
 Use a dedicated output directory. `--ir-cpp` and `--ir-llvm` are mutually exclusive.
 `--force` bypasses reuse. `--optimize-function` uses the ordinary destination plans.
 

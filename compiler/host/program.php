@@ -30,12 +30,20 @@ final class Program_Command
 	public static function build(array $arguments /** list<string> */): int /** int32 */
 	{
 		$options = self::options(array_slice($arguments, 7));
-		if (count($arguments) < 7 || $options === null || $options->force || $options->llvm) {
-			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
+		if (count($arguments) < 7 || $options === null || $options->force || ($options->llvm && $options->models)) {
+			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp|--ir-llvm] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
 		require_once __DIR__ . '/native_build.php';
 		$config = Native_Build::configuration($arguments[6]);
+		if ($options->llvm) {
+			require_once __DIR__ . '/llvm_build.php';
+			$report = Project_Compiler::llvm_report($arguments[2], $arguments[3], $arguments[4], false, $options->functions);
+			$fields = $report->fields(json_changes: true);
+			$fields['native'] = Llvm_Build::run($arguments[4], $arguments[5], $config, $arguments[3], $report->llvm_identity);
+			fwrite(\STDOUT, json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n");
+			return 0;
+		}
 		$session = (new Module_Loader())->load($arguments[2], $arguments[4]);
 		Native_Build::check_dependencies($session);
 		$report = (new Project_Compiler(native_models: $options->models))->project_report($session, $arguments[3], $arguments[4], false, $options->functions);

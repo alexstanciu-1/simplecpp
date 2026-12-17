@@ -5,7 +5,7 @@ Doc Status: supporting
 The PHP host owns the `build` command: source compilation and C++ bundle publication,
 qualification cache lookup, Ninja graph publication and native invocation happen in
 one PHP process. Preparation and lowering remain independent of native compilation.
-The separate `project` command also supports [LLVM text publication](incremental_executable.md#llvm-text-bundles).
+Use [LLVM native builds](#llvm-native-builds) for the opt-in LLVM path.
 
 ```sh
 XDEBUG_MODE=off php compiler/main.php build \
@@ -196,3 +196,55 @@ of `/proc/self/exe`. This produces absolute strings that remain usable from
 another working directory and follow the package when it is moved as a unit.
 A custom C++ build can define `SCPP_SOURCE_ROOT_FROM_EXE` as a string literal
 for its installation layout. The default places the executable at the source root.
+
+## LLVM native builds
+
+Use dedicated generated and native directories. Build the default SDK first.
+The toolchain JSON example above works with the actual public include path.
+
+```sh
+cmake --preset default
+cmake --build --preset default --target scpp_llvm_support
+php compiler/main.php build app build/clang/native-layout/facts.json generated-llvm native-llvm toolchain.json --ir-llvm
+native-llvm/program
+```
+
+This opt-in path uses [LLVM text publication](incremental_executable.md#llvm-text-bundles).
+C++ remains the default. The native build requires full matching SDK layout facts,
+Linux x86-64 Clang, C++23 and libc++. Native model exports require C++.
+Use explicit CPU names. The bounded [driver options](../host/llvm_toolchain.php)
+accept ordinary optimization and warning flags, include paths and explicit
+linker selection such as `-fuse-ld=lld` or `-fuse-ld=mold`. Put link options
+and explicit archives in `link_flags`. Unsupported flags fail before compilation.
+Install the SDK, compiler and system libraries as a consistent unit. Rebuild
+the SDK after native support changes. Keep toolchains, headers and libraries
+stable during a build. Implicit system libraries remain installation inputs.
+
+The host checks the publication identity under the shared bundle lock, then
+locks the native directory. The one-shot command and retained clients use
+the same [native coordinator](../host/llvm_build.php). A retained caller passes
+`Incremental_Project::llvm_identity` after a successful LLVM run. The report
+separates emitted work from `native.compiled` (dirty IR paths), `reused`,
+`cpp_objects` (active companions), `linked`, qualification and phase times.
+
+* Clang compiles dirty text in groups bounded by `jobs`. Each object has a
+  compilation identity and a separate SHA-256 receipt. An identical repair
+  can reuse the executable. No threaded executor or helper imports are active.
+* Ninja checks active C++ inputs and depfiles. Its mutable outputs are
+  snapshotted for linking. The manifest loader still uses prebuilt dependency
+  artifacts. Pure IR builds skip Ninja. The SDK archive and bundle publisher
+  share [one inventory](../05_backend/emit_llvm/native/sources.txt).
+* The link plan includes ordered object identities, support and dependency
+  bytes, repeated archives, driver qualification, linker and options. A changed
+  plan or invalid executable requires a link into a private generation.
+* `program` follows `llvm-current/program`. An atomic pointer rename commits
+  the executable and its build record together. Hold a shared lock on
+  `.scpp-native.lock` when inspecting multiple artifacts or retaining a path
+  across calls. A running Linux process can continue using its opened image.
+  Reclamation keeps current and previous generations plus verified objects of
+  the latest failed native attempt until retry or supersession. This is process
+  interruption recovery. No power-loss durability guarantee is provided.
+  Use a fresh native directory if ownership records are damaged.
+
+Run `python3 -B compiler/tests/retention/llvm_native.py` for focused recovery.
+Use `--full` on dev002 for clean equivalence, fault injection and timing.

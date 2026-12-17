@@ -24,7 +24,8 @@ Recorded 2026-12-17. Review each goal against the original baseline and its own 
 | 5a | B1.1 · Selective imports and compiler workers | [Experiment on dev002](physical_descriptor_b11.md) | Review before any production change |
 | 5b | Build-scoped LLVM workers | [Three-way comparison on dev002](llvm_build_workers.md) | Review memory, scheduling and failure handling before integration |
 | 5c | Native build graph | [Incremental audit and seven proposed slices](native_build_graph_plan.md) | Review LLVM publication, object planning and executor integration |
-| 5d | Goal I · Incremental LLVM emission | [Verified on dev002](incremental_llvm_emission.md) | Review before native object and link planning |
+| 5d | Goal I · Incremental LLVM emission | [Verified on dev002](incremental_llvm_emission.md) | Complete |
+| 5e | Goal II · Native objects and publication | [Reference builds on dev002](native_llvm_build.md) | Review before threaded execution |
 | 6 | B2–B3 · Vector optimizer visibility with the current ABI | Planned | Compare ownership and vector workloads, including nested and managed elements |
 | 7 | C1–C4 · Representation experiments and shared generic bodies | Deferred for design review | Review each experiment before changing production storage or ABI |
 

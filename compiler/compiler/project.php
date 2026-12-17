@@ -207,7 +207,7 @@ final class Project_Compiler
 		}
 		$bundle->publish($program, $output, $key);
 		return new project_build_report($bundle->manifest, count($output->sources),
-			count($output->sources) + (int)($output->bindings !== null), true);
+			count($output->sources) + (int)($output->bindings !== null), true, llvm_identity: $bundle->identity);
 	}
 
 	/** Include source content even when the filesystem reports the same second and size.

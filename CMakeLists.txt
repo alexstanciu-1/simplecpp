@@ -210,6 +210,15 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
     DEPENDS scpp_layout_facts ${generator_sources} ${native_facts} ${native_context} ${runtime_metadata} ${runtime_publication}
     VERBATIM)
   add_dependencies(scpp_runtime scpp_compiler_publication)
+  # The LLVM SDK owns the same archive input list as the emitted bundle.
+  set(llvm_native_dir "${CMAKE_CURRENT_SOURCE_DIR}/compiler/05_backend/emit_llvm/native")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${llvm_native_dir}/sources.txt")
+  file(STRINGS "${llvm_native_dir}/sources.txt" llvm_native_sources)
+  list(TRANSFORM llvm_native_sources PREPEND "${llvm_native_dir}/")
+  add_library(scpp_llvm_support STATIC EXCLUDE_FROM_ALL ${llvm_native_sources})
+  target_link_libraries(scpp_llvm_support PRIVATE scpp_runtime)
+  target_compile_options(scpp_llvm_support PRIVATE -ffunction-sections -fdata-sections)
+  set_target_properties(scpp_llvm_support PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endif()
 target_include_directories(scpp_runtime
   PUBLIC ${runtime_generated}/public
@@ -1562,6 +1571,14 @@ if(BUILD_TESTING)
   add_test(NAME compiler_publication_gates COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/gates.php)
   add_test(NAME compiler_symbol_retirement COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/retirement.php)
   add_test(NAME compiler_failure_cleanup COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/failures.php)
+  if(CMAKE_BINARY_DIR STREQUAL "${CMAKE_SOURCE_DIR}/build/clang" AND CMAKE_SYSTEM_NAME STREQUAL "Linux"
+     AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+    set_target_properties(scpp_llvm_support PROPERTIES EXCLUDE_FROM_ALL OFF)
+    add_test(NAME compiler_incremental_llvm_native COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/llvm_native.py)
+    set_tests_properties(compiler_incremental_llvm_native PROPERTIES TIMEOUT 60
+      ENVIRONMENT "PHP_EXECUTABLE=${PHP_EXECUTABLE};CXX=${CMAKE_CXX_COMPILER};XDEBUG_MODE=off")
+  endif()
   add_test(NAME compiler_incremental_llvm COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/llvm_emission.py)
   set_tests_properties(compiler_incremental_llvm PROPERTIES TIMEOUT 60 ENVIRONMENT "PHP_EXECUTABLE=${PHP_EXECUTABLE};XDEBUG_MODE=off")
   add_test(NAME compiler_incremental_equivalence COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/equivalence.py --quick)

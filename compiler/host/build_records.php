@@ -169,6 +169,7 @@ final class project_build_report
 	/** @var string[]|null */
 	public private(set) ?array $changes /** array<string,string>|null */;
 	public private(set) ?native_build_report $native;
+	public private(set) ?string $llvm_identity;
 
 	/** CONSTRUCTOR */
 	/**
@@ -179,7 +180,7 @@ final class project_build_report
 		int $translation_units /** uint32 */,
 		bool $rebuilt,
 		?array $changes /** array<string,string>|null */ = null,
-		?native_build_report $native = null)
+		?native_build_report $native = null, ?string $llvm_identity = null)
 	{
 		$this->manifest = $manifest;
 		$this->sources = $sources;
@@ -187,6 +188,7 @@ final class project_build_report
 		$this->rebuilt = $rebuilt;
 		$this->changes = $changes;
 		$this->native = $native;
+		$this->llvm_identity = $llvm_identity;
 	}
 
 	/** METHODS */
@@ -203,7 +205,7 @@ final class project_build_report
 
 	public function with_native(native_build_report $native): self
 	{
-		return new self($this->manifest, $this->sources, $this->translation_units, $this->rebuilt, $this->changes, $native);
+		return new self($this->manifest, $this->sources, $this->translation_units, $this->rebuilt, $this->changes, $native, $this->llvm_identity);
 	}
 }
 
