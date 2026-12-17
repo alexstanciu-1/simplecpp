@@ -51,12 +51,10 @@ trait Llvm_Owners
 	private function owner_declarations(): string
 	{
 		if (!$this->uses_owners) return '';
-		$text = "declare void @scpp_owner_identify(ptr, ptr, ptr) nounwind\ndeclare i64 @scpp_owner_is_type(ptr, ptr) nounwind\ndeclare void @scpp_owner_check_type(ptr, ptr)\ndeclare ptr @scpp_owner_value(ptr, i64)\ndeclare ptr @scpp_owner_construct_record(ptr, i64, ptr, ptr)\ndeclare ptr @scpp_owner_record(ptr, i64, ptr)\ndeclare ptr @scpp_owner_allocate(ptr)\ndeclare ptr @scpp_owner_lock(ptr) nounwind\n";
+		$text = "declare void @scpp_owner_identify(ptr, ptr, ptr) nounwind\ndeclare i64 @scpp_owner_is_type(ptr, ptr) nounwind\ndeclare void @scpp_owner_check_type(ptr, ptr)\ndeclare ptr @scpp_owner_value(ptr, i64)\ndeclare ptr @scpp_owner_construct_record(ptr, i64, ptr, ptr)\ndeclare ptr @scpp_owner_record(ptr, i64, ptr)\ndeclare ptr @scpp_owner_allocate(ptr)\n";
 		static $fast_paths = null;
 		$fast_paths ??= file_get_contents(__DIR__ . '/owner_fast_paths.ll');
 		if ($fast_paths === false) throw new \RuntimeException('Cannot read LLVM ownership helpers');
-		$text .= $fast_paths . "declare ptr @scpp_owner_retain_weak(ptr) nounwind\ndeclare void @scpp_owner_drop_weak(ptr) nounwind\n"
-			. "declare void @scpp_owner_replace_shared(ptr, ptr) nounwind\ndeclare void @scpp_owner_replace_weak(ptr, ptr) nounwind\n";
-		return $text . "declare ptr @scpp_owner_take(ptr) nounwind\ndeclare void @scpp_owner_drop_unique(ptr) nounwind\ndeclare void @scpp_owner_replace_unique(ptr, ptr) nounwind\n";
+		return $text . $fast_paths . "declare void @scpp_owner_drop_unique(ptr) nounwind\ndeclare void @scpp_owner_replace_unique(ptr, ptr) nounwind\n";
 	}
 }

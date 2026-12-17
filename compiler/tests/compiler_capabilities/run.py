@@ -546,6 +546,33 @@ def execute_backend(args, mode, output, clang):
         assert (failure.returncode, failure.stdout, failure.stderr) == (1, stdout, message), (mode, failure)
 
 
+def verify_owner_fast_paths(args, work, clang):
+    # Compile a caller in the same IR unit so O2 sees the production helper bodies.
+    source = (NATIVE.parent / 'owner_fast_paths.ll').read_text()
+    operations = ('lock', 'retain_weak', 'take', 'drop_weak', 'replace_weak', 'replace_shared')
+    for name in operations:
+        arguments = 'ptr %slot' + (', ptr %next' if name.startswith('replace_') else '')
+        returns = name in ('lock', 'retain_weak', 'take')
+        result = 'ptr' if returns else 'void'
+        source += f'\ndefine {result} @probe_{name}({arguments}) {{\n'
+        source += ('  %value = ' if returns else '  ') + f'call {result} @scpp_owner_{name}({arguments})\n'
+        source += ('  ret ptr %value' if returns else '  ret void') + '\n}\n'
+    bridge = work / 'probe.ll'
+    bridge.write_text(source)
+    optimized = work / 'probe.opt.ll'
+    run([args.opt, '-O2', '-S', bridge, '-o', optimized], check=True)
+    bodies = optimized.read_text()
+    for name in operations:
+        assert f'@scpp_owner_{name}(' not in bodies, name
+    exe = work / 'owner_probe'
+    run([*clang, optimized, FIXTURES / 'owner_fast_paths.cpp', NATIVE / 'owners.cpp',
+         args.archive, '-o', exe], check=True)
+    run([exe], check=True)
+    if platform.system() == 'Linux' and platform.machine() == 'x86_64':
+        for count in (1, 2):
+            assert run([exe, *(['overflow'] * count)]).returncode == 86
+
+
 def verify(args, work):
     source = work / 'main.phs'
     shutil.copyfile(FIXTURES / f'{args.fixture}.phs', source)
@@ -598,8 +625,11 @@ def verify(args, work):
         lower(args.php, mode, manifest, work / mode, check=True, stdout=subprocess.PIPE)
     # Lowering shares the manifest cache. Native builds have independent outputs.
     admission = args.fixture == 'carrier_value_arguments'
-    with ThreadPoolExecutor(max_workers=len(modes) + int(admission)) as pool:
+    owner_probe = args.fixture == 'owner_capture_lifetime'
+    with ThreadPoolExecutor(max_workers=len(modes) + int(admission or owner_probe)) as pool:
         checks = [pool.submit(execute_backend, args, mode, work / mode, clang) for mode in modes]
+        if owner_probe:
+            checks.append(pool.submit(verify_owner_fast_paths, args, work, clang))
         if admission:
             checks.append(pool.submit(run, [args.php, FIXTURES / 'carrier_admission.php'], check=True))
         for check in checks:

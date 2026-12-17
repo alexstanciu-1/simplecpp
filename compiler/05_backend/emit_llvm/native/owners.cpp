@@ -44,9 +44,12 @@ extern "C" __INT64_TYPE__ scpp_owner_is_type(control** c, const char* id) noexce
 extern "C" void scpp_owner_check_type(control** c, const char* id) { scpp_ir::check_type(*c, id); }
 extern "C" void* scpp_owner_require_callable(control** slot) { return scpp_ir::require_callable(*slot); }
 
-// owner_fast_paths.ll reads only the strong count, payload and method table.
+// owner_fast_paths.ll uses both counters, lifecycle disposal, payload and method table.
 // Check the private ABI against the target C++ compiler, including entry stride.
 static_assert(__builtin_offsetof(control, count) == 0 && sizeof(control::count) == 4);
+static_assert(__builtin_offsetof(control, weak_count) == 4 && sizeof(control::weak_count) == 4);
+static_assert(__builtin_offsetof(control::lifecycle, dispose) == sizeof(void*));
+static_assert(sizeof(control::lifecycle) == 2 * sizeof(void*));
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"
 static_assert(__builtin_offsetof(scpp_ir::allocation, payload) == sizeof(control) + 2 * sizeof(void*));
