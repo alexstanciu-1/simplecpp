@@ -87,15 +87,25 @@ function run_batch(array $group, string $work, string $profile, string $backend)
 function native_outcomes(array $cases, string $directory, string $backend): array
 {
 	$groups = [];
+	$isolate = getenv('SCPP_WRITE_ISOLATE');
+	if ($isolate !== false) check(isset($cases[$isolate]) && $cases[$isolate]['reject'] === '', 'Invalid isolation ID');
 	foreach ($cases as $id => $case) {
-		if ($case['reject'] === '') $groups[$case['profile']][$id] = $case;
+		if ($case['reject'] !== '') continue;
+		if ($id !== $isolate) $groups[$case['profile']][$id] = $case;
 	}
 	$batches = [];
+	$size = (int)(getenv('SCPP_WRITE_BATCH_SIZE') ?: 900);
+	check($size >= 1 && $size <= 900, 'Expected batch size between 1 and 900');
 	foreach ($groups as $profile => $group) {
-		foreach (array_chunk($group, 900, true) as $index => $batch) {
+		foreach (array_chunk($group, $size, true) as $index => $batch) {
 			$work = "$directory/$backend-$profile" . ($index === 0 ? '' : "-$index");
 			$batches[$work] = [$batch, $profile];
 		}
+	}
+	// Keep the isolated case in the denominator even if it blocks its own build.
+	if ($isolate !== false) {
+		$case = $cases[$isolate];
+		$batches["$directory/$backend-isolated"] = [[$isolate => $case], $case['profile']];
 	}
 	$jobs = (int)(getenv('SCPP_WRITE_JOBS') ?: 1);
 	check($jobs >= 1 && $jobs <= 8, 'Expected 1 to 8 native jobs');

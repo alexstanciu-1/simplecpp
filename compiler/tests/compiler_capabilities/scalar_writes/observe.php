@@ -22,9 +22,9 @@ function write_facts(object $node, bool $prepared): array
 	check($node instanceof ast_assignment_statement, 'Missing write at target');
 	$facts = ['op' => $node->operator?->name ?? 'assign'];
 	if (!$prepared) return $facts;
-	if ($node->operator === null) $facts['right'] = value_conversion::name($node->conversion());
+	if (!$node->calculates_value()) $facts['right'] = value_conversion::name($node->conversion());
 	else $facts['compound'] = [$node->execution_type()->name, value_conversion::name($node->left_conversion()),
-		value_conversion::name($node->conversion()), value_conversion::name($node->write_back())];
+		operand_conversion($node), value_conversion::name($node->write_back())];
 	return $facts;
 }
 
@@ -62,4 +62,15 @@ function observe(array $case): array
 	} catch (\Throwable $failure) {
 		return $result + ['stage' => $stage, 'internal' => $failure->getMessage()];
 	}
+}
+
+/** Aggregate success projects before conversion. Native result reads encode the check in EXTRACT. */
+function operand_conversion(ast_assignment_statement $node): string
+{
+	$conversion = $node->conversion();
+	if ($node->value->checked_result !== null) return 'result|' . value_conversion::name($conversion);
+	if ($node->value->type_def()->result_protocol() !== null && ($conversion & value_conversion::EXTRACT) !== 0) {
+		return 'result|' . value_conversion::name($conversion & ~value_conversion::EXTRACT);
+	}
+	return value_conversion::name($conversion);
 }
