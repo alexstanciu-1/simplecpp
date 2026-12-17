@@ -2,6 +2,8 @@
 
 Doc Status: supporting
 
+[Scalar writes pilot](scalar_writes/README.md) runs the on-demand PHP coverage table.
+
 New permanent test units from the [capability audit](../../../specs/planning/compiler_capabilities/README.md)
 belong here. The family matrices and shared ledger link the cases they cover.
 

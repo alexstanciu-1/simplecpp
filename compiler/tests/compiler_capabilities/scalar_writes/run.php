@@ -1,0 +1,139 @@
+<?php
+declare(strict_types=1);
+
+namespace scpp\coverage;
+
+require_once __DIR__ . '/cases.php';
+require_once __DIR__ . '/native.php';
+require_once __DIR__ . '/validate.php';
+
+function inventory(): array
+{
+	$cases = [];
+	$input = '';
+	foreach (baseline() as $id => $case) {
+		check(!isset($cases[$id]), "Duplicate $id");
+		$cases[$id] = $case;
+		$input .= "$id\t" . $case['source'] . "\n";
+	}
+	check(count($cases) === 702 && hash('sha256', $input) === BASELINE_DIGEST, 'Baseline drift');
+	foreach ([scalar_cases(), mixed_cases(), adjacent_cases(), boundary_cases(), denied_stores(), captured_cases()] as $partition) {
+		foreach ($partition as $id => $case) {
+			check(!isset($cases[$id]), "Duplicate $id");
+			$cases[$id] = $case;
+		}
+	}
+	validate_inventory($cases);
+	return $cases;
+}
+
+function mismatch(array $case, array $actual): string
+{
+	if (isset($actual['internal'])) return 'internal';
+	if ($case['facts']) {
+		$parse = array_intersect_key($case['facts'], ['op' => true, 'postfix' => true]);
+		if (($actual['parsed'] ?? null) !== $parse) return 'parse';
+	}
+	if ($case['reject'] !== '') {
+		if ($actual['stage'] !== 'prepare') return 'rejection-stage';
+		if (isset($actual['span'])) {
+			[$start, $end] = $actual['span'];
+			if (!preg_match('/^entry\.phs:1:([0-9]+):/', $actual['diagnostic'] ?? '', $match)
+				|| (int)$match[1] <= $start || (int)$match[1] > $end) return 'location';
+		}
+		return str_contains($actual['diagnostic'] ?? '', $case['reject']) ? '' : 'diagnostic';
+	}
+	if ($actual['stage'] !== 'lowered') return $actual['stage'];
+	if ($case['facts'] && $actual['prepared'] !== $case['facts']) return 'facts';
+	return '';
+}
+
+function expected(array $case): array
+{
+	return $case['error'] === '' ? [0, $case['output'], ''] : [1, $case['output'], $case['error'] . "\n"];
+}
+
+function verdict(array $case, ?array $actual, string $mode): string
+{
+	if ($actual === null) return 'missing';
+	if ($mode === 'stage') return mismatch($case, $actual);
+	if ($actual === ['blocked']) return 'blocked';
+	return $actual === expected($case) ? '' : 'runtime';
+}
+
+function report(array $cases, array $results, string $mode, string $directory): int
+{
+	$failed = 0;
+	$total = 0;
+	$counts = [];
+	check(!array_diff_key($results, $cases), 'Unknown observation');
+	foreach ($cases as $id => $case) {
+		if ($mode !== 'stage' && $case['reject'] !== '') {
+			check(!isset($results[$id]), "Unexpected native result $id");
+			continue;
+		}
+		$actual = $results[$id] ?? null;
+		$reason = verdict($case, $actual, $mode);
+		++$total;
+		if ($reason !== '') {
+			if (++$failed <= 8) echo "$id $reason ", json_encode($actual), "\n";
+			$counts[$reason] = ($counts[$reason] ?? 0) + 1;
+		}
+	}
+	echo "$directory $mode ", $total - $failed, "/$total ", json_encode($counts), "\n";
+	return (int)($failed > 0);
+}
+
+$cases = inventory();
+$mode = $argv[1] ?? 'list';
+if ($mode === 'list') {
+	foreach ($cases as $id => $case) echo $id, "\t", $case['reject'] ?: 'admit', "\n";
+	exit;
+}
+if ($mode === 'reconcile') {
+	reconcile($cases);
+	check_publication();
+	exit;
+}
+if ($mode === 'self-test') {
+	self_test($cases);
+	exit;
+}
+if ($mode === 'review') {
+	check($argc === 5, 'review STAGE_DIR CPP_DIR LLVM_DIR');
+	$status = 0;
+	foreach ([2 => 'stage', 3 => 'cpp', 4 => 'llvm'] as $index => $backend) {
+		$dir = $argv[$index];
+		check(is_dir("$dir/$backend-base") || $backend === 'stage', "Wrong backend $dir");
+		$stamp = json_decode(file_get_contents("$dir/stamp.json"), true, flags: JSON_THROW_ON_ERROR);
+		check($stamp === fingerprints($backend), "Changed compiler or contracts for $backend");
+		$saved = json_decode(file_get_contents("$dir/expected.json"), true, flags: JSON_THROW_ON_ERROR);
+		verify_inputs($cases, $saved, $backend);
+		$results = json_decode(file_get_contents("$dir/results.json"), true, flags: JSON_THROW_ON_ERROR);
+		$status |= report($cases, $results, $backend, $dir);
+	}
+	exit($status);
+}
+if (isset($argv[2])) {
+	$id = $argv[2];
+	check(isset($cases[$id]), "Unknown ID $id");
+	if ($mode === 'cpp' || $mode === 'llvm') check($cases[$id]['reject'] === '', 'Expected rejection. Use stage');
+	$cases = [$id => $cases[$id]];
+}
+if ($mode === 'emit' && count($cases) === 1) {
+	echo $cases[$id]['source'] . $cases[$id]['suffix'] . "\n";
+	exit;
+}
+check(in_array($mode, ['stage', 'cpp', 'llvm'], true), 'Expected list, emit ID, stage, cpp or llvm');
+$directory = '/tmp/scpp-writes-' . bin2hex(random_bytes(8));
+check(mkdir($directory, 0700), 'Cannot create scratch directory');
+file_put_contents("$directory/stamp.json", json_encode(fingerprints($mode), JSON_THROW_ON_ERROR));
+file_put_contents("$directory/expected.json", json_encode($cases, JSON_THROW_ON_ERROR));
+if ($mode === 'stage') {
+	require_once __DIR__ . '/observe.php';
+	$results = array_map(__NAMESPACE__ . '\\observe', $cases);
+} else {
+	$results = native_outcomes($cases, $directory, $mode);
+}
+file_put_contents("$directory/results.json", json_encode($results, JSON_THROW_ON_ERROR));
+exit(report($cases, $results, $mode, $directory));
