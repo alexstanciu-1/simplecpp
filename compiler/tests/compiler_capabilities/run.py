@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import groupby
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import shutil
@@ -520,6 +521,12 @@ def execute_backend(args, mode, output, clang):
         else:
             assert sum(switches.values()) == 2, switches
     executable = output / 'app'
+    if args.fixture == 'value_storage' and platform.system() == 'Linux' and platform.machine() == 'x86_64':
+        # The Linux x86-64 ABI exports operator new(size_t) as _Znwm.
+        units.append(FIXTURES / 'nullable_string_borrow.cpp')
+        clang = [*clang, '-Wl,--wrap=main,--wrap=_Znwm']
+        if mode == 'cpp':
+            clang.append('-DSCPP_TEST_CPP')
     if args.fixture == 'generator_finally':
         # Observe std::terminate directly. Waiting for two OS core dumps took up to
         # 1.56 s per process and pushed the isolated test above three seconds.

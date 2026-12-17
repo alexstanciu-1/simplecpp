@@ -207,7 +207,22 @@ function pass_text(?string $input = null):?string { return $input; }
 function unexpected_number():int { throw new Exception("eager number"); }
 function unexpected_text():string { throw new Exception("eager text"); }
 
+function replace_text_slot(?string &$slot, ?string &$other):void { $slot = $other; }
+function wrap_text_slot(?string &$slot, string $value):void { $slot = $value; }
+function clear_text_slot(?string &$slot):void { $slot = null; }
+
 function direct_transfers():int {
+    $old ?string = "old";
+    $other ?string = "new";
+    replace_text_slot($old, $old);
+    if (($old ?? "") !== "old") { return 46; }
+    replace_text_slot($old, $other);
+    clear_text_slot($other);
+    if (isset($other) || ($old ?? "") !== "new") { return 47; }
+    wrap_text_slot($other, "wrapped");
+    try { wrap_text_slot($other, unexpected_text()); } catch (Exception $expected) {
+        if (($other ?? "") !== "wrapped") { return 48; }
+    }
     $n = pass_number();
     $s = pass_text();
     if (isset($n) || isset($s)) { return 40; }

@@ -124,7 +124,8 @@ trait Lowered_Record_Values
 		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment($move_collections ? sequence_assignment::move : sequence_assignment::copy, $layout->sequence_elements[$field], $to, $from);
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
 		elseif ($move_collections && in_array($kind, lowered_layout::VECTOR_MEMBERS, true)) $this->function->define(scalar_opcode::collection_move_replace, [$to, $from]);
-		elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind]) || $kind === 'nullable_string') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
+		elseif ($kind === 'nullable_string') $this->function->instructions[] = new lowered_nullable_string_write($to, $from);
+		elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind])) $this->function->define(scalar_opcode::error_assign, [$to, $from]);
 		elseif (isset(lowered_layout::NATIVE_POINTER_FIELDS[$kind]) || isset($this->function->record_tables[$kind]) || in_array($kind, [...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
 		elseif (($this->function->layouts[$kind] ?? null)?->optional_payload !== null) {
 			$this->copy_optional_record($this->optional_record_parts($to), $this->optional_record_parts($from), $move_strings);

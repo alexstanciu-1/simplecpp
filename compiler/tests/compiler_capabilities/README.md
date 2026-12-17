@@ -55,6 +55,9 @@ The positive C++ and LLVM programs share the same source and expected output.
 [Value storage](value_storage.phs) groups six isolated nullable record
 shapes, mixed managed fields, copy independence, shared and weak lifetime,
 exception rollback, finalization and optional inline-class method calls.
+On Linux x86-64 the [native borrow probe](nullable_string_borrow.cpp) links
+into both emitted programs. It forces allocation failure during nullable
+string replacement and checks pinned views before the ordinary entry runs.
 The [preparation and revision checks](value_storage_incremental.php) cover
 native evidence, generic copy, composition restrictions, forward collection
 arguments and fresh versus incremental recovery in all four syntax flavors.

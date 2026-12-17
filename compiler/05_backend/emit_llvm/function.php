@@ -261,11 +261,7 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_nullable_string_write) {
 				$src = $step->source;
-				$name = 'scpp_nullable_string_' . match ($src?->type) {
-					null => 'clear',
-					'string' => 'wrap',
-					'nullable_string' => 'assign',
-				};
+				$name = 'scpp_nullable_string_' . $step->op->name;
 				$params = $src === null ? 'ptr' : 'ptr, ptr';
 				$this->scalar_helpers[$name] = "declare void @$name($params)\n";
 				$args = 'ptr ' . self::operand($step->destination) . ($src === null ? '' : ', ptr ' . self::operand($src));

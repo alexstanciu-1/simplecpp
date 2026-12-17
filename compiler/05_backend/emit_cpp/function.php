@@ -266,10 +266,10 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_nullable_string_write) {
 				$dst = $step->destination->name;
 				$src = $step->source;
-				$text .= match ($src?->type) {
-					null => "    $dst.reset();\n",
-					'string' => "    $dst = scpp::nullable_string($src->name);\n",
-					'nullable_string' => "    $dst = $src->name;\n",
+				$text .= match ($step->op) {
+					nullable_string_write::clear => "    $dst.reset();\n",
+					nullable_string_write::wrap => "    $dst = scpp::nullable_string($src->name);\n",
+					nullable_string_write::assign => "    $dst = $src->name;\n",
 				};
 				continue;
 			}

@@ -55,6 +55,14 @@ final class lowered_layout
 		'ir_nullable_i32' => type_int32::class, 'ir_nullable_u32' => type_uint32::class,
 	];
 
+	/** Word conversion for each physical split layout, including both sentinel protocols. */
+	public const array SPLIT_PAYLOADS = [
+		...self::NARROW_NULLABLE_PAYLOADS,
+		'ir_nullable_int64' => type_int64::class, 'ir_nullable_bool_t' => type_bool::class, 'ir_nullable_float64' => type_float64::class,
+		'ir_false_bool' => type_bool::class, 'ir_bool_sentinel_bool' => type_bool::class,
+		'ir_false_int64' => type_int64::class, 'ir_bool_sentinel_int64' => type_int64::class,
+	];
+
 	/** Native vector fields with nonthrowing move replacement in both emitters. */
 	public const array VECTOR_MEMBERS = ['vector', 'vector_string', 'vector_bool_t'];
 	public const array BOX_MEMBERS = ['mixed', 'dynamic'];
@@ -222,7 +230,7 @@ final class lowered_layout
 
 	public static function carrier_layout_name(string $name): bool
 	{
-		return isset(self::NARROW_NULLABLE_PAYLOADS[$name]) || in_array($name, ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64', 'ir_false_bool', 'ir_bool_sentinel_bool', 'ir_bool_sentinel_int64', 'ir_false_int64'], true);
+		return isset(self::SPLIT_PAYLOADS[$name]);
 	}
 
 	public static function scalar_carrier(string $name): self
@@ -499,7 +507,7 @@ final class Lowered_Declarations
 				};
 			}
 			$fields = ['present' => 'i64', 'payload' => $kind];
-			if ($optional->family === 'result') $fields['error'] = 'exception';
+			if ($optional->has_error_alternative()) $fields['error'] = 'exception';
 			else $fields['alternate'] = 'i64';
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields,
 				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null);

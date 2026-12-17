@@ -52,14 +52,15 @@ trait Lowered_Optional_Records
 	}
 
 	/** Give a direct call the fresh slot, or initialize it with the prepared conversion. */
-	private function initialize_optional_record(lowered_optional_record $slot, ast_expression $source, int $conversion /** uint16 */): void
+	private function initialize_optional_record(lowered_optional_record|scalar_place $slot, ast_expression $source, int $conversion /** uint16 */): void
 	{
 		$source = $this->awaited_operand($source);
 		if ($source->checked_result === null && $source instanceof ast_call_expression && self::record_carrier($source->type_def())
 			&& $conversion === value_conversion::identity) {
-			$this->scoped(fn() => $this->call_optional_record($source, $slot->storage));
+			if ($slot instanceof scalar_place) $this->call_optional_record($source, $slot);
+			else $this->scoped(fn() => $this->call_optional_record($source, $slot->storage));
 		} elseif ($conversion !== value_conversion::empty_carrier || !$source instanceof ast_keyword_expression) {
-			$this->write_optional_record($slot, $source, $conversion);
+			$this->write_optional_record($slot instanceof scalar_place ? $this->optional_record_parts($slot) : $slot, $source, $conversion);
 		}
 	}
 
@@ -74,8 +75,7 @@ trait Lowered_Optional_Records
 				$this->function->destructors[$drop->record] = $drop;
 			}
 		}
-		$layout = $this->declarations->collect_optional_record_layout($optional, $this->function->layouts, $site);
-		return $layout;
+		return $this->declarations->collect_optional_record_layout($optional, $this->function->layouts, $site);
 	}
 
 	/** Initialize storage and arm cleanup before a callee can publish a result. */
@@ -114,9 +114,10 @@ trait Lowered_Optional_Records
 			$this->function->destructors[$drop->record] = $drop;
 			$cleanup = new lowered_cleanup_local($drop, $payload, present: $present);
 		}
-		$error = isset($this->function->layouts[$storage->type]->fields['error']) ? $this->function->field($storage, 'error') : null;
-		$alternate = isset($this->function->layouts[$storage->type]->fields['alternate']) ? $this->function->field($storage, 'alternate') : null;
-		return new lowered_optional_record($storage, $payload, $present, $cleanup, $error, $alternate);
+		$fields = $this->function->layouts[$storage->type]->fields;
+		return new lowered_optional_record($storage, $payload, $present, $cleanup,
+			isset($fields['error']) ? $this->function->field($storage, 'error') : null,
+			isset($fields['alternate']) ? $this->function->field($storage, 'alternate') : null);
 	}
 
 	/** Bind the private caller snapshot. Explicit writes can reset it, but scope exit belongs to the caller. */
@@ -257,15 +258,8 @@ trait Lowered_Optional_Records
 		$this->function->instructions[] = new lowered_json_record_decode($stage->type, $schemas, $drops,
 			$text, $stage, $decoded, $slot->error, $factories);
 		$this->begin_flow();
-		$commit = $this->label('decode_owner');
-		$done = $this->label('decode_done');
-		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($decoded), 0, $commit, $done);
-		$this->function->instructions[] = $commit;
-		$this->scoped(function () use ($slot, $stage, $type, $schema) {
-			$this->publish_optional_record($slot, $this->construct_decoded_owner($type, $schema, $stage));
-		});
-		$this->jump($done);
-		$this->function->instructions[] = $done;
+		$this->on_success($this->function->load($decoded),
+			fn() => $this->publish_optional_record($slot, $this->construct_decoded_owner($type, $schema, $stage)));
 	}
 
 	/** Expose ordinary generated class construction to the nested reader in either backend. */
@@ -330,17 +324,9 @@ trait Lowered_Optional_Records
 	/** Save the return value before leaving its lexical scope. */
 	private function return_optional_record(ast_return_statement $statement): void
 	{
-		if (($frame = end($this->finalizers)) !== false) {
-			$this->initialize_optional_record($this->optional_record_parts($frame->saved), $statement->value, $statement->conversion());
-			return;
-		}
-		if ($statement->conversion() === value_conversion::empty_carrier && $statement->value instanceof ast_keyword_expression) return;
-		$result = new scalar_place('result', $this->optional_record_result->name);
-		if ($statement->value instanceof ast_call_expression && $statement->conversion() === value_conversion::identity) {
-			$this->call_optional_record($statement->value, $result);
-			return;
-		}
-		$this->write_optional_record($this->optional_record_parts($result), $statement->value, $statement->conversion());
+		$frame = end($this->finalizers);
+		$slot = $frame ? $this->optional_record_parts($frame->saved) : new scalar_place('result', $this->optional_record_result->name);
+		$this->initialize_optional_record($slot, $statement->value, $statement->conversion());
 	}
 
 	/** Transfer the saved value into an empty slot after successful finalization. */
@@ -348,19 +334,7 @@ trait Lowered_Optional_Records
 	{
 		$outer = end($this->finalizers);
 		$result = $outer ? $outer->saved : new scalar_place('result', $this->optional_record_result->name);
-		$from = $this->optional_record_parts($saved);
-		$target = $this->optional_record_parts($result);
-		if ($target->error !== null) $this->function->define(scalar_opcode::error_assign, [$target->error, $from->error]);
-		if ($target->alternate !== null) $this->function->store($target->alternate, $this->function->load($from->alternate));
-		$transfer = $this->label('optional_return_present');
-		$done = $this->label('optional_return_ready');
-		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($from->present), 0, $transfer, $done);
-		$this->function->instructions[] = $transfer;
-		$this->scoped(function () use ($from, $target) {
-			$this->transfer_success($target->payload, $from, true);
-			$this->function->store($target->present, 1);
-		});
-		$this->function->instructions[] = $done;
+		$this->copy_optional_record($this->optional_record_parts($result), $this->optional_record_parts($saved), consume: true, fresh: true);
 	}
 
 	/** Clear an old value after evaluating its replacement, or handle assignment of null. */
@@ -500,36 +474,24 @@ trait Lowered_Optional_Records
 	}
 
 	/** Copy the live payload before retiring the target, or consume an already staged value. */
-	private function copy_optional_record(lowered_optional_record $slot, lowered_optional_record $from, bool $consume = false, bool $assign_payload = false): void
+	private function copy_optional_record(lowered_optional_record $slot, lowered_optional_record $from, bool $consume = false,
+		bool $assign_payload = false, bool $fresh = false): void
 	{
 		if ($from === $slot) return;
 		$this->begin_flow();
-		$copy = $this->label('optional_present');
-		$reset = $this->label('optional_absent');
-		$done = $this->label('optional_copied');
-		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($from->present), 0, $copy, $reset);
-		$this->function->instructions[] = $copy;
-		$this->scoped(function () use ($slot, $from, $consume, $assign_payload) {
-			if ($slot->error !== null || $slot->alternate !== null) {
+		$this->short_selection($this->function->load($from->present), function () use ($slot, $from, $consume, $assign_payload, $fresh) {
+			if ($fresh || $slot->error !== null || $slot->alternate !== null) {
 				$this->transfer_success($slot->payload, $from, $consume);
 				$this->function->store($slot->present, 1);
-				return;
+			} else {
+				$this->publish_optional_record($slot, $consume ? $from->payload : $this->stage_record($from->payload), $assign_payload);
+				if ($consume) $this->function->store($from->present, 0);
 			}
-			if ($consume) {
-				$this->publish_optional_record($slot, $from->payload);
-				$this->function->store($from->present, 0);
-				return;
-			}
-			$this->publish_optional_record($slot, $this->stage_record($from->payload), $assign_payload);
-		});
-		$this->jump($done);
-		$this->function->instructions[] = $reset;
-		$this->scoped(function () use ($slot, $from) {
-			$this->reset_optional_record($slot);
+		}, function () use ($slot, $from, $fresh) {
+			if (!$fresh) $this->reset_optional_record($slot);
 			if ($slot->error !== null) $this->function->define(scalar_opcode::error_assign, [$slot->error, $from->error]);
 			if ($slot->alternate !== null) $this->function->store($slot->alternate, $this->function->load($from->alternate));
 		});
-		$this->function->instructions[] = $done;
 	}
 
 	/** Commit using nonthrowing field transfers. Staging owns no authored cleanup. */
@@ -539,13 +501,8 @@ trait Lowered_Optional_Records
 		if ($slot->payload->type === 'shared') {
 			$this->function->instructions[] = new lowered_owner_write($slot->payload, owner_opcode::take, $stage, null, false);
 		} else $this->copy_record($slot->payload, $stage, move_strings: true, move_collections: true);
-		$this->clear_record_result_error($slot);
-		$this->function->store($slot->present, 1);
-	}
-
-	private function clear_record_result_error(lowered_optional_record $slot): void
-	{
 		if ($slot->error !== null) $this->function->define(scalar_opcode::error_assign, [$slot->error, $this->native_value_slot('exception')]);
+		$this->function->store($slot->present, 1);
 	}
 
 	/** Extract a copy, or construct only the selected fallback for a local coalescing expression. */

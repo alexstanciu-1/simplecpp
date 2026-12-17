@@ -7,11 +7,22 @@ require_once __DIR__ . '/../../05_backend/lowering/scalars.php';
 require_once __DIR__ . '/../../05_backend/emit_cpp/program.php';
 
 use scpp\compiler\{carrier_storage, diagnostic, diagnostic_group, entry_target, flavor, Generic_Capabilities, Incremental_Project, Lowered_Declarations, source_file,
-	Cpp_Native_Models, Program_Frontend, Source_Frontend, type_definition, type_registry, Value_Storage};
+	Cpp_Native_Models, lowered_nullable_string_write, nullable_string_write, scalar_place, Program_Frontend, Source_Frontend, type_definition, type_registry, Value_Storage};
 
 function check_storage(bool $ok, string $message): void
 {
 	if (!$ok) throw new RuntimeException($message);
+}
+
+$target = new scalar_place('destination', 'nullable_string');
+foreach (nullable_string_write::cases() as $op) {
+	$source = match ($op) {
+		nullable_string_write::clear => null,
+		nullable_string_write::wrap => new scalar_place('value', 'string'),
+		nullable_string_write::assign => $target,
+	};
+	$write = new lowered_nullable_string_write($target, $source);
+	check_storage($write->op === $op && $write->may_throw() === ($source !== null), 'Nullable write and unwind edge');
 }
 
 /** Prepare each probe without a backend, including the negative cases. */
