@@ -18,7 +18,7 @@ FLAGS = ['-std=c++23', '-stdlib=libc++', '-O2', '-g0', '-I', str(ROOT/'runtime/g
 
 
 class Build(Session):
-    def __init__(self, base, sources):
+    def __init__(self, base, sources, sdk=None):
         self.base = base
         self.app, self.out, self.native, self.config = [base/n for n in ('app', 'ir', 'native', 'config')]
         base.mkdir(exist_ok=True)
@@ -27,7 +27,7 @@ class Build(Session):
                             link_flags=['-fuse-ld=mold', '-Wl,--gc-sections'])
         if os.getenv('SCPP_TEST_THREADED'):
             self.options['llvm_executor'] = 'threaded'
-        self.p = sp.Popen([PHP, HERE/'llvm_emission.php', self.app, self.out, self.native, self.config, FACTS],
+        self.p = sp.Popen([PHP, HERE/'llvm_emission.php', self.app, self.out, self.native, self.config, FACTS, *([sdk] if sdk else [])],
                           text=True, stdin=sp.PIPE, stdout=sp.PIPE)
 
     def cli(self, out, native):

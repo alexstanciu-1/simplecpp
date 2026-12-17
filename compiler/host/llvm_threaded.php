@@ -6,15 +6,19 @@ namespace scpp\compiler;
 /** Qualified batch executable for emitted LLVM text. No frontend or build graph state crosses this boundary. */
 final class llvm_threaded
 {
+	/** PROPERTIES */
 	public private(set) string $identity;
+	public private(set) ?llvm_imports $imports = null;
+	public private(set) int $imported /** uint32 */ = 0;
 	private string $executable;
 	/** @var array<string,int|bool> */
 	private array $options;
 
+	/** CONSTRUCTOR */
 	/** @param array<string,mixed> $context
 	 * @param string[] $flags
 	 */
-	public function __construct(string $sdk, array $context, array $flags)
+	public function __construct(string $sdk, array $context, array $flags, ?string $profile)
 	{
 		$this->executable = $sdk . '/scpp_llvm_executor';
 		if (!is_executable($this->executable)) throw new \RuntimeException('Build the scpp_llvm_executor SDK target first');
@@ -45,11 +49,17 @@ final class llvm_threaded
 				throw new \RuntimeException('Unsupported threaded LLVM option: ' . $flag);
 			}
 		}
+		if ($profile !== null) {
+			if ($level < 2) throw new \RuntimeException('LLVM helper imports require O2 or O3');
+			require_once __DIR__ . '/llvm_imports.php';
+			$this->imports = new llvm_imports($sdk, $profile, $context);
+		}
 		$this->options = ['version' => 1, 'level' => $level, 'pie' => $pie,
 			'functions' => in_array('-ffunction-sections', $flags, true), 'data' => in_array('-fdata-sections', $flags, true)];
 		$this->identity = llvm_toolchain::key(['threaded', $library, llvm_toolchain::digest($this->executable), $this->options]);
 	}
 
+	/** METHODS */
 	/** Only a complete, validated response can authorize publishing any finished siblings.
 	 * @param array<string,string> $dirty
 	 * @return array<string,float>
@@ -60,18 +70,21 @@ final class llvm_threaded
 		try {
 			foreach ($dirty as $input => $output) $units[] = [$input, Cpp_Publication::reserve($output)];
 			$request = $this->options + ['lanes' => min(count($units), $jobs, 256), 'units' => $units];
+			$this->imports?->attach($request);
 			$process = Native_Build::execute([$this->executable], getcwd(), json_encode($request, \JSON_THROW_ON_ERROR));
 			$rows = json_decode($process->stdout, true);
 			if (!in_array($process->exit_code, [0, 3], true) || !is_array($rows) || !array_is_list($rows) || count($rows) !== count($units)) {
 				throw new \RuntimeException('LLVM batch failed (' . $process->exit_code . '): ' . $process->stderr);
 			}
 			$errors = [];
-			$totals = ['parse' => 0.0, 'optimize' => 0.0, 'codegen' => 0.0];
+			$totals = ['import' => 0.0, 'parse' => 0.0, 'optimize' => 0.0, 'codegen' => 0.0];
 			foreach ($rows as $i => $row) {
 				if (!in_array($row['status'] ?? null, ['ok', 'error', 'cancelled'], true)
 					|| !is_string($row['diagnostic'] ?? null) || (!$process->exit_code && $row['status'] !== 'ok')) {
 					throw new \RuntimeException('Invalid LLVM job response');
 				}
+				if (!is_int($row['imported'] ?? null) || $row['imported'] < 0) throw new \RuntimeException('Invalid import count');
+				$this->imported += $row['imported'];
 				if ($row['status'] === 'error') $errors[] = $units[$i][0] . ': ' . $row['diagnostic'];
 				foreach ($totals as $name => $time) {
 					if (!is_numeric($row[$name] ?? null)) throw new \RuntimeException('Invalid LLVM timing');

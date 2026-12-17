@@ -71,7 +71,7 @@ final class Llvm_Build
 			}
 			$end = hrtime(true);
 			return ['exit_code' => 0, 'executable' => getcwd() . '/program', 'qualification_key' => $tools->qualification,
-				'executor' => $config->llvm_executor, 'worker_ms' => (object)$timers,
+				'imported' => $tools->threaded?->imported ?? 0, 'executor' => $config->llvm_executor, 'worker_ms' => (object)$timers,
 				'qualification_cached' => $tools->cached, 'compiled' => array_keys($plan->dirty),
 				'reused' => count($plan->planned) - count($plan->dirty), 'cpp_objects' => count($cpp),
 				'linked' => $link, 'link_key' => $key, 'qualification_ms' => ($qualified - $start) / 1e6,

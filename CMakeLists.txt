@@ -222,6 +222,25 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
   target_link_libraries(scpp_llvm_support PRIVATE scpp_runtime)
   target_compile_options(scpp_llvm_support PRIVATE -ffunction-sections -fdata-sections)
   set_target_properties(scpp_llvm_support PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  if(TARGET scpp_llvm_executor AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 18
+     AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19 AND CMAKE_BUILD_TYPE STREQUAL "Release"
+     AND NOT "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_RELEASE}" MATCHES "sanitize|profile|coverage|instrument|march=|mcpu=|flto")
+    # Same driver, include search, configuration and source as the native archive.
+    add_library(scpp_llvm_helper_ir OBJECT EXCLUDE_FROM_ALL "${llvm_native_dir}/owners.cpp")
+    target_link_libraries(scpp_llvm_helper_ir PRIVATE scpp_runtime)
+    target_compile_options(scpp_llvm_helper_ir PRIVATE -ffunction-sections -fdata-sections -g0 -emit-llvm)
+    set_target_properties(scpp_llvm_helper_ir PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    set(helper_output "${CMAKE_BINARY_DIR}/scpp_llvm_helpers")
+    set(helper_policy "${llvm_native_dir}/owners.imports.json")
+    set(helper_publisher "${CMAKE_CURRENT_SOURCE_DIR}/compiler/06_native/llvm/publish.cmake")
+    add_custom_command(OUTPUT "${helper_output}.json" "${helper_output}.bc"
+      COMMAND ${CMAKE_COMMAND} -DBITCODE=$<TARGET_OBJECTS:scpp_llvm_helper_ir>
+        -DPOLICY=${helper_policy} -DOUTPUT=${helper_output} -DDRIVER=${CMAKE_CXX_COMPILER}
+        -DSUPPORT=$<TARGET_FILE:scpp_llvm_support> -DFACTS=${native_facts} -P ${helper_publisher}
+      DEPENDS scpp_llvm_helper_ir $<TARGET_OBJECTS:scpp_llvm_helper_ir> scpp_llvm_support
+        ${helper_policy} ${helper_publisher} ${native_facts} VERBATIM)
+    add_custom_target(scpp_llvm_helpers DEPENDS "${helper_output}.json" "${helper_output}.bc")
+  endif()
 endif()
 target_include_directories(scpp_runtime
   PUBLIC ${runtime_generated}/public

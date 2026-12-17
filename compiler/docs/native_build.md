@@ -229,7 +229,7 @@ separates emitted work from `native.compiled` (dirty IR paths), `reused`,
 
 * Clang compiles dirty text in groups bounded by `jobs`. Each object has a
   compilation identity and a separate SHA-256 receipt. An identical repair
-  can reuse the executable. Helper imports remain disabled.
+  can reuse the executable. Helper imports default to off.
 * Ninja checks active C++ inputs and depfiles. Its mutable outputs are
   snapshotted for linking. The manifest loader still uses prebuilt dependency
   artifacts. Pure IR builds skip Ninja. The SDK archive and bundle publisher
@@ -291,3 +291,54 @@ On dev002 run `python3 -B compiler/tests/retention/llvm_executor.py` for
 switching, qualification and interruption. Run `llvm_native.py --full` in
 the same directory with and without `SCPP_TEST_THREADED=1` for retained
 equivalence. See [measurements](../../specs/planning/compiler_capabilities/threaded_llvm_executor.md).
+
+### Optional native helper imports
+
+The threaded executor can import selected native C++ implementations before
+optimization. Clang remains the default. Omitting `llvm_imports` disables the
+feature for both executors. Build the additional SDK target once for the
+default Linux x86-64 Release preset with Clang and LLVM 18.
+
+```sh
+cmake --preset default
+cmake --build --preset default --target scpp_llvm_executor scpp_llvm_helpers
+python3 -B compiler/tests/retention/llvm_imports.py --quick
+```
+
+For example, use the following toolchain file with the public include path
+adjusted to the checkout and the existing `build ... --ir-llvm` command.
+
+```json
+{
+  "cxx": "clang++-18",
+  "flags": ["-std=c++23", "-stdlib=libc++", "-O2", "-g0", "-I", "/path/to/runtime/generated/public"],
+  "link_flags": ["-fuse-ld=lld", "-Wl,--gc-sections"],
+  "jobs": 8,
+  "llvm_executor": "threaded",
+  "llvm_imports": "owners4"
+}
+```
+
+The [SDK selection](../05_backend/emit_llvm/native/owners.imports.json) defines
+three experimental profiles. `owners3` supplies allocation from a value,
+identification and last-owner destruction. `owners4` adds unique destruction.
+`owners-native` also permits replacing selected handwritten
+`available_externally` definitions for optimization. All retain ordinary
+archive definitions for calls that survive optimization. The application
+must use O2 or O3 and the qualified, uninstrumented SDK. Rebuild the helper
+target after changing the support archive, layout facts or compiler.
+
+The host follows direct calls and invokes in compiler-emitted text through
+reachable fast paths. Each affected object key includes the selected symbols,
+replacement permissions and bitcode digest. Changes inside the single bundle
+invalidate its consumers together. A policy change can affect fewer units.
+The worker checks the exact bundle bytes, parses in each consuming context,
+checks target, layout, function type, calling convention and ABI attributes,
+then links needed bodies. Invalid inputs fail the build. No helper file is
+opened by a worker batch without consumers. The host still checks the SDK
+on an opted-in no-op. `native.imported` counts bodies selected by the worker
+in this invocation, and `native.worker_ms.import` is cumulative across lanes.
+An imported body can remain a call after optimization.
+
+See [Goal IV](../../specs/planning/compiler_capabilities/selective_llvm_imports.md)
+for full tests, performance and the boundaries of the replacement experiment.

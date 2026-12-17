@@ -21,12 +21,13 @@ Recorded 2026-12-17. Review each goal against the original baseline and its own 
 | 3 | B0 · Dead code audit | [Committed in `7e4e1101c`](physical_descriptor_b0.md) | Review retained candidates before changing optimizer visibility |
 | 4 | B0.1 · Legacy generated lowering contracts | [Committed in `c81209b9a`](physical_descriptor_b01.md) | Review compiler, generator and generated reductions before B1 |
 | 5 | B1 · Ownership optimizer visibility | [Committed in `b9e435ea3`](physical_descriptor_b1.md) | Allocation visibility explored in B1.1 |
-| 5a | B1.1 · Selective imports and compiler workers | [Experiment on dev002](physical_descriptor_b11.md) | Review before any production change |
+| 5a | B1.1 · Selective imports and compiler workers | [Experiment on dev002](physical_descriptor_b11.md) | Followed by Goal IV |
 | 5b | Build-scoped LLVM workers | [Three-way comparison on dev002](llvm_build_workers.md) | Review memory, scheduling and failure handling before integration |
 | 5c | Native build graph | [Incremental audit and seven proposed slices](native_build_graph_plan.md) | Review LLVM publication, object planning and executor integration |
 | 5d | Goal I · Incremental LLVM emission | [Verified on dev002](incremental_llvm_emission.md) | Complete |
 | 5e | Goal II · Native objects and publication | [Reference builds on dev002](native_llvm_build.md) | Complete |
 | 5f | Goal III · Build-scoped LLVM executor | [Threaded comparison on dev002](threaded_llvm_executor.md) | Review before changing defaults |
+| 5g | Goal IV · Selective native implementation imports | [Ownership results and replacement study](selective_llvm_imports.md) | Opt-in, retain handwritten fallback |
 | 6 | B2–B3 · Vector optimizer visibility with the current ABI | Planned | Compare ownership and vector workloads, including nested and managed elements |
 | 7 | C1–C4 · Representation experiments and shared generic bodies | Deferred for design review | Review each experiment before changing production storage or ABI |
 

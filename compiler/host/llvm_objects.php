@@ -91,6 +91,7 @@ final class Llvm_Objects
 		foreach ($manifest['sources'] as $name) {
 			$path = $bundle . '/' . $name;
 			$key = llvm_toolchain::key([$tools->codegen, $path, $manifest['artifacts'][$name]]);
+			$key = $tools->threaded?->imports?->plan($path, $key) ?? $key;
 			$output = 'llvm-objects/' . $key . '.o';
 			$this->planned[$path] = $output;
 			if (!$store->reuse($output)) $this->dirty[$path] = $output;

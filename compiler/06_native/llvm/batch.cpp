@@ -2,6 +2,8 @@
 #include <atomic>
 #include <chrono>
 #include <thread>
+#include <llvm/Bitcode/BitcodeReader.h>
+#include <llvm/Linker/Linker.h>
 #include <llvm/IR/LegacyPassManager.h>
 #include <llvm/IR/Verifier.h>
 #include <llvm/IRReader/IRReader.h>
@@ -18,6 +20,66 @@ static constexpr auto triple = "x86_64-pc-linux-gnu";
 
 static double elapsed(Clock::time_point start) {
     return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+}
+
+// Accept the simple C ABI used by the SDK. Inferred optimizer facts such as
+// nocapture and readonly need not appear on the application's declarations.
+static bool compatible(const Function& decl, const Function& body) {
+    if (decl.getFunctionType() != body.getFunctionType() || decl.isVarArg() ||
+        decl.getCallingConv() != CallingConv::C || body.getCallingConv() != CallingConv::C ||
+        decl.getAddressSpace() != body.getAddressSpace() ||
+        (decl.doesNotThrow() && !body.doesNotThrow()) || decl.doesNotReturn() != body.doesNotReturn())
+        return false;
+    for (unsigned i = 0; i <= decl.arg_size(); ++i) {
+        for (auto kind : {Attribute::ByVal, Attribute::ByRef, Attribute::InAlloca, Attribute::StructRet,
+                          Attribute::Preallocated, Attribute::Nest, Attribute::InReg, Attribute::SExt,
+                          Attribute::ZExt, Attribute::SwiftSelf, Attribute::SwiftError, Attribute::SwiftAsync}) {
+            if (decl.getAttributes().hasAttributeAtIndex(i, kind) ||
+                body.getAttributes().hasAttributeAtIndex(i, kind)) return false;
+        }
+    }
+    return true;
+}
+
+static bool import_bodies(Module& unit, const Options& options, const Unit& job,
+                          Result& result, raw_ostream& log) {
+    auto parsed = parseBitcodeFile(MemoryBufferRef(options.bitcode, "sdk"), unit.getContext());
+    if (!parsed) {
+        logAllUnhandledErrors(parsed.takeError(), log);
+        return false;
+    }
+    auto& helpers = **parsed;
+    if (helpers.getTargetTriple() != unit.getTargetTriple() || helpers.getDataLayout() != unit.getDataLayout()) {
+        log << "incompatible helper target or data layout";
+        return false;
+    }
+    for (auto& [name, replace] : job.symbols) {
+        auto* decl = unit.getFunction(name);
+        auto* body = helpers.getFunction(name);
+        if (!decl || !body || body->isDeclaration() || !body->hasExternalLinkage() ||
+            (!decl->isDeclaration() && !(replace && decl->hasAvailableExternallyLinkage())) ||
+            !compatible(*decl, *body)) {
+            log << "incompatible or missing helper: " << name;
+            return false;
+        }
+        if (!decl->isDeclaration()) decl->deleteBody();
+    }
+    for (auto& body : helpers) {
+        if (body.isDeclaration() || !body.hasExternalLinkage()) continue;
+        auto* decl = unit.getFunction(body.getName());
+        if (!decl || decl->use_empty() || !job.symbols.contains(body.getName().str())) {
+            body.deleteBody();
+            continue;
+        }
+        body.setLinkage(GlobalValue::AvailableExternallyLinkage);
+        ++result.imported;
+    }
+    if (!result.imported) return true;
+    if (Linker::linkModules(unit, std::move(*parsed), Linker::Flags::LinkOnlyNeeded)) {
+        log << "helper linking failed";
+        return false;
+    }
+    return !verifyModule(unit, &log);
 }
 
 static bool emit(TargetMachine& machine, const Options& options, const Unit& job, Result& result) {
@@ -38,11 +100,21 @@ static bool emit(TargetMachine& machine, const Options& options, const Unit& job
     }
     unit->setTargetTriple(triple);
     unit->setDataLayout(machine.createDataLayout());
-    unit->setPICLevel(PICLevel::BigPIC);
-    if (options.pie) unit->setPIELevel(PIELevel::Large);
+    if ((unit->getModuleFlag("PIC Level") && unit->getPICLevel() != PICLevel::BigPIC) ||
+        (unit->getModuleFlag("PIE Level") && unit->getPIELevel() != (options.pie ? PIELevel::Large : PIELevel::Default))) {
+        log << "incompatible LLVM relocation flags";
+        return false;
+    }
+    if (!unit->getModuleFlag("PIC Level")) unit->setPICLevel(PICLevel::BigPIC);
+    if (options.pie && !unit->getModuleFlag("PIE Level")) unit->setPIELevel(PIELevel::Large);
     if (verifyModule(*unit, &log)) return false;
     result.parse_ms = elapsed(start);
     start = Clock::now();
+    if (!job.symbols.empty()) {
+        if (!import_bodies(*unit, options, job, result, log)) return false;
+        result.import_ms = elapsed(start);
+        start = Clock::now();
+    }
     LoopAnalysisManager loops;
     FunctionAnalysisManager functions;
     CGSCCAnalysisManager scc;

@@ -62,7 +62,7 @@ final class llvm_toolchain
 			$context['version'], $layout, $this->flags, getcwd()]);
 		if ($config->llvm_executor === 'threaded') {
 			require_once __DIR__ . '/llvm_threaded.php';
-			$this->threaded = new llvm_threaded($sdk, $context, $this->flags);
+			$this->threaded = new llvm_threaded($sdk, $context, $this->flags, $config->llvm_imports);
 			$this->codegen = self::key([$this->codegen, $this->threaded->identity]);
 		}
 	}

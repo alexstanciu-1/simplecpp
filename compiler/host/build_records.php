@@ -16,6 +16,7 @@ final class native_toolchain_configuration
 	public private(set) string $python;
 	public private(set) int $jobs /** uint32 */;
 	public private(set) string $llvm_executor;
+	public private(set) ?string $llvm_imports;
 
 	/**
 	 * @param string[] $flags
@@ -27,7 +28,7 @@ final class native_toolchain_configuration
 		?string $cache,
 		string $ninja,
 		string $python,
-		int $jobs /** uint32 */, string $executor)
+		int $jobs /** uint32 */, string $executor, ?string $imports)
 	{
 		$this->cxx = $cxx;
 		$this->flags = $flags;
@@ -37,13 +38,14 @@ final class native_toolchain_configuration
 		$this->python = $python;
 		$this->jobs = $jobs;
 		$this->llvm_executor = $executor;
+		$this->llvm_imports = $imports;
 	}
 
 	/** Validate the decoded host input before publishing a reusable configuration. */
 	public static function from_fields(mixed $config): native_toolchain_configuration
 	{
 		if (!is_array($config)) throw new \RuntimeException('Expected native toolchain configuration object');
-		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs', 'llvm_executor']) !== []) {
+		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs', 'llvm_executor', 'llvm_imports']) !== []) {
 			throw new \RuntimeException('Unknown native toolchain configuration field');
 		}
 		$flags = self::string_list($config['flags'] ?? null, 'flags');
@@ -59,9 +61,11 @@ final class native_toolchain_configuration
 		}
 		$executor = array_key_exists('llvm_executor', $config) ? $config['llvm_executor'] : 'clang';
 		if (!in_array($executor, ['clang', 'threaded'], true)) throw new \RuntimeException('Expected clang or threaded LLVM executor');
+		$imports = array_key_exists('llvm_imports', $config) ? self::string($config['llvm_imports'], 'llvm_imports') : null;
+		if ($imports !== null && $executor !== 'threaded') throw new \RuntimeException('LLVM imports require the threaded executor');
 		return new native_toolchain_configuration(self::string($config['cxx'] ?? null, 'cxx'), $flags, $link_flags,
 			isset($config['cache']) ? self::string($config['cache'], 'cache') : null, self::string($config['ninja'] ?? 'ninja', 'ninja'),
-			self::string($config['python'] ?? 'python3', 'python'), $jobs, $executor);
+			self::string($config['python'] ?? 'python3', 'python'), $jobs, $executor, $imports);
 	}
 
 	private static function string(mixed $value, string $name): string
