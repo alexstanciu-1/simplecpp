@@ -112,25 +112,17 @@ final class callback_type_definition extends type_definition implements referenc
 /** Non-owning context and invocation function for a synchronous nullary consumer. */
 final class callback_view_type extends type_definition
 {
-	/** PROPERTIES */
 	public private(set) callback_type_definition $signature;
 
-	/** CONSTRUCTOR */
 	public function __construct()
 	{
 		parent::__construct('callback_view<void>');
 		$this->signature = new callback_type_definition(type_void::instance(), []);
 	}
 
-	/** METHODS */
 	public function cpp_type(): string
 	{
 		return 'std::pair<const void*, void (*)(const void*)>';
-	}
-
-	public function lower_cpp_invoke(string $view): string
-	{
-		return $view . '.second(' . $view . '.first)';
 	}
 
 	/** @return string[] */

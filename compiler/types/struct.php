@@ -962,12 +962,6 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $value;
 	}
 
-	/** Emission demand belongs to live source watches, including standalone preparation. */
-	public function uses_helper(dependency_use $use): bool
-	{
-		return $this->dependencies?->has_use($this->symbol, $use) ?? false;
-	}
-
 	/** Intern the result while observable without making the payload retain its own carrier. */
 	public function record_result(): aggregate_result_type_definition
 	{

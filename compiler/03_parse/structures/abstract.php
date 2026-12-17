@@ -272,12 +272,6 @@ interface ast_take_output
 	public function reset_preparation(): void;
 }
 
-/** A lexical block or traversal owning resources in a suspended generator. */
-interface ast_resume_scope
-{
-	public function lexical_root(): ast_file_node;
-}
-
 /** Resolve a prepared name without pinning a declaration replaced by a later edit. */
 interface prepared_name_target
 {

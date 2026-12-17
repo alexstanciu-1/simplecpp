@@ -166,19 +166,16 @@ extension of the implemented language contract.
 
 ## Loops and shared traversal
 
-`Cpp_Emitter::statements` now owns ordinary and producer statement traversal; the
-separate generator sequence walker is removed. `cpp_resume_context` is temporary
-lowering state: resume numbering, label numbering, non-owning lexical scope links
-and loop cleanup boundaries/update targets. No AST node, type fact or preparation
-cache was added. Existing loop preparation visits each region once.
+[Shared generator lowering](../05_backend/lowering/generators.php) builds resume
+states in `lowered_generator::steps`. [Generator_Control](../05_backend/lowering/generator_control.php)
+records the destination state and live cleanup depth in each `generator_target`.
+A jump carries the cleanup actions computed by `drops_to` along the parent chain.
+Both backends consume those states.
 
-While/do-while remain native loops. A producer for initializer executes once before
-a native while; continue cleans exited lexical scopes and jumps to its update label.
-The update uses the ordinary binding/snapshot emitter. Normal functions retain their
-existing native for shape and RAII. Persistent for-header locals are included in the
-frame inventory and destroyed on loop exit; body locals are cleaned on each iteration.
-Normal lexical exit and transfers share `generator_cleanup`; return, exceptions and
-abandonment use cursor close. Yield itself does not clean active locals.
+A suspended for loop runs its initializer once. Continue drops body locals before
+entering the update state. Header locals remain live through the update and are
+released on exit. A do-while loop enters the body before its first test. Yield
+preserves the live frame for the next resume or close.
 
 Tests include empty loops, do-while's first iteration, nested loops, break/continue
 after yield, for-init/update side effects, repeated owning body-local construction,
@@ -187,18 +184,11 @@ Cross-file for/do/while edits and invalid bodies recover to fresh emitted artifa
 
 ## Suspended foreach
 
-Ordinary and suspended foreach use the same `iterable_type` emission protocol:
-`lower_cpp_iteration_storage`, `lower_cpp_iteration_initialize` and
-`lower_cpp_iteration_next`. Storage is separate from initialization so the same
-metadata-generated traversal can use stack state or prefixed cursor-frame members.
-There is no handwritten collection-family dispatch or runtime ABI change.
-
-Each suspended foreach contributes one concrete frame resource to the existing
-lexical slot inventory: optional retained receiver, required output/key storage,
-and generated traversal state. Its live flag participates in ordinary cursor move,
-close and reverse cleanup. `cpp_resume_context.scopes` can also reference a foreach
-header resource, so continue keeps it while exit destroys it. Custom Iterator output
-staging still protects an existing destination when next returns false.
+Suspended traversal keeps its iteration state in the cursor frame. When the
+loop retains a receiver, the iteration pin participates in the live cleanup
+chain. Continue keeps the traversal resource alive. Leaving the loop releases
+it. Custom Iterator output staging protects an existing destination when next
+returns false.
 
 Preparation reuses the normal foreach binding, conversion and method-watch path.
 It adds only receiver-boundary and nested-cursor checks; no new AST node, retained

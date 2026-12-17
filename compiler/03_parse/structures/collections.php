@@ -142,17 +142,6 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		$this->byte_access = null;
 	}
 
-	/** A run of successive receivers ends at its guard; an index inside a key is a separate expression. */
-	public function in_nullsafe_index_run(): bool
-	{
-		$read = $this;
-		while (($parent = $read->parent) instanceof ast_index_expression || $parent instanceof ast_field_expression || $parent instanceof ast_call_expression) {
-			if ($parent->receiver !== $read) return false;
-			$read = $parent;
-		}
-		return $read->parent instanceof ast_nullsafe_member && $read->parent->operand === $read;
-	}
-
 	public function settle_element(type_definition $type, ?byte_index_access $byte_access = null): void
 	{
 		$this->settle_value($type, null);

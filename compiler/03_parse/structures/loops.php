@@ -121,7 +121,7 @@ final class ast_continue_statement extends ast_loop_transfer
 }
 
 /** foreach (items as key => value) owns its source, produced bindings and braced body. */
-final class ast_foreach_statement extends ast_repeating_statement implements ast_resume_scope
+final class ast_foreach_statement extends ast_repeating_statement
 {
 	/** PROPERTIES */
 	public private(set) ast_expression $source_value;

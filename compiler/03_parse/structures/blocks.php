@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Common owning statement sequence and lexical scope; function bodies add completion and dependency state. */
-abstract class ast_statement_block extends ast_node implements ast_resume_scope
+abstract class ast_statement_block extends ast_node
 {
 	/** Native owning; body declaration scope. */
 	public private(set) scope $scope;
