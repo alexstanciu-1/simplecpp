@@ -239,6 +239,16 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
         -DSUPPORT=$<TARGET_FILE:scpp_llvm_support> -DFACTS=${native_facts} -P ${helper_publisher}
       DEPENDS scpp_llvm_helper_ir $<TARGET_OBJECTS:scpp_llvm_helper_ir> scpp_llvm_support
         ${helper_policy} ${helper_publisher} ${native_facts} VERBATIM)
+    add_custom_target(scpp_owner_visibility
+      COMMAND scpp_llvm_visibility $<TARGET_OBJECTS:scpp_llvm_helper_ir> ${helper_policy}
+        "${CMAKE_BINARY_DIR}/owner_fast_paths"
+      DEPENDS scpp_llvm_visibility scpp_llvm_helper_ir ${helper_policy} VERBATIM)
+    add_custom_target(scpp_check_owner_visibility
+      COMMAND ${CMAKE_COMMAND} -E compare_files "${CMAKE_BINARY_DIR}/owner_fast_paths.ll"
+        "${llvm_native_dir}/../owner_fast_paths.ll"
+      COMMAND ${CMAKE_COMMAND} -E compare_files "${CMAKE_BINARY_DIR}/owner_fast_paths.abi.ll"
+        "${llvm_native_dir}/../owner_fast_paths.abi.ll"
+      DEPENDS scpp_owner_visibility VERBATIM)
     add_custom_target(scpp_llvm_helpers DEPENDS "${helper_output}.json" "${helper_output}.bc")
   endif()
 endif()

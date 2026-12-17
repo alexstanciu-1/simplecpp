@@ -9,7 +9,7 @@ import subprocess as sp
 import tempfile
 import threading
 
-from llvm_native import Build, ROOT, command
+from llvm_native import Build, FLAGS, ROOT, command
 from llvm_executor import configure, sources, expected, monitor, WORKER
 
 SDK = WORKER.parent
@@ -53,6 +53,34 @@ def validation(work):
           error='incompatible')
 
 
+def fallback(work):
+    # The archive is sufficient even when the optional SDK was never published.
+    sdk = work/'archive'
+    sdk.mkdir()
+    for name in ('libscpp_llvm_support.a', 'native-layout'):
+        (sdk/name).symlink_to(SDK/name)
+    source = (ROOT/'experiments/descriptor_carriers/current.phs').read_text()
+    for arm in ('clang', 'threaded'):
+        if arm == 'threaded':
+            for name in ('scpp_llvm_executor', 'scpp_llvm_executor.sdk'):
+                (sdk/name).symlink_to(SDK/name)
+        b = Build(work/arm, {'main.phs':'echo strong(3);return 0;', 'carrier.phs':source}, sdk)
+        try:
+            configure(b, arm)
+            for level in (0, 2, 3):
+                b.options['flags'] = [*FLAGS, f'-O{level}']
+                assert not b.check(3, 2, True, fresh=True)['native']['imported']
+                b.check(3, 0, False)
+            if arm == 'threaded':
+                b.options['llvm_imports'] = 'owners-native'
+                b.check(3, failure='Build the scpp_llvm_helpers SDK target first')
+                del b.options['llvm_imports']
+                b.check(3, 0, False)
+        finally:
+            b.close()
+    print('archive-only SDK and explicit missing-import failure passed')
+
+
 def revisions(work):
     sdk = isolated_sdk(work)
     descriptor = sdk/'scpp_llvm_helpers.json'
@@ -72,13 +100,13 @@ def revisions(work):
         check(32)
         b.options['llvm_imports'] = 'owners3'
         initial = check(4)
-        assert initial['imported'] == 12, initial
+        assert initial['imported'] == 8, initial
         check(0)
         # Shared-only units have no dependency on the extra unique symbol.
         b.options['llvm_imports'] = 'owners4'
         check(0)
         b.options['llvm_imports'] = 'owners-native'
-        assert check(4)['imported'] > 12
+        assert check(4)['imported'] > 8
         check(0)
         data = bc.read_bytes()
         bc.write_bytes(b'damaged')
@@ -101,10 +129,10 @@ def revisions(work):
         b.options['llvm_imports'] = 'owners3'
         record['groups']['base'].remove('scpp_owner_identify')
         descriptor.write_text(json.dumps(record))
-        assert check(4)['imported'] == 8
+        assert check(4)['imported'] == 4
         record['groups']['base'].append('scpp_owner_identify')
         descriptor.write_text(json.dumps(record))
-        assert check(4)['imported'] == 12
+        assert check(4)['imported'] == 8
         check(0)
         b.options['llvm_imports'] = 'absent'
         check(None,'Unknown LLVM import profile')
@@ -121,7 +149,7 @@ def profiles(work):
         b.options['llvm_imports'] = profile
         try:
             n = b.check(3, 2, True, fresh=True)['native']
-            assert n['imported'] == {'owners3':3,'owners4':4,'owners-native':11}[profile], n
+            assert n['imported'] == {'owners3':2,'owners4':3,'owners-native':11}[profile], n
             b.check(3, 0, False)
             (b.app/'main.phs').write_text('echo strong(4);return 0;')
             assert not b.check(4, 1, True, fresh=True)['native']['imported']
@@ -141,8 +169,8 @@ def sample(work, profile, memory):
             src[name] += (f'function exclusive{i}(int $x):int {{ $a unique<Cell{i}> = new Cell{i}(); '
                           f'$a->n = $x; $b unique<Cell{i}> = move($a); return $b->n; }}\n')
         b = Build(Path(tmp),src)
-        configure(b,'threaded')
-        if profile:
+        configure(b,'clang' if profile == 'clang' else 'threaded')
+        if profile and profile != 'clang':
             b.options['llvm_imports'] = profile
         stop, peaks = threading.Event(), [0.,0.]
         thread = threading.Thread(target=monitor,args=(b.p.pid,stop,peaks))
@@ -153,7 +181,7 @@ def sample(work, profile, memory):
             n = row['native']
             assert n['qualification_cached']
             if profile in ('owners3', 'owners4'):
-                assert n['imported'] == (96 if profile == 'owners3' else 128), n
+                assert n['imported'] == (64 if profile == 'owners3' else 96), n
             noop = b.check(expected(256),0,False)
             return [row['ns']/1e6,n['native_ms'],n['objects_ms'],n['link_and_publish_ms'],noop['ns']/1e6,
                     n['imported'],*n['worker_ms'].values(),(b.native/'program').stat().st_size,*peaks]
@@ -169,7 +197,7 @@ def measure(work):
     configure(b,'threaded')
     b.check('')
     b.close()
-    modes = [None,*PROFILES]
+    modes = ['clang',None,*PROFILES]
     for memory in [False,True]:
         results = {m:[] for m in modes}
         for i in range(3 if memory else 4):
@@ -191,5 +219,6 @@ if __name__ == '__main__':
         else:
             validation(work)
             if not args.quick:
+                fallback(work)
                 revisions(work)
                 profiles(work)

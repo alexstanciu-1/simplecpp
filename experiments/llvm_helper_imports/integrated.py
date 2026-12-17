@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Goal IV controls. Run in scratch after benchmark.py emit, with root set as in benchmark.py."""
+"""Goal IV and V controls. Run in scratch after benchmark.py emit, with root set as in benchmark.py."""
 from benchmark import P, root, order, run, sp, os, sys, json, statistics, build, now, archive
 from diagnose import declarations, probe
 import re
@@ -34,15 +34,24 @@ class Batch:
         return [row[k] for k in ('imported','parse','import','optimize','codegen')]
 
 
-def measure():
-    results = {m:[] for m in arms}
+def measure(baseline=None):
+    source = P('llvm/input/current.ll')
+    modes = arms
+    if baseline:
+        modes = ['old-clang', 'old-plain', 'bare-clang', 'bare-plain', *arms[:-2]]
+        bare = P('bare.ll')
+        bare.write_text(declarations(source.read_text()))
+        assert 'define available_externally' not in bare.read_text()
+        assert baseline.read_text().count('define available_externally') == 11
+    results = {m:[] for m in modes}
     b = Batch()
     for i in range(-1,6):
-        for m in order(arms,i):
-            row = build(b,m,'llvm/input/current.ll',m)
+        for m in order(modes,i):
+            src = baseline if m.startswith('old-') else bare if m.startswith('bare-') else source
+            row = build(b,m.removeprefix('old-').removeprefix('bare-'),src,m)
             if i>=0:
                 results[m].append(row)
-    for m in ['cpp',*arms]:
+    for m in ['cpp',*modes]:
         run('llvm-strip-18','-o',m+'.small',m+'.exe')
         asm = run('llvm-objdump-18','-dC','--no-show-raw-insn',m+'.exe')
         P(m+'.asm').write_text(asm)
@@ -51,18 +60,18 @@ def measure():
         print('build',m,P(m+'.small').stat().st_size,*[round(statistics.median(col),3) for col in zip(*results.get(m,[]))])
     values = {}
     for i in range(20):
-        for m in order(['cpp',*arms],i):
+        for m in order(['cpp',*modes],i):
             for line in run('./'+m+'.exe','192').splitlines():
                 name,val = line.split(',')
                 values.setdefault(name,{}).setdefault(m,[]).append(float(val))
-    print('op','cpp',*arms)
+    print('op','cpp',*modes)
     for name,row in values.items():
-        print(name,*[round(statistics.median(row[m]),3) for m in ['cpp',*arms]])
+        print(name,*[round(statistics.median(row[m]),3) for m in ['cpp',*modes]])
     probe(b)
 
 
-def fixtures():
-    for mode in ('owners3','owners4','decl'):
+def fixtures(modes):
+    for mode in modes:
         for name in ('owner_formation','owner_capture_lifetime','owner_construction',
                      'managed_field_writes','generalized_results','record_references'):
             sp.run(['python3','-B',root/'compiler/tests/compiler_capabilities/run.py',name,
@@ -76,10 +85,22 @@ if __name__ == '__main__':
         for i,src in enumerate(args):
             if src.endswith('.ll'):
                 dest = src+'.o'
-                Batch().compile(os.environ['SCPP_FIXTURE_PROFILE'],src,dest)
+                mode = os.environ['SCPP_FIXTURE_PROFILE']
+                if mode.startswith('bare-'):
+                    stripped = P(src + '.abi.ll')
+                    stripped.write_text(declarations(P(src).read_text()))
+                    src = stripped
+                if mode == 'bare-clang':
+                    sp.run(['clang-18','-O3','-c',src,'-o',dest],check=True)
+                else:
+                    Batch().compile(mode.removeprefix('bare-'),src,dest)
                 args[i] = dest
         os.execvp('clang++-18',['clang++-18',*args])
     elif sys.argv[1:] == ['fixtures']:
-        fixtures()
+        fixtures(('owners3','owners4','decl'))
+    elif sys.argv[1:] == ['fallback']:
+        fixtures(('bare-clang','bare-plain','plain'))
+    elif sys.argv[1:2] == ['retirement']:
+        measure(P(sys.argv[2]))
     else:
         measure()

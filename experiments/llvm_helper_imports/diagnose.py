@@ -1,9 +1,9 @@
 from benchmark import *
-import re
 
 def declarations(source):
-    return re.sub(r'^define available_externally ([^\n]*?@scpp_owner_[^\n]*?)[ ]\{\n.*?^\}',
-                  r'declare \1',source,flags=re.M|re.S)
+    emitted = (native.parent/'owner_fast_paths.ll').read_text()
+    abi = (native.parent/'owner_fast_paths.abi.ll').read_text()
+    return source.replace(emitted, abi)
 
 def probe(w):
     directory=root/'compiler/tests/compiler_capabilities'

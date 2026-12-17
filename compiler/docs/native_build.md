@@ -292,6 +292,35 @@ switching, qualification and interruption. Run `llvm_native.py --full` in
 the same directory with and without `SCPP_TEST_THREADED=1` for retained
 equivalence. See [measurements](../../specs/planning/compiler_capabilities/threaded_llvm_executor.md).
 
+### Ownership visibility and the archive fallback
+
+The LLVM emitter includes a [generated optimization fragment](../05_backend/emit_llvm/owner_fast_paths.ll)
+in units that use ownership. Clang and the threaded executor both see the
+same eleven `available_externally` functions even with imports disabled.
+Any call left by optimization resolves through `libscpp_llvm_support.a`.
+Ordinary Clang needs neither the worker nor the helper bundle. A threaded
+build without imports needs the worker but can omit the bundle. Explicitly
+requested missing or invalid imports fail before publication.
+
+The [native entry points](../05_backend/emit_llvm/native/owners.cpp) and
+their included C++ implementations own semantics. After changing them,
+the application control header or the replacement inventory, maintainers
+use the qualified Linux x86-64 Clang and LLVM 18 Release SDK to check both
+distributed files.
+
+```sh
+cmake --preset default
+cmake --build --preset default --target scpp_check_owner_visibility
+```
+
+This regenerates both files under `build/clang` and compares them byte for
+byte. Review any differences, copy `owner_fast_paths.ll` and
+`owner_fast_paths.abi.ll` together into `compiler/05_backend/emit_llvm/`,
+and repeat the check. The second file is a declarations-only test control.
+Application builds do not run the generator. Project reuse hashes the embedded
+fragment, and object reuse depends on each emitted unit's bytes. See
+[Goal V](../../specs/planning/compiler_capabilities/ownership_llvm_retirement.md).
+
 ### Optional native helper imports
 
 The threaded executor can import selected native C++ implementations before
@@ -320,9 +349,10 @@ adjusted to the checkout and the existing `build ... --ir-llvm` command.
 ```
 
 The [SDK selection](../05_backend/emit_llvm/native/owners.imports.json) defines
-three experimental profiles. `owners3` supplies allocation from a value,
-identification and last-owner destruction. `owners4` adds unique destruction.
-`owners-native` also permits replacing selected handwritten
+three experimental profiles. `owners3` permits allocation from a value,
+identification and the legacy last-owner helper. Generated shared release
+already contains last-owner destruction, so current callers typically use two.
+`owners4` adds unique destruction. `owners-native` also permits replacing generated
 `available_externally` definitions for optimization. All retain ordinary
 archive definitions for calls that survive optimization. The application
 must use O2 or O3 and the qualified, uninstrumented SDK. Rebuild the helper

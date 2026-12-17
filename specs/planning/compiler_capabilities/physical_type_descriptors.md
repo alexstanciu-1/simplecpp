@@ -27,7 +27,8 @@ Recorded 2026-12-17. Review each goal against the original baseline and its own 
 | 5d | Goal I · Incremental LLVM emission | [Verified on dev002](incremental_llvm_emission.md) | Complete |
 | 5e | Goal II · Native objects and publication | [Reference builds on dev002](native_llvm_build.md) | Complete |
 | 5f | Goal III · Build-scoped LLVM executor | [Threaded comparison on dev002](threaded_llvm_executor.md) | Review before changing defaults |
-| 5g | Goal IV · Selective native implementation imports | [Ownership results and replacement study](selective_llvm_imports.md) | Opt-in, retain handwritten fallback |
+| 5g | Goal IV · Selective native implementation imports | [Ownership results and replacement study](selective_llvm_imports.md) | Opt-in, followed by Goal V |
+| 5h | Goal V · Retire handwritten ownership LLVM | [Generated visibility and archive fallback](ownership_llvm_retirement.md) | Review compilation cost and profile overlap |
 | 6 | B2–B3 · Vector optimizer visibility with the current ABI | Planned | Compare ownership and vector workloads, including nested and managed elements |
 | 7 | C1–C4 · Representation experiments and shared generic bodies | Deferred for design review | Review each experiment before changing production storage or ABI |
 

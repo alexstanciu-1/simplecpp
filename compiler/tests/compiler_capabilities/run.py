@@ -547,8 +547,15 @@ def execute_backend(args, mode, output, clang):
 
 
 def verify_owner_fast_paths(args, work, clang):
-    # Compile a caller in the same IR unit so O2 sees the production helper bodies.
-    source = (NATIVE.parent / 'owner_fast_paths.ll').read_text()
+    # Share both native objects across the optimized and archive-only probes.
+    for source in (FIXTURES / 'owner_fast_paths.cpp', NATIVE / 'owners.cpp'):
+        run([*clang, '-c', source, '-o', work / (source.stem + '.o')], check=True)
+    for suffix in ('.ll', '.abi.ll'):
+        verify_owner_bridge(args, work, clang, suffix)
+
+
+def verify_owner_bridge(args, work, clang, suffix):
+    source = (NATIVE.parent / ('owner_fast_paths' + suffix)).read_text()
     operations = ('lock', 'retain_weak', 'take', 'drop_weak', 'replace_weak', 'replace_shared')
     for name in operations:
         arguments = 'ptr %slot' + (', ptr %next' if name.startswith('replace_') else '')
@@ -563,9 +570,9 @@ def verify_owner_fast_paths(args, work, clang):
     run([args.opt, '-O2', '-S', bridge, '-o', optimized], check=True)
     bodies = optimized.read_text()
     for name in operations:
-        assert f'@scpp_owner_{name}(' not in bodies, name
+        assert (f'@scpp_owner_{name}(' in bodies) == (suffix == '.abi.ll'), name
     exe = work / 'owner_probe'
-    run([*clang, optimized, FIXTURES / 'owner_fast_paths.cpp', NATIVE / 'owners.cpp',
+    run([*clang, optimized, work / 'owner_fast_paths.o', work / 'owners.o',
          args.archive, '-o', exe], check=True)
     run([exe], check=True)
     if platform.system() == 'Linux' and platform.machine() == 'x86_64':
