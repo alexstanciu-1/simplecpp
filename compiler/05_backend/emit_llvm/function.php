@@ -25,7 +25,7 @@ trait Scalar_Llvm_Function
 		foreach ($fn->places as $place) $text .= "  %$place->name = alloca " . self::storage_type($place) . "\n";
 		// CoroSplit needs fixed allocas in the entry block, before the first suspend.
 		if ($task) $text .= self::task_start();
-		$flow = new Llvm_Control();
+		$flow = new Llvm_Control($this);
 		$flow->in_task = $task;
 		foreach ($fn->structured_control ? Llvm_Structured::instructions($fn->instructions) : $fn->instructions as $step) {
 			$edge = $step instanceof lowered_cleanup_edge ? $step : null;
@@ -57,7 +57,6 @@ trait Scalar_Llvm_Function
 				$text .= $try ? $flow->call($call, $step->result, $actions) : "  call $call\n";
 				continue;
 			}
-			if ($step instanceof lowered_cleanup_local && in_array($step->destructor, [builtin_drop::shared, builtin_drop::weak, builtin_drop::unique], true)) $this->uses_owners = true;
 			if ($step instanceof lowered_cleanup_local && in_array($step->destructor, [builtin_drop::file_invocation, builtin_drop::file_attempt], true)) {
 				$helper = 'scpp_' . $step->destructor->value;
 				$this->scalar_helpers[$helper] = "declare void @$helper(ptr) nounwind\n";
@@ -153,7 +152,7 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_cursor_open) {
 				if ($step->contract->record_collection !== null) throw new \LogicException('LLVM generator record collection capture is unsupported');
-				$this->uses_cursors = $this->uses_owners = true;
+				$this->uses_cursors = true;
 				$this->cursor_closes[$step->contract->name] ??= false;
 				$frame = $step->frame->name;
 				if ($step->arguments) {
@@ -168,7 +167,7 @@ trait Scalar_Llvm_Function
 						elseif ($step->contract->capture_types[$i] === 'string') {
 							$this->scalar_helpers['string_move_construct'] = "declare void @scpp_string_move_construct(ptr, ptr) nounwind\n";
 							$text .= "  call void @scpp_string_move_construct(ptr $slot, ptr %$argument->name)\n";
-						} else $text .= "  %owned_{$frame}_$i = call ptr @scpp_owner_take(ptr %$argument->name)\n  store ptr %owned_{$frame}_$i, ptr $slot\n";
+						} else $text .= "  %owned_{$frame}_$i = call ptr @{$this->owner('take')}(ptr %$argument->name)\n  store ptr %owned_{$frame}_$i, ptr $slot\n";
 					}
 					continue;
 				}
@@ -181,10 +180,11 @@ trait Scalar_Llvm_Function
 					$text .= "  store %cursor_frame zeroinitializer, ptr %$frame\n";
 					continue;
 				}
-				$acquire = $step->contract->capture_type === 'vector' ? 'scpp_cursor_copy_vector' : 'scpp_owner_take';
-				if ($step->contract->capture_type === 'string') $acquire = 'scpp_cursor_copy_string';
-				if (in_array($step->contract->capture_type, ['hash', 'mixed', 'dynamic'], true)) $acquire = 'scpp_cursor_copy_' . $step->contract->capture_type;
-				if (in_array($step->contract->capture_type, ['vector', 'hash', 'mixed', 'dynamic', 'string'], true)) $this->scalar_helpers[$acquire] = "declare ptr @$acquire(ptr)\n";
+				$type = $step->contract->capture_type;
+				if (in_array($type, ['vector', 'hash', 'mixed', 'dynamic', 'string'], true)) {
+					$acquire = 'scpp_cursor_copy_' . $type;
+					$this->scalar_helpers[$acquire] = "declare ptr @$acquire(ptr)\n";
+				} else $acquire = $this->owner('take');
 				$text .= "  store %cursor_frame zeroinitializer, ptr %$frame\n  %capture_$frame = getelementptr %cursor_frame, ptr %$frame, i32 0, i32 2\n"
 					. $flow->call("ptr @$acquire(ptr %{$step->capture->name})", "owned_$frame", $actions) . "  store ptr %owned_$frame, ptr %capture_$frame\n";
 				continue;
@@ -200,17 +200,16 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_interface_lookup) {
-				$text .= $flow->call("ptr @scpp_owner_method(ptr %{$step->owner->name}, ptr @slot_{$step->contract->name})", $step->result->name, $actions);
+				$text .= $flow->call("ptr @{$this->owner('method')}(ptr %{$step->owner->name}, ptr @slot_{$step->contract->name})", $step->result->name, $actions);
 				continue;
 			}
 			if ($step instanceof lowered_object_access) {
-				$this->uses_owners = true;
 				$target = $step->target === null ? 'null' : '@type_' . $step->target;
 				$args = 'ptr ' . self::operand($step->owner) . ", ptr $target";
-				if ($step->test_result === null) $text .= $flow->call("void @scpp_owner_check_type($args)", '', $actions);
+				if ($step->test_result === null) $text .= $flow->call("void @{$this->owner('check_type')}($args)", '', $actions);
 				else {
 					$value = $flow->name('matches');
-					$text .= "  %$value = call i64 @scpp_owner_is_type($args)\n  store i64 %$value, ptr %{$step->test_result->name}\n";
+					$text .= "  %$value = call i64 @{$this->owner('is_type')}($args)\n  store i64 %$value, ptr %{$step->test_result->name}\n";
 				}
 				continue;
 			}
@@ -229,7 +228,6 @@ trait Scalar_Llvm_Function
 				$callbacks = '';
 				$parameters = 'ptr, ptr, ptr, i64, ptr, ptr, i64';
 				if ($step->has_managed_fields()) {
-					if (in_array('shared', $step->layout->fields, true)) $this->uses_owners = true;
 					$helper = 'scpp_make_managed_field_error';
 					$parameters .= ', ptr, ptr';
 					$callbacks = ", ptr @init_$type, ptr @destroy_$type";
@@ -244,15 +242,13 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_owner_constructed) {
-				$this->scalar_helpers['owner_constructed'] = "declare void @scpp_owner_constructed(ptr, ptr) nounwind\n";
-				$text .= "  call void @scpp_owner_constructed(ptr %{$step->owner->name}, ptr @destroy_completed_{$step->drop->record})\n";
+				$text .= "  call void @{$this->owner('constructed')}(ptr %{$step->owner->name}, ptr @destroy_completed_{$step->drop->record})\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_require) {
-				$this->uses_owners = true;
 				$helper = $step->callable ? 'require_callable' : 'require';
 				$owner = self::operand($step->owner);
-				$text .= $flow->call("ptr @scpp_owner_$helper(ptr $owner)", $step->result?->name ?? '', $actions);
+				$text .= $flow->call("ptr @{$this->owner($helper)}(ptr $owner)", $step->result?->name ?? '', $actions);
 				continue;
 			}
 			if ($step instanceof lowered_owner_write) {
@@ -398,12 +394,11 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				if ($step->kind === scalar_return::owner) {
-					$this->uses_owners = true;
 					$source = $flow->name('owner');
 					$result = $flow->name('returned');
-					if ($step->value->type === 'unique') $text .= "  %$result = call ptr @scpp_owner_take(ptr %{$step->value->name})\n";
+					if ($step->value->type === 'unique') $text .= "  %$result = call ptr @{$this->owner('take')}(ptr %{$step->value->name})\n";
 					else $text .= "  %$source = load ptr, ptr %{$step->value->name}\n"
-						. "  %$result = call ptr @scpp_owner_retain_{$step->value->type}(ptr %$source)\n";
+						. "  %$result = call ptr @{$this->owner('retain_' . $step->value->type)}(ptr %$source)\n";
 					if ($task) $text .= "  store ptr %$result, ptr %result\n";
 					$text .= $flow->drops($actions) . ($task ? "  br label %complete\n" : "  ret ptr %$result\n");
 					$flow->open = false;

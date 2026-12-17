@@ -550,12 +550,12 @@ def verify_owner_fast_paths(args, work, clang):
     # Share both native objects across the optimized and archive-only probes.
     for source in (FIXTURES / 'owner_fast_paths.cpp', NATIVE / 'owners.cpp'):
         run([*clang, '-c', source, '-o', work / (source.stem + '.o')], check=True)
-    for suffix in ('.ll', '.abi.ll'):
-        verify_owner_bridge(args, work, clang, suffix)
+    emitted = run([args.php, FIXTURES / 'owner_visibility.php'], check=True, capture_output=True)
+    for abi, source in enumerate(json.loads(emitted.stdout)):
+        verify_owner_bridge(args, work, clang, source, bool(abi))
 
 
-def verify_owner_bridge(args, work, clang, suffix):
-    source = (NATIVE.parent / ('owner_fast_paths' + suffix)).read_text()
+def verify_owner_bridge(args, work, clang, source, abi):
     operations = ('lock', 'retain_weak', 'take', 'drop_weak', 'replace_weak', 'replace_shared')
     for name in operations:
         arguments = 'ptr %slot' + (', ptr %next' if name.startswith('replace_') else '')
@@ -570,7 +570,7 @@ def verify_owner_bridge(args, work, clang, suffix):
     run([args.opt, '-O2', '-S', bridge, '-o', optimized], check=True)
     bodies = optimized.read_text()
     for name in operations:
-        assert (f'@scpp_owner_{name}(' in bodies) == (suffix == '.abi.ll'), name
+        assert (f'@scpp_owner_{name}(' in bodies) == abi, name
     exe = work / 'owner_probe'
     run([*clang, optimized, work / 'owner_fast_paths.o', work / 'owners.o',
          args.archive, '-o', exe], check=True)

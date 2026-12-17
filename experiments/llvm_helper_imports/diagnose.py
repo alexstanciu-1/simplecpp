@@ -1,13 +1,14 @@
 from benchmark import *
 
 def declarations(source):
-    emitted = (native.parent/'owner_fast_paths.ll').read_text()
-    abi = (native.parent/'owner_fast_paths.abi.ll').read_text()
-    return source.replace(emitted, abi)
+    for row in json.loads((native.parent/'owner_fast_paths.json').read_text()).values():
+        if 'body' in row:
+            source = source.replace(row['body'], row['abi'])
+    return source
 
 def probe(w):
     directory=root/'compiler/tests/compiler_capabilities'
-    source=declarations((native.parent/'owner_fast_paths.ll').read_text())
+    source=json.loads(run('php',directory/'owner_visibility.php'))[1]
     for name in ('lock','retain_weak','take','drop_weak','replace_weak','replace_shared'):
         args='ptr %slot'+(', ptr %next' if name.startswith('replace_') else '')
         ptr=name in ('lock','retain_weak','take')

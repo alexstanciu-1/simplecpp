@@ -71,11 +71,11 @@ int main(int argc, char** argv) {
         }
         for (auto& fn : make_early_inc_range(*module)) {
             fn.removeDeadConstantUsers();
-            if (!selected.contains(fn.getName()) && fn.use_empty()) {
+            if (!selected.contains(fn.getName()) && !fn.getName().starts_with("scpp_owner_") && fn.use_empty()) {
                 fn.eraseFromParent();
                 continue;
             }
-            if (!plain(fn)) {
+            if ((selected.contains(fn.getName()) || !fn.use_empty()) && !plain(fn)) {
                 errs() << "unsupported ownership ABI: " << fn.getName() << '\n';
                 return 1;
             }

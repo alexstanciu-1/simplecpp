@@ -294,9 +294,12 @@ equivalence. See [measurements](../../specs/planning/compiler_capabilities/threa
 
 ### Ownership visibility and the archive fallback
 
-The LLVM emitter includes a [generated optimization fragment](../05_backend/emit_llvm/owner_fast_paths.ll)
-in units that use ownership. Clang and the threaded executor both see the
-same eleven `available_externally` functions even with imports disabled.
+The LLVM emitter records references as it emits calls, invokes, address
+operands and cleanup. The [generated index](../05_backend/emit_llvm/owner_fast_paths.json)
+provides the ABI declarations, optimization bodies and their dependencies.
+An unused operation contributes nothing. Taking an address requires a declaration.
+A direct call selects the body when the index supplies one, including when
+the unit also takes the address. Both executors receive identical LLVM text.
 Any call left by optimization resolves through `libscpp_llvm_support.a`.
 Ordinary Clang needs neither the worker nor the helper bundle. A threaded
 build without imports needs the worker but can omit the bundle. Explicitly
@@ -305,21 +308,22 @@ requested missing or invalid imports fail before publication.
 The [native entry points](../05_backend/emit_llvm/native/owners.cpp) and
 their included C++ implementations own semantics. After changing them,
 the application control header or the replacement inventory, maintainers
-use the qualified Linux x86-64 Clang and LLVM 18 Release SDK to check both
-distributed files.
+use the qualified Linux x86-64 Clang and LLVM 18 Release SDK to check the
+distributed index.
 
 ```sh
 cmake --preset default
 cmake --build --preset default --target scpp_check_owner_visibility
 ```
 
-This regenerates both files under `build/clang` and compares them byte for
-byte. Review any differences, copy `owner_fast_paths.ll` and
-`owner_fast_paths.abi.ll` together into `compiler/05_backend/emit_llvm/`,
-and repeat the check. The second file is a declarations-only test control.
-Application builds do not run the generator. Project reuse hashes the embedded
-fragment, and object reuse depends on each emitted unit's bytes. See
-[Goal V](../../specs/planning/compiler_capabilities/ownership_llvm_retirement.md).
+The maintainer tool verifies the native module and its ABI-only control.
+The publication step indexes the LLVM 18 printer output, expands attribute
+references and records dependencies. The target compares the resulting
+`build/clang/owner_fast_paths.json` byte for byte with the distributed file.
+Review differences before copying the index to `compiler/05_backend/emit_llvm/`
+and repeating the check. Application builds load this file lazily and do
+not run the generator. Project reuse hashes the index. Object reuse depends
+on the selected text and import plan for that unit.
 
 ### Optional native helper imports
 
@@ -344,22 +348,23 @@ adjusted to the checkout and the existing `build ... --ir-llvm` command.
   "link_flags": ["-fuse-ld=lld", "-Wl,--gc-sections"],
   "jobs": 8,
   "llvm_executor": "threaded",
-  "llvm_imports": "owners4"
+  "llvm_imports": "owners"
 }
 ```
 
-The [SDK selection](../05_backend/emit_llvm/native/owners.imports.json) defines
-three experimental profiles. `owners3` permits allocation from a value,
-identification and the legacy last-owner helper. Generated shared release
-already contains last-owner destruction, so current callers typically use two.
-`owners4` adds unique destruction. `owners-native` also permits replacing generated
-`available_externally` definitions for optimization. All retain ordinary
-archive definitions for calls that survive optimization. The application
-must use O2 or O3 and the qualified, uninstrumented SDK. Rebuild the helper
-target after changing the support archive, layout facts or compiler.
+Use `owners` for ownership imports. It selects allocation from a value,
+identification and unique destruction when called. Rebuild the [SDK policy](../05_backend/emit_llvm/native/owners.imports.json)
+after changing the support archive, layout facts or compiler. Use O2 or O3
+and the qualified, uninstrumented SDK. Older profiles remain compatible.
+`owners4` selects the same helpers, `owners3` omits unique destruction and
+`owners-native` also permits replacement of generated bodies. Last shared
+release already includes destruction. The legacy native entry point remains
+available for older callers.
 
-The host follows direct calls and invokes in compiler-emitted text through
-reachable fast paths. Each affected object key includes the selected symbols,
+The sealed manifest carries direct calls in `helper_calls` keyed by LLVM
+artifact. Units without calls have no entry. Older manifests lacking the
+inventory require republication. The host intersects each list with the SDK
+policy without parsing IR. Each affected object key includes selected symbols,
 replacement permissions and bitcode digest. Changes inside the single bundle
 invalidate its consumers together. A policy change can affect fewer units.
 The worker checks the exact bundle bytes, parses in each consuming context,
@@ -370,5 +375,6 @@ on an opted-in no-op. `native.imported` counts bodies selected by the worker
 in this invocation, and `native.worker_ms.import` is cumulative across lanes.
 An imported body can remain a call after optimization.
 
-See [Goal IV](../../specs/planning/compiler_capabilities/selective_llvm_imports.md)
-for full tests, performance and the boundaries of the replacement experiment.
+See [Goal VI](../../specs/planning/compiler_capabilities/selective_ownership_visibility.md)
+for the per-unit comparison and [Goal IV](../../specs/planning/compiler_capabilities/selective_llvm_imports.md)
+for the original replacement experiment.

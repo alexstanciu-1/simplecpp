@@ -49,7 +49,7 @@ trait Llvm_Generators
 				$id = ++$serial;
 				$index = $field->layout->indices[$field->field];
 				$text .= "  %field.owner$id = call ptr @scpp_cursor_owner_at(ptr %owners.slot, i64 {$field->owner->index})\n"
-					. "  %field.base$id = invoke ptr @scpp_owner_require(ptr %field.owner$id) to label %field.ready$id unwind label %failure\nfield.ready$id:\n"
+					. "  %field.base$id = invoke ptr @{$this->owner('require')}(ptr %field.owner$id) to label %field.ready$id unwind label %failure\nfield.ready$id:\n"
 					. "  %vector.field$id = getelementptr %{$field->layout->name}, ptr %field.base$id, i32 0, i32 $index\n";
 				if ($value->index === null) {
 					$this->scalar_helpers['vec_size'] = "declare i64 @scpp_vec_size(ptr)\n";
@@ -162,13 +162,13 @@ $ok:
 	}
 
 	/** Release the live frame slot selected by a generator cleanup edge. */
-	private static function cursor_drop(lowered_destructor|generator_text_slot|generator_iteration_pin|generator_owner_slot $drop): string
+	private function cursor_drop(lowered_destructor|generator_text_slot|generator_iteration_pin|generator_owner_slot $drop): string
 	{
 		if ($drop instanceof generator_collection_temporary && $drop->item === null) return "call void @scpp_cursor_release_{$drop->factory->output}_result(ptr %field.slot)";
 		if ($drop instanceof generator_collection_temporary) return $drop->factory->output === 'hash_string'
 			? "call void @scpp_cursor_release_hash_result(ptr %field.slot)" : "call void @scpp_cursor_release_vector_result(ptr %field.slot)";
-		if ($drop instanceof generator_iteration_pin) return "call void @scpp_owner_replace_shared(ptr %pin.slot, ptr null)";
-		if ($drop instanceof generator_owner_slot) return "call void @scpp_cursor_clear_owner(ptr %owners.slot, i64 $drop->index, ptr @scpp_owner_replace_{$drop->kind->value})";
+		if ($drop instanceof generator_iteration_pin) return "call void @{$this->owner('replace_shared')}(ptr %pin.slot, ptr null)";
+		if ($drop instanceof generator_owner_slot) return "call void @scpp_cursor_clear_owner(ptr %owners.slot, i64 $drop->index, ptr @{$this->owner('replace_' . $drop->kind->value, false)})";
 		if ($drop instanceof generator_text_slot) return "call void @scpp_cursor_clear_text(ptr %texts.slot, i64 $drop->index)";
 		return "call void @drop_{$drop->record}()";
 	}
@@ -199,7 +199,7 @@ $ok:
 			if ($drop instanceof generator_finalizer) {
 				$text .= "  store i64 $drop->parent, ptr %live\n";
 				$this->cursor_operation($drop->operation, $text, $serial);
-			} else $text .= '  ' . self::cursor_drop($drop) . "\n";
+			} else $text .= '  ' . $this->cursor_drop($drop) . "\n";
 		}
 	}
 
@@ -233,7 +233,7 @@ $ok:
 		foreach ($generator->locals as $local) if ($local instanceof generator_record_range || $local instanceof generator_record_local) {
 			throw new \LogicException('LLVM generator record traversal is unsupported');
 		}
-		$this->uses_cursors = $this->uses_owners = true;
+		$this->uses_cursors = true;
 		$this->layouts += $generator->layouts;
 		$name = $generator->contract->name;
 		$this->defined['Q_cursor_next_' . $name] = $this->cursor_closes[$name] = true;
@@ -274,10 +274,10 @@ $ok:
 			if ($drop instanceof generator_finalizer) {
 				$drop_action = '';
 				$this->cursor_operation($drop->operation, $drop_action, $serial, closing: true);
-			} elseif ($drop instanceof generator_collection_temporary) $drop_action = self::cursor_drop($drop);
+			} elseif ($drop instanceof generator_collection_temporary) $drop_action = $this->cursor_drop($drop);
 			elseif ($drop instanceof generator_iteration_pin) {
-				$drop_action = "%pin$i = getelementptr %cursor_frame, ptr %frame, i32 0, i32 4\n  call void @scpp_owner_replace_shared(ptr %pin$i, ptr null)";
-			} elseif ($drop instanceof generator_text_slot || $drop instanceof generator_owner_slot) $drop_action = self::cursor_drop($drop);
+				$drop_action = "%pin$i = getelementptr %cursor_frame, ptr %frame, i32 0, i32 4\n  call void @{$this->owner('replace_shared')}(ptr %pin$i, ptr null)";
+			} elseif ($drop instanceof generator_text_slot || $drop instanceof generator_owner_slot) $drop_action = $this->cursor_drop($drop);
 			else {
 				$this->destructor($drop);
 				$drop_action = "call void @drop_{$drop->record}()";
@@ -288,8 +288,9 @@ $ok:
 		}
 		if ($generator->has_finalizers) $text .= "  store i64 -1, ptr %frame\n";
 		$owner = $generator->contract->owner_capture();
-		$release = $owner !== null || $generator->contract->capture_type === 'record'
-			? '  call void @scpp_owner_drop_' . ($owner?->value ?? 'shared') . "(ptr %capture)\n" : '';
+		$packed = $generator->contract->packed_captures();
+		$release = !$packed && ($owner !== null || $generator->contract->capture_type === 'record')
+			? '  call void @' . $this->owner('drop_' . ($owner?->value ?? 'shared')) . "(ptr %capture)\n" : '';
 		$collection = in_array($generator->contract->capture_type, ['hash', 'mixed', 'dynamic'], true) ? $generator->contract->capture_type : 'vector';
 		if (in_array($collection, ['mixed', 'dynamic'], true)) $box_types[$collection] = true;
 		foreach ($box_types as $kind => $_) {
@@ -308,7 +309,6 @@ $ok:
 			$this->scalar_helpers['scpp_cursor_drop_string'] = "declare void @scpp_cursor_drop_string(ptr) nounwind\n";
 			$release = ($generator->has_finalizers ? "" : "  %buffer = load ptr, ptr %capture\n") . "  call void @scpp_cursor_drop_string(ptr %buffer)\n";
 		}
-		$packed = $generator->contract->packed_captures();
 		if ($packed) {
 			$this->scalar_helpers['cursor_words'] = "declare ptr @scpp_cursor_words(ptr, i64)\ndeclare void @scpp_cursor_drop_words(ptr) nounwind\n";
 			$release = $generator->has_finalizers ? "" : "  %parameters = load ptr, ptr %capture\n";
@@ -316,7 +316,7 @@ $ok:
 				$offset = $generator->contract->capture_offsets[$position];
 				$slot = "%parameter$position";
 				if (($kind = $generator->contract->owner_capture($position)) !== null)
-					$drop = 'scpp_owner_drop_' . $kind->value;
+					$drop = $this->owner('drop_' . $kind->value);
 				elseif ($type === 'string') $drop = $this->declare_native_drop(type_registry::native_destructor('string'));
 				else continue;
 				$release .= "  $slot = getelementptr i64, ptr %parameters, i64 $offset\n  call void @$drop(ptr $slot)\n";
@@ -409,16 +409,16 @@ $ok:
 						$this->cursor_operation($source, $text, $serial, $acquired);
 					} elseif ($source instanceof generator_owner_value) {
 						$slot = $this->cursor_owner_slot($source->slot, $text, $serial);
-						if ($source->require) $text .= "  invoke ptr @scpp_owner_require(ptr $slot) to label %present$n unwind label %failure\npresent$n:\n";
+						if ($source->require) $text .= "  invoke ptr @{$this->owner('require')}(ptr $slot) to label %present$n unwind label %failure\npresent$n:\n";
 						$acquired = "%acquired$n";
-						if ($kind === 'unique') $text .= "  $acquired = call ptr @scpp_owner_take(ptr $slot)\n";
-						else $text .= "  %owner$n = load ptr, ptr $slot\n  $acquired = call ptr @scpp_owner_retain_$kind(ptr %owner$n)\n";
+						if ($kind === 'unique') $text .= "  $acquired = call ptr @{$this->owner('take')}(ptr $slot)\n";
+						else $text .= "  %owner$n = load ptr, ptr $slot\n  $acquired = call ptr @{$this->owner('retain_' . $kind)}(ptr %owner$n)\n";
 					}
 					$dest = $write ? $this->cursor_owner_slot($step->target, $text, $serial) : '%out';
 					if ($write && $step->activate !== null) {
 						++$live;
 						$text .= "  store ptr $acquired, ptr $dest\n  store i64 $step->activate, ptr %live\n";
-					} else $text .= "  call void @scpp_owner_replace_$kind(ptr $dest, ptr $acquired)\n";
+					} else $text .= "  call void @{$this->owner('replace_' . $kind)}(ptr $dest, ptr $acquired)\n";
 					if (!$write) $text .= "  store i64 " . ($i + 1) . ", ptr %frame\n  ret i64 1\n";
 				} elseif ($step instanceof lowered_output) {
 					$this->uses_output = true;
@@ -459,7 +459,7 @@ $ok:
 					$this->called[$fn->name] = $fn;
 					$text .= "  %factory$i = invoke %$fn->output @fn_$fn->name() to label %created$i unwind label %failure\ncreated$i:\n"
 						. "  store %$fn->output %factory$i, ptr %temp$i\n"
-						. "  %held$i = invoke ptr @scpp_owner_value(ptr %temp$i, i64 ptrtoint (ptr getelementptr (%$fn->output, ptr null, i32 1) to i64)) to label %held$i.ok unwind label %failure\nheld$i.ok:\n"
+						. "  %held$i = invoke ptr @{$this->owner('value')}(ptr %temp$i, i64 ptrtoint (ptr getelementptr (%$fn->output, ptr null, i32 1) to i64)) to label %held$i.ok unwind label %failure\nheld$i.ok:\n"
 						. "  store ptr %held$i, ptr %pin.slot\n  store i64 $step->live, ptr %live\n  br label %state" . ($i+1) . "\n";
 				} elseif ($step instanceof generator_collection_temporary) {
 					++$live;
@@ -477,13 +477,13 @@ $ok:
 						. "  %limit$i = invoke i64 @scpp_vec_size(ptr %selected$i) to label %opened$i unwind label %failure\nopened$i:\n"
 						. "  store i64 %limit$i, ptr %limit.slot\n  br label %state" . ($i+1) . "\n";
 				} elseif ($step instanceof generator_field_end) {
-					$text .= '  ' . self::cursor_drop($step->loop) . "\n  store i64 {$step->loop->parent}, ptr %live\n";
+					$text .= '  ' . $this->cursor_drop($step->loop) . "\n  store i64 {$step->loop->parent}, ptr %live\n";
 				} elseif ($step instanceof generator_advance && $step->method !== null) {
 					$fn = $step->method;
 					$this->called[$fn->name] = $fn;
 					$source = $step->field_loop instanceof generator_record_temporary ? '%pin.slot' : '%capture.slot';
 					$key_arg = count($fn->inputs) === 3 ? 'ptr %pos.slot, ' : '';
-					$text .= "  %receiver$i = invoke ptr @scpp_owner_require(ptr $source) to label %next$i unwind label %failure\nnext$i:\n"
+					$text .= "  %receiver$i = invoke ptr @{$this->owner('require')}(ptr $source) to label %next$i unwind label %failure\nnext$i:\n"
 						. "  %ready$i = invoke i64 @fn_$fn->name(ptr %current.slot, {$key_arg}ptr %receiver$i) to label %check$i unwind label %failure\n"
 						. "check$i:\n  %produced$i = icmp ne i64 %ready$i, 0\n  br i1 %produced$i, label %state" . ($i+1) . ", label %state$step->exhausted\n";
 				} elseif ($step instanceof generator_advance && $step->field_loop !== null) {
@@ -529,7 +529,7 @@ $ok:
 						$value = "%value$i";
 						$index = $step->layout->indices[$step->field];
 						$text .= "  %slot$i = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n"
-							. "  %owner$i = invoke ptr @scpp_owner_require(ptr %slot$i) to label %payload$i unwind label %failure\npayload$i:\n"
+							. "  %owner$i = invoke ptr @{$this->owner('require')}(ptr %slot$i) to label %payload$i unwind label %failure\npayload$i:\n"
 							. "  %field$i = getelementptr %{$step->layout->name}, ptr %owner$i, i32 0, i32 $index\n  $value = load i64, ptr %field$i\n";
 					} elseif ($step === generator_scalar_step::capture) {
 						$value = "%value$i";

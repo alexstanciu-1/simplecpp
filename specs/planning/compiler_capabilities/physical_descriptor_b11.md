@@ -60,7 +60,7 @@ Selected adds 7.29 ms of object work against the same warm worker. Parse, import
 
 ## 5. Retiring handwritten bodies
 
-The native arm used ten native bodies on the carrier unit. A separate declarations-only input removed the eleven handwritten definitions before parsing, reducing 47,077 bytes to 42,867. It still imported ten bodies and produced the same stripped size as native. Live lock measured 21.47 ns. This supports eventual single sourcing from C++, subject to toolchain coverage. Keep the [handwritten IR](../../../compiler/05_backend/emit_llvm/owner_fast_paths.ll) until the fallback and portability review.
+The native arm used ten native bodies on the carrier unit. A separate declarations-only input removed the eleven handwritten definitions before parsing, reducing 47,077 bytes to 42,867. It still imported ten bodies and produced the same stripped size as native. Live lock measured 21.47 ns. This supports eventual single sourcing from C++, subject to toolchain coverage. Keep the handwritten IR (later [retired](ownership_llvm_retirement.md)) until the fallback and portability review.
 
 The unique kernel retained scpp_owner_drop_unique. An additional 12-sample paired diagnostic added only that fourth import to selected. Unique move fell from 23.28 to 1.79 ns and unique result from 29.54 to 27.33 ns. Live lock went from 21.48 to 21.40 ns. The simple move can optimize away allocation in this kernel. Escaping addresses and result transport remain separate problems. The fourth import has no repeated compile-time comparison yet.
 

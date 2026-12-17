@@ -7,7 +7,7 @@ import re
 sdk = root/'build/clang'
 worker = sdk/'scpp_llvm_executor'
 policy = json.loads((sdk/'scpp_llvm_helpers.json').read_text())
-arms = ['clang', 'plain', 'owners3', 'owners4', 'owners-native', 'decl', 'thin', 'full']
+arms = ['clang', 'plain', 'owners', 'owners-native', 'decl', 'thin', 'full']
 
 
 class Batch:
@@ -48,20 +48,22 @@ def measure(baseline=None):
     for i in range(-1,6):
         for m in order(modes,i):
             src = baseline if m.startswith('old-') else bare if m.startswith('bare-') else source
-            row = build(b,m.removeprefix('old-').removeprefix('bare-'),src,m)
+            row = build(b,m.removeprefix('old-').removeprefix('bare-'),src,'arm-'+m)
             if i>=0:
                 results[m].append(row)
     for m in ['cpp',*modes]:
-        run('llvm-strip-18','-o',m+'.small',m+'.exe')
-        asm = run('llvm-objdump-18','-dC','--no-show-raw-insn',m+'.exe')
+        tag = m if m == 'cpp' else 'arm-'+m
+        run('llvm-strip-18','-o',m+'.small',tag+'.exe')
+        asm = run('llvm-objdump-18','-dC','--no-show-raw-insn',tag+'.exe')
         P(m+'.asm').write_text(asm)
         if m not in ('cpp','full','thin'):
-            assert ' scpp_owner_' not in run('llvm-nm-18','--extern-only','--defined-only',m+'.o')
+            assert ' scpp_owner_' not in run('llvm-nm-18','--extern-only','--defined-only',tag+'.o')
         print('build',m,P(m+'.small').stat().st_size,*[round(statistics.median(col),3) for col in zip(*results.get(m,[]))])
     values = {}
     for i in range(20):
         for m in order(['cpp',*modes],i):
-            for line in run('./'+m+'.exe','192').splitlines():
+            tag = m if m == 'cpp' else 'arm-'+m
+            for line in run('./'+tag+'.exe','192').splitlines():
                 name,val = line.split(',')
                 values.setdefault(name,{}).setdefault(m,[]).append(float(val))
     print('op','cpp',*modes)
@@ -97,7 +99,7 @@ if __name__ == '__main__':
                 args[i] = dest
         os.execvp('clang++-18',['clang++-18',*args])
     elif sys.argv[1:] == ['fixtures']:
-        fixtures(('owners3','owners4','decl'))
+        fixtures(('owners','owners-native','decl'))
     elif sys.argv[1:] == ['fallback']:
         fixtures(('bare-clang','bare-plain','plain'))
     elif sys.argv[1:2] == ['retirement']:

@@ -71,6 +71,7 @@ final class Llvm_Bundle
 	/** Validate active text and the SDK inventory under either reservation. */
 	private function valid_artifacts(): bool
 	{
+		if (!is_array($this->old['helper_calls'] ?? null)) return false;
 		if (($this->old['support_sources'] ?? []) !== self::support()) return false;
 		foreach ($this->old['artifacts'] as $name => $digest) {
 			$file = $this->directory . '/' . $name;
@@ -83,11 +84,12 @@ final class Llvm_Bundle
 	public function publish(prepared_program $program, llvm_program_output $output, ?string $key = null): void
 	{
 		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program, preserve_ordered_duplicates: true);
-		$files = $sources = $adapters = [];
+		$files = $sources = $adapters = $calls = [];
 		foreach ($output->sources as $path => $unit) {
 			$name = self::unit($path);
 			$sources[$path] = $name;
 			$files[$name] = $unit->text;
+			if ($unit->helper_calls) $calls[$name] = $unit->helper_calls;
 			$adapters[$path] = array_keys($unit->parts);
 		}
 		$bindings = null;
@@ -113,7 +115,7 @@ final class Llvm_Bundle
 				if ($temp !== null) $staged[$path] = $temp;
 			}
 			$data = ['format' => self::FORMAT, 'entry' => $output->entry_path, 'entry_digits' => 31, 'inputs' => $key,
-				'sources' => $sources, 'artifacts' => $artifacts, 'bindings' => $bindings, 'adapters' => $adapters,
+				'sources' => $sources, 'artifacts' => $artifacts, 'bindings' => $bindings, 'adapters' => $adapters, 'helper_calls' => $calls,
 				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
 			if (!$staged && $data === $this->old) return;
 			$data['inventory_digest'] = $this->identity = self::digest($data);

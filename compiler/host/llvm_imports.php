@@ -46,39 +46,12 @@ final class llvm_imports
 	}
 
 	/** METHODS */
-	/** Follow references in compiler-emitted text. Unused shared declarations have no dependency.
-	 * The worker checks the actual LLVM types and uses again after parsing.
+	/** Intersect the sealed unit inventory with this SDK's policy in policy order.
+	 * @param string[] $calls
 	 */
-	public function plan(string $path, string $key): string
+	public function plan(string $path, string $key, array $calls): string
 	{
-		$ir = file_get_contents($path);
-		// Scalar units and the great majority of unrelated files never need a call scan.
-		preg_match_all('/^(?:declare |define available_externally )[^@\n]*@(\w+)\(/m', $ir, $declared);
-		$candidates = array_intersect_key($this->symbols, array_flip($declared[1]));
-		if (!$candidates) return $key;
-		// Index only direct calls and function boundaries in the emitter's syntax.
-		// In particular, literal text and unused declarations never introduce calls.
-		$pattern = '/^(?:define (available_externally )?[^@\n]*@(\w+)\('
-			. '|\h+(?:%[\w.]+ = )?(?:tail )?(?:call|invoke) [^@\n"]*@(\w+)\()/m';
-		if (preg_match_all($pattern, $ir, $matches, \PREG_SET_ORDER) === false) {
-			throw new \RuntimeException('Cannot index LLVM helper references');
-		}
-		$edges = [];
-		$root = '';
-		foreach ($matches as $match) {
-			if (isset($match[3])) $edges[$root][$match[3]] = true;
-			else $root = $match[1] === '' ? '' : $match[2];
-		}
-		$seen = [];
-		$pending = [''];
-		while ($pending) {
-			$name = array_pop($pending);
-			if (isset($seen[$name])) continue;
-			$seen[$name] = true;
-			if ($this->symbols[$name] ?? false) continue;
-			foreach ($edges[$name] ?? [] as $callee => $_) $pending[] = $callee;
-		}
-		$selection = array_intersect_key($candidates, $seen);
+		$selection = array_intersect_key($this->symbols, array_flip($calls));
 		if (!$selection) return $key;
 		$this->selected[$path] = $selection;
 		return llvm_toolchain::key([$key, $this->digest, $selection]);

@@ -12,6 +12,8 @@ require_once __DIR__ . '/bundle.php';
 final class llvm_source_output
 {
 	public private(set) string $text;
+	/** @var list<string> Direct native calls, independent of the installed SDK policy. */
+	public private(set) array $helper_calls;
 	/** @var array<string,array{array<string,string>,string,bool,array<string,bool>}> */
 	public private(set) array $parts;
 
@@ -20,6 +22,7 @@ final class llvm_source_output
 		$emitter = new Scalar_Llvm(true);
 		$emitter->unit($unit);
 		$this->text = $emitter->finish();
+		$this->helper_calls = array_keys(array_filter($emitter->owner_uses));
 		$this->parts = Scalar_Llvm::adapter_parts($emitter->runtime_calls);
 	}
 }

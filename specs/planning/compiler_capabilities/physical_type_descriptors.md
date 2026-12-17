@@ -28,9 +28,18 @@ Recorded 2026-12-17. Review each goal against the original baseline and its own 
 | 5e | Goal II · Native objects and publication | [Reference builds on dev002](native_llvm_build.md) | Complete |
 | 5f | Goal III · Build-scoped LLVM executor | [Threaded comparison on dev002](threaded_llvm_executor.md) | Review before changing defaults |
 | 5g | Goal IV · Selective native implementation imports | [Ownership results and replacement study](selective_llvm_imports.md) | Opt-in, followed by Goal V |
-| 5h | Goal V · Retire handwritten ownership LLVM | [Generated visibility and archive fallback](ownership_llvm_retirement.md) | Review compilation cost and profile overlap |
+| 5h | Goal V · Retire handwritten ownership LLVM | [Generated visibility and archive fallback](ownership_llvm_retirement.md) | Followed by Goal VI |
+| 5i | Goal VI · Selective ownership visibility | [Unit demand and import profiles](selective_ownership_visibility.md) | Review compilation cost and code balance |
 | 6 | B2–B3 · Vector optimizer visibility with the current ABI | Planned | Compare ownership and vector workloads, including nested and managed elements |
 | 7 | C1–C4 · Representation experiments and shared generic bodies | Deferred for design review | Review each experiment before changing production storage or ABI |
+
+## Deferred discussion after Goal VI
+
+These are open questions, separate from the scheduled vector work. See the [Goal VI measurements](selective_ownership_visibility.md).
+
+1. **Consolidate the offline generator.** Can the LLVM C++ API produce the indexed artifact directly and eliminate the Python indexing step? Compare maintenance cost and verify dependency closure, deterministic publication and ABI parity.
+2. **Retire redundant import profiles and replacement machinery.** The canonical profile imported 96 bodies versus 288 with replacement on the mixed fixture, with little execution benefit from replacement on the carrier workloads. Review broader equivalence and compatibility for existing configuration names before removing paths.
+3. **Identify the compilation bottleneck.** Reducing IR volume by 23.2% left ordinary Clang time essentially unchanged. Measure how much optimization and code generation time comes from repeated inlining of shared destruction and replacement across units. Compare against a controlled out-of-line variant and check execution cost before choosing a change.
 
 ## Constraints for every goal
 
@@ -47,7 +56,7 @@ Recorded 2026-12-17. Review each goal against the original baseline and its own 
 | Layout | [Lowered_Declarations](../../../compiler/05_backend/lowering/declarations.php#L375) and [scalar_signature](../../../compiler/05_backend/lowering/scalar_ir.php#L272) | Record layouts, field order, destructor registration and passing modes already have owners. Reuse target layout queries for size, alignment and offsets. Keep registration of required declarations per output unit even on a cache hit. |
 | Carriers | [Classification](../../../compiler/05_backend/lowering/carriers.php#L22), [optional storage](../../../compiler/05_backend/lowering/optional_records.php#L7) and [result writes](../../../compiler/05_backend/lowering/errors.php#L140) | Nine storage categories include owners and exceptions. Split scalars and aggregates already support direct access. Integer and text result choices still reach individual consumers. A weak cache covers stable carriers only. |
 | Emission | [C++](../../../compiler/05_backend/emit_cpp/function.php#L266), [LLVM](../../../compiler/05_backend/emit_llvm/function.php#L262) and [native adapters](../../../compiler/05_backend/lowering/runtime_calls.php#L30) | Both emitters infer clear, wrap or assign from the nullable string source. Shared lowering can select the operation once. Native spellings, helper calls and exception edges remain backend responsibilities. |
-| Ownership | [Owner operations](../../../compiler/05_backend/lowering/owners.php), [allocation](../../../compiler/05_backend/native/owner_support.hpp) and [LLVM fast paths](../../../compiler/05_backend/emit_llvm/owner_fast_paths.ll) | Retain, take, observe and lock are already distinct operations. Handles share control storage. Last strong destruction and final weak disposal are separate. Changing unique allocation is independent work. |
+| Ownership | [Owner operations](../../../compiler/05_backend/lowering/owners.php), [allocation](../../../compiler/05_backend/native/owner_support.hpp) and [LLVM fast paths](../../../compiler/05_backend/emit_llvm/owner_fast_paths.json) | Retain, take, observe and lock are already distinct operations. Handles share control storage. Last strong destruction and final weak disposal are separate. Changing unique allocation is independent work. |
 | Collections | [Vector publication](../../../tools/api_generator/php/render_compiler_vectors.php#L48), [application sequence](../../../compiler/05_backend/native/sequence.hpp) and [element hooks](../../../runtime/src/sequence/vector_element_layout.hpp) | Named native exports coexist with application vectors. The latter already share storage and element operations. Look for duplication by physical operation and exported interface before adding specializations. |
 | Generics | [Generic preparation](../../../compiler/04_analyze/prepare/generics.php#L75) and [call binding](../../../compiler/04_analyze/prepare/prepare.php#L4267) | Current generic instantiation binds concrete arguments and prepares instances. The prototype call renderer starts after binding. Shared generic bodies, imported signatures and descriptor forwarding still need a separate design. |
 

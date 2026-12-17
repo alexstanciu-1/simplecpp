@@ -242,12 +242,12 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
     add_custom_target(scpp_owner_visibility
       COMMAND scpp_llvm_visibility $<TARGET_OBJECTS:scpp_llvm_helper_ir> ${helper_policy}
         "${CMAKE_BINARY_DIR}/owner_fast_paths"
+      COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/compiler/06_native/llvm/index.py"
+        "${CMAKE_BINARY_DIR}/owner_fast_paths"
       DEPENDS scpp_llvm_visibility scpp_llvm_helper_ir ${helper_policy} VERBATIM)
     add_custom_target(scpp_check_owner_visibility
-      COMMAND ${CMAKE_COMMAND} -E compare_files "${CMAKE_BINARY_DIR}/owner_fast_paths.ll"
-        "${llvm_native_dir}/../owner_fast_paths.ll"
-      COMMAND ${CMAKE_COMMAND} -E compare_files "${CMAKE_BINARY_DIR}/owner_fast_paths.abi.ll"
-        "${llvm_native_dir}/../owner_fast_paths.abi.ll"
+      COMMAND ${CMAKE_COMMAND} -E compare_files "${CMAKE_BINARY_DIR}/owner_fast_paths.json"
+        "${llvm_native_dir}/../owner_fast_paths.json"
       DEPENDS scpp_owner_visibility VERBATIM)
     add_custom_target(scpp_llvm_helpers DEPENDS "${helper_output}.json" "${helper_output}.bc")
   endif()

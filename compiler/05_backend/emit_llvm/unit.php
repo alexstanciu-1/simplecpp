@@ -64,11 +64,10 @@ final class Scalar_Llvm
 	{
 		$this->layouts += $selector->layouts;
 		$id = Lowered_Declarations::symbol($selector->model);
-		$this->type_ids[$id] = $this->uses_owners = true;
+		$this->type_ids[$id] = true;
 		$borrow = 'scpp_select_' . $selector->catalog . '_borrow';
-		$this->scalar_helpers['borrow_model'] = "declare ptr @scpp_owner_borrow_model(ptr, ptr)\n";
 		$this->definitions .= "define ptr @$borrow(ptr %owner) {\n"
-			. "  %view = call ptr @scpp_owner_borrow_model(ptr %owner, ptr @type_$id)\n  ret ptr %view\n}\n";
+			. "  %view = call ptr @{$this->owner('borrow_model')}(ptr %owner, ptr @type_$id)\n  ret ptr %view\n}\n";
 		foreach ($selector->projections() as $field) {
 			$type = in_array($field->type, ['i64', 'u64'], true) ? 'i64' : 'ptr';
 			$indices = implode(', ', array_map(static fn($part) => 'i32 ' . $part[1], $field->path));
@@ -80,9 +79,8 @@ final class Scalar_Llvm
 					. "  %payload = getelementptr %{$field->type}, ptr %field, i32 0, i32 1\n"
 					. "  %view = select i1 %has, ptr %payload, ptr null\n  ret ptr %view\n";
 			} elseif ($field->type === 'shared') {
-				$this->uses_owners = true;
 				$read = ($field->optional ? "  %owner = load ptr, ptr %field\n  %empty = icmp eq ptr %owner, null\n  br i1 %empty, label %absent, label %present\nabsent:\n  ret ptr null\npresent:\n" : '')
-					. "  %view = call ptr @scpp_owner_require(ptr %field)\n  ret ptr %view\n";
+					. "  %view = call ptr @{$this->owner('require')}(ptr %field)\n  ret ptr %view\n";
 			}
 			$this->definitions .= "define $type @$field->symbol(ptr %model) {\n"
 				. "  %field = getelementptr %{$field->parent->name}, ptr %model, i32 0, $indices\n"
@@ -95,7 +93,7 @@ final class Scalar_Llvm
 					$this->scalar_helpers['ptr @scpp_seq_at_owner'] = "declare ptr @scpp_seq_at_owner(ptr, i64)\n";
 					$read = "  %slot = call ptr @scpp_seq_at_owner(ptr %v, i64 %i)\n";
 					if ($field->optional) $read .= "  %owner = load ptr, ptr %slot\n  %empty = icmp eq ptr %owner, null\n  br i1 %empty, label %absent, label %present\nabsent:\n  ret ptr null\npresent:\n";
-					$read .= "  %value = call ptr @scpp_owner_require(ptr %slot)\n";
+					$read .= "  %value = call ptr @{$this->owner('require')}(ptr %slot)\n";
 				} else {
 					$this->scalar_helpers['ptr @scpp_seq_at'] = "declare ptr @scpp_seq_at(ptr, i64, i64)\n";
 					$read = "  %value = call ptr @scpp_seq_at(ptr %v, i64 %i, i64 ptrtoint (ptr getelementptr (%$element, ptr null, i32 1) to i64))\n";
@@ -301,7 +299,7 @@ final class Scalar_Llvm
 				$typed_table = isset($layout->record_tables[$type]);
 				if (!$layout->native_field($field) && !in_array($type, ['shared', 'weak'], true)) continue;
 				$drop = $typed_table || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) || isset(lowered_layout::NATIVE_POINTER_FIELDS[$type]) || in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
-					'shared', 'weak' => "scpp_owner_drop_$type", 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'vector_bool_t', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
+					'shared', 'weak' => $this->owner('drop_' . $type), 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'vector_bool_t', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
 				};
 				$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$drop(ptr %f$i)\n";
 			}
@@ -382,8 +380,7 @@ final class Scalar_Llvm
 				$destructors[] = "call void @scpp_{$type}_drop(ptr @$global->name)";
 			} elseif ($global->type === 'shared') {
 				$text .= "@$global->name = global ptr null\n";
-				$destructors[] = "call void @scpp_owner_drop_shared(ptr @$global->name)";
-				if (!$this->uses_owners) $this->scalar_helpers['storage_shared_drop'] = "declare void @scpp_owner_drop_shared(ptr) nounwind\n";
+				$destructors[] = "call void @{$this->owner('drop_shared')}(ptr @$global->name)";
 			} else $text .= "@$global->name = global i64 $global->initial\n";
 		}
 		if ($constructors) $text .= self::storage_lifetime('ctors', $constructors);
@@ -403,7 +400,8 @@ final class Scalar_Llvm
 		}
 		$pack = $this->uses_pack ? self::PACK_DECLARATIONS : '';
 		$stack = $this->uses_stack_scopes ? "declare ptr @llvm.stacksave()\ndeclare void @llvm.stackrestore(ptr)\n" : '';
-		return $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $this->declarations() . $this->cleanup_declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports . $this->definitions;
+		$declarations = $this->declarations();
+		return $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $declarations . $this->cleanup_declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports . $this->definitions;
 	}
 
 	/** STATIC METHODS */

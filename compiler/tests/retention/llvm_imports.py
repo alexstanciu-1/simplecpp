@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import statistics
@@ -13,7 +14,7 @@ from llvm_native import Build, FLAGS, ROOT, command
 from llvm_executor import configure, sources, expected, monitor, WORKER
 
 SDK = WORKER.parent
-PROFILES = ['owners3','owners4','owners-native']
+PROFILES = ['owners','owners3','owners4','owners-native']
 
 
 def isolated_sdk(work):
@@ -105,6 +106,8 @@ def revisions(work):
         # Shared-only units have no dependency on the extra unique symbol.
         b.options['llvm_imports'] = 'owners4'
         check(0)
+        b.options['llvm_imports'] = 'owners'
+        check(0)
         b.options['llvm_imports'] = 'owners-native'
         assert check(4)['imported'] > 8
         check(0)
@@ -141,6 +144,37 @@ def revisions(work):
         b.close()
 
 
+def demand(work):
+    # A single edited unit gains and loses imports. The scalar neighbour never participates.
+    scalar = 'function f(int $x):int {return $x;}'
+    owner = ('struct Cell {public int $n = 0;} '
+             'function f(int $x):int {$p shared<Cell> = new Cell(); $p->n = $x; return $p->n;}')
+    b = Build(work/'demand', {'main.phs':'echo f(3);return 0;', 'f.phs':scalar})
+    configure(b, 'threaded')
+    b.options['llvm_imports'] = 'owners'
+    try:
+        b.check(3, 2, True, fresh=True)
+        for text in (owner, scalar):
+            (b.app/'f.phs').write_text(text)
+            n = b.check(3, fresh=True)['native']
+            manifest = json.loads((b.out/'llvm-manifest.json').read_text())
+            calls = manifest['helper_calls']
+            assert len(n['compiled']) <= 1
+            if text == owner:
+                assert n['imported'] == 2 and len(calls) == 1
+                name, = calls
+                assert set(calls[name]) == {'scpp_owner_' + op for op in
+                                            ('value', 'identify', 'require', 'drop_shared')}
+                ir = (b.out/name).read_text()
+                assert ir.count('define available_externally') == 2 and 'scpp_owner_lock' not in ir
+            else:
+                assert not calls and not n['imported']
+            b.check(3, 0, False)
+        print('selective helper addition and withdrawal passed')
+    finally:
+        b.close()
+
+
 def profiles(work):
     fixture = (ROOT/'experiments/descriptor_carriers/current.phs').read_text()
     for profile in PROFILES:
@@ -149,7 +183,7 @@ def profiles(work):
         b.options['llvm_imports'] = profile
         try:
             n = b.check(3, 2, True, fresh=True)['native']
-            assert n['imported'] == {'owners3':2,'owners4':3,'owners-native':11}[profile], n
+            assert n['imported'] == {'owners':3,'owners3':2,'owners4':3,'owners-native':11}[profile], n
             b.check(3, 0, False)
             (b.app/'main.phs').write_text('echo strong(4);return 0;')
             assert not b.check(4, 1, True, fresh=True)['native']['imported']
@@ -158,6 +192,21 @@ def profiles(work):
             print(profile, 'clean builds and incremental checks passed')
         finally:
             b.close()
+
+
+def volume(out):
+    manifest = json.loads((out/'llvm-manifest.json').read_text())
+    total = owner = bodies = 0
+    for name in manifest['sources'].values():
+        ir = (out/name).read_text()
+        total += len(ir.encode())
+        user = re.sub(r'^define available_externally .*?^}', '', ir, flags=re.M | re.S)
+        direct = set(re.findall(r'(?:call|invoke) \w+ @(scpp_owner_\w+)\(', user))
+        assert direct == set(manifest['helper_calls'].get(name, []))
+        if direct:
+            owner += len(ir.encode())
+            bodies += ir.count('define available_externally')
+    return total, owner, bodies
 
 
 def sample(work, profile, memory):
@@ -180,11 +229,11 @@ def sample(work, profile, memory):
             row = b.check(expected(256),256,True)
             n = row['native']
             assert n['qualification_cached']
-            if profile in ('owners3', 'owners4'):
+            if profile in ('owners', 'owners3', 'owners4'):
                 assert n['imported'] == (64 if profile == 'owners3' else 96), n
             noop = b.check(expected(256),0,False)
             return [row['ns']/1e6,n['native_ms'],n['objects_ms'],n['link_and_publish_ms'],noop['ns']/1e6,
-                    n['imported'],*n['worker_ms'].values(),(b.native/'program').stat().st_size,*peaks]
+                    n['imported'],*n['worker_ms'].values(),(b.native/'program').stat().st_size,*peaks,*volume(b.out)]
         finally:
             stop.set()
             if memory:
@@ -197,7 +246,7 @@ def measure(work):
     configure(b,'threaded')
     b.check('')
     b.close()
-    modes = ['clang',None,*PROFILES]
+    modes = ['clang',None,'owners','owners-native']
     for memory in [False,True]:
         results = {m:[] for m in modes}
         for i in range(3 if memory else 4):
@@ -221,4 +270,5 @@ if __name__ == '__main__':
             if not args.quick:
                 fallback(work)
                 revisions(work)
+                demand(work)
                 profiles(work)

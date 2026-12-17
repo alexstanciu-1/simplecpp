@@ -10,6 +10,7 @@ final class Llvm_Control
 {
 	use Llvm_Cleanup;
 
+	/** PROPERTIES */
 	public bool $open = true;
 	public bool $uses_stack = false;
 	private int $next = 0;
@@ -18,6 +19,12 @@ final class Llvm_Control
 	/** @var array<int,string> Native stack marks by lowered region identity. */
 	private array $marks = [];
 
+	/** CONSTRUCTOR */
+	public function __construct(private Scalar_Llvm $unit)
+	{
+	}
+
+	/** METHODS */
 	public function name(string $prefix): string
 	{
 		return $prefix . '.' . $this->next++;

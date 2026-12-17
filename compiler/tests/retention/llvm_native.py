@@ -55,7 +55,9 @@ class Build(Session):
                 else:
                     clean = json.loads(command(*cli))
                     assert clean['native']['linked'] and command(native/'program') == str(expected)
-                    assert read(out)['artifacts'] == read(self.out)['artifacts']
+                    clean_ir, retained_ir = read(out), read(self.out)
+                    for key in ('artifacts', 'helper_calls'):
+                        assert clean_ir[key] == retained_ir[key], key
                     assert (native/'program').read_bytes() == (self.native/'program').read_bytes()
         return result
 

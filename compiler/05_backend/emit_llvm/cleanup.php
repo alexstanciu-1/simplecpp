@@ -38,7 +38,7 @@ trait Llvm_Cleanup
 			builtin_drop::job_batch => "  call void @scpp_job_batch_drop(ptr %$local->name)\n",
 			builtin_drop::sequence => "  call void @scpp_seq_drop(ptr %$local->name)\n",
 			builtin_drop::vector => "  call void @scpp_vec_drop(ptr %$local->name)\n",
-			builtin_drop::weak, builtin_drop::shared, builtin_drop::unique => "  call void @scpp_owner_drop_{$local->destructor->value}(ptr %$local->name)\n",
+			builtin_drop::weak, builtin_drop::shared, builtin_drop::unique => "  call void @{$this->unit->owner('drop_' . $local->destructor->value)}(ptr %$local->name)\n",
 			default => $local->destructor instanceof lowered_cursor_contract ? "  call void @cursor_close_{$local->destructor->name}(ptr %$local->name)\n" : "  call void @" . ($local->finish_members ? 'finish_' : 'drop_') . "{$local->destructor->record}(" . ($local->destructor->needs_receiver() ? "ptr %$local->name" : "") . ")\n",
 		};
 	}
