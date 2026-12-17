@@ -425,6 +425,16 @@ def execute_backend(args, mode, output, clang):
             units.append(support)
         else:
             units += [NATIVE / helper for helper in helpers]
+    if args.fixture == 'nullable_results':
+        # The internal function passes a split value. Only the native call wraps it.
+        main = next(unit for unit in units if unit.name == ('main.cpp' if mode == 'cpp' else 'main.ll')).read_text()
+        if mode == 'cpp':
+            assert 'ir_nullable_int64 fn_span_limit(ir_nullable_int64 ' in main
+            boundary = main
+        else:
+            assert 'declare %ir_nullable_int64 @fn_span_limit(%ir_nullable_int64 ' in main
+            boundary = next(unit for unit in units if unit.name == 'runtime_bindings.cpp').read_text()
+        assert any('::strspn(' in line and 'scpp::nullable_int64(' in line for line in boundary.splitlines())
     if args.fixture == 'record_references':
         # The two borrows alias, while the value argument has its own caller snapshot.
         main = next(unit for unit in units if unit.name == ('main.cpp' if mode == 'cpp' else 'main.ll')).read_text()

@@ -15,14 +15,15 @@ final class Scalar_Lowering
 	}
 
 	/** Translate a prepared free-function signature, including the returned borrow origin. */
-	public static function signature(ast_function_declaration $fn): scalar_signature
+	public static function signature(ast_function_declaration $fn, Lowered_Declarations $layouts = new Lowered_Declarations()): scalar_signature
 	{
 		$result = Resolved_Value::record_owner($fn->return_type_def()) ?? $fn->return_type_def();
 		$integer_result = Lowered_Declarations::integer_word_storage($result);
 		$text_storage = Lowered_Declarations::owned_text_storage($result);
 		$string_result = $text_storage !== null;
 		$void = !$fn->is_implicit_entry && ($result === type_void::instance() || $result instanceof type_never);
-		$storage = carrier_storage::of($result);
+		$output_plan = $layouts->carrier($result);
+		$storage = $output_plan !== null ? $output_plan->storage : carrier_storage::of($result);
 		$optional_record = $storage === carrier_storage::aggregate;
 		$error = $storage?->error_slot();
 		if ($result instanceof aggregate_result_type_definition && $fn->returns_reference) self::unsupported($fn);
@@ -68,13 +69,14 @@ final class Scalar_Lowering
 				continue;
 			}
 			$type = $p->type_def();
-			$input_storage = carrier_storage::of($type);
+			$input_plan = $layouts->carrier($type);
+			$input_storage = $input_plan !== null ? $input_plan->storage : carrier_storage::of($type);
 			if ($input_storage === carrier_storage::aggregate && $type->accepts_empty()) {
 				if ($default !== null) {
 					if ($p->default_conversion() !== value_conversion::empty_carrier) self::unsupported($p);
 					$defaults[$i] = null;
 				}
-				$parameter_types[$i] = Lowered_Declarations::optional_record_name($type);
+				$parameter_types[$i] = $input_plan->aggregate;
 				$inputs[] = 'snapshot';
 				continue;
 			}
@@ -87,7 +89,7 @@ final class Scalar_Lowering
 			}
 			if (($optional = Scalar_Function_Lowering::owner_optional($p->type_def())) !== null || Scalar_Function_Lowering::nullable_native_vector($p->type_def()) || Scalar_Function_Lowering::native_nullable_handle_signature($p->type_def()) || Scalar_Function_Lowering::nullable_hash($p->type_def()) || $input_storage === carrier_storage::nullable_text || Scalar_Function_Lowering::string_hash($p->type_def())) {
 				if ($p->effective_default() !== null && $p->default_conversion() === value_conversion::empty_carrier) $defaults[$i] = null;
-				$parameter_types[$i] = $optional ?? Scalar_Function_Lowering::native_value_name($p->type_def());
+				$parameter_types[$i] = $optional ?? $input_plan?->direct ?? Scalar_Function_Lowering::native_value_name($p->type_def());
 				$inputs[] = match ($p->mode) {
 						passing_mode::value => 'snapshot',
 						passing_mode::reference => 'place',
@@ -196,7 +198,7 @@ final class Scalar_Lowering
 				$owner_payloads[$i] = $owner->payload->declaration->name();
 			}
 			elseif ($parameter_text !== null) $parameter_types[$i] = $parameter_text;
-			elseif ($input_storage === carrier_storage::split) $parameter_types[$i] = carrier_storage::word_layout($type);
+			elseif ($input_storage === carrier_storage::split) $parameter_types[$i] = $input_plan->direct;
 			elseif ($p->type_def() === type_float64::instance() && $p->mode !== passing_mode::value) $parameter_types[$i] = 'f64';
 			elseif ($integer_input === null && !Scalar_Function_Lowering::word_scalar($p->type_def()) && $p->type_def() !== type_null::instance() && !Lowered_Declarations::integer($p->type_def())) self::unsupported($p);
 			$inputs[] = match ($p->mode) {
@@ -217,7 +219,7 @@ final class Scalar_Lowering
 		}
 		$output = match (true) {
 			$cursor_result => 'cursor_frame',
-			$optional_record => Lowered_Declarations::optional_record_name($result),
+			$optional_record => $output_plan->aggregate,
 			Scalar_Function_Lowering::owner_optional($result) !== null => Scalar_Function_Lowering::owner_optional($result),
 			$error !== null => $error,
 			$integer_result !== null => $integer_result,
@@ -230,8 +232,7 @@ final class Scalar_Lowering
 			$sequence_result => 'sequence',
 			$vector_result !== null => $vector_result,
 			$native_result => substr(ltrim($result->cpp_type(), ':'), strlen('scpp::')),
-			$storage === carrier_storage::nullable_text => 'nullable_string',
-			$storage === carrier_storage::split => carrier_storage::word_layout($result),
+			$output_plan?->direct !== null => $output_plan->direct,
 			$text_storage !== null => $text_storage,
 			default => Scalar_Function_Lowering::word_hash_storage($result)?->value ?? Scalar_Function_Lowering::box_kind($result)?->value ?? 'i64',
 		};

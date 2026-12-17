@@ -51,5 +51,7 @@ $minimum int = -9223372036854775807 - 1;
 if (wrap_age($minimum) !== $minimum) { return 24; }
 if (wrap_age(9223372036854775807) !== 9223372036854775807 || wrap_age(-1) !== -1) { return 22; }
 if ((int)$present !== 25 || (string)$present !== "25" || $present + 0.5 !== 25.5) { return 23; }
+$limit ?int = span_limit(2);
+if (strspn("aaa", "a", 0, $limit) !== 2 || strspn("aaa", "a", 0, span_limit(null)) !== 3) { return 25; }
 echo "!", $failure, "|", $absent, "|", $zero, "|", $present;
 return 0;

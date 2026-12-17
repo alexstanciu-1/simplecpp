@@ -47,7 +47,7 @@ trait Lowered_Object_Views
 		$id = spl_object_id($method);
 		if (isset($this->signatures[$id])) return $this->signatures[$id];
 		if ($method->parent instanceof ast_record_declaration && ($method->parent->name() === Stringable_Contract::NAME || ($method->is_static && $method->parent->kind === record_kind::interface_type))) {
-			return Scalar_Lowering::signature($method);
+			return Scalar_Lowering::signature($method, $this->declarations);
 		}
 		Scalar_Lowering::unsupported($method);
 	}

@@ -81,13 +81,8 @@ enum carrier_storage
 		};
 	}
 
-	public static function split_name(type_definition $type): ?string
-	{
-		return $type instanceof carrier_type_definition && self::of($type) === self::split ? self::word_layout($type) : null;
-	}
-
 	/** Preserve the existing split ABI, including enum identity and exact narrow integer width. */
-	public static function word_layout(carrier_type_definition $type): string
+	private static function word_layout(carrier_type_definition $type): string
 	{
 		$payload = $type->operand_payload();
 		if (!$type->accepts_empty()) {
@@ -110,6 +105,38 @@ enum carrier_storage
 			self::result_integer => 'result_int64',
 			default => null,
 		};
+	}
+}
+
+/** Physical carrier facts shared by places and signatures. No use-site proofs or AST references. */
+final class lowered_carrier_descriptor
+{
+	/** PROPERTIES */
+	public private(set) ?carrier_storage $storage;
+	public private(set) ?string $direct;
+	public private(set) ?string $aggregate;
+	public private(set) ?string $native_input;
+
+	/** CONSTRUCTOR */
+	/** Only published readonly runtime arguments have an adapter from these internal slots. */
+	public function __construct(carrier_type_definition $type)
+	{
+		$this->storage = carrier_storage::of($type);
+		$this->direct = carrier_storage::direct_name($type);
+		$this->aggregate = $this->storage === carrier_storage::aggregate ? Lowered_Declarations::optional_record_name($type) : null;
+		$this->native_input = match ($this->direct) {
+			'ir_nullable_bool_t' => 'nullable_bool_t',
+			'ir_nullable_int64' => 'nullable_int64',
+			'ir_nullable_float64' => 'nullable_float64',
+			'nullable_string' => 'nullable_string',
+			default => null,
+		};
+	}
+
+	/** METHODS */
+	public function split(): ?string
+	{
+		return $this->storage === carrier_storage::split ? $this->direct : null;
 	}
 }
 
@@ -192,7 +219,7 @@ trait Lowered_Carriers
 		if (!$type instanceof nullable_type_definition
 			|| !$type->supports_collection_copy()) return null;
 		if (self::nullable_native_vector($type)) return self::native_value_name($type);
-		return $type instanceof type_nullable_string ? 'nullable_string' : self::carrier_name($type);
+		return carrier_storage::direct_name($type);
 	}
 
 	/** Stage an owned element before a collection operation that may fail. */
@@ -585,9 +612,9 @@ trait Lowered_Carriers
 	}
 
 	/** Existing layout consumers need just the physical split name. */
-	public static function carrier_name(type_definition $type): ?string
+	private function carrier_name(type_definition $type): ?string
 	{
-		return carrier_storage::split_name($type);
+		return $this->declarations->carrier($type)?->split();
 	}
 
 	/** Bind matching parameters and arguments. Return true for a split pair carrying both words, including sentinels.
@@ -621,7 +648,7 @@ trait Lowered_Carriers
 
 	private function carrier_layout(string $name): void
 	{
-		$this->function->layouts[$name] ??= lowered_layout::scalar_carrier($name);
+		$this->function->layouts[$name] ??= $this->declarations->split_layout($name);
 	}
 
 	/** Ask the published carrier whether its state counts as present, including true sentinels. */
@@ -660,7 +687,7 @@ trait Lowered_Carriers
 			return $slot;
 		}
 		if ($source instanceof ast_nullsafe_member) {
-			$name = self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
+			$name = $this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 			$this->carrier_layout($name);
 			$out = $this->function->place($name);
 			$this->function->store($this->function->field($out, 'present'), 0);
@@ -681,12 +708,12 @@ trait Lowered_Carriers
 		if ($source instanceof ast_field_expression || $source instanceof ast_name_expression || ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return $this->reference($source);
 		if ($source instanceof ast_property_write_expression) return $this->numeric_field_snapshot($source);
 		if ($source instanceof ast_update_expression && $source->update::class === ast_update_statement::class) {
-			$place = $this->function->place(self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source));
+			$place = $this->function->place($this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source));
 			$this->function->store($place, $this->update_local($source->update));
 			return $place;
 		}
 		if ($source instanceof ast_match_expression || $source instanceof ast_ternary_expression) {
-			$name = self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
+			$name = $this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 			$this->carrier_layout($name);
 			$place = $this->function->place($name);
 			$write = function (ast_expression $arm, int $conversion) use ($place, $name) {
@@ -705,7 +732,7 @@ trait Lowered_Carriers
 			return $place;
 		}
 		if (!$source instanceof ast_call_expression) Scalar_Lowering::unsupported($source);
-		$name = self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
+		$name = $this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 		$this->carrier_layout($name);
 		$place = $this->function->place($name);
 		if (($lookup = $source->runtime_binding()) instanceof position_lookup_function) {
@@ -780,7 +807,7 @@ trait Lowered_Carriers
 		$execution = $peer->execution;
 		if ($execution === null) {
 			$sentinel = $left === type_bool::instance() ? $right : ($right === type_bool::instance() ? $left : null);
-			if ($sentinel === null || self::carrier_name($sentinel) === null || !$sentinel->result_protocol()?->projection->has_sentinel()) return false;
+			if ($sentinel === null || $this->carrier_name($sentinel) === null || !$sentinel->result_protocol()?->projection->has_sentinel()) return false;
 		} else {
 			if (!value_conversion::predicate_inputs($peer->left_conversion, $peer->right_conversion)) return false;
 			if (!$execution instanceof enum_type_definition && !$execution->integer_fits_int64()
@@ -816,7 +843,7 @@ trait Lowered_Carriers
 	private function carrier_value(string $name, ast_expression $source, int $conversion): string
 	{
 		$this->carrier_layout($name);
-		if ($conversion === value_conversion::identity && self::carrier_name($source->type_def()) === $name) {
+		if ($conversion === value_conversion::identity && $this->carrier_name($source->type_def()) === $name) {
 			return $this->function->load($this->carrier_operand($source));
 		}
 		$present = (bool)($conversion & value_conversion::WRAP);
@@ -948,7 +975,7 @@ trait Lowered_Carriers
 	private function coalesce_scalar(ast_binary_expression $source): string
 	{
 		$floating = $source->type_def() === type_float64::instance();
-		if (self::carrier_name($source->left->type_def()) === null) {
+		if ($this->carrier_name($source->left->type_def()) === null) {
 			$result = $this->function->place($floating ? 'f64' : 'i64');
 			$this->scoped(fn() => $this->write_native_coalesce($result, $source));
 			return $this->function->load($result);

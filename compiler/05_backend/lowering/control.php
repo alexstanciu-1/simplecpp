@@ -149,7 +149,7 @@ trait Lowered_Control
 	/** Keep the value snapshot outside the receiver's temporary lifetime. */
 	private function numeric_field_snapshot(ast_property_write_expression $site): scalar_place
 	{
-		$result = $this->function->place(self::carrier_name($site->type_def()) ?? 'i64');
+		$result = $this->function->place($this->carrier_name($site->type_def()) ?? 'i64');
 		$this->numeric_field_write($site->write, $result);
 		return $result;
 	}

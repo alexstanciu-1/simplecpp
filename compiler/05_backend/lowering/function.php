@@ -298,7 +298,7 @@ final class Scalar_Function_Lowering
 			if (!$binding instanceof ast_produced_binding || !$binding->parent instanceof ast_take_expression) continue;
 			if ($binding->type_def() === type_registry::exception()) $slot = $this->native_value_slot('exception');
 			elseif (self::native_handle($binding->type_def())) $slot = $this->opaque_slot($binding->type_def());
-			elseif (($split = self::carrier_name($binding->type_def())) !== null) {
+			elseif (($split = $this->carrier_name($binding->type_def())) !== null) {
 				$this->carrier_layout($split);
 				$slot = $this->function->place($split);
 			} elseif ($binding->type_def() instanceof record_type_definition
@@ -418,11 +418,11 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($statement)] = $place;
 				continue;
 			}
-			if ($statement instanceof ast_local_declaration && ($layout = carrier_storage::direct_name($statement->type_def())) !== null) {
+			if ($statement instanceof ast_local_declaration && ($layout = $this->declarations->carrier($statement->type_def())?->direct) !== null) {
 				$this->direct_carrier_local($statement, $layout);
 				continue;
 			}
-			if ($statement::class === ast_assignment_statement::class && carrier_storage::direct_name($statement->local_def()->type_def()) !== null) {
+			if ($statement::class === ast_assignment_statement::class && $this->declarations->carrier($statement->local_def()->type_def())?->direct !== null) {
 				$this->assign_direct_carrier($statement);
 				continue;
 			}
@@ -432,7 +432,7 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement instanceof ast_property_compound && $statement->operator === binary_operator::coalesce
 				&& ($statement->target instanceof ast_name_expression || $statement->target->key_write_root === null)
-				&& carrier_storage::direct_name($statement->target->type_def()) !== null) {
+				&& $this->declarations->carrier($statement->target->type_def())?->direct !== null) {
 				$this->scoped(function () use ($statement) {
 					$slot = $this->field_write_destination($statement->target);
 					$this->write_absent_carrier($slot, fn() => $this->write_direct_carrier($slot, $statement->value, $statement->conversion()));
@@ -584,7 +584,7 @@ final class Scalar_Function_Lowering
 					value_conversion::floating_integer_proven, value_conversion::floating_integer_checked], true)) {
 				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
 			} elseif ($statement instanceof ast_local_declaration && $statement->type_def() === type_bool::instance()
-				&& $statement->initialization() === (value_conversion::EXTRACT | value_conversion::identity) && self::carrier_name($statement->initializer->type_def()) !== null) {
+				&& $statement->initialization() === (value_conversion::EXTRACT | value_conversion::identity) && $this->carrier_name($statement->initializer->type_def()) !== null) {
 				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
 			} elseif ($statement instanceof ast_local_declaration && $statement->type_def() === type_bool::instance()
 				&& in_array($statement->initialization(), [value_conversion::integer_boolean, value_conversion::floating_boolean], true)) {

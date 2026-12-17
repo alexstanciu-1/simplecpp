@@ -126,8 +126,7 @@ trait Lowered_Runtime_Calls
 			if ($fn instanceof regex_callback_function && $type instanceof hash_type_definition && $type->value_type === $fn->callback && $site->conversion($i) === value_conversion::identity) continue;
 			if ($fn instanceof regex_callback_function && $type === $fn->callback && (($argument instanceof ast_call_expression && $argument->type_def() instanceof owned_callable_type) || $argument instanceof ast_lambda_expression || ($argument instanceof ast_name_expression && $argument->local_binding() !== null))) continue;
 			if ($type instanceof callback_type_definition && $type->result === type_bool::instance() && $type->inputs === [type_int64::instance()] && $type->input_mode(0) === passing_mode::value && $type->reference_origin === null && $type->variadic_slot === null && !$fn->is_reference($slot)) continue;
-			if ($type instanceof type_nullable_string && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
-			if (in_array(self::carrier_name($type), ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64'], true) && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
+			if ($this->declarations->carrier($type)?->native_input !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot) && !$fn->is_reference($slot) && self::native_extract($type, $argument, $site->conversion($i))) continue;
 			if ($type === type_string::instance() && !$fn->is_reference($slot) && self::box_kind($argument->type_def()) !== null && $site->conversion($i) === value_conversion::unbox_typed) continue;
 			if ($type === type_string::instance() && !$fn->is_reference($slot) && $argument->type_def() instanceof carrier_type_definition
@@ -261,13 +260,14 @@ trait Lowered_Runtime_Calls
 				$args[$slot] = new lowered_runtime_argument('byte_predicate', $this->callback_operand($argument));
 				continue;
 			}
-			if ($type instanceof type_nullable_string) {
+			$plan = $this->declarations->carrier($type);
+			if ($plan?->storage === carrier_storage::nullable_text) {
 				if ($site->conversion($i) === value_conversion::identity && ($i === array_key_last($operands) || $fn->borrowed_local === $slot)) $place = $this->reference($argument);
 				else {
 					$place = $this->native_value_slot('nullable_string');
 					$this->write_nullable_string($place, $argument, $site->conversion($i));
 				}
-				$args[$slot] = new lowered_runtime_argument('nullable_string', $place);
+				$args[$slot] = new lowered_runtime_argument($plan->native_input, $place);
 				continue;
 			}
 			if (self::native_handle($type) || $type instanceof type_nullable_json_parse_error) {
@@ -290,11 +290,11 @@ trait Lowered_Runtime_Calls
 				$args[$slot] = new lowered_runtime_argument('json_pull_reader', $reader);
 				continue;
 			}
-			$carrier = self::carrier_name($type);
-			if (in_array($carrier, ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64'], true)) {
+			if ($plan?->native_input !== null) {
+				$carrier = $plan->direct;
 				$slot_value = $this->function->place($carrier);
 				$this->function->store($slot_value, $this->carrier_value($carrier, $argument, $site->conversion($i)));
-				$args[$slot] = new lowered_runtime_argument(substr($carrier, 3), $slot_value);
+				$args[$slot] = new lowered_runtime_argument($plan->native_input, $slot_value);
 				continue;
 			}
 			if (($box = self::box_kind($type)) !== null && !$fn->is_reference($slot)) {

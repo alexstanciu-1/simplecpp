@@ -164,7 +164,7 @@ trait Lowered_Numeric
 			return $this->value($source);
 		}
 		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
-			&& (self::carrier_name($source->left->type_def()) !== null || self::native_scalar_result($source->left->type_def()))) return $this->coalesce_scalar($source);
+			&& ($this->carrier_name($source->left->type_def()) !== null || self::native_scalar_result($source->left->type_def()))) return $this->coalesce_scalar($source);
 		if ($source instanceof ast_ternary_expression) {
 			if ($source->when_true === null) return $this->short_word($source);
 			$result = $this->function->place();

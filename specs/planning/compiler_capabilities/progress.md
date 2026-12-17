@@ -4,7 +4,7 @@ Doc Status: planning
 
 Last reviewed: 2026-12-17
 
-**Physical representation** — [Descriptor goal queue](physical_type_descriptors.md#goal-queue). A1–A3 agreed and queued. Review compilation and execution performance before A4. Preserve room for future nullable storage elimination.
+**Physical representation** — [A1–A3 measurements](physical_descriptor_a1_a3.md) cover lazy carrier plans, internal storage and native boundaries. Review compilation and execution performance before [A4](physical_type_descriptors.md#goal-queue). Nullable storage elimination remains open.
 
 **Semantic coverage** — [Goal 1 architecture review](coverage_architecture.md). [Goal 2 scalar writes](scalar_writes_pilot.md) records the first independent table and remaining gaps. [Goal 3 plain writes](plain_scalar_writes.md) covers 9,801 decisions across nine destinations.
 

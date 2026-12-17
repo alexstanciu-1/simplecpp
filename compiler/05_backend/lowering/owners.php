@@ -164,7 +164,7 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		$carrier = self::carrier_name($target->type_def());
+		$carrier = $this->carrier_name($target->type_def());
 		$scalar = Lowered_Declarations::scalar_storage($type) !== null;
 		if ($carrier === null && !$target->type_def() instanceof type_nullable_string && !$scalar && $statement->conversion !== value_conversion::identity
 			&& !($type === type_string::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity))

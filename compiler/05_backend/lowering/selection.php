@@ -194,7 +194,7 @@ trait Lowered_Selection
 			});
 			return;
 		}
-		if (self::carrier_name($e->type_def()) !== null) {
+		if ($this->carrier_name($e->type_def()) !== null) {
 			$word = $this->split_truth($this->evaluate_carrier($e)->place(), $e->type_def()->operand_payload());
 			$this->function->instructions[] = new lowered_branch('ne', $word, 0, $yes, $no);
 			return;

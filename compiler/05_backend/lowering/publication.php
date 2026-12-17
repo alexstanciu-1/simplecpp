@@ -170,7 +170,7 @@ final class Lowering_Publication
 						default => [$decl],
 					};
 					foreach ($implementations as $fn) {
-						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn);
+						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn, $this->layouts);
 						if (($reader = Lowered_Private_Readers::signature($fn, $signature)) !== null) {
 							$this->layouts->private_readers[spl_object_id($fn)] = $reader;
 						}
@@ -198,7 +198,7 @@ final class Lowering_Publication
 						$symbol = new structured_record_symbol($layout, $required);
 					}
 					$unit->symbols[$decl->symbol_key()] = $symbol;
-				} elseif ($decl instanceof ast_global_declaration) $unit->symbols[$decl->symbol_key()] = Lowered_Declarations::storage($decl);
+				} elseif ($decl instanceof ast_global_declaration) $unit->symbols[$decl->symbol_key()] = Lowered_Declarations::storage($decl, $this->layouts);
 				elseif ($decl instanceof ast_member_table_constant) {
 					$key = $decl->symbol_key();
 					$unit->symbols[$key] = $this->layouts->constant_tables[$key] = lowered_constant_table::from($decl);

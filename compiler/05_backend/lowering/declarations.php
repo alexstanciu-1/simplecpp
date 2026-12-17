@@ -381,6 +381,8 @@ final class Lowered_Declarations
 	/** PROPERTIES */
 	/** @var array<string,lowered_layout> */
 	private array $layouts = [];
+	/** @var \WeakMap<carrier_type_definition,lowered_carrier_descriptor>|null */
+	private ?\WeakMap $carriers = null;
 	/** @var array<string,lowered_cursor_contract> */
 	public array $cursors = [];
 	/** @var array<string,array<string,lowered_layout>> Embedded layouts in declaration order. */
@@ -406,6 +408,20 @@ final class Lowered_Declarations
 	}
 
 	/** METHODS */
+	/** One immutable plan per requested carrier in this publication. */
+	public function carrier(type_definition $type): ?lowered_carrier_descriptor
+	{
+		if (!$type instanceof carrier_type_definition) return null;
+		$this->carriers ??= new \WeakMap();
+		return $this->carriers[$type] ??= new lowered_carrier_descriptor($type);
+	}
+
+	/** Each consuming unit still registers its dependency, including on a cache hit. */
+	public function split_layout(string $name): lowered_layout
+	{
+		return $this->layouts[$name] ??= lowered_layout::scalar_carrier($name);
+	}
+
 	/** Open one case inventory for publication alongside the declaration's constants. */
 	public function publish_integer_enum_lookup(enum_type_definition $type): ?Lowered_Integer_Enum_Lookup
 	{
@@ -458,16 +474,19 @@ final class Lowered_Declarations
 		$this->required_layouts[$name] = $required;
 	}
 
-	/** Publish presence storage after the supported inline payload and its dependencies. */
+	/** Publish presence storage after the supported inline payload and its dependencies.
+	 * @param array<string,lowered_layout> $layouts
+	 */
 	public function collect_optional_record_layout(nullable_record_type_definition|aggregate_result_type_definition $optional, array &$layouts, ast_node $site): lowered_layout
 	{
-		$name = self::optional_record_name($optional);
+		$name = $this->carrier($optional)->aggregate;
 		if (isset($layouts[$name])) return $layouts[$name];
 		$type = $optional->payload_type;
 		if ($optional instanceof aggregate_result_type_definition) {
-			$kind = self::owner_kind($type)?->value ?? carrier_storage::direct_name($type);
-			if ($kind !== null && $kind !== 'nullable_string' && self::owner_kind($type) === null) {
-				$layouts[$kind] = $this->layouts[$kind] ??= lowered_layout::scalar_carrier($kind);
+			$carrier = $this->carrier($type);
+			$kind = self::owner_kind($type)?->value ?? $carrier?->direct;
+			if ($carrier?->split() !== null) {
+				$layouts[$kind] = $this->split_layout($kind);
 			} elseif ($type instanceof nullable_record_type_definition) {
 				$kind = $this->collect_optional_record_layout($type, $layouts, $site)->name;
 			} elseif ($type instanceof record_type_definition) {
@@ -556,7 +575,7 @@ final class Lowered_Declarations
 				if ($ancestor !== null) continue;
 			}
 			$fields[$key] = 'method';
-			$slots[$key] = Scalar_Lowering::signature($method);
+			$slots[$key] = Scalar_Lowering::signature($method, $this);
 			$output = $slots[$key]->output;
 			if (lowered_layout::carrier_layout_name($output)) {
 				$layouts[$output] = $this->layouts[$output] ??= lowered_layout::scalar_carrier($output);
@@ -632,13 +651,17 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = 'sequence';
 				continue;
 			}
-			if ($t === type_string::instance() || $t instanceof type_nullable_string
+			if ($t instanceof nullable_type_definition && ($carrier = $this->carrier($t))->direct !== null) {
+				if (($split = $carrier->split()) !== null) $layouts[$split] = $this->split_layout($split);
+				$fields[$field->short_name] = $carrier->direct;
+				continue;
+			}
+			if ($t === type_string::instance()
 				|| $t === type_vector_int64::instance() || $t === type_vector_string::instance()) {
 				if ($t instanceof vector_type_definition && $field->initializer !== null && !$field->initializer instanceof ast_collection_expression) {
 					Scalar_Lowering::unsupported($field);
 				}
 				$fields[$field->short_name] = match (true) {
-					$t instanceof type_nullable_string => 'nullable_string',
 					$t === type_string::instance() => 'string',
 					$t === type_vector_int64::instance() => 'vector',
 					default => 'vector_string',
@@ -674,11 +697,6 @@ final class Lowered_Declarations
 			$integer_word = self::integer_word_storage($t);
 			if ($t === type_float64::instance() || $integer_word === 'u64') {
 				$fields[$field->short_name] = $integer_word ?? 'f64';
-				continue;
-			}
-			if ($t instanceof nullable_type_definition && ($carrier = Scalar_Function_Lowering::carrier_name($t)) !== null) {
-				$layouts[$carrier] = $this->layouts[$carrier] ??= lowered_layout::scalar_carrier($carrier);
-				$fields[$field->short_name] = $carrier;
 				continue;
 			}
 			if ($t instanceof record_type_definition) {
@@ -728,7 +746,9 @@ final class Lowered_Declarations
 		return $field->initializer === null || ($field->initializer instanceof ast_collection_expression && !$field->initializer->elements);
 	}
 
-	/** @return array{int,int} Size and alignment in the scalar backend native ABI. */
+	/** @param array<string,lowered_layout> $layouts
+	 * @return array{int,int} Size and alignment in the scalar backend native ABI.
+	 */
 	private static function union_storage_size(string $kind, array $layouts): array
 	{
 		if (isset($layouts[$kind])) {
@@ -1090,13 +1110,13 @@ final class Lowered_Declarations
 	}
 
 	/** Emit a definition only for a storage shape we implement. */
-	public static function storage(ast_global_declaration $global): lowered_global
+	public static function storage(ast_global_declaration $global, self $layouts): lowered_global
 	{
 		if ($global instanceof ast_enum_global_declaration) {
 			return new lowered_global('g_' . self::symbol($global->name()), $global->initial_tag ?? throw new \LogicException('Unprepared enum global'));
 		}
 		$type = $global->type_def();
-		if (($layout = carrier_storage::direct_name($type)) !== null) {
+		if (($layout = $layouts->carrier($type)?->direct) !== null) {
 			$source = $global->initializer;
 			$initial = null;
 			if ($source !== null && $global->initialization() !== value_conversion::empty_carrier) {

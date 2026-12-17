@@ -210,7 +210,7 @@ trait Lowered_Records
 				$value = $this->function->place('string');
 				$this->initialize_string($value, $argument, $construction->conversion($i));
 				$values[$field->short_name] = $value;
-			} elseif (($layout_name = carrier_storage::direct_name($field_type)) !== null) {
+			} elseif (($layout_name = $this->declarations->carrier($field_type)?->direct) !== null) {
 				$values[$field->short_name] = $this->carrier_snapshot($layout_name, $argument, $construction->conversion($i));
 			} elseif (($kind = Lowered_Declarations::sequence_handle($field_type)) !== null
 				&& self::owner_slot_conversion($kind, $construction->conversion($i))) {

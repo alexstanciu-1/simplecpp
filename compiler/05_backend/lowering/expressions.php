@@ -39,7 +39,7 @@ trait Scalar_Expressions
 		if ($argument instanceof ast_name_expression && ($global = $argument->declaration()) instanceof ast_global_declaration) {
 			if ($argument instanceof ast_qualified_data) $this->discard_static_qualifier($argument->receiver);
 			$name = 'g_' . Lowered_Declarations::symbol($global->name());
-			$place = $this->function->globals[$name] ??= new scalar_place($name, Lowered_Declarations::storage($global)->type, global: true);
+			$place = $this->function->globals[$name] ??= new scalar_place($name, Lowered_Declarations::storage($global, $this->declarations)->type, global: true);
 			if (lowered_layout::carrier_layout_name($place->type)) $this->carrier_layout($place->type);
 			return $place;
 		}
@@ -130,7 +130,7 @@ trait Scalar_Expressions
 		if ($value instanceof ast_update_expression && $value->update::class === ast_update_statement::class) return $this->update_local($value->update);
 		if ($value instanceof ast_property_write_expression) return $this->numeric_field_write_value($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
-			&& (self::carrier_name($value->left->type_def()) !== null || self::error_type($value->left->type_def()) === 'result_int64'
+			&& ($this->carrier_name($value->left->type_def()) !== null || self::error_type($value->left->type_def()) === 'result_int64'
 				|| ($value->type_def() === type_bool::instance() && self::native_scalar_result($value->left->type_def())))) return $this->coalesce_scalar($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::logical_xor) {
 			$left = $this->truth_word($value->left);
@@ -207,7 +207,7 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_isset_expression) return $this->observe_isset($value->operand);
 		if (self::extracted_cast($value) && (self::word_scalar($value->type_def()) || $value->type_def() === type_int64::instance())) return $this->converted_carrier_word($value);
-		if (self::carrier_name($value->type_def()) !== null) return $this->function->load($this->carrier_operand($value));
+		if ($this->carrier_name($value->type_def()) !== null) return $this->function->load($this->carrier_operand($value));
 		if ($value instanceof ast_object_access_expression && $value->test) {
 			$result = $this->function->place();
 			$this->scoped(fn() => $this->object_access($value, $this->owner_read_place($value->operand, builtin_drop::shared), $result));

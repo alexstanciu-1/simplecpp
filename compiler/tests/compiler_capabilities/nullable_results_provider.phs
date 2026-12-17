@@ -54,3 +54,8 @@ function check_age_cleanup(): bool {
     echo "E";
     return !is_success($failed);
 }
+
+// Internal calls keep the split layout up to the native string API.
+function span_limit(?int $limit): ?int {
+    return $limit;
+}

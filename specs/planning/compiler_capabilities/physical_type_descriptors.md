@@ -12,11 +12,11 @@ Separate semantic identity, storage layout and executable operations. Equal size
 
 ## Goal queue
 
-Recorded 2026-12-17. No implementation goal has started.
+Recorded 2026-12-17. Review each goal against the original baseline and its own starting revision.
 
 | Order | Scope | Status | Review point |
 |---|---|---|---|
-| 1 | A1–A3 · Baselines, lazy resolver, internal storage and ABI boundaries | Agreed first goal, queued | Review correctness, complexity and both performance comparisons before A4 |
+| 1 | A1–A3 · Baselines, lazy resolver, internal storage and ABI boundaries | [Implemented, awaiting review](physical_descriptor_a1_a3.md) | Review correctness, complexity and both performance comparisons before A4 |
 | 2 | A4–A6 · Managed writes, alternatives and removal of duplicate dispatch | Planned after A3 review | Compare emitted operations, lifetime behavior and compiler costs |
 | 3 | B1–B3 · Optimizer visibility with the current ABI | Planned | Compare ownership and vector workloads, including nested and managed elements |
 | 4 | C1–C4 · Representation experiments and shared generic bodies | Deferred for design review | Review each experiment before changing production storage or ABI |
@@ -122,4 +122,4 @@ I recomputed all 144 vector medians from 1,296 saved samples, ran the descriptor
 - Run focused checks locally. Use dev002 for both native backends, LLVM verification, the [154,872 write decisions and separate state checks](carrier_closeout.md), default CTest with 24 jobs and sustained timings. Re-establish the baseline failure list before attributing changes. Keep generated programs outside Git.
 - Report handwritten compiler, generator, generated PHP and runtime totals separately. Record preparation visits, descriptor requests/builds, retained and peak PHP memory, emitted bytes, optimized IR, call sites, allocations and stripped text size. Compare equivalent visibility and packaging. Include vector sizes 64, 4,096 and 262,144, both successful and failing alternatives, escaping owners and managed elements. A microbenchmark improvement alone cannot justify an ABI migration.
 
-**Next start** — Run A1–A3 when requested, then stop for review. These slices leave runtime descriptor ABI, generalized imports, published wrapper removal and layout replacement open.
+**Review before A4** — Use the [A1–A3 measurements](physical_descriptor_a1_a3.md) to decide whether to extend the plan to managed writes. Runtime descriptor ABI, generalized imports, published wrapper removal and layout replacement remain open.

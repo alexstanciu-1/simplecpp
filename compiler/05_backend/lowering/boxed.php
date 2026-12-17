@@ -496,7 +496,7 @@ trait Lowered_Boxes
 		$type = $source->type_def();
 		$target = $kind === builtin_drop::mixed ? type_mixed::instance() : type_dynamic::instance();
 		$out = $this->empty_box($kind);
-		if (self::carrier_name($type) === null) {
+		if ($this->carrier_name($type) === null) {
 			$input = $this->native_payload_operand($source);
 			$body = $target->lower_cpp_conversion(value_conversion::box_nullable, 'input', $source);
 			$recipe = new cpp_inline_adapter('box_nullable', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],

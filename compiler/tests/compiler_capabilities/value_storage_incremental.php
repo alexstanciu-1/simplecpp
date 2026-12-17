@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../boot.php';
 require_once __DIR__ . '/../../05_backend/lowering/scalars.php';
+require_once __DIR__ . '/../../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{carrier_storage, diagnostic, diagnostic_group, entry_target, flavor, Generic_Capabilities, Incremental_Project, source_file,
-	Source_Frontend, type_definition, type_registry, Value_Storage};
+use scpp\compiler\{carrier_storage, diagnostic, diagnostic_group, entry_target, flavor, Generic_Capabilities, Incremental_Project, Lowered_Declarations, source_file,
+	Cpp_Native_Models, Program_Frontend, Source_Frontend, type_definition, type_registry, Value_Storage};
 
 function check_storage(bool $ok, string $message): void
 {
@@ -28,9 +29,14 @@ $nested = storage_type('struct D { public float $n; public function __destruct()
 check_storage(Generic_Capabilities::supports_copy($nested) && $nested->concrete_storage_support('copy_constructible') === null
 	&& !($nested->storage_facts() & Value_Storage::STAGE), 'Source copy, native proof and staging must remain independent');
 $defs = 'struct S { public int $n; } class C { public string $text; } ';
+$plans = new Lowered_Declarations();
+$other = new Lowered_Declarations();
+check_storage($plans->carrier($scalar) === null, 'Plain scalar allocated a carrier plan');
+$native_inputs = ['?int' => 'nullable_int64', '?float' => 'nullable_float64', '?bool' => 'nullable_bool_t',
+	'?string' => 'nullable_string'];
 // Only the representation is shared. Each occurrence still needs its own proof and transfer.
 foreach (['?int' => 'ir_nullable_int64', '?float' => 'ir_nullable_float64', '?bool' => 'ir_nullable_bool_t',
-	'?string' => 'nullable_string', '?S' => null, '?value<C>' => null, '?C' => null] as $name => $layout) {
+	'?byte' => 'ir_nullable_u8', '?string' => 'nullable_string', '?S' => null, '?value<C>' => null, '?C' => null] as $name => $layout) {
 	$optional = storage_type($defs . '$v ' . $name . ' = null;');
 	check_storage(carrier_storage::direct_name($optional) === $layout, $name . ' direct layout');
 	$expected = match ($name) {
@@ -40,13 +46,43 @@ foreach (['?int' => 'ir_nullable_int64', '?float' => 'ir_nullable_float64', '?bo
 		default => carrier_storage::split,
 	};
 	check_storage(carrier_storage::of($optional) === $expected, $name . ' representation');
+	$plan = $plans->carrier($optional);
+	if ($expected === carrier_storage::owner) {
+		check_storage($plan === null, 'Owner ancestry cached as a nullable payload');
+		continue;
+	}
+	check_storage($plan !== null && $plan === $plans->carrier($optional) && $plan !== $other->carrier($optional), $name . ' plan ownership');
+	check_storage($plan->storage === $expected && $plan->direct === $layout, $name . ' internal storage');
+	check_storage($plan->native_input === ($native_inputs[$name] ?? null), $name . ' adapter');
+	if ($expected === carrier_storage::aggregate) {
+		check_storage($plan->aggregate === Lowered_Declarations::optional_record_name($optional), $name . ' aggregate');
+	}
+	if ($expected === carrier_storage::split) {
+		check_storage($plans->split_layout($plan->split()) === $plans->split_layout($layout), $name . ' layout reuse');
+	}
 }
 $optional = storage_type($defs . '$v ?S = null;');
 $previous = WeakReference::create($optional);
+$old_plan = WeakReference::create($plans->carrier($optional));
 check_storage(carrier_storage::of($optional) === carrier_storage::aggregate, 'Optional layout');
 unset($optional);
 gc_collect_cycles();
+check_storage($old_plan->get() === null, 'Retired physical descriptor survived its type');
 check_storage($previous->get() === null, 'Lowering retained an old optional definition');
+// The exported host model has its own projection for the same split integer field.
+$file = new source_file('main.phs', 'struct Exported { public ?int $number; public ?string $text; } return 0;', flavor::php);
+$program = (new Program_Frontend())->prepare_sources('main.phs', ['main.phs' => $file], new entry_target(31));
+$model = new Cpp_Native_Models($program, ['Exported']);
+$number = $plans->carrier(storage_type('$n ?int = null;'));
+check_storage($model->names[$number->direct] === '::scpp_ir::model_nullable_int64'
+	&& str_contains($model->header, '::scpp_ir::model_nullable_int64 number{};')
+	&& str_contains($model->header, '::scpp::nullable_string text{};'), 'Native model projection changed');
+$row = storage_type('struct Link { public shared<Link> $next; public ?int $v; } $r Link;');
+$first = $second = [];
+$plans->collect_layout($row, $first);
+$plans->collect_layout($row, $second);
+check_storage(isset($first['ir_nullable_int64'], $second['ir_nullable_int64']) && $first === $second,
+	'Cached record lost its split dependency in a second unit');
 foreach (['shared<S>', 'weak<S>', 'unique<S>', 'C', '?C', 'value<C>', '?value<C>'] as $name) {
 	$init = match ($name) {
 		'C', 'value<C>' => ' = new C()',
