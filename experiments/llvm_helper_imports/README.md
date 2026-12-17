@@ -33,3 +33,23 @@ The scripts are measurement tools. The in-memory cache models one build
 session on one fixed installation. The declaration-only transform in
 diagnose.py matches only the current emitter's function formatting.
 A production implementation would emit declarations directly.
+
+## Build-scoped worker comparison
+
+See the [three-way review](../../specs/planning/compiler_capabilities/llvm_build_workers.md).
+Use a new scratch directory prepared as above through `bash build.sh`. No
+bitcode bundle is loaded. On the 16-core dev002 host, run the following
+commands sequentially with Python 3.12 and Linux procfs available.
+
+```bash
+taskset -c 0-7 python3 -u batch.py setup timings
+taskset -c 0-7 python3 -u batch_checks.py memory incremental
+taskset -c 0-15 python3 -u batch_checks.py scaling
+```
+
+The timing script produces timings.jsonl in scratch. The incremental test
+deliberately submits invalid IR and kills one of its own backend children
+per arm. Diagnostics are expected. Successful retries print recovered.
+The native executable accepts `--batch N` followed by one quoted input and
+quoted temporary object path per line on stdin, terminated by EOF. Use only
+trusted generated manifests with distinct output paths in this experiment.

@@ -1,4 +1,7 @@
-// LLVM 18 experiment. One target per process, one context and object per request.
+// LLVM 18 experiment. One target machine per lane, one context and object per request.
+#include <atomic>
+#include <thread>
+#include <vector>
 #include <llvm/Bitcode/BitcodeReader.h>
 #include <llvm/IR/LegacyPassManager.h>
 #include <llvm/IR/Verifier.h>
@@ -61,7 +64,7 @@ static int import(Module& unit, MemoryBufferRef bytes, StringRef mode) {
 }
 
 static bool compile(TargetMachine& machine, StringRef mode, StringRef input, StringRef output,
-                    MemoryBuffer* helpers) {
+                    MemoryBuffer* helpers, bool report = true) {
     LLVMContext context;
     SMDiagnostic diagnostic;
     auto start = Clock::now();
@@ -102,6 +105,7 @@ static bool compile(TargetMachine& machine, StringRef mode, StringRef input, Str
     codegen.run(*unit);
     stream.close();
     if (stream.has_error()) return false;
+    if (!report) return true;
     auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b-a).count(); };
     std::cout << count << ' ' << ms(start, parsed) << ' ' << ms(parsed, linked) << ' '
               << ms(linked, optimized) << ' ' << ms(optimized, Clock::now()) << std::endl;
@@ -115,11 +119,49 @@ int main(int argc, char** argv) {
     std::string error;
     const char* triple = "x86_64-pc-linux-gnu";
     auto* target = TargetRegistry::lookupTarget(triple, error);
-    if (!target || argc > 2) return 1;
-    TargetOptions options;
-    options.FunctionSections = options.DataSections = true;
-    std::unique_ptr<TargetMachine> machine(target->createTargetMachine(triple, "x86-64", "", options,
-        Reloc::PIC_, std::nullopt, CodeGenOptLevel::Aggressive));
+    if (!target || argc > 3) return 1;
+    auto create = [&] {
+        TargetOptions options;
+        options.FunctionSections = options.DataSections = true;
+        return std::unique_ptr<TargetMachine>(target->createTargetMachine(triple, "x86-64", "", options,
+            Reloc::PIC_, std::nullopt, CodeGenOptLevel::Aggressive));
+    };
+    if (argc == 3 && StringRef(argv[1]) == "--batch") {
+        unsigned lanes = 0;
+        if (StringRef(argv[2]).getAsInteger(10, lanes) || !lanes || lanes > 256) return 1;
+        struct Job { std::string input, output; };
+        std::vector<Job> jobs;
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            std::istringstream row(line);
+            Job job;
+            if (!(row >> std::quoted(job.input) >> std::quoted(job.output))) return 1;
+            jobs.push_back(std::move(job));
+        }
+        if (!std::cin.eof() || jobs.empty()) return 1;
+        std::atomic<size_t> next{0};
+        std::atomic<bool> failed{false};
+        auto lane = [&] {
+            auto machine = create();
+            while (!failed.load()) {
+                auto i = next.fetch_add(1);
+                if (i >= jobs.size()) break;
+                auto& job = jobs[i];
+                if (!machine || !compile(*machine, "plain", job.input, job.output, nullptr, false)) {
+                    failed.store(true);
+                    break;
+                }
+            }
+        };
+        std::vector<std::thread> threads;
+        for (size_t i = 1; i < std::min<size_t>(lanes, jobs.size()); ++i) threads.emplace_back(lane);
+        lane();
+        for (auto& thread : threads) thread.join();
+        return failed ? 3 : 0;
+    }
+    if (argc == 3) return 1;
+    auto machine = create();
+    if (!machine) return 1;
     std::unique_ptr<MemoryBuffer> helpers;
     if (argc == 2) {
         auto bytes = MemoryBuffer::getFile(argv[1]);
