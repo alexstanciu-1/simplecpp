@@ -21,7 +21,18 @@ function unsigned_input(int $value): uint32 {
     return $value;
 }
 
+function counted_operand(int &$calls, int $value): int {
+    $calls += 1;
+    return $value;
+}
+
+$left_calls = 0;
+$right_calls = 0;
+$order = counted_operand($left_calls, 9) <=> counted_operand($right_calls, 4);
+if ($order !== 1 || $left_calls !== 1 || $right_calls !== 1) { return 14; }
+
 $word = 10;
+if ($word < $word || ($word ^ $word) !== 0) { return 15; }
 $word += mutate_word($word);
 if ($word !== 13) { return 11; }
 $word -= 3;

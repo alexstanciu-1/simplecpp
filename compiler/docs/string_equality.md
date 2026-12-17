@@ -24,8 +24,8 @@ public operators. No runtime helper or implementation change was needed. Generat
 adds the comparison strategy and bool binding; no AST classes/fields, enums, retained
 preparation records, queues or watcher changes. Handwritten preparation and emission
 are unchanged. Preparation visits each operand once, with no folding, metadata
-lookup or synthesized nodes. The strategy is conservatively non-reorderable so the
-existing emitter snapshots values before RHS effects. Copy optimization is separate.
+lookup or synthesized nodes. Shared lowering preserves the selected string value
+across an RHS that can mutate its source. Copy optimization is separate.
 
 ## Verification — 2026-11-06
 

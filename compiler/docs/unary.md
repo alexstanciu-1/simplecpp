@@ -28,16 +28,15 @@ keeps its existing generated-truthiness path.
 
 `compiler.unary.int64` metadata declares operators, int64 result, native overflow
 and native lowering. The generator validates this bounded contract and emits
-`prepare_unary()`, `lower_cpp_unary()` and `cpp_unary_reorderable()` on type_int64.
+`prepare_unary()` and `lower_cpp_unary()` on `type_int64`.
 Unsupported types use the rejecting base methods. Float64 signs now use the same generator and AST path; see [float arithmetic](float_arithmetic.md).
-Generation inventory is 14;
-removed capabilities disappear on regeneration. No metadata lookup occurs during
+Removed capabilities disappear on regeneration. No metadata lookup occurs during
 source preparation or lowering.
 
 Preparation visits the operand once and calls its canonical generated type handler.
 It does not fold values, scan bodies, allocate a prepared wrapper, copy syntax or
 add listeners. Calls and symbol reads beneath the operand retain ordinary watches.
-Lowering emits parenthesized native signs, evaluating the operand once. No runtime
+[Shared lowering](direct_lowering.md) evaluates the operand once. No runtime
 helper/header or new lambda is needed. Reorderability requires both the generated
 operation permission and the existing operand safety proof; calls stay effectful.
 

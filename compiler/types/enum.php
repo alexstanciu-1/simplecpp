@@ -176,11 +176,6 @@ final class enum_type_definition extends type_definition implements nullable_pro
 		return '(' . $left . ' ' . $sign . ' ' . $right . ')';
 	}
 
-	public function cpp_binary_reorderable(binary_operator $operator, bool $same_spelling = false): bool
-	{
-		return !$operator->ordering() && $this->binary_result($operator, $this) !== null;
-	}
-
 	public function cpp_namespace(): string
 	{
 		return $this->cpp_scope;

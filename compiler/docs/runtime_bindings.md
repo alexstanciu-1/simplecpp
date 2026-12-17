@@ -103,27 +103,19 @@ that compiler representation. Current native scalars are trivial; string is nont
 The normalized type plan drives `cpp_trivial_value()`, replacing the fixed identity list.
 These are reviewed representation facts, not source conversion permissions.
 
-`compiler.lowering_strategies.*.reorderable` supplies the operation-local safety of
-existing lowering strategies. Native comparisons, arithmetic and numeric unary operators
-retain true; zero-checked division/remainder retain false. The generator resolves the
-strategy declarations once and emits the existing direct queries. Missing declarations,
-unknown strategy/copy vocabulary and non-boolean safety values are errors. Checked
-strategies cannot be marked reorderable: their runtime failures remain observable.
-Native operations may be conservatively marked false without altering admission.
+`compiler.lowering_strategies.*.reorderable` is validated while generating the
+compiler. Every admitted binary strategy needs a declaration. Identity peers
+require `canonical_identity` and admitted native prefix operations require
+`native`. Unknown strategies, missing declarations and non-boolean values are
+errors. Only `native` may be marked reorderable. Setting it to false leaves
+the generated operation bodies unchanged.
 
-The emitter remains responsible for operand effects, conversion boundaries, short-circuit
-semantics, snapshot lifetimes and identical-spelling checks. No call/operand analysis,
-conversion reordering, runtime structures or preparation facts changed. Nontrivial and
-unsupported operations retain conservative base-class defaults. Echo remains deferred.
+[Shared lowering](direct_lowering.md) owns operand evaluation, conversions and
+snapshot lifetimes. Checked operations retain their runtime helpers. Generator
+tests check conservative metadata, invalid declarations, copy semantics and
+the separation between ordinary arithmetic and compound admission.
 
-All eight generated files are byte-identical with the current metadata; inventory version
-is unchanged. Generator mutation tests prove metadata consumption and rejection paths.
-Focused tests cover arithmetic, unary operations, direct lowering, casts, strings and
-incremental recovery. Native arithmetic tests cover effectful operands and checked
-failures; string tests cover independent copies in all three flavors. Nine recovery
-executables cover edits, declaration deletion, repeated failures and re-addition against
-fresh output, retaining unchanged caller ASTs. Raw results are in
-`build/safety-metadata-proof/`.
+Historical measurements from the earlier emitter are retained below.
 
 Single-run recovery timings, O2/g0, libc++, Ninja8, mold, no PCH/LTO, prebuilt runtime
 and fresh instrumented application objects (not a comparative speed benchmark):

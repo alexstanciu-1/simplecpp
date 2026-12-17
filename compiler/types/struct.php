@@ -1117,12 +1117,6 @@ abstract class strong_record_type_definition extends record_handle_definition im
 			$owner_first ? $right : $left);
 	}
 
-	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
-	{
-		return $expr->owner_comparison !== owner_comparison::identity
-			|| ($expr->left instanceof ast_name_expression && $expr->right instanceof ast_name_expression);
-	}
-
 	public function prepare_condition(ast_expression $value): void
 	{
 	}

@@ -993,16 +993,28 @@ foreach (['missing', 'literal', 'operand', 'strategy', 'unsupported', 'symbol', 
     } catch (\RuntimeException $expected) {
     }
 }
-// Safety metadata drives generated queries without changing admissions or lowering algorithms.
+// Conservative safety declarations preserve the operations selected by shared lowering.
 $conservative = unserialize(serialize($metadata));
 $conservative->compiler->lowering_strategies->native->reorderable = false;
+requireThat(renderCompiler($conservative, $facts) === $files, 'Native safety changed generated operation bodies');
 $conservative->compiler->value_types->int64->copy_semantics = 'nontrivial';
 $code = renderCompiler($conservative, $facts)['types/int64.php'];
 requireThat(!str_contains($code, 'function cpp_trivial_value'), 'Copy metadata ignored');
-foreach (['cpp_binary_reorderable', 'cpp_unary_reorderable'] as $method) {
-    $start = strpos($code, 'function ' . $method);
-    $end = strpos($code, "\n\t}", $start);
-    requireThat(!str_contains(substr($code, $start, $end - $start), '=> true'), 'Conservative strategy ignored');
+// Each kind of plan requires its own safety declaration, even in isolation.
+foreach ([
+    'native' => [[], ['int64' => ['negative']]],
+    'canonical_identity' => [['int64' => [['identity_peers' => ['bool_t'], 'lowering' => 'native']]], []],
+    'zero_checked_divide' => [['int64' => [['lowering' => 'zero_checked_divide']]], []],
+] as $strategy => [$binaryPlan, $unaryPlan]) {
+    $policy = clone $metadata->compiler;
+    $policy->lowering_strategies = clone $policy->lowering_strategies;
+    unset($policy->lowering_strategies->$strategy);
+    try {
+        validateCompilerLoweringSafety($policy, $binaryPlan, $unaryPlan);
+        throw new \LogicException('Missing strategy accepted: ' . $strategy);
+    } catch (\RuntimeException $error) {
+        requireThat($error->getMessage() === 'Missing lowering safety strategy: ' . $strategy, 'Wrong missing strategy');
+    }
 }
 foreach (['copy_missing', 'copy_invalid', 'strategy_missing', 'strategy_invalid', 'boolean_invalid', 'checked_safe'] as $change) {
     $bad = unserialize(serialize($metadata));
@@ -1117,22 +1129,27 @@ $limited = renderCompiler($without, $facts)['types/float64.php'];
 requireThat(str_contains($limited, "public function supports_compound(binary_operator \$operator): bool\n\t{\n\t\treturn false;"), 'Disabled compound capability ignored');
 
 $without->compiler->arithmetic->int64->compound = false;
-requireThat(!str_contains(renderCompiler($without, $facts)['types/int64.php'], 'function cpp_compound_operator'),
-    'Disabled integer compound still publishes a native compound spelling');
+$limited = renderCompiler($without, $facts)['types/int64.php'];
+$compoundBody = static function (string $code): string {
+    $start = strpos($code, 'public function supports_compound(');
+    requireThat($start !== false, 'Missing compound capability');
+    return substr($code, $start, strpos($code, "\n\t}", $start) - $start);
+};
+requireThat(str_contains($compoundBody($files['types/int64.php']), 'binary_operator::add')
+    && !str_contains($compoundBody($limited), 'binary_operator::add')
+    && str_contains($limited, 'binary_operator::add => type_int64::instance()'), 'Compound policy changed ordinary addition');
 
-// Backend safety facts follow the admitted implementation strategy, never preparation or AST mutation.
-require_once $root . '/compiler/03_parse/structures/expressions.php';
 foreach (['type_int64', 'type_bool', 'type_uint8', 'type_float64', 'type_null'] as $class) {
     $class = 'scpp\\compiler\\' . $class;
     requireThat($class::instance()->cpp_trivial_value(), 'Native scalar copying was not classified');
 }
 requireThat(!\scpp\compiler\type_string::instance()->cpp_trivial_value(), 'String copy incorrectly classified as trivial');
 $type = \scpp\compiler\type_int64::instance();
-requireThat($type->cpp_binary_reorderable(\scpp\compiler\binary_operator::add, true), 'Safe identical additions not classified');
-requireThat($type->cpp_binary_reorderable(\scpp\compiler\binary_operator::less)
-    && !$type->cpp_binary_reorderable(\scpp\compiler\binary_operator::less, true), 'Native comparison ignored operand spelling');
-requireThat(!$type->cpp_binary_reorderable(\scpp\compiler\binary_operator::divide)
-    && !$type->cpp_binary_reorderable(\scpp\compiler\binary_operator::remainder), 'Checked operations classified as reorderable');
+foreach ([\scpp\compiler\binary_operator::divide, \scpp\compiler\binary_operator::remainder] as $operator) {
+    $name = $operator->name;
+    requireThat($type->lower_cpp_binary($operator, 'left', 'right', $type) === "scpp::int64_{$name}(left, right)",
+        'Checked arithmetic lost its helper or repeated an operand');
+}
 
 // Expression and compound admission query the same generated decision without constructing syntax.
 foreach ([\scpp\compiler\binary_operator::add, \scpp\compiler\binary_operator::subtract,

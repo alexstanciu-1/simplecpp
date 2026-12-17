@@ -1151,12 +1151,6 @@ abstract class type_definition
 		return false;
 	}
 
-	/** Native spelling when this execution type permits a direct compound write. */
-	public function cpp_compound_operator(binary_operator $operator): ?string
-	{
-		return null;
-	}
-
 	public function lower_cpp_binary(binary_operator $operator, string $left, string $right, type_definition $right_type, bool $typed_initializer = false): string
 	{
 		throw new \LogicException('Binary lowering unavailable for type: ' . $this->name);
@@ -1222,24 +1216,6 @@ abstract class type_definition
 		return false;
 	}
 
-	/** Whether this operation can directly combine independently safe operands with these C++ spellings. */
-	public function cpp_binary_reorderable(binary_operator $operator, bool $same_spelling = false): bool
-	{
-		return false;
-	}
-
-	/** A checked native helper consumes each prepared operand once by value. */
-	public function cpp_value_helper(binary_operator $operator): bool
-	{
-		return false;
-	}
-
-	/** Whether this lowering accepts the identity-converted operands directly, independently of result reorderability. */
-	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
-	{
-		return false;
-	}
-
 	/** Generated numeric prefix admission attaches only the result identity to the original AST. */
 	public function prepare_unary(ast_unary_expression $value): void
 	{
@@ -1249,12 +1225,6 @@ abstract class type_definition
 	public function lower_cpp_unary(unary_operator $operator, string $operand): string
 	{
 		throw new \LogicException('Unary lowering unavailable for type: ' . $this->name);
-	}
-
-	/** Conservative for unknown lowering strategies; operand safety is checked separately by the backend. */
-	public function cpp_unary_reorderable(unary_operator $operator): bool
-	{
-		return false;
 	}
 
 	/** Conditions are a separate semantic boundary from typed boolean conversion. */
@@ -1558,30 +1528,6 @@ abstract class type_definition
 		return ($operand instanceof ast_name_expression && $operand->local_binding() !== null)
 			|| $operand instanceof ast_integer_expression || $operand instanceof ast_float_expression
 			|| $operand instanceof ast_string_expression || $operand instanceof ast_keyword_expression;
-	}
-
-	/** A by-value source call on plain scalar reads cannot reach a sibling's ordinary local storage. */
-	protected static function independent_local_call(ast_expression $local, ast_expression $operand): bool
-	{
-		if (!($local instanceof ast_name_expression && $local->local_binding() instanceof ast_local_declaration
-			&& $operand instanceof ast_call_expression && $operand->has_direct_signature())) {
-			return false;
-		}
-		$function = $operand->function_def();
-		if (!($function instanceof ast_function_declaration) || $function->parent instanceof ast_record_declaration) {
-			return false;
-		}
-		$slots = $operand->named->slots ?? null;
-		$count = count($slots ?? $function->parameters);
-		for ($index = 0; $index < $count; ++$index) {
-			$parameter = $function->parameters[$slots[$index] ?? $index];
-			$argument = $operand->arguments[$index] ?? $parameter->default_value;
-			if ($parameter->mode !== passing_mode::value || !$parameter->type_def()->cpp_trivial_value()
-				|| !self::stable_cpp_operand($argument) || !$argument->type_def()->cpp_trivial_value()) {
-				return false;
-			}
-		}
-		return true;
 	}
 
 	protected static function checked_integer_operand(?ast_expression $syntax, string $value, string $parameter): string

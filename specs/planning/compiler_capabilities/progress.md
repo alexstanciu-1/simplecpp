@@ -4,7 +4,7 @@ Doc Status: planning
 
 Last reviewed: 2026-12-17
 
-**Physical representation** — [A1–A3](physical_descriptor_a1_a3.md) introduced lazy carrier plans. [A4–A6](physical_descriptor_a4_a6.md) share managed writes and active alternative transfers. [B0](physical_descriptor_b0.md) removed obsolete emitter support. Review retained candidates before [B1](physical_type_descriptors.md#goal-queue). Nullable storage elimination remains open.
+**Physical representation** — [A1–A3](physical_descriptor_a1_a3.md) introduced lazy carrier plans. [A4–A6](physical_descriptor_a4_a6.md) share managed writes and active alternative transfers. [B0](physical_descriptor_b0.md) removed obsolete emitter support. [B0.1](physical_descriptor_b01.md) retired five generated query families and preserved metadata validation. Review the reductions before [B1](physical_type_descriptors.md#goal-queue). Nullable storage elimination remains open.
 
 **Semantic coverage** — [Goal 1 architecture review](coverage_architecture.md). [Goal 2 scalar writes](scalar_writes_pilot.md) records the first independent table and remaining gaps. [Goal 3 plain writes](plain_scalar_writes.md) covers 9,801 decisions across nine destinations.
 

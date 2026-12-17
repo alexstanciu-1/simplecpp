@@ -103,7 +103,7 @@ byte-for-byte with the default metadata, including the inventory version.
 - `supports_update()` and `lower_cpp_update()` admit and emit discarded-value updates.
 - `cpp_type()` and `lower_cpp_literal()` consume settled source facts.
 - `lower_cpp_conversion(conversion, expression)` emits the approved operation, without resolving types again.
-- `cpp_trivial_value()` and `cpp_binary_reorderable()` are generated backend-only safety queries; see [direct lowering](direct_lowering.md).
+- `cpp_trivial_value()` describes copy semantics. [Shared lowering](direct_lowering.md) handles operand evaluation.
 - `cpp_headers()` declares public storage headers; `conversion_headers()` adds conversion-specific headers.
 
 Common same-type identity behavior lives in the base definition. Generated overrides

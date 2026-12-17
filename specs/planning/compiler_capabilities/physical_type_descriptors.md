@@ -18,9 +18,10 @@ Recorded 2026-12-17. Review each goal against the original baseline and its own 
 |---|---|---|---|
 | 1 | A1–A3 · Baselines, lazy resolver, internal storage and ABI boundaries | [Committed in `db0847992`](physical_descriptor_a1_a3.md) | Baseline retained for subsequent comparisons |
 | 2 | A4–A6 · Managed writes, alternatives and removal of duplicate dispatch | [Committed in `434d01f65`](physical_descriptor_a4_a6.md) | Compare emitted operations, lifetime behavior and compiler costs |
-| 3 | B0 · Dead code audit | [Verified on dev002](physical_descriptor_b0.md) | Review retained candidates before changing optimizer visibility |
-| 4 | B1–B3 · Optimizer visibility with the current ABI | Planned | Compare ownership and vector workloads, including nested and managed elements |
-| 5 | C1–C4 · Representation experiments and shared generic bodies | Deferred for design review | Review each experiment before changing production storage or ABI |
+| 3 | B0 · Dead code audit | [Committed in `7e4e1101c`](physical_descriptor_b0.md) | Review retained candidates before changing optimizer visibility |
+| 4 | B0.1 · Legacy generated lowering contracts | [Verified on dev002](physical_descriptor_b01.md) | Review compiler, generator and generated reductions before B1 |
+| 5 | B1–B3 · Optimizer visibility with the current ABI | Planned | Compare ownership and vector workloads, including nested and managed elements |
+| 6 | C1–C4 · Representation experiments and shared generic bodies | Deferred for design review | Review each experiment before changing production storage or ABI |
 
 ## Constraints for every goal
 
