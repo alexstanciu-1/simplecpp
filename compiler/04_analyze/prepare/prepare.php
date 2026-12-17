@@ -1777,8 +1777,9 @@ final class Preparation
 		$target = $site->target;
 		$operand = $type->update_operand($site->source()->flavor) ?? $type;
 		$string_append = $operand->uses_string_append($site->operator);
-		$prepared_field = $target instanceof ast_field_expression && $target->field_access !== null
-			&& $target->key_write_root === null && ($conditional || type_registry::is_numeric_scalar($operand) || $string_append);
+		$direct_field = $target instanceof ast_field_expression && $target->field_access !== null
+			&& $target->key_write_root === null;
+		$prepared_field = $direct_field && ($conditional || type_registry::is_numeric_scalar($operand) || $string_append);
 		$root = $prepared_field ? $target->record_field_root() : null;
 		$simple = $site->value instanceof ast_integer_expression || $site->value instanceof ast_float_expression
 			|| ($string_append && $site->value instanceof ast_string_expression)
@@ -1788,7 +1789,7 @@ final class Preparation
 			$this->with_unique_borrow($root->receiver, $site, fn() => $this->value($site->value, $initializing, destination: $destination));
 		} else $this->value($site->value, $initializing, destination: $destination);
 		if ($conditional) $site->prepare_coalescing_assignment($type);
-		else $site->prepare_storage_compound($type, $prepared_field || $target instanceof ast_name_expression);
+		else $site->prepare_storage_compound($type, $direct_field || $target instanceof ast_name_expression);
 		if ($prepared_field) {
 			$target->select_write_destination(!$site->simple_compound_rhs() && $root->field_access === record_access::checked_shared
 				? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);

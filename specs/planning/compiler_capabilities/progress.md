@@ -6,7 +6,7 @@ Last reviewed: 2026-12-17
 
 **Semantic coverage** — [Goal 1 architecture review](coverage_architecture.md). [Goal 2 scalar writes](scalar_writes_pilot.md) records the first independent table and remaining gaps. [Goal 3 plain writes](plain_scalar_writes.md) covers 9,801 decisions across nine destinations.
 
-**Carrier writes** — [Goal 4 investigation](carrier_writes.md) identifies unavailable nullable widths, a checked byte store lowering gap and boolean field diagnostic differences.
+**Carrier writes** — [Goal 4 investigation](carrier_writes.md) identifies unavailable nullable widths, a checked byte store lowering gap and boolean field diagnostic differences. [Goal 5](carrier_closeout.md) covers checked byte extraction, field permissions and the two newly published nullable widths.
 
 **Generator finalization** — [Protected suspension](horizontal/generator_finally.md). All 147 cross-family witnesses now have settled outcomes. Both backends passed 113 native cases and preparation rejected 34 intended negatives.
 

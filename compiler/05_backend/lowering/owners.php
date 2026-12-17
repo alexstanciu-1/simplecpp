@@ -92,8 +92,7 @@ trait Lowered_Owners
 				}
 				$value = match (true) {
 					$type instanceof record_type_definition => $this->value($statement->value),
-					self::narrow_integer($type) => $this->word_operand($type, $statement->value, $statement->conversion),
-					$type === type_uint8::instance() => $this->byte_operand($statement->value, $statement->conversion),
+					Lowered_Declarations::subword_integer($type) => $this->word_operand($type, $statement->value, $statement->conversion),
 					$type === type_float64::instance() || $statement->conversion !== value_conversion::identity
 						=> $this->word_operand($type, $statement->value, $statement->conversion),
 					default => $this->value($statement->value),
@@ -241,7 +240,7 @@ trait Lowered_Owners
 		}
 		$rhs = fn() => match (true) {
 			$carrier !== null => $this->carrier_value($carrier, $statement->value, $statement->conversion),
-			$scalar => $this->scalar_field_operand($type, $statement->value, $statement->conversion),
+			$scalar => $this->word_operand($type, $statement->value, $statement->conversion),
 			default => $this->value($statement->value),
 		};
 		$base = $target;
@@ -282,7 +281,7 @@ trait Lowered_Owners
 				$value = $this->string_operand($statement->value, $statement->conversion);
 				$this->store_string($destination(), $value, owned: false);
 			} else {
-				$value = $this->scalar_field_operand($type, $statement->value, $statement->conversion);
+				$value = $this->word_operand($type, $statement->value, $statement->conversion);
 				$this->function->store($destination(), $value);
 			}
 		}, scoped: $string || $selection === field_write_selection::retain_before_rhs);

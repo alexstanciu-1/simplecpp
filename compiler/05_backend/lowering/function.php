@@ -640,7 +640,7 @@ final class Scalar_Function_Lowering
 					$type = $statement->receiver->type_def();
 					$slot = $this->fixed_element($base, $type, $this->value($statement->index));
 					if ($type->element instanceof fixed_array_type) $this->fixed_initialize($slot, $type->element, $statement->value);
-					else $this->function->define(scalar_opcode::byte_store, [$slot, $this->byte_operand($statement->value, $statement->conversion())]);
+					else $this->function->define(scalar_opcode::byte_store, [$slot, $this->word_operand($type->element, $statement->value, $statement->conversion())]);
 				});
 			} elseif (self::string_field_mutation($statement)) {
 				$this->scoped(fn() => $this->append_string_field($statement));

@@ -481,12 +481,12 @@ trait Lowered_String_Output
 	{
 		$place = $this->reference($site->receiver);
 		$index = $this->value($site->index);
-		$value = $this->byte_operand($site->value, $site->conversion());
+		$type = $site->receiver->type_def();
+		$value = $this->word_operand($type->write_type(), $site->value, $site->conversion());
 		if ($site->byte_access === byte_index_access::direct) {
 			$this->function->define(scalar_opcode::string_set, [$place, $index, $value]);
 			return;
 		}
-		$type = $site->receiver->type_def();
 		$parameters = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
 			new cpp_adapter_parameter(type_int64::instance(), 'index', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($type->write_type(), 'value', cpp_adapter_mode::value)];
@@ -496,17 +496,6 @@ trait Lowered_String_Output
 		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
 			[new lowered_runtime_argument('string_ref', $place), new lowered_runtime_argument('int', $index),
 				new lowered_runtime_argument('int', $value)], null, adapter: new lowered_native_adapter($recipe));
-	}
-
-	/** Convert the assigned scalar before checking the destination byte index. */
-	private function byte_operand(ast_expression $expr, int $conversion): int|string
-	{
-		$value = $this->value($expr);
-		return match ($conversion) {
-			value_conversion::integer_checked => $this->function->define(scalar_opcode::checked_byte, [$value]),
-			value_conversion::boolean_integer, value_conversion::identity, value_conversion::integer_proven, value_conversion::integer_widen => $value,
-			default => Scalar_Lowering::unsupported($expr),
-		};
 	}
 
 	/** Select the ordinary string compound worker from the prepared operation. */

@@ -5,7 +5,7 @@ require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, Lowered_Declarations, diagnostic, diagnostic_group,
+use scpp\compiler\{carrier_storage, lowered_layout, flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, Lowered_Declarations, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication, type_registry};
 
 function verify(bool $condition, string $message): void
@@ -63,6 +63,15 @@ foreach (['int64' => 63, 'byte' => 8, 'int8' => 7, 'int16' => 15, 'int32' => 31,
 	verify(Lowered_Declarations::subword_integer($type) === ($bits < 63), 'Wrong subword range for ' . $name);
 }
 verify(Lowered_Declarations::integer_word_storage(type_registry::resolve('bool')) === null, 'Boolean storage acquired an integer domain');
+foreach (['int8' => 'i8', 'int16' => 'i16', 'int32' => 'i32', 'uint16' => 'u16', 'uint32' => 'u32'] as $name => $word) {
+	$payload = type_registry::resolve($name);
+	$nullable = type_registry::specialize('nullable', $payload);
+	verify($nullable !== null && $nullable->operand_payload() === $payload && $nullable->supports_instance_field(),
+		'Missing nullable field capability for ' . $name);
+	$layout = carrier_storage::direct_name($nullable);
+	verify($layout === 'ir_nullable_' . $word && lowered_layout::scalar_carrier($layout)->fields === ['present' => 'u8', 'payload' => $word],
+		'Wrong nullable layout for ' . $name);
+}
 $unsigned_word = type_registry::resolve('uint64');
 if ($unsigned_word !== null) {
 	verify(type_registry::required_module('uint64') === 'runtime-numeric', 'Published uint64 transport requires the numeric module');
@@ -123,6 +132,13 @@ PHS;
 	foreach ($widths as $type => [$minimum, $maximum]) {
 		verify(type_registry::required_module($type) === 'runtime-numeric', 'Wrong module owner');
 		rejects(fn() => $prepare($decl($type, 'x', '1') . 'return 8;', false), 'requires module runtime-numeric');
+		if ($flavor === flavor::php) {
+			foreach (["?$type", "nullable<$type>", "result<?$type>"] as $shape) {
+				$probe = $fn('probe', $shape, 'return null;') . 'return 8;';
+				rejects(fn() => $prepare($probe, false), 'requires module runtime-numeric');
+				$prepare($probe);
+			}
+		}
 		foreach ([$maximum + 1] as $bad) {
 			rejects(fn() => $prepare($decl($type, 'x', (string)$bad) . 'return 8;'), 'outside ' . $type);
 		}

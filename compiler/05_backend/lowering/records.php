@@ -108,7 +108,6 @@ trait Lowered_Records
 				payload_enum_operand::owner => $this->shared_argument($argument, $conversion),
 				payload_enum_operand::text_snapshot => $this->snapshot_payload_string($argument, $conversion),
 				payload_enum_operand::text => $this->string_operand($argument, $conversion),
-				payload_enum_operand::byte => $this->byte_operand($argument, $conversion),
 				payload_enum_operand::word => $this->word_operand($payload->type, $argument, $conversion),
 			};
 		}
@@ -227,7 +226,7 @@ trait Lowered_Records
 				$this->initialize_record($value, $argument);
 				$values[$field->short_name] = $this->function->load($value);
 			} elseif (Lowered_Declarations::scalar_storage($field_type) !== null) {
-				$values[$field->short_name] = $this->scalar_field_operand($field_type, $argument, $construction->conversion($i));
+				$values[$field->short_name] = $this->word_operand($field_type, $argument, $construction->conversion($i));
 			} elseif ($construction->conversion($i) === value_conversion::identity) {
 				$values[$field->short_name] = $this->value($argument);
 			} else Scalar_Lowering::unsupported($argument);
@@ -375,7 +374,7 @@ trait Lowered_Records
 				$this->copy_record($place, $values[$field->short_name], true, heap: $heap, arm_inline_fields: $arm_inline_fields);
 			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
 			elseif ($field->initializer !== null && Lowered_Declarations::scalar_storage($field->type_def()) !== null) {
-				$this->function->store($place, $this->scalar_field_operand($field->type_def(), $field->initializer, $field->conversion));
+				$this->function->store($place, $this->word_operand($field->type_def(), $field->initializer, $field->conversion));
 			} elseif ($field->initializer !== null) {
 				if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);
 				$this->function->store($place, $this->value($field->initializer));

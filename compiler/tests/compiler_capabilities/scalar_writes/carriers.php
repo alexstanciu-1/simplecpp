@@ -6,7 +6,7 @@ namespace scpp\coverage;
 // Reviewed PHS publication snapshot. Keep availability independent of admission.
 // See carrier_slice.md, error_values_and_take.md and compiler_scalars_v0_2.md.
 const PROTOCOLS = ['result', 'result_or_false', 'result_or_bool'];
-const UNPUBLISHED_NULLABLE = ['int8', 'int16'];
+const UNPUBLISHED_NULLABLE = [];
 const NO_RESULT_WRITE = 'A result local can only be initialized once';
 const NO_IMPLICIT_RESULT = 'Extract the result payload with take or an explicit cast';
 const NOT_NULLABLE = 'Coalescing assignment requires a published nullable carrier';
@@ -155,8 +155,8 @@ function carrier_table(string $place): array
 			}
 		}
 	}
-	check($counts === ['available' => 13504, 'unpublished' => 3704, 'restricted' => 1008], json_encode($counts));
-	check(count(array_filter($rows, fn(array $row): bool => $row['reject'] === '')) === 6340, 'Native denominator drift');
+	check($counts === ['available' => 17208, 'unpublished' => 0, 'restricted' => 1008], json_encode($counts));
+	check(count(array_filter($rows, fn(array $row): bool => $row['reject'] === '')) === 8742, 'Native denominator drift');
 	return $rows;
 }
 
@@ -184,7 +184,7 @@ function restricted_cases(): array
 		$cases["ref.$name"] = witness("function f($name &\$v): void {}", '', reject: 'Result parameters are unavailable', profile: $profile);
 		$cases["global.$name"] = witness("global \$v $name = $scalar;", '', reject: 'Unsupported namespace-global storage type', profile: $profile);
 	}
-	check(count($cases) === 44 * 23, 'Incomplete result destination coverage');
+	check(count($cases) === 50 * 23, 'Incomplete result destination coverage');
 	return $cases;
 }
 
@@ -192,15 +192,15 @@ function restricted_cases(): array
 function reconcile_carriers(string $partition, array $cases): void
 {
 	if ($partition === 'formation') {
-		$groups = [];
+		$groups = ['unpublished' => 0];
 		foreach (array_keys($cases) as $key) {
 			$kind = explode('.', $key)[0];
 			$groups[$kind] = ($groups[$kind] ?? 0) + 1;
 		}
 		ksort($groups);
-		check($groups === ['available' => 60, 'restricted' => 4, 'unpublished' => 8], 'Formation scope drift');
+		check($groups === ['available' => 68, 'restricted' => 4, 'unpublished' => 0], 'Formation scope drift');
 	} elseif ($partition === 'restricted') {
-		check(count(array_filter($cases, fn(array $case): bool => $case['reject'] !== '')) === 1012,
+		check(count(array_filter($cases, fn(array $case): bool => $case['reject'] !== '')) === 1150,
 			'Result write or storage restriction lost');
 	} elseif ($partition === 'states') {
 		$pilot = inventory();
@@ -226,7 +226,11 @@ function reconcile_carriers(string $partition, array $cases): void
 
 function test_carriers(): void
 {
-	check(formation('int8', true, 'result') === 'unpublished', 'Missing nullable publication');
+	foreach (['int8', 'int16'] as $type) {
+		foreach (['', ...PROTOCOLS] as $protocol) {
+			check(formation($type, true, $protocol) === 'available', 'Missing ' . shape($type, true, $protocol));
+		}
+	}
 	check(formation('bool', true, 'result_or_bool') === 'restricted', 'Sentinel overlap');
 	check(formation('int8', false, 'result') === 'available', 'Authored result eligibility');
 	check(store_answer('int', true, 'int', true, 'result', true)[0] === NO_IMPLICIT_RESULT, 'Lazy result extraction');

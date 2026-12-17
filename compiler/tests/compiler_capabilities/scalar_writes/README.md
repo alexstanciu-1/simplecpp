@@ -77,7 +77,7 @@ inventory, including failures and blocked batches.
 
 ## Carrier composition and runtime states
 
-Use `--carrier=PARTITION` for the [carrier investigation](../../../../specs/planning/compiler_capabilities/carrier_writes.md).
+Use `--carrier=PARTITION` for the [carrier write replay](../../../../specs/planning/compiler_capabilities/carrier_closeout.md).
 The [composition rules](carriers.php) depend on the independent plain operand
 table. [Runtime traces](states.php) specify observable effects and failure states.
 The carrier suite has four kinds of partition.
@@ -85,9 +85,9 @@ The carrier suite has four kinds of partition.
 | Partition | Scope |
 |---|---|
 | `formation` | 72 candidate authored type shapes, with publication and policy checked separately |
-| `restricted` | 1,012 invalid result updates and declarations, stage only |
-| `states` | 597 runtime behavior checks, including successful absence and sentinel failures |
-| `local`, `ref`, `inline`, `value`, `class`, `shared`, `unique`, `static`, `global` | 13,504 statement cases each, including the plain controls |
+| `restricted` | 1,150 invalid result updates and declarations, stage only |
+| `states` | 714 runtime behavior checks, including signed bounds, failed byte extraction and sentinel failures |
+| `local`, `ref`, `inline`, `value`, `class`, `shared`, `unique`, `static`, `global` | 17,208 statement cases each, including the plain controls |
 
 Use the same commands as the pilot. Each destination ID includes the place,
 destination type, RHS type (or `unary`) and operator. For a focused replay run
@@ -109,8 +109,7 @@ export SCPP_WRITE_JOBS=8
 unset SCPP_WRITE_ISOLATE SCPP_WRITE_BATCH_SIZE
 case "$axis" in
     states) export SCPP_WRITE_BATCH_SIZE=85 ;;
-    inline|value|class|shared|unique|static|global)
-        export SCPP_WRITE_ISOLATE="$axis.byte.?byte.=" ;;
+    *) export SCPP_WRITE_BATCH_SIZE=620 ;;
 esac
 php -d memory_limit=1G "$pilot" --carrier="$axis" reconcile
 php -d memory_limit=1G "$pilot" --carrier="$axis" stage

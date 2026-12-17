@@ -349,7 +349,6 @@ final class Lowered_Integer_Enum_Lookup
 enum payload_enum_operand
 {
 	case word;
-	case byte;
 	case text;
 	case text_snapshot;
 	case owner;
@@ -918,7 +917,6 @@ final class Lowered_Declarations
 			$type instanceof shared_record_type_definition => ['case_owner', 'shared', payload_enum_operand::owner],
 			$type === type_string::instance() => ['case_text', 'string', $last ? payload_enum_operand::text : payload_enum_operand::text_snapshot],
 			$type->scalar_kind() === value_kind::floating => ['case_float', 'f64', payload_enum_operand::word],
-			$type === type_uint8::instance() => ['case_word', 'i64', payload_enum_operand::byte],
 			default => ['case_word', 'i64', payload_enum_operand::word],
 		};
 		return new lowered_payload_enum_slot($field . '_' . $position, $storage, $type, $operand);

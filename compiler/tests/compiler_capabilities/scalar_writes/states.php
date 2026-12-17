@@ -52,6 +52,14 @@ function runtime_states(): \Generator
 			}
 		}
 		$delta = 'function operand(): result<?int> { echo "R"; return 1; }';
+		yield "extract-byte.$place" => traced_write($place, 'byte', '(byte)4', 'SLOT = missing();',
+			'function missing(): ?byte { echo "R"; return null; }', 'R4', 'carrier_no_value', $index++, false);
+		foreach (['int8' => [-128, 127], 'int16' => [-32768, 32767]] as $type => [$min, $max]) {
+			yield "signed-min.$place.$type" => traced_write($place, $type, 'null', 'SLOT ??= minimum();',
+				"function minimum(): ?$type { echo \"R\"; return ($type)($min); }", "R$min", '', $index++);
+			yield "signed-overflow.$place.$type" => traced_write($place, $type, literal($type, (string)$max),
+				'SLOT += operand();', $delta, "R$max", 'integer_cast_out_of_range', $index++);
+		}
 		$missing = 'function missing(): ?int { echo "R"; return null; }';
 		yield "extract.$place" => traced_write($place, 'int', '4', 'SLOT = missing();',
 			$missing, 'R4', 'carrier_no_value', $index++, false);
@@ -99,7 +107,7 @@ function state_table(): array
 		check(!isset($cases[$id]), "Duplicate $id");
 		$cases[$id] = $case;
 	}
-	check(count($cases) === 597 && count(array_filter($cases, fn(array $case): bool => $case['error'] !== '')) === 183,
+	check(count($cases) === 714 && count(array_filter($cases, fn(array $case): bool => $case['error'] !== '')) === 210,
 		'Runtime state scope drift');
 	return $cases;
 }

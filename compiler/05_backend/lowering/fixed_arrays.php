@@ -44,7 +44,7 @@ trait Lowered_Fixed_Arrays
 		foreach ($source->elements as $i => $element) {
 			$slot = $this->fixed_element($place, $type, $i);
 			if ($type->element instanceof fixed_array_type) $this->fixed_initialize($slot, $type->element, $element);
-			else $this->function->define(scalar_opcode::byte_store, [$slot, $this->byte_operand($element, $source->element_conversion($i))]);
+			else $this->function->define(scalar_opcode::byte_store, [$slot, $this->word_operand($type->element, $element, $source->element_conversion($i))]);
 		}
 		if (!$source->elements) $this->function->define(scalar_opcode::bytes_zero, [$place, $type->bytes]);
 	}
