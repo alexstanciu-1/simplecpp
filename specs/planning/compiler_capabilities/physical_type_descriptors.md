@@ -20,7 +20,8 @@ Recorded 2026-12-17. Review each goal against the original baseline and its own 
 | 2 | A4–A6 · Managed writes, alternatives and removal of duplicate dispatch | [Committed in `434d01f65`](physical_descriptor_a4_a6.md) | Compare emitted operations, lifetime behavior and compiler costs |
 | 3 | B0 · Dead code audit | [Committed in `7e4e1101c`](physical_descriptor_b0.md) | Review retained candidates before changing optimizer visibility |
 | 4 | B0.1 · Legacy generated lowering contracts | [Committed in `c81209b9a`](physical_descriptor_b01.md) | Review compiler, generator and generated reductions before B1 |
-| 5 | B1 · Ownership optimizer visibility | [Verified on dev002](physical_descriptor_b1.md) | Review the remaining allocation visibility gap |
+| 5 | B1 · Ownership optimizer visibility | [Committed in `b9e435ea3`](physical_descriptor_b1.md) | Allocation visibility explored in B1.1 |
+| 5a | B1.1 · Selective imports and compiler workers | [Experiment on dev002](physical_descriptor_b11.md) | Review before any production change |
 | 6 | B2–B3 · Vector optimizer visibility with the current ABI | Planned | Compare ownership and vector workloads, including nested and managed elements |
 | 7 | C1–C4 · Representation experiments and shared generic bodies | Deferred for design review | Review each experiment before changing production storage or ABI |
 
@@ -125,4 +126,4 @@ I recomputed all 144 vector medians from 1,296 saved samples, ran the descriptor
 - Run focused checks locally. Use dev002 for both native backends, LLVM verification, the [154,872 write decisions and separate state checks](carrier_closeout.md), default CTest with 24 jobs and sustained timings. Re-establish the baseline failure list before attributing changes. Keep generated programs outside Git.
 - Report handwritten compiler, generator, generated PHP and runtime totals separately. Record preparation visits, descriptor requests/builds, retained and peak PHP memory, emitted bytes, optimized IR, call sites, allocations and stripped text size. Compare equivalent visibility and packaging. Include vector sizes 64, 4,096 and 262,144, both successful and failing alternatives, escaping owners and managed elements. A microbenchmark improvement alone cannot justify an ABI migration.
 
-**Review after B1** — [Ownership measurements](physical_descriptor_b1.md) separate existing handles from construction and destruction. Decide whether to investigate native helper imports before B2. The runtime descriptor ABI, generalized imports, published wrapper removal and layout replacement remain open.
+**Review after B1** — [Ownership measurements](physical_descriptor_b1.md) separate existing handles from construction and destruction. Review the [B1.1 import and worker measurements](physical_descriptor_b11.md) before B2. The runtime descriptor ABI, generalized imports, published wrapper removal and layout replacement remain open.
