@@ -1,0 +1,32 @@
+struct Cell { public int $n = 0; }
+class Box { public int $n = 0; }
+function opt(int $x): ?int { if ($x < 0) { return null; } return $x; }
+function nullable(int $x): int { $a = opt($x); return $a ?? 7; }
+function num(int $x): result<int> { return $x; }
+function success(int $x): int { if (take($v) = num($x)) { return $v; } return 7; }
+function find(int $x): result_or_false<int> { if ($x < 0) { return false_sentinel; } return $x; }
+function fallback(int $x): int { if (take($v) = find($x)) { return $v; } return 7; }
+function choose(int $x): result_or_bool<int> {
+    if ($x < 0) { return true_sentinel; }
+    if ($x === 0) { return false_sentinel; }
+    return $x;
+}
+function sentinel(int $x): int { if (take($v) = choose($x)) { return $v; } return 7; }
+function nested_opt(int $x): result<?int> { if ($x < 0) { return null; } return $x; }
+function nested(int $x): int { if (take($v) = nested_opt($x)) { return $v ?? 7; } return 9; }
+function inline_box(int $x): int { $a value<Box> = new Box(); $a->n = $x; $b = $a; return $b->n; }
+function strong(int $x): int { $a shared<Cell> = new Cell(); $a->n = $x; $b = $a; return $b->n; }
+function implicit_box(int $x): int { $a = new Box(); $a->n = $x; $b = $a; return $b->n; }
+function observe(int $x): int { $a = new Cell(); $a->n = $x; $w = weak($a); $b = lock($w); return $b->n; }
+function expire(int $x): int { $a shared<Cell> = new Cell(); $a->n = $x; $w = weak($a); $a = null; $b = lock($w); if ($b === null) { return 7; } return $b->n; }
+function exclusive(int $x): int { $a unique<Cell> = new Cell(); $a->n = $x; $b unique<Cell> = move($a); return $b->n; }
+function owned(int $x): result<unique<Cell>> { $a unique<Cell> = new Cell(); $a->n = $x; return move($a); }
+function consume(int $x): int { if (take($v) = owned($x)) { return $v->n; } return 7; }
+function maybe_text(int $x): ?string { if ($x < 0) { return null; } return "a moderately long string for testing owned carrier lifetime"; }
+function text_len(int $x): int { $a = maybe_text($x); $b = $a; return strlen($b ?? "missing"); }
+function maybe_error(int $x): result<int> { if ($x < 0) { return new Exception("failure"); } return $x; }
+function errors(int $x): int { if (take($v) = maybe_error($x)) { return $v; } return 7; }
+function make_shared(int $x): result<shared<Cell>> { $v = new Cell(); $v->n = $x; return $v; }
+function shared_result(int $x): int { if (take($v) = make_shared($x)) { return $v->n; } return 7; }
+function maybe_cell(int $x): ?Cell { if ($x < 0) { return null; } $v Cell; $v->n = $x; return $v; }
+function optional_record(int $x): int { $v = maybe_cell($x); if (isset($v)) { return $v->n; } return 7; }

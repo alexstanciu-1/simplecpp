@@ -1,0 +1,2188 @@
+=== control escaped ===
+0000000000001c70 <control_case>:
+    1c70:      	pushq	%r15
+    1c72:      	pushq	%r14
+    1c74:      	pushq	%rbx
+    1c75:      	movq	%rdi, %r15
+    1c78:      	movl	$0x38, %edi
+    1c7d:      	callq	0x1e30 <_Znwm@plt>
+    1c82:      	movq	%rax, %r14
+    1c85:      	movq	%rax, %rbx
+    1c88:      	movabsq	$0x100000001, %rax      # imm = 0x100000001
+    1c92:      	movq	%rax, (%r14)
+    1c95:      	leaq	0x11f4(%rip), %rax      # 0x2e90 <scpp_ir::allocation::table>
+    1c9c:      	movq	%rax, 0x8(%r14)
+    1ca0:      	xorps	%xmm0, %xmm0
+    1ca3:      	movups	%xmm0, 0x10(%r14)
+    1ca8:      	movl	$0x8, %edi
+    1cad:      	callq	0x1e40 <_Znam@plt>
+    1cb2:      	addq	$0x10, %r14
+    1cb6:      	movq	%rax, 0x20(%rbx)
+    1cba:      	xorps	%xmm0, %xmm0
+    1cbd:      	movups	%xmm0, 0x28(%rbx)
+    1cc1:      	movq	%r15, (%rax)
+    1cc4:      	movq	%rax, %rdi
+    1cc7:      	callq	0x1b50 <observe_address>
+    1ccc:      	movq	%rax, %r15
+    1ccf:      	movq	0x18(%rbx), %rax
+    1cd3:      	testq	%rax, %rax
+    1cd6:      	je	0x1cde <control_case+0x6e>
+    1cd8:      	movq	0x20(%rbx), %rdi
+    1cdc:      	callq	*%rax
+    1cde:      	movq	(%r14), %rax
+    1ce1:      	testq	%rax, %rax
+    1ce4:      	je	0x1ce8 <control_case+0x78>
+    1ce6:      	callq	*%rax
+    1ce8:      	movq	0x20(%rbx), %rdi
+    1cec:      	testq	%rdi, %rdi
+    1cef:      	je	0x1cf6 <control_case+0x86>
+    1cf1:      	callq	0x1e50 <_ZdaPv@plt>
+    1cf6:      	movq	%rbx, %rdi
+    1cf9:      	callq	0x1e60 <_ZdlPv@plt>
+    1cfe:      	movq	%r15, %rax
+    1d01:      	popq	%rbx
+    1d02:      	popq	%r14
+    1d04:      	popq	%r15
+    1d06:      	retq
+    1d07:      	movq	%rax, %r14
+    1d0a:      	movq	%rbx, %rdi
+    1d0d:      	callq	0x1e60 <_ZdlPv@plt>
+    1d12:      	movq	%r14, %rdi
+    1d15:      	callq	0x1e70 <_Unwind_Resume@plt>
+    1d1a:      	int3
+    1d1b:      	int3
+    1d1c:      	int3
+    1d1d:      	int3
+    1d1e:      	int3
+    1d1f:      	int3
+=== current-cpp consume ===
+0000000000033280 <scpp_scalar::fn_consume(long)>:
+   33280:      	pushq	%r14
+   33282:      	pushq	%rbx
+   33283:      	subq	$0x28, %rsp
+   33287:      	movq	%rdi, %rsi
+   3328a:      	leaq	0x10(%rsp), %r14
+   3328f:      	xorps	%xmm0, %xmm0
+   33292:      	movaps	%xmm0, 0x10(%rsp)
+   33297:      	movaps	%xmm0, (%rsp)
+   3329b:      	movq	%rsp, %rdi
+   3329e:      	callq	0x331c0 <scpp_scalar::fn_owned(scpp_scalar::ir_result_record_Q_unique_726573756c743c756e697175653c43656c6c3e3e&, long)>
+   332a3:      	cmpq	$0x0, (%rsp)
+   332a8:      	movq	0x8(%rsp), %rbx
+   332ad:      	je	0x332fc <scpp_scalar::fn_consume(long)+0x7c>
+   332af:      	xorps	%xmm0, %xmm0
+   332b2:      	movaps	%xmm0, (%rsp)
+   332b6:      	movq	%r14, %rdi
+   332b9:      	callq	0x51180 <scpp::exception::~exception()>
+   332be:      	testq	%rbx, %rbx
+   332c1:      	je	0x3334a <scpp_scalar::fn_consume(long)+0xca>
+   332c7:      	movq	0x18(%rbx), %rax
+   332cb:      	movq	0x20(%rbx), %rdi
+   332cf:      	movq	(%rdi), %r14
+   332d2:      	testq	%rax, %rax
+   332d5:      	je	0x332d9 <scpp_scalar::fn_consume(long)+0x59>
+   332d7:      	callq	*%rax
+   332d9:      	movq	0x10(%rbx), %rax
+   332dd:      	testq	%rax, %rax
+   332e0:      	je	0x332e4 <scpp_scalar::fn_consume(long)+0x64>
+   332e2:      	callq	*%rax
+   332e4:      	movq	0x20(%rbx), %rdi
+   332e8:      	testq	%rdi, %rdi
+   332eb:      	je	0x332f2 <scpp_scalar::fn_consume(long)+0x72>
+   332ed:      	callq	0x97000 <_ZdaPv@plt>
+   332f2:      	movq	%rbx, %rdi
+   332f5:      	callq	0x97010 <_ZdlPv@plt>
+   332fa:      	jmp	0x3333f <scpp_scalar::fn_consume(long)+0xbf>
+   332fc:      	testq	%rbx, %rbx
+   332ff:      	je	0x33331 <scpp_scalar::fn_consume(long)+0xb1>
+   33301:      	movq	0x18(%rbx), %rax
+   33305:      	testq	%rax, %rax
+   33308:      	je	0x33310 <scpp_scalar::fn_consume(long)+0x90>
+   3330a:      	movq	0x20(%rbx), %rdi
+   3330e:      	callq	*%rax
+   33310:      	movq	0x10(%rbx), %rax
+   33314:      	testq	%rax, %rax
+   33317:      	je	0x3331b <scpp_scalar::fn_consume(long)+0x9b>
+   33319:      	callq	*%rax
+   3331b:      	movq	0x20(%rbx), %rdi
+   3331f:      	testq	%rdi, %rdi
+   33322:      	je	0x33329 <scpp_scalar::fn_consume(long)+0xa9>
+   33324:      	callq	0x97000 <_ZdaPv@plt>
+   33329:      	movq	%rbx, %rdi
+   3332c:      	callq	0x97010 <_ZdlPv@plt>
+   33331:      	movq	%r14, %rdi
+   33334:      	callq	0x51180 <scpp::exception::~exception()>
+   33339:      	movl	$0x7, %r14d
+   3333f:      	movq	%r14, %rax
+   33342:      	addq	$0x28, %rsp
+   33346:      	popq	%rbx
+   33347:      	popq	%r14
+   33349:      	retq
+   3334a:      	callq	0x54d00 <scpp::throw_empty_owner()>
+   3334f:      	movq	%rax, %rbx
+   33352:      	movq	0x8(%rsp), %rdi
+   33357:      	callq	0x33180 <scpp_ir::drop_unique(scpp::application_control*)>
+   3335c:      	movq	%r14, %rdi
+   3335f:      	callq	0x51180 <scpp::exception::~exception()>
+   33364:      	movq	%rbx, %rdi
+   33367:      	callq	0x96fd0 <_Unwind_Resume@plt>
+   3336c:      	int3
+   3336d:      	int3
+   3336e:      	int3
+   3336f:      	int3
+=== current-cpp exclusive ===
+0000000000033170 <scpp_scalar::fn_exclusive(long)>:
+   33170:      	movq	%rdi, %rax
+   33173:      	retq
+   33174:      	int3
+   33175:      	int3
+   33176:      	int3
+   33177:      	int3
+   33178:      	int3
+   33179:      	int3
+   3317a:      	int3
+   3317b:      	int3
+   3317c:      	int3
+   3317d:      	int3
+   3317e:      	int3
+   3317f:      	int3
+=== current-cpp observe ===
+0000000000033000 <scpp_scalar::fn_observe(long)>:
+   33000:      	pushq	%r14
+   33002:      	pushq	%rbx
+   33003:      	pushq	%rax
+   33004:      	movq	%rdi, %rbx
+   33007:      	movl	$0x38, %edi
+   3300c:      	callq	0x96fe0 <_Znwm@plt>
+   33011:      	movq	%rax, %r14
+   33014:      	movabsq	$0x100000001, %rax      # imm = 0x100000001
+   3301e:      	movq	%rax, (%r14)
+   33021:      	leaq	0x655b0(%rip), %rax     # 0x985d8 <scpp_ir::allocation::table>
+   33028:      	movq	%rax, 0x8(%r14)
+   3302c:      	xorps	%xmm0, %xmm0
+   3302f:      	movups	%xmm0, 0x10(%r14)
+   33034:      	movl	$0x8, %edi
+   33039:      	callq	0x96ff0 <_Znam@plt>
+   3303e:      	movq	%rax, 0x20(%r14)
+   33042:      	movq	$0x0, 0x30(%r14)
+   3304a:      	leaq	0x654ef(%rip), %rcx     # 0x98540 <scpp_scalar::members_Cell>
+   33051:      	movq	%rcx, 0x28(%r14)
+   33055:      	movabsq	$0x100000000, %rcx      # imm = 0x100000000
+   3305f:      	movq	%rcx, (%r14)
+   33062:      	movq	%rax, %rdi
+   33065:      	callq	0x97000 <_ZdaPv@plt>
+   3306a:      	decl	0x4(%r14)
+   3306e:      	jne	0x3307a <scpp_scalar::fn_observe(long)+0x7a>
+   33070:      	movq	0x8(%r14), %rax
+   33074:      	movq	%r14, %rdi
+   33077:      	callq	*0x8(%rax)
+   3307a:      	movq	%rbx, %rax
+   3307d:      	addq	$0x8, %rsp
+   33081:      	popq	%rbx
+   33082:      	popq	%r14
+   33084:      	retq
+   33085:      	movq	%rax, %rbx
+   33088:      	movq	%r14, %rdi
+   3308b:      	callq	0x97010 <_ZdlPv@plt>
+   33090:      	movq	%rbx, %rdi
+   33093:      	callq	0x96fd0 <_Unwind_Resume@plt>
+   33098:      	int3
+   33099:      	int3
+   3309a:      	int3
+   3309b:      	int3
+   3309c:      	int3
+   3309d:      	int3
+   3309e:      	int3
+   3309f:      	int3
+=== current-cpp sentinel ===
+0000000000032e20 <scpp_scalar::fn_sentinel(long)>:
+   32e20:      	testq	%rdi, %rdi
+   32e23:      	movl	$0x7, %eax
+   32e28:      	cmovgq	%rdi, %rax
+   32e2c:      	retq
+   32e2d:      	int3
+   32e2e:      	int3
+   32e2f:      	int3
+=== current-cpp success ===
+0000000000032d30 <scpp_scalar::fn_success(long)>:
+   32d30:      	pushq	%r14
+   32d32:      	pushq	%rbx
+   32d33:      	subq	$0x18, %rsp
+   32d37:      	movq	%rdi, %rsi
+   32d3a:      	movq	$0x0, (%rsp)
+   32d42:      	movq	$0x0, 0x8(%rsp)
+   32d4b:      	leaq	0x10(%rsp), %rdi
+   32d50:      	callq	0x473a0 <scpp::result_int64::result_int64(long)>
+   32d55:      	leaq	0x8(%rsp), %rbx
+   32d5a:      	leaq	0x10(%rsp), %r14
+   32d5f:      	movq	%rbx, %rdi
+   32d62:      	movq	%r14, %rsi
+   32d65:      	callq	0x47080 <scpp::result_int64::operator=(scpp::result_int64&&)>
+   32d6a:      	movq	%r14, %rdi
+   32d6d:      	callq	0x46e90 <scpp::result_int64::~result_int64()>
+   32d72:      	movq	%rsp, %r14
+   32d75:      	movq	%r14, %rdi
+   32d78:      	movq	%rbx, %rsi
+   32d7b:      	callq	0x47080 <scpp::result_int64::operator=(scpp::result_int64&&)>
+   32d80:      	movq	%rbx, %rdi
+   32d83:      	callq	0x46e90 <scpp::result_int64::~result_int64()>
+   32d88:      	movq	%r14, %rdi
+   32d8b:      	callq	0x473e0 <scpp::result_int64::has_value() const>
+   32d90:      	movl	%eax, %ebx
+   32d92:      	testb	%al, %al
+   32d94:      	je	0x32da3 <scpp_scalar::fn_success(long)+0x73>
+   32d96:      	movq	%rsp, %rdi
+   32d99:      	callq	0x47400 <scpp::result_int64::value() const>
+   32d9e:      	movq	%rax, %r14
+   32da1:      	jmp	0x32da6 <scpp_scalar::fn_success(long)+0x76>
+   32da3:      	xorl	%r14d, %r14d
+   32da6:      	movq	%rsp, %rdi
+   32da9:      	callq	0x46e90 <scpp::result_int64::~result_int64()>
+   32dae:      	testb	%bl, %bl
+   32db0:      	movl	$0x7, %eax
+   32db5:      	cmovneq	%r14, %rax
+   32db9:      	addq	$0x18, %rsp
+   32dbd:      	popq	%rbx
+   32dbe:      	popq	%r14
+   32dc0:      	retq
+   32dc1:      	movq	%rax, %rbx
+   32dc4:      	movq	%rsp, %rdi
+   32dc7:      	callq	0x46e90 <scpp::result_int64::~result_int64()>
+   32dcc:      	movq	%rbx, %rdi
+   32dcf:      	callq	0x96fd0 <_Unwind_Resume@plt>
+   32dd4:      	movq	%rax, %rbx
+   32dd7:      	leaq	0x8(%rsp), %rdi
+   32ddc:      	callq	0x46e90 <scpp::result_int64::~result_int64()>
+   32de1:      	movq	%rsp, %rdi
+   32de4:      	callq	0x46e90 <scpp::result_int64::~result_int64()>
+   32de9:      	movq	%rbx, %rdi
+   32dec:      	callq	0x96fd0 <_Unwind_Resume@plt>
+   32df1:      	int3
+   32df2:      	int3
+   32df3:      	int3
+   32df4:      	int3
+   32df5:      	int3
+   32df6:      	int3
+   32df7:      	int3
+   32df8:      	int3
+   32df9:      	int3
+   32dfa:      	int3
+   32dfb:      	int3
+   32dfc:      	int3
+   32dfd:      	int3
+   32dfe:      	int3
+   32dff:      	int3
+=== current-cpp text_len ===
+0000000000033440 <scpp_scalar::fn_text_len(long)>:
+   33440:      	pushq	%r14
+   33442:      	pushq	%rbx
+   33443:      	subq	$0x48, %rsp
+   33447:      	movq	%rdi, %rsi
+   3344a:      	movq	$0x0, 0x10(%rsp)
+   33453:      	leaq	0x18(%rsp), %rdi
+   33458:      	callq	0x33370 <scpp_scalar::fn_maybe_text(long)>
+   3345d:      	leaq	0x10(%rsp), %rbx
+   33462:      	leaq	0x18(%rsp), %r14
+   33467:      	movq	%rbx, %rdi
+   3346a:      	movq	%r14, %rsi
+   3346d:      	callq	0x44140 <scpp::nullable_string::operator=(scpp::nullable_string&&)>
+   33472:      	movq	%r14, %rdi
+   33475:      	callq	0x43f50 <scpp::nullable_string::~nullable_string()>
+   3347a:      	movq	$0x0, 0x8(%rsp)
+   33483:      	leaq	0x8(%rsp), %rdi
+   33488:      	movq	%rbx, %rsi
+   3348b:      	callq	0x44050 <scpp::nullable_string::operator=(scpp::nullable_string const&)>
+   33490:      	leaq	-0x2da6f(%rip), %rsi    # 0x5a28 <trunc+0x5a28>
+   33497:      	leaq	0x18(%rsp), %rdi
+   3349c:      	xorl	%edx, %edx
+   3349e:      	callq	0x35030 <scpp::string::string(char const*, long)>
+   334a3:      	leaq	0x8(%rsp), %rdi
+   334a8:      	callq	0x44400 <scpp::nullable_string::has_value() const>
+   334ad:      	testb	%al, %al
+   334af:      	je	0x334d7 <scpp_scalar::fn_text_len(long)+0x97>
+   334b1:      	leaq	0x30(%rsp), %rdi
+   334b6:      	leaq	0x8(%rsp), %rsi
+   334bb:      	callq	0x44420 <scpp::nullable_string::value() const>
+   334c0:      	leaq	0x18(%rsp), %rdi
+   334c5:      	leaq	0x30(%rsp), %rbx
+   334ca:      	movq	%rbx, %rsi
+   334cd:      	callq	0x34e40 <scpp::string::operator=(scpp::string&&)>
+   334d2:      	movq	%rbx, %rdi
+   334d5:      	jmp	0x33501 <scpp_scalar::fn_text_len(long)+0xc1>
+   334d7:      	leaq	-0x2d957(%rip), %rsi    # 0x5b87 <trunc+0x5b87>
+   334de:      	leaq	0x30(%rsp), %rdi
+   334e3:      	movl	$0x7, %edx
+   334e8:      	callq	0x35030 <scpp::string::string(char const*, long)>
+   334ed:      	leaq	0x18(%rsp), %rdi
+   334f2:      	leaq	0x30(%rsp), %rsi
+   334f7:      	callq	0x34de0 <scpp::string::operator=(scpp::string const&)>
+   334fc:      	leaq	0x30(%rsp), %rdi
+   33501:      	callq	0x34c90 <scpp::string::~string()>
+   33506:      	leaq	0x18(%rsp), %rdi
+   3350b:      	callq	0x35180 <scpp::string::size() const>
+   33510:      	movq	%rax, %rbx
+   33513:      	leaq	0x18(%rsp), %rdi
+   33518:      	callq	0x34c90 <scpp::string::~string()>
+   3351d:      	leaq	0x8(%rsp), %rdi
+   33522:      	callq	0x43f50 <scpp::nullable_string::~nullable_string()>
+   33527:      	leaq	0x10(%rsp), %rdi
+   3352c:      	callq	0x43f50 <scpp::nullable_string::~nullable_string()>
+   33531:      	movq	%rbx, %rax
+   33534:      	addq	$0x48, %rsp
+   33538:      	popq	%rbx
+   33539:      	popq	%r14
+   3353b:      	retq
+   3353c:      	movq	%rax, %rbx
+   3353f:      	leaq	0x30(%rsp), %rdi
+   33544:      	callq	0x34c90 <scpp::string::~string()>
+   33549:      	jmp	0x33552 <scpp_scalar::fn_text_len(long)+0x112>
+   3354b:      	jmp	0x3354f <scpp_scalar::fn_text_len(long)+0x10f>
+   3354d:      	jmp	0x3354f <scpp_scalar::fn_text_len(long)+0x10f>
+   3354f:      	movq	%rax, %rbx
+   33552:      	leaq	0x18(%rsp), %rdi
+   33557:      	callq	0x34c90 <scpp::string::~string()>
+   3355c:      	jmp	0x33563 <scpp_scalar::fn_text_len(long)+0x123>
+   3355e:      	jmp	0x33560 <scpp_scalar::fn_text_len(long)+0x120>
+   33560:      	movq	%rax, %rbx
+   33563:      	leaq	0x8(%rsp), %rdi
+   33568:      	callq	0x43f50 <scpp::nullable_string::~nullable_string()>
+   3356d:      	leaq	0x10(%rsp), %rdi
+   33572:      	callq	0x43f50 <scpp::nullable_string::~nullable_string()>
+   33577:      	movq	%rbx, %rdi
+   3357a:      	callq	0x96fd0 <_Unwind_Resume@plt>
+   3357f:      	movq	%rax, %rbx
+   33582:      	leaq	0x10(%rsp), %rdi
+   33587:      	callq	0x43f50 <scpp::nullable_string::~nullable_string()>
+   3358c:      	movq	%rbx, %rdi
+   3358f:      	callq	0x96fd0 <_Unwind_Resume@plt>
+   33594:      	int3
+   33595:      	int3
+   33596:      	int3
+   33597:      	int3
+   33598:      	int3
+   33599:      	int3
+   3359a:      	int3
+   3359b:      	int3
+   3359c:      	int3
+   3359d:      	int3
+   3359e:      	int3
+   3359f:      	int3
+=== current-ir consume ===
+0000000000033cb0 <fn_consume>:
+   33cb0:      	pushq	%r15
+   33cb2:      	pushq	%r14
+   33cb4:      	pushq	%rbx
+   33cb5:      	subq	$0x30, %rsp
+   33cb9:      	movq	%rdi, %r15
+   33cbc:      	movq	$0x0, 0x8(%rsp)
+   33cc5:      	leaq	0x18(%rsp), %rbx
+   33cca:      	movq	$0x0, 0x18(%rsp)
+   33cd3:      	leaq	0x20(%rsp), %r14
+   33cd8:      	movq	%r14, %rdi
+   33cdb:      	callq	0x346b0 <scpp_exception_init>
+   33ce0:      	movq	$0x0, 0x10(%rsp)
+   33ce9:      	leaq	0x10(%rsp), %rdi
+   33cee:      	movq	%r15, %rsi
+   33cf1:      	callq	0x33c10 <fn_owned>
+   33cf6:      	cmpq	$0x0, 0x10(%rsp)
+   33cfc:      	je	0x33d3f <fn_consume+0x8f>
+   33cfe:      	movq	%rbx, %rdi
+   33d01:      	callq	0x34400 <scpp_owner_take>
+   33d06:      	leaq	0x8(%rsp), %rdi
+   33d0b:      	movq	%rax, %rsi
+   33d0e:      	callq	0x34450 <scpp_owner_replace_unique>
+   33d13:      	movq	$0x0, 0x10(%rsp)
+   33d1c:      	movq	%r14, %rdi
+   33d1f:      	callq	0x346c0 <scpp_exception_drop>
+   33d24:      	movq	%rbx, %rdi
+   33d27:      	callq	0x34410 <scpp_owner_drop_unique>
+   33d2c:      	movq	0x8(%rsp), %rax
+   33d31:      	testq	%rax, %rax
+   33d34:      	je	0x33d6b <fn_consume+0xbb>
+   33d36:      	movq	0x20(%rax), %rax
+   33d3a:      	movq	(%rax), %rbx
+   33d3d:      	jmp	0x33d54 <fn_consume+0xa4>
+   33d3f:      	movq	%r14, %rdi
+   33d42:      	callq	0x346c0 <scpp_exception_drop>
+   33d47:      	movq	%rbx, %rdi
+   33d4a:      	callq	0x34410 <scpp_owner_drop_unique>
+   33d4f:      	movl	$0x7, %ebx
+   33d54:      	leaq	0x8(%rsp), %rdi
+   33d59:      	callq	0x34410 <scpp_owner_drop_unique>
+   33d5e:      	movq	%rbx, %rax
+   33d61:      	addq	$0x30, %rsp
+   33d65:      	popq	%rbx
+   33d66:      	popq	%r14
+   33d68:      	popq	%r15
+   33d6a:      	retq
+   33d6b:      	callq	0x34540 <scpp_owner_throw_empty>
+   33d70:      	movq	%rax, %r15
+   33d73:      	leaq	0x8(%rsp), %rdi
+   33d78:      	callq	0x34410 <scpp_owner_drop_unique>
+   33d7d:      	movq	%r15, %rdi
+   33d80:      	callq	0x97e50 <_Unwind_Resume@plt>
+   33d85:      	movq	%rax, %r15
+   33d88:      	movq	%r14, %rdi
+   33d8b:      	callq	0x346c0 <scpp_exception_drop>
+   33d90:      	movq	%rbx, %rdi
+   33d93:      	callq	0x34410 <scpp_owner_drop_unique>
+   33d98:      	leaq	0x8(%rsp), %rdi
+   33d9d:      	callq	0x34410 <scpp_owner_drop_unique>
+   33da2:      	movq	%r15, %rdi
+   33da5:      	callq	0x97e50 <_Unwind_Resume@plt>
+   33daa:      	int3
+   33dab:      	int3
+   33dac:      	int3
+   33dad:      	int3
+   33dae:      	int3
+   33daf:      	int3
+=== current-ir exclusive ===
+0000000000033b50 <fn_exclusive>:
+   33b50:      	pushq	%r14
+   33b52:      	pushq	%rbx
+   33b53:      	subq	$0x18, %rsp
+   33b57:      	movq	%rdi, %rbx
+   33b5a:      	movq	$0x0, 0x10(%rsp)
+   33b63:      	leaq	0x10(%rsp), %rdi
+   33b68:      	movl	$0x8, %esi
+   33b6d:      	callq	0x34490 <scpp_owner_value>
+   33b72:      	movq	%rax, %r14
+   33b75:      	leaq	0x65854(%rip), %rsi     # 0x993d0 <members_Cell>
+   33b7c:      	movq	%rax, %rdi
+   33b7f:      	xorl	%edx, %edx
+   33b81:      	callq	0x34510 <scpp_owner_identify>
+   33b86:      	movq	%r14, (%rsp)
+   33b8a:      	testq	%r14, %r14
+   33b8d:      	je	0x33bcc <fn_exclusive+0x7c>
+   33b8f:      	movq	0x20(%r14), %rax
+   33b93:      	movq	%rbx, (%rax)
+   33b96:      	movq	%rsp, %rdi
+   33b99:      	callq	0x34400 <scpp_owner_take>
+   33b9e:      	movq	%rax, 0x8(%rsp)
+   33ba3:      	testq	%rax, %rax
+   33ba6:      	je	0x33bd1 <fn_exclusive+0x81>
+   33ba8:      	movq	0x20(%rax), %rax
+   33bac:      	movq	(%rax), %rbx
+   33baf:      	leaq	0x8(%rsp), %rdi
+   33bb4:      	callq	0x34410 <scpp_owner_drop_unique>
+   33bb9:      	movq	%rsp, %rdi
+   33bbc:      	callq	0x34410 <scpp_owner_drop_unique>
+   33bc1:      	movq	%rbx, %rax
+   33bc4:      	addq	$0x18, %rsp
+   33bc8:      	popq	%rbx
+   33bc9:      	popq	%r14
+   33bcb:      	retq
+   33bcc:      	callq	0x34540 <scpp_owner_throw_empty>
+   33bd1:      	callq	0x34540 <scpp_owner_throw_empty>
+   33bd6:      	movq	%rax, %rbx
+   33bd9:      	leaq	0x8(%rsp), %rdi
+   33bde:      	callq	0x34410 <scpp_owner_drop_unique>
+   33be3:      	movq	%rsp, %rdi
+   33be6:      	callq	0x34410 <scpp_owner_drop_unique>
+   33beb:      	movq	%rbx, %rdi
+   33bee:      	callq	0x97e50 <_Unwind_Resume@plt>
+   33bf3:      	movq	%rax, %rbx
+   33bf6:      	movq	%rsp, %rdi
+   33bf9:      	callq	0x34410 <scpp_owner_drop_unique>
+   33bfe:      	movq	%rbx, %rdi
+   33c01:      	callq	0x97e50 <_Unwind_Resume@plt>
+   33c06:      	int3
+   33c07:      	int3
+   33c08:      	int3
+   33c09:      	int3
+   33c0a:      	int3
+   33c0b:      	int3
+   33c0c:      	int3
+   33c0d:      	int3
+   33c0e:      	int3
+   33c0f:      	int3
+=== current-ir observe ===
+00000000000339a0 <fn_observe>:
+   339a0:      	pushq	%r14
+   339a2:      	pushq	%rbx
+   339a3:      	subq	$0x18, %rsp
+   339a7:      	movq	%rdi, %r14
+   339aa:      	movq	$0x0, 0x10(%rsp)
+   339b3:      	leaq	0x10(%rsp), %rdi
+   339b8:      	movl	$0x8, %esi
+   339bd:      	callq	0x34490 <scpp_owner_value>
+   339c2:      	movq	%rax, %rbx
+   339c5:      	leaq	0x65a04(%rip), %rsi     # 0x993d0 <members_Cell>
+   339cc:      	movq	%rax, %rdi
+   339cf:      	xorl	%edx, %edx
+   339d1:      	callq	0x34510 <scpp_owner_identify>
+   339d6:      	testq	%rbx, %rbx
+   339d9:      	je	0x33a40 <fn_observe+0xa0>
+   339db:      	movq	0x20(%rbx), %rax
+   339df:      	movq	%r14, (%rax)
+   339e2:      	movq	%rbx, %rdi
+   339e5:      	callq	0x34370 <scpp_owner_retain_weak>
+   339ea:      	movq	%rax, 0x8(%rsp)
+   339ef:      	movq	%rax, %rdi
+   339f2:      	callq	0x34390 <scpp_owner_lock>
+   339f7:      	testq	%rax, %rax
+   339fa:      	je	0x33a45 <fn_observe+0xa5>
+   339fc:      	movq	0x20(%rax), %rcx
+   33a00:      	movq	(%rcx), %r14
+   33a03:      	decl	(%rax)
+   33a05:      	je	0x33a20 <fn_observe+0x80>
+   33a07:      	leaq	0x8(%rsp), %rdi
+   33a0c:      	callq	0x343b0 <scpp_owner_drop_weak>
+   33a11:      	decl	(%rbx)
+   33a13:      	je	0x33a36 <fn_observe+0x96>
+   33a15:      	movq	%r14, %rax
+   33a18:      	addq	$0x18, %rsp
+   33a1c:      	popq	%rbx
+   33a1d:      	popq	%r14
+   33a1f:      	retq
+   33a20:      	movq	%rax, %rdi
+   33a23:      	callq	0x34520 <scpp_owner_destroy_last>
+   33a28:      	leaq	0x8(%rsp), %rdi
+   33a2d:      	callq	0x343b0 <scpp_owner_drop_weak>
+   33a32:      	decl	(%rbx)
+   33a34:      	jne	0x33a15 <fn_observe+0x75>
+   33a36:      	movq	%rbx, %rdi
+   33a39:      	callq	0x34520 <scpp_owner_destroy_last>
+   33a3e:      	jmp	0x33a15 <fn_observe+0x75>
+   33a40:      	callq	0x34540 <scpp_owner_throw_empty>
+   33a45:      	callq	0x34540 <scpp_owner_throw_empty>
+   33a4a:      	movq	%rax, %r14
+   33a4d:      	leaq	0x8(%rsp), %rdi
+   33a52:      	callq	0x343b0 <scpp_owner_drop_weak>
+   33a57:      	decl	(%rbx)
+   33a59:      	jne	0x33a63 <fn_observe+0xc3>
+   33a5b:      	movq	%rbx, %rdi
+   33a5e:      	callq	0x34520 <scpp_owner_destroy_last>
+   33a63:      	movq	%r14, %rdi
+   33a66:      	callq	0x97e50 <_Unwind_Resume@plt>
+   33a6b:      	int3
+   33a6c:      	int3
+   33a6d:      	int3
+   33a6e:      	int3
+   33a6f:      	int3
+=== current-ir sentinel ===
+00000000000337c0 <fn_sentinel>:
+   337c0:      	xorl	%eax, %eax
+   337c2:      	xorl	%ecx, %ecx
+   337c4:      	testq	%rdi, %rdi
+   337c7:      	movl	$0x1, %edx
+   337cc:      	cmovnsq	%rdi, %rdx
+   337d0:      	setne	%cl
+   337d3:      	cmovnsq	%rcx, %rax
+   337d7:      	testq	%rax, %rax
+   337da:      	movl	$0x7, %eax
+   337df:      	cmovneq	%rdx, %rax
+   337e3:      	retq
+   337e4:      	int3
+   337e5:      	int3
+   337e6:      	int3
+   337e7:      	int3
+   337e8:      	int3
+   337e9:      	int3
+   337ea:      	int3
+   337eb:      	int3
+   337ec:      	int3
+   337ed:      	int3
+   337ee:      	int3
+   337ef:      	int3
+=== current-ir success ===
+00000000000336f0 <fn_success>:
+   336f0:      	pushq	%rbx
+   336f1:      	subq	$0x10, %rsp
+   336f5:      	movq	%rdi, %rbx
+   336f8:      	movq	%rsp, %rdi
+   336fb:      	callq	0x346d0 <scpp_result_int64_init>
+   33700:      	leaq	0x8(%rsp), %rdi
+   33705:      	callq	0x346d0 <scpp_result_int64_init>
+   3370a:      	leaq	0x8(%rsp), %rdi
+   3370f:      	movq	%rbx, %rsi
+   33712:      	callq	0x34850 <scpp_result_success>
+   33717:      	movq	%rsp, %rdi
+   3371a:      	leaq	0x8(%rsp), %rsi
+   3371f:      	callq	0x346f0 <scpp_result_int64_assign>
+   33724:      	leaq	0x8(%rsp), %rdi
+   33729:      	callq	0x346e0 <scpp_result_int64_drop>
+   3372e:      	movq	%rsp, %rdi
+   33731:      	callq	0x348e0 <scpp_result_int64_present>
+   33736:      	testq	%rax, %rax
+   33739:      	je	0x33748 <fn_success+0x58>
+   3373b:      	movq	%rsp, %rdi
+   3373e:      	callq	0x348f0 <scpp_result_payload>
+   33743:      	movq	%rax, %rbx
+   33746:      	jmp	0x3374d <fn_success+0x5d>
+   33748:      	movl	$0x7, %ebx
+   3374d:      	movq	%rsp, %rdi
+   33750:      	callq	0x346e0 <scpp_result_int64_drop>
+   33755:      	movq	%rbx, %rax
+   33758:      	addq	$0x10, %rsp
+   3375c:      	popq	%rbx
+   3375d:      	retq
+   3375e:      	movq	%rax, %rbx
+   33761:      	movq	%rsp, %rdi
+   33764:      	callq	0x346e0 <scpp_result_int64_drop>
+   33769:      	movq	%rbx, %rdi
+   3376c:      	callq	0x97e50 <_Unwind_Resume@plt>
+   33771:      	jmp	0x33773 <fn_success+0x83>
+   33773:      	movq	%rax, %rbx
+   33776:      	leaq	0x8(%rsp), %rdi
+   3377b:      	callq	0x346e0 <scpp_result_int64_drop>
+   33780:      	jmp	0x33785 <fn_success+0x95>
+   33782:      	movq	%rax, %rbx
+   33785:      	movq	%rsp, %rdi
+   33788:      	callq	0x346e0 <scpp_result_int64_drop>
+   3378d:      	movq	%rbx, %rdi
+   33790:      	callq	0x97e50 <_Unwind_Resume@plt>
+   33795:      	int3
+   33796:      	int3
+   33797:      	int3
+   33798:      	int3
+   33799:      	int3
+   3379a:      	int3
+   3379b:      	int3
+   3379c:      	int3
+   3379d:      	int3
+   3379e:      	int3
+   3379f:      	int3
+=== current-ir text_len ===
+0000000000033e90 <fn_text_len>:
+   33e90:      	pushq	%r14
+   33e92:      	pushq	%rbx
+   33e93:      	subq	$0x48, %rsp
+   33e97:      	movq	%rdi, %rbx
+   33e9a:      	leaq	0x10(%rsp), %r14
+   33e9f:      	movq	%r14, %rdi
+   33ea2:      	callq	0x345c0 <scpp_nullable_string_init>
+   33ea7:      	movq	%r14, %rdi
+   33eaa:      	movq	%rbx, %rsi
+   33ead:      	callq	0x33db0 <fn_maybe_text>
+   33eb2:      	leaq	0x8(%rsp), %rbx
+   33eb7:      	movq	%rbx, %rdi
+   33eba:      	callq	0x345c0 <scpp_nullable_string_init>
+   33ebf:      	leaq	0x10(%rsp), %rsi
+   33ec4:      	movq	%rbx, %rdi
+   33ec7:      	callq	0x346a0 <scpp_nullable_string_assign>
+   33ecc:      	leaq	-0x2e337(%rip), %rsi    # 0x5b9c <trunc+0x5b9c>
+   33ed3:      	leaq	0x18(%rsp), %rdi
+   33ed8:      	xorl	%edx, %edx
+   33eda:      	callq	0x34b10 <scpp_string_bytes>
+   33edf:      	leaq	0x8(%rsp), %rdi
+   33ee4:      	callq	0x345d0 <scpp_nullable_string_present>
+   33ee9:      	testq	%rax, %rax
+   33eec:      	je	0x33eff <fn_text_len+0x6f>
+   33eee:      	leaq	0x18(%rsp), %rdi
+   33ef3:      	leaq	0x8(%rsp), %rsi
+   33ef8:      	callq	0x345e0 <scpp_nullable_string_copy_payload>
+   33efd:      	jmp	0x33f2e <fn_text_len+0x9e>
+   33eff:      	leaq	-0x2e20b(%rip), %rsi    # 0x5cfb <trunc+0x5cfb>
+   33f06:      	leaq	0x30(%rsp), %rdi
+   33f0b:      	movl	$0x7, %edx
+   33f10:      	callq	0x34b10 <scpp_string_bytes>
+   33f15:      	leaq	0x18(%rsp), %rdi
+   33f1a:      	leaq	0x30(%rsp), %rsi
+   33f1f:      	callq	0x34b30 <scpp_string_replace>
+   33f24:      	leaq	0x30(%rsp), %rdi
+   33f29:      	callq	0x34b20 <scpp_string_drop>
+   33f2e:      	leaq	0x18(%rsp), %rbx
+   33f33:      	movq	%rbx, %rdi
+   33f36:      	callq	0x34b60 <scpp_string_size>
+   33f3b:      	movq	%rax, %r14
+   33f3e:      	movq	%rbx, %rdi
+   33f41:      	callq	0x34b20 <scpp_string_drop>
+   33f46:      	leaq	0x8(%rsp), %rdi
+   33f4b:      	callq	0x34610 <scpp_nullable_string_drop>
+   33f50:      	leaq	0x10(%rsp), %rdi
+   33f55:      	callq	0x34610 <scpp_nullable_string_drop>
+   33f5a:      	movq	%r14, %rax
+   33f5d:      	addq	$0x48, %rsp
+   33f61:      	popq	%rbx
+   33f62:      	popq	%r14
+   33f64:      	retq
+   33f65:      	movq	%rax, %rbx
+   33f68:      	leaq	0x30(%rsp), %rdi
+   33f6d:      	callq	0x34b20 <scpp_string_drop>
+   33f72:      	jmp	0x33f79 <fn_text_len+0xe9>
+   33f74:      	jmp	0x33f76 <fn_text_len+0xe6>
+   33f76:      	movq	%rax, %rbx
+   33f79:      	leaq	0x18(%rsp), %rdi
+   33f7e:      	callq	0x34b20 <scpp_string_drop>
+   33f83:      	jmp	0x33f8a <fn_text_len+0xfa>
+   33f85:      	jmp	0x33f87 <fn_text_len+0xf7>
+   33f87:      	movq	%rax, %rbx
+   33f8a:      	leaq	0x8(%rsp), %rdi
+   33f8f:      	callq	0x34610 <scpp_nullable_string_drop>
+   33f94:      	leaq	0x10(%rsp), %rdi
+   33f99:      	callq	0x34610 <scpp_nullable_string_drop>
+   33f9e:      	movq	%rbx, %rdi
+   33fa1:      	callq	0x97e50 <_Unwind_Resume@plt>
+   33fa6:      	movq	%rax, %rbx
+   33fa9:      	leaq	0x10(%rsp), %rdi
+   33fae:      	callq	0x34610 <scpp_nullable_string_drop>
+   33fb3:      	movq	%rbx, %rdi
+   33fb6:      	callq	0x97e50 <_Unwind_Resume@plt>
+   33fbb:      	int3
+   33fbc:      	int3
+   33fbd:      	int3
+   33fbe:      	int3
+   33fbf:      	int3
+=== current-thin consume ===
+0000000000096360 <fn_consume>:
+   96360:      	pushq	%r15
+   96362:      	pushq	%r14
+   96364:      	pushq	%r12
+   96366:      	pushq	%rbx
+   96367:      	subq	$0x38, %rsp
+   9636b:      	movq	%rdi, %r12
+   9636e:      	movq	$0x0, 0x8(%rsp)
+   96377:      	leaq	0x20(%rsp), %r15
+   9637c:      	xorps	%xmm0, %xmm0
+   9637f:      	movaps	%xmm0, 0x10(%rsp)
+   96384:      	movaps	%xmm0, 0x20(%rsp)
+   96389:      	movl	$0x38, %edi
+   9638e:      	callq	0x96f30 <_Znwm@plt>
+   96393:      	movq	%rax, %r14
+   96396:      	movq	%rax, %rbx
+   96399:      	movabsq	$0x100000001, %rax      # imm = 0x100000001
+   963a3:      	movq	%rax, (%r14)
+   963a6:      	leaq	0x3013(%rip), %rax      # 0x993c0 <scpp_ir::allocation::table>
+   963ad:      	movq	%rax, 0x8(%r14)
+   963b1:      	xorps	%xmm0, %xmm0
+   963b4:      	movups	%xmm0, 0x10(%r14)
+   963b9:      	movl	$0x8, %edi
+   963be:      	callq	0x96f80 <_Znam@plt>
+   963c3:      	movq	%rax, 0x20(%rbx)
+   963c7:      	movq	$0x0, 0x30(%rbx)
+   963cf:      	leaq	0x2fb2(%rip), %rcx      # 0x99388 <members_Cell>
+   963d6:      	movq	%rcx, 0x28(%rbx)
+   963da:      	movq	%r12, (%rax)
+   963dd:      	xorps	%xmm0, %xmm0
+   963e0:      	movaps	%xmm0, 0x10(%rsp)
+   963e5:      	movq	%r15, %rdi
+   963e8:      	callq	0x50230 <scpp::exception::~exception()>
+   963ed:      	movq	0x18(%rsp), %r15
+   963f2:      	testq	%r15, %r15
+   963f5:      	je	0x96427 <fn_consume+0xc7>
+   963f7:      	movq	0x18(%r15), %rax
+   963fb:      	testq	%rax, %rax
+   963fe:      	je	0x96406 <fn_consume+0xa6>
+   96400:      	movq	0x20(%r15), %rdi
+   96404:      	callq	*%rax
+   96406:      	movq	0x10(%r15), %rax
+   9640a:      	testq	%rax, %rax
+   9640d:      	je	0x96411 <fn_consume+0xb1>
+   9640f:      	callq	*%rax
+   96411:      	movq	0x20(%r15), %rdi
+   96415:      	testq	%rdi, %rdi
+   96418:      	je	0x9641f <fn_consume+0xbf>
+   9641a:      	callq	0x96f90 <_ZdaPv@plt>
+   9641f:      	movq	%r15, %rdi
+   96422:      	callq	0x96f40 <_ZdlPv@plt>
+   96427:      	addq	$0x10, %r14
+   9642b:      	movq	0x18(%rbx), %rax
+   9642f:      	movq	0x20(%rbx), %rdi
+   96433:      	movq	(%rdi), %r15
+   96436:      	testq	%rax, %rax
+   96439:      	je	0x9643d <fn_consume+0xdd>
+   9643b:      	callq	*%rax
+   9643d:      	movq	(%r14), %rax
+   96440:      	testq	%rax, %rax
+   96443:      	je	0x96447 <fn_consume+0xe7>
+   96445:      	callq	*%rax
+   96447:      	movq	0x20(%rbx), %rdi
+   9644b:      	testq	%rdi, %rdi
+   9644e:      	je	0x96455 <fn_consume+0xf5>
+   96450:      	callq	0x96f90 <_ZdaPv@plt>
+   96455:      	movq	%rbx, %rdi
+   96458:      	callq	0x96f40 <_ZdlPv@plt>
+   9645d:      	movq	%r15, %rax
+   96460:      	addq	$0x38, %rsp
+   96464:      	popq	%rbx
+   96465:      	popq	%r12
+   96467:      	popq	%r14
+   96469:      	popq	%r15
+   9646b:      	retq
+   9646c:      	movq	%rax, %r14
+   9646f:      	movq	%rbx, %rdi
+   96472:      	callq	0x96f40 <_ZdlPv@plt>
+   96477:      	jmp	0x9647c <fn_consume+0x11c>
+   96479:      	movq	%rax, %r14
+   9647c:      	leaq	0x18(%rsp), %rbx
+   96481:      	movq	%r15, %rdi
+   96484:      	callq	0x50230 <scpp::exception::~exception()>
+   96489:      	movq	%rbx, %rdi
+   9648c:      	callq	0x96a90 <scpp_owner_drop_unique>
+   96491:      	leaq	0x8(%rsp), %rdi
+   96496:      	callq	0x96a90 <scpp_owner_drop_unique>
+   9649b:      	movq	%r14, %rdi
+   9649e:      	callq	0x97030 <_Unwind_Resume@plt>
+   964a3:      	int3
+   964a4:      	int3
+   964a5:      	int3
+   964a6:      	int3
+   964a7:      	int3
+   964a8:      	int3
+   964a9:      	int3
+   964aa:      	int3
+   964ab:      	int3
+   964ac:      	int3
+   964ad:      	int3
+   964ae:      	int3
+   964af:      	int3
+=== current-thin exclusive ===
+0000000000096350 <fn_exclusive>:
+   96350:      	movq	%rdi, %rax
+   96353:      	retq
+   96354:      	int3
+   96355:      	int3
+   96356:      	int3
+   96357:      	int3
+   96358:      	int3
+   96359:      	int3
+   9635a:      	int3
+   9635b:      	int3
+   9635c:      	int3
+   9635d:      	int3
+   9635e:      	int3
+   9635f:      	int3
+=== current-thin observe ===
+00000000000961d0 <fn_observe>:
+   961d0:      	pushq	%r14
+   961d2:      	pushq	%rbx
+   961d3:      	pushq	%rax
+   961d4:      	movq	%rdi, %rbx
+   961d7:      	movl	$0x38, %edi
+   961dc:      	callq	0x96f30 <_Znwm@plt>
+   961e1:      	movq	%rax, %r14
+   961e4:      	movabsq	$0x100000001, %rax      # imm = 0x100000001
+   961ee:      	movq	%rax, (%r14)
+   961f1:      	leaq	0x31c8(%rip), %rax      # 0x993c0 <scpp_ir::allocation::table>
+   961f8:      	movq	%rax, 0x8(%r14)
+   961fc:      	xorps	%xmm0, %xmm0
+   961ff:      	movups	%xmm0, 0x10(%r14)
+   96204:      	movl	$0x8, %edi
+   96209:      	callq	0x96f80 <_Znam@plt>
+   9620e:      	movq	%rax, 0x20(%r14)
+   96212:      	movq	$0x0, 0x30(%r14)
+   9621a:      	leaq	0x3167(%rip), %rcx      # 0x99388 <members_Cell>
+   96221:      	movq	%rcx, 0x28(%r14)
+   96225:      	movq	%rbx, (%rax)
+   96228:      	movabsq	$0x100000000, %rax      # imm = 0x100000000
+   96232:      	movq	%rax, (%r14)
+   96235:      	movq	%r14, %rdi
+   96238:      	callq	0x96ad0 <scpp_ir::allocation::destroy_payload(scpp::application_control*)>
+   9623d:      	decl	0x4(%r14)
+   96241:      	jne	0x9624d <fn_observe+0x7d>
+   96243:      	movq	0x8(%r14), %rax
+   96247:      	movq	%r14, %rdi
+   9624a:      	callq	*0x8(%rax)
+   9624d:      	movq	%rbx, %rax
+   96250:      	addq	$0x8, %rsp
+   96254:      	popq	%rbx
+   96255:      	popq	%r14
+   96257:      	retq
+   96258:      	movq	%rax, %rbx
+   9625b:      	movq	%r14, %rdi
+   9625e:      	callq	0x96f40 <_ZdlPv@plt>
+   96263:      	movq	%rbx, %rdi
+   96266:      	callq	0x97030 <_Unwind_Resume@plt>
+   9626b:      	int3
+   9626c:      	int3
+   9626d:      	int3
+   9626e:      	int3
+   9626f:      	int3
+=== current-thin sentinel ===
+0000000000096000 <fn_sentinel>:
+   96000:      	xorl	%eax, %eax
+   96002:      	xorl	%ecx, %ecx
+   96004:      	testq	%rdi, %rdi
+   96007:      	movl	$0x1, %edx
+   9600c:      	cmovnsq	%rdi, %rdx
+   96010:      	setne	%cl
+   96013:      	cmovnsq	%rcx, %rax
+   96017:      	testq	%rax, %rax
+   9601a:      	movl	$0x7, %eax
+   9601f:      	cmovneq	%rdx, %rax
+   96023:      	retq
+   96024:      	int3
+   96025:      	int3
+   96026:      	int3
+   96027:      	int3
+   96028:      	int3
+   96029:      	int3
+   9602a:      	int3
+   9602b:      	int3
+   9602c:      	int3
+   9602d:      	int3
+   9602e:      	int3
+   9602f:      	int3
+=== current-thin success ===
+0000000000095f20 <fn_success>:
+   95f20:      	pushq	%r14
+   95f22:      	pushq	%rbx
+   95f23:      	subq	$0x18, %rsp
+   95f27:      	movq	%rdi, %rsi
+   95f2a:      	movq	$0x0, (%rsp)
+   95f32:      	movq	$0x0, 0x8(%rsp)
+   95f3b:      	leaq	0x10(%rsp), %rdi
+   95f40:      	callq	0x46450 <scpp::result_int64::result_int64(long)>
+   95f45:      	leaq	0x8(%rsp), %rbx
+   95f4a:      	leaq	0x10(%rsp), %r14
+   95f4f:      	movq	%rbx, %rdi
+   95f52:      	movq	%r14, %rsi
+   95f55:      	callq	0x46130 <scpp::result_int64::operator=(scpp::result_int64&&)>
+   95f5a:      	movq	%r14, %rdi
+   95f5d:      	callq	0x45f40 <scpp::result_int64::~result_int64()>
+   95f62:      	movq	%rsp, %rdi
+   95f65:      	movq	%rbx, %rsi
+   95f68:      	callq	0x46040 <scpp::result_int64::operator=(scpp::result_int64 const&)>
+   95f6d:      	leaq	0x8(%rsp), %rdi
+   95f72:      	callq	0x45f40 <scpp::result_int64::~result_int64()>
+   95f77:      	movq	%rsp, %rdi
+   95f7a:      	callq	0x46490 <scpp::result_int64::has_value() const>
+   95f7f:      	movl	$0x7, %ebx
+   95f84:      	testb	%al, %al
+   95f86:      	je	0x95f93 <fn_success+0x73>
+   95f88:      	movq	%rsp, %rdi
+   95f8b:      	callq	0x464b0 <scpp::result_int64::value() const>
+   95f90:      	movq	%rax, %rbx
+   95f93:      	movq	%rsp, %rdi
+   95f96:      	callq	0x45f40 <scpp::result_int64::~result_int64()>
+   95f9b:      	movq	%rbx, %rax
+   95f9e:      	addq	$0x18, %rsp
+   95fa2:      	popq	%rbx
+   95fa3:      	popq	%r14
+   95fa5:      	retq
+   95fa6:      	movq	%rax, %rbx
+   95fa9:      	movq	%rsp, %rdi
+   95fac:      	callq	0x45f40 <scpp::result_int64::~result_int64()>
+   95fb1:      	movq	%rbx, %rdi
+   95fb4:      	callq	0x97030 <_Unwind_Resume@plt>
+   95fb9:      	jmp	0x95fbb <fn_success+0x9b>
+   95fbb:      	movq	%rax, %rbx
+   95fbe:      	leaq	0x8(%rsp), %rdi
+   95fc3:      	callq	0x45f40 <scpp::result_int64::~result_int64()>
+   95fc8:      	movq	%rsp, %rdi
+   95fcb:      	callq	0x45f40 <scpp::result_int64::~result_int64()>
+   95fd0:      	movq	%rbx, %rdi
+   95fd3:      	callq	0x97030 <_Unwind_Resume@plt>
+   95fd8:      	int3
+   95fd9:      	int3
+   95fda:      	int3
+   95fdb:      	int3
+   95fdc:      	int3
+   95fdd:      	int3
+   95fde:      	int3
+   95fdf:      	int3
+=== current-thin text_len ===
+00000000000964b0 <fn_text_len>:
+   964b0:      	pushq	%r14
+   964b2:      	pushq	%rbx
+   964b3:      	subq	$0x88, %rsp
+   964ba:      	movq	$0x0, 0x8(%rsp)
+   964c3:      	testq	%rdi, %rdi
+   964c6:      	js	0x9654e <fn_text_len+0x9e>
+   964cc:      	movq	$0x0, 0x18(%rsp)
+   964d5:      	leaq	-0x8f94c(%rip), %rsi    # 0x6b90 <scpp::detail::sha256_state::constants+0x120>
+   964dc:      	leaq	0x58(%rsp), %rdi
+   964e1:      	movl	$0x3b, %edx
+   964e6:      	callq	0x340e0 <scpp::string::string(char const*, long)>
+   964eb:      	leaq	0x20(%rsp), %rdi
+   964f0:      	leaq	0x58(%rsp), %rsi
+   964f5:      	callq	0x33d70 <scpp::string::string(scpp::string const&)>
+   964fa:      	leaq	0x50(%rsp), %rdi
+   964ff:      	leaq	0x20(%rsp), %rsi
+   96504:      	callq	0x43440 <scpp::nullable_string::nullable_string(scpp::string)>
+   96509:      	leaq	0x18(%rsp), %rbx
+   9650e:      	leaq	0x50(%rsp), %r14
+   96513:      	movq	%rbx, %rdi
+   96516:      	movq	%r14, %rsi
+   96519:      	callq	0x431f0 <scpp::nullable_string::operator=(scpp::nullable_string&&)>
+   9651e:      	movq	%r14, %rdi
+   96521:      	callq	0x43000 <scpp::nullable_string::~nullable_string()>
+   96526:      	leaq	0x20(%rsp), %rdi
+   9652b:      	callq	0x33d40 <scpp::string::~string()>
+   96530:      	leaq	0x8(%rsp), %rdi
+   96535:      	movq	%rbx, %rsi
+   96538:      	callq	0x43100 <scpp::nullable_string::operator=(scpp::nullable_string const&)>
+   9653d:      	leaq	0x58(%rsp), %rdi
+   96542:      	callq	0x33d40 <scpp::string::~string()>
+   96547:      	leaq	0x18(%rsp), %rbx
+   9654c:      	jmp	0x96571 <fn_text_len+0xc1>
+   9654e:      	movq	$0x0, 0x20(%rsp)
+   96557:      	leaq	0x20(%rsp), %rbx
+   9655c:      	movq	%rbx, %rdi
+   9655f:      	callq	0x43580 <scpp::nullable_string::reset()>
+   96564:      	leaq	0x8(%rsp), %rdi
+   96569:      	movq	%rbx, %rsi
+   9656c:      	callq	0x43100 <scpp::nullable_string::operator=(scpp::nullable_string const&)>
+   96571:      	movq	%rbx, %rdi
+   96574:      	callq	0x43000 <scpp::nullable_string::~nullable_string()>
+   96579:      	movq	$0x0, 0x10(%rsp)
+   96582:      	leaq	0x10(%rsp), %rbx
+   96587:      	leaq	0x8(%rsp), %rsi
+   9658c:      	movq	%rbx, %rdi
+   9658f:      	callq	0x43100 <scpp::nullable_string::operator=(scpp::nullable_string const&)>
+   96594:      	leaq	-0x90995(%rip), %rsi    # 0x5c06 <trunc+0x5c06>
+   9659b:      	leaq	0x38(%rsp), %rdi
+   965a0:      	xorl	%edx, %edx
+   965a2:      	callq	0x340e0 <scpp::string::string(char const*, long)>
+   965a7:      	leaq	0x10(%rsp), %rbx
+   965ac:      	movq	%rbx, %rdi
+   965af:      	callq	0x434b0 <scpp::nullable_string::has_value() const>
+   965b4:      	testb	%al, %al
+   965b6:      	je	0x965e1 <fn_text_len+0x131>
+   965b8:      	leaq	0x20(%rsp), %rdi
+   965bd:      	leaq	0x10(%rsp), %rbx
+   965c2:      	movq	%rbx, %rsi
+   965c5:      	callq	0x434d0 <scpp::nullable_string::value() const>
+   965ca:      	leaq	0x38(%rsp), %rdi
+   965cf:      	leaq	0x20(%rsp), %rbx
+   965d4:      	movq	%rbx, %rsi
+   965d7:      	callq	0x33ef0 <scpp::string::operator=(scpp::string&&)>
+   965dc:      	movq	%rbx, %rdi
+   965df:      	jmp	0x9660b <fn_text_len+0x15b>
+   965e1:      	leaq	-0x90892(%rip), %rsi    # 0x5d56 <trunc+0x5d56>
+   965e8:      	leaq	0x70(%rsp), %rdi
+   965ed:      	movl	$0x7, %edx
+   965f2:      	callq	0x340e0 <scpp::string::string(char const*, long)>
+   965f7:      	leaq	0x38(%rsp), %rdi
+   965fc:      	leaq	0x70(%rsp), %rsi
+   96601:      	callq	0x33e90 <scpp::string::operator=(scpp::string const&)>
+   96606:      	leaq	0x70(%rsp), %rdi
+   9660b:      	callq	0x33d40 <scpp::string::~string()>
+   96610:      	leaq	0x38(%rsp), %rdi
+   96615:      	callq	0x34230 <scpp::string::size() const>
+   9661a:      	movq	%rax, %rbx
+   9661d:      	leaq	0x38(%rsp), %rdi
+   96622:      	callq	0x33d40 <scpp::string::~string()>
+   96627:      	leaq	0x10(%rsp), %rdi
+   9662c:      	callq	0x43000 <scpp::nullable_string::~nullable_string()>
+   96631:      	leaq	0x8(%rsp), %rdi
+   96636:      	callq	0x43000 <scpp::nullable_string::~nullable_string()>
+   9663b:      	movq	%rbx, %rax
+   9663e:      	addq	$0x88, %rsp
+   96645:      	popq	%rbx
+   96646:      	popq	%r14
+   96648:      	retq
+   96649:      	movq	%rax, %r14
+   9664c:      	leaq	0x20(%rsp), %rbx
+   96651:      	jmp	0x966bc <fn_text_len+0x20c>
+   96653:      	movq	%rax, %r14
+   96656:      	leaq	0x70(%rsp), %rdi
+   9665b:      	callq	0x33d40 <scpp::string::~string()>
+   96660:      	jmp	0x96667 <fn_text_len+0x1b7>
+   96662:      	jmp	0x96664 <fn_text_len+0x1b4>
+   96664:      	movq	%rax, %r14
+   96667:      	leaq	0x38(%rsp), %rdi
+   9666c:      	callq	0x33d40 <scpp::string::~string()>
+   96671:      	jmp	0x966bc <fn_text_len+0x20c>
+   96673:      	movq	%rax, %r14
+   96676:      	leaq	0x58(%rsp), %rdi
+   9667b:      	callq	0x33d40 <scpp::string::~string()>
+   96680:      	jmp	0x966bc <fn_text_len+0x20c>
+   96682:      	movq	%rax, %r14
+   96685:      	leaq	0x20(%rsp), %rdi
+   9668a:      	callq	0x33d40 <scpp::string::~string()>
+   9668f:      	jmp	0x96694 <fn_text_len+0x1e4>
+   96691:      	movq	%rax, %r14
+   96694:      	leaq	0x58(%rsp), %rdi
+   96699:      	callq	0x33d40 <scpp::string::~string()>
+   9669e:      	leaq	0x18(%rsp), %rbx
+   966a3:      	jmp	0x966bc <fn_text_len+0x20c>
+   966a5:      	movq	%rax, %r14
+   966a8:      	leaq	0x18(%rsp), %rbx
+   966ad:      	jmp	0x966bc <fn_text_len+0x20c>
+   966af:      	movq	%rax, %rdi
+   966b2:      	callq	0x96b10 <__clang_call_terminate>
+   966b7:      	jmp	0x966b9 <fn_text_len+0x209>
+   966b9:      	movq	%rax, %r14
+   966bc:      	movq	%rbx, %rdi
+   966bf:      	callq	0x43000 <scpp::nullable_string::~nullable_string()>
+   966c4:      	leaq	0x8(%rsp), %rdi
+   966c9:      	callq	0x43000 <scpp::nullable_string::~nullable_string()>
+   966ce:      	movq	%r14, %rdi
+   966d1:      	callq	0x97030 <_Unwind_Resume@plt>
+   966d6:      	int3
+   966d7:      	int3
+   966d8:      	int3
+   966d9:      	int3
+   966da:      	int3
+   966db:      	int3
+   966dc:      	int3
+   966dd:      	int3
+   966de:      	int3
+   966df:      	int3
+=== current-visible consume ===
+0000000000033790 <fn_consume>:
+   33790:      	pushq	%r15
+   33792:      	pushq	%r14
+   33794:      	pushq	%rbx
+   33795:      	subq	$0x30, %rsp
+   33799:      	movq	%rdi, %rsi
+   3379c:      	movq	$0x0, 0x8(%rsp)
+   337a5:      	leaq	0x18(%rsp), %r15
+   337aa:      	leaq	0x20(%rsp), %r14
+   337af:      	xorps	%xmm0, %xmm0
+   337b2:      	movaps	%xmm0, 0x10(%rsp)
+   337b7:      	movaps	%xmm0, 0x20(%rsp)
+   337bc:      	leaq	0x10(%rsp), %rdi
+   337c1:      	callq	0x336d0 <fn_owned>
+   337c6:      	cmpq	$0x0, 0x10(%rsp)
+   337cc:      	je	0x3386f <fn_consume+0xdf>
+   337d2:      	movq	0x18(%rsp), %rbx
+   337d7:      	movq	%rbx, 0x8(%rsp)
+   337dc:      	xorps	%xmm0, %xmm0
+   337df:      	movaps	%xmm0, 0x10(%rsp)
+   337e4:      	movq	%r14, %rdi
+   337e7:      	callq	0x518f0 <scpp::exception::~exception()>
+   337ec:      	movq	0x18(%rsp), %r14
+   337f1:      	testq	%r14, %r14
+   337f4:      	je	0x33826 <fn_consume+0x96>
+   337f6:      	movq	0x18(%r14), %rax
+   337fa:      	testq	%rax, %rax
+   337fd:      	je	0x33805 <fn_consume+0x75>
+   337ff:      	movq	0x20(%r14), %rdi
+   33803:      	callq	*%rax
+   33805:      	movq	0x10(%r14), %rax
+   33809:      	testq	%rax, %rax
+   3380c:      	je	0x33810 <fn_consume+0x80>
+   3380e:      	callq	*%rax
+   33810:      	movq	0x20(%r14), %rdi
+   33814:      	testq	%rdi, %rdi
+   33817:      	je	0x3381e <fn_consume+0x8e>
+   33819:      	callq	0x97720 <_ZdaPv@plt>
+   3381e:      	movq	%r14, %rdi
+   33821:      	callq	0x97730 <_ZdlPv@plt>
+   33826:      	testq	%rbx, %rbx
+   33829:      	je	0x338b4 <fn_consume+0x124>
+   3382f:      	movq	0x18(%rbx), %rax
+   33833:      	movq	0x20(%rbx), %rdi
+   33837:      	movq	(%rdi), %r14
+   3383a:      	testq	%rax, %rax
+   3383d:      	je	0x33841 <fn_consume+0xb1>
+   3383f:      	callq	*%rax
+   33841:      	movq	0x10(%rbx), %rax
+   33845:      	testq	%rax, %rax
+   33848:      	je	0x3384c <fn_consume+0xbc>
+   3384a:      	callq	*%rax
+   3384c:      	movq	0x20(%rbx), %rdi
+   33850:      	testq	%rdi, %rdi
+   33853:      	je	0x3385a <fn_consume+0xca>
+   33855:      	callq	0x97720 <_ZdaPv@plt>
+   3385a:      	movq	%rbx, %rdi
+   3385d:      	callq	0x97730 <_ZdlPv@plt>
+   33862:      	movq	%r14, %rax
+   33865:      	addq	$0x30, %rsp
+   33869:      	popq	%rbx
+   3386a:      	popq	%r14
+   3386c:      	popq	%r15
+   3386e:      	retq
+   3386f:      	movq	%r14, %rdi
+   33872:      	callq	0x518f0 <scpp::exception::~exception()>
+   33877:      	movq	0x18(%rsp), %rbx
+   3387c:      	testq	%rbx, %rbx
+   3387f:      	je	0x338ac <fn_consume+0x11c>
+   33881:      	movq	0x18(%rbx), %rax
+   33885:      	testq	%rax, %rax
+   33888:      	je	0x33890 <fn_consume+0x100>
+   3388a:      	movq	0x20(%rbx), %rdi
+   3388e:      	callq	*%rax
+   33890:      	movq	0x10(%rbx), %rax
+   33894:      	testq	%rax, %rax
+   33897:      	je	0x3389b <fn_consume+0x10b>
+   33899:      	callq	*%rax
+   3389b:      	movq	0x20(%rbx), %rdi
+   3389f:      	movl	$0x7, %r14d
+   338a5:      	testq	%rdi, %rdi
+   338a8:      	jne	0x33855 <fn_consume+0xc5>
+   338aa:      	jmp	0x3385a <fn_consume+0xca>
+   338ac:      	movl	$0x7, %r14d
+   338b2:      	jmp	0x33862 <fn_consume+0xd2>
+   338b4:      	callq	0x55420 <scpp::throw_empty_owner()>
+   338b9:      	movq	%rax, %rbx
+   338bc:      	leaq	0x8(%rsp), %rdi
+   338c1:      	callq	0x340c0 <scpp_owner_drop_unique>
+   338c6:      	movq	%rbx, %rdi
+   338c9:      	callq	0x976f0 <_Unwind_Resume@plt>
+   338ce:      	movq	%rax, %rbx
+   338d1:      	movq	%r14, %rdi
+   338d4:      	callq	0x518f0 <scpp::exception::~exception()>
+   338d9:      	movq	%r15, %rdi
+   338dc:      	callq	0x340c0 <scpp_owner_drop_unique>
+   338e1:      	leaq	0x8(%rsp), %rdi
+   338e6:      	callq	0x340c0 <scpp_owner_drop_unique>
+   338eb:      	movq	%rbx, %rdi
+   338ee:      	callq	0x976f0 <_Unwind_Resume@plt>
+   338f3:      	int3
+   338f4:      	int3
+   338f5:      	int3
+   338f6:      	int3
+   338f7:      	int3
+   338f8:      	int3
+   338f9:      	int3
+   338fa:      	int3
+   338fb:      	int3
+   338fc:      	int3
+   338fd:      	int3
+   338fe:      	int3
+   338ff:      	int3
+=== current-visible exclusive ===
+00000000000336c0 <fn_exclusive>:
+   336c0:      	movq	%rdi, %rax
+   336c3:      	retq
+   336c4:      	int3
+   336c5:      	int3
+   336c6:      	int3
+   336c7:      	int3
+   336c8:      	int3
+   336c9:      	int3
+   336ca:      	int3
+   336cb:      	int3
+   336cc:      	int3
+   336cd:      	int3
+   336ce:      	int3
+   336cf:      	int3
+=== current-visible observe ===
+0000000000033550 <fn_observe>:
+   33550:      	pushq	%r14
+   33552:      	pushq	%rbx
+   33553:      	pushq	%rax
+   33554:      	movq	%rdi, %rbx
+   33557:      	movl	$0x38, %edi
+   3355c:      	callq	0x97700 <_Znwm@plt>
+   33561:      	movq	%rax, %r14
+   33564:      	movabsq	$0x100000001, %rax      # imm = 0x100000001
+   3356e:      	movq	%rax, (%r14)
+   33571:      	leaq	0x65730(%rip), %rax     # 0x98ca8 <scpp_ir::allocation::table>
+   33578:      	movq	%rax, 0x8(%r14)
+   3357c:      	xorps	%xmm0, %xmm0
+   3357f:      	movups	%xmm0, 0x10(%r14)
+   33584:      	movl	$0x8, %edi
+   33589:      	callq	0x97710 <_Znam@plt>
+   3358e:      	movq	%rax, 0x20(%r14)
+   33592:      	movq	$0x0, 0x30(%r14)
+   3359a:      	leaq	0x656cf(%rip), %rcx     # 0x98c70 <members_Cell>
+   335a1:      	movq	%rcx, 0x28(%r14)
+   335a5:      	movabsq	$0x100000000, %rcx      # imm = 0x100000000
+   335af:      	movq	%rcx, (%r14)
+   335b2:      	movq	%rax, %rdi
+   335b5:      	callq	0x97720 <_ZdaPv@plt>
+   335ba:      	decl	0x4(%r14)
+   335be:      	jne	0x335ca <fn_observe+0x7a>
+   335c0:      	movq	0x8(%r14), %rax
+   335c4:      	movq	%r14, %rdi
+   335c7:      	callq	*0x8(%rax)
+   335ca:      	movq	%rbx, %rax
+   335cd:      	addq	$0x8, %rsp
+   335d1:      	popq	%rbx
+   335d2:      	popq	%r14
+   335d4:      	retq
+   335d5:      	movq	%rax, %rbx
+   335d8:      	movq	%r14, %rdi
+   335db:      	callq	0x97730 <_ZdlPv@plt>
+   335e0:      	movq	%rbx, %rdi
+   335e3:      	callq	0x976f0 <_Unwind_Resume@plt>
+   335e8:      	int3
+   335e9:      	int3
+   335ea:      	int3
+   335eb:      	int3
+   335ec:      	int3
+   335ed:      	int3
+   335ee:      	int3
+   335ef:      	int3
+=== current-visible sentinel ===
+0000000000033380 <fn_sentinel>:
+   33380:      	xorl	%eax, %eax
+   33382:      	xorl	%ecx, %ecx
+   33384:      	testq	%rdi, %rdi
+   33387:      	movl	$0x1, %edx
+   3338c:      	cmovnsq	%rdi, %rdx
+   33390:      	setne	%cl
+   33393:      	cmovnsq	%rcx, %rax
+   33397:      	testq	%rax, %rax
+   3339a:      	movl	$0x7, %eax
+   3339f:      	cmovneq	%rdx, %rax
+   333a3:      	retq
+   333a4:      	int3
+   333a5:      	int3
+   333a6:      	int3
+   333a7:      	int3
+   333a8:      	int3
+   333a9:      	int3
+   333aa:      	int3
+   333ab:      	int3
+   333ac:      	int3
+   333ad:      	int3
+   333ae:      	int3
+   333af:      	int3
+=== current-visible success ===
+00000000000332a0 <fn_success>:
+   332a0:      	pushq	%r14
+   332a2:      	pushq	%rbx
+   332a3:      	subq	$0x18, %rsp
+   332a7:      	movq	%rdi, %rsi
+   332aa:      	movq	$0x0, (%rsp)
+   332b2:      	movq	$0x0, 0x8(%rsp)
+   332bb:      	leaq	0x10(%rsp), %rdi
+   332c0:      	callq	0x47b10 <scpp::result_int64::result_int64(long)>
+   332c5:      	leaq	0x8(%rsp), %rbx
+   332ca:      	leaq	0x10(%rsp), %r14
+   332cf:      	movq	%rbx, %rdi
+   332d2:      	movq	%r14, %rsi
+   332d5:      	callq	0x477f0 <scpp::result_int64::operator=(scpp::result_int64&&)>
+   332da:      	movq	%r14, %rdi
+   332dd:      	callq	0x47600 <scpp::result_int64::~result_int64()>
+   332e2:      	movq	%rsp, %rdi
+   332e5:      	movq	%rbx, %rsi
+   332e8:      	callq	0x47700 <scpp::result_int64::operator=(scpp::result_int64 const&)>
+   332ed:      	leaq	0x8(%rsp), %rdi
+   332f2:      	callq	0x47600 <scpp::result_int64::~result_int64()>
+   332f7:      	movq	%rsp, %rdi
+   332fa:      	callq	0x47b50 <scpp::result_int64::has_value() const>
+   332ff:      	movl	$0x7, %ebx
+   33304:      	testb	%al, %al
+   33306:      	je	0x33313 <fn_success+0x73>
+   33308:      	movq	%rsp, %rdi
+   3330b:      	callq	0x47b70 <scpp::result_int64::value() const>
+   33310:      	movq	%rax, %rbx
+   33313:      	movq	%rsp, %rdi
+   33316:      	callq	0x47600 <scpp::result_int64::~result_int64()>
+   3331b:      	movq	%rbx, %rax
+   3331e:      	addq	$0x18, %rsp
+   33322:      	popq	%rbx
+   33323:      	popq	%r14
+   33325:      	retq
+   33326:      	movq	%rax, %rbx
+   33329:      	movq	%rsp, %rdi
+   3332c:      	callq	0x47600 <scpp::result_int64::~result_int64()>
+   33331:      	movq	%rbx, %rdi
+   33334:      	callq	0x976f0 <_Unwind_Resume@plt>
+   33339:      	jmp	0x3333b <fn_success+0x9b>
+   3333b:      	movq	%rax, %rbx
+   3333e:      	leaq	0x8(%rsp), %rdi
+   33343:      	callq	0x47600 <scpp::result_int64::~result_int64()>
+   33348:      	movq	%rsp, %rdi
+   3334b:      	callq	0x47600 <scpp::result_int64::~result_int64()>
+   33350:      	movq	%rbx, %rdi
+   33353:      	callq	0x976f0 <_Unwind_Resume@plt>
+   33358:      	int3
+   33359:      	int3
+   3335a:      	int3
+   3335b:      	int3
+   3335c:      	int3
+   3335d:      	int3
+   3335e:      	int3
+   3335f:      	int3
+=== current-visible text_len ===
+0000000000033a40 <fn_text_len>:
+   33a40:      	pushq	%rbx
+   33a41:      	subq	$0x60, %rsp
+   33a45:      	movq	%rdi, %rsi
+   33a48:      	movq	$0x0, 0x10(%rsp)
+   33a51:      	leaq	0x10(%rsp), %rdi
+   33a56:      	callq	0x33900 <fn_maybe_text>
+   33a5b:      	movq	$0x0, 0x8(%rsp)
+   33a64:      	leaq	0x8(%rsp), %rdi
+   33a69:      	leaq	0x10(%rsp), %rsi
+   33a6e:      	callq	0x447c0 <scpp::nullable_string::operator=(scpp::nullable_string const&)>
+   33a73:      	leaq	-0x2dede(%rip), %rsi    # 0x5b9c <trunc+0x5b9c>
+   33a7a:      	leaq	0x18(%rsp), %rdi
+   33a7f:      	xorl	%edx, %edx
+   33a81:      	callq	0x357a0 <scpp::string::string(char const*, long)>
+   33a86:      	leaq	0x8(%rsp), %rdi
+   33a8b:      	callq	0x44b70 <scpp::nullable_string::has_value() const>
+   33a90:      	testb	%al, %al
+   33a92:      	je	0x33aba <fn_text_len+0x7a>
+   33a94:      	leaq	0x48(%rsp), %rdi
+   33a99:      	leaq	0x8(%rsp), %rsi
+   33a9e:      	callq	0x44b90 <scpp::nullable_string::value() const>
+   33aa3:      	leaq	0x18(%rsp), %rdi
+   33aa8:      	leaq	0x48(%rsp), %rbx
+   33aad:      	movq	%rbx, %rsi
+   33ab0:      	callq	0x355b0 <scpp::string::operator=(scpp::string&&)>
+   33ab5:      	movq	%rbx, %rdi
+   33ab8:      	jmp	0x33ae4 <fn_text_len+0xa4>
+   33aba:      	leaq	-0x2ddc6(%rip), %rsi    # 0x5cfb <trunc+0x5cfb>
+   33ac1:      	leaq	0x30(%rsp), %rdi
+   33ac6:      	movl	$0x7, %edx
+   33acb:      	callq	0x357a0 <scpp::string::string(char const*, long)>
+   33ad0:      	leaq	0x18(%rsp), %rdi
+   33ad5:      	leaq	0x30(%rsp), %rsi
+   33ada:      	callq	0x35550 <scpp::string::operator=(scpp::string const&)>
+   33adf:      	leaq	0x30(%rsp), %rdi
+   33ae4:      	callq	0x35400 <scpp::string::~string()>
+   33ae9:      	leaq	0x18(%rsp), %rdi
+   33aee:      	callq	0x358f0 <scpp::string::size() const>
+   33af3:      	movq	%rax, %rbx
+   33af6:      	leaq	0x18(%rsp), %rdi
+   33afb:      	callq	0x35400 <scpp::string::~string()>
+   33b00:      	leaq	0x8(%rsp), %rdi
+   33b05:      	callq	0x446c0 <scpp::nullable_string::~nullable_string()>
+   33b0a:      	leaq	0x10(%rsp), %rdi
+   33b0f:      	callq	0x446c0 <scpp::nullable_string::~nullable_string()>
+   33b14:      	movq	%rbx, %rax
+   33b17:      	addq	$0x60, %rsp
+   33b1b:      	popq	%rbx
+   33b1c:      	retq
+   33b1d:      	movq	%rax, %rbx
+   33b20:      	leaq	0x30(%rsp), %rdi
+   33b25:      	callq	0x35400 <scpp::string::~string()>
+   33b2a:      	jmp	0x33b31 <fn_text_len+0xf1>
+   33b2c:      	jmp	0x33b2e <fn_text_len+0xee>
+   33b2e:      	movq	%rax, %rbx
+   33b31:      	leaq	0x18(%rsp), %rdi
+   33b36:      	callq	0x35400 <scpp::string::~string()>
+   33b3b:      	jmp	0x33b4a <fn_text_len+0x10a>
+   33b3d:      	movq	%rax, %rdi
+   33b40:      	callq	0x34100 <__clang_call_terminate>
+   33b45:      	jmp	0x33b47 <fn_text_len+0x107>
+   33b47:      	movq	%rax, %rbx
+   33b4a:      	leaq	0x8(%rsp), %rdi
+   33b4f:      	callq	0x446c0 <scpp::nullable_string::~nullable_string()>
+   33b54:      	leaq	0x10(%rsp), %rdi
+   33b59:      	callq	0x446c0 <scpp::nullable_string::~nullable_string()>
+   33b5e:      	movq	%rbx, %rdi
+   33b61:      	callq	0x976f0 <_Unwind_Resume@plt>
+   33b66:      	movq	%rax, %rbx
+   33b69:      	leaq	0x10(%rsp), %rdi
+   33b6e:      	callq	0x446c0 <scpp::nullable_string::~nullable_string()>
+   33b73:      	movq	%rbx, %rdi
+   33b76:      	callq	0x976f0 <_Unwind_Resume@plt>
+   33b7b:      	int3
+   33b7c:      	int3
+   33b7d:      	int3
+   33b7e:      	int3
+   33b7f:      	int3
+=== desc-cpp-split consume ===
+0000000000033750 <fn_consume>:
+   33750:      	pushq	%r14
+   33752:      	pushq	%rbx
+   33753:      	subq	$0x18, %rsp
+   33757:      	movq	%rdi, %rbx
+   3375a:      	movl	$0x8, %edi
+   3375f:      	callq	0x96f80 <_Znwm@plt>
+   33764:      	movq	%rbx, (%rax)
+   33767:      	movq	%rax, 0x10(%rsp)
+   3376c:      	movb	$0x1, 0x7(%rsp)
+   33771:      	movb	$0x0, 0x6(%rsp)
+   33776:      	leaq	0x64db3(%rip), %rdi     # 0x98530 <exclusive>
+   3377d:      	leaq	0x8(%rsp), %rsi
+   33782:      	leaq	0x6(%rsp), %rdx
+   33787:      	leaq	0x10(%rsp), %rcx
+   3378c:      	leaq	0x7(%rsp), %r8
+   33791:      	callq	0x33c60 <transfer>
+   33796:      	cmpb	$0x0, 0x6(%rsp)
+   3379b:      	je	0x337a7 <fn_consume+0x57>
+   3379d:      	movq	0x8(%rsp), %rax
+   337a2:      	movq	(%rax), %rbx
+   337a5:      	jmp	0x337ac <fn_consume+0x5c>
+   337a7:      	movl	$0x7, %ebx
+   337ac:      	leaq	0x64d7d(%rip), %r14     # 0x98530 <exclusive>
+   337b3:      	leaq	0x8(%rsp), %rsi
+   337b8:      	leaq	0x6(%rsp), %rdx
+   337bd:      	movq	%r14, %rdi
+   337c0:      	callq	0x33ca0 <clear>
+   337c5:      	leaq	0x10(%rsp), %rsi
+   337ca:      	leaq	0x7(%rsp), %rdx
+   337cf:      	movq	%r14, %rdi
+   337d2:      	callq	0x33ca0 <clear>
+   337d7:      	movq	%rbx, %rax
+   337da:      	addq	$0x18, %rsp
+   337de:      	popq	%rbx
+   337df:      	popq	%r14
+   337e1:      	retq
+   337e2:      	int3
+   337e3:      	int3
+   337e4:      	int3
+   337e5:      	int3
+   337e6:      	int3
+   337e7:      	int3
+   337e8:      	int3
+   337e9:      	int3
+   337ea:      	int3
+   337eb:      	int3
+   337ec:      	int3
+   337ed:      	int3
+   337ee:      	int3
+   337ef:      	int3
+=== desc-cpp-split exclusive ===
+0000000000033740 <fn_exclusive>:
+   33740:      	movq	%rdi, %rax
+   33743:      	retq
+   33744:      	int3
+   33745:      	int3
+   33746:      	int3
+   33747:      	int3
+   33748:      	int3
+   33749:      	int3
+   3374a:      	int3
+   3374b:      	int3
+   3374c:      	int3
+   3374d:      	int3
+   3374e:      	int3
+   3374f:      	int3
+=== desc-cpp-split observe ===
+00000000000335e0 <fn_observe>:
+   335e0:      	pushq	%r14
+   335e2:      	pushq	%rbx
+   335e3:      	pushq	%rax
+   335e4:      	movq	%rdi, %rbx
+   335e7:      	movl	$0x38, %edi
+   335ec:      	callq	0x96f80 <_Znwm@plt>
+   335f1:      	movq	%rax, %r14
+   335f4:      	movabsq	$0x100000001, %rax      # imm = 0x100000001
+   335fe:      	movq	%rax, (%r14)
+   33601:      	leaq	0x64ff0(%rip), %rax     # 0x985f8 <scpp_ir::allocation::table>
+   33608:      	movq	%rax, 0x8(%r14)
+   3360c:      	xorps	%xmm0, %xmm0
+   3360f:      	movups	%xmm0, 0x10(%r14)
+   33614:      	movl	$0x8, %edi
+   33619:      	callq	0x96fa0 <_Znam@plt>
+   3361e:      	movq	%rax, 0x20(%r14)
+   33622:      	xorps	%xmm0, %xmm0
+   33625:      	movups	%xmm0, 0x28(%r14)
+   3362a:      	movabsq	$0x100000000, %rcx      # imm = 0x100000000
+   33634:      	movq	%rcx, (%r14)
+   33637:      	movq	%rax, %rdi
+   3363a:      	callq	0x96fb0 <_ZdaPv@plt>
+   3363f:      	decl	0x4(%r14)
+   33643:      	jne	0x3364f <fn_observe+0x6f>
+   33645:      	movq	0x8(%r14), %rax
+   33649:      	movq	%r14, %rdi
+   3364c:      	callq	*0x8(%rax)
+   3364f:      	movq	%rbx, %rax
+   33652:      	addq	$0x8, %rsp
+   33656:      	popq	%rbx
+   33657:      	popq	%r14
+   33659:      	retq
+   3365a:      	movq	%rax, %rbx
+   3365d:      	movq	%r14, %rdi
+   33660:      	callq	0x96f90 <_ZdlPv@plt>
+   33665:      	movq	%rbx, %rdi
+   33668:      	callq	0x96f70 <_Unwind_Resume@plt>
+   3366d:      	int3
+   3366e:      	int3
+   3366f:      	int3
+=== desc-cpp-split sentinel ===
+0000000000032f90 <fn_sentinel>:
+   32f90:      	pushq	%rbx
+   32f91:      	subq	$0x20, %rsp
+   32f95:      	movq	%rdi, 0x18(%rsp)
+   32f9a:      	movb	$0x0, 0xf(%rsp)
+   32f9f:      	movl	$0x7, %ebx
+   32fa4:      	testq	%rdi, %rdi
+   32fa7:      	jle	0x32feb <fn_sentinel+0x5b>
+   32fa9:      	leaq	-0x2ca40(%rip), %rdi    # 0x6570 <word>
+   32fb0:      	leaq	0x10(%rsp), %rsi
+   32fb5:      	leaq	0xf(%rsp), %rdx
+   32fba:      	leaq	0x18(%rsp), %r8
+   32fbf:      	movl	$0x1, %ecx
+   32fc4:      	callq	0x33c20 <put>
+   32fc9:      	cmpb	$0x1, 0xf(%rsp)
+   32fce:      	jne	0x32feb <fn_sentinel+0x5b>
+   32fd0:      	movq	0x10(%rsp), %rbx
+   32fd5:      	leaq	-0x2ca6c(%rip), %rdi    # 0x6570 <word>
+   32fdc:      	leaq	0x10(%rsp), %rsi
+   32fe1:      	leaq	0xf(%rsp), %rdx
+   32fe6:      	callq	0x33ca0 <clear>
+   32feb:      	movq	%rbx, %rax
+   32fee:      	addq	$0x20, %rsp
+   32ff2:      	popq	%rbx
+   32ff3:      	retq
+   32ff4:      	int3
+   32ff5:      	int3
+   32ff6:      	int3
+   32ff7:      	int3
+   32ff8:      	int3
+   32ff9:      	int3
+   32ffa:      	int3
+   32ffb:      	int3
+   32ffc:      	int3
+   32ffd:      	int3
+   32ffe:      	int3
+   32fff:      	int3
+=== desc-cpp-split success ===
+0000000000032ec0 <fn_success>:
+   32ec0:      	pushq	%rbx
+   32ec1:      	subq	$0x20, %rsp
+   32ec5:      	movq	%rdi, 0x18(%rsp)
+   32eca:      	movb	$0x0, 0xf(%rsp)
+   32ecf:      	leaq	-0x2c966(%rip), %rdi    # 0x6570 <word>
+   32ed6:      	leaq	0x10(%rsp), %rsi
+   32edb:      	leaq	0xf(%rsp), %rdx
+   32ee0:      	leaq	0x18(%rsp), %r8
+   32ee5:      	movl	$0x1, %ecx
+   32eea:      	callq	0x33c20 <put>
+   32eef:      	movl	$0x7, %ebx
+   32ef4:      	cmpb	$0x1, 0xf(%rsp)
+   32ef9:      	jne	0x32f16 <fn_success+0x56>
+   32efb:      	movq	0x10(%rsp), %rbx
+   32f00:      	leaq	-0x2c997(%rip), %rdi    # 0x6570 <word>
+   32f07:      	leaq	0x10(%rsp), %rsi
+   32f0c:      	leaq	0xf(%rsp), %rdx
+   32f11:      	callq	0x33ca0 <clear>
+   32f16:      	movq	%rbx, %rax
+   32f19:      	addq	$0x20, %rsp
+   32f1d:      	popq	%rbx
+   32f1e:      	retq
+   32f1f:      	int3
+=== desc-cpp-split text_len ===
+0000000000033160 <fn_text_len>:
+   33160:      	pushq	%rbx
+   33161:      	subq	$0x40, %rsp
+   33165:      	movb	$0x0, 0xf(%rsp)
+   3316a:      	testq	%rdi, %rdi
+   3316d:      	js	0x331c6 <fn_text_len+0x66>
+   3316f:      	leaq	-0x2d754(%rip), %rsi    # 0x5a22 <trunc+0x5a22>
+   33176:      	leaq	0x10(%rsp), %rbx
+   3317b:      	movl	$0x3b, %edx
+   33180:      	movq	%rbx, %rdi
+   33183:      	callq	0x34fd0 <scpp::string::string(char const*, long)>
+   33188:      	leaq	0x65351(%rip), %rdi     # 0x984e0 <text>
+   3318f:      	leaq	0x28(%rsp), %rsi
+   33194:      	leaq	0xf(%rsp), %rdx
+   33199:      	movl	$0x1, %ecx
+   3319e:      	movq	%rbx, %r8
+   331a1:      	callq	0x33c20 <put>
+   331a6:      	leaq	0x10(%rsp), %rdi
+   331ab:      	callq	0x34c30 <scpp::string::~string()>
+   331b0:      	cmpb	$0x1, 0xf(%rsp)
+   331b5:      	jne	0x331c6 <fn_text_len+0x66>
+   331b7:      	leaq	0x28(%rsp), %rdi
+   331bc:      	callq	0x35120 <scpp::string::size() const>
+   331c1:      	movq	%rax, %rbx
+   331c4:      	jmp	0x331f4 <fn_text_len+0x94>
+   331c6:      	leaq	-0x2d586(%rip), %rsi    # 0x5c47 <trunc+0x5c47>
+   331cd:      	leaq	0x10(%rsp), %rbx
+   331d2:      	movl	$0x7, %edx
+   331d7:      	movq	%rbx, %rdi
+   331da:      	callq	0x34fd0 <scpp::string::string(char const*, long)>
+   331df:      	movq	%rbx, %rdi
+   331e2:      	callq	0x35120 <scpp::string::size() const>
+   331e7:      	movq	%rax, %rbx
+   331ea:      	leaq	0x10(%rsp), %rdi
+   331ef:      	callq	0x34c30 <scpp::string::~string()>
+   331f4:      	leaq	0x652e5(%rip), %rdi     # 0x984e0 <text>
+   331fb:      	leaq	0x28(%rsp), %rsi
+   33200:      	leaq	0xf(%rsp), %rdx
+   33205:      	callq	0x33ca0 <clear>
+   3320a:      	movq	%rbx, %rax
+   3320d:      	addq	$0x40, %rsp
+   33211:      	popq	%rbx
+   33212:      	retq
+   33213:      	jmp	0x33215 <fn_text_len+0xb5>
+   33215:      	movq	%rax, %rbx
+   33218:      	leaq	0x10(%rsp), %rdi
+   3321d:      	callq	0x34c30 <scpp::string::~string()>
+   33222:      	movq	%rbx, %rdi
+   33225:      	callq	0x96f70 <_Unwind_Resume@plt>
+   3322a:      	int3
+   3322b:      	int3
+   3322c:      	int3
+   3322d:      	int3
+   3322e:      	int3
+   3322f:      	int3
+=== desc-cpp-visible consume ===
+0000000000033350 <fn_consume>:
+   33350:      	movq	%rdi, %rax
+   33353:      	retq
+   33354:      	int3
+   33355:      	int3
+   33356:      	int3
+   33357:      	int3
+   33358:      	int3
+   33359:      	int3
+   3335a:      	int3
+   3335b:      	int3
+   3335c:      	int3
+   3335d:      	int3
+   3335e:      	int3
+   3335f:      	int3
+=== desc-cpp-visible exclusive ===
+0000000000033340 <fn_exclusive>:
+   33340:      	movq	%rdi, %rax
+   33343:      	retq
+   33344:      	int3
+   33345:      	int3
+   33346:      	int3
+   33347:      	int3
+   33348:      	int3
+   33349:      	int3
+   3334a:      	int3
+   3334b:      	int3
+   3334c:      	int3
+   3334d:      	int3
+   3334e:      	int3
+   3334f:      	int3
+=== desc-cpp-visible observe ===
+00000000000331e0 <fn_observe>:
+   331e0:      	pushq	%r14
+   331e2:      	pushq	%rbx
+   331e3:      	pushq	%rax
+   331e4:      	movq	%rdi, %rbx
+   331e7:      	movl	$0x38, %edi
+   331ec:      	callq	0x96610 <_Znwm@plt>
+   331f1:      	movq	%rax, %r14
+   331f4:      	movabsq	$0x100000001, %rax      # imm = 0x100000001
+   331fe:      	movq	%rax, (%r14)
+   33201:      	leaq	0x64a08(%rip), %rax     # 0x97c10 <scpp_ir::allocation::table>
+   33208:      	movq	%rax, 0x8(%r14)
+   3320c:      	xorps	%xmm0, %xmm0
+   3320f:      	movups	%xmm0, 0x10(%r14)
+   33214:      	movl	$0x8, %edi
+   33219:      	callq	0x96630 <_Znam@plt>
+   3321e:      	movq	%rax, 0x20(%r14)
+   33222:      	xorps	%xmm0, %xmm0
+   33225:      	movups	%xmm0, 0x28(%r14)
+   3322a:      	movabsq	$0x100000000, %rcx      # imm = 0x100000000
+   33234:      	movq	%rcx, (%r14)
+   33237:      	movq	%rax, %rdi
+   3323a:      	callq	0x96640 <_ZdaPv@plt>
+   3323f:      	decl	0x4(%r14)
+   33243:      	jne	0x3324f <fn_observe+0x6f>
+   33245:      	movq	0x8(%r14), %rax
+   33249:      	movq	%r14, %rdi
+   3324c:      	callq	*0x8(%rax)
+   3324f:      	movq	%rbx, %rax
+   33252:      	addq	$0x8, %rsp
+   33256:      	popq	%rbx
+   33257:      	popq	%r14
+   33259:      	retq
+   3325a:      	movq	%rax, %rbx
+   3325d:      	movq	%r14, %rdi
+   33260:      	callq	0x96620 <_ZdlPv@plt>
+   33265:      	movq	%rbx, %rdi
+   33268:      	callq	0x96600 <_Unwind_Resume@plt>
+   3326d:      	int3
+   3326e:      	int3
+   3326f:      	int3
+=== desc-cpp-visible sentinel ===
+0000000000032b00 <fn_sentinel>:
+   32b00:      	testq	%rdi, %rdi
+   32b03:      	movl	$0x7, %eax
+   32b08:      	cmovgq	%rdi, %rax
+   32b0c:      	retq
+   32b0d:      	int3
+   32b0e:      	int3
+   32b0f:      	int3
+=== desc-cpp-visible success ===
+0000000000032ae0 <fn_success>:
+   32ae0:      	movq	%rdi, %rax
+   32ae3:      	retq
+   32ae4:      	int3
+   32ae5:      	int3
+   32ae6:      	int3
+   32ae7:      	int3
+   32ae8:      	int3
+   32ae9:      	int3
+   32aea:      	int3
+   32aeb:      	int3
+   32aec:      	int3
+   32aed:      	int3
+   32aee:      	int3
+   32aef:      	int3
+=== desc-cpp-visible text_len ===
+0000000000032b40 <fn_text_len>:
+   32b40:      	pushq	%r14
+   32b42:      	pushq	%rbx
+   32b43:      	subq	$0x38, %rsp
+   32b47:      	testq	%rdi, %rdi
+   32b4a:      	js	0x32b91 <fn_text_len+0x51>
+   32b4c:      	leaq	-0x2d1e1(%rip), %rsi    # 0x5972 <trunc+0x5972>
+   32b53:      	leaq	0x8(%rsp), %rbx
+   32b58:      	movl	$0x3b, %edx
+   32b5d:      	movq	%rbx, %rdi
+   32b60:      	callq	0x34700 <scpp::string::string(char const*, long)>
+   32b65:      	leaq	0x20(%rsp), %rdi
+   32b6a:      	movq	%rbx, %rsi
+   32b6d:      	callq	0x34390 <scpp::string::string(scpp::string const&)>
+   32b72:      	leaq	0x8(%rsp), %rdi
+   32b77:      	callq	0x34360 <scpp::string::~string()>
+   32b7c:      	leaq	0x20(%rsp), %r14
+   32b81:      	movq	%r14, %rdi
+   32b84:      	callq	0x34850 <scpp::string::size() const>
+   32b89:      	movq	%rax, %rbx
+   32b8c:      	movq	%r14, %rdi
+   32b8f:      	jmp	0x32bba <fn_text_len+0x7a>
+   32b91:      	leaq	-0x2d001(%rip), %rsi    # 0x5b97 <trunc+0x5b97>
+   32b98:      	leaq	0x8(%rsp), %rbx
+   32b9d:      	movl	$0x7, %edx
+   32ba2:      	movq	%rbx, %rdi
+   32ba5:      	callq	0x34700 <scpp::string::string(char const*, long)>
+   32baa:      	movq	%rbx, %rdi
+   32bad:      	callq	0x34850 <scpp::string::size() const>
+   32bb2:      	movq	%rax, %rbx
+   32bb5:      	leaq	0x8(%rsp), %rdi
+   32bba:      	callq	0x34360 <scpp::string::~string()>
+   32bbf:      	movq	%rbx, %rax
+   32bc2:      	addq	$0x38, %rsp
+   32bc6:      	popq	%rbx
+   32bc7:      	popq	%r14
+   32bc9:      	retq
+   32bca:      	jmp	0x32bcc <fn_text_len+0x8c>
+   32bcc:      	movq	%rax, %rbx
+   32bcf:      	leaq	0x8(%rsp), %rdi
+   32bd4:      	callq	0x34360 <scpp::string::~string()>
+   32bd9:      	movq	%rbx, %rdi
+   32bdc:      	callq	0x96600 <_Unwind_Resume@plt>
+   32be1:      	int3
+   32be2:      	int3
+   32be3:      	int3
+   32be4:      	int3
+   32be5:      	int3
+   32be6:      	int3
+   32be7:      	int3
+   32be8:      	int3
+   32be9:      	int3
+   32bea:      	int3
+   32beb:      	int3
+   32bec:      	int3
+   32bed:      	int3
+   32bee:      	int3
+   32bef:      	int3
+=== desc-ll-thin consume ===
+0000000000096210 <fn_consume>:
+   96210:      	movq	%rdi, %rax
+   96213:      	retq
+   96214:      	int3
+   96215:      	int3
+   96216:      	int3
+   96217:      	int3
+   96218:      	int3
+   96219:      	int3
+   9621a:      	int3
+   9621b:      	int3
+   9621c:      	int3
+   9621d:      	int3
+   9621e:      	int3
+   9621f:      	int3
+=== desc-ll-thin exclusive ===
+0000000000096200 <fn_exclusive>:
+   96200:      	movq	%rdi, %rax
+   96203:      	retq
+   96204:      	int3
+   96205:      	int3
+   96206:      	int3
+   96207:      	int3
+   96208:      	int3
+   96209:      	int3
+   9620a:      	int3
+   9620b:      	int3
+   9620c:      	int3
+   9620d:      	int3
+   9620e:      	int3
+   9620f:      	int3
+=== desc-ll-thin observe ===
+00000000000960a0 <fn_observe>:
+   960a0:      	pushq	%r14
+   960a2:      	pushq	%rbx
+   960a3:      	pushq	%rax
+   960a4:      	movq	%rdi, %rbx
+   960a7:      	movl	$0x38, %edi
+   960ac:      	callq	0x964f0 <_Znwm@plt>
+   960b1:      	movq	%rax, %r14
+   960b4:      	movabsq	$0x100000001, %rax      # imm = 0x100000001
+   960be:      	movq	%rax, (%r14)
+   960c1:      	leaq	0x2920(%rip), %rax      # 0x989e8 <scpp_ir::allocation::table>
+   960c8:      	movq	%rax, 0x8(%r14)
+   960cc:      	xorps	%xmm0, %xmm0
+   960cf:      	movups	%xmm0, 0x10(%r14)
+   960d4:      	movl	$0x8, %edi
+   960d9:      	callq	0x96510 <_Znam@plt>
+   960de:      	movq	%rax, 0x20(%r14)
+   960e2:      	xorps	%xmm0, %xmm0
+   960e5:      	movups	%xmm0, 0x28(%r14)
+   960ea:      	movabsq	$0x100000000, %rcx      # imm = 0x100000000
+   960f4:      	movq	%rcx, (%r14)
+   960f7:      	movq	%rax, %rdi
+   960fa:      	callq	0x96520 <_ZdaPv@plt>
+   960ff:      	decl	0x4(%r14)
+   96103:      	jne	0x9610f <fn_observe+0x6f>
+   96105:      	movq	0x8(%r14), %rax
+   96109:      	movq	%r14, %rdi
+   9610c:      	callq	*0x8(%rax)
+   9610f:      	movq	%rbx, %rax
+   96112:      	addq	$0x8, %rsp
+   96116:      	popq	%rbx
+   96117:      	popq	%r14
+   96119:      	retq
+   9611a:      	movq	%rax, %rbx
+   9611d:      	movq	%r14, %rdi
+   96120:      	callq	0x96500 <_ZdlPv@plt>
+   96125:      	movq	%rbx, %rdi
+   96128:      	callq	0x96560 <_Unwind_Resume@plt>
+   9612d:      	int3
+   9612e:      	int3
+   9612f:      	int3
+=== desc-ll-thin sentinel ===
+0000000000095c00 <fn_sentinel>:
+   95c00:      	testq	%rdi, %rdi
+   95c03:      	movl	$0x7, %eax
+   95c08:      	cmovgq	%rdi, %rax
+   95c0c:      	retq
+   95c0d:      	int3
+   95c0e:      	int3
+   95c0f:      	int3
+=== desc-ll-thin success ===
+0000000000095be0 <fn_success>:
+   95be0:      	movq	%rdi, %rax
+   95be3:      	retq
+   95be4:      	int3
+   95be5:      	int3
+   95be6:      	int3
+   95be7:      	int3
+   95be8:      	int3
+   95be9:      	int3
+   95bea:      	int3
+   95beb:      	int3
+   95bec:      	int3
+   95bed:      	int3
+   95bee:      	int3
+   95bef:      	int3
+=== desc-ll-thin text_len ===
+0000000000095c40 <fn_text_len>:
+   95c40:      	pushq	%r14
+   95c42:      	pushq	%rbx
+   95c43:      	subq	$0x38, %rsp
+   95c47:      	testq	%rdi, %rdi
+   95c4a:      	js	0x95c91 <fn_text_len+0x51>
+   95c4c:      	leaq	-0x902c8(%rip), %rsi    # 0x598b <trunc+0x598b>
+   95c53:      	leaq	0x8(%rsp), %rbx
+   95c58:      	movl	$0x3b, %edx
+   95c5d:      	movq	%rbx, %rdi
+   95c60:      	callq	0x33d60 <scpp::string::string(char const*, long)>
+   95c65:      	leaq	0x20(%rsp), %rdi
+   95c6a:      	movq	%rbx, %rsi
+   95c6d:      	callq	0x339f0 <scpp::string::string(scpp::string const&)>
+   95c72:      	leaq	0x8(%rsp), %rdi
+   95c77:      	callq	0x339c0 <scpp::string::~string()>
+   95c7c:      	leaq	0x20(%rsp), %r14
+   95c81:      	movq	%r14, %rdi
+   95c84:      	callq	0x33eb0 <scpp::string::size() const>
+   95c89:      	movq	%rax, %rbx
+   95c8c:      	movq	%r14, %rdi
+   95c8f:      	jmp	0x95cba <fn_text_len+0x7a>
+   95c91:      	leaq	-0x900a6(%rip), %rsi    # 0x5bf2 <trunc+0x5bf2>
+   95c98:      	leaq	0x8(%rsp), %rbx
+   95c9d:      	movl	$0x7, %edx
+   95ca2:      	movq	%rbx, %rdi
+   95ca5:      	callq	0x33d60 <scpp::string::string(char const*, long)>
+   95caa:      	movq	%rbx, %rdi
+   95cad:      	callq	0x33eb0 <scpp::string::size() const>
+   95cb2:      	movq	%rax, %rbx
+   95cb5:      	leaq	0x8(%rsp), %rdi
+   95cba:      	callq	0x339c0 <scpp::string::~string()>
+   95cbf:      	movq	%rbx, %rax
+   95cc2:      	addq	$0x38, %rsp
+   95cc6:      	popq	%rbx
+   95cc7:      	popq	%r14
+   95cc9:      	retq
+   95cca:      	jmp	0x95ccc <fn_text_len+0x8c>
+   95ccc:      	movq	%rax, %rbx
+   95ccf:      	leaq	0x8(%rsp), %rdi
+   95cd4:      	callq	0x339c0 <scpp::string::~string()>
+   95cd9:      	movq	%rbx, %rdi
+   95cdc:      	callq	0x96560 <_Unwind_Resume@plt>
+   95ce1:      	int3
+   95ce2:      	int3
+   95ce3:      	int3
+   95ce4:      	int3
+   95ce5:      	int3
+   95ce6:      	int3
+   95ce7:      	int3
+   95ce8:      	int3
+   95ce9:      	int3
+   95cea:      	int3
+   95ceb:      	int3
+   95cec:      	int3
+   95ced:      	int3
+   95cee:      	int3
+   95cef:      	int3
+=== desc-ll-visible consume ===
+0000000000033360 <fn_consume>:
+   33360:      	movq	%rdi, %rax
+   33363:      	retq
+   33364:      	int3
+   33365:      	int3
+   33366:      	int3
+   33367:      	int3
+   33368:      	int3
+   33369:      	int3
+   3336a:      	int3
+   3336b:      	int3
+   3336c:      	int3
+   3336d:      	int3
+   3336e:      	int3
+   3336f:      	int3
+=== desc-ll-visible exclusive ===
+0000000000033350 <fn_exclusive>:
+   33350:      	movq	%rdi, %rax
+   33353:      	retq
+   33354:      	int3
+   33355:      	int3
+   33356:      	int3
+   33357:      	int3
+   33358:      	int3
+   33359:      	int3
+   3335a:      	int3
+   3335b:      	int3
+   3335c:      	int3
+   3335d:      	int3
+   3335e:      	int3
+   3335f:      	int3
+=== desc-ll-visible observe ===
+00000000000331f0 <fn_observe>:
+   331f0:      	pushq	%r14
+   331f2:      	pushq	%rbx
+   331f3:      	pushq	%rax
+   331f4:      	movq	%rdi, %rbx
+   331f7:      	movl	$0x38, %edi
+   331fc:      	callq	0x96620 <_Znwm@plt>
+   33201:      	movq	%rax, %r14
+   33204:      	movabsq	$0x100000001, %rax      # imm = 0x100000001
+   3320e:      	movq	%rax, (%r14)
+   33211:      	leaq	0x64a08(%rip), %rax     # 0x97c20 <scpp_ir::allocation::table>
+   33218:      	movq	%rax, 0x8(%r14)
+   3321c:      	xorps	%xmm0, %xmm0
+   3321f:      	movups	%xmm0, 0x10(%r14)
+   33224:      	movl	$0x8, %edi
+   33229:      	callq	0x96640 <_Znam@plt>
+   3322e:      	movq	%rax, 0x20(%r14)
+   33232:      	xorps	%xmm0, %xmm0
+   33235:      	movups	%xmm0, 0x28(%r14)
+   3323a:      	movabsq	$0x100000000, %rcx      # imm = 0x100000000
+   33244:      	movq	%rcx, (%r14)
+   33247:      	movq	%rax, %rdi
+   3324a:      	callq	0x96650 <_ZdaPv@plt>
+   3324f:      	decl	0x4(%r14)
+   33253:      	jne	0x3325f <fn_observe+0x6f>
+   33255:      	movq	0x8(%r14), %rax
+   33259:      	movq	%r14, %rdi
+   3325c:      	callq	*0x8(%rax)
+   3325f:      	movq	%rbx, %rax
+   33262:      	addq	$0x8, %rsp
+   33266:      	popq	%rbx
+   33267:      	popq	%r14
+   33269:      	retq
+   3326a:      	movq	%rax, %rbx
+   3326d:      	movq	%r14, %rdi
+   33270:      	callq	0x96630 <_ZdlPv@plt>
+   33275:      	movq	%rbx, %rdi
+   33278:      	callq	0x96610 <_Unwind_Resume@plt>
+   3327d:      	int3
+   3327e:      	int3
+   3327f:      	int3
+=== desc-ll-visible sentinel ===
+0000000000032b10 <fn_sentinel>:
+   32b10:      	testq	%rdi, %rdi
+   32b13:      	movl	$0x7, %eax
+   32b18:      	cmovgq	%rdi, %rax
+   32b1c:      	retq
+   32b1d:      	int3
+   32b1e:      	int3
+   32b1f:      	int3
+=== desc-ll-visible success ===
+0000000000032af0 <fn_success>:
+   32af0:      	movq	%rdi, %rax
+   32af3:      	retq
+   32af4:      	int3
+   32af5:      	int3
+   32af6:      	int3
+   32af7:      	int3
+   32af8:      	int3
+   32af9:      	int3
+   32afa:      	int3
+   32afb:      	int3
+   32afc:      	int3
+   32afd:      	int3
+   32afe:      	int3
+   32aff:      	int3
+=== desc-ll-visible text_len ===
+0000000000032b50 <fn_text_len>:
+   32b50:      	pushq	%r14
+   32b52:      	pushq	%rbx
+   32b53:      	subq	$0x38, %rsp
+   32b57:      	testq	%rdi, %rdi
+   32b5a:      	js	0x32ba1 <fn_text_len+0x51>
+   32b5c:      	leaq	-0x2d1f1(%rip), %rsi    # 0x5972 <trunc+0x5972>
+   32b63:      	leaq	0x8(%rsp), %rbx
+   32b68:      	movl	$0x3b, %edx
+   32b6d:      	movq	%rbx, %rdi
+   32b70:      	callq	0x34710 <scpp::string::string(char const*, long)>
+   32b75:      	leaq	0x20(%rsp), %rdi
+   32b7a:      	movq	%rbx, %rsi
+   32b7d:      	callq	0x343a0 <scpp::string::string(scpp::string const&)>
+   32b82:      	leaq	0x8(%rsp), %rdi
+   32b87:      	callq	0x34370 <scpp::string::~string()>
+   32b8c:      	leaq	0x20(%rsp), %r14
+   32b91:      	movq	%r14, %rdi
+   32b94:      	callq	0x34860 <scpp::string::size() const>
+   32b99:      	movq	%rax, %rbx
+   32b9c:      	movq	%r14, %rdi
+   32b9f:      	jmp	0x32bca <fn_text_len+0x7a>
+   32ba1:      	leaq	-0x2d011(%rip), %rsi    # 0x5b97 <trunc+0x5b97>
+   32ba8:      	leaq	0x8(%rsp), %rbx
+   32bad:      	movl	$0x7, %edx
+   32bb2:      	movq	%rbx, %rdi
+   32bb5:      	callq	0x34710 <scpp::string::string(char const*, long)>
+   32bba:      	movq	%rbx, %rdi
+   32bbd:      	callq	0x34860 <scpp::string::size() const>
+   32bc2:      	movq	%rax, %rbx
+   32bc5:      	leaq	0x8(%rsp), %rdi
+   32bca:      	callq	0x34370 <scpp::string::~string()>
+   32bcf:      	movq	%rbx, %rax
+   32bd2:      	addq	$0x38, %rsp
+   32bd6:      	popq	%rbx
+   32bd7:      	popq	%r14
+   32bd9:      	retq
+   32bda:      	jmp	0x32bdc <fn_text_len+0x8c>
+   32bdc:      	movq	%rax, %rbx
+   32bdf:      	leaq	0x8(%rsp), %rdi
+   32be4:      	callq	0x34370 <scpp::string::~string()>
+   32be9:      	movq	%rbx, %rdi
+   32bec:      	callq	0x96610 <_Unwind_Resume@plt>
+   32bf1:      	int3
+   32bf2:      	int3
+   32bf3:      	int3
+   32bf4:      	int3
+   32bf5:      	int3
+   32bf6:      	int3
+   32bf7:      	int3
+   32bf8:      	int3
+   32bf9:      	int3
+   32bfa:      	int3
+   32bfb:      	int3
+   32bfc:      	int3
+   32bfd:      	int3
+   32bfe:      	int3
+   32bff:      	int3
+=== pointer escaped ===
+0000000000001d20 <pointer_case>:
+    1d20:      	pushq	%r14
+    1d22:      	pushq	%rbx
+    1d23:      	pushq	%rax
+    1d24:      	movq	%rdi, %rbx
+    1d27:      	movl	$0x8, %edi
+    1d2c:      	callq	0x1e30 <_Znwm@plt>
+    1d31:      	movq	%rax, %r14
+    1d34:      	movq	%rbx, (%rax)
+    1d37:      	movq	%rax, %rdi
+    1d3a:      	callq	0x1b50 <observe_address>
+    1d3f:      	movq	%rax, %rbx
+    1d42:      	movq	%r14, %rdi
+    1d45:      	callq	0x1e60 <_ZdlPv@plt>
+    1d4a:      	movq	%rbx, %rax
+    1d4d:      	addq	$0x8, %rsp
+    1d51:      	popq	%rbx
+    1d52:      	popq	%r14
+    1d54:      	retq
+    1d55:      	int3
+    1d56:      	int3
+    1d57:      	int3
+    1d58:      	int3
+    1d59:      	int3
+    1d5a:      	int3
+    1d5b:      	int3
+    1d5c:      	int3
+    1d5d:      	int3
+    1d5e:      	int3
+    1d5f:      	int3
