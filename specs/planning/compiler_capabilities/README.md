@@ -10,6 +10,7 @@ Lowering uses those facts and the backend representation to emit code.
 
 | Start here | Use it for |
 |---|---|
+| [Physical type descriptors](physical_type_descriptors.md) | Agreed descriptor direction, goal queue, performance checks and vector and carrier evidence |
 | [Semantic coverage architecture](coverage_architecture.md) | Independent expectations, evidence gaps and proposed write pilot |
 | [Carrier consolidation through preparation](carrier_capability_consolidation.md) | Next work before generics, including metadata, generated dispatch and semantic consumers |
 | [Program progress](progress.md) | Coverage and next work across the seven groups |
