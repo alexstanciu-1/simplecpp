@@ -15,6 +15,7 @@ final class native_toolchain_configuration
 	public private(set) string $ninja;
 	public private(set) string $python;
 	public private(set) int $jobs /** uint32 */;
+	public private(set) string $llvm_executor;
 
 	/**
 	 * @param string[] $flags
@@ -26,7 +27,7 @@ final class native_toolchain_configuration
 		?string $cache,
 		string $ninja,
 		string $python,
-		int $jobs /** uint32 */)
+		int $jobs /** uint32 */, string $executor)
 	{
 		$this->cxx = $cxx;
 		$this->flags = $flags;
@@ -35,13 +36,14 @@ final class native_toolchain_configuration
 		$this->ninja = $ninja;
 		$this->python = $python;
 		$this->jobs = $jobs;
+		$this->llvm_executor = $executor;
 	}
 
 	/** Validate the decoded host input before publishing a reusable configuration. */
 	public static function from_fields(mixed $config): native_toolchain_configuration
 	{
 		if (!is_array($config)) throw new \RuntimeException('Expected native toolchain configuration object');
-		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs']) !== []) {
+		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs', 'llvm_executor']) !== []) {
 			throw new \RuntimeException('Unknown native toolchain configuration field');
 		}
 		$flags = self::string_list($config['flags'] ?? null, 'flags');
@@ -55,9 +57,11 @@ final class native_toolchain_configuration
 		if (!is_int($jobs) || ($jobs < 1) || ($jobs > 1024)) {
 			throw new \RuntimeException('Native jobs must be in 1..1024');
 		}
+		$executor = array_key_exists('llvm_executor', $config) ? $config['llvm_executor'] : 'clang';
+		if (!in_array($executor, ['clang', 'threaded'], true)) throw new \RuntimeException('Expected clang or threaded LLVM executor');
 		return new native_toolchain_configuration(self::string($config['cxx'] ?? null, 'cxx'), $flags, $link_flags,
 			isset($config['cache']) ? self::string($config['cache'], 'cache') : null, self::string($config['ninja'] ?? 'ninja', 'ninja'),
-			self::string($config['python'] ?? 'python3', 'python'), $jobs);
+			self::string($config['python'] ?? 'python3', 'python'), $jobs, $executor);
 	}
 
 	private static function string(mixed $value, string $name): string

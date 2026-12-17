@@ -7,7 +7,6 @@ namespace scpp\compiler;
 final class Llvm_Store
 {
 	/** PROPERTIES */
-	private mixed $lock /** file_lock_handle */;
 	private ?string $current;
 	/** @var array<string,mixed> */
 	private array $record;
@@ -15,13 +14,9 @@ final class Llvm_Store
 	public private(set) array $objects = [];
 
 	/** CONSTRUCTOR */
-	/** Reserve a dedicated LLVM build directory. Never replace a foreign executable or follow store symlinks. */
+	/** Open the dedicated LLVM build directory under the coordinator lock. Never replace a foreign executable or follow store symlinks. */
 	public function __construct()
 	{
-		$lock = '.scpp-native.lock';
-		if (is_link($lock) || (file_exists($lock) && !is_file($lock))) throw new \RuntimeException('Unsafe native lock');
-		$this->lock = fopen($lock, 'c');
-		if (!$this->lock || !flock($this->lock, \LOCK_EX)) throw new \RuntimeException('Cannot lock native directory');
 		clearstatcache(true);
 		foreach (['llvm-objects', 'llvm-generations', 'llvm-cpp'] as $dir) {
 			if (is_link($dir) || (!is_dir($dir) && !mkdir($dir))) throw new \RuntimeException('Unsafe native store: ' . $dir);
@@ -148,6 +143,16 @@ final class Llvm_Store
 	}
 
 	/** STATIC METHODS */
+	/** The coordinator closes this handle even if an exception trace retains the store. */
+	public static function acquire(): mixed /** file_lock_handle */
+	{
+		$lock = '.scpp-native.lock';
+		if (is_link($lock) || (file_exists($lock) && !is_file($lock))) throw new \RuntimeException('Unsafe native lock');
+		$handle = fopen($lock, 'c');
+		if (!$handle || !flock($handle, \LOCK_EX)) throw new \RuntimeException('Cannot lock native directory');
+		return $handle;
+	}
+
 	/** Require a Linux x86-64 relocatable object, or an executable including PIE. */
 	private static function elf(string $path, bool $object): bool
 	{

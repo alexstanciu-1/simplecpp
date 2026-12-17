@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Qualified batch executable for emitted LLVM text. No frontend or build graph state crosses this boundary. */
+final class llvm_threaded
+{
+	public private(set) string $identity;
+	private string $executable;
+	/** @var array<string,int|bool> */
+	private array $options;
+
+	/** @param array<string,mixed> $context
+	 * @param string[] $flags
+	 */
+	public function __construct(string $sdk, array $context, array $flags)
+	{
+		$this->executable = $sdk . '/scpp_llvm_executor';
+		if (!is_executable($this->executable)) throw new \RuntimeException('Build the scpp_llvm_executor SDK target first');
+		if ($context['target'] !== 'x86_64-pc-linux-gnu' || !str_contains($context['version'], 'clang version 18.')) {
+			throw new \RuntimeException('Threaded LLVM requires Linux x86-64 Clang 18');
+		}
+		$installation = @file($this->executable . '.sdk', \FILE_IGNORE_NEW_LINES);
+		$library = null;
+		if ($installation && count($installation) === 2 && str_contains($context['version'], 'clang version ' . $installation[0])) {
+			$path = realpath($installation[1]);
+			foreach ($context['components'] as $component => $digest) {
+				if ($path && realpath($component) === $path) $library = $digest;
+			}
+		}
+		if ($library === null) throw new \RuntimeException('Threaded executor and Clang must share the same LLVM SDK');
+		$level = 0;
+		$pie = true;
+		$include = false;
+		foreach ($flags as $flag) {
+			if ($include) {
+				$include = false;
+				continue;
+			}
+			if ($flag === '-I') $include = true;
+			elseif (preg_match('/^-O[0-3]$/D', $flag)) $level = (int)$flag[2];
+			elseif ($flag === '-fPIE' || $flag === '-fPIC') $pie = $flag === '-fPIE';
+			elseif ($flag === '-g' || str_starts_with($flag, '-O') || str_starts_with($flag, '-m')) {
+				throw new \RuntimeException('Unsupported threaded LLVM option: ' . $flag);
+			}
+		}
+		$this->options = ['version' => 1, 'level' => $level, 'pie' => $pie,
+			'functions' => in_array('-ffunction-sections', $flags, true), 'data' => in_array('-fdata-sections', $flags, true)];
+		$this->identity = llvm_toolchain::key(['threaded', $library, llvm_toolchain::digest($this->executable), $this->options]);
+	}
+
+	/** Only a complete, validated response can authorize publishing any finished siblings.
+	 * @param array<string,string> $dirty
+	 * @return array<string,float>
+	 */
+	public function batch(Llvm_Store $store, array $dirty, int $jobs /** uint32 */): array
+	{
+		$units = [];
+		try {
+			foreach ($dirty as $input => $output) $units[] = [$input, Cpp_Publication::reserve($output)];
+			$request = $this->options + ['lanes' => min(count($units), $jobs, 256), 'units' => $units];
+			$process = Native_Build::execute([$this->executable], getcwd(), json_encode($request, \JSON_THROW_ON_ERROR));
+			$rows = json_decode($process->stdout, true);
+			if (!in_array($process->exit_code, [0, 3], true) || !is_array($rows) || !array_is_list($rows) || count($rows) !== count($units)) {
+				throw new \RuntimeException('LLVM batch failed (' . $process->exit_code . '): ' . $process->stderr);
+			}
+			$errors = [];
+			$totals = ['parse' => 0.0, 'optimize' => 0.0, 'codegen' => 0.0];
+			foreach ($rows as $i => $row) {
+				if (!in_array($row['status'] ?? null, ['ok', 'error', 'cancelled'], true)
+					|| !is_string($row['diagnostic'] ?? null) || (!$process->exit_code && $row['status'] !== 'ok')) {
+					throw new \RuntimeException('Invalid LLVM job response');
+				}
+				if ($row['status'] === 'error') $errors[] = $units[$i][0] . ': ' . $row['diagnostic'];
+				foreach ($totals as $name => $time) {
+					if (!is_numeric($row[$name] ?? null)) throw new \RuntimeException('Invalid LLVM timing');
+					$totals[$name] += $row[$name];
+				}
+			}
+			if ($process->exit_code && !$errors) throw new \RuntimeException('Incomplete LLVM batch');
+			foreach ($units as $i => [$input, $temporary]) {
+				if ($rows[$i]['status'] === 'ok') $store->accept($temporary, $dirty[$input]);
+			}
+			if ($errors) throw new \RuntimeException('LLVM compilation failed: ' . implode("\n", $errors));
+			return $totals;
+		}
+		finally {
+			foreach ($units as [, $temporary]) if (is_file($temporary)) unlink($temporary);
+		}
+	}
+}

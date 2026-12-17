@@ -241,8 +241,8 @@ final class Native_Build
 		}
 	}
 
-	/** Files capture both streams without pipe deadlocks; the only warm invocation is Ninja. @param string[] $command */
-	public static function execute(array $command /** list<string> */, string $directory): native_process_result
+	/** Files capture both streams without pipe deadlocks. @param string[] $command */
+	public static function execute(array $command /** list<string> */, string $directory, ?string $input = null): native_process_result
 	{
 		$out = tmpfile();
 		$err = tmpfile();
@@ -251,7 +251,14 @@ final class Native_Build
 		}
 		try
 		{
-			$process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => $out, 2 => $err], $pipes, $directory);
+			$stdin = ['file', '/dev/null', 'r'];
+			if ($input !== null) {
+				$stdin = tmpfile();
+				if (!$stdin || fwrite($stdin, $input) !== strlen($input) || !rewind($stdin)) {
+					throw new \RuntimeException('Cannot stage native request');
+				}
+			}
+			$process = proc_open($command, [0 => $stdin, 1 => $out, 2 => $err], $pipes, $directory);
 			if (!is_resource($process)) {
 				throw new \RuntimeException('Cannot launch native build command');
 			}

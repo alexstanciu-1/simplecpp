@@ -210,6 +210,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
     DEPENDS scpp_layout_facts ${generator_sources} ${native_facts} ${native_context} ${runtime_metadata} ${runtime_publication}
     VERBATIM)
   add_dependencies(scpp_runtime scpp_compiler_publication)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+    add_subdirectory(compiler/06_native/llvm)
+  endif()
   # The LLVM SDK owns the same archive input list as the emitted bundle.
   set(llvm_native_dir "${CMAKE_CURRENT_SOURCE_DIR}/compiler/05_backend/emit_llvm/native")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${llvm_native_dir}/sources.txt")

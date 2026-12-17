@@ -32,13 +32,14 @@ final class Llvm_Build
 			throw new \RuntimeException('Expected layout facts, SDK and separate LLVM build directory');
 		}
 		try {
+			$lock = Llvm_Store::acquire();
 			$store = new Llvm_Store();
 			$tools = new llvm_toolchain($config, $facts, $sdk);
 			$qualified = hrtime(true);
 			$plan = new Llvm_Objects($store, $tools, $bundle, $manifest);
 			$success = false;
 			try {
-				$plan->compile($store, $tools, $config->jobs);
+				$timers = $plan->compile($store, $tools, $config->jobs);
 				$compiled = hrtime(true);
 				$native = $manifest['native_sources'];
 				if ($manifest['bindings'] !== null) $native[] = $bundle . '/' . $manifest['bindings'];
@@ -70,6 +71,7 @@ final class Llvm_Build
 			}
 			$end = hrtime(true);
 			return ['exit_code' => 0, 'executable' => getcwd() . '/program', 'qualification_key' => $tools->qualification,
+				'executor' => $config->llvm_executor, 'worker_ms' => (object)$timers,
 				'qualification_cached' => $tools->cached, 'compiled' => array_keys($plan->dirty),
 				'reused' => count($plan->planned) - count($plan->dirty), 'cpp_objects' => count($cpp),
 				'linked' => $link, 'link_key' => $key, 'qualification_ms' => ($qualified - $start) / 1e6,
@@ -77,6 +79,7 @@ final class Llvm_Build
 				'link_and_publish_ms' => ($end - $planned) / 1e6, 'native_ms' => ($end - $start) / 1e6];
 		}
 		finally {
+			if (isset($lock)) fclose($lock);
 			chdir($cwd);
 		}
 	}

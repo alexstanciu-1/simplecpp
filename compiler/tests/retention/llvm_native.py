@@ -25,6 +25,8 @@ class Build(Session):
         module(self.app, sources, next(iter(sources)))
         self.options = dict(cxx=CXX, flags=FLAGS, jobs=8, cache=str(base.parent/'qualification'),
                             link_flags=['-fuse-ld=mold', '-Wl,--gc-sections'])
+        if os.getenv('SCPP_TEST_THREADED'):
+            self.options['llvm_executor'] = 'threaded'
         self.p = sp.Popen([PHP, HERE/'llvm_emission.php', self.app, self.out, self.native, self.config, FACTS],
                           text=True, stdin=sp.PIPE, stdout=sp.PIPE)
 
@@ -37,6 +39,9 @@ class Build(Session):
         assert command(self.native/'program') == str(expected), result
         if failure is None:
             report = result['native']
+            assert report['executor'] == self.options.get('llvm_executor', 'clang')
+            if report['executor'] == 'threaded':
+                assert bool(report['worker_ms']) == bool(report['compiled'])
             if compiled is not None:
                 assert len(report['compiled']) == compiled, (compiled, result)
             if linked is not None:
@@ -226,7 +231,7 @@ def external(work):
         ir = next(b.out.glob('*.ll'))
         original = ir.read_bytes()
         ir.write_text('broken IR')
-        companion(failure='Clang failed')
+        companion(failure='LLVM compilation failed' if 'llvm_executor' in b.options else 'Clang failed')
         ir.write_bytes(original)
         companion(False)
         b.roots()

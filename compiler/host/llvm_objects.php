@@ -48,6 +48,33 @@ final class llvm_compile_job
 			if (is_file($this->temporary)) unlink($this->temporary);
 		}
 	}
+
+	/** STATIC METHODS */
+	/** Run bounded groups and drain all children even if another unit fails.
+	 * @param array<string,string> $dirty
+	 */
+	public static function batch(Llvm_Store $store, llvm_toolchain $tools, int $jobs /** uint32 */, array $dirty /** array<string,string> */): void
+	{
+		$command = [$tools->driver, ...$tools->flags, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir'];
+		foreach (array_chunk($dirty, $jobs, true) as $group) {
+			$active = [];
+			$failure = null;
+			try {
+				foreach ($group as $input => $output) $active[] = new llvm_compile_job($command, $input, $output);
+			}
+			finally {
+				foreach ($active as $job) {
+					try {
+						$job->finish($store);
+					}
+					catch (\Throwable $error) {
+						$failure ??= $error;
+					}
+				}
+			}
+			if ($failure !== null) throw $failure;
+		}
+	}
 }
 
 /** Select IR objects independently of execution. Ninja owns native header watches and C++ recompilation. */
@@ -70,28 +97,15 @@ final class Llvm_Objects
 		}
 	}
 
-	/** Run bounded groups and drain all children even if another unit fails. */
-	public function compile(Llvm_Store $store, llvm_toolchain $tools, int $jobs /** uint32 */): void
+	/** Dispatch only after the common planner has verified all reusable objects.
+	 * @return array<string,float>
+	 */
+	public function compile(Llvm_Store $store, llvm_toolchain $tools, int $jobs /** uint32 */): array
 	{
-		$command = [$tools->driver, ...$tools->flags, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir'];
-		foreach (array_chunk($this->dirty, $jobs, true) as $group) {
-			$active = [];
-			$failure = null;
-			try {
-				foreach ($group as $input => $output) $active[] = new llvm_compile_job($command, $input, $output);
-			}
-			finally {
-				foreach ($active as $job) {
-					try {
-						$job->finish($store);
-					}
-					catch (\Throwable $error) {
-						$failure ??= $error;
-					}
-				}
-			}
-			if ($failure !== null) throw $failure;
-		}
+		if (!$this->dirty) return [];
+		if ($tools->threaded !== null) return $tools->threaded->batch($store, $this->dirty, $jobs);
+		llvm_compile_job::batch($store, $tools, $jobs, $this->dirty);
+		return [];
 	}
 
 	/** Ninja's mutable outputs are private working files. The linker consumes verified immutable snapshots.

@@ -229,7 +229,7 @@ separates emitted work from `native.compiled` (dirty IR paths), `reused`,
 
 * Clang compiles dirty text in groups bounded by `jobs`. Each object has a
   compilation identity and a separate SHA-256 receipt. An identical repair
-  can reuse the executable. No threaded executor or helper imports are active.
+  can reuse the executable. Helper imports remain disabled.
 * Ninja checks active C++ inputs and depfiles. Its mutable outputs are
   snapshotted for linking. The manifest loader still uses prebuilt dependency
   artifacts. Pure IR builds skip Ninja. The SDK archive and bundle publisher
@@ -248,3 +248,46 @@ separates emitted work from `native.compiled` (dirty IR paths), `reused`,
 
 Run `python3 -B compiler/tests/retention/llvm_native.py` for focused recovery.
 Use `--full` on dev002 for clean equivalence, fault injection and timing.
+
+### Build-scoped LLVM executor
+
+`llvm_executor` in the toolchain JSON defaults to `"clang"`. To use the optional
+executor, install LLVM 18 development headers, the shared LLVM library and
+`llvm-config-18` from the same installation as Clang. Reconfigure and build
+the tool explicitly. Keep the executable and its generated `.sdk` file together.
+
+```sh
+cmake --preset default
+cmake --build --preset default --target scpp_llvm_support scpp_llvm_executor
+python3 -B compiler/tests/retention/llvm_executor.py --quick
+```
+
+Set `"llvm_executor": "threaded"` in the example toolchain and use the same
+`build ... --ir-llvm` command. The first implementation targets
+`x86_64-pc-linux-gnu`, generic x86-64, PIC or PIE (default), O0 through O3,
+optional function and data sections, and no debug information. It rejects
+CPU overrides, size optimization and debug generation. The host tool links
+the distribution LLVM SDK using libstdc++. Emitted applications continue to
+use libc++. Keep tool installations stable throughout the build.
+
+Only dirty IR launches a batch. One process uses at most the smallest of
+`jobs`, 256 and the dirty count, including the calling thread. Set `jobs` to
+the available CPU and memory budget. Ninja and the link run after the batch.
+No state survives in a daemon. The object key binds the worker binary, shared
+LLVM component and pipeline options. Changing concurrency preserves reuse.
+The report includes `native.executor` and cumulative per-unit `worker_ms`
+for parsing and verification, optimization and code generation. Use
+`objects_ms` for elapsed time including planning, startup and staging.
+
+The host sends a versioned JSON request on standard input containing options
+and ordered input and staging path pairs. The worker checks all paths before
+starting a lane. Results follow request order. An ordinary unit failure stops
+new work, joins active lanes and reports cancelled units. The host can keep
+verified successful siblings after a complete response. A lost worker or
+malformed response discards unacknowledged staging files. Failures never
+trigger an automatic Clang retry. The previous executable remains available.
+
+On dev002 run `python3 -B compiler/tests/retention/llvm_executor.py` for
+switching, qualification and interruption. Run `llvm_native.py --full` in
+the same directory with and without `SCPP_TEST_THREADED=1` for retained
+equivalence. See [measurements](../../specs/planning/compiler_capabilities/threaded_llvm_executor.md).

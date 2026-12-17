@@ -4,7 +4,7 @@ Doc Status: planning
 
 2026-12-17 · Baseline `d7d8a4467` · [Worker comparison](llvm_build_workers.md) · [Import study](physical_descriptor_b11.md) · [Queue](physical_type_descriptors.md#goal-queue)
 
-**Status update.** [Goal I results](incremental_llvm_emission.md) cover slices 1–3. [Goal II results](native_llvm_build.md) cover slices 4–5 with ordinary Clang. The audit below describes the pre-implementation baseline.
+**Status update.** [Goal I results](incremental_llvm_emission.md) cover slices 1–3. [Goal II results](native_llvm_build.md) cover slices 4–5 with ordinary Clang. [Goal III results](threaded_llvm_executor.md) cover slices 6–7. The audit below describes the pre-implementation baseline.
 
 **Recommendation.** Keep one project coordinator and give it an LLVM output path alongside the existing C++ path. Establish correct LLVM builds through a reference Clang invocation first. Then run the same dirty object list through the native thread pool. Keep the existing C++ build and saved Ninja graph compatible. No production changes in this audit.
 

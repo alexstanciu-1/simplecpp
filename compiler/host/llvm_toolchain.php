@@ -12,6 +12,7 @@ final class llvm_toolchain
 	public private(set) bool $cached;
 	public private(set) string $codegen;
 	public private(set) string $support;
+	public private(set) ?llvm_threaded $threaded = null;
 	/** @var string[] */
 	public private(set) array $flags;
 	/** @var string[] */
@@ -59,6 +60,11 @@ final class llvm_toolchain
 		}
 		$this->codegen = self::key(['llvm-text-v1', $this->driver, $context['components'], $context['target'],
 			$context['version'], $layout, $this->flags, getcwd()]);
+		if ($config->llvm_executor === 'threaded') {
+			require_once __DIR__ . '/llvm_threaded.php';
+			$this->threaded = new llvm_threaded($sdk, $context, $this->flags);
+			$this->codegen = self::key([$this->codegen, $this->threaded->identity]);
+		}
 	}
 
 	/** METHODS */
