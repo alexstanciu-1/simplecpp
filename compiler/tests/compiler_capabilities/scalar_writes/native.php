@@ -64,28 +64,62 @@ function compile_native(string $work, string $backend): void
 		'-o', "$work/app"], $work);
 }
 
+function run_batch(array $group, string $work, string $profile, string $backend): array
+{
+	check(mkdir($work, 0700), 'Cannot create native directory');
+	module($group, $work, $profile);
+	try {
+		compile_native($work, $backend);
+	} catch (\RuntimeException $error) {
+		fwrite(STDERR, "$work " . $error->getMessage() . "\n");
+		return array_fill_keys(array_keys($group), ['blocked']);
+	}
+	$args = ["$work/app"];
+	$outcomes = [];
+	foreach ($group as $id => $case) {
+		$outcomes[$id] = command($args, $work, 5);
+		$args[] = 'arg';
+	}
+	return $outcomes;
+}
+
+/** Bound module size and argv length independently of the size of the catalog. */
 function native_outcomes(array $cases, string $directory, string $backend): array
 {
-	$outcomes = [];
 	$groups = [];
 	foreach ($cases as $id => $case) {
 		if ($case['reject'] === '') $groups[$case['profile']][$id] = $case;
 	}
+	$batches = [];
 	foreach ($groups as $profile => $group) {
-		$work = "$directory/$backend-$profile";
-		check(mkdir($work, 0700), 'Cannot create native directory');
-		module($group, $work, $profile);
-		try {
-			compile_native($work, $backend);
-		} catch (\RuntimeException $error) {
-			fwrite(STDERR, "$work " . $error->getMessage() . "\n");
-			foreach ($group as $id => $_) $outcomes[$id] = ['blocked'];
-			continue;
+		foreach (array_chunk($group, 900, true) as $index => $batch) {
+			$work = "$directory/$backend-$profile" . ($index === 0 ? '' : "-$index");
+			$batches[$work] = [$batch, $profile];
 		}
-		$args = ["$work/app"];
-		foreach ($group as $id => $case) {
-			$outcomes[$id] = command($args, $work, 5);
-			$args[] = 'arg';
+	}
+	$jobs = (int)(getenv('SCPP_WRITE_JOBS') ?: 1);
+	check($jobs >= 1 && $jobs <= 8, 'Expected 1 to 8 native jobs');
+	$outcomes = [];
+	foreach (array_chunk($batches, $jobs, true) as $wave) {
+		$workers = [];
+		foreach ($wave as $work => [$batch, $profile]) {
+			if ($jobs === 1) {
+				$outcomes += run_batch($batch, $work, $profile, $backend);
+				continue;
+			}
+			$pid = pcntl_fork();
+			check($pid >= 0, 'Cannot fork native worker');
+			if ($pid === 0) {
+				$result = run_batch($batch, $work, $profile, $backend);
+				check(file_put_contents("$work/outcomes.json", json_encode($result, JSON_THROW_ON_ERROR)) !== false, 'Cannot save batch');
+				exit(0);
+			}
+			$workers[$pid] = $work;
+		}
+		foreach ($workers as $pid => $work) {
+			check(pcntl_waitpid($pid, $status) === $pid && pcntl_wifexited($status) && pcntl_wexitstatus($status) === 0,
+				"Native worker failed in $work");
+			$outcomes += json_decode(file_get_contents("$work/outcomes.json"), true, flags: JSON_THROW_ON_ERROR);
 		}
 	}
 	return $outcomes;

@@ -1,4 +1,4 @@
-# Scalar write coverage pilot
+# Scalar write coverage
 
 Doc Status: supporting
 
@@ -38,7 +38,7 @@ php "$pilot" review "$stage_dir" "$cpp_dir" "$llvm_dir"
   Only cases with explicit fact selectors inspect the AST.
 - [Native execution](native.php) groups by profile, isolates names, verifies
   emitted LLVM modules and launches each case separately. An unsuccessful
-  build blocks the entire group. Replay one ID to isolate the cause.
+  build blocks its batch. Replay one ID to isolate the cause.
 - [Validation](validate.php) checks inventory counts and fault controls.
   Reconciliation reads earlier expectations and generated identities only after
   independent expansion. Neither source supplies answers to the generator.
@@ -49,3 +49,28 @@ php "$pilot" review "$stage_dir" "$cpp_dir" "$llvm_dir"
 When extending coverage, cite the source clause, add a disjoint decision or
 outcome, update the reviewed partition counts and run the fault controls.
 Keep the original baseline frozen. Add separate witnesses for stronger checks.
+
+## Complete plain scalar table
+
+Pass `--plain` before the command to select the [9,801-case domain](../../../../specs/planning/compiler_capabilities/plain_scalar_writes.md).
+Omitting it keeps the original pilot, including the 702-case baseline.
+IDs use destination, left type, right type or `unary`, and spelling.
+For example, `php "$pilot" --plain emit 'shared.uint16.byte.**='` prints
+one case. Quote IDs in the shell.
+
+```sh
+php "$pilot" --plain self-test
+php "$pilot" --plain reconcile
+# Full passes on dev002
+export SCPP_WRITE_JOBS=6
+php -d memory_limit=1G "$pilot" --plain stage
+php -d memory_limit=1G "$pilot" --plain cpp
+php -d memory_limit=1G "$pilot" --plain llvm
+php "$pilot" --plain review "$stage_dir" "$cpp_dir" "$llvm_dir"
+```
+
+The runner splits each profile into batches of at most 900 programs.
+The default is one worker. Selecting 2–8 workers requires PHP pcntl.
+Each worker owns a separate module, build directory and process outputs.
+The review command checks every required result against the independent
+inventory, including failures and blocked batches.

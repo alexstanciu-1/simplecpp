@@ -6,6 +6,7 @@ namespace scpp\coverage;
 require_once __DIR__ . '/cases.php';
 require_once __DIR__ . '/native.php';
 require_once __DIR__ . '/validate.php';
+require_once __DIR__ . '/plain.php';
 
 function inventory(): array
 {
@@ -84,19 +85,26 @@ function report(array $cases, array $results, string $mode, string $directory): 
 	return (int)($failed > 0);
 }
 
-$cases = inventory();
+$plain = ($argv[1] ?? null) === '--plain';
+if ($plain) {
+	array_splice($argv, 1, 1);
+	--$argc;
+}
+$cases = $plain ? plain_inventory() : inventory();
 $mode = $argv[1] ?? 'list';
 if ($mode === 'list') {
 	foreach ($cases as $id => $case) echo $id, "\t", $case['reject'] ?: 'admit', "\n";
 	exit;
 }
 if ($mode === 'reconcile') {
-	reconcile($cases);
+	if ($plain) reconcile_plain($cases, inventory());
+	else reconcile($cases);
 	check_publication();
 	exit;
 }
 if ($mode === 'self-test') {
-	self_test($cases);
+	if ($plain) test_plain($cases);
+	else self_test($cases);
 	exit;
 }
 if ($mode === 'review') {

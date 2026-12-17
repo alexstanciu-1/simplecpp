@@ -2,9 +2,9 @@
 
 Doc Status: planning
 
-Last reviewed: 2026-12-16
+Last reviewed: 2026-12-17
 
-**Semantic coverage** — [Goal 1 architecture review](coverage_architecture.md). [Goal 2 scalar writes](scalar_writes_pilot.md) records the first independent table and remaining gaps.
+**Semantic coverage** — [Goal 1 architecture review](coverage_architecture.md). [Goal 2 scalar writes](scalar_writes_pilot.md) records the first independent table and remaining gaps. [Goal 3 plain writes](plain_scalar_writes.md) covers 9,801 decisions across nine destinations.
 
 **Generator finalization** — [Protected suspension](horizontal/generator_finally.md). All 147 cross-family witnesses now have settled outcomes. Both backends passed 113 native cases and preparation rejected 34 intended negatives.
 
