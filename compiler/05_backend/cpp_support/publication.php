@@ -64,4 +64,54 @@ final class Cpp_Publication
 	{
 		if (!@rename($from, $to)) throw new \RuntimeException('Cannot publish C++ output: ' . $to);
 	}
+
+	/** Caller holds the exclusive bundle reservation. Commit the manifest last and undo failed replacements.
+	 * @param array<string,string> $staged
+	 * @param string[] $withdrawn
+	 */
+	public static function commit(string $manifest, string $text, array &$staged /** array<string,string> */,
+		array $withdrawn /** list<string> */): void
+	{
+		$backups = [];
+		$undo = [];
+		try {
+			$manifest_stage = self::stage($manifest, $text, false);
+			$targets = array_merge(array_keys($staged), $withdrawn);
+			$staged[$manifest] = $manifest_stage;
+			foreach ($targets as $target) {
+				if (is_file($target)) {
+					$backup = self::reserve($target);
+					$backups[$target] = $backup;
+					self::replace($target, $backup);
+					$undo[$target] = $backup;
+				}
+				if (isset($staged[$target])) {
+					self::replace($staged[$target], $target);
+					$undo[$target] ??= null;
+					unset($staged[$target]);
+				}
+			}
+			self::replace($manifest_stage, $manifest);
+			unset($staged[$manifest]);
+		}
+		catch (\Throwable $error) {
+			$failed = [];
+			foreach (array_reverse($undo, true) as $target => $backup) {
+				$restored = $backup === null ? @unlink($target) : @rename($backup, $target);
+				if (!$restored) {
+					$failed[] = $backup ?? $target;
+					unset($backups[$target]); // Preserve a backup when rollback could not restore it.
+				}
+			}
+			if ($failed !== []) {
+				throw new \RuntimeException('Cannot roll back program bundle: ' . implode(', ', $failed), previous: $error);
+			}
+			throw $error;
+		}
+		finally {
+			foreach ($backups as $temporary) {
+				if (is_file($temporary)) @unlink($temporary);
+			}
+		}
+	}
 }

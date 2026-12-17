@@ -5,7 +5,7 @@ Doc Status: supporting
 The PHP host owns the `build` command: source compilation and C++ bundle publication,
 qualification cache lookup, Ninja graph publication and native invocation happen in
 one PHP process. Preparation and lowering remain independent of native compilation.
-The existing `project` command still emits C++ only.
+The separate `project` command also supports [LLVM text publication](incremental_executable.md#llvm-text-bundles).
 
 ```sh
 XDEBUG_MODE=off php compiler/main.php build \

@@ -299,6 +299,8 @@ The example exits with status 0 and produces no output.
 
 Use `project <module-dir|module.json> <facts.json> <output-dir>` for the common
 manifest loader, discovery, runtime defaults and additive submodule activation.
+C++ remains the default. Add `--ir-llvm` to `project` to publish a [text LLVM bundle](docs/incremental_executable.md#llvm-text-bundles).
+The native `build` command still targets C++.
 See [the module format and native boundary](docs/modules.md). Dependency artifact paths are listed as `link_inputs`; dependency sources are not
 loaded or scanned. Version/artifact checks and declaration import remain deferred.
 

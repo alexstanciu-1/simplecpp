@@ -393,8 +393,6 @@ final class Cpp_Bundle
 			$output->source_root ?: null, $output->link_inputs, $output->native_sources, self::export_set($output->native_models), $partitions ? self::LOWERING : null);
 		$data = bundle_field_writer::record($inventory);
 		$staged = [];
-		$backups = [];
-		$undo = [];
 		try {
 			foreach ($output->files as $key => $contents) {
 				$path = $published($key);
@@ -418,46 +416,12 @@ final class Cpp_Bundle
 				$data['build'] = bundle_field_writer::record($build);
 			}
 			$text = json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n";
-			$manifest_stage = Cpp_Publication::stage($manifest, $text, false);
-			// Reserve old files for rollback, including files withdrawn from the new inventory.
 			$withdrawn = array_diff($old, array_values($names));
-			$targets = array_merge(array_keys($staged),
+			Cpp_Publication::commit($manifest, $text, $staged,
 				array_map(static fn(string $path): string => $directory . '/' . $path, $withdrawn));
-			$staged[$manifest] = $manifest_stage;
-			foreach ($targets as $target) {
-				if (is_file($target)) {
-					$backup = Cpp_Publication::reserve($target);
-					$backups[$target] = $backup;
-					Cpp_Publication::replace($target, $backup);
-					$undo[$target] = $backup;
-				}
-				if (isset($staged[$target])) {
-					Cpp_Publication::replace($staged[$target], $target);
-					$undo[$target] ??= null;
-					unset($staged[$target]);
-				}
-			}
-			Cpp_Publication::replace($manifest_stage, $manifest);
-			unset($staged[$manifest]);
-		}
-		catch (\Throwable $error) {
-			$failed = [];
-			foreach (array_reverse($undo, true) as $target => $backup) {
-				$restored = $backup === null ? @unlink($target) : @rename($backup, $target);
-				if (!$restored) {
-					$failed[] = $backup ?? $target;
-					unset($backups[$target]); // Preserve a backup when rollback could not restore it.
-				}
-			}
-			if ($failed !== []) {
-				throw new \RuntimeException('Cannot roll back program bundle: ' . implode(', ', $failed), previous: $error);
-			}
-			throw $error;
 		}
 		finally {
-			foreach (array_merge(array_values($staged), array_values($backups)) as $temporary) {
-				if (is_file($temporary)) @unlink($temporary);
-			}
+			foreach ($staged as $temporary) if (is_file($temporary)) @unlink($temporary);
 		}
 	}
 }

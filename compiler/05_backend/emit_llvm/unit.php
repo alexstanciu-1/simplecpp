@@ -414,6 +414,25 @@ final class Scalar_Llvm
 	public static function runtime_adapters(array $calls): string
 	{
 		ksort($calls, SORT_STRING);
+		return self::finish_adapters(...self::render_adapters($calls));
+	}
+
+	/** Render plain text while lowered contracts are live. Retained units keep no references to preparation.
+	 * @param array<string,object> $calls
+	 * @return array<string,array{array<string,string>,string,bool,array<string,bool>}>
+	 */
+	public static function adapter_parts(array $calls /** array<string,object> */): array
+	{
+		$parts = [];
+		foreach ($calls as $symbol => $binding) $parts[$symbol] = self::render_adapters([$symbol => $binding]);
+		return $parts;
+	}
+
+	/** @param array<string,object> $calls
+	 * @return array{array<string,string>,string,bool,array<string,bool>}
+	 */
+	private static function render_adapters(array $calls /** array<string,object> */): array
+	{
 		$headers = [];
 		$bodies = '';
 		$reader = false;
@@ -582,6 +601,33 @@ final class Scalar_Llvm
 					'i64' => "    *static_cast<std::int64_t*>(out) = $call;\n",
 				})) . "}\n";
 		}
+		return [$headers, $bodies, $reader, $native_values];
+	}
+
+	/** Assemble the deterministic union, including singleton helpers shared by several symbols.
+	 * @param array<string,array{array<string,string>,string,bool,array<string,bool>}> $parts
+	 */
+	public static function assemble_adapters(array $parts): string
+	{
+		ksort($parts, SORT_STRING);
+		$headers = $native_values = [];
+		$bodies = '';
+		$reader = false;
+		foreach ($parts as [$includes, $body, $needs_reader, $values]) {
+			$headers += $includes;
+			$bodies .= $body;
+			$reader = $reader || $needs_reader;
+			$native_values += $values;
+		}
+		return self::finish_adapters($headers, $bodies, $reader, $native_values);
+	}
+
+	/** Complete shared constructors and singleton reader cleanup after all source contributions.
+	 * @param array<string,string> $headers
+	 * @param array<string,bool> $native_values
+	 */
+	private static function finish_adapters(array $headers, string $bodies, bool $reader, array $native_values): string
+	{
 		foreach (array_keys($native_values) as $type) {
 			if (in_array($type, ['nullable_string', 'result_bool_t', 'result_float64', 'result_or_false_float64',
 				'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string',

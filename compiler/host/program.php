@@ -7,13 +7,15 @@ namespace scpp\compiler;
 final class program_options
 {
 	public private(set) bool $force;
+	public private(set) bool $llvm;
 	/** @var string[] */
 	public private(set) array $functions /** list<string> */;
 
 	/** @param string[] $functions @param string[] $models */
-	public function __construct(bool $force, array $functions /** list<string> */, public private(set) array $models /** list<string> */ = [])
+	public function __construct(bool $force, array $functions /** list<string> */, public private(set) array $models /** list<string> */ = [], bool $llvm = false)
 	{
 		$this->force = $force;
+		$this->llvm = $llvm;
 		$this->functions = $functions;
 	}
 }
@@ -28,7 +30,7 @@ final class Program_Command
 	public static function build(array $arguments /** list<string> */): int /** int32 */
 	{
 		$options = self::options(array_slice($arguments, 7));
-		if (count($arguments) < 7 || $options === null || $options->force) {
+		if (count($arguments) < 7 || $options === null || $options->force || $options->llvm) {
 			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
@@ -52,10 +54,13 @@ final class Program_Command
 	public static function project(array $arguments /** list<string> */): int /** int32 */
 	{
 		$options = self::options(array_slice($arguments, 5));
-		if (count($arguments) < 5 || $options === null) {
+		if (count($arguments) < 5 || $options === null || ($options->llvm && $options->models)) {
 			fwrite(\STDERR,
-				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
+				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp|--ir-llvm] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
+		}
+		if ($options->llvm) {
+			return self::report(Project_Compiler::llvm_report($arguments[2], $arguments[3], $arguments[4], $options->force, $options->functions));
 		}
 		return self::report((new Project_Compiler(native_models: $options->models))->run_report($arguments[2], $arguments[3], $arguments[4], $options->force, $options->functions));
 	}
@@ -67,15 +72,16 @@ final class Program_Command
 	{
 		$force = false;
 		$functions = $models = [];
-		$explicit_ir = false;
+		$explicit_ir = $llvm = false;
 		foreach ($flags as $flag) {
 			if ($flag === '--force' && !$force) $force = true;
+			elseif ($flag === '--ir-llvm' && !$explicit_ir) $llvm = $explicit_ir = true;
 			elseif ($flag === '--ir-cpp' && !$explicit_ir) $explicit_ir = true;
 			elseif (str_starts_with($flag, '--native-model=') && ($name = substr($flag, strlen('--native-model='))) !== '') $models[] = $name;
 			elseif (str_starts_with($flag, '--optimize-function=') && ($name = substr($flag, strlen('--optimize-function='))) !== '') $functions[] = $name;
 			else return null;
 		}
-		return new program_options($force, $functions, $models);
+		return new program_options($force, $functions, $models, $llvm);
 	}
 
 	/**

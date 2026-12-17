@@ -36,7 +36,8 @@ final class file_stat
 final class Incremental_Frontend
 {
 	/** A null previous generation is the normal first/full frontend build: every source is added. */
-	public function collect(compilation_session $candidate, ?compilation_session $previous = null): compilation_session
+	public function collect(compilation_session $candidate, ?compilation_session $previous = null,
+		?int $previous_read /** int64 */ = null): compilation_session
 	{
 		if (($candidate === $previous) || ($candidate->scope !== null) || ($candidate->previous !== null)) {
 			throw new \LogicException('Incremental frontend requires a fresh candidate session');
@@ -81,7 +82,9 @@ final class Incremental_Frontend
 				$unit->status = $prior === null ? change_status::added : change_status::changed;
 				if (($prior !== null) && ($prior->ast !== null) && ($prior->mtime === $unit->mtime)
 					&& ($prior->size === $unit->size) && ($prior->flavor === $unit->flavor)
-					&& ($prior->module->name === $unit->module->name) && ($prior->module->type === $unit->module->type)) {
+					&& ($prior->module->name === $unit->module->name) && ($prior->module->type === $unit->module->type)
+					&& ($previous_read === null || !Project_Changes::needs_confirmation($unit->mtime, $previous_read)
+						|| @file_get_contents($path) === $prior->ast->source()->content)) {
 					$unit->status = change_status::none;
 					$unit->ast = $prior->ast;
 				}

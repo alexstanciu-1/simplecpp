@@ -54,7 +54,7 @@ function equivalence_run(Incremental_Project $project, Retention_Inspection $pro
 		'php_ms' => $php_ms, 'php_memory_bytes' => $memory, 'work' => $result, 'retention' => $retention];
 }
 
-$project = new Incremental_Project($argv[1], $argv[2], new entry_target(31));
+$project = new Incremental_Project($argv[1], $argv[2], new entry_target(31), llvm: ($argv[3] ?? '') === '--llvm');
 $probe = new Retention_Inspection();
 while (fgets(STDIN) !== false) {
 	echo json_encode(equivalence_run($project, $probe), \JSON_THROW_ON_ERROR) . "\n";

@@ -3,7 +3,7 @@
 Doc Status: supporting
 
 The boundary is body preparation, source-unit lowering/emission, and native object
-rebuilding. The `project` and `build` commands emit source units through Lowered IR → C++
+rebuilding. The `project` and `build` commands default to Lowered IR → C++
 and accept `--ir-cpp` as an explicit spelling. Repeat `--native-model=NAME` to export
 concrete models for supported native consumers. The bundle records the emitter
 version and export set so switching either revalidates the generated output.
@@ -29,11 +29,11 @@ $report = $project->run();
 // Host updates the graph if membership changed and invokes Ninja again.
 ```
 
-For a resident IR session, pass `lowering: cpp_bundle_lowering::lowered_ir` to the
-constructor. Supply exported names through `native_models` when needed.
+For retained LLVM emission pass `llvm: true` to the constructor. The C++ backend
+alone accepts `native_models`.
 
 `Incremental_Project` owns one current session and the last successfully published
-`cpp_program_output`. App path, output directory and native target are fixed for its
+`cpp_program_output` or `llvm_program_output`. App path, output directory and native target are fixed for its
 lifetime. This is an in-process API; the existing frontend-only socket service and
 full-build CLI/panel routes are not silently changed. Changing configuration/target
 for a new build context should create a new coordinator. Dependency artifacts still
@@ -43,7 +43,7 @@ follow the existing manually-built boundary.
 pending bodies. Enqueuing a body marks its source. Successful frontend publication
 also marks reparsed roots, including files containing only constants or globals.
 The set survives successful body preparation, subsequent analysis generations and
-publication failures. Only successful C++ bundle publication clears it. Removed
+publication failures. Only successful bundle publication clears it. Removed
 sources disappear from the output inventory; they do not need a body or emission job.
 
 After successful incremental preparation, touched current roots settle their existing
@@ -51,7 +51,7 @@ file-completion state. The coordinator creates the existing `prepared_entry` and
 `prepared_program` handles. Old program handles reject retired sessions or pending
 preparation. Facts remain on the AST; this does not create parallel prepared records.
 
-`Cpp_Program::emit()` accepts the prior bundle and changed-source set. It invokes the
+`Lowered_Cpp_Program::emit()` accepts the prior bundle and changed-source set. It invokes the
 existing unit emitter only for those sources (or a source with no prior output), and
 reuses prior text for the rest. It still assembles the complete current manifest,
 entry adapter and dependency link inputs. Regenerating one unit includes all its
@@ -115,3 +115,37 @@ It releases previous-session and removed-source roots without changing valid cac
 
 [Failure cleanup](failure_cleanup.md) releases obsolete history after published-generation
 failures while preserving current symbols, watches and pending retry work.
+
+## LLVM text bundles
+
+```sh
+php compiler/main.php project app build/clang/native-layout/facts.json generated-llvm --ir-llvm
+```
+
+This optional emission path requires 31 signed native int value bits for the
+existing entry adapter. This validates the entry contract only. Native toolchain
+qualification, LLVM object selection and executable linking are separate work.
+Use a dedicated output directory. `--ir-cpp` and `--ir-llvm` are mutually exclusive.
+`--force` bypasses reuse. `--optimize-function` uses the ordinary destination plans.
+
+`llvm-manifest.json` maps logical source keys to stable text files and records
+artifact SHA-256 digests, per-source adapter names, the optional shared
+`runtime_bindings.cpp`, the native support archive source inventory, external
+native files and link inputs. Support paths describe inputs for a compatible
+archive. The CLI does not build the archive. Consumers must hold the shared
+bundle reservation through their last read. A writer stages changed files,
+withdraws obsolete ones and commits the manifest last. An invalid manifest
+fails closed. Use a fresh output directory to recover if ownership is lost.
+
+The one-shot CLI checks project inputs, source bytes, embedded support text
+and artifacts before reuse. A miss runs complete preparation and emission.
+The retained path reuses byte strings and rendered adapter contributions.
+It selects changed sources before lowering and rebuilds the adapter union
+from live contributors. A changed entry or file-once slot map invalidates
+all units conservatively. A retained no-op still validates published text.
+Restart retained contexts when changing the compiler or support installation.
+
+Run `python3 -B compiler/tests/retention/llvm_emission.py` for the focused check.
+On dev002 use `--full` for archive, link, execution, reader locking and 64-unit
+timings. Use `python3 -B compiler/tests/retention/equivalence.py --llvm` for
+three-flavor retained equivalence, diagnostics and lifetime checks.

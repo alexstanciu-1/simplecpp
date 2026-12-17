@@ -28,7 +28,7 @@ def command(args, cwd=None, input=None):
 def artifacts(directory):
     """Compare all emitted source/header bytes and inventory, excluding host manifest bookkeeping."""
     return {str(p.relative_to(directory)): p.read_bytes() for p in directory.rglob('*')
-            if p.suffix in ('.cpp', '.hpp')}
+            if p.suffix in ('.cpp', '.hpp', '.ll')}
 
 
 def native(output, build, expected, log):
@@ -65,9 +65,11 @@ def native(output, build, expected, log):
                 stdout=run.stdout, exit=run.returncode)
 
 
-def prove(work, quick=False):
+def prove(work, quick=False, llvm=False):
     """Five fixed 20-step cycles; fresh checks for the first cycle and every subsequent cycle end."""
     work.mkdir(parents=True, exist_ok=False)
+    mode = ['--llvm'] if llvm else []
+    manifest = 'llvm-manifest.json' if llvm else 'manifest.json'
     report = {}
     for flavor in (('php',) if quick else ('cpp', 'php', 'js')):
         base = work / flavor
@@ -102,7 +104,7 @@ def prove(work, quick=False):
                     p.write_text(text)
                     stamp += 1
                     os.utime(p, (stamp, stamp))
-        process = subprocess.Popen([PHP, str(WORKER), str(app), str(output)], stdin=subprocess.PIPE,
+        process = subprocess.Popen([PHP, str(WORKER), str(app), str(output), *mode], stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=ENV)
         rows = []
         try:
@@ -139,7 +141,7 @@ def prove(work, quick=False):
                 expected_ok = phase not in (6, 7, 9, 10, 12, 13, 14, 15)
                 assert result['ok'] == expected_ok, (flavor, step, result)
                 if not expected_ok:
-                    assert artifacts(output) == old, 'Failed compilation changed published C++'
+                    assert artifacts(output) == old, 'Failed compilation changed published files'
                 if expected_ok:
                     assert result['retention']['pending_bodies'] == 0
                     assert result['retention']['pending_emission_sources'] == 0
@@ -150,7 +152,7 @@ def prove(work, quick=False):
                 row = dict(step=step, phase=phase, checkpoint=checkpoint, incremental=result)
                 if checkpoint:
                     fresh_output = base / f'fresh-{step}' / 'generated'
-                    clean = command([PHP, WORKER, app, fresh_output], input='run\n')
+                    clean = command([PHP, WORKER, app, fresh_output, *mode], input='run\n')
                     assert clean.returncode == 0, clean.stderr
                     fresh = json.loads(clean.stdout)
                     row['fresh'] = fresh
@@ -160,13 +162,13 @@ def prove(work, quick=False):
                     if fresh['retention'] is not None:
                         assert result['symbols'] == fresh['symbols'], (flavor, step, 'live symbols mismatch')
                     if expected_ok:
-                        assert artifacts(output) == artifacts(fresh_output), (flavor, step, 'C++ mismatch')
-                        current_manifest = json.loads((output / 'manifest.json').read_text())
-                        fresh_manifest = json.loads((fresh_output / 'manifest.json').read_text())
-                        for field in ('sources', 'translation_units', 'headers'):
+                        assert artifacts(output) == artifacts(fresh_output), (flavor, step, 'emitted bytes mismatch')
+                        current_manifest = json.loads((output / manifest).read_text())
+                        fresh_manifest = json.loads((fresh_output / manifest).read_text())
+                        for field in (current_manifest if llvm else ('sources', 'translation_units', 'headers')):
                             assert current_manifest[field] == fresh_manifest[field], (flavor, step, field)
                         row['artifact_hashes'] = {k: hashlib.sha256(v).hexdigest() for k, v in artifacts(output).items()}
-                        if phase in ((5,) if quick else (0, 5, 16, 19)):
+                        if not llvm and phase in ((5,) if quick else (0, 5, 16, 19)):
                             expected = '901' if phase == 5 else '888'
                             row['native_incremental'] = native(output, base / 'native', expected, base / f'native-{step}.log')
                             row['native_fresh'] = native(fresh_output, fresh_output.parent / 'native', expected,
@@ -174,14 +176,14 @@ def prove(work, quick=False):
                             assert row['native_incremental']['stdout'] == row['native_fresh']['stdout']
                 rows.append(row)
                 (base / 'results.json').write_text(json.dumps(rows, indent=2))
-            print(f'{flavor}: {len(rows)} runs, retention and native equivalence passed', flush=True)
+            print(f'{flavor}: {len(rows)} runs, retention and equivalence passed', flush=True)
         finally:
             process.stdin.close()
             process.wait(timeout=15)
             assert process.returncode == 0, process.stderr.read()
         report[flavor] = rows
     (work / 'results.json').write_text(json.dumps(report, indent=2))
-    if not quick:
+    if not quick and not llvm:
         write_report(work, report)
     return report
 
@@ -230,9 +232,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, help='New evidence directory; otherwise use temporary storage')
     parser.add_argument('--quick', action='store_true')
+    parser.add_argument('--llvm', action='store_true', help='Check retained LLVM emission. Native verification lives in llvm_emission.py --full.')
     args = parser.parse_args()
     if args.output:
-        prove(args.output.resolve(), args.quick)
+        prove(args.output.resolve(), args.quick, args.llvm)
     else:
         with tempfile.TemporaryDirectory(prefix='scpp-equivalence-') as directory:
-            prove(Path(directory) / 'proof', args.quick)
+            prove(Path(directory) / 'proof', args.quick, args.llvm)
