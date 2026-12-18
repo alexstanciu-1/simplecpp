@@ -396,14 +396,16 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             else $unsignedEnumStorage[$width] = $class;
         }
         $keyContract = $runtime['hashes']['key_contracts'][$identity] ?? null;
-        $typeTraits = $keyContract === null ? '' : "\tuse hash_key_specializations;\n\tuse concrete_value_storage;\n\n";
-        if ($keyContract === null && isset($runtime['hashes']) && in_array($identity, concreteRecipe('collections/hash')->application_scalar_values, true)) {
-            $typeTraits = "\tuse concrete_value_storage;\n\n";
+        $typeTraits = $keyContract === null ? '' : "\tuse hash_key_specializations;\n";
+        $sequence = in_array($identity, positionIndexKeys($runtime), true)
+            || (isset($runtime['vectors']) && in_array($identity, concreteRecipe('collections/vector')->application_scalar_elements, true));
+        if ($keyContract !== null || $sequence
+            || (isset($runtime['hashes']) && in_array($identity, concreteRecipe('collections/hash')->application_scalar_values, true))) {
+            $typeTraits .= "\tuse published_scalar_collection;\n\n";
         }
-        if (in_array($identity, positionIndexKeys($runtime), true)
-            || (isset($runtime['vectors']) && in_array($identity, concreteRecipe('collections/vector')->application_scalar_elements, true))) {
-            $typeTraits .= "\tuse collection_specializations;\n";
-            if (!str_contains($typeTraits, 'use concrete_value_storage;')) $typeTraits .= "\tuse concrete_value_storage;\n";
+        if ($sequence) $typeTraits .= "\tuse collection_specializations;\n";
+        if (isset($moduleTypes[$identity]) || isset($runtime['text_builders'][$identity])) {
+            $typeTraits .= "\tuse stored_value_type;\n\n";
         }
         $phpOutput = $compiler->php_scalar_output->$identity ?? null;
         if ($phpOutput !== null && isset($output['int64'])) {

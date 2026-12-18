@@ -33,11 +33,44 @@ function storage_type(string $source): type_definition
 }
 
 $scalar = type_registry::resolve('float');
-check_storage($scalar->concrete_storage_support('copy_constructible') === null && $scalar->supports_value_copy(), 'Unknown native evidence lost source copying');
+// A symbolic promise does not publish target hooks. An in-place native value may forbid all transfers.
+$symbolic = new scpp\compiler\generic_copyable_type('T', false);
+check_storage($symbolic->supports_storage() && $symbolic->supports_value_copy()
+	&& $symbolic->concrete_storage_support('copy_constructible') === null, 'Symbolic storage leaked native operations');
+$fixed = Value_Storage::STORABLE | Value_Storage::IMMOVABLE;
+$aggregate = Value_Storage::compose(Value_Storage::STORABLE | Value_Storage::NATIVE, $fixed);
+check_storage(($aggregate & Value_Storage::IN_PLACE_ONLY) && $aggregate === $fixed && Value_Storage::evidence($aggregate, 'nothrow_move_constructible') === false,
+	'Immovable subobject must preserve storage and prohibit transfer');
+check_storage(!(Value_Storage::compose($fixed, 0) & Value_Storage::STORABLE), 'Unproven member granted storage');
+foreach (['int', 'float', 'bool', 'string', 'byte', 'int8', 'int16', 'int32', 'uint16', 'uint32', 'uint64'] as $name) {
+	$type = type_registry::resolve($name);
+	check_storage($type !== null, $name . ' missing scalar definition');
+	check_storage($type->supports_storage() && ($type->storage_facts() & Value_Storage::NATIVE) === Value_Storage::NATIVE,
+		$name . ' scalar lifecycle');
+	if (in_array($name, ['float', 'int8', 'int16'], true)) {
+		check_storage(!$type->supports_collection_copy(), $name . ' acquired a collection recipe');
+	}
+}
+foreach (['file_lock_handle', 'file_stamp', 'text_builder'] as $name) {
+	$type = type_registry::resolve($name);
+	if ($type === null) continue;
+	check_storage($type->supports_storage() && $type->concrete_storage_support('copy_constructible') === null,
+		$name . ' native storage does not grant copy');
+}
+$null = storage_type('$v null = null;');
+check_storage($null->supports_storage() && !$null->supports_inferred_local() && $null->permits_program_storage(static: false),
+	'Null storage is independent of inference');
+check_storage(!scpp\compiler\type_void::instance()->supports_storage()
+	&& !scpp\compiler\type_never::instance()->supports_storage(), 'Non-value storage');
+check_storage(storage_type('struct R { public int $n; public function __construct(int $n) { $this->n = $n; } } $r R = new R(1);')->supports_storage(),
+	'Storage should allow construction with arguments');
+$optional_field = storage_type('struct R { public ?string $s; } $r R;');
+check_storage($optional_field->supports_storage() && !($optional_field->storage_facts() & Value_Storage::STAGE),
+	'Storage must not grant staging');
 check_storage(Value_Storage::evidence(Value_Storage::NATIVE, 'unpublished') === null, 'Unknown native requirement');
 check_storage(Value_Storage::evidence(Value_Storage::compose(0, Value_Storage::MOVE_ONLY), 'copy_constructible') === false, 'Prohibition lost to unknown evidence');
 $nested = storage_type('struct D { public float $n; public function __destruct() {} } struct R { public D $d; } $r R;');
-check_storage(Generic_Capabilities::supports_copy($nested) && $nested->concrete_storage_support('copy_constructible') === null
+check_storage(Generic_Capabilities::supports_copy($nested) && $nested->concrete_storage_support('copy_constructible') === true
 	&& !($nested->storage_facts() & Value_Storage::STAGE), 'Source copy, native proof and staging must remain independent');
 $defs = 'struct S { public int $n; } class C { public string $text; } ';
 $plans = new Lowered_Declarations();
@@ -49,7 +82,7 @@ $native_inputs = ['?int' => 'nullable_int64', '?float' => 'nullable_float64', '?
 foreach (['?int' => 'ir_nullable_int64', '?float' => 'ir_nullable_float64', '?bool' => 'ir_nullable_bool_t',
 	'?byte' => 'ir_nullable_u8', '?string' => 'nullable_string', '?S' => null, '?value<C>' => null, '?C' => null] as $name => $layout) {
 	$optional = storage_type($defs . '$v ' . $name . ' = null;');
-	check_storage(carrier_storage::direct_name($optional) === $layout, $name . ' direct layout');
+	check_storage($optional->supports_storage() && carrier_storage::direct_name($optional) === $layout, $name . ' direct layout');
 	$expected = match ($name) {
 		'?S', '?value<C>' => carrier_storage::aggregate,
 		'?C' => carrier_storage::owner,
@@ -101,7 +134,7 @@ foreach (['shared<S>', 'weak<S>', 'unique<S>', 'C', '?C', 'value<C>', '?value<C>
 		default => '',
 	};
 	$type = storage_type($defs . '$v ' . $name . $init . ';');
-	check_storage($type->supports_value_copy() === ($name !== 'unique<S>'), $name . ' copy');
+	check_storage($type->supports_storage() && $type->supports_value_copy() === ($name !== 'unique<S>'), $name . ' copy');
 	check_storage(Generic_Capabilities::supports_copy($type) === $type->supports_value_copy(), $name . ' generic copy');
 	foreach (['nothrow_move_constructible', 'nothrow_move_assignable', 'nothrow_destructible'] as $requirement) {
 		check_storage($type->concrete_storage_support($requirement) === true, $name . ' ' . $requirement);
@@ -110,11 +143,12 @@ foreach (['shared<S>', 'weak<S>', 'unique<S>', 'C', '?C', 'value<C>', '?value<C>
 foreach (['int', 'float', 'string', '?int', 'shared<S>', 'weak<S>', 'vector<int>'] as $field) {
 	$type = storage_type($defs . 'struct R { public ' . $field . ' $v; } $r ?R = null;');
 	check_storage($type->supports_value_copy() && ($type->payload_type->storage_facts() & Value_Storage::STAGE), $field . ' staged copy');
-	check_storage($type->concrete_storage_support('copy_constructible') === ($field === 'float' ? null : true), $field . ' native evidence');
+	check_storage($type->concrete_storage_support('copy_constructible') === true, $field . ' native evidence');
 }
 foreach (['result', 'result_or_bool', 'result_or_false'] as $family) {
 	$type = type_registry::specialize($family, type_registry::resolve('int'));
-	check_storage(!$type->supports_value_copy() && !($type->storage_facts() & Value_Storage::STAGE), $family . ' protocol inherited payload');
+	check_storage($type->supports_storage() && !$type->supports_instance_field() && !$type->permits_program_storage(static: true)
+		&& !$type->supports_value_copy() && !($type->storage_facts() & Value_Storage::STAGE), $family . ' protocol inherited payload');
 }
 foreach ([
 	'enum E:int { case A=1; } $item = E::A;' => false,
@@ -125,9 +159,10 @@ foreach ([
 	'struct Map { public hash<Point,string> $items; } struct Point { public int $x; } $item Map;' => true,
 ] as $source => $managed) {
 	$type = storage_type($source);
-	check_storage((bool)($type->storage_facts() & Value_Storage::MANAGED) === $managed, $source);
+	check_storage($type->supports_storage() && (bool)($type->storage_facts() & Value_Storage::MANAGED) === $managed, $source);
 }
 foreach ([
+	'struct A { public ?string $v; } $a ?A = null;' => 'requires staged copy',
 	'struct A { public vector<float> $v; } $a ?A = null;' => 'requires staged copy',
 	'struct A { public vector<?int> $v; } $a ?A = null;' => 'requires staged copy',
 	'struct A { public hash<int,string> $v; } $a ?A = null;' => 'requires staged copy',

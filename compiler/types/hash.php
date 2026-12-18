@@ -27,7 +27,7 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	/** METHODS */
 	public function storage_facts(): int /** uint16 */
 	{
-		return Value_Storage::NATIVE | Value_Storage::MANAGED;
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED;
 	}
 
 	public function structural_encoding(): ?encoding_shape
@@ -240,6 +240,8 @@ final class weak_hash_type extends hash_type_definition implements application_c
 /** Typed compiler index. Stored observers share allocation identity across adjusted interface views. */
 final class weak_key_map_type extends type_definition implements application_collection_type, iterable_type
 {
+	use stored_value_type;
+
 	/** @var array<string,runtime_function|null> */
 	private array $methods /** array<string,runtime_function|null> */ = [];
 

@@ -6,6 +6,8 @@ namespace scpp\compiler;
 /** Function-owned concrete cursor identity; Iterator<T,K> describes its outputs, not erased storage. */
 final class generator_type_definition extends type_definition implements iterable_type
 {
+	use stored_value_type;
+
 	/** STATIC PROPERTIES */
 	/** Observers live outside serialized preparation facts. @var \WeakMap<self,\WeakReference<ast_function_declaration>>|null */
 	private static ?\WeakMap $functions = null;

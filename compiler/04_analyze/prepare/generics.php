@@ -6,6 +6,8 @@ namespace scpp\compiler;
 /** Abstract element checked against the declared Copyable and Equatable capabilities. */
 final class generic_copyable_type extends type_definition
 {
+	use stored_value_type;
+
 	/** PROPERTIES */
 	private ?application_vector_type $vector = null;
 

@@ -18,6 +18,8 @@ final class position_lookup_function extends runtime_function
 /** Fixed-batch ID lookup. Its only observable result is an independent position. */
 final class position_index_type extends type_definition
 {
+	use stored_value_type;
+
 	/** CONSTANTS */
 	public const string HEADER = 'scpp/position_index.hpp';
 

@@ -2,7 +2,9 @@
 
 Doc Status: planning
 
-Last reviewed: 2026-12-17
+Last reviewed: 2026-12-18
+
+**Composition 1.1** — [Storage S1–S7](storage_eligibility.md) separates implicit storage from copy, transfer, staged replacement and publication. Source permissions remain unchanged.
 
 **Physical representation** — [A1–A3](physical_descriptor_a1_a3.md) introduced lazy carrier plans. [A4–A6](physical_descriptor_a4_a6.md) share managed writes and active alternative transfers. [B0](physical_descriptor_b0.md) removed obsolete emitter support. [B0.1](physical_descriptor_b01.md) retired five generated query families and preserved metadata validation. [B1](physical_descriptor_b1.md) exposed weak operations, replacement and take to LLVM. [B1.1](physical_descriptor_b11.md) measured selected native imports and batch compilation on dev002. [Build-scoped workers](llvm_build_workers.md) compared Clang, processes and threads without imports. The [native build graph audit](native_build_graph_plan.md) defines seven integration slices. [Goal I](incremental_llvm_emission.md) verified selective LLVM text emission and publication on dev002. [Goal II](native_llvm_build.md) added object reuse, ordered linking and executable recovery. [Goal III](threaded_llvm_executor.md) integrated the optional threaded LLVM executor. [Goal IV](selective_llvm_imports.md) verified opt-in ownership imports and declarations-only controls. Nullable storage elimination remains open.
 

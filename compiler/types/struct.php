@@ -294,7 +294,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */): record_layout_state
 	{
 		$this->dependencies->forget($this);
-		$storage = Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::SOURCE_COPY;
+		$storage = Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::SOURCE_COPY;
 		if ($this->declaration instanceof ast_payload_enum_declaration) {
 			foreach ($this->declaration->variants as $variant) {
 				foreach ($variant->payloads as $payload) {
@@ -366,7 +366,7 @@ final class record_type_definition extends inheritable_type_definition implement
 				$property->reset_preparation();
 				$type = Type_Resolution::storage($property->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
 				if ($initializer !== null && !$collection) {
-					if ($type === null || (!$type->supports_static_property() && !$type->supports_global_storage())) {
+					if (!$type?->permits_program_storage(static: true)) {
 						throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type: ' . $property->type_reference->spelling());
 					}
 					Literal_Declaration_Preparation::check_integer_storage_initializer($property, $type, $initializer);
@@ -422,7 +422,7 @@ final class record_type_definition extends inheritable_type_definition implement
 				if ($field->type_reference instanceof ast_compound_type_reference) {
 					if ($field->initializer !== null) throw new diagnostic($field->source(), $field->initializer->byte_start(), 'Readonly union field requires constructor initialization');
 					$state = record_layout_state::awaiting_union_fields;
-					$storage = Value_Storage::compose($storage, Value_Storage::MANAGED | Value_Storage::OWNER);
+					$storage = Value_Storage::compose($storage, Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::OWNER);
 					continue;
 				}
 				$type = Type_Resolution::storage($field->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
@@ -512,6 +512,13 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->storage;
 	}
 
+	/** Abstract bases contribute subobject storage but cannot be standalone values. */
+	public function supports_storage(): bool
+	{
+		return $this->layout_ready() && !$this->declaration->is_abstract
+			&& $this->declaration->kind !== record_kind::interface_type && parent::supports_storage();
+	}
+
 	/** Intern the collection before visiting its record argument. Layout preparation
 	 * checks cycles and fields, and native recipes assert unproven requirements. */
 	public function supports_collection_copy(): bool
@@ -525,9 +532,14 @@ final class record_type_definition extends inheritable_type_definition implement
 		return (bool)($this->storage & Value_Storage::SOURCE_COPY);
 	}
 
+	public function supports_staged_storage(): bool
+	{
+		return $this->supports_storage() && (bool)($this->storage & Value_Storage::STAGE);
+	}
+
 	public function require_staged_storage(ast_node $site): void
 	{
-		if ($this->layout_ready() && !($this->storage & Value_Storage::STAGE)) {
+		if ($this->layout_ready() && !$this->supports_staged_storage()) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Nullable record requires staged copy, replacement and cleanup: ' . $this->name);
 		}
 	}
@@ -1065,7 +1077,7 @@ abstract class record_handle_definition extends type_definition implements modif
 
 	public function storage_facts(): int /** uint16 */
 	{
-		return Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::MANAGED | Value_Storage::OWNER;
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	/** An omitted by-value argument can have an empty default for a copyable handle. */
@@ -1162,7 +1174,7 @@ final class unique_record_type_definition extends strong_record_type_definition
 
 	public function storage_facts(): int /** uint16 */
 	{
-		return Value_Storage::MOVE_ONLY | Value_Storage::MANAGED | Value_Storage::OWNER;
+		return Value_Storage::STORABLE | Value_Storage::MOVE_ONLY | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	/** Selection operands are checked individually before the resulting owned value can transfer. */
@@ -1377,6 +1389,8 @@ final class shared_record_type_definition extends strong_record_type_definition 
 /** Closed class contract, e.g. NameExpr|FieldExpr, stored as its nearest common class owner. */
 final class class_union_type_definition extends type_definition implements record_owner_type
 {
+	use stored_value_type;
+
 	/** PROPERTIES */
 	private record_type_definition $first;
 	private record_type_definition $second;
@@ -1446,6 +1460,8 @@ final class class_union_type_definition extends type_definition implements recor
 /** A required class and capability on one allocation, e.g. Base&Readable. */
 final class intersection_type_definition extends type_definition implements record_owner_type
 {
+	use stored_value_type;
+
 	/** PROPERTIES */
 	public private(set) shared_record_type_definition $base;
 	public private(set) shared_record_type_definition $capability;

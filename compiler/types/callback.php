@@ -6,6 +6,8 @@ namespace scpp\compiler;
 /** A callable signature owned by its declaring parameter, with canonical component types. */
 final class callback_type_definition extends type_definition implements reference_call_node
 {
+	use stored_value_type;
+
 	/**
 	 * @param type_definition[] $inputs
 	 * @param passing_mode[] $modes Reference positions in ascending input order.
@@ -112,6 +114,8 @@ final class callback_type_definition extends type_definition implements referenc
 /** Non-owning context and invocation function for a synchronous nullary consumer. */
 final class callback_view_type extends type_definition
 {
+	use stored_value_type;
+
 	public private(set) callback_type_definition $signature;
 
 	public function __construct()
@@ -189,7 +193,7 @@ final class owned_callable_type extends type_definition implements presence_test
 
 	public function storage_facts(): int /** uint16 */
 	{
-		return Value_Storage::NATIVE | Value_Storage::MANAGED | Value_Storage::OWNER;
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	public function cycle_return_target(): ?statement_return_target
@@ -257,6 +261,8 @@ final class owned_callable_type extends type_definition implements presence_test
 /** Each prepared lambda expression owns its distinct concrete type. Its signature is structural. */
 final class lambda_type_definition extends type_definition
 {
+	use stored_value_type;
+
 	/** PROPERTIES */
 	public private(set) bool $has_capture;
 

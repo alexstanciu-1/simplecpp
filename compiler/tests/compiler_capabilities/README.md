@@ -59,7 +59,8 @@ On Linux x86-64 the [native borrow probe](nullable_string_borrow.cpp) links
 into both emitted programs. It forces allocation failure during nullable
 string replacement and checks pinned views before the ordinary entry runs.
 The [preparation and revision checks](value_storage_incremental.php) cover
-native evidence, generic copy, composition restrictions, forward collection
+implicit storage, immovable subobjects, symbolic and native evidence,
+generic copy, composition restrictions, forward collection
 arguments and fresh versus incremental recovery in all four syntax flavors.
 
 [Nullable results](nullable_results.phs) and its [provider](nullable_results_provider.phs)

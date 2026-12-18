@@ -118,8 +118,15 @@ initializer's type except null; it does not authorize explicit conversion. Writt
 ## Value storage evidence
 
 The [record and optional contracts](../../specs/type_use_modifiers.md#record-storage-and-access)
-govern source behavior. The compiler separates three questions.
+govern source behavior. See also the [implicit storage contract](../../specs/metaprogramming_contract.md#implicit-storage-capability).
 
+- `supports_storage()` reports evidence for occupying a slot within a valid
+  lifetime. The implicit promise survives symbolic preparation without
+  publishing native operations. Borrow checks, initializer checks and
+  destination rules still apply. `permits_program_storage()` combines this
+  evidence with the applicable global or literal static permission.
+  A completed abstract base contributes storage to a concrete descendant
+  while remaining ineligible as a standalone value.
 - `supports_value_copy()` answers the source Copyable question. A generic
   promise is sufficient inside a constrained body. An approved transfer
   still needs a suitable source, destination and lifetime.
@@ -133,8 +140,15 @@ govern source behavior. The compiler separates three questions.
   construction, nonthrowing move assignment and nonthrowing destruction.
   The next four bits represent explicit negative evidence. Remaining bits
   identify staged replacement, managed members, raw handles and authored
-  drops at the current or a nested level. The native port needs 16 bits
+  drops at the current or a nested level. STORABLE intersects across
+  subobjects. IN_PLACE_ONLY propagates from any subobject and distinguishes
+  an immovable value from one lacking a nonthrowing move guarantee.
+  The native port needs 16 bits
   for this model. PHP uses one integer property on a record definition.
+
+Scalar lifecycle evidence comes from the published scalar kind. The generator
+binds collection copy permission separately. A published opaque native value
+can provide storage alone. Neither proof expands the set of available recipes.
 
 Record layout preparation folds bases, fields and payload enum alternatives
 into a local mask, publishes it after successful binding and clears it on

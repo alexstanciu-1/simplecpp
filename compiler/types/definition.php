@@ -104,6 +104,12 @@ final class Value_Storage
 	public const int MOVE_ONLY /** uint16 */ = (self::NATIVE ^ self::COPY) | (self::COPY << 4);
 	/** Source construction of a distinct value, independent of replacement or native recipe proof. */
 	public const int SOURCE_COPY /** uint16 */ = 8192;
+	/** One live value can be represented, initialized and ended under its lifetime contract. */
+	public const int STORABLE /** uint16 */ = 16384;
+	/** Stronger than a potentially throwing move. A live subobject must keep its address. */
+	public const int IN_PLACE_ONLY /** uint16 */ = 32768;
+	public const int IMMOVABLE /** uint16 */ = self::IN_PLACE_ONLY | self::DESTROY
+		| ((self::COPY | self::MOVE_CONSTRUCT | self::MOVE_ASSIGN) << 4);
 	/** A complete payload can be staged, committed without throwing and reset. */
 	public const int STAGE /** uint16 */ = 256;
 	/** Only an embedded authored destructor needs separate partial-construction guards. */
@@ -137,12 +143,30 @@ final class Value_Storage
 	/** Merge an already bound member. A handle contributes its own operations without visiting its target. */
 	public static function compose(int $facts /** uint16 */, int $member /** uint16 */): int /** uint16 */
 	{
-		$common = self::NATIVE | self::STAGE | self::SOURCE_COPY;
+		$common = self::STORABLE | self::NATIVE | self::STAGE | self::SOURCE_COPY;
 		if ($member & self::AUTHORED_DROP) {
 			$member &= ~(self::AUTHORED_DROP | self::STAGE);
 			$member |= self::NESTED_DROP | self::MANAGED;
 		}
 		return ($facts & $member & $common) | (($facts | $member) & ~$common);
+	}
+}
+
+/** A published representation alone makes no native transfer promises. */
+trait stored_value_type
+{
+	public function storage_facts(): int /** uint16 */
+	{
+		return Value_Storage::STORABLE;
+	}
+}
+
+/** Scalar collection publication remains independent of native lifecycle evidence. */
+trait published_scalar_collection
+{
+	public function supports_collection_copy(): bool
+	{
+		return true;
 	}
 }
 
@@ -933,18 +957,31 @@ abstract class type_definition
 		return Value_Storage::evidence($this->storage_facts(), $requirement);
 	}
 
-	/** Scalar publication establishes field transport independently of native recipe evidence. */
+	/** Physical eligibility alone never grants a destination or authorizes copying. */
+	public function supports_storage(): bool
+	{
+		return (bool)($this->storage_facts() & Value_Storage::STORABLE);
+	}
+
+	/** A program-lifetime slot still requires a valid initializer and declaration permission. */
+	final public function permits_program_storage(bool $static): bool
+	{
+		return ($this->supports_global_storage() || ($static && $this->supports_static_property())) && $this->supports_storage();
+	}
+
+	/** Published ordinary scalars own their lifecycle independently of collection recipes. */
 	public function storage_facts(): int /** uint16 */
 	{
 		$kind = $this->scalar_kind();
-		if ($kind === null || $kind === value_kind::null) return 0;
-		return Value_Storage::STAGE | ($kind === value_kind::string ? Value_Storage::MANAGED : 0);
+		if ($kind === null) return 0;
+		if ($kind === value_kind::null) return Value_Storage::STORABLE;
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::STAGE | ($kind === value_kind::string ? Value_Storage::MANAGED : 0);
 	}
 
 	/** Concrete providers require published copy evidence unless a layout supplies its own proof. */
 	public function supports_collection_copy(): bool
 	{
-		return $this->concrete_storage_support('copy_constructible') === true;
+		return $this->scalar_kind() === null && $this->concrete_storage_support('copy_constructible') === true;
 	}
 
 	/** Check source value copying independently of concrete collection recipe requirements. */

@@ -23,13 +23,14 @@ abstract class carrier_type_definition extends type_definition implements presen
 	/** Only split optional scalar fields use direct copy. A whole result never inherits payload operations. */
 	public function storage_facts(): int /** uint16 */
 	{
-		if (!Resolved_Value::allows_absence($this)) return 0;
+		// A published protocol owns a return slot even when ordinary destinations are forbidden.
+		if (!Resolved_Value::allows_absence($this)) return Value_Storage::STORABLE;
 		$payload = $this->payload_type;
-		if ($payload->scalar_kind() === value_kind::string) return Value_Storage::MANAGED;
+		if ($payload->scalar_kind() === value_kind::string) return Value_Storage::STORABLE | Value_Storage::MANAGED;
 		if ($payload instanceof enum_type_definition || in_array($payload->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean], true)) {
-			return Value_Storage::STAGE;
+			return Value_Storage::STORABLE | Value_Storage::STAGE;
 		}
-		return 0;
+		return $payload->storage_facts() & Value_Storage::STORABLE;
 	}
 
 	/** An ordinary nullable value owns either an empty state or its copyable payload. */
@@ -561,7 +562,7 @@ final class aggregate_result_type_definition extends result_type_definition
 	public static function eligible(type_definition $type): bool
 	{
 		if ($type instanceof nullable_type_definition) $type = $type->resolved_payload();
-		if ($type instanceof record_type_definition) return (bool)($type->storage_facts() & Value_Storage::STAGE);
+		if ($type instanceof record_type_definition) return $type->supports_staged_storage();
 		if ($type instanceof record_handle_definition) return !$type->payload->exception_descendant()
 			&& ($type->supports_value_copy() || $type->concrete_storage_support('nothrow_move_constructible') === true);
 		return $type instanceof enum_type_definition || $type->integer_fits_int64()
