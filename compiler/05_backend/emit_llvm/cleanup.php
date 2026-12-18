@@ -25,7 +25,9 @@ trait Llvm_Cleanup
 	{
 		if ($local->destructor instanceof native_destructor) {
 			if ($local->receiver->aggregate !== null && field_lifetime::guarded($local->receiver->type)) {
-				return "  call void @scpp_{$local->receiver->type}_slot_drop(ptr %$local->name)\n";
+				$live = $this->field_live($local->name);
+				if ($live === false) return '';
+				if ($live === null) return "  call void @scpp_{$local->receiver->type}_slot_drop(ptr %$local->name)\n";
 			}
 			return "  call void @{$local->destructor->llvm_binding}(ptr %$local->name)\n";
 		}

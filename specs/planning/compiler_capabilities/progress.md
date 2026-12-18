@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-18
 
+**Composition 1.5E** — [Lifetime guards and LLVM visibility](lifetime_guards.md) LG1–LG8. Retained the canonical layouts and eliminated redundant field operations on proven paths. All 3,427 observations match IS1–IS6.
+
 **Composition 1.5D** — [Inactive physical storage](inactive_storage.md#is1is6-implementation-and-verification) IS1–IS6. Guarded fields start only on initialization. Of 75 candidate profiles, 57 now support nullable holder formation and each result family, 56 support refill.
 
 **Composition 1.5C** — [Carrier reset and retirement](carrier_reset.md#cr61cr68-formation-and-operation-checks) CR1–CR6.8 implemented. Of 75 candidate field profiles, 56 support nullable formation and each result protocol, 55 support ordinary nullable replacement. Review provider backing and nested cleanup before further publication.

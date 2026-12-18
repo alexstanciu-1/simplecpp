@@ -31,6 +31,7 @@ trait Scalar_Llvm_Function
 			$edge = $step instanceof lowered_cleanup_edge ? $step : null;
 			$step = $edge?->step ?? $step;
 			$actions = $edge?->actions() ?? [];
+			$flow->observe_field_step($step);
 			if ($step instanceof lowered_protection) {
 				if ($step->enter) $flow->handlers[] = $step;
 				else array_pop($flow->handlers);
@@ -418,7 +419,7 @@ trait Scalar_Llvm_Function
 				}
 				if ($step->kind === scalar_return::result) {
 					if ($fn->signature->constructs_native_result()) {
-						$symbol = $this->field_adapter($fn->signature->output, 'deliver');
+						$symbol = $this->field_binding($fn->signature->output, 'deliver');
 						$text .= "  call void @$symbol(ptr %result, ptr " . self::operand($step->value) . ")\n"
 							. $flow->drops($actions) . "  ret void\n";
 						$flow->open = false;
@@ -469,11 +470,8 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_field_lifetime) {
-				$name = $this->field_adapter($step->slot->type, $step->operation->name);
-				$args = 'ptr ' . self::operand($step->slot);
-				if ($step->source !== null) $args .= ', ptr ' . self::operand($step->source);
-				$call = "void @$name($args)";
-				$text .= $step->may_throw() ? $flow->call($call, '', $actions) : "  call $call\n";
+				$text .= $this->field_step($step, $flow, $actions);
+				$flow->complete_field($step);
 				continue;
 			}
 			if ($step instanceof lowered_member_init) {

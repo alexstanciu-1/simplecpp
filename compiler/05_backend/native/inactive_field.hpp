@@ -12,10 +12,10 @@ struct inactive_field {
 
     inactive_field() noexcept {}
     inactive_field(const inactive_field& other) {
-        if (other.live) copy(other.value);
+        if (other.live) copy_new(other.value);
     }
     inactive_field(inactive_field&& other) noexcept {
-        if (other.live) move(other.value);
+        if (other.live) move_new(other.value);
     }
     inactive_field& operator=(const inactive_field& other) {
         if (this != &other) {
@@ -37,28 +37,29 @@ struct inactive_field {
         ::new (static_cast<void*>(&value)) T();
         live = true;
     }
+    void copy_new(const T& source) {
+        ::new (static_cast<void*>(&value)) T(source);
+        live = true;
+    }
+    void move_new(T& source) noexcept {
+        ::new (static_cast<void*>(&value)) T(static_cast<T&&>(source));
+        live = true;
+    }
+    void replace(T& source) noexcept { value = static_cast<T&&>(source); }
     void copy(const T& source) {
-        if (live) {
-            T staged(source);
-            move(staged);
-        } else {
-            ::new (static_cast<void*>(&value)) T(source);
-            live = true;
-        }
+        if (!live) return copy_new(source);
+        T staged(source);
+        replace(staged);
     }
     void move(T& source) noexcept {
-        if (live) value = static_cast<T&&>(source);
-        else {
-            ::new (static_cast<void*>(&value)) T(static_cast<T&&>(source));
-            live = true;
-        }
+        if (live) replace(source);
+        else move_new(source);
     }
-    void reset() noexcept {
-        if (live) {
-            live = false;
-            value.~T();
-        }
+    void finish() noexcept {
+        live = false;
+        value.~T();
     }
+    void reset() noexcept { if (live) finish(); }
 };
 }
 #endif

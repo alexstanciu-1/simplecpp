@@ -397,7 +397,7 @@ trait Lowered_Optional_Records
 				$member = $this->function->field($target, $field);
 				$this->function->instructions[] = new lowered_optional_record_reset(new lowered_cleanup_local($reset, $member));
 			} elseif (field_lifetime::guarded($kind)) {
-				$this->function->instructions[] = new lowered_field_lifetime($this->function->field($target, $field), field_lifetime::reset);
+				$this->function->instructions[] = new lowered_field_lifetime($this->function->field($target, $field), field_lifetime::finish);
 			} elseif (isset(type_registry::NATIVE_STORAGE[$kind]) || $kind === 'sequence' || in_array($kind, lowered_layout::VECTOR_MEMBERS, true)) {
 				// Reuse only backing whose default has been proved inert.
 				$empty ??= $this->record_layout_slot($layout);
@@ -449,12 +449,12 @@ trait Lowered_Optional_Records
 			}
 			if ($conversion === (value_conversion::WRAP | value_conversion::identity)) {
 				if ($fresh) {
-					$this->initialize_record_value($slot->payload, $source);
+					$this->initialize_record_value($slot->payload, $source, fresh: true);
 					$this->function->store($slot->present, 1);
 					return;
 				}
 				$stage = $this->record_layout_slot($this->function->layouts[$slot->payload->type]);
-				$this->initialize_record_value($stage, $source);
+				$this->initialize_record_value($stage, $source, fresh: true);
 				$this->publish_optional_record($slot, $stage);
 				return;
 			}

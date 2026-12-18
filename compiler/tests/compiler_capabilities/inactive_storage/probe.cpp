@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <cstdio>
 #define CASES(X) X(control,0) X(unused,0) X(init,1) X(later,1) X(copied,1) X(arg,1) \
-    X(received,1) X(directFail,0) X(factoryFail,0) X(nested,1) X(nestedFail,0) X(absent,0) X(cycles,1) X(snapshots,1) X(pair,2)
+    X(received,1) X(directFail,0) X(factoryFail,0) X(nested,1) X(nestedFail,0) X(absent,0) X(cycles,1) X(snapshots,1) X(pair,2) X(once,1) X(twice,2)
 #ifdef CPP
 namespace scpp_scalar {
 #else

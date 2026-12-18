@@ -147,11 +147,16 @@ def check(mode, work):
             for record in ('r_ReaderFields', 'r_DocumentFields'):
                 assert f'load %{record},' not in fields and f'store %{record} %' not in fields
             reserve = fields.split('define internal void @init_r_ReaderFields(', 1)[1].split('ret void', 1)[0]
-            assert reserve.count('@scpp_json_pull_reader_slot_reserve') == 2
-            assert '@scpp_json_pull_reader_slot_start' not in reserve
-            rollback = fields.split('invoke void @scpp_json_pull_reader_slot_start', 2)[2].split('resume ', 1)[0]
-            assert rollback.count('@scpp_json_pull_reader_slot_drop') == 2
-            assert rollback.rindex('@scpp_json_pull_reader_slot_drop') < rollback.index('@scpp_json_document_drop')
+            defaults = fields.split('define internal void @init_r_DocumentFields(', 1)[1].split('ret void', 1)[0]
+            assert '@scpp_json_document_default_field(ptr %f0)' in defaults
+            assert '@scpp_json_node_default_field(ptr %f1)' in defaults
+            assert 'store %r_ReaderFields zeroinitializer' in reserve
+            assert '@scpp_json_pull_reader_' not in reserve
+            _, first, second = fields.split('invoke void @scpp_json_pull_reader_default_field', 2)
+            assert '@scpp_json_pull_reader_' not in first.split('resume ', 1)[0]
+            rollback = second.split('resume ', 1)[0]
+            assert rollback.count('@scpp_json_pull_reader_') == 1
+            assert rollback.index('@scpp_json_pull_reader_drop') < rollback.index('@scpp_json_document_drop')
         if module == 'runtime_module':
             assert bridge.read_text().count('::scpp::fs::basename(*value0)') == 1
         if args.regex or module == 'runtime_module':

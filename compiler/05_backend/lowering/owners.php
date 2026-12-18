@@ -149,7 +149,7 @@ trait Lowered_Owners
 		if ($type instanceof native_module_value || $type instanceof type_vector_bool_t || self::native_nullable_handle_signature($type) || $type instanceof type_nullable_vector_string || self::nullable_hash($type)) {
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
 				$value = $this->native_snapshot($type, $statement->value, $statement->conversion);
-				$this->commit_field($destination(), $value);
+				$this->commit_field($destination(), $value, field_lifetime::replace);
 			});
 			return;
 		}

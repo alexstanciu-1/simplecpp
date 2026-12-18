@@ -607,7 +607,7 @@ trait Scalar_Calls
 	{
 		foreach ($staged_records as $slot => [$type, $staged]) {
 			$args[$slot] = $this->record_slot($type);
-			$this->copy_record($args[$slot], $staged, true);
+			$this->copy_record($args[$slot], $staged, true, fresh: true);
 			$this->complete_record($type, $args[$slot]);
 		}
 		$staged_records = [];
@@ -710,21 +710,21 @@ trait Scalar_Calls
 				if ($last_effect !== null && $this->observable_staging_copy($record)) {
 					$staged = $this->record_slot($record);
 					if ($operand->constructs_inline_record()) $this->initialize_record($staged, $operand);
-					else $this->scoped(fn() => $this->initialize_record_value($staged, $operand));
+					else $this->scoped(fn() => $this->initialize_record_value($staged, $operand, fresh: true));
 					$this->complete_record($record, $staged, $operand->constructs_inline_record());
 					$staged_records[$slot] = [$record, $staged];
 					continue;
 				}
 				$args[$slot] = $this->record_slot($record);
 				if ($operand->constructs_inline_record()) $this->initialize_record($args[$slot], $operand);
-				else $this->scoped(fn() => $this->initialize_record_value($args[$slot], $operand));
+				else $this->scoped(fn() => $this->initialize_record_value($args[$slot], $operand, fresh: true));
 				$this->complete_record($record, $args[$slot], $operand->constructs_inline_record());
 				continue;
 			}
 			if (($conversion & value_conversion::EXTRACT) && ($record = $parameter?->type_def()) instanceof record_type_definition
 				&& ($signature->inputs[$slot] ?? null) === 'value') {
 				$place = $this->record_slot($record);
-				$this->initialize_record_value($place, $operand);
+				$this->initialize_record_value($place, $operand, fresh: true);
 				$args[$slot] = $this->function->load($place);
 				continue;
 			}

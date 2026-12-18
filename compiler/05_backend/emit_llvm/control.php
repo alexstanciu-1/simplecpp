@@ -18,6 +18,10 @@ final class Llvm_Control
 	private array $stack = [];
 	/** @var array<int,string> Native stack marks by lowered region identity. */
 	private array $marks = [];
+	/** @var array<string,string> Direct field projections by unique local base and field index. */
+	private array $fields = [];
+	/** @var array<string,bool> Reserved local fields with straight-line completion evidence. */
+	private array $completed = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(private Scalar_Llvm $unit)
@@ -25,6 +29,37 @@ final class Llvm_Control
 	}
 
 	/** METHODS */
+	/** A join or an operation that can expose the aggregate ends the proof. */
+	public function observe_field_step(object $step): void
+	{
+		if ($step instanceof lowered_projection) {
+			if ($step->base->aggregate === null && field_lifetime::guarded($step->result->type)) {
+				$this->fields[$step->result->name] = $step->base->name . '.' . $step->index;
+			}
+			return;
+		}
+		if (!$this->completed || $step instanceof lowered_field_lifetime || $step instanceof lowered_cleanup_local
+			|| $step instanceof lowered_region || $step instanceof lowered_scope || $step instanceof lowered_exit
+			|| $step instanceof lowered_record_begin || $step instanceof lowered_member_init || $step instanceof scalar_load
+			|| ($step instanceof scalar_store && in_array($step->place->type, ['i64', 'bool'], true))) return;
+		$this->completed = [];
+	}
+
+	/** Unknown includes nested projections, aliased receivers and merged control flow. */
+	public function field_live(string $name): ?bool
+	{
+		return $this->completed[$this->fields[$name] ?? ''] ?? null;
+	}
+
+	/** Record success after emitting the exceptional edge with the old state. */
+	public function complete_field(lowered_field_lifetime $step): void
+	{
+		$key = $this->fields[$step->slot->name] ?? null;
+		if ($key === null) return;
+		if ($step->operation === field_lifetime::reserve) $this->completed[$key] = false;
+		elseif (isset($this->completed[$key])) $this->completed[$key] = $step->operation !== field_lifetime::finish;
+	}
+
 	public function name(string $prefix): string
 	{
 		return $prefix . '.' . $this->next++;

@@ -56,7 +56,7 @@ trait Lowered_Records
 		if (Lowered_Declarations::managed_record($type)) {
 			$place = $this->locals[spl_object_id($local)] = $this->record_slot($type);
 			if ($local->initializer->constructs_inline_record()) $this->initialize_record($place, $local->initializer);
-			else $this->scoped(fn() => $this->initialize_record_value($place, $local->initializer));
+			else $this->scoped(fn() => $this->initialize_record_value($place, $local->initializer, fresh: true));
 			$this->complete_record($type, $place, $local->initializer->constructs_inline_record());
 			return;
 		} elseif ($record->fields || $record->base_reference !== null || $type->constructor() !== null || $drop === null) {
@@ -358,7 +358,7 @@ trait Lowered_Records
 			}
 			if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type]) || isset(lowered_layout::NATIVE_FIELDS[$place->type]) || $place->type === 'vector_bool_t' || ($place->type === 'vector' && isset($values[$field->short_name]))) {
 				if (isset($values[$field->short_name])) {
-					$this->commit_field($place, $values[$field->short_name]);
+					$this->commit_field($place, $values[$field->short_name], field_lifetime::move_new);
 				} elseif (field_lifetime::guarded($place->type)) {
 					$this->function->instructions[] = new lowered_field_lifetime($place, field_lifetime::start);
 				}

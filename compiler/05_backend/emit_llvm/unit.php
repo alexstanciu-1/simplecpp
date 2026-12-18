@@ -17,40 +17,12 @@ require_once __DIR__ . '/stored_value.php';
 require_once __DIR__ . '/owners.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/tasks.php';
-
-/** A statically bound lifetime operation on a private inline field. */
-final class Llvm_Field_Adapter
-{
-	public function __construct(public private(set) string $type, public private(set) string $operation)
-	{
-	}
-
-	/** Emit a typed operation with the same alignment and extent as the IR field. */
-	public function body(string $symbol): string
-	{
-		$type = "scpp::$this->type";
-		if ($this->operation === 'deliver') {
-			return "extern \"C\" void $symbol(void* out, $type* source) noexcept { ::new (out) $type(static_cast<$type&&>(*source)); }\n";
-		}
-		$slot = "scpp_ir::inactive_field<$type>";
-		$argument = match ($this->operation) {
-			'copy', 'move' => ", $type* source",
-			default => '',
-		};
-		$action = match ($this->operation) {
-			'reserve' => "::new (out) $slot()",
-			'drop' => 'out->~inactive_field()',
-			default => "out->$this->operation(" . ($argument === '' ? '' : '*source') . ')',
-		};
-		return "static_assert(sizeof($slot) == sizeof($type) + alignof($type) && alignof($slot) == alignof($type));\n"
-			. "extern \"C\" void $symbol($slot* out$argument) { $action; }\n";
-	}
-}
+require_once __DIR__ . '/fields.php';
 
 /** Render scalar functions directly as LLVM IR. The native entry bridge supplies the runtime ABI. */
 final class Scalar_Llvm
 {
-	use Llvm_Sequences, Llvm_Hashes;
+	use Llvm_Sequences, Llvm_Hashes, Llvm_Fields;
 	use Scalar_Llvm_Function, Scalar_Llvm_Packs, Llvm_Cleanup_Unit, Llvm_Owners, Llvm_Generators, Llvm_Tasks;
 
 	/** PROPERTIES */
@@ -202,14 +174,16 @@ final class Scalar_Llvm
 	}
 
 	/** On failure the owner frees the allocation. End only the already constructed prefix here. */
-	private function construct_field(lowered_layout $layout, string $field, string $call, bool $fallible): string
+	private function construct_field(lowered_layout $layout, string $field, string $initializer, bool $fallible, string $extra = ''): string
 	{
 		$i = $layout->indices[$field];
+		$call = "@$initializer(ptr %f$i$extra)";
 		$text = "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
 		if (!$fallible) return $text . "  call void $call\n";
 		$drops = '';
 		foreach ($layout->fields as $previous => $type) {
 			if ($previous === $field) break;
+			if (field_lifetime::guarded($type)) continue; // Only reserved during heap layout initialization.
 			$nested = $this->owned_layouts[$type] ?? null;
 			if ($nested?->has_native_fields()) $drop = "destroy_fields_$type";
 			elseif ($layout->native_field($previous)) $drop = $this->field_drop($layout, $type);
@@ -252,8 +226,7 @@ final class Scalar_Llvm
 				foreach ($layout->fields as $field => $type) {
 					$nested = $this->owned_layouts[$type] ?? null;
 					if ($nested !== null && ($nested->has_native_fields() || in_array('shared', $nested->fields, true))) {
-						$i = $layout->indices[$field];
-						$text .= $this->construct_field($layout, $field, "@init_$type(ptr %f$i, ptr null)", $this->fallible_fields($nested));
+						$text .= $this->construct_field($layout, $field, "init_$type", $this->fallible_fields($nested), ', ptr null');
 						continue;
 					}
 					if ($type === 'vector_bool_t') {
@@ -311,14 +284,10 @@ final class Scalar_Llvm
 						continue;
 					}
 					if (isset(lowered_layout::NATIVE_FIELDS[$type])) {
-						$i = $layout->indices[$field];
-						if (field_lifetime::guarded($type)) {
-							$init = $this->field_adapter($type, 'reserve');
-							$text .= $this->construct_field($layout, $field, "@$init(ptr %f$i)", false);
-							continue;
-						}
+						// The aggregate zero store has already cleared the live byte.
+						if (field_lifetime::guarded($type)) continue;
 						$init = $this->native_field_initializer($type);
-						$text .= $this->construct_field($layout, $field, "@$init(ptr %f$i)", type_registry::NATIVE_STORAGE[$type]['fallible_default'] ?? false);
+						$text .= $this->construct_field($layout, $field, $init, type_registry::NATIVE_STORAGE[$type]['fallible_default'] ?? false);
 						continue;
 					}
 					if ($type === 'nullable_string') {
@@ -475,16 +444,6 @@ final class Scalar_Llvm
 		return $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $declarations . $this->cleanup_declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports . $this->definitions;
 	}
 
-	/** Publish one helper for each operation used by this unit. */
-	private function field_adapter(string $type, string $operation): string
-	{
-		$name = "scpp_{$type}_slot_$operation";
-		$this->runtime_calls[$name] ??= new Llvm_Field_Adapter($type, $operation);
-		$params = in_array($operation, ['copy', 'move', 'deliver'], true) ? 'ptr, ptr' : 'ptr';
-		$this->scalar_helpers[$name] = "declare void @$name($params)\n";
-		return $name;
-	}
-
 	/** Emit a single static binding for both heap and inline default construction. */
 	private function native_field_initializer(string $type): string
 	{
@@ -530,7 +489,7 @@ final class Scalar_Llvm
 			if ($binding instanceof Llvm_Field_Adapter) {
 				$header = lowered_layout::NATIVE_FIELDS[$binding->type];
 				$headers[$header] = "#include <$header>\n";
-				$headers['inactive_field'] = file_get_contents(__DIR__ . '/../native/inactive_field.hpp');
+				$headers['new'] = "#include <new>\n";
 				$native_values[$binding->type] = true;
 				$bodies .= $binding->body($symbol);
 				continue;

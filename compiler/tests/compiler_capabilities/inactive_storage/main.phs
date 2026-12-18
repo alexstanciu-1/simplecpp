@@ -81,4 +81,12 @@ function snapshots():int {
 }
 struct Pair { public json_pull_reader $first; public json_pull_reader $second; }
 function pair():int { $p Pair; return 1; }
-return pair()+control()+unused()+init()+later()+copied()+arg()+received()+directFail()+factoryFail()+nested()+nestedFail()+absent()+cycles()+snapshots();
+function branch(bool $first):int {
+    $v Needs;
+    if ($first) { $v = new Needs(2); }
+    $v = new Needs(1);
+    return $v->n;
+}
+function once():int { return branch(false); }
+function twice():int { return branch(true); }
+return once()+twice()+pair()+control()+unused()+init()+later()+copied()+arg()+received()+directFail()+factoryFail()+nested()+nestedFail()+absent()+cycles()+snapshots();
