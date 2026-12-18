@@ -34,6 +34,16 @@ foreach ([[], [$profiles, $profiles], [(object)(['fallible_default' => true] + (
         if ($groups === [$profiles] || !str_contains($error->getMessage(), 'native storage')) throw $error;
     }
 }
+foreach (['text_builder' => ['text_builders' => ['text_builder' => []]],
+          'string_parts_builder' => ['text_builders' => ['string_parts_builder' => []]],
+          'exception' => ['exception' => []]] as $kind => $publication) {
+    try {
+        prepareNativeStorage((object)[], $publication);
+        throw new \LogicException("Accepted missing profile for $kind");
+    } catch (\RuntimeException $error) {
+        if ($error->getMessage() !== "Missing native storage: $kind") throw $error;
+    }
+}
 // Keep the legacy core matrix fixture deliberately core-only; optional activation has its own proofs.
 $optionalWidths = $metadata->compiler->modules->{'runtime-numeric'}->types;
 foreach ($optionalWidths as $identity) {

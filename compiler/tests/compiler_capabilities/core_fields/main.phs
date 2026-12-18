@@ -1,0 +1,113 @@
+class FieldFailure extends Exception {}
+struct Pair {
+    public text_builder $text;
+    public string_parts_builder $parts;
+    public function __construct(text_builder $t, string_parts_builder $p) {
+        $this->text = $t;
+        $this->parts = $p;
+    }
+}
+struct Log {
+    public text_builder $text;
+    public string_parts_builder $parts;
+    public ?Exception $error;
+    public function append(string $s):void {
+        text_builder_append_string($this->text, $s);
+        string_parts_builder_append_string($this->parts, $s);
+    }
+}
+class Report {
+    public text_builder $text;
+    public string_parts_builder $parts;
+    public Exception $error;
+}
+function replace(Report &$owner):int {
+    $owner = new Report();
+    return 17;
+}
+function fail(Report &$owner):int {
+    $owner = new Report();
+    throw new Exception("later");
+}
+function delivered(Log $v):result<Log> { return $v; }
+function sentinel(Log $v):result_or_false<Log> { return $v; }
+function boolean(Log $v):result_or_bool<Log> { return $v; }
+function check():int {
+    $t text_builder;
+    $p string_parts_builder;
+    if (text_builder_byte_len($t) !== 0 || string_parts_builder_count($p) !== 0) { return 1; }
+    text_builder_append_string($t, "A");
+    string_parts_builder_append_string($p, "");
+    $pair = new Pair($t, $p);
+    if (text_builder_byte_len($pair->text) !== 1 || string_parts_builder_count($pair->parts) !== 1) { return 14; }
+    $x Log;
+    $x->text = $t;
+    $x->parts = $p;
+    $x->error = new Exception("original");
+    $y = $x;
+    $x->append("B");
+    if (text_builder_to_string($y->text) !== "A" || string_parts_builder_count($y->parts) !== 1) { return 2; }
+    if (text_builder_to_string($x->text) !== "AB" || string_parts_builder_count($x->parts) !== 2) { return 3; }
+    $y = $x;
+    $y->text = $y->text;
+    $y = $y;
+    $x->error = null;
+    try { throw $y->error; }
+    catch (Exception $e) { if ($e->get_message() !== "original") { return 4; } }
+    $x->error = new FieldFailure();
+    $clone = $x;
+    $x->error = null;
+    try { throw $clone->error; }
+    catch (FieldFailure $e) {}
+    catch (Exception $e) { return 15; }
+    $v value<Report>;
+    $v->text = $t;
+    $v->error = new Exception("v");
+    $w = $v;
+    if ($w->error->get_message() !== "v" || text_builder_byte_len($w->text) !== 1) { return 5; }
+    $h Report = new Report();
+    $old = $h;
+    text_builder_append_int($h->text, replace($h));
+    if (text_builder_take_string($old->text) !== "17" || text_builder_byte_len($h->text) !== 0) { return 6; }
+    if (text_builder_byte_len($old->text) !== 0) { return 7; }
+    try { string_parts_builder_append_int($h->parts, fail($h)); return 8; }
+    catch (Exception $e) { if ($e->get_message() !== "later") { return 9; } }
+    $opt ?Log = $y;
+    unset($opt);
+    if (isset($opt)) { return 10; }
+    $opt = $y;
+    if (!isset($opt)) { return 11; }
+    if (take($out) = delivered($y)) {
+        if (text_builder_to_string($out->text) !== "AB") { return 12; }
+    } else { return 13; }
+    if (take($first) = sentinel($y)) {
+        if (string_parts_builder_count($first->parts) !== 2) { return 16; }
+    } else { return 17; }
+    if (take($second) = boolean($y)) {
+        if (text_builder_byte_len($second->text) !== 2) { return 18; }
+    } else { return 19; }
+    return 0;
+}
+
+struct Nested { public Log $log; }
+function fresh<T>():T where T: DefaultConstructible, Copyable {
+    $out T;
+    return $out;
+}
+function rollback():int {
+    $b = fresh<text_builder>();
+    if (text_builder_byte_len($b) !== 0) { return 20; }
+    $src Nested;
+    $src->log->append("abcdefghijklm");
+    $dst Nested;
+    $dst->log->append("stable");
+    try { $dst = $src; return 21; }
+    catch (Exception $e) { if ($e->get_message() !== "injected") { return 22; } }
+    if (text_builder_to_string($dst->log->text) !== "stable") { return 23; }
+    if (string_parts_builder_to_string($dst->log->parts) !== "stable") { return 24; }
+    if (text_builder_byte_len($src->log->text) !== 13) { return 25; }
+    return 0;
+}
+$r = check();
+if ($r !== 0) { return $r; }
+return rollback();

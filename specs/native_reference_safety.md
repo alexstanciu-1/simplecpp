@@ -62,7 +62,7 @@ A write through the view, its lexical alias or an inline field is invalid. The v
 
 ### Explicit whole-field borrows
 
-A direct synchronous source function or nonvirtual method can bind an exact reference parameter to a declared field of the current receiver or a named local or parameter holding a shared record owner. Semantic preparation enforces this rule independently of optimization. Writable binding requires writable storage. A read-only binding uses the existing parameter capability. A value parameter still takes its ordinary snapshot.
+A direct synchronous source function, nonvirtual method or synchronous nonretaining builder helper can bind an exact reference parameter to a declared field of the current receiver or a named local or parameter holding a shared record owner. Semantic preparation enforces this rule independently of optimization. Writable binding requires writable storage. A read-only binding uses the existing parameter capability. A value parameter still takes its ordinary snapshot.
 
 The call selects the field slot when its argument is evaluated in written order, including for named arguments. A shared receiver stays alive through return or exception. Rebinding the holder later leaves the original field selected. Replacing the field on that same object is visible through the borrow. A helper can keep an ordinary value or shared handle read from the field under its normal assignment rules. Reference-returning, indirect, suspending and retaining calls, constructor arguments, and relocatable indexed elements remain outside this field-slot rule.
 

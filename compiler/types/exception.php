@@ -4,10 +4,10 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Canonical core Exception handle; source descendants reach it through settled nominal ancestry. */
-final class type_exception extends inheritable_type_definition implements ordinary_presence_type, nullable_provider
+final class type_exception extends inheritable_type_definition implements ordinary_presence_type, nullable_provider, native_field_value
 {
 	use copyable_value_type;
-	use stored_value_type;
+	use managed_value_storage;
 
 	/** PROPERTIES */
 	public private(set) runtime_function $factory;
@@ -56,6 +56,12 @@ final class type_exception extends inheritable_type_definition implements ordina
 	public function cpp_headers(): array /** list<string> */
 	{
 		return [$this->header];
+	}
+
+	/** Transferring a retained member internally grants no explicit source move. */
+	public function supports_value_move(): bool
+	{
+		return false;
 	}
 
 	public function supports_instance_field(): bool

@@ -85,17 +85,13 @@ foreach (['int', 'float', 'bool', 'string', 'byte', 'int8', 'int16', 'int32', 'u
 		check_storage(!$type->supports_collection_copy(), $name . ' acquired a collection recipe');
 	}
 }
-foreach (['text_builder', ...array_keys(type_registry::MODULE_VALUE_HEADERS)] as $name) {
+foreach ([...array_keys(type_registry::BUILDER_HEADERS), ...array_keys(type_registry::MODULE_VALUE_HEADERS)] as $name) {
 	$type = type_registry::resolve($name);
 	check_storage($type !== null, $name . ' missing provider definition');
 	$affinity = in_array($name, ['ui_app', 'ui_event', 'ui_window', 'webview'], true) ? thread_access::ui : thread_access::confined;
 	check_storage(thread_access::of($type) === $affinity && !thread_access::transferable($type), $name . ' provider affinity');
 	check_storage($type->supports_value_copy(), $name . ' provider promise');
 	check_storage($type->supports_storage(), $name . ' missing storage');
-	if ($name === 'text_builder') {
-		check_storage($type->concrete_storage_support('copy_constructible') === null, 'Builder storage alone cannot grant native copy');
-		continue;
-	}
 	$required = Value_Storage::NATIVE | Value_Storage::MANAGED;
 	check_storage(($type->storage_facts() & $required) === $required && isset(type_registry::NATIVE_STORAGE[$name])
 		&& type_registry::native_destructor($name)?->llvm_binding === "scpp_{$name}_drop"
@@ -317,6 +313,11 @@ foreach ([
 	'function f(?shared<S> $x):void {}' => 'cannot be nullable',
 	'function f():?weak<S> { return null; }' => 'cannot be nullable',
 	'$x ?unique<S> = null;' => 'cannot be nullable',
+	'function bad(Exception $x):Exception {return move($x);}' => 'Move requires Movable',
+	'function bad(?Exception $x):?Exception {return move($x);}' => 'Move requires Movable',
+	'function f():result<Exception> {return new Exception("x");}' => 'Unavailable runtime specialization',
+	'function f(?text_builder $x):void {}' => 'Unavailable runtime specialization',
+	'function f():result<string_parts_builder> {return new Exception("x");}' => 'Unavailable runtime specialization',
 	'function f():result<result<string>> { return null; }' => 'Unavailable runtime specialization',
 ] as $source => $reason) {
 	try {
@@ -395,7 +396,7 @@ if (type_registry::resolve('file_stamp') !== null) {
 		$project = new Incremental_Project($root, $root . '/resident', new entry_target(31));
 		$last = [];
 		$stamp = time();
-		foreach (['int', 'file_stamp', '', 'file_pin_handle', 'int'] as $index => $field) {
+		foreach (['int', 'file_stamp', '', 'file_pin_handle', 'text_builder', 'string_parts_builder', '', 'Exception', 'int'] as $index => $field) {
 			$path = $root . '/leaf.' . $suffix;
 			file_put_contents($path, $field === '' ? '' : str_replace('TYPE', $field, $provider));
 			touch($path, ++$stamp);

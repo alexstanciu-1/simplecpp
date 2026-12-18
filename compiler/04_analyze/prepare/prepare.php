@@ -3171,7 +3171,7 @@ final class Preparation
 	 * @param int[] $writes Local storage IDs invalidated by the call.
 	 */
 	private function bind_reference(ast_expression $argument, type_definition $type, array &$writes /** list<uint32> */, bool $readonly = false,
-		?ast_function_declaration $target = null, string $label = ''): void
+		?ast_function_declaration $target = null, string $label = '', bool $scoped = false): void
 	{
 		$storage = $argument instanceof ast_name_expression ? $argument->declaration() : null;
 		if (!$readonly && ($storage instanceof ast_constant_declaration || $storage instanceof runtime_integer_constant)) {
@@ -3179,7 +3179,7 @@ final class Preparation
 		}
 		if (!($storage instanceof ast_local_binding)) {
 			// A declared whole field has stable storage while its selected receiver lives.
-			if ($argument instanceof ast_field_expression && $target?->supports_scoped_borrow()) {
+			if ($argument instanceof ast_field_expression && ($scoped || $target?->supports_scoped_borrow())) {
 				$receiver = $argument->receiver;
 				if (($receiver instanceof ast_this_expression && $receiver->type_def() instanceof record_type_definition)
 					|| ($receiver instanceof ast_name_expression && $receiver->local_binding() !== null
@@ -3426,7 +3426,8 @@ final class Preparation
 				}
 			}
 			elseif ($runtime->is_reference($slot)) {
-				$this->bind_reference($argument, $type, $writes, label: $label);
+				$this->bind_reference($argument, $type, $writes, label: $label,
+					scoped: $slot === 0 && $runtime->receiver_method && !$runtime->retains_receiver && $type instanceof text_builder_type);
 			}
 			elseif ($runtime->is_const_reference($slot) && $type instanceof runtime_handle_type && $argument->type_def() === $type) {
 				// An exact provider borrow does not create an independent handle.

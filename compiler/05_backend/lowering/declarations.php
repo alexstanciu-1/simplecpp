@@ -67,7 +67,7 @@ final class lowered_layout
 	public const array VECTOR_MEMBERS = ['vector', 'vector_string', 'vector_bool_t'];
 	public const array BOX_MEMBERS = ['mixed', 'dynamic'];
 	public const array OPTIONAL_COLLECTION_WORDS = ['optional_sequence' => 4, 'optional_owner_hash' => 2];
-	public const array NATIVE_FIELDS = type_registry::MODULE_VALUE_HEADERS + self::NATIVE_POINTER_FIELDS;
+	public const array NATIVE_FIELDS = type_registry::MODULE_VALUE_HEADERS + type_registry::BUILDER_HEADERS + self::NATIVE_POINTER_FIELDS;
 	public const array NATIVE_POINTER_FIELDS = type_registry::RESOURCE_HANDLE_HEADERS + [
 		'json_document' => 'scpp/json/document.hpp',
 		'json_node' => 'scpp/json/document.hpp',
@@ -179,6 +179,17 @@ final class lowered_layout
 	public function has_heap_only_subobjects(): bool
 	{
 		return $this->owned_subobjects !== [] && !$this->managed_value;
+	}
+
+	/** A later fallible member acquisition must leave earlier destination fields intact.
+	 * @param array<string,lowered_layout> $layouts */
+	public function has_fallible_copy(array $layouts): bool
+	{
+		foreach ($this->fields as $kind) {
+			if (type_registry::NATIVE_STORAGE[$kind]['fallible_copy'] ?? false) return true;
+			if (($layouts[$kind]->managed_value ?? false) && $layouts[$kind]->has_fallible_copy($layouts)) return true;
+		}
+		return false;
 	}
 
 	/** One final-release order for both targets. Include only members with physical work.
@@ -618,13 +629,8 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = $optional;
 				continue;
 			}
-			if ($t instanceof type_exception) {
-				if ($record->kind !== record_kind::class_type || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
-				$fields[$field->short_name] = 'exception';
-				continue;
-			}
-			if ($t instanceof native_module_value || Scalar_Function_Lowering::native_nullable_handle_signature($t) || $t instanceof type_nullable_vector_string || Scalar_Function_Lowering::nullable_hash($t)) {
-				if ((!($t instanceof native_module_value) && $record->kind !== record_kind::class_type) || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
+			if ($t instanceof native_field_value || Scalar_Function_Lowering::native_nullable_handle_signature($t) || $t instanceof type_nullable_vector_string || Scalar_Function_Lowering::nullable_hash($t)) {
+				if ((!($t instanceof native_field_value) && $record->kind !== record_kind::class_type) || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = Scalar_Function_Lowering::native_value_name($t);
 				continue;
 			}

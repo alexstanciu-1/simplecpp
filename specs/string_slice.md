@@ -192,9 +192,21 @@ with its type name and an underscore, for example `text_builder_take_string`.
 | `string_parts_builder` | create, reserve, capacity, count, byte_len, append_string, append_int, append_bool, to_string, clear |
 | `text_builder` | create, reserve_bytes, capacity_bytes, byte_len, append_string, append_int, append_bool, to_string, take_string, clear |
 
-Construction produces an empty builder. Assignment and by-value parameters copy
+Both builders satisfy `DefaultConstructible`. An omitted local or instance
+field initializer constructs an empty builder. Inline records copy their
+builders independently. If copying fails, retire completed members and leave
+an existing replacement destination unchanged. Holder records may participate
+in nullable and result storage under the ordinary composition rules. This
+does not publish direct builder carriers.
+
+Synchronous builder helpers that borrow a builder without retaining it accept
+the same [scoped field slots](native_reference_safety.md#explicit-whole-field-borrows)
+as direct source calls. Queries preserve readonly access and mutations require
+writable storage. Select the receiver before evaluating later arguments.
+
+Assignment and by-value parameters copy
 the contents independently. Mutating helpers take a writable reference to an
-exact-type variable. Queries borrow their operand for the call. A PHP-flavor
+exact-type slot. Queries borrow their operand for the call. A PHP-flavor
 synchronous free function may declare a readonly builder parameter with
 `const text_builder &$value` or `const string_parts_builder &$value`.
 

@@ -177,12 +177,6 @@ final class record_type_definition extends inheritable_type_definition implement
 		if (!$this->supports_inline_layout()) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Inline class storage requires a non-polymorphic record without a base');
 		}
-		foreach ($this->declaration->fields as $field) {
-			$member = $field->storage_type();
-			if ($member instanceof type_exception) {
-				throw new diagnostic($site->source(), $site->byte_start(), 'Inline class field requires an inline copy and cleanup contract: ' . $field->short_name);
-			}
-		}
 	}
 
 	/** Inferred new owns a shared allocation. An exact destination may select inline or unique storage. */

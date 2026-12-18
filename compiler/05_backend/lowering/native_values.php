@@ -68,7 +68,7 @@ trait Lowered_Native_Values
 
 	public static function native_handle(type_definition $type): bool
 	{
-		return $type instanceof text_builder_type || ($type instanceof type_vector_float64 || $type instanceof type_vector_bool_t) || self::native_collection($type) || $type instanceof native_module_value;
+		return $type instanceof native_snapshot_value || $type instanceof type_vector_float64 || $type instanceof type_vector_bool_t || self::native_collection($type);
 	}
 
 	/** Published, owning result types whose by-value call arguments need independent storage. */
@@ -186,8 +186,11 @@ trait Lowered_Native_Values
 	/** Construct a fresh provider snapshot without acquiring a disposable default. */
 	private function direct_native_input(type_definition $type, ast_expression $source, int $conversion /** uint16 */): ?scalar_place
 	{
-		if (!$type instanceof native_module_value || $type !== $source->type_def() || $conversion !== value_conversion::identity
-			|| !field_lifetime::guarded($name = self::native_value_name($type))) return null;
+		if (!$type instanceof native_snapshot_value || $type !== $source->type_def() || $conversion !== value_conversion::identity) return null;
+		if ($source instanceof ast_name_expression || ($source instanceof ast_field_expression && $source->receiver instanceof ast_name_expression)) {
+			return $this->opaque_slot($type, $this->reference($source));
+		}
+		if (!field_lifetime::guarded($name = self::native_value_name($type))) return null;
 		if ($source instanceof ast_match_expression || ($source instanceof ast_ternary_expression && $source->when_true !== null)) {
 			$slot = $this->guarded_native_slot($name);
 			$this->write_conditional($source, function (ast_expression $arm, int $convert) use ($slot, $type) {
@@ -195,9 +198,6 @@ trait Lowered_Native_Values
 				else $this->commit_field($slot, $this->native_snapshot($type, $arm, $convert));
 			});
 			return $slot;
-		}
-		if ($source instanceof ast_name_expression || ($source instanceof ast_field_expression && $source->receiver instanceof ast_name_expression)) {
-			return $this->opaque_slot($type, $this->reference($source));
 		}
 		if (($input = self::moved_source($source)) !== null) {
 			$place = $this->function->place($name);

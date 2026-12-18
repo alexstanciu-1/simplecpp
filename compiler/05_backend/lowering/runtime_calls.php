@@ -262,7 +262,8 @@ trait Lowered_Runtime_Calls
 					$place = $this->opaque_slot($type);
 					$this->write_native_value($place, $type, $argument, $conversion);
 				} else {
-					$place = $this->reference($argument);
+					$place = $argument instanceof ast_field_expression && $argument->call_borrow
+						? $this->collection_place($argument) : $this->reference($argument);
 					if (!$fn->is_reference($slot) && $i !== array_key_last($operands) && $fn->borrowed_local !== $slot) $place = $this->opaque_slot($type, $place);
 				}
 				$args[$slot] = new lowered_runtime_argument($fn->is_reference($slot) && ($type instanceof text_builder_type || self::native_collection($type)) ? $place->type . '_ref' : ($type instanceof type_file_lock_handle && $fn->is_reference($slot) ? 'file_lock_ref' : $place->type), $place);

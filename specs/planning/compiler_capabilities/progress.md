@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-18
 
+**Composition 1.8** — [Core managed fields](core_field_storage.md#cf1cf7-verification). Both builders and both exception spellings compose in structs, shared classes and value classes. The 150-case matrix has 136 dual emissions, 14 expected reference restrictions and no lowering failures.
+
 **Composition 1.7** — [Borrowing, aliasing and reference lifetime](borrowing_aliasing.md#b1b7-results) B1–B7. Same-origin slot returns, cursor aliases and stable guard proofs. The standard and expanded matrices have no remaining lowering failures.
 
 **Composition 1.6** — [Destruction and final release](destruction_final_release.md#d1d7-implementation-and-verification) D1–D7. Shared record release order, nested rollback and successful carrier publication. The 37-case matrix emits on both backends and all 3,427 prior observations match.

@@ -239,8 +239,18 @@ enum replacement_mode
 	}
 }
 
+/** Native member operations and layout are validated at publication and native compilation. */
+interface native_field_value
+{
+}
+
+/** By-value parameters acquire a native snapshot. Reference parameters borrow the slot. */
+interface native_snapshot_value extends native_field_value
+{
+}
+
 /** Published native module values have a provider-owned delivery recipe. */
-interface native_module_value
+interface native_module_value extends native_snapshot_value
 {
 }
 
@@ -581,7 +591,7 @@ interface shared_value_lookup_type
 }
 
 /** An owning runtime text builder eligible for a readonly free-function parameter. */
-interface text_builder_type
+interface text_builder_type extends native_snapshot_value
 {
 }
 
@@ -966,7 +976,7 @@ enum default_construction
 		return match (true) {
 			$type instanceof nullable_type_definition => self::absent,
 			$type instanceof shared_record_type_definition && $type->required => self::deferred,
-			$type instanceof record_handle_definition, $type instanceof owned_callable_type, $type instanceof type_exception => self::empty,
+			$type instanceof record_handle_definition, $type instanceof owned_callable_type, $type instanceof type_exception, $type instanceof text_builder_type => self::empty,
 			$type instanceof record_type_definition => match (true) {
 				$type->declaration instanceof ast_payload_enum_declaration => self::unavailable,
 				$type->requires_constructor_inputs() => self::deferred,
@@ -1143,8 +1153,8 @@ abstract class type_definition
 	public function supports_value_move(): bool
 	{
 		if (!$this->supports_storage() || ($this->storage_facts() & Value_Storage::IN_PLACE_ONLY)) return false;
-		return $this->scalar_kind() !== null || $this instanceof native_module_value
-			|| $this instanceof private_value_transfer_type || $this instanceof text_builder_type
+		return $this->scalar_kind() !== null || $this instanceof native_snapshot_value
+			|| $this instanceof private_value_transfer_type
 			|| $this->concrete_storage_support('nothrow_move_constructible') === true;
 	}
 

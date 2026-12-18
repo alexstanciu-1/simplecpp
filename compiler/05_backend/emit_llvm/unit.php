@@ -685,6 +685,10 @@ final class Scalar_Llvm
 			if (in_array($type, ['nullable_string', 'result_bool_t', 'result_float64', 'result_or_false_float64',
 				'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string',
 				'nullable_vector_string', 'result_vector_string', 'vector_bool_t', ...lowered_layout::BOX_MEMBERS], true)) continue; // Already supplied by the native helpers.
+			if ($type === 'exception') {
+				$bodies .= lowered_layout::storage_checks($type);
+				continue;
+			}
 			$native_guard = match ($type) {
 				'result_mixed' => '__has_include(<scpp/json/decode_mixed.hpp>) || __has_include(<scpp/curl/getinfo.hpp>)',
 				'result_dynamic' => '__has_include(<scpp/json/decode.hpp>)',
@@ -726,6 +730,7 @@ final class Scalar_Llvm
 
 	private static function native_storage_type(string $type): string
 	{
+		if ($type === 'exception') return '[2 x ptr]';
 		$profile = type_registry::NATIVE_STORAGE[$type];
 		$unit = $profile['alignment'];
 		return '[' . intdiv($profile['size'], $unit) . ' x i' . (8 * $unit) . ']';
@@ -737,7 +742,6 @@ final class Scalar_Llvm
 		if (isset(lowered_stored_value::NATIVE_MEMBERS[$type])) return '[' . lowered_stored_value::NATIVE_MEMBERS[$type][1] . ' x i64]';
 		if (field_lifetime::guarded($type)) return '{ ' . self::native_storage_type($type) . ', i8 }';
 		if (isset(type_registry::NATIVE_STORAGE[$type])) return self::native_storage_type($type);
-		if ($type === 'exception') return '[2 x ptr]';
 		if (isset(lowered_layout::NATIVE_FIELDS[$type]) || isset($layout->record_tables[$type])
 			|| in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) return 'ptr';
 		return match ($type) {

@@ -199,6 +199,10 @@ trait Lowered_Record_Values
 	{
 		$consume = $write->replacement === replacement_mode::consume;
 		$value = $consume ? $this->reference($write->value->operand) : $this->record_source($write->value);
+		if (!$consume && $this->function->layouts[$value->type]->has_fallible_copy($this->function->layouts)) {
+			$value = $this->stage_record($value);
+			$consume = true;
+		}
 		$slot = $destination instanceof scalar_place ? $destination : $destination();
 		$this->copy_record($slot, $value, move_strings: $consume, transfer_members: $consume);
 	}

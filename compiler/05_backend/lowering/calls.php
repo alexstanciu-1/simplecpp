@@ -671,7 +671,7 @@ trait Scalar_Calls
 				} else $args[$slot] = $this->collection_place($operand);
 				continue;
 			}
-			if ($parameter !== null && (self::published_text_collection($parameter->type_def()) || $parameter->type_def() instanceof native_module_value
+			if ($parameter !== null && (self::published_text_collection($parameter->type_def()) || $parameter->type_def() instanceof native_snapshot_value
 				|| self::native_scalar_result($parameter->type_def()))) {
 				if ($parameter->mode === passing_mode::value) {
 					$args[$slot] = $this->native_snapshot($parameter->type_def(), $operand, $conversion);
@@ -764,7 +764,7 @@ trait Scalar_Calls
 				$native = $parameter?->type_def();
 				if ($native === null) {
 					$native = $operand->type_def();
-					if (!($native instanceof native_module_value) || self::native_value_name($native) !== $type) Scalar_Lowering::unsupported($operand);
+					if (!($native instanceof native_snapshot_value) || self::native_value_name($native) !== $type) Scalar_Lowering::unsupported($operand);
 				}
 				if ($operand instanceof ast_name_expression && $conversion === value_conversion::identity) {
 					$args[$slot] = $this->opaque_slot($native, $this->reference($operand));

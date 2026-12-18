@@ -1195,6 +1195,8 @@ function prepareCopyable(object $metadata, array &$plan): void {
 /** Validate the static storage profiles before publishing any field recipes. */
 function prepareNativeStorage(object $metadata, array &$plan): void {
     $values = ($plan['resource_types'] ?? []) + ($plan['regex_records'] ?? []) + ($plan['json_handles'] ?? []);
+    $values += $plan['text_builders'] ?? [];
+    if (isset($plan['exception'])) $values['exception'] = $plan['exception'];
     $profiles = [];
     foreach ($metadata->capabilities->native_storage ?? [] as $group) {
         fields($group, ['size', 'alignment', 'inert_default', 'fallible_default', 'fallible_copy', 'types']);

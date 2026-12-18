@@ -414,6 +414,7 @@ final class Scalar_Function_Lowering
 					continue;
 				}
 				$slot = $this->locals[spl_object_id($statement)] = $this->opaque_slot($type);
+				if ($statement->initializer instanceof ast_struct_default) continue;
 				if ($statement->initialization() === value_conversion::empty_carrier && $statement->initializer->type_def() === type_null::instance()) {
 					$this->value($statement->initializer);
 					continue;

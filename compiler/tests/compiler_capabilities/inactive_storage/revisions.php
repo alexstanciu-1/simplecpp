@@ -29,7 +29,8 @@ foreach (['cpp', 'llvm'] as $backend) {
 	$project = $create('resident');
 	$stamp = time();
 	$previous = [];
-	foreach (['json_pull_reader', 'json_document', '', 'json_pull_reader', 'json_pull_reader', 'json_pull_reader'] as $i => $type) {
+	foreach (['json_pull_reader', 'json_document', '', 'json_pull_reader', 'json_pull_reader', 'json_pull_reader',
+		'text_builder', 'string_parts_builder', 'Exception', '?Exception', '', 'text_builder'] as $i => $type) {
 		$drop = $i === 4 ? 'public function __destruct() { echo "D"; }' : '';
 		file_put_contents($root . '/type.phs', $type === '' ? '' : 'struct Holder { public ' . $type . ' $item; ' . $drop . ' }');
 		touch($root . '/type.phs', ++$stamp);

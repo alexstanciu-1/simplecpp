@@ -72,6 +72,13 @@ implicit storage, immovable subobjects, symbolic and native evidence,
 generic copy, composition restrictions, forward collection
 arguments and fresh versus incremental recovery in all four syntax flavors.
 
+[Core managed fields](core_fields/main.phs) groups builder snapshots, scoped
+mutation, exception identity, carrier delivery and rollback. Run
+`bash compiler/tests/compiler_capabilities/core_fields/run.sh` from the root
+on Linux with Clang, libc++ and the runtime and LLVM support archives built.
+The driver injects a throwing second copy through the linker's wrap option
+and runs both targets with sanitizers. Set `OPT=-O2` for the optimized check.
+
 [Nullable results](nullable_results.phs) and its [provider](nullable_results_provider.phs)
 exercise PHP `result<?int>` across source units. One executable per backend
 checks four states, both signed endpoints, method and function returns,

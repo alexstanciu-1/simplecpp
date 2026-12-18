@@ -75,7 +75,7 @@ final class Scalar_Lowering
 				$native_headers = array_merge($native_headers, $p->type_def()->cpp_headers());
 				continue;
 			}
-			if (Scalar_Function_Lowering::published_text_collection($type = $p->type_def()) || $type instanceof native_module_value
+			if (Scalar_Function_Lowering::published_text_collection($type = $p->type_def()) || $type instanceof native_snapshot_value
 				|| $input_storage === carrier_storage::native_scalar) {
 				$parameter_types[$i] = Scalar_Function_Lowering::native_value_name($type);
 				$inputs[] = match ($p->mode) {
@@ -138,12 +138,8 @@ final class Scalar_Lowering
 			}
 			if (!$p->type_reference instanceof ast_variadic_type_reference && !$fn->is_async && !$fn->has_receiver()
 				&& Scalar_Function_Lowering::native_handle($p->type_def())
-				&& ($p->mode === passing_mode::value || $p->type_def() instanceof text_builder_type)) {
-				$inputs[] = match ($p->mode) {
-					passing_mode::value => 'snapshot',
-					passing_mode::reference => 'place',
-					passing_mode::readonly_reference => 'view',
-				};
+				&& $p->mode === passing_mode::value) {
+				$inputs[] = 'snapshot';
 				$parameter_types[$i] = substr(ltrim($p->type_def()->cpp_type(), ':'), strlen('scpp::'));
 				$native_headers = array_merge($native_headers, $p->type_def()->cpp_headers());
 				continue;
