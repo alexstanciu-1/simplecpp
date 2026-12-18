@@ -294,7 +294,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */): record_layout_state
 	{
 		$this->dependencies->forget($this);
-		$storage = Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::REPLACEMENT | Value_Storage::SOURCE_COPY;
+		$storage = Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT | Value_Storage::SOURCE_COPY;
 		if ($this->declaration instanceof ast_payload_enum_declaration) {
 			foreach ($this->declaration->variants as $variant) {
 				foreach ($variant->payloads as $payload) {
@@ -393,7 +393,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		}
 		$bytes = $this->base()?->array_bytes() ?? 0;
 		if (($parent = $this->base()) !== null) $storage = Value_Storage::member($storage, $parent);
-		if ($this->declaration->is_restricted_union || $this->polymorphic()) $storage &= ~Value_Storage::REPLACEMENT;
+		if ($this->declaration->is_restricted_union || $this->polymorphic()) $storage &= ~Value_Storage::CARRIER;
 		if ($this->declaration->method('__destruct') !== null) $storage |= Value_Storage::AUTHORED_DROP;
 		$field_inputs = [];
 		foreach ($this->declaration->methods['__construct']->parameters ?? [] as $parameter) {
@@ -452,7 +452,7 @@ final class record_type_definition extends inheritable_type_definition implement
 					}
 				} elseif ($type instanceof nullable_record_type_definition) {
 					$type->payload_type->prepare_layout($symbols, $active, $work, $failed);
-					$type->payload_type->require_staged_storage($field);
+					$type->payload_type->require_carrier_storage($field);
 				} elseif (!($type instanceof record_handle_definition) && !$type?->supports_instance_field()) {
 					throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 						'Unsupported instance field type: ' . $field->type_reference->spelling());
@@ -500,6 +500,14 @@ final class record_type_definition extends inheritable_type_definition implement
 			}
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
+		// Nested authored bodies share one presence guard only when no managed
+		// siblings require interleaved release or throwing acquisition.
+		if ($storage & Value_Storage::NESTED_DROP) {
+			if ($this->declaration->kind !== record_kind::structure || $this->constructor() !== null) $storage &= ~Value_Storage::INACTIVE;
+			foreach ($this->declaration->fields as $field) {
+				if ($field->type_def()->storage_facts() & Value_Storage::MANAGED) $storage &= ~Value_Storage::INACTIVE;
+			}
+		}
 		$this->array_bytes = $bytes;
 		$this->storage = $storage;
 		$this->layout_state = $state;
@@ -567,15 +575,15 @@ final class record_type_definition extends inheritable_type_definition implement
 		return (bool)($this->storage & Value_Storage::SOURCE_COPY);
 	}
 
-	public function supports_staged_storage(): bool
+	public function supports_carrier_storage(): bool
 	{
-		return $this->supports_storage() && Value_Storage::can_replace($this->storage);
+		return $this->supports_storage() && (bool)($this->storage & Value_Storage::INACTIVE);
 	}
 
-	public function require_staged_storage(ast_node $site): void
+	public function require_carrier_storage(ast_node $site): void
 	{
-		if ($this->layout_ready() && !$this->supports_staged_storage()) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Nullable record requires staged copy, replacement and cleanup: ' . $this->name);
+		if ($this->layout_ready() && !$this->supports_carrier_storage()) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Nullable record requires inert backing and active cleanup: ' . $this->name);
 		}
 	}
 
@@ -1115,7 +1123,7 @@ abstract class record_handle_definition extends type_definition implements modif
 
 	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::REPLACEMENT | Value_Storage::MANAGED | Value_Storage::OWNER;
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::CARRIER | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	/** An omitted by-value argument can have an empty default for a copyable handle. */

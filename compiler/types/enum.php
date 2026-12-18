@@ -70,7 +70,7 @@ final class enum_type_definition extends type_definition implements nullable_pro
 	/** METHODS */
 	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::REPLACEMENT;
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT;
 	}
 
 	public function backing(): type_definition

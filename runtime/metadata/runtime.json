@@ -1373,16 +1373,16 @@
   },
   "capabilities": {
     "native_storage": [
-      {"size": 8, "alignment": 8, "fallible_default": false, "fallible_copy": false, "types": ["json_document", "curl_handle", "fcgi_exchange", "fcgi_listener", "file_stream", "unix_connection", "unix_listener", "mysqli", "mysqli_batch", "mysqli_cursor", "mysqli_layout", "mysqli_result", "mysqli_stmt", "fragment_session", "process_channel", "process_handle", "ui_app", "ui_event", "ui_window", "webview", "file_lock_handle", "file_pin_handle"]},
-      {"size": 16, "alignment": 8, "fallible_default": false, "fallible_copy": false, "types": ["json_node", "file_stamp"]},
-      {"size": 3, "alignment": 1, "fallible_default": false, "fallible_copy": false, "types": ["mysqli_transaction_state"]},
-      {"size": 8, "alignment": 8, "fallible_default": true, "fallible_copy": false, "types": ["json_pull_reader"]},
-      {"size": 32, "alignment": 8, "fallible_default": false, "fallible_copy": true, "types": ["regex_nullable_offset_capture", "regex_offset_capture"]},
-      {"size": 56, "alignment": 8, "fallible_default": false, "fallible_copy": true, "types": ["json_parse_error"]},
-      {"size": 136, "alignment": 8, "fallible_default": false, "fallible_copy": true, "types": ["curl_response"]},
-      {"size": 144, "alignment": 8, "fallible_default": false, "fallible_copy": true, "types": ["fcgi_request"]},
-      {"size": 112, "alignment": 8, "fallible_default": false, "fallible_copy": true, "types": ["function_fragment"]},
-      {"size": 72, "alignment": 8, "fallible_default": false, "fallible_copy": true, "types": ["process_output"]}
+      {"size": 8, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": false, "types": ["json_document", "curl_handle", "fcgi_exchange", "fcgi_listener", "file_stream", "unix_connection", "unix_listener", "mysqli", "mysqli_batch", "mysqli_cursor", "mysqli_layout", "mysqli_result", "mysqli_stmt", "fragment_session", "process_channel", "process_handle", "ui_app", "ui_event", "ui_window", "webview", "file_lock_handle", "file_pin_handle"]},
+      {"size": 16, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": false, "types": ["json_node", "file_stamp"]},
+      {"size": 3, "alignment": 1, "inert_default": true, "fallible_default": false, "fallible_copy": false, "types": ["mysqli_transaction_state"]},
+      {"size": 8, "alignment": 8, "inert_default": false, "fallible_default": true, "fallible_copy": false, "types": ["json_pull_reader"]},
+      {"size": 32, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["regex_nullable_offset_capture", "regex_offset_capture"]},
+      {"size": 56, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["json_parse_error"]},
+      {"size": 136, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["curl_response"]},
+      {"size": 144, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["fcgi_request"]},
+      {"size": 112, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["function_fragment"]},
+      {"size": 72, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["process_output"]}
     ],
     "copyable": {
       "builders": ["string_parts_builder", "text_builder"],

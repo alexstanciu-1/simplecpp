@@ -437,7 +437,7 @@ trait Scalar_Cpp_Function
 				$cleanup = $step->cleanup;
 				$drop = $cleanup->destructor instanceof inline_member_reset
 					? self::reset_member($cleanup->destructor, $cleanup->name) . ';'
-					: self::optional_record_drop($cleanup->destructor, $cleanup->present->name, '&' . $cleanup->name);
+					: self::optional_record_drop($cleanup->destructor, $cleanup->present->name, '&' . $cleanup->name, $cleanup->clear_presence);
 				$text .= "    $drop\n";
 				continue;
 			}
@@ -762,7 +762,7 @@ trait Scalar_Cpp_Function
 		$guard = 'optional_guard_' . $step->name;
 		return "    struct $guard {\n"
 			. "        int64_t& present;\n        const void* payload;\n"
-			. "        ~$guard() noexcept { " . self::optional_record_drop($step->destructor, 'present', 'payload') . " }\n"
+			. "        ~$guard() noexcept { " . self::optional_record_drop($step->destructor, 'present', 'payload', $step->clear_presence) . " }\n"
 			. "    } guard_$step->name{{$step->present->name}, &$step->name};\n";
 	}
 
@@ -774,10 +774,11 @@ trait Scalar_Cpp_Function
 		};
 	}
 
-	private static function optional_record_drop(lowered_destructor $drop, string $present, string $payload): string
+	private static function optional_record_drop(lowered_destructor $drop, string $present, string $payload, bool $clear = true): string
 	{
+		$reset = $clear ? "$present = 0; " : '';
 		$receiver = $drop->needs_receiver() ? $payload : '';
-		return "if ($present) { $present = 0; cleanup_{$drop->record}::drop($receiver); }";
+		return "if ($present) { {$reset}cleanup_{$drop->record}::drop($receiver); }";
 	}
 
 	/** @param array<string,string> $local Expressions scoped to this comparison. */

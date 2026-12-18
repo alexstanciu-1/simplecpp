@@ -9,13 +9,15 @@ final class lowered_optional_record
 	public private(set) scalar_place $storage;
 	public private(set) scalar_place $payload;
 	public private(set) scalar_place $present;
-	public private(set) ?lowered_cleanup_local $cleanup;
+	/** @var list<lowered_cleanup_local> Guards in construction order. */
+	public private(set) array $cleanup;
 	public private(set) ?scalar_place $error;
 	public private(set) ?scalar_place $alternate;
 
-	/** Bind one success slot and the protocol-specific alternative if present. */
+	/** Bind one success slot and the protocol-specific alternative if present.
+	 * @param list<lowered_cleanup_local> $cleanup */
 	public function __construct(scalar_place $storage, scalar_place $payload, scalar_place $present,
-		?lowered_cleanup_local $cleanup, ?scalar_place $error = null, ?scalar_place $alternate = null)
+		array $cleanup, ?scalar_place $error = null, ?scalar_place $alternate = null)
 	{
 		$this->storage = $storage;
 		$this->payload = $payload;
@@ -60,7 +62,7 @@ trait Lowered_Optional_Records
 			if ($slot instanceof scalar_place) $this->call_optional_record($source, $slot);
 			else $this->scoped(fn() => $this->call_optional_record($source, $slot->storage));
 		} elseif ($conversion !== value_conversion::empty_carrier || !$source instanceof ast_keyword_expression) {
-			$this->write_optional_record($slot instanceof scalar_place ? $this->optional_record_parts($slot) : $slot, $source, $conversion);
+			$this->write_optional_record($slot instanceof scalar_place ? $this->optional_record_parts($slot) : $slot, $source, $conversion, fresh: true);
 		}
 	}
 
@@ -96,8 +98,8 @@ trait Lowered_Optional_Records
 	{
 		$this->function->store($slot->present, 0);
 		if ($slot->alternate !== null) $this->function->store($slot->alternate, 0);
-		if ($slot->cleanup !== null) {
-			$this->function->instructions[] = $slot->cleanup;
+		foreach ($slot->cleanup as $guard) {
+			$this->function->instructions[] = $guard;
 			++$this->next_guard;
 		}
 	}
@@ -108,16 +110,30 @@ trait Lowered_Optional_Records
 		$present = $this->function->field($storage, 'present');
 		$payload = $this->function->field($storage, 'payload');
 		$source = $this->function->layouts[$storage->type]->optional_payload;
-		$drop = $source === null ? null : ($this->declarations->destructors[$source] ?? null);
-		$cleanup = null;
-		if ($drop !== null) {
-			$this->function->destructors[$drop->record] = $drop;
-			$cleanup = new lowered_cleanup_local($drop, $payload, present: $present);
-		}
+		$cleanup = $source === null ? [] : $this->payload_guards($payload, $source, $present);
 		$fields = $this->function->layouts[$storage->type]->fields;
 		return new lowered_optional_record($storage, $payload, $present, $cleanup,
 			isset($fields['error']) ? $this->function->field($storage, 'error') : null,
 			isset($fields['alternate']) ? $this->function->field($storage, 'alternate') : null);
+	}
+
+	/** A complete payload owns its subobjects in declaration order. The last
+	 * guard to run clears the common flag. @return list<lowered_cleanup_local> */
+	private function payload_guards(scalar_place $payload, string $source, scalar_place $present): array
+	{
+		$guards = [];
+		foreach ($this->function->layouts[$payload->type]->subobject_drops as $step) {
+			$member = $payload;
+			foreach ($step->path as $field) $member = $this->function->field($member, $field);
+			$drop = $this->declarations->destructors[$step->record];
+			$this->function->destructors[$drop->record] = $drop;
+			$guards[] = new lowered_cleanup_local($drop, $member, present: $present, clear_presence: !$guards);
+		}
+		if (($drop = $this->declarations->destructors[$source] ?? null) !== null) {
+			$this->function->destructors[$drop->record] = $drop;
+			$guards[] = new lowered_cleanup_local($drop, $payload, present: $present, clear_presence: !$guards);
+		}
+		return $guards;
 	}
 
 	/** Bind the private caller snapshot. Explicit writes can reset it, but scope exit belongs to the caller. */
@@ -340,8 +356,8 @@ trait Lowered_Optional_Records
 	/** Clear an old value after evaluating its replacement, or handle assignment of null. */
 	private function retire_optional_record(lowered_optional_record $slot): void
 	{
-		if ($slot->cleanup === null) $this->function->store($slot->present, 0);
-		else $this->function->instructions[] = new lowered_optional_record_reset($slot->cleanup);
+		if (!$slot->cleanup) $this->function->store($slot->present, 0);
+		foreach (array_reverse($slot->cleanup) as $guard) $this->function->instructions[] = new lowered_optional_record_reset($guard);
 	}
 
 	/** Reset releases owned payload members without constructing a new source value. */
@@ -370,13 +386,18 @@ trait Lowered_Optional_Records
 		$layout = $this->function->layouts[$target->type];
 		$empty = null;
 		foreach (array_reverse($layout->fields, true) as $field => $kind) {
-			if (($this->function->layouts[$kind] ?? null)?->managed_value) {
+			$nested = $this->function->layouts[$kind] ?? null;
+			if ($nested?->optional_payload !== null) {
+				$this->reset_optional_record($this->optional_record_parts($this->function->field($target, $field)));
+			} elseif ($kind === 'nullable_string') {
+				$this->clear_direct_carrier($this->function->field($target, $field));
+			} elseif ($nested?->managed_value) {
 				$this->reset_record_members($this->function->field($target, $field));
 			} elseif (($reset = inline_member_reset::tryFrom($kind)) !== null) {
 				$member = $this->function->field($target, $field);
 				$this->function->instructions[] = new lowered_optional_record_reset(new lowered_cleanup_local($reset, $member));
-			} elseif ($kind === 'sequence' || in_array($kind, lowered_layout::VECTOR_MEMBERS, true)) {
-				// These collections require their element-specific initialized backing for transfer.
+			} elseif (isset(type_registry::NATIVE_STORAGE[$kind]) || $kind === 'sequence' || in_array($kind, lowered_layout::VECTOR_MEMBERS, true)) {
+				// Reuse only backing whose default has been proved inert.
 				$empty ??= $this->record_layout_slot($layout);
 				$this->copy_field($layout, $field, $this->function->field($target, $field),
 					$this->function->field($empty, $field), move_strings: true, transfer_members: true);
@@ -385,10 +406,10 @@ trait Lowered_Optional_Records
 	}
 
 	/** Stage all potentially throwing work before retiring the destination. */
-	private function write_optional_record(lowered_optional_record $slot, ast_expression $source, int $conversion /** uint16 */): void
+	private function write_optional_record(lowered_optional_record $slot, ast_expression $source, int $conversion /** uint16 */, bool $fresh = false): void
 	{
 		$source = $this->awaited_operand($source);
-		$this->scoped(function () use ($slot, $source, $conversion) {
+		$this->scoped(function () use ($slot, $source, $conversion, $fresh) {
 			if ($source instanceof ast_throw_expression) {
 				$this->write_selected_value($slot->storage, $source);
 				return;
@@ -398,7 +419,7 @@ trait Lowered_Optional_Records
 				if ($source instanceof ast_ternary_expression && $source->when_true === null && self::record_carrier($source->condition->type_def())) {
 					$this->write_inline_record_elvis($slot, $source);
 				} else {
-					$this->write_conditional($source, fn(ast_expression $arm, int $convert) => $this->write_optional_record($slot, $arm, $convert));
+					$this->write_conditional($source, fn(ast_expression $arm, int $convert) => $this->write_optional_record($slot, $arm, $convert, $fresh));
 				}
 				return;
 			}
@@ -421,10 +442,15 @@ trait Lowered_Optional_Records
 			}
 			if ($conversion === value_conversion::empty_carrier) {
 				$this->value($source);
-				$this->reset_optional_record($slot);
+				if (!$fresh) $this->reset_optional_record($slot);
 				return;
 			}
 			if ($conversion === (value_conversion::WRAP | value_conversion::identity)) {
+				if ($fresh) {
+					$this->initialize_record_value($slot->payload, $source);
+					$this->function->store($slot->present, 1);
+					return;
+				}
 				$stage = $this->record_layout_slot($this->function->layouts[$slot->payload->type]);
 				$this->initialize_record_value($stage, $source);
 				$this->publish_optional_record($slot, $stage);
@@ -433,7 +459,7 @@ trait Lowered_Optional_Records
 			if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($source);
 			$move = $source instanceof ast_ownership_expression && $source->operation === 'move';
 			$from = $this->optional_record_operand($move ? $source->operand : $source);
-			$this->copy_optional_record($slot, $from, $move || $source instanceof ast_call_expression);
+			$this->copy_optional_record($slot, $from, $move || $source instanceof ast_call_expression, fresh: $fresh);
 		});
 	}
 
@@ -584,12 +610,13 @@ trait Lowered_Optional_Records
 	{
 		$type = $binding->type_def();
 		$slot = $this->record_slot($type);
-		if (($drop = $this->declarations->destructors[$type->name] ?? null) !== null) {
+		if (isset($this->declarations->destructors[$type->name]) || $this->function->layouts[$slot->type]->subobject_drops) {
 			$present = $this->take_record_presence[spl_object_id($binding)] = $this->function->place();
 			$this->function->store($present, 0);
-			$this->function->destructors[$drop->record] = $drop;
-			$this->function->instructions[] = new lowered_cleanup_local($drop, $slot, present: $present);
-			++$this->next_guard;
+			foreach ($this->payload_guards($slot, $type->name, $present) as $guard) {
+				$this->function->instructions[] = $guard;
+				++$this->next_guard;
+			}
 		}
 		return $slot;
 	}

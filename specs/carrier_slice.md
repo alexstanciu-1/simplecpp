@@ -37,6 +37,15 @@ only the active alternative, including on exceptional exit. Published
 runtime functions retain their existing ABI. Collections, mixed and dynamic
 gain no additional publications here.
 
+Formation requires inactive storage and safe destruction of the active
+alternative. Constructing success requires the selected initialization.
+Copying out requires payload copy construction. Consuming or forwarding
+requires the corresponding delivery operation. A result has no general
+requirement to retire a payload to reusable absence or replace it.
+Taking into an existing variable requires replacement on that destination.
+Taking into fresh storage requires initialization only. These rules apply
+equally to all three result protocols and compose with the exact success type.
+
 For a copyable success type, repeated extraction produces independent value
 copies under its usual rules, including retaining shared handles. For a
 move-only success type the following rules apply to all three protocols.

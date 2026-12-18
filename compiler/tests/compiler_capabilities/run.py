@@ -23,7 +23,7 @@ SUCCESS_OUTPUT = {
     'global_writes': b'local!abababp\0qFok!falsetrue14933.5truenull62014p\0qC5p\0qCJ1655',
     'record_references': b'8xy7x7x1010xz147x7x23232121476ab5aD5D62O28abxP48abxabxxP8B9H7H',
     'async_delivery': b'1D21D3A4D51D4BD1D4D6C7426x139truetruefalseoktruetrue3RPRRF123R2.5true7D7',
-    'value_move': b'BA1BA2BA3BA45BA6BA78BA9FAD2D2',
+    'value_move': b'aG2G1bcG2G1deG2G1G2G1BA1BA2BA3BA45BA6BA78BA9FAD2D2',
     'value_copy': b'77D7F8D81233null25abfalsetrue44aabxxy',
     'value_construction': b'340D7D8D69D9CD2D1XD1D2XD5Y4D4',
     'value_storage': b'LLLRNNRRRRIIISSSFrollbackDE',

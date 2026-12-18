@@ -237,6 +237,73 @@ function clean_words(int $i, bool $b):int {
     if (isset($ints) || isset($map)) {return 42;}
     return 0;
 }
+struct LabelPart { public ?string $text; }
+struct Parcel { public ?LabelPart $part; }
+function make_parcel(bool $fail):result<Parcel> {
+    if ($fail) { return new Exception("absent"); }
+    $item LabelPart;
+    $item->text = "a persistent label that outlives the source";
+    $p Parcel;
+    $p->part = $item;
+    return $p;
+}
+function forward_parcel(bool $fail):result<Parcel> { return make_parcel($fail); }
+function parcel_alt(bool $fail):result_or_bool<?Parcel> {
+    if ($fail) {return true_sentinel;}
+    return null;
+}
+function parcel_label(Parcel $v):string {
+    $part LabelPart = $v->part;
+    return $part->text ?? "empty";
+}
+function unexpected_parcel():Parcel {throw new Exception("eager fallback");}
+function check_parcel():int {
+    $r = forward_parcel(false);
+    if (!(take($a) = $r)) { return 61; }
+    if (!(take($b) = $r)) { return 62; }
+    $x ?Parcel = $a;
+    $a->part = null;
+    $c Parcel = $x;
+    $x = $b;
+    unset($x);
+    $x = null;
+    if (isset($x)) {return 63;}
+    $x ??= $c;
+    $x ??= unexpected_parcel();
+    unset($x);
+    if (take($c) = forward_parcel(true)) {return 64;}
+    if (parcel_label($c) !== "a persistent label that outlives the source") {return 65;}
+    if (!(take($x) = parcel_alt(false))) {return 66;}
+    if (isset($x) || is_success(parcel_alt(true))) {return 67;}
+    return 0;
+}
+struct Guarded { public int $n; public function __destruct() {echo "G", $this->n;} }
+struct GuardPair {public Guarded $one; public Guarded $two;}
+function checked_envelope(bool $fail):result_or_false<GuardPair> {
+    if ($fail) {return false_sentinel;}
+    $e GuardPair;
+    $e->one->n=1;
+    $e->two->n=2;
+    return $e;
+}
+function check_envelope():void {
+    $missing ?GuardPair = null;
+    unset($missing);
+    $failure = checked_envelope(true);
+    if (take($never) = $failure) {throw new Exception("unexpected");}
+    echo "a";
+    $r = checked_envelope(false);
+    echo "b";
+    if (take($live) = $r) {
+        $optional ?GuardPair = $live;
+        echo "c";
+        unset($optional);
+        echo "d";
+    }
+    echo "e";
+}
+if (check_parcel() !== 0) {return 60;}
+check_envelope();
 reset_holds();
 $cleaned = clean_words(17, true);
 if ($cleaned !== 0) { return $cleaned; }

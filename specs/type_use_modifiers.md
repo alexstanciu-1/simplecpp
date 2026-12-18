@@ -71,6 +71,16 @@ grants no additional source permissions. In particular, resetting an
 optional payload does not reset a result protocol. A successful null
 payload remains distinct from failure.
 
+Formation of an optional requires storage for absence and safe destruction
+of a live value. It does not require default construction, copying, moving
+or replacement. Constructing a present value requires the selected
+initialization operation. Clearing requires retirement to reusable absence.
+Preparation checks assignment against both possible destination states,
+even immediately after initialization to null. A potentially throwing
+acquisition must complete before a live destination is retired. A staged
+replacement requires a safe commit. An operation unavailable for the
+payload is diagnosed at the use that requests it.
+
 ## Owning and observing handles
 
 Explicit shared, unique and weak handles already admit emptiness. Carrier formation follows the [composition rules](#carrier-composition). Redundant storage overrides are rejected. Shared and unique owning targets must have a value type. A copyable handle parameter can default to null. A required ordinary object parameter and a unique parameter cannot use that default.

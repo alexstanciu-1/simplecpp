@@ -4,7 +4,7 @@ Doc Status: planning
 
 Last reviewed: 2026-12-18
 
-**Composition 1.5C** — [Carrier reset and retirement](carrier_reset.md) CR1–CR5 implemented. Of 1,149 probes, 61 additional cases emit on both backends and all 762 frontend stops are unchanged. Review [eligibility](carrier_reset.md#eligibility-at-the-cr6-boundary) before CR6.
+**Composition 1.5C** — [Carrier reset and retirement](carrier_reset.md#cr61cr68-formation-and-operation-checks) CR1–CR6.8 implemented. Of 75 candidate field profiles, 56 support nullable formation and each result protocol, 55 support ordinary nullable replacement. Review provider backing and nested cleanup before further publication.
 
 **Composition 1.5B** — [Common field storage and lifetime](imported_field_storage.md#implementation-and-verification) F1–F11 implemented. All 693 provider cases emit on both backends. The replacement replay now has 487 emissions, 94 frontend rejections and three deferred field layouts (two builders and Exception).
 

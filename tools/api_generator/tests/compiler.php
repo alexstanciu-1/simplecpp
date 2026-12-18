@@ -23,7 +23,7 @@ $metadata = decode(readFile($root . '/runtime/metadata/runtime.json'), 'metadata
 // A newly published value uses a common profile. Missing or contradictory proof fails before emission.
 $profiles = clone $metadata->capabilities->native_storage[0];
 $profiles->types = ['probe_value'];
-foreach ([[], [$profiles, $profiles], [(object)(['size' => 3] + (array)$profiles)], [$profiles]] as $groups) {
+foreach ([[], [$profiles, $profiles], [(object)(['fallible_default' => true] + (array)$profiles)], [(object)(['size' => 3] + (array)$profiles)], [$profiles]] as $groups) {
     $publication = ['resource_types' => ['probe_value' => []]];
     $source = (object)['capabilities' => (object)['native_storage' => $groups]];
     try {

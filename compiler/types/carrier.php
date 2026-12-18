@@ -26,9 +26,9 @@ abstract class carrier_type_definition extends type_definition implements presen
 		// A published protocol owns a return slot even when ordinary destinations are forbidden.
 		if (!Resolved_Value::allows_absence($this)) return Value_Storage::STORABLE;
 		$payload = $this->payload_type;
-		if ($payload->scalar_kind() === value_kind::string) return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::RETIRE;
+		if ($payload->scalar_kind() === value_kind::string) return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::CARRIER;
 		if ($payload instanceof enum_type_definition || in_array($payload->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean], true)) {
-			return Value_Storage::STORABLE | Value_Storage::REPLACEMENT;
+			return Value_Storage::STORABLE | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT;
 		}
 		return $payload->storage_facts() & Value_Storage::STORABLE;
 	}
@@ -36,6 +36,11 @@ abstract class carrier_type_definition extends type_definition implements presen
 	public function supports_value_move(): bool
 	{
 		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_value_move();
+	}
+
+	/** Published carriers supply their own complete slot operations. */
+	public function require_write(ast_node $site, bool $clear): void
+	{
 	}
 
 	public function supports_copy_assignment(): bool
@@ -488,13 +493,34 @@ final class nullable_record_type_definition extends application_optional_type im
 
 	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::MANAGED | ($this->payload_type->storage_facts() & ~(Value_Storage::REPLACEMENT | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
+		$facts = $this->payload_type->storage_facts();
+		return Value_Storage::MANAGED | ($facts & ~(Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::OPTIONAL_ELEMENT));
+	}
+
+	/** Ordinary assignment must handle both possible states of an existing destination. */
+	public function require_write(ast_node $site, bool $clear): void
+	{
+		$facts = $this->payload_type->storage_facts();
+		if ($clear ? ($facts & Value_Storage::RETIRE) : Value_Storage::can_replace($facts)) return;
+		$operation = $clear ? 'retirement' : 'replacement';
+		throw new diagnostic($site->source(), $site->byte_start(), "Nullable $operation unavailable for " . $this->payload_type->name);
+	}
+
+	public function supports_copy_assignment(): bool
+	{
+		return Value_Storage::can_replace($this->payload_type->storage_facts()) && parent::supports_copy_assignment();
+	}
+
+	public function supports_move_assignment(): bool
+	{
+		return Value_Storage::can_replace($this->payload_type->storage_facts()) && parent::supports_move_assignment();
 	}
 
 	/** The native optional container copies its payload directly and cannot retain raw handles. */
 	public function supports_collection_copy(): bool
 	{
-		return !($this->storage_facts() & Value_Storage::OWNER) && $this->payload_type->supports_collection_copy();
+		$facts = $this->payload_type->storage_facts();
+		return ($facts & Value_Storage::OPTIONAL_ELEMENT) && !($facts & Value_Storage::OWNER) && $this->payload_type->supports_collection_copy();
 	}
 
 	public function lower_cpp_condition(string $value, bool $negated = false): string
@@ -576,7 +602,7 @@ final class aggregate_result_type_definition extends result_type_definition
 	public static function eligible(type_definition $type): bool
 	{
 		if ($type instanceof nullable_type_definition) $type = $type->resolved_payload();
-		if ($type instanceof record_type_definition) return $type->supports_staged_storage();
+		if ($type instanceof record_type_definition) return $type->supports_carrier_storage();
 		if ($type instanceof record_handle_definition) return !$type->payload->exception_descendant()
 			&& ($type->supports_value_copy() || $type->concrete_storage_support('nothrow_move_constructible') === true);
 		return $type instanceof enum_type_definition || $type->integer_fits_int64()

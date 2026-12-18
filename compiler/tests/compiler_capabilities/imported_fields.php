@@ -48,6 +48,31 @@ function exercise$id():bool {
 }
 PHS;
 		$calls[] = "if (!exercise$id()) { echo \"$shape $type\"; return 1; }";
+		if ($shape !== 'struct' || !type_registry::NATIVE_STORAGE[$type]['inert_default']) continue;
+		$cases[] = <<<PHS
+function produce$id($holder \$v, bool \$fail):result<$holder> {
+    if (\$fail) {return new Exception("failure");}
+    return \$v;
+}
+function forward$id($holder \$v):result<$holder> {return produce$id(\$v,false);}
+function observe$id():bool {
+    \$source $holder;
+    \$slot ?$holder = null;
+    \$slot = \$source;
+    \$other = \$slot;
+    unset(\$slot);
+    if (isset(\$slot) || !isset(\$other)) {return false;}
+    \$slot = move(\$other);
+    \$slot = null;
+    \$r = forward$id(\$source);
+    if (!(take(\$a) = \$r)) {return false;}
+    if (!(take(\$b) = \$r)) {return false;}
+    if (take(\$a) = produce$id(\$b,true)) {return false;}
+    \$slot = \$a;
+    return isset(\$slot);
+}
+PHS;
+		$calls[] = "if (!observe$id()) { echo \"carrier $type\"; return 2; }";
 	}
 }
 if (!$cases) throw new RuntimeException('No native values published');

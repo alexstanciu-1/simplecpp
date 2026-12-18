@@ -112,11 +112,16 @@ final class Value_Storage
 		| ((self::COPY | self::MOVE_CONSTRUCT | self::MOVE_ASSIGN) << 4);
 	/** Acquire a complete private copy before changing the destination. */
 	public const int STAGE /** uint32 */ = 256;
+	/** Inactive backing is inert and the live alternative has a complete cleanup plan. */
+	public const int INACTIVE /** uint32 */ = 262144;
 	/** End the live payload leaving inert, reusable backing. */
 	public const int RETIRE /** uint32 */ = 65536;
 	/** Transfer into inactive backing without throwing or retaining the source. */
 	public const int TRANSFER /** uint32 */ = 131072;
 	public const int REPLACEMENT /** uint32 */ = self::STAGE | self::RETIRE | self::TRANSFER;
+	public const int CARRIER /** uint32 */ = self::INACTIVE | self::REPLACEMENT;
+	/** Optional collection elements require their own published copy and drop transport. */
+	public const int OPTIONAL_ELEMENT /** uint32 */ = 524288;
 
 	/** Only an embedded authored destructor needs separate partial-construction guards. */
 	public const int AUTHORED_DROP /** uint16 */ = 512;
@@ -154,9 +159,11 @@ final class Value_Storage
 	/** Merge an already bound member. A handle contributes its own operations without visiting its target. */
 	public static function compose(int $facts /** uint32 */, int $member /** uint32 */): int /** uint32 */
 	{
-		$common = self::STORABLE | self::NATIVE | self::REPLACEMENT | self::SOURCE_COPY;
+		$common = self::STORABLE | self::NATIVE | self::CARRIER | self::OPTIONAL_ELEMENT | self::SOURCE_COPY;
 		if ($member & self::AUTHORED_DROP) {
-			$member &= ~(self::AUTHORED_DROP | self::REPLACEMENT);
+			// Guarded subobject cleanup can retire a fully constructed value. A private
+			// copy cannot yet be committed without duplicating authored destruction.
+			$member &= ~(self::AUTHORED_DROP | self::STAGE | self::TRANSFER | self::OPTIONAL_ELEMENT);
 			$member |= self::NESTED_DROP | self::MANAGED;
 		}
 		return ($facts & $member & $common) | (($facts | $member) & ~$common);
@@ -212,6 +219,7 @@ enum replacement_mode
 	public static function prepare(type_definition $type, ast_expression $source, int $conversion /** uint16 */,
 		?ast_local_binding $local = null): self
 	{
+		if ($type instanceof carrier_type_definition) $type->require_write($source, $conversion === value_conversion::empty_carrier);
 		$identity = $conversion === value_conversion::identity && $source->type_def() === $type;
 		$delivery = $identity ? value_delivery::of($source) : value_delivery::construct;
 		if ($delivery === value_delivery::copy && !$type->supports_copy_assignment())
@@ -250,7 +258,8 @@ trait managed_value_storage
 {
 	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::TRANSFER;
+		$operations = self::INERT_DEFAULT ? Value_Storage::CARRIER : Value_Storage::STAGE | Value_Storage::TRANSFER;
+		return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::NATIVE | $operations;
 	}
 }
 
@@ -1122,7 +1131,7 @@ abstract class type_definition
 		$kind = $this->scalar_kind();
 		if ($kind === null) return 0;
 		if ($kind === value_kind::null) return Value_Storage::STORABLE;
-		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::REPLACEMENT | ($kind === value_kind::string ? Value_Storage::MANAGED : 0);
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT | ($kind === value_kind::string ? Value_Storage::MANAGED : 0);
 	}
 
 	/** Concrete providers require published copy evidence unless a layout supplies its own proof. */

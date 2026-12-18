@@ -2321,6 +2321,7 @@ final class Preparation
 		foreach ($take->outputs as $index => $output) {
 			$expected = $index === 0 ? $type->payload_type : ($type->has_error_alternative() && $index === 1 ? type_registry::exception() : type_bool::instance());
 			if ($output instanceof ast_produced_binding) {
+				if ($while_test && $expected instanceof carrier_type_definition) $expected->require_write($output, false);
 				$output->settle_type($expected);
 				$this->local_frames[array_key_last($this->local_frames)][$output->declaration_key()] = $output;
 				$slot = $output;
@@ -2329,6 +2330,7 @@ final class Preparation
 				if (ast_writable_element::origin($slot) !== null) throw new diagnostic($output->source(), $output->byte_start(), 'take requires whole-variable output storage');
 				if ($index !== 0) $this->require_take_ready($output, $slot);
 				if ($slot->type_def() !== $expected) throw new diagnostic($output->source(), $output->byte_start(), 'take output requires exact ' . $expected->name);
+				if ($expected instanceof carrier_type_definition) $expected->require_write($output, false);
 				$output->settle_local($slot, unknown: true);
 				$this->record_assignment($slot, null);
 			}

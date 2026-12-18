@@ -877,13 +877,16 @@ trait Lowered_Carriers
 	}
 
 	/** Publish one successful extraction using the payload's existing transfer contract. */
-	private function transfer_carrier_payload(lowered_carrier_operand $operand, scalar_place $out): void
+	private function transfer_carrier_payload(lowered_carrier_operand $operand, scalar_place $out, bool $fresh = false): void
 	{
 		$slot = $operand->slot;
 		if ($slot instanceof lowered_optional_record) {
 			$type = $operand->source->type_def();
 			if ($type->payload_type instanceof record_type_definition) {
-				$this->replace_record($out, $slot->payload);
+				if ($fresh) $this->copy_record($out, $slot->payload);
+				else $this->replace_record($out, $slot->payload);
+			} elseif ($fresh && $type->payload_type instanceof nullable_record_type_definition) {
+				$this->copy_optional_record($this->optional_record_parts($out), $this->optional_record_parts($slot->payload), fresh: true);
 			} else $this->transfer_success($out, $slot, $type->consumes_payload());
 		} elseif ($operand->storage === carrier_storage::split || $operand->storage === carrier_storage::result_integer) {
 			$this->function->store($out, $this->carrier_word($operand, true));
@@ -926,7 +929,8 @@ trait Lowered_Carriers
 			$source = $this->evaluate_carrier($take->input);
 			$present = $this->carrier_success($source);
 			$this->function->store($status, $present);
-			$this->on_success($present, fn() => $this->transfer_carrier_payload($source, $slots[0]),
+			$fresh = $take->outputs[0] instanceof ast_produced_binding && !$take->parent instanceof ast_while_statement;
+			$this->on_success($present, fn() => $this->transfer_carrier_payload($source, $slots[0], $fresh),
 				$this->take_record_presence[spl_object_id($take->slots[0])] ?? null);
 			if (isset($slots[1]) && $slots[1]->type === 'exception') $this->publish_carrier_error($source, $slots[1]);
 			$last = end($slots);

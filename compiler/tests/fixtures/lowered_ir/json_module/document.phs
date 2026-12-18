@@ -266,6 +266,7 @@ function saved_fields():value<ReaderFields> {
     return move($copy);
 }
 
+function retained_document(DocumentFields $input):result<DocumentFields> {return $input;}
 function check_field_storage():int {
     $a = saved_fields();
     $b value<ReaderFields> = new ReaderFields();
@@ -281,6 +282,12 @@ function check_field_storage():int {
         throw new Exception("rollback");
     } catch (Exception $expected) {
         $saved = $heap->data;
+        $optional ?DocumentFields = $saved;
+        $result = retained_document($saved);
+        if (!(take($held) = $result)) {return 5;}
+        $optional = $held;
+        unset($optional);
+        if (isset($optional) || !is_success(json_node_member($held->node, "k"))) {return 6;}
         if (!is_success(json_document_root($saved->doc))) { return 3; }
         if (!is_success(json_node_member($saved->node, "k"))) { return 4; }
         return 0;

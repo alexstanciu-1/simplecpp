@@ -99,7 +99,8 @@ foreach (['text_builder', ...array_keys(type_registry::MODULE_VALUE_HEADERS)] as
 	$required = Value_Storage::NATIVE | Value_Storage::MANAGED;
 	check_storage(($type->storage_facts() & $required) === $required && isset(type_registry::NATIVE_STORAGE[$name])
 		&& type_registry::native_destructor($name)?->llvm_binding === "scpp_{$name}_drop"
-		&& ($type->storage_facts() & Value_Storage::REPLACEMENT) === (Value_Storage::STAGE | Value_Storage::TRANSFER),
+		&& ($type->storage_facts() & Value_Storage::CARRIER) === (type_registry::NATIVE_STORAGE[$name]['inert_default']
+			? Value_Storage::CARRIER : Value_Storage::STAGE | Value_Storage::TRANSFER),
 		$name . ' incomplete field profile');
 }
 check_storage(thread_access::of($scalar) === thread_access::scalar, 'Worker scalar');
@@ -142,13 +143,16 @@ check_storage(!scpp\compiler\type_void::instance()->supports_storage()
 check_storage(storage_type('struct R { public int $n; public function __construct(int $n) { $this->n = $n; } } $r R = new R(1);')->supports_storage(),
 	'Storage should allow construction with arguments');
 $optional_field = storage_type('struct R { public ?string $s; } $r R;');
-check_storage($optional_field->supports_storage() && ($optional_field->storage_facts() & Value_Storage::REPLACEMENT) === Value_Storage::RETIRE,
-	'Storage must not grant staging');
+check_storage($optional_field->supports_storage() && Value_Storage::can_replace($optional_field->storage_facts()),
+	'Nullable text must support staged replacement');
 check_storage(Value_Storage::evidence(Value_Storage::NATIVE, 'unpublished') === null, 'Unknown native requirement');
 check_storage(Value_Storage::evidence(Value_Storage::compose(0, Value_Storage::MOVE_ONLY), 'copy_constructible') === false, 'Prohibition lost to unknown evidence');
 $nested = storage_type('struct D { public float $n; public function __destruct() {} } struct R { public D $d; } $r R;');
 check_storage(Generic_Capabilities::supports_copy($nested) && $nested->concrete_storage_support('copy_constructible') === true
 	&& !Value_Storage::can_replace($nested->storage_facts()), 'Source copy, native proof and staging must remain independent');
+$guarded = storage_type('struct D {public int $n;public function __destruct(){}} struct A {public D $v;} $a ?A=null;');
+check_storage($guarded->supports_storage() && $guarded->supports_value_copy() && !$guarded->supports_copy_assignment(),
+	'Formation and copy initialization must be independent of replacement');
 $defs = 'struct S { public int $n; } class C { public string $text; } ';
 $plans = new Lowered_Declarations();
 $other = new Lowered_Declarations();
@@ -292,10 +296,12 @@ foreach ([
 	'data struct Bad<T> where T: DefaultConstructible {public T $item; public function read():T {return $this->item;}}' => 'requires Copyable',
 	'function bad<T>(T $x):T where T: DefaultConstructible {$y T=$x; return $y;}' => 'requires Copyable',
 	'data struct Cell<T> where T: Copyable {public T $v;} function bad<T>():Cell<T> where T: Copyable {$c Cell<T> = {}; return $c;}' => 'Missing required argument',
-	'struct A { public ?string $v; } $a ?A = null;' => 'requires staged copy',
-	'struct A { public vector<float> $v; } $a ?A = null;' => 'requires staged copy',
-	'struct A { public vector<?int> $v; } $a ?A = null;' => 'requires staged copy',
-	'struct A { public hash<int,string> $v; } $a ?A = null;' => 'requires staged copy',
+	'struct D { public int $n; public function __destruct() {} } struct A {public D $v;} $a ?A = null; $v A; $a=$v;' => 'Nullable replacement unavailable',
+	'struct D {public int $n;public function __destruct(){}} struct A {public D $v;} function read():result<?A>{return null;} $x ?A=null; take($x)=read();' => 'Nullable replacement unavailable',
+	'struct A { public vector<float> $v; } $a ?A = null;' => 'requires inert backing',
+	'struct A { public vector<?int> $v; } $a ?A = null;' => 'requires inert backing',
+	'struct A { public hash<int,string> $v; } $a ?A = null;' => 'requires inert backing',
+	'struct A { public ?string $v; } $a vector<?A> = [];' => 'Unavailable runtime specialization',
 	'struct A { public shared<S> $v; } $a vector<?A> = [];' => 'Unavailable runtime specialization',
 	'struct A { public unique<S> $v; } $a A;' => 'move-only aggregate',
 	'function f(?S &$x):void {}' => 'synchronous by-value parameter',
@@ -359,7 +365,7 @@ foreach ([
 				$build->run();
 				check_storage($index !== 2 && $index !== 4, 'Accepted unavailable replacement in ' . $suffix);
 			} catch (diagnostic|diagnostic_group $error) {
-				check_storage(($index === 2 && str_contains($error->getMessage(), 'requires staged copy'))
+				check_storage(($index === 2 && str_contains($error->getMessage(), 'requires inert backing'))
 					|| ($index === 4 && str_contains($error->getMessage(), $suffix === 'py' ? 'value requires one concrete class' : 'Leaf')), $error->getMessage());
 			}
 		}
@@ -510,7 +516,7 @@ foreach ([
 	'reset' => [
 		'$v ?Item = null; unset($v); return 0;',
 		'struct Item {public %s $member;}',
-		['string', '?string', 'string'], 'Nullable record requires staged',
+		['?string', 'hash<int,string>', '?string'], 'Nullable record requires inert backing',
 	],
 	'replace' => [
 		'$v=1; probe<int>($v,3); return $v;',
@@ -549,7 +555,7 @@ foreach ([
 		$path = $root . '/provider.phs';
 		$invalid = $edit === match ($revision) {
 			'isolation' => 'string',
-			'reset' => '?string',
+			'reset' => 'hash<int,string>',
 			default => '',
 		};
 		file_put_contents($path, sprintf($provider, $edit));

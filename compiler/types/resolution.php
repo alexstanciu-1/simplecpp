@@ -286,7 +286,7 @@ final class Type_Resolution
 			?? throw new diagnostic($child->source(), $child->byte_start(), 'Unknown or unsupported type: ' . $child->spelling());
 		if ($target instanceof record_type_definition) {
 			$target->require_complete_value($child);
-			$target->require_staged_storage($syntax);
+			$target->require_carrier_storage($syntax);
 		} elseif ($target instanceof record_handle_definition && !($target instanceof shared_record_type_definition && $target->required)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'An explicit record handle cannot be nullable');
 		}

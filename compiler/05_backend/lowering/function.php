@@ -394,9 +394,13 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($statement::class === ast_assignment_statement::class && self::record_carrier($statement->local_def()->type_def())) {
-				if ($statement->operator !== null) Scalar_Lowering::unsupported($statement);
-				$this->write_optional_record($this->optional_record_binding($statement->local_def()),
-					$statement->value, $statement->conversion());
+				$slot = $this->optional_record_binding($statement->local_def());
+				$write = fn() => $this->write_optional_record($slot, $statement->value, $statement->conversion());
+				if ($statement->operator === binary_operator::coalesce) {
+					$this->begin_flow();
+					$this->short_selection($this->function->load($slot->present), null, $write);
+				} elseif ($statement->operator === null) $write();
+				else Scalar_Lowering::unsupported($statement);
 				continue;
 			}
 			if ($statement instanceof ast_local_declaration && self::native_value($type = $statement->type_def())) {

@@ -48,11 +48,12 @@ trait Llvm_Cleanup
 	{
 		$label = $this->name('drop.optional');
 		$present = $local->present->name;
+		$reset = $local->clear_presence ? "  store i64 0, ptr %$present\n" : '';
 		$receiver = $local->destructor->needs_receiver() ? "ptr %$local->name" : '';
 		return "  %$label.flag = load i64, ptr %$present\n"
 			. "  %$label.live = icmp ne i64 %$label.flag, 0\n"
 			. "  br i1 %$label.live, label %$label, label %$label.done\n"
-			. "$label:\n  store i64 0, ptr %$present\n"
+			. "$label:\n$reset"
 			. "  call void @drop_{$local->destructor->record}($receiver)\n"
 			. "  br label %$label.done\n$label.done:\n";
 	}

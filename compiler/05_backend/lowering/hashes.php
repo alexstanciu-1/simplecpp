@@ -893,7 +893,7 @@ trait Lowered_Hashes
 	{
 		$layout = $this->optional_record_layout($type, $source);
 		$slot = $this->optional_record_parts($this->record_layout_slot($layout));
-		$stage = new lowered_optional_record($slot->storage, $slot->payload, $slot->present, null);
+		$stage = new lowered_optional_record($slot->storage, $slot->payload, $slot->present, []);
 		$this->arm_optional_record($stage);
 		if ($conversion === (value_conversion::WRAP | value_conversion::identity)) {
 			$this->copy_record($stage->payload, $this->stage_hash_record($source));

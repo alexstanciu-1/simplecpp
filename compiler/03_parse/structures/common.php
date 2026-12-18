@@ -501,6 +501,7 @@ final class ast_unset_statement extends ast_reset_statement
 			|| $type instanceof weak_record_type_definition || $type instanceof owned_callable_type)) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot unset storage of type ' . $type->name);
 		}
+		if ($type instanceof carrier_type_definition) $type->require_write($this, true);
 		$this->settle_reset($local, $type instanceof carrier_type_definition ? reset_intent::absence : reset_intent::release);
 	}
 }
@@ -581,6 +582,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 			throw new diagnostic($this->source(), $this->byte_start(), 'Coalescing assignment requires a published nullable carrier');
 		}
 		$this->conversion = $storage->prepare_conversion($this->value, conversion_context::assignment);
+		if ($storage instanceof carrier_type_definition) $storage->require_write($this, $this->conversion === value_conversion::empty_carrier);
 		if ($local !== null) $this->settle_binding($local);
 	}
 

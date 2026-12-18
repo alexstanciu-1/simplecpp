@@ -1197,15 +1197,16 @@ function prepareNativeStorage(object $metadata, array &$plan): void {
     $values = ($plan['resource_types'] ?? []) + ($plan['regex_records'] ?? []) + ($plan['json_handles'] ?? []);
     $profiles = [];
     foreach ($metadata->capabilities->native_storage ?? [] as $group) {
-        fields($group, ['size', 'alignment', 'fallible_default', 'fallible_copy', 'types']);
+        fields($group, ['size', 'alignment', 'inert_default', 'fallible_default', 'fallible_copy', 'types']);
         $size = at($group, 'size');
         $alignment = at($group, 'alignment');
         requireThat(is_int($size) && $size > 0 && in_array($alignment, [1, 2, 4, 8], true)
             && $size % $alignment === 0, 'Invalid native storage layout');
         requireThat(is_bool(at($group, 'fallible_default')) && is_bool(at($group, 'fallible_copy')), 'Invalid native operation profile');
+        requireThat(is_bool(at($group, 'inert_default')) && !($group->inert_default && $group->fallible_default), 'Invalid native storage inactivity profile');
         foreach (names(at($group, 'types')) as $name) {
             requireThat(!isset($profiles[$name]), "Duplicate native storage: $name");
-            $profiles[$name] = compact('size', 'alignment') + ['fallible_default' => $group->fallible_default, 'fallible_copy' => $group->fallible_copy];
+            $profiles[$name] = compact('size', 'alignment') + ['inert_default' => $group->inert_default, 'fallible_default' => $group->fallible_default, 'fallible_copy' => $group->fallible_copy];
         }
     }
     foreach ($values as $name => $record) requireThat(isset($profiles[$name]), "Missing native storage: $name");

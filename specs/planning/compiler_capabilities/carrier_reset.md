@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-CR1–CR5 implemented. [Verification](#verification-on-dev002) and [eligibility](#eligibility-at-the-cr6-boundary) close this pass. CR6 requires review. The original audit sections describe the baseline at `91c5b1b55` after F1–F11.
+CR1–CR6.8 implemented. See the [CR6 comparison](#cr61cr68-formation-and-operation-checks) for current eligibility. The original audit sections describe the baseline at `91c5b1b55` after F1–F11.
 
 ## Baseline observations
 
@@ -83,7 +83,7 @@ Temporary PHP probes on dev002 used the expanded publication and checked prepara
 5. Split the [combined STAGE requirement](../../../compiler/types/definition.php#L113) into the evidence needed for live retirement, transfer into inactive storage and safe replacement. Derive plans on canonical types, with no runtime per-field dispatch. Preserve compact existing storage where it suffices. Review [nullable admission](../../../compiler/types/resolution.php#L289) and [result eligibility](../../../compiler/types/carrier.php#L576) separately.
 6. Review new publication after the existing paths pass. Start with nullable strings and nullable record members, then all eligible provider profiles together. Review collection transports, move-only aggregates and authored nested drops independently. Keep new source permissions subject to agreement.
 
-## Implementation
+## CR1–CR5 implementation
 
 - CR1 clarified [absence](../../type_use_modifiers.md#optional-values) and [retirement](../../destructors_v0_2.md#ownership-and-ordering). The [grouped move fixture](../../../compiler/tests/compiler_capabilities/value_move.phs) includes last-owner order, an observer, nested transfer, self-copy, throwing acquisition, repeated clear and collection controls. JSON and UI fixtures use initialized provider values.
 - CR2 prepares a [reset intent](../../../compiler/03_parse/structures/common.php#L429), forgets it on invalidation and reserves writable scalar places. [Local reset](../../../compiler/05_backend/lowering/storage.php#L36) selects the original binding, including the optional record table. Native null assignment and unset share inactive slot operations. The nullable diagnostic uses the same module-value transport as resource handles.
@@ -113,7 +113,7 @@ The 75 candidates tested one field inside a record. The same 21 field profiles e
 | Nullable enclosing record | 21 | 54 | 0 |
 | Each enclosing result family | 21 | 54 | 0 |
 
-For nullable records 46 candidates lacked a complete plan and eight stopped earlier. Each result family reported 46 unavailable specializations and eight earlier stops. Review nullable string staging and transfer first. Provider retirement needs proof of inert backing even for providers whose ordinary default constructor allocates or throws. No CR6 publication is included.
+For nullable records 46 candidates lacked a complete plan and eight stopped earlier. Each result family reported 46 unavailable specializations and eight earlier stops. Review nullable string staging and transfer first. Provider retirement needs proof of inert backing even for providers whose ordinary default constructor allocates or throws. These were the CR5 baseline decisions.
 
 ## Verification on dev002
 
@@ -154,3 +154,67 @@ Fresh sequential builds on CPU 8, median ms of three measured builds per backend
 | LLVM after | 107.05 | — | 13.15 | 6.29 | 47.88 | 81.27 | 188.17 |
 
 On CPU 7 the median of 18 PHP preparation samples per version (each a median of ten warmed preparations) changed from 6.849 to 6.840 ms for storage and 13.950 to 13.989 ms for generic records. PHP peaks rose by 6,576 and 6,552 bytes respectively. Generic output was byte-identical. The larger storage fixture grew from 180,757 to 195,766 emitted C++ bytes and 363,150 to 378,671 LLVM bytes. Repeated guards and member operations remain candidates for future consolidation. These samples establish comparable timing on the measured workloads only.
+
+## CR6.1–CR6.8 formation and operation checks
+
+Baseline `ab0e337c3`. The [optional](../../type_use_modifiers.md#optional-values) and [result](../../carrier_slice.md#source-result-use) contracts separate formation from the individual uses of an existing destination.
+
+| Slice | Decision and implementation |
+|---|---|
+| CR6.1 | Audited declaration, fresh initialization, transfer, copy, assignment, reset, protocol failure and extraction. A result cannot be reassigned. An existing take destination can be. |
+| CR6.2 | [Packed evidence](../../../compiler/types/definition.php#L116) represents inert backing with active cleanup independently of staging, retirement and transfer. An independent optional-element bit preserves collection publication. |
+| CR6.3 | [Formation](../../../compiler/types/struct.php#L578) requires storable payload and inactive storage evidence. All three aggregate result protocols share that check for record payloads. |
+| CR6.4 | [Prepared writes](../../../compiler/types/carrier.php#L501) distinguish retirement from full replacement. Check existing take outputs and repeatedly used loop outputs. Ordinary writes require the full plan even after null initialization. Coalescing assignment guards the RHS. |
+| CR6.5 | [Fresh delivery](../../../compiler/05_backend/lowering/optional_records.php#L57) constructs into unused backing. [Guards](../../../compiler/05_backend/lowering/optional_records.php#L122) share presence, run in reverse order and clear the flag on the last action. Nested optionals own their own presence. Nullable string uses its nonthrowing move for commit. |
+| CR6.6 | The generator validates a provider's explicit [inert default](../../../tools/api_generator/php/families.php#L1196) independently of copy fallibility. The common trait composes those facts. No runtime type dispatch, public layout change or change to published native entry points. LLVM gains a compiler support helper for nullable string move replacement. |
+| CR6.7 | [Grouped tests](../../../compiler/tests/compiler_capabilities/value_move.phs) cover failure, lazy assignment, forwarding, repeated extraction, nested drops and nullable records containing nullable text. [Storage tests](../../../compiler/tests/compiler_capabilities/value_storage_incremental.php) cover operation diagnostics, unchanged collection restrictions and incremental invalidation. The [provider driver](../../../compiler/tests/compiler_capabilities/imported_fields.php) and [JSON fixture](../../../compiler/tests/fixtures/lowered_ir/json_module/document.phs) cover retained native values. |
+| CR6.8 | Replayed the CR5 ledgers on dev002, compared generated code and measured native and preparation costs. |
+
+### CR6 eligibility
+
+Each row uses the same 75 field candidates as CR5. A profile counts once per shape when the probe function survives both emitters. For nullable formation, clear and fresh take, the separate 225-probe extension used an absent local, an initialized optional followed by unset, and a fresh output of result of optional followed by unset. The original refill row includes two clears and assignment of a present value.
+
+| Shape | CR5 emitted | CR6 emitted | CR6 frontend stops | CR6 lowering stops |
+|---|---:|---:|---:|---:|
+| Plain field | 62 | 62 | 8 | 5 |
+| Direct optional parameter clear | 22 | 22 | 53 | 0 |
+| Nullable enclosing record, refill | 21 | 55 | 20 | 0 |
+| Each of result, result_or_false and result_or_bool | 21 | 56 | 19 | 0 |
+| Nullable formation, clear and fresh take, each | — | 56 | 19 | 0 |
+
+The 35 additional formation profiles are nullable text, nullable record, 32 module values with inert defaults, and an embedded record with an authored destructor over scalar storage. The last profile permits construction and retirement. Replacing it still lacks a nonthrowing commit that avoids duplicate authored cleanup. Preparation rejects that write and preserves the valid type.
+
+The inactive proof for nested authored drops covers an enclosing struct without a custom constructor or managed siblings. Interleaved resource release and throwing acquisition need further proof. The provider exception is json_pull_reader, whose ordinary constructor allocates reader state. Its existing ordinary field support remains available. Supporting it here will need a separate way to establish inactive storage. Existing move-only aggregate, immovable source, collection transport, builder and exception boundaries remain in place.
+
+| Ledger | Cases | Both emitters before → after | Frontend stops after | Lowering stops after |
+|---|---:|---:|---:|---:|
+| Eligibility | 450 | 168 → 307 | 138 | 5 |
+| Actions | 441 | 80 → 80 | 360 | 1 |
+| Controls | 238 | 112 → 114 | 122 | 2 |
+| Scalar places | 20 | 19 → 19 | 1 | 0 |
+| Total | 1,149 | 379 → 520 | 621 | 8 |
+
+No previously emitting probe regressed. The 141 gains are 34 refills, 105 result returns and two controls. The eight lowering failures match CR5. The 2,752 existing replacement, control, class and provider rows matched exactly. These are emission probes. They include intentionally invalid source shapes and repeated controls.
+
+### CR6 verification
+
+dev002 default suite with 24 test jobs passed 963 of 989 tests with the same 26 failing names as CR5. All eight expanded focused tests passed. The compiler syntax and diff checks passed with no new style findings.
+
+Both grouped move programs printed `aG2G1bcG2G1deG2G1G2G1BA1BA2BA3BA45BA6BA78BA9FAD2D2`. A separate rollback and unwind probe printed `CT2121U` on both backends. The old nullable text survived the throwing producer, then both initialized records released member 2 before member 1 on exception exit. Clang -O1 with address and undefined behavior sanitizers covered the C++ inputs. For LLVM the driver explicitly marked 46 emitted definitions for address instrumentation. The expanded provider driver ran 99 ordinary holder tests and 32 carrier tests under AddressSanitizer at -O0 with leak detection. Both executables printed `done` and exited zero. Runtime archives were reused without instrumentation. The expanded provider link warned about two libunwind versions in dependencies.
+
+Generated PHP grew by 33 lines across 12 files in the default publication and 99 lines across 34 files in the expanded publication. Each provider adds a constant and registry fact plus spacing, with no new generated dispatch branches. Generated artifacts and temporary probes stay outside Git.
+
+### CR6 measurements
+
+Same dev002 benchmark and pinned CPU methodology as CR5. Clang 18.1.3, x86-64, libc++, GNU ld 2.42, -O2 without debug info or LTO. Sequential fresh object builds, one job, no PCH or compile cache, shared prebuilt archives. Three measured builds per arm after warmup, with output and exit checks. Median milliseconds below. The Clang backend trace includes optimization and code generation. Its optimizer column is nested. Individual medians need not sum to median total wall time.
+
+| Backend | SCPP process | Clang frontend | Backend | Of which optimizer | Link | Native wall | Total wall |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| C++ CR5 | 107.96 | 25.46 | 20.68 | 12.11 | 48.53 | 116.56 | 224.52 |
+| C++ CR6 | 106.01 | 25.34 | 20.66 | 12.07 | 48.68 | 116.54 | 222.56 |
+| LLVM CR5 | 106.99 | — | 12.98 | 6.32 | 48.09 | 82.10 | 189.09 |
+| LLVM CR6 | 107.85 | — | 12.91 | 6.25 | 47.79 | 81.71 | 190.47 |
+
+The million-cycle refill and clear loop checked final absence and printed 1000000. Across 18 measured executions, median process-inclusive ns per cycle changed from 32.011 to 31.964 in C++ and 35.617 to 35.616 in LLVM. Both interquartile ranges overlap their baseline. The small loop emitted the same byte counts. These timings concern existing programs. Newly admitted programs have no CR5 executable baseline.
+
+PHP-only preparation, 18 alternating samples per arm with ten warmed preparations per sample, changed from 6.716 to 6.732 ms for storage and 13.677 to 13.685 ms for generic records. Both PHP peak measurements increased by 45,544 bytes. Generic output stayed identical. The existing storage fixture emitted 195,766 → 149,795 C++ bytes (−23.5%) and 378,671 → 302,441 LLVM bytes (−20.1%). Fresh initialization avoids much of the previous staging and reset machinery. Emitted source size does not measure executable size.
