@@ -90,12 +90,12 @@ trait Lowered_Record_Values
 
 	private function replace_record(scalar_place $target, scalar_place $source): void
 	{
-		$this->copy_record($target, $this->stage_record($source), move_strings: true, move_collections: true);
+		$this->copy_record($target, $this->stage_record($source), move_strings: true, transfer_members: true);
 	}
 
 	/** Populate initialized storage and record completed subobjects when constructing a heap payload. */
 	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false,
-		?string $move_sequence = null, bool $move_collections = false, bool $heap = false, bool $arm_inline_fields = false): void
+		?string $move_sequence = null, bool $transfer_members = false, bool $heap = false, bool $arm_inline_fields = false): void
 	{
 		if ($this->function->layouts[$target->type]->union_words !== 0) {
 			$this->function->store($target, $this->function->load($source));
@@ -108,7 +108,7 @@ trait Lowered_Record_Values
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($source, $field);
 			if ($arm_inline_fields) $this->arm_inline_member_reset($target, $field);
-			$this->copy_field($layout, $field, $to, $from, $move_strings, $move_collections, $heap, $arm_inline_fields);
+			$this->copy_field($layout, $field, $to, $from, $move_strings, $transfer_members, $heap, $arm_inline_fields);
 			if ($heap) $this->mark_owned_subobject($target, $field);
 			if (isset($authored[$field])) $this->arm_completed_record($this->declarations->destructors[$authored[$field]], $to);
 		}
@@ -122,15 +122,15 @@ trait Lowered_Record_Values
 
 	/** Copy into an initialized field using its published storage and element contract. */
 	private function copy_field(lowered_layout $layout, string $field, scalar_place $to, scalar_place $from,
-		bool $move_strings = false, bool $move_collections = false, bool $heap = false, bool $arm_inline_fields = false): void
+		bool $move_strings = false, bool $transfer_members = false, bool $heap = false, bool $arm_inline_fields = false): void
 	{
 		$kind = $to->type;
-		if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, owner_opcode::retain, $from, null, false);
+		if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, $transfer_members ? owner_opcode::take : owner_opcode::retain, $from, null, false);
 		elseif (in_array($kind, lowered_layout::BOX_MEMBERS, true)) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
 		elseif ($kind === 'exception') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
-		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment($move_collections ? sequence_assignment::move : sequence_assignment::copy, $layout->sequence_elements[$field], $to, $from);
+		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment($transfer_members ? sequence_assignment::move : sequence_assignment::copy, $layout->sequence_elements[$field], $to, $from);
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
-		elseif ($move_collections && (isset(type_registry::NATIVE_STORAGE[$kind]) || in_array($kind, lowered_layout::VECTOR_MEMBERS, true))) $this->function->define(scalar_opcode::collection_move_replace, [$to, $from]);
+		elseif ($transfer_members && (isset(type_registry::NATIVE_STORAGE[$kind]) || in_array($kind, lowered_layout::VECTOR_MEMBERS, true))) $this->function->define(scalar_opcode::collection_move_replace, [$to, $from]);
 		elseif ($kind === 'nullable_string') $this->function->instructions[] = new lowered_nullable_string_write($to, $from);
 		elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind])) $this->function->define(scalar_opcode::error_assign, [$to, $from]);
 		elseif (isset(lowered_layout::NATIVE_FIELDS[$kind]) || isset($this->function->record_tables[$kind]) || in_array($kind, [...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
@@ -138,7 +138,7 @@ trait Lowered_Record_Values
 			$this->copy_optional_record($this->optional_record_parts($to), $this->optional_record_parts($from), $move_strings);
 		}
 		elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings,
-			move_collections: $move_collections, heap: $heap, arm_inline_fields: $arm_inline_fields);
+			transfer_members: $transfer_members, heap: $heap, arm_inline_fields: $arm_inline_fields);
 		else $this->function->store($to, $this->function->load($from));
 	}
 
@@ -148,14 +148,14 @@ trait Lowered_Record_Values
 		$consume = $write->replacement === replacement_mode::consume;
 		$value = $consume ? $this->reference($write->value->operand) : $this->record_source($write->value);
 		$slot = $destination instanceof scalar_place ? $destination : $destination();
-		$this->copy_record($slot, $value, move_strings: $consume, move_collections: $consume);
+		$this->copy_record($slot, $value, move_strings: $consume, transfer_members: $consume);
 	}
 
 	/** Materialize a prvalue in the destination and copy a selected lvalue. */
 	private function initialize_record_value(scalar_place $slot, ast_expression $source): void
 	{
 		if (($moved = self::moved_source($source)) !== null) {
-			$this->copy_record($slot, $this->reference($moved), move_strings: true, move_collections: true);
+			$this->copy_record($slot, $this->reference($moved), move_strings: true, transfer_members: true);
 			return;
 		}
 		$source = $this->awaited_operand($source);

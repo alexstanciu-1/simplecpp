@@ -57,6 +57,20 @@ nested storage overrides and `unique<Class>` remain unavailable.
 
 An optional inline record stores a genuine optional payload. Absence constructs no payload. Storage requires the payload's storage capability, including for nested applications. Copying requires payload copyability even when the source happens to be absent. Reset destroys a present payload. Presence tests inspect the state without copying. Checked value extraction copies a present payload and fails on absence. A condition additionally requires the appropriate condition capability.
 
+Absence owns no live payload and requires no default construction of the
+source value. An implementation may retain inert backing storage only when
+it has no observable construction, ownership, failure or destruction effects.
+Reset of an absent value is idempotent. Clearing or replacing a present
+optional retires the old payload under the [destruction rules](destructors_v0_2.md#ownership-and-ordering).
+Complete any required throwing acquisition before retirement. Consuming
+transfer must relinquish the source's holdings without delaying final release.
+
+Default reset, clearing to absence and assigning null have independent
+admission and writable-place requirements. Sharing a physical operation
+grants no additional source permissions. In particular, resetting an
+optional payload does not reset a result protocol. A successful null
+payload remains distinct from failure.
+
 ## Owning and observing handles
 
 Explicit shared, unique and weak handles already admit emptiness. Carrier formation follows the [composition rules](#carrier-composition). Redundant storage overrides are rejected. Shared and unique owning targets must have a value type. A copyable handle parameter can default to null. A required ordinary object parameter and a unique parameter cannot use that default.

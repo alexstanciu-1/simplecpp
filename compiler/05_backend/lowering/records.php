@@ -36,7 +36,7 @@ trait Lowered_Records
 				// A previous branch may have established the local. Keep it intact if construction throws.
 				$stage = $this->record_layout_slot($this->function->layouts[$place->type]);
 				$this->initialize_record($stage, $value);
-				$this->copy_record($place, $stage, move_strings: true, move_collections: true);
+				$this->copy_record($place, $stage, move_strings: true, transfer_members: true);
 			} else $this->initialize_record_value($place, $value);
 		});
 		foreach ($this->pending_records[$place->name] ?? [] as $live) $this->function->store($live, 1);

@@ -21,14 +21,14 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** METHODS */
 	/** Only split optional scalar fields use direct copy. A whole result never inherits payload operations. */
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
 		// A published protocol owns a return slot even when ordinary destinations are forbidden.
 		if (!Resolved_Value::allows_absence($this)) return Value_Storage::STORABLE;
 		$payload = $this->payload_type;
-		if ($payload->scalar_kind() === value_kind::string) return Value_Storage::STORABLE | Value_Storage::MANAGED;
+		if ($payload->scalar_kind() === value_kind::string) return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::RETIRE;
 		if ($payload instanceof enum_type_definition || in_array($payload->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean], true)) {
-			return Value_Storage::STORABLE | Value_Storage::STAGE;
+			return Value_Storage::STORABLE | Value_Storage::REPLACEMENT;
 		}
 		return $payload->storage_facts() & Value_Storage::STORABLE;
 	}
@@ -486,9 +486,9 @@ final class nullable_record_type_definition extends application_optional_type im
 		parent::__construct($payload);
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::MANAGED | ($this->payload_type->storage_facts() & ~(Value_Storage::STAGE | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
+		return Value_Storage::MANAGED | ($this->payload_type->storage_facts() & ~(Value_Storage::REPLACEMENT | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
 	}
 
 	/** The native optional container copies its payload directly and cannot retain raw handles. */

@@ -45,7 +45,7 @@ final class construction_only_type extends type_definition
 		return 'ConstructOnly';
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
 		return Value_Storage::STORABLE | Value_Storage::MOVE_CONSTRUCT;
 	}
@@ -65,6 +65,11 @@ foreach ([0, Generic_Capabilities::COPY] as $flags) {
 	$vector = $element->collection_type('vector', null);
 	check_storage($vector->supports_value_copy() === (bool)$flags
 		&& $vector->concrete_storage_support('copy_constructible') === null, 'Symbolic vector copy evidence');
+}
+foreach ([Value_Storage::STAGE, Value_Storage::TRANSFER, Value_Storage::RETIRE] as $missing) {
+	$partial = Value_Storage::REPLACEMENT ^ $missing;
+	$composed = Value_Storage::compose($scalar->storage_facts(), $partial);
+	check_storage($composed === $partial && !Value_Storage::can_replace($composed), 'Missing evidence inherited from sibling');
 }
 $fixed = Value_Storage::STORABLE | Value_Storage::IMMOVABLE;
 $aggregate = Value_Storage::compose(Value_Storage::STORABLE | Value_Storage::NATIVE, $fixed);
@@ -94,7 +99,7 @@ foreach (['text_builder', ...array_keys(type_registry::MODULE_VALUE_HEADERS)] as
 	$required = Value_Storage::NATIVE | Value_Storage::MANAGED;
 	check_storage(($type->storage_facts() & $required) === $required && isset(type_registry::NATIVE_STORAGE[$name])
 		&& type_registry::native_destructor($name)?->llvm_binding === "scpp_{$name}_drop"
-		&& !($type->storage_facts() & Value_Storage::STAGE),
+		&& ($type->storage_facts() & Value_Storage::REPLACEMENT) === (Value_Storage::STAGE | Value_Storage::TRANSFER),
 		$name . ' incomplete field profile');
 }
 check_storage(thread_access::of($scalar) === thread_access::scalar, 'Worker scalar');
@@ -137,13 +142,13 @@ check_storage(!scpp\compiler\type_void::instance()->supports_storage()
 check_storage(storage_type('struct R { public int $n; public function __construct(int $n) { $this->n = $n; } } $r R = new R(1);')->supports_storage(),
 	'Storage should allow construction with arguments');
 $optional_field = storage_type('struct R { public ?string $s; } $r R;');
-check_storage($optional_field->supports_storage() && !($optional_field->storage_facts() & Value_Storage::STAGE),
+check_storage($optional_field->supports_storage() && ($optional_field->storage_facts() & Value_Storage::REPLACEMENT) === Value_Storage::RETIRE,
 	'Storage must not grant staging');
 check_storage(Value_Storage::evidence(Value_Storage::NATIVE, 'unpublished') === null, 'Unknown native requirement');
 check_storage(Value_Storage::evidence(Value_Storage::compose(0, Value_Storage::MOVE_ONLY), 'copy_constructible') === false, 'Prohibition lost to unknown evidence');
 $nested = storage_type('struct D { public float $n; public function __destruct() {} } struct R { public D $d; } $r R;');
 check_storage(Generic_Capabilities::supports_copy($nested) && $nested->concrete_storage_support('copy_constructible') === true
-	&& !($nested->storage_facts() & Value_Storage::STAGE), 'Source copy, native proof and staging must remain independent');
+	&& !Value_Storage::can_replace($nested->storage_facts()), 'Source copy, native proof and staging must remain independent');
 $defs = 'struct S { public int $n; } class C { public string $text; } ';
 $plans = new Lowered_Declarations();
 $other = new Lowered_Declarations();
@@ -214,13 +219,13 @@ foreach (['shared<S>', 'weak<S>', 'unique<S>', 'C', '?C', 'value<C>', '?value<C>
 }
 foreach (['int', 'float', 'string', '?int', 'shared<S>', 'weak<S>', 'vector<int>'] as $field) {
 	$type = storage_type($defs . 'struct R { public ' . $field . ' $v; } $r ?R = null;');
-	check_storage($type->supports_value_copy() && ($type->payload_type->storage_facts() & Value_Storage::STAGE), $field . ' staged copy');
+	check_storage($type->supports_value_copy() && Value_Storage::can_replace($type->payload_type->storage_facts()), $field . ' staged copy');
 	check_storage($type->concrete_storage_support('copy_constructible') === true, $field . ' native evidence');
 }
 foreach (['result', 'result_or_bool', 'result_or_false'] as $family) {
 	$type = type_registry::specialize($family, type_registry::resolve('int'));
 	check_storage($type->supports_storage() && !$type->supports_instance_field() && !$type->permits_program_storage(static: true)
-		&& !$type->supports_value_copy() && !($type->storage_facts() & Value_Storage::STAGE), $family . ' protocol inherited payload');
+		&& !$type->supports_value_copy() && !Value_Storage::can_replace($type->storage_facts()), $family . ' protocol inherited payload');
 }
 foreach ([
 	'enum E:int { case A=1; } $item = E::A;' => false,
@@ -502,6 +507,11 @@ foreach ([
 
 // A changed signature or symbolic copy promise must invalidate the body even for a concrete int caller.
 foreach ([
+	'reset' => [
+		'$v ?Item = null; unset($v); return 0;',
+		'struct Item {public %s $member;}',
+		['string', '?string', 'string'], 'Nullable record requires staged',
+	],
 	'replace' => [
 		'$v=1; probe<int>($v,3); return $v;',
 		'function probe<T>(T &$x,T $y):void where T: Copyable%s {$x=move($y);}',
@@ -537,7 +547,11 @@ foreach ([
 	$previous = [];
 	foreach ($edits as $index => $edit) {
 		$path = $root . '/provider.phs';
-		$invalid = $revision === 'isolation' ? $edit === 'string' : $edit === '';
+		$invalid = $edit === match ($revision) {
+			'isolation' => 'string',
+			'reset' => '?string',
+			default => '',
+		};
 		file_put_contents($path, sprintf($provider, $edit));
 		touch($path, ++$stamp);
 		foreach ([$project, new Incremental_Project($root, $root . '/fresh' . $index, new entry_target(31))] as $build) {

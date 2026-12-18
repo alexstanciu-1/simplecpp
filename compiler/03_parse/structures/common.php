@@ -425,9 +425,31 @@ final class ast_local_alias extends ast_local_declaration
 {
 }
 
-/** A single whole-slot write. Both operations assign a prepared type's native default. */
+/** The source operation determines which reset permissions apply. */
+enum reset_intent
+{
+	case restore_default;
+	case absence;
+	case release;
+}
+
+/** Preparation selects the operation after validating source permissions. */
 abstract class ast_reset_statement extends ast_storage_write
 {
+	public private(set) ?reset_intent $intent = null;
+
+	protected function settle_reset(ast_local_binding $local, reset_intent $intent): void
+	{
+		$this->settle_binding($local);
+		$this->intent = $intent;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->intent = null;
+	}
+
 	abstract public function prepare_reset(ast_local_binding $local): void;
 }
 
@@ -443,7 +465,7 @@ final class ast_clean_statement extends ast_reset_statement
 		if (!($type instanceof default_reset_type)) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->name);
 		}
-		$this->settle_binding($local);
+		$this->settle_reset($local, $type instanceof owned_callable_type ? reset_intent::release : reset_intent::restore_default);
 	}
 }
 
@@ -479,7 +501,7 @@ final class ast_unset_statement extends ast_reset_statement
 			|| $type instanceof weak_record_type_definition || $type instanceof owned_callable_type)) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot unset storage of type ' . $type->name);
 		}
-		$this->settle_binding($local);
+		$this->settle_reset($local, $type instanceof carrier_type_definition ? reset_intent::absence : reset_intent::release);
 	}
 }
 

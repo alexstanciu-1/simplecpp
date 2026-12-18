@@ -73,8 +73,9 @@ trait Scalar_Llvm_Function
 				$kind = $step->receiver->type;
 				$this->declare_native_drop($step->destructor, isset(type_registry::NATIVE_STORAGE[$kind]) ? $kind : null);
 			}
-			if ($step instanceof lowered_cleanup_local && $step->destructor instanceof inline_member_reset) {
-				$helper = "scpp_member_reset_{$step->destructor->value}";
+			$cleanup = $step instanceof lowered_optional_record_reset ? $step->cleanup : $step;
+			if ($cleanup instanceof lowered_cleanup_local && $cleanup->destructor instanceof inline_member_reset) {
+				$helper = "scpp_member_reset_{$cleanup->destructor->value}";
 				$this->scalar_helpers[$helper] = "declare void @$helper(ptr) nounwind\n";
 			}
 			if ($step instanceof lowered_cleanup_local || $step instanceof lowered_string_result) continue;

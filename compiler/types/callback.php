@@ -192,7 +192,7 @@ final class owned_callable_type extends type_definition implements presence_test
 		parent::__construct('function<' . $signature->result->name . $signature->result_suffix() . '(' . implode(',', $inputs) . ')>');
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
 		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}

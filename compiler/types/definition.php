@@ -110,16 +110,27 @@ final class Value_Storage
 	public const int IN_PLACE_ONLY /** uint16 */ = 32768;
 	public const int IMMOVABLE /** uint16 */ = self::IN_PLACE_ONLY | self::DESTROY
 		| ((self::COPY | self::MOVE_CONSTRUCT | self::MOVE_ASSIGN) << 4);
-	/** A complete payload can be staged, committed without throwing and reset. */
-	public const int STAGE /** uint16 */ = 256;
+	/** Acquire a complete private copy before changing the destination. */
+	public const int STAGE /** uint32 */ = 256;
+	/** End the live payload leaving inert, reusable backing. */
+	public const int RETIRE /** uint32 */ = 65536;
+	/** Transfer into inactive backing without throwing or retaining the source. */
+	public const int TRANSFER /** uint32 */ = 131072;
+	public const int REPLACEMENT /** uint32 */ = self::STAGE | self::RETIRE | self::TRANSFER;
+
 	/** Only an embedded authored destructor needs separate partial-construction guards. */
 	public const int AUTHORED_DROP /** uint16 */ = 512;
 	public const int NESTED_DROP /** uint16 */ = 4096;
 	public const int MANAGED /** uint16 */ = 1024;
 	public const int OWNER /** uint16 */ = 2048;
 
+	public static function can_replace(int $facts /** uint32 */): bool
+	{
+		return ($facts & self::REPLACEMENT) === self::REPLACEMENT;
+	}
+
 	/** Adapt packed facts to the generator's three-state recipe contract. */
-	public static function evidence(int $facts /** uint16 */, string $requirement): ?bool
+	public static function evidence(int $facts /** uint32 */, string $requirement): ?bool
 	{
 		$bit = match ($requirement) {
 			'copy_constructible' => self::COPY,
@@ -133,7 +144,7 @@ final class Value_Storage
 	}
 
 	/** Compose source copy permission without turning a source promise into native evidence. */
-	public static function member(int $facts /** uint16 */, type_definition $member): int /** uint16 */
+	public static function member(int $facts /** uint32 */, type_definition $member): int /** uint32 */
 	{
 		$operations = $member->storage_facts() & ~self::SOURCE_COPY;
 		if ($member->supports_value_copy()) $operations |= self::SOURCE_COPY;
@@ -141,11 +152,11 @@ final class Value_Storage
 	}
 
 	/** Merge an already bound member. A handle contributes its own operations without visiting its target. */
-	public static function compose(int $facts /** uint16 */, int $member /** uint16 */): int /** uint16 */
+	public static function compose(int $facts /** uint32 */, int $member /** uint32 */): int /** uint32 */
 	{
-		$common = self::STORABLE | self::NATIVE | self::STAGE | self::SOURCE_COPY;
+		$common = self::STORABLE | self::NATIVE | self::REPLACEMENT | self::SOURCE_COPY;
 		if ($member & self::AUTHORED_DROP) {
-			$member &= ~(self::AUTHORED_DROP | self::STAGE);
+			$member &= ~(self::AUTHORED_DROP | self::REPLACEMENT);
 			$member |= self::NESTED_DROP | self::MANAGED;
 		}
 		return ($facts & $member & $common) | (($facts | $member) & ~$common);
@@ -234,19 +245,19 @@ trait copyable_value_type
 	}
 }
 
-/** Binding compilation checks native operations. Carrier reset needs independent STAGE evidence. */
+/** Binding compilation checks native operations. A private stage can be copied and transferred. In-place retirement needs separate proof. */
 trait managed_value_storage
 {
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::NATIVE;
+		return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::TRANSFER;
 	}
 }
 
 /** A published representation alone makes no native transfer promises. */
 trait stored_value_type
 {
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
 		return Value_Storage::STORABLE;
 	}
@@ -264,7 +275,7 @@ trait published_scalar_collection
 /** Native recipe evidence. Member transfer still requires an executable operation. */
 trait concrete_value_storage
 {
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
 		return Value_Storage::NATIVE | parent::storage_facts();
 	}
@@ -1106,12 +1117,12 @@ abstract class type_definition
 	}
 
 	/** Published ordinary scalars own their lifecycle independently of collection recipes. */
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
 		$kind = $this->scalar_kind();
 		if ($kind === null) return 0;
 		if ($kind === value_kind::null) return Value_Storage::STORABLE;
-		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::STAGE | ($kind === value_kind::string ? Value_Storage::MANAGED : 0);
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::REPLACEMENT | ($kind === value_kind::string ? Value_Storage::MANAGED : 0);
 	}
 
 	/** Concrete providers require published copy evidence unless a layout supplies its own proof. */

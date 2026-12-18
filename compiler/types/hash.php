@@ -30,7 +30,7 @@ abstract class hash_type_definition extends type_definition implements readonly_
 		return $this->key_type->supports_value_copy() && $this->value_type->supports_value_copy();
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
 		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED;
 	}

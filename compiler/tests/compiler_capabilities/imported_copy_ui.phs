@@ -7,6 +7,10 @@ $app ui_app = ui_app_create();
 $copy = retained(application_copy($app));
 $another = transferred(move($copy));
 $window ui_window = ui_window_create($another, "Alias", 200, 120);
+$optional ?ui_window = $window;
+unset($optional);
+unset($optional);
+if (isset($optional)) {return 31;}
 $ui_box value<WindowFields> = new WindowFields();
 $ui_box->item = $window;
 $ui_alias = $ui_box;

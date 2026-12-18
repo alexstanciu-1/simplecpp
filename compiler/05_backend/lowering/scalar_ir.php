@@ -628,7 +628,8 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_optional_record_reset) {
-				$text .= "  reset.optional {$step->cleanup->name} if {$step->cleanup->present->name}\n";
+				$text .= $step->cleanup->present === null ? "  reset.member {$step->cleanup->name}\n"
+					: "  reset.optional {$step->cleanup->name} if {$step->cleanup->present->name}\n";
 				continue;
 			}
 			if ($step instanceof lowered_nullable_string_write) {

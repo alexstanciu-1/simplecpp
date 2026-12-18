@@ -37,17 +37,21 @@ trait Lowered_Storage
 	{
 		$binding = $statement->local_def();
 		$type = $binding->type_def();
+		if ($statement->intent === reset_intent::absence && self::record_carrier($type)) {
+			$this->scoped(fn() => $this->reset_optional_record($this->optional_record_binding($binding)));
+			return;
+		}
 		$place = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($statement);
 		if (!$place instanceof scalar_place) Scalar_Lowering::unsupported($statement);
-		if ($statement instanceof ast_unset_statement) {
-			if (Lowered_Declarations::handle($type)) {
-				$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::empty, null, null, false);
-			} elseif (lowered_layout::direct_carrier($place->type)) {
-				$this->clear_direct_carrier($place);
-			} elseif ($type instanceof type_nullable_vector_string) {
-				$empty = $this->native_value_slot($place->type);
-				$this->function->define(scalar_opcode::collection_assign, [$place, $empty]);
-			} else Scalar_Lowering::unsupported($statement);
+		if ($statement->intent === reset_intent::release) {
+			$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::empty, null, null, false);
+			return;
+		}
+		if ($statement->intent === reset_intent::absence) {
+			if (lowered_layout::direct_carrier($place->type)) $this->clear_direct_carrier($place);
+			elseif (self::owner_optional($type) !== null) {
+				$this->scoped(fn() => $this->function->define(scalar_opcode::error_assign, [$place, $this->native_value_slot($place->type)]));
+			} else $this->scoped(fn() => $this->clear_native_value($place, $type));
 			return;
 		}
 		$this->scoped(function () use ($statement, $type, $place) {
@@ -104,7 +108,7 @@ trait Lowered_Storage
 					break;
 				default:
 					if (in_array($place->type, lowered_layout::NARROW_WORDS, true)) $this->function->store($place, 0);
-					elseif ($type instanceof owned_callable_type) $this->function->instructions[] = new lowered_owner_write($place, owner_opcode::empty, null, null, false);
+					elseif (self::native_handle($type)) $this->clear_native_value($place, $type);
 					else Scalar_Lowering::unsupported($statement);
 			}
 		});

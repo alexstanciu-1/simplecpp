@@ -242,6 +242,11 @@ class ReaderFields {
     public json_pull_reader $second;
 }
 
+function reset_diagnostic(?json_parse_error $data):bool {
+    unset($data);
+    return !isset($data);
+}
+
 function saved_fields():value<ReaderFields> {
     $source value<ReaderFields> = new ReaderFields();
     $empty = $source->data;
@@ -250,6 +255,8 @@ function saved_fields():value<ReaderFields> {
     $diagnostic ?json_parse_error = null;
     take($doc, $error, $ok) = json_document_parse('{"k":42}', $diagnostic);
     if (!$ok) { throw new Exception("parse"); }
+    $diagnostic = null;
+    unset($diagnostic);
     take($node, $error, $ok) = json_document_root($doc);
     if (!$ok) { throw new Exception("root"); }
     $empty->doc = $doc;
@@ -339,6 +346,9 @@ function check_document(): int {
             $savedError json_parse_error = $diagnostic;
             if ($diagnostic->byte_offset !== 8 || $diagnostic->category !== "duplicate_key") { return 77; }
             $message string = $diagnostic->message;
+            if (!reset_diagnostic($diagnostic) || !isset($diagnostic)) { return 79; }
+            $diagnostic = null;
+            if (isset($diagnostic)) { return 80; }
             take($root, $error, $ok) = json_document_root($doc);
             if (!$ok) { return 72; }
             take($text, $error, $ok) = json_node_kind($root);

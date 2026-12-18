@@ -52,7 +52,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** PREP FACTS */
 	/** Prepared fact: aggregate operations folded as inline members settle. */
-	private int $storage /** uint16 */ = 0;
+	private int $storage /** uint32 */ = 0;
 	/** Prepared fact: fixed-array bytes embedded in this record through bases and inline fields. */
 	private int $array_bytes /** uint32 */ = 0;
 	/** Prepared fact: the base relation and local field names/types have been validated. */
@@ -294,7 +294,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */): record_layout_state
 	{
 		$this->dependencies->forget($this);
-		$storage = Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::SOURCE_COPY;
+		$storage = Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::REPLACEMENT | Value_Storage::SOURCE_COPY;
 		if ($this->declaration instanceof ast_payload_enum_declaration) {
 			foreach ($this->declaration->variants as $variant) {
 				foreach ($variant->payloads as $payload) {
@@ -393,7 +393,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		}
 		$bytes = $this->base()?->array_bytes() ?? 0;
 		if (($parent = $this->base()) !== null) $storage = Value_Storage::member($storage, $parent);
-		if ($this->declaration->is_restricted_union || $this->polymorphic()) $storage &= ~Value_Storage::STAGE;
+		if ($this->declaration->is_restricted_union || $this->polymorphic()) $storage &= ~Value_Storage::REPLACEMENT;
 		if ($this->declaration->method('__destruct') !== null) $storage |= Value_Storage::AUTHORED_DROP;
 		$field_inputs = [];
 		foreach ($this->declaration->methods['__construct']->parameters ?? [] as $parameter) {
@@ -508,7 +508,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $state;
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
 		return $this->storage;
 	}
@@ -569,7 +569,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	public function supports_staged_storage(): bool
 	{
-		return $this->supports_storage() && (bool)($this->storage & Value_Storage::STAGE);
+		return $this->supports_storage() && Value_Storage::can_replace($this->storage);
 	}
 
 	public function require_staged_storage(ast_node $site): void
@@ -1113,9 +1113,9 @@ abstract class record_handle_definition extends type_definition implements modif
 		return true;
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::MANAGED | Value_Storage::OWNER;
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::REPLACEMENT | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	/** An omitted by-value argument can have an empty default for a copyable handle. */
@@ -1215,7 +1215,7 @@ final class unique_record_type_definition extends strong_record_type_definition
 		return false;
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
 		return Value_Storage::STORABLE | Value_Storage::MOVE_ONLY | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}

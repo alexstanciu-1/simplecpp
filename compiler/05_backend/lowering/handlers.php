@@ -181,7 +181,7 @@ trait Lowered_Handlers
 		elseif ($this->function->signature->async && $this->function->signature->record_result) {
 			$outer = end($this->finalizers);
 			$slot = $outer ? $outer->saved : new scalar_place('result', $frame->saved->type);
-			$this->copy_record($slot, $frame->saved, move_strings: true, move_collections: true);
+			$this->copy_record($slot, $frame->saved, move_strings: true, transfer_members: true);
 		}
 		foreach ($frame->pending_drops as $live) $this->function->store($live, 0);
 		$this->route_return($frame->return_kind, match ($frame->return_kind) {

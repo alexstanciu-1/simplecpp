@@ -297,7 +297,7 @@ trait Lowered_Optional_Records
 		++$this->next_guard;
 		$receiver = $this->function->require_owner($owner, $layout);
 		if ($stage->type === $layout->name) {
-			$this->copy_record($receiver, $stage, move_strings: true, move_collections: true, heap: true);
+			$this->copy_record($receiver, $stage, move_strings: true, transfer_members: true, heap: true);
 		} else {
 			$this->initialize_fields($receiver, $type, $this->decoded_constructor_inputs($stage, $schema), heap: true);
 		}
@@ -347,27 +347,40 @@ trait Lowered_Optional_Records
 	/** Reset releases owned payload members without constructing a new source value. */
 	private function reset_optional_record(lowered_optional_record $slot): void
 	{
-		if ($slot->error !== null || $slot->alternate !== null) {
+		if ($slot->error !== null || $slot->alternate !== null || !$this->function->layouts[$slot->payload->type]->managed_value) {
 			$this->retire_optional_record($slot);
 			return;
 		}
-		$layout = $this->function->layouts[$slot->payload->type];
-		$empty = $layout->managed_value ? $this->record_layout_slot($layout) : null;
-		$this->retire_optional_record($slot);
-		if ($empty !== null) $this->reset_record_members($slot->payload, $empty);
+		$this->begin_flow();
+		$done = $this->label('retired');
+		$live = $this->label('live');
+		$this->function->instructions[] = new lowered_branch('eq', $this->function->load($slot->present), 0, $done, $live);
+		$this->function->instructions[] = $live;
+		$this->scoped(function () use ($slot) {
+			$this->retire_optional_record($slot);
+			$this->reset_record_members($slot->payload);
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $done;
 	}
 
-	/** Move empty owning members into retired payload storage without reading uninitialized scalars. */
-	private function reset_record_members(scalar_place $target, scalar_place $empty): void
+	/** Inert backing survives retirement. Visit only owning fields, in scope-exit order. */
+	private function reset_record_members(scalar_place $target): void
 	{
 		$layout = $this->function->layouts[$target->type];
-		foreach ($layout->fields as $field => $kind) {
-			$nested = $this->function->layouts[$kind] ?? null;
-			if (!$nested?->managed_value && !in_array($kind, ['shared', 'weak', 'string', ...lowered_layout::VECTOR_MEMBERS, 'sequence'], true)) continue;
-			$to = $this->function->field($target, $field);
-			$from = $this->function->field($empty, $field);
-			if ($nested !== null) $this->reset_record_members($to, $from);
-			else $this->copy_field($layout, $field, $to, $from, move_strings: true, move_collections: true);
+		$empty = null;
+		foreach (array_reverse($layout->fields, true) as $field => $kind) {
+			if (($this->function->layouts[$kind] ?? null)?->managed_value) {
+				$this->reset_record_members($this->function->field($target, $field));
+			} elseif (($reset = inline_member_reset::tryFrom($kind)) !== null) {
+				$member = $this->function->field($target, $field);
+				$this->function->instructions[] = new lowered_optional_record_reset(new lowered_cleanup_local($reset, $member));
+			} elseif ($kind === 'sequence' || in_array($kind, lowered_layout::VECTOR_MEMBERS, true)) {
+				// These collections require their element-specific initialized backing for transfer.
+				$empty ??= $this->record_layout_slot($layout);
+				$this->copy_field($layout, $field, $this->function->field($target, $field),
+					$this->function->field($empty, $field), move_strings: true, transfer_members: true);
+			}
 		}
 	}
 
@@ -445,7 +458,7 @@ trait Lowered_Optional_Records
 			$this->function->instructions[] = new lowered_owner_write($target, owner_opcode::take, $from->payload, null, false);
 		} else {
 			$this->copy_field($this->function->layouts[$from->storage->type], 'payload', $target, $from->payload,
-				move_strings: $consume, move_collections: $consume);
+				move_strings: $consume, transfer_members: $consume);
 		}
 		if ($consume) $this->function->store($from->present, 0);
 	}
@@ -497,10 +510,10 @@ trait Lowered_Optional_Records
 	/** Commit using nonthrowing field transfers. Staging owns no authored cleanup. */
 	private function publish_optional_record(lowered_optional_record $slot, scalar_place $stage, bool $assign_payload = false): void
 	{
-		if (!$assign_payload) $this->retire_optional_record($slot);
+		if (!$assign_payload) $this->reset_optional_record($slot);
 		if ($slot->payload->type === 'shared') {
 			$this->function->instructions[] = new lowered_owner_write($slot->payload, owner_opcode::take, $stage, null, false);
-		} else $this->copy_record($slot->payload, $stage, move_strings: true, move_collections: true);
+		} else $this->copy_record($slot->payload, $stage, move_strings: true, transfer_members: true);
 		if ($slot->error !== null) $this->function->define(scalar_opcode::error_assign, [$slot->error, $this->native_value_slot('exception')]);
 		$this->function->store($slot->present, 1);
 	}

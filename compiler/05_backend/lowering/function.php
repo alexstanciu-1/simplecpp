@@ -168,6 +168,13 @@ final class Scalar_Function_Lowering
 		}
 		// Reserve local storage for assignments; incoming references already designate their storage.
 		foreach ($body->statements as $statement) {
+			if ($statement instanceof ast_reset_statement) {
+				$binding = $statement->local_def();
+				if (($storage = Lowered_Declarations::scalar_storage($binding->type_def())) !== null) {
+					$this->locals[spl_object_id($binding)] ??= $this->function->place($storage);
+				}
+				continue;
+			}
 			if ($statement::class !== ast_assignment_statement::class) continue;
 			$type = $statement->local_def()->type_def();
 			if (carrier_storage::of($type) !== null || self::native_value($type) || $type instanceof vector_type_definition
@@ -231,7 +238,7 @@ final class Scalar_Function_Lowering
 			$storage = carrier_storage::of($type);
 			if (($storage !== null && $storage !== carrier_storage::split) || self::owner_optional($type) !== null
 				|| Lowered_Declarations::managed_record($type) || self::native_value($type)
-				|| $type instanceof type_nullable_json_parse_error || $type instanceof type_json_pull_reader
+				|| $type instanceof type_json_pull_reader
 				|| self::box_kind($type) !== null || $type instanceof hash_type_definition || $type instanceof generator_type_definition
 				|| $type instanceof vector_type_definition || Lowered_Declarations::owned_text_storage($type) !== null || Lowered_Declarations::handle($type)
 				|| ($type instanceof record_type_definition && isset($this->declarations->destructors[$type->declaration->name()]))) {
@@ -394,6 +401,10 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement instanceof ast_local_declaration && self::native_value($type = $statement->type_def())) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->opaque_slot($type);
+				if ($statement->initialization() === value_conversion::empty_carrier && $statement->initializer->type_def() === type_null::instance()) {
+					$this->value($statement->initializer);
+					continue;
+				}
 				if (self::native_collection($type) && $statement->initializer instanceof ast_collection_expression && !$statement->initializer->elements) continue;
 				$this->scoped(fn() => $this->write_native_value($slot, $type, $statement->initializer, $statement->initialization()));
 				continue;
@@ -410,12 +421,6 @@ final class Scalar_Function_Lowering
 				if ($statement->operator === binary_operator::coalesce && self::nullable_native_vector($type)) $this->write_absent_carrier($slot, $write);
 				elseif ($statement->operator === null) $this->scoped($write);
 				else Scalar_Lowering::unsupported($statement);
-				continue;
-			}
-			if ($statement instanceof ast_local_declaration && $statement->type_def() instanceof type_nullable_json_parse_error) {
-				if ($statement->initialization() !== value_conversion::empty_carrier || $statement->initializer->type_def() !== type_null::instance()) Scalar_Lowering::unsupported($statement);
-				$this->value($statement->initializer);
-				$this->locals[spl_object_id($statement)] = $this->opaque_slot($statement->type_def());
 				continue;
 			}
 			if ($statement instanceof ast_local_declaration && ($layout = $this->declarations->carrier($statement->type_def())?->direct) !== null) {

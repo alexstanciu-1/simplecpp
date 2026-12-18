@@ -399,10 +399,7 @@ trait Scalar_Cpp_Function
 				if ($step->destructor instanceof native_destructor) continue;
 				if ($step->destructor instanceof inline_member_reset) {
 					$name = $step->name;
-					$release = match ($step->destructor) {
-						inline_member_reset::shared, inline_member_reset::weak => "scpp_ir::drop_{$step->destructor->value}(scpp_ir::take(*receiver))",
-						default => '*receiver = {}',
-					};
+					$release = self::reset_member($step->destructor, '*receiver');
 					$text .= "    struct reset_$name { decltype(&$name) receiver; ~reset_$name() noexcept { if (receiver) $release; } } guard_$name{&$name};\n";
 					continue;
 				}
@@ -438,7 +435,10 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_optional_record_reset) {
 				$cleanup = $step->cleanup;
-				$text .= '    ' . self::optional_record_drop($cleanup->destructor, $cleanup->present->name, '&' . $cleanup->name) . "\n";
+				$drop = $cleanup->destructor instanceof inline_member_reset
+					? self::reset_member($cleanup->destructor, $cleanup->name) . ';'
+					: self::optional_record_drop($cleanup->destructor, $cleanup->present->name, '&' . $cleanup->name);
+				$text .= "    $drop\n";
 				continue;
 			}
 			if ($step instanceof lowered_repeat_output) {
@@ -764,6 +764,14 @@ trait Scalar_Cpp_Function
 			. "        int64_t& present;\n        const void* payload;\n"
 			. "        ~$guard() noexcept { " . self::optional_record_drop($step->destructor, 'present', 'payload') . " }\n"
 			. "    } guard_$step->name{{$step->present->name}, &$step->name};\n";
+	}
+
+	private static function reset_member(inline_member_reset $reset, string $member): string
+	{
+		return match ($reset) {
+			inline_member_reset::shared, inline_member_reset::weak => "scpp_ir::drop_{$reset->value}(scpp_ir::take($member))",
+			default => "$member = {}",
+		};
 	}
 
 	private static function optional_record_drop(lowered_destructor $drop, string $present, string $payload): string

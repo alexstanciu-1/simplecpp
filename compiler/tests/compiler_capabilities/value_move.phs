@@ -163,6 +163,83 @@ function replacements():int {
     echo "A";
     return 0;
 }
+class FirstHold { public function __destruct() { echo "A"; } }
+class LastHold { public function __destruct() { echo "B"; } }
+struct Holds { public FirstHold $first; public LastHold $last; public weak<FirstHold> $observer; }
+struct NestedHolds { public Holds $inner; }
+function holds():?Holds {
+    $v Holds;
+    $v->first = new FirstHold();
+    $v->last = new LastHold();
+    $v->observer = weak($v->first);
+    return $v;
+}
+function nested_holds():?NestedHolds {
+    $v NestedHolds;
+    $v->inner->first = new FirstHold();
+    $v->inner->last = new LastHold();
+    return $v;
+}
+function failed_holds():?Holds { throw new Exception("acquire"); }
+function reset_holds():void {
+    $x = holds();
+    $x = null;
+    $x = null;
+    echo "1";
+    $a = holds();
+    $b = move($a);
+    $view Holds = $b;
+    $watch = $view->observer;
+    if (lock($watch) !== $view->first) { throw new Exception("observer"); }
+    $empty Holds;
+    $view = $empty;
+    unset($b);
+    if (lock($watch) !== null) { throw new Exception("still live"); }
+    echo "2";
+    $c = holds();
+    $c = holds();
+    echo "3";
+    unset($c);
+    echo "4";
+    $d = holds();
+    $e = $d;
+    unset($d);
+    echo "5";
+    unset($e);
+    echo "6";
+    $f = nested_holds();
+    $g = move($f);
+    unset($g);
+    echo "7";
+    $h = holds();
+    $h = $h;
+    try { $h = failed_holds(); } catch (Exception $ex) { echo "8"; }
+    unset($h);
+    echo "9";
+}
+function clean_words(int $i, bool $b):int {
+    $n int8 = 12;
+    clean($i);
+    clean($b);
+    clean($n);
+    if ($i !== 0 || $b || $n != 0) {return 41;}
+    $flags vector<bool> = [true];
+    $numbers vector<float> = [1.5];
+    $texts hash<string,string> = ["k" => "v"];
+    clean($flags);
+    clean($numbers);
+    clean($texts);
+    if (in_array(true,$flags) || in_array(1.5,$numbers) || in_array("v",$texts)) {return 43;}
+    $ints ?vector<int> = [2];
+    unset($ints);
+    $map ?hash<int,string> = ["k" => 1];
+    unset($map);
+    if (isset($ints) || isset($map)) {return 42;}
+    return 0;
+}
+reset_holds();
+$cleaned = clean_words(17, true);
+if ($cleaned !== 0) { return $cleaned; }
 $result = run_moves();
 if ($result !== 0) {return $result;}
 return replacements();

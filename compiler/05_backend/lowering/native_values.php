@@ -110,29 +110,29 @@ trait Lowered_Native_Values
 			&& ($type->payload_type instanceof type_mixed || in_array($type->payload_type, [type_string::instance(), type_vector_string::instance()], true) || self::native_handle($type->payload_type));
 	}
 
-	/** Resource publications mark their concrete payloads as runtime handles. */
+	/** Optional module values share the published native slot operations. */
 	private static function nullable_handle(type_definition $type): bool
 	{
 		return $type instanceof nullable_type_definition
-			&& $type->payload_type instanceof runtime_handle_type && self::native_handle($type->payload_type);
+			&& $type->payload_type instanceof native_module_value;
 	}
 
 	/** Published nullable handles with the same stable slot ABI as their required form. */
 	public static function native_nullable_handle_signature(type_definition $type): bool
 	{
-		return self::nullable_handle($type) && isset(lowered_layout::NATIVE_POINTER_FIELDS[self::native_value_name($type)]);
+		return self::nullable_handle($type);
 	}
 
 	private static function native_value(type_definition $type): bool
 	{
-		return self::native_payload_carrier($type) || self::opaque_falseable($type) || self::nullable_handle($type) || self::native_handle($type) || ($type->result_protocol() !== null && self::native_handle($type->payload_type));
+		return self::native_payload_carrier($type) || self::opaque_falseable($type) || self::native_handle($type) || ($type->result_protocol() !== null && self::native_handle($type->payload_type));
 	}
 
 	private static function native_extract(type_definition $target, ast_expression $source, int $conversion): bool
 	{
 		$type = $source->type_def();
 		return $conversion === (value_conversion::EXTRACT | value_conversion::identity) && $type instanceof carrier_type_definition
-			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || self::nullable_native_vector($type) || self::nullable_hash($type) || self::nullable_handle($type) || ($type instanceof type_nullable_json_parse_error && $target instanceof type_json_parse_error)) && $type->payload_type === $target;
+			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || self::nullable_native_vector($type) || self::nullable_hash($type) || self::nullable_handle($type)) && $type->payload_type === $target;
 	}
 
 	/** Materialize a native carrier for a runtime call. */
@@ -266,7 +266,8 @@ trait Lowered_Native_Values
 			$pattern = 'wrap_' . $slot->type;
 			if ($conversion === value_conversion::empty_carrier && $input === type_null::instance()) {
 				$this->value($source);
-				$parameters = $args = [];
+				$this->clear_native_value($slot, $target);
+				return;
 			} elseif ($input instanceof carrier_sentinel_type_definition && $conversion === value_conversion::sentinel_carrier) {
 				$pattern .= '_' . $input->state;
 				$parameters = [];
@@ -292,7 +293,7 @@ trait Lowered_Native_Values
 				if ($input === type_bool::instance()) $arg = new lowered_runtime_argument('bool', $this->value($source));
 				elseif ($input === type_string::instance()) $arg = new lowered_runtime_argument('string', $this->string_operand($source));
 				elseif (($box = self::box_kind($input)) !== null) $arg = new lowered_runtime_argument($box->value, $this->box_operand($source));
-				elseif (self::native_handle($input) && $input === $target->payload_type && $input instanceof runtime_handle_type) {
+				elseif (self::native_handle($input) && $input === $target->payload_type && $input instanceof native_module_value) {
 					$handle = $this->opaque_slot($input);
 					$this->write_native_value($handle, $input, $source, value_conversion::identity);
 					$arg = new lowered_runtime_argument($handle->type, $handle);
@@ -395,5 +396,11 @@ trait Lowered_Native_Values
 			if (!$extract) return;
 		} else $from = $this->reference($source);
 		$this->function->define($extract ? scalar_opcode::result_copy_payload : scalar_opcode::error_assign, [$slot, $from]);
+	}
+
+	/** Use the published inactive representation for both unset and null assignment. */
+	private function clear_native_value(scalar_place $slot, type_definition $type): void
+	{
+		$this->function->define(scalar_opcode::error_assign, [$slot, $this->opaque_slot($type)]);
 	}
 }
