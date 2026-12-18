@@ -1,5 +1,5 @@
 {
-  "types": {"file_stream": {"carriers": ["result_or_false"]}, "unix_listener": {"carriers": []}, "unix_connection": {"carriers": []}},
+  "types": {"file_stream": {"copy": "retain", "carriers": ["result_or_false"]}, "unix_listener": {"copy": "retain", "carriers": []}, "unix_connection": {"copy": "retain", "carriers": []}},
   "operations": [
     {"native": "unix_listen", "general": ["io_unix_listen"], "parameters": ["string"], "result": "unix_listener"},
     {"native": "unix_listening", "general": ["io_unix_listening"], "parameters": ["unix_listener"], "result": "bool_t"},

@@ -1372,6 +1372,11 @@
     }
   },
   "capabilities": {
+    "copyable": {
+      "builders": ["string_parts_builder", "text_builder"],
+      "record_fields": ["int64", "bool_t", "string", "nullable_string", "vector_string"],
+      "retained_json_handles": ["json_document", "json_node", "json_pull_reader"]
+    },
     "to_string": {
       "interface": "Stringable",
       "method": "to_string",

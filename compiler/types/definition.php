@@ -152,6 +152,15 @@ final class Value_Storage
 	}
 }
 
+/** An explicit source promise. Native recipes and optimizations require separate evidence. */
+trait copyable_value_type
+{
+	public function supports_value_copy(): bool
+	{
+		return true;
+	}
+}
+
 /** A published representation alone makes no native transfer promises. */
 trait stored_value_type
 {
@@ -1027,8 +1036,7 @@ abstract class type_definition
 	/** Check source value copying independently of concrete collection recipe requirements. */
 	public function supports_value_copy(): bool
 	{
-		return $this->concrete_storage_support('copy_constructible')
-			?? ($this->supports_inferred_local() && $this->copy_has_no_observable_effects());
+		return $this->scalar_kind() !== null;
 	}
 
 	/** Source storage identity; class declarations override this with their required shared value. */
@@ -1365,10 +1373,6 @@ abstract class type_definition
 			$result->require_extraction($value, $context);
 			return value_conversion::EXTRACT | value_conversion::identity;
 		}
-		if ($value instanceof ast_name_expression && $value->local_binding() !== null && $value->type_def() === $this) {
-			if ($this->supports_value_copy()) return value_conversion::identity;
-			if ($this->concrete_storage_support('copy_constructible') === false) throw new diagnostic($value->source(), $value->byte_start(), 'Cannot copy a local of type ' . $this->name);
-		}
 		return $this->prepare_declaration_conversion($value, $context);
 	}
 
@@ -1386,12 +1390,6 @@ abstract class type_definition
 	final public function prepare_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$source = $value->type_def();
-		if ($source instanceof generic_parameter_type && !$source->supports_value_copy()
-			&& ($value instanceof ast_field_expression || $value instanceof ast_index_expression
-				|| ($value instanceof ast_name_expression && !($value->parent instanceof ast_return_statement
-					&& $value->local_binding() instanceof ast_local_declaration)))) {
-			throw new diagnostic($value->source(), $value->byte_start(), 'Copying a generic value requires Copyable: ' . $source->name);
-		}
 		if ($source->result_protocol() !== null && $context !== conversion_context::explicit_cast
 			&& ($source !== $this || $context === conversion_context::value_argument || $context === conversion_context::assignment)) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Extract the result payload with take or an explicit cast');
@@ -1420,7 +1418,7 @@ abstract class type_definition
 		}
 		$transport = 0;
 		if ($source instanceof carrier_type_definition) {
-			if ($source === $this) return value_conversion::identity;
+			if ($source === $this) return $this->prepare_identity($value);
 			if ($value->source()->flavor === flavor::php && $this instanceof boxed_type_definition
 				&& ($payload = Resolved_Value::implicit_nullable_payload($source)) !== null && $this->accepts_scalar($payload)) {
 				return value_conversion::box_nullable;
@@ -1568,11 +1566,32 @@ abstract class type_definition
 		return $this->scalar_conversion_headers($conversion & value_conversion::OPERATION_MASK);
 	}
 
+	/** Fresh values and direct local returns transfer. Reading existing storage needs a source copy. */
+	final public function prepare_identity(ast_expression $value): int /** uint16 */
+	{
+		if ($value instanceof ast_name_expression && $value->parent instanceof ast_return_statement
+			&& $value->local_binding() instanceof ast_local_declaration) return value_conversion::identity;
+		if ($value instanceof ast_name_expression || $value instanceof ast_field_expression || $value instanceof ast_index_expression
+			|| ($value instanceof ast_call_expression && $value->reference_origin() !== null)) {
+			$this->require_value_copy($value);
+		}
+		return value_conversion::identity;
+	}
+
+	final public function require_value_copy(ast_node $value): void
+	{
+		if (!$this->supports_value_copy()) {
+			throw new diagnostic($value->source(), $value->byte_start(), $this->result_protocol() !== null
+				? 'Cannot copy a whole result. Extract the payload or forward the result'
+				: 'Copying an existing value requires Copyable: ' . $this->diagnostic_name());
+		}
+	}
+
 	/** Same-type initialization needs no work; other rules are generated on the destination definition. */
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		if ($value->value_type() === $this) {
-			return value_conversion::identity;
+			return $this->prepare_identity($value);
 		}
 		throw new diagnostic($value->source(), $value->byte_start(),
 			'Unsupported ' . (in_array($context, [conversion_context::explicit_cast, conversion_context::typed_destination], true) ? 'explicit' : 'implicit') . ' conversion from '

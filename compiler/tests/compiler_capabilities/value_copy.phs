@@ -1,0 +1,83 @@
+function duplicate<T>(T $input):T where T: Copyable {
+    $out T = $input;
+    return $out;
+}
+data struct Envelope<T> where T: Copyable { public T $value; }
+function duplicate_envelope<T>(Envelope<T> $input):Envelope<T> where T: Copyable {
+    $out Envelope<T> = $input;
+    return $out;
+}
+
+struct Item {
+    public int $n = 8;
+    public function __destruct() { echo "D", $this->n; }
+}
+function owners():void {
+    $owner shared<Item> = new Item();
+    $observer = weak($owner);
+    $second = duplicate($owner);
+    $watch = duplicate($observer);
+    $second->n = 7;
+    echo lock($watch)->n, $owner->n;
+}
+
+function observe(shared<Item> $item, int $n):void {echo "unexpected"; }
+function fail_next():int {echo "F"; throw new Exception("second");}
+function rollback():void {
+    $owner shared<Item> = new Item();
+    try { observe($owner, fail_next()); }
+    catch (Exception $e) { echo $owner->n; }
+}
+
+function boxed_copies():void {
+    $cow mixed = [1];
+    $alias dynamic = [1];
+    $c = duplicate($cow);
+    $a = duplicate($alias);
+    $c[0] = 2;
+    $a[0] = 3;
+    echo $cow[0], $c[0], $alias[0], $a[0];
+}
+
+function producers():result<int> { return 4; }
+function forward_copyable():result<int> { $r = producers(); return $r; }
+function copies():void {
+    $nothing null = null;
+    $again null = duplicate<null>($nothing);
+    echo $again;
+    $array fixed_array<byte,2> = [2,3];
+    $other fixed_array<byte,2> = $array;
+    $other[0] = 5;
+    echo (int)$array[0], (int)$other[0];
+    $v Envelope<string> = {value:"a"};
+    $w = duplicate_envelope<string>($v);
+    $w->value = "b";
+    echo $v->value, $w->value;
+    $x ?int = null;
+    $y ?int = duplicate($x);
+    $x = 0;
+    $z ?int = duplicate($x);
+    echo isset($y), isset($z);
+    $r = forward_copyable();
+    $first int = $r;
+    $second int = $r;
+    echo $first, $second;
+}
+function builders():void {
+    $text = text_builder_create();
+    text_builder_append_string($text, "a");
+    $next = duplicate($text);
+    text_builder_append_string($next, "b");
+    echo text_builder_to_string($text), text_builder_to_string($next);
+    $parts = string_parts_builder_create();
+    string_parts_builder_append_string($parts, "x");
+    $more = duplicate($parts);
+    string_parts_builder_append_string($more, "y");
+    echo string_parts_builder_to_string($parts), string_parts_builder_to_string($more);
+}
+owners();
+rollback();
+boxed_copies();
+copies();
+builders();
+return 0;

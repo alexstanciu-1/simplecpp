@@ -95,6 +95,7 @@ final class segment_type extends type_definition implements python_index_read_ty
 /** Two owned coordinates returned by balanced_range; no collection or grant is retained. */
 final class type_segment_range extends type_definition
 {
+	use copyable_value_type;
 	use stored_value_type;
 
 	private function __construct()

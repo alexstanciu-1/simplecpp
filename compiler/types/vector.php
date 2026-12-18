@@ -25,11 +25,17 @@ abstract class vector_type_definition extends type_definition implements readonl
 	}
 
 	/** METHODS */
+	public function supports_value_copy(): bool
+	{
+		return $this->element_type->supports_value_copy();
+	}
+
 	/** Lexical field transfer requires either a native vector move or a supported sequence element. */
 	public function storage_facts(): int /** uint16 */
 	{
 		$facts = Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED;
 		$element = $this->element_type;
+		if ($element instanceof generic_parameter_type) return Value_Storage::STORABLE | Value_Storage::MANAGED;
 		if (in_array($element->scalar_kind(), [value_kind::integer, value_kind::string, value_kind::boolean], true)
 			|| $element instanceof enum_type_definition || $element instanceof record_type_definition
 			|| ($element instanceof record_owner_type && $element->supports_value_copy())) return $facts | Value_Storage::STAGE;

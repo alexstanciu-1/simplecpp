@@ -93,6 +93,7 @@ function prepareRuntime(mixed $metadata, mixed $publication, array $facts): arra
         if (in_array($name, $transforms, true)) $plan['collection_transforms'][] = $name;
     }
     prepareTextBuilders($metadata, $publication, $plan);
+    if (isset($metadata->capabilities)) fields($metadata->capabilities, ['to_string', 'copyable']);
     prepareStringable($metadata, $plan);
     prepareCliHelpers($publication, $plan);
     prepareTextHelpers($metadata, $publication, $plan);
@@ -123,6 +124,7 @@ function prepareRuntime(mixed $metadata, mixed $publication, array $facts): arra
     }
     $plan['async_frames'] = $publication->async_frames ?? false;
     requireThat(is_bool($plan['async_frames']), 'Invalid async frame selection');
+    prepareCopyable($metadata, $plan);
     return $plan;
 }
 
@@ -1164,4 +1166,27 @@ function stringAdapterOrder(array $arguments, array $adapter): array {
         [$arguments[0], $arguments[1]] = [$arguments[1], $arguments[0]];
     }
     return $arguments;
+}
+
+/** Publish only reviewed source copies. An opaque provider's storage does not imply a copy. */
+function prepareCopyable(object $metadata, array &$plan): void {
+    if (!isset($metadata->capabilities->copyable)) return;
+    $contract = $metadata->capabilities->copyable;
+    fields($contract, ['builders', 'record_fields', 'retained_json_handles']);
+    foreach (names(at($contract, 'builders')) as $name) {
+        requireThat(isset($metadata->text_builders->$name), "Unknown Copyable builder: $name");
+        if (isset($plan['text_builders'][$name])) $plan['copyable'][$name] = true;
+    }
+    foreach (names(at($contract, 'retained_json_handles')) as $name) {
+        requireThat(in_array($name, ['json_document', 'json_node', 'json_pull_reader'], true), "Invalid retained JSON handle: $name");
+        if (isset($plan['json_handles'][$name])) $plan['copyable'][$name] = true;
+    }
+    $fields = names(at($contract, 'record_fields'));
+    foreach ($fields as $field) {
+        requireThat(isset($metadata->compiler->value_types->$field) || in_array($field, ['nullable_string', 'vector_string'], true), "Invalid Copyable field: $field");
+    }
+    $records = ($plan['resource_types'] ?? []) + ($plan['regex_records'] ?? []) + ($plan['json_handles'] ?? []);
+    foreach ($records as $name => $record) {
+        if (isset($record['fields']) && !array_diff($record['fields'], $fields)) $plan['copyable'][$name] = true;
+    }
 }

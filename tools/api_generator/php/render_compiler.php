@@ -404,6 +404,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             $typeTraits .= "\tuse published_scalar_collection;\n\n";
         }
         if ($sequence) $typeTraits .= "\tuse collection_specializations;\n";
+        if (isset($runtime['copyable'][$identity])) $typeTraits .= "\tuse copyable_value_type;\n";
         if (isset($moduleTypes[$identity]) || isset($runtime['text_builders'][$identity])) {
             $typeTraits .= "\tuse stored_value_type;\n\n";
         }

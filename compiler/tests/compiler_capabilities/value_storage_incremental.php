@@ -37,6 +37,12 @@ $scalar = type_registry::resolve('float');
 $symbolic = new scpp\compiler\generic_parameter_type('T', scpp\compiler\Generic_Capabilities::COPY);
 check_storage($symbolic->supports_storage() && $symbolic->supports_value_copy()
 	&& $symbolic->concrete_storage_support('copy_constructible') === null, 'Symbolic storage leaked native operations');
+foreach ([0, Generic_Capabilities::COPY] as $flags) {
+	$element = new scpp\compiler\generic_parameter_type('T', $flags);
+	$vector = $element->collection_type('vector', null);
+	check_storage($vector->supports_value_copy() === (bool)$flags
+		&& $vector->concrete_storage_support('copy_constructible') === null, 'Symbolic vector copy evidence');
+}
 $fixed = Value_Storage::STORABLE | Value_Storage::IMMOVABLE;
 $aggregate = Value_Storage::compose(Value_Storage::STORABLE | Value_Storage::NATIVE, $fixed);
 check_storage(($aggregate & Value_Storage::IN_PLACE_ONLY) && $aggregate === $fixed && Value_Storage::evidence($aggregate, 'nothrow_move_constructible') === false,
@@ -51,9 +57,10 @@ foreach (['int', 'float', 'bool', 'string', 'byte', 'int8', 'int16', 'int32', 'u
 		check_storage(!$type->supports_collection_copy(), $name . ' acquired a collection recipe');
 	}
 }
-foreach (['file_lock_handle', 'file_stamp', 'text_builder'] as $name) {
+foreach (['file_lock_handle', 'file_pin_handle', 'file_stamp', 'text_builder', 'json_pull_reader', 'process_channel', 'fcgi_request', 'mysqli_stmt', 'mysqli_batch', 'ui_window', 'webview'] as $name) {
 	$type = type_registry::resolve($name);
 	if ($type === null) continue;
+	check_storage($type->supports_value_copy() === !in_array($name, ['mysqli_stmt', 'webview'], true), $name . ' provider promise');
 	check_storage($type->supports_storage() && $type->concrete_storage_support('copy_constructible') === null,
 		$name . ' native storage does not grant copy');
 }
@@ -164,6 +171,17 @@ foreach ([
 $required = 'struct Needs { public int $n; public function __construct(int $n) { $this->n = $n; } } ';
 $factory = 'function factory<T>():T where T: DefaultConstructible { $x T; return $x; } ';
 foreach ([
+	'data struct Box<T> where T: DefaultConstructible {public T $item;} function bad<T>():int where T: DefaultConstructible {$x Box<T>; $y Box<T>=$x; return 0;}' => 'requires Copyable: Box<T>',
+	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; $y=$v;}' => 'requires Copyable: vector<T>',
+	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; $y T=$v[0];}' => 'requires Copyable: T',
+	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; foreach($v as $x) {}}' => 'requires Copyable: T',
+	'function bad<T>():void where T: DefaultConstructible {$v T; $f = function () use ($v):int {return 1;};}' => 'requires Copyable: T',
+	'function sink<T>(T $x):void where T: DefaultConstructible {} function bad<T>():void where T: DefaultConstructible {$x T; sink<T>($x);}' => 'requires Copyable: T',
+	'function bad<T>(T $x):T where T: DefaultConstructible {return $x;}' => 'requires Copyable: T',
+	'$v result<int> = 1; $copy = $v;' => 'Cannot copy a whole result',
+	'$v result_or_false<int> = false_sentinel; $copy = $v;' => 'Cannot copy a whole result',
+	'$v result_or_bool<int> = true_sentinel; $copy = $v;' => 'Cannot copy a whole result',
+	'$v result<int> = 1; $copy = true ? $v : $v;' => 'Cannot copy a whole result',
 	$required . '$v Needs; echo $v->n;' => 'Record local may be uninitialized',
 	$required . 'function use_ref(Needs &$v):void {} $v Needs; use_ref($v);' => 'Record local may be uninitialized',
 	$required . '$v Needs; $f = function () use ($v):int {return $v->n;};' => 'Record local may be uninitialized',
@@ -352,32 +370,44 @@ foreach ([
 	}
 }
 
-// A zero-input constructor becoming unavailable must invalidate unchanged users.
-// Recover the same omitted initializer and the same output on the next valid edit.
-$root = $argv[1] . '/revision-construction';
-mkdir($root);
-file_put_contents($root . '/module.json', '{"entry":"main.phs","sources":["main.phs","provider.phs"]}');
-file_put_contents($root . '/main.phs', '$v int; $r Item; return $r->n + $v;');
-$project = new Incremental_Project($root, $root . '/resident', new entry_target(31));
-$stamp = time();
-$previous = [];
-foreach ([' = 5', '', ' = 7'] as $index => $default) {
-	$path = $root . '/provider.phs';
-	file_put_contents($path, 'struct Item {public int $n; public function __construct(int $n' . $default . ') {$this->n=$n;}}');
-	touch($path, ++$stamp);
-	foreach ([$project, new Incremental_Project($root, $root . '/fresh' . $index, new entry_target(31))] as $build) {
-		try {
-			$build->run();
-			check_storage($default !== '', 'Read before construction after a signature change');
-		} catch (diagnostic|diagnostic_group $error) {
-			check_storage($default === '' && str_contains($error->getMessage(), 'Record local may be uninitialized'), $error->getMessage());
+// A changed signature or symbolic copy promise must invalidate the body even for a concrete int caller.
+foreach ([
+	'construction' => [
+		'$v int; $r Item; return $r->n + $v;',
+		'struct Item {public int $n; public function __construct(int $n%s) {$this->n=$n;}}',
+		[' = 5', '', ' = 7'], 'Record local may be uninitialized',
+	],
+	'copy' => [
+		'return probe<int>();',
+		'function probe<T>():int where T: DefaultConstructible%s {$x T; $y T=$x; return 1;}',
+		[', Copyable', '', ', Copyable'], 'requires Copyable',
+	],
+] as $revision => [$main, $provider, $edits, $expected]) {
+	$root = $argv[1] . '/revision-' . $revision;
+	mkdir($root);
+	file_put_contents($root . '/module.json', '{"entry":"main.phs","sources":["main.phs","provider.phs"]}');
+	file_put_contents($root . '/main.phs', $main);
+	$project = new Incremental_Project($root, $root . '/resident', new entry_target(31));
+	$stamp = time();
+	$previous = [];
+	foreach ($edits as $index => $edit) {
+		$path = $root . '/provider.phs';
+		file_put_contents($path, sprintf($provider, $edit));
+		touch($path, ++$stamp);
+		foreach ([$project, new Incremental_Project($root, $root . '/fresh' . $index, new entry_target(31))] as $build) {
+			try {
+				$build->run();
+				check_storage($edit !== '', 'Invalid revision accepted ' . $revision);
+			} catch (diagnostic|diagnostic_group $error) {
+				check_storage($edit === '' && str_contains($error->getMessage(), $expected), $error->getMessage());
+			}
 		}
-	}
-	$units = storage_units($root . '/resident');
-	if ($default === '') check_storage($units === $previous, 'Incomplete constructor revision replaced valid units');
-	else {
-		check_storage($units !== $previous && $units === storage_units($root . '/fresh' . $index), 'Stale constructor selection');
-		check_storage($project->run()['preparation']['prepared'] === 0, 'No-op revisited construction');
-		$previous = $units;
+		$units = storage_units($root . '/resident');
+		if ($edit === '') check_storage($units === $previous, 'Invalid revision replaced valid units ' . $revision);
+		else {
+			check_storage(($revision === 'copy' ? (!$previous || $units === $previous) : $units !== $previous) && $units === storage_units($root . '/fresh' . $index), 'Stale revision ' . $revision);
+			check_storage($project->run()['preparation']['prepared'] === 0, 'No-op revisited ' . $revision);
+			$previous = $units;
+		}
 	}
 }

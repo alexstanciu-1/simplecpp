@@ -145,7 +145,7 @@ argument satisfies the capability constraints of its corresponding parameter.
 Preparation substitutes the types before checking call values against the
 specialized signature.
 
-`Copyable` uses source-level copy evidence. It includes ordinary copyable
+`Copyable` uses [source-level copy evidence](metaprogramming_contract.md#copy-construction). It includes ordinary copyable
 values such as `float`, retains shared owners when copied, and admits
 nullable storage when its payload can be copied. Move-only values are
 ineligible. Collection recipes additionally apply their own storage

@@ -19,6 +19,7 @@ final class enum_type_links
 /** Nominal enum identity; storage and backing facts are shared by every occurrence of this declaration. */
 final class enum_type_definition extends type_definition implements nullable_provider
 {
+	use copyable_value_type;
 	use nominal_async_task;
 	use collection_specializations;
 

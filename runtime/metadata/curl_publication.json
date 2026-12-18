@@ -1,5 +1,5 @@
 {
-  "types": {"curl_handle": {"carriers": ["result", "result_or_false"]}, "curl_response": {"fields": {"status_code": "int64", "headers": "vector_string", "body": "string", "effective_url": "string", "content_type": "string", "total_time_ms": "int64", "header_size": "int64", "request_size": "int64", "redirect_count": "int64"}, "carriers": ["result"]}},
+  "types": {"curl_handle": {"copy": "retain", "carriers": ["result", "result_or_false"]}, "curl_response": {"fields": {"status_code": "int64", "headers": "vector_string", "body": "string", "effective_url": "string", "content_type": "string", "total_time_ms": "int64", "header_size": "int64", "request_size": "int64", "redirect_count": "int64"}, "carriers": ["result"]}},
   "operations": [
     {"native": "init", "general": ["curl_request_init"], "parameters": ["string"], "result": "result_curl_handle", "required": 0},
     {"native": "php_init", "php": ["curl_init"], "parameters": ["string"], "result": "result_or_false_curl_handle", "required": 0},

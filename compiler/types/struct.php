@@ -1037,6 +1037,7 @@ final class record_type_definition extends inheritable_type_definition implement
 /** Canonical identity of a strong owner or weak observer of an application record. */
 abstract class record_handle_definition extends type_definition implements modified_value, record_owner_type
 {
+	use copyable_value_type;
 	use concrete_async_task;
 
 	/** PROPERTIES */
@@ -1086,7 +1087,7 @@ abstract class record_handle_definition extends type_definition implements modif
 	/** An omitted by-value argument can have an empty default for a copyable handle. */
 	public function accepts_null_default(): bool
 	{
-		return $this->concrete_storage_support('copy_constructible') === true;
+		return $this->supports_value_copy();
 	}
 }
 
@@ -1175,6 +1176,11 @@ final class unique_record_type_definition extends strong_record_type_definition
 		return $this->payload->handle_name('unique');
 	}
 
+	public function supports_value_copy(): bool
+	{
+		return false;
+	}
+
 	public function storage_facts(): int /** uint16 */
 	{
 		return Value_Storage::STORABLE | Value_Storage::MOVE_ONLY | Value_Storage::MANAGED | Value_Storage::OWNER;
@@ -1193,6 +1199,9 @@ final class unique_record_type_definition extends strong_record_type_definition
 			|| $value instanceof ast_ternary_expression || $value instanceof ast_await_expression
 			|| ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce && $value->left->type_def() instanceof self)
 			|| ($value instanceof ast_call_expression && $value->reference_origin() === null))) {
+			if ($source === $this && $value instanceof ast_name_expression && $value->parent instanceof ast_local_declaration) {
+				throw new diagnostic($value->source(), $value->byte_start(), 'Cannot copy a local of type ' . $this->name);
+			}
 			throw new diagnostic($value->source(), $value->byte_start(), 'Transferring a named unique owner requires move');
 		}
 		if ($view) return value_conversion::owner_view;
@@ -1392,6 +1401,7 @@ final class shared_record_type_definition extends strong_record_type_definition 
 /** Closed class contract, e.g. NameExpr|FieldExpr, stored as its nearest common class owner. */
 final class class_union_type_definition extends type_definition implements record_owner_type
 {
+	use copyable_value_type;
 	use stored_value_type;
 
 	/** PROPERTIES */
@@ -1463,6 +1473,7 @@ final class class_union_type_definition extends type_definition implements recor
 /** A required class and capability on one allocation, e.g. Base&Readable. */
 final class intersection_type_definition extends type_definition implements record_owner_type
 {
+	use copyable_value_type;
 	use stored_value_type;
 
 	/** PROPERTIES */

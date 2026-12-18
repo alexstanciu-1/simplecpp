@@ -350,7 +350,7 @@ final class Function_Preparation
 					$field = $parameter->field() ?? throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a declared instance field: ' . $parameter->short_name);
 					$dependencies?->watch($symbols->entry($declaration->parent->symbol_key()), $watcher);
 					$parameter_type = $field->type_def();
-					if ($parameter_type instanceof fixed_array_type || $parameter_type->concrete_storage_support('copy_constructible') === false) {
+					if ($parameter_type instanceof fixed_array_type || !$parameter_type->supports_value_copy()) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a copyable field: ' . $parameter->short_name);
 					}
 				} elseif (in_array($parameter->type_reference->name, ['segment', 'read_segment', 'hash_segment', 'read_hash_segment'], true) && $parameter->type_reference->first_child !== null) {

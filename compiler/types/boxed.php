@@ -21,6 +21,7 @@ final class cpp_boxed_path_lookup
 /** Canonical tagged scalar family. Runtime checks consume the actual payload, e.g. (int)$boxed. */
 abstract class boxed_type_definition extends type_definition implements indexed_mutation_type, conditional_index_store_type, membership_type
 {
+	use copyable_value_type;
 	use same_type_subset;
 	use keyed_entry_insert;
 

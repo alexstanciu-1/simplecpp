@@ -1,5 +1,5 @@
 {
-  "types": {"mysqli_layout": {"carriers": []}, "mysqli_cursor": {"carriers": ["result_or_false"]}, "mysqli_batch": {"carriers": []}, "mysqli_transaction_state": {"fields": {"available": "bool_t", "autocommit": "bool_t", "in_transaction": "bool_t"}, "carriers": []}, "mysqli": {"carriers": ["result"]}, "mysqli_stmt": {"carriers": ["result_or_false"]}, "mysqli_result": {"carriers": ["result_or_bool", "result_or_false"]}},
+  "types": {"mysqli_layout": {"carriers": []}, "mysqli_cursor": {"copy": "retain", "carriers": ["result_or_false"]}, "mysqli_batch": {"copy": "retain", "carriers": []}, "mysqli_transaction_state": {"fields": {"available": "bool_t", "autocommit": "bool_t", "in_transaction": "bool_t"}, "carriers": []}, "mysqli": {"copy": "retain", "carriers": ["result"]}, "mysqli_stmt": {"carriers": ["result_or_false"]}, "mysqli_result": {"carriers": ["result_or_bool", "result_or_false"]}},
   "hashes": [{"value": "mysqli_stmt", "key": "string"}],
   "operations": [
     {"native": "batch_create", "general": ["db_batch"], "parameters": [], "result": "mysqli_batch", "constructor": "mysqli_batch"},

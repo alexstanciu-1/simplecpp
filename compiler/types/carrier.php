@@ -36,8 +36,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 	/** An ordinary nullable value owns either an empty state or its copyable payload. */
 	public function supports_value_copy(): bool
 	{
-		return $this->concrete_storage_support('copy_constructible')
-			?? (Resolved_Value::allows_absence($this) && $this->payload_type->supports_value_copy());
+		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_value_copy();
 	}
 
 	public function structural_encoding(): ?encoding_shape

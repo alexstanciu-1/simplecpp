@@ -23,7 +23,11 @@ function prepareResourceModules(object $publication, array &$plan): void {
         $types = [];
         foreach (object(at($catalog, 'types')) as $name => $type) {
             requireThat(preg_match('/^[a-z][a-z_0-9]*$/D', $name) === 1, 'Invalid module type');
-            fields($type, ['fields', 'carriers']);
+            fields($type, ['fields', 'carriers', 'copy']);
+            if (property_exists($type, 'copy')) {
+                requireThat(!isset($type->fields) && $type->copy === 'retain', 'Invalid handle copy convention');
+                $plan['copyable'][$name] = true;
+            }
             $header = $base . $name . '.hpp';
             $record = ['header' => $header, 'module' => "runtime-$module", 'strategy' => 'module_value'];
             if (isset($type->fields)) {

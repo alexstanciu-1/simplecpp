@@ -182,6 +182,7 @@ final class callable_signature_index
 /** Explicit callable storage owns a copy of its target and has an absent default state. */
 final class owned_callable_type extends type_definition implements presence_test_type, default_reset_type, reference_call_node
 {
+	use copyable_value_type;
 	use collection_specializations;
 
 	public function __construct(public private(set) callback_type_definition $signature)

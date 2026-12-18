@@ -88,7 +88,7 @@ foreach (['int', 'bool', 'string', 'float', 'mixed', 'dynamic'] as $payload) {
 		}
 		foreach (['init', 'assign', 'arg', 'return'] as $context) {
 			$copy = implicit_body("$family<$payload>", "$family<$payload>", $context);
-			$whole = $family === 'nullable' || $context === 'init' || $context === 'return';
+			$whole = $family === 'nullable' || $context === 'return';
 			if ($copy !== ($whole ? value_conversion::identity : null)) throw new RuntimeException("State copy failed in $context");
 		}
 		if (!$carrier->accepts_empty()) {

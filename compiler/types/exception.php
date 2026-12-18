@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Canonical core Exception handle; source descendants reach it through settled nominal ancestry. */
 final class type_exception extends inheritable_type_definition implements ordinary_presence_type, nullable_provider
 {
+	use copyable_value_type;
 	use stored_value_type;
 
 	/** PROPERTIES */

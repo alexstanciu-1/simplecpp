@@ -1249,6 +1249,7 @@ final class Preparation
 			$this->reserve_array_bytes($output->array_bytes(), $statement->value);
 		}
 		if ($output instanceof fixed_array_type && $destination === null) $this->reserve_array_bytes($output->bytes, $statement->value);
+		if ($collection === null && !$source_type instanceof generator_type_definition) $output->require_value_copy($statement->value);
 		$statement->value->settle_type($output);
 		$statement->destination = $destination ?? $statement->value;
 		$statement->conversion = $statement->destination->type_def()->prepare_conversion($statement->value,
@@ -1262,6 +1263,7 @@ final class Preparation
 			if ($statement->key !== null) {
 				$key_type = $segment ? $source_type->key : $type->iteration_key_type();
 				if ($key_type === null) throw new diagnostic($source, $statement->key->byte_start(), 'Foreach key binding is unavailable for this traversal');
+				$key_type->require_value_copy($statement->key);
 				$statement->key->settle_type($key_type);
 				$this->local_frames[count($this->local_frames) - 1][$statement->key->short_name] = $statement->key;
 			}
@@ -2246,6 +2248,7 @@ final class Preparation
 		}
 		if (!$type->supports_inferred_local() || $type instanceof generator_type_definition) throw new diagnostic($branch->source(), $branch->byte_start(), $construct . ' arm requires a supported value result');
 		if ($result !== null && !$result->matches($type)) throw new diagnostic($branch->source(), $branch->byte_start(), $construct . ' result types must be identical');
+		$type->prepare_identity($branch);
 		$result ??= $type;
 	}
 
@@ -3389,6 +3392,10 @@ final class Preparation
 			}
 			elseif ($runtime->is_reference($slot)) {
 				$this->bind_reference($argument, $type, $writes, label: $label);
+			}
+			elseif ($runtime->is_const_reference($slot) && $type instanceof runtime_handle_type && $argument->type_def() === $type) {
+				// An exact provider borrow does not create an independent handle.
+				continue;
 			}
 			elseif ($typed) {
 				$conversion = $this->value_argument($argument, $type, $label === '' ? $call->name . ' ' : $label);

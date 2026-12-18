@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory() as tmp:
         (init.replace('$idx =', '$alias = &$ids; $idx ='), 'stable ID storage'),
         (init + '$ids[0] = 9;', 'stable ID storage'),
         (init + '$ids->clear();', 'stable ID storage'),
-        (init + '$copy = $idx;', 'stable ID storage'),
+        (init + '$copy = $idx;', 'requires Copyable: position_index'),
         (init + '$idx->find(true);', 'requires int64'),
         ('$ids vector<float> = []; $idx = index_positions($ids, index_strategy::hash);', 'ID vector'),
         ('$ids vector<int> = []; $idx = index_positions($ids, 0);', 'index_strategy'),

@@ -20,7 +20,8 @@ their permitted payload shapes.
 A result is a return protocol with local use. An admitted callable can declare
 a result return type, construct a result at the return boundary or forward a
 compatible result without extracting its payload. A local may bind a result
-once at initialization for local handling. Reassignment and updates of the
+once from a fresh producer for local handling. Copying a bound whole result
+into another binding is forbidden, even with a copyable payload. Reassignment and updates of the
 whole result are rejected. Result values cannot be ordinary call arguments
 or parameters, including reference parameters. Neither classes nor structs can
 store results in instance fields or static properties. Globals and collection
