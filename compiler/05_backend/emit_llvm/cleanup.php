@@ -10,6 +10,8 @@ trait Llvm_Cleanup
 	public array $handlers = [];
 	public bool $in_task = false;
 	public bool $has_landing_pad = false;
+	/** @var array<string,string> Identical cleanup-only exits within this function share a landing pad. */
+	private array $resume_pads = [];
 
 	/** @param lowered_cleanup_local[] $actions */
 	public function drops(array $actions): string
@@ -67,18 +69,25 @@ trait Llvm_Cleanup
 	public function call(string $invocation, string $result, array $actions): string
 	{
 		$prefix = $result === '' ? '  ' : "  %$result = ";
-		$drops = $this->drops($actions);
-		if ($drops === '' && !$this->in_task && !$this->handlers) return $prefix . "call $invocation\n";
+		$target = end($this->handlers);
+		$drops = $target ? $this->unwind($target->handler, $actions) : $this->drops($actions);
+		if ($drops === '' && !$this->in_task && !$target) return $prefix . "call $invocation\n";
 		$this->has_landing_pad = true;
 		$edge = $this->name('unwind');
-		$handler = $this->in_task ? "catch ptr null\n" . $drops . "  %$edge.object = extractvalue {ptr, i32} %$edge.ex, 0\n"
-			. "  call void @scpp_task_failure(ptr %promise, ptr %$edge.object)\n  br label %complete\n"
-			: "cleanup\n" . $drops . "  resume { ptr, i32 } %$edge.ex\n";
-		if ($this->handlers) {
-			$target = end($this->handlers);
-			$drops = $this->unwind($target->handler, $actions);
+		if ($target) {
 			$handler = "catch ptr null\n" . $drops . "  %$edge.object = extractvalue {ptr, i32} %$edge.ex, 0\n"
 				. "  call void @scpp_pending_capture(ptr %{$target->pending->name}, ptr %$edge.object)\n  br label %{$target->handler->name}\n";
+		} elseif ($this->in_task) {
+			$handler = "catch ptr null\n" . $drops . "  %$edge.object = extractvalue {ptr, i32} %$edge.ex, 0\n"
+				. "  call void @scpp_task_failure(ptr %promise, ptr %$edge.object)\n  br label %complete\n";
+		} else {
+			// Compare actual releases including their SSA operands and completion decisions.
+			if (isset($this->resume_pads[$drops])) {
+				$pad = $this->resume_pads[$drops];
+				return $prefix . "invoke $invocation to label %$edge.ok unwind label %$pad\n$edge.ok:\n";
+			}
+			$this->resume_pads[$drops] = $edge;
+			$handler = "cleanup\n" . $drops . "  resume { ptr, i32 } %$edge.ex\n";
 		}
 		return $prefix . "invoke $invocation to label %$edge.ok unwind label %$edge\n"
 			. "$edge:\n  %$edge.ex = landingpad { ptr, i32 } $handler" . "$edge.ok:\n";

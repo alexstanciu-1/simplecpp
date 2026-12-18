@@ -341,9 +341,12 @@ def verify(work, mode):
         if mode == 'llvm':
             bridge = (out / 'bridge.ll').read_text()
             width = bridge.split('define i64 @fn_call_width(', 1)[1].split('\n}', 1)[0]
-            # The snapshot has one release on return and one on each throwing edge.
+            # Both throwing edges share one snapshot release. Normal return has its own.
             assert 'invoke i64 @fn_change_items(' in width and 'invoke i64 %p0(' in width, width
-            assert width.count('call void @scpp_vec_drop(') == 3, width
+            pads = [line.split(' unwind label %')[1] for line in width.splitlines() if ' unwind label %' in line]
+            assert len(pads) == 2 and pads[0] == pads[1], width
+            cleanup, normal = width.split('  resume ', 1)
+            assert cleanup.count('call void @scpp_vec_drop(') == normal.count('call void @scpp_vec_drop(') == 1, width
         for count, suffix in enumerate((b'AC17|9', b'Aargument|9', b'AC1callee|9')):
             result = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)
             assert (result.returncode, result.stdout, result.stderr) == (8, b'1:A\0B|' + suffix, b''), (mode, count, result)

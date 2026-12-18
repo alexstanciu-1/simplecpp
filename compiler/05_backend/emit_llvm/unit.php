@@ -609,7 +609,6 @@ final class Scalar_Llvm
 					'fixed_bytes' => ['const unsigned char*', "value$i"],
 					'string' => ['const scpp::string*', "*value$i"],
 					'exception' => ['const scpp::exception*', "*value$i"],
-					'move_construct' => ["scpp::{$arg->value->type}*", "static_cast<scpp::{$arg->value->type}&&>(*value$i)"],
 					'native_transfer' => ["scpp::{$arg->value->type}*", "*value$i"],
 					'native_result' => ["const scpp::{$arg->value->type}*", "*value$i"],
 					'nullable_int64' => ['const void*', "(words{$i}[0] ? scpp::nullable_int64(words{$i}[1]) : scpp::nullable_int64{})"],

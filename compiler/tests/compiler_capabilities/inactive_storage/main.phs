@@ -89,4 +89,51 @@ function branch(bool $first):int {
 }
 function once():int { return branch(false); }
 function twice():int { return branch(true); }
-return once()+twice()+pair()+control()+unused()+init()+later()+copied()+arg()+received()+directFail()+factoryFail()+nested()+nestedFail()+absent()+cycles()+snapshots();
+function joined(bool $first):int {
+    $v Needs;
+    if ($first) { $v = new Needs(1); }
+    else { $v = new Needs(1); }
+    return control();
+}
+function joinedLeft():int { return joined(true); }
+function joinedRight():int { return joined(false); }
+struct Container { public ?Holder $item; }
+function clearHolder(Container &$h):void { $h->item = null; }
+function changed():int {
+    $h Holder;
+    $n Container;
+    $n->item = $h;
+    clearHolder($n);
+    if (isset($n->item)) { return 0; }
+    return 1;
+}
+function unwindCopy():int {
+    try {
+        $h Holder;
+        $input = $h->item;
+        $moved = move($input);
+        return fail();
+    } catch (Exception $e) { return 1; }
+}
+function refill():int {
+    $h Holder;
+    $n ?Holder = null;
+    for ($i = 0; $i < 3; ++$i) {
+        $n = $h;
+        if ($i == 1) { unset($n); }
+    }
+    if (isset($n)) { return 1; }
+    return 0;
+}
+function repeated(bool $stop):int {
+    $h Holder;
+    control();
+    if ($stop) { return fail(); }
+    return control();
+}
+function repeatedExit():int { return repeated(false); }
+function repeatedThrow():int {
+    try { return repeated(true); }
+    catch (Exception $e) { return 1; }
+}
+return repeatedExit()+repeatedThrow()+joinedLeft()+joinedRight()+changed()+unwindCopy()+refill()+once()+twice()+pair()+control()+unused()+init()+later()+copied()+arg()+received()+directFail()+factoryFail()+nested()+nestedFail()+absent()+cycles()+snapshots();

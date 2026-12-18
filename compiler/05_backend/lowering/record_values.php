@@ -34,11 +34,11 @@ enum field_lifetime
 	}
 }
 
-/** Start, populate or retire a guarded member without touching its siblings. */
+/** Native construction shares one failure contract for standalone values and guarded fields. */
 final class lowered_field_lifetime implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $slot, public private(set) field_lifetime $operation,
-		public private(set) ?scalar_place $source = null)
+		public private(set) ?scalar_place $source = null, public private(set) bool $standalone = false)
 	{
 	}
 

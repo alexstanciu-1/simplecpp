@@ -328,7 +328,6 @@ trait Scalar_Cpp_Function
 						continue;
 					}
 					$arguments[] = match ($arg->kind) {
-						'move_construct' => "static_cast<scpp::{$arg->value->type}&&>($value)",
 						'bool' => "static_cast<bool>($value)",
 						'nullable_int64' => "($value.f_present ? scpp::nullable_int64({$value}.f_payload) : scpp::nullable_int64{})",
 						'nullable_bool_t' => "($value.f_present ? scpp::nullable_bool_t(bool({$value}.f_payload)) : scpp::nullable_bool_t{})",
@@ -527,7 +526,14 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_field_lifetime) {
-				if ($step->operation !== field_lifetime::reserve) {
+				if ($step->standalone) {
+					$type = $step->slot->type;
+					$header = lowered_layout::NATIVE_FIELDS[$type];
+					$this->module_headers[$header] = "#include <$header>\n";
+					$source = $step->source === null ? '' : $this->value($step->source);
+					if ($step->operation === field_lifetime::move_new) $source = "static_cast<scpp::$type&&>($source)";
+					$text .= "    scpp::$type {$step->slot->name} = scpp::$type($source);\n";
+				} elseif ($step->operation !== field_lifetime::reserve) {
 					$source = $step->source === null ? '' : $this->value($step->source);
 					$text .= "    {$step->slot->name}_slot.{$step->operation->name}($source);\n";
 				}

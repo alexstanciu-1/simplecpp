@@ -480,13 +480,13 @@ trait Lowered_Optional_Records
 	}
 
 	/** Copy or consume one live field through the ordinary value transfer operations. */
-	private function transfer_success(scalar_place $target, lowered_optional_record $from, bool $consume): void
+	private function transfer_success(scalar_place $target, lowered_optional_record $from, bool $consume, bool $fresh = false): void
 	{
 		if ($consume && in_array($target->type, ['shared', 'weak', 'unique'], true)) {
 			$this->function->instructions[] = new lowered_owner_write($target, owner_opcode::take, $from->payload, null, false);
 		} else {
 			$this->copy_field($this->function->layouts[$from->storage->type], 'payload', $target, $from->payload,
-				move_strings: $consume, transfer_members: $consume);
+				move_strings: $consume, transfer_members: $consume, fresh: $fresh);
 		}
 		if ($consume) $this->function->store($from->present, 0);
 	}
@@ -522,7 +522,7 @@ trait Lowered_Optional_Records
 		$this->begin_flow();
 		$this->short_selection($this->function->load($from->present), function () use ($slot, $from, $consume, $assign_payload, $fresh) {
 			if ($fresh || $slot->error !== null || $slot->alternate !== null) {
-				$this->transfer_success($slot->payload, $from, $consume);
+				$this->transfer_success($slot->payload, $from, $consume, $fresh);
 				$this->function->store($slot->present, 1);
 			} else {
 				$this->publish_optional_record($slot, $consume ? $from->payload : $this->stage_record($from->payload), $assign_payload);

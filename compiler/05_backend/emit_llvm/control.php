@@ -12,16 +12,21 @@ final class Llvm_Control
 
 	/** PROPERTIES */
 	public bool $open = true;
+	public private(set) bool $track_fields = false;
 	public bool $uses_stack = false;
 	private int $next = 0;
 	/** @var list<string|null> Saved stack positions in active lexical order. */
 	private array $stack = [];
 	/** @var array<int,string> Native stack marks by lowered region identity. */
 	private array $marks = [];
-	/** @var array<string,string> Direct field projections by unique local base and field index. */
+	/** @var array<string,string> Stable local paths for repeated projections, rooted at record storage. */
 	private array $fields = [];
-	/** @var array<string,bool> Reserved local fields with straight-line completion evidence. */
+	/** @var array<string,bool> Completion facts for local fields whose addresses have not escaped. */
 	private array $completed = [];
+	/** @var array<string,array<string,bool>> Intersection of incoming forward edges by label. */
+	private array $incoming = [];
+	/** @var array<string,true> Handlers and loop headers have implicit or later predecessors. */
+	private array $barriers = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(private Scalar_Llvm $unit)
@@ -29,23 +34,88 @@ final class Llvm_Control
 	}
 
 	/** METHODS */
-	/** A join or an operation that can expose the aggregate ends the proof. */
+	/** Only bodies containing guarded layouts need a look ahead for back edges.
+	 * @return iterable<object>
+	 */
+	public function steps(scalar_function $fn): iterable
+	{
+		$steps = $fn->structured_control ? Llvm_Structured::instructions($fn->instructions) : $fn->instructions;
+		foreach ($fn->layouts as $layout) {
+			foreach ($layout->fields as $type) {
+				if (!field_lifetime::guarded($type)) continue;
+				$this->track_fields = true;
+				if (!is_array($steps)) $steps = iterator_to_array($steps, false);
+				$seen = [];
+				foreach ($steps as $edge) {
+					$step = $edge instanceof lowered_cleanup_edge ? $edge->step : $edge;
+					if ($step instanceof lowered_label) $seen[$step->name] = true;
+					elseif ($step instanceof lowered_protection) $this->barriers[$step->handler->name] = true;
+					else foreach (self::targets($step) as $target) {
+						if (isset($seen[$target->name])) $this->barriers[$target->name] = true;
+					}
+				}
+				return $steps;
+			}
+		}
+		return $steps;
+	}
+
+	/** Passing any part of an aggregate to an authored call invalidates that root. */
+	private function expose(string $name): void
+	{
+		if (!isset($this->fields[$name])) return;
+		$prefix = explode('/', $this->fields[$name], 2)[0] . '/';
+		foreach ($this->completed as $key => $_) {
+			if (str_starts_with($key, $prefix)) unset($this->completed[$key]);
+		}
+	}
+
+	/** Only retain a completion fact when every reachable predecessor agrees. */
 	public function observe_field_step(object $step): void
 	{
+		if ($step instanceof lowered_label) {
+			$name = $step->name;
+			if (isset($this->barriers[$name])) $this->completed = [];
+			elseif (!$this->open) $this->completed = $this->incoming[$name] ?? [];
+			elseif (isset($this->incoming[$name])) $this->completed = array_intersect_assoc($this->completed, $this->incoming[$name]);
+			unset($this->incoming[$name]);
+			return;
+		}
+		if (!$this->open) return;
+		if ($step instanceof lowered_record_begin) {
+			$this->fields[$step->slot->name] = $step->slot->name;
+			return;
+		}
 		if ($step instanceof lowered_projection) {
-			if ($step->base->aggregate === null && field_lifetime::guarded($step->result->type)) {
-				$this->fields[$step->result->name] = $step->base->name . '.' . $step->index;
+			if (isset($this->fields[$step->base->name])) {
+				$this->fields[$step->result->name] = $this->fields[$step->base->name] . '/' . $step->index;
+			}
+			return;
+		}
+		if ($step instanceof lowered_branch || $step instanceof lowered_jump || $step instanceof structured_continue) {
+			foreach (self::targets($step) as $target) {
+				$name = $target->name;
+				if (isset($this->barriers[$name])) continue;
+				$this->incoming[$name] = isset($this->incoming[$name])
+					? array_intersect_assoc($this->incoming[$name], $this->completed) : $this->completed;
 			}
 			return;
 		}
 		if (!$this->completed || $step instanceof lowered_field_lifetime || $step instanceof lowered_cleanup_local
 			|| $step instanceof lowered_region || $step instanceof lowered_scope || $step instanceof lowered_exit
-			|| $step instanceof lowered_record_begin || $step instanceof lowered_member_init || $step instanceof scalar_load
+			|| $step instanceof lowered_member_init || $step instanceof scalar_load
 			|| ($step instanceof scalar_store && in_array($step->place->type, ['i64', 'bool'], true))) return;
+		if ($step instanceof scalar_instruction && $step->op === scalar_opcode::call && $step->indirect === null) {
+			$this->expose($step->result);
+			foreach ($step->arguments as $arg) {
+				if ($arg instanceof scalar_place) $this->expose($arg->name);
+			}
+			return;
+		}
 		$this->completed = [];
 	}
 
-	/** Unknown includes nested projections, aliased receivers and merged control flow. */
+	/** An exposed or conflicting field needs a physical check. */
 	public function field_live(string $name): ?bool
 	{
 		return $this->completed[$this->fields[$name] ?? ''] ?? null;
@@ -129,5 +199,17 @@ final class Llvm_Control
 			}
 		}
 		return $text . "  br i1 %$flag, label %$yes, label %$no\n" . $cleanup;
+	}
+
+	/** STATIC METHODS */
+	/** @return list<lowered_label> */
+	private static function targets(object $step): array
+	{
+		return match (true) {
+			$step instanceof lowered_branch => [$step->yes, $step->no],
+			$step instanceof lowered_jump => [$step->target],
+			$step instanceof structured_continue => [$step->update],
+			default => [],
+		};
 	}
 }

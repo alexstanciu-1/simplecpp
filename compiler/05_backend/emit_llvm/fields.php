@@ -93,13 +93,13 @@ trait Llvm_Fields
 		$args = "ptr $out";
 		if ($step->source !== null) $args .= ', ptr ' . self::operand($step->source);
 		if ($op === field_lifetime::replace) return "  call void @{$this->field_replace($type)}($args)\n";
-		$flag = '%' . $flow->name('field.live');
-		$address = self::field_flag($type, $out, $flag);
-		if ($op === field_lifetime::reserve) return $address . "  store i8 0, ptr $flag\n";
-		if ($op === field_lifetime::finish) {
+		if ($op === field_lifetime::reserve || $op === field_lifetime::finish) {
+			$flag = '%' . $flow->name('field.live');
+			$clear = self::field_flag($type, $out, $flag) . "  store i8 0, ptr $flag\n";
+			if ($op === field_lifetime::reserve) return $clear;
 			$this->field_binding($type, 'drop');
 			$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr) nounwind\n";
-			return $address . "  store i8 0, ptr $flag\n  call void @scpp_{$type}_drop($args)\n";
+			return $clear . "  call void @scpp_{$type}_drop($args)\n";
 		}
 		$conditional = $op === field_lifetime::copy || $op === field_lifetime::move;
 		$name = match ($op) {
@@ -109,7 +109,9 @@ trait Llvm_Fields
 			default => $this->field_adapter($type, $op->name),
 		};
 		$call = "void @$name($args)";
-		$text = $step->may_throw() ? $flow->call($call, '', $actions) : "  call $call\n";
-		return $conditional ? $text : $text . $address . "  store i8 1, ptr $flag\n";
+		$text = $step->may_throw() ? $flow->call($call, '', $actions) : "  call $call nounwind\n";
+		if ($step->standalone || $conditional) return $text;
+		$flag = '%' . $flow->name('field.live');
+		return $text . self::field_flag($type, $out, $flag) . "  store i8 1, ptr $flag\n";
 	}
 }

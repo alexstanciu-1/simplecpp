@@ -201,9 +201,7 @@ trait Lowered_Native_Values
 		}
 		if (($input = self::moved_source($source)) !== null) {
 			$place = $this->function->place($name);
-			$argument = new lowered_runtime_argument('move_construct', $this->reference($input));
-			$this->function->instructions[] = new lowered_runtime_call(ltrim($type->cpp_type(), ':'), $type->cpp_headers()[0],
-				[$argument], $place, native_access::construct);
+			$this->function->instructions[] = new lowered_field_lifetime($place, field_lifetime::move_new, $this->reference($input), standalone: true);
 			return $this->guard_native_slot($place);
 		}
 		if ($source instanceof ast_call_expression && $source->has_direct_signature()
@@ -238,6 +236,11 @@ trait Lowered_Native_Values
 		$type = self::native_storage_type($type);
 		$name = self::native_value_name($type);
 		$place = $this->function->place($name);
+		if (isset(type_registry::NATIVE_STORAGE[$name])) {
+			$this->function->instructions[] = new lowered_field_lifetime($place,
+				$copy === null ? field_lifetime::start : field_lifetime::copy_new, $copy, standalone: true);
+			return $this->guard_native_slot($place);
+		}
 		$args = $copy === null ? [] : [new lowered_runtime_argument($name, $copy)];
 		$this->function->instructions[] = new lowered_runtime_call(ltrim($type->cpp_type(), ':'), $type->cpp_headers()[0], $args, $place, native_access::construct);
 		return $this->guard_native_slot($place);

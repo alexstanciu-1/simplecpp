@@ -27,11 +27,11 @@ trait Scalar_Llvm_Function
 		if ($task) $text .= self::task_start();
 		$flow = new Llvm_Control($this);
 		$flow->in_task = $task;
-		foreach ($fn->structured_control ? Llvm_Structured::instructions($fn->instructions) : $fn->instructions as $step) {
+		foreach ($flow->steps($fn) as $step) {
 			$edge = $step instanceof lowered_cleanup_edge ? $step : null;
 			$step = $edge?->step ?? $step;
 			$actions = $edge?->actions() ?? [];
-			$flow->observe_field_step($step);
+			if ($flow->track_fields) $flow->observe_field_step($step);
 			if ($step instanceof lowered_protection) {
 				if ($step->enter) $flow->handlers[] = $step;
 				else array_pop($flow->handlers);

@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-18
 
+**Composition 1.5F** — [Cleanup across calls and exceptional control flow](conditional_cleanup.md) CL1–CL8. Native lifetime operations share failure evidence. LLVM preserves compatible field facts and reuses identical cleanup-only landing pads.
+
 **Composition 1.5E** — [Lifetime guards and LLVM visibility](lifetime_guards.md) LG1–LG8. Retained the canonical layouts and eliminated redundant field operations on proven paths. All 3,427 observations match IS1–IS6.
 
 **Composition 1.5D** — [Inactive physical storage](inactive_storage.md#is1is6-implementation-and-verification) IS1–IS6. Guarded fields start only on initialization. Of 75 candidate profiles, 57 now support nullable holder formation and each result family, 56 support refill.
