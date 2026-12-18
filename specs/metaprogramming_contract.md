@@ -128,3 +128,22 @@ An exact self-transfer preserves the value when the operation is legal.
 Eliding a store must preserve evaluation, checks and source postconditions.
 Result and cursor restrictions, reference lifetimes, worker confinement and
 indexed insertion or mutation permissions continue to apply independently.
+
+## Composed field storage
+
+Ordinary classes, inline structs and eligible value classes may hold published
+runtime values, including handles. Apply the same field requirements regardless
+of declaration origin. A field needs validated size and alignment, a permitted
+initialization path, cleanup and operations for every requested use. Source
+default construction requires a valid provider default. Its native operation
+may throw. A native default does not imply an open resource.
+
+Propagate managed lifetime, copying, replacement and confinement through
+enclosing values. Copying a handle retains its provider-defined identity.
+Copying an inline record does not make an aliased resource independent.
+No containing value grants worker access, cross-thread disposal or escape
+from a borrowed lifetime. Preserve restrictions on other storage contexts.
+
+Resolve concrete operations statically. Missing field evidence must be
+diagnosed before emission. Never infer trivial copying from size or an
+infallible constructor from pointer-shaped storage.

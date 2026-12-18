@@ -20,6 +20,20 @@ function conversion_row(object $metadata, string $from, string $to): object {
 $root = dirname(__DIR__, 3);
 $facts = targetFacts(decode(readFile($argv[1]), 'facts'), decode(readFile($argv[2]), 'context'));
 $metadata = decode(readFile($root . '/runtime/metadata/runtime.json'), 'metadata');
+// A newly published value uses a common profile. Missing or contradictory proof fails before emission.
+$profiles = clone $metadata->capabilities->native_storage[0];
+$profiles->types = ['probe_value'];
+foreach ([[], [$profiles, $profiles], [(object)(['size' => 3] + (array)$profiles)], [$profiles]] as $groups) {
+    $publication = ['resource_types' => ['probe_value' => []]];
+    $source = (object)['capabilities' => (object)['native_storage' => $groups]];
+    try {
+        prepareNativeStorage($source, $publication);
+        requireThat($groups === [$profiles] && $publication['native_storage']['probe_value']['size'] === 8,
+            'Invalid field profile accepted');
+    } catch (\RuntimeException $error) {
+        if ($groups === [$profiles] || !str_contains($error->getMessage(), 'native storage')) throw $error;
+    }
+}
 // Keep the legacy core matrix fixture deliberately core-only; optional activation has its own proofs.
 $optionalWidths = $metadata->compiler->modules->{'runtime-numeric'}->types;
 foreach ($optionalWidths as $identity) {

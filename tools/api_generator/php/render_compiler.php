@@ -405,7 +405,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
         if ($sequence) $typeTraits .= "\tuse collection_specializations;\n";
         if (isset($runtime['copyable'][$identity])) $typeTraits .= "\tuse copyable_value_type;\n";
-        if (isset($moduleTypes[$identity]) || isset($runtime['text_builders'][$identity])) {
+        if (isset($moduleTypes[$identity])) {
+            $typeTraits .= "\tuse managed_value_storage;\n\n";
+        } elseif (isset($runtime['text_builders'][$identity])) {
             $typeTraits .= "\tuse stored_value_type;\n\n";
         }
         $phpOutput = $compiler->php_scalar_output->$identity ?? null;
@@ -946,6 +948,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',
         '@mt_result_binding@' => $mtResultBinding,
         '@position_keys@' => var_export(array_fill_keys(positionIndexKeys($runtime), true), true),
+        '@native_storage@' => var_export($runtime['native_storage'] ?? [], true),
         '@module_value_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $moduleTypes), true),
         '@resource_handle_headers@' => var_export($handleHeaders, true),
         '@mt_available@' => ($runtime['mt_segments'] ?? false) ? 'true' : 'false',

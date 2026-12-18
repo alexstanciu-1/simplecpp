@@ -747,7 +747,7 @@ trait Scalar_Calls
 				$native = $parameter?->type_def();
 				if ($native === null) {
 					$native = $operand->type_def();
-					if (!self::stored_native_handle($native) || self::native_value_name($native) !== $type) Scalar_Lowering::unsupported($operand);
+					if (!($native instanceof native_module_value) || self::native_value_name($native) !== $type) Scalar_Lowering::unsupported($operand);
 				}
 				if ($operand instanceof ast_name_expression && $conversion === value_conversion::identity) {
 					$args[$slot] = $this->opaque_slot($native, $this->reference($operand));

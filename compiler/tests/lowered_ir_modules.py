@@ -142,6 +142,13 @@ def check(mode, work):
         native = root / 'compiler/05_backend/emit_llvm/native'
         units += [native / name for name in ('entry.cpp', 'cleanup.cpp', 'errors.cpp', 'boxed.cpp', 'packs.cpp')]
         bridge = out / 'runtime_bindings.cpp'
+        if args.json:
+            fields = next(unit for unit in units if unit.name == 'document.ll').read_text()
+            for record in ('r_ReaderFields', 'r_DocumentFields'):
+                assert f'load %{record},' not in fields and f'store %{record} %' not in fields
+            assert 'invoke void @scpp_json_pull_reader_default_field' in fields
+            rollback = fields.split('define internal void @init_r_ReaderFields(', 1)[1].split('resume { ptr, i32 } %ex2', 1)[0]
+            assert rollback.rindex('@scpp_json_pull_reader_drop') < rollback.rindex('@destroy_fields_r_DocumentFields')
         if module == 'runtime_module':
             assert bridge.read_text().count('::scpp::fs::basename(*value0)') == 1
         if args.regex or module == 'runtime_module':

@@ -18,6 +18,7 @@ enum value_kind
 final class type_registry
 {
 	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;
+	public const array NATIVE_STORAGE = @native_storage@;
 	public const array MODULE_VALUE_HEADERS = @module_value_headers@;
 	public const array RESOURCE_HANDLE_HEADERS = @resource_handle_headers@;
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
@@ -29,6 +30,7 @@ final class type_registry
 		static $destructors = [
 @native_destructors@
 		];
+		if (isset(self::NATIVE_STORAGE[$storage])) return $destructors[$storage] ??= new native_destructor("scpp_{$storage}_drop");
 		return $destructors[$storage] ?? null;
 	}
 

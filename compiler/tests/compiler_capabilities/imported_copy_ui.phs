@@ -1,3 +1,4 @@
+class WindowFields { public ui_window $item; }
 function application_copy(ui_app $app):ui_app { return $app; }
 function event_copy(ui_event $event):ui_event { return $event; }
 function window_copy(ui_window $window):ui_window { return $window; }
@@ -6,7 +7,10 @@ $app ui_app = ui_app_create();
 $copy = retained(application_copy($app));
 $another = transferred(move($copy));
 $window ui_window = ui_window_create($another, "Alias", 200, 120);
-$handle = window_copy(retained($window));
+$ui_box value<WindowFields> = new WindowFields();
+$ui_box->item = $window;
+$ui_alias = $ui_box;
+$handle = window_copy(retained($ui_alias->item));
 $closed bool = ui_window_close($handle);
 $next ?ui_event = ui_app_next_event($app);
 if (!$closed || !isset($next)) { return 21; }

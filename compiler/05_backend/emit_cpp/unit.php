@@ -494,7 +494,8 @@ final class Scalar_Cpp
 			if (in_array('optional_sequence', $layout->fields, true) || $layout->sequence_elements || array_intersect(['hash_integer_sequence', 'hash_string_sequence'], $layout->fields)) $this->uses_sequences = true;
 			if (array_intersect($layout->sequence_elements, lowered_layout::APPLICATION_HASH_MEMBERS)) $this->uses_application_hashes = true;
 			foreach ($layout->fields as $kind) {
-				if (($header = lowered_layout::NATIVE_POINTER_FIELDS[$kind] ?? null) !== null) $this->module_headers[$header] = "#include <$header>\n";
+				if (($header = lowered_layout::NATIVE_FIELDS[$kind] ?? null) !== null) $this->module_headers[$header] = "#include <$header>\n";
+				if (isset(type_registry::NATIVE_STORAGE[$kind])) $this->module_headers["check_$kind"] = lowered_layout::storage_checks($kind);
 				if (lowered_weak_hash::uses_storage($kind)) $this->uses_weak_hashes = true;
 			}
 			if ($layout->record_tables || array_intersect($layout->fields, [...lowered_layout::APPLICATION_HASH_MEMBERS, 'hash_record', 'hash_record_string'])) $this->uses_application_hashes = true;

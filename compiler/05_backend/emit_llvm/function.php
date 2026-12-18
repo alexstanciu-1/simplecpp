@@ -70,7 +70,8 @@ trait Scalar_Llvm_Function
 				$this->uses_cursors = true;
 			}
 			if ($step instanceof lowered_cleanup_local && $step->destructor instanceof native_destructor) {
-				$this->declare_native_drop($step->destructor);
+				$kind = $step->receiver->type;
+				$this->declare_native_drop($step->destructor, isset(type_registry::NATIVE_STORAGE[$kind]) ? $kind : null);
 			}
 			if ($step instanceof lowered_cleanup_local && $step->destructor instanceof inline_member_reset) {
 				$helper = "scpp_member_reset_{$step->destructor->value}";
@@ -457,6 +458,11 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_member_init) {
 				$kind = $step->slot->type;
+				if (isset(type_registry::NATIVE_STORAGE[$kind])) {
+					$init = $this->native_field_initializer($kind);
+					$text .= $flow->call("void @$init(ptr " . self::operand($step->slot) . ')', '', $actions);
+					continue;
+				}
 				if ($step->element !== null) {
 					if ($this->uses_native_sequence_policy($step->element)) {
 						$text .= $this->initialize_stored_sequence($step->element, "%{$step->slot->name}");
@@ -843,18 +849,12 @@ trait Scalar_Llvm_Function
 		if (str_starts_with($place->type, 'ref_') || in_array($place->type, ['file_link', 'shared', 'weak', 'unique'], true)) return 'ptr';
 		if (str_starts_with($place->type, 'bytes_')) return '[' . substr($place->type, 6) . ' x i8]';
 		if (str_starts_with($place->type, 'hash_')) return 'ptr';
-		if (in_array($place->type, ['regex_offset_capture', 'regex_nullable_offset_capture'], true)) return '[4 x i64], align 8';
+		if (isset(type_registry::NATIVE_STORAGE[$place->type])) return self::native_storage_type($place->type);
 		if (in_array($place->type, ['vector_bool_t', 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string'], true)) return '[3 x i64], align 8';
 		if ($place->type === 'optional_sequence') return '[4 x i64], align 8';
 		if ($place->type === 'optional_owner_hash') return '[2 x i64], align 8';
-		if ($place->type === 'function_fragment') return '[14 x i64], align 8';
-		if ($place->type === 'fcgi_request') return '[18 x i64], align 8';
-		if ($place->type === 'curl_response') return '[17 x i64], align 8';
-		if ($place->type === 'file_stamp') return '[2 x i64], align 8';
-		if ($place->type === 'process_output') return '[9 x i64], align 8';
-		if ($place->type === 'json_parse_error') return '[7 x i64], align 8';
-		if (in_array($place->type, ['exception', 'json_node'], true)) return '[2 x ptr]';
-		if (in_array($place->type, ['fragment_session', 'process_channel', 'nullable_process_channel', 'process_handle', 'result_process_handle', 'result_process_output', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_listener', 'fcgi_exchange', 'nullable_fcgi_exchange', 'curl_handle', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'unix_listener', 'unix_connection', 'file_pin_handle', 'file_lock_handle', 'result_file_stamp', 'result_file_pin_handle', 'result_file_lock_handle', 'json_document', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'json_pull_reader', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'nullable_string', 'result_int64', 'result_dynamic', 'result_mixed', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string', 'result_string', 'result_or_bool_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_int64', 'nullable_vector_string', 'result_vector_string', 'result_or_false_string', 'pending'], true)) return 'ptr';
+		if ($place->type === 'exception') return '[2 x ptr]';
+		if (in_array($place->type, ['nullable_process_channel', 'result_process_handle', 'result_process_output', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'result_or_false_mysqli_stmt', 'result_or_false_mysqli_cursor', 'result_mysqli', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'nullable_fcgi_exchange', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'result_file_stamp', 'result_file_pin_handle', 'result_file_lock_handle', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'nullable_string', 'result_int64', 'result_dynamic', 'result_mixed', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string', 'result_string', 'result_or_bool_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_int64', 'nullable_vector_string', 'result_vector_string', 'result_or_false_string', 'pending'], true)) return 'ptr';
 		if (in_array($place->type, ['sequence', 'vector', 'vector_string'], true)) return '[4 x i64], align 8';
 		if (in_array($place->type, ['mixed', 'dynamic', 'string'], true)) return '[3 x i64], align 8';
 		// Binary64 locals carry exact bits in scalar instructions and expose a double slot at native calls.

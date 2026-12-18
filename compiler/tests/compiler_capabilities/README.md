@@ -4,6 +4,13 @@ Doc Status: supporting
 
 [Scalar writes pilot](scalar_writes/README.md) runs the on-demand PHP coverage table.
 
+[Managed provider fields](imported_fields.php) generates one on-demand PHP-flavor
+program for the configured publication. Run `php compiler/tests/compiler_capabilities/imported_fields.php /tmp/field-check`
+with a new directory, then pass its `module.json` to `compiler/tools/lowered_ir.php`
+for both backends. Link the configured module libraries. Expect `done` and exit 0.
+The expanded program complements the default incremental storage checks and the
+JSON, MySQL and desktop tests that use real resources. Keep generated programs outside Git.
+
 New permanent test units from the [capability audit](../../../specs/planning/compiler_capabilities/README.md)
 belong here. The family matrices and shared ledger link the cases they cover.
 

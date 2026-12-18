@@ -80,14 +80,22 @@ foreach (['int', 'float', 'bool', 'string', 'byte', 'int8', 'int16', 'int32', 'u
 		check_storage(!$type->supports_collection_copy(), $name . ' acquired a collection recipe');
 	}
 }
-foreach (['file_lock_handle', 'file_pin_handle', 'file_stamp', 'text_builder', 'json_pull_reader', 'process_channel', 'fcgi_request', 'mysqli_stmt', 'mysqli_batch', 'mysqli_layout', 'mysqli_result', 'ui_app', 'ui_event', 'ui_window', 'webview'] as $name) {
+foreach (['text_builder', ...array_keys(type_registry::MODULE_VALUE_HEADERS)] as $name) {
 	$type = type_registry::resolve($name);
-	if ($type === null) continue;
+	check_storage($type !== null, $name . ' missing provider definition');
 	$affinity = in_array($name, ['ui_app', 'ui_event', 'ui_window', 'webview'], true) ? thread_access::ui : thread_access::confined;
 	check_storage(thread_access::of($type) === $affinity && !thread_access::transferable($type), $name . ' provider affinity');
 	check_storage($type->supports_value_copy(), $name . ' provider promise');
-	check_storage($type->supports_storage() && $type->concrete_storage_support('copy_constructible') === null,
-		$name . ' native storage does not grant copy');
+	check_storage($type->supports_storage(), $name . ' missing storage');
+	if ($name === 'text_builder') {
+		check_storage($type->concrete_storage_support('copy_constructible') === null, 'Builder storage alone cannot grant native copy');
+		continue;
+	}
+	$required = Value_Storage::NATIVE | Value_Storage::MANAGED;
+	check_storage(($type->storage_facts() & $required) === $required && isset(type_registry::NATIVE_STORAGE[$name])
+		&& type_registry::native_destructor($name)?->llvm_binding === "scpp_{$name}_drop"
+		&& !($type->storage_facts() & Value_Storage::STAGE),
+		$name . ' incomplete field profile');
 }
 check_storage(thread_access::of($scalar) === thread_access::scalar, 'Worker scalar');
 $isolated = storage_type('struct S { public int $n; } struct Pair { public S $s; public bool $ok; } $p Pair;');
@@ -101,10 +109,10 @@ if (type_registry::resolve('ui_app') !== null) {
 	mkdir($dir);
 	file_put_contents($dir . '/module.json', '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["ui"]}}}');
 	file_put_contents($dir . '/main.phs', 'class Node {public ?Node $next; public ui_app $app; public function __construct(ui_app $a){$this->app=$a;}}
-		$r=ui_app_create(); $a ui_app=$r; $n=new Node($a); $f=function () use ($n):int {return 1;}; return 0;');
+		$r=ui_app_create(); $a ui_app=$r; $n=new Node($a); $f=function () use ($n):int {return 1;}; class WindowSlot { public ui_app $app; } $v value<WindowSlot> = new WindowSlot(); return 0;');
 	$program = (new Program_Frontend())->prepare((new scpp\compiler\Module_Loader())->load($dir . '/module.json'), new entry_target(31));
 	$statements = $program->entry->body()->statements;
-	foreach ([0, 1, 2] as $i) check_storage(thread_access::of($statements[$i]->type_def()) === thread_access::ui, 'Lost provider through result or owner');
+	foreach ([0, 1, 2, 4] as $i) check_storage(thread_access::of($statements[$i]->type_def()) === thread_access::ui, 'Lost provider through result or owner');
 	check_storage(thread_access::environment($statements[3]->initializer) === thread_access::ui, 'Captured owner lost affinity');
 	foreach ([
 		'struct Box {public ui_window $window;} function jobtest(segment<Box> $s):int {return 1;}' => 'isolated inline elements',
@@ -358,6 +366,45 @@ foreach ([
 		check_storage($units && $units === storage_units($root . '/fresh' . $index) && $units !== $last, 'Changed layout differs from fresh ' . $suffix);
 		check_storage($project->run()['preparation']['prepared'] === 0, 'No-op revisited unchanged storage');
 		$last = $units;
+	}
+}
+
+if (type_registry::resolve('file_stamp') !== null) {
+	foreach ([
+		'phs' => ['struct Leaf { public TYPE $x; }', '$v Leaf; $w = $v; return 0;'],
+		'cpp' => ['struct Leaf { TYPE x; };', 'Leaf v; Leaf w = v; return 0;'],
+		'js' => ['struct Leaf { x:TYPE; }', 'let v:Leaf; let w:Leaf = v; return 0;'],
+		'py' => ["class Leaf:\n    x: TYPE\n", "v: Leaf = Leaf()\nw: Leaf = v\nreturn 0\n"],
+	] as $suffix => [$provider, $reader]) {
+		$root = $argv[1] . '/field-storage-' . $suffix;
+		mkdir($root);
+		$manifest = ['entry' => 'main.' . $suffix, 'sources' => ['main.' . $suffix, 'leaf.' . $suffix],
+			'dependencies' => ['runtime' => ['modules' => ['filesystem']]]];
+		file_put_contents($root . '/module.json', json_encode($manifest, JSON_THROW_ON_ERROR));
+		file_put_contents($root . '/main.' . $suffix, $reader);
+		$project = new Incremental_Project($root, $root . '/resident', new entry_target(31));
+		$last = [];
+		$stamp = time();
+		foreach (['int', 'file_stamp', '', 'file_pin_handle', 'int'] as $index => $field) {
+			$path = $root . '/leaf.' . $suffix;
+			file_put_contents($path, $field === '' ? '' : str_replace('TYPE', $field, $provider));
+			touch($path, ++$stamp);
+			foreach ([$project, new Incremental_Project($root, $root . '/fresh' . $index, new entry_target(31))] as $build) {
+				try {
+					$build->run();
+					check_storage($field !== '', 'Missing field declaration accepted');
+				} catch (diagnostic|diagnostic_group $error) {
+					check_storage($field === '' && str_contains($error->getMessage(), 'Leaf'), $error->getMessage());
+				}
+			}
+			$units = storage_units($root . '/resident');
+			if ($field === '') check_storage($units === $last, 'Missing declaration changed output');
+			else {
+				check_storage($units && $units !== $last && $units === storage_units($root . '/fresh' . $index), 'Stale provider field ' . $suffix);
+				check_storage($project->run()['preparation']['prepared'] === 0, 'No-op revisited provider storage');
+			}
+			$last = $units;
+		}
 	}
 }
 

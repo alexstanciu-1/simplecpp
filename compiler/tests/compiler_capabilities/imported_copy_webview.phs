@@ -1,8 +1,12 @@
+class ViewFields { public webview $item; }
 function view_copy(webview $view):webview { return $view; }
 $desktop ui_app = ui_app_create();
 $host ui_window = ui_window_create($desktop, "View", 200, 120);
 $view webview = webview_create($host);
-$proxy = retained(view_copy($view));
+$webview_box value<ViewFields> = new ViewFields();
+$webview_box->item = $view;
+$webview_alias = $webview_box;
+$proxy = retained(view_copy($webview_alias->item));
 webview_close($proxy);
 take($loaded, $error, $ok) = webview_load_html($view, "<html></html>");
 if ($ok) { return 31; }

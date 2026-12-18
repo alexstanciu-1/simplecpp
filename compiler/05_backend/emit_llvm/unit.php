@@ -154,6 +154,46 @@ final class Scalar_Llvm
 		$this->definitions .= $this->definition($fn);
 	}
 
+	/** The same field operations end live storage on normal and partial exit. */
+	private function field_drop(lowered_layout $layout, string $type): string
+	{
+		return isset($layout->record_tables[$type]) || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) || isset(lowered_layout::NATIVE_FIELDS[$type]) || in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
+			'shared', 'weak' => $this->owner('drop_' . $type), 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'vector_bool_t', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
+		};
+	}
+
+	private function fallible_fields(lowered_layout $layout): bool
+	{
+		foreach ($layout->fields as $type) {
+			if (type_registry::NATIVE_STORAGE[$type]['fallible_default'] ?? false) return true;
+			if (isset($this->owned_layouts[$type]) && $this->fallible_fields($this->owned_layouts[$type])) return true;
+		}
+		return false;
+	}
+
+	/** On failure the owner frees the allocation. End only the already constructed prefix here. */
+	private function construct_field(lowered_layout $layout, string $field, string $call, bool $fallible): string
+	{
+		$i = $layout->indices[$field];
+		$text = "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
+		if (!$fallible) return $text . "  call void $call\n";
+		$drops = '';
+		foreach ($layout->fields as $previous => $type) {
+			if ($previous === $field) break;
+			$nested = $this->owned_layouts[$type] ?? null;
+			if ($nested?->has_native_fields()) $drop = "destroy_fields_$type";
+			elseif ($layout->native_field($previous)) $drop = $this->field_drop($layout, $type);
+			else continue;
+			$j = $layout->indices[$previous];
+			$drops = "  call void @$drop(ptr %f$j)\n" . $drops;
+		}
+		if ($drops === '') return $text . "  call void $call\n";
+		$this->uses_personality = true;
+		return $text . "  invoke void $call to label %next$i unwind label %rollback$i\n"
+			. "rollback$i:\n  %ex$i = landingpad { ptr, i32 } cleanup\n" . $drops
+			. "  resume { ptr, i32 } %ex$i\nnext$i:\n";
+	}
+
 	/** Emit the concrete layouts and addressable symbols needed by this unit. */
 	private function declarations(): string
 	{
@@ -176,12 +216,14 @@ final class Scalar_Llvm
 		}
 		foreach ($this->owned_layouts as $layout) {
 			if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
-				$text .= "define internal void @init_$layout->name(ptr %raw, ptr %unused) nounwind {\n  store %$layout->name zeroinitializer, ptr %raw\n";
+				$attributes = $this->fallible_fields($layout) ? 'personality ptr @__gxx_personality_v0' : 'nounwind';
+				if ($attributes !== 'nounwind') $this->uses_personality = true;
+				$text .= "define internal void @init_$layout->name(ptr %raw, ptr %unused) $attributes {\n  store %$layout->name zeroinitializer, ptr %raw\n";
 				foreach ($layout->fields as $field => $type) {
 					$nested = $this->owned_layouts[$type] ?? null;
 					if ($nested !== null && ($nested->has_native_fields() || in_array('shared', $nested->fields, true))) {
 						$i = $layout->indices[$field];
-						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @init_$type(ptr %f$i, ptr null)\n";
+						$text .= $this->construct_field($layout, $field, "@init_$type(ptr %f$i, ptr null)", $this->fallible_fields($nested));
 						continue;
 					}
 					if ($type === 'vector_bool_t') {
@@ -238,13 +280,10 @@ final class Scalar_Llvm
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @scpp_exception_init(ptr %f$i)\n";
 						continue;
 					}
-					if (($header = lowered_layout::NATIVE_POINTER_FIELDS[$type] ?? null) !== null) {
+					if (isset(lowered_layout::NATIVE_FIELDS[$type])) {
 						$i = $layout->indices[$field];
-						$init = "scpp_{$type}_default_field";
-						$this->runtime_calls[$init] = new lowered_runtime_call("scpp::$type", $header, [], new scalar_place("f$i", $type), native_access::construct);
-						$this->scalar_helpers[$init] = "declare void @$init(ptr) nounwind\n";
-						$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
-						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$init(ptr %f$i)\n";
+						$init = $this->native_field_initializer($type);
+						$text .= $this->construct_field($layout, $field, "@$init(ptr %f$i)", type_registry::NATIVE_STORAGE[$type]['fallible_default'] ?? false);
 						continue;
 					}
 					if ($type === 'nullable_string') {
@@ -296,11 +335,8 @@ final class Scalar_Llvm
 					$text .= "  call void @destroy_fields_$type(ptr %f$i)\n";
 					continue;
 				}
-				$typed_table = isset($layout->record_tables[$type]);
 				if (!$layout->native_field($field) && !in_array($type, ['shared', 'weak'], true)) continue;
-				$drop = $typed_table || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) || isset(lowered_layout::NATIVE_POINTER_FIELDS[$type]) || in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
-					'shared', 'weak' => $this->owner('drop_' . $type), 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'vector_bool_t', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
-				};
+				$drop = $this->field_drop($layout, $type);
 				$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$drop(ptr %f$i)\n";
 			}
 			$text .= "  ret void\n}\n";
@@ -402,6 +438,17 @@ final class Scalar_Llvm
 		$stack = $this->uses_stack_scopes ? "declare ptr @llvm.stacksave()\ndeclare void @llvm.stackrestore(ptr)\n" : '';
 		$declarations = $this->declarations();
 		return $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $declarations . $this->cleanup_declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports . $this->definitions;
+	}
+
+	/** Emit a single static binding for both heap and inline default construction. */
+	private function native_field_initializer(string $type): string
+	{
+		$init = "scpp_{$type}_default_field";
+		$this->runtime_calls[$init] = new lowered_runtime_call("scpp::$type", lowered_layout::NATIVE_FIELDS[$type], [],
+			new scalar_place('field', $type), native_access::construct);
+		$this->scalar_helpers[$init] = "declare void @$init(ptr)\n";
+		$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
+		return $init;
 	}
 
 	/** STATIC METHODS */
@@ -633,13 +680,17 @@ final class Scalar_Llvm
 				default => null,
 			};
 			if ($native_guard !== null) $bodies .= "#if !($native_guard)\n";
-			$words = match ($type) {
-				'json_node', 'file_stamp' => 2, 'regex_nullable_offset_capture', 'regex_offset_capture' => 4, 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string' => 3, 'json_parse_error' => 7, 'fcgi_request' => 18, 'curl_response' => 17, 'process_output' => 9, 'function_fragment' => 14, default => 1
-			};
-			$size = $type === 'mysqli_transaction_state' ? '3' : "$words * sizeof(void*)";
-			$bodies .= "static_assert(sizeof(scpp::$type) == $size && alignof(scpp::$type) <= alignof(void*));\n"
-				. "extern \"C\" void scpp_{$type}_drop(scpp::$type* p) { p->~$type(); }\n";
-			$bodies .= "extern \"C\" void scpp_{$type}_assign(scpp::$type* dst, const scpp::$type* src) { *dst = *src; }\n";
+			$profile = type_registry::NATIVE_STORAGE[$type] ?? null;
+			if ($profile !== null) {
+				$bodies .= lowered_layout::storage_checks($type)
+					. "extern \"C\" void scpp_{$type}_move_replace(scpp::$type* dst, scpp::$type* src) noexcept { *dst = static_cast<scpp::$type&&>(*src); }\n";
+			} else {
+				$words = in_array($type, ['vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string'], true) ? 3 : 1;
+				$bodies .= "static_assert(sizeof(scpp::$type) == $words * sizeof(void*) && alignof(scpp::$type) <= alignof(void*));\n";
+			}
+			$rhs = ($profile['fallible_copy'] ?? false) ? "scpp::$type(*src)" : '*src';
+			$bodies .= "extern \"C\" void scpp_{$type}_drop(scpp::$type* p) { p->~$type(); }\n"
+				. "extern \"C\" void scpp_{$type}_assign(scpp::$type* dst, const scpp::$type* src) { *dst = $rhs; }\n";
 			if (str_starts_with($type, 'nullable_') || str_starts_with($type, 'result_')) {
 				$bodies .= "extern \"C\" std::int64_t scpp_{$type}_present(const scpp::$type* p) { return p->has_value(); }\n";
 			}
@@ -662,12 +713,20 @@ final class Scalar_Llvm
 		return "// Generated by lowered_ir LLVM runtime bindings.\n#include <new>\n#include <cstdint>\n" . implode('', $headers) . $bodies;
 	}
 
+	private static function native_storage_type(string $type): string
+	{
+		$profile = type_registry::NATIVE_STORAGE[$type];
+		$unit = $profile['alignment'];
+		return '[' . intdiv($profile['size'], $unit) . ' x i' . (8 * $unit) . ']';
+	}
+
 	/** Map ABI storage kinds for both record declarations and layout queries. */
 	private static function layout_member_type(lowered_layout $layout, string $type): string
 	{
 		if (isset(lowered_stored_value::NATIVE_MEMBERS[$type])) return '[' . lowered_stored_value::NATIVE_MEMBERS[$type][1] . ' x i64]';
-		if ($type === 'json_node' || $type === 'exception') return '[2 x ptr]';
-		if (isset(lowered_layout::NATIVE_POINTER_FIELDS[$type]) || isset($layout->record_tables[$type])
+		if (isset(type_registry::NATIVE_STORAGE[$type])) return self::native_storage_type($type);
+		if ($type === 'exception') return '[2 x ptr]';
+		if (isset(lowered_layout::NATIVE_FIELDS[$type]) || isset($layout->record_tables[$type])
 			|| in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) return 'ptr';
 		return match ($type) {
 			'optional_sequence', 'optional_owner_hash' => '[' . lowered_layout::OPTIONAL_COLLECTION_WORDS[$type] . ' x i64]',

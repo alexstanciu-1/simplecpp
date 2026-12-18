@@ -95,3 +95,14 @@ copying, and source preparation continues to reject noncopyable copies. Moved-fr
 inline objects remain live until their own storage ends; their destructors must
 tolerate the normal moved-from state. No user-authored copy/move special members or
 new source transfer forms are introduced.
+
+## Managed fields in composed storage
+
+Construct managed subobjects before reading or assigning them, including in
+inline class values. A throwing initializer unwinds only completed members,
+once each in reverse construction order. Preserve this guarantee for nested
+storage and failed record copies. A live assignment preserves the record's
+lifetime. Stage potentially throwing acquisition before committing a field
+replacement through its nonthrowing transfer when available. Run cleanup
+on the thread permitted by the contained values, including indirect final
+release. These rules also apply to [published value fields](metaprogramming_contract.md#composed-field-storage).

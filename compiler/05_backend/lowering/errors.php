@@ -63,7 +63,7 @@ trait Lowered_Errors
 	/** Register only after construction succeeds, before any potentially throwing payload write. */
 	private function guard_native_slot(scalar_place $place): scalar_place
 	{
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($place->type), $place);
+		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 		++$this->next_guard;
 		return $place;
 	}

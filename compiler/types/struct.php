@@ -179,7 +179,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		}
 		foreach ($this->declaration->fields as $field) {
 			$member = $field->storage_type();
-			if ($member instanceof runtime_handle_type || $member instanceof type_exception) {
+			if ($member instanceof type_exception) {
 				throw new diagnostic($site->source(), $site->byte_start(), 'Inline class field requires an inline copy and cleanup contract: ' . $field->short_name);
 			}
 		}

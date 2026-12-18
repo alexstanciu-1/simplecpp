@@ -234,6 +234,15 @@ trait copyable_value_type
 	}
 }
 
+/** Binding compilation checks native operations. Carrier reset needs independent STAGE evidence. */
+trait managed_value_storage
+{
+	public function storage_facts(): int /** uint16 */
+	{
+		return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::NATIVE;
+	}
+}
+
 /** A published representation alone makes no native transfer promises. */
 trait stored_value_type
 {

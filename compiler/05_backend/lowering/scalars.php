@@ -109,7 +109,7 @@ final class Scalar_Lowering
 				$native_headers = array_merge($native_headers, $p->type_def()->cpp_headers());
 				continue;
 			}
-			if (Scalar_Function_Lowering::published_text_collection($type = $p->type_def()) || Scalar_Function_Lowering::stored_native_handle($type)
+			if (Scalar_Function_Lowering::published_text_collection($type = $p->type_def()) || $type instanceof native_module_value
 				|| $input_storage === carrier_storage::native_scalar) {
 				$parameter_types[$i] = Scalar_Function_Lowering::native_value_name($type);
 				$inputs[] = match ($p->mode) {
@@ -172,7 +172,7 @@ final class Scalar_Lowering
 			}
 			if (!$p->type_reference instanceof ast_variadic_type_reference && !$fn->is_async && !$fn->has_receiver()
 				&& Scalar_Function_Lowering::native_handle($p->type_def())
-					&& ($p->mode === passing_mode::value || $p->type_def() instanceof text_builder_type || $input instanceof native_module_value)) {
+				&& ($p->mode === passing_mode::value || $p->type_def() instanceof text_builder_type)) {
 				$inputs[] = match ($p->mode) {
 					passing_mode::value => 'snapshot',
 					passing_mode::reference => 'place',

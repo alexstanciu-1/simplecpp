@@ -235,7 +235,7 @@ trait Lowered_Records
 				$value = $this->native_value_slot('exception');
 				$this->function->define(scalar_opcode::error_assign, [$value, $this->error_value($argument, 'exception', $construction->conversion($i))]);
 				$values[$field->short_name] = $value;
-			} elseif ($storage === 'vector_bool_t' || isset(lowered_layout::NATIVE_POINTER_FIELDS[$storage])) {
+			} elseif ($storage === 'vector_bool_t' || isset(lowered_layout::NATIVE_FIELDS[$storage])) {
 				$value = $this->opaque_slot($field_type);
 				$this->write_native_value($value, $field_type, $argument, $construction->conversion($i));
 				$values[$field->short_name] = $value;
@@ -358,8 +358,10 @@ trait Lowered_Records
 				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::error_assign, [$place, $values[$field->short_name]]);
 				continue;
 			}
-			if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type]) || isset(lowered_layout::NATIVE_POINTER_FIELDS[$place->type]) || $place->type === 'vector_bool_t' || ($place->type === 'vector' && isset($values[$field->short_name]))) {
-				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::collection_assign, [$place, $values[$field->short_name]]);
+			if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type]) || isset(lowered_layout::NATIVE_FIELDS[$place->type]) || $place->type === 'vector_bool_t' || ($place->type === 'vector' && isset($values[$field->short_name]))) {
+				if (isset($values[$field->short_name])) {
+					$this->commit_field($place, $values[$field->short_name]);
+				}
 				continue;
 			}
 			if ($field->initializer instanceof ast_keyed_collection_expression && ($hash = self::word_hash_storage($field->type_def())) !== null) {

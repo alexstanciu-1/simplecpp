@@ -1,3 +1,4 @@
+class RowFields { public mysqli_result $item; }
 function state_copy(mysqli_transaction_state &$state):mysqli_transaction_state { return $state; }
 function layout_copy(mysqli_layout $layout):mysqli_layout { return $layout; }
 function statement_copy(mysqli_stmt $stmt):mysqli_stmt { return $stmt; }
@@ -5,7 +6,10 @@ function result_copy(mysqli_result $result):mysqli_result { return $result; }
 
 $db = new mysqli("localhost", "root", "", "test", 0, "@SOCKET@");
 $rows mysqli_result = $db->query("SELECT 17 UNION ALL SELECT 42");
-$saved_rows = result_copy(retained($rows));
+$mysqli_box value<RowFields> = new RowFields();
+$mysqli_box->item = $rows;
+$mysqli_alias = $mysqli_box;
+$saved_rows = result_copy(retained($mysqli_alias->item));
 $other = transferred(move($saved_rows));
 $first = $rows->fetch_row();
 $second = $other->fetch_row();

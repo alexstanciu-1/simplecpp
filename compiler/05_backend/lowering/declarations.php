@@ -67,6 +67,7 @@ final class lowered_layout
 	public const array VECTOR_MEMBERS = ['vector', 'vector_string', 'vector_bool_t'];
 	public const array BOX_MEMBERS = ['mixed', 'dynamic'];
 	public const array OPTIONAL_COLLECTION_WORDS = ['optional_sequence' => 4, 'optional_owner_hash' => 2];
+	public const array NATIVE_FIELDS = type_registry::MODULE_VALUE_HEADERS + self::NATIVE_POINTER_FIELDS;
 	public const array NATIVE_POINTER_FIELDS = type_registry::RESOURCE_HANDLE_HEADERS + [
 		'json_document' => 'scpp/json/document.hpp',
 		'json_node' => 'scpp/json/document.hpp',
@@ -165,7 +166,7 @@ final class lowered_layout
 	/** Native value fields whose lifetimes begin in the owned payload. */
 	public function has_native_fields(): bool
 	{
-		return $this->managed_value || $this->owned_base || $this->owned_member || $this->record_tables !== [] || array_intersect($this->fields, [...self::APPLICATION_HASH_MEMBERS, ...self::HASH_MEMBERS, ...self::BOX_MEMBERS, ...array_keys(self::OPTIONAL_COLLECTION_WORDS), ...array_keys(self::NATIVE_POINTER_FIELDS)]) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true) || in_array('vector_bool_t', $this->fields, true) || in_array('weak', $this->fields, true);
+		return $this->managed_value || $this->owned_base || $this->owned_member || $this->record_tables !== [] || array_intersect($this->fields, [...self::APPLICATION_HASH_MEMBERS, ...self::HASH_MEMBERS, ...self::BOX_MEMBERS, ...array_keys(self::OPTIONAL_COLLECTION_WORDS), ...array_keys(self::NATIVE_FIELDS)]) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true) || in_array('vector_bool_t', $this->fields, true) || in_array('weak', $this->fields, true);
 	}
 
 	/** Heap fields with language-level cleanup must be destroyed in member order. */
@@ -184,7 +185,7 @@ final class lowered_layout
 	public function native_field(string $field): bool
 	{
 		$type = $this->fields[$field];
-		return isset($this->record_tables[$type]) || isset(self::OPTIONAL_COLLECTION_WORDS[$type]) || isset(self::NATIVE_POINTER_FIELDS[$type])
+		return isset($this->record_tables[$type]) || isset(self::OPTIONAL_COLLECTION_WORDS[$type]) || isset(self::NATIVE_FIELDS[$type])
 			|| in_array($type, ['string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', 'sequence', ...self::HASH_MEMBERS, ...self::APPLICATION_HASH_MEMBERS, ...self::BOX_MEMBERS], true);
 	}
 
@@ -210,6 +211,20 @@ final class lowered_layout
 	}
 
 	/** STATIC METHODS */
+	/** Compile-time checks shared by both native emitters. */
+	public static function storage_checks(string $kind): string
+	{
+		$profile = type_registry::NATIVE_STORAGE[$kind];
+		$type = "scpp::$kind";
+		$default = $profile['fallible_default'] ? '' : ' noexcept';
+		$copy = $profile['fallible_copy'] ? '' : ' noexcept';
+		return "static_assert(sizeof($type) == {$profile['size']} && alignof($type) == {$profile['alignment']}\n"
+			. "    && requires($type& dst, const $type& src) {\n"
+			. "        { $type() }$default; { $type(src) }$copy; { dst = src }$copy;\n"
+			. "        { $type(static_cast<$type&&>(dst)) } noexcept; { dst = static_cast<$type&&>(dst) } noexcept;\n"
+			. "        { dst.~$kind() } noexcept;\n    });\n";
+	}
+
 	public static function direct_carrier(string $name): bool
 	{
 		return $name === 'nullable_string' || self::carrier_layout_name($name);
@@ -595,8 +610,8 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = 'exception';
 				continue;
 			}
-			if (Scalar_Function_Lowering::stored_native_handle($t) || Scalar_Function_Lowering::native_nullable_handle_signature($t) || $t instanceof type_nullable_vector_string || Scalar_Function_Lowering::nullable_hash($t)) {
-				if ($record->kind !== record_kind::class_type || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
+			if ($t instanceof native_module_value || Scalar_Function_Lowering::native_nullable_handle_signature($t) || $t instanceof type_nullable_vector_string || Scalar_Function_Lowering::nullable_hash($t)) {
+				if ((!($t instanceof native_module_value) && $record->kind !== record_kind::class_type) || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = Scalar_Function_Lowering::native_value_name($t);
 				continue;
 			}

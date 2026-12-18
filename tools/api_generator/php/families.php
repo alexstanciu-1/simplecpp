@@ -93,7 +93,7 @@ function prepareRuntime(mixed $metadata, mixed $publication, array $facts): arra
         if (in_array($name, $transforms, true)) $plan['collection_transforms'][] = $name;
     }
     prepareTextBuilders($metadata, $publication, $plan);
-    if (isset($metadata->capabilities)) fields($metadata->capabilities, ['to_string', 'copyable']);
+    if (isset($metadata->capabilities)) fields($metadata->capabilities, ['to_string', 'copyable', 'native_storage']);
     prepareStringable($metadata, $plan);
     prepareCliHelpers($publication, $plan);
     prepareTextHelpers($metadata, $publication, $plan);
@@ -125,6 +125,7 @@ function prepareRuntime(mixed $metadata, mixed $publication, array $facts): arra
     $plan['async_frames'] = $publication->async_frames ?? false;
     requireThat(is_bool($plan['async_frames']), 'Invalid async frame selection');
     prepareCopyable($metadata, $plan);
+    prepareNativeStorage($metadata, $plan);
     return $plan;
 }
 
@@ -1189,4 +1190,24 @@ function prepareCopyable(object $metadata, array &$plan): void {
     foreach ($records as $name => $record) {
         if (isset($record['fields']) && !array_diff($record['fields'], $fields)) $plan['copyable'][$name] = true;
     }
+}
+
+/** Validate the static storage profiles before publishing any field recipes. */
+function prepareNativeStorage(object $metadata, array &$plan): void {
+    $values = ($plan['resource_types'] ?? []) + ($plan['regex_records'] ?? []) + ($plan['json_handles'] ?? []);
+    $profiles = [];
+    foreach ($metadata->capabilities->native_storage ?? [] as $group) {
+        fields($group, ['size', 'alignment', 'fallible_default', 'fallible_copy', 'types']);
+        $size = at($group, 'size');
+        $alignment = at($group, 'alignment');
+        requireThat(is_int($size) && $size > 0 && in_array($alignment, [1, 2, 4, 8], true)
+            && $size % $alignment === 0, 'Invalid native storage layout');
+        requireThat(is_bool(at($group, 'fallible_default')) && is_bool(at($group, 'fallible_copy')), 'Invalid native operation profile');
+        foreach (names(at($group, 'types')) as $name) {
+            requireThat(!isset($profiles[$name]), "Duplicate native storage: $name");
+            $profiles[$name] = compact('size', 'alignment') + ['fallible_default' => $group->fallible_default, 'fallible_copy' => $group->fallible_copy];
+        }
+    }
+    foreach ($values as $name => $record) requireThat(isset($profiles[$name]), "Missing native storage: $name");
+    $plan['native_storage'] = array_intersect_key($profiles, $values);
 }
