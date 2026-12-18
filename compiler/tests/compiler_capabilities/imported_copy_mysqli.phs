@@ -1,0 +1,26 @@
+function layout_copy(mysqli_layout $layout):mysqli_layout { return $layout; }
+function statement_copy(mysqli_stmt $stmt):mysqli_stmt { return $stmt; }
+function result_copy(mysqli_result $result):mysqli_result { return $result; }
+
+$db = new mysqli("localhost", "root", "", "test", 0, "@SOCKET@");
+$rows mysqli_result = $db->query("SELECT 17 UNION ALL SELECT 42");
+$other = result_copy(retained($rows));
+$first = $rows->fetch_row();
+$second = $other->fetch_row();
+$a int = $first[0];
+$b int = $second[0];
+if ($a !== 17 || $b !== 42 || $rows->fetch_row() !== null) { return 11; }
+
+$layout = new mysqli_layout("i");
+$columns = retained(layout_copy($layout));
+$stmt mysqli_stmt = $db->prepare("SELECT 31");
+$alias = statement_copy(retained($stmt));
+if (!$alias->execute()) { return 12; }
+$cursor mysqli_cursor = $stmt->open_typed_cursor($columns);
+if ($cursor->advance() !== 1 || $cursor->get_int(0) !== 31 || $cursor->advance() !== 0) { return 13; }
+if (!$stmt->execute()) { return 14; }
+$again mysqli_cursor = $alias->open_typed_cursor($layout);
+if ($again->advance() !== 1 || $again->get_int(0) !== 31) { return 15; }
+$alias->close();
+if ($stmt->execute()) { return 16; }
+$db->close();

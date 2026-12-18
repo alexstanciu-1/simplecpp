@@ -675,7 +675,7 @@ trait Lowered_Carriers
 			$slot ??= $this->runtime_carrier_operand($source);
 			$recipe = Native_Carrier_Recipes::presence($type, $success);
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
-				[new lowered_runtime_argument($slot->type, $slot)], $out, adapter: new lowered_native_adapter($recipe));
+				[new lowered_runtime_argument($success ? 'native_result' : $slot->type, $slot)], $out, adapter: new lowered_native_adapter($recipe));
 		});
 		return $this->function->load($out);
 	}

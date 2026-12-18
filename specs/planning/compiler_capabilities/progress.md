@@ -4,7 +4,7 @@ Doc Status: planning
 
 Last reviewed: 2026-12-18
 
-**Composition 1.3** — [Copy construction and Copyable](copy_construction.md) CP1–CP6 implemented. Existing-value copies require source evidence, including symbolic composites. Six optional provider handles remain under review.
+**Composition 1.3** — [Copy construction and Copyable](copy_construction.md) CP1–CP10 implemented. Existing-value copies require source evidence, including symbolic composites. Imported copies retain shared state. CP11 is an open thread-affinity audit.
 
 **Composition 1.2** — [Construction C1–C9](value_construction.md) separates a live default, deferred initialization and explicit inputs. Generic binders can require `DefaultConstructible` independently of copying.
 

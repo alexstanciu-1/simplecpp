@@ -1,0 +1,10 @@
+function view_copy(webview $view):webview { return $view; }
+$desktop ui_app = ui_app_create();
+$host ui_window = ui_window_create($desktop, "View", 200, 120);
+$view webview = webview_create($host);
+$proxy = retained(view_copy($view));
+webview_close($proxy);
+take($loaded, $error, $ok) = webview_load_html($view, "<html></html>");
+if ($ok) { return 31; }
+$done bool = ui_window_close($host);
+ui_app_exit($desktop);

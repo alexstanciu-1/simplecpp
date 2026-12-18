@@ -926,6 +926,16 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     foreach (($runtime['native_destructors'] ?? []) as $storage => $drop) {
         $nativeDestructors[] = "\t\t\t" . var_export($storage, true) . ' => new native_destructor(' . var_export($drop, true) . '),';
     }
+    // Mirror resources/handle storage independently of source copy permission.
+    $handleHeaders = [];
+    foreach ($runtime['resource_types'] ?? [] as $name => $record) {
+        if (isset($record['fields'])) continue;
+        $handleHeaders[$name] = $record['header'];
+        $optional = 'nullable_' . $name;
+        if (isset($runtime['resource_carriers'][$optional])) {
+            $handleHeaders[$optional] = $runtime['resource_carriers'][$optional]['header'];
+        }
+    }
     $files['types/registry.php'] = strtr(readFile(__DIR__ . '/../templates/core/type_registry.php.tpl'), [
         '@native_destructors@' => implode("\n", $nativeDestructors),
         '@value_kinds@' => implode("\n\t", array_map(static fn(string $kind): string => "case $kind;", array_keys(valueKinds()))),
@@ -933,6 +943,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',
         '@mt_result_binding@' => $mtResultBinding,
         '@position_keys@' => var_export(array_fill_keys(positionIndexKeys($runtime), true), true),
+        '@resource_handle_headers@' => var_export($handleHeaders, true),
         '@mt_available@' => ($runtime['mt_segments'] ?? false) ? 'true' : 'false',
         '@async_available@' => ($runtime['async_frames'] ?? false) ? 'true' : 'false',
         '@async_value_types@' => implode(', ', [...$asyncTypes, 'type_void::class']),

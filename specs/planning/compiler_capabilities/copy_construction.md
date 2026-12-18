@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-CP1–CP6 implemented. The inventory and initial probes below describe baseline `9154fc041`. See [verification](#verification-on-dev002) for the outcome. See [generic contracts](../../metaprogramming_contract.md), [type uses](../../type_use_modifiers.md#authored-generic-free-functions) and [result use](../../carrier_slice.md#source-result-use).
+CP1–CP10 implemented. The inventory and initial probes below describe baseline `9154fc041`. See [verification](#cp1cp6-verification-on-dev002) for the outcome. See [generic contracts](../../metaprogramming_contract.md), [type uses](../../type_use_modifiers.md#authored-generic-free-functions) and [result use](../../carrier_slice.md#source-result-use).
 
 ## Meaning of the promise
 
@@ -71,20 +71,7 @@ The same local publication went from 59 to 82 source-copy promises among 115 sin
 
 The [filesystem](../../filesystem_module.md), [JSON](../../json_module.md), [process and stream](../../stream_process_curl_modules.md), [FastCGI](../../fastcgi_module.md) and [database and desktop](../../database_desktop_modules.md) contracts explain why some copies must share state. The file pin retains one descriptor. The pull reader advances one shared cursor. A lock token can be released through an alias. Shared state does not establish worker safety.
 
-### Unresolved optional handles
-
-Keep ordinary whole-value copies and generic Copyable unpublished for these six until their providers specify the promise. Existing code relying on unchecked copies may now receive a preparation diagnostic. This also affects nullable UI events and webviews and whole copies of the statement hash.
-
-| Type | Decision needed |
-|---|---|
-| mysqli_stmt | Can an unbound statement be aliased while retaining confinement for bind_param and its caller slots? |
-| mysqli_result | Do aliases share row advancement, close and release of buffered rows? |
-| mysqli_layout | Is it an immutable shared description or a mutable binding with a shorter lifetime? |
-| ui_app | Who can stop the event queue and on which thread can the final owner release it? |
-| ui_event | Does copying retain an immutable snapshot, its window and any outstanding reply obligation? |
-| webview | What survives navigation, close and outstanding one-shot replies across aliases? |
-
-### Verification on dev002
+### CP1–CP6 verification on dev002
 
 The default CMake preset and ctest --preset default -j24 gave 955/980 before and 956/981 after. The same 25 tests failed in both runs. These cover collections, IR comparisons, style, generation and native qualification. The isolated copy, construction and storage fixtures passed in 1.38, 1.88 and 1.98 seconds. C++ and LLVM copy executables also produced identical expected output under Clang -O2 with ASan and UBSan, linking the existing runtime archive. The failure probe checks rollback of a staged retained argument, without injecting allocation failure.
 
@@ -96,3 +83,63 @@ In a separate filesystem, process and JSON build, the JSON module test passed. B
 | Authored generic records | 13.566 ms | 13.581 ms | 15,426,440 / 15,478,536 | 127,034 / 307,295 |
 
 Each process collected fresh trees before timing Program_Preparation, warmed once and reported the upper median of ten iterations. Results are medians across 18 processes per revision and fixture, interleaved ABBA on CPU 7. Both live and peak PHP allocation increased by 52,096 bytes. This includes loaded implementation code. All 19 emitted files compared byte-for-byte equal. These are preparation samples only. No end-to-end compile or execution speedup is claimed.
+
+## CP7–CP10 — imported handle copies
+
+Baseline `63a371b71`. The [provider contracts](../../database_desktop_modules.md#copying-imported-handles)
+now specify shared state for all six reviewed handles. There is one generated
+retain implementation per published handle and one shared PHP permission trait.
+
+| Slice | Decision and evidence |
+|---|---|
+| CP7 | Layouts retain immutable descriptions. Buffered result copies share a fetch position. Statements share execution and close state. An application shares its queue, an event retains the delivered snapshot and a view shares pending reply tickets. |
+| CP8 | Publish `copy: retain` for the six handles. Preserve the existing whole-body proof for retained parameter slots. Test both alias orders and copying through a generic call. |
+| CP9 | Generate the storage header map from the same opaque resource declarations and nullable publications used by the native generator. Exclude field records and whole results. Native success observation uses the existing result adapter. |
+| CP10 | The [grouped fixture](../../../compiler/tests/compiler_capabilities/imported_copy.py) uses a private database and virtual display. It combines ordinary and generic calls in one program for the enabled modules and runs C++ and LLVM. The desktop integration fixture also consumes one ticket through two aliases. |
+
+A provider's handle representation and its permission to copy remain separate.
+The compiler still has concrete cleanup and runtime adapter cases. This pass
+removed 13 manual resource-header entries and reduced the native handle
+classifier from 30 to 11 type predicates. The remaining predicates include
+records and collections. No native layout or helper ABI changed.
+
+### CP11 discussion
+
+Audit thread affinity separately. Start with `ui_app`, `ui_window`, `ui_event`
+and `webview`. Track final release through the queue, retained window and
+WebKit view as well as direct toolkit calls. Include captures, cancellation,
+exception cleanup and shutdown. Existing segment workers have a closed set
+of eligible types. Cooperative suspension alone does not establish a thread
+crossing. Distinguish shared database state and required serialization from
+a toolkit requirement to execute on a particular thread. No new concurrency
+permission or affinity mechanism is included in CP7–CP10.
+
+### CP7–CP10 verification on dev002
+
+Enabled mysqli, UI and Webview with the default preset for both revisions.
+The private SDK directory supplied JSON-GLib development headers matching
+the host library. The default suite at 24 jobs went from 960/987 to 962/988.
+The new grouped test and the previously failing Webview integration passed.
+All 26 remaining failures also occurred on the baseline. The older mysqli
+integration fixture still encounters result extraction and operator errors.
+The grouped native test passed in 2.79 seconds in isolation, including the
+nullable event round trip and exit through an application alias. The separate
+LLVM desktop run verified one-shot replies and navigation with the same
+local HTTP fixture. The host emitted libunwind compatibility warnings during
+that run.
+
+| Preparation fixture | Baseline | CP7–CP10 | Change |
+|---|---:|---:|---:|
+| Storage | 6.590 ms | 6.598 ms | +0.11% |
+| Authored generic records | 13.555 ms | 13.537 ms | −0.14% |
+
+Using the same interleaved methodology as CP1–CP6, live and peak PHP
+allocation increased by 1,496 bytes. The timing distributions overlap.
+All 19 emitted files for the two fixtures were byte-identical across revisions.
+The optional publication gained six copy trait inclusions and a 15-line
+header table with 13 entries. No generated dispatch branches were added.
+These measurements do not establish end-to-end compile or execution speed.
+
+Both grouped executables also passed with ASan and UBSan on the emitted
+units and adapters. Leak detection was disabled and the provider archives
+were reused without sanitizer instrumentation.

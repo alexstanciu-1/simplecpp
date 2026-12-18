@@ -57,10 +57,10 @@ foreach (['int', 'float', 'bool', 'string', 'byte', 'int8', 'int16', 'int32', 'u
 		check_storage(!$type->supports_collection_copy(), $name . ' acquired a collection recipe');
 	}
 }
-foreach (['file_lock_handle', 'file_pin_handle', 'file_stamp', 'text_builder', 'json_pull_reader', 'process_channel', 'fcgi_request', 'mysqli_stmt', 'mysqli_batch', 'ui_window', 'webview'] as $name) {
+foreach (['file_lock_handle', 'file_pin_handle', 'file_stamp', 'text_builder', 'json_pull_reader', 'process_channel', 'fcgi_request', 'mysqli_stmt', 'mysqli_batch', 'mysqli_layout', 'mysqli_result', 'ui_app', 'ui_event', 'ui_window', 'webview'] as $name) {
 	$type = type_registry::resolve($name);
 	if ($type === null) continue;
-	check_storage($type->supports_value_copy() === !in_array($name, ['mysqli_stmt', 'webview'], true), $name . ' provider promise');
+	check_storage($type->supports_value_copy(), $name . ' provider promise');
 	check_storage($type->supports_storage() && $type->concrete_storage_support('copy_constructible') === null,
 		$name . ' native storage does not grant copy');
 }
