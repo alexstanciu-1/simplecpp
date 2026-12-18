@@ -224,6 +224,11 @@ enum builtin_drop: string
 	case file_attempt = 'file_retry';
 	case construction = 'construction';
 	case unique = 'unique';
+
+	public function is_owner(): bool
+	{
+		return $this === self::shared || $this === self::weak || $this === self::unique;
+	}
 }
 
 /** Clear a live member while leaving empty backing storage for its storage guard. */
@@ -233,6 +238,12 @@ enum inline_member_reset: string
 	case vector = 'vector';
 	case shared = 'shared';
 	case weak = 'weak';
+	case slot = 'slot';
+
+	public static function for_storage(string $kind): ?self
+	{
+		return field_lifetime::guarded($kind) ? self::slot : self::tryFrom($kind);
+	}
 }
 
 /** Activate a destructor after default construction at this position in the lexical body. */

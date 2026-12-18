@@ -122,10 +122,7 @@ trait Lowered_Optional_Records
 	private function payload_guards(scalar_place $payload, string $source, scalar_place $present): array
 	{
 		$guards = [];
-		foreach ($this->function->layouts[$payload->type]->subobject_drops as $step) {
-			$member = $payload;
-			foreach ($step->path as $field) $member = $this->function->field($member, $field);
-			$drop = $this->declarations->destructors[$step->record];
+		foreach ($this->completed_subobjects($payload) as [$member, $drop]) {
 			$this->function->destructors[$drop->record] = $drop;
 			$guards[] = new lowered_cleanup_local($drop, $member, present: $present, clear_presence: !$guards);
 		}
@@ -449,12 +446,12 @@ trait Lowered_Optional_Records
 			}
 			if ($conversion === (value_conversion::WRAP | value_conversion::identity)) {
 				if ($fresh) {
-					$this->initialize_record_value($slot->payload, $source, fresh: true);
+					$this->construct_payload($slot->payload, $source, true);
 					$this->function->store($slot->present, 1);
 					return;
 				}
 				$stage = $this->record_layout_slot($this->function->layouts[$slot->payload->type]);
-				$this->initialize_record_value($stage, $source, fresh: true);
+				$this->construct_payload($stage, $source, true);
 				$this->publish_optional_record($slot, $stage);
 				return;
 			}
@@ -463,6 +460,17 @@ trait Lowered_Optional_Records
 			$from = $this->optional_record_operand($move ? $source->operand : $source);
 			$this->copy_optional_record($slot, $from, $move || $source instanceof ast_call_expression, fresh: $fresh);
 		});
+	}
+
+	/** During construction subobject guards own rollback. On success the carrier owns them. */
+	private function construct_payload(scalar_place $target, ast_expression $source, bool $fresh): void
+	{
+		if (!$this->function->layouts[$target->type]->subobject_drops) {
+			$this->initialize_record_value($target, $source, $fresh);
+			return;
+		}
+		$this->scoped(fn() => $this->initialize_record_value($target, $source, $fresh),
+			published_record: $target->aggregate ?? $target);
 	}
 
 	/** Construct only the selected alternative. The caller publishes success after completion. */
@@ -474,7 +482,7 @@ trait Lowered_Optional_Records
 		if (in_array($kind, ['shared', 'weak', 'unique'], true)) $this->assign_owner($target, $source, $conversion);
 		elseif ($layout?->optional_payload !== null) $this->initialize_optional_record($this->optional_record_parts($target), $source, $conversion);
 		elseif (lowered_layout::direct_carrier($kind)) $this->write_direct_carrier($target, $source, $conversion);
-		elseif ($layout !== null) $this->initialize_record_value($target, $source);
+		elseif ($layout !== null) $this->construct_payload($target, $source, false);
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $target, $this->string_operand($source, $conversion));
 		else $this->function->store($target, $this->word_operand($kind === 'f64' ? type_float64::instance() : type_int64::instance(), $source, $conversion));
 	}

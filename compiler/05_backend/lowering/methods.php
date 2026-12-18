@@ -189,17 +189,9 @@ trait Lowered_Methods
 	 * order even when branches initialize fields in different orders. */
 	private function construct_members(record_type_definition $type, ?ast_base_initialization $base, \Closure $body): void
 	{
-		$layout = $this->function->layouts[$this->receiver->type];
 		$count = $this->completion_count = $this->function->place();
 		$this->function->store($count, 0);
-		$members = [];
-		foreach ($layout->owned_subobjects as $field => $flag) {
-			$live = $this->function->field($this->receiver, $flag);
-			$this->function->store($live, 0);
-			$slot = $this->function->field($this->receiver, $field);
-			$drop = $this->function->destructors[$slot->type] ?? null;
-			if ($drop !== null) $members[] = new lowered_cleanup_local($drop, $slot, present: $live);
-		}
+		$members = iterator_to_array($this->completion_slots($this->receiver), false);
 		$pending = $this->native_value_slot('pending');
 		$rollback = $this->label('rollback');
 		$done = $this->label('constructed');
@@ -213,20 +205,41 @@ trait Lowered_Methods
 		$this->function->instructions[] = $done;
 	}
 
-	/** @param lowered_cleanup_local[] $members */
+	/** A child may complete before its enclosing field fails. Visit parents first so a
+	 * completed subtree can disarm its descendants before any of their ranks run. */
+	private function completion_slots(scalar_place $base): \Generator
+	{
+		foreach ($this->function->layouts[$base->type]->owned_subobjects as $field => $flag) {
+			$live = $this->function->field($base, $flag);
+			$this->function->store($live, 0);
+			$slot = $this->function->field($base, $field);
+			yield [$slot, $live, $this->function->destructors[$slot->type] ?? null];
+			yield from $this->completion_slots($slot);
+		}
+	}
+
+	/** @param list<array{scalar_place,scalar_place,?lowered_destructor}> $members */
 	private function rollback_members(array $members, scalar_place $count, lowered_label $rollback, scalar_place $pending): void
 	{
 		$rank = $this->function->load($count);
-		foreach ($members as $member) {
+		$propagate = $this->label('propagate');
+		$active = $this->label('active');
+		$this->function->instructions[] = new lowered_branch('eq', $rank, 0, $propagate, $active);
+		$this->function->instructions[] = $active;
+		foreach ($members as [$slot, $live, $drop]) {
 			$release = $this->label('release_member');
 			$next = $this->label('next_member');
-			$this->function->instructions[] = new lowered_branch('eq', $this->function->load($member->present), $rank, $release, $next);
+			$this->function->instructions[] = new lowered_branch('eq', $this->function->load($live), $rank, $release, $next);
 			$this->function->instructions[] = $release;
-			$this->function->instructions[] = new lowered_optional_record_reset($member);
+			// Disarm heap cleanup before unwinding the completed subtree at its actual rank.
+			$this->function->store($live, 0);
+			$this->scoped(function () use ($slot, $drop) {
+				$this->arm_ordered_inline_fields($slot, true);
+				if ($drop !== null) $this->arm_completed_record($drop, $slot);
+			});
 			$this->jump($next);
 			$this->function->instructions[] = $next;
 		}
-		$propagate = $this->label('propagate');
 		$this->function->store($count, $this->function->define(scalar_opcode::subtract, [$rank, 1]));
 		$this->function->instructions[] = new lowered_branch('sgt', $rank, 1, $rollback, $propagate);
 		$this->function->instructions[] = $propagate;

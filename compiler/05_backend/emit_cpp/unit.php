@@ -396,7 +396,7 @@ final class Scalar_Cpp
 		if ($layout->optional_payload !== null && ($drop = $this->defined_drops[$layout->fields['payload']] ?? null) !== null) {
 			$text .= '    ' . self::optional_record_drop($drop, 'row->f_present', '&row->f_payload') . "\n";
 		}
-		foreach (array_reverse($layout->fields, true) as $field => $type) {
+		foreach ($layout->release_fields($this->owned_layouts) as $field => $type) {
 			$slot = 'row->' . $this->projected_field($name, $field);
 			$flag = $layout->owned_subobjects[$field] ?? null;
 			$nested = $this->owned_layouts[$type] ?? null;

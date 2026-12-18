@@ -122,10 +122,8 @@ trait Lowered_Handlers
 		$slot = $frame->saved;
 		$layout = $this->function->layouts[$slot->type] ?? null;
 		if ($layout === null || $this->optional_record_result !== null) return;
-		foreach ($layout->subobject_drops as $step) {
-			$member = $slot;
-			foreach ($step->path as $field) $member = $this->function->field($member, $field);
-			$this->guard_pending_drop($frame, $member, $this->declarations->destructors[$step->record]);
+		foreach ($this->completed_subobjects($slot) as [$member, $drop]) {
+			$this->guard_pending_drop($frame, $member, $drop);
 		}
 		if (isset($this->function->destructors[$slot->type])) {
 			$this->guard_pending_drop($frame, $slot, $this->function->destructors[$slot->type]);

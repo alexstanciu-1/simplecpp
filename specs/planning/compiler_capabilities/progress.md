@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-18
 
+**Composition 1.6** — [Destruction and final release](destruction_final_release.md#d1d7-implementation-and-verification) D1–D7. Shared record release order, nested rollback and successful carrier publication. The 37-case matrix emits on both backends and all 3,427 prior observations match.
+
 **Composition 1.5F** — [Cleanup across calls and exceptional control flow](conditional_cleanup.md) CL1–CL8. Native lifetime operations share failure evidence. LLVM preserves compatible field facts and reuses identical cleanup-only landing pads.
 
 **Composition 1.5E** — [Lifetime guards and LLVM visibility](lifetime_guards.md) LG1–LG8. Retained the canonical layouts and eliminated redundant field operations on proven paths. All 3,427 observations match IS1–IS6.

@@ -323,7 +323,7 @@ final class Scalar_Llvm
 				$text .= "  call void @drop_{$payload_drop->record}(" . ($payload_drop->needs_receiver() ? 'ptr %payload' : '') . ")\n"
 					. "  br label %members\nmembers:\n";
 			}
-			foreach (array_reverse($layout->fields, true) as $field => $type) {
+			foreach ($layout->release_fields($this->owned_layouts) as $field => $type) {
 				$i = $layout->indices[$field];
 				$flag = $layout->owned_subobjects[$field] ?? null;
 				if ($flag !== null || ($this->owned_layouts[$type] ?? null)?->managed_value || ($field === lowered_layout::BASE && $layout->owned_base)) {
@@ -339,7 +339,6 @@ final class Scalar_Llvm
 					$text .= "  call void @destroy_fields_$type(ptr %f$i)\n";
 					continue;
 				}
-				if (!$layout->native_field($field) && !in_array($type, ['shared', 'weak'], true)) continue;
 				$drop = $this->field_drop($layout, $type);
 				$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$drop(ptr %f$i)\n";
 			}

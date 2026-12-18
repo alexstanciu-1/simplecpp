@@ -76,6 +76,7 @@ trait Lowered_Control
 		$this->function->instructions[] = $region;
 		$this->regions[] = $region;
 		++$this->depth;
+		$guards = $this->next_guard;
 		$body();
 		if (isset($this->function->return_kind)) {
 			$this->route_return($this->function->return_kind, $this->function->return_value ?? 0);
@@ -83,7 +84,8 @@ trait Lowered_Control
 		}
 		--$this->depth;
 		array_pop($this->regions);
-		$this->function->instructions[] = $published_record === null ? lowered_scope::leave : new lowered_scope_publish_record($published_record);
+		$this->function->instructions[] = $published_record === null || $guards === $this->next_guard
+			? lowered_scope::leave : new lowered_scope_publish_record($published_record);
 		$this->function->region = $outer;
 		$this->aliases = $aliases;
 	}

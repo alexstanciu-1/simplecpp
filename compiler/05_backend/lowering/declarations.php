@@ -181,6 +181,19 @@ final class lowered_layout
 		return $this->owned_subobjects !== [] && !$this->managed_value;
 	}
 
+	/** One final-release order for both targets. Include only members with physical work.
+	 * @param array<string,lowered_layout> $layouts
+	 * @return \Generator<string,string>
+	 */
+	public function release_fields(array $layouts): \Generator
+	{
+		foreach (array_reverse($this->fields, true) as $field => $kind) {
+			if (isset($this->owned_subobjects[$field]) || ($field === self::BASE && $this->owned_base)
+				|| ($layouts[$kind]->managed_value ?? false) || $this->native_field($field)
+				|| in_array($kind, ['shared', 'weak'], true)) yield $field => $kind;
+		}
+	}
+
 	/** Storage with a native field destructor, excluding raw owner pointers. */
 	public function native_field(string $field): bool
 	{
@@ -555,7 +568,7 @@ final class Lowered_Declarations
 		$owned_subobjects = [];
 		$struct_subobjects = $record->kind === record_kind::structure && self::nested_drop_value($type);
 		$ordered_struct = $struct_subobjects && ($type->polymorphic() || ($type->constructor() !== null && !$type->has_deferred_fields()));
-		$inline_subobjects = $struct_subobjects && !$ordered_struct;
+		$inline_subobjects = !$ordered_struct && self::nested_drop_value($type) && $type->supports_inline_layout();
 		$track_subobjects = $record->kind === record_kind::class_type || $struct_subobjects;
 		if (($parent = $type->base()) !== null) {
 			$base = $this->collect_layout($parent, $layouts);
@@ -713,11 +726,13 @@ final class Lowered_Declarations
 				$nested = $this->collect_layout($t, $layouts);
 				if ($nested->has_heap_only_subobjects()) Scalar_Lowering::unsupported($field);
 				if ($track_subobjects && ($t->declaration->method('__destruct') !== null || $nested->subobject_drops)) {
-					if ($nested->subobject_drops && !$inline_subobjects) Scalar_Lowering::unsupported($field);
 					$owned_subobjects[$field->short_name] = lowered_layout::COMPLETE . 'member_' . $field->short_name;
 					$owned_member = true;
 				}
 				if ($nested->managed_value) {
+					if (!$managed && $ordered_struct && !$type->polymorphic() && self::managed_record($type)) {
+						$managed = $inline_subobjects = true;
+					}
 					if (!$managed && ($record->kind !== record_kind::class_type || $nested->has_raw_owner_members($layouts))) Scalar_Lowering::unsupported($field);
 					$owned_member = true;
 				}
@@ -843,7 +858,7 @@ final class Lowered_Declarations
 	private static function supports_ordered_inline_cleanup(array $fields, array $layouts): bool
 	{
 		foreach ($fields as $kind) {
-			if (inline_member_reset::tryFrom($kind) !== null || self::plain_subobject_storage($kind, $layouts)) continue;
+			if (inline_member_reset::for_storage($kind) !== null || self::plain_subobject_storage($kind, $layouts)) continue;
 			if (!($layouts[$kind]->managed_value ?? false) || $layouts[$kind]->optional_payload !== null
 				|| !self::supports_ordered_inline_cleanup($layouts[$kind]->fields, $layouts)) return false;
 		}

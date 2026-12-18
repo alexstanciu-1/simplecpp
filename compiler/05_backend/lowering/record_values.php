@@ -286,7 +286,7 @@ trait Lowered_Record_Values
 	/** Default construction arms each subobject as it completes. Copies acquire their guards here. */
 	private function complete_record(record_type_definition $type, scalar_place $slot, bool $fields_armed = false): void
 	{
-		if (!$fields_armed || ($type->constructor() !== null && $type->has_deferred_fields())) $this->arm_copied_fields($slot);
+		if (!$fields_armed || $type->constructor() !== null) $this->arm_copied_fields($slot);
 		$this->arm_record_destructor($type, $slot);
 	}
 
@@ -317,13 +317,23 @@ trait Lowered_Record_Values
 	private function arm_inline_member_reset(scalar_place $slot, string $field): void
 	{
 		$kind = $this->function->layouts[$slot->type]->fields[$field];
-		if (($reset = inline_member_reset::tryFrom($kind)) === null) return;
+		if (($reset = inline_member_reset::for_storage($kind)) === null) return;
 		$this->function->instructions[] = new lowered_cleanup_local($reset, $this->function->field($slot, $field));
 		++$this->next_guard;
 	}
 
+	/** Project authored subobjects in completion order. Each consumer owns activation and transfer. */
+	private function completed_subobjects(scalar_place $slot): \Generator
+	{
+		foreach ($this->function->layouts[$slot->type]->subobject_drops as $step) {
+			$member = $slot;
+			foreach ($step->path as $field) $member = $this->function->field($member, $field);
+			yield [$member, $this->declarations->destructors[$step->record]];
+		}
+	}
+
 	/** Install guards for a completed memberwise snapshot in declaration order. */
-	private function arm_ordered_inline_fields(scalar_place $slot): void
+	private function arm_ordered_inline_fields(scalar_place $slot, bool $rollback = false): void
 	{
 		$layout = $this->function->layouts[$slot->type];
 		$authored = $this->inline_authored_fields($layout);
@@ -332,7 +342,10 @@ trait Lowered_Record_Values
 			$nested = $this->function->layouts[$kind] ?? null;
 			if (!$nested?->managed_value && !isset($authored[$field])) continue;
 			$member = $this->function->field($slot, $field);
-			if ($nested?->managed_value) $this->arm_ordered_inline_fields($member);
+			if ($rollback && isset($layout->owned_subobjects[$field])) {
+				$this->function->store($this->function->field($slot, $layout->owned_subobjects[$field]), 0);
+			}
+			if ($nested?->managed_value) $this->arm_ordered_inline_fields($member, $rollback);
 			if (isset($authored[$field])) $this->arm_completed_record($this->declarations->destructors[$authored[$field]], $member);
 		}
 	}

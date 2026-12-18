@@ -24,13 +24,14 @@ foreach (['cpp', 'llvm'] as $backend) {
 	$root = $argv[1] . '/' . $backend . '-edits';
 	mkdir($root);
 	file_put_contents($root . '/module.json', '{"entry":"main.phs","sources":["main.phs","type.phs"],"dependencies":{"runtime":{"modules":["json"]}}}');
-	file_put_contents($root . '/main.phs', 'function check():int { $x Holder; $y = $x; return 1; } return check();');
+	file_put_contents($root . '/main.phs', 'struct Pair { public Holder $left; public Holder $right; } function check():int { $x Holder; $y = $x; $z Pair; return 1; } return check();');
 	$create = fn(string $name) => new Incremental_Project($root, "$root/$name", new entry_target(31), llvm: $backend === 'llvm');
 	$project = $create('resident');
 	$stamp = time();
 	$previous = [];
-	foreach (['json_pull_reader', 'json_document', '', 'json_pull_reader'] as $i => $type) {
-		file_put_contents($root . '/type.phs', $type === '' ? '' : 'struct Holder { public ' . $type . ' $item; }');
+	foreach (['json_pull_reader', 'json_document', '', 'json_pull_reader', 'json_pull_reader', 'json_pull_reader'] as $i => $type) {
+		$drop = $i === 4 ? 'public function __destruct() { echo "D"; }' : '';
+		file_put_contents($root . '/type.phs', $type === '' ? '' : 'struct Holder { public ' . $type . ' $item; ' . $drop . ' }');
 		touch($root . '/type.phs', ++$stamp);
 		foreach ([$project, $create("fresh$i")] as $build) {
 			try {

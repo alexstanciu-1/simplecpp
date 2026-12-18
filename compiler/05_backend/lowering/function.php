@@ -253,7 +253,7 @@ final class Scalar_Function_Lowering
 		if ($fn->is_constructor()) {
 			$base = ($statements[0] ?? null) instanceof ast_base_statement ? array_shift($statements)->value : null;
 			$layout = $this->function->layouts[$this->receiver->type];
-			$rollback = $layout->owned_subobjects && $fn->parent->definition->has_deferred_fields();
+			$rollback = $layout->owned_subobjects && ($layout->managed_value || $fn->parent->definition->has_deferred_fields());
 			if ($rollback) $owned_root = true;
 			else $this->constructor_entry($fn->parent->definition, $base);
 		}

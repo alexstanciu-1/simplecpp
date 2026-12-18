@@ -17,10 +17,8 @@ trait Lowered_Records
 	private function defer_record(record_type_definition $type, scalar_place $slot): void
 	{
 		$guards = [];
-		foreach ($this->function->layouts[$slot->type]->subobject_drops as $step) {
-			$member = $slot;
-			foreach ($step->path as $field) $member = $this->function->field($member, $field);
-			$guards[] = $this->pending_drop($member, $this->declarations->destructors[$step->record]);
+		foreach ($this->completed_subobjects($slot) as [$member, $drop]) {
+			$guards[] = $this->pending_drop($member, $drop);
 		}
 		$drop = $this->declarations->destructors[$type->declaration->name()] ?? null;
 		if ($drop !== null) $guards[] = $this->pending_drop($slot, $drop);
@@ -86,10 +84,7 @@ trait Lowered_Records
 			$this->arm_ordered_inline_fields($slot);
 			return;
 		}
-		foreach ($this->function->layouts[$slot->type]->subobject_drops as $step) {
-			$member = $slot;
-			foreach ($step->path as $field) $member = $this->function->field($member, $field);
-			$drop = $this->declarations->destructors[$step->record];
+		foreach ($this->completed_subobjects($slot) as [$member, $drop]) {
 			$this->arm_completed_record($drop, $member);
 		}
 	}
@@ -289,7 +284,7 @@ trait Lowered_Records
 		$flag = $layout->owned_subobjects[$field] ?? null;
 		if ($flag === null || (!$heap && !$layout->has_heap_only_subobjects())) return false;
 		$rank = 1;
-		if ($base === $this->receiver && $this->completion_count !== null) {
+		if ($this->completion_count !== null && ($base->aggregate ?? $base) === $this->receiver) {
 			$rank = $this->function->define(scalar_opcode::add, [$this->function->load($this->completion_count), 1]);
 			$this->function->store($this->completion_count, $rank);
 		}

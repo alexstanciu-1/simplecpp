@@ -1,0 +1,107 @@
+struct Leaf {
+    public int $n;
+    public function __destruct() { echo "L", $this->n; }
+}
+struct Middle {
+    public Leaf $leaf;
+    public function __destruct() { echo "M"; }
+}
+class Root {
+    public Middle $mid;
+    public function __destruct() { echo "R"; }
+}
+struct Plain {
+    public Middle $mid;
+    public function __destruct() { echo "S"; }
+}
+struct Reading {
+    public json_pull_reader $reader;
+    public int $id;
+    public function __destruct() { echo "D", $this->id; }
+}
+struct Pair {
+    public Reading $left;
+    public Reading $right;
+    public function __destruct() { echo "P"; }
+}
+function depth():void {
+    { $x Plain; $x->mid->leaf->n = 1; }
+    { $x2 shared<Plain> = new Plain(); }
+    { $x3 unique<Plain> = new Plain(); }
+    { $a = new Root(); $b = $a; echo "a"; }
+    { $c value<Root> = new Root(); }
+}
+function siblings(bool $fail):void {
+    $x Pair;
+    $x->left->id = 1;
+    $x->right->id = 2;
+    if ($fail) { throw new Exception("test"); }
+}
+depth();
+siblings(false);
+try { siblings(true); } catch (Exception $e) { echo "C"; }
+struct Built {
+    public Reading $left;
+    public Reading $right;
+    public function __construct(bool $fail) {
+        $this->left->id = 3;
+        $this->right->id = 4;
+        if ($fail) { throw new Exception("in body"); }
+    }
+    public function __destruct() { echo "B"; }
+}
+function constructed(bool $fail):void { $v Built = new Built($fail); }
+function last():void {
+    $a ?Root = new Root();
+    $watch = weak($a);
+    $b ?Root = $a;
+    $a = null;
+    echo "A";
+    $b = null;
+    if (lock($watch) === null) { echo "W"; }
+}
+constructed(false);
+try { constructed(true); } catch (Exception $e) { echo "T"; }
+last();
+function nullableLeaf():void {
+    $x ?Leaf = new Leaf();
+    $x = null;
+    echo "N";
+}
+function made():result<Leaf> { return new Leaf(); }
+function returned():void { $r = made(); echo "V"; }
+nullableLeaf();
+returned();
+struct ExplicitLeaf {
+    public json_pull_reader $field;
+    public function __construct() {}
+    public function __destruct() { echo "E"; }
+}
+struct ExplicitPair {
+    public ExplicitLeaf $left;
+    public ExplicitLeaf $right;
+    public function __construct() {
+        $this->left = new ExplicitLeaf();
+        $this->right = new ExplicitLeaf();
+    }
+    public function __destruct() { echo "X"; }
+}
+function assignments():void { $v ExplicitPair = new ExplicitPair(); }
+assignments();
+struct Deep {
+    public Pair $pair;
+    public function __construct(bool $fail) {
+        if ($fail) { throw new Exception("rollback"); }
+    }
+    public function __destruct() { echo "Z"; }
+}
+function deeper(bool $fail):void { $d Deep = new Deep($fail); }
+try { deeper(true); } catch (Exception $e) { echo "Y"; }
+try { $s shared<Built> = new Built(true); } catch (Exception $e) { echo "H"; }
+function optionalMiddle():void { $v ?Middle = new Middle(); $v = null; echo "Q"; }
+function provideMiddle():result<Middle> { return new Middle(); }
+function resultMiddle():void { $r = provideMiddle(); echo "G"; }
+optionalMiddle();
+resultMiddle();
+// A borrowed input can be copied into an inactive payload with no local rollback guards.
+function copiedMiddle(Middle $x):result<?Middle> { return $x; }

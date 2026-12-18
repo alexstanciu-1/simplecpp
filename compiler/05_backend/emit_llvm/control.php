@@ -101,6 +101,11 @@ final class Llvm_Control
 			}
 			return;
 		}
+		// An ordered release may clear this slot before the backing guard runs.
+		if ($step instanceof lowered_cleanup_local && $step->destructor === inline_member_reset::slot) {
+			unset($this->completed[$this->fields[$step->name] ?? '']);
+			return;
+		}
 		if (!$this->completed || $step instanceof lowered_field_lifetime || $step instanceof lowered_cleanup_local
 			|| $step instanceof lowered_region || $step instanceof lowered_scope || $step instanceof lowered_exit
 			|| $step instanceof lowered_member_init || $step instanceof scalar_load
