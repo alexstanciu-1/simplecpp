@@ -214,7 +214,7 @@ trait Lowered_Record_Values
 	/** Default construction arms each subobject as it completes. Copies acquire their guards here. */
 	private function complete_record(record_type_definition $type, scalar_place $slot, bool $fields_armed = false): void
 	{
-		if (!$fields_armed) $this->arm_copied_fields($slot);
+		if (!$fields_armed || ($type->constructor() !== null && $type->has_deferred_fields())) $this->arm_copied_fields($slot);
 		$this->arm_record_destructor($type, $slot);
 	}
 

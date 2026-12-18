@@ -18,10 +18,20 @@ subobject. An optional constructs and destroys only its active payload.
 Storage alone promises no default construction, copying, transfer, replacement
 or relocation. An immovable value can occupy its final location. Ordinary
 by-value generic use also requires a transfer strategy. Existing explicit
-Copyable constraints remain required. Storable is implicit and introduces no
+Copyable requirements still apply to operations that copy. Storable is implicit and introduces no
 new source spelling or author assertion.
 
 Preparation checks destination permissions, initialization, access and borrow
 duration independently. Physical storage for a result protocol confers no
 ordinary field, argument or collection permission. An unavailable operation
 must still reject at the boundary that needs it.
+
+## Default construction
+
+`DefaultConstructible` promises a usable zero-input construction operation.
+It can be required independently of `Copyable`. A generic body may rely
+only on the declared promises, including when omitting an input of an
+embedded generic data record. Supplying the input explicitly needs no
+default. Check the concrete operation at binding and forward the promise
+through symbolic calls. Copy and return delivery still require their own
+existing operations. See [construction](data_initialization.md#construction-of-a-typed-destination).

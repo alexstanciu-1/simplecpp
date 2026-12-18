@@ -33,6 +33,9 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	/** Prepared fact: canonical type once the immutable declaration layout has been validated. */
 	private ?type_definition $type_def = null;
 
+	/** Prepared fact: true when a direct constructor write or data argument must supply this subobject. */
+	public private(set) bool $deferred = false;
+
 	/** CONSTRUCTOR */
 	/** Retain the written visibility and attach the field type to its declaration. */
 	public function __construct(string $name, ast_type_reference $type, int $start /** uint32 */, int $end /** uint32 */, bool $private,
@@ -55,6 +58,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	public function settle_type(?type_definition $type): void
 	{
 		$this->type_def = $type;
+		$this->deferred = $type instanceof record_type_definition && $type->requires_constructor_inputs();
 	}
 
 	public function type_def(): type_definition
@@ -65,9 +69,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	/** Data construction must supply fields whose storage has no ordinary source default. */
 	public function required_data_input(): bool
 	{
-		return $this->initializer === null && ($this->is_readonly || $this->type_def() instanceof enum_type_definition
-			|| ($this->type_def() instanceof shared_record_type_definition && $this->type_def()->required)
-			|| ($this->type_def() instanceof record_type_definition && $this->type_def()->requires_constructor_inputs()));
+		return $this->initializer === null && ($this->is_readonly || !default_construction::of($this->type_def())->available());
 	}
 
 	/** Native field representation for record layout and header dependencies. */
@@ -216,19 +218,19 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	/** @var \WeakMap<type_definition,\WeakMap<type_definition,\WeakReference<ast_record_declaration>>> */
 	private \WeakMap $specializations;
 
-	/** @var generic_copyable_type[] One abstract argument for each receiver binder. */
-	private array $abstract_arguments /** list<generic_copyable_type> */ = [];
+	/** @var generic_parameter_type[] One abstract argument for each receiver binder. */
+	private array $abstract_arguments /** list<generic_parameter_type> */ = [];
 
-	/** @var string[] Source type parameter names in declaration order. */
-	public private(set) array $generic_parameters /** list<string> */;
+	/** @var array<string,int> Capability flags keyed by binder in declaration order. */
+	public private(set) array $generic_parameters /** array<string,int> */;
 
 	/**
 	 * @param array<string,ast_instance_field> $fields
-	 * @param string[] $generic_parameters
+	 * @param array<string,int> $generic_parameters
 	 * @param list<ast_record_member> $members
 	 */
 	public function __construct(string $name, ?string $namespace, array $fields /** array<string,ast_instance_field> */,
-		int $start /** uint32 */, int $end /** uint32 */, array $generic_parameters /** list<string> */,
+		int $start /** uint32 */, int $end /** uint32 */, array $generic_parameters /** array<string,int> */,
 		int $name_at /** uint32 */, array $members /** list<ast_record_member> */)
 	{
 		parent::__construct($name, $namespace, $fields, $start, $end, $members, name_at: $name_at);
@@ -236,11 +238,11 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		$this->specializations = new \WeakMap();
 	}
 
-	/** Check receiver-bound methods with the declared abstract capabilities. @return generic_copyable_type[] */
-	public function abstract_arguments(): array /** list<generic_copyable_type> */
+	/** Check receiver-bound methods with the declared abstract capabilities. @return generic_parameter_type[] */
+	public function abstract_arguments(): array /** list<generic_parameter_type> */
 	{
 		if ($this->abstract_arguments === []) {
-			foreach ($this->generic_parameters as $name) $this->abstract_arguments[] = new generic_copyable_type($name, false);
+			foreach ($this->generic_parameters as $name => $flags) $this->abstract_arguments[] = new generic_parameter_type($name, $flags);
 		}
 		return $this->abstract_arguments;
 	}
@@ -259,7 +261,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 			if (isset($arguments[1])) $identity = strlen($identity) . ':' . $identity . $last->concrete_identity();
 			$name = ':generic_record:' . $this->short_name . ':' . hash('sha256', $identity);
 			$record = Parser::generic_record_instance($this, $name);
-			$record->bind_generic_record($this, array_combine($this->generic_parameters, $arguments));
+			$record->bind_generic_record($this, array_combine(array_keys($this->generic_parameters), $arguments));
 			$by_last[$last] = \WeakReference::create($record);
 		}
 		$record->definition->bind_layout($this->definition->dependency_source_key(), $family, $dependencies);
@@ -386,6 +388,19 @@ final class data_constructor_signature
 /** Inline declaration initializer, e.g. $p Point; or $p Point(1, 2); */
 final class ast_struct_default extends ast_construction_expression
 {
+	public private(set) bool $deferred = false;
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->deferred = false;
+	}
+
+	public function settle_storage(type_definition $type, bool $deferred): void
+	{
+		$this->deferred = $deferred;
+		$this->settle_construction($type, []);
+	}
 }
 
 /** The prepared destination selects inline, shared or unique construction. */
@@ -614,6 +629,8 @@ final class ast_field_assignment extends ast_statement
 	public private(set) ast_expression $value;
 
 	/** PREP FACTS */
+	/** Prepared fact: direct write into a deferred subobject of the constructing receiver. */
+	public bool $initializes_record = false;
 	/** Prepared fact: destination order for writes without a field-expression strategy. */
 	public private(set) field_write_selection $write_selection = field_write_selection::after_rhs;
 	/** Prepared fact: true only for a proven terminal whole-value transfer. */

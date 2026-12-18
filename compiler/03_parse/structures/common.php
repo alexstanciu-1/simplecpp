@@ -315,6 +315,13 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 		return $this->id;
 	}
 
+	/** Keep the omitted initializer as the syntax owner for incremental re-preparation. */
+	public function supply_default(ast_expression $value): void
+	{
+		$value->attach($this->initializer);
+		$this->initializer = $value;
+	}
+
 	public function identify(int $id /** uint32 */): void
 	{
 		$this->id = $id;
@@ -322,6 +329,7 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 
 	public function reset_preparation(): void
 	{
+		if (($this->initializer->parent ?? null) instanceof ast_struct_default) $this->initializer = $this->initializer->parent;
 		$this->type_def = null;
 		$this->constant = null;
 		$this->constant_known = false;

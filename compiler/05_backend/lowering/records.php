@@ -9,11 +9,49 @@ require_once __DIR__ . '/record_values.php';
 trait Lowered_Records
 {
 	use Lowered_Record_Values;
+
+	/** @var array<string,list<scalar_place>> Authored drops scoped to the declaration across branch-local writes. */
+	private array $pending_records = [];
+
+	/** Register cleanup in the declaring block, before any conditional writes. */
+	private function defer_record(record_type_definition $type, scalar_place $slot): void
+	{
+		$guards = [];
+		foreach ($this->function->layouts[$slot->type]->subobject_drops as $step) {
+			$member = $slot;
+			foreach ($step->path as $field) $member = $this->function->field($member, $field);
+			$guards[] = $this->pending_drop($member, $this->declarations->destructors[$step->record]);
+		}
+		$drop = $this->declarations->destructors[$type->declaration->name()] ?? null;
+		if ($drop !== null) $guards[] = $this->pending_drop($slot, $drop);
+		$this->pending_records[$slot->name] = $guards;
+	}
+
+	/** Establish the destination only on the normal edge of the initializer. */
+	private function establish_record(scalar_place $place, ast_expression $value, int $conversion): void
+	{
+		$this->scoped(function () use ($place, $value, $conversion) {
+			if ($conversion & value_conversion::EXTRACT) $this->replace_record($place, $this->checked_record_payload($value));
+			elseif (isset($this->pending_records[$place->name]) && $value->constructs_inline_record()) {
+				// A previous branch may have established the local. Keep it intact if construction throws.
+				$stage = $this->record_layout_slot($this->function->layouts[$place->type]);
+				$this->initialize_record($stage, $value);
+				$this->copy_record($place, $stage, move_strings: true, move_collections: true);
+			} else $this->initialize_record_value($place, $value);
+		});
+		foreach ($this->pending_records[$place->name] ?? [] as $live) $this->function->store($live, 1);
+	}
+
 	/** Arm authored cleanup only after all fields have been initialized. */
 	private function record_local(ast_local_declaration $local): void
 	{
 		$type = $local->type_def();
 		$record = $type->declaration;
+		if ($local->initializer instanceof ast_struct_default && $local->initializer->deferred) {
+			$slot = $this->locals[spl_object_id($local)] = $this->record_slot($type);
+			$this->defer_record($type, $slot);
+			return;
+		}
 		$drop = $this->declarations->destructors[$record->name()] ?? null;
 		if (Lowered_Declarations::managed_record($type)) {
 			$place = $this->locals[spl_object_id($local)] = $this->record_slot($type);
@@ -21,7 +59,7 @@ trait Lowered_Records
 			else $this->scoped(fn() => $this->initialize_record_value($place, $local->initializer));
 			$this->complete_record($type, $place, $local->initializer->constructs_inline_record());
 			return;
-		} elseif ($record->fields || $record->base_reference !== null || $drop === null) {
+		} elseif ($record->fields || $record->base_reference !== null || $type->constructor() !== null || $drop === null) {
 			$layout = $this->declarations->layout($type, $this->function, $drop !== null);
 			if ($layout->has_heap_only_subobjects()) Scalar_Lowering::unsupported($local);
 			if ($drop !== null && in_array('shared', $layout->fields, true)) Scalar_Lowering::unsupported($local);
@@ -246,12 +284,18 @@ trait Lowered_Records
 		$this->declared_fields($base, $type, $values, heap: $heap, arm_inline_fields: $arm_inline_fields);
 	}
 
+	/** A constructor with late writes records completion order in its existing live words. */
 	private function mark_owned_subobject(scalar_place $base, string $field, bool $heap = true): bool
 	{
 		$layout = $this->function->layouts[$base->type];
 		$flag = $layout->owned_subobjects[$field] ?? null;
 		if ($flag === null || (!$heap && !$layout->has_heap_only_subobjects())) return false;
-		$this->function->store($this->function->field($base, $flag), 1);
+		$rank = 1;
+		if ($base === $this->receiver && $this->completion_count !== null) {
+			$rank = $this->function->define(scalar_opcode::add, [$this->function->load($this->completion_count), 1]);
+			$this->function->store($this->completion_count, $rank);
+		}
+		$this->function->store($this->function->field($base, $flag), $rank);
 		return true;
 	}
 
@@ -380,6 +424,7 @@ trait Lowered_Records
 				$this->function->store($place, $this->value($field->initializer));
 			} elseif ($field->type_def() instanceof record_type_definition) {
 				$nested = $field->type_def();
+				if ($field->deferred) continue;
 				if (($constructor = $nested->constructor()) === null) $this->initialize_fields($place, $nested, [], $heap, $arm_inline_fields);
 				else {
 					if ($arm_inline_fields) $this->arm_ordered_inline_fields($place);

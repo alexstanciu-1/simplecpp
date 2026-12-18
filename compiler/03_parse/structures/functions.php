@@ -856,8 +856,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public bool $is_abstract = false;
 	/** Stable logical source identity belongs to the callable, including declarations without a body. */
 	private string $source_key = '';
-	/** @var array<string,bool> Declared binders in written order, with true for an Equatable constraint. */
-	public private(set) array $generic_parameters /** array<string,bool> */ = [];
+	/** @var array<string,int> Declared binders in written order with their capability flags. */
+	public private(set) array $generic_parameters /** array<string,int> */ = [];
 	/** @var array<string,type_definition> Abstract or concrete bindings indexed by declared name. */
 	public private(set) array $generic_arguments /** array<string,type_definition> */ = [];
 	public bool $is_override = false;
@@ -925,8 +925,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** METHODS */
-	/** Retain authored binders and their capabilities. @param array<string,bool> $parameters */
-	public function set_generic_parameters(array $parameters /** array<string,bool> */): void
+	/** Retain authored binders and their capabilities. @param array<string,int> $parameters */
+	public function set_generic_parameters(array $parameters /** array<string,int> */): void
 	{
 		$this->generic_parameters = $parameters;
 	}
@@ -1210,7 +1210,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	private static function has_symbolic_argument(array $arguments /** array<string,type_definition> */): bool
 	{
 		foreach ($arguments as $type) {
-			if ($type instanceof generic_copyable_type) return true;
+			if ($type instanceof generic_parameter_type) return true;
 		}
 		return false;
 	}

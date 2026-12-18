@@ -81,6 +81,12 @@ trait Lowered_Owners
 	{
 		$target = $statement->target;
 		$type = $target->type_def();
+		if ($statement->initializes_record) {
+			$slot = $this->function->field($this->receiver, $target->field);
+			$this->establish_record($slot, $statement->value, $statement->conversion);
+			$this->complete_subobject($this->receiver, $target->field, $type, $slot, true, false);
+			return;
+		}
 		if ($target instanceof ast_field_expression && $target->is_restricted_union_member()) {
 			$this->scoped(function () use ($statement, $target, $type) {
 				$base = $this->collection_place($target->receiver);

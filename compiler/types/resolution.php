@@ -426,13 +426,10 @@ final class Type_Resolution
 			: self::argument($child, $symbols, $namespace, $watcher, $dependencies);
 		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
 		if ($record_family !== null) {
-			if (!Generic_Capabilities::supports_copy($element)) {
-				throw new diagnostic($child->source(), $child->byte_start(), 'Generic record argument must satisfy Copyable: ' . $element->diagnostic_name());
-			}
-			if ($key !== null && !Generic_Capabilities::supports_copy($key)) {
-				throw new diagnostic($second->source(), $second->byte_start(), 'Generic record argument must satisfy Copyable: ' . $key->diagnostic_name());
-			}
 			$arguments = $key === null ? [$element] : [$element, $key];
+			foreach (array_values($record_family->generic_parameters) as $position => $flags) {
+				Generic_Capabilities::require_argument($arguments[$position], $position ? $second : $child, $flags, 'Generic record argument');
+			}
 			$record = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches());
 			$type = $record->definition;
 			if (!$watcher instanceof record_type_definition && !$type->layout_ready()) {

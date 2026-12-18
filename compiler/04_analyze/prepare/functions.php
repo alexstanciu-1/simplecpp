@@ -96,6 +96,7 @@ final class Function_Preparation
 			if ($statement instanceof ast_field_assignment) {
 				$statement->select_write_destination(field_write_selection::after_rhs);
 				$statement->transfer = false;
+				$statement->initializes_record = false;
 				$statement->conversion = null;
 				self::expression($statement->target);
 				self::expression($statement->value);

@@ -137,7 +137,7 @@ final class Record_Syntax
 						'Generic data structs support ordinary public instance methods');
 				}
 				if (($parameter = array_key_first($member->generic_parameters)) !== null
-					&& (in_array($parameter, $generic, true) || Type_Resolution::registered_builtin($parameter))) {
+					&& (isset($generic[$parameter]) || Type_Resolution::registered_builtin($parameter))) {
 					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset,
 						'A method type parameter must differ from the receiver type parameter and runtime type names');
 				}
@@ -166,8 +166,8 @@ final class Record_Syntax
 		return $record;
 	}
 
-	/** Read one or two distinct record binders and their Copyable constraints. @return string[] */
-	private static function generic_parameters(Syntax_Cursor $c, string $record): array /** list<string> */
+	/** Read one or two distinct record binders and their constraints. @return array<string,int> */
+	private static function generic_parameters(Syntax_Cursor $c, string $record): array /** array<string,int> */
 	{
 		$c->take(token_kind::less, '<');
 		$parameters = [];
@@ -184,26 +184,41 @@ final class Record_Syntax
 			$parameters[] = $name;
 		} while ($c->is(token_kind::comma));
 		$c->close_type();
+		return self::constraints($c, $parameters, true);
+	}
+
+	/** Preserve declaration order even when where clauses appear in a different order.
+	 * @param string[] $parameters @return array<string,int> */
+	public static function constraints(Syntax_Cursor $c, array $parameters /** list<string> */, bool $record): array /** array<string,int> */
+	{
 		$at = $c->offset();
 		if ($c->name(token_kind::identifier) !== 'where') {
-			throw new diagnostic($c->tokens->source, $at, 'Generic data structs require Copyable constraints');
+			throw new diagnostic($c->tokens->source, $at, 'Generic ' . ($record ? 'data structs' : 'functions') . ' require Copyable or DefaultConstructible constraints');
 		}
-		$unbound = array_fill_keys($parameters, true);
+		$constraints = array_fill_keys($parameters, 0);
 		foreach ($parameters as $position => $_) {
 			if ($position > 0) $c->take(token_kind::comma, ', between type parameter constraints');
 			$at = $c->offset();
 			$name = $c->name(token_kind::identifier);
-			if (!isset($unbound[$name])) {
-				throw new diagnostic($c->tokens->source, $at, 'Expected one Copyable constraint for each type parameter: ' . $name);
+			if (($constraints[$name] ?? null) !== 0) {
+				throw new diagnostic($c->tokens->source, $at, 'Expected one constraint for each type parameter: ' . $name);
 			}
-			unset($unbound[$name]);
 			$c->take(token_kind::colon, ':');
-			$at = $c->offset();
-			if ($c->name(token_kind::identifier) !== 'Copyable') {
-				throw new diagnostic($c->tokens->source, $at, 'Generic data struct type parameters require Copyable: ' . $name);
+			do {
+				if ($constraints[$name]) $c->take(token_kind::comma, ',');
+				$at = $c->offset();
+				$word = $c->name(token_kind::identifier);
+				$flag = Generic_Capabilities::FLAGS[$word] ?? 0;
+				if (!$flag || ($constraints[$name] & $flag)) {
+					throw new diagnostic($c->tokens->source, $at, 'Unknown or duplicate generic capability: ' . $word);
+				}
+				$constraints[$name] |= $flag;
+			} while ($c->is(token_kind::comma) && ($c->tokens->tokens[$c->position() + 2]->kind ?? null) !== token_kind::colon);
+			if ($constraints[$name] === Generic_Capabilities::EQUALITY) {
+				throw new diagnostic($c->tokens->source, $at, $record ? 'Generic data struct type parameters require Copyable: ' . $name : 'Expected Copyable generic capability');
 			}
 		}
-		return $parameters;
+		return $constraints;
 	}
 
 	/**

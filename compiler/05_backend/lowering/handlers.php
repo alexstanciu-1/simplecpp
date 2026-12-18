@@ -134,12 +134,18 @@ trait Lowered_Handlers
 	/** Arm each authored drop only after the return expression finishes. */
 	private function guard_pending_drop(finalizer_exits $frame, scalar_place $slot, lowered_destructor $drop): void
 	{
+		$frame->guard($this->pending_drop($slot, $drop));
+	}
+
+	/** A separate live word for each guard lets cleanup consume it independently. */
+	private function pending_drop(scalar_place $slot, lowered_destructor $drop): scalar_place
+	{
 		$live = $this->function->place();
-		$frame->guard($live);
 		$this->function->store($live, 0);
 		$this->function->destructors[$drop->record] = $drop;
 		$this->function->instructions[] = new lowered_cleanup_local($drop, $slot, present: $live);
 		++$this->next_guard;
+		return $live;
 	}
 
 	/** Preserve the selected return value while crossing active handlers. */

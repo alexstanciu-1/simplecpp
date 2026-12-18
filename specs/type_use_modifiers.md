@@ -151,6 +151,21 @@ nullable storage when its payload can be copied. Move-only values are
 ineligible. Collection recipes additionally apply their own storage
 requirements.
 
+`DefaultConstructible` permits an omitted initializer in a generic body.
+A declaration can combine it with `Copyable` and, where needed, `Equatable`.
+The same binder rules apply to generic data structs and their generic methods.
+
+```php
+function make_default<T>(): T where T: DefaultConstructible {
+    $out T;
+    return $out;
+}
+```
+
+This function can produce an absent `?Record` even when `Record` requires
+constructor arguments. It cannot deliver a named unique handle without
+an explicit transfer. The ordinary return rules still apply.
+
 For a function with one type parameter, a first parameter declared as a
 read-only borrowed `vector<T>` lets the caller omit the type argument:
 
@@ -215,7 +230,7 @@ callers.
 ## Authored generic data structs
 
 PHP flavor supports a data struct family with one or two type parameters,
-each constrained by `Copyable`.
+each constrained by the declared capabilities. See [default construction](metaprogramming_contract.md#default-construction).
 
 ```php
 data struct Located<T> where T: Copyable {

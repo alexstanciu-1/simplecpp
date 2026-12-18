@@ -324,6 +324,7 @@ final class Preparation
 			elseif ($statement instanceof ast_property_compound) $this->prepare_property_compound($statement);
 			elseif ($statement instanceof ast_field_assignment) {
 				$initializing_field = $this->writable_property($statement->target, $statement);
+				$statement->initializes_record = $initializing_field?->deferred ?? false;
 				$type = $statement->target->type_def();
 				$before = $this->suspension_count;
 				if ($statement->target instanceof ast_field_expression && $statement->target->key_write_root !== null) {
@@ -1521,6 +1522,41 @@ final class Preparation
 		$this->local_frames[count($this->local_frames) - 1][$name] = $origin;
 	}
 
+	/** Materialize ordinary expressions so conversions, lifetime and emission use the explicit initializer paths. */
+	private function default_local(ast_local_declaration $local, type_definition $type, string $name): bool
+	{
+		$site = $local->initializer;
+		$at = $site->start;
+		$this->expression_visits++;
+		$operation = default_construction::of($type);
+		if ($site->arguments !== [] || $operation === default_construction::record) {
+			if ($type instanceof shared_record_type_definition && $type->required) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Use an explicit constructor expression for required class locals');
+			}
+			if ($operation === default_construction::elements) throw new diagnostic($site->source(), $site->byte_start(), 'Fixed arrays take no constructor arguments');
+			$this->construction($site, $type, $name);
+		} elseif ($operation === default_construction::collection) {
+			$local->supply_default($value = new ast_collection_expression($at, $at));
+			$this->literal($value, $type, $name);
+		} elseif ($operation === default_construction::scalar || $operation === default_construction::absent) {
+			match ($type->scalar_kind()) {
+				value_kind::integer => ($value = new ast_integer_expression($at, $at))->settle_integer(0),
+				value_kind::floating => ($value = new ast_float_expression($at, $at))->settle_floating(0.0),
+				value_kind::boolean => ($value = new ast_keyword_expression('false', $at, $at))->settle_boolean(type_bool::instance(), false),
+				value_kind::string => ($value = new ast_string_expression($at, $at))->settle_bytes(''),
+				default => ($value = new ast_keyword_expression('null', $at, $at))->settle_keyword(type_null::instance()),
+			};
+			$local->supply_default($value);
+		} elseif ($operation === default_construction::unavailable) {
+			if ($type instanceof record_type_definition) $this->construction($site, $type, $name);
+			throw new diagnostic($site->source(), $site->byte_start(), 'Local type requires an initializer or DefaultConstructible: ' . $type->name);
+		} else {
+			$site->settle_storage($type, $operation === default_construction::deferred);
+			return $site->deferred;
+		}
+		return false;
+	}
+
 	/** Prepare one local, account for inline storage and publish it after its initializer succeeds. */
 	private function declaration(ast_local_declaration $declaration): void
 	{
@@ -1532,7 +1568,7 @@ final class Preparation
 				'Duplicate local: ' . $name);
 		}
 		$type = null;
-		$uninitialized_owner = false;
+		$deferred = false;
 		if ($declaration->type_reference !== null) {
 			$type = Type_Resolution::local($declaration->type_reference, $this->symbols, $this->owner, $this->dependencies);
 			if ($type instanceof record_type_definition) $type->require_complete_value($declaration->type_reference);
@@ -1541,23 +1577,8 @@ final class Preparation
 					'Unknown or unsupported type: ' . $declaration->type_reference?->spelling());
 			}
 		}
-		if ($declaration->initializer instanceof ast_struct_default && $type instanceof fixed_array_type) {
-			if ($declaration->initializer->arguments !== []) throw new diagnostic($source, $declaration->byte_start(), 'Fixed arrays take no constructor arguments');
-			$this->expression_visits++;
-			$declaration->initializer->settle_construction($type, []);
-		}
-		elseif ($declaration->initializer instanceof ast_struct_default) {
-			if (Resolved_Value::record_layout($type) === null && !($type instanceof type_exception) && !($type instanceof owned_callable_type)) {
-				throw new diagnostic($source, $declaration->byte_start(), 'A local without an initializer requires a struct type');
-			}
-			if ($type instanceof shared_record_type_definition && $type->required) {
-				if ($declaration->initializer->arguments !== []) {
-					throw new diagnostic($source, $declaration->byte_start(), 'Use an explicit constructor expression for required class locals');
-				}
-				$uninitialized_owner = true;
-			}
-			$this->expression_visits++;
-			$this->construction($declaration->initializer, $type, $name);
+		if ($declaration->initializer instanceof ast_struct_default) {
+			$deferred = $this->default_local($declaration, $type, $name);
 		}
 		else {
 			$this->value($declaration->initializer, $name,
@@ -1587,7 +1608,7 @@ final class Preparation
 		$conversion = $this->prepare_local_initialization($declaration, $type);
 		$declaration->settle_type($type, $type->evaluate_constant($conversion, $declaration->initializer), true, $conversion);
 		$this->local_frames[count($this->local_frames) - 1][$name] = $declaration;
-		if ($uninitialized_owner) $this->unavailable[$declaration->storage_id()] = unavailable_storage::uninitialized;
+		if ($deferred) $this->unavailable[$declaration->storage_id()] = unavailable_storage::uninitialized;
 		if ($declaration->initializer instanceof ast_take_expression) $this->track_take_status($declaration, $declaration->initializer);
 		if ($type instanceof lambda_type_definition) $this->has_lambda_local = true;
 		if ($this->unknown_initializers) {
@@ -2240,7 +2261,7 @@ final class Preparation
 	{
 		$cause = $this->unavailable[$binding->storage_id()] ?? null;
 		if ($cause === null) return;
-		$message = $cause === unavailable_storage::uninitialized ? 'Required owner local may be uninitialized: ' : 'Move-only result may already be consumed: ';
+		$message = $cause === unavailable_storage::uninitialized ? ($binding->type_def() instanceof record_type_definition ? 'Record local may be uninitialized: ' : 'Required owner local may be uninitialized: ') : 'Move-only result may already be consumed: ';
 		throw new diagnostic($site->source(), $site->byte_start(), $message . $binding->declaration_key());
 	}
 
@@ -4301,8 +4322,8 @@ final class Preparation
 			$prepared = $this->infer_first_generic_argument($call, $template, $initializing);
 			$arguments = [$prepared->type_def()];
 		}
-		foreach (array_values($template->generic_parameters) as $position => $equatable) {
-			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $equatable);
+		foreach (array_values($template->generic_parameters) as $position => $flags) {
+			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $flags);
 		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $arguments, $this->symbols, $this->dependencies);
 		$this->dependencies->watch($target, $this->owner);
@@ -4312,18 +4333,13 @@ final class Preparation
 	}
 
 	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */
-	private function require_generic_capabilities(type_definition $element, ast_node $type_site, bool $equatable): void
+	private function require_generic_capabilities(type_definition $element, ast_node $type_site, int $flags /** uint8 */): void
 	{
 		$record = Resolved_Value::declared_record($element);
 		if ($record !== null) {
 			$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner);
 		}
-		if (!Generic_Capabilities::supports_copy($element)) {
-			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'Generic argument must satisfy Copyable: ' . $element->name);
-		}
-		if ($equatable && !Generic_Capabilities::supports_equality($element)) {
-			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'Generic argument must satisfy Equatable: ' . $element->name);
-		}
+		Generic_Capabilities::require_argument($element, $type_site, $flags, 'Generic argument');
 	}
 
 	/** Prepare the first argument independently so binding can reuse the same expression facts. */

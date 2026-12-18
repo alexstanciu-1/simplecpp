@@ -34,7 +34,7 @@ function storage_type(string $source): type_definition
 
 $scalar = type_registry::resolve('float');
 // A symbolic promise does not publish target hooks. An in-place native value may forbid all transfers.
-$symbolic = new scpp\compiler\generic_copyable_type('T', false);
+$symbolic = new scpp\compiler\generic_parameter_type('T', scpp\compiler\Generic_Capabilities::COPY);
 check_storage($symbolic->supports_storage() && $symbolic->supports_value_copy()
 	&& $symbolic->concrete_storage_support('copy_constructible') === null, 'Symbolic storage leaked native operations');
 $fixed = Value_Storage::STORABLE | Value_Storage::IMMOVABLE;
@@ -161,7 +161,23 @@ foreach ([
 	$type = storage_type($source);
 	check_storage($type->supports_storage() && (bool)($type->storage_facts() & Value_Storage::MANAGED) === $managed, $source);
 }
+$required = 'struct Needs { public int $n; public function __construct(int $n) { $this->n = $n; } } ';
+$factory = 'function factory<T>():T where T: DefaultConstructible { $x T; return $x; } ';
 foreach ([
+	$required . '$v Needs; echo $v->n;' => 'Record local may be uninitialized',
+	$required . 'function use_ref(Needs &$v):void {} $v Needs; use_ref($v);' => 'Record local may be uninitialized',
+	$required . '$v Needs; $f = function () use ($v):int {return $v->n;};' => 'Record local may be uninitialized',
+	$required . 'function bad(bool $c):int {$v Needs; if ($c) {$v = new Needs(1);} return $v->n;}' => 'Record local may be uninitialized',
+	$required . '$v Needs; try {$v = new Needs(2);} catch (Exception $e) {} echo $v->n;' => 'Record local may be uninitialized',
+	$required . 'struct Row {public Needs $v; public function __construct() {echo $this->v->n; $this->v=new Needs(1);}}' => 'Required property is not initialized',
+	$required . 'struct Row {public Needs $v; public function __construct(bool $c) {if ($c) {$this->v=new Needs(1);}}}' => 'Required property is not initialized',
+	$required . $factory . '$x=factory<Needs>();' => 'must satisfy DefaultConstructible',
+	'struct Hidden {private function __construct() {}} ' . $factory . '$x=factory<Hidden>();' => 'must satisfy DefaultConstructible',
+	$factory . 'function bad<T>():T where T: Copyable {return factory<T>();}' => 'must satisfy DefaultConstructible',
+	'function bad<T>():T where T: Copyable {$x T;return $x;}' => 'requires an initializer or DefaultConstructible',
+	'data struct Bad<T> where T: DefaultConstructible {public T $item; public function read():T {return $this->item;}}' => 'requires Copyable',
+	'function bad<T>(T $x):T where T: DefaultConstructible {$y T=$x; return $y;}' => 'requires Copyable',
+	'data struct Cell<T> where T: Copyable {public T $v;} function bad<T>():Cell<T> where T: Copyable {$c Cell<T> = {}; return $c;}' => 'Missing required argument',
 	'struct A { public ?string $v; } $a ?A = null;' => 'requires staged copy',
 	'struct A { public vector<float> $v; } $a ?A = null;' => 'requires staged copy',
 	'struct A { public vector<?int> $v; } $a ?A = null;' => 'requires staged copy',
@@ -333,5 +349,35 @@ foreach ([
 				'Stale static or global ' . $suffix . implode(' ', $errors));
 		}
 		$last = $units;
+	}
+}
+
+// A zero-input constructor becoming unavailable must invalidate unchanged users.
+// Recover the same omitted initializer and the same output on the next valid edit.
+$root = $argv[1] . '/revision-construction';
+mkdir($root);
+file_put_contents($root . '/module.json', '{"entry":"main.phs","sources":["main.phs","provider.phs"]}');
+file_put_contents($root . '/main.phs', '$v int; $r Item; return $r->n + $v;');
+$project = new Incremental_Project($root, $root . '/resident', new entry_target(31));
+$stamp = time();
+$previous = [];
+foreach ([' = 5', '', ' = 7'] as $index => $default) {
+	$path = $root . '/provider.phs';
+	file_put_contents($path, 'struct Item {public int $n; public function __construct(int $n' . $default . ') {$this->n=$n;}}');
+	touch($path, ++$stamp);
+	foreach ([$project, new Incremental_Project($root, $root . '/fresh' . $index, new entry_target(31))] as $build) {
+		try {
+			$build->run();
+			check_storage($default !== '', 'Read before construction after a signature change');
+		} catch (diagnostic|diagnostic_group $error) {
+			check_storage($default === '' && str_contains($error->getMessage(), 'Record local may be uninitialized'), $error->getMessage());
+		}
+	}
+	$units = storage_units($root . '/resident');
+	if ($default === '') check_storage($units === $previous, 'Incomplete constructor revision replaced valid units');
+	else {
+		check_storage($units !== $previous && $units === storage_units($root . '/fresh' . $index), 'Stale constructor selection');
+		check_storage($project->run()['preparation']['prepared'] === 0, 'No-op revisited construction');
+		$previous = $units;
 	}
 }

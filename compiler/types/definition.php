@@ -832,6 +832,46 @@ final class Resolved_Value
 	}
 }
 
+/** Zero-input source operation, independent of physical storage and copy support. */
+enum default_construction
+{
+	case unavailable;
+	case deferred;
+	case record;
+	case empty;
+	case elements;
+	case collection;
+	case absent;
+	case scalar;
+	case promised;
+
+	/** Select the operation without recursively demanding construction of inactive payloads. */
+	public static function of(type_definition $type): self
+	{
+		return match (true) {
+			$type instanceof nullable_type_definition => self::absent,
+			$type instanceof shared_record_type_definition && $type->required => self::deferred,
+			$type instanceof record_handle_definition, $type instanceof owned_callable_type, $type instanceof type_exception => self::empty,
+			$type instanceof record_type_definition => match (true) {
+				$type->declaration instanceof ast_payload_enum_declaration => self::unavailable,
+				$type->requires_constructor_inputs() => self::deferred,
+				default => self::record,
+			},
+			$type instanceof fixed_array_type => self::elements,
+			$type instanceof vector_type_definition, $type instanceof hash_type_definition => self::collection,
+			$type instanceof generic_parameter_type && $type->promises_default() => self::promised,
+			in_array($type->scalar_kind(), [value_kind::boolean, value_kind::string, value_kind::null], true),
+			type_registry::is_numeric_scalar($type) => self::scalar,
+			default => self::unavailable,
+		};
+	}
+
+	public function available(): bool
+	{
+		return $this !== self::unavailable && $this !== self::deferred;
+	}
+}
+
 /** Canonical definitions own the resolved value view. Flow proofs belong to individual reads. */
 abstract class type_definition
 {
@@ -1061,10 +1101,10 @@ abstract class type_definition
 		return $this->supports_instance_field();
 	}
 
-	/** A static property declared without a literal uses native default construction. */
+	/** Omission needs both static lifetime permission and a zero-input operation. */
 	public function supports_default_static_property(): bool
 	{
-		return $this->supports_static_property();
+		return $this->supports_static_property() && default_construction::of($this)->available();
 	}
 
 	/** Whether scalar condition lowering is published for this type. */
@@ -1346,6 +1386,12 @@ abstract class type_definition
 	final public function prepare_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$source = $value->type_def();
+		if ($source instanceof generic_parameter_type && !$source->supports_value_copy()
+			&& ($value instanceof ast_field_expression || $value instanceof ast_index_expression
+				|| ($value instanceof ast_name_expression && !($value->parent instanceof ast_return_statement
+					&& $value->local_binding() instanceof ast_local_declaration)))) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Copying a generic value requires Copyable: ' . $source->name);
+		}
 		if ($source->result_protocol() !== null && $context !== conversion_context::explicit_cast
 			&& ($source !== $this || $context === conversion_context::value_argument || $context === conversion_context::assignment)) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Extract the result payload with take or an explicit cast');

@@ -8,6 +8,8 @@ trait Lowered_Methods
 {
 	/** @var array<int,scalar_place> Already evaluated receivers inside the present arm of a nullsafe chain. */
 	private array $guarded_receivers = [];
+	/** Present only while lowering a constructor with deferred subobjects and authored cleanup. */
+	private ?scalar_place $completion_count = null;
 
 	/** Select the receiver once and skip the full member suffix when it is absent. */
 	private function with_present_receiver(ast_nullsafe_member $site, \Closure $emit): void
@@ -181,6 +183,54 @@ trait Lowered_Methods
 			$args[] = $this->default_operand($signature, $i, $parameter);
 		}
 		return $args;
+	}
+
+	/** Keep completion ranks in the existing member flags. Unwind in actual completion
+	 * order even when branches initialize fields in different orders. */
+	private function construct_members(record_type_definition $type, ?ast_base_initialization $base, \Closure $body): void
+	{
+		$layout = $this->function->layouts[$this->receiver->type];
+		$count = $this->completion_count = $this->function->place();
+		$this->function->store($count, 0);
+		$members = [];
+		foreach ($layout->owned_subobjects as $field => $flag) {
+			$live = $this->function->field($this->receiver, $flag);
+			$this->function->store($live, 0);
+			$slot = $this->function->field($this->receiver, $field);
+			$drop = $this->function->destructors[$slot->type] ?? null;
+			if ($drop !== null) $members[] = new lowered_cleanup_local($drop, $slot, present: $live);
+		}
+		$pending = $this->native_value_slot('pending');
+		$rollback = $this->label('rollback');
+		$done = $this->label('constructed');
+		$this->protected_body($pending, $rollback, function () use ($type, $base, $body) {
+			$this->constructor_entry($type, $base);
+			$body();
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $rollback;
+		$this->scoped(fn() => $this->rollback_members($members, $count, $rollback, $pending));
+		$this->function->instructions[] = $done;
+	}
+
+	/** @param lowered_cleanup_local[] $members */
+	private function rollback_members(array $members, scalar_place $count, lowered_label $rollback, scalar_place $pending): void
+	{
+		$rank = $this->function->load($count);
+		foreach ($members as $member) {
+			$release = $this->label('release_member');
+			$next = $this->label('next_member');
+			$this->function->instructions[] = new lowered_branch('eq', $this->function->load($member->present), $rank, $release, $next);
+			$this->function->instructions[] = $release;
+			$this->function->instructions[] = new lowered_optional_record_reset($member);
+			$this->jump($next);
+			$this->function->instructions[] = $next;
+		}
+		$propagate = $this->label('propagate');
+		$this->function->store($count, $this->function->define(scalar_opcode::subtract, [$rank, 1]));
+		$this->function->instructions[] = new lowered_branch('sgt', $rank, 1, $rollback, $propagate);
+		$this->function->instructions[] = $propagate;
+		$this->function->define(scalar_opcode::pending_rethrow, [$pending]);
 	}
 
 	/** Bind explicit base arguments in the child's parameter context before initializing its own fields. */

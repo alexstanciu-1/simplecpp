@@ -1,0 +1,122 @@
+struct Required {
+    public int $n;
+    public function __construct(int $n) {
+        $this->n = $n;
+        if ($n < 0) { throw new Exception("incomplete"); }
+    }
+    public function __destruct() { echo "D", $this->n; }
+}
+
+struct Defaulted {
+    public int $n;
+    public function __construct(int $n = 3) { $this->n = $n; echo $n; }
+}
+struct Replaced {
+    public Defaulted $v;
+    public function __construct() { $this->v = new Defaulted(4); }
+}
+
+data struct Cell<T> where T: Copyable { public T $value; }
+function make_default<T>():T where T: DefaultConstructible {
+    $out T;
+    return $out;
+}
+function make_cell<T>():Cell<T> where T: DefaultConstructible, Copyable {
+    $out Cell<T>;
+    return $out;
+}
+data struct Factory<T> where T: DefaultConstructible {
+    public T $value;
+    public function fresh<U>():U where U: DefaultConstructible { return make_default<U>(); }
+}
+
+function defaults():int {
+    $factory Factory<bool>;
+    $absent = $factory->fresh<?Required>();
+    if ($factory->value || isset($absent)) { return 5; }
+    $a int; $b bool; $c float; $d string; $e null;
+    $f int8; $g int16; $h uint32; $i byte;
+    $o ?Required; $s ?string; $n ?int;
+    $items vector<int>; $keys hash<int,string>;
+    if ($a !== 0 || $b || $c !== 0.0 || $d !== "" || $e !== null) { return 1; }
+    if ($f || $g || $h || $i || isset($o) || isset($n) || isset($s)) { return 2; }
+    if (count($items) !== 0 || count($keys) !== 0) { return 3; }
+    $r Replaced;
+    if ($r->v->n !== 4 || make_default<string>() !== "") { return 4; }
+    $box = make_cell<int>();
+    echo $box->value;
+    return 0;
+}
+
+function later(bool $left):int {
+    $v Required;
+    if ($left) { $v = new Required(7); }
+    else { $v = new Required(8); }
+    return $v->n;
+}
+
+function retry():void {
+    $v Required;
+    try { $v = new Required(-1); }
+    catch (Exception $e) { $v = new Required(6); }
+}
+
+function replace_after_write():void {
+    $v Required;
+    $v = new Required(9);
+    try { $v = new Required(-1); }
+    catch (Exception $e) { echo $v->n; }
+}
+
+struct Pair {
+    public Required $first;
+    public Required $second;
+    public function __construct(bool $reverse) {
+        if ($reverse) {
+            $this->second = new Required(2);
+            $this->first = new Required(1);
+        } else {
+            $this->first = new Required(1);
+            $this->second = new Required(2);
+        }
+        throw new Exception("rollback");
+    }
+    public function __destruct() { echo "incomplete"; }
+}
+function rollback(bool $reverse):void {
+    try { $pair Pair($reverse); }
+    catch (Exception $e) { echo "X"; }
+}
+
+class Partial {
+    public Required $early;
+    public Required $late;
+    public function __construct() {
+        $this->early = new Required(5);
+        $this->late = new Required(-1);
+    }
+    public function __destruct() { echo "partial"; }
+}
+function partial_owner():void {
+    try { $owner = new Partial(); }
+    catch (Exception $e) { echo "Y"; }
+}
+
+struct Outer {
+    public Required $value;
+    public function __construct() { $this->value = new Required(4); }
+}
+function field():void {
+    $outer Outer;
+    echo $outer->value->n;
+}
+if (defaults() !== 0) { return 1; }
+if (later(true) !== 7 || later(false) !== 8) { return 2; }
+retry();
+replace_after_write();
+echo "C";
+rollback(false);
+rollback(true);
+partial_owner();
+field();
+return 0;

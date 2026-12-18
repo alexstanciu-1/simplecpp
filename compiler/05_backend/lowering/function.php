@@ -240,9 +240,14 @@ final class Scalar_Function_Lowering
 		$statements = $body->statements;
 		if ($body instanceof ast_function_body && !$fn->is_async) $this->byte_view_length = $body->byte_view_length;
 		if ($body instanceof ast_function_body && named_record_return($body, (bool)($this->function->layouts[$this->function->signature->output]->subobject_drops ?? [])) !== null) $this->transfer_return = $statements[array_key_last($statements)];
+		$base = null;
+		$rollback = false;
 		if ($fn->is_constructor()) {
 			$base = ($statements[0] ?? null) instanceof ast_base_statement ? array_shift($statements)->value : null;
-			$this->constructor_entry($fn->parent->definition, $base);
+			$layout = $this->function->layouts[$this->receiver->type];
+			$rollback = $layout->owned_subobjects && $fn->parent->definition->has_deferred_fields();
+			if ($rollback) $owned_root = true;
+			else $this->constructor_entry($fn->parent->definition, $base);
 		}
 		foreach ($body->scope->declarations as $binding) {
 			if ($binding instanceof ast_produced_binding && $binding->parent instanceof ast_take_expression) {
@@ -252,7 +257,7 @@ final class Scalar_Function_Lowering
 		}
 		if ($owned_root || ($fn->is_implicit_entry && $this->file_slots)) {
 			$this->begin_flow();
-			$this->scoped(function () use ($body, $statements, $parameter_drops, $mutable_pack, $pack_index, $fn) {
+			$this->scoped(function () use ($body, $statements, $parameter_drops, $mutable_pack, $pack_index, $fn, $rollback, $base) {
 				if ($fn->is_implicit_entry && $this->file_slots) {
 					$count = count($this->file_slots);
 					$states = $this->function->place('bytes_' . $count);
@@ -267,7 +272,9 @@ final class Scalar_Function_Lowering
 					$this->function->instructions[] = $guard;
 					++$this->next_guard;
 				}
-				$this->block_statements($body, $statements);
+				if ($rollback) {
+					$this->construct_members($fn->parent->definition, $base, fn() => $this->block_statements($body, $statements));
+				} else $this->block_statements($body, $statements);
 			});
 		} else $this->statements($statements);
 		if ($this->next_guard > 0) $this->function->instructions = (new Cleanup_Planner())->body($this->function->instructions);
@@ -779,6 +786,10 @@ final class Scalar_Function_Lowering
 				if ($statement->local_def()->type_def() instanceof enum_type_definition
 					&& ($statement->conversion() & value_conversion::EXTRACT)) {
 					$this->function->store($place, $this->word_operand($statement->local_def()->type_def(), $statement->value, $statement->conversion()));
+					continue;
+				}
+				if ($place instanceof scalar_place && isset($this->pending_records[$place->name])) {
+					$this->establish_record($place, $statement->value, $statement->conversion());
 					continue;
 				}
 				if ($place instanceof scalar_place && $statement->operator === null

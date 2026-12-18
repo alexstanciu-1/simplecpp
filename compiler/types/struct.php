@@ -444,8 +444,9 @@ final class record_type_definition extends inheritable_type_definition implement
 						&& $type === ($this->declaration->generic_arguments[$field->type_reference->name] ?? null);
 					$type->prepare_layout($symbols, $active, $work, $failed, generic_argument: $generic_argument);
 					$constructor = $type->constructor();
-					if (!isset($field_inputs[$field->short_name])) $constructor?->require_access($this->declaration, $field->type_reference);
-					if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_constructor_inputs()) {
+					if (!isset($field_inputs[$field->short_name]) && !$type->requires_constructor_inputs()) $constructor?->require_access($this->declaration, $field->type_reference);
+					if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_constructor_inputs()
+						&& (!isset($this->declaration->methods['__construct']) || $type->declaration instanceof ast_payload_enum_declaration)) {
 						throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 							'Inline field requires a zero-argument constructor: ' . $type->name);
 					}
@@ -736,6 +737,12 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->declaration->methods['__construct'] ?? $this->base()?->constructor();
 	}
 
+	public function has_deferred_fields(): bool
+	{
+		foreach ($this->declaration->fields as $field) if ($field->deferred) return true;
+		return false;
+	}
+
 	/** Nearest instance-field declaration; access checks never retry a hidden base field. */
 	public function field(string $name): ?ast_instance_field
 	{
@@ -798,12 +805,8 @@ final class record_type_definition extends inheritable_type_definition implement
 					: $inferred->type_def();
 				$site = $argument ?? $inferred;
 				$spelling = $argument?->spelling() ?? $element->name;
-				if ($element === null || !Generic_Capabilities::supports_copy($element)) {
-					throw new diagnostic($site->source(), $site->byte_start(), 'Generic method argument must satisfy Copyable: ' . $spelling);
-				}
-				if ($method->generic_parameters[$binder] && !Generic_Capabilities::supports_equality($element)) {
-					throw new diagnostic($site->source(), $site->byte_start(), 'Generic method argument must satisfy Equatable: ' . $spelling);
-				}
+				if ($element === null) throw new diagnostic($site->source(), $site->byte_start(), 'Unknown generic method argument: ' . $spelling);
+				Generic_Capabilities::require_argument($element, $site, $method->generic_parameters[$binder], 'Generic method argument');
 			} elseif ($argument !== null) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Type arguments require an authored generic method: ' . $name);
 			}

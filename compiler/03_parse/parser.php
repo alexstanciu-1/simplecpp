@@ -1127,46 +1127,11 @@ final class Parser
 		$parameters = $this->parameters($python_receiver);
 		$c->take($python ? token_kind::member : token_kind::colon, $python ? '-> (explicit return type)' : ': (explicit return type)');
 		$type = $this->return_type(allow_union: true);
-		$constraints = $generic === [] ? [] : $this->generic_function_constraints($generic);
+		$constraints = $generic === [] ? [] : Record_Syntax::constraints($this->cursor, $generic, false);
 		$function = new ast_function_declaration($alias ?? $name, $type,
 			$start, $this->cursor->position(), false, $this->required_root()->scope->namespace, $parameters, $static, $private, $protected, $returns_reference);
 		if ($constraints !== []) $function->set_generic_parameters($constraints);
 		return $function;
-	}
-
-	/** Associate each Copyable clause and optional Equatable constraint with its declared binder.
-	 * @param string[] $parameters @return array<string,bool> */
-	private function generic_function_constraints(array $parameters /** list<string> */): array /** array<string,bool> */
-	{
-		$c = $this->cursor;
-		$at = $c->offset();
-		if ($c->name(token_kind::identifier) !== 'where') {
-			throw new diagnostic($c->tokens->source, $at, 'Generic functions require Copyable constraints');
-		}
-		$constraints = array_fill_keys($parameters, false);
-		$seen = [];
-		foreach ($parameters as $position => $_) {
-			if ($position > 0) $c->take(token_kind::comma, ', between type parameter constraints');
-			$at = $c->offset();
-			$name = $c->name(token_kind::identifier);
-			if (!array_key_exists($name, $constraints) || isset($seen[$name])) {
-				throw new diagnostic($c->tokens->source, $at, 'Expected one Copyable constraint for each type parameter: ' . $name);
-			}
-			$seen[$name] = true;
-			$c->take(token_kind::colon, ':');
-			$at = $c->offset();
-			if ($c->name(token_kind::identifier) !== 'Copyable') {
-				throw new diagnostic($c->tokens->source, $at, 'Expected Copyable generic capability');
-			}
-			if ($c->is(token_kind::comma) && ($c->tokens->tokens[$c->position() + 1]->kind ?? null) === token_kind::identifier
-				&& $c->tokens->text_at($c->position() + 1) === 'Equatable'
-				&& ($c->tokens->tokens[$c->position() + 2]->kind ?? null) !== token_kind::colon) {
-				$c->take(token_kind::comma, ',');
-				$c->name(token_kind::identifier);
-				$constraints[$name] = true;
-			}
-		}
-		return $constraints;
 	}
 
 	public function source_namespace(): ?string

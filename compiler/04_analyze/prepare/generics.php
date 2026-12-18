@@ -3,8 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Abstract element checked against the declared Copyable and Equatable capabilities. */
-final class generic_copyable_type extends type_definition
+/** Symbolic element with only the operations promised by its binder. */
+final class generic_parameter_type extends type_definition
 {
 	use stored_value_type;
 
@@ -12,20 +12,25 @@ final class generic_copyable_type extends type_definition
 	private ?application_vector_type $vector = null;
 
 	/** CONSTRUCTOR */
-	public function __construct(string $name, public private(set) bool $equatable)
+	public function __construct(string $name, private int $flags /** uint8 */)
 	{
 		parent::__construct($name);
 	}
 
 	/** METHODS */
+	public function promises_default(): bool
+	{
+		return (bool)($this->flags & Generic_Capabilities::DEFAULT_INIT);
+	}
+
 	public function supports_value_copy(): bool
 	{
-		return true;
+		return (bool)($this->flags & Generic_Capabilities::COPY);
 	}
 
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
-		return $this->equatable && $right === $this && $operator === binary_operator::identical ? type_bool::instance() : null;
+		return ($this->flags & Generic_Capabilities::EQUALITY) && $right === $this && $operator === binary_operator::identical ? type_bool::instance() : null;
 	}
 
 	public function collection_type(string $family, ?type_definition $key): ?type_definition
@@ -215,11 +220,11 @@ final class Generic_Functions
 			throw new diagnostic($function->source(), $function->byte_start(), 'Generic free functions are synchronous and cannot return by reference');
 		}
 		$abstract = [];
-		foreach ($function->generic_parameters as $name => $equatable) {
+		foreach ($function->generic_parameters as $name => $flags) {
 			if (Type_Resolution::registered_builtin($name)) {
 				throw new diagnostic($function->source(), $function->byte_start(), 'A type parameter cannot use a runtime type name: ' . $name);
 			}
-			$abstract[] = $function->generic_arguments[$name] ?? new generic_copyable_type($name, $equatable);
+			$abstract[] = $function->generic_arguments[$name] ?? new generic_parameter_type($name, $flags);
 		}
 		foreach ($function->parameters as $input) {
 			if ($input->default_value !== null || $input->type_reference instanceof ast_variadic_type_reference) {
@@ -250,6 +255,30 @@ final class Generic_Functions
 /** Capability admission shared by authored generic functions and value types. */
 final class Generic_Capabilities
 {
+	public const int COPY = 1;
+	public const int EQUALITY = 2;
+	public const int DEFAULT_INIT = 4;
+	public const array FLAGS = ['Copyable' => self::COPY, 'Equatable' => self::EQUALITY, 'DefaultConstructible' => self::DEFAULT_INIT];
+
+	/** Check the same promises for functions, record substitutions and receiver-bound methods. */
+	public static function require_argument(type_definition $type, ast_node $site, int $flags /** uint8 */, string $subject): void
+	{
+		$missing = match (true) {
+			($flags & self::COPY) && !self::supports_copy($type) => 'Copyable',
+			($flags & self::EQUALITY) && !self::supports_equality($type) => 'Equatable',
+			($flags & self::DEFAULT_INIT) && !self::supports_default($type) => 'DefaultConstructible',
+			default => null,
+		};
+		if ($missing !== null) throw new diagnostic($site->source(), $site->byte_start(), $subject . ' must satisfy ' . $missing . ': ' . $type->diagnostic_name());
+	}
+
+	private static function supports_default(type_definition $type): bool
+	{
+		if (!default_construction::of($type)->available()) return false;
+		$ctor = $type instanceof record_type_definition ? $type->constructor() : null;
+		return !$ctor?->is_private && !$ctor?->is_protected;
+	}
+
 	/** Reuse published same-type identity and the ordinary shared-owner identity rule. */
 	public static function supports_equality(type_definition $element): bool
 	{
@@ -415,7 +444,7 @@ final class Generic_Record_Methods
 				$element = null;
 				$name = array_key_first($method->generic_parameters);
 				if ($name !== null) {
-					$element = $method->generic_arguments[$name] ?? new generic_copyable_type($name, $method->generic_parameters[$name]);
+					$element = $method->generic_arguments[$name] ?? new generic_parameter_type($name, $method->generic_parameters[$name]);
 					$method->bind_generic_arguments([$element]);
 				}
 				$cache->request($record, $method, $symbols, $dependencies, null, $element);
