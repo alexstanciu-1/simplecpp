@@ -636,6 +636,8 @@ trait Lowered_Hashes
 	/** Populate the destination using the resolved key and value operations. */
 	private function initialize_hash(scalar_place $slot, builtin_drop $kind, ast_expression $src): void
 	{
+		if (($moved = self::moved_source($src)) !== null)
+			$src = $moved;
 		$src = $this->awaited_operand($src);
 		if ($kind === builtin_drop::hash_callable && self::owner_optional($src->type_def()) === 'optional_owner_hash') {
 			$this->function->define(scalar_opcode::hash_init, [$slot]);

@@ -15,9 +15,17 @@ trait Scalar_Expressions
 		return unpack('q', pack('d', $value))[1];
 	}
 
+	private static function moved_source(ast_expression $expression): ?ast_expression
+	{
+		return $expression instanceof ast_ownership_expression && $expression->transfer === move_postcondition::unavailable
+			? $expression->operand : null;
+	}
+
 	/** A named scalar first borrowed here acquires one stable slot for all later uses. */
 	private function reference(ast_expression $argument): scalar_place
 	{
+		if (($moved = self::moved_source($argument)) !== null)
+			return $this->reference($moved);
 		if ($this->guarded_receivers && ($selected = $this->guarded_receivers[spl_object_id($argument)] ?? null) !== null) return $selected;
 		if ($argument instanceof ast_index_expression && ($segment = $argument->receiver->type_def()) instanceof segment_type && ($segment->element instanceof record_type_definition || in_array($segment->element, [type_float64::instance(), type_bool::instance()], true)) && $segment->key === null) {
 			$slot = $this->function->temporary_place(match ($segment->element) {
@@ -109,6 +117,8 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if (($moved = self::moved_source($value)) !== null)
+			return $this->value($moved);
 		if (!$value->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($value)) !== null) {
 			return $this->function->load($slot);
 		}

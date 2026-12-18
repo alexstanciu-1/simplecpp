@@ -17,7 +17,7 @@ struct Replaced {
 }
 
 data struct Cell<T> where T: Copyable { public T $value; }
-function make_default<T>():T where T: DefaultConstructible {
+function make_default<T>():T where T: DefaultConstructible, Copyable {
     $out T;
     return $out;
 }
@@ -27,7 +27,7 @@ function make_cell<T>():Cell<T> where T: DefaultConstructible, Copyable {
 }
 data struct Factory<T> where T: DefaultConstructible {
     public T $value;
-    public function fresh<U>():U where U: DefaultConstructible { return make_default<U>(); }
+    public function fresh<U>():U where U: DefaultConstructible, Copyable { return make_default<U>(); }
 }
 
 function defaults():int {

@@ -300,7 +300,6 @@ trait Scalar_Llvm_Function
 					$type = $step->result->type;
 					$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
 				}
-				if ($step->result?->type === 'json_pull_reader') $this->scalar_helpers['json_pull_reader_drop'] = "declare void @scpp_json_pull_reader_drop(ptr)\n";
 				$borrow = $step->access === native_access::borrow;
 				$arguments = $step->result === null || $borrow ? [] : ['ptr ' . self::operand($step->result)];
 				$types = $arguments ? ['ptr'] : [];

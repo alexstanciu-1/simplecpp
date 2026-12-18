@@ -417,7 +417,7 @@ final class Scalar_Llvm
 
 	/** Render plain text while lowered contracts are live. Retained units keep no references to preparation.
 	 * @param array<string,object> $calls
-	 * @return array<string,array{array<string,string>,string,bool,array<string,bool>}>
+	 * @return array<string,array{array<string,string>,string,array<string,bool>}>
 	 */
 	public static function adapter_parts(array $calls /** array<string,object> */): array
 	{
@@ -427,13 +427,12 @@ final class Scalar_Llvm
 	}
 
 	/** @param array<string,object> $calls
-	 * @return array{array<string,string>,string,bool,array<string,bool>}
+	 * @return array{array<string,string>,string,array<string,bool>}
 	 */
 	private static function render_adapters(array $calls /** array<string,object> */): array
 	{
 		$headers = [];
 		$bodies = '';
-		$reader = false;
 		$native_values = [];
 		foreach ($calls as $symbol => $binding) {
 			if ($binding instanceof Llvm_Result_Dump) {
@@ -478,7 +477,6 @@ final class Scalar_Llvm
 				continue;
 			}
 			if ($binding->access === native_access::construct) $native_values[$binding->result->type] = true;
-			$reader = $reader || $binding->result?->type === 'json_pull_reader';
 			$headers[$binding->header] = "#include <$binding->header>\n";
 			foreach ($binding->adapter?->headers ?? [] as $header) $headers[$header] = "#include <$header>\n";
 			$borrow = $binding->access === native_access::borrow;
@@ -552,6 +550,7 @@ final class Scalar_Llvm
 					'fixed_bytes' => ['const unsigned char*', "value$i"],
 					'string' => ['const scpp::string*', "*value$i"],
 					'exception' => ['const scpp::exception*', "*value$i"],
+					'native_transfer' => ["scpp::{$arg->value->type}*", "*value$i"],
 					'native_result' => ["const scpp::{$arg->value->type}*", "*value$i"],
 					'nullable_int64' => ['const void*', "(words{$i}[0] ? scpp::nullable_int64(words{$i}[1]) : scpp::nullable_int64{})"],
 					'nullable_bool_t' => ['const void*', "(words{$i}[0] ? scpp::nullable_bool_t(bool(words{$i}[1])) : scpp::nullable_bool_t{})"],
@@ -585,13 +584,13 @@ final class Scalar_Llvm
 			$call = Native_Expression::render($binding, $args);
 			$result = $borrow ? 'void*' : 'void';
 			$bodies .= "extern \"C\" $result $symbol(" . implode(', ', $params) . ") {\n"
-				. $setup . ($borrow ? "    return $call;\n" : ($binding->access === native_access::construct ? "    ::new (out) scpp::{$binding->result->type}($call);\n" : match ($binding->result?->type) {
+				. $setup . ($borrow ? "    return $call;\n" : ($binding->access === native_access::construct ? "    ::new (out) scpp::{$binding->result->type}($call);\n" : match (isset(type_registry::MODULE_VALUE_HEADERS[$binding->result?->type]) ? 'module_value' : $binding->result?->type) {
 					null => "    (void)($call);\n",
 					'ir_nullable_int64', 'ir_false_int64', 'ir_nullable_bool_t' => "    const auto selected = $call;\n    const std::int64_t words[]{selected.has_value(), selected.has_value() ? selected.value() : 0};\n    __builtin_memcpy(out, words, sizeof(words));\n",
 					'ir_segment_range' => "    const auto range = $call;\n    const std::int64_t bounds[]{range.offset, range.length};\n    __builtin_memcpy(out, bounds, sizeof(bounds));\n",
-					'json_pull_reader', 'string' => "    ::new (out) scpp::{$binding->result->type}($call);\n",
+					'string' => "    ::new (out) scpp::{$binding->result->type}($call);\n",
 					'exception' => "    *static_cast<scpp::exception*>(out) = $call;\n",
-					'function_fragment', 'fragment_session', 'process_channel', 'nullable_process_channel', 'result_process_handle', 'result_process_output', 'fcgi_listener', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_request', 'fcgi_exchange', 'nullable_fcgi_exchange', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'nullable_string', 'mixed', 'dynamic', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'unix_listener', 'unix_connection', 'file_stamp', 'result_file_stamp', 'file_pin_handle', 'file_lock_handle', 'result_file_pin_handle', 'result_file_lock_handle', 'result_json_document', 'result_json_node', 'vector_string', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'result_int64', 'result_dynamic', 'result_mixed', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'hash_mysqli_stmt_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_int64', 'nullable_vector_string', 'result_or_false_string' => "    *static_cast<scpp::{$binding->result->type}*>(out) = $call;\n",
+					'module_value', 'nullable_process_channel', 'result_process_handle', 'result_process_output', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'result_or_false_mysqli_stmt', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'result_mysqli', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'nullable_fcgi_exchange', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'nullable_string', 'mixed', 'dynamic', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'result_file_stamp', 'result_file_pin_handle', 'result_file_lock_handle', 'result_json_document', 'result_json_node', 'vector_string', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'result_int64', 'result_dynamic', 'result_mixed', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'hash_mysqli_stmt_string', 'vector_regex_offset_capture', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_int64', 'nullable_vector_string', 'result_or_false_string' => "    *static_cast<scpp::{$binding->result->type}*>(out) = $call;\n",
 					'vector', 'hash_int64', 'hash_string', 'hash_byte' => '    *static_cast<scpp::' . match ($binding->result->type) {
 						'vector' => 'vector_int64', 'hash_int64' => 'hash_int64_int64', 'hash_string' => 'hash_int64_string', 'hash_byte' => 'hash_uint8_int64',
 					} . "*>(out) = $call;\n",
@@ -599,32 +598,30 @@ final class Scalar_Llvm
 					'i64' => "    *static_cast<std::int64_t*>(out) = $call;\n",
 				})) . "}\n";
 		}
-		return [$headers, $bodies, $reader, $native_values];
+		return [$headers, $bodies, $native_values];
 	}
 
 	/** Assemble the deterministic union, including singleton helpers shared by several symbols.
-	 * @param array<string,array{array<string,string>,string,bool,array<string,bool>}> $parts
+	 * @param array<string,array{array<string,string>,string,array<string,bool>}> $parts
 	 */
 	public static function assemble_adapters(array $parts): string
 	{
 		ksort($parts, SORT_STRING);
 		$headers = $native_values = [];
 		$bodies = '';
-		$reader = false;
-		foreach ($parts as [$includes, $body, $needs_reader, $values]) {
+		foreach ($parts as [$includes, $body, $values]) {
 			$headers += $includes;
 			$bodies .= $body;
-			$reader = $reader || $needs_reader;
 			$native_values += $values;
 		}
-		return self::finish_adapters($headers, $bodies, $reader, $native_values);
+		return self::finish_adapters($headers, $bodies, $native_values);
 	}
 
-	/** Complete shared constructors and singleton reader cleanup after all source contributions.
+	/** Complete shared constructors and cleanup after all source contributions.
 	 * @param array<string,string> $headers
 	 * @param array<string,bool> $native_values
 	 */
-	private static function finish_adapters(array $headers, string $bodies, bool $reader, array $native_values): string
+	private static function finish_adapters(array $headers, string $bodies, array $native_values): string
 	{
 		foreach (array_keys($native_values) as $type) {
 			if (in_array($type, ['nullable_string', 'result_bool_t', 'result_float64', 'result_or_false_float64',
@@ -662,8 +659,6 @@ final class Scalar_Llvm
 			}
 			if ($native_guard !== null) $bodies .= "#endif\n";
 		}
-		if ($reader) $bodies .= "static_assert(sizeof(scpp::json_pull_reader) == sizeof(void*) && alignof(scpp::json_pull_reader) <= alignof(void*));\n"
-			. "extern \"C\" void scpp_json_pull_reader_drop(scpp::json_pull_reader* reader) { reader->~json_pull_reader(); }\n";
 		return "// Generated by lowered_ir LLVM runtime bindings.\n#include <new>\n#include <cstdint>\n" . implode('', $headers) . $bodies;
 	}
 

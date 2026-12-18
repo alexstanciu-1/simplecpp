@@ -35,7 +35,7 @@ final class Scalar_Lowering
 		$native_value_result = !$fn->returns_reference && ($storage === carrier_storage::native_scalar
 			|| ($result instanceof type_result_vector_string && !$fn->is_async)
 			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
-			|| Scalar_Function_Lowering::stored_native_handle($result)
+			|| $result instanceof native_module_value
 			|| (!$fn->is_async && ($result instanceof text_builder_type
 				|| Scalar_Function_Lowering::native_nullable_handle_signature($result)
 				|| Scalar_Function_Lowering::nullable_native_vector($result) || Scalar_Function_Lowering::nullable_hash($result))));
@@ -172,7 +172,7 @@ final class Scalar_Lowering
 			}
 			if (!$p->type_reference instanceof ast_variadic_type_reference && !$fn->is_async && !$fn->has_receiver()
 				&& Scalar_Function_Lowering::native_handle($p->type_def())
-					&& ($p->mode === passing_mode::value || $p->type_def() instanceof text_builder_type)) {
+					&& ($p->mode === passing_mode::value || $p->type_def() instanceof text_builder_type || $input instanceof native_module_value)) {
 				$inputs[] = match ($p->mode) {
 					passing_mode::value => 'snapshot',
 					passing_mode::reference => 'place',
@@ -240,7 +240,7 @@ final class Scalar_Lowering
 		$name = $fn->name();
 		$called = $fn->instance?->called->declaration();
 		if ($called !== null && $called !== $fn->parent) $name = $called->name() . '::' . $name;
-		$task_slot = $fn->is_async && ($string_result || $optional_record || $task_carrier || Scalar_Function_Lowering::stored_native_handle($result) || $storage === carrier_storage::split
+		$task_slot = $fn->is_async && ($string_result || $optional_record || $task_carrier || $result instanceof native_module_value || $storage === carrier_storage::split
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
 		$record_result = $optional_record || $cursor_result || (!$fn->returns_reference && Lowered_Declarations::managed_record($result));
 		return new scalar_signature($fn->is_implicit_entry ? '@entry' : Lowered_Declarations::symbol($name), $inputs, $fn->reference_return_origin, $void, $parameter_types,

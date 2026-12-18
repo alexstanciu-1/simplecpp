@@ -417,16 +417,6 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($statement)] = $this->opaque_slot($statement->type_def());
 				continue;
 			}
-			if ($statement instanceof ast_local_declaration && ($type = $statement->type_def()) instanceof type_json_pull_reader) {
-				$source = $statement->initializer;
-				if ($source instanceof ast_call_expression && ($fn = $this->runtime_binding($source, $type)) !== null) {
-					$place = $this->function->place('json_pull_reader');
-					$this->function->instructions[] = $this->runtime_call($fn, $source, $place);
-					$this->reader_live($place);
-				} else $place = $this->reader_copy($type, $this->reference($source));
-				$this->locals[spl_object_id($statement)] = $place;
-				continue;
-			}
 			if ($statement instanceof ast_local_declaration && ($layout = $this->declarations->carrier($statement->type_def())?->direct) !== null) {
 				$this->direct_carrier_local($statement, $layout);
 				continue;

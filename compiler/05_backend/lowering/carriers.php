@@ -692,6 +692,8 @@ trait Lowered_Carriers
 	/** Locate or materialize the carrier before inspecting its components. */
 	private function carrier_operand(ast_expression $source): scalar_place
 	{
+		if (($moved = self::moved_source($source)) !== null)
+			return $this->reference($moved);
 		if (($selected = $this->selected_operand($source)) !== null) return $selected;
 		$source = $this->awaited_operand($source);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition

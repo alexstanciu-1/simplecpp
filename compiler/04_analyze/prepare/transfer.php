@@ -3,9 +3,22 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Prove transfers from private owned storage into a distinct value-record field. */
+/** Prove transfers from private owned storage into a distinct destination. */
 final class Last_Use_Transfer
 {
+	/** No intervening statement can borrow or observe this newly initialized binding. */
+	public static function private_return(ast_return_statement $statement): bool
+	{
+		$body = $statement->parent;
+		if (!$body instanceof ast_function_body || !$statement->value instanceof ast_name_expression
+			|| $statement->conversion() !== value_conversion::identity) return false;
+		$last = count($body->statements) - 1;
+		$source = $body->statements[$last - 1] ?? null;
+		return $source !== null && $source::class === ast_local_declaration::class
+			&& $body->statements[$last] === $statement && $statement->value->refers_to($source)
+			&& $source->type_def() instanceof private_value_transfer_type;
+	}
+
 	/** Only eligible assignments require use checks; no additional expression facts survive preparation. */
 	public static function prepare(ast_function_body $body): void
 	{

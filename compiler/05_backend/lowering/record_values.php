@@ -138,6 +138,10 @@ trait Lowered_Record_Values
 	/** Materialize a prvalue in the destination and copy a selected lvalue. */
 	private function initialize_record_value(scalar_place $slot, ast_expression $source): void
 	{
+		if (($moved = self::moved_source($source)) !== null) {
+			$this->copy_record($slot, $this->reference($moved), move_strings: true, move_collections: true);
+			return;
+		}
 		$source = $this->awaited_operand($source);
 		if ($this->initialize_from_optional_record($slot, $source)) return;
 		if (($source instanceof ast_call_expression || $source instanceof ast_name_expression) && $source->payload_case !== null) {

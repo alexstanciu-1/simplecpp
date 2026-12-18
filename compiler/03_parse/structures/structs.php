@@ -663,12 +663,24 @@ final class ast_field_assignment extends ast_statement
 	}
 }
 
+/** Observable binding state after a successful transfer. */
+enum move_postcondition
+{
+	case unavailable;
+	case empty_owner;
+	case closed_cursor;
+	case consumed_result;
+}
+
 /** Explicit one-operand ownership operation, e.g. lock(weak(makePoint())). */
 final class ast_ownership_expression extends ast_expression
 {
+	/** PROPERTIES */
+	public private(set) ?move_postcondition $transfer = null;
 	public private(set) ast_expression $operand;
 	public private(set) string $operation;
 
+	/** CONSTRUCTOR */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand, string $operation)
 	{
 		parent::__construct($start, $end);
@@ -677,6 +689,7 @@ final class ast_ownership_expression extends ast_expression
 		$operand->attach($this, observe: true);
 	}
 
+	/** METHODS */
 	/** Prepare the borrowed receiver and publish the allocation requirement to derived factories. */
 	public function prepare_constructor_observer(record_type_definition $record): void
 	{
@@ -686,13 +699,14 @@ final class ast_ownership_expression extends ast_expression
 	}
 
 	/** Read only the operand's settled handle identity; both directions reuse its canonical payload. */
-	public function prepare(bool $verified_transfer = false): void
+	public function prepare(?move_postcondition $transfer = null): void
 	{
 		$type = $this->operand->type_def();
 		if ($this->operation === 'move') {
-			if ((!$type instanceof unique_record_type_definition && !$verified_transfer) || !$this->operand instanceof ast_name_expression || $this->operand->local_binding() === null)
-				throw new diagnostic($this->source(), $this->byte_start(), 'move() requires a writable named unique owner');
+			if ($transfer === null || !$this->operand instanceof ast_name_expression || $this->operand->local_binding() === null)
+				throw new diagnostic($this->source(), $this->byte_start(), 'move() requires a writable named owner or movable local');
 			Readonly_Access::write($this->operand);
+			$this->transfer = $transfer;
 			$this->settle_value($type, null);
 			return;
 		}

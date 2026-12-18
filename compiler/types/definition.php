@@ -152,6 +152,29 @@ final class Value_Storage
 	}
 }
 
+/** Delivery permission precedes private last-use optimization. */
+enum value_delivery
+{
+	case construct;
+	case copy;
+	case borrow;
+	case consume;
+
+	public static function of(ast_expression $source, passing_mode $mode = passing_mode::value): self
+	{
+		if ($mode !== passing_mode::value) return self::borrow;
+		if ($source instanceof ast_ownership_expression && $source->transfer !== null) return self::consume;
+		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_index_expression
+			|| ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return self::copy;
+		return self::construct;
+	}
+}
+
+/** Published native module values have a provider-owned delivery recipe. */
+interface native_module_value
+{
+}
+
 /** An explicit source promise. Native recipes and optimizations require separate evidence. */
 trait copyable_value_type
 {
@@ -1038,6 +1061,15 @@ abstract class type_definition
 		return $this->scalar_kind() === null && $this->concrete_storage_support('copy_constructible') === true;
 	}
 
+	/** Source permission is independent of native nothrow evidence and copy permission. */
+	public function supports_value_move(): bool
+	{
+		if (!$this->supports_storage() || ($this->storage_facts() & Value_Storage::IN_PLACE_ONLY)) return false;
+		return $this->scalar_kind() !== null || $this instanceof native_module_value
+			|| $this instanceof private_value_transfer_type || $this instanceof text_builder_type
+			|| $this->concrete_storage_support('nothrow_move_constructible') === true;
+	}
+
 	/** Check source value copying independently of concrete collection recipe requirements. */
 	public function supports_value_copy(): bool
 	{
@@ -1571,15 +1603,12 @@ abstract class type_definition
 		return $this->scalar_conversion_headers($conversion & value_conversion::OPERATION_MASK);
 	}
 
-	/** Fresh values and direct local returns transfer. Reading existing storage needs a source copy. */
+	/** Direct protocol forwarding is distinct from reading an ordinary named value. */
 	final public function prepare_identity(ast_expression $value): int /** uint16 */
 	{
 		if ($value instanceof ast_name_expression && $value->parent instanceof ast_return_statement
-			&& $value->local_binding() instanceof ast_local_declaration) return value_conversion::identity;
-		if ($value instanceof ast_name_expression || $value instanceof ast_field_expression || $value instanceof ast_index_expression
-			|| ($value instanceof ast_call_expression && $value->reference_origin() !== null)) {
-			$this->require_value_copy($value);
-		}
+			&& $value->local_binding() instanceof ast_local_declaration && $this->result_protocol() !== null) return value_conversion::identity;
+		if (value_delivery::of($value) === value_delivery::copy) $this->require_value_copy($value);
 		return value_conversion::identity;
 	}
 

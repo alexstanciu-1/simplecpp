@@ -68,3 +68,33 @@ before any optimization can elide the operation.
 Fresh construction, borrowing, transfer, protocol forwarding and replacement
 retain their own rules. A by-value argument, capture or return that copies
 an existing value requires the same promise as local initialization.
+
+## Move construction and delivery
+
+`Movable` promises that an owned value can be transferred into a new lifetime.
+It is independent of `Copyable`, default construction, replacement, relocation,
+thread access and native nonthrowing move evidence. Storage alone makes no
+transfer promise. Direct construction in the final slot can avoid a transfer.
+A generic body using `move($x)` must prove Movable from its binder or the
+composed type. Forward the requirement at symbolic calls and check it again
+at concrete binding. A generic record's stored members must supply the
+operations required by the record. A handle transfers its own representation.
+
+Ordinary returns of named values including by-value parameters require the
+usual copy permission unless a distinct protocol applies. A named move-only
+owner must be transferred explicitly. A compiler may privately transfer an
+already legal copy when no observation, failure, borrow or cleanup can tell
+the difference. An explicit move consumes the source even when the physical
+implementation uses a snapshot. A native copy may implement delivery only
+when it preserves the source contract, including destruction effects.
+
+For an ordinary value, move requires an initialized writable owned local or
+by-value parameter. References, borrowed views, fields, indexed slots, globals
+and captured bindings do not confer this permission. A moved binding is
+unavailable for reading, borrowing, updating or moving again until successful
+whole-value initialization or replacement. Joins preserve possible consumption.
+An unsuccessful later operation does not restore a consumed input. Evaluate
+operands once in source order. A move supplies a value, never a writable
+reference. Preserve existing source-specific rules for unique owners (empty),
+cursors (closed) and exact result forwarding (consumed). Move does not permit
+whole result copies, result parameters or an escape from confinement.

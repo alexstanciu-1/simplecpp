@@ -35,6 +35,8 @@ function storage_type(string $source): type_definition
 $scalar = type_registry::resolve('float');
 // A symbolic promise does not publish target hooks. An in-place native value may forbid all transfers.
 $symbolic = new scpp\compiler\generic_parameter_type('T', scpp\compiler\Generic_Capabilities::COPY);
+$movable = new scpp\compiler\generic_parameter_type('T', Generic_Capabilities::MOVE);
+check_storage($movable->supports_value_move() && !$movable->supports_value_copy() && !$symbolic->supports_value_move(), 'Independent transfer promises');
 check_storage($symbolic->supports_storage() && $symbolic->supports_value_copy()
 	&& $symbolic->concrete_storage_support('copy_constructible') === null, 'Symbolic storage leaked native operations');
 foreach ([0, Generic_Capabilities::COPY] as $flags) {
@@ -205,6 +207,25 @@ foreach ([
 $required = 'struct Needs { public int $n; public function __construct(int $n) { $this->n = $n; } } ';
 $factory = 'function factory<T>():T where T: DefaultConstructible { $x T; return $x; } ';
 foreach ([
+	'data struct Box<T> where T: Movable {public T $item;} function wrong<T>(Box<T> $x):Box<T> where T: Movable {return $x;}' => 'requires Copyable: Box<T>',
+	'function f<T>(T $x):T where T: Movable {return move($x);} function bad<T>(T $x):T where T: Copyable {return f<T>($x);}' => 'must satisfy Movable: T',
+	'function f<T>(T $x):T where T: Movable {return move($x);} struct D {public function __destruct(){}} $x D; $y=f<D>($x);' => 'must satisfy Movable: D',
+	'function bad(string $x):void {$f=function() use (&$x):string {return $x;};$v=move($x);}' => 'unborrowed owned local',
+	'function bad():void {$x=3; $f=function() use ($x):int {return move($x);};}' => 'unborrowed owned local',
+	'function bad<T>():T where T: DefaultConstructible {$x T; return $x;}' => 'requires Copyable',
+	'function bad<T>(T $x):T where T: Movable {return $x;}' => 'requires Copyable',
+	'function bad<T>(T $x):T where T: Copyable {return move($x);}' => 'requires Movable',
+	'function bad(int &$x):int {return move($x);}' => 'unborrowed owned local',
+	'function read_ref(const int &$x, int $v):void {} $x=3; read_ref($x,move($x));' => 'already be moved',
+	'function write_ref(int &$x):void {} $x=3; write_ref(move($x));' => 'stable variable storage',
+	'$x=3; $y=move($x); $x++;' => 'already be moved',
+	'$x=3; $y=move($x); $f=function() use ($x):int{return $x;};' => 'already be moved',
+	'$x=3; $y=true && move($x)>1; echo $x;' => 'already be moved',
+	'function bad(int $x):int {try {return move($x);} finally {echo $x;}}' => 'already be moved',
+	'$x=3; $y=move($x); $z=move($x);' => 'already be moved',
+	'$x=3; if (true) {$y=move($x);} echo $x;' => 'already be moved',
+	'$x=3; while (true) {$y=move($x);}' => 'repeatedly consume',
+	'$x=3; try {$y=move($x);} catch(Exception $e) {echo $x;}' => 'already be moved',
 	'data struct Box<T> where T: DefaultConstructible {public T $item;} function bad<T>():int where T: DefaultConstructible {$x Box<T>; $y Box<T>=$x; return 0;}' => 'requires Copyable: Box<T>',
 	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; $y=$v;}' => 'requires Copyable: vector<T>',
 	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; $y T=$v[0];}' => 'requires Copyable: T',
@@ -406,6 +427,11 @@ foreach ([
 
 // A changed signature or symbolic copy promise must invalidate the body even for a concrete int caller.
 foreach ([
+	'move' => [
+		'return probe<int>(3);',
+		'function probe<T>(T $x):T where T: Copyable%s {return move($x);}',
+		[', Movable', '', ', Movable'], 'requires Movable',
+	],
 	'isolation' => [
 		'function inspect(segment<Pair> $s):int {return 1;} return 0;',
 		'struct Leaf {public %s $member;} struct Pair {public Leaf $leaf;}',

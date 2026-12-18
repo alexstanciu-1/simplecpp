@@ -25,6 +25,7 @@ enum unavailable_storage
 {
 	case uninitialized;
 	case consumed;
+	case moved;
 }
 
 /**
@@ -44,7 +45,7 @@ final class Preparation
 	/** A private status proves the outcome of one exact take. @var ast_take_expression[] */
 	private array $take_status /** array<int,ast_take_expression> */ = [];
 	/** Transfers visible to handlers and finalizers of the current protected region. @var unavailable_storage[] */
-	private array $result_transfers /** array<int,unavailable_storage> */ = [];
+	private array $consumed_on_exit /** array<int,unavailable_storage> */ = [];
 	/** Slots exposed by local aliases or reference captures; shared by take and object guards. @var bool[] */
 	private array $take_borrowed /** array<int,bool> */ = [];
 	/** Storage unavailable on at least one reachable path. @var array<int,unavailable_storage|ast_take_expression> */
@@ -127,7 +128,7 @@ final class Preparation
 		$this->symbols = $symbols;
 		$this->owner = $syntax;
 		$this->take_ready = $this->take_status = $this->take_borrowed = [];
-		$this->result_transfers = [];
+		$this->consumed_on_exit = [];
 		$this->unavailable = $this->storage_transfers = [];
 		$this->dependencies = $dependencies;
 		$dependencies?->forget($syntax);
@@ -573,8 +574,8 @@ final class Preparation
 		$prior = $this->outward;
 		$storage_entry = $this->unavailable;
 		$outer_storage_transfers = $this->storage_transfers;
-		$outer_results = $this->result_transfers;
-		$this->result_transfers = [];
+		$outer_results = $this->consumed_on_exit;
+		$this->consumed_on_exit = [];
 		if ($syntax->finalizer !== null) {
 			$this->outward = [];
 			$this->storage_transfers = [];
@@ -584,7 +585,7 @@ final class Preparation
 			$storage_join = $completion & statement_completion::fallthrough ? $this->unavailable : [];
 			$seen = [];
 			$before_handlers = $this->suspension_count;
-			$handler_entry = $this->result_transfers + $storage_entry;
+			$handler_entry = $this->consumed_on_exit + $storage_entry;
 			foreach ($syntax->handlers as $handler) {
 				$caught = Type_Resolution::local($handler->type, $this->symbols, $this->owner, $this->dependencies);
 				$this->require_exception($caught, $handler->type, true);
@@ -618,7 +619,7 @@ final class Preparation
 				$protected_storage_transfers = $this->storage_transfers;
 				$this->storage_transfers = $outer_storage_transfers;
 				// The finalizer also runs for terminal paths. Only its own changes reach normal successors.
-				$this->unavailable = $final_entry = $this->result_transfers + $storage_entry;
+				$this->unavailable = $final_entry = $this->consumed_on_exit + $storage_entry;
 				$final = $this->lexical_block($syntax->finalizer, $target, $function);
 				$added = array_diff_key($this->unavailable, $final_entry);
 				$cleared = array_diff_key($final_entry, $this->unavailable);
@@ -638,7 +639,7 @@ final class Preparation
 			$syntax->completion = $completion;
 			return $completion & ~statement_completion::numbered;
 		} finally {
-			$this->result_transfers += $outer_results;
+			$this->consumed_on_exit += $outer_results;
 			$this->finalizer_block = $outer_finalizer;
 			$this->in_finalizer = $in_finalizer;
 			$this->in_catch = $outer_catch;
@@ -2260,11 +2261,35 @@ final class Preparation
 		}
 	}
 
+	/** Consume owned storage only after checking the source and its live borrows. */
+	private function move_value(ast_ownership_expression $move, ast_local_binding $source): void
+	{
+		$id = $source->storage_id();
+		if (($source::class !== ast_local_declaration::class && !($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value))
+			|| isset($this->take_borrowed[$id]) || $move->operand->type_def() !== $source->type_def()) {
+			throw new diagnostic($move->source(), $move->byte_start(), 'Move requires an unborrowed owned local or value parameter');
+		}
+		if (!$source->type_def()->supports_value_move())
+			throw new diagnostic($move->source(), $move->byte_start(), 'Move requires Movable: ' . $source->type_def()->diagnostic_name());
+		$this->require_collection_available($move, $source);
+		$this->check_repeated_consumption($move, $source, 'value');
+		$move->prepare(move_postcondition::unavailable);
+		$this->unavailable[$id] = $this->consumed_on_exit[$id] = unavailable_storage::moved;
+	}
+
+	private function check_repeated_consumption(ast_expression $use, ast_local_binding $source, string $kind): void
+	{
+		for ($node = $use->parent; $node !== null && !$node instanceof ast_function_body; $node = $node->parent) {
+			if ($node instanceof ast_repeating_statement && $source->start < $node->start)
+				throw new diagnostic($use->source(), $use->byte_start(), "Cannot repeatedly consume a $kind from outside the loop");
+		}
+	}
+
 	private function require_storage_available(ast_node $site, ast_local_binding $binding): void
 	{
 		$cause = $this->unavailable[$binding->storage_id()] ?? null;
 		if ($cause === null) return;
-		$message = $cause === unavailable_storage::uninitialized ? ($binding->type_def() instanceof record_type_definition ? 'Record local may be uninitialized: ' : 'Required owner local may be uninitialized: ') : 'Move-only result may already be consumed: ';
+		$message = $cause === unavailable_storage::moved ? 'Value may already be moved: ' : ($cause === unavailable_storage::uninitialized ? ($binding->type_def() instanceof record_type_definition ? 'Record local may be uninitialized: ' : 'Required owner local may be uninitialized: ') : 'Move-only result may already be consumed: ');
 		throw new diagnostic($site->source(), $site->byte_start(), $message . $binding->declaration_key());
 	}
 
@@ -2316,14 +2341,10 @@ final class Preparation
 		$take->settle_take();
 		if ($type->consumes_payload() && $take->input instanceof ast_name_expression) {
 			$binding = $take->input->local_binding();
-			for ($node = $take->parent; $node !== null && !$node instanceof ast_function_body; $node = $node->parent) {
-				if ($node instanceof ast_repeating_statement && $binding->start < $node->start) {
-					throw new diagnostic($take->source(), $take->byte_start(), 'Cannot repeatedly consume a move-only result from outside the loop');
-				}
-			}
+			$this->check_repeated_consumption($take, $binding, 'move-only result');
 			$id = $binding->storage_id();
 			$this->unavailable[$id] = $take;
-			$this->result_transfers[$id] = unavailable_storage::consumed;
+			$this->consumed_on_exit[$id] = unavailable_storage::consumed;
 		}
 	}
 
@@ -2447,13 +2468,22 @@ final class Preparation
 			if ($syntax->operation === 'move' && $syntax->operand instanceof ast_name_expression
 				&& ($source = $syntax->operand->local_binding()) !== null) {
 				$this->require_unselected_unique_slot($source->storage_id());
-				$protocol = $source->type_def()->result_protocol();
+				$type = $source->type_def();
+				if ($type instanceof unique_record_type_definition) {
+					$syntax->prepare(move_postcondition::empty_owner);
+					return;
+				}
+				$protocol = $type->result_protocol();
+				if ($protocol === null && !$type instanceof generator_type_definition) {
+					$this->move_value($syntax, $source);
+					return;
+				}
 				if ($protocol?->consumes_payload()) {
 					if (!$syntax->parent instanceof ast_return_statement || $destination !== $protocol) {
 						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Move a result only when forwarding the exact return protocol');
 					}
-					$syntax->prepare(verified_transfer: true);
-					$this->unavailable[$source->storage_id()] = $this->result_transfers[$source->storage_id()] = unavailable_storage::consumed;
+					$syntax->prepare(move_postcondition::consumed_result);
+					$this->unavailable[$source->storage_id()] = $this->consumed_on_exit[$source->storage_id()] = unavailable_storage::consumed;
 					return;
 				}
 			}
@@ -2464,7 +2494,7 @@ final class Preparation
 						|| ($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value))) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Cursor move requires an owned named cursor and a matching cursor destination');
 				}
-				$syntax->prepare(verified_transfer: true);
+				$syntax->prepare(move_postcondition::closed_cursor);
 				return;
 			}
 			$syntax->prepare();
@@ -4892,7 +4922,8 @@ final class Preparation
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Unpacked argument requires ' . $type->name);
 			}
 			$mode = $parameter instanceof ast_instance_field ? passing_mode::value : ($parameter?->mode ?? $function->input_mode($slot));
-			if ($mode !== passing_mode::value) {
+			if (value_delivery::of($argument, $mode) === value_delivery::borrow) {
+				if ($argument instanceof ast_name_expression && $argument->local_binding() !== null) $borrows[] = $argument;
 				$this->bind_reference($argument, $type, $writes, $mode === passing_mode::readonly_reference,
 					$function instanceof ast_function_declaration ? $function : null);
 				$conversions[] = value_conversion::identity;
@@ -4901,6 +4932,8 @@ final class Preparation
 				$conversions[] = $this->value_argument($argument, $type);
 			}
 		}
+		// A reference selected earlier must still name a live value when invocation begins.
+		foreach ($borrows ?? [] as $borrow) $this->require_storage_available($borrow, $borrow->local_binding());
 		// Invocation follows every argument evaluation. Preserve earlier snapshots, invalidate future reads.
 		if ($writes !== []) $this->invalidate_references($call, $writes);
 		return $conversions;

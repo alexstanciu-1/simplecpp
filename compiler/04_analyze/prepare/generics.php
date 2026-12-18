@@ -23,6 +23,11 @@ final class generic_parameter_type extends type_definition
 		return (bool)($this->flags & Generic_Capabilities::DEFAULT_INIT);
 	}
 
+	public function supports_value_move(): bool
+	{
+		return (bool)($this->flags & Generic_Capabilities::MOVE);
+	}
+
 	public function supports_value_copy(): bool
 	{
 		return (bool)($this->flags & Generic_Capabilities::COPY);
@@ -258,12 +263,14 @@ final class Generic_Capabilities
 	public const int COPY = 1;
 	public const int EQUALITY = 2;
 	public const int DEFAULT_INIT = 4;
-	public const array FLAGS = ['Copyable' => self::COPY, 'Equatable' => self::EQUALITY, 'DefaultConstructible' => self::DEFAULT_INIT];
+	public const int MOVE = 8;
+	public const array FLAGS = ['Movable' => self::MOVE, 'Copyable' => self::COPY, 'Equatable' => self::EQUALITY, 'DefaultConstructible' => self::DEFAULT_INIT];
 
 	/** Check the same promises for functions, record substitutions and receiver-bound methods. */
 	public static function require_argument(type_definition $type, ast_node $site, int $flags /** uint8 */, string $subject): void
 	{
 		$missing = match (true) {
+			($flags & self::MOVE) && !$type->supports_value_move() => 'Movable',
 			($flags & self::COPY) && !self::supports_copy($type) => 'Copyable',
 			($flags & self::EQUALITY) && !self::supports_equality($type) => 'Equatable',
 			($flags & self::DEFAULT_INIT) && !self::supports_default($type) => 'DefaultConstructible',

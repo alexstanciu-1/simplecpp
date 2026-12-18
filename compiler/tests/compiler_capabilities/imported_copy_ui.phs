@@ -3,7 +3,8 @@ function event_copy(ui_event $event):ui_event { return $event; }
 function window_copy(ui_window $window):ui_window { return $window; }
 
 $app ui_app = ui_app_create();
-$another = retained(application_copy($app));
+$copy = retained(application_copy($app));
+$another = transferred(move($copy));
 $window ui_window = ui_window_create($another, "Alias", 200, 120);
 $handle = window_copy(retained($window));
 $closed bool = ui_window_close($handle);

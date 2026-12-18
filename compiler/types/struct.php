@@ -527,6 +527,20 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->concrete_storage_support('copy_constructible') !== false;
 	}
 
+	/** Walk only inline subobjects. A handle owns its slot independently of the referent. */
+	public function supports_value_move(): bool
+	{
+		if (!$this->supports_storage() || ($this->storage & (Value_Storage::IN_PLACE_ONLY | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) return false;
+		if ($this->base_type !== null && !$this->base_type->supports_value_move()) return false;
+		foreach ($this->declaration->fields as $field) if (!$field->type_def()->supports_value_move()) return false;
+		if ($this->declaration instanceof ast_payload_enum_declaration) {
+			foreach ($this->declaration->variants as $variant) {
+				foreach ($variant->payloads as $payload) if (!$payload->type->supports_value_move()) return false;
+			}
+		}
+		return true;
+	}
+
 	/** Source copying may use field operations even where a native recipe has no evidence. */
 	public function supports_value_copy(): bool
 	{

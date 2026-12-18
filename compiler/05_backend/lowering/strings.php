@@ -271,6 +271,13 @@ trait Lowered_String_Output
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
 	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
 	{
+		if (($moved = self::moved_source($expr)) !== null && $conversion === value_conversion::identity) {
+			$this->function->instructions[] = new lowered_string_init($place, '', null);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
+			++$this->next_guard;
+			$this->store_string($place, $this->reference($moved), true);
+			return;
+		}
 		$expr = $this->awaited_operand($expr);
 		if ($expr instanceof ast_cast_expression && $expr->text_format !== null) {
 			if ($expr->operand->has_projected_sentinel() && $expr->alternative_conversion !== null) {

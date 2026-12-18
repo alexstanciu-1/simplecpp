@@ -313,3 +313,14 @@ function locate<T>(T $value, int $start, int $end): Located<T> where T: Copyable
 The vector argument determines `T` for `locate_element`. Within its body,
 `locate<T>` receives the same type explicitly. A changed generic record contract
 invalidates dependent callable signatures and their observing callers.
+
+## Explicit ownership transfer
+
+Apply the [move and delivery contract](metaprogramming_contract.md#move-construction-and-delivery)
+to ordinary owned bindings. Transferring an inline record or an optional
+preserves the live members or active alternative. Moving a shared or weak
+handle preserves the referent or observation and does not move the referent.
+Only the [unique owner](ownership_slice.md), [cursor](generators_v0_2.md)
+and [result protocol](carrier_slice.md#source-result-use) contracts specify
+their special postconditions. A private implementation transfer never widens
+source permissions.

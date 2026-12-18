@@ -14,7 +14,7 @@ final class llvm_source_output
 	public private(set) string $text;
 	/** @var list<string> Direct native calls, independent of the installed SDK policy. */
 	public private(set) array $helper_calls;
-	/** @var array<string,array{array<string,string>,string,bool,array<string,bool>}> */
+	/** @var array<string,array{array<string,string>,string,array<string,bool>}> */
 	public private(set) array $parts;
 
 	public function __construct(structured_unit $unit)

@@ -68,7 +68,7 @@ trait Lowered_Native_Values
 
 	public static function native_handle(type_definition $type): bool
 	{
-		return $type instanceof text_builder_type || ($type instanceof type_vector_float64 || $type instanceof type_vector_bool_t) || self::native_collection($type) || $type instanceof type_regex_nullable_offset_capture || $type instanceof type_regex_offset_capture || $type instanceof type_function_fragment || $type instanceof type_file_stamp || $type instanceof type_process_output || $type instanceof type_mysqli_transaction_state || $type instanceof type_fcgi_request || $type instanceof type_curl_response || self::stored_native_handle($type);
+		return $type instanceof text_builder_type || ($type instanceof type_vector_float64 || $type instanceof type_vector_bool_t) || self::native_collection($type) || $type instanceof native_module_value;
 	}
 
 	/** Published, owning result types whose by-value call arguments need independent storage. */
@@ -125,7 +125,7 @@ trait Lowered_Native_Values
 
 	private static function native_value(type_definition $type): bool
 	{
-		return self::native_payload_carrier($type) || self::opaque_falseable($type) || self::nullable_handle($type) || $type instanceof type_json_parse_error || self::native_handle($type) || ($type->result_protocol() !== null && self::native_handle($type->payload_type));
+		return self::native_payload_carrier($type) || self::opaque_falseable($type) || self::nullable_handle($type) || self::native_handle($type) || ($type->result_protocol() !== null && self::native_handle($type->payload_type));
 	}
 
 	private static function native_extract(type_definition $target, ast_expression $source, int $conversion): bool
@@ -230,6 +230,13 @@ trait Lowered_Native_Values
 	/** Apply the prepared conversion into native destination storage. */
 	private function write_native_value(scalar_place $slot, type_definition $target, ast_expression $source, int $conversion): void
 	{
+		if (($moved = self::moved_source($source)) !== null && $target === $source->type_def()) {
+			$recipe = new cpp_inline_adapter('transfer_' . $slot->type,
+				[new cpp_adapter_parameter($target, 'input', cpp_adapter_mode::reference)], $target,
+				'return std::move(input);', false, headers: [...$target->cpp_headers(), 'utility']);
+			$this->numeric_recipe($recipe, [new lowered_runtime_argument('native_transfer', $this->reference($moved))], $slot);
+			return;
+		}
 		$source = $this->awaited_operand($source);
 		if ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) {
 			if ($conversion !== value_conversion::identity || $source->type_def() !== $target) Scalar_Lowering::unsupported($source);
@@ -349,7 +356,7 @@ trait Lowered_Native_Values
 			$direct = $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration;
 			$owned = $source->callable_binding()?->type_def() instanceof owned_callable_type
 				|| ($source->qualifier === call_qualifier::stored_value && $source->receiver->type_def() instanceof owned_callable_type);
-			if ((self::stored_native_handle($target) && ($direct || $owned))
+			if (($target instanceof native_module_value && ($direct || $owned))
 				|| ($direct && (self::string_hash($target) || self::native_payload_carrier($target) || $target instanceof text_builder_type))) {
 				$this->call($source, $slot);
 				return;

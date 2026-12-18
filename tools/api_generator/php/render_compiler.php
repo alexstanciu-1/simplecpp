@@ -565,6 +565,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if ($identity === 'string' && ($runtime['string']['transfer_assignment'] ?? false)) {
             $indexInterface .= $indexInterface === '' ? ' implements private_value_transfer_type' : ', private_value_transfer_type';
         }
+        if (isset($moduleTypes[$identity])) {
+            $indexInterface .= $indexInterface === '' ? ' implements native_module_value' : ', native_module_value';
+        }
         $indexInterface .= compilerDefaultResetInterface($compiler->value_types->$identity ?? null, $indexInterface === '' ? ' implements ' : ', ');
         $hostChecks = $identity === 'float64' ? "\t\tif ((PHP_FLOAT_DIG !== 15) || (PHP_FLOAT_EPSILON !== 2.0 ** (1 - " . $facts['double']['digits'] . "))\n"
             . "\t\t\t|| (PHP_FLOAT_MIN !== 2.0 ** (2 - " . $facts['double']['max_exponent'] . "))) {\n"
@@ -943,6 +946,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',
         '@mt_result_binding@' => $mtResultBinding,
         '@position_keys@' => var_export(array_fill_keys(positionIndexKeys($runtime), true), true),
+        '@module_value_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $moduleTypes), true),
         '@resource_handle_headers@' => var_export($handleHeaders, true),
         '@mt_available@' => ($runtime['mt_segments'] ?? false) ? 'true' : 'false',
         '@async_available@' => ($runtime['async_frames'] ?? false) ? 'true' : 'false',

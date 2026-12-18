@@ -1,0 +1,92 @@
+function deliver<T>(T $x):T where T: Movable {
+    return move($x);
+}
+function relay<T>(T $x):T where T: Movable {
+    return deliver<T>(move($x));
+}
+function make_empty<T>():T where T: DefaultConstructible, Movable {
+    $out T;
+    return move($out);
+}
+enum Payload { case Vacant; case Count(int $n); }
+function count_of(Payload $p):int {
+    return match ($p) { Payload::Vacant => 0, Payload::Count($n) => $n, };
+}
+struct Row { public int $n = 19; }
+class Label { public string $name = "hello"; }
+data struct Envelope<T> where T: Movable { public T $value; }
+function replace_and_read(string $input):string {
+    $save = move($input);
+    $input = "new";
+    return $save . $input;
+}
+function private_result(string $input):string { $out = $input; return $out; }
+function traced():string {
+    $s = "original";
+    try { return move($s); } finally { echo "F"; }
+}
+function throw_later():int { throw new Exception("second"); }
+function pair(string $first, int $second):int { return $second; }
+function run_moves():int {
+    $a = 3;
+    $b = relay<int>(move($a));
+    $a = 5;
+    if ($b !== 3 || $a !== 5) {return 1;}
+    $f = 1.25;
+    if (deliver<float>(move($f)) !== 1.25) {return 2;}
+    $yes = true;
+    if (!deliver<bool>(move($yes))) {return 3;}
+    $text = "abc";
+    $out = relay<string>(move($text));
+    if ($out !== "abc" || replace_and_read("old") !== "oldnew") {return 4;}
+    $retained = "keep";
+    if (deliver<string>($retained) !== "keep" || $retained !== "keep" || private_result($retained) !== "keep") { return 18; }
+    if (traced() !== "original") {return 5;}
+    $local = "held";
+    try { pair(move($local), throw_later()); return 6; }
+    catch (Exception $error) { $local = "again"; }
+    $empty unique<Row> = make_empty<unique<Row>>();
+    if ($empty !== null) {return 7;}
+    $one unique<Row> = new Row();
+    $two unique<Row> = relay<unique<Row>>(move($one));
+    if ($one !== null || $two->n !== 19) {return 8;}
+    $holder shared<Row> = new Row();
+    $observer = weak($holder);
+    $held = deliver<shared<Row>>(move($holder));
+    $watch = deliver<weak<Row>>(move($observer));
+    if (lock($watch)->n !== 19) {return 9;}
+    $held = null;
+    if (lock($watch) !== null) {return 10;}
+    $item Row;
+    $received = deliver<Row>(move($item));
+    if ($received->n !== 19) {return 11;}
+    $label value<Label> = new Label();
+    $new_label = deliver<value<Label>>(move($label));
+    if ($new_label->name !== "hello") {return 12;}
+    $some ?int = 4;
+    $number ?int = deliver<?int>(move($some));
+    if ($number !== 4) {return 13;}
+    $none ?string = null;
+    $again ?string = deliver<?string>(move($none));
+    if (isset($again)) {return 14;}
+    $items vector<int> = [2,3];
+    $more = deliver<vector<int>>(move($items));
+    if ($more[1] !== 3) {return 15;}
+    $lookup hash<int,string> = ["k"=>8];
+    $next = deliver<hash<int,string>>(move($lookup));
+    if ($next["k"] !== 8) {return 16;}
+    $box mixed = 3;
+    $new_box mixed = deliver<mixed>(move($box));
+    if ((int)$new_box !== 3) {return 17;}
+    $active = Payload::Count(7);
+    $absent = Payload::Vacant;
+    if (count_of(deliver<Payload>(move($active))) !== 7 || count_of(move($absent)) !== 0) {return 19;}
+    $wrapped Envelope<int> = {value: 23};
+    $received_box = deliver<Envelope<int>>(move($wrapped));
+    if ($received_box->value !== 23) { return 20; }
+    $self = "unchanged";
+    $self = move($self);
+    if ($self !== "unchanged") { return 21; }
+    return 0;
+}
+return run_moves();

@@ -157,22 +157,6 @@ trait Lowered_Runtime_Calls
 		return $fn;
 	}
 
-	/** Reader copies retain the native cursor shared by both source handles. */
-	private function reader_copy(type_json_pull_reader $type, scalar_place $source): scalar_place
-	{
-		$place = $this->function->place('json_pull_reader');
-		$this->function->instructions[] = new lowered_runtime_call(ltrim($type->cpp_type(), ':'), $type->cpp_headers()[0],
-			[new lowered_runtime_argument('json_pull_reader', $source)], $place);
-		$this->reader_live($place);
-		return $place;
-	}
-
-	private function reader_live(scalar_place $place): void
-	{
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::json_pull_reader, $place);
-		++$this->next_guard;
-	}
-
 	/** Snapshot arguments in written order before placing them in native parameter order. */
 	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call
 	{
@@ -286,7 +270,7 @@ trait Lowered_Runtime_Calls
 			}
 			if ($type instanceof type_json_pull_reader) {
 				$reader = $this->reference($argument);
-				if ($i !== array_key_last($operands)) $reader = $this->reader_copy($type, $reader);
+				if ($i !== array_key_last($operands)) $reader = $this->opaque_slot($type, $reader);
 				$args[$slot] = new lowered_runtime_argument('json_pull_reader', $reader);
 				continue;
 			}

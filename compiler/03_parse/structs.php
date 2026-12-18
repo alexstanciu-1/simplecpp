@@ -193,7 +193,7 @@ final class Record_Syntax
 	{
 		$at = $c->offset();
 		if ($c->name(token_kind::identifier) !== 'where') {
-			throw new diagnostic($c->tokens->source, $at, 'Generic ' . ($record ? 'data structs' : 'functions') . ' require Copyable or DefaultConstructible constraints');
+			throw new diagnostic($c->tokens->source, $at, 'Generic ' . ($record ? 'data structs' : 'functions') . ' require Copyable, Movable or DefaultConstructible constraints');
 		}
 		$constraints = array_fill_keys($parameters, 0);
 		foreach ($parameters as $position => $_) {

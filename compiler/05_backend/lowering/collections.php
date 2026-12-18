@@ -862,6 +862,13 @@ trait Lowered_Collections
 	/** Establish vector contents from the prepared initializer. */
 	private function initialize_vector(scalar_place $place, ast_expression $source): void
 	{
+		if (($moved = self::moved_source($source)) !== null) {
+			$this->function->define(scalar_opcode::vector_init, [$place]);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
+			++$this->next_guard;
+			$this->function->define(scalar_opcode::collection_move_replace, [$place, $this->reference($moved)]);
+			return;
+		}
 		$source = $this->awaited_operand($source);
 		if ($source instanceof ast_ternary_expression && $source->when_true !== null
 			&& $source->type_def() === type_vector_int64::instance()) {

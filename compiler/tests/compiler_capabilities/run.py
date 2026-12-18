@@ -23,6 +23,7 @@ SUCCESS_OUTPUT = {
     'global_writes': b'local!abababp\0qFok!falsetrue14933.5truenull62014p\0qC5p\0qCJ1655',
     'record_references': b'8xy7x7x1010xz147x7x23232121476ab5aD5D62O28abxP48abxabxxP8B9H7H',
     'async_delivery': b'1D21D3A4D51D4BD1D4D6C7426x139truetruefalseoktruetrue3RPRRF123R2.5true7D7',
+    'value_move': b'F',
     'value_copy': b'77D7F8D81233null25abfalsetrue44aabxxy',
     'value_construction': b'340D7D8D69D9CD2D1XD1D2XD5Y4D4',
     'value_storage': b'LLLRNNRRRRIIISSSFrollbackDE',
@@ -382,6 +383,7 @@ LLVM_SUPPORT = {
     'value_storage': ('errors.cpp', 'owners.cpp', 'boxed.cpp', 'packs.cpp'),
     'value_construction': ('errors.cpp', 'owners.cpp', 'hashes.cpp', 'packs.cpp'),
     'value_copy': ('errors.cpp', 'owners.cpp', 'boxed.cpp', 'packs.cpp'),
+    'value_move': ('errors.cpp', 'owners.cpp', 'boxed.cpp', 'packs.cpp', 'hashes.cpp'),
     'floating_boolean': ('owners.cpp',),
     'integer_enums': ('errors.cpp',),
     'scalar_payload_enums': ('errors.cpp',),
@@ -423,7 +425,7 @@ def execute_backend(args, mode, output, clang):
             run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
         units += sorted(output.rglob('*.cpp'))
         helpers = ('entry.cpp', 'cleanup.cpp', *LLVM_SUPPORT.get(args.fixture, ()))
-        if args.fixture in ('generator_finally', 'global_writes', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'value_construction', 'value_copy', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
+        if args.fixture in ('generator_finally', 'global_writes', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'value_construction', 'value_copy', 'value_move', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
             # Compile shared runtime headers once. Separate helper units exceeded 3 s in isolation on dev002.
             support = output / 'owner_support.cpp'
             support.write_text(''.join(f'#include "{NATIVE / helper}"\n' for helper in helpers))
@@ -626,7 +628,7 @@ def verify(args, work):
     }
     if args.fixture != 'owner_formation':
         module['dependencies'] = {'runtime': {'modules': ['numeric']}}
-    if args.fixture in ('owned_strings', 'value_copy'):
+    if args.fixture in ('owned_strings', 'value_copy', 'value_move'):
         module['general_api'] = True
     manifest.write_text(json.dumps(module))
     clang = [args.clang, '-O0', '-std=c++23', '-stdlib=libc++',
@@ -685,7 +687,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['generator_finally', 'global_writes', 'integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
                                             'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
-                                            'numeric_payloads', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'value_construction', 'value_copy', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
+                                            'numeric_payloads', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'value_construction', 'value_copy', 'value_move', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
                                             'carrier_value_arguments', 'owner_construction', 'owner_formation', 'owner_collection_storage',
                                             'owner_capture_lifetime', 'required_owner_initialization'])
     parser.add_argument('--php', default='php')

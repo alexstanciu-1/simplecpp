@@ -284,3 +284,7 @@ lock-versus-final-release rounds, checking payload validity and exactly-once
 destruction. This is focused concurrent coverage, not a ThreadSanitizer or exhaustive
 concurrency proof. Focused Clang/libstdc++ ASan+UBSan also passes with leak detection
 disabled for the sandbox environment; no LeakSanitizer success is claimed.
+
+The [ordinary move contract](metaprogramming_contract.md#move-construction-and-delivery)
+also applies to shared and weak bindings. Unique transfer keeps its empty-source
+rule, including through a writable reference. It remains explicit on return.
