@@ -189,6 +189,12 @@ final class prepared_peer_equality
 	}
 
 	/** METHODS */
+	/** Distinct strict scalar kinds have a fixed outcome. Other peers need a payload comparator. */
+	public function admitted(flavor $flavor): bool
+	{
+		return $this->execution === null || $this->execution->calculation($this->operator, $this->execution, $flavor) === type_bool::instance();
+	}
+
 	public function settle_operands(type_definition $left, type_definition $right): void
 	{
 		$this->left = value_projection::resolve($left);

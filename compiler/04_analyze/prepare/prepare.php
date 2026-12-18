@@ -2812,16 +2812,32 @@ final class Preparation
 			} else {
 				$this->value($syntax->right, $initializing);
 			}
-			if (!$syntax->operator->membership() && $syntax->operator !== binary_operator::logical_xor) {
-				$syntax->left->project_result_payload();
-				if (!$syntax->right instanceof ast_throw_expression) $syntax->right->project_result_payload();
+			if ($syntax->operator->membership()) {
+				$receiver = $syntax->right->type_def();
+				if (!$receiver instanceof membership_type) throw new diagnostic($syntax->source(), $syntax->right->byte_start(), 'Receiver does not support Python membership');
+				$error = $receiver->membership_error($syntax->left->type_def());
+				if ($error !== null) throw new diagnostic($syntax->source(), $syntax->left->byte_start(), $error);
+				$syntax->settle_binary(type_bool::instance(), $receiver);
+				return;
 			}
+			if ($syntax->operator->logical()) {
+				if ($syntax->operator === binary_operator::logical_xor
+					&& ($syntax->left->type_def()->result_protocol() !== null || $syntax->right->type_def()->result_protocol() !== null)) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Logical xor requires an extracted result payload');
+				}
+				$this->logical_operand($syntax->left);
+				$this->logical_operand($syntax->right);
+				$syntax->settle_binary(type_bool::instance());
+				return;
+			}
+			// Logical operands already project their result in logical_operand. Membership uses the original slots.
+			$left = $syntax->left->project_result_payload();
+			$right = $syntax->operator === binary_operator::coalesce && $syntax->right instanceof ast_throw_expression
+				? null : $syntax->right->project_result_payload();
 			if ($syntax->operator === binary_operator::coalesce) {
 				$entry = $syntax->left;
 				$provider = $entry instanceof ast_index_expression && $syntax->source()->flavor === flavor::php
 					? $entry->receiver->type_def() : null;
-				$left = $entry->type_def();
-				$right = $syntax->right instanceof ast_throw_expression ? null : $syntax->right->type_def();
 				if ($provider instanceof boxed_type_definition) {
 					$fallback = $right === null ? value_conversion::identity
 						: $provider->prepare_scalar_conversion($syntax->right, conversion_context::typed_destination);
@@ -2837,12 +2853,7 @@ final class Preparation
 				if ($syntax->source()->flavor === flavor::php && ($left->result_protocol() !== null || $right?->result_protocol() !== null)) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a nullable payload. Use take for result recovery');
 				}
-				$matching = $left instanceof carrier_type_definition && $left === $right && $left->supports_homogeneous_coalescing();
-				if ($left instanceof carrier_type_definition && ($matching || $left->supports_coalescing())) {
-					$result = $left->payload_type;
-					if (!$matching && $right !== null && $right !== $result) {
-						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Coalescing fallback requires the exact payload type or a matching supported wrapper');
-					}
+				if ($left instanceof carrier_type_definition && ($result = $left->coalescing_result($right, $syntax->right)) !== null) {
 					$this->retain_member_place($entry);
 				} elseif ($provider instanceof coalescing_index_read_type && $left instanceof shared_record_type_definition
 					&& $right === type_null::instance()) {
@@ -2860,23 +2871,6 @@ final class Preparation
 				}
 				if ($provider instanceof coalescing_index_read_type) $entry->coalescing_lookup = $provider;
 				$syntax->settle_binary($result);
-				return;
-			}
-			if ($syntax->operator->logical()) {
-				if ($syntax->operator === binary_operator::logical_xor
-					&& ($syntax->left->type_def()->result_protocol() !== null || $syntax->right->type_def()->result_protocol() !== null)) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Logical xor requires an extracted result payload');
-				}
-				$this->logical_operand($syntax->left);
-				$this->logical_operand($syntax->right);
-				$syntax->settle_binary(type_bool::instance());
-				return;
-			}
-			$left = $syntax->left->type_def();
-			$right = $syntax->right->type_def();
-			if ($syntax->operator->membership()) {
-				if (!($right instanceof membership_type)) throw new diagnostic($syntax->source(), $syntax->right->byte_start(), 'Receiver does not support Python membership');
-				$right->prepare_membership($syntax);
 				return;
 			}
 			if (in_array($syntax->operator, [binary_operator::bit_and, binary_operator::bit_xor, binary_operator::bit_or], true)
@@ -2937,9 +2931,7 @@ final class Preparation
 					if ($comparison->observation === result_observation::null_payload) {
 						if ($comparison->operator !== binary_operator::identical) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use strict comparison to test for a null result payload');
 					}
-					$execution = $comparison->execution;
-					if ($execution !== null && ($execution->binary_result($comparison->operator, $execution) !== type_bool::instance()
-						|| !$execution->binary_syntax_allowed($comparison->operator, $syntax))) {
+					if (!$comparison->admitted($syntax->source()->flavor)) {
 						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported binary operands or operator');
 					}
 					$syntax->settle_binary(type_bool::instance(), $carrier, peer_equality: $comparison);
@@ -4366,7 +4358,7 @@ final class Preparation
 			$arguments = [$prepared->type_def()];
 		}
 		foreach (array_values($template->generic_parameters) as $position => $flags) {
-			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $flags);
+			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $flags, $template->source()->flavor);
 		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $arguments, $this->symbols, $this->dependencies);
 		$this->dependencies->watch($target, $this->owner);
@@ -4376,13 +4368,13 @@ final class Preparation
 	}
 
 	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */
-	private function require_generic_capabilities(type_definition $element, ast_node $type_site, int $flags /** uint8 */): void
+	private function require_generic_capabilities(type_definition $element, ast_node $type_site, int $flags /** uint8 */, flavor $flavor): void
 	{
 		$record = Resolved_Value::declared_record($element);
 		if ($record !== null) {
 			$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner);
 		}
-		Generic_Capabilities::require_argument($element, $type_site, $flags, 'Generic argument');
+		Generic_Capabilities::require_argument($element, $type_site, $flags, 'Generic argument', $flavor);
 	}
 
 	/** Prepare the first argument independently so binding can reuse the same expression facts. */
@@ -4738,7 +4730,7 @@ final class Preparation
 		$input = $source->type_def();
 		if (!($input instanceof collection_value_source)
 			|| $type !== $input->iteration_value_type() || $type->scalar_kind() === null
-			|| $type->binary_result(binary_operator::equal, $type) !== type_bool::instance()) {
+			|| $type->calculation(binary_operator::equal, $type, $call->source()->flavor) !== type_bool::instance()) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'in_array requires value traversal with a matching comparable scalar needle');
 		}
 		$parameters = [$type, $input];

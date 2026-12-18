@@ -1,0 +1,14 @@
+function same<T>(T $a, T $b):bool where T: Copyable, Equatable {
+    return $a === $b;
+}
+data struct Check<T> where T: Copyable, Equatable {
+    public T $value;
+
+    public function matches(T $other):bool {
+        return $this->value === $other;
+    }
+
+    public function compare<U>(U $a, U $b):bool where U: Copyable, Equatable {
+        return $a === $b;
+    }
+}

@@ -106,6 +106,18 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** Generated admission for a plain-payload or throwing fallback. */
 	abstract public function supports_coalescing(): bool;
+
+	/** Select the payload without evaluating the lazy fallback. A throwing arm has no value type. */
+	final public function coalescing_result(?type_definition $right, ast_expression $fallback): ?type_definition
+	{
+		if ($right === $this && $this->supports_homogeneous_coalescing()) return $this->payload_type;
+		if (!$this->supports_coalescing()) return null;
+		if ($right !== null && $right !== $this->payload_type) {
+			throw new diagnostic($fallback->source(), $fallback->byte_start(), 'Coalescing fallback requires the exact payload type or a matching supported wrapper');
+		}
+		return $this->payload_type;
+	}
+
 	/** Published exact-family pairs may recover an absent or failed payload. */
 	public function supports_homogeneous_coalescing(): bool
 	{
@@ -341,6 +353,12 @@ trait writable_nullable_payload
 /** The inline optional owns the only ordinary carrier payload. */
 abstract class nullable_type_definition extends carrier_type_definition implements modified_value
 {
+	/** Require a state-preserving comparison. Checked extraction alone cannot prove identity. */
+	final public function supports_identity(flavor $flavor): bool
+	{
+		return peer_equality_binding($this, $this, $flavor, binary_operator::identical)?->admitted($flavor) ?? false;
+	}
+
 	final public function value_modifiers(): int /** uint8 */
 	{
 		return Resolved_Value::ABSENT_ALLOWED;

@@ -42,12 +42,12 @@ abstract class hash_type_definition extends type_definition implements readonly_
 
 	abstract public function presence_function(): runtime_function;
 
-	public function prepare_membership(ast_binary_expression $site): void
+	public function membership_error(type_definition $needle): ?string
 	{
-		if ($site->left->type_def() !== $this->key_type) {
-			throw new diagnostic($site->source(), $site->left->byte_start(), 'Membership requires key type ' . $this->key_type->name);
+		if ($needle !== $this->key_type) {
+			return 'Membership requires key type ' . $this->key_type->name;
 		}
-		$site->settle_binary(type_bool::instance(), $this);
+		return null;
 	}
 
 	/** @param array<string,bool> $headers */

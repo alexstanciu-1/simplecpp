@@ -339,11 +339,12 @@ equality, including its rounding at large integer magnitudes. Signed zeros compa
 equal; NaN compares unequal even to itself. `!=` negates `==`. This is distinct
 from strict identity, where successful int and float payloads remain different kinds.
 
-Two empty nullable values compare equal; empty versus present/plain compares
-unequal. Two Result failures compare equal regardless of error metadata; failure
-versus success/plain compares unequal. These ordinary equality rules preserve
-the existing state policy across payload kinds. Strict Result identity continues
-to compare structured error contents.
+Two empty nullable values compare equal and empty versus present/plain compares
+unequal. For PHP, structured result failure throws before the next operand
+or comparison, as specified by [result operations](error_values_and_take.md#php-result-operations).
+For other flavors the earlier result comparison rules remain in force. Two
+failures compare equal under ordinary equality and failure differs from
+success. Strict result identity compares structured error contents.
 
 Snapshot complete carrier operands eagerly from left to right, then compare their
 states. Only present payload comparisons perform numeric promotion; no guarded
@@ -529,6 +530,14 @@ Implementation coverage is tracked in the runtime-core completion plan; this
 contract does not claim that every frontend or carrier public recipe is migrated.
 
 ## State-preserving carrier comparisons — 2026-10-27
+
+Ordinary expressions and generic requirements use the same operator rules
+for the same operand types, source flavor and requested semantics. A direct
+operator entry is only one possible source of a decision. Resolution also
+accounts for promotion, permitted projection and whole-value observations.
+An available calculation grants no write permission. A compound operation
+also requires a writable destination and an admitted conversion back to it.
+Preparation preserves operand order, lazy edges and checked failures.
 
 For PHP, apply the [result operation contract](error_values_and_take.md#php-result-operations).
 First admit the comparator on the successful types. A plain peer contributes

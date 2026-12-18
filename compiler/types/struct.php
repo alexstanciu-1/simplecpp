@@ -842,7 +842,7 @@ final class record_type_definition extends inheritable_type_definition implement
 				$site = $argument ?? $inferred;
 				$spelling = $argument?->spelling() ?? $element->name;
 				if ($element === null) throw new diagnostic($site->source(), $site->byte_start(), 'Unknown generic method argument: ' . $spelling);
-				Generic_Capabilities::require_argument($element, $site, $method->generic_parameters[$binder], 'Generic method argument');
+				Generic_Capabilities::require_argument($element, $site, $method->generic_parameters[$binder], 'Generic method argument', $method->source()->flavor);
 			} elseif ($argument !== null) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Type arguments require an authored generic method: ' . $name);
 			}
@@ -1136,6 +1136,11 @@ abstract class strong_record_type_definition extends record_handle_definition im
 	}
 
 	abstract protected function admits_identity(type_definition $peer): bool;
+
+	public function supports_identity(flavor $flavor): bool
+	{
+		return $this->admits_identity($this);
+	}
 
 	/** Ordinary and strict equality use allocation identity for owners and presence for null. */
 	public function prepare_binary(ast_binary_expression $value): void

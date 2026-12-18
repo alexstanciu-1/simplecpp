@@ -17,6 +17,11 @@ function conversion_row(object $metadata, string $from, string $to): object {
     throw new \LogicException('Missing test conversion');
 }
 
+/** A generated result arm may cover several operators with the same result. */
+function direct_result(string $source, string $op, string $result): bool {
+    return (bool)preg_match('/binary_operator::' . $op . '(?:, binary_operator::\w+)* => type_' . $result . '::instance\(\)/', $source);
+}
+
 $root = dirname(__DIR__, 3);
 $facts = targetFacts(decode(readFile($argv[1]), 'facts'), decode(readFile($argv[2]), 'context'));
 $metadata = decode(readFile($root . '/runtime/metadata/runtime.json'), 'metadata');
@@ -385,7 +390,7 @@ $disabledCompounds = unserialize(serialize($rawMetadata));
 $disabledCompounds->compiler->integer_operators->compounds->types = [];
 $disabledCompounds->compiler->power->compound = false;
 $disabledCode = renderCompiler($disabledCompounds, $facts)['types/uint8.php'];
-requireThat(!str_contains($disabledCode, 'public function prepare_compound')
+requireThat(!str_contains(strstr(strstr($disabledCode, 'public function supports_compound'), 'public function binary_result', true), 'binary_operator::add')
     && str_contains($disabledCode, 'binary_operator::add'), 'Compound removal changed binary admission');
 foreach (['policy', 'permission'] as $change) {
     $invalid = unserialize(serialize($rawMetadata));
@@ -428,14 +433,21 @@ foreach ($asymmetric->compiler->promotions as $row) {
     $row->compound_operators = array_values(array_diff($row->compound_operators ?? [], $removed));
 }
 $asymmetricFiles = renderCompiler($asymmetric, $facts);
-requireThat(!str_contains(strstr($asymmetricFiles['types/registry.php'], '$mask = $left_family | $right_family;'), 'binary_operator::subtract')
-    && str_contains($asymmetricFiles['types/uint8.php'], 'binary_operator::subtract => true,'),
-    'Incomplete family must retain the explicitly allowed direction');
-$partialPeers = $asymmetricFiles['types/carriers.php'];
-requireThat(str_contains($partialPeers, 'if ($left === type_uint8::instance() && $right === type_int64::instance())')
-    && !str_contains($partialPeers, 'if ($left === type_int64::instance() && $right === type_uint8::instance())')
-    && !str_contains($partialPeers, 'type_registry::numeric_promotion('),
-    'An excluded equality direction must not be reconstructed from a partial family');
+// Exact fallback rows live beside the common family resolver, including those used by peers.
+$promotionBody = static function (array $files): string {
+    $source = $files['types/registry.php'];
+    $start = strpos($source, 'private static function numeric_promotion_execution');
+    $end = strpos($source, 'public static function numeric_promotion(', $start);
+    return substr($source, $start, strpos($source, "\n\t}", $end) - $start);
+};
+$partial = $promotionBody($asymmetricFiles);
+foreach (['subtract', 'equal'] as $op) {
+    $pattern = '/if \(!\$compound && match [^\n]*binary_operator::' . $op . '\\b[^\n]*\n\s*&& \$left === type_(\w+)::instance\(\) && \$right === type_(\w+)::instance/';
+    requireThat(preg_match_all($pattern, $partial, $pairs) === 1 && $pairs[1] === ['uint8'] && $pairs[2] === ['int64'],
+        "Incomplete promotion changed direction for $op");
+}
+requireThat(str_contains($asymmetricFiles['types/carriers.php'], 'type_registry::numeric_promotion(')
+    && !str_contains($asymmetricFiles['types/carriers.php'], 'if ($left === type_'), 'Peers must use the same partial rules');
 $expanded = compilerMixedNumericOperations(clone $rawMetadata->compiler, $definitions);
 requireThat(count(array_filter($expanded->promotions, static fn($row) => $row->operators !== ['true_divide'])) === 8, 'Expected both integer representations in mixed groups');
 $subset = unserialize(serialize($rawMetadata));
@@ -489,9 +501,9 @@ $subset->compiler->integer_operators->unary = [];
 $subset->compiler->integer_operators->updates = [];
 $generated = renderCompiler($subset, $facts);
 foreach (['int64', 'uint8'] as $name) {
-    requireThat(!str_contains($generated['types/' . $name . '.php'], 'public function prepare_unary')
+    requireThat(!str_contains($generated['types/' . $name . '.php'], 'public function unary_result')
         && !str_contains($generated['types/' . $name . '.php'], 'public function supports_update')
-        && str_contains($generated['types/' . $name . '.php'], 'public function prepare_condition'), 'Integer capability removal ignored');
+        && str_contains($generated['types/' . $name . '.php'], 'public function supports_scalar_condition'), 'Integer capability removal ignored');
 }
 foreach (['unary', 'updates', 'condition', 'duplicate', 'runtime'] as $change) {
     $bad = unserialize(serialize($rawMetadata));
@@ -722,14 +734,14 @@ echo "Generated native lowering, metadata admission, freshness and cleanup passe
 
 // Condition admission follows metadata independently of value conversions.
 foreach (['int64', 'uint8', 'float64', 'bool', 'string'] as $type) {
-    requireThat(str_contains($files['types/' . $type . '.php'], 'public function prepare_condition'), 'Missing generated condition handler');
+    requireThat(str_contains($files['types/' . $type . '.php'], 'public function supports_scalar_condition'), 'Missing generated condition handler');
 }
 foreach (['null'] as $type) {
-    requireThat(!str_contains($files['types/' . $type . '.php'], 'public function prepare_condition'), 'Deferred condition was generated');
+    requireThat(!str_contains($files['types/' . $type . '.php'], 'public function supports_scalar_condition'), 'Deferred condition was generated');
 }
 $without = unserialize(serialize($metadata));
 unset($without->compiler->conditions->string);
-requireThat(!str_contains(renderCompiler($without, $facts)['types/string.php'], 'public function prepare_condition'), 'Removed condition admission still generated');
+requireThat(!str_contains(renderCompiler($without, $facts)['types/string.php'], 'public function supports_scalar_condition'), 'Removed condition admission still generated');
 $bad = unserialize(serialize($metadata));
 $bad->compiler->conditions->string = 'native_bool_cast';
 try {
@@ -794,7 +806,7 @@ try {
 // Operator capability is generated, rather than inferred from native representation or conversion support.
 $without = unserialize(serialize($metadata));
 unset($without->compiler->comparisons->int64);
-requireThat(!str_contains(renderCompiler($without, $facts)['types/int64.php'], 'binary_operator::equal => type_bool::instance()'), 'Removed comparisons still generated');
+requireThat(!direct_result(renderCompiler($without, $facts)['types/int64.php'], 'equal', 'bool'), 'Removed comparisons still generated');
 $without->compiler->comparisons->float64->operators = ['equal'];
 unset($without->compiler->three_way);
 $without->compiler->promotions = [];
@@ -817,17 +829,17 @@ foreach (['type', 'operator', 'operand', 'result', 'lowering', 'ordering'] as $c
         requireThat($error->getMessage() !== '', 'Missing comparison diagnostic');
     }
 }
-requireThat(str_contains($files['types/int64.php'], 'binary_operator::equal => type_bool::instance()'), 'Wrong generated result identity');
+requireThat(direct_result($files['types/int64.php'], 'equal', 'bool'), 'Wrong generated result identity');
 
 // Arithmetic capabilities disappear with their metadata rows, including required public headers.
 $without = unserialize(serialize($metadata));
 unset($without->compiler->arithmetic->int64);
 $limited = renderCompiler($without, $facts)['types/int64.php'];
-requireThat(!str_contains($limited, 'binary_operator::add => type_int64::instance()') && !str_contains($limited, 'scpp::int64_divide('), 'Removed arithmetic still generated');
+requireThat(!direct_result($limited, 'add', 'int64') && !str_contains($limited, 'scpp::int64_divide('), 'Removed arithmetic still generated');
 $without = unserialize(serialize($metadata));
 unset($without->compiler->arithmetic->int64->operators->divide);
 $limited = renderCompiler($without, $facts)['types/int64.php'];
-requireThat(!str_contains($limited, 'binary_operator::divide => type_int64::instance()') && str_contains($limited, 'binary_operator::remainder'), 'Removed division still generated');
+requireThat(!direct_result($limited, 'divide', 'int64') && str_contains($limited, 'binary_operator::remainder'), 'Removed division still generated');
 foreach (['type', 'operator', 'overflow', 'lowering', 'result'] as $change) {
     $bad = unserialize(serialize($metadata));
     match ($change) {
@@ -844,7 +856,7 @@ foreach (['type', 'operator', 'overflow', 'lowering', 'result'] as $change) {
         requireThat($error->getMessage() !== '', 'Missing arithmetic diagnostic');
     }
 }
-requireThat(str_contains($files['types/int64.php'], 'binary_operator::add => type_int64::instance()'), 'Arithmetic result identity');
+requireThat(direct_result($files['types/int64.php'], 'add', 'int64'), 'Arithmetic result identity');
 
 // Entry binding owns only the ABI symbol/header, with a bounded native result contract.
 $boundEntry = unserialize(serialize($metadata));
@@ -1127,7 +1139,7 @@ foreach (['arithmetic', 'unary'] as $section) {
     unset($without->compiler->$section->float64);
     if ($section === 'arithmetic') $without->compiler->promotions = array_values(array_filter($without->compiler->promotions, static fn($row) => $row->result === 'bool_t'));
     $limited = renderCompiler($without, $facts)['types/float64.php'];
-    requireThat(!str_contains($limited, $section === 'arithmetic' ? 'binary_operator::divide =>' : 'public function prepare_unary'), 'Removed float capability still generated');
+    requireThat(!str_contains($limited, $section === 'arithmetic' ? 'binary_operator::divide =>' : 'public function unary_result'), 'Removed float capability still generated');
 }
 foreach (['remainder', 'unchecked_division', 'compound_policy'] as $change) {
     $bad = unserialize(serialize($metadata));
@@ -1161,7 +1173,7 @@ $compoundBody = static function (string $code): string {
 };
 requireThat(str_contains($compoundBody($files['types/int64.php']), 'binary_operator::add')
     && !str_contains($compoundBody($limited), 'binary_operator::add')
-    && str_contains($limited, 'binary_operator::add => type_int64::instance()'), 'Compound policy changed ordinary addition');
+    && direct_result($limited, 'add', 'int64'), 'Compound policy changed ordinary addition');
 
 foreach (['type_int64', 'type_bool', 'type_uint8', 'type_float64', 'type_null'] as $class) {
     $class = 'scpp\\compiler\\' . $class;
@@ -1225,7 +1237,7 @@ requireThat(!str_contains($code, 'update_operator::increment') && str_contains($
 // Unary admission and lowering both disappear when their metadata capability is removed.
 $without = unserialize(serialize($metadata));
 unset($without->compiler->unary->int64);
-requireThat(!str_contains(renderCompiler($without, $facts)['types/int64.php'], 'public function prepare_unary'), 'Removed unary capability still generated');
+requireThat(!str_contains(renderCompiler($without, $facts)['types/int64.php'], 'public function unary_result'), 'Removed unary capability still generated');
 $limited = unserialize(serialize($metadata));
 $limited->compiler->unary->int64->operators = ['negative'];
 $limitedSource = renderCompiler($limited, $facts)['types/int64.php'];
@@ -1251,7 +1263,7 @@ $without = unserialize(serialize($metadata));
 unset($without->compiler->three_way);
 $without->compiler->promotions = [];
 unset($without->compiler->power);
-requireThat(!str_contains(renderCompiler($without, $facts)['types/int64.php'], 'public function prepare_binary'), 'Removed promotion still generated');
+requireThat(!str_contains($promotionBody(renderCompiler($without, $facts)), 'binary_operator::'), 'Removed promotion still generated');
 foreach (['missing_conversion', 'duplicate', 'operator', 'execution', 'context'] as $change) {
     $bad = unserialize(serialize($metadata));
     match ($change) {
@@ -1317,9 +1329,8 @@ unset($limited->compiler->power);
 conversion_row($limited, 'int64', 'float64')->promotion_operators = ['less'];
 $limited->compiler->promotions = array_values(array_filter($limited->compiler->promotions, static fn($row) => $row->result === 'bool_t'));
 foreach ($limited->compiler->promotions as $promotion) $promotion->operators = ['less'];
-$code = renderCompiler($limited, $facts)['types/int64.php'];
-$promotionMethod = substr($code, strpos($code, 'public function prepare_binary'));
-requireThat(str_contains($promotionMethod, 'binary_operator::less => true') && !str_contains($promotionMethod, 'binary_operator::greater'), 'Promotion subset ignored');
+$promotionMethod = $promotionBody(renderCompiler($limited, $facts));
+requireThat(str_contains($promotionMethod, 'binary_operator::less =>') && !str_contains($promotionMethod, 'binary_operator::greater'), 'Promotion subset ignored');
 $bad = unserialize(serialize($metadata));
 conversion_row($bad, 'float64', 'int64')->promotion_operators = ['less'];
 try {
@@ -1346,7 +1357,7 @@ requireThat(!str_contains(renderCompiler($without, $facts)['types/float64.php'],
 $without = unserialize(serialize($metadata));
 $without->compiler->power->compound = false;
 foreach ($without->compiler->promotions as $row) unset($row->compound_operators);
-requireThat(!str_contains(renderCompiler($without, $facts)['types/float64.php'], 'public function prepare_compound'), 'Removed compound permission still generated');
+requireThat(!preg_match('/if \(\$compound\) \{[^}]*binary_operator::|if \(\$compound && match/', $promotionBody(renderCompiler($without, $facts))), 'Removed compound permission still generated');
 foreach (['direction', 'operator', 'duplicate'] as $change) {
     $bad = unserialize(serialize($metadata));
     match ($change) {

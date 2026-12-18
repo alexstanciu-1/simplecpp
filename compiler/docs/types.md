@@ -93,8 +93,8 @@ byte-for-byte with the default metadata, including the inventory version.
 - `accepts_name()` and `type_registry::resolve()` provide canonical registration.
 - `type_registry::literal()` supplies generated literal spelling lookup to the parser.
 - Generated `supports_compound($operator)` separates compound syntax availability from arithmetic admission.
-- Generated `binary_result(operator, right_type)` supplies shared operator admission without requiring syntax.
-- `prepare_binary()` attaches ordinary expression facts using that query; compound writes use it directly.
+- Generated `binary_result(operator, right_type)` supplies direct rules. The shared `calculation()` query also checks flavor, promotion and compound permissions and returns execution and conversion facts.
+- `prepare_binary()` and `prepare_compound()` attach these facts to their respective nodes. Whole-value `supports_identity()` answers the generic strict comparison requirement, including shared identity and state-preserving nullable comparison.
 - `lower_cpp_binary()` emits the approved operation.
 - `prepare_literal()` validates a literal and attaches its value/type to the AST.
 - `prepare_conversion(value, context)` selects a packed `value_conversion` integer at a destination boundary.

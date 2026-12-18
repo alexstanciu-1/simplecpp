@@ -90,7 +90,7 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
 }
 
 /** Publish shared operand participation and the equality group that consumes it. */
-function compilerPeerEquality(mixed $carriers, array $definitions, array $promotions, array $binary, array $numericRows = []): string {
+function compilerPeerEquality(mixed $carriers, array $promotions, array $binary): string {
     $template = readFile(__DIR__ . '/../templates/carriers/peer_equality.php.tpl');
     $rule = $carriers->peer_equality ?? null;
     $participation = $carriers->operand_participation ?? null;
@@ -124,7 +124,7 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
     }
     requireThat($arms !== [], 'Empty peer equality rule');
     ksort($arms, SORT_STRING);
-    $mixed = compilerMixedPeerBindings(at($rule, 'payloads'), $operators, $definitions, $promotions, $binary, $numericRows);
+    $mixed = compilerMixedPeerBindings(at($rule, 'payloads'), $operators, $promotions, $binary);
     $observations = '';
     if (isset($rule->result_observations)) {
         $obs = $rule->result_observations;
@@ -153,7 +153,7 @@ function compilerPeerEquality(mixed $carriers, array $definitions, array $promot
 }
 
 /** Emit carrier payload recipes from the same normalized scalar plans used by plain comparisons. */
-function compilerMixedPeerBindings(mixed $payloads, array $operators, array $definitions, array $promotions, array $binary, array $numericRows = []): array {
+function compilerMixedPeerBindings(mixed $payloads, array $operators, array $promotions, array $binary): array {
     fields($payloads, ['matching_types', 'scalar_pairs']);
     literals($payloads, ['matching_types' => true]);
     literals($payloads, ['scalar_pairs' => 'admitted_scalar_comparisons']);
@@ -173,24 +173,10 @@ function compilerMixedPeerBindings(mixed $payloads, array $operators, array $def
     }
     $selected = array_merge(array_keys($operators), array_values($operators));
     $grouped = false;
-    foreach ($promotions as $left => $rows) {
-        $arms = [];
-        foreach ($rows as $index => $row) {
-            foreach (array_intersect($row['operators'], $selected) as $operator) {
-                requireThat($row['result'] === 'bool_t', 'Peer comparison must return bool');
-                if (in_array($operator, $numericRows[$left][$index] ?? [], true)) {
-                    $grouped = true;
-                    continue;
-                }
-                $exec = 'type_' . $definitions[$row['execution']]['class'] . '::instance()';
-                $arms[$row['right']][] = "\t\t\tbinary_operator::$operator => new prepared_peer_equality(\$comparator, $exec, "
-                    . "value_conversion::{$row['left_conversion']}, value_conversion::{$row['right_conversion']}),";
-            }
-        }
-        foreach ($arms as $right => $bindings) {
-            $mixed[] = "\tif (\$left === type_{$definitions[$left]['class']}::instance() && \$right === type_{$definitions[$right]['class']}::instance()) {\n"
-                . "\t\treturn match (\$operator) {\n" . implode("\n", $bindings) . "\n\t\t\tdefault => null,\n\t\t};\n\t}";
-        }
+    foreach ($promotions as $rows) foreach ($rows as $row) {
+        if (!array_intersect($row['operators'], $selected)) continue;
+        requireThat($row['result'] === 'bool_t', 'Peer comparison must return bool');
+        $grouped = true;
     }
     if ($grouped) {
         array_unshift($mixed, <<<'PHP'

@@ -2,6 +2,8 @@
 
 Doc Status: supporting
 
+[Operator discovery](operator_discovery/run.sh) runs with `bash compiler/tests/compiler_capabilities/operator_discovery/run.sh` from the root with Linux Clang, libc++ and built runtime and LLVM support archives. Set `OPT=-O2` for the optimized sanitizer run. It compares incremental and fresh output and runs a four-flavor module on both backends. For the independent 37-type preparation table, use `php compiler/tests/compiler_capabilities/operator_discovery/matrix.php "$(mktemp -d)"` with numeric, JSON and filesystem published.
+
 [Scalar writes pilot](scalar_writes/README.md) runs the on-demand PHP coverage table.
 
 [Inactive field lifetimes](inactive_storage/run.sh) runs on demand with Linux Clang, libc++, GNU-compatible linker wrapping and the JSON-enabled runtime archives. Run `bash compiler/tests/compiler_capabilities/inactive_storage/run.sh` from the root. It checks both emitted programs, injects constructor failures and tests an over-aligned native value with a deleted default and a throwing copy.

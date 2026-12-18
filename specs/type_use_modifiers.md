@@ -231,8 +231,13 @@ an independent integer index. A generic search can take a needle of type `T`
 and return `?int`. A declaration with
 `where T: Copyable, Equatable` can compare two values of `T` with `===`.
 The concrete type supplies its existing same-type identity rule, including
-object identity for shared handles. A search can return zero for the first
-position and null for a miss.
+object identity for shared handles. A nullable value satisfies `Equatable`
+when its whole-value strict comparison is available in the generic body's
+source flavor. Two absent values compare equal, exactly one absence compares
+unequal and two present values use the payload comparator. Comparing with a
+null literal alone or extracting a checked payload does not supply this
+promise. Copying, ordering and hashing require their own permissions.
+A search can return zero for the first position and null for a miss.
 
 A typed callback can reference the function's type parameters in its inputs
 and result. Once the type arguments are bound, the callback uses the ordinary

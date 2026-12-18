@@ -19,10 +19,10 @@ The token-to-operator map is shared; adding a recognized spelling does not itsel
 admit operand types. PHP compound writes require an existing binding, unlike plain
 first writes.
 
-Generated compound handlers attach calculation identity, operand conversions and
+Shared compound preparation attaches calculation identity, operand conversions and
 result write-back to the existing assignment AST. Preparation resolves the destination
-once and prepares the RHS once. Same-type admission reuses `binary_result()` and
-`supports_compound($operator)`; mixed handlers consume the generated promotion/conversion plan.
+once and prepares the RHS once. The common `calculation()` query checks compound
+permission before using generated direct results or a writable promotion rule.
 There is no synthetic expression tree. The [integer extension](integer_compounds.md)
 describes the prepared fields and separate conversion context.
 

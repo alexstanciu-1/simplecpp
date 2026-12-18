@@ -281,6 +281,21 @@ trait stored_value_type
 	}
 }
 
+/** Native prefix and postfix spellings for a metadata-approved scalar update. */
+trait scalar_update_spelling
+{
+	/** Render only an admitted prefix or postfix operation. */
+	public function lower_cpp_update(update_operator $operator, string $target, bool $postfix): string
+	{
+		if (!$this->supports_update($operator)) throw new \LogicException('Update operation was not approved');
+		$spelling = match ($operator) {
+			update_operator::increment => '++',
+			update_operator::decrement => '--',
+		};
+		return $postfix ? $target . $spelling : $spelling . $target;
+	}
+}
+
 /** Scalar collection publication remains independent of native lifecycle evidence. */
 trait published_scalar_collection
 {
@@ -547,7 +562,7 @@ interface counted_collection_type
 /** Python membership uses the receiver's containment semantics for a prepared needle. */
 interface membership_type
 {
-	public function prepare_membership(ast_binary_expression $site): void;
+	public function membership_error(type_definition $needle): ?string;
 	/** @param array<string,bool> $headers */
 	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string;
 }
@@ -1312,18 +1327,41 @@ abstract class type_definition
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported literal for type: ' . $this->name);
 	}
 
+	/** A same-type promise observes the whole value, independently of copy permission. */
+	public function supports_identity(flavor $flavor): bool
+	{
+		return $this->calculation(binary_operator::identical, $this, $flavor) === type_bool::instance();
+	}
+
+	/** Resolve eager payload calculations without synthetic syntax or per-expression allocation.
+	 * A writable destination has its own promotion domain and must authorize the final store. */
+	final public function calculation(binary_operator $operator, type_definition $right, flavor $flavor, bool $compound = false,
+		?type_definition &$execution = null, ?int &$left_conversion = null, ?int &$right_conversion = null, ?int &$write_back = null): ?type_definition
+	{
+		if (($compound && !$this->supports_compound($operator)) || !$this->binary_syntax_allowed($operator, $flavor)) return null;
+		$left_conversion = $right_conversion = $write_back = value_conversion::identity;
+		if ($this !== $right || $operator === binary_operator::power) {
+			$execution = type_registry::numeric_promotion($this, $right, $operator, $compound, $left_conversion, $right_conversion, $write_back);
+			if ($execution !== null) return $execution->binary_result($operator, $execution)
+				?? throw new \LogicException('Missing result for a generated numeric promotion');
+		}
+		$execution = $this;
+		$result = $this->binary_result($operator, $right);
+		return $compound && $result !== $this ? null : $result;
+	}
+
 	/** Attach ordinary binary facts through generated type admission. */
 	public function prepare_binary(ast_binary_expression $value): void
 	{
-		$result = $this->binary_result($value->operator, $value->right->value_type());
-		if (($value->left->value_type() !== $this) || ($result === null) || !$this->binary_syntax_allowed($value->operator, $value)) {
+		$result = $this->calculation($value->operator, $value->right->value_type(), $value->source()->flavor, false, $execution, $lc, $rc);
+		if ($value->left->value_type() !== $this || $result === null) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported binary operands or operator');
 		}
-		$value->settle_binary($result);
+		$value->settle_binary($result, $execution, $lc, $rc);
 	}
 
 	/** Generated flavor restrictions apply only when an operation has flavor-specific spelling. */
-	public function binary_syntax_allowed(binary_operator $operator, ast_node $site): bool
+	public function binary_syntax_allowed(binary_operator $operator, flavor $flavor): bool
 	{
 		return true;
 	}
@@ -1358,13 +1396,13 @@ abstract class type_definition
 		return null;
 	}
 
-	/** Attach same-type compound facts without creating synthetic binary syntax. */
+	/** Reuse calculation discovery with the independently authorized write-back. */
 	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
 	{
-		if (!$this->supports_compound($value->operator) || !$this->binary_syntax_allowed($value->operator, $value) || ($this->binary_result($value->operator, $right) !== $this)) {
+		if ($this->calculation($value->operator, $right, $value->source()->flavor, true, $execution, $lc, $rc, $back) === null) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported compound operands or write-back type');
 		}
-		$value->settle_compound($this, value_conversion::identity, value_conversion::identity, value_conversion::identity);
+		$value->settle_compound($execution, $lc, $rc, $back);
 	}
 
 	/** Compound writes may remain unavailable even when ordinary arithmetic is supported. */
@@ -1438,10 +1476,19 @@ abstract class type_definition
 		return false;
 	}
 
-	/** Generated numeric prefix admission attaches only the result identity to the original AST. */
-	public function prepare_unary(ast_unary_expression $value): void
+	/** Published prefix operations can change the result domain. */
+	public function unary_result(unary_operator $operator): ?type_definition
 	{
-		throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported unary operand or operator');
+		return null;
+	}
+
+	final public function prepare_unary(ast_unary_expression $value): void
+	{
+		$result = $this->unary_result($value->operator);
+		if ($value->operand->value_type() !== $this || $result === null) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported unary operand or operator');
+		}
+		$value->settle_unary($result);
 	}
 
 	public function lower_cpp_unary(unary_operator $operator, string $operand): string
@@ -1452,7 +1499,10 @@ abstract class type_definition
 	/** Conditions are a separate semantic boundary from typed boolean conversion. */
 	public function prepare_condition(ast_expression $value): void
 	{
-		throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported condition type: ' . $this->name);
+		if (!$this->supports_scalar_condition()) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported condition type: ' . $this->name);
+		}
+		if ($value->value_type() !== $this) throw new \LogicException('Condition type does not match its prepared operand');
 	}
 
 	public function lower_cpp_condition(string $value, bool $negated = false): string

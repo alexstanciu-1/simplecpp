@@ -273,12 +273,12 @@ final class Generic_Capabilities
 	public const array FLAGS = ['Movable' => self::MOVE, 'Copyable' => self::COPY, 'Equatable' => self::EQUALITY, 'DefaultConstructible' => self::DEFAULT_INIT];
 
 	/** Check the same promises for functions, record substitutions and receiver-bound methods. */
-	public static function require_argument(type_definition $type, ast_node $site, int $flags /** uint8 */, string $subject): void
+	public static function require_argument(type_definition $type, ast_node $site, int $flags /** uint8 */, string $subject, flavor $flavor): void
 	{
 		$missing = match (true) {
 			($flags & self::MOVE) && !$type->supports_value_move() => 'Movable',
 			($flags & self::COPY) && !self::supports_copy($type) => 'Copyable',
-			($flags & self::EQUALITY) && !self::supports_equality($type) => 'Equatable',
+			($flags & self::EQUALITY) && !$type->supports_identity($flavor) => 'Equatable',
 			($flags & self::DEFAULT_INIT) && !self::supports_default($type) => 'DefaultConstructible',
 			default => null,
 		};
@@ -290,13 +290,6 @@ final class Generic_Capabilities
 		if (!default_construction::of($type)->available()) return false;
 		$ctor = $type instanceof record_type_definition ? $type->constructor() : null;
 		return !$ctor?->is_private && !$ctor?->is_protected;
-	}
-
-	/** Reuse published same-type identity and the ordinary shared-owner identity rule. */
-	public static function supports_equality(type_definition $element): bool
-	{
-		return $element instanceof shared_record_type_definition
-			|| $element->binary_result(binary_operator::identical, $element) === type_bool::instance();
 	}
 
 	/** Use the same source operation for concrete and constrained values. */

@@ -4,6 +4,13 @@ Doc Status: planning
 
 Last reviewed: 2026-12-18
 
+**Composition 2.1** — [Operator capability discovery](operator_discovery.md). OD1–OD8 complete. Generic Equatable accepts nullable values with whole-value strict identity. The 6,468 expression comparisons matched baseline. Typed Python vector membership still has a lowering gap.
+
+**Storage and lifetime follow-ups** — 1.1–1.8 closed for the agreed scope. Revisit these separately after moving to operators and conversions. Automatic borrowing remains deferred.
+
+- **1.9 — Move-only aggregates and derived transfer capabilities.** Derive copy, move construction and replacement independently from members, starting with a unique owner field. Review rollback, partial moves and final release before changing [field admission](../../ownership_slice.md).
+- **1.10 — Replacement of values with authored destruction.** Prove safe staged replacement for nested authored cleanup, including nullable refill, failed acquisition and exactly-once destruction. Preserve [formation independently of replacement](../../type_use_modifiers.md) until the operation is proved.
+
 **Composition 1.8** — [Core managed fields](core_field_storage.md#cf1cf7-verification). Both builders and both exception spellings compose in structs, shared classes and value classes. The 150-case matrix has 136 dual emissions, 14 expected reference restrictions and no lowering failures.
 
 **Composition 1.7** — [Borrowing, aliasing and reference lifetime](borrowing_aliasing.md#b1b7-results) B1–B7. Same-origin slot returns, cursor aliases and stable guard proofs. The standard and expanded matrices have no remaining lowering failures.

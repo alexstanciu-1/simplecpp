@@ -73,13 +73,12 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return $element === $this ? $this : null;
 	}
 
-	public function prepare_membership(ast_binary_expression $site): void
+	public function membership_error(type_definition $needle): ?string
 	{
-		$needle = $site->left->type_def();
 		if ($needle !== $this && !$this->accepts_scalar($needle)) {
-			throw new diagnostic($site->source(), $site->left->byte_start(), 'Unsupported boxed membership operand');
+			return 'Unsupported boxed membership operand';
 		}
-		$site->settle_binary(type_bool::instance(), $this);
+		return null;
 	}
 
 	/** @param array<string,bool> $headers */
@@ -340,10 +339,9 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	}
 
 	/** Complement produces an integer after checking the stored kind. */
-	public function prepare_unary(ast_unary_expression $value): void
+	public function unary_result(unary_operator $operator): ?type_definition
 	{
-		if ($value->operator !== unary_operator::bit_not) parent::prepare_unary($value);
-		$value->settle_unary(type_int64::instance());
+		return $operator === unary_operator::bit_not ? type_int64::instance() : null;
 	}
 
 	private function python_equality(ast_binary_expression $value): bool
@@ -376,7 +374,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 
 	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
 	{
-		if (!$this->supports_compound($value->operator) || $this->binary_result($value->operator, $right) !== $this) {
+		if ($this->calculation($value->operator, $right, $value->source()->flavor, true) === null) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported compound operands or write-back type');
 		}
 		$conversion = $this->prepare_scalar_conversion($value->value, conversion_context::typed_destination);

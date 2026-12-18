@@ -53,15 +53,15 @@ abstract class vector_type_definition extends type_definition implements readonl
 	}
 
 	/** Admit the scalar and shared-owner equality domains that have Python representations. */
-	public function prepare_membership(ast_binary_expression $site): void
+	public function membership_error(type_definition $needle): ?string
 	{
-		foreach ([$this->element_type, $site->left->type_def()] as $type) {
+		foreach ([$this->element_type, $needle] as $type) {
 			if (!type_registry::is_numeric_scalar($type) && $type !== type_bool::instance()
 				&& $type !== type_string::instance() && $type !== type_null::instance() && !($type instanceof shared_record_type_definition)) {
-				throw new diagnostic($site->source(), $site->byte_start(), 'Python vector membership requires scalar or shared-handle values');
+				return 'Python vector membership requires scalar or shared-handle values';
 			}
 		}
-		$site->settle_binary(type_bool::instance(), $this);
+		return null;
 	}
 
 	/**

@@ -428,7 +428,7 @@ final class Type_Resolution
 		if ($record_family !== null) {
 			$arguments = $key === null ? [$element] : [$element, $key];
 			foreach (array_values($record_family->generic_parameters) as $position => $flags) {
-				Generic_Capabilities::require_argument($arguments[$position], $position ? $second : $child, $flags, 'Generic record argument');
+				Generic_Capabilities::require_argument($arguments[$position], $position ? $second : $child, $flags, 'Generic record argument', $record_family->source()->flavor);
 			}
 			$record = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches());
 			$type = $record->definition;
