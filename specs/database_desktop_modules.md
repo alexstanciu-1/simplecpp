@@ -28,6 +28,13 @@ Copying grants no additional thread, borrowing or lifetime permissions.
 
 The UI thread requirements still apply to desktop handles. Retention does
 not make toolkit operations or final toolkit cleanup safe on a worker.
+The thread that first successfully initializes GTK owns desktop operations
+and final release of application, window, event and Webview state. This
+includes indirect release through the queue, a retained view, a capture,
+frame abandonment, exception unwinding and shutdown. Native callers must
+end these lifetimes on the owner thread. A wrong-thread last release terminates
+before state destruction. No deferred disposal queue is provided.
+Database handle aliasing alone grants no concurrent access.
 
 A project selects each provider through its runtime module dependencies. Webview also selects UI. PHP projects can use mysqli receiver syntax when mysqli is selected. General database and desktop names follow the project general-API visibility rules. Generated bindings call the native target directly. Native SDK types stay in the compiled providers.
 

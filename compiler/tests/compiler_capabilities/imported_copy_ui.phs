@@ -16,3 +16,45 @@ if (isset(ui_app_next_event($another))) { return 22; }
 ui_app_exit($another);
 if (ui_app_poll($app) || ui_event_type($saved) !== "window_close" || !isset(ui_event_window($saved))) { return 23; }
 if (is_success(ui_window_create($app, "Exited", 200, 120))) { return 24; }
+
+async function suspended_app():ui_app {
+    $local ui_app = ui_app_create();
+    await async_sleep_ms(1);
+    return $local;
+}
+
+function app_steps():Iterator<int> {
+    $local ui_app = ui_app_create();
+    yield 11;
+    ui_app_exit($local);
+    yield 13;
+}
+
+function failed_steps():Iterator<int> {
+    $local ui_app = ui_app_create();
+    yield 17;
+    throw new Exception("producer failed");
+}
+
+$restored = async_wait(suspended_app());
+$stop = function () use ($restored):void { ui_app_exit($restored); };
+$stop();
+if (is_success(ui_window_create($restored, "Stopped", 200, 120))) { return 25; }
+$total = 0;
+foreach (app_steps() as $step) { $total += $step; break; }
+foreach (app_steps() as $step) { $total += $step; }
+try {
+    foreach (failed_steps() as $step) { $total += $step; }
+    return 26;
+} catch (Exception $failure) {
+    if ($total !== 52) { return 27; }
+}
+
+$numbers vector<int> = [5];
+$observed vector<int> = parallel {
+    job (read: $s = segment($numbers,0,1), value: $ready = ui_app_poll($restored)) {
+        if ($ready) { return 0; }
+        return $s[0];
+    }
+};
+if ($observed[0] !== 5) { return 28; }

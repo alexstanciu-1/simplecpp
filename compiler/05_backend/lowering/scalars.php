@@ -35,7 +35,8 @@ final class Scalar_Lowering
 		$native_value_result = !$fn->returns_reference && ($storage === carrier_storage::native_scalar
 			|| ($result instanceof type_result_vector_string && !$fn->is_async)
 			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
-			|| (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::stored_native_handle($result)
+			|| Scalar_Function_Lowering::stored_native_handle($result)
+			|| (!$fn->is_async && ($result instanceof text_builder_type
 				|| Scalar_Function_Lowering::native_nullable_handle_signature($result)
 				|| Scalar_Function_Lowering::nullable_native_vector($result) || Scalar_Function_Lowering::nullable_hash($result))));
 		$native_result = $native_value_result || !$fn->returns_reference && ($task_carrier || $storage === carrier_storage::result_text);
@@ -239,7 +240,7 @@ final class Scalar_Lowering
 		$name = $fn->name();
 		$called = $fn->instance?->called->declaration();
 		if ($called !== null && $called !== $fn->parent) $name = $called->name() . '::' . $name;
-		$task_slot = $fn->is_async && ($string_result || $optional_record || $task_carrier || $storage === carrier_storage::split
+		$task_slot = $fn->is_async && ($string_result || $optional_record || $task_carrier || Scalar_Function_Lowering::stored_native_handle($result) || $storage === carrier_storage::split
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
 		$record_result = $optional_record || $cursor_result || (!$fn->returns_reference && Lowered_Declarations::managed_record($result));
 		return new scalar_signature($fn->is_implicit_entry ? '@entry' : Lowered_Declarations::symbol($name), $inputs, $fn->reference_return_origin, $void, $parameter_types,

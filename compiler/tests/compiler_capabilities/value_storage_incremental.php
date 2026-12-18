@@ -7,7 +7,7 @@ require_once __DIR__ . '/../../05_backend/lowering/scalars.php';
 require_once __DIR__ . '/../../05_backend/emit_cpp/program.php';
 
 use scpp\compiler\{carrier_storage, diagnostic, diagnostic_group, entry_target, flavor, Generic_Capabilities, Incremental_Project, Lowered_Declarations, source_file,
-	Cpp_Native_Models, lowered_nullable_string_write, nullable_string_write, scalar_place, Program_Frontend, Source_Frontend, type_definition, type_registry, Value_Storage};
+	Cpp_Native_Models, lowered_nullable_string_write, nullable_string_write, scalar_place, Program_Frontend, Source_Frontend, thread_access, type_definition, type_registry, Value_Storage};
 
 function check_storage(bool $ok, string $message): void
 {
@@ -60,9 +60,43 @@ foreach (['int', 'float', 'bool', 'string', 'byte', 'int8', 'int16', 'int32', 'u
 foreach (['file_lock_handle', 'file_pin_handle', 'file_stamp', 'text_builder', 'json_pull_reader', 'process_channel', 'fcgi_request', 'mysqli_stmt', 'mysqli_batch', 'mysqli_layout', 'mysqli_result', 'ui_app', 'ui_event', 'ui_window', 'webview'] as $name) {
 	$type = type_registry::resolve($name);
 	if ($type === null) continue;
+	$affinity = in_array($name, ['ui_app', 'ui_event', 'ui_window', 'webview'], true) ? thread_access::ui : thread_access::confined;
+	check_storage(thread_access::of($type) === $affinity && !thread_access::transferable($type), $name . ' provider affinity');
 	check_storage($type->supports_value_copy(), $name . ' provider promise');
 	check_storage($type->supports_storage() && $type->concrete_storage_support('copy_constructible') === null,
 		$name . ' native storage does not grant copy');
+}
+check_storage(thread_access::of($scalar) === thread_access::scalar, 'Worker scalar');
+$isolated = storage_type('struct S { public int $n; } struct Pair { public S $s; public bool $ok; } $p Pair;');
+check_storage(thread_access::of($isolated) === thread_access::isolated && !thread_access::transferable($isolated), 'Borrow only through a segment');
+foreach (['?int', 'shared<S>', 'weak<S>', 'unique<S>'] as $name) {
+	$type = storage_type('struct S { public int $n; } $v ' . $name . ';');
+	check_storage(thread_access::of($type) === thread_access::confined, $name . ' inherited scalar access');
+}
+if (type_registry::resolve('ui_app') !== null) {
+	$dir = $argv[1] . '/ui-affinity';
+	mkdir($dir);
+	file_put_contents($dir . '/module.json', '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["ui"]}}}');
+	file_put_contents($dir . '/main.phs', 'class Node {public ?Node $next; public ui_app $app; public function __construct(ui_app $a){$this->app=$a;}}
+		$r=ui_app_create(); $a ui_app=$r; $n=new Node($a); $f=function () use ($n):int {return 1;}; return 0;');
+	$program = (new Program_Frontend())->prepare((new scpp\compiler\Module_Loader())->load($dir . '/module.json'), new entry_target(31));
+	$statements = $program->entry->body()->statements;
+	foreach ([0, 1, 2] as $i) check_storage(thread_access::of($statements[$i]->type_def()) === thread_access::ui, 'Lost provider through result or owner');
+	check_storage(thread_access::environment($statements[3]->initializer) === thread_access::ui, 'Captured owner lost affinity');
+	foreach ([
+		'struct Box {public ui_window $window;} function jobtest(segment<Box> $s):int {return 1;}' => 'isolated inline elements',
+		'$app ui_app=ui_app_create(); $v vector<int> = [2]; $r=parallel {job (read: $s=segment($v,0,1), value: $x=$app) {return $s[0];}};' => 'numeric or boolean scalar',
+		'function helper():int {ui_app_create();return 1;} function jobtest(segment<int> $s):int {return helper();}
+			$v vector<int> = [2]; $r=mt_join(jobtest(segment($v,0,1)));' => 'MT safety:',
+	] as $source => $reason) {
+		file_put_contents($dir . '/main.phs', $source . ' return 0;');
+		try {
+			(new Program_Frontend())->prepare((new scpp\compiler\Module_Loader())->load($dir . '/module.json'), new entry_target(31));
+			throw new RuntimeException('Unexpected desktop transfer');
+		} catch (diagnostic|diagnostic_group $error) {
+			check_storage(str_contains($error->getMessage(), $reason), $error->getMessage());
+		}
+	}
 }
 $null = storage_type('$v null = null;');
 check_storage($null->supports_storage() && !$null->supports_inferred_local() && $null->permits_program_storage(static: false),
@@ -372,6 +406,11 @@ foreach ([
 
 // A changed signature or symbolic copy promise must invalidate the body even for a concrete int caller.
 foreach ([
+	'isolation' => [
+		'function inspect(segment<Pair> $s):int {return 1;} return 0;',
+		'struct Leaf {public %s $member;} struct Pair {public Leaf $leaf;}',
+		['int', 'string', 'int'], 'Segment requires isolated inline elements',
+	],
 	'construction' => [
 		'$v int; $r Item; return $r->n + $v;',
 		'struct Item {public int $n; public function __construct(int $n%s) {$this->n=$n;}}',
@@ -392,20 +431,21 @@ foreach ([
 	$previous = [];
 	foreach ($edits as $index => $edit) {
 		$path = $root . '/provider.phs';
+		$invalid = $revision === 'isolation' ? $edit === 'string' : $edit === '';
 		file_put_contents($path, sprintf($provider, $edit));
 		touch($path, ++$stamp);
 		foreach ([$project, new Incremental_Project($root, $root . '/fresh' . $index, new entry_target(31))] as $build) {
 			try {
 				$build->run();
-				check_storage($edit !== '', 'Invalid revision accepted ' . $revision);
+				check_storage(!$invalid, 'Invalid revision accepted ' . $revision);
 			} catch (diagnostic|diagnostic_group $error) {
-				check_storage($edit === '' && str_contains($error->getMessage(), $expected), $error->getMessage());
+				check_storage($invalid && str_contains($error->getMessage(), $expected), $error->getMessage());
 			}
 		}
 		$units = storage_units($root . '/resident');
-		if ($edit === '') check_storage($units === $previous, 'Invalid revision replaced valid units ' . $revision);
+		if ($invalid) check_storage($units === $previous, 'Invalid revision replaced valid units ' . $revision);
 		else {
-			check_storage(($revision === 'copy' ? (!$previous || $units === $previous) : $units !== $previous) && $units === storage_units($root . '/fresh' . $index), 'Stale revision ' . $revision);
+			check_storage(($revision !== 'construction' ? (!$previous || $units === $previous) : $units !== $previous) && $units === storage_units($root . '/fresh' . $index), 'Stale revision ' . $revision);
 			check_storage($project->run()['preparation']['prepared'] === 0, 'No-op revisited ' . $revision);
 			$previous = $units;
 		}

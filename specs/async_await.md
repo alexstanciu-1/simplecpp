@@ -10,6 +10,10 @@ adaptation remain separate work. Async parameters must be owned values; referenc
 parameters and reference results reject. Local values and their cleanup remain
 alive across suspension. The `tasks` module's cross-thread transfer rules do not
 apply to cooperative async calls.
+Suspension preserves the execution thread and any owner-thread obligations
+of live values. Resume, return delivery and frame destruction, including
+failure cleanup, must respect them. A retained resource result owns its
+value until delivery or cleanup.
 
 The Python flavor uses typed `async def` declarations and indented suites. A
 top-level direct await uses the same blocking bridge as the other flavors.

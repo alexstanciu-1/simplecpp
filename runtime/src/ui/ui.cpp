@@ -4,19 +4,21 @@
 #include <string>
 
 namespace scpp::detail {
-static std::mutex init_mutex;
-static std::thread::id owner;
-bool ui_thread() {
-    std::lock_guard lock(init_mutex);
-    return owner == std::this_thread::get_id();
+// Claim GTK once, only after successful initialization. Thread IDs can be reused.
+static thread_local bool owns_ui = false;
+bool ui_thread() noexcept {
+    return owns_ui;
 }
 static bool initialize() {
+    if (owns_ui)
+        return true;
+    static std::mutex init_mutex;
+    static bool claimed = false;
     std::lock_guard lock(init_mutex);
-    if (owner != std::thread::id{})
-        return owner == std::this_thread::get_id();
-    if (!gtk_init_check(nullptr, nullptr))
+    if (claimed || !gtk_init_check(nullptr, nullptr))
         return false;
-    owner = std::this_thread::get_id();
+    claimed = true;
+    owns_ui = true;
     return true;
 }
 ui_window_state::~ui_window_state() {

@@ -519,7 +519,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if ($definition['literal_family'] === 'string') $literalMethods = strtr(readFile(__DIR__ . '/../templates/strings/string_literal_methods.php.tpl'), ['@storage_header@' => var_export($definition['storage']['header'], true)]);
         $indexInterface = $definition['strategy'] === 'builder' ? ' implements text_builder_type' : '';
         $handle = isset($runtime['resource_types'][$identity]) && !isset($moduleTypes[$identity]['fields']);
-        if ($handle) $indexInterface = ' implements runtime_handle_type';
+        if ($handle) $indexInterface = isset($moduleTypes[$identity]['affinity']) ? ' implements ui_thread_handle' : ' implements runtime_handle_type';
         if (isset($moduleTypes[$identity]['fields']) || isset($moduleTypes[$identity]['properties'])) {
             $indexInterface = $handle ? ' implements runtime_handle_type, runtime_field_type' : ' implements runtime_field_type';
             if (isset($runtime['regex_records'][$identity])) $indexInterface = ' implements runtime_field_getters';

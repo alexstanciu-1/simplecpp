@@ -134,7 +134,14 @@ last weak release. Noncopyable records may be shared and weakly observed.
 Failed payload construction frees its storage. Factory evaluation completes before
 assignment, so failed replacement preserves the existing owner.
 
-Distinct handles may be used across threads under standard smart-pointer ownership
+Application ownership is thread-confined by default. Application shared and weak
+control blocks use non-atomic counts. Copying, moving or locking a handle does
+not grant cross-thread access. An operation needs a separate transfer or borrow
+contract, including for storage reachable through a record, a callable environment
+or an active carrier payload. An empty value does not widen its type's permissions.
+
+For the separately published native standard-library smart-pointer API,
+distinct handles may be used across threads under standard smart-pointer ownership
 guarantees. Concurrent mutation of the same handle or mutable payload needs external
 synchronization. A const handle does not make its payload const. Weak lock performs
 the ownership acquisition; no preceding check substitutes for it. No cycle collector

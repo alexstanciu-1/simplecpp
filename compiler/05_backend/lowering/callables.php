@@ -155,6 +155,14 @@ trait Lowered_Closures
 					: $this->owner_snapshot($owner, $capture->initializer, $capture->initialization());
 				continue;
 			}
+			if (!$capture->by_reference && self::stored_native_handle($type)) {
+				$types[count($inputs)] = self::native_value_name($type);
+				$inputs[] = 'place';
+				$place = $this->opaque_slot($type);
+				$this->write_native_value($place, $type, $capture->initializer, $capture->initialization());
+				$captures[] = $place;
+				continue;
+			}
 			if (!$capture->by_reference && self::string_hash($type) && $type->key_type === type_string::instance()) {
 				$kind = builtin_drop::hash_string_string;
 				$types[count($inputs)] = $kind->value;

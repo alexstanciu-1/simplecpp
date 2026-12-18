@@ -23,13 +23,17 @@ function prepareResourceModules(object $publication, array &$plan): void {
         $types = [];
         foreach (object(at($catalog, 'types')) as $name => $type) {
             requireThat(preg_match('/^[a-z][a-z_0-9]*$/D', $name) === 1, 'Invalid module type');
-            fields($type, ['fields', 'carriers', 'copy']);
+            fields($type, ['fields', 'carriers', 'copy', 'affinity']);
             if (property_exists($type, 'copy')) {
                 requireThat(!isset($type->fields) && $type->copy === 'retain', 'Invalid handle copy convention');
                 $plan['copyable'][$name] = true;
             }
             $header = $base . $name . '.hpp';
             $record = ['header' => $header, 'module' => "runtime-$module", 'strategy' => 'module_value'];
+            if (property_exists($type, 'affinity')) {
+                requireThat(in_array($module, ['ui', 'webview'], true) && isset($type->copy) && $type->affinity === 'ui', 'Invalid handle affinity');
+                $record['affinity'] = $type->affinity;
+            }
             if (isset($type->fields)) {
                 $record['fields'] = object($type->fields);
                 foreach ($record['fields'] as $field => $identity) {
@@ -187,7 +191,9 @@ function renderResourceModules(array $plan, array &$files): void {
             } else {
                 $h .= template('resources/handle', ['name' => $name]);
                 $bridge .= includeHeader($header) . template('resources/access', ['name' => $name]);
-                $defs .= template('resources/lifecycle', ['name' => $name]);
+                $release = isset($plan['resource_types'][$name]['affinity'])
+                    ? '{ if (!detail::ui_thread()) std::terminate(); delete state_; }' : 'delete state_;';
+                $defs .= template('resources/lifecycle', ['name' => $name, 'release' => $release]);
             }
             $files['public/' . $header] = $h;
         }

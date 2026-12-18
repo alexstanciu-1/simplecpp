@@ -489,6 +489,11 @@ interface runtime_handle_type
 {
 }
 
+/** The desktop provider requires owner-thread use and final release. */
+interface ui_thread_handle extends runtime_handle_type
+{
+}
+
 /** A runtime value with published typed fields, such as a JSON parse diagnostic. */
 interface runtime_field_type
 {

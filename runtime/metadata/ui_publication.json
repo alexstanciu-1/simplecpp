@@ -1,5 +1,5 @@
 {
-  "types": {"ui_app": {"copy": "retain", "carriers": ["result"]}, "ui_window": {"copy": "retain", "carriers": ["result", "nullable"]}, "ui_event": {"copy": "retain", "carriers": ["nullable"]}},
+  "types": {"ui_app": {"copy": "retain", "affinity": "ui", "carriers": ["result"]}, "ui_window": {"copy": "retain", "affinity": "ui", "carriers": ["result", "nullable"]}, "ui_event": {"copy": "retain", "affinity": "ui", "carriers": ["nullable"]}},
   "operations": [
     {"native": "ui_app_create", "general": ["ui_app_create"], "parameters": [], "result": "result_ui_app"},
     {"native": "ui_window_create", "general": ["ui_window_create"], "parameters": ["ui_app", "string", "int64", "int64"], "result": "result_ui_window"},

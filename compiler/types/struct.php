@@ -1441,6 +1441,12 @@ final class class_union_type_definition extends type_definition implements recor
 		return true;
 	}
 
+	/** @return list<record_type_definition> */
+	public function arms(): array /** list<record_type_definition> */
+	{
+		return [$this->first, $this->second];
+	}
+
 	public function has_arm(record_type_definition $record): bool
 	{
 		return $record === $this->first || $record === $this->second;

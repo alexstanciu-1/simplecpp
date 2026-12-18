@@ -146,6 +146,7 @@ $ok:
 		$args = $destination === null ? [] : ["ptr $destination"];
 		foreach ($source->arguments as $i => $argument) {
 			if ($argument instanceof generator_word_slot) $slot = $this->cursor_word_slot($argument, $text, $serial);
+			elseif ($argument instanceof generator_handle_slot) $slot = $this->cursor_word_slot($argument->word, $text, $serial);
 			elseif ($argument instanceof generator_owner_slot) $slot = $this->cursor_owner_slot($argument, $text, $serial);
 			elseif ($argument instanceof generator_text_slot) $slot = self::cursor_text_slot($argument, $text, $serial);
 			else $slot = match ($fn->parameter_types[$i + (int)($destination !== null)]) {
@@ -199,6 +200,9 @@ $ok:
 			if ($drop instanceof generator_finalizer) {
 				$text .= "  store i64 $drop->parent, ptr %live\n";
 				$this->cursor_operation($drop->operation, $text, $serial);
+			} elseif ($drop instanceof generator_handle_slot) {
+				$ptr = $this->cursor_word_slot($drop->word, $text, $serial);
+				$text .= "  call void @scpp_{$drop->storage}_drop(ptr $ptr)\n";
 			} else $text .= '  ' . $this->cursor_drop($drop) . "\n";
 		}
 	}
@@ -241,7 +245,8 @@ $ok:
 		$text = $generator->has_finalizers ? $this->protected_close($name) : "define void @cursor_close_$name(ptr %frame) nounwind {\n";
 		$text .= "  %resume = load i64, ptr %frame\n  %closed = icmp eq i64 %resume, -1\n"
 			. "  br i1 %closed, label %done, label %close\nclose:\n"
-			. ($generator->has_finalizers ? $this->finalizer_frame($generator) : "  store i64 -1, ptr %frame\n")
+			. ($generator->has_finalizers ? '' : "  store i64 -1, ptr %frame\n")
+			. ($generator->has_finalizers || $generator->has_handles() ? $this->finalizer_frame($generator) : '')
 			. "  %live = getelementptr %cursor_frame, ptr %frame, i32 0, i32 1\n";
 		if ($generator->text_count()) {
 			$this->scalar_helpers['cursor_text'] = "declare void @scpp_cursor_init_text(ptr, i64)\ndeclare ptr @scpp_cursor_text_at(ptr, i64) nounwind\ndeclare void @scpp_cursor_clear_text(ptr, i64) nounwind\ndeclare void @scpp_cursor_drop_text(ptr) nounwind\n";
@@ -274,6 +279,10 @@ $ok:
 			if ($drop instanceof generator_finalizer) {
 				$drop_action = '';
 				$this->cursor_operation($drop->operation, $drop_action, $serial, closing: true);
+			} elseif ($drop instanceof generator_handle_slot) {
+				$drop_action = '';
+				$ptr = $this->cursor_word_slot($drop->word, $drop_action, $serial);
+				$drop_action .= "  call void @scpp_{$drop->storage}_drop(ptr $ptr)";
 			} elseif ($drop instanceof generator_collection_temporary) $drop_action = $this->cursor_drop($drop);
 			elseif ($drop instanceof generator_iteration_pin) {
 				$drop_action = "%pin$i = getelementptr %cursor_frame, ptr %frame, i32 0, i32 4\n  call void @{$this->owner('replace_shared')}(ptr %pin$i, ptr null)";
@@ -372,7 +381,16 @@ $ok:
 					$right = $this->cursor_word($step->right, $text, $serial);
 					$text .= "  %test$i = icmp $step->predicate i64 $left, $right\n  br i1 %test$i, label %state{$step->yes->state}, label %state{$step->no->state}\n";
 				} elseif ($step === generator_exit::complete) $text .= "  call void @$finish(ptr %frame)\n  ret i64 0\n";
-				elseif ($step instanceof generator_text_write) {
+				elseif ($step instanceof generator_handle_slot) {
+					$type = $step->storage;
+					$init = 'scpp_field_init_' . $type;
+					$this->runtime_calls[$init] = new lowered_runtime_call("scpp::$type", lowered_layout::NATIVE_POINTER_FIELDS[$type], [], new scalar_place('field', $type), native_access::construct);
+					$this->scalar_helpers[$init] = "declare void @$init(ptr) nounwind\n";
+					$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
+					$ptr = $this->cursor_word_slot($step->word, $text, $serial);
+					++$live;
+					$text .= "  call void @$init(ptr $ptr)\n  store i64 $step->live, ptr %live\n";
+				} elseif ($step instanceof generator_text_write) {
 					$target = self::cursor_text_slot($step->target, $text, $serial);
 					$this->cursor_text_write($step->value, $target, $text, $serial);
 					if ($step->activate !== null) {

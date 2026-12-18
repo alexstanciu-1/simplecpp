@@ -547,6 +547,14 @@ boundaries, while existing reference-call invalidation remains in effect.
 
 ## Parallel block expressions
 
+Worker transfer, shared access and isolated borrowing are separate permissions.
+Copyability grants none of them. Only numeric and boolean scalars can be
+transferred as inline value bindings. A segment borrows eligible elements
+through join. Eligible elements are those scalars and recursively isolated
+structs without bases or methods. No handle or captured environment may
+cross through a wrapper. The caller can compute an eligible scalar using
+thread-confined state before launch. This adds no public generic constraint.
+
 In the PHP, C++, and JS flavors, `parallel` followed by `{` introduces a
 joined batch in expression position. Ordinary calls such as `parallel()`
 retain normal name lookup. The body contains one or more entries. A direct worker call ends with a

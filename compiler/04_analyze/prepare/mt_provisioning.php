@@ -26,7 +26,7 @@ final class Mt_Provisioning
 							$prepare($input);
 							if ($launch->suspending_operands) self::reject($input, 'Await a scalar before binding it to an inline job');
 							$type = $input->type_def();
-							if (!Mt_Rules::scalar($type))
+							if (!thread_access::transferable($type))
 								self::reject($input, 'Inline job value binding requires a numeric or boolean scalar');
 							$inputs[] = $type;
 						} else $inputs[] = self::grant($input, $prepare, read_only: $launch->binding_kinds[$slot] === 'read');
@@ -91,7 +91,7 @@ final class Mt_Provisioning
 		if ($key !== null && $key !== type_int64::instance() && $key !== type_string::instance())
 			self::reject($range, 'Hash segment keys must be int or string');
 		if ($expected === null) {
-			if (!Mt_Rules::isolated($element)) self::reject($range, 'Segment requires isolated inline elements');
+			if (!thread_access::segment_element($element)) self::reject($range, 'Segment requires isolated inline elements');
 			$expected = new segment_type($element, $read_only, $key);
 		} elseif (!($expected instanceof segment_type) || $expected->element !== $element || $expected->key !== $key)
 			self::reject($range, 'Segment requires a matching local vector or hash');

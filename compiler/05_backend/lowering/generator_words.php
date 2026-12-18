@@ -146,7 +146,7 @@ trait Generator_Words
 	/** Resolve a suspended expression against its parameters and frame locals. */
 	private function word_expression(ast_expression $e, ?ast_parameter_declaration $capture): int|generator_word
 	{
-		if ($this->uses_numeric_capture($e) && (type_registry::is_numeric_scalar($e->type_def()) || $e->type_def()->scalar_kind() === value_kind::boolean))
+		if ($this->uses_frame_operation($e) && (type_registry::is_numeric_scalar($e->type_def()) || $e->type_def()->scalar_kind() === value_kind::boolean))
 			return $this->computed_operation($e, value_conversion::identity, $capture);
 		if ($e->type_def() === type_bool::instance() && self::owner_condition($e))
 			return $this->computed_operation($e, value_conversion::identity, $capture);
@@ -243,7 +243,7 @@ trait Generator_Words
 	{
 		if ($s::class === ast_update_statement::class && isset($this->numeric_parameters[spl_object_id($s->local_def())]))
 			return $this->computed_operation($s, value_conversion::identity, $capture);
-		if ($s::class === ast_assignment_statement::class && $this->uses_numeric_capture($s)) {
+		if ($s::class === ast_assignment_statement::class && $this->uses_frame_operation($s)) {
 			$binding = $s->local_def();
 			$id = spl_object_id($binding);
 			if (isset($this->word_slots[$id]) || isset($this->parameter_words[$id])

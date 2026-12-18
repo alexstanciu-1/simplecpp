@@ -76,10 +76,10 @@ final class generator_owner_value
 final class generator_operation implements generator_word
 {
 	public private(set) scalar_signature $signature;
-	/** @var list<generator_owner_slot|generator_word_slot|generator_text_slot|null> Null selects the leading capture. */
+	/** @var list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|null> Null selects the leading capture. */
 	public private(set) array $arguments;
 
-	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|null> $arguments */
+	/** @param list<generator_owner_slot|generator_word_slot|generator_text_slot|generator_handle_slot|null> $arguments */
 	public function __construct(scalar_signature $signature, array $arguments)
 	{
 		$this->signature = $signature;
@@ -292,6 +292,15 @@ final class generator_text_slot
 	}
 }
 
+/** A retained provider handle has one pointer of storage and a nonthrowing empty constructor. */
+final class generator_handle_slot
+{
+	public function __construct(public private(set) string $storage, public private(set) generator_word_slot $word,
+		public private(set) int $live /** uint32 */)
+	{
+	}
+}
+
 /** Assign a string value to its suspended local slot. */
 final readonly class generator_text_write
 {
@@ -318,7 +327,7 @@ enum generator_vector_step
 /** Release the iteration scope before jumping back to its advance state. */
 final readonly class generator_backedge
 {
-	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer> $drops */
+	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_handle_slot|generator_finalizer> $drops */
 	public function __construct(public int $target, public array $drops, public int $live)
 	{
 	}
@@ -337,7 +346,7 @@ final class lowered_generator
 	public array $layouts = [];
 	/** Only protected cursors need a throwing completion path. */
 	public private(set) bool $has_finalizers = false;
-	/** @var list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer> Frame cleanup actions in activation order. */
+	/** @var list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_handle_slot|generator_finalizer> Frame cleanup actions in activation order. */
 	public array $locals = [];
 	/** @var int[] Parent cleanup chain for each activated local, zero means only the capture is live. */
 	public array $parents = [];
@@ -345,6 +354,8 @@ final class lowered_generator
 	private array $text_slots = [];
 	/** @var array<int,generator_text_slot> Captured strings constructed when the cursor opens. */
 	private array $parameter_text = [];
+	/** @var array<int,generator_handle_slot> */
+	private array $handle_slots = [];
 	/** @var array<int,true> Numeric parameters that use ordinary prepared operations. */
 	private array $numeric_parameters = [];
 	/** @var array<int,generator_owner_slot> */
@@ -435,6 +446,7 @@ final class lowered_generator
 			yield from $this->finalizer_bindings($source->finalizer);
 			return;
 		}
+		if ($source::class === ast_local_declaration::class) yield $source;
 		if ($source::class === ast_assignment_statement::class || $source::class === ast_update_statement::class) yield $source->local_def();
 		$block = $source->parent;
 		while ($block !== null && !$block instanceof ast_statement_block) $block = $block->parent;
@@ -467,11 +479,14 @@ final class lowered_generator
 		}
 	}
 
-	/** Use ordinary prepared conversions and operators for the extended numeric capture family. */
-	private function uses_numeric_capture(ast_expression|ast_statement $source): bool
+	/** Bind native handles and non-word numeric parameters through ordinary prepared operations. */
+	private function uses_frame_operation(ast_expression|ast_statement $source): bool
 	{
-		if (!$this->numeric_parameters) return false;
-		foreach ($this->frame_bindings($source) as $binding) if (isset($this->numeric_parameters[spl_object_id($binding)])) return true;
+		if (!$this->numeric_parameters && !$this->handle_slots) return false;
+		foreach ($this->frame_bindings($source) as $binding) {
+			$id = spl_object_id($binding);
+			if (isset($this->numeric_parameters[$id]) || isset($this->handle_slots[$id])) return true;
+		}
 		return false;
 	}
 
@@ -483,20 +498,25 @@ final class lowered_generator
 		foreach ($this->frame_bindings($source) as $binding) {
 			$id = spl_object_id($binding);
 			if (isset($types[$id])) continue;
-			$slot = $this->owner_slots[$id] ?? $this->parameter_owners[$id] ?? $this->parameter_words[$id]
+			$slot = $this->handle_slots[$id] ?? $this->owner_slots[$id] ?? $this->parameter_owners[$id] ?? $this->parameter_words[$id]
 				?? $this->word_slots[$id] ?? $this->text_slots[$id] ?? $this->parameter_text[$id] ?? null;
 			if ($slot === null && $binding !== $capture) continue;
 			$type = match (true) {
 				$slot instanceof generator_owner_slot => $slot->kind->value,
-				$slot instanceof generator_word_slot => $slot->storage,
+				$slot instanceof generator_word_slot, $slot instanceof generator_handle_slot => $slot->storage,
 				$slot instanceof generator_text_slot => 'string',
 				default => $this->contract->capture_type,
 			};
-			if (!in_array($type, ['shared', 'weak', 'unique', 'i64', 'f64', 'string'], true)) Scalar_Lowering::unsupported($source);
+			if (!$slot instanceof generator_handle_slot && !in_array($type, ['shared', 'weak', 'unique', 'i64', 'f64', 'string'], true)) Scalar_Lowering::unsupported($source);
 			$slots[$id] = $slot;
 			$types[$id] = $type;
 		}
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition), array_values($slots));
+	}
+
+	public function has_handles(): bool
+	{
+		return $this->handle_slots !== [];
 	}
 
 	public function text_count(): int
@@ -509,7 +529,7 @@ final class lowered_generator
 	{
 		if ($e instanceof ast_string_expression) return new generator_string_value($e->bytes());
 		if (($e instanceof ast_field_expression && self::owner_field($e)) || ($e instanceof ast_call_expression && self::call_uses_owner($e))
-			|| $this->uses_numeric_capture($e))
+			|| $this->uses_frame_operation($e))
 			return new generator_string_value(null, operation: $this->computed_operation($e, value_conversion::identity, $capture));
 		if ($e instanceof ast_name_expression && ($local = $e->local_binding()) !== null) {
 			$id = spl_object_id($local);
@@ -591,6 +611,14 @@ final class lowered_generator
 			if ($s instanceof ast_destructure_source && $s->borrow && $this->contract->capture_type === 'vector'
 				&& $s->initializer instanceof ast_name_expression && $s->initializer->local_binding() === $capture) {
 				$this->destructure_vectors[spl_object_id($s)] = true;
+			} elseif ($s::class === ast_local_declaration::class && $s->type_def() instanceof runtime_handle_type
+				&& $s->type_def()->supports_value_copy() && $s->initializer !== null) {
+				$this->parents[] = $live;
+				$live = count($this->locals) + 1;
+				$slot = new generator_handle_slot(Scalar_Function_Lowering::native_value_name($s->type_def()), $this->temporary_word(), $live);
+				$this->handle_slots[spl_object_id($s)] = $slot;
+				$this->locals[] = $state[] = $slot;
+				$state[] = $this->computed_operation($s, $s->initialization(), $capture);
 			} elseif (($write = $this->frame_statement($s, $capture)) !== null) {
 				$state[] = $write;
 			} elseif ($s instanceof ast_throw_statement) {
@@ -654,13 +682,13 @@ final class lowered_generator
 				&& $s->value->receiver instanceof ast_name_expression && $s->value->receiver->local_binding() === $capture
 				&& $s->value->name === 'clear' && !$s->value->arguments && $s->value->member_separator !== token_kind::scope) {
 				$state[] = generator_vector_step::clear_capture;
-			} elseif (($s instanceof ast_call_statement && (self::call_uses_owner($s->value) || $this->uses_numeric_capture($s)))
+			} elseif (($s instanceof ast_call_statement && (self::call_uses_owner($s->value) || $this->uses_frame_operation($s)))
 				|| ($s instanceof ast_discard_statement && self::owner_nullsafe($s->value) && $s->value->operand instanceof ast_call_expression)) {
 				$state[] = $this->computed_operation($s, value_conversion::identity, $capture);
 			} elseif ($s instanceof ast_call_statement && in_array($s->value->type_def(), [type_void::instance(), type_int64::instance(), type_bool::instance()], true)) {
 				$state[] = new generator_call_statement($this->word_call($s->value, $capture));
 			} elseif ($s instanceof ast_echo_statement) {
-				if ($this->uses_numeric_capture($s)) {
+				if ($this->uses_frame_operation($s)) {
 					$state[] = $this->computed_operation($s, value_conversion::identity, $capture);
 					continue;
 				}
@@ -762,8 +790,8 @@ final class lowered_generator
 				unset($this->loop_targets[spl_object_id($s)]);
 				$state = $field === null ? [] : [new generator_field_end($field)];
 			} elseif ($s instanceof ast_yield_statement) {
-				$numeric_value = in_array($this->contract->value_type, ['i64', 'u8'], true) && $this->uses_numeric_capture($s->value);
-				$numeric_key = $s->key !== null && $this->contract->key_type === 'i64' && $this->uses_numeric_capture($s->key);
+				$numeric_value = in_array($this->contract->value_type, ['i64', 'u8'], true) && $this->uses_frame_operation($s->value);
+				$numeric_key = $s->key !== null && $this->contract->key_type === 'i64' && $this->uses_frame_operation($s->key);
 				if (!$numeric_value && $s->conversion !== value_conversion::identity
 					&& !($this->contract->value_type === 'weak' && $s->conversion === value_conversion::owner_view)
 					&& !($this->contract->value_type === 'u8' && in_array($s->conversion, [value_conversion::integer_checked, value_conversion::integer_proven], true))
