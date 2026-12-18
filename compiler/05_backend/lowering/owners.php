@@ -572,7 +572,9 @@ trait Lowered_Owners
 			}
 			$drop = $this->declarations->destructors[$record->name()] ?? null;
 			if ($drop !== null) $this->function->destructors[$drop->record] = $drop;
-			if ($drop === null || $drop->needs_receiver()) {
+			// A fieldless owner may omit its payload only if no instance call can borrow it.
+			if ($drop === null || $drop->needs_receiver() || array_any($record->methods,
+				static fn(ast_function_declaration $method): bool => $method->has_receiver() && !$method->is_destructor())) {
 				$layout ??= $this->declarations->layout($type, $this->function, true);
 				if ($layout->has_native_fields()) {
 					$this->initialize_owned_fields($slot, $type, $layout, $initialize);

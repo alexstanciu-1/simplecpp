@@ -1,4 +1,8 @@
 function advance_one(cursor<items> &$cursor): void {
+    $alias =& $cursor;
+    advance_alias($alias);
+}
+function advance_alias(cursor<items> &$cursor): void {
     foreach ($cursor as $item) { echo $item, ";"; break; }
 }
 function consume(cursor<items> $cursor): void {

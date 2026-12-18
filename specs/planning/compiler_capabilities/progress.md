@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-18
 
+**Composition 1.7** — [Borrowing, aliasing and reference lifetime](borrowing_aliasing.md#b1b7-results) B1–B7. Same-origin slot returns, cursor aliases and stable guard proofs. The standard and expanded matrices have no remaining lowering failures.
+
 **Composition 1.6** — [Destruction and final release](destruction_final_release.md#d1d7-implementation-and-verification) D1–D7. Shared record release order, nested rollback and successful carrier publication. The 37-case matrix emits on both backends and all 3,427 prior observations match.
 
 **Composition 1.5F** — [Cleanup across calls and exceptional control flow](conditional_cleanup.md) CL1–CL8. Native lifetime operations share failure evidence. LLVM preserves compatible field facts and reuses identical cleanup-only landing pads.

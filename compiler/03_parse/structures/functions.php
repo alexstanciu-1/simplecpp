@@ -989,7 +989,13 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** A stable slot can be lent for the duration of this direct call. */
 	public function supports_scoped_borrow(): bool
 	{
-		return !$this->is_async && !$this->returns_reference && !$this->is_constructor()
+		return !$this->returns_reference && $this->supports_direct_borrow();
+	}
+
+	/** Whole parameter slots may also be forwarded by a same-origin reference return. */
+	public function supports_direct_borrow(): bool
+	{
+		return !$this->is_async && !$this->is_constructor()
 			&& !$this->has_virtual_dispatch() && !generator_type_definition::produces($this);
 	}
 

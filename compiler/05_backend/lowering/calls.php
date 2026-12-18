@@ -401,6 +401,10 @@ trait Scalar_Calls
 		$interface_receiver = $callee->has_receiver() && $callee->parent instanceof ast_record_declaration
 			&& $callee->parent->kind === record_kind::interface_type ? count($signature->inputs) - 1 : null;
 		foreach ($signature->parameter_types as $i => $type) if ($i !== $interface_receiver && $signature->inputs[$i] !== 'snapshot' && $type !== 'sequence' && !isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) && !in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) && !isset($this->function->record_tables[$type]) && !(isset($callee->parameters[$i]) && (self::text_result($callee->parameters[$i]->type_def()) || self::boxed_carrier($callee->parameters[$i]->type_def())) && !$callee->has_receiver()) && !in_array($type, ['callback_view', 'cursor_frame'], true) && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'vector', 'vector_string', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i]) && !(isset($callee->parameters[$i]) && (self::published_text_collection($callee->parameters[$i]->type_def()) || self::native_nullable_handle_signature($callee->parameters[$i]->type_def()) || self::nullable_native_vector($callee->parameters[$i]->type_def()) || self::nullable_hash($callee->parameters[$i]->type_def()) || $callee->parameters[$i]->type_def() instanceof native_module_value || self::native_scalar_result($callee->parameters[$i]->type_def())))) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		// The argument already supplies the result storage. Never allocate a value destination.
+		if ($signature->return_origin !== null) {
+			return $callee->has_receiver() ? $this->method_call($site, $signature, null) : $this->bound_call($site, $signature, null);
+		}
 		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null
 			&& !in_array($signature->output, ['i64', 'u64', 'string', 'vector', 'vector_string'], true)
 			&& !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
@@ -426,8 +430,8 @@ trait Scalar_Calls
 			return $this->record_source($site);
 		}
 		if ($destination === null && $signature->sequence_element !== null) return $this->sequence_source($site);
-		if ($destination === null && $signature->output === 'vector_string' && $signature->return_origin === null) return $this->string_vector_operand($site, false);
-		if ($destination === null && $signature->output === 'vector' && $signature->return_origin === null) {
+		if ($destination === null && $signature->output === 'vector_string') return $this->string_vector_operand($site, false);
+		if ($destination === null && $signature->output === 'vector') {
 			$slot = $this->function->place('vector');
 			$this->initialize_vector($slot, $site);
 			return $slot;
@@ -436,7 +440,7 @@ trait Scalar_Calls
 		if ($signature->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::from($signature->output), $site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
 		if ($callee->has_receiver()) return $this->method_call($site, $signature, $destination);
-		if (!$signature->void && $signature->output === 'i64' && $signature->return_origin === null && ($this->staged_record_boundary($site, $signature, $callee) !== null || $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
+		if (!$signature->void && $signature->output === 'i64' && ($this->staged_record_boundary($site, $signature, $callee) !== null || $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site, $signature) {
 				$this->function->store($result, $this->bound_call($site, $signature, null));

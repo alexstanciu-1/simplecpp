@@ -379,6 +379,12 @@ final class Scalar_Function_Lowering
 				if ($writes) $this->destination_append($statement, $writes);
 				continue;
 			}
+			// Bind before any owning declaration path can construct or register cleanup.
+			if ($statement instanceof ast_local_alias) {
+				$this->aliases[$statement->declaration_key()] = $this->reference($statement->initializer);
+				continue;
+			}
+			if ($statement instanceof ast_local_declaration) unset($this->aliases[$statement->declaration_key()]);
 			if ($statement instanceof ast_local_declaration && $statement->type_def() instanceof generator_type_definition) {
 				$this->locals[spl_object_id($statement)] = $this->open_cursor($statement->initializer);
 				continue;
@@ -576,7 +582,6 @@ final class Scalar_Function_Lowering
 				$this->function->instructions[] = new lowered_throw($statement);
 				continue;
 			}
-			if ($statement instanceof ast_local_declaration) unset($this->aliases[$statement->declaration_key()]);
 			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof lambda_type_definition && $statement->initializer instanceof ast_lambda_expression) {
 				$this->locals[spl_object_id($statement)] = $this->closure($statement->initializer);
 				continue;
@@ -721,8 +726,6 @@ final class Scalar_Function_Lowering
 					$this->write_sequence_item($statement instanceof ast_index_assignment ? sequence_action::set : sequence_action::append,
 						$type, $base, $statement->value, $index, $statement->conversion());
 				});
-			} elseif ($statement instanceof ast_local_alias) {
-				$this->aliases[$statement->declaration_key()] = $this->reference($statement->initializer);
 			} elseif ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() === type_string::instance()
 				&& $statement->operator === null && $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)
 				&& $statement->value->type_def() instanceof carrier_type_definition && $statement->value->type_def()->payload_type === type_string::instance()) {

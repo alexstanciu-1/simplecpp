@@ -41,6 +41,9 @@ Two producers with equal output types still have distinct cursor types.
 
 - `cursor<items> &$cursor` lets the helper advance the caller's cursor. When the
   helper exits, the caller retains ownership and sees the new position.
+  A lexical alias may forward that writable slot synchronously. The alias
+  observes the same position and closure, owns no frame and cannot turn a
+  borrowed parameter into an owned cursor or a reference result.
 - `cursor<items> $cursor` takes ownership. Use `consume(move($cursor))` on a named
   owned local or value parameter. The source becomes closed, and the receiving
   call owns cleanup. Argument evaluation transfers the frame in written order.

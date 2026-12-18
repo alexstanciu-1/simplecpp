@@ -408,8 +408,9 @@ final class Function_Preparation
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), ($parameter_type instanceof class_union_type_definition ? 'Union' : 'Intersection') . ' requires an ordinary required by-value parameter');
 				}
 				if ($parameter_type instanceof record_type_definition && $parameter->mode === passing_mode::reference
-					&& (!$parameter_type->supports_inline_layout() || !$declaration->supports_scoped_borrow())) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Writable inline record parameters require a direct synchronous call without reference escape');
+					&& (!$parameter_type->supports_inline_layout() || !$declaration->supports_direct_borrow()
+						|| ($declaration->returns_reference && $parameter_type->declaration instanceof ast_payload_enum_declaration))) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Writable inline record parameters require a direct synchronous call with an eligible borrow origin');
 				}
 				if ($parameter->type_reference instanceof ast_variadic_type_reference) {
 					if (($declaration->parent instanceof ast_enum_declaration && !$declaration->is_static)

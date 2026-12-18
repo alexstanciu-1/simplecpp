@@ -1132,11 +1132,7 @@ final class Preparation
 		if ($local instanceof ast_parameter_declaration && $local->type_def() instanceof class_union_type_definition) {
 			return ($paired || $condition === $test) && $test->operand->type_def() === $local->type_def() ? $test : null;
 		}
-		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return null;
-		if ($local instanceof ast_parameter_declaration && $local->mode === passing_mode::value) return $test;
-		if ($local instanceof ast_local_declaration) return $test;
-		return $local instanceof ast_produced_binding && !($local instanceof ast_writable_element)
-			&& $local->parent instanceof ast_foreach_statement && $local->parent->value === $local ? $test : null;
+		return $this->stable_guard_slot($local) ? $test : null;
 	}
 
 	/** Recognize a presence test on a slot that cannot change through an alias. */
@@ -1156,11 +1152,17 @@ final class Preparation
 		$type = $operand->type_def();
 		if (Resolved_Value::implicit_nullable_payload($type) === null) return null;
 		$local = $operand->local_binding();
-		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return null;
-		if ($local instanceof ast_parameter_declaration && $local->mode === passing_mode::value) return $local;
-		if ($local instanceof ast_local_declaration) return $local;
-		return $local instanceof ast_produced_binding && !$local instanceof ast_writable_element
-			&& $local->parent instanceof ast_foreach_statement && $local->parent->value === $local ? $local : null;
+		return $this->stable_guard_slot($local) ? $local : null;
+	}
+
+	/** A second parameter can alias a borrowed input, even when its own slot ID differs. */
+	private function stable_guard_slot(?ast_local_binding $local): bool
+	{
+		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return false;
+		if ($local instanceof ast_parameter_declaration) return $local->mode === passing_mode::value;
+		return $local instanceof ast_local_declaration || ($local instanceof ast_produced_binding
+			&& !$local instanceof ast_writable_element && $local->parent instanceof ast_foreach_statement
+			&& $local->parent->value === $local);
 	}
 
 	/** Shared generated condition admission; preparation evaluates no runtime condition. */
