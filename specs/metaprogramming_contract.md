@@ -98,3 +98,33 @@ operands once in source order. A move supplies a value, never a writable
 reference. Preserve existing source-specific rules for unique owners (empty),
 cursors (closed) and exact result forwarding (consumed). Move does not permit
 whole result copies, result parameters or an escape from confinement.
+
+## Replacement of writable values
+
+Plain assignment selects a writable destination once. Establishing a deferred
+binding begins a lifetime. Replacing a live value preserves the destination
+binding and its aliases. Where control flow permits either state, use the
+actual state. Source availability after a move is independent of whether the
+storage still needs cleanup.
+
+Copy assignment and move assignment are independent internal capabilities.
+Copyable and Movable describe construction. Neither promises native assignment.
+A generic body must prove its source delivery from the binder. An existing-value
+copy requires Copyable and explicit consumption requires Movable or an admitted
+special transfer protocol. At substitution check the concrete destination's
+replacement operation as well. A legal staged implementation may supply it.
+There is no public Assignable constraint.
+
+Evaluate the RHS and complete required conversion and checks before publishing
+the new value. Failure before publication leaves the previous value in place
+except for effects already performed, including explicit consumption. This
+does not promise rollback of a throwing member assignment. Inline assignment
+remains memberwise and preserves the whole object's lifetime. Acquiring a
+replacement handle must respect the previous owner's lifetime. Optional
+values update a live payload or change the active alternative as appropriate.
+
+Preserve permitted self-copy and self-move, including aliasing through references.
+An exact self-transfer preserves the value when the operation is legal.
+Eliding a store must preserve evaluation, checks and source postconditions.
+Result and cursor restrictions, reference lifetimes, worker confinement and
+indexed insertion or mutation permissions continue to apply independently.

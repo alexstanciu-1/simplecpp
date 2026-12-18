@@ -46,6 +46,8 @@ final class segment_type extends type_definition implements python_index_read_ty
 
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
+		if ($context === conversion_context::assignment)
+			throw new diagnostic($value->source(), $value->byte_start(), 'Cannot rebind a segment parameter');
 		if ($value->type_def() instanceof self && $value->type_def()->element === $this->element
 			&& $value->type_def()->key === $this->key && ($this->read_only || !$value->type_def()->read_only)) return value_conversion::identity;
 		return parent::prepare_scalar_conversion($value, $context);

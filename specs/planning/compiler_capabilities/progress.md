@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-18
 
+**Composition 1.5** — [Replacement and assignment](replacement_assignment.md) R1–R10 implemented. Of 584 cases, 454 emit on both backends, 94 reject in the frontend and 36 stop on deferred field layouts. See [measurements](replacement_assignment.md#r1r10-verification).
+
 **Composition 1.4** — [Move construction and ownership transfer](move_construction.md) M1–M10 implemented. Named ordinary returns require Copyable or explicit transfer with Movable. Both delivery sweeps reached zero shared lowering failures. The 26 default failures match CP11. See the [measurements and remaining gaps](move_construction.md#m1m10-verification).
 
 **Composition 1.3** — [Copy construction and Copyable](copy_construction.md) CP1–CP11 implemented. Existing-value copies require source evidence, including symbolic composites. Imported copies retain shared state. CP11 keeps worker admission closed and guards owner-thread final release for desktop handles.

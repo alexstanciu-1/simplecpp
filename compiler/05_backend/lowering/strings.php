@@ -553,12 +553,18 @@ trait Lowered_String_Output
 			$this->scoped(fn() => $this->append_string_compound($place, $s, $direct));
 			return;
 		}
-		$this->scoped(function () use ($place, $s) {
-			$conversion = $s->conversion();
-			$borrowed = $this->borrowed_string($s->value, $conversion);
-			$value = $borrowed ? $this->reference($s->value) : $this->materialize_string($s->value, $conversion);
-			$this->store_string($place, $value, owned: !$borrowed);
-		});
+		$this->scoped(fn() => $this->replace_string($place, $s->value, $s->conversion(), $s->replacement));
+	}
+
+	/** Materialize the RHS before any delayed selection. Transfer private temporaries directly. */
+	private function replace_string(scalar_place|\Closure $destination, ast_expression $rhs, int $conversion /** uint16 */,
+		?replacement_mode $mode): void
+	{
+		$consume = $mode === replacement_mode::consume && $destination instanceof scalar_place;
+		$borrowed = !$consume && $this->borrowed_string($rhs, $conversion);
+		$value = $consume ? $this->reference($rhs->operand)
+			: ($borrowed ? $this->reference($rhs) : $this->materialize_string($rhs, $conversion));
+		$this->store_string($destination instanceof scalar_place ? $destination : $destination(), $value, owned: !$borrowed);
 	}
 
 	/** Evaluate and write each operand within its own lifetime boundary. */

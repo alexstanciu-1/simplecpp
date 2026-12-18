@@ -325,7 +325,6 @@ final class Preparation
 			elseif ($statement instanceof ast_property_compound) $this->prepare_property_compound($statement);
 			elseif ($statement instanceof ast_field_assignment) {
 				$initializing_field = $this->writable_property($statement->target, $statement);
-				$statement->initializes_record = $initializing_field?->deferred ?? false;
 				$type = $statement->target->type_def();
 				$before = $this->suspension_count;
 				if ($statement->target instanceof ast_field_expression && $statement->target->key_write_root !== null) {
@@ -337,6 +336,8 @@ final class Preparation
 					if ($type instanceof class_union_type_definition) $this->watch_union_source($statement->value);
 					$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
 				}
+				$statement->select_replacement($initializing_field?->deferred ? replacement_mode::initialize
+					: replacement_mode::prepare($type, $statement->value, $statement->conversion));
 				if ($statement->target instanceof ast_qualified_data) {
 					$statement->select_write_destination(field_write_selection::before_rhs);
 				} elseif ($statement->target instanceof ast_field_expression && $statement->target->field_access !== null

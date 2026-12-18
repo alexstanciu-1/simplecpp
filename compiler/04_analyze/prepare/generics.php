@@ -23,6 +23,12 @@ final class generic_parameter_type extends type_definition
 		return (bool)($this->flags & Generic_Capabilities::DEFAULT_INIT);
 	}
 
+	/** Symbolic delivery obligation. The substituted body checks the concrete slot again. */
+	public function supports_move_assignment(): bool
+	{
+		return $this->supports_value_move();
+	}
+
 	public function supports_value_move(): bool
 	{
 		return (bool)($this->flags & Generic_Capabilities::MOVE);

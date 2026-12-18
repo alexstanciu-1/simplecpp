@@ -135,6 +135,15 @@ trait Lowered_Record_Values
 		else $this->function->store($to, $this->function->load($from));
 	}
 
+	/** Resolve the RHS before a deferred field selection. Only an explicit owned source may transfer. */
+	private function assign_record(ast_assignment_statement|ast_field_assignment $write, scalar_place|\Closure $destination): void
+	{
+		$consume = $write->replacement === replacement_mode::consume;
+		$value = $consume ? $this->reference($write->value->operand) : $this->record_source($write->value);
+		$slot = $destination instanceof scalar_place ? $destination : $destination();
+		$this->copy_record($slot, $value, move_strings: $consume, move_collections: $consume);
+	}
+
 	/** Materialize a prvalue in the destination and copy a selected lvalue. */
 	private function initialize_record_value(scalar_place $slot, ast_expression $source): void
 	{

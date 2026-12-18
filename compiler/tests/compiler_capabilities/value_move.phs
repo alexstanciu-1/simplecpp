@@ -89,4 +89,80 @@ function run_moves():int {
     if ($self !== "unchanged") { return 21; }
     return 0;
 }
-return run_moves();
+struct Message { public string $text; public int $index; }
+struct Holder { public Message $entry; }
+class Shelf { public Message $entry; }
+struct TracedValue {
+    public int $id;
+    public function __destruct() { echo "D", $this->id; }
+}
+function copy_into<T>(T &$slot, T $value):void where T: Copyable { $slot = $value; }
+function move_into<T>(T &$slot, T $value):void where T: Movable { $slot = move($value); }
+function alias_into(Message &$slot, Message &$value):void { $slot = $value; }
+function checked_message(int &$steps):Message {
+    ++$steps;
+    throw new Exception("incomplete");
+}
+function replacements():int {
+    $old Message;
+    $old->text = "old";
+    $new Message;
+    $new->text = "ready";
+    $new->index = 7;
+    $old = move($new);
+    $old = move($old);
+    alias_into($old, $old);
+    if ($old->text !== "ready" || $old->index !== 7) {return 31;}
+    $new = $old;
+    $new->text = "changed";
+    move_into<Message>($old, move($new));
+    if ($old->text !== "changed") {return 32;}
+    $steps = 0;
+    try { $old = checked_message($steps); return 33; }
+    catch (Exception $e) { if ($steps !== 1 || $old->text !== "changed") {return 34;} }
+    $a Holder;
+    $a->entry = move($old);
+    $b shared<Holder> = new Holder();
+    $first = $a->entry;
+    $b->entry = move($first);
+    $c unique<Holder> = new Holder();
+    $second = $b->entry;
+    $c->entry = move($second);
+    $shelf = new Shelf();
+    $third = $c->entry;
+    $shelf->entry = move($third);
+    if ($shelf->entry->text !== "changed") {return 35;}
+    $label value<Label> = new Label();
+    $other value<Label> = new Label();
+    $other->name = "replaced";
+    $label = move($other);
+    if ($label->name !== "replaced") {return 36;}
+    $x mixed = [1];
+    $y dynamic = [2];
+    $copy = $x;
+    $alias = $y;
+    $new_x = move($x);
+    $new_y = move($y);
+    $new_x[0] = 3;
+    $new_y[0] = 4;
+    if ((int)$copy[0] !== 1 || (int)$alias[0] !== 4) {return 37;}
+    $x = move($new_x);
+    $y = move($new_y);
+    if ((int)$x[0] !== 3 || (int)$y[0] !== 4) {return 38;}
+    $scalar = 3;
+    copy_into<int>($scalar, 7);
+    if ($scalar !== 7) {return 39;}
+    $owner unique<Row> = new Row();
+    $owner = move($owner);
+    if ($owner === null || $owner->n !== 19) {return 40;}
+    $left TracedValue;
+    $left->id = 1;
+    $right TracedValue;
+    $right->id = 2;
+    $left = $right;
+    echo "A";
+    return 0;
+}
+$result = run_moves();
+if ($result !== 0) {return $result;}
+return replacements();

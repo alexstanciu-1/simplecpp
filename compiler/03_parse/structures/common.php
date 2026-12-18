@@ -503,6 +503,8 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	public private(set) ?binary_operator $operator;
 
 	/** PREP FACTS */
+	/** Prepared fact: publication into a plain destination after RHS conversion. */
+	public private(set) ?replacement_mode $replacement = null;
 	/** Prepared fact: approved RHS conversion for assignment or compound; null before settlement or after reset. */
 	protected ?int $conversion /** uint16 */ = null;
 	/** Prepared fact: compound settlement retains the calculation descriptor until reset. */
@@ -547,6 +549,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	{
 		$this->settle_binding($local);
 		$this->conversion = $conversion;
+		$this->replacement = replacement_mode::prepare($local->type_def(), $this->value, $conversion, $local);
 	}
 
 	/** A guarded store uses ordinary assignment conversion even if presence skips its RHS at runtime. */
@@ -656,6 +659,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
+		$this->replacement = null;
 		$this->conversion = null;
 		$this->execution_type = null;
 		$this->string_append = false;

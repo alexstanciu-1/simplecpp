@@ -381,6 +381,7 @@ final class Scalar_Function_Lowering
 				$this->foreach_statement($statement);
 				continue;
 			}
+			if ($statement instanceof ast_assignment_statement && $statement->replacement === replacement_mode::unchanged) continue;
 			if ($statement instanceof ast_local_declaration && self::record_carrier($statement->type_def())) {
 				$this->optional_record_local($statement);
 				continue;
@@ -780,7 +781,7 @@ final class Scalar_Function_Lowering
 					$this->function->store($place, $this->word_operand($statement->local_def()->type_def(), $statement->value, $statement->conversion()));
 					continue;
 				}
-				if ($place instanceof scalar_place && isset($this->pending_records[$place->name])) {
+				if ($statement->replacement === replacement_mode::deferred && $place instanceof scalar_place && isset($this->pending_records[$place->name])) {
 					$this->establish_record($place, $statement->value, $statement->conversion());
 					continue;
 				}
@@ -793,7 +794,7 @@ final class Scalar_Function_Lowering
 				}
 				if ($statement->operator !== null || $statement->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($statement);
 				if (Lowered_Declarations::managed_record($statement->local_def()->type_def())) {
-					$this->scoped(fn() => $this->copy_record($place, $this->record_source($statement->value)));
+					$this->scoped(fn() => $this->assign_record($statement, $place));
 					continue;
 				}
 				$this->function->store($place, $this->value($statement->value));

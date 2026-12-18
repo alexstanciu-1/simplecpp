@@ -182,7 +182,7 @@ trait Lowered_Boxes
 	/** Initialize the local box and register its cleanup in the current scope. */
 	private function box_local(ast_local_declaration $local, builtin_drop $kind): void
 	{
-		$source = $local->initializer;
+		$source = self::moved_source($local->initializer) ?? $local->initializer;
 		if ($local->initialization() === value_conversion::box_nullable) {
 			$this->locals[spl_object_id($local)] = $this->box_nullable($kind, $source);
 			return;

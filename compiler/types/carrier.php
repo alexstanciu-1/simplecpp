@@ -38,6 +38,16 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_value_move();
 	}
 
+	public function supports_copy_assignment(): bool
+	{
+		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_copy_assignment();
+	}
+
+	public function supports_move_assignment(): bool
+	{
+		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_move_assignment();
+	}
+
 	/** An ordinary nullable value owns either an empty state or its copyable payload. */
 	public function supports_value_copy(): bool
 	{

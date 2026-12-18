@@ -629,8 +629,8 @@ final class ast_field_assignment extends ast_statement
 	public private(set) ast_expression $value;
 
 	/** PREP FACTS */
-	/** Prepared fact: direct write into a deferred subobject of the constructing receiver. */
-	public bool $initializes_record = false;
+	/** Prepared fact: first subobject initialization or replacement of a live field. */
+	public private(set) ?replacement_mode $replacement = null;
 	/** Prepared fact: destination order for writes without a field-expression strategy. */
 	public private(set) field_write_selection $write_selection = field_write_selection::after_rhs;
 	/** Prepared fact: true only for a proven terminal whole-value transfer. */
@@ -648,6 +648,11 @@ final class ast_field_assignment extends ast_statement
 	}
 
 	/** METHODS */
+	public function select_replacement(?replacement_mode $mode): void
+	{
+		$this->replacement = $mode;
+	}
+
 	/** Record destination timing during preparation or restore the default on reset. */
 	public function select_write_destination(field_write_selection $selection): void
 	{

@@ -81,7 +81,7 @@ trait Lowered_Owners
 	{
 		$target = $statement->target;
 		$type = $target->type_def();
-		if ($statement->initializes_record) {
+		if ($statement->replacement === replacement_mode::initialize) {
 			$slot = $this->function->field($this->receiver, $target->field);
 			$this->establish_record($slot, $statement->value, $statement->conversion);
 			$this->complete_subobject($this->receiver, $target->field, $type, $slot, true, false);
@@ -214,8 +214,7 @@ trait Lowered_Owners
 					$this->initialize_vector($value, $statement->value);
 					$this->function->define(scalar_opcode::collection_assign, [$destination(), $value]);
 				} else {
-					$value = $this->record_source($statement->value);
-					$this->copy_record($destination(), $value);
+					$this->assign_record($statement, $destination);
 				}
 			});
 			return;
@@ -229,11 +228,12 @@ trait Lowered_Owners
 					$this->function->instructions[] = new lowered_nullable_string_write($place, $value);
 					return;
 				}
-				$string = $type === type_string::instance();
-				$value = $string ? $this->string_operand($statement->value, $statement->conversion) : $this->string_vector_operand($statement->value, false);
-				$place = $destination();
-				if ($string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $value);
-				else $this->function->define(scalar_opcode::collection_assign, [$place, $value]);
+				if ($type === type_string::instance()) {
+					$this->replace_string($destination, $statement->value, $statement->conversion, $statement->replacement);
+					return;
+				}
+				$value = $this->string_vector_operand($statement->value, false);
+				$this->function->define(scalar_opcode::collection_assign, [$destination(), $value]);
 			});
 			return;
 		}
@@ -284,8 +284,7 @@ trait Lowered_Owners
 		$selection = $field->write_selection;
 		$this->with_field_write_destination($field, $selection, function (\Closure $destination) use ($statement, $type, $string) {
 			if ($string) {
-				$value = $this->string_operand($statement->value, $statement->conversion);
-				$this->store_string($destination(), $value, owned: false);
+				$this->replace_string($destination, $statement->value, $statement->conversion, $statement->replacement);
 			} else {
 				$value = $this->word_operand($type, $statement->value, $statement->conversion);
 				$this->function->store($destination(), $value);

@@ -32,6 +32,27 @@ function storage_type(string $source): type_definition
 	return $body->body()->statements[0]->type_def();
 }
 
+/** A provider exposing native move construction without any assignment recipe. */
+final class construction_only_type extends type_definition
+{
+	public function __construct()
+	{
+		parent::__construct('ConstructOnly');
+	}
+
+	public function cpp_type(): string
+	{
+		return 'ConstructOnly';
+	}
+
+	public function storage_facts(): int /** uint16 */
+	{
+		return Value_Storage::STORABLE | Value_Storage::MOVE_CONSTRUCT;
+	}
+}
+
+$construct_only = new construction_only_type();
+check_storage($construct_only->supports_value_move() && !$construct_only->supports_move_assignment(), 'Move construction leaked assignment');
 $scalar = type_registry::resolve('float');
 // A symbolic promise does not publish target hooks. An in-place native value may forbid all transfers.
 $symbolic = new scpp\compiler\generic_parameter_type('T', scpp\compiler\Generic_Capabilities::COPY);
@@ -207,6 +228,13 @@ foreach ([
 $required = 'struct Needs { public int $n; public function __construct(int $n) { $this->n = $n; } } ';
 $factory = 'function factory<T>():T where T: DefaultConstructible { $x T; return $x; } ';
 foreach ([
+	'function bad(segment<int> $x, segment<int> $y):int {$x=$y;return 0;}' => 'Cannot rebind a segment',
+	'function bad(segment<int> $x):int {$x=$x;return 0;}' => 'Cannot rebind a segment',
+	'function bad<T>(T &$x, T $y):void where T: Movable {$x=$y;}' => 'requires Copyable',
+	'function bad<T>(T &$x, T $y):void where T: Copyable {$x=move($y);}' => 'requires Movable',
+	'$v result<int> = 1; $v=2;' => 'only be initialized once',
+	'$v result_or_bool<int> = 1; $v=true_sentinel;' => 'only be initialized once',
+	'$v result_or_false<int> = 1; $v=false_sentinel;' => 'only be initialized once',
 	'data struct Box<T> where T: Movable {public T $item;} function wrong<T>(Box<T> $x):Box<T> where T: Movable {return $x;}' => 'requires Copyable: Box<T>',
 	'function f<T>(T $x):T where T: Movable {return move($x);} function bad<T>(T $x):T where T: Copyable {return f<T>($x);}' => 'must satisfy Movable: T',
 	'function f<T>(T $x):T where T: Movable {return move($x);} struct D {public function __destruct(){}} $x D; $y=f<D>($x);' => 'must satisfy Movable: D',
@@ -427,6 +455,11 @@ foreach ([
 
 // A changed signature or symbolic copy promise must invalidate the body even for a concrete int caller.
 foreach ([
+	'replace' => [
+		'$v=1; probe<int>($v,3); return $v;',
+		'function probe<T>(T &$x,T $y):void where T: Copyable%s {$x=move($y);}',
+		[', Movable', '', ', Movable'], 'requires Movable',
+	],
 	'move' => [
 		'return probe<int>(3);',
 		'function probe<T>(T $x):T where T: Copyable%s {return move($x);}',

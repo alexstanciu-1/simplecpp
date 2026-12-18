@@ -170,6 +170,56 @@ enum value_delivery
 	}
 }
 
+/** Operations derived from every inline member, including bases and case payloads. */
+enum member_operation
+{
+	case move_construct;
+	case copy_assign;
+	case move_assign;
+
+	public function available(type_definition $type): bool
+	{
+		return match ($this) {
+			self::move_construct => $type->supports_value_move(),
+			self::copy_assign => $type->supports_copy_assignment(),
+			self::move_assign => $type->supports_move_assignment(),
+		};
+	}
+}
+
+/** How a plain write publishes its prepared value. Deferred locals can already be live on another path. */
+enum replacement_mode
+{
+	case initialize;
+	case deferred;
+	case converted;
+	case copy;
+	case consume;
+	case unchanged;
+
+	/** Check delivery only for an exact source. Other conversions produce a new destination value. */
+	public static function prepare(type_definition $type, ast_expression $source, int $conversion /** uint16 */,
+		?ast_local_binding $local = null): self
+	{
+		$identity = $conversion === value_conversion::identity && $source->type_def() === $type;
+		$delivery = $identity ? value_delivery::of($source) : value_delivery::construct;
+		if ($delivery === value_delivery::copy && !$type->supports_copy_assignment())
+			throw new diagnostic($source->source(), $source->byte_start(), 'Copy assignment is unavailable for ' . $type->diagnostic_name());
+		if ($delivery === value_delivery::consume && !$type->supports_move_assignment())
+			throw new diagnostic($source->source(), $source->byte_start(), 'Move assignment is unavailable for ' . $type->diagnostic_name());
+		$read = $delivery === value_delivery::consume ? $source->operand : $source;
+		if ($identity && $local !== null && $read instanceof ast_name_expression && $read->local_binding() === $local)
+			return self::unchanged;
+		if ($local instanceof ast_local_declaration && $local->initializer instanceof ast_struct_default && $local->initializer->deferred)
+			return self::deferred;
+		return match ($delivery) {
+			value_delivery::consume => self::consume,
+			value_delivery::copy => self::copy,
+			default => self::converted,
+		};
+	}
+}
+
 /** Published native module values have a provider-owned delivery recipe. */
 interface native_module_value
 {
@@ -1068,6 +1118,18 @@ abstract class type_definition
 		return $this->scalar_kind() !== null || $this instanceof native_module_value
 			|| $this instanceof private_value_transfer_type || $this instanceof text_builder_type
 			|| $this->concrete_storage_support('nothrow_move_constructible') === true;
+	}
+
+	/** Existing storage can accept a staged copy unless its lifetime is fixed in place. */
+	public function supports_copy_assignment(): bool
+	{
+		return $this->supports_value_copy() && !($this->storage_facts() & Value_Storage::IN_PLACE_ONLY);
+	}
+
+	/** A consumed input may be published by a legal copy or a proven native transfer. */
+	public function supports_move_assignment(): bool
+	{
+		return $this->supports_copy_assignment() || $this->concrete_storage_support('nothrow_move_assignable') === true;
 	}
 
 	/** Check source value copying independently of concrete collection recipe requirements. */

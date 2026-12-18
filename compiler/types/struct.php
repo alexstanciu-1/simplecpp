@@ -527,15 +527,35 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->concrete_storage_support('copy_constructible') !== false;
 	}
 
-	/** Walk only inline subobjects. A handle owns its slot independently of the referent. */
+	/** A handle owns its slot independently of the referent. Only inline subobjects participate. */
 	public function supports_value_move(): bool
 	{
-		if (!$this->supports_storage() || ($this->storage & (Value_Storage::IN_PLACE_ONLY | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) return false;
-		if ($this->base_type !== null && !$this->base_type->supports_value_move()) return false;
-		foreach ($this->declaration->fields as $field) if (!$field->type_def()->supports_value_move()) return false;
+		return $this->movable_layout() && $this->members_support(member_operation::move_construct);
+	}
+
+	public function supports_copy_assignment(): bool
+	{
+		return $this->supports_value_copy() && $this->members_support(member_operation::copy_assign);
+	}
+
+	public function supports_move_assignment(): bool
+	{
+		return $this->movable_layout() && $this->members_support(member_operation::move_assign);
+	}
+
+	private function movable_layout(): bool
+	{
+		return $this->supports_storage() && !($this->storage & (Value_Storage::IN_PLACE_ONLY | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
+	}
+
+	/** Prove every possible alternative without inspecting inactive payloads at runtime. */
+	private function members_support(member_operation $operation): bool
+	{
+		if ($this->base_type !== null && !$operation->available($this->base_type)) return false;
+		foreach ($this->declaration->fields as $field) if (!$operation->available($field->type_def())) return false;
 		if ($this->declaration instanceof ast_payload_enum_declaration) {
 			foreach ($this->declaration->variants as $variant) {
-				foreach ($variant->payloads as $payload) if (!$payload->type->supports_value_move()) return false;
+				foreach ($variant->payloads as $payload) if (!$operation->available($payload->type)) return false;
 			}
 		}
 		return true;

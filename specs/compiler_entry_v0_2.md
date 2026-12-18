@@ -726,3 +726,9 @@ contiguous chunks. Each chunk runs its iterations sequentially. Fewer pool
 participants can run several chunks in sequence. Batch admission still checks
 all grants together, including grants in the same chunk. Results and worker
 failures retain their original iteration slots.
+
+### Segment binding stability
+
+A worker segment parameter identifies its granted range through join.
+Plain assignment cannot rebind the segment, including to itself. Permission
+to write elements within a writable grant is independent of this restriction.
