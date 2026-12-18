@@ -99,8 +99,7 @@ foreach (['text_builder', ...array_keys(type_registry::MODULE_VALUE_HEADERS)] as
 	$required = Value_Storage::NATIVE | Value_Storage::MANAGED;
 	check_storage(($type->storage_facts() & $required) === $required && isset(type_registry::NATIVE_STORAGE[$name])
 		&& type_registry::native_destructor($name)?->llvm_binding === "scpp_{$name}_drop"
-		&& ($type->storage_facts() & Value_Storage::CARRIER) === (type_registry::NATIVE_STORAGE[$name]['inert_default']
-			? Value_Storage::CARRIER : Value_Storage::STAGE | Value_Storage::TRANSFER),
+		&& ($type->storage_facts() & Value_Storage::CARRIER) === Value_Storage::CARRIER,
 		$name . ' incomplete field profile');
 }
 check_storage(thread_access::of($scalar) === thread_access::scalar, 'Worker scalar');

@@ -4,6 +4,8 @@ Doc Status: supporting
 
 [Scalar writes pilot](scalar_writes/README.md) runs the on-demand PHP coverage table.
 
+[Inactive field lifetimes](inactive_storage/run.sh) runs on demand with Linux Clang, libc++, GNU-compatible linker wrapping and the JSON-enabled runtime archives. Run `bash compiler/tests/compiler_capabilities/inactive_storage/run.sh` from the root. It checks both emitted programs, injects constructor failures and tests an over-aligned native value with a deleted default and a throwing copy.
+
 [Managed provider fields](imported_fields.php) generates one on-demand PHP-flavor
 program for the configured publication. Run `php compiler/tests/compiler_capabilities/imported_fields.php /tmp/field-check`
 with a new directory, then pass its `module.json` to `compiler/tools/lowered_ir.php`

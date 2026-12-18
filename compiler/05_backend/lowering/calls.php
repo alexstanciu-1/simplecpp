@@ -405,6 +405,11 @@ trait Scalar_Calls
 			&& !in_array($signature->output, ['i64', 'u64', 'string', 'vector', 'vector_string'], true)
 			&& !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
 		if ($destination === null && ($signature->native_result_storage !== null || self::string_hash($site->type_def())) && $signature->indirect_result()) {
+			if ($signature->constructs_native_result()) {
+				$slot = $this->guarded_native_slot($signature->output);
+				$this->call($site, $slot);
+				return $slot;
+			}
 			$slot = $this->opaque_slot($signature->native_result_storage ?? $site->type_def());
 			$this->call($site, $slot);
 			return $slot;
@@ -543,6 +548,15 @@ trait Scalar_Calls
 			$this->function->define($op, $ordered, $signature, $slot, $indirect);
 			return $this->function->load($slot);
 		}
+		if ($signature->constructs_native_result()) {
+			$fresh = $this->function->place($signature->output);
+			$this->function->define($op, $ordered, $signature, $fresh, $indirect);
+			$this->guard_native_slot($fresh);
+			if ($destination === null) return $fresh;
+			if ($destination->aggregate !== null) $this->commit_field($destination, $fresh);
+			else $this->function->define(scalar_opcode::collection_move_replace, [$destination, $fresh]);
+			return $destination->name;
+		}
 		$result = $this->function->define($op, $ordered, $signature, $destination, $indirect);
 		if ($signature->noreturn) $this->function->instructions[] = new lowered_exit(scalar_return::unreachable, 0);
 		return $signature->return_origin !== null ? new scalar_place($result, $signature->output) : $result;
@@ -656,8 +670,7 @@ trait Scalar_Calls
 			if ($parameter !== null && (self::published_text_collection($parameter->type_def()) || $parameter->type_def() instanceof native_module_value
 				|| self::native_scalar_result($parameter->type_def()))) {
 				if ($parameter->mode === passing_mode::value) {
-					$args[$slot] = $this->opaque_slot($parameter->type_def());
-					$this->write_native_value($args[$slot], $parameter->type_def(), $operand, $conversion);
+					$args[$slot] = $this->native_snapshot($parameter->type_def(), $operand, $conversion);
 				} else $args[$slot] = $this->collection_place($operand);
 				continue;
 			}
@@ -752,8 +765,7 @@ trait Scalar_Calls
 				if ($operand instanceof ast_name_expression && $conversion === value_conversion::identity) {
 					$args[$slot] = $this->opaque_slot($native, $this->reference($operand));
 				} else {
-					$args[$slot] = $this->opaque_slot($native);
-					$this->write_native_value($args[$slot], $native, $operand, $conversion);
+					$args[$slot] = $this->native_snapshot($native, $operand, $conversion);
 				}
 				continue;
 			}

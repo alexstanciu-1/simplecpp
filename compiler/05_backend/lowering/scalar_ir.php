@@ -342,6 +342,12 @@ final class scalar_signature
 		return $this->owner_result_payload !== null && $this->return_origin === null;
 	}
 
+	/** Synchronous authored producers construct into a private fresh output. */
+	public function constructs_native_result(): bool
+	{
+		return !$this->async && $this->native_result_storage instanceof native_module_value && field_lifetime::guarded($this->output);
+	}
+
 	public function indirect_result(): bool
 	{
 		if ($this->native_result_storage instanceof native_module_value || ($this->return_origin === null && $this->output === 'result_vector_string')) return true;
@@ -796,6 +802,10 @@ final class scalar_function
 			}
 			if ($step instanceof lowered_exit) {
 				$text .= $this->dump_exit($step->kind, $step->value);
+				continue;
+			}
+			if ($step instanceof lowered_field_lifetime) {
+				$text .= "  field.{$step->operation->name} {$step->slot->name}\n";
 				continue;
 			}
 			if ($step instanceof lowered_record_begin || $step instanceof lowered_member_init) {

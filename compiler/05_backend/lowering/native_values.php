@@ -175,6 +175,63 @@ trait Lowered_Native_Values
 		return $slot;
 	}
 
+	/** Keep a guarded value across a producer scope or a finally edge. */
+	private function guarded_native_slot(string $kind): scalar_place
+	{
+		$name = 'ir_slot_' . $kind;
+		$layout = $this->function->layouts[$name] ??= new lowered_layout($name, ['item' => $kind], managed_value: true);
+		return $this->function->field($this->record_layout_slot($layout), 'item');
+	}
+
+	/** Construct a fresh provider snapshot without acquiring a disposable default. */
+	private function direct_native_input(type_definition $type, ast_expression $source, int $conversion /** uint16 */): ?scalar_place
+	{
+		if (!$type instanceof native_module_value || $type !== $source->type_def() || $conversion !== value_conversion::identity
+			|| !field_lifetime::guarded($name = self::native_value_name($type))) return null;
+		if ($source instanceof ast_match_expression || ($source instanceof ast_ternary_expression && $source->when_true !== null)) {
+			$slot = $this->guarded_native_slot($name);
+			$this->write_conditional($source, function (ast_expression $arm, int $convert) use ($slot, $type) {
+				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
+				else $this->commit_field($slot, $this->native_snapshot($type, $arm, $convert));
+			});
+			return $slot;
+		}
+		if ($source instanceof ast_name_expression || ($source instanceof ast_field_expression && $source->receiver instanceof ast_name_expression)) {
+			return $this->opaque_slot($type, $this->reference($source));
+		}
+		if (($input = self::moved_source($source)) !== null) {
+			$place = $this->function->place($name);
+			$argument = new lowered_runtime_argument('move_construct', $this->reference($input));
+			$this->function->instructions[] = new lowered_runtime_call(ltrim($type->cpp_type(), ':'), $type->cpp_headers()[0],
+				[$argument], $place, native_access::construct);
+			return $this->guard_native_slot($place);
+		}
+		if ($source instanceof ast_call_expression && $source->has_direct_signature()
+			&& ($fn = $source->implementation()) instanceof ast_function_declaration && !$fn->is_async && !$fn->returns_reference) {
+			$slot = $this->guarded_native_slot($name);
+			$this->scoped(fn() => $this->call($source, $slot));
+			return $slot;
+		}
+		if ($source instanceof ast_call_expression && !$source->arguments && ($fn = $this->runtime_binding($source, $type)) !== null
+			&& !$fn->receiver_method && !$fn->parameters) {
+			$place = $this->function->place($name);
+			$this->function->instructions[] = new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, [], $place,
+				native_access::construct, policy_argument: $fn->full_arity_argument);
+			return $this->guard_native_slot($place);
+		}
+		return null;
+	}
+
+	/** Snapshot a source for an argument, field commit or return. */
+	private function native_snapshot(type_definition $type, ast_expression $source, int $conversion /** uint16 */): scalar_place
+	{
+		$direct = $this->direct_native_input($type, $source, $conversion);
+		if ($direct !== null) return $direct;
+		$slot = $this->opaque_slot($type);
+		$this->write_native_value($slot, $type, $source, $conversion);
+		return $slot;
+	}
+
 	/** Initialize an opaque native value before registering its cleanup. */
 	private function opaque_slot(type_definition $type, ?scalar_place $copy = null): scalar_place
 	{

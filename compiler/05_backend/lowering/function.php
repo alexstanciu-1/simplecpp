@@ -238,7 +238,6 @@ final class Scalar_Function_Lowering
 			$storage = carrier_storage::of($type);
 			if (($storage !== null && $storage !== carrier_storage::split) || self::owner_optional($type) !== null
 				|| Lowered_Declarations::managed_record($type) || self::native_value($type)
-				|| $type instanceof type_json_pull_reader
 				|| self::box_kind($type) !== null || $type instanceof hash_type_definition || $type instanceof generator_type_definition
 				|| $type instanceof vector_type_definition || Lowered_Declarations::owned_text_storage($type) !== null || Lowered_Declarations::handle($type)
 				|| ($type instanceof record_type_definition && isset($this->declarations->destructors[$type->declaration->name()]))) {
@@ -404,6 +403,10 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($statement instanceof ast_local_declaration && self::native_value($type = $statement->type_def())) {
+				if (($direct = $this->direct_native_input($type, $statement->initializer, $statement->initialization())) !== null) {
+					$this->locals[spl_object_id($statement)] = $direct;
+					continue;
+				}
 				$slot = $this->locals[spl_object_id($statement)] = $this->opaque_slot($type);
 				if ($statement->initialization() === value_conversion::empty_carrier && $statement->initializer->type_def() === type_null::instance()) {
 					$this->value($statement->initializer);

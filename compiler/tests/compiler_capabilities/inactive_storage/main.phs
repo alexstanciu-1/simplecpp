@@ -1,0 +1,84 @@
+struct Needs {
+    public json_pull_reader $reader;
+    public int $n;
+    public function __construct(int $n) { $this->n = $n; }
+}
+struct Outer {
+    public Needs $child;
+    public function __construct(int $n) {
+        if ($n < 0) { throw new Exception("early"); }
+        $this->child = new Needs($n);
+    }
+}
+function control():int { return 1; }
+function unused():int { $v Needs; return 1; }
+function init():int { $v Needs = new Needs(1); return $v->n; }
+function later():int { $v Needs; $v = new Needs(1); return $v->n; }
+function copied():int { $v Needs = new Needs(1); $w = $v; return $w->n; }
+function consume(Needs $x):int { return $x->n; }
+function arg():int { $v Needs = new Needs(1); return consume($v); }
+function make():Needs { return new Needs(1); }
+function received():int { $v = make(); return $v->n; }
+function fail():int { throw new Exception("early"); }
+function directFail():int {
+    try { $v = new Needs(fail()); return $v->n; }
+    catch (Exception $e) { return 1; }
+}
+function badFactory():Needs { return new Needs(fail()); }
+function factoryFail():int {
+    try { $v = badFactory(); return $v->n; }
+    catch (Exception $e) { return 1; }
+}
+function nested():int { $v Outer = new Outer(1); return $v->child->n; }
+function nestedFail():int {
+    try { $v Outer = new Outer(-1); return $v->child->n; }
+    catch (Exception $e) { return 1; }
+}
+struct Holder { public json_pull_reader $item; }
+function missing():result<Holder> { return new Exception("absent"); }
+function falseResult():result_or_false<Holder> { return false_sentinel; }
+function boolResult():result_or_bool<Holder> { return true_sentinel; }
+function absent():int {
+    $empty ?Holder = null;
+    unset($empty);
+    if (isset($empty)) { return 0; }
+    if (take($f) = falseResult()) { return 0; }
+    if (take($b) = boolResult()) { return 0; }
+    if (take($out) = missing()) { return 0; }
+    return 1;
+}
+function wrap(Holder $h):result<Holder> { return $h; }
+function cycles():int {
+    $h Holder;
+    $slot ?Holder = null;
+    for ($i = 0; $i < 3; ++$i) {
+        $slot = $h;
+        if (!isset($slot)) { return 0; }
+        unset($slot);
+    }
+    $r = wrap($h);
+    if (!(take($a) = $r)) { return 0; }
+    if (!(take($b) = $r)) { return 0; }
+    $slot = $b;
+    if (take($a) = missing()) { return 0; }
+    $slot = null;
+    return 1;
+}
+function readHandle(json_pull_reader $x):int { return 1; }
+function forwardHandle(json_pull_reader $x):json_pull_reader {
+    try { return move($x); }
+    finally { control(); }
+}
+function snapshots():int {
+    $h Holder;
+    $input = $h->item;
+    $other = $input;
+    $h->item = $other;
+    $chosen = control() == 1 ? $input : $other;
+    $received = forwardHandle($chosen);
+    $received = forwardHandle($other);
+    return readHandle(move($received));
+}
+struct Pair { public json_pull_reader $first; public json_pull_reader $second; }
+function pair():int { $p Pair; return 1; }
+return pair()+control()+unused()+init()+later()+copied()+arg()+received()+directFail()+factoryFail()+nested()+nestedFail()+absent()+cycles()+snapshots();

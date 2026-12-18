@@ -406,8 +406,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if ($sequence) $typeTraits .= "\tuse collection_specializations;\n";
         if (isset($runtime['copyable'][$identity])) $typeTraits .= "\tuse copyable_value_type;\n";
         if (isset($moduleTypes[$identity])) {
-            $inert = $runtime['native_storage'][$identity]['inert_default'] ? 'true' : 'false';
-            $typeTraits .= "\tuse managed_value_storage;\n\n\tprivate const bool INERT_DEFAULT = $inert;\n\n";
+            $typeTraits .= "\tuse managed_value_storage;\n\n";
         } elseif (isset($runtime['text_builders'][$identity])) {
             $typeTraits .= "\tuse stored_value_type;\n\n";
         }

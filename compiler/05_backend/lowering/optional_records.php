@@ -396,6 +396,8 @@ trait Lowered_Optional_Records
 			} elseif (($reset = inline_member_reset::tryFrom($kind)) !== null) {
 				$member = $this->function->field($target, $field);
 				$this->function->instructions[] = new lowered_optional_record_reset(new lowered_cleanup_local($reset, $member));
+			} elseif (field_lifetime::guarded($kind)) {
+				$this->function->instructions[] = new lowered_field_lifetime($this->function->field($target, $field), field_lifetime::reset);
 			} elseif (isset(type_registry::NATIVE_STORAGE[$kind]) || $kind === 'sequence' || in_array($kind, lowered_layout::VECTOR_MEMBERS, true)) {
 				// Reuse only backing whose default has been proved inert.
 				$empty ??= $this->record_layout_slot($layout);

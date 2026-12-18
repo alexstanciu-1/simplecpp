@@ -16,6 +16,41 @@ final readonly class lowered_record_begin implements lowered_operation
 	}
 }
 
+/** An independent field guard is needed when reservation cannot run the default. */
+enum field_lifetime
+{
+	case reserve;
+	case start;
+	case copy;
+	case move;
+	case reset;
+
+	public static function guarded(string $kind): bool
+	{
+		return !(type_registry::NATIVE_STORAGE[$kind]['inert_default'] ?? true);
+	}
+}
+
+/** Start, populate or retire a guarded member without touching its siblings. */
+final class lowered_field_lifetime implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $slot, public private(set) field_lifetime $operation,
+		public private(set) ?scalar_place $source = null)
+	{
+	}
+
+	/** Only acquisition operations can propagate a provider failure. */
+	public function may_throw(): bool
+	{
+		$profile = type_registry::NATIVE_STORAGE[$this->slot->type];
+		return match ($this->operation) {
+			field_lifetime::start => $profile['fallible_default'],
+			field_lifetime::copy => $profile['fallible_copy'],
+			default => false,
+		};
+	}
+}
+
 /** Default construct one owning member in storage already supplied by its record. */
 final readonly class lowered_member_init implements lowered_operation
 {
@@ -66,7 +101,11 @@ trait Lowered_Record_Values
 			$record_table = $layout->record_tables[$kind] ?? null;
 			if ($record_table === null && !isset(type_registry::NATIVE_STORAGE[$kind]) && !in_array($kind, ['shared', 'weak', 'unique', 'string', 'nullable_string', 'exception', ...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
 			$member = $this->function->field($slot, $field);
-			$this->function->instructions[] = in_array($kind, ['shared', 'weak', 'unique'], true) ? new lowered_empty_field($member) : new lowered_member_init($member);
+			$this->function->instructions[] = match (true) {
+				field_lifetime::guarded($kind) => new lowered_field_lifetime($member, field_lifetime::reserve),
+				in_array($kind, ['shared', 'weak', 'unique'], true) => new lowered_empty_field($member),
+				default => new lowered_member_init($member),
+			};
 			$this->function->instructions[] = $record_table === null ? lowered_cleanup_local::owned_storage($member)
 				: new lowered_cleanup_local($record_table->kind, $member);
 			++$this->next_guard;
@@ -76,6 +115,10 @@ trait Lowered_Record_Values
 	/** The RHS is a private snapshot. Commit by transfer where the binding proves it cannot throw. */
 	private function commit_field(scalar_place $destination, scalar_place $value): void
 	{
+		if (field_lifetime::guarded($destination->type)) {
+			$this->function->instructions[] = new lowered_field_lifetime($destination, field_lifetime::move, $value);
+			return;
+		}
 		$operation = isset(type_registry::NATIVE_STORAGE[$value->type]) ? scalar_opcode::collection_move_replace : scalar_opcode::collection_assign;
 		$this->function->define($operation, [$destination, $value]);
 	}
@@ -125,6 +168,10 @@ trait Lowered_Record_Values
 		bool $move_strings = false, bool $transfer_members = false, bool $heap = false, bool $arm_inline_fields = false): void
 	{
 		$kind = $to->type;
+		if (field_lifetime::guarded($kind)) {
+			$this->function->instructions[] = new lowered_field_lifetime($to, $transfer_members ? field_lifetime::move : field_lifetime::copy, $from);
+			return;
+		}
 		if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, $transfer_members ? owner_opcode::take : owner_opcode::retain, $from, null, false);
 		elseif (in_array($kind, lowered_layout::BOX_MEMBERS, true)) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
 		elseif ($kind === 'exception') $this->function->define(scalar_opcode::error_assign, [$to, $from]);

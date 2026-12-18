@@ -313,6 +313,7 @@ final class Scalar_Cpp
 				} else {
 					$table = $layout->record_tables[$type] ?? null;
 					$storage = $table === null ? self::result_type($type) : Native_Record_Table::storage($table, $this->layouts, 'nullptr');
+					if (field_lifetime::guarded($type)) $storage = "scpp_ir::inactive_field<$storage>";
 					$text .= '    ' . $storage . ' ' . self::field_name($field) . ";\n";
 				}
 			}
@@ -495,6 +496,7 @@ final class Scalar_Cpp
 			if (array_intersect($layout->sequence_elements, lowered_layout::APPLICATION_HASH_MEMBERS)) $this->uses_application_hashes = true;
 			foreach ($layout->fields as $kind) {
 				if (($header = lowered_layout::NATIVE_FIELDS[$kind] ?? null) !== null) $this->module_headers[$header] = "#include <$header>\n";
+				if (field_lifetime::guarded($kind)) $this->module_headers['inactive_field'] ??= file_get_contents(__DIR__ . '/../native/inactive_field.hpp');
 				if (isset(type_registry::NATIVE_STORAGE[$kind])) $this->module_headers["check_$kind"] = lowered_layout::storage_checks($kind);
 				if (lowered_weak_hash::uses_storage($kind)) $this->uses_weak_hashes = true;
 			}

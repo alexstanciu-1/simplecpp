@@ -71,6 +71,10 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_cleanup_local && $step->destructor instanceof native_destructor) {
 				$kind = $step->receiver->type;
+				if ($step->receiver->aggregate !== null && field_lifetime::guarded($kind)) {
+					$this->field_adapter($kind, 'drop');
+					continue;
+				}
 				$this->declare_native_drop($step->destructor, isset(type_registry::NATIVE_STORAGE[$kind]) ? $kind : null);
 			}
 			$cleanup = $step instanceof lowered_optional_record_reset ? $step->cleanup : $step;
@@ -413,6 +417,13 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				if ($step->kind === scalar_return::result) {
+					if ($fn->signature->constructs_native_result()) {
+						$symbol = $this->field_adapter($fn->signature->output, 'deliver');
+						$text .= "  call void @$symbol(ptr %result, ptr " . self::operand($step->value) . ")\n"
+							. $flow->drops($actions) . "  ret void\n";
+						$flow->open = false;
+						continue;
+					}
 					$symbol = 'scpp_' . ($fn->signature->output === 'sequence' ? 'seq' : $fn->signature->output) . ($fn->signature->boxed_result() ? '_box_assign' : '_assign');
 					if ($fn->signature->record_table !== null || in_array($fn->signature->output, ['hash_record', 'hash_record_string'], true)) $symbol = 'scpp_' . $fn->signature->output . '_take';
 					$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr)\n";
@@ -455,6 +466,14 @@ trait Scalar_Llvm_Function
 			if ($step instanceof lowered_record_begin) continue;
 			if ($step instanceof lowered_optional_record_reset) {
 				$text .= $flow->drops([$step->cleanup]);
+				continue;
+			}
+			if ($step instanceof lowered_field_lifetime) {
+				$name = $this->field_adapter($step->slot->type, $step->operation->name);
+				$args = 'ptr ' . self::operand($step->slot);
+				if ($step->source !== null) $args .= ', ptr ' . self::operand($step->source);
+				$call = "void @$name($args)";
+				$text .= $step->may_throw() ? $flow->call($call, '', $actions) : "  call $call\n";
 				continue;
 			}
 			if ($step instanceof lowered_member_init) {

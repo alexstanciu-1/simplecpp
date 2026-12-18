@@ -48,7 +48,7 @@ function exercise$id():bool {
 }
 PHS;
 		$calls[] = "if (!exercise$id()) { echo \"$shape $type\"; return 1; }";
-		if ($shape !== 'struct' || !type_registry::NATIVE_STORAGE[$type]['inert_default']) continue;
+		if ($shape !== 'struct') continue;
 		$cases[] = <<<PHS
 function produce$id($holder \$v, bool \$fail):result<$holder> {
     if (\$fail) {return new Exception("failure");}

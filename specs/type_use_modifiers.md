@@ -60,6 +60,9 @@ An optional inline record stores a genuine optional payload. Absence constructs 
 Absence owns no live payload and requires no default construction of the
 source value. An implementation may retain inert backing storage only when
 it has no observable construction, ownership, failure or destruction effects.
+An allocating or fallible field default does not preclude absence when the
+field can remain inactive. Refill after reset follows the rules for
+[fresh storage](data_initialization.md#destination-lifetime).
 Reset of an absent value is idempotent. Clearing or replacing a present
 optional retires the old payload under the [destruction rules](destructors_v0_2.md#ownership-and-ordering).
 Complete any required throwing acquisition before retirement. Consuming

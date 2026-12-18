@@ -79,3 +79,17 @@ completed subobjects in reverse completion order, release temporary storage
 and propagate the failure. Never run the incomplete object's destructor.
 Empty and absent values are live. Deferred storage has no live payload.
 These rules apply across syntax flavors wherever the declaration form exists.
+
+### Destination lifetime
+
+Reserving storage for a deferred local, required field, snapshot, return
+destination or fresh binding must have no observable construction, failure,
+ownership or destruction effects. Construct directly from the selected input.
+A copy or move into fresh storage must not require a default or an assignment.
+This applies equally to fields supplied by native modules. A failed producer
+leaves fresh storage inactive. An existing destination retains its replacement
+contract. Crossing a call boundary must preserve the order of effects.
+
+Track completion independently of reservation. Destroy only completed values.
+A move can leave a live source requiring destruction. Relocation also ends
+the source lifetime. Neither implies permission to assign to a live value.

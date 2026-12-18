@@ -24,6 +24,9 @@ trait Llvm_Cleanup
 	private function drop_local(lowered_cleanup_local $local): string
 	{
 		if ($local->destructor instanceof native_destructor) {
+			if ($local->receiver->aggregate !== null && field_lifetime::guarded($local->receiver->type)) {
+				return "  call void @scpp_{$local->receiver->type}_slot_drop(ptr %$local->name)\n";
+			}
 			return "  call void @{$local->destructor->llvm_binding}(ptr %$local->name)\n";
 		}
 		if ($local->destructor instanceof inline_member_reset) {

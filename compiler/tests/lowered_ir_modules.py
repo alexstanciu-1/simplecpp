@@ -146,9 +146,12 @@ def check(mode, work):
             fields = next(unit for unit in units if unit.name == 'document.ll').read_text()
             for record in ('r_ReaderFields', 'r_DocumentFields'):
                 assert f'load %{record},' not in fields and f'store %{record} %' not in fields
-            assert 'invoke void @scpp_json_pull_reader_default_field' in fields
-            rollback = fields.split('define internal void @init_r_ReaderFields(', 1)[1].split('resume { ptr, i32 } %ex2', 1)[0]
-            assert rollback.rindex('@scpp_json_pull_reader_drop') < rollback.rindex('@destroy_fields_r_DocumentFields')
+            reserve = fields.split('define internal void @init_r_ReaderFields(', 1)[1].split('ret void', 1)[0]
+            assert reserve.count('@scpp_json_pull_reader_slot_reserve') == 2
+            assert '@scpp_json_pull_reader_slot_start' not in reserve
+            rollback = fields.split('invoke void @scpp_json_pull_reader_slot_start', 2)[2].split('resume ', 1)[0]
+            assert rollback.count('@scpp_json_pull_reader_slot_drop') == 2
+            assert rollback.rindex('@scpp_json_pull_reader_slot_drop') < rollback.index('@scpp_json_document_drop')
         if module == 'runtime_module':
             assert bridge.read_text().count('::scpp::fs::basename(*value0)') == 1
         if args.regex or module == 'runtime_module':

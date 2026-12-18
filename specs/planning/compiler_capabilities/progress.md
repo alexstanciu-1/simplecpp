@@ -4,6 +4,8 @@ Doc Status: planning
 
 Last reviewed: 2026-12-18
 
+**Composition 1.5D** — [Inactive physical storage](inactive_storage.md#is1is6-implementation-and-verification) IS1–IS6. Guarded fields start only on initialization. Of 75 candidate profiles, 57 now support nullable holder formation and each result family, 56 support refill.
+
 **Composition 1.5C** — [Carrier reset and retirement](carrier_reset.md#cr61cr68-formation-and-operation-checks) CR1–CR6.8 implemented. Of 75 candidate field profiles, 56 support nullable formation and each result protocol, 55 support ordinary nullable replacement. Review provider backing and nested cleanup before further publication.
 
 **Composition 1.5B** — [Common field storage and lifetime](imported_field_storage.md#implementation-and-verification) F1–F11 implemented. All 693 provider cases emit on both backends. The replacement replay now has 487 emissions, 94 frontend rejections and three deferred field layouts (two builders and Exception).

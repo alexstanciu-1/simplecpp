@@ -46,6 +46,12 @@ Taking into an existing variable requires replacement on that destination.
 Taking into fresh storage requires initialization only. These rules apply
 equally to all three result protocols and compose with the exact success type.
 
+The [destination lifetime rules](data_initialization.md#destination-lifetime)
+apply to each alternative. Reserving success storage must never invoke a
+fallible payload default. This includes nested fields with provider-defined
+lifetimes. Publish success only after construction completes. On failure a
+fresh take destination remains inactive.
+
 For a copyable success type, repeated extraction produces independent value
 copies under its usual rules, including retaining shared handles. For a
 move-only success type the following rules apply to all three protocols.

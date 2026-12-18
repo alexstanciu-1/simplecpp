@@ -253,13 +253,12 @@ trait copyable_value_type
 	}
 }
 
-/** Binding compilation checks native operations. A private stage can be copied and transferred. In-place retirement needs separate proof. */
+/** Native field bindings prove copy, nonthrowing transfer and destruction. Vacant storage needs no default. */
 trait managed_value_storage
 {
 	public function storage_facts(): int /** uint32 */
 	{
-		$operations = self::INERT_DEFAULT ? Value_Storage::CARRIER : Value_Storage::STAGE | Value_Storage::TRANSFER;
-		return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::NATIVE | $operations;
+		return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::NATIVE | Value_Storage::CARRIER;
 	}
 }
 

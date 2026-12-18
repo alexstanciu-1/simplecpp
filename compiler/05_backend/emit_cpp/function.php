@@ -328,6 +328,7 @@ trait Scalar_Cpp_Function
 						continue;
 					}
 					$arguments[] = match ($arg->kind) {
+						'move_construct' => "static_cast<scpp::{$arg->value->type}&&>($value)",
 						'bool' => "static_cast<bool>($value)",
 						'nullable_int64' => "($value.f_present ? scpp::nullable_int64({$value}.f_payload) : scpp::nullable_int64{})",
 						'nullable_bool_t' => "($value.f_present ? scpp::nullable_bool_t(bool({$value}.f_payload)) : scpp::nullable_bool_t{})",
@@ -525,6 +526,13 @@ trait Scalar_Cpp_Function
 					. "    {$step->slot->name}.scpp_union_active = 0;\n";
 				continue;
 			}
+			if ($step instanceof lowered_field_lifetime) {
+				if ($step->operation !== field_lifetime::reserve) {
+					$source = $step->source === null ? '' : $this->value($step->source);
+					$text .= "    {$step->slot->name}_slot.{$step->operation->name}($source);\n";
+				}
+				continue;
+			}
 			if ($step instanceof lowered_member_init) continue;
 			if ($step instanceof lowered_projection) {
 				// Cleanup and record construction can use the enclosing object directly.
@@ -532,6 +540,12 @@ trait Scalar_Cpp_Function
 					$this->module_headers['new'] = "#include <new>\n";
 					$member = $step->base->name . "." . $this->projected_field($step->layout->name, $step->field);
 					$text .= "    ::new (static_cast<void*>(&$member)) decltype($member){};\n";
+				}
+				if (field_lifetime::guarded($step->result->type)) {
+					$field = $this->projected_field($step->layout->name, $step->field);
+					$text .= "    auto& {$step->result->name}_slot = {$step->base->name}.$field;\n"
+						. "    [[maybe_unused]] auto& {$step->result->name} = {$step->result->name}_slot.value;\n";
+					continue;
 				}
 				$text .= "    [[maybe_unused]] auto& {$step->result->name} = {$step->base->name}." . $this->projected_field($step->layout->name, $step->field) . ";\n";
 				continue;
@@ -742,6 +756,10 @@ trait Scalar_Cpp_Function
 			if ($step->op === scalar_opcode::argument_count) $this->uses_arguments = true;
 			if ($step->callee?->task_slot) {
 				$text .= "    $rhs;\n";
+				continue;
+			}
+			if ($step->callee?->constructs_native_result()) {
+				$text .= "    auto $step->result = $rhs;\n";
 				continue;
 			}
 			if ($step->callee?->indirect_result() || $step->callee?->owner_result()) {

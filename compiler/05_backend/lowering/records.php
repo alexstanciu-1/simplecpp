@@ -236,9 +236,7 @@ trait Lowered_Records
 				$this->function->define(scalar_opcode::error_assign, [$value, $this->error_value($argument, 'exception', $construction->conversion($i))]);
 				$values[$field->short_name] = $value;
 			} elseif ($storage === 'vector_bool_t' || isset(lowered_layout::NATIVE_FIELDS[$storage])) {
-				$value = $this->opaque_slot($field_type);
-				$this->write_native_value($value, $field_type, $argument, $construction->conversion($i));
-				$values[$field->short_name] = $value;
+				$values[$field->short_name] = $this->native_snapshot($field_type, $argument, $construction->conversion($i));
 			} elseif ($field_type instanceof vector_type_definition) {
 				if ($storage !== 'sequence' || !$field_type->element_type instanceof record_type_definition || $construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
 				$values[$field->short_name] = $this->sequence_snapshot($field_type, $argument);
@@ -361,6 +359,8 @@ trait Lowered_Records
 			if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type]) || isset(lowered_layout::NATIVE_FIELDS[$place->type]) || $place->type === 'vector_bool_t' || ($place->type === 'vector' && isset($values[$field->short_name]))) {
 				if (isset($values[$field->short_name])) {
 					$this->commit_field($place, $values[$field->short_name]);
+				} elseif (field_lifetime::guarded($place->type)) {
+					$this->function->instructions[] = new lowered_field_lifetime($place, field_lifetime::start);
 				}
 				continue;
 			}
