@@ -6,6 +6,18 @@ namespace scpp\compiler;
 /** Private address convention. Only completed arguments are live at each invoke. */
 final class Llvm_Generics
 {
+	/** Adapt existing native lifetime entry points to context-aware callbacks. */
+	public static function collection(generic_collection_layout $layout): string
+	{
+		$kind = $layout->value;
+		$symbol = $layout->symbol();
+		$args = array_map(static fn(string $child): string => "ptr @g_$child", $layout->children());
+		return "@g.args.$kind = private constant [" . count($args) . " x ptr] [" . implode(', ', $args) . "]\n"
+			. "@g_$kind = private constant %g.desc { i64 {$layout->stride()}, i64 8, ptr @g.copy.$kind, ptr @g.drop.$kind, ptr @g.args.$kind }\n"
+			. "define internal void @g.copy.$kind(ptr %d, ptr %dst, ptr %src) {\n  call void @scpp_{$symbol}_copy(ptr %dst, ptr %src)\n  ret void\n}\n"
+			. "define internal void @g.drop.$kind(ptr %d, ptr %value) nounwind {\n  call void @scpp_{$symbol}_drop(ptr %value)\n  ret void\n}\n";
+	}
+
 	/** Emit a constant and its context-aware lifetime operations once per physical representation. */
 	public static function descriptor(string $kind): string
 	{

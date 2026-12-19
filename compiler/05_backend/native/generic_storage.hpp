@@ -13,6 +13,14 @@ struct descriptor {
     const descriptor* const* arguments;
 };
 
+// Only materialize these callbacks at native lifetime boundaries.
+template<class T> inline void copy(const descriptor*, void* dst, const void* src) {
+    ::new (dst) T(*static_cast<const T*>(src));
+}
+template<class T> inline void drop(const descriptor*, void* value) noexcept {
+    static_cast<T*>(value)->~T();
+}
+
 // Only algorithms observing an integer domain receive this larger constant.
 struct integer_descriptor : descriptor {
     std::int64_t low, high;
@@ -27,6 +35,21 @@ struct live {
     void* value;
     ~live() noexcept { type->drop(type, value); }
 };
+
+// Relocation consumes its source. Use this projection only when relocation is needed.
+struct relocatable : descriptor {
+    void (*relocate)(const descriptor*, void*, void*) noexcept;
+    void replace(void* target, const void* source, void* inactive) const {
+        copy(this, inactive, source);
+        drop(this, target);
+        relocate(this, target, inactive);
+    }
+};
+template<class T> inline void relocate(const descriptor*, void* dst, void* src) noexcept {
+    static_assert(__is_nothrow_constructible(T, T&&) && __is_nothrow_destructible(T));
+    ::new (dst) T(static_cast<T&&>(*static_cast<T*>(src)));
+    static_cast<T*>(src)->~T();
+}
 
 inline void* aligned(void* base, std::uint64_t alignment) noexcept {
     auto mask = alignment - 1;

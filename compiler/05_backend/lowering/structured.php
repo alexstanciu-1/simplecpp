@@ -22,11 +22,21 @@ final class structured_unit
 	}
 
 	/** METHODS */
+	/** Intern physical arguments before their parents in every consuming unit. */
+	private function descriptor(string $kind): void
+	{
+		if (isset($this->descriptors[$kind])) return;
+		$layout = generic_collection_layout::tryFrom($kind);
+		if (!$layout && $kind !== 'string' && $kind !== 'word') $this->descriptor('word');
+		foreach ($layout?->children() ?? [] as $child) $this->descriptor($child);
+		$this->descriptors[$kind] = true;
+	}
+
 	/** Include nested worker and closure calls in the consuming source. */
 	public function collect_shared(scalar_function $body): void
 	{
 		foreach ($body->shared_calls as $call) {
-			foreach ($call->descriptors as $kind) $this->descriptors[$kind] = true;
+			foreach ($call->descriptors as $kind) $this->descriptor($kind);
 			$this->shared_imports[$call->shared->name] = [count($call->descriptors), count($call->inputs)];
 		}
 		foreach ($body->closures as $closure) $this->collect_shared($closure);

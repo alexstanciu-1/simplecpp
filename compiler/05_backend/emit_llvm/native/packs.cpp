@@ -22,7 +22,7 @@ extern "C" void scpp_vector_bool_t_move_replace(scpp::vector_bool_t* target, scp
 }
 
 // Opaque local storage in the LLVM emitter is four aligned i64 words.
-static_assert(sizeof(scpp::vector_string) <= 32 && alignof(scpp::vector_string) <= 8);
+static_assert(sizeof(scpp::vector_string) == 24 && alignof(scpp::vector_string) == 8);
 extern "C" void scpp_vector_string_init(void* slot) noexcept { new (slot) scpp::vector_string(); }
 extern "C" void scpp_vector_string_drop(scpp::vector_string* v) noexcept { v->~vector_string(); }
 extern "C" void scpp_vector_string_copy(void* slot, const scpp::vector_string* src) { new (slot) scpp::vector_string(*src); }
@@ -31,7 +31,7 @@ extern "C" void scpp_vector_string_set(scpp::vector_string* v, int64_t index, co
 extern "C" int64_t scpp_vector_string_size(const scpp::vector_string* v) { return v->size(); }
 extern "C" void scpp_vector_string_read(const scpp::vector_string* v, int64_t index, void* out) { new (out) scpp::string(v->at(index)); }
 using vector_i64 = scpp::vector_int64;
-static_assert(sizeof(vector_i64) <= 32 && alignof(vector_i64) <= 8);
+static_assert(sizeof(vector_i64) == 24 && alignof(vector_i64) == 8);
 extern "C" void scpp_vec_from_pack(void* out, const int64_t* values, int64_t count) {
     vector_i64 result;
     result.reserve(count);

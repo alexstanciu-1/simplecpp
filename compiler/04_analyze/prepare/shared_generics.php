@@ -86,9 +86,10 @@ final class generic_integer_body
 	}
 }
 
-/** One validated return or forwarding edge. Positions refer to symbolic binders, never concrete types. */
+/** One validated return or forwarding edge. Binders precede composed positions in first-use order. */
 final class shared_generic_plan
 {
+	/** PROPERTIES */
 	/** @var list<int> Required descriptor positions, sorted in declaration order. */
 	public private(set) array $needs = [];
 	/** @var list<int> Callee descriptor positions expressed in this declaration's binders. */
@@ -96,12 +97,13 @@ final class shared_generic_plan
 	/** @var list<int> Descriptor positions needing integer bounds as well as storage. */
 	public private(set) array $ranges = [];
 
-	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies */
+	/** CONSTRUCTOR */
+	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes */
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) ?int $source, public private(set) ?int $literal,
 		public private(set) ?string $callee, public private(set) array $arguments, public private(set) array $bindings,
 		public private(set) array $copies, public private(set) bool $worker_values,
-		public private(set) ?generic_integer_body $integer = null)
+		public private(set) ?generic_integer_body $integer, public private(set) array $shapes)
 	{
 		$this->ranges = $integer?->ranges ?? [];
 		$needs = [...$copies, ...$this->ranges];
@@ -110,10 +112,26 @@ final class shared_generic_plan
 		sort($this->needs);
 	}
 
+	/** METHODS */
+	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
+	public function convention(): array
+	{
+		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->ranges];
+	}
+
+	/** A demanded composed input is supplied by the corresponding actual argument. */
+	private function forwarded_slot(self $callee, int $slot): int
+	{
+		if (isset($this->bindings[$slot])) return $this->bindings[$slot];
+		$input = array_search($slot, $callee->inputs, true);
+		if ($input === false) throw new \LogicException('Unbound composed descriptor');
+		return $this->inputs[$this->arguments[$input]];
+	}
+
 	/** Propagate only physical demands through already admitted calls. */
 	public function propagate(self $callee): bool
 	{
-		$this->forward = array_map(fn(int $i): int => $this->bindings[$i], $callee->needs);
+		$this->forward = array_map(fn(int $i): int => $this->forwarded_slot($callee, $i), $callee->needs);
 		$lost_worker = $this->worker_values && !$callee->worker_values;
 		if ($lost_worker) $this->worker_values = false;
 		$count = count($this->needs) + count($this->ranges);
@@ -155,7 +173,7 @@ final class Shared_Generics
 
 	/** METHODS */
 	/** Keep the specialized reference for declarations outside the measured address convention. */
-	public function demand(ast_function_declaration $origin, scope $symbols, string $source): ?shared_generic_plan
+	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding $binding): ?shared_generic_plan
 	{
 		$pending = [];
 		$owners = [];
@@ -177,17 +195,19 @@ final class Shared_Generics
 			if ($plan->callee === null) break;
 			$next = $symbols->resolve('func:' . $plan->callee);
 			if (!$next instanceof ast_function_declaration) return null;
-			$positions = array_map(static fn(int $i): int => $positions[$i], $plan->bindings);
+			$positions = array_map(static fn(int $i): int|string => $positions[$i] ?? $name . '#' . $i, $plan->bindings);
 			$fn = $next;
 		}
-		$this->plans += $pending;
-		$this->owners += $owners;
 		do {
 			$changed = false;
 			foreach (array_reverse($pending) as $plan) {
-				if ($plan->callee !== null && $plan->propagate($this->plans[$plan->callee])) $changed = true;
+				if ($plan->callee !== null && $plan->propagate($pending[$plan->callee] ?? $this->plans[$plan->callee])) $changed = true;
 			}
 		} while ($changed);
+		$root = $pending[$origin->name()] ?? $this->plans[$origin->name()];
+		if (!$binding->supplies($root)) return null;
+		$this->plans += $pending;
+		$this->owners += $owners;
 		if ($this->policy !== 'shared') $this->roots[$source][$origin->name()] = true;
 		return $this->plans[$origin->name()];
 	}
@@ -242,6 +262,19 @@ final class Shared_Generics
 	}
 
 	/** STATIC METHODS */
+	/** Number each canonical open application once. Retain only its structural spelling in published plans.
+	 * @param list<type_definition> $types @param array<int,string> $shapes */
+	private static function position(type_definition $type, array &$types, array &$shapes): ?int
+	{
+		$slot = array_search($type, $types, true);
+		if ($slot !== false) return $slot;
+		if (!generic_call_binding::collection($type)) return null;
+		$slot = count($types);
+		$types[] = $type;
+		$shapes[$slot] = $type->name;
+		return $slot;
+	}
+
 	/** Recognize prepared identity copies, unused borrows and exact positional tail calls. */
 	public static function select(ast_function_declaration $fn): ?shared_generic_plan
 	{
@@ -253,14 +286,14 @@ final class Shared_Generics
 		$value = $return->value;
 		$write = count($body->statements) === 2 ? $body->statements[0] : null;
 		$types = array_values($fn->generic_arguments);
-		$inputs = [];
+		$inputs = $shapes = [];
 		foreach ($fn->parameters as $parameter) {
-			$i = array_search($parameter->type_def(), $types, true);
-			if ($i === false || $parameter->mode === passing_mode::reference) return null;
+			$i = self::position($parameter->type_def(), $types, $shapes);
+			if ($i === null || $parameter->mode === passing_mode::reference) return null;
 			$inputs[] = $i;
 		}
-		$result = array_search($fn->return_type_def(), $types, true);
-		if ($result === false) {
+		$result = self::position($fn->return_type_def(), $types, $shapes);
+		if ($result === null) {
 			if ($fn->return_type_def() !== type_registry::integer()) return null;
 			$result = null;
 		}
@@ -281,19 +314,22 @@ final class Shared_Generics
 			$next = $target->generic_family->declaration();
 			if (!$next instanceof ast_function_declaration) return null;
 			foreach ($target->generic_arguments as $type) {
-				$i = array_search($type, $types, true);
-				if ($i === false) return null;
+				$i = self::position($type, $types, $shapes);
+				if ($i === null) return null;
 				$bindings[] = $i;
 			}
 			foreach ($value->arguments as $j => $arg) {
-				if (!$arg instanceof ast_name_expression) return null;
+				if (!$arg instanceof ast_name_expression || ($value->named->slots[$j] ?? $j) !== $j) return null;
 				$i = array_search($arg->local_binding(), $fn->parameters, true);
 				if ($i === false || $target->parameter_type($j) !== $types[$inputs[$i]]) return null;
 				$args[] = $i;
 				if ($next->parameters[$j]->mode === passing_mode::value) $copies[$j] = $inputs[$i];
 			}
 		} else return null;
+		// Qualified argument slots currently require at most 24 bytes plus 7 alignment bytes.
+		// Bound simultaneous scratch per forwarding frame to 2 KiB.
+		if (count($copies) > 64) return null;
 		return new shared_generic_plan($fn->name(), $inputs, $result, $source, $literal, $next?->name(), $args, $bindings, $copies,
-			array_all($fn->parameters, static fn($p): bool => $p->mode === passing_mode::value), $integer);
+			array_all($fn->parameters, static fn($p): bool => $p->mode === passing_mode::value), $integer, $shapes);
 	}
 }

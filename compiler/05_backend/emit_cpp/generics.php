@@ -40,12 +40,13 @@ final class Cpp_Generics
 	{
 		$text = '';
 		$kinds = $unit->descriptors;
-		if (array_diff_key($kinds, ['string' => true])) {
+		if (isset($kinds['word'])) {
 			$text .= "static constexpr scpp_generic::descriptor g_word{8, 8,\n"
 				. "    [](auto*, void* dst, const void* src) { __builtin_memcpy(dst, src, 8); },\n"
 				. "    [](auto*, void*) noexcept {}, nullptr};\n";
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true]) as $kind => $_) {
+			if (generic_collection_layout::tryFrom($kind)) continue;
 			[$low, $high] = Lowered_Declarations::integer_bounds($kind);
 			$min = $low === PHP_INT_MIN ? 'INT64_MIN' : (string)$low;
 			$text .= "static constexpr scpp_generic::integer_descriptor g_$kind{g_word, $min, $high};\n";
@@ -54,6 +55,16 @@ final class Cpp_Generics
 			$text .= "static constexpr scpp_generic::descriptor g_string{sizeof(scpp::string), alignof(scpp::string),\n"
 				. "    [](auto*, void* dst, const void* src) { ::new (dst) scpp::string(*static_cast<const scpp::string*>(src)); },\n"
 				. "    [](auto*, void* p) noexcept { static_cast<scpp::string*>(p)->~string(); }, nullptr};\n";
+		}
+		foreach ($kinds as $kind => $_) {
+			$layout = generic_collection_layout::tryFrom($kind);
+			if (!$layout) continue;
+			$type = $layout->cpp();
+			$args = implode(', ', array_map(static fn(string $child): string => "&g_$child", $layout->children()));
+			$text .= "static_assert(sizeof($type) == {$layout->stride()} && alignof($type) == 8);\n"
+				. "static constexpr const scpp_generic::descriptor* g_args_{$kind}[] = { $args };\n"
+				. "static constexpr scpp_generic::descriptor g_$kind{sizeof($type), alignof($type),\n"
+				. "    scpp_generic::copy<$type>, scpp_generic::drop<$type>, g_args_$kind};\n";
 		}
 		$imports = $unit->shared_imports;
 		$visible = $unit->visibility?->plans ?? [];
@@ -100,11 +111,12 @@ final class Cpp_Generics
 	{
 		$args = array_map(static fn(string $kind): string => "&g_$kind", $step->callee->descriptors);
 		foreach ($inputs as $input) $args[] = "&($input)";
-		$text = $step->callee->string_result();
-		$args[] = $text ? 'out' : "&$step->result";
+		$kind = $step->callee->output;
+		$type = $step->callee->string_result() ? 'scpp::string' : generic_collection_layout::tryFrom($kind)?->cpp();
+		$args[] = $type ? 'out' : "&$step->result";
 		$call = 'scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ');';
-		if (!$text) return "    $call\n";
-		return "    { alignas(scpp::string) unsigned char out[sizeof(scpp::string)];\n    $call\n"
-			. "    scpp_generic::live guard{&g_string, out};\n    $step->result = static_cast<scpp::string&&>(*reinterpret_cast<scpp::string*>(out)); }\n";
+		if (!$type) return "    $call\n";
+		return "    { alignas($type) unsigned char out[sizeof($type)];\n    $call\n"
+			. "    scpp_generic::live guard{&g_$kind, out};\n    $step->result = static_cast<$type&&>(*reinterpret_cast<$type*>(out)); }\n";
 	}
 }

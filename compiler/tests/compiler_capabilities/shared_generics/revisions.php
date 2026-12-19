@@ -70,6 +70,24 @@ foreach (['cpp', 'llvm'] as $backend) {
 	$edits[] = [$lookup, $forward, str_replace(['string', '"a"'], ['int', '2'], $caller), null];
 	$edits[] = [$lookup, $forward, '', null];
 	$edits[] = [$lookup, $forward, $caller, null];
+	$leaf = 'function probe<T>(const T &$a):T {return $a;}';
+	$middle = 'function forward<T>(const vector<T> &$a):vector<T> {return probe<vector<T>>($a);}';
+	$caller = 'function check(const vector<int> &$a):vector<int> {return forward<int>($a);}';
+	$edits[] = [$leaf, $middle, $caller, null];
+	$edits[] = [$leaf, $middle, str_replace('<int>', '<string>', $caller), null];
+	$edits[] = [$leaf, $middle, str_replace('<int>', '<vector<int>>', $caller), null];
+	$edits[] = [$leaf, $middle, str_replace('<int>', '<byte>', $caller), 'Unavailable runtime specialization'];
+	$edits[] = [$leaf, $middle, $caller, null];
+	$edits[] = ['', $middle, $caller, 'probe'];
+	$edits[] = [$leaf, $middle, $caller, null];
+	$edits[] = [$leaf, $middle, '', null];
+	$edits[] = [$leaf, $middle, $caller, null];
+	$middle = 'function forward<V,K>(const hash<V,K> &$a):hash<V,K> where K:HashKey {return probe<hash<V,K>>($a);}';
+	$caller = 'function check(const hash<int,int> &$a):hash<int,int> {return forward<int,int>($a);}';
+	$edits[] = [$leaf, $middle, $caller, null];
+	$edits[] = [$leaf, $middle, str_replace('int,int', 'int,string', $caller), null];
+	$edits[] = [$leaf, $middle, str_replace('int,int', 'string,int', $caller), null];
+	$edits[] = [$leaf, $middle, $caller, null];
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

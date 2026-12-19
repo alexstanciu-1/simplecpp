@@ -340,14 +340,18 @@ final class scalar_signature
 	}
 
 	/** METHODS */
-	/** Bind the private calling convention after semantic substitution. @param list<type_definition> $types */
-	public function bind_shared(shared_generic_plan $plan, array $types): void
+	/** Bind the private calling convention after semantic substitution. */
+	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
 	{
 		$this->shared = $plan;
 		foreach ($plan->needs as $i) {
-			$this->descriptors[] = in_array($i, $plan->ranges, true)
-				? Lowered_Declarations::integer_layout_kind($types[$i])
-				: (Lowered_Declarations::owned_text_storage($types[$i]) ?? 'word');
+			$type = $binding->descriptor_type($plan, $i);
+			$this->descriptors[] = match (true) {
+				in_array($i, $plan->ranges, true) => Lowered_Declarations::integer_layout_kind($type),
+				generic_call_binding::collection($type) => generic_collection_layout::of($type)->value,
+				type_registry::is_numeric_scalar($type) => 'word',
+				default => Lowered_Declarations::owned_text_storage($type) ?? throw new \LogicException('Unqualified shared storage'),
+			};
 		}
 	}
 

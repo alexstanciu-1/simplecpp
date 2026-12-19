@@ -119,9 +119,10 @@ trait Scalar_Calls
 				if ($text = Lowered_Declarations::owned_text_storage($type)) $types[$i] = $text;
 				elseif ($type === type_float64::instance() && $p->mode !== passing_mode::value) $types[$i] = 'f64';
 			}
-			$output = Lowered_Declarations::owned_text_storage($target->return_type_def()) ?? 'i64';
+			$result = $target->return_type_def();
+			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? 'i64';
 			$signature = new scalar_signature($plan->name, $inputs, null, false, $types, $output);
-			$signature->bind_shared($plan, $target->generic_arguments);
+			$signature->bind_shared($plan, $target);
 			return $signature;
 		}
 		return $target instanceof ast_function_declaration ? ($this->signatures[spl_object_id($target)] ?? null) : null;
@@ -461,6 +462,14 @@ trait Scalar_Calls
 		?ast_function_declaration $callee): string|scalar_place
 	{
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
+		// A discarded collection still needs a live destination and cleanup on the success edge.
+		if ($destination === null && $signature->shared !== null && $signature->output !== 'i64') {
+			return match ($signature->output) {
+				'sequence' => $this->sequence_source($site),
+				'vector_string' => $this->string_vector_operand($site, false),
+				default => $this->scalar_collection_operand($site),
+			};
+		}
 		if ($callee?->has_receiver()) return $this->method_call($site, $signature, $destination);
 		if (!$signature->void && $signature->output === 'i64' && ($this->staged_record_boundary($site, $signature, $callee) !== null || $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
 			$result = $this->function->place();
@@ -669,6 +678,10 @@ trait Scalar_Calls
 			$conversion = $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
+			if ($target instanceof generic_call_binding && generic_call_binding::collection($target->parameter_type($slot))) {
+				$args[$slot] = $this->collection_place($operand);
+				continue;
+			}
 			if ($operand instanceof ast_field_expression && $operand->call_borrow) {
 				$args[$slot] = $this->collection_place($operand);
 				continue;

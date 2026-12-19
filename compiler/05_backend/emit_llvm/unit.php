@@ -129,13 +129,19 @@ final class Scalar_Llvm
 		$this->definitions .= "%g.desc = type { i64, i64, ptr, ptr, ptr }\n";
 		$external = $unit->shared_imports;
 		$kinds = $unit->descriptors;
-		if (array_diff_key($kinds, ['string' => true])) $kinds['word'] = true;
 		foreach ($kinds as $kind => $_) {
 			if ($kind === 'string') {
 				$this->uses_string_storage = true;
 				$this->declare_native_drop(type_registry::native_destructor('string'));
 			}
-			$this->definitions .= Llvm_Generics::descriptor($kind);
+			if ($layout = generic_collection_layout::tryFrom($kind)) {
+				$symbol = $layout->symbol();
+				$hash = str_starts_with($kind, 'hash_');
+				$prefix = $layout === generic_collection_layout::sequence ? 'void @scpp_' : ($hash ? 'scpp_' : '');
+				$this->scalar_helpers[$prefix . $symbol . '_copy'] = "declare void @scpp_{$symbol}_copy(ptr, ptr)\n";
+				$this->scalar_helpers[$hash ? $symbol : $symbol . '_drop'] = "declare void @scpp_{$symbol}_drop(ptr) nounwind\n";
+				$this->definitions .= Llvm_Generics::collection($layout);
+			} else $this->definitions .= Llvm_Generics::descriptor($kind);
 		}
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;

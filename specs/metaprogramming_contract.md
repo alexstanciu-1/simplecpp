@@ -49,6 +49,32 @@ contracts and every reachable operation, including calls within a shared
 body. Sharing grants no permission to transfer or borrow across threads.
 The absence of a specialized body is never evidence of worker safety.
 
+### Composed direct bindings
+
+Substitution preserves binder positions through vector elements and both
+ordered hash arguments (value, key). Resolve substituted applications through
+the ordinary canonical factory. This grants no additional source permissions
+or inference. An unpublished application still fails at its ordinary boundary.
+A shared forwarding edge may project or compose type arguments. Recursion
+must not grow a type expression indefinitely.
+
+Lowering derives physical requirements from validated operations. Borrowing
+an address alone needs no layout. When a callee requires a composed operation,
+resolve the immutable descriptor at the outer concrete call where possible.
+Keep child order and operation identity stable across units. A descriptor
+must outlive every use. A normalized argument word cannot establish physical
+element width or alignment. Keep ABI adapters at representation boundaries.
+Cross-unit identity requirements of native containers continue to apply.
+
+Copy constructs into inactive aligned storage. Relocation constructs there
+and ends the source lifetime exactly once without throwing. A native move
+that leaves its source alive needs a separate destruction in the adapter.
+Replacement may stage a throwing copy before nonthrowing commit. Bound
+temporary storage and clean up only completed lifetimes. Unsupported layouts,
+operations and call shapes keep the specialized route. Dependency changes
+include nested child layout, policy and ordered descriptor demands even
+when the number of parameters is unchanged.
+
 ## Generic capability composition
 
 Each PHS declaration binds its type parameters in declaration order. An omitted

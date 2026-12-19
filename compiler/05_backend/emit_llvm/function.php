@@ -791,9 +791,21 @@ trait Scalar_Llvm_Function
 			if ($step->callee?->shared !== null) {
 				$args = array_map(static fn(string $kind): string => "ptr @g_$kind", $step->callee->descriptors);
 				foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
-				$args[] = "ptr %$step->result";
+				$layout = generic_collection_layout::tryFrom($step->callee->output);
+				$out = $step->result;
+				if ($layout) {
+					$out = 'generic.out.' . $this->next_access++;
+					$scratch .= "  %$out = alloca i8, i64 {$layout->stride()}, align 8\n";
+				}
+				$args[] = "ptr %$out";
 				$call = 'void @scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ')';
 				$text .= $flow->call($call, '', $actions);
+				if ($layout) {
+					$sequence = $layout === generic_collection_layout::sequence;
+					$move = $sequence ? 'scpp_seq_replace' : 'scpp_' . $layout->value . '_move_replace';
+					$this->scalar_helpers[$sequence ? 'seq_replace' : $move] = "declare void @$move(ptr, ptr) nounwind\n";
+					$text .= "  call void @$move(ptr %$step->result, ptr %$out)\n  call void @scpp_{$layout->symbol()}_drop(ptr %$out)\n";
+				}
 				continue;
 			}
 			if ($step->op === scalar_opcode::call || $step->op === scalar_opcode::argument_count) {

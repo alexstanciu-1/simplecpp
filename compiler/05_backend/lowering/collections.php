@@ -788,7 +788,7 @@ trait Lowered_Collections
 			return $slot;
 		}
 		if ($argument instanceof ast_call_expression && $argument->reference_origin() === null
-			&& $argument->implementation() instanceof ast_function_declaration) {
+			&& ($argument->implementation() instanceof ast_function_declaration || $argument->implementation() instanceof generic_call_binding)) {
 			$slot = $this->string_vector_slot();
 			$this->call($argument, $slot);
 			return $slot;
@@ -890,7 +890,7 @@ trait Lowered_Collections
 			return;
 		}
 		$direct = $source instanceof ast_call_expression && $source->reference_origin() === null
-			&& $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration;
+			&& $source->has_direct_signature() && ($source->implementation() instanceof ast_function_declaration || $source->implementation() instanceof generic_call_binding);
 		$hash_read = $source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition;
 		$join = $source instanceof ast_call_expression && $source->mt_operation === 'mt_join';
 		$transform = $source instanceof ast_call_expression && ($source->runtime_binding() instanceof collection_transform_function || $source->runtime_binding()?->name() === 'vector_filled')

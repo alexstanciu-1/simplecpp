@@ -352,6 +352,71 @@ final class hash_family_index
 	public array $families /** array<string,\WeakReference<type_definition>> */ = [];
 }
 
+/** Published native lifetime adapters available for whole-value generic delivery. */
+enum generic_collection_layout: string
+{
+	case sequence = 'sequence';
+	case vector = 'vector';
+	case vector_string = 'vector_string';
+	case hash_int64 = 'hash_int64';
+	case hash_string = 'hash_string';
+
+	/** Resolve only existing private ABI adapters. The sequence provider stores a native int vector here. */
+	public static function of(type_definition $type): ?self
+	{
+		if (!$type instanceof vector_type_definition && !$type instanceof hash_type_definition) return null;
+		if ($type instanceof vector_type_definition && $type->element_type === type_vector_int64::instance()) return self::sequence;
+		return match ($type) {
+			type_vector_int64::instance() => self::vector,
+			type_vector_string::instance() => self::vector_string,
+			type_hash_int64_int64::instance() => self::hash_int64,
+			type_hash_int64_string::instance() => self::hash_string,
+			default => null,
+		};
+	}
+
+	/** Native child slots in source order. The word here is the physical int64 element. @return list<string> */
+	public function children(): array
+	{
+		return match ($this) {
+			self::sequence => ['vector'],
+			self::vector => ['word'],
+			self::vector_string => ['string'],
+			self::hash_int64 => ['word', 'word'],
+			self::hash_string => ['word', 'string'],
+		};
+	}
+
+	/** Native C++ wrapper, independent of the normalized argument transport. */
+	public function cpp(): string
+	{
+		if ($this === self::sequence) return 'scpp_ir::sequence';
+		return 'scpp::' . match ($this) {
+			self::vector => 'vector_int64',
+			self::hash_int64 => 'hash_int64_int64',
+			self::hash_string => 'hash_int64_string',
+			default => $this->value,
+		};
+	}
+
+	public function stride(): int /** uint32 */
+	{
+		return match ($this) {
+			self::sequence, self::vector, self::vector_string => 24,
+			default => 8,
+		};
+	}
+
+	public function symbol(): string
+	{
+		return match ($this) {
+			self::vector => 'vec',
+			self::sequence => 'seq',
+			default => $this->value,
+		};
+	}
+}
+
 /** Weak canonical pair index: a surviving key must not retain retired value declarations or hash definitions. */
 trait hash_family_cache
 {

@@ -389,7 +389,7 @@ trait Lowered_Hashes
 		if ($receiver instanceof ast_index_expression && self::native_collection($receiver->receiver->type_def())) {
 			$place = $this->opaque_slot($receiver->type_def());
 			$this->function->instructions[] = $this->native_collection_call($receiver->receiver, 'at', $receiver->index, $place);
-		} elseif ($receiver instanceof ast_call_expression && $receiver->implementation() instanceof ast_function_declaration && $receiver->reference_origin() === null) {
+		} elseif ($receiver instanceof ast_call_expression && ($receiver->implementation() instanceof ast_function_declaration || $receiver->implementation() instanceof generic_call_binding) && $receiver->reference_origin() === null) {
 			$place = $this->call($receiver);
 			if (!$place instanceof scalar_place) Scalar_Lowering::unsupported($receiver);
 		} elseif ($receiver instanceof ast_name_expression && $receiver->type_def() === type_vector_int64::instance()) {
@@ -669,7 +669,7 @@ trait Lowered_Hashes
 			&& self::uses_lowered_hash_cursor($recipe) ? $recipe : null;
 		$transform = $src instanceof ast_call_expression && $src->runtime_binding() instanceof collection_transform_function
 			? $this->runtime_binding($src, $src->type_def()) : null;
-		$direct = $src instanceof ast_call_expression && $src->implementation() instanceof ast_function_declaration;
+		$direct = $src instanceof ast_call_expression && ($src->implementation() instanceof ast_function_declaration || $src->implementation() instanceof generic_call_binding);
 		if ($direct || $transform !== null || $cursor_transform !== null || $read || $src instanceof ast_keyed_collection_expression || ($src instanceof ast_collection_expression && !$src->elements)) $this->function->define(scalar_opcode::hash_init, [$slot]);
 		elseif ($src instanceof ast_name_expression || $src instanceof ast_field_expression
 			|| ($src instanceof ast_index_expression && $src->receiver->type_def() instanceof vector_type_definition

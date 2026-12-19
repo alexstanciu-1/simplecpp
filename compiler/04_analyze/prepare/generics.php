@@ -120,6 +120,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public private(set) ?shared_generic_plan $shared_plan = null;
 	private ?symbol_entry $fallback = null;
 
+	/** @var list<type_definition> Bound canonical input types, including repeated nested applications. */
+	private array $parameters = [];
+	private type_definition $output;
+
 	/** CONSTRUCTOR */
 	/** @param list<type_definition> $generic_arguments */
 	private function __construct(public private(set) symbol_entry $generic_family, public private(set) array $generic_arguments)
@@ -139,26 +143,58 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 
 	public function parameter_type(int $index): type_definition
 	{
-		$fn = $this->generic_family->declaration();
-		return $this->substitute($fn, $fn->parameters[$index]->type_def());
+		return $this->parameters[$index];
 	}
 
 	public function return_type_def(): type_definition
 	{
-		$fn = $this->generic_family->declaration();
-		return $this->substitute($fn, $fn->return_type_def());
+		return $this->output;
 	}
 
-	private function substitute(ast_function_declaration $fn, type_definition $type): type_definition
+	/** Rebuild open applications with the same canonical factory used for explicit source types.
+	 * @param list<type_definition> $binders
+	 */
+	private function substitute(array $binders, type_definition $type): ?type_definition
 	{
-		$index = array_search($type, array_values($fn->generic_arguments), true);
-		return $index === false ? $type : $this->generic_arguments[$index];
+		if ($type instanceof generic_parameter_type) {
+			$index = array_search($type, $binders, true);
+			return $index === false ? null : $this->generic_arguments[$index];
+		}
+		if ($type instanceof vector_type_definition) {
+			$value = $this->substitute($binders, $type->element_type);
+			return $value === null ? null : Type_Resolution::collection('vector', $value, null);
+		}
+		if ($type instanceof hash_type_definition && !$type instanceof weak_hash_type) {
+			$value = $this->substitute($binders, $type->value_type);
+			$key = $this->substitute($binders, $type->key_type);
+			return $value && $key ? Type_Resolution::collection('hash', $value, $key) : null;
+		}
+		return $type;
+	}
+
+	/** Translate a symbolic demand back to the exact canonical type supplied by this call. */
+	public function descriptor_type(shared_generic_plan $plan, int $slot): type_definition
+	{
+		if (isset($this->generic_arguments[$slot])) return $this->generic_arguments[$slot];
+		$input = array_search($slot, $plan->inputs, true);
+		if ($input === false) throw new \LogicException('Unbound physical parameter');
+		return $this->parameters[$input];
+	}
+
+	/** A transitive by-value copy can need more than the direct borrow. */
+	public function supplies(shared_generic_plan $plan): bool
+	{
+		foreach ($plan->needs as $slot) {
+			$type = $this->descriptor_type($plan, $slot);
+			if (self::collection($type) && !self::copy_provider($type)) return false;
+		}
+		return true;
 	}
 
 	/** Only changes to the caller's private convention require new delivery code. */
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
-		$changed = $this->shared_plan?->needs !== $plan?->needs || $this->shared_plan?->ranges !== $plan?->ranges || $this->fallback !== $fallback;
+		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback;
 		$this->shared_plan = $plan;
 		$this->fallback = $fallback;
 		return $changed;
@@ -169,14 +205,51 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public static function bind(symbol_entry $family, ast_function_declaration $fn, array $arguments): ?self
 	{
 		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return null;
+		$binders = array_values($fn->generic_arguments);
+		$binding = new self($family, $arguments);
 		foreach ($arguments as $type) {
-			if (!$type instanceof generic_parameter_type && !type_registry::is_numeric_scalar($type) && $type !== type_string::instance()) return null;
+			if (!self::addressable($type)) return null;
 		}
 		foreach ($fn->parameters as $p) {
-			if ($p->mode === passing_mode::reference || $p->effective_default() !== null || !in_array($p->type_def(), $fn->generic_arguments, true)) return null;
+			if ($p->mode === passing_mode::reference || $p->effective_default() !== null) return null;
+			$input = $p->type_def();
+			if (!$input instanceof generic_parameter_type && !Generic_Capabilities::symbolic($input)) return null;
+			$type = $binding->substitute($binders, $input);
+			if ($type === null || !self::addressable($type)) return null;
+			if ($p->mode === passing_mode::value && self::collection($type) && !Generic_Capabilities::symbolic($type)) return null;
+			$binding->parameters[] = $type;
 		}
-		if ($fn->return_type_def() !== type_registry::integer() && !in_array($fn->return_type_def(), $fn->generic_arguments, true)) return null;
-		return new self($family, $arguments);
+		$result = $fn->return_type_def();
+		if ($result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
+		$output = $binding->substitute($binders, $result);
+		if ($output === null || !self::addressable($output)) return null;
+		if (self::collection($output) && !self::copy_provider($output)) return null;
+		$binding->output = $output;
+		return $binding;
+	}
+
+	public static function collection(type_definition $type): bool
+	{
+		return $type instanceof vector_type_definition || ($type instanceof hash_type_definition && !$type instanceof weak_hash_type);
+	}
+
+	/** Borrowed collection addresses are opaque. Preserve specialization outside the qualified providers. */
+	private static function addressable(type_definition $type): bool
+	{
+		if (!self::collection($type)) {
+			return $type instanceof generic_parameter_type || type_registry::is_numeric_scalar($type) || $type === type_string::instance();
+		}
+		if (self::copy_provider($type)) return true;
+		if ($type instanceof vector_type_definition) {
+			return $type->element_type instanceof vector_type_definition && self::copy_provider($type->element_type);
+		}
+		return $type->value_type === type_string::instance() && in_array($type->key_type, [type_registry::integer(), type_string::instance()], true);
+	}
+
+	/** Native copy, drop and nonthrowing commit exist for these initial private transports. */
+	private static function copy_provider(type_definition $type): bool
+	{
+		return Generic_Capabilities::symbolic($type) || generic_collection_layout::of($type) !== null;
 	}
 }
 
@@ -237,7 +310,7 @@ final class Generic_Functions
 		foreach ($this->bindings[$id] ?? [] as $binding) {
 			$family = $binding->generic_family;
 			$origin = $family->declaration();
-			$plan = $graph?->demand($origin, $symbols, $this->caller_sources[$id]);
+			$plan = $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding);
 			$fallback = null;
 			if ($plan === null) {
 				$key = $this->intern($family, $origin, $binding->generic_arguments, $symbols, $dependencies);
