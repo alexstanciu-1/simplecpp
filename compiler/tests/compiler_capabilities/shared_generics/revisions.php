@@ -37,6 +37,7 @@ foreach (['cpp', 'llvm'] as $backend) {
 		[$ask . $leaf, $forward, $use, null],
 		[$probe . $leaf, $forward, $use, null],
 		[str_replace('return 1;', '$i = 1; return $i;', $probe), $forward, $use, null],
+		[$probe, $forward, $use, null],
 		[$probe, $forward, '', null],
 		[$probe, $forward, $use, null],
 		[$probe, $forward, $more, null],

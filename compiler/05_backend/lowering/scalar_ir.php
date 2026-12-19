@@ -304,6 +304,9 @@ final class scalar_signature
 	public private(set) bool $static_method;
 	/** Published native storage for a result written using ordinary native value operations. */
 	public private(set) ?type_definition $native_result_storage;
+	public private(set) ?shared_generic_plan $shared = null;
+	/** @var list<string> Required descriptor arguments in declaration order. */
+	public private(set) array $descriptors = [];
 
 	/** CONSTRUCTOR */
 	/**
@@ -337,6 +340,13 @@ final class scalar_signature
 	}
 
 	/** METHODS */
+	/** Bind the private calling convention after semantic substitution. @param list<type_definition> $types */
+	public function bind_shared(shared_generic_plan $plan, array $types): void
+	{
+		$this->shared = $plan;
+		foreach ($plan->needs as $i) $this->descriptors[] = Lowered_Declarations::owned_text_storage($types[$i]) ?? 'word';
+	}
+
 	public function owner_result(): bool
 	{
 		return $this->owner_result_payload !== null && $this->return_origin === null;
@@ -399,9 +409,8 @@ final class scalar_function
 {
 	/** PROPERTIES */
 	public readonly scalar_signature $signature;
-	public ?shared_generic_plan $adapter = null;
-	/** @var array<int,string> Physical representation of each required descriptor. */
-	public array $descriptors = [];
+	/** @var list<scalar_signature> Shared calls consume private descriptors instead of typed imports. */
+	public private(set) array $shared_calls = [];
 	private int $next_value = 0;
 	/** @var list<scalar_function> Nested callable definitions owned by this body. */
 	public array $closures = [];
@@ -451,7 +460,8 @@ final class scalar_function
 		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy || $op === scalar_opcode::vector_pack)) $this->region->allocates_pack = true;
 		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect,
 			in_array($op, [scalar_opcode::hash_set, scalar_opcode::hash_insert_record], true) && in_array($arguments[0]->type, ['hash_record', 'hash_record_string'], true) ? ($this->destructors[$arguments[2]->type] ?? null) : null);
-		if ($callee !== null && $indirect === null) $this->signatures[$callee->name] = $callee;
+		if ($callee?->shared !== null) $this->shared_calls[] = $callee;
+		elseif ($callee !== null && $indirect === null) $this->signatures[$callee->name] = $callee;
 		return $result;
 	}
 
@@ -548,7 +558,6 @@ final class scalar_function
 	public function dump(): string
 	{
 		$text = $this->signature->name . '(' . implode(', ', $this->signature->parameters('i64 ', 'ref.i64 ', 'view.i64 ', 'pack.i64 ')) . ")\n";
-		if ($this->adapter !== null) return $text . "  shared adapter {$this->adapter->name}\n";
 		if ($this->signature->owner_result_payload !== null) $text .= "  result {$this->signature->output}<{$this->signature->owner_result_payload}>\n";
 		foreach ($this->layouts as $layout) $text .= '  layout ' . $layout->name . ' { ' . implode(', ', array_map(
 			static fn($field, $type) => "$field:$type", array_keys($layout->fields), $layout->fields)) . " }\n";

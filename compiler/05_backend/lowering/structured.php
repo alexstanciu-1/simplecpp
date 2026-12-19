@@ -12,6 +12,18 @@ final class structured_unit
 	public array $algorithms = [];
 	/** @var array<string,bool> Interned physical projections used by this source. */
 	public array $descriptors = [];
+	/** @var array<string,array{int,int}> Descriptor and input arity of direct calls in this unit. */
+	public private(set) array $shared_imports = [];
+
+	/** Include nested worker and closure calls in the consuming source. */
+	public function collect_shared(scalar_function $body): void
+	{
+		foreach ($body->shared_calls as $call) {
+			foreach ($call->descriptors as $kind) $this->descriptors[$kind] = true;
+			$this->shared_imports[$call->shared->name] = [count($call->descriptors), count($call->inputs)];
+		}
+		foreach ($body->closures as $closure) $this->collect_shared($closure);
+	}
 }
 
 /** Layouts required to publish this concrete record, nested definitions first. */

@@ -110,6 +110,20 @@ trait Scalar_Calls
 	private function published_direct_signature(ast_call_expression $site): ?scalar_signature
 	{
 		$target = $site->has_direct_signature() ? $site->implementation() : null;
+		if ($target instanceof generic_call_binding) {
+			$plan = $target->shared_plan;
+			$inputs = $types = [];
+			foreach ($target->generic_family->declaration()->parameters as $i => $p) {
+				$type = $target->parameter_type($i);
+				$inputs[] = $p->mode === passing_mode::value ? 'value' : 'view';
+				if ($text = Lowered_Declarations::owned_text_storage($type)) $types[$i] = $text;
+				elseif ($type === type_float64::instance() && $p->mode !== passing_mode::value) $types[$i] = 'f64';
+			}
+			$output = Lowered_Declarations::owned_text_storage($target->return_type_def()) ?? 'i64';
+			$signature = new scalar_signature($plan->name, $inputs, null, false, $types, $output);
+			$signature->bind_shared($plan, $target->generic_arguments);
+			return $signature;
+		}
 		return $target instanceof ast_function_declaration ? ($this->signatures[spl_object_id($target)] ?? null) : null;
 	}
 
@@ -320,6 +334,7 @@ trait Scalar_Calls
 			return $site->cardinality === collection_cardinality::count ? $count : $this->function->define(scalar_opcode::is_zero, [$count]);
 		}
 		$callee = $site->implementation();
+		if ($callee instanceof generic_call_binding) return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, null);
 		if ($callee instanceof collection_membership_function && $callee->parameters[1] instanceof fixed_array_type) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $callee, $site) {
@@ -438,8 +453,15 @@ trait Scalar_Calls
 		}
 		if ($signature->indirect_result() && $signature->output !== 'string' && $destination === null) return $this->error_value($site, $signature->output);
 		if ($signature->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::from($signature->output), $site);
+		return $this->direct_delivery($site, $signature, $destination, $callee);
+	}
+
+	/** Keep temporary arguments live until the result has been delivered. */
+	private function direct_delivery(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
+		?ast_function_declaration $callee): string|scalar_place
+	{
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
-		if ($callee->has_receiver()) return $this->method_call($site, $signature, $destination);
+		if ($callee?->has_receiver()) return $this->method_call($site, $signature, $destination);
 		if (!$signature->void && $signature->output === 'i64' && ($this->staged_record_boundary($site, $signature, $callee) !== null || $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site, $signature) {
@@ -541,6 +563,16 @@ trait Scalar_Calls
 			$this->discard_static_qualifier($site->receiver);
 		}
 		$ordered = $this->arguments($site, $signature, $receiver !== null);
+		if ($signature->shared !== null) {
+			foreach ($ordered as $i => $value) {
+				if ($value instanceof scalar_place) continue;
+				$ordered[$i] = $this->function->place();
+				$this->function->store($ordered[$i], $value);
+			}
+			$out = $destination ?? $this->function->place();
+			$this->function->define(scalar_opcode::call, $ordered, $signature, $out);
+			return $destination === null ? $this->function->load($out) : $out->name;
+		}
 		if ($receiver !== null) {
 			if ($site->implementation()->needs_receiver_control) $ordered[] = $control ?? $this->receiver_control ?? Scalar_Lowering::unsupported($site);
 			$ordered[] = $receiver;
@@ -773,8 +805,8 @@ trait Scalar_Calls
 				}
 				continue;
 			}
-			$required = $parameter?->type_def() ?? ($callback->inputs[$slot] ?? null);
-			$mode = $parameter?->mode ?? $callback?->input_mode($slot);
+			$required = $target instanceof generic_call_binding ? $target->parameter_type($slot) : ($parameter?->type_def() ?? ($callback->inputs[$slot] ?? null));
+			$mode = $target instanceof generic_call_binding ? $target->generic_family->declaration()->parameters[$slot]->mode : ($parameter?->mode ?? $callback?->input_mode($slot));
 			$integer_input = $required === null ? null : Lowered_Declarations::integer_word_storage($required);
 			if ($required !== null && $slot !== $tail && $mode === passing_mode::value && (self::word_scalar($required)
 				|| ($integer_input === 'u64' && $conversion === value_conversion::identity)

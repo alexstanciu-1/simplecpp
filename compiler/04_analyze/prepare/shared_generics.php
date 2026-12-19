@@ -15,7 +15,7 @@ final class shared_generic_plan
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) ?int $source, public private(set) ?int $literal,
 		public private(set) ?string $callee, public private(set) array $arguments, public private(set) array $bindings,
-		public private(set) array $copies)
+		public private(set) array $copies, public private(set) bool $worker_values)
 	{
 		$needs = $copies;
 		if ($source !== null) $needs[] = $result;
@@ -27,10 +27,12 @@ final class shared_generic_plan
 	public function propagate(self $callee): bool
 	{
 		$this->forward = array_map(fn(int $i): int => $this->bindings[$i], $callee->needs);
+		$lost_worker = $this->worker_values && !$callee->worker_values;
+		if ($lost_worker) $this->worker_values = false;
 		$count = count($this->needs);
 		$this->needs = array_values(array_unique([...$this->needs, ...$this->forward]));
 		sort($this->needs);
-		return count($this->needs) !== $count;
+		return $lost_worker || count($this->needs) !== $count;
 	}
 }
 
@@ -43,11 +45,8 @@ final class Shared_Generics
 	private array $owners = [];
 
 	/** Keep the specialized reference for declarations outside the measured address convention. */
-	public function demand(ast_function_declaration $origin, ast_function_declaration $binding, scope $symbols): ?shared_generic_plan
+	public function demand(ast_function_declaration $origin, scope $symbols): ?shared_generic_plan
 	{
-		foreach ($binding->generic_arguments as $type) {
-			if (!type_registry::is_numeric_scalar($type) && $type !== type_string::instance()) return null;
-		}
 		$pending = [];
 		$owners = [];
 		$positions = array_keys(array_values($origin->generic_arguments));
@@ -128,7 +127,7 @@ final class Shared_Generics
 			$literal = $value->integer();
 		} elseif ($value instanceof ast_call_expression && $value->runtime_binding() === null && !$value->receiver && $value->has_direct_signature()) {
 			$target = $value->function_def();
-			if (!$target instanceof ast_function_declaration || !$target->generic_family || $target->return_type_def() !== $fn->return_type_def()) return null;
+			if (!$target instanceof generic_call_binding || $target->return_type_def() !== $fn->return_type_def()) return null;
 			$next = $target->generic_family->declaration();
 			if (!$next instanceof ast_function_declaration) return null;
 			foreach ($target->generic_arguments as $type) {
@@ -139,11 +138,12 @@ final class Shared_Generics
 			foreach ($value->arguments as $j => $arg) {
 				if (!$arg instanceof ast_name_expression) return null;
 				$i = array_search($arg->local_binding(), $fn->parameters, true);
-				if ($i === false || $target->parameters[$j]->type_def() !== $types[$inputs[$i]]) return null;
+				if ($i === false || $target->parameter_type($j) !== $types[$inputs[$i]]) return null;
 				$args[] = $i;
-				if ($target->parameters[$j]->mode === passing_mode::value) $copies[$j] = $inputs[$i];
+				if ($next->parameters[$j]->mode === passing_mode::value) $copies[$j] = $inputs[$i];
 			}
 		} else return null;
-		return new shared_generic_plan($fn->name(), $inputs, $result, $source, $literal, $next?->name(), $args, $bindings, $copies);
+		return new shared_generic_plan($fn->name(), $inputs, $result, $source, $literal, $next?->name(), $args, $bindings, $copies,
+			array_all($fn->parameters, static fn($p): bool => $p->mode === passing_mode::value));
 	}
 }

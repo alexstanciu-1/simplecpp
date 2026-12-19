@@ -406,7 +406,7 @@ trait Lowered_String_Output
 				$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $place, $right);
 			});
 			return;
-		} elseif ($expr instanceof ast_call_expression && ($expr->callable_binding() !== null || $expr->blocking_producer() !== null || $expr->implementation() instanceof ast_function_declaration) && $expr->reference_origin() === null) {
+		} elseif ($expr instanceof ast_call_expression && ($expr->callable_binding() !== null || $expr->blocking_producer() !== null || $expr->implementation() instanceof ast_function_declaration || $expr->implementation() instanceof generic_call_binding) && $expr->reference_origin() === null) {
 			$this->function->instructions[] = new lowered_string_result($place);
 			$this->scoped(fn() => $this->call($expr, $place));
 			$init = null;

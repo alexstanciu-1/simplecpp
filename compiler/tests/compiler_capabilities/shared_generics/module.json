@@ -1,1 +1,1 @@
-{"entry":"main.phs","sources":["main.phs","relay.phs","outer.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}
+{"entry":"main.phs","sources":["main.phs","relay.phs","outer.phs","cursor.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}

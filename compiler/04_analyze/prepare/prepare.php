@@ -4366,8 +4366,9 @@ final class Preparation
 			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $flags, $template->source()->flavor);
 		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $arguments, $this->symbols, $this->dependencies);
-		$this->dependencies->watch($target, $this->owner);
-		$conversions = $this->bind_arguments($call, $target->declaration(), $initializing, $prepared);
+		$binding = $target instanceof generic_call_binding ? $target : null;
+		if ($binding === null) $this->dependencies->watch($target, $this->owner);
+		$conversions = $this->bind_arguments($call, $binding ? $template : $target->declaration(), $initializing, $prepared, $binding);
 		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $arguments[0], $from_vector);
 		$call->settle_function($target, $conversions);
 	}
@@ -4874,7 +4875,7 @@ final class Preparation
 
 	/** Share arity, conversions and reference effects between functions and constructors. @return int[] */
 	private function bind_arguments(ast_invocation_expression $call, ast_function_declaration|ast_lambda_expression|callback_type_definition|data_constructor_signature $function,
-		?string $initializing, ?ast_expression $prepared = null): array /** list<uint16> */
+		?string $initializing, ?ast_expression $prepared = null, ?generic_call_binding $binding = null): array /** list<uint16> */
 	{
 		$supplied = count($call->arguments);
 		$callback = $function instanceof callback_type_definition;
@@ -4901,7 +4902,7 @@ final class Preparation
 			$slot = $slots[$index] ?? $index;
 			if ($variadic !== null && $slot >= $variadic) $slot = $variadic;
 			$parameter = $callback ? null : $function->parameters[$slot];
-			$type = $parameter === null ? $function->inputs[$slot] : $parameter->type_def();
+			$type = $binding?->parameter_type($slot) ?? ($parameter === null ? $function->inputs[$slot] : $parameter->type_def());
 			if ($slot === $variadic && !$unpacked) $type = $type->write_type();
 			if ($type instanceof callback_view_type) {
 				// The first binding accounts for the closure’s writes. Forwarding carries that same view.

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Emit a single address-based implementation plus typed ABI boundaries. */
+/** Emit shared definitions and direct calls using the private address convention. */
 final class Cpp_Generics
 {
 	/** Emit source-owned definitions and the declarations for forwarded calls. */
@@ -21,11 +21,13 @@ final class Cpp_Generics
 				. "    [](auto*, void* dst, const void* src) { ::new (dst) scpp::string(*static_cast<const scpp::string*>(src)); },\n"
 				. "    [](auto*, void* p) noexcept { static_cast<scpp::string*>(p)->~string(); }, nullptr};\n";
 		}
+		$imports = $unit->shared_imports;
 		foreach ($unit->algorithms as $plan) {
-			if ($plan->callee === null) continue;
-			$params = [...array_fill(0, count($plan->forward), 'const scpp_generic::descriptor*'),
-				...array_fill(0, count($plan->arguments), 'const void*'), 'void*'];
-			$text .= 'extern "C" void scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', $params) . ");\n";
+			if ($plan->callee !== null) $imports[$plan->callee] = [count($plan->forward), count($plan->arguments)];
+		}
+		foreach ($imports as $name => [$descriptors, $inputs]) {
+			$params = [...array_fill(0, $descriptors, 'const scpp_generic::descriptor*'), ...array_fill(0, $inputs, 'const void*'), 'void*'];
+			$text .= 'extern "C" void scpp_g_' . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ");\n";
 		}
 		foreach ($unit->algorithms as $plan) {
 			$params = [];
@@ -49,17 +51,18 @@ final class Cpp_Generics
 		return $text;
 	}
 
-	/** Bind each required descriptor and adapt the existing typed calling convention. */
-	public static function adapter(scalar_function $fn): string
+	/** Write a word directly or acquire a string before committing it to the live C++ slot.
+	 * @param list<string> $inputs
+	 */
+	public static function call(scalar_instruction $step, array $inputs): string
 	{
-		$args = array_map(static fn(string $kind): string => "&g_$kind", $fn->descriptors);
-		foreach ($fn->signature->inputs as $i => $_) $args[] = "&p$i";
-		$type = $fn->signature->output === 'string' ? 'scpp::string' : 'int64_t';
-		$call = 'scpp_g_' . Lowered_Declarations::symbol($fn->adapter->name) . '(' . implode(', ', [...$args, 'out']) . ');';
-		$text = "    alignas($type) unsigned char out[sizeof($type)];\n    $call\n";
-		if ($type === 'scpp::string') {
-			return $text . "    scpp_generic::live guard{&g_string, out};\n    return static_cast<scpp::string&&>(*reinterpret_cast<scpp::string*>(out));\n";
-		}
-		return $text . "    int64_t word;\n    __builtin_memcpy(&word, out, 8);\n    return word;\n";
+		$args = array_map(static fn(string $kind): string => "&g_$kind", $step->callee->descriptors);
+		foreach ($inputs as $input) $args[] = "&($input)";
+		$text = $step->callee->string_result();
+		$args[] = $text ? 'out' : "&$step->result";
+		$call = 'scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ');';
+		if (!$text) return "    $call\n";
+		return "    { alignas(scpp::string) unsigned char out[sizeof(scpp::string)];\n    $call\n"
+			. "    scpp_generic::live guard{&g_string, out};\n    $step->result = static_cast<scpp::string&&>(*reinterpret_cast<scpp::string*>(out)); }\n";
 	}
 }

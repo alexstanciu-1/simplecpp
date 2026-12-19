@@ -482,6 +482,9 @@ final class lowered_generator
 	/** Bind native handles and non-word numeric parameters through ordinary prepared operations. */
 	private function uses_frame_operation(ast_expression|ast_statement $source): bool
 	{
+		// The scalar cursor call instruction cannot supply descriptor or output addresses.
+		$call = $source instanceof ast_call_statement ? $source->value : $source;
+		if ($call instanceof ast_call_expression && $call->has_direct_signature() && $call->implementation() instanceof generic_call_binding) return true;
 		if (!$this->numeric_parameters && !$this->handle_slots) return false;
 		foreach ($this->frame_bindings($source) as $binding) {
 			$id = spl_object_id($binding);

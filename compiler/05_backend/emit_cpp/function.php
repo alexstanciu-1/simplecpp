@@ -43,7 +43,7 @@ trait Scalar_Cpp_Function
 	private function definition(scalar_function $fn): string
 	{
 		$signature = self::signature($fn->signature, definition: true);
-		if ($fn->adapter !== null) return "$signature {\n" . Cpp_Generics::adapter($fn) . "}\n";
+
 		$this->task_output = $fn->signature->async ? $fn->signature : null;
 		$text = "$signature {\n";
 		foreach ($fn->places as $place) {
@@ -618,6 +618,10 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			$args = array_map($this->value(...), $step->arguments);
+			if ($step->callee?->shared !== null) {
+				$text .= Cpp_Generics::call($step, $args);
+				continue;
+			}
 			if (in_array($step->op, [scalar_opcode::file_enter, scalar_opcode::file_try, scalar_opcode::file_finish], true)) {
 				$this->module_headers['file_once'] = file_get_contents(__DIR__ . '/../native/file_once.hpp');
 				$assign = $step->result === '' ? '' : "const int64_t $step->result = ";

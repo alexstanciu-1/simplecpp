@@ -18,7 +18,7 @@ trait Scalar_Llvm_Function
 		$signature = $fn->signature->name === '@entry' ? 'i32 @scpp_scalar_entry'
 			: ($this->cross_unit ? '' : 'internal ') . self::result_type($fn->signature) . ' @fn_' . $fn->signature->name;
 		$header = "define $signature(" . self::parameters($fn->signature) . ")" . ($fn->signature->noreturn ? " noreturn" : "");
-		if ($fn->adapter !== null) return "$header {\n" . Llvm_Generics::adapter($fn) . "}\n";
+
 		$task = $fn->signature->async;
 		if ($task) $this->uses_tasks = $this->uses_personality = true;
 		$scratch = '';
@@ -786,6 +786,14 @@ trait Scalar_Llvm_Function
 			}
 			if (in_array($step->op, [scalar_opcode::wait_child, scalar_opcode::await_child, scalar_opcode::timer], true)) {
 				$text .= $this->task_operation($step, $flow, $actions);
+				continue;
+			}
+			if ($step->callee?->shared !== null) {
+				$args = array_map(static fn(string $kind): string => "ptr @g_$kind", $step->callee->descriptors);
+				foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
+				$args[] = "ptr %$step->result";
+				$call = 'void @scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ')';
+				$text .= $flow->call($call, '', $actions);
 				continue;
 			}
 			if ($step->op === scalar_opcode::call || $step->op === scalar_opcode::argument_count) {

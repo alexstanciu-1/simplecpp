@@ -248,22 +248,13 @@ final class Lowering_Publication
 		if ($symbol->abstract) throw new \LogicException("Abstract method $key has no body");
 		if (!isset($symbol->body)) {
 			$fn = $this->pending[$path][$key];
-			if ($fn->shared_plan !== null) {
-				$body = new scalar_function($symbol->contract);
-				$body->adapter = $fn->shared_plan;
-				$types = array_values($fn->generic_arguments);
-				foreach ($fn->shared_plan->needs as $i) {
-					$body->descriptors[$i] = Lowered_Declarations::owned_text_storage($types[$i]) ?? 'word';
-					$this->units[$path]->descriptors[$body->descriptors[$i]] = true;
-				}
-				return $symbol->body = $body;
-			}
 			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))->body($fn, $this->destination_plans[$path][$fn->name()] ?? null);
 			if (($reader = $this->layouts->private_readers[spl_object_id($fn)] ?? null) !== null) {
 				$companion = new structured_function_symbol($reader);
 				$companion->body = $fn->body()->reads_parameter_without_copy($fn->parameters[0], $fn->parameters[1] ?? null)
 					? (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))->body($fn, signature: $reader)
 					: Lowered_Private_Readers::copying_body($reader, $symbol->contract);
+				$this->units[$path]->collect_shared($companion->body);
 				$this->units[$path]->symbols['reader:' . $key] = $companion;
 			}
 		}
@@ -308,6 +299,7 @@ final class Lowering_Publication
 					$helper = new structured_function_symbol($signature);
 					$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))
 						->cursor_operation($signature, $source, $conversion, $types, $destination, $condition);
+					$unit->collect_shared($helper->body);
 					$unit->symbols[$name] = $helper;
 					if ($constructor !== null) $constructors[$constructor] = $signature;
 					return $signature;
@@ -316,7 +308,7 @@ final class Lowering_Publication
 		}
 		foreach ($units as $path => $_unit) {
 			$functions = $this->pending[$path] ?? [];
-			foreach ($functions as $key => $_) $this->lower($path, $key);
+			foreach ($functions as $key => $_) $_unit->collect_shared($this->lower($path, $key));
 		}
 		return $units;
 	}

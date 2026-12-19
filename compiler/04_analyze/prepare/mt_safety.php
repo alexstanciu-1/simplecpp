@@ -93,6 +93,15 @@ final class Mt_Rules
 			if (!$node->has_direct_signature() || $node->receiver !== null || $node->member_separator !== null || $node->runtime_binding() !== null)
 				self::reject($node, 'worker requires a direct checked helper');
 			$function = $node->implementation();
+			// Exact forwarding only transports checked inputs. The graph proves every edge passes by value.
+			if ($function instanceof generic_call_binding) {
+				if (!thread_access::transferable($function->return_type_def())) self::reject($node, 'unsupported worker helper contract');
+				if (!$function->shared_plan?->worker_values) self::reject($node, 'worker helper requires scalar or segment parameters');
+				foreach ($node->arguments as $i => $_) {
+					if (!thread_access::transferable($function->parameter_type($i))) self::reject($node, 'worker helper requires scalar or segment parameters');
+				}
+				return null;
+			}
 			if (!($function instanceof ast_function_declaration) || $function->is_async || $function->returns_reference
 				|| $function->parent instanceof ast_method_owner || count($function->parameters) !== count($node->arguments)
 				|| !($function->return_type_def() === type_void::instance() || thread_access::transferable($function->return_type_def())))
@@ -122,7 +131,9 @@ final class Mt_Safety
 		foreach ($batches as $sites) {
 			foreach ($sites as $batch) {
 				foreach ($batch->arguments as $launch) {
-					$pending[] = $launch instanceof ast_inline_job ? $launch->receiver->body : $launch->implementation()->body();
+					if ($launch instanceof ast_inline_job) $pending[] = $launch->receiver->body;
+					elseif ($launch->implementation() instanceof generic_call_binding) Mt_Rules::inspect($launch, true);
+					else $pending[] = $launch->implementation()->body();
 				}
 			}
 		}

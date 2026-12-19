@@ -96,6 +96,73 @@ final class generic_function_instance
 	}
 }
 
+/** A direct substitution borrows the family signature. Only the fallback needs a private declaration. */
+final class generic_call_binding implements prepared_call_target, callable_signature
+{
+	/** PROPERTIES */
+	public private(set) ?shared_generic_plan $shared_plan = null;
+	private ?symbol_entry $fallback = null;
+
+	/** CONSTRUCTOR */
+	/** @param list<type_definition> $generic_arguments */
+	private function __construct(public private(set) symbol_entry $generic_family, public private(set) array $generic_arguments)
+	{
+	}
+
+	/** METHODS */
+	public function direct_signature(): callable_signature
+	{
+		return $this->fallback?->direct_signature() ?? $this;
+	}
+
+	public function name(): string
+	{
+		return $this->generic_family->declaration()->name();
+	}
+
+	public function parameter_type(int $index): type_definition
+	{
+		$fn = $this->generic_family->declaration();
+		return $this->substitute($fn, $fn->parameters[$index]->type_def());
+	}
+
+	public function return_type_def(): type_definition
+	{
+		$fn = $this->generic_family->declaration();
+		return $this->substitute($fn, $fn->return_type_def());
+	}
+
+	private function substitute(ast_function_declaration $fn, type_definition $type): type_definition
+	{
+		$index = array_search($type, array_values($fn->generic_arguments), true);
+		return $index === false ? $type : $this->generic_arguments[$index];
+	}
+
+	/** Only changes to the caller's private convention require new delivery code. */
+	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
+	{
+		$changed = $this->shared_plan?->needs !== $plan?->needs || $this->fallback !== $fallback;
+		$this->shared_plan = $plan;
+		$this->fallback = $fallback;
+		return $changed;
+	}
+
+	/** STATIC METHODS */
+	/** @param list<type_definition> $arguments */
+	public static function bind(symbol_entry $family, ast_function_declaration $fn, array $arguments): ?self
+	{
+		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return null;
+		foreach ($arguments as $type) {
+			if (!$type instanceof generic_parameter_type && !type_registry::is_numeric_scalar($type) && $type !== type_string::instance()) return null;
+		}
+		foreach ($fn->parameters as $p) {
+			if ($p->mode === passing_mode::reference || $p->effective_default() !== null || !in_array($p->type_def(), $fn->generic_arguments, true)) return null;
+		}
+		if ($fn->return_type_def() !== type_registry::integer() && !in_array($fn->return_type_def(), $fn->generic_arguments, true)) return null;
+		return new self($family, $arguments);
+	}
+}
+
 /** Own concrete generic instances and prepare only those demanded by current bodies. */
 final class Generic_Functions
 {
@@ -108,11 +175,32 @@ final class Generic_Functions
 	private array $published /** array<string,ast_function_declaration> */ = [];
 	/** @var array<string,ast_function_declaration> Live algorithm owners in experimental mode. */
 	private array $shared = [];
+	/** @var array<int,string> Source owning each live direct call edge. */
+	private array $caller_sources = [];
+	/** @var array<int,list<generic_call_binding>> */
+	private array $bindings = [];
 
 	/** METHODS */
 	/** Give the caller a settled signature and defer body work to its owning source. @param type_definition[] $arguments */
 	public function request(ast_function_body $caller, symbol_entry $family, ast_function_declaration $origin,
-		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies): symbol_entry
+		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies): symbol_entry|generic_call_binding
+	{
+		$binding = getenv('SCPP_SHARED_GENERICS') === '1' ? generic_call_binding::bind($family, $origin, $arguments) : null;
+		if ($binding !== null) {
+			if (!$caller->parent->is_symbolic_generic()) {
+				$id = spl_object_id($caller);
+				$this->bindings[$id][] = $binding;
+				$this->caller_sources[$id] = $caller->dependency_source_key();
+			}
+			return $binding;
+		}
+		$key = $this->intern($family, $origin, $arguments, $symbols, $dependencies);
+		if (!$caller->parent->is_symbolic_generic()) $this->demands[spl_object_id($caller)][$key] = true;
+		return $this->instances[$key]->target;
+	}
+
+	/** @param list<type_definition> $arguments */
+	private function intern(symbol_entry $family, ast_function_declaration $origin, array $arguments, scope $symbols, Dependency_Watches $dependencies): string
 	{
 		$key = spl_object_id($family) . ':' . implode(':', array_map(spl_object_id(...), $arguments));
 		$item = $this->instances[$key] ?? new generic_function_instance($family, $arguments, $origin->symbol_key());
@@ -120,13 +208,31 @@ final class Generic_Functions
 			$this->signature($item, $origin, $symbols, $dependencies);
 		}
 		$this->instances[$key] = $item;
-		if (!$caller->parent->is_symbolic_generic()) $this->demands[spl_object_id($caller)][$key] = true;
-		return $item->target;
+		return $key;
+	}
+
+	/** Resolve only reachable sites once all symbolic summaries are available. @return array<string,bool> */
+	private function resolve_calls(int $id, ?Shared_Generics $graph, scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work): array
+	{
+		$keys = $this->demands[$id] ?? [];
+		foreach ($this->bindings[$id] ?? [] as $binding) {
+			$family = $binding->generic_family;
+			$origin = $family->declaration();
+			$plan = $graph?->demand($origin, $symbols);
+			$fallback = null;
+			if ($plan === null) {
+				$key = $this->intern($family, $origin, $binding->generic_arguments, $symbols, $dependencies);
+				$keys[$key] = true;
+				$fallback = $this->instances[$key]->target;
+			}
+			if ($binding->publish($plan, $fallback)) $work?->change_source($this->caller_sources[$id]);
+		}
+		return $keys;
 	}
 
 	public function forget(dependency_watcher $caller): void
 	{
-		unset($this->demands[spl_object_id($caller)]);
+		unset($this->bindings[spl_object_id($caller)], $this->demands[spl_object_id($caller)], $this->caller_sources[spl_object_id($caller)]);
 	}
 
 	/** Materialize a private instance with a canonical native name and concrete parameter bindings. */
@@ -137,7 +243,6 @@ final class Generic_Functions
 		$name = ':generic:' . $origin->short_name . ':' . hash('sha256', $identity);
 		$function = Parser::generic_instance($origin, $name, $item->arguments);
 		$function->bind_signature_symbol($item->target);
-		$function->bind_generic_family($item->family);
 		try {
 			Function_Preparation::signature($function, $symbols, $function, $dependencies);
 		} catch (diagnostic|diagnostic_group $error) {
@@ -165,9 +270,9 @@ final class Generic_Functions
 			if ($previous->optional_body() !== null) $private_bodies[spl_object_id($previous->body())] = true;
 		}
 		$pending = [];
-		foreach ($this->demands as $caller => $keys) {
+		foreach ($this->demands + $this->bindings as $caller => $_) {
 			if (!isset($private_bodies[$caller])) {
-				foreach ($keys as $key => $_) $pending[$key] = [];
+				foreach ($this->resolve_calls($caller, $graph, $symbols, $dependencies, $work) as $key => $_) $pending[$key] = [];
 			}
 		}
 		$seen = [];
@@ -187,12 +292,6 @@ final class Generic_Functions
 				$this->signature($item, $origin, $symbols, $dependencies);
 			}
 			$function = $item->function;
-			$plan = $graph?->demand($origin, $function, $symbols);
-			if ($plan != $function->shared_plan) {
-				$work?->change_source($function->dependency_source_key());
-				$function->publish_shared_plan($plan);
-			}
-			if ($plan !== null) continue;
 			if ($function->optional_body() === null) Parser::generic_body($function);
 			$body = $function->body();
 			if (!$body->is_prepared()) {
@@ -201,7 +300,7 @@ final class Generic_Functions
 				++$prepared;
 			}
 			$ancestors[$item->family_key] = $key;
-			foreach ($this->demands[spl_object_id($body)] ?? [] as $callee => $_) {
+			foreach ($this->resolve_calls(spl_object_id($body), $graph, $symbols, $dependencies, $work) as $callee => $_) {
 				$family = $this->instances[$callee]->family_key;
 				if (isset($ancestors[$family]) && $ancestors[$family] !== $callee) {
 					throw new diagnostic($origin->source(), $origin->byte_start(), 'Recursive generic calls cannot change the type argument: ' . $family);

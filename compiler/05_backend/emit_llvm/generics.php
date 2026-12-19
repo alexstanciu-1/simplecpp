@@ -19,24 +19,6 @@ final class Llvm_Generics
 			. "define internal void @g.drop.$kind(ptr %d, ptr %value) nounwind {\n{$drop}  ret void\n}\n";
 	}
 
-	/** Bind each required descriptor and adapt the existing typed calling convention. */
-	public static function adapter(scalar_function $fn): string
-	{
-		$args = array_map(static fn(string $kind): string => "ptr @g_$kind", $fn->descriptors);
-		$text = '';
-		foreach ($fn->signature->inputs as $i => $mode) {
-			if ($mode === 'value' && ($fn->signature->parameter_types[$i] ?? null) !== 'string') {
-				$text .= "  %a$i = alloca i64\n  store i64 %p$i, ptr %a$i\n";
-				$args[] = "ptr %a$i";
-			} else $args[] = "ptr %p$i";
-		}
-		$indirect = $fn->signature->indirect_result();
-		if (!$indirect) $text .= "  %result = alloca i64\n";
-		$text .= '  call void @scpp_g_' . Lowered_Declarations::symbol($fn->adapter->name)
-			. '(' . implode(', ', [...$args, 'ptr %result']) . ")\n";
-		return $text . ($indirect ? "  ret void\n" : "  %v = load i64, ptr %result\n  ret i64 %v\n");
-	}
-
 	/** @param list<string> $live */
 	private static function invoke(string $call, array $live, string &$handlers): string
 	{

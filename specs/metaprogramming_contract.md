@@ -34,6 +34,21 @@ Never destroy a borrow. Relocation ends its source once. A change to a shared
 signature or its transitive physical needs invalidates dependent callers.
 Retire implementations when their last live demand disappears.
 
+### Direct calls to shared algorithms
+
+For eligible direct calls the bound family and ordered type arguments supply
+parameter and result types without requiring a distinct executable symbol or
+a concrete declaration. Use the same argument permissions, conversions and
+lifetime checks as the specialized reference. A typed bridge is unnecessary
+at a direct call, including across source units. A change to descriptor
+positions, delivery, result convention or implementation route requires
+republication of dependent calls even with an unchanged source signature.
+
+Worker validation must follow the actual instantiated parameter and result
+contracts and every reachable operation, including calls within a shared
+body. Sharing grants no permission to transfer or borrow across threads.
+The absence of a specialized body is never evidence of worker safety.
+
 ## Generic capability composition
 
 Each PHS declaration binds its type parameters in declaration order. An omitted

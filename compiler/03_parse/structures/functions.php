@@ -398,17 +398,17 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	}
 
 	/** @param int[] $conversions */
-	public function settle_function(symbol_entry $symbol, array $conversions /** list<uint16> */, bool $ancestor_dispatch = false, ?called_method_instance $instance = null): void
+	public function settle_function(symbol_entry|generic_call_binding $symbol, array $conversions /** list<uint16> */, bool $ancestor_dispatch = false, ?called_method_instance $instance = null): void
 	{
-		$function = $symbol->declaration();
-		if (!($function instanceof ast_function_declaration) || count($conversions) !== count($this->arguments)) {
+		$function = $symbol instanceof generic_call_binding ? $symbol : $symbol->declaration();
+		if (!($function instanceof ast_function_declaration || $function instanceof generic_call_binding) || count($conversions) !== count($this->arguments)) {
 			throw new \LogicException('Invalid settled call');
 		}
 		$result = $function->return_type_def();
 		$this->settle_value($result instanceof class_union_type_definition ? ($result->receiver_view($this) ?? $result) : $result, null);
 		$this->function_symbol = $instance ?? $symbol;
 		$this->ancestor_dispatch = $ancestor_dispatch;
-		if (!$ancestor_dispatch && $function->has_receiver() && $this->receiver?->member_type()->receiver_record() !== null) {
+		if (!$ancestor_dispatch && $function instanceof ast_function_declaration && $function->has_receiver() && $this->receiver?->member_type()->receiver_record() !== null) {
 			$this->receiver_access = record_access::select($this->receiver);
 		}
 		$this->conversions = $conversions;
@@ -860,7 +860,6 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public private(set) array $generic_parameters /** array<string,int> */ = [];
 	/** @var array<string,type_definition> Abstract or concrete bindings indexed by declared name. */
 	public private(set) array $generic_arguments /** array<string,type_definition> */ = [];
-	public private(set) ?symbol_entry $generic_family = null;
 	/** Source-local return edge, before graph closure. */
 	public private(set) ?shared_generic_plan $generic_summary = null;
 	/** Settled implementation or adapter convention after all sources join. */
@@ -931,11 +930,6 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** METHODS */
-	public function bind_generic_family(symbol_entry $family): void
-	{
-		$this->generic_family = $family;
-	}
-
 	public function summarize_generic(?shared_generic_plan $summary): void
 	{
 		$this->generic_summary = $summary;

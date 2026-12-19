@@ -107,7 +107,7 @@ final class Scalar_Llvm
 	/** Feed a lowered source unit into the LLVM emitter. */
 	public function unit(structured_unit $unit): void
 	{
-		if ($unit->algorithms) {
+		if ($unit->algorithms || $unit->shared_imports) {
 			require_once __DIR__ . '/generics.php';
 			$this->generic_algorithms($unit);
 		}
@@ -127,7 +127,7 @@ final class Scalar_Llvm
 	private function generic_algorithms(structured_unit $unit): void
 	{
 		$this->definitions .= "%g.desc = type { i64, i64, ptr, ptr, ptr }\n";
-		$external = [];
+		$external = $unit->shared_imports;
 		foreach ($unit->descriptors as $kind => $_) {
 			if ($kind === 'string') {
 				$this->uses_string_storage = true;
@@ -137,13 +137,12 @@ final class Scalar_Llvm
 		}
 		foreach ($unit->algorithms as $plan) {
 			if ($plan->copies) $this->uses_personality = true;
-			if ($plan->callee !== null
-				&& !isset($unit->algorithms[$plan->callee]) && !isset($external[$plan->callee])) {
-				$external[$plan->callee] = true;
-				$this->definitions .= 'declare void @scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '('
-					. str_repeat('ptr, ', count($plan->forward) + count($plan->arguments)) . "ptr)\n";
-			}
+			if ($plan->callee !== null) $external[$plan->callee] = [count($plan->forward), count($plan->arguments)];
 			$this->definitions .= Llvm_Generics::algorithm($plan);
+		}
+		foreach (array_diff_key($external, $unit->algorithms) as $name => [$descriptors, $inputs]) {
+			$this->definitions .= 'declare void @scpp_g_' . Lowered_Declarations::symbol($name) . '('
+				. str_repeat('ptr, ', $descriptors + $inputs) . "ptr)\n";
 		}
 	}
 
