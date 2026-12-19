@@ -184,6 +184,16 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
+		// An intermediate composed binding may have no independent descriptor at the call boundary.
+		foreach ($plan->needs as $slot) {
+			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
+		}
+		foreach ($plan->elements as $slot) {
+			// A normalized word cannot establish a physical element stride.
+			$type = $this->descriptor_type($plan, $slot);
+			if ($type !== type_registry::integer() && $type !== type_string::instance()
+				&& !in_array(generic_collection_layout::of($type), [generic_collection_layout::vector, generic_collection_layout::vector_string], true)) return false;
+		}
 		foreach ($plan->needs as $slot) {
 			$type = $this->descriptor_type($plan, $slot);
 			if (self::collection($type) && !self::copy_provider($type)) return false;
@@ -207,22 +217,30 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return null;
 		$binders = array_values($fn->generic_arguments);
 		$binding = new self($family, $arguments);
+		$receiver = ($fn->parameters[0] ?? null)?->type_def();
+		$vector = count($binders) === 1 && $receiver instanceof vector_type_definition && $receiver->element_type === $binders[0];
 		foreach ($arguments as $type) {
-			if (!self::addressable($type)) return null;
+			if (!self::addressable($type) && !($vector && Resolved_Value::declared_record($type) !== null)) return null;
 		}
-		foreach ($fn->parameters as $p) {
-			if ($p->mode === passing_mode::reference || $p->effective_default() !== null) return null;
+		foreach ($fn->parameters as $i => $p) {
+			if (($p->mode === passing_mode::reference && !($vector && $i === 0)) || $p->effective_default() !== null) return null;
 			$input = $p->type_def();
-			if (!$input instanceof generic_parameter_type && !Generic_Capabilities::symbolic($input)) return null;
+			if (!$input instanceof generic_parameter_type && !Generic_Capabilities::symbolic($input)
+				&& !($vector && $input === type_registry::integer())) return null;
 			$type = $binding->substitute($binders, $input);
-			if ($type === null || !self::addressable($type)) return null;
-			if ($p->mode === passing_mode::value && self::collection($type) && !Generic_Capabilities::symbolic($type)) return null;
+			if ($type === null) return null;
+			if ($vector && $i === 0) {
+				if (!$type instanceof application_vector_type && !self::addressable($type)) return null;
+			} elseif (!self::addressable($type)) return null;
+			if ($p->mode === passing_mode::value && self::collection($type) && !Generic_Capabilities::symbolic($type)
+				&& !($vector && $i === 1 && $input === $binders[0] && $fn->parameters[0]->mode === passing_mode::reference)) return null;
 			$binding->parameters[] = $type;
 		}
 		$result = $fn->return_type_def();
-		if ($result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
+		$fixed = $vector && ($result === type_bool::instance() || $result === type_void::instance());
+		if (!$fixed && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
-		if ($output === null || !self::addressable($output)) return null;
+		if ($output === null || (!$fixed && !self::addressable($output))) return null;
 		if (self::collection($output) && !self::copy_provider($output)) return null;
 		$binding->output = $output;
 		return $binding;

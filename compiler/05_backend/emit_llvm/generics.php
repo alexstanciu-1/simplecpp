@@ -96,6 +96,34 @@ final class Llvm_Generics
 		return $text . "  store i64 " . end($words) . ", ptr %out\n";
 	}
 
+	/** Use the native 24-byte header. Form an element address only on a successful bounds or capacity edge. */
+	private static function vector(shared_generic_plan $plan): string
+	{
+		$op = $plan->vector;
+		$text = "  %sizep = getelementptr i8, ptr %p0, i64 16\n  %size = load i32, ptr %sizep\n  %n = zext i32 %size to i64\n";
+		if ($op === generic_vector_op::count) return $text . "  store i64 %n, ptr %out\n";
+		if ($op === generic_vector_op::empty)
+			return $text . "  %empty = icmp eq i32 %size, 0\n  %flag = zext i1 %empty to i64\n  store i64 %flag, ptr %out\n";
+		if ($op === generic_vector_op::capacity || $op === generic_vector_op::append) {
+			$text .= "  %capp = getelementptr i8, ptr %p0, i64 20\n  %cap = load i32, ptr %capp\n";
+			if ($op === generic_vector_op::capacity) return $text . "  %limit = zext i32 %cap to i64\n  store i64 %limit, ptr %out\n";
+			$text .= "  %full = icmp eq i32 %cap, %size\n  br i1 %full, label %grow, label %slot\ngrow:\n"
+				. "  call void @scpp_seq_append_snapshot(ptr %p0, ptr %p1)\n  ret void\n";
+			$index = '%n';
+		} else {
+			$index = $plan->literal ?? '%index';
+			if ($plan->literal === null) $text .= "  %index = load i64, ptr %p1\n";
+			$text .= "  %ok = icmp ult i64 $index, %n\n";
+			if ($op === generic_vector_op::has) return $text . "  %flag = zext i1 %ok to i64\n  store i64 %flag, ptr %out\n";
+			$text .= "  br i1 %ok, label %slot, label %fail\nfail:\n  call void @scpp_byte_bounds_failure()\n  unreachable\n";
+		}
+		$text .= "slot:\n  %data_addr = getelementptr i8, ptr %p0, i64 8\n  %data = load ptr, ptr %data_addr\n"
+			. "  %stride = load i64, ptr %d0\n  %offset = mul i64 $index, %stride\n  %item = getelementptr i8, ptr %data, i64 %offset\n"
+			. "  %cp = getelementptr %g.desc, ptr %d0, i32 0, i32 2\n  %copy = load ptr, ptr %cp\n";
+		if ($op === generic_vector_op::read) return $text . "  call void %copy(ptr %d0, ptr %out, ptr %item)\n";
+		return $text . "  call void %copy(ptr %d0, ptr %item, ptr %p1)\n  %next = add i32 %size, 1\n  store i32 %next, ptr %sizep\n";
+	}
+
 	/** Acquire independent inputs in call order and unwind live copies in reverse order. */
 	public static function algorithm(shared_generic_plan $plan, bool $foreign, bool $force): string
 	{
@@ -124,6 +152,8 @@ final class Llvm_Generics
 			foreach ($plan->arguments as $j => $i) $args[] = isset($plan->copies[$j]) ? "ptr %a$j" : "ptr %p$i";
 			$call = '@scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', [...$args, 'ptr %out']) . ')';
 			$text .= self::invoke($call, $live, $handlers) . implode('', array_reverse($live));
+		} elseif ($plan->vector !== null) {
+			$text .= self::vector($plan);
 		} elseif ($plan->integer !== null) {
 			$text .= self::integer($plan->integer);
 		} elseif ($plan->source !== null) {

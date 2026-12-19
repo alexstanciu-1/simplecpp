@@ -1,0 +1,41 @@
+struct S {public int $n;}
+class C {public int $n;}
+function change(vector<int> &$a):int {$a=[9];return 10;}
+function verify():int {
+    $a vector<int> = [];
+    if (!vempty<int>($a) || vhas<int>($a,0)) {return 1;}
+    vpush<int>($a,11);
+    $i=1;
+    while ($i<128) {
+        vpush<int>($a,$a[0]);
+        $i+=1;
+    }
+    if (vcount<int>($a)!==128 || vcap<int>($a)<128 || vempty<int>($a)) {return 2;}
+    if (vhas<int>($a,-1) || vhas<int>($a,128) || !vhas<int>($a,127) || vhas<int>($a,9223372036854775807)) {return 3;}
+    if (vat<int>($a,127)!==11 || vfirst<int>($a)!==11) {return 4;}
+    $b vector<string> = ["a long managed string for the snapshot"];
+    vpush<string>($b,$b[0]);
+    $b[0]="changed";
+    if (vat<string>($b,1)!=="a long managed string for the snapshot" || vfirst<string>($b)!=="changed") {return 5;}
+    if (vcount<string>($b)!==2 || vempty<string>($b) || vcap<string>($b)<2 || !vhas<string>($b,1)) {return 6;}
+    $rows vector<vector<int>> = [$a];
+    vpush<vector<int>>($rows,$a);
+    $a[0]=42;
+    $x vector<int> = vat<vector<int>>($rows,1);
+    $x[0]=77;
+    if ($rows[1][0]!==11 || $x[0]!==77 || vcount<vector<int>>($rows)!==2) {return 7;}
+    $words vector<vector<string>> = [$b];
+    vpush<vector<string>>($words,$b);
+    $z vector<string> = vfirst<vector<string>>($words);
+    $z[0]="new";
+    if ($words[0][0]!=="changed" || $words[1][1]!==$b[1]) {return 8;}
+    vat<vector<string>>($words,1);
+    $s vector<S> = [];
+    $c vector<C> = [];
+    $u vector<uint32> = [];
+    if (!vempty<S>($s) || vcount<C>($c)!==0 || vcap<uint32>($u)!==0) {return 9;}
+    vpush<int>($a,change($a));
+    if (vcount<int>($a)!==2 || $a[0]!==9 || $a[1]!==10) {return 10;}
+    return 0;
+}
+return verify();

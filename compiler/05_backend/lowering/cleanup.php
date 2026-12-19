@@ -260,7 +260,8 @@ final class lowered_cleanup_local
 	/** CONSTRUCTOR */
 	/** Only the final guarded action retires the shared presence flag. */
 	public function __construct(lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset $destructor,
-		scalar_place $receiver, bool $finish_members = false, ?scalar_place $present = null, bool $clear_presence = true)
+		scalar_place $receiver, bool $finish_members = false, ?scalar_place $present = null, bool $clear_presence = true,
+		public private(set) bool $activate_result = false)
 	{
 		$this->clear_presence = $clear_presence;
 		$this->name = $receiver->name;

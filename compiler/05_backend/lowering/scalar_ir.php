@@ -305,6 +305,8 @@ final class scalar_signature
 	/** Published native storage for a result written using ordinary native value operations. */
 	public private(set) ?type_definition $native_result_storage;
 	public private(set) ?shared_generic_plan $shared = null;
+	/** Fresh result storage is inactive until this call returns normally. */
+	public private(set) ?scalar_place $fresh_result = null;
 	/** @var list<string> Required descriptor arguments in declaration order. */
 	public private(set) array $descriptors = [];
 
@@ -340,6 +342,13 @@ final class scalar_signature
 	}
 
 	/** METHODS */
+	public function construct_into(scalar_place $place): void
+	{
+		if (!$this->shared || $this->fresh_result || $place->type !== $this->output || $place->aggregate || $place->global)
+			throw new \LogicException('Invalid fresh result binding');
+		$this->fresh_result = $place;
+	}
+
 	/** Bind the private calling convention after semantic substitution. */
 	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
 	{

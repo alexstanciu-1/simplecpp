@@ -1,0 +1,7 @@
+function vcount<T>(const vector<T> &$a):int {return count($a);}
+function vempty<T>(const vector<T> &$a):bool {return empty($a);}
+function vcap<T>(const vector<T> &$a):int {return $a->capacity();}
+function vhas<T>(const vector<T> &$a,int $i):bool {return $a->has($i);}
+function vat<T>(const vector<T> &$a,int $i):T {return $a[$i];}
+function vfirst<T>(const vector<T> &$a):T {return $a[0];}
+function vpush<T>(vector<T> &$a,T $v):void {$a[]=$v;}

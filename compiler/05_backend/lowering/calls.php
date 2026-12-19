@@ -121,7 +121,7 @@ trait Scalar_Calls
 			}
 			$result = $target->return_type_def();
 			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? 'i64';
-			$signature = new scalar_signature($plan->name, $inputs, null, false, $types, $output);
+			$signature = new scalar_signature($plan->name, $inputs, null, $result === type_void::instance(), $types, $output);
 			$signature->bind_shared($plan, $target);
 			return $signature;
 		}
@@ -578,6 +578,10 @@ trait Scalar_Calls
 				$ordered[$i] = $this->function->place();
 				$this->function->store($ordered[$i], $value);
 			}
+			if ($signature->void) {
+				$this->function->define(scalar_opcode::call, $ordered, $signature);
+				return '';
+			}
 			$out = $destination ?? $this->function->place();
 			$this->function->define(scalar_opcode::call, $ordered, $signature, $out);
 			return $destination === null ? $this->function->load($out) : $out->name;
@@ -679,7 +683,14 @@ trait Scalar_Calls
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			if ($target instanceof generic_call_binding && generic_call_binding::collection($target->parameter_type($slot))) {
-				$args[$slot] = $this->collection_place($operand);
+				if ($signature->inputs[$slot] === 'value') {
+					// Acquire an independent by-value snapshot before a possibly aliasing append.
+					if ($target->parameter_type($slot) === type_vector_string::instance()) $args[$slot] = $this->string_vector_operand($operand, true);
+					else {
+						$args[$slot] = $this->function->place('vector');
+						$this->initialize_vector($args[$slot], $operand);
+					}
+				} else $args[$slot] = $this->collection_place($operand);
 				continue;
 			}
 			if ($operand instanceof ast_field_expression && $operand->call_borrow) {

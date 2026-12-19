@@ -35,6 +35,29 @@ final class Cpp_Generics
 		return $text . "    ::new (out) int64_t(v$n);\n";
 	}
 
+	/** The qualified native wrapper's first member or application sequence base is vector_storage. */
+	private static function vector(shared_generic_plan $plan): string
+	{
+		$op = $plan->vector;
+		$storage = 'scpp::detail::vector_storage';
+		if ($op === generic_vector_op::append) {
+			return "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n"
+				. "    if (v.size() == v.capacity()) return v.append_copy(p1);\n"
+				. "    d0->copy(d0, v.fresh_slot(d0->stride), p1);\n    v.finish_append();\n";
+		}
+		$text = "    const auto& v = *static_cast<const $storage*>(p0);\n";
+		$index = $plan->literal === null ? '*static_cast<const int64_t*>(p1)' : "INT64_C($plan->literal)";
+		if ($op === generic_vector_op::read)
+			return $text . "    d0->copy(d0, out, v.slot(static_cast<uint64_t>($index), d0->stride));\n";
+		$value = match ($op) {
+			generic_vector_op::count => 'v.size()',
+			generic_vector_op::empty => 'v.size() == 0',
+			generic_vector_op::capacity => 'v.capacity()',
+			generic_vector_op::has => "static_cast<uint64_t>($index) < v.size()",
+		};
+		return $text . "    ::new (out) int64_t($value);\n";
+	}
+
 	/** Emit source-owned definitions and the declarations for forwarded calls. */
 	public static function algorithms(structured_unit $unit): string
 	{
@@ -80,7 +103,7 @@ final class Cpp_Generics
 			$params = [];
 			foreach ($plan->needs as $i) $params[] = "const scpp_generic::descriptor* d$i";
 			foreach ($plan->inputs as $i => $_) $params[] = "[[maybe_unused]] const void* p$i";
-			$params[] = 'void* out';
+			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);
 			$force = isset($visible[$plan->name]) && $unit->visibility->force;
 			$prefix = $foreign ? 'extern "C" { extern inline __attribute__((gnu_inline)) ' : 'extern "C" ';
@@ -94,6 +117,8 @@ final class Cpp_Generics
 				$args = array_map(static fn(int $i): string => "d$i", $plan->forward);
 				foreach ($plan->arguments as $j => $i) $args[] = isset($plan->copies[$j]) ? "a$j" : "p$i";
 				$text .= '    scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', [...$args, 'out']) . ");\n";
+			} elseif ($plan->vector !== null) {
+				$text .= self::vector($plan);
 			} elseif ($plan->integer !== null) {
 				$text .= self::integer($plan->integer);
 			} elseif ($plan->source !== null) {
@@ -113,9 +138,10 @@ final class Cpp_Generics
 		foreach ($inputs as $input) $args[] = "&($input)";
 		$kind = $step->callee->output;
 		$type = $step->callee->string_result() ? 'scpp::string' : generic_collection_layout::tryFrom($kind)?->cpp();
-		$args[] = $type ? 'out' : "&$step->result";
+		if ($step->callee->void) $args[] = 'nullptr';
+		else $args[] = $step->callee->fresh_result ? "storage_$step->result" : ($type ? 'out' : "&$step->result");
 		$call = 'scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ');';
-		if (!$type) return "    $call\n";
+		if (!$type || $step->callee->fresh_result) return "    $call\n";
 		return "    { alignas($type) unsigned char out[sizeof($type)];\n    $call\n"
 			. "    scpp_generic::live guard{&g_$kind, out};\n    $step->result = static_cast<$type&&>(*reinterpret_cast<$type*>(out)); }\n";
 	}

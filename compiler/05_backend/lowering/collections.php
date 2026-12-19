@@ -789,6 +789,11 @@ trait Lowered_Collections
 		}
 		if ($argument instanceof ast_call_expression && $argument->reference_origin() === null
 			&& ($argument->implementation() instanceof ast_function_declaration || $argument->implementation() instanceof generic_call_binding)) {
+			if ($argument->implementation() instanceof generic_call_binding) {
+				$slot = $this->function->place('vector_string');
+				$this->construct_vector_result($argument, $slot, builtin_drop::vector_string);
+				return $slot;
+			}
 			$slot = $this->string_vector_slot();
 			$this->call($argument, $slot);
 			return $slot;
@@ -846,6 +851,19 @@ trait Lowered_Collections
 			adapter: new lowered_native_adapter($recipe));
 	}
 
+	/** Only newly allocated, disjoint slots enter here. Keep argument cleanup inside the acquisition scope. */
+	private function construct_vector_result(ast_expression $source, scalar_place $slot, builtin_drop $drop): bool
+	{
+		if (!$source instanceof ast_call_expression || !$source->has_direct_signature()
+			|| !$source->implementation() instanceof generic_call_binding) return false;
+		$signature = $this->published_direct_signature($source);
+		$signature->construct_into($slot);
+		$this->scoped(fn() => $this->bound_call($source, $signature, $slot));
+		$this->function->instructions[] = new lowered_cleanup_local($drop, $slot, activate_result: true);
+		++$this->next_guard;
+		return true;
+	}
+
 	private function vector_local(ast_local_declaration $local): void
 	{
 		$place = $this->function->place('vector');
@@ -889,6 +907,7 @@ trait Lowered_Collections
 			$this->copy_nullable_vector_payload($place, $source);
 			return;
 		}
+		if ($this->construct_vector_result($source, $place, builtin_drop::vector)) return;
 		$direct = $source instanceof ast_call_expression && $source->reference_origin() === null
 			&& $source->has_direct_signature() && ($source->implementation() instanceof ast_function_declaration || $source->implementation() instanceof generic_call_binding);
 		$hash_read = $source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition;

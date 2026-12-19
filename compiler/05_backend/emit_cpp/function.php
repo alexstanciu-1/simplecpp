@@ -46,6 +46,12 @@ trait Scalar_Cpp_Function
 
 		$this->task_output = $fn->signature->async ? $fn->signature : null;
 		$text = "$signature {\n";
+		foreach ($fn->shared_calls as $call) {
+			if (!$call->fresh_result) continue;
+			$name = $call->fresh_result->name;
+			$type = generic_collection_layout::from($call->output)->cpp();
+			$text .= "    alignas($type) unsigned char storage_$name" . "[sizeof($type)];\n";
+		}
 		foreach ($fn->places as $place) {
 			if (isset($fn->record_tables[$place->type]) || ($fn->layouts[$place->type] ?? null)?->managed_value) continue;
 			if (str_starts_with($place->type, 'callback_frame_')) continue;
@@ -397,6 +403,13 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {
+				if ($step->activate_result) {
+					$kind = $step->receiver->type;
+					$type = generic_collection_layout::from($kind)->cpp();
+					$text .= "    [[maybe_unused]] auto& $step->name = *reinterpret_cast<$type*>(storage_$step->name);\n"
+						. "    scpp_generic::live result_$step->name{&g_$kind, storage_$step->name};\n";
+					continue;
+				}
 				if ($step->destructor instanceof native_destructor) continue;
 				if ($step->destructor instanceof inline_member_reset) {
 					$name = $step->name;

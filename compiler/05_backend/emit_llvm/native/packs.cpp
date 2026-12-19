@@ -70,6 +70,8 @@ struct llvm_sequence_layout_check {
     static_assert(offsetof(vector_storage, capacity_) == 20 && sizeof(vector_storage::capacity_) == 4);
 };
 }
+// Every qualified wrapper is pointer-interconvertible with its sole storage member or base.
+static_assert(__is_standard_layout(scpp::vector_int64) && __is_standard_layout(scpp::vector_string));
 static_assert(__is_standard_layout(sequence));
 static_assert(sizeof(sequence) == 24 && alignof(sequence) == 8);
 extern "C" void scpp_seq_init(void* out, const sequence_layout* layout) { new (out) sequence(*layout); }
@@ -78,7 +80,7 @@ extern "C" void scpp_seq_replace(sequence* dst, sequence* src) noexcept { *dst =
 extern "C" void scpp_seq_copy(void* out, const sequence* src) { new (out) sequence(*src); }
 extern "C" void scpp_seq_drop(sequence* v) noexcept { v->~sequence(); }
 extern "C" void scpp_seq_reserve(sequence* v, int64_t count, size_t width) { scpp_ir::reserve_records(*v, count, width); }
-extern "C" void scpp_seq_append_snapshot(sequence* v, const void* snapshot) { v->append_copy(snapshot); }
+extern "C" void scpp_seq_append_snapshot(scpp::detail::vector_storage* v, const void* snapshot) { v->append_copy(snapshot); }
 extern "C" void* scpp_seq_fresh_slot(sequence* v, size_t width) { return v->fresh_slot(width); }
 extern "C" void scpp_seq_finish_append(sequence* v) noexcept { v->finish_append(); }
 extern "C" void scpp_seq_clear(sequence* v) noexcept { v->clear(); }

@@ -75,6 +75,24 @@ operations and call shapes keep the specialized route. Dependency changes
 include nested child layout, policy and ordered descriptor demands even
 when the number of parameters is unchanged.
 
+### Shared vector operations and delivery
+
+The shared convention can project prepared count, empty, capacity, index
+presence, checked reads and append on qualified dense vectors. A header
+observation alone needs no element descriptor. An element operation receives
+the binding for its physical slot, including stride and required acquisition
+semantics. A normalized argument word alone cannot supply this proof. Fixed
+index parameters, writable receivers and void results keep their declared
+passing modes. Forwarding must preserve these requirements. Keep the existing
+native layout and its provider identity for growth, destruction and interop.
+
+Lowering may supply the final address for a fresh owned result when it proves
+that storage is inactive, correctly aligned and disjoint from all inputs.
+Activate cleanup only after success, including for discarded results. An
+initialized empty vector is live. Preserve staged replacement for live or
+uncertain destinations and preserve the original value on acquisition failure.
+This convention adds no source permissions or new collection publications.
+
 ## Generic capability composition
 
 Each PHS declaration binds its type parameters in declaration order. An omitted

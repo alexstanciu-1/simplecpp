@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-Audit at `f70e88107`. Discussion only. See [G4C.0 lifetime and ABI audit](generic_vector_lifetime.md) before choosing the storage layout. The [G4B measurements](generic_composed_descriptors.md#g4b-results), [generic contract](../../metaprogramming_contract.md#generic-collections), [vector contract](../../vector_slice.md) and [traversal contract](../../collection_traversal.md) define the starting point.
+Historical audit at `f70e88107`. See [G4C.1 results](#g4c1-results) for the implemented scope. See [G4C.0 lifetime and ABI audit](generic_vector_lifetime.md) before choosing the storage layout. The [G4B measurements](generic_composed_descriptors.md#g4b-results), [generic contract](../../metaprogramming_contract.md#generic-collections), [vector contract](../../vector_slice.md) and [traversal contract](../../collection_traversal.md) define the starting point.
 
 ## What was measured
 
@@ -54,7 +54,7 @@ G4B on dev002 measured 24.651 ns specialized versus 28.470 ns visible for the di
 
 Prove freshness in lowering. For an owned, disjoint, inactive local, supply the final address as output and register destruction only on successful return. Keep initialized outputs, aliasing assignments, references, fields, caller-owned return slots and uncertain cases staged. Never construct over an initialized empty vector. Check throwing copies, discarded results, self-assignment, aliasing and nested forwarders. Inspect optimized calls and compare with G4B and specialization on identical workloads.
 
-## Proposed order
+## Original proposal before G4C.0
 
 | Slice | Work and review condition |
 |---|---|
@@ -69,3 +69,88 @@ Prove freshness in lowering. For an owned, disjoint, inactive local, supply the 
 | C9 | Replay matrices, grouped native and sanitizer cases, incremental revisions and benchmarks on dev002. Compare both emitters with specialization and G4B for execution, compilation, memory, IR, binary size and implementation counts. |
 
 Review after C1–C5 before mutations. Keep sharing opt-in. Preserve specialization outside qualified operations and report each fallback. Keep hash algorithms, additional publication, source changes, automatic borrowing, general monomorphization and runtime ABI redesign separate.
+
+## G4C.1 results
+
+The agreed nine slices supersede the original proposal above. Sharing remains opt-in. The vector keeps its 24-byte native layout, including its layout pointer. The existing growth symbol takes the address of the common storage base through the same pointer ABI. No additional public symbols, per-vector descriptors, type publications or source permissions.
+
+| Slice | Implemented boundary |
+|---|---|
+| 1 | Update the two contracts and freeze the original 192 cases in each of three modes before compiler changes. |
+| 2 | Distinguish inactive disjoint local result slots from already live destinations. |
+| 3 | Pass fresh addresses directly and register cleanup after normal return. Retain staged delivery for live destinations. |
+| 4 | Verify wrapper layout, project the dense header and qualify physical element access separately. Preserve the native provider for growth and final release. |
+| 5 | Bind fixed int indices, writable receivers, bool and void results. Propagate physical demands through shared calls. Fall back on missing descriptor bindings. |
+| 6 | Share count, empty, capacity and index presence without element callbacks. |
+| 7 | Check constant or variable indices before slot arithmetic and copy the element to owned output. |
+| 8 | Snapshot by-value inputs before mutation. Construct in spare capacity before publishing size. Use native alias-safe growth when full. |
+| 9 | Verify emitted programs, implementation counts, failure paths, incremental equivalence and performance on dev002. |
+
+The [lowering decision](../../../compiler/05_backend/lowering/collections.php) and the [C++ append body](../../../compiler/05_backend/emit_cpp/generics.php) show where the two lifetime transitions happen.
+
+```php
+$signature->construct_into($slot);
+$this->scoped(fn() => $this->bound_call($source, $signature, $slot));
+$this->function->instructions[] = new lowered_cleanup_local($drop, $slot, activate_result: true);
+```
+
+```cpp
+if (v.size() == v.capacity()) return v.append_copy(p1);
+d0->copy(d0, v.fresh_slot(d0->stride), p1);
+v.finish_append();
+```
+
+### Coverage and verification
+
+[Permanent tests](../../../compiler/tests/compiler_capabilities/shared_vectors) contain the sweep and the grouped program. Run `php compiler/tests/compiler_capabilities/shared_vectors/sweep.php "$(mktemp -d)"` and `OPT=-O2 bash compiler/tests/compiler_capabilities/shared_vectors/run.sh` from the root on dev002. The sweep generates temporary source and checks both emitters. Its 576 probes are separate from native execution.
+
+| Per 192 cases | Both emit | Shared | Ordinary or specialized | Parameter storage missing | Other lowering gaps |
+|---|---:|---:|---:|---:|---:|
+| Concrete and specialization, each | 102 | 0 | 102 | 64 | 26 |
+| G4B sharing | 102 | 3 | 99 | 64 | 26 |
+| G4C.1 sharing | 107 | 43 | 64 | 64 | 21 |
+
+The 43 include three whole copies, four observations on seven element shapes, and two reads plus append on four shapes (int, string, vector of int, vector of string). Five extra presence checks on S, C, uint32 and the two nested vectors also passed natively with sharing. Ordinary lowering still misses those five. The other failures in the original table persist. Parameter storage for vectors of S or C used as elements, bool and nullable int accounts for 64. Weak reads, narrow operations, some nested mutations and loops remain open. No narrow element inherits an eight-byte stride merely because its argument travels as a word.
+
+The same grouped program went from 23 concrete signatures and bodies to zero concrete signatures, seven algorithms, four descriptor constants and 31 shared calls. Each algorithm has one external definition across units. Additional presence probes run only on the sharing route after counting. The separate timing fixture exercises four generic declarations over seven concrete bindings. ThinLTO can eliminate all four external bodies at link time.
+
+C++ and LLVM passed specialization, opaque sharing, visible and forced-inline execution with ASan and UBSan. Checks include rebinding the receiver during RHS evaluation, same-vector append, nested copy independence, discarded results, spare and full failed acquisition, aliasing growth and final cleanup. The native harness injects copy failures through the existing operation contract. Bounds throws use the existing dev002 libc++abi allocator mismatch workaround only in the bounds subprocess. The older Integer suite also used that workaround. Other sanitizer checks remained enabled.
+
+Composed, shared, Integer and generic capability groups passed. The 126-case collection replay in each mode retained 57 emissions, 44 unpublished specializations, 24 unavailable parameter layouts and one unsupported weak read. All 55 edits per backend and visibility policy matched clean builds, including changed literal indices, operation changes and updated argument types. Unchanged successful rebuilds prepared no bodies.
+
+The default dev002 build succeeded. Both runs of `ctest --preset default -j24` passed 962 of 990 with the same 28 failing names as G4B. The style checker retained its previous findings with one shifted line number. The final compiler reproduced the benchmark sources byte for byte in the specialized, shared and visible configurations.
+
+### Performance
+
+[Vector data](g4c1_vectors.csv) and [delivery data](g4c1_delivery.csv) report medians from [vectors.py](../../../experiments/generic_visibility/vectors.py) and [collections.py](../../../experiments/generic_visibility/collections.py). Actual split SCPP output, dev002 Clang 18, libc++, -O2 -g0, serial compilation, LLD with one thread and one ThinLTO job, reused runtime archives, no PCH or compiler cache. Three shuffled compilation samples and eleven execution samples on CPU 6 per configuration. Native driver compiled separately without LTO. The scan sums 4,096 checked indexed reads. Append includes input reads and destruction. The two int append rows use 4,096 elements each, string append uses 32. Report ns per element for loops and ns per call otherwise.
+
+| Without LTO | C++ specialized | C++ visible | LLVM specialized | LLVM visible |
+|---|---:|---:|---:|---:|
+| Direct int vector copy | 27.040 | 16.091 | 23.436 | 16.689 |
+| Forwarded int vector copy | 37.635 | 15.994 | 46.095 | 16.424 |
+| Checked int read | 2.083 | 1.096 | 1.753 | 1.392 |
+| Scan | 1.543 | 0.219 | 1.539 | 0.238 |
+| Reserved append | 2.662 | 1.561 | 3.308 | 1.777 |
+| Growing append | 3.052 | 1.760 | 3.502 | 1.750 |
+| String read | 29.109 | 27.446 | 30.434 | 25.846 |
+| String append | 54.221 | 51.193 | 55.157 | 51.714 |
+
+Fresh delivery alone measured 16.77 ns visible versus 23.59 specialized for direct LLVM copy, down from G4B's 28.47 visible. Final optimized LLVM calls copy once and drop once on each mutually exclusive normal or exceptional exit. The delivery fixture goes from 12 specialized bodies to six shared bodies. Optimized LLVM IR falls from 19,634 to 9,145 bytes. Total build time changes from 235.8 to 252.2 ms for LLVM and 399.2 to 327.1 ms for C++.
+
+Visibility matters. Opaque reserved append takes 3.307 ns in C++ and 3.533 in LLVM, slower than specialization. Visible code eliminates all nine direct shared calls in the timed wrappers. With ThinLTO, visible scan reaches 0.074 and 0.073 ns per element. Both optimized loops contain vector loads and reductions. These are warm small-buffer measurements.
+
+| Vector fixture without LTO | C++ specialized | C++ visible | LLVM specialized | LLVM visible |
+|---|---:|---:|---:|---:|
+| PHP wall ms | 115.9 | 116.2 | 122.0 | 116.0 |
+| PHP peak bytes | 22520584 | 22683624 | 22629344 | 22801056 |
+| Clang frontend ms | 34.6 | 42.9 | 21.8 | 22.0 |
+| Backend ms including optimizer | 19.3 | 27.2 | 19.0 | 31.0 |
+| Optimizer ms | 8.4 | 15.7 | 7.6 | 16.2 |
+| Link ms | 47.7 | 43.3 | 47.5 | 47.6 |
+| Native wall ms | 151.2 | 161.8 | 145.3 | 163.0 |
+| Total wall ms | 268.5 | 276.0 | 267.9 | 281.1 |
+| Emitted bytes | 8183 | 12350 | 12280 | 12665 |
+| Optimized IR bytes | 29681 | 32445 | 17521 | 21086 |
+| Stripped bytes | 639448 | 639384 | 657424 | 657328 |
+
+Trace stages are cumulative and nested. Total includes PHP and native subprocesses. Visibility adds optimization work on the vector fixture and slightly reduces stripped size. Keep specialization as the reference and measure larger programs before changing defaults.

@@ -791,13 +791,13 @@ trait Scalar_Llvm_Function
 			if ($step->callee?->shared !== null) {
 				$args = array_map(static fn(string $kind): string => "ptr @g_$kind", $step->callee->descriptors);
 				foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
-				$layout = generic_collection_layout::tryFrom($step->callee->output);
+				$layout = $step->callee->fresh_result ? null : generic_collection_layout::tryFrom($step->callee->output);
 				$out = $step->result;
 				if ($layout) {
 					$out = 'generic.out.' . $this->next_access++;
 					$scratch .= "  %$out = alloca i8, i64 {$layout->stride()}, align 8\n";
 				}
-				$args[] = "ptr %$out";
+				$args[] = $step->callee->void ? 'ptr null' : "ptr %$out";
 				$call = 'void @scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ')';
 				$text .= $flow->call($call, '', $actions);
 				if ($layout) {

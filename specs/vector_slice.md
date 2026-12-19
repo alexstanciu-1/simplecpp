@@ -124,6 +124,17 @@ no-STL public closure, rejected-publication preservation and removal/re-addition
 It also verifies generated compiler bindings follow placement and specialization retirement;
 unaffected scalar definitions remain byte-identical.
 
+### Explicit element operations
+
+Shared algorithms can take the element descriptor explicitly while the native
+vector still owns its layout pointer. Both bindings must describe the same
+closed element type. Read the current size and buffer at the operation, after
+the required operand evaluations. Check the index before computing the slot.
+An indexed value result owns its copy. Append may construct directly into
+spare capacity and publish the new count only after success. On growth keep
+an aliased source live until acquisition completes. Preserve native bounds,
+ownership and failure behavior. See [shared delivery](metaprogramming_contract.md#shared-vector-operations-and-delivery).
+
 ## Members and ownership
 
 | Member | Contract |

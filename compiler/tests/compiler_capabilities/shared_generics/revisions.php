@@ -88,6 +88,17 @@ foreach (['cpp', 'llvm'] as $backend) {
 	$edits[] = [$leaf, $middle, str_replace('int,int', 'int,string', $caller), null];
 	$edits[] = [$leaf, $middle, str_replace('int,int', 'string,int', $caller), null];
 	$edits[] = [$leaf, $middle, $caller, null];
+	$caller = 'function check(const vector<int> &$a):int {return probe<int>($a);}';
+	foreach (['count($a)', '$a->capacity()', '$a[0]', '$a[1]', 'count($a)'] as $expr) {
+		$result = str_starts_with($expr, '$a[') ? 'T' : 'int';
+		$leaf = 'function probe<T>(const vector<T> &$a):' . $result . ' {return ' . $expr . ';}';
+		$edits[] = [$leaf, '', $caller, null];
+	}
+	$leaf = 'function probe<T>(vector<T> &$a,T $v):void {$a[]=$v;}';
+	$caller = 'function check(vector<int> &$a,int $v):void {probe<int>($a,$v);}';
+	$edits[] = [$leaf, '', $caller, null];
+	$edits[] = [$leaf, '', str_replace('int', 'string', $caller), null];
+	$edits[] = [$leaf, '', $caller, null];
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

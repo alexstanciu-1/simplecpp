@@ -101,6 +101,8 @@ final class Scalar_Cpp
 		if ($unit->algorithms || $unit->shared_imports) {
 			require_once __DIR__ . '/generics.php';
 			$this->module_headers['generic_storage'] = file_get_contents(__DIR__ . '/../native/generic_storage.hpp');
+			if (array_any($unit->algorithms + ($unit->visibility?->plans ?? []), static fn(shared_generic_plan $p): bool => $p->vector !== null))
+				$this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
 			$this->definitions .= Cpp_Generics::algorithms($unit);
 		}
 		foreach ($unit->symbols as $symbol) {

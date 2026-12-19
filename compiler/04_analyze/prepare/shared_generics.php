@@ -86,6 +86,73 @@ final class generic_integer_body
 	}
 }
 
+/** A prepared dense vector operation. Only element acquisition needs physical slot operations. */
+enum generic_vector_op
+{
+	case count;
+	case empty;
+	case capacity;
+	case has;
+	case read;
+	case append;
+
+	public function uses_element(): bool
+	{
+		return $this === self::read || $this === self::append;
+	}
+
+	/** Recognize an exact prepared receiver and an optional index or value input. */
+	public static function select(ast_function_declaration $fn, ast_statement $statement): ?shared_generic_plan
+	{
+		$parameters = $fn->parameters;
+		$vector = ($parameters[0] ?? null)?->type_def();
+		if (!$vector instanceof vector_type_definition || count($fn->generic_arguments) !== 1
+			|| $vector->element_type !== array_values($fn->generic_arguments)[0]) return null;
+		$second = $parameters[1] ?? null;
+		$index = $literal = null;
+		$inputs = [1];
+		$result = null;
+		if ($statement instanceof ast_append_statement) {
+			if ($parameters[0]->mode !== passing_mode::reference || $statement->conversion() !== value_conversion::identity
+				|| $second?->type_def() !== $vector->element_type || $second->mode !== passing_mode::value
+				|| !$statement->value instanceof ast_name_expression || $statement->value->local_binding() !== $second
+				|| $fn->return_type_def() !== type_void::instance()) return null;
+			$receiver = $statement->receiver;
+			$inputs[] = 0;
+			$op = self::append;
+		} elseif ($statement instanceof ast_return_statement && $statement->value !== null
+			&& $statement->conversion() === value_conversion::identity && $parameters[0]->mode === passing_mode::readonly_reference) {
+			$value = $statement->value;
+			if ($value instanceof ast_index_expression && $value->type_def() === $vector->element_type) {
+				$receiver = $value->receiver;
+				$index = $value->index;
+				$result = 0;
+				$op = self::read;
+			} elseif ($value instanceof ast_call_expression && $value->cardinality !== null) {
+				$receiver = $value->arguments[0];
+				$op = $value->cardinality === collection_cardinality::count ? self::count : self::empty;
+			} elseif ($value instanceof ast_call_expression && $value->receiver && $value->runtime_binding() !== null) {
+				$receiver = $value->receiver;
+				if ($value->name === 'capacity' && !$value->arguments) $op = self::capacity;
+				elseif ($value->name === 'has' && count($value->arguments) === 1) {
+					$op = self::has;
+					$index = $value->arguments[0];
+				} else return null;
+			} else return null;
+		} else return null;
+		if (!$receiver instanceof ast_name_expression || $receiver->local_binding() !== $parameters[0]) return null;
+		if ($index !== null) {
+			if ($index instanceof ast_integer_expression) $literal = $index->integer();
+			elseif ($index instanceof ast_name_expression && $second?->type_def() === type_registry::integer()
+				&& $second->mode === passing_mode::value && $index->local_binding() === $second) $inputs[] = -1;
+			else return null;
+		}
+		if (count($inputs) !== count($parameters)) return null;
+		return new shared_generic_plan($fn->name(), $inputs, $result, null, $literal, null, [], [], [], false,
+			null, [1 => $vector->name], $op);
+	}
+}
+
 /** One validated return or forwarding edge. Binders precede composed positions in first-use order. */
 final class shared_generic_plan
 {
@@ -96,6 +163,8 @@ final class shared_generic_plan
 	public private(set) array $forward = [];
 	/** @var list<int> Descriptor positions needing integer bounds as well as storage. */
 	public private(set) array $ranges = [];
+	/** @var list<int> Physical element bindings, including forwarded requests. */
+	public private(set) array $elements = [];
 
 	/** CONSTRUCTOR */
 	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes */
@@ -103,10 +172,12 @@ final class shared_generic_plan
 		public private(set) ?int $result, public private(set) ?int $source, public private(set) ?int $literal,
 		public private(set) ?string $callee, public private(set) array $arguments, public private(set) array $bindings,
 		public private(set) array $copies, public private(set) bool $worker_values,
-		public private(set) ?generic_integer_body $integer, public private(set) array $shapes)
+		public private(set) ?generic_integer_body $integer, public private(set) array $shapes,
+		public private(set) ?generic_vector_op $vector = null)
 	{
 		$this->ranges = $integer?->ranges ?? [];
-		$needs = [...$copies, ...$this->ranges];
+		if ($vector?->uses_element()) $this->elements = [0];
+		$needs = [...$copies, ...$this->ranges, ...$this->elements];
 		if ($source !== null) $needs[] = $result;
 		$this->needs = array_values(array_unique($needs));
 		sort($this->needs);
@@ -116,7 +187,7 @@ final class shared_generic_plan
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->ranges];
+		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->ranges, $this->elements, $this->vector, $this->literal];
 	}
 
 	/** A demanded composed input is supplied by the corresponding actual argument. */
@@ -134,13 +205,17 @@ final class shared_generic_plan
 		$this->forward = array_map(fn(int $i): int => $this->forwarded_slot($callee, $i), $callee->needs);
 		$lost_worker = $this->worker_values && !$callee->worker_values;
 		if ($lost_worker) $this->worker_values = false;
-		$count = count($this->needs) + count($this->ranges);
+		$count = count($this->needs) + count($this->ranges) + count($this->elements);
+		foreach ($callee->elements as $i) {
+			$slot = $this->forwarded_slot($callee, $i);
+			if (!in_array($slot, $this->elements, true)) $this->elements[] = $slot;
+		}
 		foreach ($callee->ranges as $i) {
 			if (!in_array($this->bindings[$i], $this->ranges, true)) $this->ranges[] = $this->bindings[$i];
 		}
 		$this->needs = array_values(array_unique([...$this->needs, ...$this->forward]));
 		sort($this->needs);
-		return $lost_worker || count($this->needs) + count($this->ranges) !== $count;
+		return $lost_worker || count($this->needs) + count($this->ranges) + count($this->elements) !== $count;
 	}
 }
 
@@ -282,6 +357,7 @@ final class Shared_Generics
 		$body = $fn->optional_body();
 		if (!$body?->is_prepared() || !in_array(count($body->statements), [1, 2], true)) return null;
 		$return = $body->statements[array_key_last($body->statements)];
+		if (count($body->statements) === 1 && ($vector = generic_vector_op::select($fn, $return))) return $vector;
 		if (!$return instanceof ast_return_statement) return null;
 		$value = $return->value;
 		$write = count($body->statements) === 2 ? $body->statements[0] : null;
