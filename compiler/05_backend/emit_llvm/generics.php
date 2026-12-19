@@ -19,22 +19,31 @@ final class Llvm_Generics
 	}
 
 	/** Emit a constant and its context-aware lifetime operations once per physical representation. */
-	public static function descriptor(string $kind, lowered_word_read|true $projection): string
+	public static function descriptor(string $kind, lowered_slot_layout|true $projection): string
 	{
 		if ($projection instanceof lowered_word_read) {
 			$bits = $projection->bits;
-			$size = intdiv($bits, 8);
+			$size = $projection->stride;
 			$extend = $projection->signed ? 'sext' : 'zext';
 			return "@g_$kind = private constant %g.desc { i64 $size, i64 $size, ptr @g.copy.$kind, ptr @g.drop.word, ptr null }\n"
 				. "define internal void @g.copy.$kind(ptr %d, ptr %dst, ptr %src) {\n  %v = load i$bits, ptr %src, align 1\n"
 				. "  %word = $extend i$bits %v to i64\n  store i64 %word, ptr %dst\n  ret void\n}\n";
+		}
+		if ($projection instanceof lowered_slot_layout) {
+			$layout = "i64 $projection->stride, i64 $projection->alignment";
+			if (!$projection->copy_bytes) return "@g_$kind = private constant { i64, i64 } { $layout }\n";
+			$bits = $projection->stride * 8;
+			return "@g_$kind = private constant %g.desc { $layout, ptr @g.copy.$kind, ptr @g.drop.$kind, ptr null }\n"
+				. "define internal void @g.copy.$kind(ptr %d, ptr %dst, ptr %src) {\n  %v = load i$bits, ptr %src, align 1\n"
+				. "  store i$bits %v, ptr %dst, align 1\n  ret void\n}\n"
+				. "define internal void @g.drop.$kind(ptr %d, ptr %value) nounwind {\n  ret void\n}\n";
 		}
 		if ($kind !== 'word' && $kind !== 'string') {
 			[$low, $high] = Lowered_Declarations::integer_bounds($kind);
 			return "@g_$kind = private constant { %g.desc, i64, i64 } { %g.desc { i64 8, i64 8, ptr @g.copy.word, ptr @g.drop.word, ptr null }, i64 $low, i64 $high }\n";
 		}
 		$word = $kind === 'word';
-		$size = $word ? 8 : 24;
+		$size = $word ? 8 : lowered_slot_layout::TEXT_STRIDE;
 		$copy = $word ? "  %v = load i64, ptr %src, align 1\n  store i64 %v, ptr %dst, align 1\n"
 			: "  call void @scpp_string_copy(ptr %dst, ptr %src)\n";
 		$drop = $word ? '' : "  call void @scpp_string_drop(ptr %value)\n";
@@ -143,7 +152,8 @@ final class Llvm_Generics
 		}
 		$text .= "{$id}slot:\n  %{$id}data_addr = getelementptr i8, ptr %p0, i64 8\n  %{$id}data = load ptr, ptr %{$id}data_addr\n";
 		if ($op === generic_vector_op::replace) {
-			return $text . Scalar_Llvm::vector_width('%p0', "{$id}stride")
+			return $text . "  %{$id}known = icmp ne ptr %$step->layout, null\n  %{$id}retained_layout = load ptr, ptr %p0\n"
+				. "  %{$id}layout = select i1 %{$id}known, ptr %$step->layout, ptr %{$id}retained_layout\n  %{$id}stride = load i64, ptr %{$id}layout\n"
 				. "  %{$id}offset = mul i64 $index, %{$id}stride\n  %{$id}item = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n"
 				. "  %{$id}plain = icmp eq ptr %$d, null\n  br i1 %{$id}plain, label %{$id}bytes, label %{$id}managed\n{$id}managed:\n"
 				. "  %{$id}assign = load ptr, ptr %$d\n  call void %{$id}assign(ptr %{$id}item, ptr %$fill)\n  br label %{$id}done\n{$id}bytes:\n"

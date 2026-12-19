@@ -364,7 +364,8 @@ final class Scalar_Function_Lowering
 	{
 		$this->function->instructions[] = new lowered_vector_operation($use->op,
 			$use->index === null ? null : "p$use->index", $use->literal,
-			$use->fill === null ? null : "p$use->fill", $use->op->projection()?->parameter(0));
+			$use->fill === null ? null : "p$use->fill", $use->op->projection()?->parameter(0),
+			$use->op === generic_vector_op::replace ? generic_projection::layout->parameter(0) : null);
 	}
 
 	/** Lower the sequence in the current lexical environment.

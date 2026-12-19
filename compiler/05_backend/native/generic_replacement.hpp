@@ -1,8 +1,12 @@
 #ifndef SCPP_PRIVATE_GENERIC_REPLACEMENT_HPP
 #define SCPP_PRIVATE_GENERIC_REPLACEMENT_HPP
+#include <cstdint>
 
 namespace scpp_generic {
-// Only demanded by live stores. The container supplies stride and a checked destination.
+// A null layout argument selects the retained provider. Assignment is independent.
+struct physical_layout {
+    std::uint64_t stride, alignment;
+};
 struct replacement {
     void (*assign)(void*, const void*);
 };

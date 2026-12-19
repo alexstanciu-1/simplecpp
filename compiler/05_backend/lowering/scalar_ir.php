@@ -358,9 +358,8 @@ final class scalar_signature
 			$type = $binding->descriptor_type($plan, $i);
 			$this->descriptors[] = match (true) {
 				$projection === generic_projection::replace => lowered_replacement::key($type),
-				$projection === generic_projection::read && ($word = Scalar_Function_Lowering::vector_word($type)) !== null
-					&& $word !== 'f64' => 'read_' . $word,
-				$projection === generic_projection::append && $binding->physical_inputs => null,
+				in_array($projection, [generic_projection::layout, generic_projection::read, generic_projection::append], true)
+					=> lowered_slot_layout::key($type, $projection),
 				$projection === generic_projection::range => Lowered_Declarations::integer_layout_kind($type),
 				generic_call_binding::collection($type) => generic_collection_layout::of($type)->value,
 				type_registry::is_numeric_scalar($type) => 'word',

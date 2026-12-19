@@ -110,10 +110,10 @@ final class Scalar_Cpp
 			// A replacement-only caller needs neither the copy/drop descriptor nor relocation support.
 			$bodies = $unit->algorithms + ($unit->visibility?->plans ?? []);
 			foreach ($unit->shared_imports as [$projections]) {
-				foreach ($projections as [, $kind]) $this->generic_header($kind === generic_projection::replace);
+				foreach ($projections as [, $kind]) $this->generic_header($kind === generic_projection::replace || $kind === generic_projection::layout);
 			}
 			foreach ($bodies as $plan) {
-				foreach ($plan->projections() as [, $kind]) $this->generic_header($kind === generic_projection::replace);
+				foreach ($plan->projections() as [, $kind]) $this->generic_header($kind === generic_projection::replace || $kind === generic_projection::layout);
 			}
 			if ($unit->operations)
 				$this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";

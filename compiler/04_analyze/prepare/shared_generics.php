@@ -223,6 +223,7 @@ final class generic_vector_use
 enum generic_projection
 {
 	case storage;
+	case layout;
 	case range;
 	case read;
 	case append;
@@ -232,7 +233,7 @@ enum generic_projection
 	{
 		return match ($this) {
 			self::replace => "r$slot",
-			self::append => "a$slot",
+			self::layout, self::append => "a$slot",
 			default => "d$slot",
 		};
 	}
@@ -269,6 +270,11 @@ final class shared_generic_plan
 			$this->uses[$step->op->name] = $step->op;
 		}
 		if ($operations) {
+			// Append already carries the physical layout. Request just its prefix for standalone stores.
+			if (isset($this->uses['replace']) && !isset($this->uses['append'])) {
+				$layout = generic_projection::layout;
+				$this->vector_projections[$layout->parameter(0)] = [0, $layout];
+			}
 			foreach (generic_vector_op::cases() as $op) {
 				if (isset($this->uses[$op->name]) && ($projection = $op->projection())) {
 					$this->vector_projections[$projection->parameter(0)] = [0, $projection];

@@ -3,15 +3,49 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** A physical read widens one narrow slot into an independent result word. */
-final class lowered_word_read
+/** Physical slot dimensions are independent of normalized call words and live assignment. */
+class lowered_slot_layout
 {
-	public function __construct(public private(set) int $bits /** uint8 */, public private(set) bool $signed)
+	public const int TEXT_STRIDE = 24;
+	public const int TEXT_ALIGNMENT = 8;
+
+	public function __construct(public private(set) int $stride, public private(set) int $alignment,
+		public private(set) bool $copy_bytes = false)
 	{
+	}
+
+	/** Project the closed storage of the slot, independently of the calculation word. */
+	public static function key(type_definition $type, generic_projection $use): ?string
+	{
+		if (vector_storage_kind::word_slot($type)) {
+			$word = Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type);
+			if ($word === null) throw new \LogicException('Unqualified physical vector word');
+			$bytes = intdiv((int)substr($word, 1), 8);
+			if ($use === generic_projection::layout) return "layout_{$bytes}_$bytes";
+			if ($bytes === 8) return 'word';
+			return $use === generic_projection::read ? "read_$word" : "copy_$bytes";
+		}
+		if ($use === generic_projection::layout) {
+			if ($type === type_string::instance()) return 'layout_' . self::TEXT_STRIDE . '_' . self::TEXT_ALIGNMENT;
+			$layout = generic_collection_layout::of($type);
+			return $layout ? 'layout_' . $layout->stride() . '_8' : null;
+		}
+		if (!vector_storage_kind::direct_element($type)) return null;
+		return generic_collection_layout::of($type)?->value ?? Lowered_Declarations::owned_text_storage($type);
 	}
 }
 
-/** Demand-only live-slot projection. Null uses the retained width and an overlap-safe byte store. */
+/** A physical read widens one narrow slot into an independent result word. */
+final class lowered_word_read extends lowered_slot_layout
+{
+	public function __construct(public private(set) int $bits /** uint8 */, public private(set) bool $signed)
+	{
+		$bytes = intdiv($bits, 8);
+		parent::__construct($bytes, $bytes);
+	}
+}
+
+/** Demand-only live-slot projection. Null selects an overlap-safe byte store. */
 final class lowered_replacement
 {
 	public function __construct(public private(set) string $storage)
@@ -32,7 +66,8 @@ final class lowered_replacement
 final class lowered_vector_operation
 {
 	public function __construct(public private(set) generic_vector_op $op, public private(set) ?string $index,
-		public private(set) ?int $literal, public private(set) ?string $fill, public private(set) ?string $descriptor)
+		public private(set) ?int $literal, public private(set) ?string $fill, public private(set) ?string $descriptor,
+		public private(set) ?string $layout)
 	{
 	}
 }
@@ -47,7 +82,7 @@ final class structured_unit
 	public array $algorithms = [];
 	/** @var array<string,list<lowered_vector_operation>> Owned or optimizer-visible statement streams. */
 	public array $operations = [];
-	/** @var array<string,generic_collection_layout|lowered_word_read|lowered_replacement|true> Interned physical projections used by this source. */
+	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_replacement|true> Interned physical projections used by this source. */
 	public array $descriptors = [];
 	/** @var array<string,array{array,int}> Ordered projections and input arity of direct calls. */
 	public private(set) array $shared_imports = [];
@@ -62,6 +97,11 @@ final class structured_unit
 	private function descriptor(string $kind): void
 	{
 		if (isset($this->descriptors[$kind])) return;
+		if (str_starts_with($kind, 'layout_') || str_starts_with($kind, 'copy_')) {
+			$parts = explode('_', $kind);
+			$this->descriptors[$kind] = new lowered_slot_layout((int)$parts[1], (int)($parts[2] ?? $parts[1]), $parts[0] === 'copy');
+			return;
+		}
 		if (str_starts_with($kind, 'replace_')) {
 			$this->descriptors[$kind] = new lowered_replacement(substr($kind, 8));
 			return;

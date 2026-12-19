@@ -24,7 +24,7 @@ foreach ([0, 1] as $sharing) {
 		foreach ($unit->algorithms as $plan) {
 			++$algorithms;
 			if (($argv[2] ?? '') === 'compose') {
-				$required = $plan->name === 'twice' ? ['r0'] : ['a0', 'r0'];
+				$required = ['a0', 'r0'];
 				$steps = $plan->name === 'rebuild' ? 6 : 2;
 				if (array_keys($plan->projections()) !== $required || count($unit->operations[$plan->name]) !== $steps)
 					throw new RuntimeException("Unexpected operation stream in $plan->name");
@@ -43,14 +43,23 @@ foreach ([0, 1] as $sharing) {
 	$seen = [$bindings, $bodies, $algorithms, count($descriptors), $calls];
 	echo "sharing $sharing signatures bodies algorithms projections calls " . json_encode($seen) . "\n";
 	$expected = match ($argv[2] ?? 'main') {
-		'compose' => $sharing ? [0, 0, 3, 3, 7] : [7, 7, 0, 0, 0],
+		'compose' => $sharing ? [0, 0, 3, 6, 7] : [7, 7, 0, 0, 0],
 		'main' => $sharing ? [0, 0, 7, 4, 36] : [28, 28, 0, 0, 0],
 		'parameters' => $sharing ? [0, 0, 5, 2, 40] : [39, 39, 0, 0, 0],
 		'mutate' => $sharing ? [0, 0, 4, 0, 48] : [46, 46, 0, 0, 0],
-		'transfer' => $sharing ? [2, 2, 7, 12, 60] : [46, 46, 0, 0, 0],
+		'transfer' => $sharing ? [2, 2, 7, 18, 75] : [48, 48, 0, 0, 0],
 	};
 	if ($sharing && ($argv[2] ?? '') === 'transfer') {
-		if ([$direct, $retained] !== [4, 15]) throw new RuntimeException("Unexpected append projection counts");
+		if ([$direct, $retained] !== [14, 11]) throw new RuntimeException("Unexpected append projection counts");
+		foreach ([1, 4, 8, 24] as $stride) {
+			$alignment = $stride === 24 ? 8 : $stride;
+			$layout = $descriptors["layout_{$stride}_$alignment"] ?? null;
+			if (!$layout || $layout->stride !== $stride || $layout->alignment !== $alignment || $layout->copy_bytes)
+				throw new RuntimeException("Unexpected physical slot layout $stride");
+			if ($stride >= 8) continue;
+			$copy = $descriptors["copy_$stride"] ?? null;
+			if (!$copy?->copy_bytes || $copy->stride !== $stride) throw new RuntimeException("Unexpected physical copy $stride");
+		}
 		foreach (['read_u8' => [8, false], 'read_u32' => [32, false], 'read_i32' => [32, true]] as $name => $layout) {
 			$read = $descriptors[$name] ?? null;
 			if (!$read instanceof lowered_word_read || [$read->bits, $read->signed] !== $layout)

@@ -60,7 +60,7 @@ final class Cpp_Generics
 		if ($op === generic_vector_op::remove || $op === generic_vector_op::replace) {
 			$text = "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n";
 			if ($op === generic_vector_op::remove) return $text . "    ::new (out) int64_t(v.remove(static_cast<uint64_t>($index)));\n";
-			return $text . "    const auto width = v.element_width();\n    auto* slot = v.slot(static_cast<uint64_t>($index), width);\n    if ($d) {$d}->assign(slot, $fill);\n    else __builtin_memmove(slot, $fill, width);\n";
+			return $text . "    const auto width = $step->layout ? {$step->layout}->stride : v.element_width();\n    auto* slot = v.slot(static_cast<uint64_t>($index), width);\n    if ($d) {$d}->assign(slot, $fill);\n    else __builtin_memmove(slot, $fill, width);\n";
 		}
 		if ($op === generic_vector_op::read)
 			return $text . "    {$d}->copy($d, out, v.slot(static_cast<uint64_t>($index), {$d}->stride));\n";
@@ -75,7 +75,11 @@ final class Cpp_Generics
 
 	private static function parameter(generic_projection $projection): string
 	{
-		return $projection === generic_projection::replace ? 'const scpp_generic::replacement*' : 'const scpp_generic::descriptor*';
+		return match ($projection) {
+			generic_projection::layout => 'const scpp_generic::physical_layout*',
+			generic_projection::replace => 'const scpp_generic::replacement*',
+			default => 'const scpp_generic::descriptor*',
+		};
 	}
 
 	/** Emit source-owned definitions and the declarations for forwarded calls. */
@@ -97,11 +101,20 @@ final class Cpp_Generics
 					. "    [](auto*, void*) noexcept {}, nullptr};\n";
 				continue;
 			}
+			if ($projection instanceof lowered_slot_layout) {
+				$layout = "$projection->stride, $projection->alignment";
+				if (!$projection->copy_bytes) $text .= "static constexpr scpp_generic::physical_layout g_$kind{ $layout };\n";
+				else $text .= "static constexpr scpp_generic::descriptor g_$kind{ $layout,\n"
+					. "    [](auto*, void* dst, const void* src) { __builtin_memcpy(dst, src, $projection->stride); },\n"
+					. "    [](auto*, void*) noexcept {}, nullptr};\n";
+				continue;
+			}
 			[$low, $high] = Lowered_Declarations::integer_bounds($kind);
 			$min = $low === PHP_INT_MIN ? 'INT64_MIN' : (string)$low;
 			$text .= "static constexpr scpp_generic::integer_descriptor g_$kind{g_word, $min, $high};\n";
 		}
 		if (isset($kinds['string'])) {
+			$text .= "static_assert(sizeof(scpp::string) == " . lowered_slot_layout::TEXT_STRIDE . " && alignof(scpp::string) == " . lowered_slot_layout::TEXT_ALIGNMENT . ");\n";
 			$text .= "static constexpr scpp_generic::descriptor g_string{sizeof(scpp::string), alignof(scpp::string),\n"
 				. "    [](auto*, void* dst, const void* src) { ::new (dst) scpp::string(*static_cast<const scpp::string*>(src)); },\n"
 				. "    [](auto*, void* p) noexcept { static_cast<scpp::string*>(p)->~string(); }, nullptr};\n";

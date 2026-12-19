@@ -131,6 +131,12 @@ foreach (['cpp', 'llvm'] as $backend) {
 	}
 	$edits[] = ['', '', $caller, 'probe'];
 	$edits[] = [sprintf($leaf, '$a[]=$v;$a[0]=$v;'), '', $caller, null];
+	// Same argument count across layout-only and copying descriptors, including retained fallback.
+	foreach (['int', 'float', 'vector<int>', 'bool', '?int', 'string', 'int'] as $element) {
+		$use = str_replace('string', $element, $caller);
+		foreach (['$a[0]=$v;', '$a[]=$v;$a[0]=$v;'] as $body)
+			$edits[] = [sprintf($leaf, $body), '', $use, null];
+	}
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

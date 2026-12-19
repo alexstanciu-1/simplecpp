@@ -83,6 +83,16 @@ function verify():int {
     $r[]=$s;
     $row vector<S> = $rows[0];
     if (count($row)!==1) {return 31;}
+    // Spare-capacity copies must preserve physical width. Reads alone widen the slot.
+    $neg->reserve(8); vpush<int32>($neg,-2147483647); vpush<int32>($neg,111);
+    vset<int32>($neg,1,-17);
+    if ((int)vat<int32>($neg,0)!==-78 || (int)vat<int32>($neg,1)!==-17 || (int)vat<int32>($neg,2)!==111) {return 33;}
+    $b->reserve(8); vpush<bool>($b,true); vpush<bool>($b,false);
+    vset<bool>($b,1,false); vset<bool>($b,2,true);
+    if ($b[0] || $b[1] || !vat<bool>($b,2)) {return 34;}
+    $u->reserve(8); $u[]=4000000000; vpush<uint32>($u,4294967295); vpush<uint32>($u,21);
+    vset<uint32>($u,1,4000000001);
+    if ((int)$u[0]!==4000000000 || (int)vat<uint32>($u,1)!==4000000001 || (int)$u[2]!==21) {return 35;}
     return 0;
 }
 return verify();

@@ -136,3 +136,59 @@ On this smaller two-type benchmark the prior opt-in compiler emitted byte-identi
 | String rebuild | 1042.38 | 1005.626 | 1045.419 | 1018.861 |
 
 Both visible integer twice callers inline the generic body and still read the receiver layout width for two dynamic-length llvm.memcpy operations. Constant replacement selection alone does not supply a constant stride. This is a plausible contributor to the regression. ThinLTO did not close it. The next design review should consider supplying known physical width through the private projection and measuring whether it folds to fixed-width stores, without specializing the body or weakening overlap and bounds guarantees. Keep descriptor sharing opt-in pending that review.
+
+## G4X.W results
+
+Against `8034ba7a2` on dev002. W1–W6 keep the current source rules, opt-in sharing, vector layout and public ABI. X4 remains open.
+
+### Physical evidence and private calls
+
+* **W1** traced the width lost in replacement. The vector knows its runtime stride. The caller also knows it for many bindings, but previously supplied only the assignment operation. Both visible stores still loaded the runtime width after inlining.
+* **W2** introduces a [physical slot projection](../../../compiler/05_backend/lowering/structured.php). Use the existing vector representation for boolean, integer and floating slots, the qualified 24-byte, 8-aligned string and existing collection layouts. For other records, owners and carriers without proof, use the retained provider. A null layout chooses that fallback. A null assignment independently chooses overlap-safe byte replacement.
+* **W3** changes the private standalone store signature to layout plus assignment. Repeated stores reuse those two arguments. When append is present, its descriptor already supplies the stride and alignment, so the call still needs only two projections. No per-vector field, per-call allocation or per-type body was added.
+* **W4** uses the same dimensions for reads and physical snapshots. Signed and unsigned narrow reads widen differently. Their physical copies share a width. Copy into inactive storage and assignment into live storage remain separate. Both emitters preserve bounds checks, order and the fallback. No stronger alignment is assumed for arbitrary byte accesses.
+* **W5** covers signed 32-bit negatives, high unsigned values, adjacent boolean slots, self and partial overlap at nonzero offsets, bounds errors, managed failure and cleanup. [Incremental tests](../../../compiler/tests/compiler_capabilities/shared_generics/revisions.php) now include 14 more edits switching layout, fallback and append requirements with the same argument count.
+* **W6** compares the same split benchmark and the optimized callers below. Handwritten compiler changes across eight files total +91 / −18 lines. No generator or generated changes.
+
+### Verification
+
+C++ and LLVM passed all five grouped vector fixtures in specialized, shared, visible and inline modes at O2 with ASan and UBSan. Shared, composed and Integer generic tests, four vector matrices and paired projections passed. The same private LLVM 18 headers and libraries and allocator mismatch exceptions as X1–X3 applied. Incremental output matched clean output for 119 edits per backend and sharing policy. The default preset build with numeric and JSON passed 960/990 tests under CTest -j24. All 30 failure names matched X1–X3. PHP lint and whitespace checks passed. The pre-existing style warning in emit_cpp/unit.php remains.
+
+Transfer classifications stayed at 130 shared, 36 specialized, eight unpublished and two unsupported weak reads. The expanded transfer fixture has 48 specialized reference bodies versus seven shared and two specialized, 18 constants and 75 shared calls. Fourteen appends use direct projections and eleven retain the provider. The composition fixture still shares all seven concrete bindings in three algorithms. Constants increased from three to six, including two layout constants and one four-byte copy. The two-type benchmark still has six specialized reference definitions or three shared implementations before optimization.
+
+### Measurements
+
+Same [driver](../../../experiments/generic_visibility/vectors.py) and units as X1–X3, three compilation samples and eleven timed executions per build. Plain visible builds reduce optimized IR by 1,320 bytes for C++ and 1,970 for LLVM. Both stripped binaries shrink by 96 bytes. Wall time moves from 286.265 to 296.399 ms and 240.557 to 240.198 ms respectively. Three samples cannot establish a small compilation regression or improvement.
+
+| Backend | Sharing | Link | Lower + emit | PHP peak | Wall | Emitted | Optimized IR | Stripped | Hot shared calls | Int twice | String twice |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| cpp | shared | plain | 1.733 | 22639224 | 282.582 | 13338 | 40219 | 753432 | 9 | 8.922 | 115.46 |
+| cpp | shared | thin | 1.718 | 22639224 | 314.773 | 13338 | 49768 | 753616 | 2 | 2.79 | 112.751 |
+| cpp | spec | plain | 2.047 | 22452560 | 264.829 | 7348 | 32318 | 752832 | 0 | 4.603 | 114.804 |
+| cpp | spec | thin | 1.996 | 22452560 | 286.077 | 7348 | 31826 | 752992 | 0 | 4.24 | 116.19 |
+| cpp | visible | plain | 1.744 | 22640824 | 296.399 | 16566 | 50182 | 753672 | 2 | 2.45 | 113.165 |
+| cpp | visible | thin | 1.75 | 22640824 | 316.802 | 16566 | 43077 | 753120 | 2 | 3.141 | 113.53 |
+| llvm | shared | plain | 1.806 | 22861832 | 233.884 | 15175 | 19969 | 769528 | 9 | 9.555 | 113.487 |
+| llvm | shared | thin | 1.82 | 22861832 | 266.446 | 15175 | 28917 | 769584 | 2 | 2.875 | 112.294 |
+| llvm | spec | plain | 1.998 | 22643328 | 279.074 | 12650 | 17281 | 769016 | 0 | 5.574 | 117.67 |
+| llvm | spec | thin | 1.985 | 22643328 | 286.818 | 12650 | 19372 | 769352 | 0 | 5.14 | 117.3 |
+| llvm | visible | plain | 1.792 | 22863432 | 240.198 | 22830 | 28777 | 769576 | 2 | 3.147 | 112.391 |
+| llvm | visible | thin | 1.831 | 22863432 | 254.307 | 22830 | 23667 | 769088 | 2 | 2.932 | 112.565 |
+
+A second run interleaved X1–X3 and W binaries on CPU 6 in shuffled order with one warmup and eleven measured rounds. Plain linking, median ns per call. Old and W columns use visible bodies. Reference uses the W specialized split build.
+
+| Workload | C++ old | C++ W | C++ reference | LLVM old | LLVM W | LLVM reference |
+|---|---:|---:|---:|---:|---:|---:|
+| Twice | 7.777 | 2.643 | 4.784 | 8.261 | 3.161 | 5.908 |
+| Same slot | 7.957 | 2.25 | 4.664 | 8.392 | 2.693 | 5.338 |
+| Append with spare capacity then set | 6.082 | 3.372 | 4.683 | 5.421 | 2.966 | 5.547 |
+| Grow then set | 48.146 | 43.979 | 49.45 | 46.875 | 44.328 | 45.448 |
+| Rebuild | 102.997 | 109.43 | 100.369 | 104.323 | 110.075 | 109.217 |
+| String twice | 115.49 | 113.151 | 115.318 | 112.946 | 112.264 | 117.399 |
+| String spare then set | 83.078 | 82.296 | 88.977 | 83.157 | 83.105 | 91.471 |
+| String grow then set | 606.695 | 598.536 | 587.698 | 606.289 | 608.931 | 589.316 |
+| String rebuild | 1000.865 | 1036.837 | 1027.26 | 1007.182 | 1019.478 | 1049.917 |
+
+In the visible integer twice caller, both optimized IR files replace two runtime-sized memcpy intrinsics with two `store i64` instructions at offsets 120 and 0, alignment 1. Both x86-64 callers replace two memcpy calls and dynamic offset arithmetic with `mov %rax,0x78(%rcx)` and `mov %rax,(%rcx)`. The comparisons against 15 and 0 remain in order. The surrounding input and output reads still call vector access helpers. The split specialized reference has different inlining opportunities.
+
+Opaque plain twice regresses from 8.719 to 9.361 ns in C++ and 8.745 to 9.459 in LLVM. Its out-of-line body grows from 114 to 153 and 136 bytes respectively. ThinLTO can expose the width across units. Rebuild still has two out-of-line callers, dynamic memmove and a layout fallback. Integer rebuild slowed about 6% in the interleaved run. String results show no comparable speedup to the integer stores. Keep sharing opt-in and review visibility and these costs before X4.
