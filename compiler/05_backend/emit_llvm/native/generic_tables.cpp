@@ -15,6 +15,7 @@ SCPP_GENERIC_TABLE(hash_int64_string, scpp::hash_int64_string)
 SCPP_GENERIC_TABLE(hash_string_int64, scpp::hash_string_int64)
 SCPP_GENERIC_TABLE(hash_string_string, scpp::hash_string_string)
 SCPP_GENERIC_TABLE(hash_vector, scpp_ir::vector_hash, int64_t, scpp::vector_int64, true)
+SCPP_GENERIC_TABLE(hash_owner, scpp_ir::owner_hash, scpp::application_control*, int64_t, true, scpp_ir::strong_key)
 #undef SCPP_GENERIC_TABLE
 
 // Direct calls for the closed value operations seen by visible algorithms.

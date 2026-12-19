@@ -9,6 +9,10 @@ trait Lowered_Foreach
 	/** Borrow a named source directly when neither source selection nor iteration needs a loop-wide guard. */
 	private function foreach_statement(ast_foreach_statement $s): void
 	{
+		if ($this->function->signature->shared?->collection) {
+			$this->element_loop($s);
+			return;
+		}
 		$source = $s->source_value;
 		$type = $source->member_type();
 		$this->begin_flow();

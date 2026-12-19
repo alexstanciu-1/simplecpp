@@ -65,10 +65,10 @@ foreach ([0, 1] as $sharing) {
 		'main' => $sharing ? [0, 0, 7, 4, 36] : [28, 28, 0, 0, 0],
 		'parameters' => $sharing ? [0, 0, 5, 2, 40] : [39, 39, 0, 0, 0],
 		'mutate' => $sharing ? [0, 0, 4, 0, 48] : [46, 46, 0, 0, 0],
-		'transfer' => $sharing ? [2, 2, 7, 18, 75] : [48, 48, 0, 0, 0],
+		'transfer' => $sharing ? [2, 2, 7, 19, 75] : [48, 48, 0, 0, 0],
 	};
 	if ($sharing && ($argv[2] ?? '') === 'transfer') {
-		if ([$direct, $retained] !== [14, 11]) throw new RuntimeException("Unexpected append projection counts");
+		if ([$direct, $retained] !== [15, 10]) throw new RuntimeException("Unexpected append projection counts");
 		foreach ([1, 4, 8, 24] as $stride) {
 			$alignment = $stride === 24 ? 8 : $stride;
 			$layout = $descriptors["layout_{$stride}_$alignment"] ?? null;

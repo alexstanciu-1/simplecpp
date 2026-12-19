@@ -13,6 +13,7 @@ extern "C" int64_t* scpp_scalar_element(int64_t* data, int64_t size, int64_t ind
 
 static_assert(sizeof(scpp::vector_bool_t) == 3 * sizeof(int64_t) && alignof(scpp::vector_bool_t) <= alignof(int64_t));
 extern "C" void scpp_vector_bool_t_init(void* slot) noexcept { new (slot) scpp::vector_bool_t(); }
+extern "C" void scpp_vector_bool_t_copy(void* slot, const scpp::vector_bool_t* src) { new (slot) scpp::vector_bool_t(*src); }
 extern "C" void scpp_vector_bool_t_drop(scpp::vector_bool_t* value) noexcept { value->~vector_bool_t(); }
 extern "C" void scpp_vector_bool_t_assign(scpp::vector_bool_t* target, const scpp::vector_bool_t* source) { *target = *source; }
 

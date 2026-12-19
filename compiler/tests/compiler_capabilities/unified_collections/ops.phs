@@ -25,3 +25,14 @@ function merge_table<V,K>(const hash<V,K> &$src,hash<V,K> &$dst):void where K:Ha
     foreach ($src as $k => $v) {$dst[$k]=$v;}
 }
 function trim<T>(vector<T> &$a):void {$a->reserve(32); $a->compact();}
+function length<T>(const vector<T> &$a):int {return count($a);}
+function forwarded_length<T>(const vector<T> &$a):int {return length<T>($a);}
+function head<T>(const vector<T> &$a):T {return $a[0];}
+function forwarded_head<T>(const vector<T> &$a):T {return head<T>($a);}
+function duplicate<T>(const vector<T> &$a):vector<T> {return $a;}
+function forwarded_copy<T>(const vector<T> &$a):vector<T> {return duplicate<T>($a);}
+function keyed<K,V>(const hash<V,K> &$a,K $k):V where K:HashKey {return lookup<V,K>($a,$k);}
+function select_second<A,B>(const A &$a,B $b):B {return $b;}
+function twice_bound<A,B>(const A &$a,B $b):B {
+    return select_second<B,B>($b,select_second<A,B>($a,$b));
+}

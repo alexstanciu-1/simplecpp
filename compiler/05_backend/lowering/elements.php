@@ -56,7 +56,7 @@ enum element_action
 final class lowered_element implements lowered_operation
 {
 	public function __construct(public private(set) element_action $action, public private(set) scalar_place $to,
-		public private(set) scalar_place $from)
+		public private(set) scalar_place $from, public private(set) string $descriptor = 'd0')
 	{
 	}
 
@@ -74,20 +74,22 @@ trait Lowered_Elements
 	/** Address parameters refer to independent caller snapshots or borrowed input storage. */
 	public function element_body(ast_function_declaration $fn): scalar_function
 	{
-		$element = array_values($fn->generic_arguments)[$fn->generic_summary->result];
-		$this->integer_element = $element->promises(Generic_Capabilities::INTEGER);
+		$plan = $fn->shared_plan ?? $fn->generic_summary;
+		$element = array_values($fn->generic_arguments)[$plan->result] ?? null;
+		$this->integer_element = $element?->promises(Generic_Capabilities::INTEGER) ?? false;
 		$signature = new scalar_signature($fn->name(), array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
-		$signature->forward_element($fn->generic_summary);
+		$signature->forward_element($plan);
 		return $this->body($fn, signature: $signature);
 	}
 
 	/** Arm managed cleanup only after acquisition succeeds. */
-	private function element_acquire(ast_expression $value): scalar_place
+	private function element_acquire(ast_expression $value, string $descriptor = 'd0'): scalar_place
 	{
 		$slot = $this->function->place('element');
-		$this->element_construct($slot, $value);
-		if ($this->integer_element) return $slot;
-		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop('d0'), $slot);
+		if ($descriptor === 'd0') $this->element_construct($slot, $value);
+		else $this->function->instructions[] = new lowered_element(element_action::copy, $slot, $this->reference($value), $descriptor);
+		if ($this->integer_element && $descriptor === 'd0') return $slot;
+		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $slot);
 		++$this->next_guard;
 		return $slot;
 	}

@@ -96,4 +96,57 @@ function more():int {
     if ($d[0]!==31 || $d->capacity()!==1) {return 49;}
     return 0;
 }
-return verify()+more();
+struct Small {public int $n;}
+struct Managed {public string $text;}
+class Identity {public int $n;}
+function track_identity(hash<int,Identity> &$map):weak<Identity> {
+    $key = new Identity();
+    put<int,Identity>($map,$key,92);
+    return weak($key);
+}
+function composed():int {
+    $x1 int=19; $x2="a long string retained through two distinct bindings";
+    if (twice_bound<int,string>($x1,$x2)!==$x2 || twice_bound<string,int>($x2,$x1)!==$x1) {return 56;}
+    $flags vector<bool> = [true,false];
+    $copy=forwarded_copy<bool>($flags);
+    $copy[0]=false;
+    if (!$flags[0] || $copy[0]) {return 55;}
+    $s Small; $s->n=71;
+    $a vector<Small> = [$s];
+    $x=forwarded_head<Small>($a);
+    $b=forwarded_copy<Small>($a);
+    $s->n=19;
+    fill<Small>($a,$s);
+    $old=$b[0];
+    if ($x->n!==71 || $old->n!==71 || forwarded_length<Small>($b)!==1) {return 50;}
+    $m Managed; $m->text="an independently retained long string in a record";
+    $v vector<Managed> = [$m,$m];
+    $saved=forwarded_head<Managed>($v);
+    $m->text="second";
+    fill<Managed>($v,$m);
+    $now=$v[1];
+    if ($saved->text==="second" || $now->text!=="second") {return 51;}
+    $node = new Identity();
+    $h hash<int,Identity> = [];
+    put<int,Identity>($h,$node,81);
+    $node->n=12;
+    if (keyed<Identity,int>($h,$node)!==81) {return 52;}
+    $z hash<int,?Identity> = [];
+    $nullKey ?Identity = null;
+    put<int,?Identity>($z,$nullKey,13);
+    if (keyed<?Identity,int>($z,$nullKey)!==13) {return 53;}
+    $dst hash<int,Identity> = [];
+    merge_table<int,Identity>($h,$dst);
+    if (!remove_key<int,Identity>($h,$node) || lookup<int,Identity>($dst,$node)!==81) {return 54;}
+    $tracked=track_identity($dst);
+    if (lock($tracked)===null || oldest<int,Identity>($dst,0)!==81) {return 57;}
+    remove_key<int,Identity>($dst,$node);
+    put<int,Identity>($dst,$node,93);
+    if (oldest<int,Identity>($dst,0)!==92) {return 58;}
+    $held=lock($tracked);
+    if ($held!==null) {remove_key<int,Identity>($dst,$held);}
+    $held=$node;
+    if (lock($tracked)!==null) {return 59;}
+    return 0;
+}
+return verify()+more()+composed();

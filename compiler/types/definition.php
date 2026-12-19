@@ -450,6 +450,7 @@ enum generic_collection_layout: string
 	case sequence = 'sequence';
 	case vector = 'vector';
 	case vector_string = 'vector_string';
+	case vector_bool = 'vector_bool_t';
 	case hash_int64 = 'hash_int64';
 	case hash_string = 'hash_string';
 	case hash_string_int64 = 'hash_string_int64';
@@ -463,7 +464,8 @@ enum generic_collection_layout: string
 			return match (vector_storage_kind::of($type)) {
 				vector_storage_kind::integers => self::vector,
 				vector_storage_kind::strings => self::vector_string,
-				vector_storage_kind::sequence => $type->element_type === type_vector_int64::instance() ? self::sequence : null,
+				vector_storage_kind::flags => self::vector_bool,
+				vector_storage_kind::sequence => $type->element_type->supports_value_copy() ? self::sequence : null,
 				default => null,
 			};
 		}
@@ -482,9 +484,11 @@ enum generic_collection_layout: string
 	public function children(): array
 	{
 		return match ($this) {
-			self::sequence => ['vector'],
+			// Application sequences retain their element operations in the storage header.
+			self::sequence => [],
 			self::vector => ['word'],
 			self::vector_string => ['string'],
+			self::vector_bool => ['copy_1'],
 			self::hash_int64 => ['word', 'word'],
 			self::hash_string => ['word', 'string'],
 			self::hash_string_int64 => ['string', 'word'],
@@ -509,7 +513,7 @@ enum generic_collection_layout: string
 	public function stride(): int /** uint32 */
 	{
 		return match ($this) {
-			self::sequence, self::vector, self::vector_string => 24,
+			self::sequence, self::vector, self::vector_string, self::vector_bool => 24,
 			default => 8,
 		};
 	}

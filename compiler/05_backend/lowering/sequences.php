@@ -224,6 +224,10 @@ trait Lowered_Sequences
 	/** Select the receiver once and evaluate the index before acquiring the input. */
 	private function vector_write(ast_append_statement|ast_index_assignment $statement, vector_type_definition $type): void
 	{
+		if ($this->function->signature->shared?->collection) {
+			$this->element_store($statement);
+			return;
+		}
 		$kind = vector_storage_kind::of($type);
 		$base = match ($kind) {
 			vector_storage_kind::integers => $this->pack($statement->receiver),

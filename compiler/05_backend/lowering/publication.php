@@ -293,6 +293,7 @@ final class Lowering_Publication
 				if ($plan->ordinary) {
 					$unit->operations[$name] = $streams[$name] ??= (new Scalar_Function_Lowering($this->signatures, $this->layouts))
 						->element_body($this->shared[$name]);
+					$unit->collect_shared($unit->operations[$name]);
 					continue;
 				}
 				if (!$plan->operations) continue;

@@ -102,7 +102,7 @@ trait Scalar_Cpp_Function
 				$d = 'static_cast<const scpp_generic::element_descriptor*>(d0)';
 				$text .= match ($step->action) {
 					element_action::bytes => "    __builtin_memcpy($to, $from, d0->stride);\n",
-					element_action::copy => "    d0->copy(d0, $to, $from);\n",
+					element_action::copy => "    {$step->descriptor}->copy($step->descriptor, $to, $from);\n",
 					element_action::replace => "    {$d}->assign(d0, $to, $from);\n",
 					element_action::commit => "    {$d}->commit(d0, $to, $from);\n",
 					element_action::widen => "    $to = {$d}->widen($from);\n",

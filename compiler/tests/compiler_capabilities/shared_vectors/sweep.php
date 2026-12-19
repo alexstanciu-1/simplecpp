@@ -19,16 +19,16 @@ $baseline = [
 $shared = [
 	'int' => 'AAAAAAAAAAAEAEEA',
 	'string' => 'AAAAAAAAAAAEAEEA',
-	'S' => 'AAEEAAAAAAAEAEEE',
-	'vector<S>' => 'AAEEAAAAAAAEAEEE',
-	'vector<C>' => 'AAEEAAAAAAAEAEEE',
-	'bool' => 'AAAAAAAAAAAEALLE',
-	'?int' => 'AAEEAAAAAAAEAEEE',
-	'weak<S>' => 'AALLAAAAAAAEAEEE',
-	'C' => 'AAEEAAAAAAAEAEEE',
+	'S' => 'AAEEAAAAAAAEAEEA',
+	'vector<S>' => 'AAAAAAAAAAAEAEEA',
+	'vector<C>' => 'AAAAAAAAAAAEAEEA',
+	'bool' => 'AAAAAAAAAAAEALLA',
+	'?int' => 'AAEEAAAAAAAEAEEA',
+	'weak<S>' => 'AALLAAAAAAAEAEEA',
+	'C' => 'AAEEAAAAAAAEAEEA',
 	'vector<int>' => 'AAAAAAAAAAAEAEEA',
-	'vector<string>' => 'AAAAAAAAAAAEAEEE',
-	'uint32' => 'AAAAAAAAAAAEALLE',
+	'vector<string>' => 'AAAAAAAAAAAEAEEA',
+	'uint32' => 'AAAAAAAAAAAEALLA',
 ];
 $operations = [
 	'count'=>['int','return count($a);'],
@@ -66,12 +66,7 @@ foreach ($baseline as $row => $types) foreach ($types as $t) {
 		}
 		echo "$t $mode $seen\n";
 		$expected = $mode === 'share' ? $shared[$t] : str_replace('A', 'E', $shared[$t]);
-		if ($mode === 'unified') $expected = match ($t) {
-			'int', 'string', 'vector<int>' => 'AAAAAAAAAAAAAAAA',
-			'C', 'weak<S>', 'uint32', 'bool', 'vector<string>', '?int' => 'AAAAAAAAAAAAAAAE',
-			'S', 'vector<S>', 'vector<C>' => 'AAEEAAAAAAAAAEEE',
-			default => $shared[$t],
-		};
+		if ($mode === 'unified') $expected = str_repeat('A', count($operations));
 		foreach (str_split($row) as $i => $old) {
 			if ($old === 'E' && !str_contains('EA', $seen[$i])) throw new RuntimeException("Lost $t operation $i");
 		}

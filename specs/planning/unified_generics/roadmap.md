@@ -97,7 +97,7 @@ Use `1978ee44b` as the implementation baseline. Carry the following work into Go
 
 ## Goal 5 — physical providers and generic composition
 
-Proposed for discussion. Start from the [paired probes and implementation audit](provider_composition_audit.md) at `df4d3473c`. Apply the [common compilation contract](../../metaprogramming_contract.md#common-compilation-of-generic-declarations). Keep source permissions, publication, layouts, public ABI and the specialization default unchanged.
+Implemented and verified on dev002. See [coverage](coverage.md#goal-5-observations) and [measurements](measurements.md#goal-5-results) before considering rollout. Start from the [paired probes and implementation audit](provider_composition_audit.md) at `df4d3473c`. Apply the [common compilation contract](../../metaprogramming_contract.md#common-compilation-of-generic-declarations). Keep source permissions, publication, layouts, public ABI and the specialization default unchanged.
 
 ### 5.1 — Follow an ordinary operation from preparation to emission
 

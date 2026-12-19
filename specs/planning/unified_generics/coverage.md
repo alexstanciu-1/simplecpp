@@ -4,6 +4,29 @@ Doc Status: planning
 
 The acceptance matrices describe the targets. The observations below record measured coverage. Keep permanent grouped fixtures in [compiler capability tests](../../../compiler/tests/compiler_capabilities/). Generate large combinations in scratch storage only.
 
+## Goal 5 observations
+
+The opt-in unified route on dev002 uses the ordinary collection call, loop and store lowering entry points. Preparation records ordered substitutions per bound call and propagates physical requirements through the existing dependency graph. A count needs no element argument, an independent read needs no live replacement, and an indexed write still requires replacement. Qualified physical leaves handle snapshots, commit and release.
+
+| Independent emission probes | Goal 4 shared | Goal 5 shared | Remaining |
+|---|---:|---:|---|
+| 73 collection operations | 73 | 73 | 65 ordinary and 8 retained shared operations |
+| 192 vector operations | 171 | 192 | Specialized control still fails to lower 6 |
+| 132 locals and snapshots | 114 | 124 | 8 unavailable vector-of-hash parameter layouts |
+| 30 direct and forwarding probes | 13 | 30 | All 15 direct and 15 forwarded cases share |
+
+These overlap. The independent 126-case concrete publication sweep still has 67 emitted, 44 unpublished, 14 unavailable parameter layouts and one unsupported direct weak read. None of those 59 gaps measures a decision to specialize. The [paired probes](../../../compiler/tests/compiler_capabilities/unified_collections/verify.php) compare count, first and whole copy across five elements on both emitters. They check emission and sharing. Runtime assertions live in the grouped programs.
+
+| Grouped free functions | Specialized control | Ordinary shared | Retained shared | Concrete instances under unified |
+|---|---:|---:|---:|---:|
+| Expanded main without extra.inc | 76 | 28 | 3 | 0 |
+| Older composed collection control | 20 | 11 | 1 | 0 |
+| Split timing program | 11 | 7 | 0 | 0 |
+
+The three retained algorithms deliver whole tables and direct or forwarded vector copies. The older control retains push and loses nine concrete instances. Generic receiver methods still use existing method compilation and are excluded here. Both visible timing builds expose seven optimizer copies to the caller. Opaque builds expose none. LLVM has six private table policies including owner identity, twelve direct table read, limit and snapshot leaves and a private boolean vector copy operation. These are shared physical operations, counted separately from source algorithms.
+
+The [runtime fixture](../../../compiler/tests/compiler_capabilities/unified_collections/main.phs) covers independent record copies, managed field snapshots, reordered and repeated arguments, identity and null keys, holes, reinsertion and final release observed through a weak handle. Whole-sequence transfer uses the retained layout. Record projection remains limited to proven physical shapes. The eligibility check still recognizes supported expression shapes and member names. One active element role plus an optional key and table does not cover arbitrary unrelated receivers or independent value operations. Keep specialized fallback for unqualified bodies. No source, public layout, ABI or generated source changes.
+
 ## Goal 4 observations
 
 The [collection replay](../../../compiler/tests/compiler_capabilities/unified_collections/matrix.php) now emits all 73 cases on both backends in both modes. The opt-in unified route has 65 ordinary bodies and eight uses of retained shared operations across independent probes. The latter cover three append bindings and five whole-table copies. All four previous specializations now share. The expanded runtime fixture checks independent copies of both text-valued tables and the vector-valued table, a two-index read returning a vector, nullable integer write-through and reads, exact compaction, and copying entries using integer and embedded-NUL string keys.

@@ -50,3 +50,19 @@ for ($i = 0; $i <= 11; ++$i) {
 sort($edits);
 sort($unchanged);
 echo json_encode([$backend, $policy, $edits[5], $unchanged[5], $report['emitted_sources']]), "\n";
+
+// Change the transitive physical convention with no source signature change.
+if (($argv[5] ?? '') !== '--transitive') exit;
+file_put_contents("$app/module.json", '{"entry":"main.phs","sources":["main.phs","ops.phs","leaf.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}');
+file_put_contents("$app/main.phs", 'function use_it(const vector<string> &$a):int {return relay<string>($a);} return 0;');
+file_put_contents("$app/ops.phs", 'function relay<T>(const vector<T> &$a):int {return leaf<T>($a);}');
+$resident = $make('transitive');
+foreach (['return count($a);', '$n=0;foreach($a as $v) {$n+=1;} return $n;', 'return count($a);'] as $i => $operation) {
+	file_put_contents("$app/leaf.phs", 'function leaf<T>(const vector<T> &$a):int {' . $operation . '}');
+	touch("$app/leaf.phs", time() + 30 + $i);
+	$resident->run();
+	$make("ref$i")->run();
+	$files = contents("$root/transitive", $llvm);
+	if (!$files || $files !== contents("$root/ref$i", $llvm) || $resident->run()['emitted_sources']
+		|| !str_contains(implode('', $files), 'scpp_g_relay')) throw new RuntimeException("Transitive descriptor mismatch $backend $policy $i");
+}

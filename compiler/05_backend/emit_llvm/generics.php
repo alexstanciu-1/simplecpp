@@ -128,7 +128,7 @@ final class Llvm_Generics
 		$name = "scpp_table_$provider->kind";
 		$text = "declare ptr @$name(i64, ptr, i64, ptr, ptr, ptr)\n";
 		$paths = $cases = '';
-		if ($visible && $provider->kind !== 'hash_vector') {
+		if ($visible && !in_array($provider->kind, ['hash_vector', 'hash_owner'], true)) {
 			$text .= "declare void @{$name}_read(ptr, ptr, ptr)\ndeclare i64 @{$name}_limit(ptr)\ndeclare i64 @{$name}_snapshot(ptr, ptr, i64, ptr)\n";
 			foreach (['read', 'limit', 'snapshot'] as $op) $cases .= ' i64 ' . array_search($op, table_provider::OPS, true) . ", label %$op";
 			$paths = "  switch i64 %op, label %fallback [$cases]\n"

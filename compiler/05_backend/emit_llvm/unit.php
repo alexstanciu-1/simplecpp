@@ -206,7 +206,7 @@ final class Scalar_Llvm
 				$hash = str_starts_with($kind, 'hash_');
 				$prefix = $layout === generic_collection_layout::sequence ? 'void @scpp_' : ($hash ? 'scpp_' : '');
 				$this->scalar_helpers[$prefix . $symbol . '_copy'] = "declare void @scpp_{$symbol}_copy(ptr, ptr)\n";
-				$this->scalar_helpers[$hash ? $symbol : $symbol . '_drop'] = "declare void @scpp_{$symbol}_drop(ptr) nounwind\n";
+				$this->scalar_helpers[$hash || $layout === generic_collection_layout::vector_bool ? $symbol : $symbol . '_drop'] = "declare void @scpp_{$symbol}_drop(ptr) nounwind\n";
 				$this->definitions .= Llvm_Generics::collection($layout);
 			} else $this->definitions .= Llvm_Generics::descriptor($kind, $projection);
 		}
@@ -229,7 +229,6 @@ final class Scalar_Llvm
 			if ($plan->copies || $plan->locals) $this->uses_personality = true;
 			if ($plan->callee !== null) $external[$plan->callee] = [count($plan->forward), count($plan->arguments)];
 			if ($plan->ordinary) {
-				foreach ($plan->edges as $target => $arity) $external[$target] = [1, $arity];
 				$prefix = isset($unit->algorithms[$name]) ? '' : 'available_externally ';
 				$force = $unit->visibility?->inline($plan) ? ' alwaysinline' : '';
 				$params = array_map(static fn(string $id): string => "ptr %$id", array_keys($plan->projections()));

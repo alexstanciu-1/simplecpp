@@ -310,6 +310,8 @@ final class scalar_signature
 	public private(set) ?scalar_place $fresh_result = null;
 	/** @var list<?string> Null selects the retained append policy for a physical snapshot. */
 	public private(set) array $descriptors = [];
+	/** A symbolic caller passes its own private parameters in the callee's projection order. */
+	public private(set) bool $forwarded = false;
 	public private(set) string $result_slot = 'i64';
 	/** A transparent managed record borrows its sole member's physical provider. */
 	public private(set) ?string $element_member = null;
@@ -356,6 +358,7 @@ final class scalar_signature
 	public function forward_element(shared_generic_plan $plan): void
 	{
 		$this->shared = $plan;
+		$this->forwarded = true;
 	}
 
 	/** Bind the private calling convention after semantic substitution. */
@@ -370,7 +373,7 @@ final class scalar_signature
 				generic_projection::replace => lowered_replacement::key($type),
 				generic_projection::layout, generic_projection::read, generic_projection::append => lowered_slot_layout::key($type, $projection),
 				generic_projection::range => Lowered_Declarations::integer_layout_kind($type),
-				generic_projection::storage => generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
+				generic_projection::storage => Lowered_Declarations::shared_slot($type) ? 'element_shared' : generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
 			};
 		}
 		if ($plan->fixed_result) $this->result_slot = 'i64';
@@ -385,7 +388,8 @@ final class scalar_signature
 		if ($owner = Lowered_Declarations::sequence_handle($type)) return $owner->value;
 		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
 			$this->element_member = current($type->declaration->fields)->short_name;
-			return $this->output = 'string';
+			if (!$this->shared->fixed_result) $this->output = 'string';
+			return 'string';
 		}
 		if ($type instanceof record_type_definition) return $this->result_slot = 'r_' . Lowered_Declarations::symbol($type->name);
 		if ($type instanceof nullable_type_definition) return $this->result_slot = carrier_storage::direct_name($type);

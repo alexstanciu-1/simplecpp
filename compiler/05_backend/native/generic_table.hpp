@@ -6,19 +6,22 @@ namespace scpp_generic {
 enum operation { count, empty, has, read, put, remove, limit, next, snapshot };
 
 template<class Table, class Key = decltype(Table::keyed_entry::key),
-         class Value = decltype(Table::keyed_entry::value), bool application = false>
+         class Value = decltype(Table::keyed_entry::value), bool application = false, class StoredKey = Key>
 inline void* table_operation(int64_t op, const void* raw, int64_t index,
                              const void* k, const void* input, void* output) {
     auto& t = *static_cast<Table*>(const_cast<void*>(raw));
-    auto* key = static_cast<const Key*>(k);
+    auto key = [k]() -> decltype(auto) {
+        if constexpr (__is_same(Key, StoredKey)) return *static_cast<const Key*>(k);
+        else return StoredKey(*static_cast<const Key*>(k));
+    };
     auto* word = static_cast<int64_t*>(output);
     switch (op) {
     case count: *word = t.size(); break;
     case empty: *word = t.size() == 0; break;
-    case has: *word = t.has(*key); break;
-    case read: ::new (output) Value(t.at(*key)); break;
-    case put: t.set(*key, *static_cast<const Value*>(input)); break;
-    case remove: *word = t.remove(*key); break;
+    case has: *word = t.has(key()); break;
+    case read: ::new (output) Value(t.at(key())); break;
+    case put: t.set(key(), *static_cast<const Value*>(input)); break;
+    case remove: *word = t.remove(key()); break;
     case limit: *word = t.iteration_limit(); break;
     case snapshot: {
         auto& pos = *static_cast<int64_t*>(const_cast<void*>(k));

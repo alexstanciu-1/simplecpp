@@ -63,32 +63,20 @@ trait Element_Collections
 	}
 
 	/** Capture a key or index before evaluating the input. Acquire any aliased source before growth. */
-	private function collection_statement(ast_statement $s): bool
+	private function element_store(ast_index_assignment|ast_append_statement $s): void
 	{
-		if ($s instanceof ast_foreach_statement) {
-			$this->element_loop($s);
-			return true;
+		$base = $this->reference($s->receiver);
+		$hash = $s->receiver->type_def() instanceof hash_type_definition;
+		$key = $hash ? $this->reference($s->index) : null;
+		$index = !$hash && $s instanceof ast_index_assignment ? $this->value($s->index) : 0;
+		$input = $s->value instanceof ast_name_expression ? $this->reference($s->value) : $this->element_acquire($s->value);
+		if ($hash || $s instanceof ast_append_statement) {
+			$this->function->instructions[] = new collection_leaf($hash ? 'put' : 'append', $base, $index, $key, $input);
+			return;
 		}
-		if ($s instanceof ast_call_statement) {
-			$this->scoped(fn() => $this->collection_operation($s->value));
-			return true;
-		}
-		if (!$s instanceof ast_index_assignment && !$s instanceof ast_append_statement) return false;
-		$this->scoped(function () use ($s) {
-			$base = $this->reference($s->receiver);
-			$hash = $s->receiver->type_def() instanceof hash_type_definition;
-			$key = $hash ? $this->reference($s->index) : null;
-			$index = !$hash && $s instanceof ast_index_assignment ? $this->value($s->index) : 0;
-			$input = $s->value instanceof ast_name_expression ? $this->reference($s->value) : $this->element_acquire($s->value);
-			if ($hash || $s instanceof ast_append_statement) {
-				$this->function->instructions[] = new collection_leaf($hash ? 'put' : 'append', $base, $index, $key, $input);
-				return;
-			}
-			$slot = $this->function->temporary_place('element');
-			$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot);
-			$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input);
-		});
-		return true;
+		$slot = $this->function->temporary_place('element');
+		$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot);
+		$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input);
 	}
 
 	/** Count and presence do not acquire a copy of the value. */

@@ -18,9 +18,9 @@ for backend in cpp llvm; do
         if [[ $mode == spec ]]; then
             export SCPP_SHARED_GENERICS=0
         else
-            sed -i '/^return verify()+more();/d' "$work/input/main.phs"
+            sed -i '/^return verify()+more()+composed();/d' "$work/input/main.phs"
             cat "$src/extra.inc" >>"$work/input/main.phs"
-            echo 'return verify()+more()+additional();' >>"$work/input/main.phs"
+            echo 'return verify()+more()+composed()+additional();' >>"$work/input/main.phs"
         fi
         out="$work/$backend$mode"
         SCPP_GENERIC_VISIBILITY=${mode/spec/shared} php compiler/tools/lowered_ir.php "$backend" "$work/input/module.json" "$out"

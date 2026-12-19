@@ -177,6 +177,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Translate a symbolic demand back to the exact canonical type supplied by this call. */
 	public function descriptor_type(shared_generic_plan $plan, int $slot): type_definition
 	{
+		if ($plan->collection === 'hash') return $slot === 0 ? $this->parameters[0]->value_type : $this->parameters[0]->key_type;
 		if (isset($this->generic_arguments[$slot])) return $this->generic_arguments[$slot];
 		$input = array_search($slot, $plan->inputs, true);
 		if ($input === false) throw new \LogicException('Unbound physical parameter');
@@ -188,14 +189,14 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		if ($plan->ordinary) {
 			if ($plan->collection === 'hash' && !self::table_policy($this->parameters[0])) return false;
-			if ($plan->collection === 'rows') return vector_storage_kind::of($this->parameters[0]) === vector_storage_kind::sequence
+			if ($plan->collection === 'rows') return self::element_provider($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
 			if (in_array($plan->collection, ['vector', 'header'], true)) {
 				if (isset($plan->uses['remove']) && !vector_storage_kind::removable($this->generic_arguments[0])) return false;
 				if ($plan->collection === 'header') return vector_storage_kind::of($this->parameters[0]) !== null;
 				$type = $this->generic_arguments[0];
 				if (!vector_storage_kind::of($this->parameters[0]) || !vector_storage_kind::transferable($type)
-					|| !vector_storage_kind::replaceable($type) || $type instanceof record_type_definition) return false;
+					|| (isset($plan->uses['replace']) && !vector_storage_kind::replaceable($type))) return false;
 			}
 			return array_all($this->generic_arguments, self::element_provider(...));
 		}
@@ -214,12 +215,13 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			return true;
 		}
-		if (array_any($this->generic_arguments, static fn($type): bool => !self::addressable($type))) return false;
+		// A borrowed container can copy its retained storage without exposing any element.
+		if (!self::collection($this->output) && array_any($this->generic_arguments, static fn($type): bool => !self::addressable($type))) return false;
 		// An intermediate composed binding may have no independent descriptor at the call boundary.
 		foreach ($plan->needs as $slot) {
 			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
 			$type = $this->descriptor_type($plan, $slot);
-			if (self::collection($type) && !self::copy_provider($type)) return false;
+			if (!self::copy_provider($type)) return false;
 		}
 		return true;
 	}
@@ -285,7 +287,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		}
 		$result = $fn->return_type_def();
 		$fixed = ($vector || $collection) && ($result === type_bool::instance() || $result === type_void::instance());
-		if (!$fixed && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
+		if (!$fixed && !($collection instanceof hash_type_definition && $result === $collection->value_type) && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
 		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
 		if (self::collection($output) && !self::copy_provider($output)) return null;
@@ -296,7 +298,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Use the native key policy only for layouts with published entry and traversal operations. */
 	public static function table_policy(type_definition $type): ?string
 	{
-		if (!$type instanceof hash_type_definition || !($layout = generic_collection_layout::of($type))) return null;
+		if (!$type instanceof hash_type_definition) return null;
+		if ($type->value_type === type_registry::integer() && Resolved_Value::storage_mode($type->key_type) === value_storage_mode::shared) return 'hash_owner';
+		if (!($layout = generic_collection_layout::of($type))) return null;
 		return $layout === generic_collection_layout::hash_vector ? $layout->value : substr($layout->cpp(), strlen('scpp::'));
 	}
 

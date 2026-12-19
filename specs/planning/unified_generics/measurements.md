@@ -2,6 +2,37 @@
 
 Doc Status: planning
 
+## Goal 5 results
+
+[Full medians](goal5.csv) from dev002 using the Goal 4 protocol below. Old and oldvisible use the Goal 4 compiler, shared and visible use Goal 5, and spec is the Goal 4 specialization control. All builds used the same updated native support and the same fixture. These timings isolate compiler changes on the existing nine workloads. New provider cases were tested for correctness separately.
+
+| Backend and visibility | Total build ms, before → after | PHP peak bytes, before → after | Optimized IR bytes, before → after | Stripped bytes, both | Hot generic calls, both |
+|---|---:|---:|---:|---:|---:|
+| C++ opaque | 370.55 → 358.02 | 23,646,360 → 23,671,912 | 53,066 → 53,094 | 644,088 | 10 |
+| C++ visible | 366.39 → 366.44 | 23,647,968 → 23,674,320 | 43,638 → 43,626 | 643,160 | 0 |
+| LLVM opaque | 240.66 → 243.64 | 23,880,840 → 23,907,568 | 17,905 → 17,917 | 669,792 | 10 |
+| LLVM visible | 260.37 → 254.98 | 23,882,440 → 23,975,512 | 26,940 → 26,928 | 670,000 | 0 |
+
+Three builds give limited precision. All four matched pairs had identical stripped disassembly after removing the file banner. Both visible binaries were byte-identical to their respective controls. The 12-byte visible IR difference reflects the shorter paths. C++ visible integer traversal initially rose from 1.097 to 1.394 ns, so all eight shared configurations were replayed in shuffled order for 31 executions each. Median ns per call follow for the visible cases.
+
+| Workload | C++ Goal 4 → 5 | LLVM Goal 4 → 5 |
+|---|---:|---:|
+| Integer traversal | 1.103 → 1.097 | 1.103 → 1.097 |
+| Indexed forwarding | 1.102 → 1.096 | 2.203 → 2.203 |
+| Cross-vector append | 21.681 → 21.685 | 25.410 → 25.334 |
+| String traversal | 184.405 → 184.504 | 185.845 → 185.783 |
+| String growth | 440.716 → 443.231 | 457.442 → 457.488 |
+| Integer-key traversal | 15.918 → 15.858 | 28.031 → 28.029 |
+| Integer-key lookup | 4.847 → 4.847 | 5.947 → 5.947 |
+| Text-key traversal | 5.066 → 5.066 | 7.269 → 7.269 |
+| Text-key lookup | 17.698 → 17.677 | 19.144 → 19.159 |
+
+The integer loop can collapse to a size observation. Opaque traversal still takes 19.94 ns in C++ and 19.93 ns in LLVM. Keep specialization as the default pending review of this cost and [remaining coverage](coverage.md#goal-5-observations).
+
+**Incremental and verification.** Eleven alternating edits on each backend matched fresh emission. Opaque edits rewrote ops only, visible edits also rewrote main. Median opaque edit times in ms were 7.54 → 7.54 C++ and 7.54 → 7.51 LLVM. Visible times were 8.58 → 8.51 and 8.56 → 8.51. Unchanged builds emitted nothing. The 972 revision checks passed. Passing `--transitive` to [edits.php](../../../compiler/tests/compiler_capabilities/unified_collections/edits.php) also verified 18 three-unit states across both targets and three policies, changing count to traversal and back without changing a signature.
+
+Both backends passed grouped ASan and UBSan controls with the same allocator mismatch workaround as Goal 4, worker and recursive checks, transfer and lifetime checks. The default suite passed 960/990 with the same 30 failing names as the baseline. The production diff from a06572323 adds 205 and removes 94 PHP lines plus 11 additions and 6 deletions in private native code. The style checker reports the same seven findings in prepare.php and hashes.php as the reference.
+
 ## Goal 4 results
 
 [Full medians](goal4.csv) on dev002 against `1978ee44b`. [The split benchmark](../../../compiler/tests/compiler_capabilities/unified_collections/measure.py) ran the same nine checked workloads with Clang 18, libc++, -O2 and no ThinLTO. Three shuffled builds and eleven executions of ten configurations produced 30 builds and 990 workload observations, 50,000 calls each on CPU 6. Columns are independent medians. Both compilers used the same updated support libraries. In the CSV, old and oldvisible denote Goal 3, shared and visible denote Goal 4, and spec is the reference specialization control.

@@ -122,6 +122,7 @@ final class Scalar_Cpp
 			foreach ($unit->descriptors as $name => $projection) {
 				if ($projection instanceof table_provider) {
 					$this->module_headers['hashes'] = "#include <scpp/hashes.hpp>\n";
+					if ($projection->kind === 'hash_owner') $this->uses_application_hashes = true;
 					$this->module_headers['generic_table'] ??= file_get_contents(__DIR__ . '/../native/generic_table.hpp');
 				}
 				if ($projection instanceof lowered_element_layout && $projection->owner) $this->uses_owners = true;

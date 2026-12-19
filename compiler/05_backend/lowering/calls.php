@@ -58,6 +58,10 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
+		if ($this->function->signature->shared?->collection) {
+			$this->scoped(fn() => $this->call($site));
+			return;
+		}
 		if ($site->type_def() instanceof generator_type_definition) {
 			$this->scoped(fn() => $this->open_cursor($site));
 			return;
@@ -111,7 +115,8 @@ trait Scalar_Calls
 	{
 		$target = $site->has_direct_signature() ? $site->implementation() : null;
 		if ($target instanceof generic_call_binding) {
-			$plan = $target->shared_plan ?? $target->generic_family->declaration()->generic_summary;
+			$owner = $target->generic_family->declaration();
+			$plan = $target->shared_plan ?? $owner->shared_plan ?? $owner->generic_summary;
 			$inputs = $types = [];
 			foreach ($target->generic_family->declaration()->parameters as $i => $p) {
 				$type = $target->parameter_type($i);
@@ -120,8 +125,8 @@ trait Scalar_Calls
 				elseif ($type === type_float64::instance() && $p->mode !== passing_mode::value) $types[$i] = 'f64';
 			}
 			$result = $target->return_type_def();
-			if ($result instanceof generic_parameter_type) {
-				$signature = new scalar_signature($plan->name, $inputs, null, false, output: 'element');
+			if ($this->function->signature->shared?->ordinary) {
+				$signature = new scalar_signature($plan->name, $inputs, null, false, output: $plan->fixed_result ? 'i64' : 'element');
 				$signature->forward_element($plan);
 				return $signature;
 			}
@@ -167,6 +172,7 @@ trait Scalar_Calls
 	/** Lower a call whose operands are now eligible for evaluation. */
 	private function call_value(ast_call_expression $site, ?scalar_place $destination): int|string|scalar_place
 	{
+		if ($this->function->signature->shared?->collection && $site->receiver && $site->runtime_binding()) return $this->collection_operation($site);
 		if ($site->payload_case !== null) {
 			$slot = $this->payload_enum_value($site->payload_case, $site, $destination);
 			return $destination === null && !Lowered_Declarations::managed_record($site->type_def()) ? $this->function->load($slot) : $slot;
@@ -460,7 +466,7 @@ trait Scalar_Calls
 	private function direct_delivery(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
 		?ast_function_declaration $callee): string|scalar_place
 	{
-		if ($signature->element_member !== null && $destination === null) return $this->record_source($site);
+		if ($signature->element_member !== null && !$signature->shared->fixed_result && $destination === null) return $this->record_source($site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
 		if ($destination === null && $signature->shared && isset(type_registry::NATIVE_STORAGE[$signature->output]))
 			return $this->native_snapshot($site->type_def(), $site, value_conversion::identity);
@@ -486,6 +492,11 @@ trait Scalar_Calls
 	/** Consume the prepared collection operand for count and empty. */
 	private function collection_count(ast_expression $source): int|string
 	{
+		if ($this->function->signature->shared?->collection) {
+			$output = $this->function->place();
+			$this->function->instructions[] = new collection_leaf('count', $this->reference($source), output: $output);
+			return $this->function->load($output);
+		}
 		$kind = vector_storage_kind::of($source->type_def());
 		if ($kind !== null) {
 			if ($kind === vector_storage_kind::integers && $source instanceof ast_name_expression) {
@@ -594,7 +605,7 @@ trait Scalar_Calls
 				return '';
 			}
 			// Single managed member records share the member provider. Commit only after success.
-			if ($signature->element_member !== null && $destination !== null) {
+			if ($signature->element_member !== null && !$signature->shared->fixed_result && $destination !== null) {
 				$member = $this->function->field($destination, $signature->element_member);
 				$fresh = $this->function->place('string');
 				$this->function->instructions[] = new lowered_string_result($fresh);
@@ -706,6 +717,15 @@ trait Scalar_Calls
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			if ($target instanceof generic_call_binding) {
 				$input = $target->parameter_type($slot);
+				if ($signature->forwarded && generic_call_binding::collection($input)) {
+					$args[$slot] = $this->reference($operand);
+					continue;
+				}
+				if ($signature->forwarded && $signature->shared->collection === 'hash'
+					&& $input === $target->parameter_type(0)->key_type && $signature->inputs[$slot] === 'value') {
+					$args[$slot] = $this->element_acquire($operand, 'd1');
+					continue;
+				}
 				if ($input instanceof generic_parameter_type) {
 					// Symbolic bodies admitted here cannot mutate or expose an Integer input.
 					$args[$slot] = $operand instanceof ast_name_expression && ($signature->inputs[$slot] === 'view' || $this->integer_element)

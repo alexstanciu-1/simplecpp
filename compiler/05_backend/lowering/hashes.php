@@ -907,6 +907,10 @@ trait Lowered_Hashes
 	/** Evaluate the indexed assignment and publish the replacement value. */
 	private function hash_store(ast_index_assignment $s): void
 	{
+		if ($this->function->signature->shared?->collection) {
+			$this->scoped(fn() => $this->element_store($s));
+			return;
+		}
 		$type = $s->receiver->type_def();
 		$conversion = $s->conversion();
 		$owner_kind = match (true) {

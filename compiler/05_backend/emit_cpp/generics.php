@@ -196,7 +196,11 @@ final class Cpp_Generics
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true]) as $kind => $projection) {
 			if ($projection instanceof table_provider) {
-				$arguments = $projection->kind === 'hash_vector' ? 'scpp_ir::vector_hash, int64_t, scpp::vector_int64, true' : "scpp::$projection->kind";
+				$arguments = match ($projection->kind) {
+					'hash_vector' => 'scpp_ir::vector_hash, int64_t, scpp::vector_int64, true',
+					'hash_owner' => 'scpp_ir::owner_hash, scpp::application_control*, int64_t, true, scpp_ir::strong_key',
+					default => "scpp::$projection->kind",
+				};
 				$text .= "static constexpr auto& g_$kind = scpp_generic::table_operation<$arguments>;\n";
 				continue;
 			}
@@ -230,6 +234,7 @@ final class Cpp_Generics
 			if (!$layout instanceof generic_collection_layout) continue;
 			$type = $layout->cpp();
 			$args = implode(', ', array_map(static fn(string $child): string => "&g_$child", $layout->children()));
+			$args = $args === '' ? 'nullptr' : $args;
 			$text .= "static_assert(sizeof($type) == {$layout->stride()} && alignof($type) == 8);\n"
 				. "static constexpr const scpp_generic::descriptor* g_args_{$kind}[] = { $args };\n"
 				. "static constexpr scpp_generic::descriptor g_$kind{sizeof($type), alignof($type),\n"
@@ -264,7 +269,6 @@ final class Cpp_Generics
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
 		foreach ($bodies as $plan) {
-			foreach ($plan->edges as $target => $arity) $imports[$target] = [[[0, generic_projection::element]], $arity];
 			if ($plan->callee !== null) $imports[$plan->callee] = [array_fill(0, count($plan->forward), [0, generic_projection::storage]), count($plan->arguments)];
 		}
 		foreach ($imports as $name => [$descriptors, $inputs]) {
@@ -313,12 +317,12 @@ final class Cpp_Generics
 	public static function call(scalar_instruction $step, array $inputs): string
 	{
 		$kind = $step->callee->output;
-		$forward = $kind === 'element';
-		$args = $forward ? ['d0'] : array_map(static fn(?string $kind): string => $kind === null ? 'nullptr' : "&g_$kind", $step->callee->descriptors);
+		$forward = $step->callee->forwarded;
+		$args = $forward ? array_keys($step->callee->shared->projections()) : array_map(static fn(?string $kind): string => $kind === null ? 'nullptr' : "&g_$kind", $step->callee->descriptors);
 		foreach ($inputs as $input) $args[] = $forward ? $input : "&($input)";
 		$type = $step->callee->string_result() ? 'scpp::string' : generic_collection_layout::tryFrom($kind)?->cpp();
 		if (isset(type_registry::NATIVE_STORAGE[$kind])) $type = "scpp::$kind";
-		if ($forward) $args[] = $step->result;
+		if ($kind === 'element') $args[] = $step->result;
 		elseif ($step->callee->void) $args[] = 'nullptr';
 		else $args[] = $step->callee->fresh_result ? "storage_$step->result" : ($type ? 'out' : "&$step->result");
 		$call = 'scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ');';

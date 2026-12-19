@@ -144,12 +144,7 @@ final class Preparation
 			&& !$syntax->parent->parent instanceof ast_method_owner && Generic_Policy::current() !== '';
 		if ($generic) {
 			require_once __DIR__ . '/shared_generics.php';
-			$return = $syntax->parent->return_type_def();
-			if (getenv('SCPP_SHARED_GENERICS') === 'unified') {
-				$collection = Element_Contract::receiver($syntax->parent);
-				if ($collection) $this->element_contract = new Element_Contract(array_values($syntax->parent->generic_arguments)[0], $collection);
-				elseif ($return instanceof generic_parameter_type) $this->element_contract = new Element_Contract($return);
-			}
+			if (getenv('SCPP_SHARED_GENERICS') === 'unified') $this->element_contract = Element_Contract::begin($syntax->parent);
 		}
 		try {
 			$this->body($syntax->statements, $syntax->source(),

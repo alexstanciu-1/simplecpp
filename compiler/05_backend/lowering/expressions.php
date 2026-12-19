@@ -117,8 +117,6 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
-		if ($this->function->signature->shared?->collection && $value instanceof ast_call_expression && !$value->type_def() instanceof generic_parameter_type)
-			return $this->collection_operation($value);
 		if ($this->integer_element && $value->type_def() instanceof generic_parameter_type) return $this->element_word($value);
 		if ($this->integer_element && $value instanceof ast_binary_expression && ($value->left->type_def() instanceof generic_parameter_type
 			|| $value->right->type_def() instanceof generic_parameter_type)) {

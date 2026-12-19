@@ -82,6 +82,7 @@ trait Scalar_Llvm_Function
 		$text = $entry;
 		if ($fn->signature->output === 'element' && isset($fn->signature->shared->projections()['d0'])) {
 			if ($fn->signature->shared->key_snapshot) {
+				$text .= "  %key.copy.addr = getelementptr %g.desc, ptr %d1, i32 0, i32 2\n  %key.copy = load ptr, ptr %key.copy.addr\n";
 				$text .= "  %key.drop.addr = getelementptr %g.desc, ptr %d1, i32 0, i32 3\n  %key.drop = load ptr, ptr %key.drop.addr\n";
 			}
 			$fields = [2 => 'copy', 3 => 'drop'];
@@ -124,7 +125,8 @@ trait Scalar_Llvm_Function
 			if ($step instanceof lowered_element) {
 				$to = $step->to->name;
 				$from = $step->from->name;
-				$args = "(ptr %d0, ptr %$to, ptr %$from)";
+				$args = "(ptr %$step->descriptor, ptr %$to, ptr %$from)";
+				$copy = $step->descriptor === 'd0' ? 'copy' : 'key.copy';
 				if ($step->action === element_action::bytes) {
 					$this->scalar_helpers['vector_replace'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 					$size = $flow->name('width');
@@ -132,7 +134,7 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				$text .= match ($step->action) {
-					element_action::copy => $flow->call("void %copy$args", '', $actions),
+					element_action::copy => $flow->call("void %$copy$args", '', $actions),
 					element_action::replace => $flow->call("void %assign$args", '', $actions),
 					element_action::commit => "  call void %commit$args nounwind\n",
 					element_action::widen => Llvm_Generics::integer_access($flow, $to, $from, false),
@@ -893,7 +895,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step->callee?->shared !== null) {
-				$args = $step->callee->output === 'element' ? ['ptr %d0']
+				$args = $step->callee->forwarded ? array_map(static fn(string $id): string => "ptr %$id", array_keys($step->callee->shared->projections()))
 					: array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
 				foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
 				$layout = $step->callee->fresh_result ? null : generic_collection_layout::tryFrom($step->callee->output);
