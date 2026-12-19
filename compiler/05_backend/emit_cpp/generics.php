@@ -6,14 +6,32 @@ namespace scpp\compiler;
 /** Emit shared definitions and direct calls using the private address convention. */
 final class Cpp_Generics
 {
-	/** Emit each operand once. Unsigned intermediate arithmetic also handles a full uint32 product. */
-	private static function integer(generic_integer_body $body): string
+	/** Emit each operand once. Unsigned intermediate arithmetic also handles a full uint32 product.
+	 * @param list<lowered_vector_operation|array{string,int,int,?int}> $operations
+	 * @param list<int> $ranges
+	 */
+	private static function stream(array $operations, array $ranges): string
 	{
 		$text = '';
-		foreach ($body->ranges as $i) $text .= "    const auto& r$i = *static_cast<const scpp_generic::integer_descriptor*>(d$i);\n";
-		foreach ($body->steps as $n => [$op, $a, $b, $range]) {
+		foreach ($ranges as $i) $text .= "    const auto& bounds$i = *static_cast<const scpp_generic::integer_descriptor*>(d$i);\n";
+		foreach ($operations as $n => $step) {
+			if ($step instanceof lowered_vector_operation) {
+				$out = 'out';
+				if ($step->word_index !== null && $step->op === generic_vector_op::read) {
+					$text .= "    int64_t v$n;\n";
+					$out = "&v$n";
+				}
+				$text .= "    {\n" . self::vector($step, $out) . "    }\n";
+				continue;
+			}
+			[$op, $a, $b, $range] = $step;
+			if ($op === 'result') return $text . "    ::new (out) int64_t(v$a);\n";
+			if ($op === 'unpack') {
+				$text .= "    int64_t v$n; q0->copy(q0, &v$n, p$a);\n";
+				continue;
+			}
 			if ($op === 'check') {
-				$text .= "    if (v$a < r$range.low || v$a > r$range.high) throw std::out_of_range(\"integer_cast_out_of_range\");\n";
+				$text .= "    if (v$a < bounds$range.low || v$a > bounds$range.high) throw std::out_of_range(\"integer_cast_out_of_range\");\n";
 			}
 			if ($op === 'divide' || $op === 'remainder') {
 				$error = $op === 'divide' ? 'division_by_zero' : 'modulo_by_zero';
@@ -29,20 +47,24 @@ final class Cpp_Generics
 				'divide' => "v$a / v$b",
 				'remainder' => "v$a % v$b",
 			};
-			if ($range !== null && $op !== 'check') $expr = "r$range.restore($expr)";
+			if ($range !== null && $op !== 'check') $expr = "bounds$range.restore($expr)";
 			$text .= "    const int64_t v$n = static_cast<int64_t>($expr);\n";
 		}
-		return $text . "    ::new (out) int64_t(v$n);\n";
+		return $text;
 	}
 
 	/** The qualified native wrapper's first member or application sequence base is vector_storage. */
-	private static function vector(lowered_vector_operation $step): string
+	private static function vector(lowered_vector_operation $step, string $out): string
 	{
 		$op = $step->op;
 		$d = $step->descriptor;
 		$storage = 'scpp::detail::vector_storage';
 		$index = $step->literal === null ? "*static_cast<const int64_t*>($step->index)" : "INT64_C($step->literal)";
+		if ($step->word_index !== null) $index = "v$step->word_index";
 		$fill = $step->fill;
+		if ($step->word_fill !== null) {
+			$fill = "scpp_generic::slot_bytes(v$step->word_fill, {$step->layout}->stride)";
+		}
 		if (in_array($op, [generic_vector_op::clear, generic_vector_op::reserve, generic_vector_op::resize], true)) {
 			$call = match ($op) {
 				generic_vector_op::clear => 'clear()',
@@ -63,7 +85,7 @@ final class Cpp_Generics
 			return $text . "    const auto width = $step->layout ? {$step->layout}->stride : v.element_width();\n    auto* slot = v.slot(static_cast<uint64_t>($index), width);\n    if ($d) {$d}->assign(slot, $fill);\n    else __builtin_memmove(slot, $fill, width);\n";
 		}
 		if ($op === generic_vector_op::read)
-			return $text . "    {$d}->copy($d, out, v.slot(static_cast<uint64_t>($index), {$d}->stride));\n";
+			return $text . "    {$d}->copy($d, $out, v.slot(static_cast<uint64_t>($index), {$d}->stride));\n";
 		$value = match ($op) {
 			generic_vector_op::count => 'v.size()',
 			generic_vector_op::empty => 'v.size() == 0',
@@ -157,9 +179,7 @@ final class Cpp_Generics
 				foreach ($plan->arguments as $j => $i) $args[] = isset($plan->copies[$j]) ? "a$j" : "p$i";
 				$text .= '    scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', [...$args, 'out']) . ");\n";
 			} elseif (isset($unit->operations[$plan->name])) {
-				foreach ($unit->operations[$plan->name] as $step) $text .= "    {\n" . self::vector($step) . "    }\n";
-			} elseif ($plan->integer !== null) {
-				$text .= self::integer($plan->integer);
+				$text .= self::stream($unit->operations[$plan->name], $plan->ranges);
 			} elseif ($plan->source !== null) {
 				$text .= "    d{$plan->result}->copy(d{$plan->result}, out, p{$plan->source});\n";
 			} else $text .= "    ::new (out) int64_t({$plan->literal});\n";

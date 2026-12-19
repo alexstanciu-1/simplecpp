@@ -15,7 +15,7 @@ $cases = [
 	['body', 'string', 'while ($i>0) {$i-=1; $a[$i]=$v;}'],
 	['body', 'int', '$a[$i]=$a[0];'],
 	['body', 'int', 'put<T>($a,$i,$v);'],
-	['body', 'uint32', '$a[$i]=$v + 10;'],
+	['shared', 'uint32', '$a[$i]=$v + 10;'],
 	['signature', 'H', '$a[$i]=$v;'],
 	['physical', 'vector<vector<int>>', 'return $a[0];'],
 	['publication', 'byte', '$a[$i]=$v;'],
@@ -63,4 +63,43 @@ foreach (['return $v;' => 'A', '$x T=$v; return $x;' => 'E', 'return $v+10;' => 
 	$code = 'function leaf<T>(T $x):T {return $x;} function probe<T>(T $v):T' . $where . ' {' . $body . '} '
 		. 'function call_probe(int $v):int {return probe<int>($v);}';
 	if (observe($root, $code) !== $expected) throw new RuntimeException("Unexpected sharing for $body");
+}
+
+// Exercise both routes over every admitted arithmetic operator and published Integer vector width.
+foreach (['int', 'int32', 'uint16', 'uint32'] as $type) {
+	$forms = ['return $a[$i];', 'return $a[$i]+10;', 'return (int)$a[$i];', '$a[$i]=$a[0];', '$a[$i]=(T)$i;',
+		'$a[]=$v;', '$a[]=$v+10;', '$a[$i]=$v; return $a[$i];', '$a[$i]=$v; return $a[$i]+10;', '$a[$i]++;', '$a[$i]=(T)4294967296;'];
+	foreach (['+', '-', '*', '/', '%'] as $op) {
+		foreach (['$a[$i]=$v@10;', '$a[$i]@=10;', '$a[$i]@=$v;', 'return $a[$i]@$v;'] as $form) $forms[] = str_replace('@', $op, $form);
+	}
+	foreach ($forms as $body) {
+		$params = (str_starts_with($body, 'return') ? 'const ' : '') . 'vector<T> &$a';
+		$args = '$a';
+		if (str_contains($body, '$i')) {
+			$params .= ',int $i';
+			$args .= ',$i';
+		}
+		if (str_contains($body, '$v')) {
+			$params .= ',T $v';
+			$args .= ',$v';
+		}
+		$return = str_contains($body, 'return');
+		$result = $return ? (str_contains($body, '(int)') ? 'int' : 'T') : 'void';
+		$code = "function probe<T>($params):$result where T: Integer { $body } function use_probe("
+			. str_replace('T', $type, $params) . '):' . str_replace('T', $type, $result)
+			. ' {' . ($return ? 'return ' : '') . "probe<$type>($args);}";
+		$constant = str_contains($body, '4294967296');
+		$error = str_contains($body, '++') ? 'Unsupported update type: T'
+			: ($constant && $type !== 'int' ? "Conversion is outside $type range" : null);
+		foreach ([0, 1] as $sharing) {
+			putenv("SCPP_SHARED_GENERICS=$sharing");
+			try {
+				$route = observe($root, $code);
+				if ($error || $route !== ($sharing && !$constant ? 'A' : 'E'))
+					throw new RuntimeException("Unexpected $route for $type $body");
+			} catch (diagnostic|diagnostic_group $e) {
+				if (!$error || !str_contains($e->getMessage(), $error)) throw $e;
+			}
+		}
+	}
 }

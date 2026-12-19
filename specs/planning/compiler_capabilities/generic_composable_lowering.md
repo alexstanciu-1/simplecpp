@@ -192,3 +192,86 @@ A second run interleaved X1–X3 and W binaries on CPU 6 in shuffled order with 
 In the visible integer twice caller, both optimized IR files replace two runtime-sized memcpy intrinsics with two `store i64` instructions at offsets 120 and 0, alignment 1. Both x86-64 callers replace two memcpy calls and dynamic offset arithmetic with `mov %rax,0x78(%rcx)` and `mov %rax,(%rcx)`. The comparisons against 15 and 0 remain in order. The surrounding input and output reads still call vector access helpers. The split specialized reference has different inlining opportunities.
 
 Opaque plain twice regresses from 8.719 to 9.361 ns in C++ and 8.745 to 9.459 in LLVM. Its out-of-line body grows from 114 to 153 and 136 bytes respectively. ThinLTO can expose the width across units. Rebuild still has two out-of-line callers, dynamic memmove and a layout fallback. Integer rebuild slowed about 6% in the interleaved run. String results show no comparable speedup to the integer stores. Keep sharing opt-in and review visibility and these costs before X4.
+
+## X4 results
+
+Against G4X.W at `9c86dc006`. No source permission, public ABI, collection layout or default sharing change. The [Integer contract](../../metaprogramming_contract.md#L123) and [indexed updates](../../array_semantics.md#indexed-compound-updates) remain authoritative.
+
+### Implementation
+
+* **X4.1** established the [124-case emission matrix](../../../compiler/tests/compiler_capabilities/shared_vectors/composition.php), a [split generic fixture](../../../compiler/tests/compiler_capabilities/shared_vectors/integer.inc) and [runtime checks](../../../compiler/tests/compiler_capabilities/shared_vectors/integer.phs). The old compiler used 24 specializations in that fixture. Both old backends agreed on the successful run and all seven failure observations.
+* **X4.2** separates the range projection from physical reads. A checked update can request bounds, a widening read and live assignment together. A read or append already supplies the stride. Standalone replacement retains the previous layout fallback. A repeated request for the same operation on a binder adds no descriptor.
+* **X4.3–4.4** use one [ordered stream](../../../compiler/04_analyze/prepare/shared_generics.php) for standalone Integer calculations and composed vector statements. Index and value operands can reference earlier instructions. Separate scalar results keep both reads alive. Physical arguments use the widening projection. Ordinary integer arguments are already normalized. Prepared execution types select width restoration. Prepared conversions select range checks. All five arithmetic operators share that handling.
+* **X4.5–4.6** expose only the native bytes of a converted word at the append or replacement boundary. A compound snapshots its checked old element before the RHS, evaluates its index once and checks the destination again at commit. No slot address crosses an append. Failure preserves earlier committed effects. A constant requiring substitution-specific diagnostics still takes the existing fallback.
+* **X4.7** removed the two whole-body Integer emitter branches and consolidated three statement-specific descriptor checks into one shared statement path. The emitters still distinguish individual word and slot instructions. The compiler diff is **242 added, 77 removed, net +165** across nine handwritten files. The 77 include edits to existing lines. There is no net handwritten reduction. Generator and generated deltas are zero.
+* **X4.8** keeps the 64-unit visibility budget and gives smaller operation streams priority with deterministic name tie-breaking. In the first split benchmark only four of eight definitions fit in name order. LLVM reported dynamic alloca for fixed temporaries after branches and inlined none of the nine call sites. One reusable eight-byte scratch slot now lives in the entry block. Reads become independent SSA values before reuse. Seven small definitions fit, leaving the long calculation out of line. No global inlining flag was added.
+
+### Verification on dev002
+
+| Emission case | W | X4 |
+|---|---:|---:|
+| Shared | 8 | 116 |
+| Specialized | 109 | 1 |
+| Expected diagnostics | 7 | 7 |
+
+The matrix covers 31 forms across int, int32, uint16 and uint32 in both modes. The one remaining specialization admits the large literal for int. Narrow bindings reject it. Generic indexed increment remains rejected. Element-only sibling copies remain on the existing route pending X5. The 176-case Element transfer matrix is unchanged at 130 shared, 36 specialized, eight unpublished and two unsupported weak reads.
+
+The grouped runtime fixture changes 24 concrete signatures and bodies to **12 shared definitions, zero specializations, 12 interned projections and 28 shared calls**. The assertions cover overlapping reads, checked narrow writes, same-width restoration, high unsigned values, signed widening, growth, spare capacity, all five compounds and independent returns. The failure runs check conversion, division, remainder, earlier writes, append size and invalid-index precedence over RHS division by zero.
+
+Both backends passed all six vector groups in specialized, shared, visible and inline modes at O2 with ASan and UBSan, all four vector matrices, paired projections and the shared, composed and Integer generic suites. The previously documented libc++abi allocator mismatch exception applies to throwing harness runs and the Integer suite. Scratch LLVM 18 dependencies were unchanged. All 128 incremental edits per backend and visibility policy agreed with fresh builds. The separate default preset build with numeric and JSON passed 960/990 at -j24. The 30 failed names matched G4X.W exactly. PHP lint and whitespace checks passed. The previous missing field_name purpose comment in emit_cpp/unit.php remains.
+
+### Optimized code
+
+For a visible uint16 indexed addition of 10 at index 1, both optimized callers contain a bounds check, load i16, unsigned range check and store i16. The threshold rejects old values above 65525. The x86-64 LLVM hot path includes these instructions, with cold branches for each failure.
+
+```asm
+cmpl    $1, 16(%rdi)
+jbe     bounds_failure
+movq    8(%rdi), %rax
+movzwl  2(%rax), %ecx
+cmpw    $-10, %cx
+jae     range_failure
+addl    $10, %ecx
+movw    %cx, 2(%rax)
+```
+
+The signed int32 read sign-extends. The uint32 read zero-extends. The typed uint16 addition restores width before the next operation. These were separate optimized probes with small callers, outside the timed benchmark.
+
+### X4 measurements
+
+Run `python3 -B experiments/generic_visibility/vectors.py /tmp/new-directory --integer` from the root with the usual archives. The [nine split callers](../../../experiments/generic_visibility/integer_vectors.phs) exercise eight algorithms with one int binding each. The prior opt-in compiler emitted byte-identical sources to the X4 specialization reference on both backends. This small benchmark measures the cost of the general implementation at one binding. The multi-width grouped test above measures implementation reuse.
+
+Three shuffled compilation samples and eleven timed executions per build on dev002, CPU 6 for execution. Medians in milliseconds and bytes. Plain linking without ThinLTO is the primary comparison. The shared rows keep bodies opaque before linking.
+
+| Backend | Mode | Link | Wall | Lower + emit | PHP peak | Emitted | Optimized IR | Stripped | Typed definitions | Shared definitions | Hot shared calls |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| cpp | shared | plain | 331.162 | 1.577 | 22787472 | 23766 | 60907 | 754784 | 0 | 8 | 9 |
+| cpp | shared | thin | 356.304 | 1.568 | 22787472 | 23766 | 61816 | 754632 | 0 | 8 | 7 |
+| cpp | spec | plain | 263.475 | 1.928 | 22613512 | 8914 | 17301 | 751760 | 8 | 0 | 0 |
+| cpp | spec | thin | 277.042 | 1.926 | 22613512 | 8914 | 14928 | 751840 | 8 | 0 | 0 |
+| cpp | visible | plain | 338.873 | 1.597 | 22797264 | 32191 | 62296 | 754512 | 0 | 8 | 3 |
+| cpp | visible | thin | 352.756 | 1.636 | 22797264 | 32191 | 41314 | 752776 | 0 | 2 | 3 |
+| llvm | shared | plain | 244.804 | 1.582 | 23040384 | 33645 | 37092 | 770648 | 0 | 8 | 9 |
+| llvm | shared | thin | 276.263 | 1.577 | 23040384 | 33645 | 43796 | 770440 | 0 | 8 | 1 |
+| llvm | spec | plain | 259.126 | 1.826 | 22733208 | 11733 | 14258 | 762632 | 8 | 0 | 0 |
+| llvm | spec | thin | 302.049 | 1.843 | 22733208 | 11733 | 11759 | 762680 | 8 | 0 | 0 |
+| llvm | visible | plain | 250.217 | 1.656 | 23041984 | 50230 | 43651 | 770472 | 0 | 8 | 1 |
+| llvm | visible | thin | 263.489 | 1.629 | 23041984 | 50230 | 25441 | 768792 | 0 | 1 | 1 |
+
+| ns per call, plain linking | C++ spec | C++ opaque | C++ visible | LLVM spec | LLVM opaque | LLVM visible |
+|---|---:|---:|---:|---:|---:|---:|
+| read_add | 2.452 | 3.402 | 1.58 | 2.573 | 3.341 | 1.166 |
+| sum_at | 3.956 | 4.663 | 1.261 | 3.74 | 4.569 | 1.41 |
+| put_add | 4.178 | 7.956 | 2.661 | 3.971 | 9.078 | 2.901 |
+| inc_at | 4.398 | 7.081 | 1.803 | 5.972 | 7.505 | 1.581 |
+| nested_at | 5.49 | 7.947 | 1.585 | 5.271 | 8.782 | 1.585 |
+| push_spare | 4.202 | 5.374 | 5.769 | 4.643 | 6.031 | 2.713 |
+| push_grow | 41.434 | 44.405 | 46.876 | 41.65 | 48.196 | 42.737 |
+| store_read | 4.201 | 8.006 | 2.233 | 4.412 | 15.163 | 2.232 |
+| calculate | 15.982 | 24.1 | 26.885 | 21.522 | 24.925 | 24.51 |
+
+For inc_at the optimized integer load, addition and store combine into `addq $0xa,0x78(%rax)` in both executables after one remaining bounds branch. The final observation still calls the vector read helper. The optimizer can merge the two source checks when no intervening effect can change the vector. The W two-store control still emits two fixed i64 stores, both bounds comparisons and no dynamic copy in either caller.
+
+Visible plain linking leaves three hot C++ calls (both push_add sites and calculate) and one LLVM call (calculate). The longer calculation remains outside the visibility budget and is slower than specialization. Computed C++ append also loses to the split reference. The shorter visible paths benefit from inlining unavailable to the split specialized calls. This does not predict a win against a fully inlined specialized body.
+
+Lowering plus emission is cheaper in this sample but C++ native compilation rises from 143.014 to 215.493 ms. LLVM native compilation moves from 135.696 to 127.607 ms. Wall time samples are directional. Visible plain IR grows by 44,995 bytes in C++ and 29,393 bytes in LLVM. The corresponding stripped executable increases are 2,752 and 7,840 bytes. Keep sharing opt-in while reviewing the out-of-line operations, repeated emitted logic and compilation cost. X5 remains open.

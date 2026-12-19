@@ -62,20 +62,40 @@ final class Llvm_Generics
 		return "  invoke void $call to label %ok$n unwind label %fail$n\nok$n:\n";
 	}
 
-	/** Shared word operations with cold exceptional exits and explicit same-width restoration. */
-	private static function integer(generic_integer_body $body): string
+	/** Shared word operations with cold exceptional exits and explicit same-width restoration.
+	 * @param list<lowered_vector_operation|array{string,int,int,?int}> $operations
+	 * @param list<int> $ranges
+	 */
+	private static function stream(array $operations, array $ranges): string
 	{
 		$text = '';
-		foreach ($body->ranges as $i) {
+		foreach ($ranges as $i) {
 			foreach ([1 => 'low', 2 => 'high'] as $index => $key) {
 				$text .= "  %$key$i.ptr = getelementptr { %g.desc, i64, i64 }, ptr %d$i, i32 0, i32 $index\n"
 					. "  %$key$i = load i64, ptr %$key$i.ptr\n";
 			}
 			$text .= "  %mask$i = sub i64 %high$i, %low$i\n";
 		}
+		// One fixed entry-block scratch slot. Each read becomes SSA before another use.
+		if (array_any($operations, static fn($s): bool => $s instanceof lowered_vector_operation
+			? $s->word_index !== null || $s->word_fill !== null : $s[0] === 'unpack')) $text .= "  %scratch = alloca i64, align 8\n";
 		$words = [];
-		foreach ($body->steps as $n => [$op, $a, $b, $range]) {
-			$words[] = "%v$n";
+		foreach ($operations as $n => $step) {
+			$words[$n] = "%v$n";
+			if ($step instanceof lowered_vector_operation) {
+				$id = $n ? "s$n." : '';
+				$index = $step->word_index === null ? null : $words[$step->word_index];
+				$fill = $step->word_fill === null ? null : $words[$step->word_fill];
+				$text .= self::vector($step, $id, $index, $fill, "%v$n");
+				continue;
+			}
+			[$op, $a, $b, $range] = $step;
+			if ($op === 'result') return $text . "  store i64 $words[$a], ptr %out\n";
+			if ($op === 'unpack') {
+				$text .= "  %qp$n = getelementptr %g.desc, ptr %q0, i32 0, i32 2\n"
+					. "  %qc$n = load ptr, ptr %qp$n\n  call void %qc$n(ptr %q0, ptr %scratch, ptr %p$a)\n  %v$n = load i64, ptr %scratch\n";
+				continue;
+			}
 			if ($op === 'input') {
 				$text .= "  %v$n = load i64, ptr %p$a, align 1\n";
 				continue;
@@ -110,11 +130,11 @@ final class Llvm_Generics
 					. "  %v$n = add i64 %bits$n, %low$range\n";
 			}
 		}
-		return $text . "  store i64 " . end($words) . ", ptr %out\n";
+		return $text;
 	}
 
 	/** Use the native 24-byte header. Form an element address only on a successful bounds or capacity edge. */
-	private static function vector(lowered_vector_operation $step, string $id): string
+	private static function vector(lowered_vector_operation $step, string $id, ?string $word_index, ?string $word_fill, string $result): string
 	{
 		$op = $step->op;
 		$d = $step->descriptor;
@@ -134,6 +154,14 @@ final class Llvm_Generics
 			return $text . "  %{$id}removed = call i64 @scpp_seq_remove(ptr %p0, i64 $index)\n  store i64 %{$id}removed, ptr %out\n";
 		}
 		$text = Scalar_Llvm::vector_header('%p0', "{$id}n", false);
+		if ($word_fill !== null) {
+			// A target-endian constant after optimization, including for cross compilation.
+			$text .= "  store i64 1, ptr %scratch\n  %{$id}first = load i8, ptr %scratch\n"
+				. "  %{$id}big = icmp eq i8 %{$id}first, 0\n  %{$id}size = load i64, ptr %$step->layout\n  %{$id}skip = sub i64 8, %{$id}size\n"
+				. "  %{$id}start = select i1 %{$id}big, i64 %{$id}skip, i64 0\n  store i64 $word_fill, ptr %scratch\n"
+				. "  %{$id}packed = getelementptr i8, ptr %scratch, i64 %{$id}start\n";
+			$fill = "{$id}packed";
+		}
 		if ($op === generic_vector_op::count) return $text . "  store i64 %{$id}n, ptr %out\n";
 		if ($op === generic_vector_op::empty)
 			return $text . "  %{$id}empty = icmp eq i32 %{$id}n.raw, 0\n  %{$id}flag = zext i1 %{$id}empty to i64\n  store i64 %{$id}flag, ptr %out\n";
@@ -144,8 +172,8 @@ final class Llvm_Generics
 				. "  call void @scpp_seq_append_snapshot(ptr %p0, ptr %$fill)\n  br label %{$id}done\n";
 			$index = "%{$id}n";
 		} else {
-			$index = $step->literal ?? "%{$id}index";
-			if ($step->literal === null) $text .= "  %{$id}index = load i64, ptr %$step->index\n";
+			$index = $word_index ?? $step->literal ?? "%{$id}index";
+			if ($step->literal === null && $word_index === null) $text .= "  %{$id}index = load i64, ptr %$step->index\n";
 			$text .= "  %{$id}ok = icmp ult i64 $index, %{$id}n\n";
 			if ($op === generic_vector_op::has) return $text . "  %{$id}flag = zext i1 %{$id}ok to i64\n  store i64 %{$id}flag, ptr %out\n";
 			$text .= "  br i1 %{$id}ok, label %{$id}slot, label %{$id}fail\n{$id}fail:\n  call void @scpp_byte_bounds_failure()\n  unreachable\n";
@@ -161,12 +189,14 @@ final class Llvm_Generics
 		}
 		$text .= "  %{$id}stride = load i64, ptr %$d\n  %{$id}offset = mul i64 $index, %{$id}stride\n  %{$id}item = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n"
 			. "  %{$id}cp = getelementptr %g.desc, ptr %$d, i32 0, i32 2\n  %{$id}copy = load ptr, ptr %{$id}cp\n";
+		if ($op === generic_vector_op::read && $word_index !== null)
+			return $text . "  call void %{$id}copy(ptr %$d, ptr %scratch, ptr %{$id}item)\n  $result = load i64, ptr %scratch\n";
 		if ($op === generic_vector_op::read) return $text . "  call void %{$id}copy(ptr %$d, ptr %out, ptr %{$id}item)\n";
 		return $text . "  call void %{$id}copy(ptr %$d, ptr %{$id}item, ptr %$fill)\n  %{$id}next = add i32 %{$id}n.raw, 1\n  store i32 %{$id}next, ptr %{$id}n.ptr\n  br label %{$id}done\n{$id}done:\n";
 	}
 
 	/** Acquire independent inputs in call order and unwind live copies in reverse order.
-	 * @param list<lowered_vector_operation> $operations
+	 * @param list<lowered_vector_operation|array{string,int,int,?int}> $operations
 	 */
 	public static function algorithm(shared_generic_plan $plan, array $operations, bool $foreign, bool $force): string
 	{
@@ -196,9 +226,7 @@ final class Llvm_Generics
 			$call = '@scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', [...$args, 'ptr %out']) . ')';
 			$text .= self::invoke($call, $live, $handlers) . implode('', array_reverse($live));
 		} elseif ($operations) {
-			foreach ($operations as $i => $step) $text .= self::vector($step, $i ? "s$i." : '');
-		} elseif ($plan->integer !== null) {
-			$text .= self::integer($plan->integer);
+			$text .= self::stream($operations, $plan->ranges);
 		} elseif ($plan->source !== null) {
 			$text .= "  %cp = getelementptr %g.desc, ptr %d{$plan->result}, i32 0, i32 2\n  %copy = load ptr, ptr %cp\n"
 				. "  call void %copy(ptr %d{$plan->result}, ptr %out, ptr %p{$plan->source})\n";

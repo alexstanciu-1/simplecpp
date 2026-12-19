@@ -1,5 +1,6 @@
 #ifndef SCPP_PRIVATE_GENERIC_STORAGE_HPP
 #define SCPP_PRIVATE_GENERIC_STORAGE_HPP
+#include <bit>
 #include <cstdint>
 #include <new>
 #include <stdexcept>
@@ -29,6 +30,12 @@ struct integer_descriptor : descriptor {
         return static_cast<std::int64_t>(((value - base) & (high - base)) + base);
     }
 };
+
+// Checked integer words expose only the native bytes of the destination slot.
+inline const unsigned char* slot_bytes(const std::int64_t& word, std::uint64_t stride) noexcept {
+    static_assert(std::endian::native == std::endian::little || std::endian::native == std::endian::big);
+    return reinterpret_cast<const unsigned char*>(&word) + (std::endian::native == std::endian::big ? 8 - stride : 0);
+}
 
 struct live {
     const descriptor* type;

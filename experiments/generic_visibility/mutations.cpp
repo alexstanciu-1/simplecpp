@@ -12,7 +12,11 @@ extern "C" {
 using numbers = int64_t(scpp::vector_int64&);
 using words = int64_t(scpp::vector_string&);
 numbers fn_b0, fn_b1, fn_b2, fn_b3, fn_b4;
+#ifdef INTEGER
+numbers fn_b5, fn_b6, fn_b7, fn_b8;
+#else
 words fn_b5, fn_b6, fn_b7, fn_b8;
+#endif
 }
 #ifdef CPP
 using namespace scpp_scalar;
@@ -43,7 +47,17 @@ int main(int argc, char** argv) {
     int64_t n = argc > 1 ? std::atoi(argv[1]) : 1;
     constexpr char data[] = "managed text longer than a short string slot";
     scpp::string s{data};
-#ifdef COMPOSE
+#ifdef INTEGER
+    sample(fn_b0, n, 32, 32, n + 10, 32, 32);
+    sample(fn_b1, n, 32, 32, n * 2 + 1, 32, 32);
+    sample(fn_b2, n, 32, 32, n + 10, 32, 32);
+    sample(fn_b3, n, 32, 32, n + 10, 32, 32);
+    sample(fn_b4, n, 32, 32, n * 2, 32, 32);
+    sample(fn_b5, n, 32, 64, n + 10, 33, 64);
+    sample(fn_b6, n, 32, 32, n + 10, 33, 32);
+    sample(fn_b7, n, 32, 32, n + 10, 32, 32);
+    sample(fn_b8, n, 32, 32, (n + 2) * 3 / 2 % 11, 32, 32);
+#elif defined(COMPOSE)
     sample(fn_b0, n, 32, 32, n + 1, 32, 32);
     sample(fn_b1, n, 32, 32, n, 32, 32);
     sample(fn_b2, n, 32, 64, 33, 33, 64);

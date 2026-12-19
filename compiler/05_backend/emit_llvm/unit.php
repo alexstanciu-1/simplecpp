@@ -152,7 +152,8 @@ final class Scalar_Llvm
 		}
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
-		if (array_any($bodies, static fn(shared_generic_plan $p): bool => $p->integer !== null)) {
+		if (array_any($bodies, static fn(shared_generic_plan $p): bool => array_any($p->operations,
+			static fn($step): bool => is_array($step) && in_array($step[0], ['check', 'divide', 'remainder'], true)))) {
 			$this->definitions .= "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
 		}
 		foreach ($bodies as $name => $plan) {

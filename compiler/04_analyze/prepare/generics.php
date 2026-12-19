@@ -186,7 +186,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
-		if ($plan->operations) {
+		if ($plan->statement_ends) {
 			$type = $this->generic_arguments[0];
 			foreach ($plan->uses as $op) {
 				$qualified = match ($op) {
@@ -221,7 +221,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
 		$physical = [];
-		if ($plan?->operations) foreach ($plan->inputs as $i => $slot) {
+		if ($plan?->statement_ends) foreach ($plan->inputs as $i => $slot) {
 			if ($slot === 0 && !vector_storage_kind::direct_element($this->parameters[$i])) $physical[$i] = true;
 		}
 		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback || $physical !== $this->physical_inputs;

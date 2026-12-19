@@ -9,9 +9,9 @@ mkdir "$work/input"
 cp "$src"/{module.json,main.phs,ops.phs} "$work/input/"
 export SCPP_SHARED_GENERICS=1 SCPP_GENERIC_VISIBILITY=inline
 php "$src/composition.php" "$work"
-for fixture in transfer mutate main parameters compose; do
+for fixture in transfer mutate main parameters compose integer; do
     cp "$src/$fixture.phs" "$work/input/main.phs"
-    if [[ $fixture == compose ]]; then cp "$src/compose.inc" "$work/input/ops.phs"; fi
+    if [[ $fixture == compose || $fixture == integer ]]; then cp "$src/$fixture.inc" "$work/input/ops.phs"; fi
     if [[ $fixture == main ]]; then sed -i "/vempty<S>/r $src/presence.inc" "$work/input/main.phs"; fi
     php "$src/counts.php" "$work/input/module.json" "$fixture"
     # Default publication uses application storage. Regex publishes a distinct native type without parameter storage.
@@ -35,6 +35,22 @@ for fixture in transfer mutate main parameters compose; do
                 if [[ $f == */ops.* || $f == */runtime_bindings.cpp ]]; then algorithms+=("$f.o"); fi
             done < <(find "$out" -name '*.cpp' -o -name '*.ll')
             clang++ "${flags[@]}" "${objects[@]}" "${libs[@]}" -o "$out/run"
+            if [[ $fixture == integer ]]; then
+                "$out/run"
+                args=()
+                for pair in 65530:integer_cast_out_of_range 65530:integer_cast_out_of_range 24:division_by_zero 24:modulo_by_zero 25:division_by_zero 4:integer_cast_out_of_range 25:sequence_index_out_of_range; do
+                    args+=(x)
+                    status=0
+                    ASAN_OPTIONS=alloc_dealloc_mismatch=0 "$out/run" "${args[@]}" > "$work/stdout" 2> "$work/stderr" || status=$?
+                    test "$status" = 1 && test "$(cat "$work/stdout")" = "${pair%:*}" && test "$(cat "$work/stderr")" = "${pair#*:}" || {
+                        cat "$work/stdout" "$work/stderr"; exit 1;
+                    }
+                done
+                if [[ $sharing == 1 ]]; then
+                    nm -g --defined-only "${objects[@]}" | awk '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != 12) exit 1}'
+                fi
+                continue
+            fi
             "$out/run"
             if [[ $sharing == 1 && $fixture != parameters ]]; then
                 harness=lifetime

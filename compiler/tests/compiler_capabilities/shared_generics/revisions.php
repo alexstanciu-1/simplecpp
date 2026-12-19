@@ -137,6 +137,11 @@ foreach (['cpp', 'llvm'] as $backend) {
 		foreach (['$a[0]=$v;', '$a[]=$v;$a[0]=$v;'] as $body)
 			$edits[] = [sprintf($leaf, $body), '', $use, null];
 	}
+	$leaf = 'function probe<T>(vector<T> &$a,T $v):void where T: Integer {%s}';
+	foreach (['$a[0]=$v;', '$a[0]=$v+10;', '$a[0]+=$v;', '$a[0]-=$v;', '$a[]=$v+10;', '$a[0]=$a[0]+$v;',
+		'if (true) {$a[0]=$v;}', '$a[0]=$v+10;', '$a[0]=$v;'] as $body) {
+		$edits[] = [sprintf($leaf, $body), '', $use, null];
+	}
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

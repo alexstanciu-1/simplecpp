@@ -3,16 +3,33 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Ordered integer operations on normalized words. Binder positions select optional range projections. */
-final class generic_integer_body
+/** Build an ordered word and slot stream. A word operand names an earlier instruction. */
+final class generic_operation_builder
 {
 	/** PROPERTIES */
-	/** @var list<array{string,int,int,?int}> Each operand names an earlier step, a parameter index or an immediate. */
+	/** @var list<generic_vector_use|array{string,int,int,?int}> Each operand names an earlier step, a parameter index or an immediate. */
 	public private(set) array $steps = [];
 	/** @var list<int> */
 	public private(set) array $ranges = [];
 
+	/** @var array<int,true> Parameter positions used by the stream. */
+	public private(set) array $used = [];
+
+	/** CONSTRUCTOR */
+	public function __construct(private bool $vector = false)
+	{
+	}
+
 	/** METHODS */
+	/** Track each physical input and preserve its position in the ordered stream. */
+	public function slot(generic_vector_use $step): int
+	{
+		if ($step->index !== null) $this->used[$step->index] = true;
+		if ($step->fill !== null) $this->used[$step->fill] = true;
+		$this->steps[] = $step;
+		return count($this->steps) - 1;
+	}
+
 	private function append(string $op, int $a, int $b = 0, ?int $range = null): int
 	{
 		if ($range !== null && !in_array($range, $this->ranges, true)) $this->ranges[] = $range;
@@ -35,7 +52,14 @@ final class generic_integer_body
 		if ($value instanceof ast_integer_expression) return $this->append('literal', $value->integer());
 		if ($value instanceof ast_name_expression) {
 			$i = array_search($value->local_binding(), $fn->parameters, true);
-			return $i === false ? null : $this->append('input', $i);
+			if ($i === false) return null;
+			$this->used[$i] = true;
+			$physical = $type instanceof generic_parameter_type && $this->vector;
+			return $this->append($physical ? 'unpack' : 'input', $i);
+		}
+		if ($value instanceof ast_index_expression && $this->vector) {
+			$slot = $this->access($value, $fn, $types);
+			return $slot ? $this->slot($slot) : null;
 		}
 		if ($value instanceof ast_cast_expression) {
 			$a = $this->operand($value->operand, $fn, $types);
@@ -53,6 +77,58 @@ final class generic_integer_body
 		$b = $this->operand($value->right, $fn, $types);
 		if ($a === null || $b === null) return null;
 		return $this->calculate($value->operator, $value->execution_type(), $a, $b, $types);
+	}
+
+	/** Stabilize a vector index once, including for the final store of a compound.
+	 * @param list<type_definition> $types
+	 */
+	private function access(ast_index_expression|ast_index_assignment $site, ast_function_declaration $fn, array $types): ?generic_vector_use
+	{
+		if (!$site->receiver instanceof ast_name_expression || $site->receiver->local_binding() !== $fn->parameters[0]) return null;
+		$index = $this->operand($site->index, $fn, $types);
+		return $index === null ? null : new generic_vector_use(generic_vector_op::read, null, null, null, $index);
+	}
+
+	/** Consume prepared conversions only. Non-universal constants still require concrete diagnostics.
+	 * @param list<type_definition> $types
+	 */
+	public function statement(ast_statement $site, ast_function_declaration $fn, array $types): bool
+	{
+		$return = $site instanceof ast_return_statement;
+		$compound = $site instanceof ast_index_compound;
+		$append = $site instanceof ast_append_statement;
+		$target = null;
+		if ($return) {
+			if (!$site->value || !in_array($fn->return_type_def(), [$types[0], type_registry::integer()], true)) return false;
+		} else {
+			if ($fn->parameters[0]->mode !== passing_mode::reference) return false;
+			if ($append) {
+				if (!$site->receiver instanceof ast_name_expression || $site->receiver->local_binding() !== $fn->parameters[0]) return false;
+			} else {
+				if (!$compound && $site::class !== ast_index_assignment::class) return false;
+				$target = $this->access($compound ? $site->target : $site, $fn, $types);
+				if (!$target) return false;
+			}
+		}
+		if ($compound) {
+			if (!in_array($site->operator, type_registry::INTEGER_ARITHMETIC, true)) return false;
+			$old = $this->slot($target);
+		}
+		$value = $this->operand($site->value, $fn, $types);
+		if ($value === null) return false;
+		if ($compound) $value = $this->calculate($site->operator, $site->execution_type(), $old, $value, $types);
+		$conversion = $compound ? $site->write_back() : $site->conversion();
+		if ($conversion === value_conversion::integer_checked) {
+			if (!$compound && $site->value->constant_known()) {
+				$constant = $site->value->constant();
+				if ($constant < 0 || $constant > type_registry::INTEGER_COMMON_MAX) return false;
+			}
+			$value = $this->append('check', $value, range: 0);
+		} elseif (!in_array($conversion, [value_conversion::identity, value_conversion::integer_widen], true)) return false;
+		if ($return) $this->append('result', $value);
+		else $this->slot(new generic_vector_use($append ? generic_vector_op::append : generic_vector_op::replace,
+			null, null, null, $target?->word_index, $value));
+		return true;
 	}
 
 	/** STATIC METHODS */
@@ -80,8 +156,9 @@ final class generic_integer_body
 			$conversion = $write->write_back();
 		}
 		if ($conversion === value_conversion::integer_checked) {
-			$body->append('check', $word, range: array_search($fn->return_type_def(), $types, true));
+			$word = $body->append('check', $word, range: array_search($fn->return_type_def(), $types, true));
 		}
+		$body->append('result', $word);
 		return $body;
 	}
 }
@@ -127,20 +204,21 @@ enum generic_vector_op
 			if ($type !== $vector->element_type && $type !== type_registry::integer()) return null;
 			$inputs[] = $type === $vector->element_type ? 0 : -1;
 		}
-		$steps = $used = [];
+		$stream = new generic_operation_builder(true);
+		$types = array_values($fn->generic_arguments);
+		$ends = [];
 		$statements = $fn->body()->statements;
 		foreach ($statements as $i => $statement) {
 			if ($statement instanceof ast_return_statement && $i !== array_key_last($statements)) return null;
 			$step = self::select($fn, $statement);
-			if (!$step) return null;
-			$steps[] = $step;
-			if ($step->index !== null) $used[$step->index] = true;
-			if ($step->fill !== null) $used[$step->fill] = true;
+			if ($step) $stream->slot($step);
+			elseif (!$types[0]->promises(Generic_Capabilities::INTEGER) || !$stream->statement($statement, $fn, $types)) return null;
+			$ends[] = count($stream->steps);
 		}
-		if (!$steps || count($used) + 1 !== count($inputs)) return null;
+		if (!$ends || count($stream->used) + 1 !== count($inputs)) return null;
 		$result = $fn->return_type_def() === $vector->element_type ? 0 : null;
 		return new shared_generic_plan($fn->name(), $inputs, $result, null, null, null, [], [], [], false,
-			null, [1 => $vector->name], $steps);
+			$stream, [1 => $vector->name], $ends);
 	}
 
 	/** Resolve one prepared leaf to address operands without retaining any syntax. */
@@ -214,7 +292,8 @@ enum generic_vector_op
 final class generic_vector_use
 {
 	public function __construct(public private(set) generic_vector_op $op, public private(set) ?int $index,
-		public private(set) ?int $literal, public private(set) ?int $fill)
+		public private(set) ?int $literal, public private(set) ?int $fill,
+		public private(set) ?int $word_index = null, public private(set) ?int $word_fill = null)
 	{
 	}
 }
@@ -229,10 +308,12 @@ enum generic_projection
 	case append;
 	case replace;
 
+	/** Keep range, widening and assignment independent even for the same binder. */
 	public function parameter(int $slot): string
 	{
 		return match ($this) {
 			self::replace => "r$slot",
+			self::read => "q$slot",
 			self::layout, self::append => "a$slot",
 			default => "d$slot",
 		};
@@ -256,22 +337,31 @@ final class shared_generic_plan
 	/** @var array<string,array{int,generic_projection}> Physical operations in stable declaration order. */
 	private array $vector_projections = [];
 
+	/** @var list<generic_vector_use|array{string,int,int,?int}> */
+	public private(set) array $operations;
+
 	/** CONSTRUCTOR */
-	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes @param list<generic_vector_use> $operations */
+	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes @param list<int> $statement_ends Exclusive instruction ends per vector statement. */
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) ?int $source, public private(set) ?int $literal,
 		public private(set) ?string $callee, public private(set) array $arguments, public private(set) array $bindings,
 		public private(set) array $copies, public private(set) bool $worker_values,
-		public private(set) ?generic_integer_body $integer, public private(set) array $shapes,
-		public private(set) array $operations = [])
+		?generic_operation_builder $stream, public private(set) array $shapes,
+		public private(set) array $statement_ends = [])
 	{
-		$this->ranges = $integer?->ranges ?? [];
-		foreach ($operations as $step) {
-			$this->uses[$step->op->name] = $step->op;
-		}
-		if ($operations) {
-			// Append already carries the physical layout. Request just its prefix for standalone stores.
-			if (isset($this->uses['replace']) && !isset($this->uses['append'])) {
+		$this->ranges = $stream?->ranges ?? [];
+		$this->operations = $stream?->steps ?? [];
+		if ($statement_ends) {
+			foreach ($this->operations as $step) {
+				if ($step instanceof generic_vector_use) $this->uses[$step->op->name] = $step->op;
+				elseif ($step[0] === 'unpack') $this->uses['read'] = generic_vector_op::read;
+			}
+			foreach ($this->ranges as $slot) {
+				$range = generic_projection::range;
+				$this->vector_projections[$range->parameter($slot)] = [$slot, $range];
+			}
+			// Both widening and append descriptors already carry the physical layout.
+			if (isset($this->uses['replace']) && !isset($this->uses['append']) && !isset($this->uses['read'])) {
 				$layout = generic_projection::layout;
 				$this->vector_projections[$layout->parameter(0)] = [0, $layout];
 			}
@@ -292,13 +382,20 @@ final class shared_generic_plan
 	/** @return array<string,array{int,generic_projection}> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
-		if ($this->operations) return $this->vector_projections;
+		if ($this->statement_ends) return $this->vector_projections;
 		$ordered = [];
 		foreach ($this->needs as $i) {
 			$kind = in_array($i, $this->ranges, true) ? generic_projection::range : generic_projection::storage;
 			$ordered[$kind->parameter($i)] = [$i, $kind];
 		}
 		return $ordered;
+	}
+
+	/** Select an existing physical prefix when its lifetime operation differs. */
+	public function slot_layout(): string
+	{
+		$layout = generic_projection::layout->parameter(0);
+		return isset($this->vector_projections[$layout]) ? $layout : generic_projection::read->parameter(0);
 	}
 
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
@@ -411,7 +508,9 @@ final class Shared_Generics
 	{
 		$result = [];
 		foreach ($this->roots as $source => $roots) {
-			ksort($roots, SORT_STRING);
+			// A large alphabetically early stream should not displace many small direct callers.
+			uksort($roots, fn(string $a, string $b): int => (count($this->plans[$a]->operations)
+				<=> count($this->plans[$b]->operations)) ?: strcmp($a, $b));
 			$selected = $sources = [];
 			$budget = 64;
 			foreach ($roots as $root => $_) {
@@ -421,7 +520,7 @@ final class Shared_Generics
 					$plan = $this->plans[$name];
 					if (isset($chain[$name]) || count($chain) >= 4 || count($plan->copies) > 2) continue 2;
 					$chain[$name] = $plan;
-					if (!isset($selected[$name])) $cost += max(1, count($plan->operations)) + count($plan->inputs) + 2 * count($plan->copies) + count($plan->integer?->steps ?? []);
+					if (!isset($selected[$name])) $cost += max(1, count($plan->operations)) + count($plan->inputs) + 2 * count($plan->copies);
 				}
 				if ($cost > $budget) continue;
 				$budget -= $cost;
@@ -491,12 +590,12 @@ final class Shared_Generics
 			if ($fn->return_type_def() !== type_registry::integer()) return null;
 			$result = null;
 		}
-		$source = $literal = $integer = null;
+		$source = $literal = $stream = null;
 		$args = $bindings = $copies = [];
 		if ($write !== null || $value instanceof ast_binary_expression || $value instanceof ast_cast_expression
 			|| ($value instanceof ast_name_expression && $value->type_def() !== $fn->return_type_def())) {
-			$integer = generic_integer_body::select($fn, $types, $return, $write);
-			if ($integer === null) return null;
+			$stream = generic_operation_builder::select($fn, $types, $return, $write);
+			if ($stream === null) return null;
 		} elseif ($value instanceof ast_name_expression) {
 			$source = array_search($value->local_binding(), $fn->parameters, true);
 			if ($source === false || $inputs[$source] !== $result) return null;
@@ -524,6 +623,6 @@ final class Shared_Generics
 		// Bound simultaneous scratch per forwarding frame to 2 KiB.
 		if (count($copies) > 64) return null;
 		return new shared_generic_plan($fn->name(), $inputs, $result, $source, $literal, $next?->name(), $args, $bindings, $copies,
-			array_all($fn->parameters, static fn($p): bool => $p->mode === passing_mode::value), $integer, $shapes);
+			array_all($fn->parameters, static fn($p): bool => $p->mode === passing_mode::value), $stream, $shapes);
 	}
 }

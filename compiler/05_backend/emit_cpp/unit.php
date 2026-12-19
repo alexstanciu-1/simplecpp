@@ -114,9 +114,11 @@ final class Scalar_Cpp
 			}
 			foreach ($bodies as $plan) {
 				foreach ($plan->projections() as [, $kind]) $this->generic_header($kind === generic_projection::replace || $kind === generic_projection::layout);
-			}
-			if ($unit->operations)
+				if (!$plan->statement_ends) continue;
 				$this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
+				if (array_any($unit->operations[$plan->name], static fn($step): bool => $step instanceof lowered_vector_operation
+					&& $step->word_fill !== null)) $this->generic_header(false);
+			}
 			foreach ($unit->descriptors as $name => $projection) {
 				if (!$projection instanceof lowered_replacement) continue;
 				$type = $projection->storage;

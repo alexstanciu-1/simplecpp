@@ -67,7 +67,7 @@ final class lowered_vector_operation
 {
 	public function __construct(public private(set) generic_vector_op $op, public private(set) ?string $index,
 		public private(set) ?int $literal, public private(set) ?string $fill, public private(set) ?string $descriptor,
-		public private(set) ?string $layout)
+		public private(set) ?string $layout, public private(set) ?int $word_index, public private(set) ?int $word_fill)
 	{
 	}
 }
@@ -80,7 +80,7 @@ final class structured_unit
 	public array $symbols = [];
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
 	public array $algorithms = [];
-	/** @var array<string,list<lowered_vector_operation>> Owned or optimizer-visible statement streams. */
+	/** @var array<string,list<lowered_vector_operation|array{string,int,int,?int}>> Owned or optimizer-visible statement streams. */
 	public array $operations = [];
 	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_replacement|true> Interned physical projections used by this source. */
 	public array $descriptors = [];

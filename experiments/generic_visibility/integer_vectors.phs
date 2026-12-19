@@ -1,0 +1,10 @@
+function b0(vector<int> &$a):int {return read_add<int>($a,15);}
+function b1(vector<int> &$a):int {return sum_at<int>($a,0,15);}
+function b2(vector<int> &$a):int {put_add<int>($a,15,$a[0]);return $a[15];}
+function b3(vector<int> &$a):int {inc_at<int>($a,15);return $a[15];}
+function b4(vector<int> &$a):int {nested_at<int>($a,0);return $a[0];}
+function b5(vector<int> &$a):int {push_add<int>($a,15);return $a[32];}
+function b6(vector<int> &$a):int {push_add<int>($a,15);return $a[32];}
+function b7(vector<int> &$a):int {return store_read<int>($a,15,$a[0]);}
+function b8(vector<int> &$a):int {return calculate<int>($a,15,3);}
+return 0;
