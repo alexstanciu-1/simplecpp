@@ -357,10 +357,9 @@ final class scalar_signature
 		foreach ($plan->needs as $i) {
 			$type = $binding->descriptor_type($plan, $i);
 			$this->descriptors[] = match (true) {
-				$plan->vector === generic_vector_op::read && $type === type_bool::instance() => 'read_u8',
-				$plan->vector === generic_vector_op::read && Scalar_Function_Lowering::sequence_word_kind($type) !== null
-					=> 'read_' . Scalar_Function_Lowering::sequence_word_kind($type),
-				$plan->vector === generic_vector_op::append && !vector_storage_kind::direct_element($type) => null,
+				$plan->vector === generic_vector_op::read && ($word = Scalar_Function_Lowering::vector_word($type)) !== null
+					&& $word !== 'f64' => 'read_' . $word,
+				$plan->vector === generic_vector_op::append && $binding->physical_input !== null => null,
 				in_array($i, $plan->ranges, true) => Lowered_Declarations::integer_layout_kind($type),
 				generic_call_binding::collection($type) => generic_collection_layout::of($type)->value,
 				type_registry::is_numeric_scalar($type) => 'word',

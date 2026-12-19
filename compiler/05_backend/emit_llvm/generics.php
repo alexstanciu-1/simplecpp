@@ -19,12 +19,12 @@ final class Llvm_Generics
 	}
 
 	/** Emit a constant and its context-aware lifetime operations once per physical representation. */
-	public static function descriptor(string $kind): string
+	public static function descriptor(string $kind, lowered_word_read|true $projection): string
 	{
-		if (str_starts_with($kind, 'read_')) {
-			$bits = (int)substr($kind, 6);
+		if ($projection instanceof lowered_word_read) {
+			$bits = $projection->bits;
 			$size = intdiv($bits, 8);
-			$extend = $kind[5] === 'u' ? 'zext' : 'sext';
+			$extend = $projection->signed ? 'sext' : 'zext';
 			return "@g_$kind = private constant %g.desc { i64 $size, i64 $size, ptr @g.copy.$kind, ptr @g.drop.word, ptr null }\n"
 				. "define internal void @g.copy.$kind(ptr %d, ptr %dst, ptr %src) {\n  %v = load i$bits, ptr %src, align 1\n"
 				. "  %word = $extend i$bits %v to i64\n  store i64 %word, ptr %dst\n  ret void\n}\n";

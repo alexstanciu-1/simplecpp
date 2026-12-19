@@ -3,6 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** A physical read widens one narrow slot into an independent result word. */
+final class lowered_word_read
+{
+	public function __construct(public private(set) int $bits /** uint8 */, public private(set) bool $signed)
+	{
+	}
+}
+
 /** Unit-owned contracts are indexed by identity before any function body is lowered. */
 final class structured_unit
 {
@@ -11,7 +19,7 @@ final class structured_unit
 	public array $symbols = [];
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
 	public array $algorithms = [];
-	/** @var array<string,bool> Interned physical projections used by this source. */
+	/** @var array<string,generic_collection_layout|lowered_word_read|true> Interned physical projections used by this source. */
 	public array $descriptors = [];
 	/** @var array<string,array{int,int}> Descriptor and input arity of direct calls in this unit. */
 	public private(set) array $shared_imports = [];
@@ -29,7 +37,8 @@ final class structured_unit
 		$layout = generic_collection_layout::tryFrom($kind);
 		if (!$layout && $kind !== 'string' && $kind !== 'word') $this->descriptor('word');
 		foreach ($layout?->children() ?? [] as $child) $this->descriptor($child);
-		$this->descriptors[$kind] = true;
+		$this->descriptors[$kind] = $layout ?? (str_starts_with($kind, 'read_')
+			? new lowered_word_read((int)substr($kind, 6), $kind[5] === 'i') : true);
 	}
 
 	/** Include nested worker and closure calls in the consuming source. */

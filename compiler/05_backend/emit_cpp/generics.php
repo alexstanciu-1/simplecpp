@@ -40,13 +40,13 @@ final class Cpp_Generics
 	{
 		$op = $plan->vector;
 		$storage = 'scpp::detail::vector_storage';
+		$index = $plan->literal === null ? '*static_cast<const int64_t*>(p1)' : "INT64_C($plan->literal)";
+		$fill = $plan->literal === null ? 'p2' : 'p1';
 		if (in_array($op, [generic_vector_op::clear, generic_vector_op::reserve, generic_vector_op::resize], true)) {
-			$count = $plan->literal === null ? '*static_cast<const int64_t*>(p1)' : "INT64_C($plan->literal)";
-			$fill = $plan->literal === null ? 'p2' : 'p1';
 			$call = match ($op) {
 				generic_vector_op::clear => 'clear()',
-				generic_vector_op::reserve => "checked_reserve($count)",
-				generic_vector_op::resize => "checked_resize($count, $fill)",
+				generic_vector_op::reserve => "checked_reserve($index)",
+				generic_vector_op::resize => "checked_resize($index, $fill)",
 			};
 			return "    static_cast<$storage*>(const_cast<void*>(p0))->$call;\n";
 		}
@@ -56,11 +56,9 @@ final class Cpp_Generics
 				. "    d0->copy(d0, v.fresh_slot(d0->stride), p1);\n    v.finish_append();\n";
 		}
 		$text = "    const auto& v = *static_cast<const $storage*>(p0);\n";
-		$index = $plan->literal === null ? '*static_cast<const int64_t*>(p1)' : "INT64_C($plan->literal)";
 		if ($op === generic_vector_op::remove || $op === generic_vector_op::replace) {
 			$text = "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n";
 			if ($op === generic_vector_op::remove) return $text . "    ::new (out) int64_t(v.remove(static_cast<uint64_t>($index)));\n";
-			$fill = $plan->literal === null ? 'p2' : 'p1';
 			return $text . "    const auto width = v.element_width();\n    __builtin_memmove(v.slot(static_cast<uint64_t>($index), width), $fill, width);\n";
 		}
 		if ($op === generic_vector_op::read)
@@ -84,11 +82,10 @@ final class Cpp_Generics
 				. "    [](auto*, void* dst, const void* src) { __builtin_memcpy(dst, src, 8); },\n"
 				. "    [](auto*, void*) noexcept {}, nullptr};\n";
 		}
-		foreach (array_diff_key($kinds, ['word' => true, 'string' => true]) as $kind => $_) {
-			if (generic_collection_layout::tryFrom($kind)) continue;
-			if (str_starts_with($kind, 'read_')) {
-				$bits = (int)substr($kind, 6);
-				$type = ($kind[5] === 'u' ? 'u' : '') . "int{$bits}_t";
+		foreach (array_diff_key($kinds, ['word' => true, 'string' => true]) as $kind => $projection) {
+			if ($projection instanceof generic_collection_layout) continue;
+			if ($projection instanceof lowered_word_read) {
+				$type = ($projection->signed ? '' : 'u') . "int{$projection->bits}_t";
 				$text .= "static constexpr scpp_generic::descriptor g_$kind{sizeof($type), alignof($type),\n"
 					. "    [](auto*, void* dst, const void* src) { $type value; __builtin_memcpy(&value, src, sizeof(value)); ::new (dst) int64_t(value); },\n"
 					. "    [](auto*, void*) noexcept {}, nullptr};\n";
@@ -103,9 +100,8 @@ final class Cpp_Generics
 				. "    [](auto*, void* dst, const void* src) { ::new (dst) scpp::string(*static_cast<const scpp::string*>(src)); },\n"
 				. "    [](auto*, void* p) noexcept { static_cast<scpp::string*>(p)->~string(); }, nullptr};\n";
 		}
-		foreach ($kinds as $kind => $_) {
-			$layout = generic_collection_layout::tryFrom($kind);
-			if (!$layout) continue;
+		foreach ($kinds as $kind => $layout) {
+			if (!$layout instanceof generic_collection_layout) continue;
 			$type = $layout->cpp();
 			$args = implode(', ', array_map(static fn(string $child): string => "&g_$child", $layout->children()));
 			$text .= "static_assert(sizeof($type) == {$layout->stride()} && alignof($type) == 8);\n"

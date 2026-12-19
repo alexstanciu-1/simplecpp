@@ -119,6 +119,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** PROPERTIES */
 	public private(set) ?shared_generic_plan $shared_plan = null;
 	private ?symbol_entry $fallback = null;
+	/** By-value input requiring a physical snapshot instead of the ordinary argument transport. */
+	public private(set) ?int $physical_input = null;
 
 	/** @var list<type_definition> Bound canonical input types, including repeated nested applications. */
 	private array $parameters = [];
@@ -211,7 +213,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Only changes to the caller's private convention require new delivery code. */
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
-		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback;
+		$input = $plan?->vector ? array_search(0, $plan->inputs, true) : false;
+		$physical = $input !== false && !vector_storage_kind::direct_element($this->parameters[$input]) ? $input : null;
+		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback || $physical !== $this->physical_input;
+		$this->physical_input = $physical;
 		$this->shared_plan = $plan;
 		$this->fallback = $fallback;
 		return $changed;

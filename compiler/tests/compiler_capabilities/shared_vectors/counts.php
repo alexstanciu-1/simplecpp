@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use scpp\compiler\{entry_target, Module_Loader, Program_Frontend, Lowering_Publication};
+use scpp\compiler\{entry_target, lowered_word_read, Module_Loader, Program_Frontend, Lowering_Publication};
 
 require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
@@ -13,6 +13,7 @@ foreach ([0, 1] as $sharing) {
 	$units = (new Lowering_Publication($program))->finish();
 	$bindings = $bodies = $calls = $algorithms = 0;
 	$descriptors = [];
+	$direct = $retained = 0;
 	foreach ($program->files as $file) foreach ($file->functions() as $fn) {
 		foreach ($file->generic_implementations($fn) as $binding) {
 			++$bindings;
@@ -26,7 +27,12 @@ foreach ([0, 1] as $sharing) {
 			if ($plan->needs !== $expected) throw new RuntimeException("Unexpected descriptors in $plan->name");
 		}
 		$descriptors += $unit->descriptors;
-		foreach ($unit->symbols as $symbol) $calls += count($symbol->body->shared_calls ?? []);
+		foreach ($unit->symbols as $symbol) foreach ($symbol->body->shared_calls ?? [] as $call) {
+			++$calls;
+			if ($call->shared->name !== 'vpush') continue;
+			if ($call->descriptors === [null]) ++$retained;
+			else ++$direct;
+		}
 	}
 	$seen = [$bindings, $bodies, $algorithms, count($descriptors), $calls];
 	echo "sharing $sharing signatures bodies algorithms projections calls " . json_encode($seen) . "\n";
@@ -36,5 +42,13 @@ foreach ([0, 1] as $sharing) {
 		'mutate' => $sharing ? [0, 0, 4, 0, 48] : [46, 46, 0, 0, 0],
 		'transfer' => $sharing ? [4, 4, 7, 4, 45] : [38, 38, 0, 0, 0],
 	};
+	if ($sharing && ($argv[2] ?? '') === 'transfer') {
+		if ([$direct, $retained] !== [4, 13]) throw new RuntimeException("Unexpected append projection counts");
+		foreach (['read_u8' => [8, false], 'read_u32' => [32, false], 'read_i32' => [32, true]] as $name => $layout) {
+			$read = $descriptors[$name] ?? null;
+			if (!$read instanceof lowered_word_read || [$read->bits, $read->signed] !== $layout)
+				throw new RuntimeException("Unexpected word projection for $name");
+		}
+	}
 	if ($seen !== $expected) throw new RuntimeException("Unexpected vector implementation counts");
 }

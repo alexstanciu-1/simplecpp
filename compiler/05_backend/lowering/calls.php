@@ -663,21 +663,13 @@ trait Scalar_Calls
 			$conversion = $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
-			if ($target instanceof generic_call_binding && $target->shared_plan->vector !== null
-				&& $target->shared_plan->inputs[$slot] === 0 && !vector_storage_kind::direct_element($target->parameter_type($slot))) {
-				$args[$slot] = $this->physical_vector_input($target->parameter_type($slot), $operand, $conversion);
-				continue;
-			}
-			if ($target instanceof generic_call_binding && generic_call_binding::collection($target->parameter_type($slot))) {
-				if ($signature->inputs[$slot] === 'value') {
-					// Acquire an independent by-value snapshot before a possibly aliasing mutation.
-					if ($target->parameter_type($slot) === type_vector_string::instance()) $args[$slot] = $this->string_vector_operand($operand, true);
-					else {
-						$args[$slot] = $this->function->place('vector');
-						$this->initialize_vector($args[$slot], $operand);
-					}
-				} else $args[$slot] = $this->collection_place($operand);
-				continue;
+			if ($target instanceof generic_call_binding) {
+				$input = $target->parameter_type($slot);
+				if ($target->physical_input === $slot || generic_call_binding::collection($input)) {
+					$args[$slot] = $signature->inputs[$slot] === 'value'
+						? $this->physical_vector_input($input, $operand, $conversion) : $this->collection_place($operand);
+					continue;
+				}
 			}
 			if ($operand instanceof ast_field_expression && $operand->call_borrow) {
 				$args[$slot] = $this->collection_place($operand);

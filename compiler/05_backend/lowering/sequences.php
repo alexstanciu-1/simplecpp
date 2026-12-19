@@ -186,6 +186,15 @@ trait Lowered_Sequences
 		$this->function->instructions[] = new lowered_sequence_op($action, $element, $drop, $container, $item, $index, ($this->function->layouts[$element] ?? null)?->managed_value ?? false);
 	}
 
+	/** Subword projections widen only on read. Floating slots keep their full bit pattern. */
+	public static function vector_word(type_definition $type): ?string
+	{
+		return match ($type->scalar_kind()) {
+			value_kind::boolean => 'u8', value_kind::floating => 'f64',
+			default => self::sequence_word_kind($type),
+		};
+	}
+
 	/** Snapshot a shared mutation argument in the receiver layout at its written position. */
 	private function physical_vector_input(type_definition $type, ast_expression $value, int $conversion): scalar_place
 	{
@@ -193,17 +202,20 @@ trait Lowered_Sequences
 		if ($type instanceof nullable_type_definition) return $this->optional_collection_value($type, $value, $conversion);
 		if ($handle = Lowered_Declarations::sequence_handle($type)) return $this->owner_snapshot($handle, $value, $conversion);
 		if ($type instanceof record_type_definition) return $this->stage_record($this->record_source($value));
-		if ($type instanceof vector_type_definition) {
-			if (!vector_storage_kind::of($type)->native_slot()) return $this->sequence_snapshot($type, $value);
+		if ($type instanceof vector_type_definition || self::string_hash($type)) {
+			$kind = vector_storage_kind::of($type);
+			if ($kind === vector_storage_kind::strings) return $this->string_vector_operand($value, true);
+			if ($kind === vector_storage_kind::integers) {
+				$item = $this->function->place('vector');
+				$this->initialize_vector($item, $value);
+				return $item;
+			}
+			if ($kind === vector_storage_kind::sequence) return $this->sequence_snapshot($type, $value);
 			$item = $this->opaque_slot($type);
 			$this->write_native_value($item, $type, $value, $conversion);
 			return $item;
 		}
-		$kind = self::sequence_word_kind($type) ?? match ($type->scalar_kind()) {
-			value_kind::boolean => 'u8', value_kind::floating => 'f64',
-			default => Scalar_Lowering::unsupported($value),
-		};
-		$item = $this->function->place($kind);
+		$item = $this->function->place(self::vector_word($type) ?? Scalar_Lowering::unsupported($value));
 		$this->function->store($item, $this->word_operand($type, $value, $conversion));
 		return $item;
 	}
@@ -214,66 +226,37 @@ trait Lowered_Sequences
 	{
 		$element = $type->element_type;
 		$handle = Lowered_Declarations::sequence_handle($element);
-		if ($element instanceof nullable_record_type_definition || self::optional_collection_element($element) !== null
-			|| self::sequence_word_kind($element) !== null || $handle !== null) {
-			if ($handle !== null && $conversion !== value_conversion::identity && !self::owner_slot_conversion($handle, $conversion))
-				Scalar_Lowering::unsupported($value);
-			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion) {
-				$item = $this->physical_vector_input($type->element_type, $value, $conversion);
-				$this->sequence_op($action, $type, $base, $item, $index);
-			});
-			return;
-		}
-		if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($value);
-		if (self::owner_hash_kind($type->element_type) === builtin_drop::hash_callable) {
-			$this->scoped(function () use ($action, $type, $base, $value, $index) {
-				$item = $this->function->place(builtin_drop::hash_callable->value);
-				$this->initialize_hash($item, builtin_drop::hash_callable, $value);
-				$this->sequence_op($action, $type, $base, $item, $index);
-			});
-			return;
-		}
-		if (in_array($kind = self::sequence_collection_element($type->element_type), ['hash_nested_string', 'hash_nested_integer'], true)) {
-			$this->scoped(function () use ($action, $type, $base, $value, $index, $kind) {
-				$item = $this->staged_hash_element($kind, $value);
-				$this->sequence_op($action, $type, $base, $item, $index);
-			});
-			return;
-		}
-		if ($type->element_type === type_vector_string::instance() || self::string_hash($type->element_type)
-			|| vector_storage_kind::of($type->element_type)?->native_slot()) {
-			$this->scoped(function () use ($action, $type, $base, $value, $index) {
-				$element = $type->element_type;
-				if ($element === type_vector_string::instance()) $item = $this->string_vector_operand($value, true);
-				else {
-					$item = $this->opaque_slot($element);
-					$this->write_native_value($item, $element, $value, value_conversion::identity);
+		$physical = $element instanceof nullable_record_type_definition || self::optional_collection_element($element) !== null
+			|| self::sequence_word_kind($element) !== null || $handle !== null;
+		if ($conversion !== value_conversion::identity && (!$physical || ($handle !== null && !self::owner_slot_conversion($handle, $conversion))))
+			Scalar_Lowering::unsupported($value);
+
+		$vector = vector_storage_kind::of($element);
+		$hash = self::owner_hash_kind($element) === builtin_drop::hash_callable ? 'hash_callable' : self::sequence_collection_element($element);
+		$stage_hash = in_array($hash, ['hash_callable', 'hash_nested_string', 'hash_nested_integer'], true);
+		if ($physical || $stage_hash || $vector === vector_storage_kind::strings || self::string_hash($element) || $vector?->native_slot()
+			|| ($vector === vector_storage_kind::sequence && $value instanceof ast_collection_expression)) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion, $element, $stage_hash, $hash) {
+				$item = $stage_hash ? $this->staged_hash_element($hash, $value) : $this->physical_vector_input($element, $value, $conversion);
+				if (!self::published_text_collection($type)) {
+					$this->sequence_op($action, $type, $base, $item, $index);
+					return;
 				}
-				if (self::published_text_collection($type)) {
-					$args = [new lowered_runtime_argument($base->type . '_ref', $base)];
-					if ($action === sequence_action::set) $args[] = new lowered_runtime_argument('exact_int', $index);
-					$args[] = new lowered_runtime_argument($item->type, $item);
-					$this->function->instructions[] = new lowered_runtime_call($action->value, $type->cpp_headers()[0], $args, null, native_access::method);
-				} else $this->sequence_op($action, $type, $base, $item, $index);
+				$args = [new lowered_runtime_argument($base->type . '_ref', $base)];
+				if ($action === sequence_action::set) $args[] = new lowered_runtime_argument('exact_int', $index);
+				$args[] = new lowered_runtime_argument($item->type, $item);
+				$this->function->instructions[] = new lowered_runtime_call($action->value, $type->cpp_headers()[0], $args, null, native_access::method);
 			});
 			return;
 		}
-		if (self::integer_vector_hash($type->element_type) || self::native_integer_hash($type->element_type) === builtin_drop::hash_string
-			|| ($type->element_type === type_vector_int64::instance() && ($value instanceof ast_collection_expression || $value instanceof ast_call_expression))) {
-			$item = $this->scalar_collection_operand($value);
-			$this->sequence_op($action, $type, $base, $item, $index);
-			return;
-		}
-		if ($type->element_type instanceof vector_type_definition && $value instanceof ast_collection_expression) {
-			$this->scoped(function () use ($action, $type, $base, $value, $index) {
-				$item = $this->sequence_snapshot($type->element_type, $value);
-				$this->sequence_op($action, $type, $base, $item, $index);
-			});
-			return;
-		}
-		$item = (Lowered_Declarations::vector_value_record($type->element_type)
-			|| ($type->element_type instanceof record_type_definition && lowered_stored_value::from($type->element_type) !== null))
-			? $this->record_source($value) : $this->sequence_source($value);
+		$item = match (true) {
+			self::integer_vector_hash($element), self::native_integer_hash($element) === builtin_drop::hash_string,
+			$vector === vector_storage_kind::integers && ($value instanceof ast_collection_expression || $value instanceof ast_call_expression)
+				=> $this->scalar_collection_operand($value),
+			Lowered_Declarations::vector_value_record($element), $element instanceof record_type_definition && lowered_stored_value::from($element) !== null
+				=> $this->record_source($value),
+			default => $this->sequence_source($value),
+		};
 		$this->sequence_op($action, $type, $base, $item, $index);
 	}
 
