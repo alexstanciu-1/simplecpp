@@ -10,14 +10,13 @@ require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
 putenv('SCPP_SHARED_GENERICS=unified');
 $load = static fn(string $file) => (new Program_Frontend())->prepare((new Module_Loader())->load($file), new entry_target(31));
 $program = $load($argv[1] . '/input/module.json');
-$ordinary = $primitive = 0;
+$ordinary = 0;
 foreach ($program->files as $file) foreach ($file->functions() as $fn) {
 	if (!$fn->is_generic_template()) continue;
 	if (!$fn->shared_plan || $file->generic_implementations($fn)) throw new RuntimeException("Unexpected specialization of " . $fn->name());
-	if ($fn->shared_plan->ordinary) ++$ordinary;
-	else ++$primitive;
+	++$ordinary;
 }
-if ($ordinary !== 28 || $primitive !== 3) throw new RuntimeException('Unexpected collection implementation counts');
+if ($ordinary !== 31) throw new RuntimeException('Unexpected collection implementation counts');
 $root = $argv[1] . '/worker';
 mkdir($root);
 file_put_contents("$root/module.json", '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}');

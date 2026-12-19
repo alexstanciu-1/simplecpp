@@ -57,12 +57,8 @@ foreach (['0', 'unified'] as $mode) {
 				$emitter->finish();
 			}
 			$plan = $unit->algorithms['probe'] ?? null;
-			$route = $plan ? ($plan->ordinary ? 'ordinary' : 'primitive') : 'specialized';
-			$expected = !$mode ? 'specialized' : match ($name) {
-				'vector append' => 'primitive',
-				'hash copy' => 'primitive',
-				default => 'ordinary',
-			};
+			$route = $plan ? 'ordinary' : 'specialized';
+			$expected = !$mode ? "specialized" : "ordinary";
 			if ($expected !== $route) throw new RuntimeException("$mode $name $args expected $expected got $route");
 			$counts[$route] = ($counts[$route] ?? 0) + 1;
 		}

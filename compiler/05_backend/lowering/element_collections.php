@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Fixed scalar results use the normalized call word even for narrow elements. */
 final class collection_word_result implements lowered_operation
 {
-	public function __construct(public private(set) int|string $word)
+	public function __construct(public private(set) int|string $word, public private(set) ?bool $present = null)
 	{
 	}
 
@@ -69,7 +69,7 @@ trait Element_Collections
 		$hash = $s->receiver->type_def() instanceof hash_type_definition;
 		$key = $hash ? $this->reference($s->index) : null;
 		$index = !$hash && $s instanceof ast_index_assignment ? $this->value($s->index) : 0;
-		$input = $s->value instanceof ast_name_expression ? $this->reference($s->value) : $this->element_acquire($s->value);
+		$input = $s->value instanceof ast_name_expression && $s->value->type_def() instanceof generic_parameter_type ? $this->reference($s->value) : $this->element_acquire($s->value);
 		if ($hash || $s instanceof ast_append_statement) {
 			$this->function->instructions[] = new collection_leaf($hash ? 'put' : 'append', $base, $index, $key, $input);
 			return;

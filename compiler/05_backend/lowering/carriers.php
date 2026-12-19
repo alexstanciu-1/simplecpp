@@ -752,6 +752,10 @@ trait Lowered_Carriers
 		$name = $this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 		$this->carrier_layout($name);
 		$place = $this->function->place($name);
+		if ($source->has_direct_signature() && $source->implementation() instanceof generic_call_binding) {
+			$this->scoped(fn() => $this->bound_call($source, $this->published_direct_signature($source), $place));
+			return $place;
+		}
 		if (($lookup = $source->runtime_binding()) instanceof position_lookup_function) {
 			$key = $lookup->parameters[1];
 			$index = $this->reference($source->receiver);

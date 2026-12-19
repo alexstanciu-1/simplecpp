@@ -3,15 +3,24 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Experimental implementation choices are inputs to both project caches. */
+/** Normalize the implementation route separately from caller visibility. */
 final class Generic_Policy
 {
+	public static function route(): string
+	{
+		return match (getenv('SCPP_SHARED_GENERICS')) {
+			false, '', '1', 'unified' => 'unified',
+			default => '',
+		};
+	}
+
+	/** Both project caches include the resolved visibility policy. */
 	public static function current(): string
 	{
-		$route = getenv('SCPP_SHARED_GENERICS');
-		if ($route !== '1' && $route !== 'unified') return '';
-		$mode = getenv('SCPP_GENERIC_VISIBILITY');
-		return ($route === 'unified' ? 'unified-' : '') . ($mode === 'visible' || $mode === 'inline' ? $mode : 'shared');
+		$route = self::route();
+		if ($route === '') return '';
+		$mode = getenv('SCPP_GENERIC_VISIBILITY') ?: 'visible';
+		return 'unified-' . ($mode === 'visible' || $mode === 'inline' ? $mode : 'shared');
 	}
 }
 

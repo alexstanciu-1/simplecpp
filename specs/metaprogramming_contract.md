@@ -32,8 +32,22 @@ otherwise supported concrete program.
 
 ## Shared generic implementations
 
-An experimental private implementation may share a synchronous authored free
-function across concrete bindings. The specialized route remains the default.
+Ordinary preparation and lowering own all executable source bodies, including
+generic functions and methods. A physical provider implements a prepared
+operation. It cannot compile an independent sequence of source statements.
+Concrete type identities, record layouts, receiver bindings and native ABI
+adapters do not imply separate executable bodies.
+
+The default implementation for eligible authored generics is shared lowering
+with budgeted caller visibility. Keep an independently callable owner even
+when the optimizer sees the body in another unit. Visibility never changes
+admission. Explicit specialization remains a verification reference and an
+implementation option. Preserve working programs during migration and
+account separately for each required concrete executable and its reason.
+The same effective policy applies to all stages of a build. A change of
+implementation route invalidates dependent preparation and output even
+without a source edit. Changes in visibility invalidate affected consumers.
+
 Both routes preserve the same source permissions, binding identities, call
 order, failure behavior, aliasing and exported ABI. Preparation checks each
 binding and checks the algorithm against the parameter promises. Deriving

@@ -65,12 +65,12 @@ foreach (['cpp', 'llvm'] as $backend) {
 	echo "$backend visibility revisions passed\n";
 }
 
-// Each two-input leaf costs three units. One over the budget must still have a callable owner.
+// Each two-input leaf costs four units. One over the budget must still have a callable owner.
 $dir = "$base/budget";
 mkdir($dir);
 file_put_contents("$dir/module.json", '{"entry":"main.phs","sources":["main.phs","leaf.phs"]}');
 $declarations = $calls = [];
-for ($i = 0; $i < 22; ++$i) {
+for ($i = 0; $i < 17; ++$i) {
 	$name = sprintf('pick%02d', $i);
 	$declarations[] = "function $name<T>(T \$a,T \$b):T {return \$a;}";
 	$calls[] = "$name<int>(2,3)";
@@ -80,7 +80,7 @@ file_put_contents("$dir/leaf.phs", implode(' ', $declarations));
 foreach (['cpp', 'llvm'] as $backend) {
 	$create = fn(string $name) => new Incremental_Project($dir, "$base/$backend-$name", new entry_target(31), llvm: $backend === 'llvm');
 	$resident = $create('bounded');
-	foreach ([0, 21, 0] as $i => $slot) {
+	foreach ([0, 16, 0] as $i => $slot) {
 		$declarations[$slot] = str_replace($i === 2 ? 'return $b' : 'return $a', $i === 2 ? 'return $a' : 'return $b', $declarations[$slot]);
 		file_put_contents("$dir/leaf.phs", implode(' ', $declarations));
 		touch("$dir/leaf.phs", ++$stamp);
@@ -89,7 +89,8 @@ foreach (['cpp', 'llvm'] as $backend) {
 		$text = outputs("$base/$backend-bounded");
 		if ($text !== outputs("$base/$backend-bound$i")) throw new RuntimeException("Stale permutation $backend");
 		$count = substr_count(implode('', $text), $backend === 'cpp' ? 'gnu_inline' : 'available_externally void @scpp_g_');
-		if ($count !== 21 || count($report['emitted_sources']) !== ($slot === 21 ? 1 : 2)) throw new RuntimeException("Budget mismatch $backend $i");
+		// The selected bodies all depend on the same edited source file.
+		if ($count !== 16 || count($report['emitted_sources']) !== 2) throw new RuntimeException("Budget mismatch $backend $i");
 	}
 	$declarations = array_map(static fn(string $s): string => str_replace('return $b', 'return $a', $s), $declarations);
 }

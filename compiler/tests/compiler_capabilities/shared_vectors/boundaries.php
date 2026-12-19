@@ -42,9 +42,9 @@ $baseline = [
 	'ESSSLSSSSSSSSLLEELEELSS' => ['vector<S>', 'vector<C>', 'vector<bool>', 'vector<?int>'],
 ];
 $expected = [
-	'EEEEEEEEAAAEEEEEEEEEEEE' => ['int', 'string', 'bool', 'float', 'uint32', 'vector<int>', 'vector<string>'],
-	'EEEEEEEEAAEEEEEEEEEEEEE' => ['S', 'C', '?int', 'vector<S>', 'vector<C>', 'vector<bool>', 'vector<?int>'],
-	'EEEEEEEEAALEEEEEEELLEEE' => ['weak<S>'],
+	'EEEEEEEEAAAEEEEEEEEEEEE' => ['int', 'string', 'bool', 'float', 'uint32', 'vector<int>', 'vector<string>', 'S', 'C', '?int', 'vector<S>', 'vector<C>', 'vector<?int>'],
+	'EEEEEEEEAALEEEEEEEEEEEE' => ['vector<bool>'],
+	'EEEEEEEEAAAEEEEEEELLEEE' => ['weak<S>'],
 ];
 putenv('SCPP_SHARED_GENERICS=1');
 foreach ($baseline as $row => $types) foreach ($types as $t) {

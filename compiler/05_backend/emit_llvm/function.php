@@ -80,20 +80,31 @@ trait Scalar_Llvm_Function
 		if ($task) $this->uses_tasks = $this->uses_personality = true;
 		$scratch = '';
 		$text = $entry;
-		if ($fn->signature->output === 'element' && isset($fn->signature->shared->projections()['d0'])) {
-			if ($fn->signature->shared->key_snapshot) {
-				$text .= "  %key.copy.addr = getelementptr %g.desc, ptr %d1, i32 0, i32 2\n  %key.copy = load ptr, ptr %key.copy.addr\n";
-				$text .= "  %key.drop.addr = getelementptr %g.desc, ptr %d1, i32 0, i32 3\n  %key.drop = load ptr, ptr %key.drop.addr\n";
-			}
-			$fields = [2 => 'copy', 3 => 'drop'];
-			if (!$fn->signature->shared->storage_only) $fields += [7 => 'commit', 8 => 'assign'];
-			foreach ($fields as $i => $name) {
-				$text .= "  %$name.addr = getelementptr { i64, i64, ptr, ptr, ptr, i64, i64, ptr, ptr }, ptr %d0, i32 0, i32 $i\n"
-					. "  %$name = load ptr, ptr %$name.addr\n";
+		if ($fn->signature->output === 'element') {
+			foreach ($fn->signature->shared->projections() as $id => [, $projection]) {
+				if ($projection === generic_projection::table || $projection === generic_projection::equality) continue;
+				$fields = [2 => 'copy', 3 => 'drop'];
+				if ($projection === generic_projection::element && !$fn->signature->shared->storage_only)
+					$fields += [7 => 'commit', 8 => 'assign'];
+				foreach ($fields as $i => $name) {
+					if ($id !== 'd0') $name = "$id.$name";
+					$text .= "  %$name.addr = getelementptr { i64, i64, ptr, ptr, ptr, i64, i64, ptr, ptr }, ptr %$id, i32 0, i32 $i\n"
+						. "  %$name = load ptr, ptr %$name.addr\n";
+				}
 			}
 		}
-		foreach ($fn->places as $place) $text .= $place->type === 'element'
-			? "  %$place->name = alloca i8, i64 " . shared_generic_plan::SLOT_BYTES . ", align 8\n" : "  %$place->name = alloca " . self::storage_type($place) . "\n";
+		foreach ($fn->places as $place) {
+			$id = $place->name;
+			if ($d = $fn->forwarded_storage[$id] ?? null) {
+				$text .= "  %$id.bytes = load i64, ptr %$d\n  %$id.ap = getelementptr %g.desc, ptr %$d, i32 0, i32 1\n"
+					. "  %$id.align = load i64, ptr %$id.ap\n  %$id.pad = sub i64 %$id.align, 1\n"
+					. "  %$id.n = add i64 %$id.bytes, %$id.pad\n  %$id.raw = alloca i8, i64 %$id.n\n"
+					. "  %$id.addr = ptrtoint ptr %$id.raw to i64\n  %$id.end = add i64 %$id.addr, %$id.pad\n"
+					. "  %$id.mask = sub i64 0, %$id.align\n  %$id.start = and i64 %$id.end, %$id.mask\n"
+					. "  %$id = inttoptr i64 %$id.start to ptr\n";
+			} else $text .= $place->type === 'element'
+				? "  %$id = alloca i8, i64 " . shared_generic_plan::SLOT_BYTES . ", align 8\n" : "  %$id = alloca " . self::storage_type($place) . "\n";
+		}
 		// CoroSplit needs fixed allocas in the entry block, before the first suspend.
 		if ($task) $text .= self::task_start();
 		$flow = new Llvm_Control($this);
@@ -114,6 +125,31 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if (!$flow->open) continue;
+			if ($step instanceof integer_quotient) {
+				$id = $flow->name('quotient');
+				$a = self::operand($step->left);
+				$b = self::operand($step->right);
+				$op = $step->remainder ? 'srem' : 'sdiv';
+				$code = $step->remainder ? 2 : 1;
+				$error = $flow->call("void @scpp_generic_integer_error(i32 $code)", '', $actions);
+				$text .= "  %$id.zero = icmp eq i64 $b, 0\n  br i1 %$id.zero, label %$id.fail, label %$id.ok\n"
+					. "$id.fail:\n{$error}  unreachable\n$id.ok:\n"
+					. "  %$id.min = icmp eq i64 $a, -9223372036854775808\n  %$id.neg = icmp eq i64 $b, -1\n"
+					. "  %$id.wrap = and i1 %$id.min, %$id.neg\n  %$id.divisor = select i1 %$id.wrap, i64 1, i64 $b\n"
+					. "  %$id = $op i64 $a, %$id.divisor\n  store i64 %$id, ptr %{$step->out->name}\n";
+				continue;
+			}
+			if ($step instanceof element_comparison) {
+				$id = $flow->name('same');
+				$text .= "  %$id = call i64 %eq(ptr %{$step->left->name}, ptr %{$step->right->name})\n  store i64 %$id, ptr %{$step->out->name}\n";
+				continue;
+			}
+			if ($step instanceof collection_word_result && $step->present !== null) {
+				$id = $flow->name('payload');
+				$text .= "  store i64 " . (int)$step->present . ", ptr %out\n  %$id = getelementptr i64, ptr %out, i64 1\n"
+					. "  store i64 " . self::operand($step->word) . ", ptr %$id\n";
+				continue;
+			}
 			if ($step instanceof collection_word_result) {
 				$text .= "  store i64 " . self::operand($step->word) . ", ptr %out\n";
 				continue;
@@ -126,7 +162,13 @@ trait Scalar_Llvm_Function
 				$to = $step->to->name;
 				$from = $step->from->name;
 				$args = "(ptr %$step->descriptor, ptr %$to, ptr %$from)";
-				$copy = $step->descriptor === 'd0' ? 'copy' : 'key.copy';
+				$assign = $step->descriptor === 'd0' ? 'assign' : "$step->descriptor.assign";
+				$copy = $step->descriptor === 'd0' ? 'copy' : "$step->descriptor.copy";
+				if ($step->action === element_action::truncate) {
+					$id = $flow->name('truncate');
+					$text .= "  %$id = load i64, ptr %$from\n" . Llvm_Generics::integer_access($flow, $to, $from, true, "%$id");
+					continue;
+				}
 				if ($step->action === element_action::bytes) {
 					$this->scalar_helpers['vector_replace'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 					$size = $flow->name('width');
@@ -135,7 +177,7 @@ trait Scalar_Llvm_Function
 				}
 				$text .= match ($step->action) {
 					element_action::copy => $flow->call("void %$copy$args", '', $actions),
-					element_action::replace => $flow->call("void %assign$args", '', $actions),
+					element_action::replace => $flow->call("void %$assign$args", '', $actions),
 					element_action::commit => "  call void %commit$args nounwind\n",
 					element_action::widen => Llvm_Generics::integer_access($flow, $to, $from, false),
 					element_action::checked => Llvm_Generics::checked($flow, $actions, $to, $from),
@@ -895,7 +937,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step->callee?->shared !== null) {
-				$args = $step->callee->forwarded ? array_map(static fn(string $id): string => "ptr %$id", array_keys($step->callee->shared->projections()))
+				$args = $step->callee->forwarded ? array_map(static fn(string $id): string => "ptr %$id", $step->callee->descriptors)
 					: array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
 				foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
 				$layout = $step->callee->fresh_result ? null : generic_collection_layout::tryFrom($step->callee->output);
@@ -923,10 +965,13 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			$rhs = match ($step->op) {
+				scalar_opcode::wrapping_add => 'add i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 				scalar_opcode::add => 'add nsw i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
+				scalar_opcode::wrapping_subtract => 'sub i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 				scalar_opcode::subtract => 'sub nsw i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 				scalar_opcode::bit_xor => 'xor i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 				scalar_opcode::bit_or => 'or i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
+				scalar_opcode::wrapping_multiply => 'mul i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 				scalar_opcode::multiply => 'mul nsw i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 			};
 			$text .= $step->result === '' ? "  $rhs\n" : "  %$step->result = $rhs\n";

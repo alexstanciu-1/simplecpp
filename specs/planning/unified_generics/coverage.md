@@ -4,6 +4,48 @@ Doc Status: planning
 
 The acceptance matrices describe the targets. The observations below record measured coverage. Keep permanent grouped fixtures in [compiler capability tests](../../../compiler/tests/compiler_capabilities/). Generate large combinations in scratch storage only.
 
+## Goal 6 observations
+
+Default builds use ordinary shared lowering with budgeted caller visibility. `SCPP_SHARED_GENERICS=0` selects the specialized control. Both `1` and `unified` select the default route. `SCPP_GENERIC_VISIBILITY=shared` keeps owner bodies opaque and `inline` requests aggressive visibility within the selection limits. No external runtime ABI changed. Private descriptor arguments changed, so rebuild compiler-generated objects together.
+
+Run [census.php](../../../compiler/tests/compiler_capabilities/unified_collections/census.php) with a fresh scratch directory and `--verify` in a new PHP process for each route. It prepares the eight independent programs, runs lowering, counts each unit's owned algorithms once, checks that their bodies are ordinary scalar functions and lists residual executable bindings. It excludes optimizer copies and concrete signatures that bind to a shared body. The Goal 5 [baseline](rollout_audit.md#measured-baseline) counted plans at preparation.
+
+| Program | Specialized free / methods | Default shared owners | Default concrete free / methods |
+|---|---:|---:|---:|
+| authored_generic_records | 18 / 9 | 7 | 10 / 0 |
+| authored_generics | 8 / 0 | 3 | 0 / 0 |
+| shared_generics | 28 / 0 | 8 | 0 / 0 |
+| unified_generics | 50 / 1 | 16 | 0 / 1 |
+| composed_generics | 24 / 0 | 10 | 0 / 0 |
+| shared_vectors | 23 / 0 | 7 | 0 / 0 |
+| generic_collections | 20 / 1 | 12 | 0 / 1 |
+| unified_collections | 76 / 0 | 31 | 0 / 0 |
+| Total | 247 / 11 | 94 | 10 / 2 |
+
+The opt-in Goal 5 census had 72 ordinary, 14 alternate and 32 concrete bodies. The retired operation builder, vector instruction stream and both stream renderers have no production selector. There are 106 owner bodies in the new census versus 258 in the specialized control. Concrete generic record layout, method signature and field types remain available at binding. The projected path presently requires a transparent data result with one immediately returned local and qualified field storage. This is a conservative preparation check. It still recognizes a particular body shape.
+
+### Concrete bodies for review
+
+These are implementation gaps. The following counts are specific to these programs. They do not establish that specialization is necessary.
+
+| Source example | Bodies | Why these still use concrete lowering |
+|---|---:|---|
+| [apply_value, apply_vector and map_values](../../../compiler/tests/fixtures/lowered_ir/authored_generic_records/generic_calls.phs) | 3 | Calling a callback requires its concrete argument and result convention. Mapping also constructs a typed output vector. |
+| [key_matches and swap_binding](../../../compiler/tests/fixtures/lowered_ir/authored_generic_records/generic_calls.phs) | 2 | A by-value input record needs projected field access, including key equality or reordered binders passed into another generic call. |
+| [locate_element](../../../compiler/tests/fixtures/lowered_ir/authored_generic_records/selection.phs) | 2 | The vector read must feed a constructor with a different result layout. The forwarding contract still expects an element or a word. |
+| [binding_for and forward_payload](../../../compiler/tests/fixtures/lowered_ir/authored_generic_records/selection.phs) | 3 | Two bindings build a local with a string literal and call a method on it. The third forwards through a typed receiver with an independently bound output. |
+| [Slot::duplicate](../../../compiler/tests/compiler_capabilities/unified_generics/main.phs) | 1 | A receiver-independent method forwards its own binder to identity. Free-function call graph demand still excludes method owners. |
+| [Index::find](../../../compiler/tests/compiler_capabilities/generic_collections/bindings.phs) | 1 | The hash receiver comes from an instance field. The shared table convention currently obtains it from a direct parameter. |
+
+A follow-up should admit methods to the same call graph and generalize the input and result places of ordinary calls. Keep the concrete callback ABI until a callable provider handles all required modes. Do not extend the transparent constructor check into a second evaluator.
+
+### Independent coverage
+
+* All 73 collection probes now use ordinary shared lowering, including the eight formerly using retained operations. All 192 vector probes shared. Of 132 local and snapshot probes, 124 shared and eight lacked vector-of-hash parameter storage. All 30 paired provider probes passed. These matrices overlap.
+* The independent 126-case concrete sweep still reported 67 emitted, 44 unpublished, 14 unavailable storage and one unsupported direct weak read. These count availability separately from specialization.
+* Additional grouped controls require 35 Integer and 12 vector arithmetic owners. They exercise same-width restoration, checked narrowing, exceptional division and remainder, RHS effects and worker eligibility. The 22-shape transfer matrix includes the unpublished byte vector and concrete operations on managed records and optional text. These cases are separate from the eight-program census.
+* Remaining general limits include synchronous fixed signatures, qualified scratch storage, recursion and forwarding constraints, unsupported providers and the visibility budget. A visibility miss calls the shared owner. A failed sharing qualification preserves concrete preparation. Neither changes source permissions.
+
 ## Goal 5 observations
 
 The opt-in unified route on dev002 uses the ordinary collection call, loop and store lowering entry points. Preparation records ordered substitutions per bound call and propagates physical requirements through the existing dependency graph. A count needs no element argument, an independent read needs no live replacement, and an indexed write still requires replacement. Qualified physical leaves handle snapshots, commit and release.

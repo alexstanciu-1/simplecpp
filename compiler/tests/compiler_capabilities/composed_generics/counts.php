@@ -14,19 +14,19 @@ mkdir($root);
 file_put_contents("$root/module.json", '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}');
 // Concrete reference bodies, residual specializations, shared algorithms and physical constants per unit.
 $cases = [
-	'control' => [2, 0, 1, 2, 'function f<T>(const T &$x):T {return $x;}'],
+	'control' => [2, 0, 1, 4, 'function f<T>(const T &$x):T {return $x;}'],
 	'ignore' => [2, 0, 1, 0, 'function f<T>(const T &$x):int {return 1;}'],
 	'vector-borrow' => [2, 0, 1, 0, 'function f<T>(const vector<T> &$x):int {return 1;}'],
 	'vector-count' => [2, 0, 1, 0, 'function f<T>(const vector<T> &$x):int {return count($x);}'],
 	'vector-copy' => [2, 0, 1, 4, 'function f<T>(const vector<T> &$x):vector<T> {return $x;}'],
-	'vector-first' => [2, 0, 1, 2, 'function f<T>(const vector<T> &$x):T {return $x[0];}'],
+	'vector-first' => [2, 0, 1, 4, 'function f<T>(const vector<T> &$x):T {return $x[0];}'],
 	'nested-forward' => [4, 0, 2, 0, 'function n<V>(const vector<V> &$a):int {return count($a);} function f<T>(const vector<vector<T>> &$x):int {return n<vector<T>>($x);}'],
 	'nested-borrow' => [4, 0, 2, 0, 'function n<V>(const vector<V> &$a):int {return 1;} function f<T>(const vector<vector<T>> &$x):int {return n<vector<T>>($x);}'],
-	'hash-swapped' => [4, 0, 1, 0, 'function f<K,V>(const hash<V,K> &$x):int where K:HashKey {return 1;}'],
-	'repeated' => [2, 0, 1, 0, 'function f<K>(const hash<K,K> &$x):int where K:HashKey {return 1;}'],
-	'hash-borrow' => [4, 0, 1, 0, 'function f<V,K>(const hash<V,K> &$x):int where K:HashKey {return 1;}'],
-	'hash-get' => [4, 4, 0, 0, 'function f<V,K>(const hash<V,K> &$x,K $k):V where K:HashKey {return $x[$k];}'],
-	'hash-copy' => [4, 2, 1, 4, 'function f<V,K>(const hash<V,K> &$x):hash<V,K> where K:HashKey {return $x;}'],
+	'hash-swapped' => [4, 0, 1, 4, 'function f<K,V>(const hash<V,K> &$x):int where K:HashKey {return 1;}'],
+	'repeated' => [2, 0, 1, 2, 'function f<K>(const hash<K,K> &$x):int where K:HashKey {return 1;}'],
+	'hash-borrow' => [4, 0, 1, 4, 'function f<V,K>(const hash<V,K> &$x):int where K:HashKey {return 1;}'],
+	'hash-get' => [4, 0, 1, 8, 'function f<V,K>(const hash<V,K> &$x,K $k):V where K:HashKey {return $x[$k];}'],
+	'hash-copy' => [4, 0, 1, 6, 'function f<V,K>(const hash<V,K> &$x):hash<V,K> where K:HashKey {return $x;}'],
 ];
 foreach ($cases as $name => [$reference, $fallback, $shared, $constants, $src]) {
 	$shapes = str_starts_with($name, 'hash') ? ['int,int', 'string,int', 'int,string', 'string,string'] : ['int', 'string'];

@@ -46,7 +46,7 @@ foreach (['int float string int', 'int int8 int16 int32 byte uint16 uint32', 'in
 			$descriptors += count($unit->descriptors);
 			foreach ($unit->symbols as $symbol) $calls += count($symbol->body->shared_calls ?? []);
 		}
-		$kinds = $shape === 'pairs' || in_array('string', $types, true) ? 2 : 1;
+		$kinds = [5, 11, 11, 2, 2][$row];
 		if ($calls !== $mode * count($types) || $algorithms !== 2 * $mode || $descriptors !== $mode * $kinds) {
 			throw new RuntimeException("Unexpected calls $calls, algorithms $algorithms, descriptors $descriptors");
 		}
@@ -76,7 +76,7 @@ $program = (new Program_Frontend())->prepare((new Module_Loader())->load("$root/
 foreach ((new Lowering_Publication($program))->finish() as $unit) {
 	if (count($unit->algorithms) !== 2) throw new RuntimeException('Lost recursive algorithms');
 	foreach ($unit->algorithms as $plan) {
-		if ($plan->needs !== [0] || $plan->forward !== [0]) throw new RuntimeException('Missing transitive descriptor');
+		if ($plan->needs !== [0] || array_keys($plan->projections()) !== ['d0'] || count($plan->edges) !== 1) throw new RuntimeException('Missing transitive descriptor');
 	}
 }
 

@@ -131,6 +131,17 @@ final class Scalar_Llvm
 		$external = [];
 		foreach ($unit->shared_imports as $name => [$projections, $arity]) $external[$name] = [count($projections), $arity];
 		foreach ($unit->descriptors as $kind => $projection) {
+			if ($kind === 'equal_text' || $kind === 'equal_word') {
+				$this->definitions .= "define internal i64 @g_$kind(ptr %a, ptr %b) nounwind {\n";
+				if ($kind === 'equal_text') {
+					$this->uses_string_storage = true;
+					$this->definitions .= "  %cmp = call i64 @scpp_string_compare(ptr %a, ptr %b)\n  %same = icmp eq i64 %cmp, 0\n";
+				} else {
+					$this->definitions .= "  %x = load i64, ptr %a, align 1\n  %y = load i64, ptr %b, align 1\n  %same = icmp eq i64 %x, %y\n";
+				}
+				$this->definitions .= "  %word = zext i1 %same to i64\n  ret i64 %word\n}\n";
+				continue;
+			}
 			if ($projection instanceof table_provider) {
 				$this->definitions .= Llvm_Generics::table($projection, $unit->visibility !== null);
 				continue;
@@ -191,11 +202,6 @@ final class Scalar_Llvm
 					. " ptr @g.copy.$copy, ptr @g.drop.$copy, ptr $children }, i64 $projection->low, i64 $projection->high, ptr @$move, ptr @$assign }\n";
 				continue;
 			}
-			if ($projection instanceof lowered_replacement) {
-				$assign = $this->replacement_symbol($projection->storage);
-				$this->definitions .= "@g_$kind = private constant ptr @$assign\n";
-				continue;
-			}
 			if ($kind === 'string') {
 				$this->uses_string_storage = true;
 				$this->declare_native_drop(type_registry::native_destructor('string'));
@@ -212,37 +218,22 @@ final class Scalar_Llvm
 		}
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
-		if (array_any($bodies, static fn(shared_generic_plan $p): bool => $p->ordinary || array_any($p->operations,
-			static fn($step): bool => is_array($step) && in_array($step[0], ['check', 'divide', 'remainder'], true)))) {
+		if ($bodies) {
 			$this->definitions .= "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
 		}
 		foreach ($bodies as $name => $plan) {
-			foreach ($plan->uses as $op) {
-				if ($op === generic_vector_op::clear) $this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
-				if ($op === generic_vector_op::reserve) $this->scalar_helpers['void @scpp_seq_reserve'] = "declare void @scpp_seq_reserve(ptr, i64, i64)\n";
-				if ($op === generic_vector_op::resize) $this->scalar_helpers['void @scpp_seq_resize'] = "declare void @scpp_seq_resize(ptr, i64, ptr, i64)\n";
-				if ($op === generic_vector_op::remove) $this->scalar_helpers['seq_remove'] = "declare i64 @scpp_seq_remove(ptr, i64) nounwind\n";
-				if ($op === generic_vector_op::replace) $this->scalar_helpers['vector_replace'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
-				if ($op === generic_vector_op::slot || $op === generic_vector_op::read || $op === generic_vector_op::replace) $this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
-				if ($op === generic_vector_op::append) $this->scalar_helpers['seq_append_snapshot'] = "declare void @scpp_seq_append_snapshot(ptr, ptr)\n";
-			}
-			if ($plan->copies || $plan->locals) $this->uses_personality = true;
 			if ($plan->callee !== null) $external[$plan->callee] = [count($plan->forward), count($plan->arguments)];
-			if ($plan->ordinary) {
-				$prefix = isset($unit->algorithms[$name]) ? '' : 'available_externally ';
-				$force = $unit->visibility?->inline($plan) ? ' alwaysinline' : '';
-				$params = array_map(static fn(string $id): string => "ptr %$id", array_keys($plan->projections()));
-				$entry = '';
-				foreach ($plan->inputs as $i => $slot) {
-					$params[] = $slot < 0 ? "ptr %raw$i" : "ptr %p$i";
-					if ($slot < 0) $entry .= "  %p$i = alloca i64\n  %fixed$i = load i64, ptr %raw$i\n  store i64 %fixed$i, ptr %p$i\n";
-				}
-				$params[] = 'ptr %out';
-				$header = "define {$prefix}void @scpp_g_" . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ')' . $force;
-				$this->definitions .= $this->definition($unit->operations[$name], $header, $entry);
-				continue;
+			$prefix = isset($unit->algorithms[$name]) ? '' : 'available_externally ';
+			$force = $unit->visibility?->inline($plan) ? ' alwaysinline' : '';
+			$params = array_map(static fn(string $id): string => "ptr %$id", array_keys($plan->projections()));
+			$entry = '';
+			foreach ($plan->inputs as $i => $slot) {
+				$params[] = $slot < 0 ? "ptr %raw$i" : "ptr %p$i";
+				if ($slot < 0) $entry .= "  %p$i = alloca i64\n  %fixed$i = load i64, ptr %raw$i\n  store i64 %fixed$i, ptr %p$i\n";
 			}
-			$this->definitions .= Llvm_Generics::algorithm($plan, $unit->operations[$name] ?? [], !isset($unit->algorithms[$name]), isset($visible[$name]) && $unit->visibility->force);
+			$params[] = 'ptr %out';
+			$header = "define {$prefix}void @scpp_g_" . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ')' . $force;
+			$this->definitions .= $this->definition($unit->operations[$name], $header, $entry);
 		}
 		foreach (array_diff_key($external, $bodies) as $name => [$descriptors, $inputs]) {
 			$this->definitions .= 'declare void @scpp_g_' . Lowered_Declarations::symbol($name) . '('

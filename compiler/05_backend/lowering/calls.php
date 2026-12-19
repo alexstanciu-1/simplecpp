@@ -96,7 +96,7 @@ trait Scalar_Calls
 		$local = $site->callable_binding();
 		$closure = $local === null ? null : ($this->locals[spl_object_id($local)] ?? null);
 		if (($closure instanceof lowered_closure && $closure->contract->owner_payloads)
-			|| ($signature !== null && ($signature->shared?->operations || $signature->owner_payloads || $signature->indirect_result() || $signature->output === 'string' || in_array('snapshot', $signature->inputs, true) || in_array('string', $signature->parameter_types, true)))
+			|| ($signature !== null && ($signature->shared || $signature->owner_payloads || $signature->indirect_result() || $signature->output === 'string' || in_array('snapshot', $signature->inputs, true) || in_array('string', $signature->parameter_types, true)))
 			|| self::box_kind($site->type_def()) !== null || Lowered_Declarations::managed_record($site->type_def()) || in_array($site->type_def(), [type_vector_string::instance(), type_vector_int64::instance()], true) || self::error_type($site->type_def()) !== null || ($signature === null && $site->type_def()->scalar_kind() === value_kind::string) || $site->type_def() instanceof record_handle_definition) {
 			$this->scoped(fn() => $this->call($site));
 			return;
@@ -125,16 +125,14 @@ trait Scalar_Calls
 				elseif ($type === type_float64::instance() && $p->mode !== passing_mode::value) $types[$i] = 'f64';
 			}
 			$result = $target->return_type_def();
-			if ($this->function->signature->shared?->ordinary) {
+			if ($this->function->signature->shared) {
 				$signature = new scalar_signature($plan->name, $inputs, null, false, output: $plan->fixed_result ? 'i64' : 'element');
-				$signature->forward_element($plan);
+				$signature->forward_element($plan, $this->function->signature->shared);
 				return $signature;
 			}
 			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? 'i64';
-			if ($plan->ordinary && $result instanceof native_module_value) $output = self::native_value_name($result);
+			if ($result instanceof native_module_value) $output = self::native_value_name($result);
 			$signature = new scalar_signature($plan->name, $inputs, null, $result === type_void::instance(), $types, $output);
-			if ($plan->vector && isset($plan->uses['replace']) && $target->generic_arguments[0] instanceof record_type_definition)
-				$this->sequence_type($target->parameter_type(0));
 			$signature->bind_shared($plan, $target);
 			return $signature;
 		}
@@ -582,6 +580,20 @@ trait Scalar_Calls
 			$this->discard_static_qualifier($site->receiver);
 		}
 		$ordered = $this->arguments($site, $signature, $receiver !== null);
+		if ($physical = $signature->projected) {
+			foreach ($ordered as $i => $value) {
+				if ($value instanceof scalar_place) continue;
+				$ordered[$i] = $this->function->place();
+				$this->function->store($ordered[$i], $value);
+			}
+			if ($receiver) foreach ($site->implementation()->parent->fields as $field)
+				$ordered[] = $this->function->field($receiver, $field->short_name);
+			$out = $destination ?? $this->function->place($signature->output);
+			foreach ($site->type_def()->declaration->fields as $field)
+				$ordered[] = $this->function->field($out, $field->short_name);
+			$this->function->define(scalar_opcode::call, $ordered, $physical);
+			return $destination === null ? $this->function->load($out) : $out->name;
+		}
 		if ($signature->shared !== null) {
 			foreach ($ordered as $i => $value) {
 				if ($value instanceof scalar_place) {
@@ -589,7 +601,7 @@ trait Scalar_Calls
 						$ordered[$i] = $this->function->field($value, $signature->element_member);
 					}
 					// Only adapt a normalized narrow borrow after all written arguments have run.
-					if ($signature->shared->ordinary && $signature->inputs[$i] === 'view'
+					if ($signature->inputs[$i] === 'view'
 						&& $signature->shared->inputs[$i] === $signature->shared->result && $value->type === 'i64'
 						&& in_array($signature->result_slot, lowered_layout::NARROW_WORDS, true)) {
 						$ordered[$i] = $this->function->place($signature->result_slot);
@@ -717,6 +729,11 @@ trait Scalar_Calls
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			if ($target instanceof generic_call_binding) {
 				$input = $target->parameter_type($slot);
+				if ($signature->forwarded && $this->function->signature->shared->whole) {
+					$source = $this->function->signature->shared->copies[$slot] ?? null;
+					$args[$slot] = $source === null ? $this->reference($operand) : $this->element_acquire($operand, "d$source");
+					continue;
+				}
 				if ($signature->forwarded && generic_call_binding::collection($input)) {
 					$args[$slot] = $this->reference($operand);
 					continue;
@@ -727,7 +744,7 @@ trait Scalar_Calls
 					continue;
 				}
 				if ($input instanceof generic_parameter_type) {
-					// Symbolic bodies admitted here cannot mutate or expose an Integer input.
+					// A callee that writes an Integer parameter takes its own private copy.
 					$args[$slot] = $operand instanceof ast_name_expression && ($signature->inputs[$slot] === 'view' || $this->integer_element)
 						? $this->reference($operand) : $this->element_acquire($operand);
 					continue;

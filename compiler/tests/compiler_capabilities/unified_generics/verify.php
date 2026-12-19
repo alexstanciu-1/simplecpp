@@ -16,14 +16,14 @@ foreach ($program->files as $file) foreach ($file->functions() as $fn) {
 	if (!$fn->is_generic_template()) continue;
 	if ($file->generic_implementations($fn)) throw new RuntimeException("Unexpected specialization of {$fn->name()}");
 	if ($fn->name() !== 'unused') continue;
-	if ($fn->shared_plan || !$fn->generic_summary?->ordinary) throw new RuntimeException('Unexpected unused publication');
+	if ($fn->shared_plan || !$fn->generic_summary) throw new RuntimeException('Unexpected unused publication');
 	$lowered = (new Scalar_Function_Lowering([], new Lowered_Declarations()))->element_body($fn);
 	$unrequested = (bool)$lowered->instructions;
 }
 $actual = [];
 foreach ((new Lowering_Publication($program))->finish() as $unit) {
 	foreach ($unit->algorithms as $name => $plan) {
-		if (!$plan->ordinary || !$unit->operations[$name] instanceof scalar_function || count($plan->projections()) !== 1)
+		if (!$unit->operations[$name] instanceof scalar_function || count($plan->projections()) !== 1)
 			throw new RuntimeException("Unexpected body for $name");
 		$actual[] = $name;
 	}
@@ -40,7 +40,7 @@ foreach ([$scalar . $rows, $rows . $scalar] as $calls) {
 	file_put_contents("$root/main.phs", 'function probe<T>(T $x):T {return $x;}' . $calls . ' return 0;');
 	$mixed = $load("$root/module.json");
 	foreach ($mixed->files as $file) foreach ($file->functions() as $fn) {
-		if ($fn->name() === 'probe' && (!$fn->shared_plan?->ordinary || $file->generic_implementations($fn)))
+		if ($fn->name() === 'probe' && (!$fn->shared_plan || $file->generic_implementations($fn)))
 			throw new RuntimeException('Mixed callers must retain one shared declaration');
 	}
 }

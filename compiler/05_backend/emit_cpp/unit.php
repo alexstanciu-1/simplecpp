@@ -95,46 +95,32 @@ final class Scalar_Cpp
 	}
 
 	/** METHODS */
-	/** Include each private descriptor definition once in a consuming unit. */
-	private function generic_header(bool $replace): void
-	{
-		$header = $replace ? 'generic_replacement' : 'generic_storage';
-		$this->module_headers[$header] ??= file_get_contents(__DIR__ . "/../native/$header.hpp");
-	}
-
 	/** Emit the lowered definitions belonging to this source. */
 	public function unit(structured_unit $unit): void
 	{
 		if ($unit->algorithms || $unit->shared_imports) {
 			require_once __DIR__ . '/generics.php';
-			// A replacement-only caller needs neither the copy/drop descriptor nor relocation support.
 			$bodies = $unit->algorithms + ($unit->visibility?->plans ?? []);
-			foreach ($unit->shared_imports as [$projections]) {
-				foreach ($projections as [, $kind]) $this->generic_header($kind === generic_projection::replace || $kind === generic_projection::layout);
-			}
+			$this->module_headers['generic_storage'] ??= file_get_contents(__DIR__ . '/../native/generic_storage.hpp');
 			foreach ($bodies as $plan) {
-				foreach ($plan->projections() as [, $kind]) $this->generic_header($kind === generic_projection::replace || $kind === generic_projection::layout);
-				if (!$plan->vector && !in_array($plan->collection, ['vector', 'rows', 'header'], true)) continue;
+				if (!in_array($plan->collection, ['vector', 'rows', 'header'], true)) continue;
 				$this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
-				if (!$plan->ordinary && array_any($unit->operations[$plan->name], static fn($step): bool => $step instanceof lowered_vector_operation
-					&& $step->word_fill !== null)) $this->generic_header(false);
+
 			}
 			foreach ($unit->descriptors as $name => $projection) {
+				if ($name === 'equal_text') {
+					$this->uses_string_library = true;
+					$this->definitions .= "static int64_t g_equal_text(const void* a, const void* b) { return scpp::str::compare_bytes(*static_cast<const scpp::string*>(a), *static_cast<const scpp::string*>(b), false) == 0; }\n";
+				}
+				if ($name === 'equal_word')
+					$this->definitions .= "static int64_t g_equal_word(const void* a, const void* b) { return __builtin_memcmp(a, b, 8) == 0; }\n";
 				if ($projection instanceof table_provider) {
 					$this->module_headers['hashes'] = "#include <scpp/hashes.hpp>\n";
 					if ($projection->kind === 'hash_owner') $this->uses_application_hashes = true;
 					$this->module_headers['generic_table'] ??= file_get_contents(__DIR__ . '/../native/generic_table.hpp');
 				}
 				if ($projection instanceof lowered_element_layout && $projection->owner) $this->uses_owners = true;
-				if (!$projection instanceof lowered_replacement) continue;
-				$type = $projection->storage;
-				if ($header = vector_storage_kind::tryFrom($type)?->slot_header()) $this->module_headers[$header] = "#include <$header>\n";
-				if ($type === 'shared' || $type === 'weak' || $type === 'sequence') $this->uses_sequences = true;
-				$assign = match ($type) {
-					'shared' => 'scpp_ir::replace_owner<false>', 'weak' => 'scpp_ir::replace_owner<true>',
-					default => 'scpp_generic::assign<' . self::result_type($type) . '>',
-				};
-				$this->definitions .= "static constexpr scpp_generic::replacement g_{$name}{ $assign };\n";
+
 			}
 			$this->definitions .= Cpp_Generics::algorithms($unit, $this->definition(...));
 		}

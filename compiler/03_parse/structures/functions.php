@@ -862,6 +862,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public private(set) array $generic_arguments /** array<string,type_definition> */ = [];
 	/** Source-local return edge, before graph closure. */
 	public private(set) ?shared_generic_plan $generic_summary = null;
+	/** Signature-only binding to the prepared declaration owned by this unit. */
+	public private(set) ?ast_function_declaration $shared_body = null;
 	/** Settled implementation or adapter convention after all sources join. */
 	public private(set) ?shared_generic_plan $shared_plan = null;
 
@@ -933,6 +935,11 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function summarize_generic(?shared_generic_plan $summary): void
 	{
 		$this->generic_summary = $summary;
+	}
+
+	public function bind_shared_body(?self $body): void
+	{
+		$this->shared_body = $body;
 	}
 
 	public function publish_shared_plan(?shared_generic_plan $plan): void
@@ -1123,7 +1130,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** Start a new sequential analysis run; incremental reader quiescence is not implemented here. */
 	public function reset_preparation(): void
 	{
-		$this->generic_summary = $this->shared_plan = null;
+		$this->generic_summary = $this->shared_plan = $this->shared_body = null;
 		$this->return_type_def = null;
 		$this->reference_return_origin = null;
 		$this->method_contract_ready = false;

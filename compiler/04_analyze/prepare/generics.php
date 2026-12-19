@@ -187,7 +187,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
-		if ($plan->ordinary) {
+		if ($plan->equality && self::equality_provider($this->generic_arguments[$plan->result]) === null) return false;
+		if (!$plan->whole) {
 			if ($plan->collection === 'hash' && !self::table_policy($this->parameters[0])) return false;
 			if ($plan->collection === 'rows') return self::element_provider($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
@@ -199,21 +200,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 					|| (isset($plan->uses['replace']) && !vector_storage_kind::replaceable($type))) return false;
 			}
 			return array_all($this->generic_arguments, self::element_provider(...));
-		}
-		if ($plan->vector) {
-			$type = $this->generic_arguments[0];
-			if (isset($plan->uses['slot']) && Resolved_Value::storage_mode($type) === value_storage_mode::weak) return false;
-			if (($plan->locals || isset($plan->uses['read'])) && !vector_storage_kind::word_slot($type) && !self::storage_provider($type)) return false;
-			foreach ($plan->uses as $op) {
-				$qualified = match ($op) {
-					generic_vector_op::replace => vector_storage_kind::replaceable($type),
-					generic_vector_op::remove => vector_storage_kind::removable($type),
-					generic_vector_op::resize, generic_vector_op::append => vector_storage_kind::transferable($type),
-					default => true,
-				};
-				if (!$qualified) return false;
-			}
-			return true;
 		}
 		// A borrowed container can copy its retained storage without exposing any element.
 		if (!self::collection($this->output) && array_any($this->generic_arguments, static fn($type): bool => !self::addressable($type))) return false;
@@ -230,11 +216,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
 		$physical = [];
-		if ($plan?->ordinary) foreach ($plan->inputs as $i => $slot) {
+		if ($plan && !$plan->whole) foreach ($plan->inputs as $i => $slot) {
 			if ($slot >= 0 && !self::collection($this->parameters[$i]) && $this->parameters[$i] !== type_string::instance()) $physical[$i] = true;
-		}
-		if ($plan?->vector) foreach ($plan->inputs as $i => $slot) {
-			if ($slot === 0 && !vector_storage_kind::direct_element($this->parameters[$i])) $physical[$i] = true;
 		}
 		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback || $physical !== $this->physical_inputs;
 		$this->physical_inputs = $physical;
@@ -250,10 +233,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return null;
 		$binders = array_values($fn->generic_arguments);
 		$binding = new self($family, $arguments);
-		$unified = getenv('SCPP_SHARED_GENERICS') === 'unified';
+		$unified = Generic_Policy::route() === 'unified';
 		if ($unified) require_once __DIR__ . '/shared_generics.php';
 		$collection = $unified ? Element_Contract::receiver($fn) : null;
-		$ordinary = $unified && ($collection || in_array($fn->return_type_def(), $binders, true))
+		$ordinary = $unified && ($collection || in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true) || in_array($fn->return_type_def(), $binders, true))
 			&& array_all($arguments, self::element_provider(...));
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
 		$vector = count($binders) === 1 && $receiver instanceof vector_type_definition && $receiver->element_type === $binders[0];
@@ -286,13 +269,23 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$binding->parameters[] = $type;
 		}
 		$result = $fn->return_type_def();
-		$fixed = ($vector || $collection) && ($result === type_bool::instance() || $result === type_void::instance());
+		$fixed = ($vector || $collection) && ($result === type_bool::instance() || $result === type_void::instance())
+			|| ($ordinary && ($result === type_bool::instance() || $result instanceof type_nullable_int64));
 		if (!$fixed && !($collection instanceof hash_type_definition && $result === $collection->value_type) && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
 		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
 		if (self::collection($output) && !self::copy_provider($output)) return null;
 		$binding->output = $output;
 		return $binding;
+	}
+
+	/** Only representations with established exact equality use this projection. */
+	public static function equality_provider(type_definition $type): ?string
+	{
+		if ($type === type_string::instance()) return 'text';
+		if ($type === type_registry::integer() || $type instanceof enum_type_definition
+			|| Resolved_Value::storage_mode($type) === value_storage_mode::shared) return 'word';
+		return null;
 	}
 
 	/** Use the native key policy only for layouts with published entry and traversal operations. */
@@ -373,6 +366,19 @@ final class Generic_Functions
 	public private(set) array $visibility = [];
 
 	/** METHODS */
+	/** Track route changes even when the callable's source signature stays stable. @param array<string,array<string,string>> $routes */
+	public function collect_routes(array &$routes): void
+	{
+		foreach ($this->demands as $id => $keys) {
+			if (!isset($this->caller_sources[$id])) continue;
+			foreach ($keys as $key => $_) {
+				$function = $this->instances[$key]->function ?? null;
+				if ($plan = $function?->shared_body?->generic_summary)
+					$routes[$this->caller_sources[$id]][$function->symbol_key()] = $plan->name . '/' . count($plan->inputs);
+			}
+		}
+	}
+
 	/** Give the caller a settled signature and defer body work to its owning source. @param type_definition[] $arguments */
 	public function request(ast_function_body $caller, symbol_entry $family, ast_function_declaration $origin,
 		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies): symbol_entry|generic_call_binding
@@ -387,7 +393,10 @@ final class Generic_Functions
 			return $binding;
 		}
 		$key = $this->intern($family, $origin, $arguments, $symbols, $dependencies);
-		if (!$caller->parent->is_symbolic_generic()) $this->demands[spl_object_id($caller)][$key] = true;
+		if (!$caller->parent->is_symbolic_generic()) {
+			$this->demands[spl_object_id($caller)][$key] = true;
+			$this->caller_sources[spl_object_id($caller)] = $caller->dependency_source_key();
+		}
 		return $this->instances[$key]->target;
 	}
 
@@ -484,6 +493,8 @@ final class Generic_Functions
 				$this->signature($item, $origin, $symbols, $dependencies);
 			}
 			$function = $item->function;
+			if ($graph && Element_Contract::bind_product($function, $origin, $origin->name())) continue;
+			$function->bind_shared_body(null);
 			if ($function->optional_body() === null) Parser::generic_body($function);
 			$body = $function->body();
 			if (!$body->is_prepared()) {
@@ -511,6 +522,7 @@ final class Generic_Functions
 				unset($this->instances[$key]);
 				continue;
 			}
+			if ($item->function->shared_body && !isset($this->published[$key])) $work?->change_source($item->function->dependency_source_key());
 			$item->function->root()->publish_generic($item->origin, $item->function);
 			$this->published[$key] = $item->function;
 		}
@@ -722,10 +734,26 @@ final class Generic_Record_Methods
 	private array $methods /** array<string,generic_record_method> */ = [];
 	/** @var array<int,array<string,bool>> Current requests by caller identity. */
 	private array $demands /** array<int,array<string,bool>> */ = [];
+	/** @var array<int,string> Source for each call that depends on a method convention. */
+	private array $caller_sources = [];
 	/** @var array<string,bool> Abstract check roots in the current publication. */
 	private array $templates /** array<string,bool> */ = [];
 
 	/** METHODS */
+	/** Track route changes even when the callable's source signature stays stable. @param array<string,array<string,string>> $routes */
+	public function collect_routes(array &$routes): void
+	{
+		foreach ($this->demands as $id => $keys) {
+			if (!isset($this->caller_sources[$id])) continue;
+			foreach ($keys as $key => $_) {
+				if (!isset($this->methods[$key])) continue;
+				$function = $this->methods[$key]->target->declaration();
+				if ($plan = $function?->shared_body?->generic_summary)
+					$routes[$this->caller_sources[$id]][$function->symbol_key()] = $plan->name . '/' . count($plan->inputs);
+			}
+		}
+	}
+
 	/** Settle the selected signature and defer body work to preparation of the defining source. */
 	public function request(ast_record_declaration $record, ast_function_declaration $origin, scope $symbols,
 		Dependency_Watches $dependencies, ?dependency_watcher $caller, ?type_definition $element = null): symbol_entry
@@ -736,6 +764,7 @@ final class Generic_Record_Methods
 		$this->methods[$key] = $item;
 		if ($caller === null) $this->templates[$key] = true;
 		elseif (!$caller instanceof ast_function_body || !$caller->parent->is_symbolic_generic()) {
+			if ($caller instanceof ast_function_body) $this->caller_sources[spl_object_id($caller)] = $caller->dependency_source_key();
 			$this->demands[spl_object_id($caller)][$key] = true;
 		}
 		return $item->target;
@@ -743,7 +772,7 @@ final class Generic_Record_Methods
 
 	public function forget(dependency_watcher $caller): void
 	{
-		unset($this->demands[spl_object_id($caller)]);
+		unset($this->demands[spl_object_id($caller)], $this->caller_sources[spl_object_id($caller)]);
 	}
 
 	/** A source edit replaces the private method without changing its callable slot. */
@@ -772,6 +801,7 @@ final class Generic_Record_Methods
 			$body = $item->target->declaration()->optional_body();
 			if ($body !== null) $private_bodies[spl_object_id($body)] = true;
 		}
+		$abstract = [];
 		$pending = array_fill_keys(array_keys($this->templates), []);
 		foreach ($this->demands as $caller => $keys) {
 			if (!isset($private_bodies[$caller])) $pending += array_fill_keys(array_keys($keys), []);
@@ -790,6 +820,18 @@ final class Generic_Record_Methods
 			$origin = $family->method($item->name);
 			$this->settle_signature($item, $origin, $symbols, $dependencies);
 			$method = $item->target->declaration();
+			$id = spl_object_id($origin);
+			if (isset($this->templates[$key])) $abstract[$id] = $method;
+			elseif (isset($abstract[$id]) && Generic_Policy::route() === 'unified') {
+				require_once __DIR__ . '/shared_generics.php';
+				$previous = $method->shared_body;
+				if (Element_Contract::bind_product($method, $abstract[$id], $family->name() . '::' . $origin->short_name)) {
+					if (!$previous) $work?->change_source($method->dependency_source_key());
+					$origin->root()->publish_generic_method($method);
+					continue;
+				}
+			}
+			$method->bind_shared_body(null);
 			if ($method->optional_body() === null) Parser::generic_body($method);
 			$body = $method->body();
 			if (!$body->is_prepared()) {

@@ -53,6 +53,10 @@ trait Scalar_Cpp_Function
 			$text .= "    alignas($type) unsigned char storage_$name" . "[sizeof($type)];\n";
 		}
 		foreach ($fn->places as $place) {
+			if ($d = $fn->forwarded_storage[$place->name] ?? null) {
+				$text .= "    void* $place->name = scpp_generic::aligned(__builtin_alloca({$d}->stride + {$d}->alignment - 1), {$d}->alignment);\n";
+				continue;
+			}
 			if ($place->type === 'element') {
 				$text .= "    alignas(8) unsigned char $place->name" . "[" . shared_generic_plan::SLOT_BYTES . "];\n";
 				continue;
@@ -88,6 +92,23 @@ trait Scalar_Cpp_Function
 				foreach ($step->transferred() as $guard) $text .= "    guard_$guard->name.receiver = nullptr;\n";
 				$step = $step->step;
 			}
+			if ($step instanceof integer_quotient) {
+				$a = $this->value($step->left);
+				$b = $this->value($step->right);
+				$error = $step->remainder ? 'modulo_by_zero' : 'division_by_zero';
+				$op = $step->remainder ? '%' : '/';
+				$text .= "    if (!($b)) throw std::domain_error(\"$error\");\n"
+					. "    {$step->out->name} = static_cast<int64_t>(static_cast<__int128>($a) $op ($b));\n";
+				continue;
+			}
+			if ($step instanceof element_comparison) {
+				$text .= "    {$step->out->name} = eq({$step->left->name}, {$step->right->name});\n";
+				continue;
+			}
+			if ($step instanceof collection_word_result && $step->present !== null) {
+				$text .= "    { int64_t parts[2] = {" . (int)$step->present . ", " . $this->value($step->word) . "}; __builtin_memcpy(out, parts, sizeof(parts)); }\n";
+				continue;
+			}
 			if ($step instanceof collection_word_result) {
 				$text .= "    ::new (out) int64_t(" . $this->value($step->word) . ");\n";
 				continue;
@@ -99,13 +120,15 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_element) {
 				$to = $step->to->name;
 				$from = $step->from->name;
-				$d = 'static_cast<const scpp_generic::element_descriptor*>(d0)';
+				$d = "static_cast<const scpp_generic::element_descriptor*>($step->descriptor)";
+				if ($step->destination_parameter) $to = "const_cast<void*>($to)";
 				$text .= match ($step->action) {
 					element_action::bytes => "    __builtin_memcpy($to, $from, d0->stride);\n",
 					element_action::copy => "    {$step->descriptor}->copy($step->descriptor, $to, $from);\n",
-					element_action::replace => "    {$d}->assign(d0, $to, $from);\n",
+					element_action::replace => "    {$d}->assign($step->descriptor, $to, $from);\n",
 					element_action::commit => "    {$d}->commit(d0, $to, $from);\n",
 					element_action::widen => "    $to = {$d}->widen($from);\n",
+					element_action::truncate => "    __builtin_memcpy($to, scpp_generic::slot_bytes($from, d0->stride), d0->stride);\n",
 					element_action::checked => "    {$d}->checked($to, $from);\n",
 				};
 				continue;
@@ -788,10 +811,13 @@ trait Scalar_Cpp_Function
 				scalar_opcode::integer_to_float => "__builtin_bit_cast(int64_t, static_cast<double>($args[0]))",
 				scalar_opcode::is_zero => "($args[0] == 0)",
 				scalar_opcode::sign => "(($args[0] > 0) - ($args[0] < 0))",
+				scalar_opcode::wrapping_add => "static_cast<int64_t>(uint64_t($args[0]) + uint64_t($args[1]))",
 				scalar_opcode::add => implode(' + ', $args),
+				scalar_opcode::wrapping_subtract => "static_cast<int64_t>(uint64_t($args[0]) - uint64_t($args[1]))",
 				scalar_opcode::subtract => implode(' - ', $args),
 				scalar_opcode::bit_xor => '(' . implode(' ^ ', $args) . ')',
 				scalar_opcode::bit_or => '(' . implode(' | ', $args) . ')',
+				scalar_opcode::wrapping_multiply => "static_cast<int64_t>(uint64_t($args[0]) * uint64_t($args[1]))",
 				scalar_opcode::multiply => implode(' * ', $args),
 				scalar_opcode::call => ($step->indirect?->name ?? 'fn_' . $step->callee->name) . '(' . implode(', ', $args) . ')',
 				scalar_opcode::timer => "co_await scpp::async::delay_ms($args[0])",

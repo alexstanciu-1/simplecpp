@@ -20,7 +20,7 @@ $forms = [
 	['vector<T> &$a', 'void', '$x T=$a[0];$a[0]=$a[1];$a[1]=$x;', 'AAAAAAEEEES'],
 	['vector<T> &$a', 'void', '$x T=$a[0];if (count($a)>1) {return;} $a[]=$x;', 'AAAAAAEEEES'],
 ];
-foreach ([0, 1, 'unified'] as $sharing) {
+foreach ([0, 'unified'] as $sharing) {
 	putenv("SCPP_SHARED_GENERICS=$sharing");
 	$counts = [];
 	foreach ($forms as [$params, $result, $body, $expected]) {

@@ -169,7 +169,7 @@ final class Lowering_Publication
 					}
 					if ($decl->shared_plan !== null) {
 						$unit->algorithms[$decl->name()] = $decl->shared_plan;
-						if ($decl->shared_plan->ordinary) $this->shared[$decl->name()] = $decl;
+						$this->shared[$decl->name()] = $decl;
 					}
 					$implementations = match (true) {
 						$decl->is_generic_template() => $file->generic_implementations($decl),
@@ -178,6 +178,13 @@ final class Lowering_Publication
 					};
 					foreach ($implementations as $fn) {
 						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn, $this->layouts);
+						if ($abstract = $fn->shared_body) {
+							$plan = $abstract->generic_summary;
+							$signature->project_fields($plan, $fn->return_type_def());
+							$unit->algorithms[$plan->name] = $plan;
+							$this->shared[$plan->name] = $abstract;
+							continue;
+						}
 						if (($reader = Lowered_Private_Readers::signature($fn, $signature)) !== null) {
 							$this->layouts->private_readers[spl_object_id($fn)] = $reader;
 						}
@@ -287,17 +294,12 @@ final class Lowering_Publication
 		}
 		$units = $selected === null ? $this->units : array_intersect_key($this->units, $selected);
 		// Lower each requested owner once, then share only its immutable instructions with visible callers.
-		$streams = [];
+		$lowered_bodies = [];
 		foreach ($units as $unit) {
 			foreach ($unit->algorithms + ($unit->visibility?->plans ?? []) as $name => $plan) {
-				if ($plan->ordinary) {
-					$unit->operations[$name] = $streams[$name] ??= (new Scalar_Function_Lowering($this->signatures, $this->layouts))
-						->element_body($this->shared[$name]);
-					$unit->collect_shared($unit->operations[$name]);
-					continue;
-				}
-				if (!$plan->operations) continue;
-				$unit->operations[$name] = $streams[$name] ??= lowered_vector_operation::lower($plan);
+				$unit->operations[$name] = $lowered_bodies[$name] ??= (new Scalar_Function_Lowering($this->signatures, $this->layouts))
+					->element_body($this->shared[$name]);
+				$unit->collect_shared($unit->operations[$name]);
 			}
 			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {
 				$next_expression = 0;

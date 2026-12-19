@@ -117,11 +117,21 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
-		if ($this->integer_element && $value->type_def() instanceof generic_parameter_type) return $this->element_word($value);
-		if ($this->integer_element && $value instanceof ast_binary_expression && ($value->left->type_def() instanceof generic_parameter_type
-			|| $value->right->type_def() instanceof generic_parameter_type)) {
-			return $this->function->define(self::integer_word_opcode($value->operator), [$this->value($value->left), $this->value($value->right)]);
+		if ($value instanceof ast_binary_expression && $this->function->signature->shared?->equality && $value->left->type_def() instanceof generic_parameter_type)
+			return $this->element_comparison($value);
+		if ($this->integer_element && $value instanceof ast_cast_expression) {
+			$input = $this->value($value->operand);
+			if (!$value->type_def() instanceof generic_parameter_type || $value->conversion() !== value_conversion::integer_checked) return $input;
+			$word = $this->function->place();
+			$this->function->store($word, $input);
+			$this->function->instructions[] = new lowered_element(element_action::checked, $this->function->place('element'), $word);
+			return $input;
 		}
+		if ($this->integer_element && $value instanceof ast_binary_expression && in_array($value->operator, type_registry::INTEGER_ARITHMETIC, true)) {
+			$left = $this->value($value->left);
+			return $this->element_calculation($value->operator, $left, $this->value($value->right), $value->execution_type() instanceof generic_parameter_type);
+		}
+		if ($this->integer_element && $value->type_def() instanceof generic_parameter_type) return $this->element_word($value);
 		if (($moved = self::moved_source($value)) !== null)
 			return $this->value($moved);
 		if (!$value->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($value)) !== null) {

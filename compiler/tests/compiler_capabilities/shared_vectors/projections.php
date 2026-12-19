@@ -34,10 +34,10 @@ foreach (['cpp' => 'cpp', 'llvm' => 'll'] as $backend => $ext) {
 	preg_match_all('/^' . $prefix . 'fn_\w+_3_put_\w+(\([^\n]*\{\n.*?)^\}/ms', $ops, $puts);
 	if (count($direct[1]) !== 6 || count($puts[1]) !== 1 || !in_array($puts[1][0], $direct[1], true))
 		throw new RuntimeException("Managed fallback drift in $backend");
-	foreach (['string','shared','r_M','vector','sequence'] as $kind) {
-		if (!str_contains($ordinary, "g_replace_$kind")) throw new RuntimeException("Missing $kind assignment in $backend");
+	foreach (['string','shared','i64','vector','sequence'] as $kind) {
+		if (!str_contains($ordinary, "g_element_$kind")) throw new RuntimeException("Missing $kind assignment in $backend");
 	}
-	foreach (['put' => 1, 'sib' => 1, 'get' => 4] as $op => $expected) {
+	foreach (['put' => 1, 'sib' => 1, 'get' => 1] as $op => $expected) {
 		$count = preg_match_all('/^[^\n]*generic_internal_3_' . $op . '_[^\n]*\{$/m', $ops);
 		if ($count !== $expected) throw new RuntimeException("$backend $op produced $count bodies");
 	}

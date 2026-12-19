@@ -50,19 +50,48 @@ enum element_action
 	case commit;
 	case widen;
 	case checked;
+	case truncate;
 }
 
 /** Physical leaves participate in ordinary lexical cleanup and exceptional edges. */
 final class lowered_element implements lowered_operation
 {
 	public function __construct(public private(set) element_action $action, public private(set) scalar_place $to,
-		public private(set) scalar_place $from, public private(set) string $descriptor = 'd0')
+		public private(set) scalar_place $from, public private(set) string $descriptor = 'd0', public private(set) bool $destination_parameter = false)
 	{
 	}
 
 	public function may_throw(): bool
 	{
 		return $this->action === element_action::copy || $this->action === element_action::replace || $this->action === element_action::checked;
+	}
+}
+
+/** Division uses the ordinary exceptional edge and two evaluated words. */
+final class integer_quotient implements lowered_operation
+{
+	public function __construct(public private(set) int|string $left, public private(set) int|string $right,
+		public private(set) scalar_place $out, public private(set) bool $remainder)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Compare two live physical operands through their common equality provider. */
+final class element_comparison implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $left, public private(set) scalar_place $right,
+		public private(set) scalar_place $out)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
 	}
 }
 
@@ -76,7 +105,7 @@ trait Lowered_Elements
 	{
 		$plan = $fn->shared_plan ?? $fn->generic_summary;
 		$element = array_values($fn->generic_arguments)[$plan->result] ?? null;
-		$this->integer_element = $element?->promises(Generic_Capabilities::INTEGER) ?? false;
+		$this->integer_element = !$plan->whole && ($element?->promises(Generic_Capabilities::INTEGER) ?? false);
 		$signature = new scalar_signature($fn->name(), array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
 		$signature->forward_element($plan);
 		return $this->body($fn, signature: $signature);
@@ -86,6 +115,8 @@ trait Lowered_Elements
 	private function element_acquire(ast_expression $value, string $descriptor = 'd0'): scalar_place
 	{
 		$slot = $this->function->place('element');
+		$plan = $this->function->signature->shared;
+		if ($plan->whole || ($plan->storage_only && $plan->edges)) $this->function->forwarded_storage[$slot->name] = $descriptor;
 		if ($descriptor === 'd0') $this->element_construct($slot, $value);
 		else $this->function->instructions[] = new lowered_element(element_action::copy, $slot, $this->reference($value), $descriptor);
 		if ($this->integer_element && $descriptor === 'd0') return $slot;
@@ -102,6 +133,9 @@ trait Lowered_Elements
 		} elseif ($value instanceof ast_call_expression) {
 			$signature = $this->published_direct_signature($value);
 			$this->scoped(fn() => $this->bound_call($value, $signature, $to));
+		} elseif ($value instanceof ast_name_expression && $this->function->signature->shared?->whole) {
+			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $this->reference($value),
+				'd' . $this->function->signature->shared->result);
 		} elseif ($value instanceof ast_name_expression && $value->type_def() instanceof generic_parameter_type) {
 			$this->function->instructions[] = new lowered_element($this->integer_element ? element_action::bytes : element_action::copy, $to,
 				$this->locals[spl_object_id($value->local_binding())]);
@@ -112,9 +146,62 @@ trait Lowered_Elements
 		}
 	}
 
+	/** Acquire operands in source order and end temporary lifetimes before branching. */
+	private function element_comparison(ast_binary_expression $site): string
+	{
+		$result = $this->function->place();
+		$this->scoped(function () use ($site, $result) {
+			$left = $site->left instanceof ast_name_expression ? $this->reference($site->left) : $this->element_acquire($site->left);
+			$right = $site->right instanceof ast_name_expression ? $this->reference($site->right) : $this->element_acquire($site->right);
+			$this->function->instructions[] = new element_comparison($left, $right, $result);
+		});
+		$word = $this->function->load($result);
+		return self::predicate($site->operator) === 'eq' ? $word : $this->function->define(scalar_opcode::is_zero, [$word]);
+	}
+
+	/** Restore the prepared execution width before a later promoted operation. */
+	private function element_calculation(binary_operator $op, int|string $left, int|string $right, bool $restore): string
+	{
+		if ($op === binary_operator::divide || $op === binary_operator::remainder) {
+			$out = $this->function->place();
+			$this->function->instructions[] = new integer_quotient($left, $right, $out, $op === binary_operator::remainder);
+			$value = $this->function->load($out);
+		} else $value = $this->function->define(match ($op) {
+			binary_operator::add => scalar_opcode::wrapping_add,
+			binary_operator::subtract => scalar_opcode::wrapping_subtract,
+			binary_operator::multiply => scalar_opcode::wrapping_multiply,
+		}, [$left, $right]);
+		if (!$restore) return $value;
+		$word = $this->function->place();
+		$this->function->store($word, $value);
+		$slot = $this->function->place('element');
+		$this->function->instructions[] = new lowered_element(element_action::truncate, $slot, $word);
+		return $this->element_load($slot);
+	}
+
+	/** Check a selected place before evaluating the RHS and commit only on success. */
+	private function element_compound(ast_assignment_statement $site): void
+	{
+		if ($site instanceof ast_index_compound) {
+			$base = $this->reference($site->target->receiver);
+			$slot = $this->function->temporary_place('element');
+			$this->function->instructions[] = new collection_leaf('slot', $base, $this->value($site->target->index), slot: $slot);
+		} else $slot = $this->locals[spl_object_id($site->local_def())];
+		$left = $this->element_load($slot);
+		$value = $this->element_calculation($site->operator, $left, $this->value($site->value), $site->execution_type() instanceof generic_parameter_type);
+		$word = $this->function->place();
+		$this->function->store($word, $value);
+		$this->function->instructions[] = new lowered_element(element_action::checked, $slot, $word);
+	}
+
 	private function element_word(ast_expression $value): string
 	{
 		$source = $value instanceof ast_name_expression ? $this->locals[spl_object_id($value->local_binding())] : $this->element_acquire($value);
+		return $this->element_load($source);
+	}
+
+	private function element_load(scalar_place $source): string
+	{
 		$word = $this->function->place();
 		$this->function->instructions[] = new lowered_element(element_action::widen, $word, $source);
 		return $this->function->load($word);

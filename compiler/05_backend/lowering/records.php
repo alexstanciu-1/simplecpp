@@ -168,6 +168,32 @@ trait Lowered_Records
 		return $value;
 	}
 
+	/** Bind the ordinary prepared data constructor to caller-projected field addresses. */
+	private function project_record(ast_local_declaration $local): void
+	{
+		$fn = $local->parent->parent;
+		$plan = $this->function->signature->shared;
+		$first = count($plan->inputs) - $plan->fields;
+		$receiver = count($fn->parameters);
+		if ($local->initializer instanceof ast_this_expression) {
+			for ($i = 0; $i < $plan->fields; ++$i) $values[$i] = new scalar_place('p' . ($receiver + $i), 'element');
+		} else {
+			$call = $local->initializer->record_call;
+			foreach ($call->arguments as $i => $arg) {
+				$slot = $call->named->slots[$i] ?? $i;
+				if ($arg instanceof ast_field_expression) {
+					$index = array_search($arg->field, array_keys($fn->parent->fields), true);
+					if ($index === false) Scalar_Lowering::unsupported($arg);
+					$values[$slot] = new scalar_place('p' . ($receiver + $index), 'element');
+				} else $values[$slot] = $this->reference($arg);
+			}
+		}
+		for ($i = 0; $i < $plan->fields; ++$i) {
+			$this->function->instructions[] = new lowered_element(element_action::replace,
+				new scalar_place('p' . ($first + $i), 'element'), $values[$i], "d$i", destination_parameter: true);
+		}
+	}
+
 	/** Construct in local storage or assign a previously snapshotted whole value. */
 	private function initialize_record(scalar_place $place, ast_expression $source): void
 	{

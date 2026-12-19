@@ -11,26 +11,26 @@ require_once __DIR__ . '/observe.php';
 $expected = [
 	'int' => 'AAAAAAAA',
 	'string' => 'AAAAAAAA',
-	'S' => 'EAAAAAAA',
-	'C' => 'EAAAAAAA',
-	'weak<S>' => 'LAAAAAAL',
+	'S' => 'AAAAAAAA',
+	'C' => 'AAAAAAAA',
+	'weak<S>' => 'AAAAAAAA',
 	'uint32' => 'AAAAAAAA',
 	'bool' => 'AAAAAAAA',
 	'float' => 'AAAAAAAA',
-	'?int' => 'EAAAAAAA',
+	'?int' => 'AAAAAAAA',
 	'vector<int>' => 'AAAAAAAA',
 	'vector<string>' => 'AAAAAAAA',
-	'vector<S>' => 'EAAAAAAA',
-	'vector<C>' => 'EAAAAAAA',
-	'vector<bool>' => 'EAAAAAAA',
-	'vector<?int>' => 'EAAAAAAA',
-	'M' => 'EAAAAAAA',
+	'vector<S>' => 'AAAAAAAA',
+	'vector<C>' => 'AAAAAAAA',
+	'vector<bool>' => 'AAAAAAAA',
+	'vector<?int>' => 'AAAAAAAA',
+	'M' => 'AAAAAAAA',
 	'H' => 'EEEAAEEE',
 	// Regex publishes a distinct native vector which lacks parameter storage.
-	'?string' => class_exists(\scpp\compiler\type_vector_nullable_string::class) ? 'SSSSSSSS' : 'EAAAAAAA',
+	'?string' => class_exists(\scpp\compiler\type_vector_nullable_string::class) ? 'SSSSSSSS' : 'EEEAAEEE',
 	'int32' => 'AAAAAAAA',
 	'byte' => 'PPPPPPPP',
-	'shared<S>' => 'EAAAAAAA',
+	'shared<S>' => 'AAAAAAAA',
 	'vector<vector<int>>' => 'AAAAAAAA',
 ];
 $operations = [
@@ -66,6 +66,7 @@ foreach ($expected as $type => $row) {
 		}
 		echo "$type $mode $seen\n";
 		$want = $mode === 'share' ? $row : str_replace('A', 'E', $row);
+		if ($mode !== 'share' && $type === 'weak<S>') $want = 'LEEEEEEL';
 		if ($seen !== $want) throw new RuntimeException("Expected $want");
 	}
 }

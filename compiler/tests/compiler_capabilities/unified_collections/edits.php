@@ -66,3 +66,14 @@ foreach (['return count($a);', '$n=0;foreach($a as $v) {$n+=1;} return $n;', 're
 	if (!$files || $files !== contents("$root/ref$i", $llvm) || $resident->run()['emitted_sources']
 		|| !str_contains(implode('', $files), 'scpp_g_relay')) throw new RuntimeException("Transitive descriptor mismatch $backend $policy $i");
 }
+
+// A route change without an edit must retire incompatible prepared calls.
+foreach ([['1', 'shared'], ['unified', 'shared'], ['unified', 'visible'], ['unified', 'inline'],
+	['unified', 'shared'], ['0', 'shared'], [null, null], ['unified', 'visible']] as $i => [$mode, $visibility]) {
+	putenv($mode === null ? "SCPP_SHARED_GENERICS" : "SCPP_SHARED_GENERICS=$mode");
+	putenv($visibility === null ? "SCPP_GENERIC_VISIBILITY" : "SCPP_GENERIC_VISIBILITY=$visibility");
+	$resident->run();
+	$make("switch$i")->run();
+	if (contents("$root/transitive", $llvm) !== contents("$root/switch$i", $llvm) || $resident->run()['emitted_sources'])
+		throw new RuntimeException("Policy mismatch $backend $mode $visibility");
+}

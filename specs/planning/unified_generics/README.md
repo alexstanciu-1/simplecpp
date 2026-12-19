@@ -2,14 +2,14 @@
 
 Doc Status: planning
 
-**Goal 5 is ready for review.** See the [implementation counts and remaining fallbacks](coverage.md#goal-5-observations) and [performance](measurements.md#goal-5-results). Specialization remains the default. The [roadmap](roadmap.md) records the scope.
+**Goal 6 uses ordinary shared lowering by default with budgeted caller visibility.** See the [rollout audit](rollout_audit.md), [implementation counts and concrete exceptions](coverage.md#goal-6-observations) and [dev002 comparison with both Goal 5 controls](measurements.md#goal-6-results).
 
 Compile generic functions through ordinary semantic preparation, lowering and emission. Explicit capabilities establish what the body may do. Stable descriptors let one executable body operate on different concrete types. Specialization remains available as an optimization and as a migration reference.
 
 | Document | What to look up |
 |---|---|
 | [Architecture](architecture.md) | What is stable, what the caller supplies and what can be optimized |
-| [Roadmap](roadmap.md) | Scope, verification and the [Goal 5 slices](roadmap.md#goal-5--physical-providers-and-generic-composition) |
+| [Roadmap](roadmap.md) | Scope, verification and the [Goal 6 stages](rollout_audit.md#proposed-goal-6) |
 | [Coverage](coverage.md) | Which combinations must work and how to classify a fallback |
 | [Measurements](measurements.md) | Reference builds, verification and performance comparisons |
 

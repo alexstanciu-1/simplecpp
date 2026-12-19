@@ -12,9 +12,11 @@ final class Incremental_Project
 	/** PROPERTIES */
 	/** Native owning; one sequential current generation, including recoverable preparation failures. */
 	private ?compilation_session $session = null;
-	private bool $sharing = false;
+	private string $sharing = '';
 	/** @var array<string,generic_visibility> Only successful emissions advance this comparison. */
 	private array $visibility = [];
+	/** @var array<string,array<string,string>> Published call conventions by consumer. */
+	private array $routes = [];
 	/** Native owning; last successfully published text, not a second AST or preparation model. */
 	private cpp_program_output|llvm_program_output|null $output = null;
 	private bool $llvm;
@@ -54,13 +56,13 @@ final class Incremental_Project
 	public function run(array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
 	{
 		$started = time();
-		$sharing = Generic_Policy::current() !== '';
+		$sharing = Generic_Policy::route();
 		$previous = $this->sharing === $sharing ? $this->session : null;
 		$this->session = $this->compiler->frontend($this->application, $previous, $this->directory,
 			$this->provider_sites, $this->previous_read);
 		if ($this->sharing !== $sharing) {
 			$this->output = null;
-			$this->destination_plans = $this->visibility = [];
+			$this->destination_plans = $this->visibility = $this->routes = [];
 			$this->sharing = $sharing;
 		}
 		$this->previous_read = $started;
@@ -85,6 +87,12 @@ final class Incremental_Project
 		$program = new prepared_program($entry, $files, new prepared_entry($files[$entry], $this->target), $session);
 		$changed = $session->preparation_work->emission_sources();
 		$visibility = $program->dependencies->generic_functions()?->visibility ?? [];
+		$routes = [];
+		$program->dependencies->generic_functions()?->collect_routes($routes);
+		$program->dependencies->generic_record_methods()?->collect_routes($routes);
+		foreach ($routes + $this->routes as $path => $_) {
+			if (($routes[$path] ?? []) != ($this->routes[$path] ?? [])) $changed[$path] = true;
+		}
 		// A visible body can change while its physical requirements and cost stay identical.
 		$owners = $changed;
 		foreach ($visibility + $this->visibility as $path => $_) {
@@ -115,6 +123,7 @@ final class Incremental_Project
 		}
 		if ($session->previous === null) $this->provider_sites = $session->entry->expressions?->saved_sites() ?? [];
 		$this->visibility = $visibility;
+		$this->routes = $routes;
 		$this->destination_plans = $plans;
 		$this->output = $output;
 		$session->preparation_work->complete_emission();

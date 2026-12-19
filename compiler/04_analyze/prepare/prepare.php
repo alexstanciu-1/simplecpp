@@ -144,7 +144,7 @@ final class Preparation
 			&& !$syntax->parent->parent instanceof ast_method_owner && Generic_Policy::current() !== '';
 		if ($generic) {
 			require_once __DIR__ . '/shared_generics.php';
-			if (getenv('SCPP_SHARED_GENERICS') === 'unified') $this->element_contract = Element_Contract::begin($syntax->parent);
+			$this->element_contract = Element_Contract::begin($syntax->parent);
 		}
 		try {
 			$this->body($syntax->statements, $syntax->source(),

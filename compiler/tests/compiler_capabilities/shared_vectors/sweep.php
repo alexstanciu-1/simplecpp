@@ -49,8 +49,8 @@ $operations = [
 	'copy'=>['vector<T>','return $a;']
 ];
 foreach ($baseline as $row => $types) foreach ($types as $t) {
-	foreach (['concrete', 'spec', 'share', 'unified'] as $mode) {
-		putenv('SCPP_SHARED_GENERICS=' . ($mode === 'unified' ? $mode : (int)($mode === 'share')));
+	foreach (['concrete', 'spec', 'unified'] as $mode) {
+		putenv('SCPP_SHARED_GENERICS=' . ($mode === 'unified' ? $mode : 0));
 		$seen = '';
 		foreach ($operations as $op => $spec) {
 			[$ret, $body] = $spec;
@@ -65,7 +65,7 @@ foreach ($baseline as $row => $types) foreach ($types as $t) {
 			$seen .= observe($root, $code);
 		}
 		echo "$t $mode $seen\n";
-		$expected = $mode === 'share' ? $shared[$t] : str_replace('A', 'E', $shared[$t]);
+		$expected = str_replace('A', 'E', $shared[$t]);
 		if ($mode === 'unified') $expected = str_repeat('A', count($operations));
 		foreach (str_split($row) as $i => $old) {
 			if ($old === 'E' && !str_contains('EA', $seen[$i])) throw new RuntimeException("Lost $t operation $i");

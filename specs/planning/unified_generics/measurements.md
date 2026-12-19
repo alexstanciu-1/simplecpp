@@ -2,6 +2,43 @@
 
 Doc Status: planning
 
+## Goal 6 results
+
+[Full build and execution medians](goal6.csv) on dev002. The [driver](../../../compiler/tests/compiler_capabilities/unified_collections/measure.py) compared `2effc14dc` with Goal 6 using identical input and native archives. The old default is spec. Old and oldvisible are the Goal 5 opt-in controls. Shared and visible are Goal 6 opaque and the new default respectively. Three split builds per configuration, 11 executions of nine checked workloads, 50,000 calls per workload. The times below are medians, with total wall time measured independently of component medians.
+
+| Backend and policy | Build ms | PHP peak bytes | Optimized IR bytes | Stripped bytes | Hot generic calls |
+|---|---:|---:|---:|---:|---:|
+| C++ old default | 356.31 | 23,299,528 | 38,098 | 642,680 | 0 |
+| C++ old visible | 363.94 | 23,677,536 | 43,638 | 643,160 | 0 |
+| C++ new default | 374.87 | 23,474,368 | 43,626 | 643,160 | 0 |
+| LLVM old default | 239.03 | 23,468,848 | 17,605 | 848,384 | 0 |
+| LLVM old visible | 249.84 | 23,978,728 | 26,940 | 670,000 | 0 |
+| LLVM new default | 247.51 | 23,635,496 | 26,928 | 670,000 | 0 |
+
+Against specialization the build medians rose 5.2% and 3.5%. The LLVM executable shrank by 178,384 bytes. C++ grew by 480 bytes. Compared with Goal 5 under matching visibility, stripped disassembly excluding the objdump filename banner was identical in all four pairs, including opaque builds. Opaque retained ten hot calls on each target. The build sample is too small to establish small speed changes.
+
+A second shuffled replay used 31 executions per configuration to check variation in the shortest C++ loops. Median ns per call follow, comparing defaults. Some optimized loops collapse, so these numbers apply to the particular caller and workload.
+
+| Workload | C++ specialized → shared visible | LLVM specialized → shared visible |
+|---|---:|---:|
+| Integer traversal | 14.804 → 1.103 | 17.072 → 1.097 |
+| Indexed forwarding | 1.753 → 1.102 | 1.753 → 2.193 |
+| Cross-vector append | 22.344 → 22.302 | 23.321 → 25.409 |
+| String traversal | 203.420 → 184.447 | 205.481 → 185.830 |
+| String growth | 456.754 → 442.491 | 462.266 → 457.019 |
+| Integer-key traversal | 18.336 → 15.917 | 25.163 → 28.029 |
+| Integer-key lookup | 5.508 → 4.847 | 5.509 → 5.949 |
+| Text-key traversal | 21.358 → 5.067 | 23.838 → 7.269 |
+| Text-key lookup | 23.871 → 17.645 | 24.899 → 19.141 |
+
+Prioritize LLVM indexed forwarding (+25%), integer traversal of tables (+11%), append (+9%) and integer lookup (+8%) for follow-up. These differences are present in the old visible implementation too. The benchmark excludes callback and projected record costs.
+
+**Incremental checks.** Eleven alternating edits per combination matched fresh emission. Opaque C++ and LLVM edit medians changed from 7.54 to 7.47 and 7.52 to 7.49 ms. Visible medians changed from 8.62 to 8.60 and 8.53 to 8.51 ms. Unchanged builds emitted nothing. In a separate two-process upgrade check each backend reused the same output directory across compilers. Goal 5 built and hit cache, Goal 6 rebuilt once and then hit cache, and a fresh Goal 6 process hit cache twice. Same-session tests include specialization, alias, visibility, transitive descriptor changes and restoration of the unset default. Visible dependencies are source-granular, so editing an over-budget function in the same file as visible functions can still rebuild a caller.
+
+**Verification.** Both targets passed the grouped ownership and collection fixtures, the 972 revision checks across three policies, expanded record edits, worker controls and authored generic sanitizer builds. ASan and UBSan used the existing dev002 libc++ workaround `ASAN_OPTIONS=alloc_dealloc_mismatch=0`. During migration UBSan exposed signed overflow on a full-width unsigned product. Wrapping word operations now use unsigned C++ intermediates and LLVM operations without signed overflow assumptions. The rerun passed. The full default CTest preset passed 960 of 990 with the same 30 failing names as Goal 5. This establishes parity of failing test names only.
+
+**Size of the change.** Relative to Goal 5 the handwritten compiler and private headers added 598 lines and removed 1,239, a net reduction of 641. No generator or generated output changed. Tests and planning are excluded. See [coverage](coverage.md#goal-6-observations) for counts and remaining concrete execution.
+
 ## Goal 5 results
 
 [Full medians](goal5.csv) from dev002 using the Goal 4 protocol below. Old and oldvisible use the Goal 4 compiler, shared and visible use Goal 5, and spec is the Goal 4 specialization control. All builds used the same updated native support and the same fixture. These timings isolate compiler changes on the existing nine workloads. New provider cases were tested for correctness separately.

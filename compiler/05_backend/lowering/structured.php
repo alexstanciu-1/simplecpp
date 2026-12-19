@@ -6,17 +6,13 @@ namespace scpp\compiler;
 /** Physical slot dimensions are independent of normalized call words and live assignment. */
 class lowered_slot_layout
 {
-	/** CONSTANTS */
 	public const int TEXT_STRIDE = 24;
 	public const int TEXT_ALIGNMENT = 8;
 
-	/** CONSTRUCTOR */
-	public function __construct(public private(set) int $stride, public private(set) int $alignment,
-		public private(set) bool $copy_bytes = false)
+	public function __construct(public private(set) int $stride, public private(set) int $alignment)
 	{
 	}
 
-	/** STATIC METHODS */
 	protected static function width(string $word): int
 	{
 		return intdiv((int)substr($word, 1), 8);
@@ -25,79 +21,6 @@ class lowered_slot_layout
 	protected static function physical_copy(int $bytes): string
 	{
 		return $bytes === 8 ? 'word' : "copy_$bytes";
-	}
-
-	/** Project the closed storage of the slot, independently of the calculation word. */
-	public static function key(type_definition $type, generic_projection $use): ?string
-	{
-		if (vector_storage_kind::word_slot($type)) {
-			$word = Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type);
-			if ($word === null) throw new \LogicException('Unqualified physical vector word');
-			$bytes = self::width($word);
-			if ($use === generic_projection::layout) return "layout_{$bytes}_$bytes";
-			return $use === generic_projection::read && $bytes < 8 ? "read_$word" : self::physical_copy($bytes);
-		}
-		if ($use === generic_projection::layout) {
-			if ($type === type_string::instance()) return 'layout_' . self::TEXT_STRIDE . '_' . self::TEXT_ALIGNMENT;
-			$layout = generic_collection_layout::of($type);
-			return $layout ? 'layout_' . $layout->stride() . '_8' : null;
-		}
-		return generic_call_binding::storage_provider($type);
-	}
-}
-
-/** A physical read widens one narrow slot into an independent result word. */
-final class lowered_word_read extends lowered_slot_layout
-{
-	public function __construct(public private(set) int $bits /** uint8 */, public private(set) bool $signed)
-	{
-		$bytes = intdiv($bits, 8);
-		parent::__construct($bytes, $bytes);
-	}
-}
-
-/** Demand-only live-slot projection. Null selects an overlap-safe byte store. */
-final class lowered_replacement
-{
-	public function __construct(public private(set) string $storage)
-	{
-	}
-
-	public static function key(type_definition $type): ?string
-	{
-		if (vector_storage_kind::plain_slot($type)) return null;
-		$kind = generic_call_binding::storage_provider($type) ?? Scalar_Function_Lowering::sequence_slot_kind($type);
-		if ($kind === null) throw new \LogicException('Unqualified replacement slot');
-		if (lowered_layout::carrier_layout_name($kind)) return null;
-		return 'replace_' . $kind;
-	}
-}
-
-/** One ordered operation on a borrowed vector. Address operands name private parameters. */
-final class lowered_vector_operation
-{
-	public function __construct(public private(set) generic_vector_op $op, public private(set) ?string $index,
-		public private(set) ?int $literal, public private(set) ?string $fill, public private(set) ?string $descriptor,
-		public private(set) bool $empty_append, public private(set) ?int $word_index, public private(set) ?int $word_fill)
-	{
-	}
-
-	/** The prepared stream already records evaluation order. Only adjacent clear proves an empty append.
-	 * @return list<generic_place_use|lowered_vector_operation|array{string,int,int,?int}>
-	 */
-	public static function lower(shared_generic_plan $plan): array
-	{
-		if (!$plan->vector) return $plan->operations;
-		$operations = [];
-		$cleared = false;
-		foreach ($plan->operations as $use) {
-			$operations[] = $use instanceof generic_vector_use ? new self($use->op,
-				$use->index === null ? null : "p$use->index", $use->literal, $use->address,
-				$use->op->projection()?->parameter(0), $use->op === generic_vector_op::append && $cleared,
-				$use->word_index, $use->word_fill) : $use;
-			$cleared = $use instanceof generic_vector_use && $use->op === generic_vector_op::clear;
-		}
-		return $operations;
 	}
 }
 
@@ -109,9 +32,9 @@ final class structured_unit
 	public array $symbols = [];
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
 	public array $algorithms = [];
-	/** @var array<string,list<generic_place_use|lowered_vector_operation|array{string,int,int,?int}>> Owned or optimizer-visible statement streams. */
+	/** @var array<string,scalar_function> Source-owned or optimizer-visible bodies. */
 	public array $operations = [];
-	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_replacement|true> Interned physical projections used by this source. */
+	/** @var array<string,generic_collection_layout|lowered_slot_layout|true> Interned physical projections used by this source. */
 	public array $descriptors = [];
 	/** @var array<string,array{array,int}> Ordered projections and input arity of direct calls. */
 	public private(set) array $shared_imports = [];
@@ -126,6 +49,10 @@ final class structured_unit
 	private function descriptor(string $kind): void
 	{
 		if (isset($this->descriptors[$kind])) return;
+		if (str_starts_with($kind, 'equal_')) {
+			$this->descriptors[$kind] = true;
+			return;
+		}
 		if (str_starts_with($kind, 'policy_')) {
 			$this->descriptors[$kind] = new table_provider(substr($kind, 7));
 			return;
@@ -136,27 +63,22 @@ final class structured_unit
 			$this->descriptors[$kind] = $layout;
 			return;
 		}
-		if (str_starts_with($kind, 'layout_') || str_starts_with($kind, 'copy_')) {
-			$parts = explode('_', $kind);
-			$this->descriptors[$kind] = new lowered_slot_layout((int)$parts[1], (int)($parts[2] ?? $parts[1]), $parts[0] === 'copy');
-			return;
-		}
-		if (str_starts_with($kind, 'replace_')) {
-			$this->descriptors[$kind] = new lowered_replacement(substr($kind, 8));
+		if (str_starts_with($kind, 'copy_')) {
+			$bytes = (int)substr($kind, 5);
+			$this->descriptors[$kind] = new lowered_slot_layout($bytes, $bytes);
 			return;
 		}
 		$layout = generic_collection_layout::tryFrom($kind);
 		if (!$layout && $kind !== 'string' && $kind !== 'word') $this->descriptor('word');
 		foreach ($layout?->children() ?? [] as $child) $this->descriptor($child);
-		$this->descriptors[$kind] = $layout ?? (str_starts_with($kind, 'read_')
-			? new lowered_word_read((int)substr($kind, 6), $kind[5] === 'i') : true);
+		$this->descriptors[$kind] = $layout ?? true;
 	}
 
 	/** Include nested worker and closure calls in the consuming source. */
 	public function collect_shared(scalar_function $body): void
 	{
 		foreach ($body->shared_calls as $call) {
-			foreach ($call->descriptors as $kind) if ($kind !== null) $this->descriptor($kind);
+			if (!$call->forwarded) foreach ($call->descriptors as $kind) if ($kind !== null) $this->descriptor($kind);
 			$this->shared_imports[$call->shared->name] = [$call->shared->projections(), count($call->inputs)];
 		}
 		foreach ($body->closures as $closure) $this->collect_shared($closure);

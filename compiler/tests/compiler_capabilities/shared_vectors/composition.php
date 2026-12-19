@@ -11,9 +11,9 @@ putenv('SCPP_SHARED_GENERICS=1');
 $cases = [
 	['shared', 'int', str_repeat('$a[$i]=$v;', 50)],
 	['shared', 'string', '$a[$i]=$v; $a[]=$v;'],
-	['body', 'int', 'if ($i>0) {$a[$i]=$v;}'],
-	['body', 'string', 'while ($i>0) {$i-=1; $a[$i]=$v;}'],
-	['body', 'int', '$a[$i]=$a[0];'],
+	['shared', 'int', 'if ($i>0) {$a[$i]=$v;}'],
+	['shared', 'string', 'while ($i>0) {$i-=1; $a[$i]=$v;}'],
+	['shared', 'int', '$a[$i]=$a[0];'],
 	['body', 'int', 'put<T>($a,$i,$v);'],
 	['shared', 'uint32', '$a[$i]=$v + 10;'],
 	['signature', 'H', '$a[$i]=$v;'],

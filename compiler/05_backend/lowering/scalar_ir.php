@@ -129,6 +129,9 @@ enum scalar_opcode: string
 	case pack_size = 'count.pack.i64';
 	case pack_at = 'at.pack.i64';
 	case pack_set = 'set.pack.i64';
+	case wrapping_add = 'add.wrap.i64';
+	case wrapping_subtract = 'sub.wrap.i64';
+	case wrapping_multiply = 'mul.wrap.i64';
 	case add = 'add.i64';
 	case subtract = 'sub.i64';
 	case multiply = 'mul.i64';
@@ -162,6 +165,7 @@ enum scalar_opcode: string
 	{
 		return match ($this) {
 			self::file_try, self::segment_string_key, self::segment_key, self::segment_value, self::each_bound, self::worker_limit, self::segment_read, self::segment_write, self::error_file, self::exit_check, self::pending_rethrow, self::error_assign, self::error_lock, self::error_make, self::error_throw, self::error_message, self::result_success, self::result_failure, self::result_copy_payload, self::optional_collection_payload, self::result_payload, self::box_append, self::box_size, self::box_has_index, self::box_lookup, self::box_lookup_index, self::box_to_string, self::box_set_index, self::box_read_index, self::box_string, self::coalesce_checked, self::union_require, self::carrier_checked, self::box_container, self::box_set, self::box_extract, self::box_read, self::hash_begin_live, self::hash_next_live, self::hash_lock, self::hash_prune, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_probe, self::hash_append, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_read_string, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::view_at, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
+			self::wrapping_add, self::wrapping_subtract, self::wrapping_multiply,
 			self::file_enter, self::file_finish, self::integer_to_float, self::is_zero, self::sign, self::segment_next, self::segment_size, self::error_line, self::error_present, self::pending_matches, self::error_same, self::error_owner_same, self::error_observe, self::error_init, self::result_present, self::result_error, self::box_floating, self::box_assign, self::collection_move_replace, self::box_boolean, self::box_null, self::box_copy, self::box_integer, self::hash_take, self::hash_has, self::hash_has_value, self::hash_size, self::hash_init, self::hash_limit, self::bytes_contains, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::sequence_has, self::sequence_capacity, self::sequence_remove, self::vector_size, self::vector_next, self::owner_present, self::owner_same, self::byte_view, self::view_size, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::bit_or, self::bit_xor, self::multiply => false,
 		};
 	}
@@ -306,6 +310,8 @@ final class scalar_signature
 	/** Published native storage for a result written using ordinary native value operations. */
 	public private(set) ?type_definition $native_result_storage;
 	public private(set) ?shared_generic_plan $shared = null;
+	/** Physical call after ordinary argument and receiver evaluation. */
+	public private(set) ?scalar_signature $projected = null;
 	/** Fresh result storage is inactive until this call returns normally. */
 	public private(set) ?scalar_place $fresh_result = null;
 	/** @var list<?string> Null selects the retained append policy for a physical snapshot. */
@@ -355,10 +361,26 @@ final class scalar_signature
 		$this->fresh_result = $place;
 	}
 
-	public function forward_element(shared_generic_plan $plan): void
+	/** The caller already owns and guards every managed member of the destination. */
+	public function project_fields(shared_generic_plan $plan, record_type_definition $result): void
+	{
+		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null, true);
+		$physical->shared = $plan;
+		foreach ($result->declaration->fields as $field) {
+			$type = $field->type_def();
+			$kind = $type instanceof enum_type_definition ? Lowered_Declarations::integer_layout_kind($type->storage())
+				: $physical->element_storage($type);
+			$physical->descriptors[] = 'element_' . $kind;
+		}
+		$this->projected = $physical;
+	}
+
+	public function forward_element(shared_generic_plan $plan, ?shared_generic_plan $caller = null): void
 	{
 		$this->shared = $plan;
 		$this->forwarded = true;
+		$this->descriptors = $caller?->whole ? array_map(static fn(int $i): string => "d$i", $caller->forward)
+			: array_keys($plan->projections());
 	}
 
 	/** Bind the private calling convention after semantic substitution. */
@@ -368,11 +390,9 @@ final class scalar_signature
 		foreach ($plan->projections() as [$i, $projection]) {
 			$type = $binding->descriptor_type($plan, $i);
 			$this->descriptors[] = match ($projection) {
+				generic_projection::equality => 'equal_' . generic_call_binding::equality_provider($type),
 				generic_projection::table => 'policy_' . generic_call_binding::table_policy($binding->parameter_type(0)),
 				generic_projection::element => 'element_' . $this->element_storage($type),
-				generic_projection::replace => lowered_replacement::key($type),
-				generic_projection::layout, generic_projection::read, generic_projection::append => lowered_slot_layout::key($type, $projection),
-				generic_projection::range => Lowered_Declarations::integer_layout_kind($type),
 				generic_projection::storage => Lowered_Declarations::shared_slot($type) ? 'element_shared' : generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
 			};
 		}
@@ -465,7 +485,9 @@ final class scalar_function
 	public array $closures = [];
 	/** @var list<scalar_place> */
 	public array $places = [];
-	/** @var list<generic_place_use|lowered_vector_operation|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
+	/** @var array<string,string> Forwarding storage with size and alignment supplied by the caller. */
+	public array $forwarded_storage = [];
+	/** @var list<lowered_element|collection_leaf|integer_quotient|element_comparison|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
 	public array $instructions = [];
 	/** @var array<string,scalar_signature> Direct call dependencies. */
 	public array $signatures = [];
