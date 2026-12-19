@@ -5,8 +5,8 @@ Doc Status: planning
 | Goal | Status | Completion test |
 |---|---|---|
 | 1. Unified function compilation | Committed in `1249c5f98`, experimental | The original fixture passed. The follow-up audit found a scalar borrow regression below. |
-| 2. Consolidation and type-family composition | Implemented for the [qualified families](coverage.md#goal-2-observations), experimental | Preserve borrowed identity, consolidate physical providers and calls, qualify composed types, then delete superseded routes. |
-| 3. Collection algorithms | Pending | Realistic vector and hash programs combine traversal, mutation, multiple calls, failure, workers and cross-module use through ordinary lowering. |
+| 2. Consolidation and type-family composition | Committed in `b74608652`, experimental | See the [qualified families](coverage.md#goal-2-observations). |
+| 3. Collection algorithms | Committed in `1978ee44b`, experimental | See the [collection coverage](coverage.md#goal-3-observations) and [dev002 results](measurements.md#goal-3-results). |
 | 4. Consolidation and default policy | Pending | Remove remaining redundant machinery, verify scaling and incremental behavior, and decide the default from measured evidence. |
 
 ## Goal 1 scope
@@ -85,8 +85,11 @@ Require zero new fallback on the existing matrices, identical failure order, fre
 
 **Goal 2 family scope.** Derive providers for inline and managed records, value classes, enums, ownership handles, nullable and eligible imported values. Preserve unique and result restrictions. Resolve composed vector and hash providers, HashKey, ordered child arguments, generic records, methods and repeated or reordered binders. Measure implementation growth as bindings multiply.
 
-## Subsequent goals
+## Goal 4 — consolidation and default policy
 
-**Goal 3.** Combine reads, writable receivers, aliasing, growth, indexed replacement, traversal, key equality, exceptions and nested calls. Exercise published shapes including vectors of vectors and hashes with vector values. Separate missing publications from compiler limitations. Include transitive worker validation and recursion boundaries. Keep the native collection implementation available.
+Use `1978ee44b` as the implementation baseline. Carry the following work into Goal 4. Preserve source permissions, physical layouts and the public native ABI. Keep specialization available for comparison and for applications without a proven physical provider.
 
-**Goal 4.** Remove remaining duplicate recognizers and lifetime traversal, optimize descriptor visibility and measure cold and incremental costs. Compare all routes before changing the default. Keep the specialized reference available for comparison and legitimate unsupported cases.
+1. **LLVM visibility and build cost.** Start with the remaining native policy calls for integer lookup and ordered traversal. Reuse the provider's key and iteration rules. Measure the cost of generating and compiling the native adapters separately. Compare the nine [split workloads](goal3.csv) with opaque and visible bodies. Check indexed forwarding and cross-vector append as well. Inspect optimized calls, IR size, stripped size, memory, cold builds and incremental rebuilds.
+2. **Collection coverage.** Fix writable nullable integer traversal. Qualify the two-index read with a vector-valued binder and independent whole-table delivery for both string-valued tables and the int-keyed vector-valued table. Check failure rollback, aliasing, holes and final release. Track key-consuming loops, identity keys, composed forwarding and methods separately. Distinguish missing publication from a missing compiler operation.
+3. **Consolidation.** Trace remaining users of the vector primitives, shared statement summaries, operation streams and LLVM lifetime traversal. Migrate users through ordinary preparation and lowering where the same physical guarantees hold. Remove redundant paths once their last users move. Count canonical bodies, concrete instances and private adapters separately.
+4. **Verification and decision.** Replay the 73, 192, 132 and 126 case matrices, both grouped sanitizer suites, worker and recursion controls and all 162 edits per backend and visibility policy. Run the default suite on a fixed dev002 tree and compare failing names with the 30 known failures. Report remaining fallbacks and regressions before deciding whether to change the default.
