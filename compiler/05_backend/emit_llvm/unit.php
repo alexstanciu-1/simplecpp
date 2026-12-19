@@ -163,10 +163,9 @@ final class Scalar_Llvm
 				if ($op === generic_vector_op::resize) $this->scalar_helpers['void @scpp_seq_resize'] = "declare void @scpp_seq_resize(ptr, i64, ptr, i64)\n";
 				if ($op === generic_vector_op::remove) $this->scalar_helpers['seq_remove'] = "declare i64 @scpp_seq_remove(ptr, i64) nounwind\n";
 				if ($op === generic_vector_op::replace) $this->scalar_helpers['vector_replace'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
-				if ($op === generic_vector_op::read || $op === generic_vector_op::replace) $this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
+				if ($op === generic_vector_op::slot || $op === generic_vector_op::read || $op === generic_vector_op::replace) $this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
 				if ($op === generic_vector_op::append) $this->scalar_helpers['seq_append_snapshot'] = "declare void @scpp_seq_append_snapshot(ptr, ptr)\n";
 			}
-			if ($plan->addresses) $this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
 			if ($plan->copies || $plan->locals) $this->uses_personality = true;
 			if ($plan->callee !== null) $external[$plan->callee] = [count($plan->forward), count($plan->arguments)];
 			$this->definitions .= Llvm_Generics::algorithm($plan, $unit->operations[$name] ?? [], !isset($unit->algorithms[$name]), isset($visible[$name]) && $unit->visibility->force);

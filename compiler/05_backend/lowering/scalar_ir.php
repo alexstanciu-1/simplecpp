@@ -356,14 +356,11 @@ final class scalar_signature
 		$this->shared = $plan;
 		foreach ($plan->projections() as [$i, $projection]) {
 			$type = $binding->descriptor_type($plan, $i);
-			$this->descriptors[] = match (true) {
-				$projection === generic_projection::replace => lowered_replacement::key($type),
-				in_array($projection, [generic_projection::layout, generic_projection::read, generic_projection::append], true)
-					=> lowered_slot_layout::key($type, $projection),
-				$projection === generic_projection::range => Lowered_Declarations::integer_layout_kind($type),
-				generic_call_binding::collection($type) => generic_collection_layout::of($type)->value,
-				type_registry::is_numeric_scalar($type) => 'word',
-				default => Lowered_Declarations::owned_text_storage($type) ?? throw new \LogicException('Unqualified shared storage'),
+			$this->descriptors[] = match ($projection) {
+				generic_projection::replace => lowered_replacement::key($type),
+				generic_projection::layout, generic_projection::read, generic_projection::append => lowered_slot_layout::key($type, $projection),
+				generic_projection::range => Lowered_Declarations::integer_layout_kind($type),
+				generic_projection::storage => generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
 			};
 		}
 	}

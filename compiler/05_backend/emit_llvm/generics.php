@@ -140,6 +140,13 @@ final class Llvm_Generics
 		// One fixed entry-block scratch slot. Each read becomes SSA before another use.
 		if (array_any($operations, static fn($s): bool => $s instanceof lowered_vector_operation
 			? $s->word_index !== null || $s->word_fill !== null : is_array($s) && $s[0] === 'unpack')) $text .= "  %scratch = alloca i64, align 8\n";
+		if ($layout = $plan->slot_layout()) {
+			if (!$plan->locals && $layout !== 'q0') {
+				$text .= "  %known = icmp ne ptr %$layout, null\n  %receiver.layout = load ptr, ptr %p0\n  %layout = select i1 %known, ptr %$layout, ptr %receiver.layout\n";
+				$layout = 'layout';
+			}
+			$text .= "  %element.width = load i64, ptr %$layout\n";
+		}
 		$words = [];
 		foreach ($operations as $n => $step) {
 			$words[$n] = "%v$n";
@@ -212,26 +219,11 @@ final class Llvm_Generics
 				. $life->call("%send(ptr %$d, ptr %out, ptr %$from)");
 		}
 		if ($step->op === generic_place_op::replace)
-			return "  %{$id}stride = load i64, ptr %$d\n" . self::replace($id, $to, $from, 'r0', $life);
-		$text = Scalar_Llvm::vector_header('%p0', "{$id}n", false);
-		if ($step->op === generic_place_op::leave) {
-			$predicate = Scalar_Function_Lowering::predicate($step->condition);
-			return $text . "  %exit$n = icmp $predicate i64 %{$id}n, $step->literal\n  br i1 %exit$n, label %early$n, label %next$n\nearly$n:\n"
-				. $life->release() . "  ret void\nnext$n:\n";
-		}
-		$index = $step->literal ?? "%{$id}index";
-		if ($step->literal === null) $text .= "  %{$id}index = load i64, ptr %$from\n";
-		return $text . "  %{$id}ok = icmp ult i64 $index, %{$id}n\n  br i1 %{$id}ok, label %{$id}slot, label %{$id}fail\n{$id}fail:\n"
-			. $life->call('@scpp_byte_bounds_failure()') . "  unreachable\n{$id}slot:\n"
-			. "  %{$id}addr = getelementptr i8, ptr %p0, i64 8\n  %{$id}data = load ptr, ptr %{$id}addr\n"
-			. self::stride($id, $plan->slot_layout())
-			. "  %{$id}offset = mul i64 $index, %{$id}stride\n  %$to = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n";
-	}
-
-	private static function stride(string $id, string $layout): string
-	{
-		return "  %{$id}known = icmp ne ptr %$layout, null\n  %{$id}retained_layout = load ptr, ptr %p0\n"
-			. "  %{$id}layout = select i1 %{$id}known, ptr %$layout, ptr %{$id}retained_layout\n  %{$id}stride = load i64, ptr %{$id}layout\n";
+			return self::replace($id, $to, $from, 'r0', $life);
+		$predicate = Scalar_Function_Lowering::predicate($step->condition);
+		return Scalar_Llvm::vector_header('%p0', "{$id}n", false)
+			. "  %exit$n = icmp $predicate i64 %{$id}n, $step->literal\n  br i1 %exit$n, label %early$n, label %next$n\nearly$n:\n"
+			. $life->release() . "  ret void\nnext$n:\n";
 	}
 
 	/** Live assignment can throw before commit. Plain writes tolerate overlap. */
@@ -239,7 +231,7 @@ final class Llvm_Generics
 	{
 		return "  %{$id}plain = icmp eq ptr %$d, null\n  br i1 %{$id}plain, label %{$id}bytes, label %{$id}managed\n{$id}managed:\n"
 			. "  %{$id}assign = load ptr, ptr %$d\n" . $life->call("%{$id}assign(ptr %$to, ptr %$from)")
-			. "  br label %{$id}done\n{$id}bytes:\n  call void @llvm.memmove.p0.p0.i64(ptr %$to, ptr %$from, i64 %{$id}stride, i1 false)\n"
+			. "  br label %{$id}done\n{$id}bytes:\n  call void @llvm.memmove.p0.p0.i64(ptr %$to, ptr %$from, i64 %element.width, i1 false)\n"
 			. "  br label %{$id}done\n{$id}done:\n";
 	}
 
@@ -263,11 +255,18 @@ final class Llvm_Generics
 			$index = $step->literal ?? "%{$id}index";
 			return $text . "  %{$id}removed = call i64 @scpp_seq_remove(ptr %p0, i64 $index)\n  store i64 %{$id}removed, ptr %out\n";
 		}
-		$text = Scalar_Llvm::vector_header('%p0', "{$id}n", false);
+		$text = $step->empty_append ? "  %{$id}n.ptr = getelementptr i8, ptr %p0, i64 16\n"
+			: Scalar_Llvm::vector_header('%p0', "{$id}n", false);
+		$size = $step->empty_append ? '0' : "%{$id}n.raw";
 		if ($word_fill !== null) {
+			$width = 'element.width';
+			if ($op === generic_vector_op::append) {
+				$width = "{$id}size";
+				$text .= "  %$width = load i64, ptr %a0\n";
+			}
 			// A target-endian constant after optimization, including for cross compilation.
 			$text .= "  store i64 1, ptr %scratch\n  %{$id}first = load i8, ptr %scratch\n"
-				. "  %{$id}big = icmp eq i8 %{$id}first, 0\n  %{$id}size = load i64, ptr %$step->layout\n  %{$id}skip = sub i64 8, %{$id}size\n"
+				. "  %{$id}big = icmp eq i8 %{$id}first, 0\n  %{$id}skip = sub i64 8, %$width\n"
 				. "  %{$id}start = select i1 %{$id}big, i64 %{$id}skip, i64 0\n  store i64 $word_fill, ptr %scratch\n"
 				. "  %{$id}packed = getelementptr i8, ptr %scratch, i64 %{$id}start\n";
 			$fill = "{$id}packed";
@@ -278,9 +277,9 @@ final class Llvm_Generics
 		if ($op === generic_vector_op::capacity || $op === generic_vector_op::append) {
 			if ($op === generic_vector_op::capacity) return Scalar_Llvm::vector_header('%p0', "{$id}limit", true) . "  store i64 %{$id}limit, ptr %out\n";
 			$text .= Scalar_Llvm::vector_header('%p0', "{$id}limit", true);
-			$text .= "  %{$id}full = icmp eq i32 %{$id}limit.raw, %{$id}n.raw\n  %{$id}retained = icmp eq ptr %$d, null\n  %{$id}slow = or i1 %{$id}full, %{$id}retained\n  br i1 %{$id}slow, label %{$id}grow, label %{$id}slot\n{$id}grow:\n"
+			$text .= "  %{$id}full = icmp eq i32 %{$id}limit.raw, $size\n  %{$id}retained = icmp eq ptr %$d, null\n  %{$id}slow = or i1 %{$id}full, %{$id}retained\n  br i1 %{$id}slow, label %{$id}grow, label %{$id}slot\n{$id}grow:\n"
 				. $life->call("@scpp_seq_append_snapshot(ptr %p0, ptr %$fill)") . "  br label %{$id}done\n";
-			$index = "%{$id}n";
+			$index = $step->empty_append ? '0' : "%{$id}n";
 		} else {
 			$index = $word_index ?? $step->literal ?? "%{$id}index";
 			if ($step->literal === null && $word_index === null) $text .= "  %{$id}index = load i64, ptr %$step->index\n";
@@ -289,17 +288,17 @@ final class Llvm_Generics
 			$text .= "  br i1 %{$id}ok, label %{$id}slot, label %{$id}fail\n{$id}fail:\n" . $life->call('@scpp_byte_bounds_failure()') . "  unreachable\n";
 		}
 		$text .= "{$id}slot:\n  %{$id}data_addr = getelementptr i8, ptr %p0, i64 8\n  %{$id}data = load ptr, ptr %{$id}data_addr\n";
-		if ($op === generic_vector_op::replace) {
-			return $text . self::stride($id, $step->layout)
-				. "  %{$id}offset = mul i64 $index, %{$id}stride\n  %{$id}item = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n"
-				. self::replace($id, "{$id}item", $fill, $d, $life);
+		if ($op === generic_vector_op::slot || $op === generic_vector_op::replace) {
+			$item = $op === generic_vector_op::slot ? $fill : "{$id}item";
+			$text .= "  %{$id}offset = mul i64 $index, %element.width\n  %$item = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n";
+			return $op === generic_vector_op::slot ? $text : $text . self::replace($id, $item, $fill, $d, $life);
 		}
 		$text .= "  %{$id}stride = load i64, ptr %$d\n  %{$id}offset = mul i64 $index, %{$id}stride\n  %{$id}item = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n"
 			. "  %{$id}cp = getelementptr %g.desc, ptr %$d, i32 0, i32 2\n  %{$id}copy = load ptr, ptr %{$id}cp\n";
 		if ($op === generic_vector_op::read && $word_index !== null)
 			return $text . "  call void %{$id}copy(ptr %$d, ptr %scratch, ptr %{$id}item)\n  $result = load i64, ptr %scratch\n";
 		if ($op === generic_vector_op::read) return $text . $life->call("%{$id}copy(ptr %$d, ptr %out, ptr %{$id}item)");
-		return $text . $life->call("%{$id}copy(ptr %$d, ptr %{$id}item, ptr %$fill)") . "  %{$id}next = add i32 %{$id}n.raw, 1\n  store i32 %{$id}next, ptr %{$id}n.ptr\n  br label %{$id}done\n{$id}done:\n";
+		return $text . $life->call("%{$id}copy(ptr %$d, ptr %{$id}item, ptr %$fill)") . "  %{$id}next = add i32 $size, 1\n  store i32 %{$id}next, ptr %{$id}n.ptr\n  br label %{$id}done\n{$id}done:\n";
 	}
 
 	/** Acquire independent inputs in call order and unwind live copies in reverse order.

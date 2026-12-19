@@ -326,3 +326,59 @@ Visible string reads first took 58.429 ns in C++ and 56.833 ns in LLVM. Direct r
 | llvm visible | 244.95 | 1.832 | 23098616 | 24190 | 768048 |
 
 Keep sharing opt-in. Visible C++ adds compilation work and both visible backends grow optimized IR. LLVM integer save-clear-append remains slower. The 53 residual specializations include by-value collection boundaries, records, owners and nullable payloads without the necessary standalone providers. The retained vector provider can still serve immediate sibling operations. General control flow, call composition and broader physical providers remain separate work.
+
+## G4X.C results
+
+Baseline `de8ecdd05`. The source contract, native ABI, scratch budget and specialized default remain unchanged. Sharing is opt-in. The [local matrix](../../../compiler/tests/compiler_capabilities/shared_vectors/locals.php) checks delivery in both emitters. The [grouped runtime test](../../../compiler/tests/compiler_capabilities/shared_vectors/locals.phs) checks independent values, aliasing and repeated writes.
+
+### C1–C4 qualification and argument transport
+
+The [independent storage provider](../../../compiler/04_analyze/prepare/generics.php) supplies normalized words, owned text or an existing closed collection lifetime implementation. A borrow alone still needs no copy. Narrow slots require their own physical width. Retained mutation alone cannot grant independent storage. Generic arguments now reuse the physical snapshots used by ordinary writes and the ordinary hash snapshot operation. Nested vectors use the existing sequence provider. A live collection assignment uses its assignment adapter.
+
+| Matrix | X5 shared | G4X.C shared | G4X.C specialized | Other |
+|---|---:|---:|---:|---|
+| 132 locals and snapshots | 71 | 88 | 36 | 8 unavailable collection parameters |
+| 176 transfer cases | 149 | 150 | 16 | 8 unpublished and 2 unsupported weak reads |
+| 75 mutations | 59 | 59 | 15 | 1 unsupported weak read |
+
+Of 53 previous local specializations, 36 stopped at the signature and 17 at physical qualification. Four collection types each gained three by-value forms. Nested integer vectors gained five more forms. Each of the remaining plain record, text-containing record, shared class and nullable integer rows has six signature and three physical fallbacks. These need independent transport or bounded storage and lifetime evidence. No remaining specialization failed body selection. The eight unavailable cases concern vectors of integer hashes and remain separate.
+
+### C5–C8 lowering, lifetime and optimizer visibility
+
+The prepared stream folds an acquisition immediately returned into fresh delivery before counting live locals or requesting lifetime operations. The checked slot instruction shares the vector access path. A single width selection serves multiple checked addresses. The emitted code keeps separate bounds checks in source order. The private convention still distinguishes a normalized output from a physical slot. The redundant forwarded element list was removed. The current call graph already refuses forwarding a vector operation requiring physical projections. X6 must propagate the ordered projections explicitly before relaxing that restriction.
+
+C++ retains its scoped guards. LLVM retains cleanup after successful acquisition and shared reverse unwind paths. A direct read through a returned local now requests just the read projection, with no snapshot descriptor or exception personality. In an adjacent clear and append on the same receiver, lowering knows that size is zero. Capacity can also be zero. Both emitters preserve growth checks and publish the new size after successful acquisition. The test appends twice from an initially empty vector to catch stale use of this fact.
+
+The ten handwritten compiler files changed by +106/−137 lines. Preparation shrank by 19 and the backend by 12, for **31 fewer lines**. Across those files PHP token counts for if and elseif combined fell from 1,019 to 1,016 and foreach from 139 to 135. These are structural counts, not a measure of execution speed. No generator, generated code or runtime edits. Tests grew by 42 lines net.
+
+The same expanded fixture with 37 concrete bindings produced 12 shared bodies plus eight specializations at X5. It now produces 12 shared bodies, zero specializations, 20 interned projections and 40 shared calls. A local paired emission check reduced shared C++ output from 59,254 to 49,963 bytes and LLVM from 131,186 to 119,364 bytes. The specialized reference output was identical for each backend. These counts describe the grouped correctness fixture, independently of the nine benchmark callers.
+
+### C9 verification and measurements
+
+On dev002 both C++ and LLVM passed the vector matrices, projection checks, grouped vector tests under ASan and UBSan, and the shared, composed and Integer generic suites. The existing throwing and Integer harnesses retain the libc++abi allocator mismatch exception. Across shared, visible and inline policies, 147 incremental edits per backend and policy gave 882 checks against fresh builds and no-op rebuilds. The default suite passed 960 of 990. The 30 failed test names matched X5 exactly.
+
+[Raw G4X.C measurements](g4x_c.csv) and [X5 baseline](g4x_x5.csv) use split callers and operations. Each of the 12 builds has three compilation samples and eleven execution samples. The table shows median ns per operation without ThinLTO. Specialized columns use the current reference. X5 and C use caller-visible shared bodies.
+
+| Operation | C++ specialized | C++ X5 | C++ C | LLVM specialized | LLVM X5 | LLVM C |
+|---|---:|---:|---:|---:|---:|---:|
+| Integer read | 1.608 | 1.225 | 1.194 | 1.839 | 1.173 | 1.371 |
+| Integer swap | 5.552 | 1.933 | 1.949 | 6.423 | 1.953 | 2.138 |
+| Integer sibling assignment | 4.011 | 2.038 | 2.038 | 5.085 | 2.258 | 2.692 |
+| Integer self-append with growth | 50.72 | 46.922 | 47.581 | 46.867 | 50.182 | 47.539 |
+| Integer save, clear and append | 5.122 | 3.999 | 3.602 | 6.005 | 8.23 | 4.239 |
+| String read | 36.522 | 36.044 | 35.798 | 37.626 | 29.071 | 28.892 |
+| String swap | 132.337 | 107.726 | 109.406 | 136.347 | 110.251 | 107.555 |
+| String sibling assignment | 95.207 | 63.708 | 64.223 | 98.096 | 65.545 | 65.374 |
+| String save, clear and append | 592.666 | 583.523 | 585.826 | 596.691 | 589.859 | 587.276 |
+
+Nine specializations become five shared definitions. Without ThinLTO, opaque shared builds retain nine hot generic calls on each backend. Visible C++ remains at zero and visible LLVM falls from three to zero. Both visible ThinLTO builds also have zero. At Clang's observed threshold of 225, LLVM inline costs for integer and string exchange fell from 195 and 225 to 180 and 210. Both save, clear and append costs fell from 235 to 210. No threshold or forced inlining change was necessary.
+
+| Visible build without ThinLTO | C++ X5 | C++ C | LLVM X5 | LLVM C |
+|---|---:|---:|---:|---:|
+| Total build ms | 319.409 | 327.865 | 244.95 | 240.94 |
+| PHP peak bytes | 22909552 | 22938280 | 23098616 | 23128648 |
+| Emitted bytes | 19587 | 19224 | 28447 | 25271 |
+| Optimized IR bytes | 46731 | 48160 | 24190 | 27298 |
+| Stripped bytes | 751840 | 751920 | 768048 | 767992 |
+
+LLVM integer save, clear and append improved by 48.5%. The shorter LLVM integer read, swap and sibling assignment regressed against X5, though all three beat the specialized reference here. String save, clear and append remains near 586 ns on both backends. Emitted bytes fell while optimized IR grew. Total build time moved in opposite directions and the samples do not establish a general compilation speedup. Keep visibility opt-in and recheck the short operations when measuring X6.

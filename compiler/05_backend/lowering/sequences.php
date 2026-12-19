@@ -195,13 +195,14 @@ trait Lowered_Sequences
 		};
 	}
 
-	/** Snapshot a shared mutation argument in the receiver layout at its written position. */
-	private function physical_vector_input(type_definition $type, ast_expression $value, int $conversion): scalar_place
+	/** Snapshot an address argument in its physical layout at its written position. */
+	private function physical_input(type_definition $type, ast_expression $value, int $conversion): scalar_place
 	{
 		if ($type instanceof nullable_record_type_definition) return $this->optional_record_argument($type, $value, $conversion);
 		if ($type instanceof nullable_type_definition) return $this->optional_collection_value($type, $value, $conversion);
 		if ($handle = Lowered_Declarations::sequence_handle($type)) return $this->owner_snapshot($handle, $value, $conversion);
 		if ($type instanceof record_type_definition) return $this->stage_record($this->record_source($value));
+		if ($hash = self::native_integer_hash($type)) return $this->hash_snapshot($type, $hash, $value);
 		if ($type instanceof vector_type_definition || self::string_hash($type)) {
 			$kind = vector_storage_kind::of($type);
 			if ($kind === vector_storage_kind::strings) return $this->string_vector_operand($value, true);
@@ -265,7 +266,7 @@ trait Lowered_Sequences
 		if ($physical || $stage_hash || $vector === vector_storage_kind::strings || self::string_hash($element) || $vector?->native_slot()
 			|| ($vector === vector_storage_kind::sequence && $value instanceof ast_collection_expression)) {
 			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion, $element, $stage_hash, $hash) {
-				$item = $stage_hash ? $this->staged_hash_element($hash, $value) : $this->physical_vector_input($element, $value, $conversion);
+				$item = $stage_hash ? $this->staged_hash_element($hash, $value) : $this->physical_input($element, $value, $conversion);
 				if (!self::published_text_collection($type)) {
 					$this->sequence_op($action, $type, $base, $item, $index);
 					return;

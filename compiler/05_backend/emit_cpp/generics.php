@@ -13,6 +13,8 @@ final class Cpp_Generics
 	{
 		$text = '';
 		foreach ($plan->ranges as $i) $text .= "    const auto& bounds$i = *static_cast<const scpp_generic::integer_descriptor*>(d$i);\n";
+		if ($plan->vector && ($layout = $plan->slot_layout()))
+			$text .= "    const auto width = $layout ? {$layout}->stride : static_cast<const scpp::detail::vector_storage*>(p0)->element_width();\n";
 		foreach ($operations as $n => $step) {
 			if ($step instanceof generic_place_use) {
 				$text .= self::place($step, $plan);
@@ -24,7 +26,8 @@ final class Cpp_Generics
 					$text .= "    int64_t v$n;\n";
 					$out = "&v$n";
 				}
-				$text .= "    {\n" . self::vector($step, $out) . "    }\n";
+				$body = self::vector($step, $out);
+				$text .= $step->op === generic_vector_op::slot ? $body : "    {\n{$body}    }\n";
 				continue;
 			}
 			[$op, $a, $b, $range] = $step;
@@ -70,11 +73,6 @@ final class Cpp_Generics
 			};
 			return "    if (int64_t({$vector}->size()) $op INT64_C($step->literal)) return;\n";
 		}
-		if ($step->op === generic_place_op::slot) {
-			$layout = $plan->slot_layout();
-			$index = $step->literal ?? "*static_cast<const int64_t*>($from)";
-			return "    const void* $to = {$vector}->slot(static_cast<uint64_t>($index), $layout ? {$layout}->stride : {$vector}->element_width());\n";
-		}
 		if ($step->op === generic_place_op::replace)
 			return "    if (r0) r0->assign($to, $from); else __builtin_memmove($to, $from, {$d}->stride);\n";
 		if ($step->op === generic_place_op::deliver) {
@@ -100,7 +98,8 @@ final class Cpp_Generics
 		if ($step->word_index !== null) $index = "v$step->word_index";
 		$fill = $step->fill;
 		if ($step->word_fill !== null) {
-			$fill = "scpp_generic::slot_bytes(v$step->word_fill, {$step->layout}->stride)";
+			$width = $op === generic_vector_op::append ? 'a0->stride' : 'width';
+			$fill = "scpp_generic::slot_bytes(v$step->word_fill, $width)";
 		}
 		if (in_array($op, [generic_vector_op::clear, generic_vector_op::reserve, generic_vector_op::resize], true)) {
 			$call = match ($op) {
@@ -111,15 +110,18 @@ final class Cpp_Generics
 			return "    static_cast<$storage*>(const_cast<void*>(p0))->$call;\n";
 		}
 		if ($op === generic_vector_op::append) {
+			$size = $step->empty_append ? '0' : 'v.size()';
 			return "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n"
-				. "    if (!$d || v.size() == v.capacity()) v.append_copy($fill);\n"
+				. "    if (!$d || $size == v.capacity()) v.append_copy($fill);\n"
 				. "    else { {$d}->copy($d, v.fresh_slot({$d}->stride), $fill); v.finish_append(); }\n";
 		}
 		$text = "    const auto& v = *static_cast<const $storage*>(p0);\n";
+		if ($op === generic_vector_op::slot)
+			return "    const void* $fill = static_cast<const $storage*>(p0)->slot(static_cast<uint64_t>($index), width);\n";
 		if ($op === generic_vector_op::remove || $op === generic_vector_op::replace) {
 			$text = "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n";
 			if ($op === generic_vector_op::remove) return $text . "    ::new (out) int64_t(v.remove(static_cast<uint64_t>($index)));\n";
-			return $text . "    const auto width = $step->layout ? {$step->layout}->stride : v.element_width();\n    auto* slot = v.slot(static_cast<uint64_t>($index), width);\n    if ($d) {$d}->assign(slot, $fill);\n    else __builtin_memmove(slot, $fill, width);\n";
+			return $text . "    auto* slot = v.slot(static_cast<uint64_t>($index), width);\n    if ($d) {$d}->assign(slot, $fill);\n    else __builtin_memmove(slot, $fill, width);\n";
 		}
 		if ($op === generic_vector_op::read)
 			return $text . "    {$d}->copy($d, $out, v.slot(static_cast<uint64_t>($index), {$d}->stride));\n";

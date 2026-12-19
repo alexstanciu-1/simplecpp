@@ -146,6 +146,12 @@ foreach (['cpp', 'llvm'] as $backend) {
 	foreach (['$a[0]=$a[1];', '$x T=$a[0];$a[1]=$x;', '$x T=$a[1];$a[0]=$x;', '$x T=$a[1];$x=$a[0];$a[0]=$x;',
 		'$x T=$a[1];if(count($a)>2){return;}$a[0]=$x;', 'if(true){$a[1]=$a[0];}', '$a[0]=$a[1];'] as $body)
 		$edits[] = ['function probe<T>(vector<T> &$a):void {' . $body . '}', '', $caller, null];
+	// Same source signature, changing independent storage, live replacement and the fresh delivery fold.
+	foreach (['vector<int>', 'vector<vector<int>>', 'hash<int,int>', 'vector<string>'] as $type) {
+		$use = "function check($type \$a):$type {return probe<$type>(\$a);}";
+		foreach (['$x T=$a;return $x;', '$x T=$a;$x=$a;return $x;', '$x T=$a;return $x;'] as $body)
+			$edits[] = ['function probe<T>(T $a):T {' . $body . '}', '', $use, null];
+	}
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

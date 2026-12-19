@@ -31,7 +31,7 @@ $expected = [
 	'int32' => 'AAAAAAAA',
 	'byte' => 'PPPPPPPP',
 	'shared<S>' => 'EAAAAAAA',
-	'vector<vector<int>>' => 'EAAAAAAA',
+	'vector<vector<int>>' => 'AAAAAAAA',
 ];
 $operations = [
 	['T', 'return $a[$i];'],

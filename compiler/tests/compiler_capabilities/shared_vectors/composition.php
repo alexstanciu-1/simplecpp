@@ -17,11 +17,11 @@ $cases = [
 	['body', 'int', 'put<T>($a,$i,$v);'],
 	['shared', 'uint32', '$a[$i]=$v + 10;'],
 	['signature', 'H', '$a[$i]=$v;'],
-	['physical', 'vector<vector<int>>', 'return $a[0];'],
+	['shared', 'vector<vector<int>>', 'return $a[0];'],
 	['publication', 'byte', '$a[$i]=$v;'],
 ];
 foreach ($cases as [$expected, $type, $body]) {
-	$read = $expected === 'physical';
+	$read = str_starts_with($body, 'return ');
 	$params = $read ? 'const vector<T> &$a' : 'vector<T> &$a,int $i,T $v';
 	$result = $read ? 'T' : 'void';
 	$args = $read ? '$a' : '$a,$i,$v';

@@ -188,12 +188,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		if ($plan->vector) {
 			$type = $this->generic_arguments[0];
-			if ($plan->addresses && Resolved_Value::storage_mode($type) === value_storage_mode::weak) return false;
-			if ($plan->locals && !vector_storage_kind::word_slot($type) && !vector_storage_kind::direct_element($type)) return false;
+			if (isset($plan->uses['slot']) && Resolved_Value::storage_mode($type) === value_storage_mode::weak) return false;
+			if (($plan->locals || isset($plan->uses['read'])) && !vector_storage_kind::word_slot($type) && !self::storage_provider($type)) return false;
 			foreach ($plan->uses as $op) {
 				$qualified = match ($op) {
-					generic_vector_op::read => vector_storage_kind::word_slot($type) || (vector_storage_kind::direct_element($type)
-						&& (!self::collection($type) || self::copy_provider($type))),
 					generic_vector_op::replace => vector_storage_kind::replaceable($type),
 					generic_vector_op::remove => vector_storage_kind::removable($type),
 					generic_vector_op::resize, generic_vector_op::append => vector_storage_kind::transferable($type),
@@ -203,17 +201,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			return true;
 		}
-		if ($plan->locals && $plan->uses && self::collection($this->generic_arguments[0])) return false;
 		// An intermediate composed binding may have no independent descriptor at the call boundary.
 		foreach ($plan->needs as $slot) {
 			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
-		}
-		foreach ($plan->elements as $slot) {
-			// A normalized word cannot establish a physical element stride.
-			$type = $this->descriptor_type($plan, $slot);
-			if (!vector_storage_kind::direct_element($type)) return false;
-		}
-		foreach ($plan->needs as $slot) {
 			$type = $this->descriptor_type($plan, $slot);
 			if (self::collection($type) && !self::copy_provider($type)) return false;
 		}
@@ -256,7 +246,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				if (vector_storage_kind::of($type) === null && !self::addressable($type)) return null;
 			} elseif (!self::addressable($type) && !($vector && $input === $binders[0] && $p->mode === passing_mode::value
 				&& vector_storage_kind::transferable($type))) return null;
-			if ($p->mode === passing_mode::value && self::collection($type) && !Generic_Capabilities::symbolic($type)
+			if ($p->mode === passing_mode::value && self::collection($type) && !self::copy_provider($type)
 				&& !($vector && $i > 0 && $input === $binders[0] && $fn->parameters[0]->mode === passing_mode::reference)) return null;
 			$binding->parameters[] = $type;
 		}
@@ -278,20 +268,24 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Borrowed collection addresses are opaque. Preserve specialization outside the qualified providers. */
 	private static function addressable(type_definition $type): bool
 	{
-		if (!self::collection($type)) {
-			return $type instanceof generic_parameter_type || type_registry::is_numeric_scalar($type) || $type === type_string::instance();
-		}
 		if (self::copy_provider($type)) return true;
+		if (!self::collection($type)) return false;
 		if ($type instanceof vector_type_definition) {
 			return $type->element_type instanceof vector_type_definition && self::copy_provider($type->element_type);
 		}
 		return $type->value_type === type_string::instance() && in_array($type->key_type, [type_registry::integer(), type_string::instance()], true);
 	}
 
-	/** Native copy, drop and nonthrowing commit exist for these initial private transports. */
+	/** Independent copy and drop for a closed call value. Physical word slots still require their own width. */
+	public static function storage_provider(type_definition $type): ?string
+	{
+		if (type_registry::is_numeric_scalar($type)) return 'word';
+		return $type === type_string::instance() ? 'string' : generic_collection_layout::of($type)?->value;
+	}
+
 	private static function copy_provider(type_definition $type): bool
 	{
-		return Generic_Capabilities::symbolic($type) || generic_collection_layout::of($type) !== null;
+		return Generic_Capabilities::symbolic($type) || self::storage_provider($type) !== null;
 	}
 }
 

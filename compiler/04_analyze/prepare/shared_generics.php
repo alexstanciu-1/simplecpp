@@ -6,7 +6,6 @@ namespace scpp\compiler;
 /** A borrowed slot survives only through its consuming instruction. Owned places have lexical lifetime. */
 enum generic_place_op
 {
-	case slot;
 	case acquire;
 	case replace;
 	case deliver;
@@ -170,11 +169,11 @@ final class generic_operation_builder
 			|| !$value->receiver->refers_to($fn->parameters[0])) return null;
 		$index = $value->index;
 		$literal = $index instanceof ast_integer_expression ? $index->integer() : null;
-		$input = $literal === null && $index instanceof ast_name_expression && $index->type_def() === type_registry::integer()
-			? $this->source($index, $fn) : null;
-		if ($literal === null && $input === null) return null;
+		$input = null;
+		if ($literal === null && (!$index instanceof ast_name_expression || $index->type_def() !== type_registry::integer()
+			|| !($input = array_search($index->local_binding(), $fn->parameters, true)))) return null;
 		$name = 'slot' . count($this->steps);
-		$this->steps[] = new generic_place_use(generic_place_op::slot, $input ?? '', $name, $literal);
+		$this->slot(new generic_vector_use(generic_vector_op::slot, $input, $literal, address: $name));
 		return $name;
 	}
 
@@ -212,8 +211,13 @@ final class generic_operation_builder
 		if ($declare) {
 			$name = $this->places[spl_object_id($site)] = 'local' . count($this->steps);
 			$this->steps[] = new generic_place_use(generic_place_op::acquire, $source, $name);
-		} elseif ($return) $this->steps[] = new generic_place_use(generic_place_op::deliver, $source, 'out');
-		else $this->steps[] = new generic_place_use(generic_place_op::replace, $source, $this->places[spl_object_id($site->local_def())]);
+		} elseif ($return) {
+			// Only the immediately preceding acquisition can use fresh output. Finalize demands after this fold.
+			$last = end($this->steps);
+			if ($last instanceof generic_place_use && $last->op === generic_place_op::acquire && $last->target === $source)
+				$this->steps[array_key_last($this->steps)] = new generic_place_use(generic_place_op::deliver, $last->source, 'out');
+			else $this->steps[] = new generic_place_use(generic_place_op::deliver, $source, 'out');
+		} else $this->steps[] = new generic_place_use(generic_place_op::replace, $source, $this->places[spl_object_id($site->local_def())]);
 		return true;
 	}
 
@@ -293,6 +297,7 @@ enum generic_vector_op
 	case empty;
 	case capacity;
 	case has;
+	case slot;
 	case read;
 	case append;
 	case reserve;
@@ -464,19 +469,14 @@ final class shared_generic_plan
 	/** PROPERTIES */
 	public private(set) int $locals = 0;
 	public private(set) bool $vector = false;
-	public private(set) bool $addresses = false;
 	/** @var list<int> Required descriptor positions, sorted in declaration order. */
 	public private(set) array $needs = [];
 	/** @var list<int> Callee descriptor positions expressed in this declaration's binders. */
 	public private(set) array $forward = [];
 	/** @var list<int> Descriptor positions needing integer bounds as well as storage. */
 	public private(set) array $ranges = [];
-	/** @var list<int> Physical element bindings, including forwarded requests. */
-	public private(set) array $elements = [];
 	/** @var array<string,generic_vector_op> Unique obligations for concrete qualification. */
 	public private(set) array $uses = [];
-	/** @var array<string,array{int,generic_projection}> Physical operations in stable declaration order. */
-	private array $vector_projections = [];
 
 	/** @var list<generic_place_use|generic_vector_use|array{string,int,int,?int}> */
 	public private(set) array $operations;
@@ -493,38 +493,22 @@ final class shared_generic_plan
 		$this->vector = $statement_ends && $shapes !== [];
 		$this->ranges = $stream?->ranges ?? [];
 		$this->operations = $stream?->steps ?? [];
+		$needs = [...$copies, ...$this->ranges];
 		if ($statement_ends) {
 			foreach ($this->operations as $step) {
 				if ($step instanceof generic_vector_use) $this->uses[$step->op->name] = $step->op;
 				elseif ($step instanceof generic_place_use) {
 					if ($step->op === generic_place_op::acquire) ++$this->locals;
-					if ($step->op === generic_place_op::slot) $this->addresses = true;
 					if ($step->op === generic_place_op::replace) $this->uses['replace'] = generic_vector_op::replace;
-					if ($step->op === generic_place_op::deliver && $this->vector) $this->uses['read'] = generic_vector_op::read;
+					if ($step->op === generic_place_op::deliver) {
+						if ($this->vector) $this->uses['read'] = generic_vector_op::read;
+						else $needs[] = 0;
+					}
 				} elseif ($step[0] === 'unpack') $this->uses['read'] = generic_vector_op::read;
 			}
-			foreach ($this->ranges as $slot) {
-				$range = generic_projection::range;
-				$this->vector_projections[$range->parameter($slot)] = [$slot, $range];
-			}
-			if ($this->locals) {
-				if ($this->vector) $this->vector_projections['a0'] = [0, generic_projection::append];
-				else $this->vector_projections['d0'] = [0, generic_projection::storage];
-			}
-			// Both widening and append descriptors already carry the physical layout.
-			if (!$this->locals && ($this->addresses || isset($this->uses['replace'])) && !isset($this->uses['append']) && !isset($this->uses['read'])) {
-				$layout = generic_projection::layout;
-				$this->vector_projections[$layout->parameter(0)] = [0, $layout];
-			}
-			foreach (generic_vector_op::cases() as $op) {
-				if (isset($this->uses[$op->name]) && ($projection = $op->projection())) {
-					$this->vector_projections[$projection->parameter(0)] = [0, $projection];
-				}
-			}
-			if ($this->vector && $this->vector_projections) $this->elements = [0];
+			if ($this->vector && ($this->slot_layout() || isset($this->uses['read']) || isset($this->uses['append']) || $this->locals))
+				$needs[] = 0;
 		}
-		$needs = [...$copies, ...$this->ranges, ...$this->elements];
-		if ($this->locals) $needs[] = 0;
 		if ($source !== null) $needs[] = $result;
 		$this->needs = array_values(array_unique($needs));
 		sort($this->needs);
@@ -534,26 +518,32 @@ final class shared_generic_plan
 	/** @return array<string,array{int,generic_projection}> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
-		if ($this->statement_ends) return $this->vector_projections;
 		$ordered = [];
-		foreach ($this->needs as $i) {
+		foreach ($this->vector ? $this->ranges : $this->needs as $i) {
 			$kind = in_array($i, $this->ranges, true) ? generic_projection::range : generic_projection::storage;
 			$ordered[$kind->parameter($i)] = [$i, $kind];
+		}
+		if ($this->vector && $this->locals) $ordered['a0'] = [0, generic_projection::append];
+		elseif ($this->vector && $this->slot_layout() === 'a0' && !isset($this->uses['append']))
+			$ordered['a0'] = [0, generic_projection::layout];
+		foreach (generic_vector_op::cases() as $op) {
+			if (isset($this->uses[$op->name]) && ($kind = $op->projection())) $ordered[$kind->parameter(0)] = [0, $kind];
 		}
 		return $ordered;
 	}
 
 	/** Select an existing physical prefix when its lifetime operation differs. */
-	public function slot_layout(): string
+	public function slot_layout(): ?string
 	{
-		$layout = generic_projection::layout->parameter(0);
-		return isset($this->vector_projections[$layout]) ? $layout : generic_projection::read->parameter(0);
+		if (!isset($this->uses['slot']) && !isset($this->uses['replace'])) return null;
+		if (!$this->vector) return 'd0';
+		return $this->locals || isset($this->uses['append']) || !isset($this->uses['read']) ? 'a0' : 'q0';
 	}
 
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->ranges, $this->elements, $this->projections(), $this->literal];
+		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->ranges, $this->projections(), $this->literal];
 	}
 
 	/** A demanded composed input is supplied by the corresponding actual argument. */
@@ -571,17 +561,13 @@ final class shared_generic_plan
 		$this->forward = array_map(fn(int $i): int => $this->forwarded_slot($callee, $i), $callee->needs);
 		$lost_worker = $this->worker_values && !$callee->worker_values;
 		if ($lost_worker) $this->worker_values = false;
-		$count = count($this->needs) + count($this->ranges) + count($this->elements);
-		foreach ($callee->elements as $i) {
-			$slot = $this->forwarded_slot($callee, $i);
-			if (!in_array($slot, $this->elements, true)) $this->elements[] = $slot;
-		}
+		$count = count($this->needs) + count($this->ranges);
 		foreach ($callee->ranges as $i) {
 			if (!in_array($this->bindings[$i], $this->ranges, true)) $this->ranges[] = $this->bindings[$i];
 		}
 		$this->needs = array_values(array_unique([...$this->needs, ...$this->forward]));
 		sort($this->needs);
-		return $lost_worker || count($this->needs) + count($this->ranges) + count($this->elements) !== $count;
+		return $lost_worker || count($this->needs) + count($this->ranges) !== $count;
 	}
 
 	/** STATIC METHODS */
@@ -636,6 +622,7 @@ final class Shared_Generics
 			}
 			$summary = $fn->generic_summary;
 			if (!$summary || !shared_generic_plan::fits($summary->locals)) return null;
+			// A forward carries ordinary storage and range projections only.
 			if ($fn !== $origin && $summary->statement_ends && ($summary->vector ? $summary->projections() : $summary->uses)) return null;
 			if (isset($this->plans[$name])) break;
 			$path[$name] = $positions;

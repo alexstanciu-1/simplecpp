@@ -7,18 +7,18 @@ require_once __DIR__ . '/observe.php';
 // Each letter requires successful emission on both backends, except S (no collection parameter storage).
 $types = ['int', 'uint16', 'string', 'vector<int>', 'vector<string>', 'vector<vector<int>>', 'S', 'M', 'C', '?int', 'hash<int,int>'];
 $forms = [
-	['T $v', 'T', 'return $v;', 'AAAEEEEEEEE'],
-	['T $v', 'T', '$x T=$v;return $x;', 'AAAEEEEEEEE'],
+	['T $v', 'T', 'return $v;', 'AAAAAAEEEEA'],
+	['T $v', 'T', '$x T=$v;return $x;', 'AAAAAAEEEEA'],
 	['const T &$v', 'T', '$x T=$v;return $x;', 'AAAAAAEEEEA'],
-	['T $v', 'T', '$x T=$v;$x=$v;return $x;', 'AAAEEEEEEEE'],
-	['const vector<T> &$a', 'T', 'return $a[0];', 'AAAAAEEEEES'],
-	['const vector<T> &$a', 'T', '$x T=$a[0];return $x;', 'AAAAAEEEEES'],
+	['T $v', 'T', '$x T=$v;$x=$v;return $x;', 'AAAAAAEEEEA'],
+	['const vector<T> &$a', 'T', 'return $a[0];', 'AAAAAAEEEES'],
+	['const vector<T> &$a', 'T', '$x T=$a[0];return $x;', 'AAAAAAEEEES'],
 	['vector<T> &$a', 'void', '$a[1]=$a[0];', 'AAAAAAAAAAS'],
 	['vector<T> &$a', 'void', '$a[0]=$a[0];', 'AAAAAAAAAAS'],
 	['vector<T> &$a', 'void', '$a[]=$a[0];', 'AAAAAAAAAAS'],
-	['vector<T> &$a', 'void', '$x T=$a[0];$a->clear();$a[]=$x;', 'AAAAAEEEEES'],
-	['vector<T> &$a', 'void', '$x T=$a[0];$a[0]=$a[1];$a[1]=$x;', 'AAAAAEEEEES'],
-	['vector<T> &$a', 'void', '$x T=$a[0];if (count($a)>1) {return;} $a[]=$x;', 'AAAAAEEEEES'],
+	['vector<T> &$a', 'void', '$x T=$a[0];$a->clear();$a[]=$x;', 'AAAAAAEEEES'],
+	['vector<T> &$a', 'void', '$x T=$a[0];$a[0]=$a[1];$a[1]=$x;', 'AAAAAAEEEES'],
+	['vector<T> &$a', 'void', '$x T=$a[0];if (count($a)>1) {return;} $a[]=$x;', 'AAAAAAEEEES'],
 ];
 foreach ([0, 1] as $sharing) {
 	putenv("SCPP_SHARED_GENERICS=$sharing");

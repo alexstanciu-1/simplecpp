@@ -59,7 +59,7 @@ for fixture in transfer mutate main parameters compose integer locals; do
                 if [[ $fixture == mutate ]]; then harness=mutation_lifetime; expected=4; fi
                 if [[ $fixture == transfer ]]; then harness=transfer_lifetime; fi
                 if [[ $fixture == compose ]]; then harness=compose_lifetime; expected=3; fi
-                if [[ $fixture == locals ]]; then harness=locals_lifetime; expected=10; fi
+                if [[ $fixture == locals ]]; then harness=locals_lifetime; expected=12; fi
                 nm -g --defined-only "${objects[@]}" | awk -v expected="$expected" '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != expected) exit 1}'
                 clang++ "${flags[@]}" "$src/$harness.cpp" "${algorithms[@]}" "${libs[@]}" -o "$out/lifetime"
                 "$out/lifetime"

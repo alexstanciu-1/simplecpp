@@ -669,7 +669,7 @@ trait Scalar_Calls
 				$input = $target->parameter_type($slot);
 				if (isset($target->physical_inputs[$slot]) || generic_call_binding::collection($input)) {
 					$args[$slot] = $signature->inputs[$slot] === 'value'
-						? $this->physical_vector_input($input, $operand, $conversion) : $this->collection_place($operand);
+						? $this->physical_input($input, $operand, $conversion) : $this->collection_place($operand);
 					continue;
 				}
 			}
@@ -737,8 +737,7 @@ trait Scalar_Calls
 			}
 			if ($parameter !== null && ($hash = self::word_hash_storage($parameter->type_def())) !== null) {
 				if ($parameter->mode === passing_mode::value) {
-					$args[$slot] = $this->function->place($hash->value);
-					$this->initialize_hash($args[$slot], $hash, $operand);
+					$args[$slot] = $this->hash_snapshot($parameter->type_def(), $hash, $operand);
 				} else $args[$slot] = $this->collection_place($operand);
 				continue;
 			}

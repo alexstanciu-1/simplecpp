@@ -33,6 +33,34 @@ function verify():int {
     $first LocalRecord; $first->text=$text; $second LocalRecord; $second->text=$other;
     $records vector<LocalRecord> = [$first,$second]; sibling<LocalRecord>($records,1,0);
     if ($records[1]->text!==$text) {return 12;}
+    $words vector<string> = [$text,$other];
+    $more vector<string> = [$other,$text];
+    $copy vector<string> = changed<vector<string>>($words,$more);
+    $copy[0]="different";
+    if ($more[0]!==$other || $copy[1]!==$text) {return 13;}
+    $ints vector<int> = changed<vector<int>>($c,$d);
+    $ints[1]=100;
+    if ($d[1]!==44 || $ints[0]!==88) {return 14;}
+    $alt vector<vector<int>> = [$ints];
+    $outer vector<vector<vector<int>>> = [$rows,$alt];
+    exchange<vector<vector<int>>>($outer,0,1);
+    $read vector<vector<int>> = picked<vector<vector<int>>>($outer,0);
+    $copy_rows vector<vector<int>> = changed<vector<vector<int>>>($rows,$read);
+    $copy_rows[0][1]=200;
+    keep<vector<vector<int>>>($outer,0);
+    if ($outer[0][0][1]!==100 || $read[0][1]!==100 || $copy_rows[0][1]!==200) {return 15;}
+    $h hash<int,int> = []; $h[2]=77;
+    $k hash<int,int> = []; $k[2]=66;
+    $table hash<int,int> = changed<hash<int,int>>($h,$k);
+    $table[2]=55;
+    if ($k[2]!==66 || $h[2]!==77 || $table[2]!==55) {return 16;}
+    $labels hash<int,string> = []; $labels["x"]=88;
+    $keys hash<int,string> = changed<hash<int,string>>($labels,$labels);
+    $keys["x"]=33;
+    if ($labels["x"]!==88 || $keys["x"]!==33) {return 17;}
+    $empty vector<string> = []; reset_one<string>($empty,$other);
+    if (count($empty)!==2 || $empty[1]!==$other || replace_twice<string>($text,$other)!==$text) {return 18;}
+    reset_one<int>($c,77); if (count($c)!==2 || $c[1]!==77) {return 19;}
     return 0;
 }
 return verify();

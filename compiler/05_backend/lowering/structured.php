@@ -30,8 +30,7 @@ class lowered_slot_layout
 			$layout = generic_collection_layout::of($type);
 			return $layout ? 'layout_' . $layout->stride() . '_8' : null;
 		}
-		if (!vector_storage_kind::direct_element($type)) return null;
-		return generic_collection_layout::of($type)?->value ?? Lowered_Declarations::owned_text_storage($type);
+		return generic_call_binding::storage_provider($type);
 	}
 }
 
@@ -55,7 +54,7 @@ final class lowered_replacement
 	public static function key(type_definition $type): ?string
 	{
 		if (vector_storage_kind::plain_slot($type)) return null;
-		$kind = $type === type_string::instance() ? 'string' : Scalar_Function_Lowering::sequence_slot_kind($type);
+		$kind = generic_call_binding::storage_provider($type) ?? Scalar_Function_Lowering::sequence_slot_kind($type);
 		if ($kind === null) throw new \LogicException('Unqualified replacement slot');
 		if (lowered_layout::carrier_layout_name($kind)) return null;
 		return 'replace_' . $kind;
@@ -67,7 +66,7 @@ final class lowered_vector_operation
 {
 	public function __construct(public private(set) generic_vector_op $op, public private(set) ?string $index,
 		public private(set) ?int $literal, public private(set) ?string $fill, public private(set) ?string $descriptor,
-		public private(set) ?string $layout, public private(set) ?int $word_index, public private(set) ?int $word_fill)
+		public private(set) bool $empty_append, public private(set) ?int $word_index, public private(set) ?int $word_fill)
 	{
 	}
 }
