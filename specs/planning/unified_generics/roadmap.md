@@ -1,4 +1,4 @@
-# Four goals
+# Unified generics roadmap
 
 Doc Status: planning
 
@@ -7,7 +7,8 @@ Doc Status: planning
 | 1. Unified function compilation | Committed in `1249c5f98`, experimental | The original fixture passed. The follow-up audit found a scalar borrow regression below. |
 | 2. Consolidation and type-family composition | Committed in `b74608652`, experimental | See the [qualified families](coverage.md#goal-2-observations). |
 | 3. Collection algorithms | Committed in `1978ee44b`, experimental | See the [collection coverage](coverage.md#goal-3-observations) and [dev002 results](measurements.md#goal-3-results). |
-| 4. Consolidation and default policy | Measured, awaiting review | See [coverage](coverage.md#goal-4-observations) and [dev002 results](measurements.md#goal-4-results). Specialization remains the default. |
+| 4. Consolidation and default policy | Committed in `df4d3473c`, experimental | See [coverage](coverage.md#goal-4-observations) and [dev002 results](measurements.md#goal-4-results). Specialization remains the default. |
+| 5. Physical providers and generic composition | Proposed, awaiting discussion | [Reuse ordinary operations through direct and forwarded calls](#goal-5--physical-providers-and-generic-composition). |
 
 ## Goal 1 scope
 
@@ -93,3 +94,33 @@ Use `1978ee44b` as the implementation baseline. Carry the following work into Go
 2. **Collection coverage.** Fix writable nullable integer traversal. Qualify the two-index read with a vector-valued binder and independent whole-table delivery for both string-valued tables and the int-keyed vector-valued table. Check failure rollback, aliasing, holes and final release. Track key-consuming loops, identity keys, composed forwarding and methods separately. Distinguish missing publication from a missing compiler operation.
 3. **Consolidation.** Trace remaining users of the vector primitives, shared statement summaries, operation streams and LLVM lifetime traversal. Migrate users through ordinary preparation and lowering where the same physical guarantees hold. Remove redundant paths once their last users move. Count canonical bodies, concrete instances and private adapters separately.
 4. **Verification and decision.** Replay the 73, 192, 132 and 126 case matrices, both grouped sanitizer suites, worker and recursion controls and all 162 edits per backend and visibility policy. Run the default suite on a fixed dev002 tree and compare failing names with the 30 known failures. Report remaining fallbacks and regressions before deciding whether to change the default.
+
+## Goal 5 — physical providers and generic composition
+
+Proposed for discussion. Start from the [paired probes and implementation audit](provider_composition_audit.md) at `df4d3473c`. Apply the [common compilation contract](../../metaprogramming_contract.md#common-compilation-of-generic-declarations). Keep source permissions, publication, layouts, public ABI and the specialization default unchanged.
+
+### 5.1 — Follow an ordinary operation from preparation to emission
+
+Start with `count($a)`, then a checked indexed read and a live indexed store. Compare concrete, shared and specialized calls. Identify which ordinary prepared fact selects each operation, destination and transfer. Where a fact is missing, add it at the ordinary decision point for all consumers. Derive physical needs from that decision. Keep source constraints such as Element intact even when the generated code needs only a header.
+
+Use the existing collection and call lowering entry points. Limit descriptor-specific code to obtaining physical operands and emitting the required primitive. Retire corresponding syntax tests in Element_Contract and duplicated statement handling as their users migrate. Do not extend the retained operation stream. Preserve unsupported routes and classify the first missing fact in the test harness.
+
+Exit when a header observation needs no element descriptor, an independent read does not require live replacement, and an actual write still checks replacement. Compare diagnostics, evaluation order, throwing acquisition and cleanup. Record the shared code path and remaining exceptions for each operation.
+
+### 5.2 — Carry requirements through ordinary bound calls
+
+Start with a wrapper around count. Use its already bound target, argument order, modes and result. Carry ordered substitutions on each call edge through the existing dependency worklist. Preserve fixed arguments, repeated or reordered binders and nested vector and hash children. Keep one executable per eligible declaration even when the same caller invokes it with two different substitutions. Reuse ordinary call lowering and result delivery. Propagate only the physical requirements of the callee.
+
+Replay the 30 paired probes before expanding providers. Require all five count wrappers to share and compare first and copy wrappers to their direct leaves. Exercise the composed fixture, two substitutions in one caller, mixed caller order, worker rejection, recursive closure, expanding recursion and same-cost cross-unit edits. Distinguish wrapper failures from missing leaf providers.
+
+### 5.3 — Supply missing physical operations
+
+Qualify whole-sequence copies using retained layout and lifetime evidence, then inline and managed record slot reads and writes using actual stride, alignment and member cleanup. Reuse concrete identity-key operations for published shared and optional owner keys. Qualify membership, read, replacement and iteration independently. Preserve null behavior, retention, order, holes, rollback and final release. A new provider should benefit direct and forwarded calls without another source-expression case.
+
+Test independent results after mutation, aliasing, partial failure and destruction on both targets. Report unpublished applications, unavailable storage, missing operations and specialized fallbacks separately. Keep generic method bodies on their existing route and check calls from methods to shared free functions.
+
+### 5.4 — Verify equivalence and review the default
+
+Run the 73, 192, 132 and 126 matrices, paired probes, grouped sanitizer and incremental suites and the default suite on dev002. Compare both backends with Goal 4 and specialized controls. Count canonical algorithms, concrete instances, private adapters and optimizer copies separately. Measure build time, memory, execution, optimized IR and executable size with opaque and visible bodies. Report any remaining duplicated decisions. Review the evidence before changing the default.
+
+At each slice ask whether a new source operation would need its semantics implemented twice. If so, move the decision to its ordinary owner before expanding coverage. Keep receiver sharing, publication expansion and opaque performance tuning separate.

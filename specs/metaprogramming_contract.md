@@ -6,6 +6,30 @@ Preparation resolves declared parameter kinds and constraints before materializa
 
 Materialize requested concrete operations and record dependencies for incremental reuse. Runtime metadata publishes the supported applications and their native requirements. An unresolved or unsatisfied requirement fails at the requesting boundary. See [runtime bindings](../compiler/docs/runtime_bindings.md) and [runtime publication](runtime_public_headers.md).
 
+## Common compilation of generic declarations
+
+A generic declaration is an ordinary declaration with abstract type
+information. Ordinary semantic preparation resolves operations, argument
+binding, conversions, access permissions, ownership and lifetime obligations
+under the declared promises. Concrete binding checks the substituted types
+and any obligations that depend on them. Each source rule has one owner
+across shared and specialized implementations.
+
+Ordinary lowering consumes those decisions and owns evaluation order,
+control flow, result delivery and cleanup edges. A physical operation may
+use a known representation, a descriptor supplied by the caller or an ABI
+adapter. For example, the same prepared indexed read requires a bounds check
+and the selected delivery operation whether the slot stride is constant or
+supplied at the call. Neither route may independently reinterpret the source
+expression or choose a different conversion or transfer.
+
+Generic machinery may collect and propagate requirements, substitute type
+arguments, bind physical providers, publish calling conventions and select
+sharing or specialization. A sharing eligibility check may decline a route.
+It must preserve ordinary diagnostics and cannot define a second set of
+language rules. Missing support for sharing alone does not invalidate an
+otherwise supported concrete program.
+
 ## Shared generic implementations
 
 An experimental private implementation may share a synchronous authored free

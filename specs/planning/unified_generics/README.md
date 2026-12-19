@@ -2,14 +2,14 @@
 
 Doc Status: planning
 
-**Goal 4 is ready for review.** See the [implementation counts and remaining fallbacks](coverage.md#goal-4-observations) and [performance](measurements.md#goal-4-results). Specialization remains the default. The [roadmap](roadmap.md) records the scope.
+**Goal 4 is committed. Goal 5 is proposed for discussion.** See the [implementation counts and remaining fallbacks](coverage.md#goal-4-observations) and [performance](measurements.md#goal-4-results). Specialization remains the default. The [roadmap](roadmap.md) records the scope.
 
 Compile generic functions through ordinary semantic preparation, lowering and emission. Explicit capabilities establish what the body may do. Stable descriptors let one executable body operate on different concrete types. Specialization remains available as an optimization and as a migration reference.
 
 | Document | What to look up |
 |---|---|
 | [Architecture](architecture.md) | What is stable, what the caller supplies and what can be optimized |
-| [Roadmap](roadmap.md) | Four goals, their completion criteria and the first proposed programs |
+| [Roadmap](roadmap.md) | Scope, verification and the [proposed Goal 5 slices](roadmap.md#goal-5--physical-providers-and-generic-composition) |
 | [Coverage](coverage.md) | Which combinations must work and how to classify a fallback |
 | [Measurements](measurements.md) | Reference builds, verification and performance comparisons |
 

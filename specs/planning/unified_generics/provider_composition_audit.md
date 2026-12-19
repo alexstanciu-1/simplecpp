@@ -26,10 +26,6 @@ Every probe emitted. The five count wrappers specialize even though their leaves
 4. [Projection selection](../../../compiler/04_analyze/prepare/shared_generics.php#L520) already separates header, table, element, key and retained slot operations. [Concrete hash lowering](../../../compiler/05_backend/lowering/hashes.php) already recognizes identity storage. Preserve allocation identity, null handling, key retention and order. Membership alone should not require an independent value copy.
 5. [Method publication](../../../compiler/04_analyze/prepare/generics.php#L751) handles receiver substitution separately. Reuse shared free functions from methods first. Sharing method bodies requires a receiver and field projection contract.
 
-## Proposed checkpoints
+## Follow-up
 
-1. Record requirements by operation and place. Resolve the same facts for direct and forwarded calls, retaining concrete fallback and recording the first missing provider. Compare header-only, read-only and replacement requirements.
-2. Carry ordered binder substitutions, fixed arguments and composed children on call edges. Reuse the current worklist, worker restrictions, visibility and incremental invalidation. Test a callee used twice with different substitutions, reordered binders, mixed caller order, recursion and same-cost edits. Bound shape-expanding recursion.
-3. Qualify sequence copies, record reads and retained stores, then identity-key policy using the same requirement checks. Preserve independent snapshots, rollback, final release and alias behavior. Keep unpublished combinations separate. Verify all four matrices, paired probes, grouped sanitizers, implementation counts and performance before a default decision.
-
-Generic receiver sharing, publication expansion and opaque performance tuning need separate review.
+The [revised Goal 5 slices](roadmap.md#goal-5--physical-providers-and-generic-composition) cover the ordinary operation path, call composition, physical providers and verification. The audit above records the baseline.
