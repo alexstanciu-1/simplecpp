@@ -76,7 +76,7 @@ does not publish a collection specialization. A concrete vector erase must
 also prove a nonthrowing shift under its slot and reference rules. Hash
 keys additionally need stable hashing and compatible key equality.
 
-`Integer` selects the active arithmetic integer family. It entails `Element`,
+`Integer` selects the active arithmetic integer family. It entails `HashKey` (and therefore `Element`),
 `Movable`, `DefaultConstructible` and `Equatable`. Integer representation alone
 does not qualify an enum or compatibility-only uint64.
 
@@ -97,6 +97,38 @@ value. No additional permission follows for Element alone.
 `Equatable` can stand alone. It permits strict identity and its complement
 between two values of the same binder, preserving evaluation and failure
 order. It grants no copy, loose equality, ordering or hashing permission.
+
+### Generic collections
+
+`HashKey` entails `Element`. Its provider supplies nonthrowing hashing and
+key equality. Key equality is an equivalence relation. Equal keys have equal
+hashes. Copy and membership preserve key identity, including across mutation
+of a referenced object. No cross-process stability is required. Public
+`Equatable` and key equality are independent. There is no public hash operation
+or user-defined key policy in this slice.
+
+Each active arithmetic integer supplies this policy. Compatibility uint64
+retains key support independently of Integer. String keys use complete bytes
+and shared record keys use allocation identity. Preserve published optional
+owner behavior. Do not infer this promise from representation alone.
+
+Every symbolic `vector<T>` and `hash<V,K>` requires Element for T or V and
+HashKey for K, including borrowed signatures. An omitted K constraint still
+means Element. Its position does not infer a key policy. Declare `where K:
+HashKey` or a stronger constraint. Check each level recursively. A qualifying
+collection supplies Element when its own storage and lifetime guarantees hold.
+It does not thereby supply HashKey. Forwarding preserves binder identity.
+
+Formation alone grants no permission to mutate a borrow, compare values,
+default-fill, append an implicit integer key, materialize an optional lookup,
+or cross a worker boundary. Check these operations separately. Erase requires
+a safe shift strategy. Relocation into vacated inactive storage may implement
+a shift if it ends each source lifetime once and respects reference validity.
+Element itself does not require nonthrowing move assignment.
+
+Concrete publication and executable storage remain separate requirements.
+Report a missing implementation at concrete binding. A generic promise does
+not publish a new native collection or revoke an existing concrete provider.
 
 ## Implicit storage capability
 

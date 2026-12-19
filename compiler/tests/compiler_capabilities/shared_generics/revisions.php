@@ -60,6 +60,16 @@ foreach (['cpp', 'llvm'] as $backend) {
 	$edits[] = [sprintf($integer, '$x + 10'), $chain, $caller, null];
 	$edits[] = [sprintf($integer, '$x + 1.5'), $chain, $caller, 'Unsupported binary'];
 	$edits[] = [sprintf($integer, '$x + (N)10'), $chain, $caller, null];
+	$lookup = 'function probe<V,K>(const hash<V,K> &$a,K $k):V where K: HashKey {return $a[$k];}';
+	$forward = 'function forward<T,Q>(const hash<T,Q> &$a,Q $k):T where Q: HashKey {return probe<T,Q>($a,$k);}';
+	$caller = 'function check(const hash<int,string> &$a):int {return forward<int,string>($a,"a");}';
+	$edits[] = [$lookup, $forward, $caller, null];
+	$edits[] = [str_replace('HashKey', 'Element', $lookup), $forward, $caller, 'HashKey'];
+	$edits[] = [$lookup, $forward, $caller, null];
+	$edits[] = [$lookup, str_replace('HashKey', 'Integer', $forward), $caller, 'Integer'];
+	$edits[] = [$lookup, $forward, str_replace(['string', '"a"'], ['int', '2'], $caller), null];
+	$edits[] = [$lookup, $forward, '', null];
+	$edits[] = [$lookup, $forward, $caller, null];
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

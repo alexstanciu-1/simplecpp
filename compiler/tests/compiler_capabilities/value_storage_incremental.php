@@ -60,10 +60,14 @@ $movable = new scpp\compiler\generic_parameter_type('T', Generic_Capabilities::M
 check_storage($movable->supports_value_move() && !$movable->supports_value_copy() && !$symbolic->supports_value_move(), 'Independent transfer promises');
 check_storage($symbolic->supports_storage() && $symbolic->supports_value_copy()
 	&& $symbolic->concrete_storage_support('copy_constructible') === null, 'Symbolic storage leaked native operations');
-foreach ([0, Generic_Capabilities::COPY] as $flags) {
+foreach ([0, Generic_Capabilities::COPY, Generic_Capabilities::ELEMENT] as $flags) {
 	$element = new scpp\compiler\generic_parameter_type('T', $flags);
 	$vector = $element->collection_type('vector', null);
-	check_storage($vector->supports_value_copy() === (bool)$flags
+	if ($flags !== Generic_Capabilities::ELEMENT) {
+		check_storage($vector === null, 'Vector requires Element');
+		continue;
+	}
+	check_storage($vector->supports_value_copy()
 		&& $vector->concrete_storage_support('copy_constructible') === null, 'Symbolic vector copy evidence');
 }
 foreach ([Value_Storage::STAGE, Value_Storage::TRANSFER, Value_Storage::RETIRE] as $missing) {
@@ -267,9 +271,9 @@ foreach ([
 	'$x=3; while (true) {$y=move($x);}' => 'repeatedly consume',
 	'$x=3; try {$y=move($x);} catch(Exception $e) {echo $x;}' => 'already be moved',
 	'data struct Box<T> where T: DefaultConstructible {public T $item;} function bad<T>():int where T: DefaultConstructible {$x Box<T>; $y Box<T>=$x; return 0;}' => 'requires Copyable: Box<T>',
-	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; $y=$v;}' => 'requires Copyable: vector<T>',
-	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; $y T=$v[0];}' => 'requires Copyable: T',
-	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; foreach($v as $x) {}}' => 'requires Copyable: T',
+	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; $y=$v;}' => 'must satisfy Element',
+	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; $y T=$v[0];}' => 'must satisfy Element',
+	'function bad<T>():void where T: DefaultConstructible {$v vector<T> =[]; foreach($v as $x) {}}' => 'must satisfy Element',
 	'function bad<T>():void where T: DefaultConstructible {$v T; $f = function () use ($v):int {return 1;};}' => 'requires Copyable: T',
 	'function sink<T>(T $x):void where T: DefaultConstructible {} function bad<T>():void where T: DefaultConstructible {$x T; sink<T>($x);}' => 'requires Copyable: T',
 	'function bad<T>(T $x):T where T: DefaultConstructible {return $x;}' => 'requires Copyable: T',

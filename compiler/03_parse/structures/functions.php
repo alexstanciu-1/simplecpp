@@ -1232,7 +1232,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	private static function has_symbolic_argument(array $arguments /** array<string,type_definition> */): bool
 	{
 		foreach ($arguments as $type) {
-			if ($type instanceof generic_parameter_type) return true;
+			if (Generic_Capabilities::symbolic($type)) return true;
 		}
 		return false;
 	}

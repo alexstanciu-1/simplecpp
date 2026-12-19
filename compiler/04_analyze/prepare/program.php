@@ -113,7 +113,7 @@ final class Program_Preparation
 				if ($record instanceof ast_record_declaration) {
 					$record->definition->bind_layout((string) $key, $symbols->entry($record->symbol_key()), $dependencies);
 					if (!$record instanceof ast_generic_record_declaration) $layouts[] = $record->definition;
-					elseif ($record->methods !== []) $method_families[] = $record;
+					else $method_families[] = $record;
 				}
 			}
 		}

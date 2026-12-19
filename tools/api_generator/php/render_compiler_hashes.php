@@ -158,7 +158,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
     }
     $dispatch = ($applicationCases['append'] ?? '') . ($applicationCases['generic'] ?? '');
     if ($dispatch !== '') {
-        $dispatch = "\t\tif (\$family === " . var_export($family, true) . " && \$second?->hash_key_supported() && \$element->supports_collection_copy()) {\n"
+        $dispatch = "\t\tif (\$family === " . var_export($family, true) . " && \$second !== null && Generic_Capabilities::hash_application(\$element, \$second)) {\n"
             . "\t\t\treturn $dispatch;\n\t\t}\n";
     }
     return [$code, implode("\n", $cases), $family, $dispatch];

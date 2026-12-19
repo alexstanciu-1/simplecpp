@@ -9,8 +9,15 @@ require_once __DIR__ . '/publication.php';
 /** Consume exact prepared scalar facts. Unsupported source has no fallback to another emitter. */
 final class Scalar_Lowering
 {
+	/** Identify a missing physical parameter binding separately from an unsupported operation. */
 	public static function unsupported(ast_node $node): never
 	{
+		if ($node instanceof ast_parameter_declaration) {
+			$type = $node->type_def();
+			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
+				throw new diagnostic($node->source(), $node->byte_start(), 'Unavailable collection parameter storage: ' . $type->diagnostic_name());
+			}
+		}
 		throw new diagnostic($node->source(), $node->byte_start(), 'Unsupported scalar lowering: ' . $node::class);
 	}
 

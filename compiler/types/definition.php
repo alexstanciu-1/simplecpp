@@ -353,15 +353,10 @@ final class hash_family_index
 }
 
 /** Weak canonical pair index: a surviving key must not retain retired value declarations or hash definitions. */
-trait hash_key_specializations
+trait hash_family_cache
 {
 	/** Native weak key/value links; live AST/type users own specializations. @var \WeakMap<type_definition,hash_family_index>|null */
 	private ?\WeakMap $hashes /** weak_key_map<hash_family_index,type_definition> */ = null;
-
-	public function hash_key_supported(): bool
-	{
-		return true;
-	}
 
 	/** Reuse a live pair without pinning either a retired value generation or its specialization. */
 	public function keyed_collection_type(string $family, type_definition $value): ?type_definition
@@ -375,6 +370,44 @@ trait hash_key_specializations
 			$index->families[$family] = \WeakReference::create($type);
 		}
 		return $type;
+	}
+}
+
+/** A semantic key policy is independent of native collection publication. */
+trait hash_key_policy
+{
+	use hash_family_cache;
+
+	public function has_hash_policy(): bool
+	{
+		return true;
+	}
+}
+
+/** Published key providers may also construct native keyed collections. */
+trait hash_key_specializations
+{
+	use hash_key_policy;
+
+	public function hash_key_supported(): bool
+	{
+		return true;
+	}
+}
+
+/** Active integer words share the metadata-selected int64 policy without publishing new native hash pairs. */
+trait integer_hash_policy
+{
+	use hash_key_policy;
+
+	public function lower_cpp_hash_key(string $key): ?string
+	{
+		return type_registry::integer()->lower_cpp_hash_key($key);
+	}
+
+	public function lower_cpp_key_equal(string $left, string $right): ?string
+	{
+		return type_registry::integer()->lower_cpp_key_equal($left, $right);
 	}
 }
 
@@ -1109,6 +1142,12 @@ abstract class type_definition
 	public function constant_dispatch(): ?constant_dispatch
 	{
 		return null;
+	}
+
+	/** Semantic policy availability is independent of a native collection recipe. */
+	public function has_hash_policy(): bool
+	{
+		return false;
 	}
 
 	public function hash_key_supported(): bool

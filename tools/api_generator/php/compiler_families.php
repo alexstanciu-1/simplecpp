@@ -6,7 +6,8 @@ namespace Scpp\Api;
 const GENERIC_REQUIREMENTS = [
     'Copyable' => [], 'Equatable' => [], 'DefaultConstructible' => [], 'Movable' => [],
     'Element' => ['Copyable'],
-    'Integer' => ['Element', 'Movable', 'DefaultConstructible', 'Equatable'],
+    'Integer' => ['HashKey', 'Movable', 'DefaultConstructible', 'Equatable'],
+    'HashKey' => ['Element'],
 ];
 
 /** Resolve once at generation. The high bit records an omitted constraint at its declaration. */

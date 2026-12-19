@@ -1,0 +1,18 @@
+function lookup<V,K>(const hash<V,K> &$h,K $k):V where K: HashKey { return $h[$k]; }
+function store<V,K>(hash<V,K> &$h,K $k,V $v):void where K: HashKey { $h[$k]=$v; }
+function present<V,K>(const hash<V,K> &$h,K $k):bool where K: HashKey { return $h->has($k); }
+function via<V,K>(const hash<V,K> &$h,K $k):V where K: HashKey { return lookup<V,K>($h,$k); }
+function first<T>(const vector<T> &$x):T { return $x[0]; }
+function nested<T>(const vector<vector<T>> &$x):T { return $x[0][0]; }
+function push<T>(vector<T> &$x,T $v):void { $x[]=$v; }
+function fetch<K>(const hash<string,K> &$x,K $k):string where K: Integer { return via<string,K>($x,$k); }
+function fill<V,K>(hash<V,K> &$h,V $v):void where K: HashKey {
+    foreach ($h as $key => &$item) { $item = $v; }
+}
+function erase<V,K>(hash<V,K> &$h,K $k):bool where K: HashKey { return $h->remove($k); }
+function size_of_rows<T>(const vector<vector<T>> &$x):int { return length_of<vector<T>>($x); }
+function length_of<V>(const vector<V> &$x):int { return count($x); }
+data struct Index<V,K> where K: HashKey {
+    public hash<V,K> $rows;
+    public function find(K $k): V { return $this->rows[$k]; }
+}

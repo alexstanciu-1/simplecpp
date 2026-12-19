@@ -169,6 +169,11 @@ apply independently to each type parameter. For example, `identity<T>`
 without a where clause requires Element. In `Pair<V,K> where K: Equatable`,
 only V defaults to Element. K needs separate evidence for any copy.
 
+The [collection constraints](metaprogramming_contract.md#generic-collections)
+apply to borrowed collections as well. A two-parameter example is
+`function lookup<V,K>(const hash<V,K> &$h,K $k):V where K: HashKey {return $h[$k];}`.
+Call it with both arguments, for example `lookup<int,string>($table,"name")`.
+
 A PHS free function can declare one or two type parameters. A call can write the
 arguments directly after the function name, as in
 `locate<string>($text, $start, $end)` or `make_binding<string, int>($name, $id)`.
@@ -202,7 +207,7 @@ For a function with one type parameter, a first parameter declared as a
 read-only borrowed `vector<T>` lets the caller omit the type argument:
 
 ```php
-function last_element<T>(const vector<T> &$items): T where T: Copyable {
+function last_element<T>(const vector<T> &$items): T where T: Element {
     return $items[count($items) - 1];
 }
 ```
@@ -211,7 +216,7 @@ The vector argument determines the exact element type. A call may supply one
 explicit type argument directly after the function name, as in
 `last_element<string>($items)`. It must match the vector's element type. Preparation
 resolves the vector through the same specialization lookup used in ordinary
-signatures. The element must support copy construction or shared-owner copying.
+signatures. The element must satisfy `Element`, including copy construction or shared-owner copying.
 A returned shared owner retains the same object independently of the borrow.
 An indexed read retains the ordinary bounds check.
 
@@ -234,7 +239,7 @@ rules.
 For example, `element_at<T>(const vector<T> &$items, int $index): T` takes
 an independent integer index. A generic search can take a needle of type `T`
 and return `?int`. A declaration with
-`where T: Copyable, Equatable` can compare two values of `T` with `===` or `!==`.
+`where T: Element, Equatable` can compare two values of `T` with `===` or `!==`.
 The concrete type supplies its existing same-type identity rule, including
 object identity for shared handles. A nullable value satisfies `Equatable`
 when its whole-value strict comparison is available in the generic body's
@@ -337,7 +342,7 @@ uses the same nominal record as a direct use with the resolved argument.
 ```php
 function locate_element<T>(
     const vector<T> &$items, int $index, int $start, int $end
-): Located<T> where T: Copyable {
+): Located<T> where T: Element {
     return locate<T>($items[$index], $start, $end);
 }
 

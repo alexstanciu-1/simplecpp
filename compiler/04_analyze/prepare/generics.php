@@ -7,6 +7,7 @@ namespace scpp\compiler;
 final class generic_parameter_type extends type_definition
 {
 	use stored_value_type;
+	use hash_family_cache;
 
 	/** PROPERTIES */
 	private ?application_vector_type $vector = null;
@@ -22,6 +23,11 @@ final class generic_parameter_type extends type_definition
 	public function promises(int $flag /** uint8 */): bool
 	{
 		return ($this->flags & $flag) === $flag;
+	}
+
+	public function has_hash_policy(): bool
+	{
+		return $this->promises(Generic_Capabilities::HASH_KEY);
 	}
 
 	public function promises_default(): bool
@@ -64,7 +70,7 @@ final class generic_parameter_type extends type_definition
 
 	public function collection_type(string $family, ?type_definition $key): ?type_definition
 	{
-		if ($family !== 'vector') return null;
+		if ($family !== 'vector' || !$this->promises(Generic_Capabilities::ELEMENT)) return null;
 		return $this->vector ??= new application_vector_type($this);
 	}
 
@@ -421,6 +427,7 @@ final class Generic_Capabilities
 	public const int MOVE = self::FLAGS['Movable'];
 	public const int ELEMENT = self::FLAGS['Element'];
 	public const int INTEGER = self::FLAGS['Integer'];
+	public const int HASH_KEY = self::FLAGS['HashKey'];
 	private const int IMPLICIT = 128;
 	public const int IMPLICIT_ELEMENT = self::IMPLICIT | self::ELEMENT;
 
@@ -434,10 +441,35 @@ final class Generic_Capabilities
 		return $flags;
 	}
 
+	/** A symbolic collection contains a binder at any depth. Concrete collection identities remain provider-owned. */
+	public static function symbolic(type_definition $type): bool
+	{
+		if ($type instanceof vector_type_definition) return self::symbolic($type->element_type);
+		if ($type instanceof hash_type_definition) return self::symbolic($type->value_type) || self::symbolic($type->key_type);
+		return $type instanceof generic_parameter_type;
+	}
+
+	/** Concrete requests retain the provider's publication rules. Open pairs need both binder guarantees. */
+	public static function hash_application(type_definition $value, type_definition $key): bool
+	{
+		if (self::symbolic($key) || self::symbolic($value)) {
+			return $key->has_hash_policy() && self::supports_element($key) && self::supports_element($value);
+		}
+		return $key->hash_key_supported() && $value->supports_collection_copy();
+	}
+
 	/** Physical relocation and public move syntax are independent. Require positive lifetime evidence. */
 	public static function supports_element(type_definition $type): bool
 	{
 		if ($type instanceof generic_parameter_type) return $type->promises(self::ELEMENT);
+		if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
+			if ($type instanceof vector_type_definition) {
+				if (!self::supports_element($type->element_type)) return false;
+			} elseif (!self::supports_element($type->value_type) || !$type->key_type->has_hash_policy()
+				|| !self::supports_element($type->key_type)) return false;
+			// A symbolic application is checked again once its actual provider is known.
+			if (self::symbolic($type)) return true;
+		}
 		$facts = $type->storage_facts();
 		// Optional storage can mask an authored drop. It still cannot relocate a live payload.
 		if (Resolved_Value::storage_mode($type) === value_storage_mode::inline && Resolved_Value::allows_absence($type)) {
@@ -462,9 +494,10 @@ final class Generic_Capabilities
 	public static function require_argument(type_definition $type, ast_node $site, int $flags /** uint8 */, string $subject, flavor $flavor): void
 	{
 		$implicit = $flags === self::IMPLICIT_ELEMENT;
-		if ($flags & (self::INTEGER | self::ELEMENT)) $flags = self::closure($flags);
+		$flags = self::closure($flags);
 		$missing = match (true) {
 			($flags & self::INTEGER) && !self::supports_integer($type) => 'Integer',
+			($flags & self::HASH_KEY) && !$type->has_hash_policy() => 'HashKey',
 			($flags & self::ELEMENT) && !self::supports_element($type) => $implicit ? 'implicit Element' : 'Element',
 			($flags & self::MOVE) && !$type->supports_value_move() => 'Movable',
 			($flags & self::COPY) && !self::supports_copy($type) => 'Copyable',

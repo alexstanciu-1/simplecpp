@@ -277,7 +277,7 @@ def verify_recursive_rejection(work, php, records):
 data struct Located<T> where T: Copyable {
     public T $value;
 
-    public function grow<U>(U $value): void where U: Copyable {
+    public function grow<U>(U $value): void where U: Element {
         $items vector<U> = [$value];
         $this->grow<vector<U>>($items);
     }
@@ -288,7 +288,7 @@ $item->grow<int>(42);
         error = 'Recursive generic method calls cannot change the specialization'
     else:
         program = '''
-function grow<T>(const vector<T> &$items): T where T: Copyable {
+function grow<T>(const vector<T> &$items): T where T: Element {
     $nested vector<vector<T>> = [$items];
     return grow($nested)[0];
 }

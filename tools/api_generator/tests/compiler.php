@@ -58,7 +58,8 @@ foreach ($optionalWidths as $identity) {
 unset($metadata->compiler->modules->{'runtime-numeric'}, $metadata->compiler->published_transport_types);
 $metadata->compiler->integer_operators->compounds->types = ['int64', 'uint8'];
 [$flags, $extra] = compilerGenericPromises(GENERIC_REQUIREMENTS);
-requireThat($extra[$flags['Integer']] === ($flags['Element'] | $flags['Copyable'] | $flags['Movable']
+requireThat($extra[$flags['HashKey']] === ($flags['Element'] | $flags['Copyable']), 'Missing HashKey storage promises');
+requireThat($extra[$flags['Integer']] === ($flags['HashKey'] | $flags['Element'] | $flags['Copyable'] | $flags['Movable']
     | $flags['Equatable'] | $flags['DefaultConstructible']), 'Missing transitive Integer promise');
 foreach ([['A' => ['B']], ['A' => ['B'], 'B' => ['A']], array_fill(0, 8, [])] as $invalid) {
     try {
@@ -79,6 +80,8 @@ try {
 
 $originalExportMetadata = serialize($metadata);
 $files = renderCompiler($metadata, $facts);
+requireThat(str_contains($files['types/int64.php'], 'use hash_key_policy;')
+    && str_contains($files['types/uint8.php'], 'use hash_key_policy;'), 'Missing Integer promise without native hash publication');
 requireThat(str_contains($files['types/registry.php'], '$candidates = $minimum < 0 ? [] : [type_uint8::class];'),
     'Compact enum candidates must follow the generated integer inventory');
 $peerCarriers = unserialize($originalExportMetadata)->carriers;

@@ -427,6 +427,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
         $keyContract = $runtime['hashes']['key_contracts'][$identity] ?? null;
         $typeTraits = $keyContract === null ? '' : "\tuse hash_key_specializations;\n";
+        if ($keyContract === null && $definition['strategy'] === 'integer') {
+            $policy = isset($runtime['hashes']['key_contracts']['int64']) ? 'integer_hash_policy' : 'hash_key_policy';
+            $typeTraits .= "\tuse $policy;\n";
+        }
         $sequence = in_array($identity, positionIndexKeys($runtime), true)
             || (isset($runtime['vectors']) && in_array($identity, concreteRecipe('collections/vector')->application_scalar_elements, true));
         if ($keyContract !== null || $sequence

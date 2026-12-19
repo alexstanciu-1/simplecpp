@@ -5,7 +5,7 @@ function locate<T>(T $value, int $start, int $end): Located<T> where T: Copyable
 
 function locate_element<T>(
     const vector<T> &$items, int $index, int $start, int $end
-): Located<T> where T: Copyable {
+): Located<T> where T: Element {
     return locate<T>($items[$index], $start, $end);
 }
 

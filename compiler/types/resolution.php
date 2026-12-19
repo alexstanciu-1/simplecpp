@@ -460,6 +460,12 @@ final class Type_Resolution
 				return $record->record_result();
 			}
 		}
+		$collection = type_registry::STORAGE_FAMILIES[$family] ?? $family;
+		if (($collection === 'vector' || $collection === 'hash')
+			&& (Generic_Capabilities::symbolic($element) || ($key !== null && Generic_Capabilities::symbolic($key)))) {
+			Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Collection element', $syntax->source()->flavor);
+			if ($key !== null) Generic_Capabilities::require_argument($key, $second, Generic_Capabilities::HASH_KEY, 'Hash key', $syntax->source()->flavor);
+		}
 		$published = self::collection($family, $element, $key);
 		if ($published !== null) return $published;
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
@@ -471,7 +477,13 @@ final class Type_Resolution
 			}
 			return aggregate_result_type_definition::of($family, $element);
 		}
-		throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
+		$source = $syntax->spelling();
+		if ($collection === 'vector' || $collection === 'hash') {
+			$arguments = $element->diagnostic_name() . ($key === null ? '' : ',' . $key->diagnostic_name());
+			$resolved = $collection . '<' . $arguments . '>';
+			if ($source !== $resolved) $source .= ' (resolved as ' . $resolved . ')';
+		}
+		throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $source);
 	}
 
 	/** Resolve a canonical vector or keyed collection from already prepared element types. */
