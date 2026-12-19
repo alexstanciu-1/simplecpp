@@ -95,8 +95,9 @@ trait Scalar_Cpp_Function
 				$text .= match ($step->action) {
 					element_action::bytes => "    __builtin_memcpy($to, $from, d0->stride);\n",
 					element_action::copy => "    d0->copy(d0, $to, $from);\n",
-					element_action::commit => "    d0->drop(d0, $to);\n    {$d}->relocate(d0, $to, $from);\n",
-					element_action::widen => "    {$d}->widen(d0, &$to, $from);\n",
+					element_action::replace => "    {$d}->assign(d0, $to, $from);\n",
+					element_action::commit => "    {$d}->commit(d0, $to, $from);\n",
+					element_action::widen => "    $to = {$d}->widen($from);\n",
 					element_action::checked => "    {$d}->checked($to, $from);\n",
 				};
 				continue;

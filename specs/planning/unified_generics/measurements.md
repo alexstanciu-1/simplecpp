@@ -2,6 +2,31 @@
 
 Doc Status: planning
 
+## Goal 2 results
+
+The [dev002 medians](goal2.csv) use the Goal 1 protocol below. The candidate is the Goal 2 worktree on `1249c5f98`. The same run includes fresh measurements of the frozen reference. These are split builds without ThinLTO. Three builds give a useful warning about cost, with limited precision. Each execution column has eleven samples. The throughput workload uses the same functions as before. Additional unused declarations in the fixture can affect frontend work.
+
+| Median | C++ Goal 1 → 2 | LLVM Goal 1 → 2 |
+|---|---:|---:|
+| Opaque nested int, ns | 10.927 → 5.461 | 10.927 → 6.340 |
+| Opaque nested int32, ns | 12.277 → 7.226 | 13.353 → 8.324 |
+| Opaque string loop, ns | 52.391 → 45.022 | 52.150 → 49.820 |
+| Visible nested int, ns | 1.743 → 1.751 | 1.743 → 1.757 |
+| Visible nested int32, ns | 2.855 → 2.854 | 3.949 → 3.951 |
+| Visible string loop, ns | 44.611 → 45.530 | 50.812 → 44.889 |
+| Visible total build, ms | 366.177 → 387.525 | 298.493 → 308.300 |
+| Visible lowering and emission, ms | 2.063 → 2.108 | 2.159 → 2.260 |
+| Visible PHP peak, bytes | 22,887,320 → 23,058,760 | 23,091,872 → 23,270,008 |
+| Visible optimized IR, bytes | 30,997 → 31,247 | 16,380 → 19,532 |
+| Visible stripped binary, bytes | 748,584 → 748,552 | 754,312 → 754,040 |
+| Opaque optimized IR, bytes | 36,367 → 37,805 | 18,682 → 20,119 |
+
+Optimized IR and object disassembly show two direct add_ten calls in opaque twice on each backend. The input memcpy and indirect integer operations disappeared. Both visible nested int wrappers reduce to a return. The visible string loop uses one live assignment and the LLVM sample lost its last hot generic call. Opaque samples retain eight hot generic calls each. Direct width selection costs IR. The frozen opaque nested int still takes 5.026 / 5.033 ns and the frozen visible string loop 41.374 / 46.377 ns. Some frozen operations specialize. Keep the opt-in policy.
+
+The [expanded coverage](coverage.md#goal-2-observations) and all six sanitizer configurations passed with the same dev002 mismatch exclusion described below. The native harness fails each of four acquisition positions. All three unified visibility policies passed the incremental replay on both backends. Shared vector, composed and Integer controls passed. The first default replay passed 960/990 and matched the Goal 1 failure set. The final parallel replay passed 956/990. The additional four tests all passed twice with -j1, including a rerun after the parallel suite completed. Two timed out at 90 seconds (compiler_unit_headers_native and compiler_incremental_executable_native) and two failed cache reuse assertions (compiler_native_build and compiler_project_generator). The cause under load remains unconfirmed. No new failure reproduced in isolation. The provider test compiled both available types on the default dev002 profile and all ten with the full registry in a separate directory. JSON document also ran under both sanitizers. The final explicit member projection refactor and expanded compile-only provider checks were validated after timing.
+
+Relative to Goal 1, compiler PHP changed by +393 / −219 lines, private native support +33 / −3 and tests +146 / −8. No generator, generated source or public ABI edits. Net production growth is 204 lines. Dedicated reduction remains separate.
+
 ## Goal 1 results
 
 The [final medians](goal1.csv) compare the frozen reference and opt-in unified mode on dev002, Ryzen 9 5950X, Clang 18.1.3, libc++, C++23, -O2, lld and no ThinLTO. Three split source units, three shuffled builds per configuration, eleven executions of 250,000 iterations per workload, ten configurations. Each time column is an independent median. The PHP peak is in bytes. Native time includes linking. Both runs showed the same direction for nested calls and the managed loop. Compilation varied between runs.

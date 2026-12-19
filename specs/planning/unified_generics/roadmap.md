@@ -4,8 +4,8 @@ Doc Status: planning
 
 | Goal | Status | Completion test |
 |---|---|---|
-| 1. Unified function compilation | Verified, pending review | Ordinary lowering handles the programs below across scalar and managed bindings, with one body per eligible declaration. |
-| 2. Type-family composition | Pending | Qualified records, enums, carriers, imported values, generic records and methods, multiple binders and nested applications use common physical providers. Every remaining fallback has a reason. |
+| 1. Unified function compilation | Committed in `1249c5f98`, experimental | The original fixture passed. The follow-up audit found a scalar borrow regression below. |
+| 2. Consolidation and type-family composition | Implemented for the [qualified families](coverage.md#goal-2-observations), experimental | Preserve borrowed identity, consolidate physical providers and calls, qualify composed types, then delete superseded routes. |
 | 3. Collection algorithms | Pending | Realistic vector and hash programs combine traversal, mutation, multiple calls, failure, workers and cross-module use through ordinary lowering. |
 | 4. Consolidation and default policy | Pending | Remove remaining redundant machinery, verify scaling and incremental behavior, and decide the default from measured evidence. |
 
@@ -42,9 +42,50 @@ Add a loop with a managed local, an independent copy, live replacement and early
 
 **Exit test.** Compile an eligible body without consulting a concrete caller, then bind several concrete types without rebuilding the algorithm. Inspect actual lowering and both emitted targets. Check execution, failure order, cleanup and stable cross-unit signatures. Reject a result obtained solely through specialization, the legacy stream or mandatory inlining.
 
-## Subsequent goals
+## Goal 2 audit and implementation order
 
-**Goal 2.** Derive providers for inline and managed records, value classes, enums, ownership handles, nullable and eligible imported values. Preserve unique and result restrictions. Resolve composed vector and hash providers, HashKey, ordered child arguments, generic records, methods and repeated or reordered binders. Measure implementation growth as bindings multiply.
+The following observations describe the Goal 1 baseline. See [Goal 2 results](measurements.md#goal-2-results). Track handwritten changes separately from qualification. Leave dedicated code reduction to Goal 4.
+
+The [measurements](measurements.md#goal-1-results) show 480 more handwritten production lines despite fewer executable bodies. Treat the frozen branch as the benchmark control. Retain the specialized fallback. Avoid maintaining two shared implementations of each migrated shape for comparison.
+
+### 1. Preserve argument identity and unify delivery
+
+This program exited with 2 under specialization and previous sharing, and 1 under unified sharing on both C++ and LLVM on dev002 at -O2.
+
+```php
+function change(int &$x):int { $x = 2; return 3; }
+function first<T>(const T &$a, T $b):T { return $a; }
+$x int = 1;
+return first<int>($x, change($x));
+```
+
+[Binding publication](../../../compiler/04_analyze/prepare/generics.php#L214) flags the concrete scalar as physical. [Argument lowering](../../../compiler/05_backend/lowering/calls.php#L668) selects a snapshot for ordinary shared plans even when the argument is a borrow. The emitted call passes a different slot from the one changed. Require a live borrowed address or keep the existing fallback where canonical storage cannot be borrowed. Preserve independent by-value inputs. Check both parameter modes, both argument orders, narrow signed and unsigned storage, forwarded calls and aliasing across a throwing argument.
+
+Make ordinary call lowering own evaluation, conversions, snapshots, fresh results and cleanup. [Symbolic construction](../../../compiler/05_backend/lowering/elements.php#L68) currently rebuilds a signature, loops over arguments and chooses borrows itself. Supply symbolic addresses and forwarded descriptors to the same call machinery. Remove duplicate argument decisions and target-specific forwarded-call formatting once equivalent.
+
+### 2. Select physical providers once
+
+[Slot layout and replacement](../../../compiler/05_backend/lowering/structured.php) and [element layout](../../../compiler/05_backend/lowering/elements.php) derive overlapping width, alignment, copy and read facts. The element path re-parses key strings and repeats the 24-byte string layout. [Native projections](../../../compiler/05_backend/native/generic_storage.hpp) expose bounds and relocation at different offsets. Preserve existing ABI views. Derive them from one qualified provider with explicit operation availability and ordered children. Never reinterpret one extension as another. Keep canonical objects distinct from calculation words, borrowed slots and retained collection storage.
+
+In the optimized dev002 artifacts, both opaque twice implementations call memcpy and add_ten twice. Each successful add_ten indirectly widens and copies. Visible int callers optimized down to a return. Test forwarding a stable private input when the callee provably only reads it and no alias or observable copy can intervene. Compare direct width-aware loads and checked stores with callbacks. Preserve intermediate narrowing, bounds and native overflow rules. Measure the effect on opaque code size as well as time.
+
+The old LLVM rotate uses scpp_string_replace. The unified path copies into scratch, drops the old value and relocates. Visible C++ inlines this sequence and still regresses. Visible LLVM retains the call. Reuse an existing live assignment operation when its alias, pinning and failure guarantees suffice. Keep staged replacement for other providers. Compare identical loop counts, failure points and observable lifetime effects before attributing a speedup.
+
+### 3. Consolidate preparation and publication
+
+[Element eligibility](../../../compiler/04_analyze/prepare/element_contract.php) walks prepared syntax again. [Shared planning](../../../compiler/04_analyze/prepare/shared_generics.php) separately recognizes locals, vectors and tail calls, preselects collection compatibility and traverses two call graphs. Accumulate physical requirements while preparing ordinary operations. Publish one immutable summary per declaration and one graph for binding substitutions, worker propagation, dependencies and visibility. Do not have a caller reselect a foreign executable body. Retain source admission independently of provider availability.
+
+The [visibility walk](../../../compiler/04_analyze/prepare/shared_generics.php#L715) rejects a repeated node as a cycle. A focused LLVM emission probe under visible policy with root returning left(right(x)) and both wrappers calling leaf published four shared definitions but zero visible copies in main. A three-node chain published all three copies. Distinguish an active recursion edge from a completed dependency. Charge each body once and test true recursion, shared descendants, budget boundaries and incremental edits.
+
+### 4. Compose families and retire old paths
+
+Qualify the Goal 2 families below through the common providers. Start with mixed scalar and collection callers of one declaration in both orders. Remove compatibility selection and old scalar and local operation streams as their last users migrate. Keep still-needed vector primitives until Goal 3. Track remaining consumers of shared_statements, statement_ends, both stream emitters and Llvm_Generic_Lifetime. Keep target instruction rendering separate. Delete redundant semantic and lifetime decisions.
+
+Require zero new fallback on the existing matrices, identical failure order, fresh and incremental equivalence and one body per eligible declaration. Repeat the split benchmark and compare both opaque and visible builds against Goal 1 and the frozen reference. Report production PHP, private native support, tests and generated changes separately. Measure handwritten growth without making reduction a release condition for this goal.
+
+**Goal 2 family scope.** Derive providers for inline and managed records, value classes, enums, ownership handles, nullable and eligible imported values. Preserve unique and result restrictions. Resolve composed vector and hash providers, HashKey, ordered child arguments, generic records, methods and repeated or reordered binders. Measure implementation growth as bindings multiply.
+
+## Subsequent goals
 
 **Goal 3.** Combine reads, writable receivers, aliasing, growth, indexed replacement, traversal, key equality, exceptions and nested calls. Exercise published shapes including vectors of vectors and hashes with vector values. Separate missing publications from compiler limitations. Include transitive worker validation and recursion boundaries. Keep the native collection implementation available.
 

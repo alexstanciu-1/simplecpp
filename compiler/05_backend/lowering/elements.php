@@ -4,15 +4,40 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Shared physical contract for both targets. */
-final class lowered_element_layout
+final class lowered_element_layout extends lowered_slot_layout
 {
 	public private(set) int $low;
 	public private(set) int $high;
+	public private(set) string $copy;
+	public private(set) ?string $native;
+	public private(set) bool $aggregate;
+	public private(set) bool $owner;
 
-	public function __construct(public private(set) string $word, public private(set) string $copy,
-		public private(set) string $read, public private(set) int $size)
+	/** Reuse the canonical slot and copy representation for every descriptor view. */
+	public function __construct(string $word)
 	{
-		[$this->low, $this->high] = $word === 'string' || $word === 'f64' ? [0, 0] : Lowered_Declarations::integer_bounds($word);
+		$this->aggregate = str_starts_with($word, 'r_') || str_starts_with($word, 'ir_nullable_');
+		$this->owner = $word === 'shared' || $word === 'weak';
+		if ($this->aggregate || $this->owner) {
+			parent::__construct($this->owner ? 8 : shared_generic_plan::SLOT_BYTES, 8);
+			$this->copy = $word;
+			$this->native = null;
+			$this->low = $this->high = 0;
+			return;
+		}
+		if ($profile = type_registry::NATIVE_STORAGE[$word] ?? null) {
+			parent::__construct($profile['size'], $profile['alignment']);
+			$this->copy = $word;
+			$this->native = "scpp::$word";
+			$this->low = $this->high = 0;
+			return;
+		}
+		$collection = generic_collection_layout::tryFrom($word);
+		$this->native = $word === 'string' ? 'scpp::string' : $collection?->cpp();
+		$bytes = $collection?->stride() ?? ($word === 'string' ? self::TEXT_STRIDE : self::width($word));
+		parent::__construct($bytes, min(8, $bytes));
+		$this->copy = $this->native ? $word : self::physical_copy($bytes);
+		[$this->low, $this->high] = $this->native || $word === 'f64' ? [0, 0] : Lowered_Declarations::integer_bounds($word);
 	}
 }
 
@@ -21,6 +46,7 @@ enum element_action
 {
 	case copy;
 	case bytes;
+	case replace;
 	case commit;
 	case widen;
 	case checked;
@@ -36,7 +62,7 @@ final class lowered_element implements lowered_operation
 
 	public function may_throw(): bool
 	{
-		return $this->action === element_action::copy || $this->action === element_action::checked;
+		return $this->action === element_action::copy || $this->action === element_action::replace || $this->action === element_action::checked;
 	}
 }
 
@@ -50,6 +76,7 @@ trait Lowered_Elements
 	{
 		$this->integer_element = $fn->return_type_def()->promises(Generic_Capabilities::INTEGER);
 		$signature = new scalar_signature($fn->name(), array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
+		$signature->forward_element($fn->generic_summary);
 		return $this->body($fn, signature: $signature);
 	}
 
@@ -68,18 +95,8 @@ trait Lowered_Elements
 	private function element_construct(scalar_place $to, ast_expression $value): void
 	{
 		if ($value instanceof ast_call_expression) {
-			$binding = $value->function_def();
-			$fn = $binding->generic_family->declaration();
-			$signature = new scalar_signature($fn->name(), array_fill(0, count($value->arguments), 'view'), null, false, output: 'element');
-			$signature->forward_element($fn->generic_summary);
-			$this->scoped(function () use ($value, $signature, $fn, $to) {
-				$args = [];
-				foreach ($value->arguments as $i => $arg) {
-					$args[] = $fn->parameters[$i]->mode === passing_mode::readonly_reference && $arg instanceof ast_name_expression
-						? $this->locals[spl_object_id($arg->local_binding())] : $this->element_acquire($arg);
-				}
-				$this->function->define(scalar_opcode::call, $args, $signature, $to);
-			});
+			$signature = $this->published_direct_signature($value);
+			$this->scoped(fn() => $this->bound_call($value, $signature, $to));
 		} elseif ($value instanceof ast_name_expression && $value->type_def() instanceof generic_parameter_type) {
 			$this->function->instructions[] = new lowered_element($this->integer_element ? element_action::bytes : element_action::copy, $to,
 				$this->locals[spl_object_id($value->local_binding())]);

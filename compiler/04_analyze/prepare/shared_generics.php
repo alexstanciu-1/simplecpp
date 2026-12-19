@@ -490,12 +490,12 @@ final class shared_generic_plan
 		public private(set) array $copies, public private(set) bool $worker_values,
 		?generic_operation_builder $stream, public private(set) array $shapes,
 		public private(set) array $statement_ends = [], public private(set) bool $ordinary = false,
-		public private(set) array $edges = [], public private(set) int $cost = 0)
+		public private(set) array $edges = [], public private(set) int $cost = 0, public private(set) bool $storage_only = false)
 	{
 		$this->vector = $statement_ends && $shapes !== [];
 		$this->ranges = $stream?->ranges ?? [];
 		$this->operations = $stream?->steps ?? [];
-		$needs = [...$copies, ...$this->ranges];
+		$needs = $ordinary ? [$result] : [...$copies, ...$this->ranges];
 		if ($statement_ends) {
 			foreach ($this->operations as $step) {
 				if ($step instanceof generic_vector_use) $this->uses[$step->op->name] = $step->op;
@@ -520,7 +520,7 @@ final class shared_generic_plan
 	/** @return array<string,array{int,generic_projection}> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
-		if ($this->ordinary) return ['d0' => [0, generic_projection::element]];
+		if ($this->ordinary) return ['d0' => [$this->result, generic_projection::element]];
 		$ordered = [];
 		foreach ($this->vector ? $this->ranges : $this->needs as $i) {
 			$kind = in_array($i, $this->ranges, true) ? generic_projection::range : generic_projection::storage;
@@ -559,18 +559,19 @@ final class shared_generic_plan
 	}
 
 	/** Inherit confinement through calls until the graph stabilizes. */
-	public function inherit_worker(self $callee): bool
+	public function inherit_contract(self $callee): bool
 	{
-		if (!$this->worker_values || $callee->worker_values) return false;
-		$this->worker_values = false;
-		return true;
+		$before = [$this->worker_values, $this->storage_only];
+		$this->worker_values = $this->worker_values && $callee->worker_values;
+		$this->storage_only = $this->storage_only && $callee->storage_only;
+		return $before !== [$this->worker_values, $this->storage_only];
 	}
 
 	/** Propagate only physical demands through already admitted calls. */
 	public function propagate(self $callee): bool
 	{
 		$this->forward = array_map(fn(int $i): int => $this->forwarded_slot($callee, $i), $callee->needs);
-		$lost_worker = $this->inherit_worker($callee);
+		$lost_worker = $this->inherit_contract($callee);
 		$count = count($this->needs) + count($this->ranges);
 		foreach ($callee->ranges as $i) {
 			if (!in_array($this->bindings[$i], $this->ranges, true)) $this->ranges[] = $this->bindings[$i];
@@ -616,8 +617,6 @@ final class Shared_Generics
 	private array $owners = [];
 	/** @var array<string,array<string,bool>> Ordinary call roots. Opaque forwarding edges alone never force inlining. */
 	private array $roots = [];
-	/** @var array<string,?shared_generic_plan> Existing conventions required by collection callers. */
-	private array $compatibility = [];
 	private string $policy;
 
 	/** CONSTRUCTOR */
@@ -627,78 +626,40 @@ final class Shared_Generics
 	}
 
 	/** METHODS */
-	/** Select a single convention per declaration before resolving mixed callers in source order. */
-	public function preserve_collection_calls(generic_call_binding $binding, scope $symbols): void
-	{
-		$fn = $binding->generic_family->declaration();
-		if ($fn->generic_summary?->ordinary && !generic_call_binding::collection($binding->generic_arguments[0])) return;
-		while ($fn instanceof ast_function_declaration && !array_key_exists($fn->name(), $this->compatibility)) {
-			$plan = $fn->generic_summary;
-			if ($plan?->ordinary) $plan = self::select($fn, false);
-			$this->compatibility[$fn->name()] = $plan;
-			if (!$plan?->callee) break;
-			$fn = $symbols->resolve('func:' . $plan->callee);
-		}
-	}
-
 	/** Keep the specialized reference for declarations outside the measured address convention. */
 	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding $binding): ?shared_generic_plan
 	{
-		if ($origin->generic_summary?->ordinary && !array_key_exists($origin->name(), $this->compatibility)) {
-			$type = $binding->generic_arguments[0];
-			if ($type !== type_bool::instance() && $type !== type_string::instance() && !type_registry::is_numeric_scalar($type)) return null;
-			$pending = [$origin->name() => $origin];
-			$owners = [];
-			while ($pending) {
-				$name = array_key_first($pending);
-				$fn = $pending[$name];
-				unset($pending[$name]);
-				if (isset($owners[$name])) continue;
-				if (array_key_exists($name, $this->compatibility) || !$fn instanceof ast_function_declaration || !$fn->generic_summary?->ordinary) return null;
-				$owners[$name] = $fn;
-				foreach ($fn->generic_summary->edges as $target => $_) $pending[$target] = $symbols->resolve('func:' . $target);
-			}
-			foreach ($owners as $name => $owner) $this->plans[$name] ??= clone $owner->generic_summary;
-			do {
-				$changed = false;
-				foreach ($owners as $name => $_) foreach ($this->plans[$name]->edges as $target => $_) {
-					if ($this->plans[$name]->inherit_worker($this->plans[$target])) $changed = true;
-				}
-			} while ($changed);
-			$this->owners += $owners;
-			if ($this->policy !== 'shared') $this->roots[$source][$origin->name()] = true;
-			return $this->plans[$origin->name()];
-		}
-		$pending = [];
-		$owners = [];
-		$positions = array_keys(array_values($origin->generic_arguments));
-		$path = [];
-		$fn = $origin;
-		while (true) {
+		$pending = $owners = $positions = [];
+		$queue = [[$origin, array_keys(array_values($origin->generic_arguments)), null]];
+		while ($queue) {
+			[$fn, $mapping, $parent] = array_pop($queue);
+			if (!$fn instanceof ast_function_declaration || !($summary = $fn->generic_summary)) return null;
 			$name = $fn->name();
-			if (isset($path[$name])) {
-				if ($positions !== $path[$name]) return null;
-				break;
-			}
-			$summary = $this->compatibility[$name] ?? $fn->generic_summary;
-			if (!$summary || $summary->ordinary || !shared_generic_plan::fits($summary->locals)) return null;
-			// A forward carries ordinary storage and range projections only.
-			if ($fn !== $origin && $summary->statement_ends && ($summary->vector ? $summary->projections() : $summary->uses)) return null;
-			if (isset($this->plans[$name])) break;
-			$path[$name] = $positions;
-			$plan = clone $summary;
-			$pending[$name] = $plan;
+			if ($parent?->ordinary && !$summary->ordinary) return null;
+			if ($parent && $summary->statement_ends && ($summary->vector ? $summary->projections() : $summary->uses)) return null;
+			if (isset($positions[$name]) && $mapping !== $positions[$name]) return null;
+			if (isset($pending[$name]) || isset($this->plans[$name])) continue;
+			if (!shared_generic_plan::fits($summary->locals)) return null;
+			$positions[$name] = $mapping;
+			$pending[$name] = clone $summary;
 			$owners[$name] = $fn;
-			if ($plan->callee === null) break;
-			$next = $symbols->resolve('func:' . $plan->callee);
-			if (!$next instanceof ast_function_declaration) return null;
-			$positions = array_map(static fn(int $i): int|string => $positions[$i] ?? $name . '#' . $i, $plan->bindings);
-			$fn = $next;
+			if ($summary->callee !== null) {
+				$next = array_map(static fn(int $i): int|string => $mapping[$i] ?? $name . '#' . $i, $summary->bindings);
+				$queue[] = [$symbols->resolve('func:' . $summary->callee), $next, $summary];
+			}
+			foreach ($summary->edges as $target => $_) $queue[] = [$symbols->resolve('func:' . $target), [$mapping[$summary->result]], $summary];
 		}
 		do {
 			$changed = false;
 			foreach (array_reverse($pending) as $plan) {
-				if ($plan->callee !== null && $plan->propagate($pending[$plan->callee] ?? $this->plans[$plan->callee])) $changed = true;
+				foreach ($plan->edges as $target => $_) {
+					if ($plan->inherit_contract($pending[$target] ?? $this->plans[$target])) $changed = true;
+				}
+				if ($plan->callee === null) continue;
+				$target = $pending[$plan->callee] ?? $this->plans[$plan->callee];
+				// Old composed forwards supply only the common copy/drop prefix.
+				if ($target->ordinary && !$target->storage_only) return null;
+				if ($plan->propagate($target)) $changed = true;
 			}
 		} while ($changed);
 		$root = $pending[$origin->name()] ?? $this->plans[$origin->name()];
@@ -724,16 +685,24 @@ final class Shared_Generics
 			foreach ($roots as $root => $_) {
 				$chain = [];
 				$cost = 0;
-				$todo = [$root];
+				$active = [];
+				$todo = [[$root, false]];
 				while ($todo) {
-					$name = array_pop($todo);
-					if (isset($chain[$name])) continue 2;
+					[$name, $leaving] = array_pop($todo);
+					if ($leaving) {
+						unset($active[$name]);
+						continue;
+					}
+					if (isset($active[$name])) continue 2;
+					if (isset($chain[$name])) continue;
+					$active[$name] = true;
+					$todo[] = [$name, true];
 
 					$plan = $this->plans[$name];
 					if (count($chain) >= 4 || count($plan->copies) > 2) continue 2;
 					$chain[$name] = $plan;
-					if ($plan->callee !== null) $todo[] = $plan->callee;
-					foreach ($plan->edges as $target => $_) $todo[] = $target;
+					if ($plan->callee !== null) $todo[] = [$plan->callee, false];
+					foreach ($plan->edges as $target => $_) $todo[] = [$target, false];
 					if (!isset($selected[$name])) $cost += max(1, $plan->cost, count($plan->operations)) + count($plan->inputs) + 2 * count($plan->copies);
 				}
 				if ($cost > $budget) continue;
@@ -781,13 +750,11 @@ final class Shared_Generics
 	}
 
 	/** Recognize prepared identity copies, unused borrows and exact positional tail calls. */
-	public static function select(ast_function_declaration $fn, bool $ordinary = true): ?shared_generic_plan
+	public static function select(ast_function_declaration $fn): ?shared_generic_plan
 	{
 		$next = null;
 		$body = $fn->optional_body();
 		if (!$body?->is_prepared()) return null;
-		if ($ordinary && getenv('SCPP_SHARED_GENERICS') === 'unified' && count($fn->generic_arguments) === 1
-			&& ($plan = Element_Contract::summary($fn))) return $plan;
 		if ($vector = generic_vector_op::prepare($fn)) return $vector;
 		if (($body->statements[0] ?? null) instanceof ast_local_declaration) return generic_operation_builder::locals($fn);
 		if (!in_array(count($body->statements), [1, 2], true)) return null;

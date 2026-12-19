@@ -6,12 +6,25 @@ namespace scpp\compiler;
 /** Physical slot dimensions are independent of normalized call words and live assignment. */
 class lowered_slot_layout
 {
+	/** CONSTANTS */
 	public const int TEXT_STRIDE = 24;
 	public const int TEXT_ALIGNMENT = 8;
 
+	/** CONSTRUCTOR */
 	public function __construct(public private(set) int $stride, public private(set) int $alignment,
 		public private(set) bool $copy_bytes = false)
 	{
+	}
+
+	/** STATIC METHODS */
+	protected static function width(string $word): int
+	{
+		return intdiv((int)substr($word, 1), 8);
+	}
+
+	protected static function physical_copy(int $bytes): string
+	{
+		return $bytes === 8 ? 'word' : "copy_$bytes";
 	}
 
 	/** Project the closed storage of the slot, independently of the calculation word. */
@@ -20,10 +33,9 @@ class lowered_slot_layout
 		if (vector_storage_kind::word_slot($type)) {
 			$word = Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type);
 			if ($word === null) throw new \LogicException('Unqualified physical vector word');
-			$bytes = intdiv((int)substr($word, 1), 8);
+			$bytes = self::width($word);
 			if ($use === generic_projection::layout) return "layout_{$bytes}_$bytes";
-			if ($bytes === 8) return 'word';
-			return $use === generic_projection::read ? "read_$word" : "copy_$bytes";
+			return $use === generic_projection::read && $bytes < 8 ? "read_$word" : self::physical_copy($bytes);
 		}
 		if ($use === generic_projection::layout) {
 			if ($type === type_string::instance()) return 'layout_' . self::TEXT_STRIDE . '_' . self::TEXT_ALIGNMENT;
@@ -97,13 +109,9 @@ final class structured_unit
 	{
 		if (isset($this->descriptors[$kind])) return;
 		if (str_starts_with($kind, 'element_')) {
-			$word = substr($kind, 8);
-			$size = $word === 'string' ? 24 : intdiv((int)substr($word, 1), 8);
-			$copy = $word === 'string' ? 'string' : ($size === 8 ? 'word' : "copy_$size");
-			$read = $size < 8 ? "read_$word" : $copy;
-			$this->descriptor($copy);
-			$this->descriptor($read);
-			$this->descriptors[$kind] = new lowered_element_layout($word, $copy, $read, $size);
+			$layout = new lowered_element_layout(substr($kind, 8));
+			if (!$layout->aggregate && !$layout->owner && !isset(type_registry::NATIVE_STORAGE[$layout->copy])) $this->descriptor($layout->copy);
+			$this->descriptors[$kind] = $layout;
 			return;
 		}
 		if (str_starts_with($kind, 'layout_') || str_starts_with($kind, 'copy_')) {

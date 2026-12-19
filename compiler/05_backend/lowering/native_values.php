@@ -414,7 +414,8 @@ trait Lowered_Native_Values
 		}
 		$type = $source->type_def();
 		if ($source instanceof ast_call_expression && $type === $target) {
-			$direct = $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration;
+			$direct = ($source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration)
+				|| ($source->implementation() instanceof generic_call_binding && $source->implementation()->shared_plan?->ordinary);
 			$owned = $source->callable_binding()?->type_def() instanceof owned_callable_type
 				|| ($source->qualifier === call_qualifier::stored_value && $source->receiver->type_def() instanceof owned_callable_type);
 			if (($target instanceof native_module_value && ($direct || $owned))

@@ -24,7 +24,9 @@ trait Scalar_Llvm_Function
 		$scratch = '';
 		$text = $entry;
 		if ($fn->signature->output === 'element') {
-			foreach ([2 => 'copy', 3 => 'drop', 7 => 'relocate', 8 => 'widen'] as $i => $name) {
+			$fields = [2 => 'copy', 3 => 'drop'];
+			if (!$fn->signature->shared->storage_only) $fields += [7 => 'commit', 8 => 'assign'];
+			foreach ($fields as $i => $name) {
 				$text .= "  %$name.addr = getelementptr { i64, i64, ptr, ptr, ptr, i64, i64, ptr, ptr }, ptr %d0, i32 0, i32 $i\n"
 					. "  %$name = load ptr, ptr %$name.addr\n";
 			}
@@ -63,8 +65,9 @@ trait Scalar_Llvm_Function
 				}
 				$text .= match ($step->action) {
 					element_action::copy => $flow->call("void %copy$args", '', $actions),
-					element_action::commit => "  call void %drop(ptr %d0, ptr %$to) nounwind\n  call void %relocate$args nounwind\n",
-					element_action::widen => "  call void %widen$args nounwind\n",
+					element_action::replace => $flow->call("void %assign$args", '', $actions),
+					element_action::commit => "  call void %commit$args nounwind\n",
+					element_action::widen => Llvm_Generics::integer_access($flow, $to, $from, false),
 					element_action::checked => Llvm_Generics::checked($flow, $actions, $to, $from),
 				};
 				continue;
@@ -819,30 +822,26 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step->callee?->shared !== null) {
-				if ($step->callee->output === 'element') {
-					$args = ['ptr %d0'];
-					foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
-					$args[] = "ptr %$step->result";
-					$text .= $flow->call('void @scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name)
-						. '(' . implode(', ', $args) . ')', '', $actions);
-					continue;
-				}
-				$args = array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
+				$args = $step->callee->output === 'element' ? ['ptr %d0']
+					: array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
 				foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
 				$layout = $step->callee->fresh_result ? null : generic_collection_layout::tryFrom($step->callee->output);
 				$out = $step->result;
-				if ($layout) {
+				$native = $step->callee->output;
+				$size = $layout?->stride() ?? (type_registry::NATIVE_STORAGE[$native]['size'] ?? null);
+				if ($size) {
 					$out = 'generic.out.' . $this->next_access++;
-					$scratch .= "  %$out = alloca i8, i64 {$layout->stride()}, align 8\n";
+					$scratch .= "  %$out = alloca i8, i64 $size, align 8\n";
 				}
 				$args[] = $step->callee->void ? 'ptr null' : "ptr %$out";
 				$call = 'void @scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ')';
 				$text .= $flow->call($call, '', $actions);
-				if ($layout) {
+				if ($size) {
+					$symbol = $layout?->symbol() ?? $native;
 					$sequence = $layout === generic_collection_layout::sequence;
-					$move = $sequence ? 'scpp_seq_replace' : 'scpp_' . $layout->value . '_move_replace';
+					$move = $sequence ? 'scpp_seq_replace' : 'scpp_' . $native . '_move_replace';
 					$this->scalar_helpers[$sequence ? 'seq_replace' : $move] = "declare void @$move(ptr, ptr) nounwind\n";
-					$text .= "  call void @$move(ptr %$step->result, ptr %$out)\n  call void @scpp_{$layout->symbol()}_drop(ptr %$out)\n";
+					$text .= "  call void @$move(ptr %$step->result, ptr %$out)\n  call void @scpp_{$symbol}_drop(ptr %$out)\n";
 				}
 				continue;
 			}

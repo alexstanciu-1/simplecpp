@@ -191,9 +191,28 @@ final class Cpp_Generics
 		}
 		foreach ($kinds as $kind => $layout) {
 			if (!$layout instanceof lowered_element_layout) continue;
+			$copy = $layout->copy;
+			if (isset(type_registry::NATIVE_STORAGE[$copy])) {
+				$text .= "static_assert(sizeof(scpp::$copy) == $layout->stride && alignof(scpp::$copy) == $layout->alignment);\n"
+					. "static constexpr scpp_generic::descriptor g_$copy{sizeof(scpp::$copy), alignof(scpp::$copy), scpp_generic::copy<scpp::$copy>, scpp_generic::drop<scpp::$copy>, nullptr};\n";
+			}
+			if ($layout->aggregate) {
+				$text .= "static_assert(sizeof($copy) <= " . shared_generic_plan::SLOT_BYTES . " && alignof($copy) <= 8 && __is_trivially_copyable($copy));\n"
+					. "static constexpr scpp_generic::descriptor g_$copy{sizeof($copy), alignof($copy), scpp_generic::copy<$copy>, scpp_generic::drop<$copy>, nullptr};\n";
+			}
+			if ($layout->owner) {
+				$text .= "static constexpr scpp_generic::element_descriptor g_$kind{\n"
+					. "    {sizeof(scpp_ir::control*), alignof(scpp_ir::control*),\n"
+					. "    [](auto*, void* dst, const void* src) { ::new (dst) scpp_ir::control*(scpp_ir::retain_$copy(*static_cast<scpp_ir::control* const*>(src))); },\n"
+					. "    [](auto*, void* p) noexcept { scpp_ir::drop_$copy(*static_cast<scpp_ir::control**>(p)); }, nullptr}, 0, 0,\n"
+					. "    [](auto*, void* dst, void* src) noexcept { scpp_ir::replace(*static_cast<scpp_ir::control**>(dst), *static_cast<scpp_ir::control**>(src), scpp_ir::drop_$copy); },\n"
+					. "    [](auto*, void* dst, const void* src) { scpp_ir::replace(*static_cast<scpp_ir::control**>(dst), scpp_ir::retain_$copy(*static_cast<scpp_ir::control* const*>(src)), scpp_ir::drop_$copy); }};\n";
+				continue;
+			}
 			$min = $layout->low === PHP_INT_MIN ? 'INT64_MIN' : (string)$layout->low;
-			$move = $layout->word === 'string' ? 'scpp_generic::relocate<scpp::string>' : 'scpp_generic::relocate_bytes';
-			$text .= "static constexpr scpp_generic::element_descriptor g_$kind{g_{$layout->copy}, $min, $layout->high, $move, g_{$layout->read}.copy};\n";
+			$move = $layout->native ? "commit<$layout->native>" : 'relocate_bytes';
+			$assign = $layout->native ? "replace<$layout->native>" : 'replace_bytes';
+			$text .= "static constexpr scpp_generic::element_descriptor g_$kind{g_{$layout->copy}, $min, $layout->high, scpp_generic::$move, scpp_generic::$assign};\n";
 		}
 		$imports = $unit->shared_imports;
 		$visible = $unit->visibility?->plans ?? [];
@@ -209,7 +228,7 @@ final class Cpp_Generics
 		foreach ($bodies as $plan) {
 			$params = [];
 			foreach ($plan->projections() as $name => [, $projection]) $params[] = self::parameter($projection) . " $name";
-			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($plan->ordinary && $slot === 1 ? "raw$i" : "p$i");
+			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($plan->ordinary && $slot < 0 ? "raw$i" : "p$i");
 			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);
 			$force = $unit->visibility?->inline($plan);
@@ -218,7 +237,7 @@ final class Cpp_Generics
 			$header = $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ") {\n";
 			if ($plan->ordinary) {
 				foreach ($plan->inputs as $i => $slot) {
-					if ($slot === 1) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
+					if ($slot < 0) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
 				}
 				$text .= $definition($unit->operations[$plan->name], $header) . ($foreign ? "}\n" : '');
 				continue;
@@ -247,15 +266,14 @@ final class Cpp_Generics
 	 */
 	public static function call(scalar_instruction $step, array $inputs): string
 	{
-		if ($step->callee->output === 'element') {
-			$args = implode(', ', ['d0', ...$inputs, $step->result]);
-			return '    scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . "($args);\n";
-		}
-		$args = array_map(static fn(?string $kind): string => $kind === null ? 'nullptr' : "&g_$kind", $step->callee->descriptors);
-		foreach ($inputs as $input) $args[] = "&($input)";
 		$kind = $step->callee->output;
+		$forward = $kind === 'element';
+		$args = $forward ? ['d0'] : array_map(static fn(?string $kind): string => $kind === null ? 'nullptr' : "&g_$kind", $step->callee->descriptors);
+		foreach ($inputs as $input) $args[] = $forward ? $input : "&($input)";
 		$type = $step->callee->string_result() ? 'scpp::string' : generic_collection_layout::tryFrom($kind)?->cpp();
-		if ($step->callee->void) $args[] = 'nullptr';
+		if (isset(type_registry::NATIVE_STORAGE[$kind])) $type = "scpp::$kind";
+		if ($forward) $args[] = $step->result;
+		elseif ($step->callee->void) $args[] = 'nullptr';
 		else $args[] = $step->callee->fresh_result ? "storage_$step->result" : ($type ? 'out' : "&$step->result");
 		$call = 'scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ');';
 		if (!$type || $step->callee->fresh_result) return "    $call\n";

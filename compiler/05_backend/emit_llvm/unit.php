@@ -132,18 +132,59 @@ final class Scalar_Llvm
 		foreach ($unit->shared_imports as $name => [$projections, $arity]) $external[$name] = [count($projections), $arity];
 		foreach ($unit->descriptors as $kind => $projection) {
 			if ($projection instanceof lowered_element_layout) {
-				$size = $projection->size;
 				$copy = $projection->copy;
-				$align = min(8, $size);
-				$move = "g.copy.$copy";
-				if ($copy === 'string') {
-					$move = 'g.relocate.string';
-					$this->scalar_helpers['string_move_construct'] = "declare void @scpp_string_move_construct(ptr, ptr) nounwind\n";
-					$this->definitions .= "define internal void @$move(ptr %d, ptr %dst, ptr %src) nounwind {\n"
-						. "  call void @scpp_string_move_construct(ptr %dst, ptr %src)\n  call void @scpp_string_drop(ptr %src)\n  ret void\n}\n";
+				$children = generic_collection_layout::tryFrom($copy) ? "@g.args.$copy" : 'null';
+				$assign = $move = "g.copy.$copy";
+				$size = $projection->stride;
+				$alignment = $projection->alignment;
+				if ($projection->aggregate) {
+					$size = "ptrtoint (ptr getelementptr (%$copy, ptr null, i32 1) to i64)";
+					$alignment = "ptrtoint (ptr getelementptr ({ i8, %$copy }, ptr null, i32 0, i32 1) to i64)";
+					$this->definitions .= "define internal void @$assign(ptr %d, ptr %dst, ptr %src) nounwind {\n"
+						. "  %v = load %$copy, ptr %src\n  store %$copy %v, ptr %dst\n  ret void\n}\n"
+						. "define internal void @g.drop.$copy(ptr %d, ptr %slot) nounwind {\n  ret void\n}\n";
 				}
-				$this->definitions .= "@g_$kind = private constant { %g.desc, i64, i64, ptr, ptr } { %g.desc { i64 $size, i64 $align,"
-					. " ptr @g.copy.$copy, ptr @g.drop.$copy, ptr null }, i64 $projection->low, i64 $projection->high, ptr @$move, ptr @g.copy.$projection->read }\n";
+				if ($projection->owner) {
+					$assign = "g.replace.$copy";
+					$move = "g.commit.$copy";
+					$retain = $this->owner('retain_' . $copy);
+					$release = $this->owner('drop_' . $copy);
+					$replace = $this->owner('replace_' . $copy);
+					$this->definitions .= "define internal void @g.copy.$copy(ptr %d, ptr %dst, ptr %src) nounwind {\n"
+						. "  %v = load ptr, ptr %src\n  %held = call ptr @$retain(ptr %v)\n  store ptr %held, ptr %dst\n  ret void\n}\n"
+						. "define internal void @g.drop.$copy(ptr %d, ptr %slot) nounwind {\n"
+						. "  call void @$release(ptr %slot)\n  ret void\n}\n"
+						. "define internal void @$assign(ptr %d, ptr %dst, ptr %src) nounwind {\n"
+						. "  %v = load ptr, ptr %src\n  %held = call ptr @$retain(ptr %v)\n  call void @$replace(ptr %dst, ptr %held)\n  ret void\n}\n"
+						. "define internal void @$move(ptr %d, ptr %dst, ptr %src) nounwind {\n"
+						. "  %v = load ptr, ptr %src\n  call void @$replace(ptr %dst, ptr %v)\n  ret void\n}\n";
+				}
+				if ($projection->native) {
+					$assign = "g.replace.$copy";
+					$move = "g.commit.$copy";
+					if (isset(type_registry::NATIVE_STORAGE[$copy])) {
+						$acquire = $this->field_binding($copy, 'acquire');
+						$replace = $this->field_binding($copy, 'stage');
+						$this->field_replace($copy);
+						$this->scalar_helpers[$copy] = "declare void @scpp_{$copy}_drop(ptr) nounwind\n";
+						$this->definitions .= "define internal void @g.copy.$copy(ptr %d, ptr %dst, ptr %src) {\n"
+							. "  call void @$acquire(ptr %dst, ptr %src)\n  ret void\n}\n"
+							. "define internal void @g.drop.$copy(ptr %d, ptr %slot) nounwind {\n"
+							. "  call void @scpp_{$copy}_drop(ptr %slot)\n  ret void\n}\n";
+					} else $replace = $this->replacement_symbol($copy);
+					$transfer = match ($copy) {
+						'string' => 'scpp_string_move',
+						'sequence' => 'scpp_seq_replace',
+						default => "scpp_{$copy}_move_replace",
+					};
+					if ($copy !== 'string') $this->scalar_helpers[$copy === 'sequence' ? 'seq_replace' : $transfer] = "declare void @$transfer(ptr, ptr) nounwind\n";
+					$this->definitions .= "define internal void @$assign(ptr %d, ptr %dst, ptr %src) {\n"
+						. "  call void @$replace(ptr %dst, ptr %src)\n  ret void\n}\n"
+						. "define internal void @$move(ptr %d, ptr %dst, ptr %src) nounwind {\n"
+						. "  call void @$transfer(ptr %dst, ptr %src)\n  call void @g.drop.$copy(ptr %d, ptr %src)\n  ret void\n}\n";
+				}
+				$this->definitions .= "@g_$kind = private constant { %g.desc, i64, i64, ptr, ptr } { %g.desc { i64 $size, i64 $alignment,"
+					. " ptr @g.copy.$copy, ptr @g.drop.$copy, ptr $children }, i64 $projection->low, i64 $projection->high, ptr @$move, ptr @$assign }\n";
 				continue;
 			}
 			if ($projection instanceof lowered_replacement) {
@@ -190,8 +231,8 @@ final class Scalar_Llvm
 				$params = ['ptr %d0'];
 				$entry = '';
 				foreach ($plan->inputs as $i => $slot) {
-					$params[] = $slot ? "ptr %raw$i" : "ptr %p$i";
-					if ($slot) $entry .= "  %p$i = alloca i64\n  %fixed$i = load i64, ptr %raw$i\n  store i64 %fixed$i, ptr %p$i\n";
+					$params[] = $slot < 0 ? "ptr %raw$i" : "ptr %p$i";
+					if ($slot < 0) $entry .= "  %p$i = alloca i64\n  %fixed$i = load i64, ptr %raw$i\n  store i64 %fixed$i, ptr %p$i\n";
 				}
 				$params[] = 'ptr %out';
 				$header = "define {$prefix}void @scpp_g_" . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ')' . $force;

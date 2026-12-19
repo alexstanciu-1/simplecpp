@@ -1,3 +1,18 @@
 function twice<T>(T $value): T where T: Integer { return add_ten<T>(add_ten<T>($value)); }
 function pass_integer<T>(T $x): T where T: Integer { return identity<T>($x); }
 function copy_only<T>(const T &$x): T where T: Copyable { return $x; }
+function borrowed<T>(const T &$a,T $b):T { return $a; }
+function reversed<T>(T $b,const T &$a):T { return $a; }
+function snapshot<T>(T $a,T $b):T { return $a; }
+function relay<T>(const T &$a,T $b):T { return borrowed<T>($a,$b); }
+function choose_second<A,B>(const A &$first, B $second):B {
+    return identity<B>($second);
+}
+function change_to<T>(T $a,T $b):T {
+    $result T = $a;
+    $result = $b;
+    return $result;
+}
+function step_left<T>(T $v):T { return identity<T>($v); }
+function step_right<T>(T $v):T { return identity<T>($v); }
+function diamond<T>(T $v):T { return step_left<T>(step_right<T>($v)); }

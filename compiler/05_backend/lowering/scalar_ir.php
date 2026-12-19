@@ -311,6 +311,8 @@ final class scalar_signature
 	/** @var list<?string> Null selects the retained append policy for a physical snapshot. */
 	public private(set) array $descriptors = [];
 	public private(set) string $result_slot = 'i64';
+	/** A transparent managed record borrows its sole member's physical provider. */
+	public private(set) ?string $element_member = null;
 
 	/** CONSTRUCTOR */
 	/**
@@ -363,14 +365,29 @@ final class scalar_signature
 		foreach ($plan->projections() as [$i, $projection]) {
 			$type = $binding->descriptor_type($plan, $i);
 			$this->descriptors[] = match ($projection) {
-				generic_projection::element => 'element_' . ($type === type_string::instance() ? 'string'
-					: ($this->result_slot = Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type))),
+				generic_projection::element => 'element_' . $this->element_storage($type),
 				generic_projection::replace => lowered_replacement::key($type),
 				generic_projection::layout, generic_projection::read, generic_projection::append => lowered_slot_layout::key($type, $projection),
 				generic_projection::range => Lowered_Declarations::integer_layout_kind($type),
 				generic_projection::storage => generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
 			};
 		}
+	}
+
+	/** Aggregate slots retain their physical type through the result reload. */
+	private function element_storage(type_definition $type): string
+	{
+		if ($type instanceof native_module_value) return $type->name;
+		if ($type === type_string::instance()) return 'string';
+		if ($layout = generic_collection_layout::of($type)) return $layout->value;
+		if ($owner = Lowered_Declarations::sequence_handle($type)) return $owner->value;
+		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
+			$this->element_member = current($type->declaration->fields)->short_name;
+			return $this->output = 'string';
+		}
+		if ($type instanceof record_type_definition) return $this->result_slot = 'r_' . Lowered_Declarations::symbol($type->name);
+		if ($type instanceof nullable_type_definition) return $this->result_slot = carrier_storage::direct_name($type);
+		return $this->result_slot = Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type);
 	}
 
 	public function owner_result(): bool

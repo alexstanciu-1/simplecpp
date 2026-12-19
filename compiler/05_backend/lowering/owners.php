@@ -529,7 +529,7 @@ trait Lowered_Owners
 				|| $e->callable_binding()?->type_def() instanceof owned_callable_type
 				|| $e->callable_binding()?->type_def() instanceof lambda_type_definition
 				|| ($e->qualifier === call_qualifier::stored_value && $e->receiver->type_def() instanceof owned_callable_type)
-				|| ($e->has_direct_signature() && $e->implementation() instanceof ast_function_declaration))) {
+				|| ($e->has_direct_signature() && ($e->implementation() instanceof ast_function_declaration || $e->implementation() instanceof generic_call_binding)))) {
 			if ($initialize) {
 				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 				$this->scoped(fn() => $this->call($e, $slot));

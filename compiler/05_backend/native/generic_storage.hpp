@@ -61,17 +61,47 @@ template<class T> inline void relocate(const descriptor*, void* dst, void* src) 
 // Stable private prefix shared by Element and Integer. The caller owns all slots.
 struct element_descriptor : descriptor {
     std::int64_t low, high;
-    void (*relocate)(const descriptor*, void*, void*) noexcept;
-    void (*widen)(const descriptor*, void*, const void*);
+    void (*commit)(const descriptor*, void*, void*) noexcept;
+    void (*assign)(const descriptor*, void*, const void*);
 
+    template<class U> std::int64_t read(const void* src) const noexcept {
+        U v;
+        __builtin_memcpy(&v, src, sizeof v);
+        return v;
+    }
+    std::int64_t widen(const void* src) const noexcept {
+        switch (stride) {
+        case 8: return read<std::int64_t>(src);
+        case 4: return low < 0 ? read<std::int32_t>(src) : read<std::uint32_t>(src);
+        case 2: return low < 0 ? read<std::int16_t>(src) : read<std::uint16_t>(src);
+        default: return low < 0 ? read<std::int8_t>(src) : read<std::uint8_t>(src);
+        }
+    }
     void checked(void* output, const std::int64_t& word) const {
         if (word < low || word > high) throw std::out_of_range("integer_cast_out_of_range");
-        copy(this, output, slot_bytes(word, stride));
+        const auto* src = slot_bytes(word, stride);
+        switch (stride) {
+        case 8: __builtin_memcpy(output, src, 8); break;
+        case 4: __builtin_memcpy(output, src, 4); break;
+        case 2: __builtin_memcpy(output, src, 2); break;
+        default: __builtin_memcpy(output, src, 1);
+        }
     }
 };
 
 inline void relocate_bytes(const descriptor* d, void* dst, void* src) noexcept {
     __builtin_memcpy(dst, src, d->stride);
+}
+template<class T> inline void commit(const descriptor*, void* dst, void* src) noexcept {
+    static_assert(__is_nothrow_assignable(T&, T&&) && __is_nothrow_destructible(T));
+    *static_cast<T*>(dst) = static_cast<T&&>(*static_cast<T*>(src));
+    static_cast<T*>(src)->~T();
+}
+template<class T> inline void replace(const descriptor*, void* dst, const void* src) {
+    *static_cast<T*>(dst) = *static_cast<const T*>(src);
+}
+inline void replace_bytes(const descriptor* d, void* dst, const void* src) {
+    __builtin_memmove(dst, src, d->stride);
 }
 
 inline void* aligned(void* base, std::uint64_t alignment) noexcept {

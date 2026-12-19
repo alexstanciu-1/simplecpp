@@ -74,6 +74,7 @@ final class Preparation
 	private array $guards /** array<uint32,narrowed_record_view|ast_expression> */ = [];
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
 	private array $guard_reads /** array<uint32,uint32> */ = [];
+	private ?Element_Contract $element_contract = null;
 	private int $statement_visits /** uint32 */ = 0;
 	private int $expression_visits /** uint32 */ = 0;
 	private int $name_lookups /** uint32 */ = 0;
@@ -139,6 +140,14 @@ final class Preparation
 		if ($errors !== []) {
 			throw new diagnostic_group($errors);
 		}
+		$generic = $syntax->parent->generic_parameters && $syntax->parent->is_generic_template()
+			&& !$syntax->parent->parent instanceof ast_method_owner && Generic_Policy::current() !== '';
+		if ($generic) {
+			require_once __DIR__ . '/shared_generics.php';
+			$return = $syntax->parent->return_type_def();
+			if (getenv('SCPP_SHARED_GENERICS') === 'unified' && $return instanceof generic_parameter_type)
+				$this->element_contract = new Element_Contract($return);
+		}
 		try {
 			$this->body($syntax->statements, $syntax->source(),
 				($target === null ? $syntax->byte_end() : strlen($syntax->source()->content)), $target,
@@ -146,6 +155,8 @@ final class Preparation
 			if ($this->bound_slots !== null) $this->bound_slots->verify($syntax);
 			foreach ($this->position_indexes as $index) position_index_type::verify_scope($syntax, $index);
 		} finally {
+			$contract = $this->element_contract;
+			$this->element_contract = null;
 			$this->bound_slots = null;
 			$this->position_indexes = [];
 			$this->guards = [];
@@ -156,11 +167,7 @@ final class Preparation
 		Last_Use_Transfer::prepare($syntax);
 		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
 			$target);
-		if ($syntax->parent->generic_parameters && $syntax->parent->is_generic_template()
-			&& !$syntax->parent->parent instanceof ast_method_owner && Generic_Policy::current() !== '') {
-			require_once __DIR__ . '/shared_generics.php';
-			$syntax->parent->summarize_generic(Shared_Generics::select($syntax->parent));
-		}
+		if ($generic) $syntax->parent->summarize_generic($contract?->summary($syntax->parent) ?? Shared_Generics::select($syntax->parent));
 	}
 
 	/**
@@ -561,6 +568,7 @@ final class Preparation
 				$this->take_ready = $outer_ready;
 				$this->take_status = [];
 			}
+			if ($this->element_contract && !$this->element_contract->observe($statement)) $this->element_contract = null;
 			$completion = ($completion & ~statement_completion::fallthrough) | $next;
 		}
 		return $completion;

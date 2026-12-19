@@ -403,6 +403,10 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() instanceof generic_parameter_type) {
 				$target = $this->locals[spl_object_id($statement->local_def())];
+				if ($statement->value instanceof ast_name_expression && $statement->value->type_def() instanceof generic_parameter_type) {
+					$this->function->instructions[] = new lowered_element(element_action::replace, $target, $this->reference($statement->value));
+					continue;
+				}
 				$temp = $this->function->place('element');
 				$this->element_construct($temp, $statement->value);
 				$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp);

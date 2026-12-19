@@ -186,6 +186,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
+		if ($plan->ordinary) {
+			return array_all($this->generic_arguments, self::element_provider(...));
+		}
 		if ($plan->vector) {
 			$type = $this->generic_arguments[0];
 			if (isset($plan->uses['slot']) && Resolved_Value::storage_mode($type) === value_storage_mode::weak) return false;
@@ -201,7 +204,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			return true;
 		}
-		if (!$plan->ordinary && in_array(type_bool::instance(), $this->generic_arguments, true)) return false;
+		if (array_any($this->generic_arguments, static fn($type): bool => !self::addressable($type))) return false;
 		// An intermediate composed binding may have no independent descriptor at the call boundary.
 		foreach ($plan->needs as $slot) {
 			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
@@ -216,7 +219,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		$physical = [];
 		if ($plan?->ordinary) foreach ($plan->inputs as $i => $slot) {
-			if ($slot === 0 && !self::collection($this->parameters[$i]) && $this->parameters[$i] !== type_string::instance()) $physical[$i] = true;
+			if ($slot >= 0 && !self::collection($this->parameters[$i]) && $this->parameters[$i] !== type_string::instance()) $physical[$i] = true;
 		}
 		if ($plan?->vector) foreach ($plan->inputs as $i => $slot) {
 			if ($slot === 0 && !vector_storage_kind::direct_element($this->parameters[$i])) $physical[$i] = true;
@@ -235,10 +238,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return null;
 		$binders = array_values($fn->generic_arguments);
 		$binding = new self($family, $arguments);
-		$ordinary = getenv('SCPP_SHARED_GENERICS') === 'unified' && count($binders) === 1
-			&& ($arguments[0] === type_bool::instance() || self::storage_provider($arguments[0]) === 'word'
-				|| $arguments[0] === type_string::instance() || $arguments[0] instanceof generic_parameter_type)
-			&& $fn->return_type_def() === $binders[0];
+		$ordinary = getenv('SCPP_SHARED_GENERICS') === 'unified' && in_array($fn->return_type_def(), $binders, true)
+			&& array_all($arguments, self::element_provider(...));
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
 		$vector = count($binders) === 1 && $receiver instanceof vector_type_definition && $receiver->element_type === $binders[0];
 		// Header observations borrow the receiver. Its element never crosses the call boundary.
@@ -246,9 +247,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		foreach ($fn->parameters as $i => $p) {
 			if (($p->mode === passing_mode::reference && !($vector && $i === 0)) || $p->effective_default() !== null) return null;
 			$input = $p->type_def();
-			if ($ordinary && ($input === $binders[0] || ($p->mode === passing_mode::value
+			if ($ordinary && ($input instanceof generic_parameter_type || ($p->mode === passing_mode::value
 				&& ($input === type_registry::integer() || $input === type_bool::instance())))) {
-				$binding->parameters[] = $input === $binders[0] ? $arguments[0] : $input;
+				$binding->parameters[] = $binding->substitute($binders, $input);
 				continue;
 			}
 			if (!$input instanceof generic_parameter_type && !Generic_Capabilities::symbolic($input)
@@ -271,6 +272,30 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (self::collection($output) && !self::copy_provider($output)) return null;
 		$binding->output = $output;
 		return $binding;
+	}
+
+	/** Qualify independent, addressable storage bounded by the current scratch convention. */
+	public static function element_provider(type_definition $type): bool
+	{
+		if ($type instanceof generic_parameter_type || $type === type_bool::instance() || self::storage_provider($type) !== null) return true;
+		if ($type instanceof native_module_value) {
+			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
+			return $profile && $profile['inert_default'] && !$profile['fallible_copy'] && $type->supports_value_copy()
+				&& $profile['size'] <= shared_generic_plan::SLOT_BYTES && $profile['alignment'] <= 8;
+		}
+		if ($type instanceof enum_type_definition) return $type->backing()->integer_fits_int64();
+		if ($type instanceof nullable_type_definition) {
+			$payload = $type->operand_payload();
+			return $payload === type_bool::instance() || type_registry::is_numeric_scalar($payload);
+		}
+		if ($owner = Resolved_Value::record_owner($type)) return Resolved_Value::storage_mode($owner) !== value_storage_mode::unique
+			&& !$owner->payload->exception_descendant();
+		if (!$type instanceof record_type_definition || $type->base() || $type->declaration->is_restricted_union
+			|| $type->declaration instanceof ast_payload_enum_declaration || $type->declaration->method('__destruct')) return false;
+		$fields = $type->declaration->fields;
+		if (count($fields) === 1 && current($fields)->type_def() === type_string::instance()) return true;
+		return count($fields) > 0 && count($fields) <= 3 && array_all($fields, static fn($f): bool =>
+			$f->type_def() === type_bool::instance() || type_registry::is_numeric_scalar($f->type_def()));
 	}
 
 	public static function collection(type_definition $type): bool
@@ -409,12 +434,6 @@ final class Generic_Functions
 		}
 		foreach ($this->published as $previous) {
 			if ($previous->optional_body() !== null) $private_bodies[spl_object_id($previous->body())] = true;
-		}
-		if ($graph && getenv('SCPP_SHARED_GENERICS') === 'unified') {
-			foreach ($this->bindings as $caller => $sites) {
-				if (isset($private_bodies[$caller])) continue;
-				foreach ($sites as $site) $graph->preserve_collection_calls($site, $symbols);
-			}
 		}
 		$pending = [];
 		foreach ($this->demands + $this->bindings as $caller => $_) {

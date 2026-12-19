@@ -17,7 +17,9 @@ static void release(const descriptor*, void*) noexcept {
 }
 
 int main() {
-    const element_descriptor type{{8, 8, acquire, release, nullptr}, INT64_MIN, INT64_MAX, relocate_bytes, nullptr};
+    const element_descriptor type{{8, 8, acquire, release, nullptr}, INT64_MIN, INT64_MAX, relocate_bytes, [](auto* d, void* dst, const void* src) {
+        int64_t tmp; acquire(d, &tmp, src); release(d, dst); relocate_bytes(d, dst, &tmp);
+    }};
     int64_t n = 1, a = 1, b = 2;
     for (fail_at = 1; fail_at <= 5; ++fail_at) {
         int64_t out = 0;
@@ -32,7 +34,7 @@ int main() {
         assert(!live_count && n == 1 && a == 1 && b == 2);
     }
     const element_descriptor narrow{{1, 1, copy<int8_t>, drop<int8_t>, nullptr}, -128, 127,
-        relocate_bytes, [](auto*, void* dst, const void* src) { ::new (dst) int64_t(*static_cast<const int8_t*>(src)); }};
+        relocate_bytes, replace_bytes};
     int8_t input = 110, output[3] = {1, 2, 3};
     try {
         scpp_g_twice(&narrow, &input, output + 1);

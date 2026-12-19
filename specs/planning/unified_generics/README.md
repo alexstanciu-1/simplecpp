@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-**Goal 1 is ready for review.** [Measurements](measurements.md#goal-1-results) and [coverage](coverage.md#goal-1-observations) record the opt-in implementation. Specialization remains the default.
+**Goal 2 is ready for review.** [Measurements](measurements.md#goal-2-results) and [coverage](coverage.md#goal-2-observations) record the opt-in implementation. Specialization remains the default.
 
 Compile generic functions through ordinary semantic preparation, lowering and emission. Explicit capabilities establish what the body may do. Stable descriptors let one executable body operate on different concrete types. Specialization remains available as an optimization and as a migration reference.
 

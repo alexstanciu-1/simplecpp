@@ -120,6 +120,7 @@ final class Scalar_Cpp
 					&& $step->word_fill !== null)) $this->generic_header(false);
 			}
 			foreach ($unit->descriptors as $name => $projection) {
+				if ($projection instanceof lowered_element_layout && $projection->owner) $this->uses_owners = true;
 				if (!$projection instanceof lowered_replacement) continue;
 				$type = $projection->storage;
 				if ($header = vector_storage_kind::tryFrom($type)?->slot_header()) $this->module_headers[$header] = "#include <$header>\n";

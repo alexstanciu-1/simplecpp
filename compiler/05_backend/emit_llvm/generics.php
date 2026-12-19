@@ -85,10 +85,34 @@ final class Llvm_Generics
 			. "  %$id.a = icmp slt i64 %$id.v, %$id.lo\n  %$id.b = icmp sgt i64 %$id.v, %$id.hi\n"
 			. "  %$id.bad = or i1 %$id.a, %$id.b\n  br i1 %$id.bad, label %$id.fail, label %$id.ok\n"
 			. "$id.fail:\n{$error}  unreachable\n$id.ok:\n"
-			. "  %$id.width = load i64, ptr %d0\n  store i64 1, ptr %$from\n  %$id.first = load i8, ptr %$from\n"
-			. "  %$id.big = icmp eq i8 %$id.first, 0\n  %$id.skip = sub i64 8, %$id.width\n"
-			. "  %$id.start = select i1 %$id.big, i64 %$id.skip, i64 0\n  store i64 %$id.v, ptr %$from\n"
-			. "  %$id.data = getelementptr i8, ptr %$from, i64 %$id.start\n  call void %copy(ptr %d0, ptr %$to, ptr %$id.data) nounwind\n";
+			. self::integer_access($flow, $to, $from, true, "%$id.v");
+	}
+
+	/** One physical-width switch for signed reads and checked deliveries. */
+	public static function integer_access(Llvm_Control $flow, string $to, string $from, bool $write, string $word = ''): string
+	{
+		$id = $flow->name('physical');
+		$text = "  %$id.width = load i64, ptr %d0\n";
+		if (!$write) $text .= "  %$id.ptr = getelementptr { %g.desc, i64 }, ptr %d0, i32 0, i32 1\n"
+			. "  %$id.low = load i64, ptr %$id.ptr\n  %$id.signed = icmp slt i64 %$id.low, 0\n";
+		$text .= "  switch i64 %$id.width, label %$id.64 [i64 4, label %$id.32 i64 2, label %$id.16 i64 1, label %$id.8]\n";
+		foreach ([64, 32, 16, 8] as $bits) {
+			$label = "$id.$bits";
+			$text .= "$label:\n";
+			if ($write) {
+				if ($bits !== 64) $text .= "  %$label.v = trunc i64 $word to i$bits\n";
+				$value = $bits === 64 ? $word : "%$label.v";
+				$text .= "  store i$bits $value, ptr %$to, align 1\n";
+			} else {
+				$text .= "  %$label.v = load i$bits, ptr %$from, align 1\n";
+				if ($bits !== 64) $text .= "  %$label.s = sext i$bits %$label.v to i64\n  %$label.u = zext i$bits %$label.v to i64\n"
+					. "  %$label.w = select i1 %$id.signed, i64 %$label.s, i64 %$label.u\n";
+				$value = $bits === 64 ? "%$label.v" : "%$label.w";
+				$text .= "  store i64 $value, ptr %$to\n";
+			}
+			$text .= "  br label %$id.done\n";
+		}
+		return $text . "$id.done:\n";
 	}
 
 	/** Adapt existing native lifetime entry points to context-aware callbacks. */

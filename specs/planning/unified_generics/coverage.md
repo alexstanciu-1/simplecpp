@@ -2,7 +2,24 @@
 
 Doc Status: planning
 
-Every unified result is pending. The rows below define tests, not implemented behavior. Keep permanent grouped fixtures in [compiler capability tests](../../../compiler/tests/compiler_capabilities/). Generate large combinations in scratch storage only.
+The acceptance matrices describe the targets. The observations below record measured coverage. Keep permanent grouped fixtures in [compiler capability tests](../../../compiler/tests/compiler_capabilities/). Generate large combinations in scratch storage only.
+
+## Goal 2 observations
+
+The [grouped fixture](../../../compiler/tests/compiler_capabilities/unified_generics/) demanded 50 concrete free-function implementations with specialization, 24 concrete plus ten shared under previous sharing, and 16 ordinary shared bodies with no concrete instances under unified sharing. All counts exclude the unchanged method machinery. One unused template lowers independently without publication. A four-node diamond now makes all four declarations visible. Borrowed inputs observe a later mutation, snapshots preserve the earlier value and a throwing argument preserves earlier effects.
+
+| Area | Qualified examples and limits |
+|---|---|
+| Integer and string | Signed and unsigned narrow borrows, checked intermediate stores, aliasing and staged failure. Integer forwarding may reuse a private address for a read-only operation. |
+| Records | Integer enum, one to three basic scalar fields, inline class value, generic Slot and a single owned string member projected through its own provider. Larger and arbitrary managed records still require fallback. |
+| Carriers | Shared class, explicit shared and weak, empty and present scalar nullable. Existing unique and whole-result copy restrictions stand. |
+| Calls | A method on a generic record calls a shared function. A second binder can supply the result with a different or repeated companion type. The ordinary body currently operates on one selected binder. More general permutations still use existing machinery. |
+| Imported | Provider size up to 24 bytes, alignment up to eight, inert default, nonfallible copy and source copy permission. JSON document exercised at runtime. Both targets compiled all ten eligible providers from the full registry and both from the default dev002 registry. The other nine still need separate runtime evidence. |
+| Collections | Whole vectors, nested vectors and integer hashes reuse published layouts and ordered children. Collection mutation and HashKey algorithms remain on the existing routes for Goal 3. |
+
+The [132-case matrix](../../../compiler/tests/compiler_capabilities/shared_vectors/locals.php) checks both emitters. Specialized mode has 124 concrete cases. Previous sharing gives 88 shared and 36 concrete. Unified gives 104 shared and 20 concrete. The same eight parameter layouts are unavailable in every mode. The 16 gains span four whole-value operations and four types. This matrix measures emission. The grouped program separately checks runtime results.
+
+Preparation observes statements in the ordinary traversal and still checks their expressions for physical eligibility. A single graph propagates worker and descriptor requirements. The compatibility pre-scan and separate forwarded call formatting are gone. The legacy operation streams and their lifetime emitters still serve vector operations and unsupported ordinary shapes. Keep them until their consumers migrate.
 
 ## Goal 1 acceptance matrix
 

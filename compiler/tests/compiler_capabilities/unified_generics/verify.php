@@ -29,7 +29,7 @@ foreach ((new Lowering_Publication($program))->finish() as $unit) {
 	}
 }
 sort($actual);
-if (!$unrequested || $actual !== ['add_ten', 'copy_only', 'identity', 'pass_integer', 'rotate', 'select_value', 'twice'])
+if (!$unrequested || $actual !== ['add_ten', 'borrowed', 'change_to', 'choose_second', 'copy_only', 'diamond', 'identity', 'pass_integer', 'relay', 'reversed', 'rotate', 'select_value', 'snapshot', 'step_left', 'step_right', 'twice'])
 	throw new RuntimeException('Incomplete coverage ' . implode(',', $actual));
 
 $root = $argv[1];
@@ -40,10 +40,24 @@ foreach ([$scalar . $rows, $rows . $scalar] as $calls) {
 	file_put_contents("$root/main.phs", 'function probe<T>(T $x):T {return $x;}' . $calls . ' return 0;');
 	$mixed = $load("$root/module.json");
 	foreach ($mixed->files as $file) foreach ($file->functions() as $fn) {
-		if ($fn->name() === 'probe' && (!$fn->shared_plan || $file->generic_implementations($fn)))
+		if ($fn->name() === 'probe' && (!$fn->shared_plan?->ordinary || $file->generic_implementations($fn)))
 			throw new RuntimeException('Mixed callers must retain one shared declaration');
 	}
 }
+// Only the root is called directly. The shared leaf is reached through two independent paths.
+putenv('SCPP_GENERIC_VISIBILITY=visible');
+file_put_contents("$root/module.json", '{"entry":"main.phs","sources":["main.phs","steps.phs"]}');
+file_put_contents("$root/steps.phs", 'function leaf<T>(T $x):T {return $x;}
+	function first_step<T>(T $x):T {return leaf<T>($x);}
+	function second_step<T>(T $x):T {return leaf<T>($x);}
+	function top_step<T>(T $x):T {return first_step<T>(second_step<T>($x));}');
+file_put_contents("$root/main.phs", 'return top_step<int>(2);');
+$visible = [];
+foreach ((new Lowering_Publication($load("$root/module.json")))->finish() as $unit)
+	$visible += $unit->visibility?->plans ?? [];
+if (array_keys($visible) !== ['first_step', 'leaf', 'second_step', 'top_step'])
+	throw new RuntimeException('Unexpected visible diamond ' . implode(',', array_keys($visible)));
+
 file_put_contents("$root/main.phs", 'function bad<T>(T $x):T {return $x+10;} return 0;');
 try {
 	$load("$root/module.json");

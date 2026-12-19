@@ -11,37 +11,37 @@ final class Element_Contract
 	private array $edges = [];
 	private int $slots = 0;
 	private int $cost = 0;
+	private bool $replacement = false;
 
 	/** CONSTRUCTOR */
-	private function __construct(private generic_parameter_type $element)
+	public function __construct(private generic_parameter_type $element)
 	{
 	}
 
 	/** METHODS */
-	/** Bound live scratch conservatively across branches and loop iterations. */
-	private function block(ast_statement_block $block): bool
+	/** Consume a settled statement in the original preparation traversal. */
+	public function observe(ast_statement $s): bool
 	{
-		foreach ($block->statements as $s) {
-			++$this->cost;
-			if ($s instanceof ast_if_statement) {
-				foreach ($s->arms as $arm) {
-					if (($arm->condition && !$this->expression($arm->condition)) || !$this->block($arm->body)) return false;
-				}
-			} elseif ($s instanceof ast_while_statement) {
-				if (!$this->expression($s->condition) || !$this->block($s->body)) return false;
-			} elseif ($s::class === ast_local_declaration::class) {
-				if ($s->type_def() !== $this->element || !$s->initializer || !$this->delivery($s->initializer)) return false;
+		++$this->cost;
+		if ($s instanceof ast_if_statement) {
+			foreach ($s->arms as $arm) {
+				if ($arm->condition && !$this->expression($arm->condition)) return false;
+			}
+		} elseif ($s instanceof ast_while_statement) {
+			if (!$this->expression($s->condition)) return false;
+		} elseif ($s::class === ast_local_declaration::class) {
+			if ($s->type_def() !== $this->element || !$s->initializer || !$this->delivery($s->initializer)) return false;
+			++$this->slots;
+		} elseif ($s::class === ast_assignment_statement::class) {
+			$type = $s->local_def()->type_def();
+			if ($type === $this->element) {
+				$this->replacement = true;
+				if ($s->local_def() instanceof ast_parameter_declaration || $s->operator || !$this->element->promises(Generic_Capabilities::ELEMENT) || !$this->delivery($s->value)) return false;
 				++$this->slots;
-			} elseif ($s::class === ast_assignment_statement::class) {
-				$type = $s->local_def()->type_def();
-				if ($type === $this->element) {
-					if ($s->local_def() instanceof ast_parameter_declaration || $s->operator || !$this->element->promises(Generic_Capabilities::ELEMENT) || !$this->delivery($s->value)) return false;
-					++$this->slots;
-				} elseif ($type !== type_registry::integer() || !$this->expression($s->value)) return false;
-			} elseif ($s instanceof ast_return_statement) {
-				if (!$s->value || !$this->delivery($s->value)) return false;
-			} else return false;
-		}
+			} elseif ($type !== type_registry::integer() || !$this->expression($s->value)) return false;
+		} elseif ($s instanceof ast_return_statement) {
+			if (!$s->value || !$this->delivery($s->value)) return false;
+		} else return false;
 		return true;
 	}
 
@@ -56,7 +56,8 @@ final class Element_Contract
 	private function expression(ast_expression $value): bool
 	{
 		++$this->cost;
-		if ($value instanceof ast_name_expression) return $value->local_binding() instanceof ast_local_binding;
+		if ($value instanceof ast_name_expression) return $value->local_binding() instanceof ast_local_binding
+			&& (!$value->type_def() instanceof generic_parameter_type || $value->type_def() === $this->element);
 		if ($value instanceof ast_integer_expression) return true;
 		if ($value instanceof ast_binary_expression) {
 			if ($value->type_def() === type_bool::instance()) {
@@ -79,27 +80,26 @@ final class Element_Contract
 		return true;
 	}
 
-	/** STATIC METHODS */
 	/** Prove the address convention before any concrete use. */
-	public static function summary(ast_function_declaration $fn): ?shared_generic_plan
+	public function summary(ast_function_declaration $fn): ?shared_generic_plan
 	{
-		$type = array_values($fn->generic_arguments)[0];
-		if ($fn->return_type_def() !== $type || !$type->supports_value_copy()) return null;
+		$type = $this->element;
+		$binders = array_values($fn->generic_arguments);
+		$result = array_search($type, $binders, true);
+		if ($result === false || !$type->supports_value_copy()) return null;
 		$inputs = [];
 		$worker = true;
 		foreach ($fn->parameters as $p) {
 			if ($p->mode === passing_mode::reference) return null;
 			if ($p->mode !== passing_mode::value) $worker = false;
-			$inputs[] = match ($p->type_def()) {
-				$type => 0,
-				type_registry::integer(), type_bool::instance() => 1,
-				default => null,
-			};
+			$slot = array_search($p->type_def(), $binders, true);
+			if ($slot === false && ($p->mode !== passing_mode::value ||
+				!in_array($p->type_def(), [type_registry::integer(), type_bool::instance()], true))) return null;
+			$inputs[] = $slot === false ? -1 : $slot;
 		}
-		if (in_array(null, $inputs, true)) return null;
-		$proof = new self($type);
-		if (!$proof->block($fn->body()) || !shared_generic_plan::fits($proof->slots)) return null;
-		return new shared_generic_plan($fn->name(), $inputs, 0, null, null, null, [], [], [],
-			$worker, null, [], ordinary: true, edges: $proof->edges, cost: $proof->cost);
+		if (!shared_generic_plan::fits($this->slots)) return null;
+		return new shared_generic_plan($fn->name(), $inputs, $result, null, null, null, [], [], [],
+			$worker, null, [], ordinary: true, edges: $this->edges, cost: $this->cost,
+			storage_only: !$this->replacement && !$type->promises(Generic_Capabilities::INTEGER));
 	}
 }

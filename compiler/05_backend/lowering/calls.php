@@ -111,7 +111,7 @@ trait Scalar_Calls
 	{
 		$target = $site->has_direct_signature() ? $site->implementation() : null;
 		if ($target instanceof generic_call_binding) {
-			$plan = $target->shared_plan;
+			$plan = $target->shared_plan ?? $target->generic_family->declaration()->generic_summary;
 			$inputs = $types = [];
 			foreach ($target->generic_family->declaration()->parameters as $i => $p) {
 				$type = $target->parameter_type($i);
@@ -120,7 +120,13 @@ trait Scalar_Calls
 				elseif ($type === type_float64::instance() && $p->mode !== passing_mode::value) $types[$i] = 'f64';
 			}
 			$result = $target->return_type_def();
+			if ($result instanceof generic_parameter_type) {
+				$signature = new scalar_signature($plan->name, $inputs, null, false, output: 'element');
+				$signature->forward_element($plan);
+				return $signature;
+			}
 			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? 'i64';
+			if ($plan->ordinary && $result instanceof native_module_value) $output = self::native_value_name($result);
 			$signature = new scalar_signature($plan->name, $inputs, null, $result === type_void::instance(), $types, $output);
 			if ($plan->vector && isset($plan->uses['replace']) && $target->generic_arguments[0] instanceof record_type_definition)
 				$this->sequence_type($target->parameter_type(0));
@@ -321,7 +327,10 @@ trait Scalar_Calls
 			return $site->cardinality === collection_cardinality::count ? $count : $this->function->define(scalar_opcode::is_zero, [$count]);
 		}
 		$callee = $site->implementation();
-		if ($callee instanceof generic_call_binding) return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, null);
+		if ($callee instanceof generic_call_binding) {
+			if (!$destination && ($owner = Lowered_Declarations::sequence_handle($site->type_def()))) return $this->owner_snapshot($owner, $site);
+			return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, null);
+		}
 		if ($callee instanceof collection_membership_function && $callee->parameters[1] instanceof fixed_array_type) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $callee, $site) {
@@ -447,7 +456,10 @@ trait Scalar_Calls
 	private function direct_delivery(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
 		?ast_function_declaration $callee): string|scalar_place
 	{
+		if ($signature->element_member !== null && $destination === null) return $this->record_source($site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
+		if ($destination === null && $signature->shared && isset(type_registry::NATIVE_STORAGE[$signature->output]))
+			return $this->native_snapshot($site->type_def(), $site, value_conversion::identity);
 		// A discarded collection still needs a live destination and cleanup on the success edge.
 		if ($destination === null && $signature->shared !== null && $signature->output !== 'i64') {
 			return match ($signature->output) {
@@ -557,13 +569,36 @@ trait Scalar_Calls
 		$ordered = $this->arguments($site, $signature, $receiver !== null);
 		if ($signature->shared !== null) {
 			foreach ($ordered as $i => $value) {
-				if ($value instanceof scalar_place) continue;
+				if ($value instanceof scalar_place) {
+					if ($signature->element_member !== null && $signature->shared->inputs[$i] === $signature->shared->result) {
+						$ordered[$i] = $this->function->field($value, $signature->element_member);
+					}
+					// Only adapt a normalized narrow borrow after all written arguments have run.
+					if ($signature->shared->ordinary && $signature->inputs[$i] === 'view'
+						&& $signature->shared->inputs[$i] === $signature->shared->result && $value->type === 'i64'
+						&& in_array($signature->result_slot, lowered_layout::NARROW_WORDS, true)) {
+						$ordered[$i] = $this->function->place($signature->result_slot);
+						$this->function->store($ordered[$i], $this->function->load($value));
+					}
+					continue;
+				}
 				$ordered[$i] = $this->function->place();
 				$this->function->store($ordered[$i], $value);
 			}
 			if ($signature->void) {
 				$this->function->define(scalar_opcode::call, $ordered, $signature);
 				return '';
+			}
+			// Single managed member records share the member provider. Commit only after success.
+			if ($signature->element_member !== null && $destination !== null) {
+				$member = $this->function->field($destination, $signature->element_member);
+				$fresh = $this->function->place('string');
+				$this->function->instructions[] = new lowered_string_result($fresh);
+				$this->function->define(scalar_opcode::call, $ordered, $signature, $fresh);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($fresh);
+				++$this->next_guard;
+				$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $member, $fresh);
+				return $destination->name;
 			}
 			$out = $destination ?? $this->function->place($signature->result_slot);
 			$this->function->define(scalar_opcode::call, $ordered, $signature, $out);
@@ -667,8 +702,22 @@ trait Scalar_Calls
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			if ($target instanceof generic_call_binding) {
 				$input = $target->parameter_type($slot);
+				if ($input instanceof generic_parameter_type) {
+					// Symbolic bodies admitted here cannot mutate or expose an Integer input.
+					$args[$slot] = $operand instanceof ast_name_expression && ($signature->inputs[$slot] === 'view' || $this->integer_element)
+						? $this->reference($operand) : $this->element_acquire($operand);
+					continue;
+				}
+				if (isset($target->physical_inputs[$slot]) && $signature->inputs[$slot] === 'view') {
+					$args[$slot] = $this->reference($operand);
+					continue;
+				}
+				if (isset($target->physical_inputs[$slot]) && $input instanceof native_module_value) {
+					$args[$slot] = $this->native_snapshot($input, $operand, $conversion);
+					continue;
+				}
 				if (isset($target->physical_inputs[$slot]) || generic_call_binding::collection($input)) {
-					$args[$slot] = $signature->inputs[$slot] === 'value' || $signature->shared?->ordinary
+					$args[$slot] = $signature->inputs[$slot] === 'value'
 						? $this->physical_input($input, $operand, $conversion) : $this->collection_place($operand);
 					continue;
 				}
