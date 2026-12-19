@@ -81,18 +81,19 @@ extern "C" void scpp_seq_assign(sequence* dst, const sequence* src) { *dst = seq
 extern "C" void scpp_seq_replace(sequence* dst, sequence* src) noexcept { *dst = static_cast<sequence&&>(*src); }
 extern "C" void scpp_seq_copy(void* out, const sequence* src) { new (out) sequence(*src); }
 extern "C" void scpp_seq_drop(sequence* v) noexcept { v->~sequence(); }
-extern "C" void scpp_seq_reserve(sequence* v, int64_t count, size_t width) { scpp_ir::reserve_records(*v, count, width); }
+// Keep the width argument for existing callers. The retained layout owns the physical stride.
+extern "C" void scpp_seq_reserve(scpp::detail::vector_storage* v, int64_t count, size_t) { v->checked_reserve(count); }
 extern "C" void scpp_seq_append_snapshot(scpp::detail::vector_storage* v, const void* snapshot) { v->append_copy(snapshot); }
 extern "C" void* scpp_seq_fresh_slot(sequence* v, size_t width) { return v->fresh_slot(width); }
 extern "C" void scpp_seq_finish_append(sequence* v) noexcept { v->finish_append(); }
-extern "C" void scpp_seq_clear(sequence* v) noexcept { v->clear(); }
+extern "C" void scpp_seq_clear(scpp::detail::vector_storage* v) noexcept { v->clear(); }
 extern "C" int64_t scpp_seq_remove(sequence* v, int64_t index) noexcept {
     return index >= 0 && v->remove(static_cast<uint64_t>(index));
 }
 extern "C" int64_t scpp_seq_size(const sequence* v) noexcept { return v->size(); }
 extern "C" int64_t scpp_seq_capacity(const sequence* v) noexcept { return v->capacity(); }
 extern "C" void scpp_seq_compact(sequence* v, int64_t count, size_t width) { scpp_ir::compact_sequence(*v, count, width); }
-extern "C" void scpp_seq_resize(sequence* v, int64_t count, const void* fill, size_t width) { scpp_ir::resize_sequence(*v, count, fill, width); }
+extern "C" void scpp_seq_resize(scpp::detail::vector_storage* v, int64_t count, const void* fill, size_t) { v->checked_resize(count, fill); }
 extern "C" void* scpp_seq_at(sequence* v, int64_t index, size_t width) { return v->slot(index, width); }
 extern "C" void scpp_seq_append_record(sequence* v, const void* src, scpp_ir::sequence_drop drop) {
     scpp_ir::append_record(*v, src, drop);

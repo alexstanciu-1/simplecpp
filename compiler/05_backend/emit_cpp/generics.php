@@ -40,6 +40,16 @@ final class Cpp_Generics
 	{
 		$op = $plan->vector;
 		$storage = 'scpp::detail::vector_storage';
+		if (in_array($op, [generic_vector_op::clear, generic_vector_op::reserve, generic_vector_op::resize], true)) {
+			$count = $plan->literal === null ? '*static_cast<const int64_t*>(p1)' : "INT64_C($plan->literal)";
+			$fill = $plan->literal === null ? 'p2' : 'p1';
+			$call = match ($op) {
+				generic_vector_op::clear => 'clear()',
+				generic_vector_op::reserve => "checked_reserve($count)",
+				generic_vector_op::resize => "checked_resize($count, $fill)",
+			};
+			return "    static_cast<$storage*>(const_cast<void*>(p0))->$call;\n";
+		}
 		if ($op === generic_vector_op::append) {
 			return "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n"
 				. "    if (v.size() == v.capacity()) return v.append_copy(p1);\n"

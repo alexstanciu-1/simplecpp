@@ -651,7 +651,7 @@ trait Lowered_Carriers
 		return true;
 	}
 
-	/** Transport a split payload without losing floating-point bits. */
+	/** Transport scalar arguments and split payloads without losing floating-point bits. */
 	private static function payload_argument(type_definition $payload, string $integer = 'int'): string
 	{
 		return match ($payload->scalar_kind()) {

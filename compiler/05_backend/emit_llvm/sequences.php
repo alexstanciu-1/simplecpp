@@ -44,6 +44,12 @@ trait Llvm_Sequences
 			. "  %$word = zext i32 %$word.raw to i64\n";
 	}
 
+	/** The legacy native call takes the byte width. Obtain it from the receiver even for nested opaque slots. */
+	public static function vector_width(string $slot, string $word): string
+	{
+		return "  %$word.layout = load ptr, ptr $slot\n  %$word = load i64, ptr %$word.layout\n";
+	}
+
 	private function uses_native_sequence_policy(string $type): bool
 	{
 		$layout = $this->layouts[$type] ?? null;
@@ -161,6 +167,18 @@ trait Llvm_Sequences
 		$slot = '%' . $s->container->name;
 		$item = '%' . ($s->item?->name ?? '');
 		$index = self::operand($s->index);
+		if ($s->action === sequence_action::clear) {
+			$this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
+			return "  call void @scpp_seq_clear(ptr $slot)\n";
+		}
+		if (in_array($s->action, [sequence_action::reserve, sequence_action::resize, sequence_action::compact], true)) {
+			$width = $flow->name('stride');
+			$symbol = "void @scpp_seq_{$s->action->value}";
+			$fill = $s->action === sequence_action::resize ? "ptr $item, " : '';
+			$args = $fill === '' ? 'ptr, i64, i64' : 'ptr, i64, ptr, i64';
+			$this->scalar_helpers[$symbol] = "declare $symbol($args)\n";
+			return self::vector_width($slot, $width) . $flow->call("$symbol(ptr $slot, i64 $index, {$fill}i64 %$width)", '', $actions);
+		}
 		if ($this->uses_native_sequence_policy($type)) {
 			if ($s->action === sequence_action::initialize) return $this->initialize_stored_sequence($type, $slot);
 			if ($s->action === sequence_action::select && $this->layouts[$type]->optional_payload !== null) {
@@ -201,19 +219,6 @@ trait Llvm_Sequences
 				}
 				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
 				$name = 'init'; $args = ["ptr $slot", "ptr $layout"]; break;
-			case sequence_action::reserve:
-				$name = 'reserve'; $args = ["ptr $slot", "i64 $index", "i64 $width"]; break;
-			case sequence_action::compact:
-			case sequence_action::resize:
-				$name = $s->action->value;
-				$element_width = in_array($kind, ['owner', 'weak'], true) ? 'ptrtoint (ptr getelementptr (ptr, ptr null, i32 1) to i64)' : $width;
-				$args = ["ptr $slot", "i64 $index"];
-				if ($s->action === sequence_action::resize) $args[] = "ptr $item";
-				$args[] = "i64 $element_width";
-				break;
-			case sequence_action::clear:
-				$this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
-				return "  call void @scpp_seq_clear(ptr $slot)\n";
 			case sequence_action::copy:
 				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
 				$name = 'copy'; $args = ["ptr $slot", "ptr $item"]; break;

@@ -104,6 +104,15 @@ foreach (['cpp', 'llvm'] as $backend) {
 		$caller = 'function check(const vector<X> &$a):int {return probe<X>($a);}';
 		$edits[] = [$leaf, '', str_replace('X', $element, $caller), null];
 	}
+	foreach (['reserve($n)', 'clear()', 'resize($n,$v)', 'resize(7,$v)', 'resize($n,$v)', 'clear()', 'reserve($n)'] as $op) {
+		$count = str_contains($op, '$n');
+		$fill = str_contains($op, '$v');
+		$params = 'vector<T> &$a' . ($count ? ',int $n' : '') . ($fill ? ',T $v' : '');
+		$args = '$a' . ($count ? ',$n' : '') . ($fill ? ',$v' : '');
+		$leaf = 'function probe<T>(' . $params . '):void {$a->' . $op . ';}';
+		$caller = 'function check(' . str_replace('T', 'int', $params) . '):void {probe<int>(' . $args . ');}';
+		$edits[] = [$leaf, '', $caller, null];
+	}
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

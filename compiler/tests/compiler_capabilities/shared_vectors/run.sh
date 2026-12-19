@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/input"
 cp "$src"/{module.json,main.phs,ops.phs} "$work/input/"
 export SCPP_SHARED_GENERICS=1 SCPP_GENERIC_VISIBILITY=inline
-for fixture in main parameters; do
+for fixture in mutate main parameters; do
     cp "$src/$fixture.phs" "$work/input/main.phs"
     if [[ $fixture == main ]]; then sed -i "/vempty<S>/r $src/presence.inc" "$work/input/main.phs"; fi
     php "$src/counts.php" "$work/input/module.json" "$fixture"
@@ -26,13 +26,16 @@ for fixture in main parameters; do
                 if [[ $f == *.ll ]]; then sed -i '/^define /s/\( personality\| {\)/ sanitize_address\1/' "$f"; fi
                 clang++ "${flags[@]}" -c "$f" -o "$f.o"
                 objects+=("$f.o")
-                if [[ $f == */ops.* ]]; then algorithms+=("$f.o"); fi
+                if [[ $f == */ops.* || $f == */runtime_bindings.cpp ]]; then algorithms+=("$f.o"); fi
             done < <(find "$out" -name '*.cpp' -o -name '*.ll')
             clang++ "${flags[@]}" "${objects[@]}" "${libs[@]}" -o "$out/run"
             "$out/run"
-            if [[ $sharing == 1 && $fixture == main ]]; then
-                nm -g --defined-only "${objects[@]}" | awk '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != 7) exit 1}'
-                clang++ "${flags[@]}" "$src/lifetime.cpp" "${algorithms[@]}" "${libs[@]}" -o "$out/lifetime"
+            if [[ $sharing == 1 && $fixture != parameters ]]; then
+                harness=lifetime
+                expected=7
+                if [[ $fixture == mutate ]]; then harness=mutation_lifetime; expected=4; fi
+                nm -g --defined-only "${objects[@]}" | awk -v expected="$expected" '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != expected) exit 1}'
+                clang++ "${flags[@]}" "$src/$harness.cpp" "${algorithms[@]}" "${libs[@]}" -o "$out/lifetime"
                 "$out/lifetime"
                 # dev002 libc++abi exception messages use a mismatched allocator under ASan.
                 ASAN_OPTIONS=alloc_dealloc_mismatch=0 "$out/lifetime" bounds

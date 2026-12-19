@@ -100,6 +100,16 @@ final class Llvm_Generics
 	private static function vector(shared_generic_plan $plan): string
 	{
 		$op = $plan->vector;
+		if ($op === generic_vector_op::clear) return "  call void @scpp_seq_clear(ptr %p0)\n";
+		if ($op === generic_vector_op::reserve || $op === generic_vector_op::resize) {
+			$text = $plan->literal === null ? "  %count = load i64, ptr %p1\n" : '';
+			$count = $plan->literal ?? '%count';
+			$fill = $plan->literal === null ? '%p2' : '%p1';
+			// Retain the width argument for compatibility with existing support archives.
+			$text .= Scalar_Llvm::vector_width('%p0', 'width');
+			return $text . ($op === generic_vector_op::reserve ? "  call void @scpp_seq_reserve(ptr %p0, i64 $count, i64 %width)\n"
+				: "  call void @scpp_seq_resize(ptr %p0, i64 $count, ptr $fill, i64 %width)\n");
+		}
 		$text = Scalar_Llvm::vector_header('%p0', 'n', false);
 		if ($op === generic_vector_op::count) return $text . "  store i64 %n, ptr %out\n";
 		if ($op === generic_vector_op::empty)

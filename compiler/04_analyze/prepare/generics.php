@@ -184,6 +184,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
+		// Resize uses the receiver's retained copy policy. Its fill must already be a physical slot.
+		if ($plan->vector === generic_vector_op::resize && !vector_storage_kind::direct_element($this->generic_arguments[0])) return false;
 		// An intermediate composed binding may have no independent descriptor at the call boundary.
 		foreach ($plan->needs as $slot) {
 			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
@@ -231,7 +233,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				if (vector_storage_kind::of($type) === null && !self::addressable($type)) return null;
 			} elseif (!self::addressable($type)) return null;
 			if ($p->mode === passing_mode::value && self::collection($type) && !Generic_Capabilities::symbolic($type)
-				&& !($vector && $i === 1 && $input === $binders[0] && $fn->parameters[0]->mode === passing_mode::reference)) return null;
+				&& !($vector && $i > 0 && $input === $binders[0] && $fn->parameters[0]->mode === passing_mode::reference)) return null;
 			$binding->parameters[] = $type;
 		}
 		$result = $fn->return_type_def();

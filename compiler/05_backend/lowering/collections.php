@@ -48,35 +48,41 @@ trait Lowered_Collections
 				$this->function->store($out, $word);
 				return;
 			}
-			if ($kind?->scalar_wrapper() && $site->name !== 'compact') Scalar_Lowering::unsupported($site);
-			if ($kind === vector_storage_kind::sequence || $kind === null || $kind === vector_storage_kind::text_rows) {
-				if ($site->name === 'compact') {
-					$this->sequence_op(sequence_action::compact, $type, $receiver, index: $count ?? $this->function->define(scalar_opcode::sequence_size, [$receiver]));
-				} else $this->resize_sequence($type, $receiver, $count, $site->arguments[1], $site->conversion(2));
+			if ($kind === vector_storage_kind::sequence || $kind === null) {
+				if ($site->name === 'resize') $this->resize_sequence($type, $receiver, $count, $site->arguments[1], $site->conversion(2));
+				else {
+					if ($site->name === 'compact') $count ??= $this->function->define(scalar_opcode::sequence_size, [$receiver]);
+					$this->sequence_op(sequence_action::from($site->name), $type, $receiver, index: $count ?? 0);
+				}
 				return;
 			}
-			$kind = $kind === vector_storage_kind::integers ? 'vector_int64' : $kind->value;
-			$args = [new lowered_runtime_argument($writable ? $kind . '_ref' : $kind, $receiver)];
+			$native = $kind === vector_storage_kind::integers ? 'vector_int64' : $kind->value;
+			$args = [new lowered_runtime_argument($writable ? $native . '_ref' : $native, $receiver)];
 			if ($count !== null) $args[] = new lowered_runtime_argument('exact_int', $count);
 			if ($site->name === 'resize') {
 				$value = $site->arguments[1];
-				if ($type === type_vector_string::instance()) {
+				if ($kind === vector_storage_kind::text_rows) {
+					$args[] = new lowered_runtime_argument('vector_string', $this->string_vector_operand($value, true));
+				} elseif ($kind === vector_storage_kind::strings) {
 					$fill = $this->function->place('string');
 					$this->initialize_string($fill, $value, $site->conversion(2));
 					$args[] = new lowered_runtime_argument('string', $fill);
-				} else $args[] = new lowered_runtime_argument('exact_int', $this->word_operand(type_int64::instance(), $value, $site->conversion(2)));
+				} else {
+					$transport = self::payload_argument($type->element_type, 'exact_int');
+					$args[] = new lowered_runtime_argument($transport, $this->word_operand($type->element_type, $value, $site->conversion(2)));
+				}
 			}
 			$this->function->instructions[] = new lowered_runtime_call($site->name, $type->cpp_headers()[0], $args, $out, native_access::method);
 		});
 		return $out === null ? 0 : $this->function->load($out);
 	}
 
-	/** Trivial record and shared-owner fills reuse the typed sequence copy rules. */
+	/** Materialize a physical fill using the same conversion and ownership rules as append. */
 	private function resize_sequence(vector_type_definition $type, scalar_place $slot, int|string $count, ast_expression $value, int $conversion): void
 	{
 		$element = $type->element_type;
-		if (Lowered_Declarations::sequence_handle($element) === null && self::optional_collection_element($element) === null
-			&& (!$element instanceof record_type_definition || Lowered_Declarations::managed_record($element) || $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($value);
+		if (self::sequence_slot_kind($element) === null || ($element instanceof record_type_definition
+			&& (Lowered_Declarations::managed_record($element) || $element->declaration->method('__destruct') !== null))) Scalar_Lowering::unsupported($value);
 		$this->write_sequence_item(sequence_action::resize, $type, $slot, $value, $count, $conversion);
 	}
 
@@ -268,7 +274,7 @@ trait Lowered_Collections
 	private function nullable_collection_value(ast_index_assignment|ast_append_statement|ast_index_compound $site, type_definition $type): array
 	{
 		if ($type === type_string::instance()) return ['string', $this->string_operand($site->value, $site->conversion())];
-		$kind = $type === type_float64::instance() ? 'float64_bits' : ($type === type_bool::instance() ? 'bool' : 'exact_int');
+		$kind = self::payload_argument($type, 'exact_int');
 		return [$kind, $this->word_operand($type, $site->value, $site->conversion())];
 	}
 
@@ -857,7 +863,7 @@ trait Lowered_Collections
 		}
 		$element = $type->write_type();
 		$parameters[] = new cpp_adapter_parameter($element, 'value', cpp_adapter_mode::value);
-		$arguments[] = new lowered_runtime_argument($floating ? 'float64_bits' : 'bool', $this->word_operand($element, $value, $conversion));
+		$arguments[] = new lowered_runtime_argument(self::payload_argument($element), $this->word_operand($element, $value, $conversion));
 		$operation = $index === null ? 'append' : 'store';
 		$body = $index === null ? $type->lower_cpp_append_value('target', 'value') : $type->lower_cpp_write('target', 'index', 'value');
 		$recipe = new cpp_inline_adapter($slot->type . '_' . $operation, $parameters,

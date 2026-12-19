@@ -221,7 +221,7 @@ trait Scalar_Calls
 		}
 		if ($method?->receiver_method && ($vector = $site->receiver?->type_def()) instanceof vector_type_definition
 			&& (in_array($site->name, ['resize', 'compact', 'capacity'], true)
-				|| ($site->name === 'has' && vector_storage_kind::of($vector) !== null))) return $this->vector_member_call($site, $vector);
+				|| (in_array($site->name, ['has', 'reserve', 'clear'], true) && vector_storage_kind::of($vector) !== null))) return $this->vector_member_call($site, $vector);
 		if ($method?->receiver_method && ($method->parameters[0] ?? null) instanceof weak_record_type_definition
 			&& $method === $method->parameters[0]->runtime_method('is_empty')) {
 			$receiver = $site->receiver;
@@ -267,10 +267,6 @@ trait Scalar_Calls
 				});
 				return $this->function->load($out);
 			}
-			if ($site->name === 'clear' && $type instanceof vector_type_definition && ($type->element_type instanceof record_type_definition || Lowered_Declarations::sequence_handle($type->element_type) !== null)) {
-				$this->sequence_op(sequence_action::clear, $type, $this->sequence_source($site->receiver));
-				return 0;
-			}
 			if (self::native_collection($type) || self::native_integer_hash($type) !== null
 				|| (($kind = vector_storage_kind::of($type)) !== null && $kind !== vector_storage_kind::sequence)) {
 				$out = $site->name === 'clear' ? null : $this->function->place();
@@ -279,21 +275,6 @@ trait Scalar_Calls
 				$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($site->receiver, $site->name, $site->arguments[0] ?? null, $out, $conversion));
 				return $out === null ? 0 : $this->function->load($out);
 			}
-		}
-		if ($site->name === 'reserve' && ($type = $site->receiver?->type_def()) instanceof vector_type_definition
-			&& ($type->element_type instanceof record_type_definition || self::optional_collection_element($type->element_type) !== null)
-			&& $site->member_separator !== token_kind::scope
-			&& count($site->arguments) === 1 && $site->arguments[0]->type_def() === type_int64::instance()) {
-			$this->scoped(function () use ($site, $type) {
-				$slot = $this->sequence_source($site->receiver);
-				$this->sequence_op(sequence_action::reserve, $type, $slot, index: $this->value($site->arguments[0]));
-			});
-			return 0;
-		}
-		if ($site->name === 'reserve' && in_array($site->receiver?->type_def(), [type_vector_int64::instance(), type_vector_string::instance()], true)
-			&& $site->member_separator !== token_kind::scope && count($site->arguments) === 1) {
-			$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($site->receiver, 'reserve', $site->arguments[0], null));
-			return 0;
 		}
 		if ($site->name === 'reserve' && $site->receiver?->type_def() instanceof hash_type_definition
 			&& $site->member_separator !== token_kind::scope && count($site->arguments) === 1
@@ -683,7 +664,7 @@ trait Scalar_Calls
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			if ($target instanceof generic_call_binding && generic_call_binding::collection($target->parameter_type($slot))) {
 				if ($signature->inputs[$slot] === 'value') {
-					// Acquire an independent by-value snapshot before a possibly aliasing append.
+					// Acquire an independent by-value snapshot before a possibly aliasing mutation.
 					if ($target->parameter_type($slot) === type_vector_string::instance()) $args[$slot] = $this->string_vector_operand($operand, true);
 					else {
 						$args[$slot] = $this->function->place('vector');

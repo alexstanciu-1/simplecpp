@@ -5,3 +5,7 @@ function vhas<T>(const vector<T> &$a,int $i):bool {return $a->has($i);}
 function vat<T>(const vector<T> &$a,int $i):T {return $a[$i];}
 function vfirst<T>(const vector<T> &$a):T {return $a[0];}
 function vpush<T>(vector<T> &$a,T $v):void {$a[]=$v;}
+function vreserve<T>(vector<T> &$a,int $n):void {$a->reserve($n);}
+function vclear<T>(vector<T> &$a):void {$a->clear();}
+function vresize<T>(vector<T> &$a,int $n,T $v):void {$a->resize($n,$v);}
+function vfixed<T>(vector<T> &$a,T $v):void {$a->resize(7,$v);}

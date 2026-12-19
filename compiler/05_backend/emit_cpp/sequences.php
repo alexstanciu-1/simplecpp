@@ -27,7 +27,7 @@ trait Cpp_Sequences
 			};
 			return "    {$s->destination->name} = $value;\n";
 		}
-		if ($s->action === sequence_action::reserve) return "    scpp_ir::reserve_records({$s->container->name}, {$this->value($s->index)}, sizeof(" . self::result_type($s->element) . "));\n";
+		if ($s->action === sequence_action::reserve) return "    {$s->container->name}.checked_reserve({$this->value($s->index)});\n";
 		if ($s->action === sequence_action::clear) return "    {$s->container->name}.clear();\n";
 		if (($this->layouts[$s->element] ?? null)?->stored_value !== null
 			&& in_array($s->action, [sequence_action::initialize, sequence_action::append, sequence_action::set], true)) {
@@ -40,10 +40,10 @@ trait Cpp_Sequences
 			return $s->action === sequence_action::append ? "    $policy::append($slot, $item);\n"
 				: "    $policy::set($slot, $index, $item);\n";
 		}
-		if ($s->action === sequence_action::compact || $s->action === sequence_action::resize) {
-			$fill = $s->action === sequence_action::resize ? '&' . $s->item->name . ', ' : '';
-			return "    scpp_ir::{$s->action->value}_sequence({$s->container->name}, {$this->value($s->index)}, $fill" . 'sizeof(' . self::result_type($s->element) . "));\n";
-		}
+		if ($s->action === sequence_action::resize)
+			return "    {$s->container->name}.checked_resize({$this->value($s->index)}, &{$s->item->name});\n";
+		if ($s->action === sequence_action::compact)
+			return "    scpp_ir::compact_sequence({$s->container->name}, {$this->value($s->index)}, sizeof(" . self::result_type($s->element) . "));\n";
 		if ($s->element === 'shared' || $s->element === 'weak') {
 			$set = $s->element === 'weak' ? 'set_owner<true>' : 'set_owner';
 			$slot = $s->container->name;

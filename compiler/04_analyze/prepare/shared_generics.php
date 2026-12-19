@@ -95,6 +95,9 @@ enum generic_vector_op
 	case has;
 	case read;
 	case append;
+	case reserve;
+	case clear;
+	case resize;
 
 	public function uses_element(): bool
 	{
@@ -112,7 +115,32 @@ enum generic_vector_op
 		$index = $literal = null;
 		$inputs = [1];
 		$result = null;
-		if ($statement instanceof ast_append_statement) {
+		if ($statement instanceof ast_call_statement) {
+			$call = $statement->value;
+			$receiver = $call->receiver;
+			if ($parameters[0]->mode !== passing_mode::reference || $fn->return_type_def() !== type_void::instance()
+				|| !$call->runtime_binding()?->is_reference(0) || isset($call->named)) return null;
+			$op = match ($call->name) {
+				'reserve' => self::reserve, 'clear' => self::clear, 'resize' => self::resize,
+				default => null,
+			};
+			if ($op === null) return null;
+			$arity = match ($op) {
+				self::clear => 0, self::reserve => 1, self::resize => 2,
+			};
+			if (count($call->arguments) !== $arity) return null;
+			if ($op !== self::clear) {
+				if ($call->conversion(1) !== value_conversion::identity) return null;
+				$index = $call->arguments[0];
+			}
+			if ($op === self::resize) {
+				$fill = $call->arguments[1];
+				$parameter = $parameters[$index instanceof ast_integer_expression ? 1 : 2] ?? null;
+				if ($parameter?->type_def() !== $vector->element_type || $parameter->mode !== passing_mode::value
+					|| $call->conversion(2) !== value_conversion::identity || !$fill instanceof ast_name_expression
+					|| $fill->local_binding() !== $parameter) return null;
+			}
+		} elseif ($statement instanceof ast_append_statement) {
 			if ($parameters[0]->mode !== passing_mode::reference || $statement->conversion() !== value_conversion::identity
 				|| $second?->type_def() !== $vector->element_type || $second->mode !== passing_mode::value
 				|| !$statement->value instanceof ast_name_expression || $statement->value->local_binding() !== $second
@@ -147,6 +175,7 @@ enum generic_vector_op
 				&& $second->mode === passing_mode::value && $index->local_binding() === $second) $inputs[] = -1;
 			else return null;
 		}
+		if ($op === self::resize) $inputs[] = 0;
 		if (count($inputs) !== count($parameters)) return null;
 		return new shared_generic_plan($fn->name(), $inputs, $result, null, $literal, null, [], [], [], false,
 			null, [1 => $vector->name], $op);

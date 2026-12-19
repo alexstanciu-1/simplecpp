@@ -149,6 +149,9 @@ final class Scalar_Llvm
 			$this->definitions .= "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
 		}
 		foreach ($bodies as $name => $plan) {
+			if ($plan->vector === generic_vector_op::clear) $this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
+			if ($plan->vector === generic_vector_op::reserve) $this->scalar_helpers['void @scpp_seq_reserve'] = "declare void @scpp_seq_reserve(ptr, i64, i64)\n";
+			if ($plan->vector === generic_vector_op::resize) $this->scalar_helpers['void @scpp_seq_resize'] = "declare void @scpp_seq_resize(ptr, i64, ptr, i64)\n";
 			if ($plan->vector === generic_vector_op::read) $this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
 			if ($plan->vector === generic_vector_op::append) $this->scalar_helpers['seq_append_snapshot'] = "declare void @scpp_seq_append_snapshot(ptr, ptr)\n";
 			if ($plan->copies) $this->uses_personality = true;

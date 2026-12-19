@@ -33,6 +33,7 @@ foreach ([0, 1] as $sharing) {
 	$expected = match ($argv[2] ?? 'main') {
 		'main' => $sharing ? [0, 0, 7, 4, 36] : [28, 28, 0, 0, 0],
 		'parameters' => $sharing ? [1, 1, 4, 0, 38] : [39, 39, 0, 0, 0],
+		'mutate' => $sharing ? [11, 11, 4, 0, 37] : [46, 46, 0, 0, 0],
 	};
 	if ($seen !== $expected) throw new RuntimeException("Unexpected vector implementation counts");
 }
