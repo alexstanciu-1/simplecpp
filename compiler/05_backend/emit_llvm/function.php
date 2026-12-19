@@ -18,6 +18,7 @@ trait Scalar_Llvm_Function
 		$signature = $fn->signature->name === '@entry' ? 'i32 @scpp_scalar_entry'
 			: ($this->cross_unit ? '' : 'internal ') . self::result_type($fn->signature) . ' @fn_' . $fn->signature->name;
 		$header = "define $signature(" . self::parameters($fn->signature) . ")" . ($fn->signature->noreturn ? " noreturn" : "");
+		if ($fn->adapter !== null) return "$header {\n" . Llvm_Generics::adapter($fn) . "}\n";
 		$task = $fn->signature->async;
 		if ($task) $this->uses_tasks = $this->uses_personality = true;
 		$scratch = '';

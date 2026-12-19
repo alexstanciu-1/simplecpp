@@ -2,6 +2,8 @@
 
 Doc Status: supporting
 
+[Shared generics](shared_generics/run.sh) runs on demand with `bash compiler/tests/compiler_capabilities/shared_generics/run.sh` from the repository root. Set `OPT=-O2` for the optimized sanitizer run. Use Linux Clang, libc++ and the built runtime and LLVM support archives. The driver compares specialization and descriptor sharing, checks implementation counts and incremental publication, and injects copy failures through an over-aligned composed descriptor.
+
 [Generic capabilities](generic_capabilities/run.sh) runs with `bash compiler/tests/compiler_capabilities/generic_capabilities/run.sh` from the root with numeric and JSON published and Linux Clang, libc++ and both support archives available. Set `OPT=-O2` for the optimized sanitizer run. It includes the Element matrix, replacement evidence, incremental edits and grouped native execution. For the expanded provider publication, run `php compiler/tests/compiler_capabilities/generic_capabilities/providers.php "$(mktemp -d)"` to check by-value forwarding through both emitters.
 
 [Operator discovery](operator_discovery/run.sh) runs with `bash compiler/tests/compiler_capabilities/operator_discovery/run.sh` from the root with Linux Clang, libc++ and built runtime and LLVM support archives. Set `OPT=-O2` for the optimized sanitizer run. It compares incremental and fresh output and runs a four-flavor module on both backends. For the independent 37-type preparation table, use `php compiler/tests/compiler_capabilities/operator_discovery/matrix.php "$(mktemp -d)"` with numeric, JSON and filesystem published.

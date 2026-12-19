@@ -1,0 +1,16 @@
+function test():int {
+    $s = "retained";
+    $a int8 = -7;
+    $b int16 = -8;
+    $c int32 = -9;
+    $d byte = 250;
+    $e uint16 = 60000;
+    $f uint32 = 200000;
+    if (outer($a) !== $a || outer($b) !== $b || outer($c) !== $c) {return 1;}
+    if (outer($d) !== $d || outer($e) !== $e || outer($f) !== $f) {return 2;}
+    if (outer(12) !== 12 || outer(3.125) !== 3.125 || outer($s) !== $s) {return 3;}
+    if (reverse_pair<string,int>($s,123) !== $s || reverse_pair<int,string>(123,$s) !== 123) {return 4;}
+    if (twice<string>($s) !== $s || duplicate<string>($s) !== $s || forward_borrow<string>($s) !== 12) {return 5;}
+    return 0;
+}
+return test();

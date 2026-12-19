@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One validated return or forwarding edge. Positions refer to symbolic binders, never concrete types. */
+final class shared_generic_plan
+{
+	/** @var list<int> Required descriptor positions, sorted in declaration order. */
+	public private(set) array $needs = [];
+	/** @var list<int> Callee descriptor positions expressed in this declaration's binders. */
+	public private(set) array $forward = [];
+
+	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies */
+	public function __construct(public private(set) string $name, public private(set) array $inputs,
+		public private(set) ?int $result, public private(set) ?int $source, public private(set) ?int $literal,
+		public private(set) ?string $callee, public private(set) array $arguments, public private(set) array $bindings,
+		public private(set) array $copies)
+	{
+		$needs = $copies;
+		if ($source !== null) $needs[] = $result;
+		$this->needs = array_values(array_unique($needs));
+		sort($this->needs);
+	}
+
+	/** Propagate only physical demands through already admitted calls. */
+	public function propagate(self $callee): bool
+	{
+		$this->forward = array_map(fn(int $i): int => $this->bindings[$i], $callee->needs);
+		$count = count($this->needs);
+		$this->needs = array_values(array_unique([...$this->needs, ...$this->forward]));
+		sort($this->needs);
+		return count($this->needs) !== $count;
+	}
+}
+
+/** Build the closed graph of single-return algorithms for one preparation generation. */
+final class Shared_Generics
+{
+	/** @var array<string,shared_generic_plan> */
+	private array $plans = [];
+	/** @var array<string,ast_function_declaration> */
+	private array $owners = [];
+
+	/** Keep the specialized reference for declarations outside the measured address convention. */
+	public function demand(ast_function_declaration $origin, ast_function_declaration $binding, scope $symbols): ?shared_generic_plan
+	{
+		foreach ($binding->generic_arguments as $type) {
+			if (!type_registry::is_numeric_scalar($type) && $type !== type_string::instance()) return null;
+		}
+		$pending = [];
+		$owners = [];
+		$positions = array_keys(array_values($origin->generic_arguments));
+		$path = [];
+		$fn = $origin;
+		while (true) {
+			$name = $fn->name();
+			if (isset($path[$name])) {
+				if ($positions !== $path[$name]) return null;
+				break;
+			}
+			if (isset($this->plans[$name])) break;
+			$path[$name] = $positions;
+			if ($fn->generic_summary === null) return null;
+			$plan = clone $fn->generic_summary;
+			$pending[$name] = $plan;
+			$owners[$name] = $fn;
+			if ($plan->callee === null) break;
+			$next = $symbols->resolve('func:' . $plan->callee);
+			if (!$next instanceof ast_function_declaration) return null;
+			$positions = array_map(static fn(int $i): int => $positions[$i], $plan->bindings);
+			$fn = $next;
+		}
+		$this->plans += $pending;
+		$this->owners += $owners;
+		do {
+			$changed = false;
+			foreach (array_reverse($pending) as $plan) {
+				if ($plan->callee !== null && $plan->propagate($this->plans[$plan->callee])) $changed = true;
+			}
+		} while ($changed);
+		return $this->plans[$origin->name()];
+	}
+
+	/** @param array<string,ast_function_declaration> $previous
+	 * @return array<string,ast_function_declaration>
+	 */
+	public function publish(array $previous, ?preparation_work $work): array
+	{
+		foreach ($previous as $name => $owner) {
+			if (($this->owners[$name] ?? null) !== $owner) {
+				$owner->publish_shared_plan(null);
+				$work?->change_source($owner->dependency_source_key());
+			}
+		}
+		foreach ($this->owners as $name => $owner) {
+			if ($owner->shared_plan != $this->plans[$name]) $work?->change_source($owner->dependency_source_key());
+			$owner->publish_shared_plan($this->plans[$name]);
+		}
+		return $this->owners;
+	}
+
+	/** Recognize prepared identity copies, unused borrows and exact positional tail calls. */
+	public static function select(ast_function_declaration $fn): ?shared_generic_plan
+	{
+		$next = null;
+		$body = $fn->optional_body();
+		if (!$body?->is_prepared() || count($body->statements) !== 1 || !$body->statements[0] instanceof ast_return_statement) return null;
+		$value = $body->statements[0]->value;
+		$types = array_values($fn->generic_arguments);
+		$inputs = [];
+		foreach ($fn->parameters as $parameter) {
+			$i = array_search($parameter->type_def(), $types, true);
+			if ($i === false || $parameter->mode === passing_mode::reference) return null;
+			$inputs[] = $i;
+		}
+		$result = array_search($fn->return_type_def(), $types, true);
+		if ($result === false) {
+			if ($fn->return_type_def() !== type_registry::integer()) return null;
+			$result = null;
+		}
+		$source = $literal = null;
+		$args = $bindings = $copies = [];
+		if ($value instanceof ast_name_expression) {
+			$source = array_search($value->local_binding(), $fn->parameters, true);
+			if ($source === false || $inputs[$source] !== $result) return null;
+		} elseif ($value instanceof ast_integer_expression && $result === null) {
+			$literal = $value->integer();
+		} elseif ($value instanceof ast_call_expression && $value->runtime_binding() === null && !$value->receiver && $value->has_direct_signature()) {
+			$target = $value->function_def();
+			if (!$target instanceof ast_function_declaration || !$target->generic_family || $target->return_type_def() !== $fn->return_type_def()) return null;
+			$next = $target->generic_family->declaration();
+			if (!$next instanceof ast_function_declaration) return null;
+			foreach ($target->generic_arguments as $type) {
+				$i = array_search($type, $types, true);
+				if ($i === false) return null;
+				$bindings[] = $i;
+			}
+			foreach ($value->arguments as $j => $arg) {
+				if (!$arg instanceof ast_name_expression) return null;
+				$i = array_search($arg->local_binding(), $fn->parameters, true);
+				if ($i === false || $target->parameters[$j]->type_def() !== $types[$inputs[$i]]) return null;
+				$args[] = $i;
+				if ($target->parameters[$j]->mode === passing_mode::value) $copies[$j] = $inputs[$i];
+			}
+		} else return null;
+		return new shared_generic_plan($fn->name(), $inputs, $result, $source, $literal, $next?->name(), $args, $bindings, $copies);
+	}
+}

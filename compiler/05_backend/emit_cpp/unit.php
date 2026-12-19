@@ -98,6 +98,11 @@ final class Scalar_Cpp
 	/** Emit the lowered definitions belonging to this source. */
 	public function unit(structured_unit $unit): void
 	{
+		if ($unit->algorithms) {
+			require_once __DIR__ . '/generics.php';
+			$this->module_headers['generic_storage'] = file_get_contents(__DIR__ . '/../native/generic_storage.hpp');
+			$this->definitions .= Cpp_Generics::algorithms($unit);
+		}
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof structured_function_symbol) {
 				if (!$symbol->abstract) $this->function($symbol->body);

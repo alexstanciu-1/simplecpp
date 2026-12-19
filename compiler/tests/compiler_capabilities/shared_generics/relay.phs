@@ -1,0 +1,4 @@
+function relay<T>(T $x):T where T: Copyable { return $x; }
+function second<A,B>(A $a, B $b):B { return $b; }
+function ignored<T>(const T &$x):int { return 12; }
+function duplicate<T>(const T &$x):T { return $x; }

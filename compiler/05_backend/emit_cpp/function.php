@@ -43,6 +43,7 @@ trait Scalar_Cpp_Function
 	private function definition(scalar_function $fn): string
 	{
 		$signature = self::signature($fn->signature, definition: true);
+		if ($fn->adapter !== null) return "$signature {\n" . Cpp_Generics::adapter($fn) . "}\n";
 		$this->task_output = $fn->signature->async ? $fn->signature : null;
 		$text = "$signature {\n";
 		foreach ($fn->places as $place) {

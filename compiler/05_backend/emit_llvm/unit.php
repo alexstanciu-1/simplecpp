@@ -107,6 +107,10 @@ final class Scalar_Llvm
 	/** Feed a lowered source unit into the LLVM emitter. */
 	public function unit(structured_unit $unit): void
 	{
+		if ($unit->algorithms) {
+			require_once __DIR__ . '/generics.php';
+			$this->generic_algorithms($unit);
+		}
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof structured_function_symbol) {
 				if ($symbol->abstract) continue;
@@ -116,6 +120,30 @@ final class Scalar_Llvm
 			elseif ($symbol instanceof lowered_destructor) $this->destructor($symbol);
 			elseif ($symbol instanceof lowered_global) $this->storage($symbol);
 			elseif (!($symbol instanceof structured_record_symbol || $symbol instanceof lowered_constant || $symbol instanceof lowered_constant_table)) $this->function($symbol);
+		}
+	}
+
+	/** Publish the local descriptor constants, shared definitions and external dependencies. */
+	private function generic_algorithms(structured_unit $unit): void
+	{
+		$this->definitions .= "%g.desc = type { i64, i64, ptr, ptr, ptr }\n";
+		$external = [];
+		foreach ($unit->descriptors as $kind => $_) {
+			if ($kind === 'string') {
+				$this->uses_string_storage = true;
+				$this->declare_native_drop(type_registry::native_destructor('string'));
+			}
+			$this->definitions .= Llvm_Generics::descriptor($kind);
+		}
+		foreach ($unit->algorithms as $plan) {
+			if ($plan->copies) $this->uses_personality = true;
+			if ($plan->callee !== null
+				&& !isset($unit->algorithms[$plan->callee]) && !isset($external[$plan->callee])) {
+				$external[$plan->callee] = true;
+				$this->definitions .= 'declare void @scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '('
+					. str_repeat('ptr, ', count($plan->forward) + count($plan->arguments)) . "ptr)\n";
+			}
+			$this->definitions .= Llvm_Generics::algorithm($plan);
 		}
 	}
 

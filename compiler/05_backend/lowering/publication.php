@@ -164,6 +164,7 @@ final class Lowering_Publication
 						if (!$decl->parent instanceof ast_record_declaration
 							|| ($decl->has_virtual_dispatch() && !$result instanceof type_never && !Lowered_Declarations::dispatch_result($result))) Scalar_Lowering::unsupported($decl);
 					}
+					if ($decl->shared_plan !== null) $unit->algorithms[$decl->name()] = $decl->shared_plan;
 					$implementations = match (true) {
 						$decl->is_generic_template() => $file->generic_implementations($decl),
 						$decl->is_static => $file->static_implementations($decl),
@@ -247,6 +248,16 @@ final class Lowering_Publication
 		if ($symbol->abstract) throw new \LogicException("Abstract method $key has no body");
 		if (!isset($symbol->body)) {
 			$fn = $this->pending[$path][$key];
+			if ($fn->shared_plan !== null) {
+				$body = new scalar_function($symbol->contract);
+				$body->adapter = $fn->shared_plan;
+				$types = array_values($fn->generic_arguments);
+				foreach ($fn->shared_plan->needs as $i) {
+					$body->descriptors[$i] = Lowered_Declarations::owned_text_storage($types[$i]) ?? 'word';
+					$this->units[$path]->descriptors[$body->descriptors[$i]] = true;
+				}
+				return $symbol->body = $body;
+			}
 			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))->body($fn, $this->destination_plans[$path][$fn->name()] ?? null);
 			if (($reader = $this->layouts->private_readers[spl_object_id($fn)] ?? null) !== null) {
 				$companion = new structured_function_symbol($reader);

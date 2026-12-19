@@ -6,6 +6,34 @@ Preparation resolves declared parameter kinds and constraints before materializa
 
 Materialize requested concrete operations and record dependencies for incremental reuse. Runtime metadata publishes the supported applications and their native requirements. An unresolved or unsatisfied requirement fails at the requesting boundary. See [runtime bindings](../compiler/docs/runtime_bindings.md) and [runtime publication](runtime_public_headers.md).
 
+## Shared generic implementations
+
+An experimental private implementation may share a synchronous authored free
+function across concrete bindings. The specialized route remains the default.
+Both routes preserve the same source permissions, binding identities, call
+order, failure behavior, aliasing and exported ABI. Preparation checks each
+binding and checks the algorithm against the parameter promises. Deriving
+the physical needs of validated operations, including forwarded calls, grants
+no additional source permission. An eligible declaration has one algorithm
+and one private convention across callers. Unsupported forms keep their
+existing implementation and must be distinguished in measurements.
+
+Pass required immutable descriptors first in declaration order. A borrowed
+address alone needs no descriptor. A composed descriptor can reference its
+ordered argument descriptors. Lifetime operations receive descriptor context
+so one implementation can operate on different applications. Descriptor
+references remain valid through cleanup. Descriptors need no per-value storage
+or per-call allocation. Representation sharing never merges semantic types.
+
+The caller supplies independent aligned storage for by-value inputs, borrowed
+addresses for const references and inactive storage for an owned result.
+Preserve the ordinary copy or transfer decision. Activate the result only on
+successful construction. On failure release only acquired lifetimes, once,
+in reverse order, including intermediate arguments inside a forwarding body.
+Never destroy a borrow. Relocation ends its source once. A change to a shared
+signature or its transitive physical needs invalidates dependent callers.
+Retire implementations when their last live demand disappears.
+
 ## Generic capability composition
 
 Each PHS declaration binds its type parameters in declaration order. An omitted

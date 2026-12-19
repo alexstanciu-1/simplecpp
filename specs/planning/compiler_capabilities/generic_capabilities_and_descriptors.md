@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-2026-12-19 · Baseline `889508dbe`. G1 implemented following this audit. See [G1 measurements](#g1-results). G2 remains proposed. This plan supersedes the proposed Addable pilot in [2.2](operator_composition.md). The [generic](../../type_use_modifiers.md#authored-generic-free-functions), [lifetime](../../metaprogramming_contract.md) and [evaluation](../../expression_evaluation.md) contracts still describe production. See also the [physical plan](physical_type_descriptors.md#proposed-descriptor-contract) and [native ownership model](../two_traversal_preparation.md).
+2026-12-19 · Baseline `889508dbe`. G1 implemented following this audit. See [G1 measurements](#g1-results). G2 is an opt-in experiment. See [G2 measurements](#g2-results). This plan supersedes the proposed Addable pilot in [2.2](operator_composition.md). The [generic](../../type_use_modifiers.md#authored-generic-free-functions), [lifetime](../../metaprogramming_contract.md) and [evaluation](../../expression_evaluation.md) contracts still describe production. See also the [physical plan](physical_type_descriptors.md#proposed-descriptor-contract) and [native ownership model](../two_traversal_preparation.md).
 
 ## Decisions already agreed
 
@@ -157,3 +157,92 @@ The emitted text was byte-identical across variants within each target. Output s
 | int equality | 1.09 / 1.09 / 1.09 | 1.10 / 1.09 / 1.09 |
 | string equality | 21.47 / 21.47 / 21.47 | 23.02 / 23.03 / 23.02 |
 | string forwarding and equality | 33.31 / 33.34 / 33.32 | 31.32 / 31.27 / 31.32 |
+
+## G2 results
+
+2026-12-19 · Reference at `9bd0123d4`. The [private convention](../../metaprogramming_contract.md#shared-generic-implementations) was recorded first. The default continues to specialize. Use `SCPP_SHARED_GENERICS=1` for the experiment in a fresh compiler process with its own output directory. Keep the setting fixed for the session.
+
+### What shares
+
+| Slice | Implemented scope |
+|---|---|
+| G2.1 | Synchronous authored free functions with bare binders, word-transport arithmetic scalars and owned strings. One return of an input, an integer literal or a direct forwarding call with positional input references. Const borrows, independent by-value inputs and owned results. Explicit and inferred calls use the same path. |
+| G2.2 | [Preparation](../../../compiler/04_analyze/prepare/generics.php) keeps typed signature slots and their watches. The source owner summarizes the symbolic body once. A typed external binding needs an adapter. Forwarding within the graph goes directly to the shared callee. |
+| G2.3 | [Graph closure](../../../compiler/04_analyze/prepare/shared_generics.php) maps repeated and reordered arguments, propagates descriptor needs to stability through cycles and preserves the existing recursive binding restrictions. It reads settled summaries across sources. A const address passed to an unused borrow requires no descriptor. |
+| G2.4 | [Publication](../../../compiler/05_backend/lowering/publication.php) interns the needed projections per unit. The [private descriptor](../../../compiler/05_backend/native/generic_storage.hpp) carries stride, alignment, context-aware copy and drop, and an ordered child descriptor pointer. No relocation slot is used by these operations. The two built-in projections are transported words and strings. The native test supplies composed context. Production collection descriptors remain G4 work. |
+| G2.5 | Caller-owned input snapshots and borrowed addresses use the existing typed boundary. The shared body constructs forwarded copies in aligned temporary storage and passes inactive output down the call chain. Only successful acquisitions enter the cleanup list. |
+| G2.6 | [C++](../../../compiler/05_backend/emit_cpp/generics.php) emits scoped guards. [LLVM](../../../compiler/05_backend/emit_llvm/generics.php) emits direct word loads and stores in the copy operation, native string operations and unwind edges per live prefix. Both use the same positional plan. Shared C++ units remain intact during partitioning. |
+| G2.7 | Compare resident with fresh emitted files on each edit. Preserve previous good output on failure. Retire the shared implementation when its final demand disappears. |
+| G2.8 | Compare specialized and shared paths in the same compiler, including separate source units, optimizer controls and native execution. |
+
+More complex bodies, casts, equality, generic records and methods, other physical families, explicit moves and unsupported edges keep their prior path. Shared operations do not change collection publication or impose a descriptor on each value. The private word projection represents the existing 64-bit argument transport, including float bits. It does not describe the inline field layout of a narrow integer.
+
+### Counts and correctness on dev002
+
+Run [the grouped test](../../../compiler/tests/compiler_capabilities/shared_generics/run.sh) at both optimization levels. The [two-declaration control](../../../compiler/tests/compiler_capabilities/shared_generics/counts.php) requires exactly the following counts on each backend. Both modes also perform the original two symbolic body checks. Typed adapters contain only boundary conversions and a call. Counts precede native optimization.
+
+| Callers | Concrete bodies prepared, reference → shared | Algorithm definitions | Additional typed adapters | C++ source bytes | LLVM bytes |
+|---|---:|---:|---:|---:|---:|
+| int, float, string, int again | 6 → 0 | 6 → 2 | 0 → 3 | 4,255 → 4,644 | 4,317 → 4,954 |
+| Seven integers | 14 → 0 | 14 → 2 | 0 → 7 | 7,244 → 6,487 | 4,803 → 5,302 |
+| Seven integers with all four original promises | 14 → 0 | 14 → 2 | 0 → 7 | 7,244 → 6,487 | 4,803 → 5,302 |
+
+Each needed physical representation also has one copy and drop operation per emitting unit. The first row needs word and string, the other two only word. The seven-integer case reduces algorithm count by 86% and algorithm-plus-boundary count by 36%. Total emitted bytes can still increase.
+
+Both targets passed at `-O0` and `-O2` on dev002. The specialized and shared three-file programs check widths, float bits, strings, repeated and reordered bindings and borrowed input. The [native harness](../../../compiler/tests/compiler_capabilities/shared_generics/lifetime.cpp) passes one input twice, delegates through a child descriptor with alignment 128, and throws at the first copy, second copy and result acquisition in the callee. It checks cleanup order, output liveness, source preservation and final release. C++ and the harness use ASan and UBSan. Emitted LLVM definitions use ASan. Support archives are reused. The recursive control verifies descriptor propagation without executing its unbounded cycle.
+
+[Incremental equivalence](../../../compiler/tests/compiler_capabilities/shared_generics/revisions.php) passed 15 revisions per target including a transitive descriptor change with the same public signature, switching to a specialized body and back, adding a caller, removing the last demand, signature edits, deletion, recovery and no-op reuse. The G1 grouped checks also passed with sharing enabled, including 156 binding and declaration checks, 16 physical cases and 12 incremental edits per target.
+
+The default dev002 suite (`ctest --preset default -j24`) passed 962/990 with the same 28 failing test names as G1. The local mechanical style comparison showed the same 376 normalized findings. PHP lint and whitespace checks passed.
+
+### Compilation and memory
+
+Same six workloads and checksum as G1. The single unit contains the two Copyable functions, strict equality and six drivers. The split build puts relay and outer in separate translation units from each other and the drivers. Strict equality stays specialized in both modes. All pairs below show specialized → shared. Clang 18, libc++, C++23, -g0, one job, mold, no LTO, PCH or compile cache. Reused runtime, JSON, LLVM support archives and separately compiled timing caller. Ten alternating builds at -O2 and four at -O0 per configuration. Cumulative Clang trace times in ms include the generated native bridge on LLVM. Optimization is nested in backend. Link, native and overall walls are independently timed medians, including object processing in native and startup in overall.
+
+| Target and units | Clang frontend | Backend | Optimizer | Link | Native wall | Overall wall |
+|---|---:|---:|---:|---:|---:|---:|
+| C++ one -O2 | 24.86 → 32.72 | 13.01 → 16.58 | 5.30 → 7.59 | 31.01 → 36.01 | 98.40 → 114.75 | 208.48 → 219.30 |
+| C++ split -O2 | 34.00 → 48.03 | 17.96 → 20.77 | 7.34 → 9.07 | 30.97 → 29.93 | 154.24 → 178.51 | 261.76 → 290.96 |
+| LLVM one -O2 | 25.89 → 25.97 | 13.95 → 17.39 | 5.47 → 7.70 | 33.52 → 30.48 | 124.34 → 122.62 | 236.58 → 236.78 |
+| LLVM split -O2 | 26.84 → 26.81 | 20.00 → 20.95 | 7.71 → 8.02 | 30.63 → 32.75 | 165.82 → 172.23 | 275.52 → 280.42 |
+| C++ one -O0 | 24.62 → 31.78 | 3.93 → 4.52 | 0.05 → 0.06 | 31.55 → 34.02 | 87.97 → 98.05 | 194.61 → 206.84 |
+| C++ split -O0 | 32.97 → 47.19 | 6.82 → 6.76 | 0.11 → 0.10 | 28.74 → 30.68 | 134.96 → 159.69 | 244.67 → 271.71 |
+| LLVM one -O0 | 25.57 → 26.11 | 4.60 → 5.41 | 0.09 → 0.09 | 28.80 → 31.26 | 106.99 → 112.77 | 216.03 → 218.22 |
+| LLVM split -O0 | 26.33 → 26.03 | 7.85 → 7.09 | 0.15 → 0.14 | 34.54 → 35.69 | 157.35 → 148.61 | 269.04 → 259.83 |
+
+Preparation alone with Xdebug off on CPU 6 used 12 alternating processes per mode, five warmups then 21 fresh preparations each, median of process medians. Live heap delta is PHP usage immediately after preparation less usage after module load and cycle collection, with the prepared program retained. It includes any uncollected allocations. Absolute peak includes loaded code.
+
+| Units | Preparation ms | Live heap delta bytes | Peak preparation bytes |
+|---|---:|---:|---:|
+| One | 2.171 → 1.622 | 196,312 → 146,856 | 14,292,312 → 14,335,160 |
+| Split | 2.239 → 1.686 | 201,656 → 151,824 | 14,298,408 → 14,341,160 |
+
+| Target | PHP peak through emission | Emitted bytes | Optimized textual IR bytes | Stripped .text bytes | Stripped executable bytes |
+|---|---:|---:|---:|---:|---:|
+| C++ one | 22,009,320 → 22,034,776 | 7,398 → 7,470 | 19,121 → 24,633 | 422,638 → 422,958 | 639,048 → 639,664 |
+| C++ split | 22,010,952 → 22,049,632 | 7,628 → 8,418 | 26,130 → 27,183 | 422,654 → 422,830 | 639,080 → 639,520 |
+| LLVM one | 22,132,464 → 22,183,096 | 8,733 → 9,158 | 11,940 → 13,405 | 425,550 → 425,726 | 644,440 → 645,016 |
+| LLVM split | 22,138,600 → 22,181,000 | 11,235 → 10,603 | 13,717 → 13,975 | 425,502 → 425,646 | 644,536 → 644,936 |
+
+The size comparison uses -O2. IR counts include all emitted application and bridge units compiled with Clang -S -emit-llvm. File names and metadata contribute. Each executable includes the same timing harness and runtime for its target.
+
+### Execution and optimizer visibility
+
+Median ns per driver call over 15 alternating runs pinned to CPU 6. Each run checked 3,000,000 across six groups of 500,000 calls. Drivers forward constant values. Constant folding makes this a sensitive test of optimizer visibility and limits extrapolation to arbitrary workloads.
+
+| Target | int | float and cast | byte | int equality | string equality | string forward and compare |
+|---|---:|---:|---:|---:|---:|---:|
+| C++ one -O2 | 1.10 → 5.05 | 7.90 → 12.74 | 1.09 → 5.26 | 1.09 → 1.10 | 21.48 → 20.66 | 33.29 → 32.23 |
+| C++ split -O2 | 1.54 → 5.57 | 8.77 → 13.15 | 1.53 → 5.47 | 1.09 → 1.10 | 20.82 → 21.70 | 32.85 → 35.66 |
+| LLVM one -O2 | 1.09 → 5.29 | 9.20 → 13.58 | 1.09 → 5.24 | 1.09 → 1.09 | 23.00 → 22.99 | 31.48 → 30.39 |
+| LLVM split -O2 | 1.54 → 5.25 | 10.50 → 14.23 | 1.52 → 5.46 | 1.09 → 1.09 | 22.99 → 23.83 | 32.15 → 32.35 |
+| C++ one -O0 | 2.85 → 15.01 | 11.62 → 20.69 | 3.07 → 15.02 | 2.84 → 2.85 | 23.67 → 23.44 | 43.96 → 51.03 |
+| C++ split -O0 | 2.85 → 15.31 | 11.38 → 20.88 | 3.06 → 15.04 | 2.62 → 2.85 | 23.66 → 23.22 | 43.52 → 51.04 |
+| LLVM one -O0 | 2.96 → 6.97 | 12.24 → 16.42 | 2.84 → 7.01 | 2.40 → 2.41 | 24.92 → 24.93 | 34.25 → 35.62 |
+| LLVM split -O0 | 2.86 → 7.20 | 12.42 → 16.64 | 2.84 → 7.23 | 2.18 → 2.18 | 24.94 → 25.15 | 33.37 → 35.87 |
+
+In the single-unit integer reference the optimized driver returns 1. With sharing the typed adapter disappears from that driver, but the call to `scpp_g_outer` survives. Both backends inline relay into outer. Each successful outer call retains dynamically aligned temporary storage, two indirect copies and one indirect drop. A separate cleanup edge handles a failed result copy. The split build keeps opaque calls across units, including the typed boundary and the shared relay call.
+
+A separate single-unit experiment changed only the two emitted shared algorithm annotations. Median integer ns for noinline / ordinary / always-inline were 3.50 / 5.05 / 1.10 in C++ and 3.05 / 5.29 / 1.09 in LLVM. The noinline control still exposes definitions within a unit. The split build supplies the actual opaque boundary. Forced inlining recovered the constant integer timing, with some alignment IR still visible in LLVM. These annotations are absent from compiler output. They give no evidence of the same benefit across separate units.
+
+**Review recommendation.** Keep specialization as default. Investigate fixed-size caller scratch and selective optimizer visibility for small nonrecursive forwarding bodies, including nonconstant arguments and split builds, before changing policy. The experiment demonstrates shared algorithms and lower preparation cost. Typed adapters still grow with externally demanded tuples, and these small binaries did not shrink.

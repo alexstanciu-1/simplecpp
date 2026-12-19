@@ -106,6 +106,8 @@ final class Generic_Functions
 	private array $demands /** array<int,array<string,bool>> */ = [];
 	/** @var array<string,ast_function_declaration> Implementations published by the preceding successful preparation. */
 	private array $published /** array<string,ast_function_declaration> */ = [];
+	/** @var array<string,ast_function_declaration> Live algorithm owners in experimental mode. */
+	private array $shared = [];
 
 	/** METHODS */
 	/** Give the caller a settled signature and defer body work to its owning source. @param type_definition[] $arguments */
@@ -135,6 +137,7 @@ final class Generic_Functions
 		$name = ':generic:' . $origin->short_name . ':' . hash('sha256', $identity);
 		$function = Parser::generic_instance($origin, $name, $item->arguments);
 		$function->bind_signature_symbol($item->target);
+		$function->bind_generic_family($item->family);
 		try {
 			Function_Preparation::signature($function, $symbols, $function, $dependencies);
 		} catch (diagnostic|diagnostic_group $error) {
@@ -148,12 +151,19 @@ final class Generic_Functions
 	/** Reconcile the current demands with published implementations before lowering any unit. */
 	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work = null): int /** uint32 */
 	{
+		$graph = null;
+		if (getenv('SCPP_SHARED_GENERICS') === '1') {
+			require_once __DIR__ . '/shared_generics.php';
+			$graph = new Shared_Generics();
+		}
 		$private_bodies = [];
 		foreach ($this->instances as $item) {
 			$body = $item->function?->optional_body();
 			if ($body !== null) $private_bodies[spl_object_id($body)] = true;
 		}
-		foreach ($this->published as $previous) $private_bodies[spl_object_id($previous->body())] = true;
+		foreach ($this->published as $previous) {
+			if ($previous->optional_body() !== null) $private_bodies[spl_object_id($previous->body())] = true;
+		}
 		$pending = [];
 		foreach ($this->demands as $caller => $keys) {
 			if (!isset($private_bodies[$caller])) {
@@ -177,6 +187,12 @@ final class Generic_Functions
 				$this->signature($item, $origin, $symbols, $dependencies);
 			}
 			$function = $item->function;
+			$plan = $graph?->demand($origin, $function, $symbols);
+			if ($plan != $function->shared_plan) {
+				$work?->change_source($function->dependency_source_key());
+				$function->publish_shared_plan($plan);
+			}
+			if ($plan !== null) continue;
 			if ($function->optional_body() === null) Parser::generic_body($function);
 			$body = $function->body();
 			if (!$body->is_prepared()) {
@@ -207,6 +223,7 @@ final class Generic_Functions
 			$item->function->root()->publish_generic($item->origin, $item->function);
 			$this->published[$key] = $item->function;
 		}
+		if ($graph !== null) $this->shared = $graph->publish($this->shared, $work);
 		return $prepared;
 	}
 
@@ -216,7 +233,7 @@ final class Generic_Functions
 		$previous = $this->published[$key] ?? null;
 		if ($previous === null) return;
 		$previous->root()->retire_generic($this->instances[$key]->family_key, $previous);
-		$dependencies->forget($previous->body());
+		if ($previous->optional_body() !== null) $dependencies->forget($previous->body());
 		$dependencies->forget($previous);
 		$work?->change_source($previous->dependency_source_key());
 		unset($this->published[$key]);

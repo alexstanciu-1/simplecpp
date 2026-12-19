@@ -83,30 +83,26 @@ try {
 			$runtime_calls += $emitter->runtime_calls;
 			continue;
 		}
-		$emitter = match ($mode) {
-			'cpp' => new Scalar_Cpp($project),
-			default => null,
-		};
+		if ($mode === 'cpp') {
+			$emitter = new Scalar_Cpp($project);
+			$emitter->unit($unit);
+			$files[$name] = $emitter->finish();
+			continue;
+		}
 		$output = '';
+		foreach ($unit->algorithms as $plan) $output .= "shared algorithm $plan->name\n";
 		foreach ($unit->symbols as $identity => $function) {
-			if ($emitter === null) $output .= "symbol $identity\n";
+			$output .= "symbol $identity\n";
 			if ($function instanceof \scpp\compiler\structured_function_symbol) {
 				if ($function->abstract) {
-					if ($emitter === null) $output .= "abstract method {$function->contract->name}\n";
+					$output .= "abstract method {$function->contract->name}\n";
 					continue;
 				}
 				$function = $function->body;
 			}
-			if ($emitter === null) $output .= $function->dump();
-			elseif ($function instanceof \scpp\compiler\lowered_generator) $emitter->generator($function);
-			elseif ($function instanceof \scpp\compiler\lowered_destructor) $emitter->destructor($function);
-			elseif ($function instanceof \scpp\compiler\structured_record_symbol || $function instanceof \scpp\compiler\lowered_constant || $function instanceof \scpp\compiler\lowered_constant_table) continue;
-			elseif ($function instanceof \scpp\compiler\lowered_global) $emitter->storage($function);
-			else $emitter->function($function);
-			unset($function);
+			$output .= $function->dump();
 		}
-		$files[$name] = $emitter?->finish() ?? $output;
-		unset($emitter);
+		$files[$name] = $output;
 	}
 	if ($runtime_calls) $files[$project ? 'runtime_bindings.cpp' : '.bindings.cpp'] = Scalar_Llvm::runtime_adapters($runtime_calls);
 	$total_ns = hrtime(true) - $start;

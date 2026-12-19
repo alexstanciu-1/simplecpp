@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+use scpp\compiler\{diagnostic, diagnostic_group, entry_target, Incremental_Project};
+
+require_once __DIR__ . '/../../../boot.php';
+
+/** Compare published contents independently of their root paths. @return array<string,string> */
+function generic_outputs(string $root): array
+{
+	$units = [];
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root)) as $file) {
+		if (in_array($file->getExtension(), ['ll', 'cpp', 'hpp'], true)) $units[substr($file->getPathname(), strlen($root))] = file_get_contents($file->getPathname());
+	}
+	ksort($units);
+	return $units;
+}
+
+foreach (['cpp', 'llvm'] as $backend) {
+	$root = $argv[1] . '/' . $backend . '-revisions';
+	mkdir($root);
+	file_put_contents("$root/module.json", '{"entry":"main.phs","sources":["main.phs","constraints.phs","payload.phs"]}');
+	$create = fn(string $name) => new Incremental_Project($root, "$root/$name", new entry_target(31), llvm: $backend === 'llvm');
+	$resident = $create('resident');
+	$stamp = time();
+	$last = [];
+	$probe = 'function probe<T>(const T &$x):int {return 1;}';
+	$forward = 'function forward<T>(const T &$x):int {return probe<T>($x);}';
+	$use = 'function check(int $x):int {return forward<int>($x);}';
+	$more = $use . 'function again(string $x):int {return forward<string>($x);}';
+	$copy = str_replace('const T &$x', 'T $x', $probe);
+	$leaf = 'function leaf<T>(T $x):int {return 1;}';
+	$ask = str_replace('return 1;', 'return leaf<T>($x);', $probe);
+	$edits = [
+		[$probe . $leaf, $forward, $use, null],
+		[$ask . $leaf, $forward, $use, null],
+		[$probe . $leaf, $forward, $use, null],
+		[str_replace('return 1;', '$i = 1; return $i;', $probe), $forward, $use, null],
+		[$probe, $forward, '', null],
+		[$probe, $forward, $use, null],
+		[$probe, $forward, $more, null],
+		[$copy, $forward, $more, null],
+		[str_replace('return 1;', 'return 2;', $copy), $forward, $more, null],
+		[$copy, $forward, $use, null],
+		['', $forward, $use, 'probe'],
+		[$probe, $forward, $use, null],
+		[$probe, str_replace('return probe<T>($x);', 'return 3;', $forward), $use, null],
+		[$probe, $forward, '', null],
+		[$probe, $forward, $more, null],
+	];
+	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
+		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
+			$path = "$root/$file.phs";
+			if (is_file($path) && file_get_contents($path) === $text) continue;
+			file_put_contents($path, $text);
+			touch($path, ++$stamp);
+		}
+		foreach ([$resident, $create("fresh$i")] as $build) {
+			try {
+				$build->run();
+				if ($reason !== null) throw new RuntimeException("Unexpected admission on edit $i");
+			} catch (diagnostic|diagnostic_group $error) {
+				if (!$reason || !str_contains($error->getMessage(), $reason)) throw $error;
+			}
+		}
+		$current = generic_outputs("$root/resident");
+		$expected = $reason === null ? generic_outputs("$root/fresh$i") : $last;
+		if (!$current || $current !== $expected) throw new RuntimeException("Stale $backend generic output on edit $i");
+		if ($reason === null && $resident->run()['preparation']['prepared']) throw new RuntimeException('Unexpected preparation on unchanged build');
+		$last = $current;
+	}
+}

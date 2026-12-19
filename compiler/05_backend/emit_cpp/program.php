@@ -135,6 +135,7 @@ final class Lowered_Cpp_Program
 	/** Partition synchronous definitions with no source-owned storage or cursor machinery. */
 	private static function partitionable(structured_unit $unit): bool
 	{
+		if ($unit->algorithms) return false;
 		$count = 0;
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof lowered_global || $symbol instanceof lowered_generator) return false;

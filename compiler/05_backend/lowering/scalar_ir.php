@@ -399,6 +399,9 @@ final class scalar_function
 {
 	/** PROPERTIES */
 	public readonly scalar_signature $signature;
+	public ?shared_generic_plan $adapter = null;
+	/** @var array<int,string> Physical representation of each required descriptor. */
+	public array $descriptors = [];
 	private int $next_value = 0;
 	/** @var list<scalar_function> Nested callable definitions owned by this body. */
 	public array $closures = [];
@@ -545,6 +548,7 @@ final class scalar_function
 	public function dump(): string
 	{
 		$text = $this->signature->name . '(' . implode(', ', $this->signature->parameters('i64 ', 'ref.i64 ', 'view.i64 ', 'pack.i64 ')) . ")\n";
+		if ($this->adapter !== null) return $text . "  shared adapter {$this->adapter->name}\n";
 		if ($this->signature->owner_result_payload !== null) $text .= "  result {$this->signature->output}<{$this->signature->owner_result_payload}>\n";
 		foreach ($this->layouts as $layout) $text .= '  layout ' . $layout->name . ' { ' . implode(', ', array_map(
 			static fn($field, $type) => "$field:$type", array_keys($layout->fields), $layout->fields)) . " }\n";

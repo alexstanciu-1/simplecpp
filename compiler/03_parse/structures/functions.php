@@ -860,6 +860,12 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public private(set) array $generic_parameters /** array<string,int> */ = [];
 	/** @var array<string,type_definition> Abstract or concrete bindings indexed by declared name. */
 	public private(set) array $generic_arguments /** array<string,type_definition> */ = [];
+	public private(set) ?symbol_entry $generic_family = null;
+	/** Source-local return edge, before graph closure. */
+	public private(set) ?shared_generic_plan $generic_summary = null;
+	/** Settled implementation or adapter convention after all sources join. */
+	public private(set) ?shared_generic_plan $shared_plan = null;
+
 	public bool $is_override = false;
 	public bool $is_final = false;
 	/** First callable modifier token, null for unmarked declarations. */
@@ -925,6 +931,21 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** METHODS */
+	public function bind_generic_family(symbol_entry $family): void
+	{
+		$this->generic_family = $family;
+	}
+
+	public function summarize_generic(?shared_generic_plan $summary): void
+	{
+		$this->generic_summary = $summary;
+	}
+
+	public function publish_shared_plan(?shared_generic_plan $plan): void
+	{
+		$this->shared_plan = $plan;
+	}
+
 	/** Retain authored binders and their capabilities. @param array<string,int> $parameters */
 	public function set_generic_parameters(array $parameters /** array<string,int> */): void
 	{
@@ -1108,6 +1129,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** Start a new sequential analysis run; incremental reader quiescence is not implemented here. */
 	public function reset_preparation(): void
 	{
+		$this->generic_summary = $this->shared_plan = null;
 		$this->return_type_def = null;
 		$this->reference_return_origin = null;
 		$this->method_contract_ready = false;

@@ -8,6 +8,10 @@ final class structured_unit
 {
 	/** @var array<string,structured_function_symbol|structured_record_symbol|lowered_global> */
 	public array $symbols = [];
+	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
+	public array $algorithms = [];
+	/** @var array<string,bool> Interned physical projections used by this source. */
+	public array $descriptors = [];
 }
 
 /** Layouts required to publish this concrete record, nested definitions first. */
