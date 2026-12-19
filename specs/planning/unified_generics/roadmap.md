@@ -7,7 +7,7 @@ Doc Status: planning
 | 1. Unified function compilation | Committed in `1249c5f98`, experimental | The original fixture passed. The follow-up audit found a scalar borrow regression below. |
 | 2. Consolidation and type-family composition | Committed in `b74608652`, experimental | See the [qualified families](coverage.md#goal-2-observations). |
 | 3. Collection algorithms | Committed in `1978ee44b`, experimental | See the [collection coverage](coverage.md#goal-3-observations) and [dev002 results](measurements.md#goal-3-results). |
-| 4. Consolidation and default policy | Pending | Remove remaining redundant machinery, verify scaling and incremental behavior, and decide the default from measured evidence. |
+| 4. Consolidation and default policy | Measured, awaiting review | See [coverage](coverage.md#goal-4-observations) and [dev002 results](measurements.md#goal-4-results). Specialization remains the default. |
 
 ## Goal 1 scope
 

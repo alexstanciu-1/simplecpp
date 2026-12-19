@@ -349,7 +349,8 @@ trait collection_specializations
 /** Family entries observe their canonical specializations without retaining them. */
 final class hash_family_index
 {
-	public array $families /** array<string,\WeakReference<type_definition>> */ = [];
+	/** @var array<string,\WeakReference<type_definition>> */
+	public array $families = [];
 }
 
 /** Physical vector families. A dense header does not promise a transferable element slot. */
@@ -451,6 +452,9 @@ enum generic_collection_layout: string
 	case vector_string = 'vector_string';
 	case hash_int64 = 'hash_int64';
 	case hash_string = 'hash_string';
+	case hash_string_int64 = 'hash_string_int64';
+	case hash_string_string = 'hash_string_string';
+	case hash_vector = 'hash_vector';
 
 	/** Resolve only existing private ABI adapters. The sequence provider stores a native int vector here. */
 	public static function of(type_definition $type): ?self
@@ -464,9 +468,12 @@ enum generic_collection_layout: string
 			};
 		}
 		if (!$type instanceof hash_type_definition) return null;
+		if ($type->value_type === type_vector_int64::instance() && $type->key_type === type_int64::instance()) return self::hash_vector;
 		return match ($type) {
 			type_hash_int64_int64::instance() => self::hash_int64,
 			type_hash_int64_string::instance() => self::hash_string,
+			type_hash_string_int64::instance() => self::hash_string_int64,
+			type_hash_string_string::instance() => self::hash_string_string,
 			default => null,
 		};
 	}
@@ -480,6 +487,9 @@ enum generic_collection_layout: string
 			self::vector_string => ['string'],
 			self::hash_int64 => ['word', 'word'],
 			self::hash_string => ['word', 'string'],
+			self::hash_string_int64 => ['string', 'word'],
+			self::hash_string_string => ['string', 'string'],
+			self::hash_vector => ['vector', 'word'],
 		};
 	}
 
@@ -487,6 +497,7 @@ enum generic_collection_layout: string
 	public function cpp(): string
 	{
 		if ($this === self::sequence) return 'scpp_ir::sequence';
+		if ($this === self::hash_vector) return 'scpp_ir::vector_hash';
 		return 'scpp::' . match ($this) {
 			self::vector => 'vector_int64',
 			self::hash_int64 => 'hash_int64_int64',
@@ -503,11 +514,13 @@ enum generic_collection_layout: string
 		};
 	}
 
+	/** Base symbol for descriptor copy and destruction operations. */
 	public function symbol(): string
 	{
 		return match ($this) {
 			self::vector => 'vec',
 			self::sequence => 'seq',
+			self::hash_string_string, self::hash_string_int64 => 'table_' . $this->value,
 			default => $this->value,
 		};
 	}

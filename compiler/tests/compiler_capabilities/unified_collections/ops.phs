@@ -20,3 +20,8 @@ function oldest<V,K>(const hash<V,K> &$a,V $fallback):V where K:HashKey {
     return $fallback;
 }
 function plus_ten<T>(const vector<T> &$a):int where T:Integer {return $a[0]+10;}
+function duplicate_table<V,K>(const hash<V,K> &$a):hash<V,K> where K:HashKey {return $a;}
+function merge_table<V,K>(const hash<V,K> &$src,hash<V,K> &$dst):void where K:HashKey {
+    foreach ($src as $k => $v) {$dst[$k]=$v;}
+}
+function trim<T>(vector<T> &$a):void {$a->reserve(32); $a->compact();}

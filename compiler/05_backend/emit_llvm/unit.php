@@ -132,8 +132,7 @@ final class Scalar_Llvm
 		foreach ($unit->shared_imports as $name => [$projections, $arity]) $external[$name] = [count($projections), $arity];
 		foreach ($unit->descriptors as $kind => $projection) {
 			if ($projection instanceof table_provider) {
-				$this->runtime_calls["g_$kind"] = $projection;
-				$this->scalar_helpers["g_$kind"] = "declare ptr @g_$kind(i64, ptr, i64, ptr, ptr, ptr)\n";
+				$this->definitions .= Llvm_Generics::table($projection, $unit->visibility !== null);
 				continue;
 			}
 			if ($projection instanceof lowered_element_layout) {
@@ -233,7 +232,7 @@ final class Scalar_Llvm
 				foreach ($plan->edges as $target => $arity) $external[$target] = [1, $arity];
 				$prefix = isset($unit->algorithms[$name]) ? '' : 'available_externally ';
 				$force = $unit->visibility?->inline($plan) ? ' alwaysinline' : '';
-				$params = $plan->collection === 'hash' ? ['ptr %d0', 'ptr %table'] : ['ptr %d0'];
+				$params = array_map(static fn(string $id): string => "ptr %$id", array_keys($plan->projections()));
 				$entry = '';
 				foreach ($plan->inputs as $i => $slot) {
 					$params[] = $slot < 0 ? "ptr %raw$i" : "ptr %p$i";
@@ -618,13 +617,6 @@ final class Scalar_Llvm
 		$bodies = '';
 		$native_values = [];
 		foreach ($calls as $symbol => $binding) {
-			if ($binding instanceof table_provider) {
-				require_once __DIR__ . '/../cpp_support/table_adapter.php';
-				$headers['hashes'] = "#include <scpp/hashes.hpp>\n#include <new>\n";
-				if ($binding->kind === 'hash_vector') $headers['record_table'] ??= file_get_contents(__DIR__ . '/../native/application_hash.hpp');
-				$bodies .= 'extern "C" ' . Table_Adapter::body($binding, $symbol);
-				continue;
-			}
 			if ($binding instanceof Llvm_Field_Adapter) {
 				$header = lowered_layout::NATIVE_FIELDS[$binding->type];
 				$headers[$header] = "#include <$header>\n";

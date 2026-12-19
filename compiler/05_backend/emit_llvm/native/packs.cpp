@@ -92,6 +92,7 @@ extern "C" int64_t scpp_seq_remove(scpp::detail::vector_storage* v, int64_t inde
 }
 extern "C" int64_t scpp_seq_size(const sequence* v) noexcept { return v->size(); }
 extern "C" int64_t scpp_seq_capacity(const sequence* v) noexcept { return v->capacity(); }
+extern "C" void scpp_seq_compact_size(sequence* v) { v->compact(v->size()); }
 extern "C" void scpp_seq_compact(sequence* v, int64_t count, size_t width) { scpp_ir::compact_sequence(*v, count, width); }
 extern "C" void scpp_seq_resize(scpp::detail::vector_storage* v, int64_t count, const void* fill, size_t) { v->checked_resize(count, fill); }
 extern "C" void* scpp_seq_at(sequence* v, int64_t index, size_t width) { return v->slot(index, width); }

@@ -58,4 +58,42 @@ function verify():int {
     if (plus_ten<uint16>($narrow)!==65545 || plus_ten<int>($b)!==41) {return 17;}
     return 0;
 }
-return verify();
+function more():int {
+    $s hash<string,int> = [];
+    $s[1]="old";
+    $a=duplicate_table<string,int>($s);
+    $a[1]="new";
+    if ($s[1]!=="old" || $a[1]!=="new") {return 41;}
+    $b hash<string,string> = [];
+    $b["a"]="old";
+    $c=duplicate_table<string,string>($b);
+    $c["a"]="new";
+    if ($b["a"]!=="old" || $c["a"]!=="new") {return 42;}
+    $d vector<int> = [31];
+    $h hash<vector<int>,int> = [];
+    $h[0]=$d;
+    $e=duplicate_table<vector<int>,int>($h);
+    $e[0][0]=42;
+    if ($h[0][0]!==31 || $e[0][0]!==42) {return 43;}
+    $rows vector<vector<int>> = [$d];
+    $cube vector<vector<vector<int>>> = [$rows];
+    $first=nested<vector<int>>($cube);
+    $first[0]=42;
+    if ($cube[0][0][0]!==31) {return 44;}
+    $v vector<?int> = [1,null];
+    $empty ?int = null;
+    fill<?int>($v,$empty);
+    if ($v[0]!==null) {return 45;}
+    $full ?int = 91;
+    fill<?int>($v,$full);
+    if ($v[0]!==91 || $v[1]!==91) {return 46;}
+    $b["a\0b"]="extra";
+    merge_table<string,string>($b,$c);
+    if ($c["a"]!=="old" || $c["a\0b"]!=="extra") {return 47;}
+    merge_table<string,int>($s,$a);
+    if ($a[1]!=="old") {return 48;}
+    trim<int>($d);
+    if ($d[0]!==31 || $d->capacity()!==1) {return 49;}
+    return 0;
+}
+return verify()+more();

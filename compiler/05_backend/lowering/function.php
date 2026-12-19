@@ -356,48 +356,13 @@ final class Scalar_Function_Lowering
 		$this->statements($statements ?? $block->statements);
 	}
 
-	/** Lower the owner's prepared body once with private address parameters. @return list<generic_place_use|lowered_vector_operation|array{string,int,int,?int}> */
-	public function shared_statements(ast_function_declaration $fn, shared_generic_plan $plan): array
-	{
-		$fn->body()->require_prepared();
-		if (!$plan->statement_ends) return $plan->operations;
-		$this->function = new scalar_function(new scalar_signature($plan->name,
-			array_fill(0, count($plan->inputs), 'view'), null, $fn->return_type_def() === type_void::instance()));
-		$this->statements($fn->body()->statements, $plan);
-		return $this->function->instructions;
-	}
-
-	/** Address inputs are already evaluated and owned by the caller for the duration of this call.
-	 * @param generic_vector_use|generic_place_use|array{string,int,int,?int} $use
-	 */
-	private function descriptor_operation(generic_vector_use|generic_place_use|array $use): void
-	{
-		if (!$use instanceof generic_vector_use) {
-			$this->function->instructions[] = $use;
-			return;
-		}
-		// Adjacent operations on this single receiver. Clear proves size zero, never spare capacity.
-		$previous = end($this->function->instructions);
-		$this->function->instructions[] = new lowered_vector_operation($use->op,
-			$use->index === null ? null : "p$use->index", $use->literal,
-			$use->address, $use->op->projection()?->parameter(0),
-			$use->op === generic_vector_op::append && $previous instanceof lowered_vector_operation && $previous->op === generic_vector_op::clear,
-			$use->word_index, $use->word_fill);
-	}
-
 	/** Lower the sequence in the current lexical environment.
 	 * @param ast_statement[] $statements
 	 */
-	private function statements(array $statements, ?shared_generic_plan $plan = null): void
+	private function statements(array $statements): void
 	{
-		$cursor = 0;
-		foreach ($statements as $position => $statement) {
+		foreach ($statements as $statement) {
 			if (isset($this->function->return_kind)) Scalar_Lowering::unsupported($statement);
-			if ($plan) {
-				while ($cursor < $plan->statement_ends[$position]) $this->descriptor_operation($plan->operations[$cursor++]);
-				if ($statement instanceof ast_return_statement) $this->function->return_kind = scalar_return::absent;
-				continue;
-			}
 			if ($this->function->signature->shared?->collection && $this->collection_statement($statement)) continue;
 			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof generic_parameter_type) {
 				$this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer);

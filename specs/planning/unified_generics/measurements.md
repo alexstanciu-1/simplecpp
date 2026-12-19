@@ -2,6 +2,41 @@
 
 Doc Status: planning
 
+## Goal 4 results
+
+[Full medians](goal4.csv) on dev002 against `1978ee44b`. [The split benchmark](../../../compiler/tests/compiler_capabilities/unified_collections/measure.py) ran the same nine checked workloads with Clang 18, libc++, -O2 and no ThinLTO. Three shuffled builds and eleven executions of ten configurations produced 30 builds and 990 workload observations, 50,000 calls each on CPU 6. Columns are independent medians. Both compilers used the same updated support libraries. In the CSV, old and oldvisible denote Goal 3, shared and visible denote Goal 4, and spec is the reference specialization control.
+
+| Visible builds | Total ms | Native ms | PHP peak bytes | Emitted bytes | Optimized IR bytes | Stripped bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| C++ before | 365.20 | 246.59 | 23,508,464 | 26,303 | 43,638 | 643,160 |
+| C++ after | 368.01 | 244.15 | 23,503,800 | 25,654 | 43,626 | 643,160 |
+| LLVM before | 323.69 | 209.22 | 23,732,008 | 27,761 | 44,924 | 662,432 |
+| LLVM after | 250.72 | 126.49 | 23,738,272 | 26,375 | 26,928 | 667,112 |
+
+Previously a generated runtime_bindings.cpp cost 65.8 ms in Clang's visible inspection trace (56.7 frontend, 8.0 backend). The trial generates no such translation unit for this workload. PHP lowering and emission overall took 2.53 then 2.61 ms. The new private support object took 282 ms once in the Ninja build and occupied 28,120 bytes before linking. Its cost is excluded from app builds. The support archive has five policy entry points, twelve direct leaves (read, limit and snapshot on four layouts), and four text-table copy/drop functions. C++ and the archive use the same private table implementation. The compiler does not import template definitions as source-language generics.
+
+| Visible execution, ns per call | C++ before | C++ after | LLVM before | LLVM after |
+|---|---:|---:|---:|---:|
+| Integer traversal | 1.10 | 1.10 | 1.10 | 1.39 |
+| Indexed forwarding | 1.10 | 1.10 | 2.10 | 2.78 |
+| Cross-vector append | 21.62 | 21.61 | 24.97 | 24.92 |
+| String traversal | 184.50 | 184.52 | 185.27 | 188.67 |
+| String append and growth | 442.83 | 442.26 | 451.36 | 458.15 |
+| Integer-key traversal | 15.91 | 15.91 | 34.87 | 24.72 |
+| Integer-key lookup | 4.85 | 4.85 | 7.05 | 6.19 |
+| Text-key traversal | 5.07 | 5.11 | 11.90 | 7.49 |
+| Text-key lookup | 17.48 | 17.49 | 21.08 | 18.91 |
+
+Visible wrappers retain zero generic algorithm calls on both targets. The eight optimized LLVM table call sites now directly invoke native limit, snapshot or read operations. Hashing and key equality still belong to the native provider. Forwarding retains the checked sequence access and transfer retains the snapshot append. The integer traversal can optimize to a size observation. Opaque wrappers retain ten generic calls. LLVM opaque builds fell from 321.15 to 240.39 ms, but integer-key traversal rose from 41.05 to 48.07 ns and lookup from 6.61 to 7.71 ns.
+
+A separate 31-execution shuffled replay of the four LLVM binaries confirmed the opaque regressions (41.07 to 48.12 and 6.61 to 7.71 ns). Visible integer traversal was effectively unchanged (1.103 to 1.097), forwarding rose from 1.98 to 2.20, transfer was flat at 24.75, and string growth rose from 449.95 to 458.64 ns. Visible table medians in table order were 34.88 to 24.72, 7.05 to 6.17, 11.94 to 7.49 and 21.02 to 18.81 ns. These observations do not establish the cause of the forwarding difference.
+
+**Incremental emission.** Run [edits.php](../../../compiler/tests/compiler_capabilities/unified_collections/edits.php) with a fresh directory, backend, visibility policy and checkout root. Eleven alternating same-cost transfer index edits were compared byte-for-byte to fresh emissions. Opaque builds rewrote only ops and visible builds also rewrote main. No unchanged build emitted a unit. Median resident edit times in ms for C++ shared, LLVM shared, C++ visible and LLVM visible were 6.01, 6.01, 7.09, 7.03 before and 5.97, 6.02, 7.08, 7.05 after. No-op times ranged from 0.42 to 0.61 ms. These timings end at emission and exclude native recompilation.
+
+**Verification.** Both targets passed the collection and unified generic sanitizer fixtures, the composed control, legacy visibility and lifetime checks, Integer and local controls, worker rejection and recursive publication. The 162 edits per backend and each of shared, visible and inline passed (972 checks). Address and undefined behavior sanitizers used the dev002 libc++ workaround ASAN_OPTIONS=alloc_dealloc_mismatch=0. The final default suite passed 960 of 990 with the same 30 failing names as the baseline. See [coverage](coverage.md#goal-4-observations) for remaining fallbacks.
+
+**Decision pending.** Keep specialization as the default. Review opaque dispatch cost, residual vector access calls and the concrete availability gaps before changing rollout policy.
+
 ## Goal 3 results
 
 The [dev002 medians](goal3.csv) compare the Goal 3 worktree to `b74608652` on the same host and archives. Run [measure.py](../../../compiler/tests/compiler_capabilities/unified_collections/measure.py) from the root with a fresh output directory and the reference checkout. The driver validates each sum. Ten split configurations use Clang 18, libc++, -O2 and no ThinLTO. Three shuffled builds and eleven executions of 50,000 calls per workload give 30 build samples and 990 workload observations. Each column has an independent median. The final fixed-result Integer regression test was added after timing and is outside the timed wrappers.

@@ -124,12 +124,18 @@ trait Element_Collections
 		$bound = $this->function->load($limit);
 		$slot = $this->function->temporary_place('element');
 		$ready = $this->function->place();
-		$snapshot = $hash && !$s->value instanceof ast_writable_element ? $this->function->place('element') : null;
-		$this->function->instructions[] = new collection_leaf($snapshot ? 'snapshot' : 'next', $base, $bound, $position,
+		$key = $hash && $s->key && $this->function->signature->shared->key_snapshot ? $this->function->place('element') : null;
+		$snapshot = $hash && !$key && !$s->value instanceof ast_writable_element ? $this->function->place('element') : null;
+		$this->function->instructions[] = new collection_leaf($snapshot ? 'snapshot' : 'next', $base, $bound, $position, $key,
 			output: $ready, slot: $snapshot ?? $slot);
 		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($ready), 0, $body, $end);
 		$this->function->instructions[] = $body;
-		$this->scoped(function () use ($s, $slot, $index, $hash, $snapshot) {
+		$this->scoped(function () use ($s, $slot, $index, $hash, $snapshot, $key) {
+			if ($key) {
+				$this->locals[spl_object_id($s->key)] = $key;
+				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop('d1'), $key);
+				++$this->next_guard;
+			}
 			if (!$hash && $s->key !== null) $this->initialize($s->key, $index);
 			$item = $slot;
 			if (!$s->value instanceof ast_writable_element) {

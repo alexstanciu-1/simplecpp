@@ -81,6 +81,24 @@ final class lowered_vector_operation
 		public private(set) bool $empty_append, public private(set) ?int $word_index, public private(set) ?int $word_fill)
 	{
 	}
+
+	/** The prepared stream already records evaluation order. Only adjacent clear proves an empty append.
+	 * @return list<generic_place_use|lowered_vector_operation|array{string,int,int,?int}>
+	 */
+	public static function lower(shared_generic_plan $plan): array
+	{
+		if (!$plan->vector) return $plan->operations;
+		$operations = [];
+		$cleared = false;
+		foreach ($plan->operations as $use) {
+			$operations[] = $use instanceof generic_vector_use ? new self($use->op,
+				$use->index === null ? null : "p$use->index", $use->literal, $use->address,
+				$use->op->projection()?->parameter(0), $use->op === generic_vector_op::append && $cleared,
+				$use->word_index, $use->word_fill) : $use;
+			$cleared = $use instanceof generic_vector_use && $use->op === generic_vector_op::clear;
+		}
+		return $operations;
+	}
 }
 
 /** Unit-owned contracts are indexed by identity before any function body is lowered. */

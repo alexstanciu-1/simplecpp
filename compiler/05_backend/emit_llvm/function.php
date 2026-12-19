@@ -53,7 +53,8 @@ trait Scalar_Llvm_Function
 			'slot' => ['at', 'ptr', ", i64 $index, i64 %$id.width", ', i64, i64'],
 			'append' => ['append_snapshot', 'void', ", ptr $input", ', ptr'],
 			'clear' => ['clear', 'void', '', ''],
-			'reserve' => ['reserve', 'void', ", i64 $index, i64 %$id.width", ', i64, i64'],
+			'reserve' => ['reserve', 'void', ", i64 $index, i64 0", ', i64, i64'],
+			'compact' => ['compact_size', 'void', '', ''],
 			'resize' => ['resize', 'void', ", i64 $index, ptr $input, i64 %$id.width", ', i64, ptr, i64'],
 			'remove' => ['remove', 'i64', ", i64 $index", ', i64'],
 		};
@@ -79,7 +80,10 @@ trait Scalar_Llvm_Function
 		if ($task) $this->uses_tasks = $this->uses_personality = true;
 		$scratch = '';
 		$text = $entry;
-		if ($fn->signature->output === 'element') {
+		if ($fn->signature->output === 'element' && isset($fn->signature->shared->projections()['d0'])) {
+			if ($fn->signature->shared->key_snapshot) {
+				$text .= "  %key.drop.addr = getelementptr %g.desc, ptr %d1, i32 0, i32 3\n  %key.drop = load ptr, ptr %key.drop.addr\n";
+			}
 			$fields = [2 => 'copy', 3 => 'drop'];
 			if (!$fn->signature->shared->storage_only) $fields += [7 => 'commit', 8 => 'assign'];
 			foreach ($fields as $i => $name) {

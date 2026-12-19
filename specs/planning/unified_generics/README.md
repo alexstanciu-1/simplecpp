@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-**Goal 3 is committed in `1978ee44b`.** See the [original collection audit](goal3_audit.md), [coverage](coverage.md#goal-3-observations) and [measurements](measurements.md#goal-3-results). [Goal 4](roadmap.md#goal-4--consolidation-and-default-policy) owns the remaining work. Specialization remains the default.
+**Goal 4 is ready for review.** See the [implementation counts and remaining fallbacks](coverage.md#goal-4-observations) and [performance](measurements.md#goal-4-results). Specialization remains the default. The [roadmap](roadmap.md) records the scope.
 
 Compile generic functions through ordinary semantic preparation, lowering and emission. Explicit capabilities establish what the body may do. Stable descriptors let one executable body operate on different concrete types. Specialization remains available as an optimization and as a migration reference.
 

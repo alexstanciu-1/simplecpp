@@ -22,5 +22,12 @@ function additional():int {
     $prev=$other;
     $c=$other;
     if (lock($taken)!==null) {return 35;}
+    $src hash<string,int> = [];
+    $src[1]="saved";
+    $copy=snapshot<hash<string,int>>($src);
+    $copy[1]="changed";
+    if ($src[1]!=="saved") {return 36;}
+    $vals vector<?int> = [null,4];
+    if (read_item<?int>($vals,0)!==null || read_item<?int>($vals,1)!==4) {return 37;}
     return 0;
 }

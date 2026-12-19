@@ -17,7 +17,7 @@ foreach ($program->files as $file) foreach ($file->functions() as $fn) {
 	if ($fn->shared_plan->ordinary) ++$ordinary;
 	else ++$primitive;
 }
-if ($ordinary !== 18 || $primitive !== 1) throw new RuntimeException('Unexpected collection implementation counts');
+if ($ordinary !== 21 || $primitive !== 1) throw new RuntimeException('Unexpected collection implementation counts');
 $root = $argv[1] . '/worker';
 mkdir($root);
 file_put_contents("$root/module.json", '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}');

@@ -25,7 +25,7 @@ trait Llvm_Cleanup
 	/** Destroy live storage that has no presence condition. */
 	private function drop_local(lowered_cleanup_local $local): string
 	{
-		if ($local->destructor instanceof lowered_descriptor_drop) return "  call void %drop(ptr %d0, ptr %$local->name) nounwind\n";
+		if ($local->destructor instanceof lowered_descriptor_drop) return Llvm_Generic_Lifetime::drop($local, false);
 		if ($local->destructor instanceof native_destructor) {
 			if ($local->receiver->aggregate !== null && field_lifetime::guarded($local->receiver->type)) {
 				$live = $this->field_live($local->name);

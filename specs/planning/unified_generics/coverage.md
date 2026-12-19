@@ -4,6 +4,33 @@ Doc Status: planning
 
 The acceptance matrices describe the targets. The observations below record measured coverage. Keep permanent grouped fixtures in [compiler capability tests](../../../compiler/tests/compiler_capabilities/). Generate large combinations in scratch storage only.
 
+## Goal 4 observations
+
+The [collection replay](../../../compiler/tests/compiler_capabilities/unified_collections/matrix.php) now emits all 73 cases on both backends in both modes. The opt-in unified route has 65 ordinary bodies and eight uses of retained shared operations across independent probes. The latter cover three append bindings and five whole-table copies. All four previous specializations now share. The expanded runtime fixture checks independent copies of both text-valued tables and the vector-valued table, a two-index read returning a vector, nullable integer write-through and reads, exact compaction, and copying entries using integer and embedded-NUL string keys.
+
+| Matrix, unified policy | Shared | Specialized | Other |
+|---|---:|---:|---|
+| 73 collection probes | 73 | 0 | All emit |
+| 192 vector operations | 171 | 21 | All emit |
+| 132 locals and snapshots | 114 | 10 | 8 unavailable vector-of-hash parameter layouts |
+| 126 concrete publication probes | — | — | 67 emit, 44 unpublished, 14 unavailable parameter layouts, 1 unsupported direct weak read |
+
+The matrices overlap and measure different properties. The 192 cases retain nine whole-vector copies and four operations each on S, vector of S and vector of class handles (first, indexed read, tally and fill). The 132 cases retain five indexed patterns for each of the scalar and string records. The 126 probes measure concrete availability independently of the sharing policy. The specialized vector control emits 186 of 192 and the previous sharing policy emits 135 shared and 51 specialized. Both still have six lowering failures.
+
+| Grouped free functions | Specialization control | Ordinary shared | Other shared | Concrete instances under unified |
+|---|---:|---:|---:|---:|
+| Unchanged Goal 3 main | 41 | 19 | 0 | 0 |
+| Expanded main without extra.inc | 49 | 21 | 1 | 0 |
+| Split timing program | 11 | 7 | 0 | 0 |
+| Older composed collection control | 20 | 8 | 1 | 9 |
+
+Count a declaration once regardless of optimizer copies. The expanded main retains whole-table delivery. The composed control specializes four identity or nullable identity lookup/store bindings and five forwarding calls (three via, fetch and size_of_rows). The Index method continues through existing method compilation and is excluded from free-function counts. Consuming a loop key as an index is qualified for the published table providers. Arbitrary key uses and new table publications remain outside this evidence.
+
+**Consolidation.** Header-only vector operations now issue ordinary instructions without loading a slot descriptor. Linear streams contain the complete execution order. Lowering maps their vector operands directly, eliminating statement boundary arrays, an extra syntax walk and a temporary scalar function. Only ordinary visible bodies reread the owning source. A change to the 22nd leaf outside the 21-body budget now re-emits only its owner on both targets. The previous revision also emitted its caller. The stream and ordinary LLVM paths share descriptor drop rendering. The linear stream still shares exceptional release suffixes, while lexical bodies support branching and handlers. Retain the former for slot-only operations, forwarding copies and older sharing configurations.
+
+The production PHP diff against 1978ee44b adds 148 lines and removes 168. Private native files and their source list add 97 lines. No generated sources, public layouts or source permissions changed.
+
+
 ## Goal 3 observations
 
 The [73-case replay](../../../compiler/tests/compiler_capabilities/unified_collections/matrix.php) checks the selected algorithm and completes both emitters. Each case requests one declaration. The [baseline](goal3_audit.md) had 14 shared algorithms, 56 specializations and three lowering failures. All 73 now emit in specialization mode too.

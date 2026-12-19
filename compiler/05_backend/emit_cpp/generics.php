@@ -3,8 +3,6 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-require_once __DIR__ . '/../cpp_support/table_adapter.php';
-
 /** Emit shared definitions and direct calls using the private address convention. */
 final class Cpp_Generics
 {
@@ -39,6 +37,7 @@ final class Cpp_Generics
 			'has' => "$out = uint64_t($index) < {$v}->size()",
 			'remove' => "$out = {$v}->remove(uint64_t($index))",
 			'append' => "{$v}->append_copy($input)",
+			'compact' => "{$v}->compact({$v}->size())",
 			'clear' => "{$v}->clear()",
 			'reserve' => "{$v}->checked_reserve($index)",
 			'resize' => "{$v}->checked_resize($index, $input)",
@@ -197,7 +196,8 @@ final class Cpp_Generics
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true]) as $kind => $projection) {
 			if ($projection instanceof table_provider) {
-				$text .= 'static ' . Table_Adapter::body($projection, "g_$kind");
+				$arguments = $projection->kind === 'hash_vector' ? 'scpp_ir::vector_hash, int64_t, scpp::vector_int64, true' : "scpp::$projection->kind";
+				$text .= "static constexpr auto& g_$kind = scpp_generic::table_operation<$arguments>;\n";
 				continue;
 			}
 			if ($projection instanceof lowered_element_layout || $projection instanceof generic_collection_layout || $projection instanceof lowered_replacement) continue;

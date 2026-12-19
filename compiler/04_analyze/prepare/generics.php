@@ -189,11 +189,13 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($plan->ordinary) {
 			if ($plan->collection === 'hash' && !self::table_policy($this->parameters[0])) return false;
 			if ($plan->collection === 'rows') return vector_storage_kind::of($this->parameters[0]) === vector_storage_kind::sequence
-				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string], true);
-			if ($plan->collection === 'vector') {
+				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
+			if (in_array($plan->collection, ['vector', 'header'], true)) {
+				if (isset($plan->uses['remove']) && !vector_storage_kind::removable($this->generic_arguments[0])) return false;
+				if ($plan->collection === 'header') return vector_storage_kind::of($this->parameters[0]) !== null;
 				$type = $this->generic_arguments[0];
 				if (!vector_storage_kind::of($this->parameters[0]) || !vector_storage_kind::transferable($type)
-					|| !vector_storage_kind::replaceable($type) || $type instanceof record_type_definition || $type instanceof nullable_type_definition) return false;
+					|| !vector_storage_kind::replaceable($type) || $type instanceof record_type_definition) return false;
 			}
 			return array_all($this->generic_arguments, self::element_provider(...));
 		}
@@ -294,11 +296,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Use the native key policy only for layouts with published entry and traversal operations. */
 	public static function table_policy(type_definition $type): ?string
 	{
-		if (!$type instanceof hash_type_definition) return null;
-		if ($type->value_type === type_vector_int64::instance() && $type->key_type === type_int64::instance()) return 'hash_vector';
-		if (!in_array($type->value_type, [type_int64::instance(), type_string::instance()], true)
-			|| !in_array($type->key_type, [type_int64::instance(), type_string::instance()], true)) return null;
-		return substr(ltrim($type->cpp_type(), ':'), 6);
+		if (!$type instanceof hash_type_definition || !($layout = generic_collection_layout::of($type))) return null;
+		return $layout === generic_collection_layout::hash_vector ? $layout->value : substr($layout->cpp(), strlen('scpp::'));
 	}
 
 	/** Qualify independent, addressable storage bounded by the current scratch convention. */
@@ -333,12 +332,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Borrowed collection addresses are opaque. Preserve specialization outside the qualified providers. */
 	private static function addressable(type_definition $type): bool
 	{
-		if (self::copy_provider($type)) return true;
-		if (!self::collection($type)) return false;
-		if ($type instanceof vector_type_definition) {
-			return $type->element_type instanceof vector_type_definition && self::copy_provider($type->element_type);
-		}
-		return $type->value_type === type_string::instance() && in_array($type->key_type, [type_registry::integer(), type_string::instance()], true);
+		return self::copy_provider($type) || ($type instanceof vector_type_definition
+			&& $type->element_type instanceof vector_type_definition && self::copy_provider($type->element_type));
 	}
 
 	/** Independent copy and drop for a closed call value. Physical word slots still require their own width. */

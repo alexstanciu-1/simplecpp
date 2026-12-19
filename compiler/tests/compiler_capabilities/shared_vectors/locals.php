@@ -26,7 +26,7 @@ foreach ([0, 1, 'unified'] as $sharing) {
 	foreach ($forms as [$params, $result, $body, $expected]) {
 		$argument = str_contains($params, '$a') ? '$a' : '$v';
 		if ($sharing === 'unified' && $argument === '$v') $expected = 'AAAAAAAAAAA';
-		if ($sharing === 'unified' && $argument === '$a' && $expected === 'AAAAAAEEEES') $expected = 'AAAAAAEEAES';
+		if ($sharing === 'unified' && $argument === '$a' && $expected === 'AAAAAAEEEES') $expected = 'AAAAAAEEAAS';
 		$prefix = $result === 'void' ? '' : 'return ';
 		foreach ($types as $i => $type) {
 			$code = 'struct M {public string $text;} ' . "function probe<T>($params):$result { $body } "

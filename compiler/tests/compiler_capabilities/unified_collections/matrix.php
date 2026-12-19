@@ -59,9 +59,8 @@ foreach (['0', 'unified'] as $mode) {
 			$plan = $unit->algorithms['probe'] ?? null;
 			$route = $plan ? ($plan->ordinary ? 'ordinary' : 'primitive') : 'specialized';
 			$expected = !$mode ? 'specialized' : match ($name) {
-				'vector append', 'vector reserve' => 'primitive',
-				'hash copy' => $types['V'] === 'int' ? 'primitive' : 'specialized',
-				'vector nested' => $args === 'vector<int>' ? 'specialized' : 'ordinary',
+				'vector append' => 'primitive',
+				'hash copy' => 'primitive',
 				default => 'ordinary',
 			};
 			if ($expected !== $route) throw new RuntimeException("$mode $name $args expected $expected got $route");

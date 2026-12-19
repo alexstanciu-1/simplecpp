@@ -4,6 +4,7 @@ errors.cpp
 owners.cpp
 boxed.cpp
 hashes.cpp
+generic_tables.cpp
 packs.cpp
 parallel.cpp
 tasks.cpp

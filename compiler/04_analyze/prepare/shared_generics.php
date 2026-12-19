@@ -245,18 +245,16 @@ final class generic_operation_builder
 		if (count($types) !== 1 || $fn->return_type_def() !== $types[0]) return null;
 		foreach ($fn->parameters as $p) if ($p->type_def() !== $types[0] || $p->mode === passing_mode::reference) return null;
 		$stream = new self();
-		$ends = [];
 		$body = $fn->body()->statements;
 		foreach ($body as $i => $site) {
 			if ($site instanceof ast_return_statement && $i !== array_key_last($body)) return null;
 			if (!$stream->local($site, $fn, $types)
 				&& !($site instanceof ast_return_statement && $types[0]->promises(Generic_Capabilities::INTEGER)
 					&& $stream->statement($site, $fn, $types))) return null;
-			$ends[] = count($stream->steps);
 		}
-		if (!$ends || !end($body) instanceof ast_return_statement) return null;
+		if (!$body || !end($body) instanceof ast_return_statement) return null;
 		return new shared_generic_plan($fn->name(), array_fill(0, count($fn->parameters), 0), 0, null, null, null, [], [], [],
-			array_all($fn->parameters, static fn($p): bool => $p->mode === passing_mode::value), $stream, [], $ends);
+			array_all($fn->parameters, static fn($p): bool => $p->mode === passing_mode::value), $stream, [], linear: true);
 	}
 
 	/** Select a pure expression or a local parameter update immediately returned by value.
@@ -334,25 +332,22 @@ enum generic_vector_op
 		}
 		$stream = new generic_operation_builder(true);
 		$types = array_values($fn->generic_arguments);
-		$ends = [];
 		$statements = $fn->body()->statements;
 		foreach ($statements as $i => $statement) {
 			if ($statement instanceof ast_return_statement && $i !== array_key_last($statements)) return null;
 			if ($statement instanceof ast_if_statement) {
 				if (!$stream->leave($statement, $fn)) return null;
-				$ends[] = count($stream->steps);
 				continue;
 			}
 			$step = self::select($fn, $statement, $stream);
 			if ($step) $stream->slot($step);
 			elseif (!$stream->local($statement, $fn, $types)
 				&& (!$types[0]->promises(Generic_Capabilities::INTEGER) || !$stream->statement($statement, $fn, $types))) return null;
-			$ends[] = count($stream->steps);
 		}
-		if (!$ends || count($stream->used) + 1 !== count($inputs)) return null;
+		if (!$statements || count($stream->used) + 1 !== count($inputs)) return null;
 		$result = $fn->return_type_def() === $vector->element_type ? 0 : null;
 		return new shared_generic_plan($fn->name(), $inputs, $result, null, null, null, [], [], [], false,
-			$stream, [1 => $vector->name], $ends);
+			$stream, [1 => $vector->name], linear: true);
 	}
 
 	/** Resolve one prepared leaf to address operands without retaining any syntax. */
@@ -484,22 +479,23 @@ final class shared_generic_plan
 	public private(set) array $operations;
 
 	/** CONSTRUCTOR */
-	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes @param list<int> $statement_ends Exclusive instruction ends per vector statement. @param array<string,int> $edges */
+	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes @param array<string,int> $edges */
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) ?int $source, public private(set) ?int $literal,
 		public private(set) ?string $callee, public private(set) array $arguments, public private(set) array $bindings,
 		public private(set) array $copies, public private(set) bool $worker_values,
 		?generic_operation_builder $stream, public private(set) array $shapes,
-		public private(set) array $statement_ends = [], public private(set) bool $ordinary = false,
+		public private(set) bool $linear = false, public private(set) bool $ordinary = false,
 		public private(set) array $edges = [], public private(set) int $cost = 0, public private(set) bool $storage_only = false,
 		public private(set) ?string $collection = null,
-		public private(set) bool $fixed_result = false)
+		public private(set) bool $fixed_result = false, bool $removal = false, public private(set) bool $key_snapshot = false)
 	{
-		$this->vector = $statement_ends && $shapes !== [];
+		$this->vector = $linear && $shapes !== [];
 		$this->ranges = $stream?->ranges ?? [];
 		$this->operations = $stream?->steps ?? [];
-		$needs = $ordinary ? [$result] : [...$copies, ...$this->ranges];
-		if ($statement_ends) {
+		if ($removal) $this->uses['remove'] = generic_vector_op::remove;
+		$needs = $ordinary && $collection !== 'header' ? [$result] : [...$copies, ...$this->ranges];
+		if ($linear) {
 			foreach ($this->operations as $step) {
 				if ($step instanceof generic_vector_use) $this->uses[$step->op->name] = $step->op;
 				elseif ($step instanceof generic_place_use) {
@@ -523,7 +519,12 @@ final class shared_generic_plan
 	/** @return array<string,array{int,generic_projection}> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
-		if ($this->collection === 'hash') return ['d0' => [0, generic_projection::element], 'table' => [1, generic_projection::table]];
+		if ($this->collection === 'header') return [];
+		if ($this->collection === 'hash') {
+			$projections = ['d0' => [0, generic_projection::element]];
+			if ($this->key_snapshot) $projections['d1'] = [1, generic_projection::storage];
+			return $projections + ['table' => [1, generic_projection::table]];
+		}
 		if ($this->ordinary) return ['d0' => [$this->result, generic_projection::element]];
 		$ordered = [];
 		foreach ($this->vector ? $this->ranges : $this->needs as $i) {
@@ -640,7 +641,7 @@ final class Shared_Generics
 			if (!$fn instanceof ast_function_declaration || !($summary = $fn->generic_summary)) return null;
 			$name = $fn->name();
 			if ($parent?->ordinary && !$summary->ordinary) return null;
-			if ($parent && $summary->statement_ends && ($summary->vector ? $summary->projections() : $summary->uses)) return null;
+			if ($parent && $summary->linear && ($summary->vector ? $summary->projections() : $summary->uses)) return null;
 			if (isset($positions[$name]) && $mapping !== $positions[$name]) return null;
 			if (isset($pending[$name]) || isset($this->plans[$name])) continue;
 			if (!shared_generic_plan::fits($summary->locals)) return null;
@@ -715,7 +716,8 @@ final class Shared_Generics
 			}
 			if (!$selected) continue;
 			ksort($selected, SORT_STRING);
-			foreach ($selected as $name => $_) $sources[$name] = $this->owners[$name]->dependency_source_key();
+			// Streams are fully described by the compared plan. Only lexical bodies read their owner again.
+			foreach ($selected as $name => $plan) if ($plan->ordinary) $sources[$name] = $this->owners[$name]->dependency_source_key();
 			$result[$source] = new generic_visibility($selected, $sources, $this->policy === 'inline');
 		}
 		return $result;

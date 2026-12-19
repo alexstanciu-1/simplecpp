@@ -12,6 +12,9 @@ final class Element_Contract
 	private int $slots = 0;
 	private int $cost = 0;
 	private bool $replacement = false;
+	private bool $slot_access = false;
+	private bool $removal = false;
+	private bool $key_snapshot = false;
 
 	/** CONSTRUCTOR */
 	public function __construct(private generic_parameter_type $element, private ?type_definition $collection = null)
@@ -25,11 +28,15 @@ final class Element_Contract
 		return $e instanceof ast_name_expression && $e->type_def() === $this->collection && $e->local_binding() instanceof ast_parameter_declaration;
 	}
 
+	/** Retain the current iteration key only if the body actually indexes with it. */
 	private function index(ast_expression $e): bool
 	{
-		return $this->collection instanceof hash_type_definition
-			? $e instanceof ast_name_expression && $e->type_def() === $this->collection->key_type && $e->local_binding() instanceof ast_parameter_declaration
-			: $e->type_def() === type_registry::integer() && $this->expression($e);
+		if (!$this->collection instanceof hash_type_definition) return $e->type_def() === type_registry::integer() && $this->expression($e);
+		if (!$e instanceof ast_name_expression || $e->type_def() !== $this->collection->key_type) return false;
+		if ($e->local_binding() instanceof ast_parameter_declaration) return true;
+		if (!$e->local_binding() instanceof ast_produced_binding) return false;
+		$this->key_snapshot = true;
+		return true;
 	}
 
 	/** Restrict physical operations to prepared collection members and exact value transfers. */
@@ -40,10 +47,12 @@ final class Element_Contract
 		if (!$call->receiver) return in_array($call->name, ['count', 'empty'], true) && count($call->arguments) === 1 && $this->receiver_name($call->arguments[0]);
 		if (!$this->receiver_name($call->receiver)) return false;
 		$args = $call->arguments;
+		if ($call->name === 'remove') $this->removal = true;
+		if ($call->name === 'resize') $this->slot_access = true;
 		if (in_array($call->name, ['has', 'remove'], true)) return count($args) === 1 && $this->index($args[0]);
 		if (!$this->collection instanceof vector_type_definition) return false;
 		return match ($call->name) {
-			'capacity', 'clear' => !$args,
+			'capacity', 'clear', 'compact' => !$args,
 			'reserve' => count($args) === 1 && $this->index($args[0]),
 			'resize' => count($args) === 2 && $this->index($args[0]) && $args[1]->type_def() === $this->element && $this->expression($args[1]),
 			default => false,
@@ -107,8 +116,10 @@ final class Element_Contract
 	private function expression(ast_expression $value): bool
 	{
 		++$this->cost;
-		if ($this->collection && $value instanceof ast_index_expression)
+		if ($this->collection && $value instanceof ast_index_expression) {
+			$this->slot_access = true;
 			return $this->receiver_name($value->receiver) && $this->index($value->index);
+		}
 		if ($this->collection && $value instanceof ast_call_expression && $this->operation($value)) return true;
 		if ($value instanceof ast_name_expression) return $value->local_binding() instanceof ast_local_binding
 			&& (!$value->type_def() instanceof generic_parameter_type || $value->type_def() === $this->element);
@@ -156,16 +167,19 @@ final class Element_Contract
 				!in_array($p->type_def(), [type_registry::integer(), type_bool::instance()], true))) return null;
 			$inputs[] = $slot === false ? -1 : $slot;
 		}
-		// Retain the broader slot-only convention for isolated vector primitives. It needs no independent Element.
-		if ($this->collection instanceof vector_type_definition && count($fn->body()->statements) === 1
+		// Header operations never materialize an element. Isolated stores can still use a retained slot provider.
+		$header = $this->collection instanceof vector_type_definition && $this->collection->element_type === $type
+			&& !$this->slot_access && !$this->slots && !$this->edges && !in_array(0, $inputs, true) && $fn->return_type_def() !== $type;
+		if (!$header && $this->collection instanceof vector_type_definition && count($fn->body()->statements) === 1
 			&& ($primitive = generic_vector_op::prepare($fn)) && !isset($primitive->uses['read'])) return $primitive;
 		if ($this->collection && !in_array($fn->return_type_def(), [$type, type_registry::integer(), type_bool::instance(), type_void::instance()], true)) return null;
 		if (!shared_generic_plan::fits($this->slots)) return null;
 		return new shared_generic_plan($fn->name(), $inputs, $result, null, null, null, [], [], [],
 			$worker, null, [], ordinary: true, edges: $this->edges, cost: $this->cost,
 			storage_only: !$this->collection && !$this->replacement && !$type->promises(Generic_Capabilities::INTEGER),
-			fixed_result: $fn->return_type_def() !== $type,
+			fixed_result: $fn->return_type_def() !== $type, removal: $this->removal, key_snapshot: $this->key_snapshot,
 			collection: match (true) {
+				$header => 'header',
 				$this->collection instanceof hash_type_definition => 'hash',
 				$this->collection instanceof vector_type_definition => $this->collection->element_type === $type ? 'vector' : 'rows',
 				default => null,

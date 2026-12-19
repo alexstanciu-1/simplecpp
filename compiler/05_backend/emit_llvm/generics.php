@@ -6,12 +6,14 @@ namespace scpp\compiler;
 /** Share ordinary lexical cleanup edges across generic locals and forwarding copies. */
 final class Llvm_Generic_Lifetime
 {
+	/** PROPERTIES */
 	private ?lowered_live_guard $live = null;
 	private int $next = 0;
 	private int $depth = 0;
 	private ?lowered_live_guard $unwind = null;
 	private int $last = 0;
 
+	/** METHODS */
 	/** The preceding copy succeeded. Its exceptional edge still saw only older guards. */
 	public function activate(string $name, string $descriptor): void
 	{
@@ -36,10 +38,7 @@ final class Llvm_Generic_Lifetime
 		if (!$this->live) return '';
 		$text = '';
 		$edge = new lowered_cleanup_edge($this, $this->live, null, null, null);
-		foreach ($edge->actions() as $local) {
-			$d = $local->destructor->descriptor;
-			$text .= "  call void %drop.$local->name(ptr %$d, ptr %$local->name) nounwind\n";
-		}
+		foreach ($edge->actions() as $local) $text .= self::drop($local);
 		return $text;
 	}
 
@@ -49,12 +48,11 @@ final class Llvm_Generic_Lifetime
 		$text = $this->release() . "  ret void\n";
 		for ($guard = $this->unwind, $i = $this->last; $guard; $guard = $guard->previous, --$i) {
 			$local = $guard->local;
-			$d = $local->destructor->descriptor;
 			$next = $i + 1;
 			$previous = $i - 1;
 			$text .= "fail$i:\n  %ex$i = landingpad {ptr, i32} cleanup\n  br label %release$i\nrelease$i:\n"
 				. "  %error.$i = phi {ptr, i32} [ %ex$i, %fail$i ]" . ($i === $this->last ? '' : ", [ %error.$next, %release$next ]")
-				. "\n  call void %drop.$local->name(ptr %$d, ptr %$local->name) nounwind\n"
+				. "\n" . self::drop($local)
 				. ($previous ? "  br label %release$previous\n" : "  resume {ptr, i32} %error.$i\n");
 		}
 		return $text . "}\n";
@@ -68,6 +66,15 @@ final class Llvm_Generic_Lifetime
 			. "  %dp.$name = getelementptr %g.desc, ptr %$d, i32 0, i32 3\n  %drop.$name = load ptr, ptr %dp.$name\n";
 		$this->activate($name, $d);
 		return $text;
+	}
+
+	/** STATIC METHODS */
+	/** Use the slot-specific load for streams and the binder load for ordinary lexical bodies. */
+	public static function drop(lowered_cleanup_local $local, bool $slot = true): string
+	{
+		$d = $local->destructor->descriptor;
+		$fn = $slot ? "drop.$local->name" : ($d === 'd0' ? 'drop' : 'key.drop');
+		return "  call void %$fn(ptr %$d, ptr %$local->name) nounwind\n";
 	}
 }
 
@@ -113,6 +120,24 @@ final class Llvm_Generics
 			$text .= "  br label %$id.done\n";
 		}
 		return $text . "$id.done:\n";
+	}
+
+	/** Constant operations can call native leaves directly when the caller can see the algorithm. */
+	public static function table(table_provider $provider, bool $visible): string
+	{
+		$name = "scpp_table_$provider->kind";
+		$text = "declare ptr @$name(i64, ptr, i64, ptr, ptr, ptr)\n";
+		$paths = $cases = '';
+		if ($visible && $provider->kind !== 'hash_vector') {
+			$text .= "declare void @{$name}_read(ptr, ptr, ptr)\ndeclare i64 @{$name}_limit(ptr)\ndeclare i64 @{$name}_snapshot(ptr, ptr, i64, ptr)\n";
+			foreach (['read', 'limit', 'snapshot'] as $op) $cases .= ' i64 ' . array_search($op, table_provider::OPS, true) . ", label %$op";
+			$paths = "  switch i64 %op, label %fallback [$cases]\n"
+				. "read:\n  call void @{$name}_read(ptr %t, ptr %key, ptr %out)\n  ret ptr null\n"
+				. "limit:\n  %n = call i64 @{$name}_limit(ptr %t)\n  store i64 %n, ptr %out\n  ret ptr null\n"
+				. "snapshot:\n  %hit = call i64 @{$name}_snapshot(ptr %t, ptr %key, i64 %index, ptr %out)\n  store i64 %hit, ptr %input\n  ret ptr null\nfallback:\n";
+		}
+		return $text . "define internal ptr @g_policy_$provider->kind(i64 %op, ptr %t, i64 %index, ptr %key, ptr %input, ptr %out) alwaysinline {\n"
+			. $paths . "  %p = tail call ptr @$name(i64 %op, ptr %t, i64 %index, ptr %key, ptr %input, ptr %out)\n  ret ptr %p\n}\n";
 	}
 
 	/** Adapt existing native lifetime entry points to context-aware callbacks. */

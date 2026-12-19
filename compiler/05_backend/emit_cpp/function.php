@@ -430,7 +430,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_cleanup_local) {
 				if ($step->destructor instanceof lowered_descriptor_drop) {
-					$text .= "    scpp_generic::live guard_$step->name{d0, $step->name};\n";
+					$text .= "    scpp_generic::live guard_$step->name{{$step->destructor->descriptor}, $step->name};\n";
 					continue;
 				}
 				if ($step->activate_result) {

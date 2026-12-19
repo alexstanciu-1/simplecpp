@@ -23,7 +23,7 @@ $shared = [
 	'vector<S>' => 'AAEEAAAAAAAEAEEE',
 	'vector<C>' => 'AAEEAAAAAAAEAEEE',
 	'bool' => 'AAAAAAAAAAAEALLE',
-	'?int' => 'AAEEAAAAAAAEAELE',
+	'?int' => 'AAEEAAAAAAAEAEEE',
 	'weak<S>' => 'AALLAAAAAAAEAEEE',
 	'C' => 'AAEEAAAAAAAEAEEE',
 	'vector<int>' => 'AAAAAAAAAAAEAEEA',
@@ -67,8 +67,9 @@ foreach ($baseline as $row => $types) foreach ($types as $t) {
 		echo "$t $mode $seen\n";
 		$expected = $mode === 'share' ? $shared[$t] : str_replace('A', 'E', $shared[$t]);
 		if ($mode === 'unified') $expected = match ($t) {
-			'int', 'string', 'vector<int>' => 'AAAAAAAAAAAEAAAA',
-			'C', 'weak<S>', 'uint32', 'bool', 'vector<string>' => 'AAAAAAAAAAAEAAAE',
+			'int', 'string', 'vector<int>' => 'AAAAAAAAAAAAAAAA',
+			'C', 'weak<S>', 'uint32', 'bool', 'vector<string>', '?int' => 'AAAAAAAAAAAAAAAE',
+			'S', 'vector<S>', 'vector<C>' => 'AAEEAAAAAAAAAEEE',
 			default => $shared[$t],
 		};
 		foreach (str_split($row) as $i => $old) {
