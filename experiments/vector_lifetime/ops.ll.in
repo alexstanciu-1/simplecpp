@@ -1,0 +1,108 @@
+; Preprocess with clang -E -P -x c -DSTORED=0 (compact), 1 (stored) or 2 (explicit padded). The binding is immutable.
+target triple = "x86_64-unknown-linux-gnu"
+#if STORED
+#if STORED == 1
+#define BIND %d = load ptr, ptr %v, align 8
+#else
+#define BIND %d = getelementptr i8, ptr %type, i64 0
+#endif
+#define PAYLOAD 8
+#define SIZE 16
+#define CAP 20
+#else
+#define BIND %d = getelementptr i8, ptr %type, i64 0
+#define PAYLOAD 0
+#define SIZE 8
+#define CAP 12
+#endif
+declare void @grow_append(ptr,ptr,ptr)
+declare void @bad_index() noreturn
+declare void @deallocate(ptr,i64) nounwind
+declare void @llvm.memcpy.p0.p0.i64(ptr,ptr,i64,i1 immarg)
+
+define void @append(ptr %type,ptr %v,ptr %src) {
+  BIND
+  %sp = getelementptr i8, ptr %v, i64 SIZE
+  %cp = getelementptr i8, ptr %v, i64 CAP
+  %s = load i32,ptr %sp
+  %cap = load i32,ptr %cp
+  %full = icmp eq i32 %s,%cap
+  br i1 %full,label %grow,label %spare
+grow:
+  tail call void @grow_append(ptr %d,ptr %v,ptr %src)
+  ret void
+spare:
+  %pp = getelementptr i8,ptr %v,i64 PAYLOAD
+  %data = load ptr,ptr %pp
+  %w = load i64,ptr %d
+  %n = zext i32 %s to i64
+  %off = mul i64 %n,%w
+  %out = getelementptr i8,ptr %data,i64 %off
+  %fp = getelementptr i8,ptr %d,i64 16
+  %copy = load ptr,ptr %fp
+  %raw = icmp eq ptr %copy,null
+  br i1 %raw,label %bytes,label %managed
+bytes:
+  call void @llvm.memcpy.p0.p0.i64(ptr %out,ptr %src,i64 %w,i1 false)
+  br label %publish
+managed:
+  call void %copy(ptr %d,ptr %out,ptr %src)
+  br label %publish
+publish:
+  %next = add i32 %s,1
+  store i32 %next,ptr %sp
+  ret void
+}
+
+define ptr @at(ptr %type,ptr %v,i64 %i) {
+  %sp = getelementptr i8,ptr %v,i64 SIZE
+  %s = load i32,ptr %sp
+  %n = zext i32 %s to i64
+  %ok = icmp ult i64 %i,%n
+  br i1 %ok,label %read,label %fail
+fail:
+  call void @bad_index()
+  unreachable
+read:
+  BIND
+  %pp = getelementptr i8,ptr %v,i64 PAYLOAD
+  %data = load ptr,ptr %pp
+  %w = load i64,ptr %d
+  %off = mul i64 %i,%w
+  %out = getelementptr i8,ptr %data,i64 %off
+  ret ptr %out
+}
+
+define void @release(ptr %type,ptr %v) nounwind {
+  BIND
+  %pp = getelementptr i8,ptr %v,i64 PAYLOAD
+  %data = load ptr,ptr %pp
+  %sp = getelementptr i8,ptr %v,i64 SIZE
+  %s = load i32,ptr %sp
+  %fp = getelementptr i8,ptr %d,i64 24
+  %drop = load ptr,ptr %fp
+  %raw = icmp eq ptr %drop,null
+  %empty = icmp eq i32 %s,0
+  %skip = or i1 %raw,%empty
+  br i1 %skip,label %free,label %loop
+loop:
+  %i = phi i32 [%s,%0],[%prev,%loop]
+  %prev = sub i32 %i,1
+  store i32 %prev,ptr %sp
+  %n = zext i32 %prev to i64
+  %w = load i64,ptr %d
+  %off = mul i64 %n,%w
+  %p = getelementptr i8,ptr %data,i64 %off
+  call void %drop(ptr %d,ptr %p) nounwind
+  %done = icmp eq i32 %prev,0
+  br i1 %done,label %free,label %loop
+free:
+  %ap = getelementptr i8,ptr %d,i64 8
+  %a = load i64,ptr %ap
+  call void @deallocate(ptr %data,i64 %a)
+  store ptr null,ptr %pp
+  %cp = getelementptr i8,ptr %v,i64 CAP
+  store i32 0,ptr %sp
+  store i32 0,ptr %cp
+  ret void
+}
