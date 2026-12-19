@@ -187,6 +187,14 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function supplies(shared_generic_plan $plan): bool
 	{
 		if ($plan->ordinary) {
+			if ($plan->collection === 'hash' && !self::table_policy($this->parameters[0])) return false;
+			if ($plan->collection === 'rows') return vector_storage_kind::of($this->parameters[0]) === vector_storage_kind::sequence
+				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string], true);
+			if ($plan->collection === 'vector') {
+				$type = $this->generic_arguments[0];
+				if (!vector_storage_kind::of($this->parameters[0]) || !vector_storage_kind::transferable($type)
+					|| !vector_storage_kind::replaceable($type) || $type instanceof record_type_definition || $type instanceof nullable_type_definition) return false;
+			}
 			return array_all($this->generic_arguments, self::element_provider(...));
 		}
 		if ($plan->vector) {
@@ -238,15 +246,24 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return null;
 		$binders = array_values($fn->generic_arguments);
 		$binding = new self($family, $arguments);
-		$ordinary = getenv('SCPP_SHARED_GENERICS') === 'unified' && in_array($fn->return_type_def(), $binders, true)
+		$unified = getenv('SCPP_SHARED_GENERICS') === 'unified';
+		if ($unified) require_once __DIR__ . '/shared_generics.php';
+		$collection = $unified ? Element_Contract::receiver($fn) : null;
+		$ordinary = $unified && ($collection || in_array($fn->return_type_def(), $binders, true))
 			&& array_all($arguments, self::element_provider(...));
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
 		$vector = count($binders) === 1 && $receiver instanceof vector_type_definition && $receiver->element_type === $binders[0];
 		// Header observations borrow the receiver. Its element never crosses the call boundary.
 		if (!$vector && !$ordinary) foreach ($arguments as $type) if (!self::addressable($type)) return null;
 		foreach ($fn->parameters as $i => $p) {
-			if (($p->mode === passing_mode::reference && !($vector && $i === 0)) || $p->effective_default() !== null) return null;
+			if (($p->mode === passing_mode::reference && !($vector && $i === 0) && !($collection && $p->type_def() === $collection)) || $p->effective_default() !== null) return null;
 			$input = $p->type_def();
+			if ($collection && $input === $collection) {
+				$concrete = $binding->substitute($binders, $input);
+				if (!$concrete || ($concrete instanceof vector_type_definition && !vector_storage_kind::of($concrete))) return null;
+				$binding->parameters[] = $concrete;
+				continue;
+			}
 			if ($ordinary && ($input instanceof generic_parameter_type || ($p->mode === passing_mode::value
 				&& ($input === type_registry::integer() || $input === type_bool::instance())))) {
 				$binding->parameters[] = $binding->substitute($binders, $input);
@@ -265,13 +282,23 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$binding->parameters[] = $type;
 		}
 		$result = $fn->return_type_def();
-		$fixed = $vector && ($result === type_bool::instance() || $result === type_void::instance());
+		$fixed = ($vector || $collection) && ($result === type_bool::instance() || $result === type_void::instance());
 		if (!$fixed && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
 		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
 		if (self::collection($output) && !self::copy_provider($output)) return null;
 		$binding->output = $output;
 		return $binding;
+	}
+
+	/** Use the native key policy only for layouts with published entry and traversal operations. */
+	public static function table_policy(type_definition $type): ?string
+	{
+		if (!$type instanceof hash_type_definition) return null;
+		if ($type->value_type === type_vector_int64::instance() && $type->key_type === type_int64::instance()) return 'hash_vector';
+		if (!in_array($type->value_type, [type_int64::instance(), type_string::instance()], true)
+			|| !in_array($type->key_type, [type_int64::instance(), type_string::instance()], true)) return null;
+		return substr(ltrim($type->cpp_type(), ':'), 6);
 	}
 
 	/** Qualify independent, addressable storage bounded by the current scratch convention. */

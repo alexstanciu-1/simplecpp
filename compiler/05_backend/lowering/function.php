@@ -34,6 +34,7 @@ require_once __DIR__ . '/object_access.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/elements.php';
+require_once __DIR__ . '/element_collections.php';
 require_once __DIR__ . '/position_index.php';
 require_once __DIR__ . '/dump.php';
 
@@ -46,7 +47,7 @@ final class Scalar_Function_Lowering
 	use Lowered_Control, Lowered_Cursors, Lowered_Collections, Lowered_Hashes, Lowered_Sequences, Lowered_Fixed_Arrays;
 	use Lowered_Returns, Lowered_Records, Lowered_Carriers, Lowered_Errors, Lowered_Handlers, Lowered_Boxes;
 	use Lowered_Optional_Records;
-	use Lowered_Elements, Lowered_Storage, Lowered_Dumps;
+	use Element_Collections, Lowered_Elements, Lowered_Storage, Lowered_Dumps;
 
 	/** PROPERTIES */
 	private scalar_function $function;
@@ -144,8 +145,8 @@ final class Scalar_Function_Lowering
 			} else $this->receiver = new scalar_place('p' . $index, $layout->name);
 		}
 		foreach ($fn->parameters as $i => $p) {
-			if ($p->type_def() instanceof generic_parameter_type) {
-				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'element');
+			if ($p->type_def() instanceof generic_parameter_type || ($this->function->signature->shared?->collection && Generic_Capabilities::symbolic($p->type_def()))) {
+				$this->locals[spl_object_id($p)] = new scalar_place("p$i", $p->type_def() instanceof hash_type_definition ? 'table' : 'element');
 				continue;
 			}
 			if ($p->type_def() instanceof generator_type_definition) {
@@ -397,6 +398,7 @@ final class Scalar_Function_Lowering
 				if ($statement instanceof ast_return_statement) $this->function->return_kind = scalar_return::absent;
 				continue;
 			}
+			if ($this->function->signature->shared?->collection && $this->collection_statement($statement)) continue;
 			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof generic_parameter_type) {
 				$this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer);
 				continue;

@@ -7,6 +7,7 @@
 
 // Private projection for algorithms needing copy construction and destruction.
 namespace scpp_generic {
+using table_fn = void* (*)(std::int64_t, const void*, std::int64_t, const void*, const void*, void*);
 struct descriptor {
     std::uint64_t stride, alignment;
     void (*copy)(const descriptor*, void*, const void*);

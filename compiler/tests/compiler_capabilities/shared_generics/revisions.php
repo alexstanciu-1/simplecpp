@@ -167,6 +167,12 @@ foreach (['cpp', 'llvm'] as $backend) {
 	$scalar = 'function scalar(int $x):int {return probe<int>($x);}';
 	$vector = 'function rows(vector<int> $x):vector<int> {return probe<vector<int>>($x);}';
 	foreach ([$scalar, $scalar . $vector, $vector . $scalar, $scalar] as $entry) $edits[] = [$pick, '', $entry, null];
+	// Exercise a directly visible table body, removal, invalidation and recovery.
+	$use = 'function check(const hash<int,string> &$a):int {return probe<int,string>($a,"a");}';
+	$edits[] = [$lookup, '', $use, null];
+	$edits[] = [str_replace('return $a[$k];', '$v V=$a[$k];return $v;', $lookup), '', $use, null];
+	$edits[] = ['', '', $use, 'probe'];
+	$edits[] = [$lookup, '', $use, null];
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

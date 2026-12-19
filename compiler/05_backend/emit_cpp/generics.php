@@ -3,9 +3,49 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../cpp_support/table_adapter.php';
+
 /** Emit shared definitions and direct calls using the private address convention. */
 final class Cpp_Generics
 {
+	/** Render only the selected storage operation. Branches and cleanup belong to the function. */
+	public static function leaf(collection_leaf $s, string $index, bool $hash): string
+	{
+		$base = $s->receiver->name;
+		$input = $s->input?->name ?? 'nullptr';
+		$out = $s->output?->name;
+		$slot = $s->slot?->name;
+		if ($hash) {
+			$op = array_search($s->op, table_provider::OPS, true);
+			$key = $s->key?->name ?? 'nullptr';
+			if ($s->op === 'snapshot') return "    table($op, $base, $index, &$key, &$out, $slot);\n";
+			if ($s->op === 'next') $key = "&$key";
+			$result = $out === null ? 'nullptr' : ($s->op === 'read' ? $out : "&$out");
+			$prefix = $slot ? "auto* $slot = " : '';
+			return "    {$prefix}table($op, $base, $index, $key, $input, $result);\n";
+		}
+		$v = "static_cast<scpp::detail::vector_storage*>(const_cast<void*>(static_cast<const void*>($base)))";
+		if ($s->op === 'next') {
+			$pos = $s->key->name;
+			return "    $out = $pos < $index && uint64_t($pos) < {$v}->size();\n"
+				. "    auto* $slot = $out ? {$v}->slot($pos++, d0->stride) : nullptr;\n";
+		}
+		$expr = match ($s->op) {
+			'row' => "auto* $slot = {$v}->slot(uint64_t($index), sizeof(scpp::detail::vector_storage))",
+			'slot' => "auto* $slot = {$v}->slot(uint64_t($index), d0->stride)",
+			'count' => "$out = {$v}->size()",
+			'empty' => "$out = {$v}->size() == 0",
+			'capacity' => "$out = {$v}->capacity()",
+			'has' => "$out = uint64_t($index) < {$v}->size()",
+			'remove' => "$out = {$v}->remove(uint64_t($index))",
+			'append' => "{$v}->append_copy($input)",
+			'clear' => "{$v}->clear()",
+			'reserve' => "{$v}->checked_reserve($index)",
+			'resize' => "{$v}->checked_resize($index, $input)",
+		};
+		return "    $expr;\n";
+	}
+
 	/** Emit each operand once. Unsigned intermediate arithmetic also handles a full uint32 product.
 	 * @param list<generic_place_use|lowered_vector_operation|array{string,int,int,?int}> $operations
 	 */
@@ -134,9 +174,11 @@ final class Cpp_Generics
 		return $text . "    ::new (out) int64_t($value);\n";
 	}
 
+	/** Select the private transport for one required physical projection. */
 	private static function parameter(generic_projection $projection): string
 	{
 		return match ($projection) {
+			generic_projection::table => 'scpp_generic::table_fn',
 			generic_projection::layout => 'const scpp_generic::physical_layout*',
 			generic_projection::replace => 'const scpp_generic::replacement*',
 			default => 'const scpp_generic::descriptor*',
@@ -154,6 +196,10 @@ final class Cpp_Generics
 				. "    [](auto*, void*) noexcept {}, nullptr};\n";
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true]) as $kind => $projection) {
+			if ($projection instanceof table_provider) {
+				$text .= 'static ' . Table_Adapter::body($projection, "g_$kind");
+				continue;
+			}
 			if ($projection instanceof lowered_element_layout || $projection instanceof generic_collection_layout || $projection instanceof lowered_replacement) continue;
 			if ($projection instanceof lowered_word_read) {
 				$type = ($projection->signed ? '' : 'u') . "int{$projection->bits}_t";

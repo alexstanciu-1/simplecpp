@@ -4,6 +4,28 @@ Doc Status: planning
 
 The acceptance matrices describe the targets. The observations below record measured coverage. Keep permanent grouped fixtures in [compiler capability tests](../../../compiler/tests/compiler_capabilities/). Generate large combinations in scratch storage only.
 
+## Goal 3 observations
+
+The [73-case replay](../../../compiler/tests/compiler_capabilities/unified_collections/matrix.php) checks the selected algorithm and completes both emitters. Each case requests one declaration. The [baseline](goal3_audit.md) had 14 shared algorithms, 56 specializations and three lowering failures. All 73 now emit in specialization mode too.
+
+The grouped main requests **41 concrete free-function implementations** with sharing disabled. The previous sharing policy on this checkout uses 33 concrete and five shared implementations. Unified mode uses 18 ordinary shared bodies and one retained remove primitive, with zero concrete instances. The five lookup bindings and five store bindings use one body each. Count private native adapters separately. The grouped caller uses five table policies, one per published table representation. Additional copies exposed for optimization are excluded from the canonical implementation count.
+
+| Unified route | Ordinary shared | Existing shared | Specialized | Failed |
+|---|---:|---:|---:|---:|
+| Vector | 26 | 6 | 1 | 0 |
+| Hash | 35 | 2 | 3 | 0 |
+
+The six vector primitives are isolated append and reserve across three bindings. Two whole-table copies use the existing storage convention. The four specializations are a two-index read with T itself a vector of int, whole copies of the two string-valued tables and whole copy of the vector-valued table. Accessing a value in those tables already shares. Whole-table delivery requires an independent copy provider.
+
+1. Preparation qualifies direct borrowed receivers, same-shape additional receivers, value and key binders, fixed or binder results and void. Ordinary lowering owns loops, branching, nested calls, temporaries and exceptional cleanup. An indexed Integer calculation can have a fixed int result even when the element is narrow.
+2. The vector path uses the checked storage operations. Growth takes a snapshot before invalidation. The two-index read checks the row before using the element stride. Writable string and nested vector traversal also work in concrete code.
+3. Hash algorithms receive one private operation entry per physical table kind. The provider owns lookup, equality, insertion, ordered iteration and removal. Value iteration takes a snapshot directly. Writable iteration selects a live address and writes through. Native support also covers concrete presence for vector values and writable traversal of string values. Public native layouts and source contracts are unchanged.
+4. The [split fixture](../../../compiler/tests/compiler_capabilities/unified_collections/) checks the common main program independently of extra unified-only probes. A throwing copy at either acquisition and a bad second index leave live counts balanced and inputs unchanged. The additional probes exercise bool, uint32, classes and weak observers. The older composed fixture keeps identity keys, nullable identity keys, generic methods and forwarding as controls. Recursive closure is checked without executing an unbounded cycle. A worker calling a helper that borrows indirectly remains rejected.
+
+The 192 vector operations have 155 shared, 36 specialized and one unsupported lowering in unified mode. Writable nullable integer traversal is the remaining failure. Previous sharing gives 135 shared, 50 specialized and seven failures. The 132 local cases give 109 shared, 15 specialized and eight unavailable layouts. The separate 126 concrete publication probes retain 67 emissions, 44 unpublished combinations, 14 unavailable parameter layouts and one weak read failure.
+
+The ordinary route still requires supported physical slots, compatible binder order and direct parameters. Hash keys consumed as loop variables, identity-key policies, arbitrary nested paths, methods and forwarding an entire table through an unrestricted composed call can still require specialization. The native policy supports the four combinations of int and string and the int-keyed vector of int. No new table publication was added. Keep the existing vector primitives and operation streams for their remaining users.
+
 ## Goal 2 observations
 
 The [grouped fixture](../../../compiler/tests/compiler_capabilities/unified_generics/) demanded 50 concrete free-function implementations with specialization, 24 concrete plus ten shared under previous sharing, and 16 ordinary shared bodies with no concrete instances under unified sharing. All counts exclude the unchanged method machinery. One unused template lowers independently without publication. A four-node diamond now makes all four declarations visible. Borrowed inputs observe a later mutation, snapshots preserve the earlier value and a throwing argument preserves earlier effects.

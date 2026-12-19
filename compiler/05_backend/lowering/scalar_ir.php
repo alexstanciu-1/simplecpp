@@ -365,6 +365,7 @@ final class scalar_signature
 		foreach ($plan->projections() as [$i, $projection]) {
 			$type = $binding->descriptor_type($plan, $i);
 			$this->descriptors[] = match ($projection) {
+				generic_projection::table => 'policy_' . generic_call_binding::table_policy($binding->parameter_type(0)),
 				generic_projection::element => 'element_' . $this->element_storage($type),
 				generic_projection::replace => lowered_replacement::key($type),
 				generic_projection::layout, generic_projection::read, generic_projection::append => lowered_slot_layout::key($type, $projection),
@@ -372,6 +373,7 @@ final class scalar_signature
 				generic_projection::storage => generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
 			};
 		}
+		if ($plan->fixed_result) $this->result_slot = 'i64';
 	}
 
 	/** Aggregate slots retain their physical type through the result reload. */

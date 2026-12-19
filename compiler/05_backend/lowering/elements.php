@@ -74,7 +74,8 @@ trait Lowered_Elements
 	/** Address parameters refer to independent caller snapshots or borrowed input storage. */
 	public function element_body(ast_function_declaration $fn): scalar_function
 	{
-		$this->integer_element = $fn->return_type_def()->promises(Generic_Capabilities::INTEGER);
+		$element = array_values($fn->generic_arguments)[$fn->generic_summary->result];
+		$this->integer_element = $element->promises(Generic_Capabilities::INTEGER);
 		$signature = new scalar_signature($fn->name(), array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
 		$signature->forward_element($fn->generic_summary);
 		return $this->body($fn, signature: $signature);
@@ -94,7 +95,9 @@ trait Lowered_Elements
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value): void
 	{
-		if ($value instanceof ast_call_expression) {
+		if ($value instanceof ast_index_expression && $this->function->signature->shared?->collection) {
+			$this->collection_access($value, $to);
+		} elseif ($value instanceof ast_call_expression) {
 			$signature = $this->published_direct_signature($value);
 			$this->scoped(fn() => $this->bound_call($value, $signature, $to));
 		} elseif ($value instanceof ast_name_expression && $value->type_def() instanceof generic_parameter_type) {

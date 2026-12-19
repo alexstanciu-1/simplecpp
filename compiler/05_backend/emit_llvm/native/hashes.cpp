@@ -409,6 +409,7 @@ extern "C" void scpp_hash_record_read(const record_hash* table, int64_t key, voi
 }
 extern "C" int64_t scpp_hash_record_has(const record_hash* table, int64_t key) { return table->has(key); }
 extern "C" int64_t scpp_hash_record_size(const record_hash* table) { return table->size(); }
+extern "C" int64_t scpp_hash_vector_has(const vector_hash* table, int64_t key) { return table->has(key); }
 extern "C" int64_t scpp_hash_vector_size(const vector_hash* table) { return table->size(); }
 extern "C" int64_t scpp_hash_string_size(const scpp::hash_int64_string* table) { return table->size(); }
 extern "C" int64_t scpp_hash_int64_size(const scpp::hash_int64_int64* table) { return table->size(); }
@@ -516,6 +517,8 @@ extern "C" void* scpp_hash_nested_current(nested_hash* table, const int64_t* pos
 extern "C" void scpp_hash_string_assign(scpp::hash_int64_string* dst, const scpp::hash_int64_string* src) { *dst = *src; }
 extern "C" void scpp_hash_byte_assign(scpp::hash_uint8_int64* dst, const scpp::hash_uint8_int64* src) { *dst = *src; }
 extern "C" void scpp_hash_int64_assign(scpp::hash_int64_int64* dst, const scpp::hash_int64_int64* src) { *dst = *src; }
+extern "C" void* scpp_hash_string_int64_current(scpp::hash_string_int64* table, const int64_t* pos) { return &table->iteration_reference(*pos); }
+extern "C" void* scpp_hash_string_string_current(scpp::hash_string_string* table, const int64_t* pos) { return &table->iteration_reference(*pos); }
 extern "C" void* scpp_hash_int64_current(scpp::hash_int64_int64* table, const int64_t* pos) { return &table->iteration_reference(*pos); }
 extern "C" void* scpp_hash_string_current(scpp::hash_int64_string* table, const int64_t* pos) { return &table->iteration_reference(*pos); }
 

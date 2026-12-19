@@ -440,6 +440,7 @@ final class generic_vector_use
 enum generic_projection
 {
 	case element;
+	case table;
 	case storage;
 	case layout;
 	case range;
@@ -490,7 +491,9 @@ final class shared_generic_plan
 		public private(set) array $copies, public private(set) bool $worker_values,
 		?generic_operation_builder $stream, public private(set) array $shapes,
 		public private(set) array $statement_ends = [], public private(set) bool $ordinary = false,
-		public private(set) array $edges = [], public private(set) int $cost = 0, public private(set) bool $storage_only = false)
+		public private(set) array $edges = [], public private(set) int $cost = 0, public private(set) bool $storage_only = false,
+		public private(set) ?string $collection = null,
+		public private(set) bool $fixed_result = false)
 	{
 		$this->vector = $statement_ends && $shapes !== [];
 		$this->ranges = $stream?->ranges ?? [];
@@ -520,6 +523,7 @@ final class shared_generic_plan
 	/** @return array<string,array{int,generic_projection}> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
+		if ($this->collection === 'hash') return ['d0' => [0, generic_projection::element], 'table' => [1, generic_projection::table]];
 		if ($this->ordinary) return ['d0' => [$this->result, generic_projection::element]];
 		$ordered = [];
 		foreach ($this->vector ? $this->ranges : $this->needs as $i) {
@@ -546,7 +550,7 @@ final class shared_generic_plan
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->ranges, $this->projections(), $this->literal];
+		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->ranges, $this->projections(), $this->literal, $this->collection, $this->fixed_result];
 	}
 
 	/** A demanded composed input is supplied by the corresponding actual argument. */
@@ -658,7 +662,7 @@ final class Shared_Generics
 				if ($plan->callee === null) continue;
 				$target = $pending[$plan->callee] ?? $this->plans[$plan->callee];
 				// Old composed forwards supply only the common copy/drop prefix.
-				if ($target->ordinary && !$target->storage_only) return null;
+				if ($target->ordinary && (!$target->storage_only || $target->collection)) return null;
 				if ($plan->propagate($target)) $changed = true;
 			}
 		} while ($changed);

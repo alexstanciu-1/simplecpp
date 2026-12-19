@@ -204,6 +204,10 @@ trait Scalar_Calls
 			});
 			return $site->name === 'put' ? 0 : $this->function->load($out);
 		}
+		if ($method?->receiver_method && $site->name === 'has' && $site->receiver && self::integer_vector_hash($site->receiver->type_def())) {
+			$table = $this->collection_place($site->receiver);
+			return $this->function->define(scalar_opcode::hash_has, [$table, $this->hash_key($site->arguments[0])]);
+		}
 		if ($method?->receiver_method && ($cache = $site->receiver?->type_def()) instanceof weak_hash_type) {
 			if ($method === $cache->runtime_method('prune_expired')) return $this->function->define(scalar_opcode::hash_prune, [$this->collection_place($site->receiver)]);
 			if ($method === $cache->runtime_method('has')) {

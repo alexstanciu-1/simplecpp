@@ -2,6 +2,41 @@
 
 Doc Status: planning
 
+## Goal 3 results
+
+The [dev002 medians](goal3.csv) compare the Goal 3 worktree to `b74608652` on the same host and archives. Run [measure.py](../../../compiler/tests/compiler_capabilities/unified_collections/measure.py) from the root with a fresh output directory and the reference checkout. The driver validates each sum. Ten split configurations use Clang 18, libc++, -O2 and no ThinLTO. Three shuffled builds and eleven executions of 50,000 calls per workload give 30 build samples and 990 workload observations. Each column has an independent median. The final fixed-result Integer regression test was added after timing and is outside the timed wrappers.
+
+| Backend and visibility | Total build ms | PHP peak bytes | Emitted bytes | Optimized IR bytes | Stripped bytes |
+|---|---:|---:|---:|---:|---:|
+| C++ previous visible | 367.79 | 23,459,304 | 15,518 | 38,099 | 642,680 |
+| C++ unified opaque | 353.74 | 23,447,720 | 21,196 | 51,889 | 644,024 |
+| C++ unified visible | 363.96 | 23,449,320 | 26,303 | 43,626 | 643,160 |
+| LLVM previous visible | 235.35 | 23,682,760 | 16,166 | 17,543 | 844,672 |
+| LLVM unified opaque | 319.58 | 23,671,248 | 19,010 | 34,393 | 661,984 |
+| LLVM unified visible | 336.68 | 23,672,848 | 27,761 | 44,906 | 662,384 |
+
+| Time in ns per wrapper call | C++ previous visible | C++ visible | LLVM previous visible | LLVM visible |
+|---|---:|---:|---:|---:|
+| Count by iterating eight integers | 14.91 | 1.22 | 18.81 | 1.10 |
+| Forward an indexed integer | 1.75 | 1.12 | 1.75 | 2.19 |
+| Append to a second vector | 22.21 | 21.63 | 23.53 | 24.52 |
+| Count by iterating eight strings | 203.64 | 184.74 | 204.94 | 189.35 |
+| Copy and grow strings | 456.67 | 446.38 | 469.07 | 462.27 |
+| Traverse eight integer keys | 18.34 | 15.95 | 24.95 | 35.36 |
+| Integer lookup | 5.51 | 4.88 | 5.51 | 7.71 |
+| Traverse one string key | 21.00 | 5.09 | 23.82 | 10.86 |
+| String lookup | 23.87 | 17.77 | 24.95 | 20.78 |
+
+The integer loop only counts. The optimizer can eliminate the loop, so this is not evidence of payload scan bandwidth. The two tables have different sizes. Compare each workload horizontally. The nine visible wrappers retain zero direct calls to shared algorithms versus ten opaque calls. The old wrappers call specialized symbols which this counter excludes.
+
+The first version selected a key and requested a second reference for each snapshot. Using the provider's value iteration reduced visible integer traversal from 28.15 to 15.95 ns in C++ and from 46.93 to 35.36 ns in LLVM. C++ optimized IR now calls iteration_next directly. LLVM still calls the separate native policy for the limit and each advance. Compare exposing just those operations before changing defaults. Visible LLVM native compilation and linking rose from 106.30 to 213.32 ms. Its smaller stripped binary coexists with larger optimized IR. Three builds cannot establish small timing differences.
+
+The [coverage checks](coverage.md#goal-3-observations) include both split suites under specialization and three unified visibility policies with ASan and UBSan. The existing dev002 allocation mismatch exclusion applies. Each policy passed 162 incremental edits on each backend, including 152 successful clean comparisons and ten diagnostic and recovery checks. A same-cost edit from index zero to one previously left a stale visible caller. Changes in a visible body owner now invalidate callers even when the summary is identical.
+
+The final fixed-tree run of `ctest --preset default -j24` passed 960 of 990 tests. All 30 failing names matched the earlier baseline. Two earlier runs overlapped file transfers and had additional failures that passed in isolation. One reported incomplete PHP source during transfer. Use a fixed checkout for the entire replay.
+
+Handwritten compiler PHP changed by +516 and −29 lines including the shared native adapter renderer. Private native support added four lines. Tests and measurement tooling changed by +416 and −7 lines. The generator and generated sources are unchanged. The six pre-existing style findings in prepare.php reproduce on the reference.
+
 ## Goal 2 results
 
 The [dev002 medians](goal2.csv) use the Goal 1 protocol below. The candidate is the Goal 2 worktree on `1249c5f98`. The same run includes fresh measurements of the frozen reference. These are split builds without ThinLTO. Three builds give a useful warning about cost, with limited precision. Each execution column has eleven samples. The throughput workload uses the same functions as before. Additional unused declarations in the fixture can affect frontend work.

@@ -85,8 +85,11 @@ final class Incremental_Project
 		$program = new prepared_program($entry, $files, new prepared_entry($files[$entry], $this->target), $session);
 		$changed = $session->preparation_work->emission_sources();
 		$visibility = $program->dependencies->generic_functions()?->visibility ?? [];
+		// A visible body can change while its physical requirements and cost stay identical.
+		$owners = $changed;
 		foreach ($visibility + $this->visibility as $path => $_) {
-			if (($visibility[$path] ?? null) != ($this->visibility[$path] ?? null)) $changed[$path] = true;
+			if (($visibility[$path] ?? null) != ($this->visibility[$path] ?? null)
+				|| array_any($visibility[$path]->sources, static fn(string $owner): bool => isset($owners[$owner]))) $changed[$path] = true;
 		}
 		if (($this->output !== null) && ($this->output->entry_path !== $entry)) {
 			$changed[$entry] = true;

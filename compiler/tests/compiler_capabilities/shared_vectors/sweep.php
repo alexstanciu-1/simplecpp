@@ -18,16 +18,16 @@ $baseline = [
 ];
 $shared = [
 	'int' => 'AAAAAAAAAAAEAEEA',
-	'string' => 'AAAAAAAAAAAEAELA',
+	'string' => 'AAAAAAAAAAAEAEEA',
 	'S' => 'AAEEAAAAAAAEAEEE',
-	'vector<S>' => 'AAEEAAAAAAAEAELE',
-	'vector<C>' => 'AAEEAAAAAAAEAELE',
+	'vector<S>' => 'AAEEAAAAAAAEAEEE',
+	'vector<C>' => 'AAEEAAAAAAAEAEEE',
 	'bool' => 'AAAAAAAAAAAEALLE',
 	'?int' => 'AAEEAAAAAAAEAELE',
 	'weak<S>' => 'AALLAAAAAAAEAEEE',
 	'C' => 'AAEEAAAAAAAEAEEE',
-	'vector<int>' => 'AAAAAAAAAAAEAELA',
-	'vector<string>' => 'AAAAAAAAAAAEAELE',
+	'vector<int>' => 'AAAAAAAAAAAEAEEA',
+	'vector<string>' => 'AAAAAAAAAAAEAEEE',
 	'uint32' => 'AAAAAAAAAAAEALLE',
 ];
 $operations = [
@@ -49,8 +49,8 @@ $operations = [
 	'copy'=>['vector<T>','return $a;']
 ];
 foreach ($baseline as $row => $types) foreach ($types as $t) {
-	foreach (['concrete', 'spec', 'share'] as $mode) {
-		putenv('SCPP_SHARED_GENERICS=' . (int)($mode === 'share'));
+	foreach (['concrete', 'spec', 'share', 'unified'] as $mode) {
+		putenv('SCPP_SHARED_GENERICS=' . ($mode === 'unified' ? $mode : (int)($mode === 'share')));
 		$seen = '';
 		foreach ($operations as $op => $spec) {
 			[$ret, $body] = $spec;
@@ -66,6 +66,11 @@ foreach ($baseline as $row => $types) foreach ($types as $t) {
 		}
 		echo "$t $mode $seen\n";
 		$expected = $mode === 'share' ? $shared[$t] : str_replace('A', 'E', $shared[$t]);
+		if ($mode === 'unified') $expected = match ($t) {
+			'int', 'string', 'vector<int>' => 'AAAAAAAAAAAEAAAA',
+			'C', 'weak<S>', 'uint32', 'bool', 'vector<string>' => 'AAAAAAAAAAAEAAAE',
+			default => $shared[$t],
+		};
 		foreach (str_split($row) as $i => $old) {
 			if ($old === 'E' && !str_contains('EA', $seen[$i])) throw new RuntimeException("Lost $t operation $i");
 		}

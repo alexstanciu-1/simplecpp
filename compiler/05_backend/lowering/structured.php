@@ -108,6 +108,10 @@ final class structured_unit
 	private function descriptor(string $kind): void
 	{
 		if (isset($this->descriptors[$kind])) return;
+		if (str_starts_with($kind, 'policy_')) {
+			$this->descriptors[$kind] = new table_provider(substr($kind, 7));
+			return;
+		}
 		if (str_starts_with($kind, 'element_')) {
 			$layout = new lowered_element_layout(substr($kind, 8));
 			if (!$layout->aggregate && !$layout->owner && !isset(type_registry::NATIVE_STORAGE[$layout->copy])) $this->descriptor($layout->copy);

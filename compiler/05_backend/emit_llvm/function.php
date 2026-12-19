@@ -12,6 +12,62 @@ trait Scalar_Llvm_Function
 {
 	use Llvm_Parallel, Llvm_Boxes;
 
+	/** Use the checked dense-storage primitives and native table policy. @param lowered_cleanup_local[] $actions */
+	private function collection_leaf(collection_leaf $s, Llvm_Control $flow, array $actions, bool $hash): string
+	{
+		$base = self::operand($s->receiver);
+		$input = $s->input ? self::operand($s->input) : 'null';
+		$index = self::operand($s->index);
+		$out = $s->output ? self::operand($s->output) : 'null';
+		$key = $s->key ? self::operand($s->key) : 'null';
+		$id = $flow->name('collection');
+		if ($hash) {
+			$op = array_search($s->op, table_provider::OPS, true);
+			if ($s->op === 'snapshot') {
+				$slot = self::operand($s->slot);
+				return $flow->call("ptr %table(i64 $op, ptr $base, i64 $index, ptr $key, ptr $out, ptr $slot)", $id, $actions);
+			}
+			return $flow->call("ptr %table(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
+		}
+		if (in_array($s->op, ['count', 'empty', 'has', 'capacity', 'next'], true)) {
+			$text = self::vector_header($base, $id, $s->op === 'capacity');
+			if ($s->op === 'next') {
+				$slot = $s->slot->name;
+				return $text . "  %$id.pos = load i64, ptr $key\n  %$id.live = icmp ult i64 %$id.pos, %$id\n"
+					. "  %$id.bound = icmp ult i64 %$id.pos, $index\n  %$id.ok = and i1 %$id.live, %$id.bound\n"
+					. "  %$id.ready = zext i1 %$id.ok to i64\n  store i64 %$id.ready, ptr $out\n"
+					. "  %$id.addr = getelementptr i8, ptr $base, i64 8\n  %$id.data = load ptr, ptr %$id.addr\n"
+					. "  %$id.width = load i64, ptr %d0\n  %$id.offset = mul i64 %$id.pos, %$id.width\n"
+					. "  %$slot = getelementptr i8, ptr %$id.data, i64 %$id.offset\n"
+					. "  %$id.new = add i64 %$id.pos, %$id.ready\n  store i64 %$id.new, ptr $key\n";
+			}
+			if ($s->op === 'empty' || $s->op === 'has') {
+				$test = $s->op === 'empty' ? "eq i64 %$id, 0" : "ult i64 $index, %$id";
+				$text .= "  %$id.test = icmp $test\n  %$id.flag = zext i1 %$id.test to i64\n";
+				$id .= '.flag';
+			}
+			return $text . "  store i64 %$id, ptr $out\n";
+		}
+		[$symbol, $type, $args, $decl] = match ($s->op) {
+			'row' => ['at', 'ptr', ", i64 $index, i64 " . generic_collection_layout::vector->stride(), ', i64, i64'],
+			'slot' => ['at', 'ptr', ", i64 $index, i64 %$id.width", ', i64, i64'],
+			'append' => ['append_snapshot', 'void', ", ptr $input", ', ptr'],
+			'clear' => ['clear', 'void', '', ''],
+			'reserve' => ['reserve', 'void', ", i64 $index, i64 %$id.width", ', i64, i64'],
+			'resize' => ['resize', 'void', ", i64 $index, ptr $input, i64 %$id.width", ', i64, ptr, i64'],
+			'remove' => ['remove', 'i64', ", i64 $index", ', i64'],
+		};
+		$name = "$type @scpp_seq_$symbol";
+		$helper = match ($symbol) {
+			'remove', 'clear', 'append_snapshot' => "seq_$symbol",
+			default => $name,
+		};
+		$this->scalar_helpers[$helper] = "declare $name(ptr$decl)\n";
+		$text = str_contains($args, '.width') ? "  %$id.width = load i64, ptr %d0\n" : '';
+		$text .= $flow->call("$name(ptr $base$args)", $type === 'void' ? '' : ($s->slot?->name ?? $id), $actions);
+		return $type === 'i64' ? $text . "  store i64 %$id, ptr $out\n" : $text;
+	}
+
 	/** Emit the prepared operations and terminator for one function. */
 	private function definition(scalar_function $fn, ?string $header = null, string $entry = ''): string
 	{
@@ -53,6 +109,14 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if (!$flow->open) continue;
+			if ($step instanceof collection_word_result) {
+				$text .= "  store i64 " . self::operand($step->word) . ", ptr %out\n";
+				continue;
+			}
+			if ($step instanceof collection_leaf) {
+				$text .= $this->collection_leaf($step, $flow, $actions, $fn->signature->shared->collection === 'hash');
+				continue;
+			}
 			if ($step instanceof lowered_element) {
 				$to = $step->to->name;
 				$from = $step->from->name;
@@ -147,7 +211,10 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_vector_binding) {
 				$source = self::operand($step->source);
-				if ($step->source instanceof scalar_place) {
+				if ($step->slot->type === 'string') {
+					$this->scalar_helpers['ptr @scpp_seq_at'] = "declare ptr @scpp_seq_at(ptr, i64, i64)\n";
+					$call = "ptr @scpp_seq_at(ptr $source, i64 %$step->index, i64 " . lowered_slot_layout::TEXT_STRIDE . ")";
+				} elseif ($step->source instanceof scalar_place) {
 					$this->scalar_helpers['vec_slot'] = "declare ptr @scpp_vec_slot(ptr, i64)\n";
 					$call = "ptr @scpp_vec_slot(ptr $source, i64 %$step->index)";
 				} else {

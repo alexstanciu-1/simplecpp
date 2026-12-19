@@ -88,6 +88,14 @@ trait Scalar_Cpp_Function
 				foreach ($step->transferred() as $guard) $text .= "    guard_$guard->name.receiver = nullptr;\n";
 				$step = $step->step;
 			}
+			if ($step instanceof collection_word_result) {
+				$text .= "    ::new (out) int64_t(" . $this->value($step->word) . ");\n";
+				continue;
+			}
+			if ($step instanceof collection_leaf) {
+				$text .= Cpp_Generics::leaf($step, $this->value($step->index), $step->receiver->type === 'table');
+				continue;
+			}
 			if ($step instanceof lowered_element) {
 				$to = $step->to->name;
 				$from = $step->from->name;
@@ -146,7 +154,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_hash_binding) {
 				$current = $step->table->name . '.current(' . $step->position->name . ')';
-				if (in_array($step->table->type, ['hash_string', 'hash_byte', 'hash_int64'], true))
+				if (in_array($step->table->type, ['hash_string', 'hash_byte', 'hash_int64', 'hash_string_int64', 'hash_string_string'], true))
 					$current = $step->table->name . '.iteration_reference(' . $step->position->name . ')';
 				if (in_array($step->table->type, ['hash_callable', 'hash_integer_owner', 'hash_identity_owner'], true)
 					|| lowered_weak_hash::tryFrom($step->table->type)?->iteration_slot() === builtin_drop::weak) $current .= '.control';

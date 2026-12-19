@@ -26,7 +26,9 @@ trait Lowered_Returns
 	private function return_value(ast_return_statement $statement): void
 	{
 		if ($this->function->signature->output === 'element') {
-			$this->element_construct(new scalar_place('out', 'element'), $statement->value);
+			if ($statement->value && $this->function->signature->shared?->fixed_result) {
+				$this->function->instructions[] = new collection_word_result($this->value($statement->value));
+			} elseif ($statement->value) $this->element_construct(new scalar_place('out', 'element'), $statement->value);
 			$this->function->return_kind = scalar_return::absent;
 			return;
 		}

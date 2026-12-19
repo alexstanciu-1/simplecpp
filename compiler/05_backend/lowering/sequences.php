@@ -382,7 +382,7 @@ trait Lowered_Sequences
 		$optional = self::optional_collection_element($element);
 		$optional_record = $element instanceof nullable_record_type_definition;
 		$borrow = $s->value instanceof ast_writable_element;
-		$addressable = $element instanceof record_type_definition || $handle !== null;
+		$addressable = $element instanceof record_type_definition || $handle !== null || $nested_vector;
 		if ((!$addressable && ($borrow || (!$nested_vector && $optional === null && !$optional_record)))
 			|| $s->keys_only || ($borrow && $s->destination !== $s->value)
 			|| $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);

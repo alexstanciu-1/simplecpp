@@ -996,7 +996,7 @@ trait Lowered_Collections
 	/** Iterate a live string vector up to its original extent and copy each element. */
 	private function string_vector_loop(ast_foreach_statement $s, ?scalar_place $table = null, ?\Closure $select = null): void
 	{
-		if ($s->keys_only || $s->value instanceof ast_writable_element || $s->destination !== $s->value || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if ($s->keys_only || $s->destination !== $s->value || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table ??= $this->string_vector_operand($s->source_value, false);
 		$limit = $this->function->define(scalar_opcode::vector_size, [$table]);
 		$position = $this->function->place();
@@ -1018,10 +1018,16 @@ trait Lowered_Collections
 		$this->function->instructions[] = $body;
 		$this->scoped(function () use ($s, $table, $index, $position, $select) {
 			if ($select !== null) $table = $select();
-			$item = $this->locals[spl_object_id($s->value)] = $this->function->place('string');
-			$this->function->define(scalar_opcode::vector_read_string, [$table, $index, $item]);
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
-			++$this->next_guard;
+			if ($s->value instanceof ast_writable_element) {
+				$item = $this->function->temporary_place('string');
+				$this->function->instructions[] = new lowered_vector_binding($table, $index, $item);
+			} else {
+				$item = $this->function->place('string');
+				$this->function->define(scalar_opcode::vector_read_string, [$table, $index, $item]);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
+				++$this->next_guard;
+			}
+			$this->locals[spl_object_id($s->value)] = $item;
 			if ($s->key !== null) $this->initialize($s->key, $index);
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
 			$this->block_statements($s->body);

@@ -1,0 +1,56 @@
+"""From root on dev002. Arguments are a fresh output directory and reference checkout."""
+import csv
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import time
+
+sys.path.insert(0, 'experiments/generic_visibility')
+from run import build, cc, execute, measure, root, run, src
+
+here = Path(__file__).parent
+app = root / 'input'
+app.mkdir()
+for name in ['module.json', 'ops.phs']:
+    shutil.copy(here / name, app / name)
+shutil.copy(here / 'workload.inc', app / 'main.phs')
+keys = []
+for backend in ['cpp', 'llvm']:
+    run(cc + (['-DCPP'] if backend == 'cpp' else []) + ['-c', src / 'collections.cpp', '-o', root / (backend + '.o')])
+    for route in ['spec', 'old', 'oldvisible', 'shared', 'visible']:
+        keys.append(f'split-{backend}-{route}-plain')
+
+samples = []
+def compile_one(key, iteration):
+    _, backend, mode, _ = key.split('-')
+    old = mode.startswith('old') or mode == 'spec'
+    compiler = Path(sys.argv[2] if old else '.') / 'compiler/tools/lowered_ir.php'
+    policy = 'visible' if mode.endswith('visible') else 'shared'
+    env = dict(os.environ, SCPP_SHARED_GENERICS='0' if mode == 'spec' else 'unified',
+               SCPP_GENERIC_VISIBILITY=policy)
+    dest = root / ('split' + backend + mode)
+    start = time.perf_counter()
+    m = json.loads(run(['php', compiler, backend, app / 'module.json', dest], env=env))
+    wall = (time.perf_counter() - start) * 1000
+    native = build(key)[-1]
+    result = [wall, m['total_ns'] / 1e6, m['process_peak_bytes'], native, wall + native]
+    samples.append([key, iteration, *result])
+    return result
+
+def timed(key, iteration):
+    result = execute(key, iteration + 1)
+    samples.append([key, iteration, *result])
+    return result
+
+compile_times = measure(keys, compile_one, 3)
+sizes = {key: build(key, True) for key in keys}
+times = measure(keys, timed, 11)
+(root / 'samples.json').write_text(json.dumps(samples))
+with (root / 'results.csv').open('w') as stream:
+    writer = csv.writer(stream, lineterminator='\n')
+    writer.writerow('backend,mode,php_ms,lower_emit_ms,php_peak,native_ms,total_ms,emitted,ir,text,stripped,hot_calls,int_loop,forward,transfer,string_loop,string_grow,int_table,int_lookup,text_table,text_lookup'.split(','))
+    for key in sorted(keys):
+        writer.writerow([*key.split('-')[1:3], *compile_times[key], *sizes[key][:4],
+                         sum(v[0] for v in sizes[key][4].values()), *times[key]])

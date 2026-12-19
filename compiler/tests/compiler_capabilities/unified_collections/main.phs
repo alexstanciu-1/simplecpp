@@ -1,0 +1,61 @@
+function verify():int {
+    $a vector<int> = [31,7];
+    $b vector<int> = [];
+    transfer<int>($a,$b);
+    grow<int>($a,100);
+    if (tally<int>($a)!==102 || read_item<int>($a,101)!==31 || $b[0]!==31) {return 1;}
+    exchange<int>($a,0,1);
+    repeat_first<int>($a);
+    if ($a[100]!==7 || !erase<int>($a,0) || erase<int>($a,500)) {return 2;}
+    $s="long string to exercise independent storage before growth";
+    $v vector<string> = [$s,"b"];
+    grow<string>($v,80);
+    exchange<string>($v,0,1);
+    if (read_item<string>($v,1)!==$s || $v[0]!=="b") {return 3;}
+    rebuild<string>($v,$s,5);
+    fill<string>($v,"new");
+    if (tally<string>($v)!==5 || $v[4]!=="new") {return 4;}
+    $rows vector<vector<int>> = [$a,$a];
+    fill<vector<int>>($rows,$b);
+    grow<vector<int>>($rows,5);
+    if ($rows[5][0]!==31 || $rows[1][0]!==31) {return 5;}
+    $h hash<int,string> = [];
+    put<int,string>($h,"a\0b",1);
+    put<int,string>($h,"a",2);
+    put<int,string>($h,"a",3);
+    if (!present<int,string>($h,"a\0b") || lookup<int,string>($h,"a")!==3) {return 6;}
+    if (!remove_key<int,string>($h,"a") || entries<int,string>($h)!==1) {return 7;}
+    put<int,string>($h,"a",4);
+    overwrite<int,string>($h,7);
+    if ($h["a"]!==7 || $h["a\0b"]!==7 || entries<int,string>($h)!==2) {return 8;}
+    $texts hash<string,int> = [];
+    put<string,int>($texts,3,$s);
+    $prev = lookup<string,int>($texts,3);
+    overwrite<string,int>($texts,"next");
+    if ($prev!==$s || $texts[3]!=="next" || entries<string,int>($texts)!==1) {return 9;}
+    $map hash<vector<int>,int> = [];
+    put<vector<int>,int>($map,1,$b);
+    if (!present<vector<int>,int>($map,1) || present<vector<int>,int>($map,2)) {return 10;}
+    $copy = lookup<vector<int>,int>($map,1);
+    $copy[0]=0;
+    if ($map[1][0]!==31) {return 11;}
+    if (nested<int>($rows)!==31) {return 12;}
+    $ids hash<int,int> = [];
+    if (oldest<int,int>($ids,99)!==99) {return 13;}
+    put<int,int>($ids,1,77);
+    put<int,int>($ids,2,88);
+    remove_key<int,int>($ids,1);
+    put<int,int>($ids,1,66);
+    if (oldest<int,int>($ids,99)!==88 || lookup<int,int>($ids,1)!==66) {return 14;}
+    $names hash<string,string> = [];
+    put<string,string>($names,$s,"a");
+    put<string,string>($names,"b",$s);
+    remove_key<string,string>($names,$s);
+    if (oldest<string,string>($names,"")!==$s || lookup<string,string>($names,"b")!==$s) {return 15;}
+    transfer<int>($b,$b);
+    if (count($b)!==2 || $b[1]!==31) {return 16;}
+    $narrow vector<uint16> = [65535];
+    if (plus_ten<uint16>($narrow)!==65545 || plus_ten<int>($b)!==41) {return 17;}
+    return 0;
+}
+return verify();

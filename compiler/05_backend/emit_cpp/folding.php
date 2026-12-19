@@ -42,7 +42,9 @@ final class Cpp_Scalar_Uses
 			elseif ($step instanceof lowered_hash_slot) $this->count($step->key);
 			elseif ($step instanceof lowered_destination_append) {
 				foreach ($step->fields as $field) $this->count($field);
-			} elseif ($step instanceof lowered_vector_binding || $step instanceof lowered_sequence_op) $this->count($step->index);
+			} elseif ($step instanceof collection_leaf) $this->count($step->index);
+			elseif ($step instanceof collection_word_result) $this->count($step->word);
+			elseif ($step instanceof lowered_vector_binding || $step instanceof lowered_sequence_op) $this->count($step->index);
 			elseif ($step instanceof lowered_exit || $step instanceof scalar_store) $this->count($step->value);
 			elseif ($step instanceof lowered_branch) {
 				$this->count($step->left);
