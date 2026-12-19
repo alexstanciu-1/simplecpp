@@ -164,6 +164,11 @@ expressions may observe or extract these states.
 
 ## Authored generic free functions
 
+The [constraint rules](metaprogramming_contract.md#generic-capability-composition)
+apply independently to each type parameter. For example, `identity<T>`
+without a where clause requires Element. In `Pair<V,K> where K: Equatable`,
+only V defaults to Element. K needs separate evidence for any copy.
+
 A PHS free function can declare one or two type parameters. A call can write the
 arguments directly after the function name, as in
 `locate<string>($text, $start, $end)` or `make_binding<string, int>($name, $id)`.
@@ -229,7 +234,7 @@ rules.
 For example, `element_at<T>(const vector<T> &$items, int $index): T` takes
 an independent integer index. A generic search can take a needle of type `T`
 and return `?int`. A declaration with
-`where T: Copyable, Equatable` can compare two values of `T` with `===`.
+`where T: Copyable, Equatable` can compare two values of `T` with `===` or `!==`.
 The concrete type supplies its existing same-type identity rule, including
 object identity for shared handles. A nullable value satisfies `Equatable`
 when its whole-value strict comparison is available in the generic body's

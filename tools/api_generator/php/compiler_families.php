@@ -2,6 +2,36 @@
 declare(strict_types=1);
 namespace Scpp\Api;
 
+/** Named authored promises. Keep source permissions separate from the native storage bitset. */
+const GENERIC_REQUIREMENTS = [
+    'Copyable' => [], 'Equatable' => [], 'DefaultConstructible' => [], 'Movable' => [],
+    'Element' => ['Copyable'],
+    'Integer' => ['Element', 'Movable', 'DefaultConstructible', 'Equatable'],
+];
+
+/** Resolve once at generation. The high bit records an omitted constraint at its declaration. */
+function compilerGenericPromises(array $requirements): array {
+    requireThat(count($requirements) <= 7, 'Generic capability mask overflow');
+    $bits = $pending = $resolved = [];
+    foreach ($requirements as $name => $_) $bits[$name] = 1 << count($bits);
+    $visit = function (string $name) use (&$visit, &$pending, &$resolved, $requirements, $bits): int {
+        requireThat(isset($bits[$name]), "Unknown generic implication: $name");
+        requireThat(!isset($pending[$name]), "Cyclic generic implication: $name");
+        if (isset($resolved[$name])) return $resolved[$name];
+        $pending[$name] = true;
+        $mask = $bits[$name];
+        foreach ($requirements[$name] as $dependency) $mask |= $visit($dependency);
+        unset($pending[$name]);
+        return $resolved[$name] = $mask;
+    };
+    $implied = [];
+    foreach ($bits as $name => $bit) {
+        $extra = $visit($name) ^ $bit;
+        if ($extra) $implied[$bit] = $extra;
+    }
+    return [$bits, $implied];
+}
+
 /** Expand mixed numeric families before conversions derive their operator permissions. */
 function compilerMixedNumericOperations(object $compiler, array $definitions): object {
     if (!isset($compiler->mixed_numeric_operators)) return $compiler;

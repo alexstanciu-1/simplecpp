@@ -184,28 +184,25 @@ final class Record_Syntax
 			$parameters[] = $name;
 		} while ($c->is(token_kind::comma));
 		$c->close_type();
-		return self::constraints($c, $parameters, true);
+		return self::constraints($c, $parameters);
 	}
 
 	/** Preserve declaration order even when where clauses appear in a different order.
 	 * @param string[] $parameters @return array<string,int> */
-	public static function constraints(Syntax_Cursor $c, array $parameters /** list<string> */, bool $record): array /** array<string,int> */
+	public static function constraints(Syntax_Cursor $c, array $parameters /** list<string> */): array /** array<string,int> */
 	{
-		$at = $c->offset();
-		if ($c->name(token_kind::identifier) !== 'where') {
-			throw new diagnostic($c->tokens->source, $at, 'Generic ' . ($record ? 'data structs' : 'functions') . ' require Copyable, Movable or DefaultConstructible constraints');
-		}
-		$constraints = array_fill_keys($parameters, 0);
-		foreach ($parameters as $position => $_) {
-			if ($position > 0) $c->take(token_kind::comma, ', between type parameter constraints');
+		$constraints = array_fill_keys($parameters, Generic_Capabilities::IMPLICIT_ELEMENT);
+		if (!$c->is(token_kind::identifier) || $c->tokens->text_at($c->position()) !== 'where') return $constraints;
+		$c->take(token_kind::identifier, 'where');
+		do {
 			$at = $c->offset();
 			$name = $c->name(token_kind::identifier);
-			if (($constraints[$name] ?? null) !== 0) {
-				throw new diagnostic($c->tokens->source, $at, 'Expected one constraint for each type parameter: ' . $name);
+			if (($constraints[$name] ?? null) !== Generic_Capabilities::IMPLICIT_ELEMENT) {
+				throw new diagnostic($c->tokens->source, $at, 'Unknown or duplicate constrained type parameter: ' . $name);
 			}
 			$c->take(token_kind::colon, ':');
+			$constraints[$name] = 0;
 			do {
-				if ($constraints[$name]) $c->take(token_kind::comma, ',');
 				$at = $c->offset();
 				$word = $c->name(token_kind::identifier);
 				$flag = Generic_Capabilities::FLAGS[$word] ?? 0;
@@ -213,12 +210,10 @@ final class Record_Syntax
 					throw new diagnostic($c->tokens->source, $at, 'Unknown or duplicate generic capability: ' . $word);
 				}
 				$constraints[$name] |= $flag;
-			} while ($c->is(token_kind::comma) && ($c->tokens->tokens[$c->position() + 2]->kind ?? null) !== token_kind::colon);
-			if ($constraints[$name] === Generic_Capabilities::EQUALITY) {
-				throw new diagnostic($c->tokens->source, $at, $record ? 'Generic data struct type parameters require Copyable: ' . $name : 'Expected Copyable generic capability');
-			}
-		}
-		return $constraints;
+				if (!$c->is(token_kind::comma)) return $constraints;
+				$c->take(token_kind::comma, ',');
+			} while (!$c->next_is(token_kind::colon));
+		} while (true);
 	}
 
 	/**

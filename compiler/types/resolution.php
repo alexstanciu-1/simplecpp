@@ -428,7 +428,17 @@ final class Type_Resolution
 		if ($record_family !== null) {
 			$arguments = $key === null ? [$element] : [$element, $key];
 			foreach (array_values($record_family->generic_parameters) as $position => $flags) {
-				Generic_Capabilities::require_argument($arguments[$position], $position ? $second : $child, $flags, 'Generic record argument', $record_family->source()->flavor);
+				$argument = $arguments[$position];
+				$site = $position ? $second : $child;
+				$flavor = $record_family->source()->flavor;
+				if ($watcher instanceof record_type_definition && Resolved_Value::storage_mode($argument) === value_storage_mode::inline) {
+					$layout = Resolved_Value::payload($argument);
+					if ($layout instanceof record_type_definition && !$layout->layout_ready()) {
+						$watcher->defer_argument(new pending_generic_argument($layout, $argument, $site, $flags, $flavor));
+						continue;
+					}
+				}
+				Generic_Capabilities::require_argument($argument, $site, $flags, 'Generic record argument', $flavor);
 			}
 			$record = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches());
 			$type = $record->definition;

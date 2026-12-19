@@ -50,6 +50,9 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** @var \WeakMap<record_type_definition,\WeakReference<class_union_type_definition>>|null */
 	private ?\WeakMap $class_unions = null;
 
+	/** Checked before publication and discarded on either exit. @var pending_generic_argument[] */
+	private array $pending_arguments /** list<pending_generic_argument> */ = [];
+
 	/** PREP FACTS */
 	/** Prepared fact: aggregate operations folded as inline members settle. */
 	private int $storage /** uint32 */ = 0;
@@ -244,6 +247,11 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->layout_state === record_layout_state::ready;
 	}
 
+	public function defer_argument(pending_generic_argument $argument): void
+	{
+		$this->pending_arguments[] = $argument;
+	}
+
 	/** Resolve children first; diagnose inline cycles and the deferred recursive concrete-field boundary.
 	 * @param bool[] $active @param array<string,compiler_diagnostic> $failed */
 	public function prepare_layout(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */, bool $concrete_field = false,
@@ -279,6 +287,7 @@ final class record_type_definition extends inheritable_type_definition implement
 			$failed[$this->name] = $error;
 			throw $error;
 		} finally {
+			$this->pending_arguments = [];
 			unset($active[$this->name]);
 		}
 	}
@@ -494,6 +503,11 @@ final class record_type_definition extends inheritable_type_definition implement
 			}
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
+		// Reuse this traversal's cycle checks even for unused binders with no physical field.
+		foreach ($this->pending_arguments as $pending) {
+			$pending->layout->prepare_layout($symbols, $active, $work, $failed, generic_argument: true);
+			Generic_Capabilities::require_argument($pending->argument, $pending->site, $pending->flags, 'Generic record argument', $pending->flavor);
+		}
 		// Nested authored bodies share one presence guard only when no managed
 		// siblings require interleaved release or throwing acquisition.
 		if ($storage & Value_Storage::NESTED_DROP) {

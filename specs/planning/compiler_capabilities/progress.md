@@ -2,7 +2,9 @@
 
 Doc Status: planning
 
-Last reviewed: 2026-12-18
+Last reviewed: 2026-12-19
+
+**Composition 2.2** — [Operator composition and generic constraints](operator_composition.md). Audit complete. The [G1–G2 audit](generic_capabilities_and_descriptors.md) records the agreed Element default and Integer implications, implementation slices and review decisions. G1 complete with [eligibility and measurements](generic_capabilities_and_descriptors.md#g1-results). G2 awaits review.
 
 **Composition 2.1** — [Operator capability discovery](operator_discovery.md). OD1–OD8 complete. Generic Equatable accepts nullable values with whole-value strict identity. The 6,468 expression comparisons matched baseline. Typed Python vector membership still has a lowering gap.
 

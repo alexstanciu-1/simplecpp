@@ -6,6 +6,43 @@ Preparation resolves declared parameter kinds and constraints before materializa
 
 Materialize requested concrete operations and record dependencies for incremental reuse. Runtime metadata publishes the supported applications and their native requirements. An unresolved or unsatisfied requirement fails at the requesting boundary. See [runtime bindings](../compiler/docs/runtime_bindings.md) and [runtime publication](runtime_public_headers.md).
 
+## Generic capability composition
+
+Each PHS declaration binds its type parameters in declaration order. An omitted
+constraint for a parameter means `Element`. This applies independently to free
+functions, data structs and method parameters. A written capability list
+replaces that default for its parameter and includes its transitive promises.
+A where clause may name a subset in any order. Unknown or repeated names,
+repeated clauses for a parameter and empty lists are errors. Diagnostics for
+a failed default identify the implicit Element requirement.
+
+Check the body against its promises even without calls. A stronger promise
+can satisfy a weaker one across a generic call. Two unrelated parameters
+remain distinct even when a caller supplies the same type. Inferring a type
+argument does not infer a requirement from the body. Concrete substitution
+still checks the actual slot, operation, visibility and publication.
+
+`Element` entails `Copyable`. It requires storable, independently copyable
+values with a proven nonthrowing relocation into aligned inactive storage,
+nonthrowing destruction and a legal replacement operation. Relocation ends
+the old lifetime exactly once. A staged replacement may acquire a copy that
+throws before commit. Neither missing native evidence nor an address-fixed
+lifetime supplies relocation. Public move syntax, default construction,
+comparison, thread transfer and key semantics are independent. Element
+does not publish a collection specialization. A concrete vector erase must
+also prove a nonthrowing shift under its slot and reference rules. Hash
+keys additionally need stable hashing and compatible key equality.
+
+`Integer` selects the active arithmetic integer family. It entails `Element`,
+`Movable`, `DefaultConstructible` and `Equatable`. Integer representation alone
+does not qualify an enum or compatibility-only uint64. This stage exposes
+the family and these promises for generic binding and forwarding. Arithmetic
+and casts on a symbolic integer parameter remain deferred.
+
+`Equatable` can stand alone. It permits strict identity and its complement
+between two values of the same binder, preserving evaluation and failure
+order. It grants no copy, loose equality, ordering or hashing permission.
+
 ## Implicit storage capability
 
 Storage requires a representation, a way to begin and end a live value, and

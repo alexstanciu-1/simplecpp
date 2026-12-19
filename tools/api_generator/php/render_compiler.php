@@ -353,6 +353,14 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     $conditions = compilerConditionPlan($compiler, $definitions);
     $comparisons = compilerComparisonPlan($compiler, $definitions, names(at(at($metadata, 'string'), 'operations')));
     $binary = compilerBinaryPlan($compiler, $definitions, $comparisons, $types, names(at(at($metadata, 'string'), 'operations')));
+    foreach ($definitions as $identity => $definition) {
+        // Integer providers use native scalar storage, value copy, move and zero initialization.
+        // A catalog without strict identity cannot publish the Integer promise.
+        if ($definition['strategy'] === 'integer' && isset($compiler->strict_identity)) {
+            requireThat(isset($binary[$identity]['identical'], $binary[$identity]['not_identical'])
+                && digits($types[$identity]) <= 63, "Invalid generic Integer provider: $identity");
+        }
+    }
     $output = compilerOutputPlan($compiler, $definitions);
     $fromString = compilerFromStringPlan($compiler, $definitions);
     $phpOutputTransport = [
@@ -913,6 +921,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     }
     $exception = $runtime === null ? coreExceptionBinding($metadata) : ($runtime['exception'] ?? null);
     $asyncTypes = array_map(static fn(string $name): string => 'type_' . $name . '::class', array_unique($runtimeTypes));
+    [$genericFlags, $implications] = compilerGenericPromises(GENERIC_REQUIREMENTS);
     $numericScalars = [];
     foreach ($definitions as $definition) {
         if ($definition['strategy'] === 'integer' || $definition['strategy'] === 'floating') {
@@ -938,6 +947,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
     }
     $files['types/registry.php'] = strtr(readFile(__DIR__ . '/../templates/core/type_registry.php.tpl'), [
+        '@generic_flags@' => var_export($genericFlags, true),
+        '@generic_implications@' => var_export($implications, true),
         '@native_destructors@' => implode("\n", $nativeDestructors),
         '@value_kinds@' => implode("\n\t", array_map(static fn(string $kind): string => "case $kind;", array_keys(valueKinds()))),
         '@record_result_header@' => isset($runtime['structural_decoder'])

@@ -1,0 +1,25 @@
+function element<T>(T $x):T { return $x; }
+function explicit_element<T>(T $x):T where T: Element { return element<T>($x); }
+function copy_value<T>(T $x):T where T: Copyable { return $x; }
+function forward<T>(T $x):T { return copy_value($x); }
+function transfer<T>(T $x):T where T: Movable { return move($x); }
+function differs<T>(const T &$a, const T &$b):bool where T: Equatable { return $a !== $b; }
+function empty_value<T>():T where T: DefaultConstructible, Copyable { $zero T; return $zero; }
+function integer_check<T>(T $x):bool where T: Integer {
+    $y = explicit_element<T>($x);
+    $z = transfer<T>(move($y));
+    $zero = empty_value<T>();
+    return !differs<T>($z, $x) && differs<T>($z, $zero);
+}
+function pick<V,K>(V $v, const K &$k):V where K: Equatable { return forward<V>($v); }
+data struct Slot<T> {
+    public T $value;
+    public function duplicate<U>(U $x):U { return element<U>($x); }
+    public function distinct<U>(const U &$a, const U &$b):bool where U: Equatable {
+        return differs<U>($a, $b);
+    }
+}
+data struct Pair<V,K> where K: Copyable {
+    public V $first;
+    public K $second;
+}

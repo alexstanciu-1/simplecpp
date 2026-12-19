@@ -57,6 +57,26 @@ foreach ($optionalWidths as $identity) {
 }
 unset($metadata->compiler->modules->{'runtime-numeric'}, $metadata->compiler->published_transport_types);
 $metadata->compiler->integer_operators->compounds->types = ['int64', 'uint8'];
+[$flags, $extra] = compilerGenericPromises(GENERIC_REQUIREMENTS);
+requireThat($extra[$flags['Integer']] === ($flags['Element'] | $flags['Copyable'] | $flags['Movable']
+    | $flags['Equatable'] | $flags['DefaultConstructible']), 'Missing transitive Integer promise');
+foreach ([['A' => ['B']], ['A' => ['B'], 'B' => ['A']], array_fill(0, 8, [])] as $invalid) {
+    try {
+        compilerGenericPromises($invalid);
+        throw new \LogicException('Invalid generic implications accepted');
+    } catch (\RuntimeException $error) {
+        requireThat(str_contains($error->getMessage(), 'generic') || str_contains($error->getMessage(), 'Generic'), 'Unexpected capability error');
+    }
+}
+$missingIdentity = unserialize(serialize($metadata));
+$missingIdentity->compiler->strict_identity->types = array_values(array_diff($metadata->compiler->strict_identity->types, ['uint8']));
+try {
+    renderCompiler($missingIdentity, $facts);
+    throw new \LogicException('Integer admitted without strict comparison');
+} catch (\RuntimeException $error) {
+    requireThat($error->getMessage() === 'Invalid generic Integer provider: uint8', $error->getMessage());
+}
+
 $originalExportMetadata = serialize($metadata);
 $files = renderCompiler($metadata, $facts);
 requireThat(str_contains($files['types/registry.php'], '$candidates = $minimum < 0 ? [] : [type_uint8::class];'),

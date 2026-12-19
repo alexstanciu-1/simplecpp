@@ -1127,7 +1127,7 @@ final class Parser
 		$parameters = $this->parameters($python_receiver);
 		$c->take($python ? token_kind::member : token_kind::colon, $python ? '-> (explicit return type)' : ': (explicit return type)');
 		$type = $this->return_type(allow_union: true);
-		$constraints = $generic === [] ? [] : Record_Syntax::constraints($this->cursor, $generic, false);
+		$constraints = $generic === [] ? [] : Record_Syntax::constraints($this->cursor, $generic);
 		$function = new ast_function_declaration($alias ?? $name, $type,
 			$start, $this->cursor->position(), false, $this->required_root()->scope->namespace, $parameters, $static, $private, $protected, $returns_reference);
 		if ($constraints !== []) $function->set_generic_parameters($constraints);

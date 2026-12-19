@@ -17,6 +17,8 @@ enum value_kind
 /** Direct source-name registration; no runtime metadata parsing, descriptor lookup or per-use allocation. */
 final class type_registry
 {
+	public const array GENERIC_FLAGS = @generic_flags@;
+	public const array GENERIC_IMPLICATIONS = @generic_implications@;
 	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;
 	public const array NATIVE_STORAGE = @native_storage@;
 	public const array BUILDER_HEADERS = @builder_headers@;

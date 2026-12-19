@@ -15,12 +15,18 @@ final class generic_parameter_type extends type_definition
 	public function __construct(string $name, private int $flags /** uint8 */)
 	{
 		parent::__construct($name);
+		$this->flags = Generic_Capabilities::closure($flags);
 	}
 
 	/** METHODS */
+	public function promises(int $flag /** uint8 */): bool
+	{
+		return ($this->flags & $flag) === $flag;
+	}
+
 	public function promises_default(): bool
 	{
-		return (bool)($this->flags & Generic_Capabilities::DEFAULT_INIT);
+		return $this->promises(Generic_Capabilities::DEFAULT_INIT);
 	}
 
 	/** Symbolic delivery obligation. The substituted body checks the concrete slot again. */
@@ -31,17 +37,18 @@ final class generic_parameter_type extends type_definition
 
 	public function supports_value_move(): bool
 	{
-		return (bool)($this->flags & Generic_Capabilities::MOVE);
+		return $this->promises(Generic_Capabilities::MOVE);
 	}
 
 	public function supports_value_copy(): bool
 	{
-		return (bool)($this->flags & Generic_Capabilities::COPY);
+		return $this->promises(Generic_Capabilities::COPY);
 	}
 
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
-		return ($this->flags & Generic_Capabilities::EQUALITY) && $right === $this && $operator === binary_operator::identical ? type_bool::instance() : null;
+		if ($right !== $this || !$this->promises(Generic_Capabilities::EQUALITY)) return null;
+		return $operator === binary_operator::identical || $operator === binary_operator::not_identical ? type_bool::instance() : null;
 	}
 
 	public function collection_type(string $family, ?type_definition $key): ?type_definition
@@ -263,19 +270,70 @@ final class Generic_Functions
 
 }
 
+/** A field may name an inline argument whose declaration appears later in the layout walk. */
+final class pending_generic_argument
+{
+	public function __construct(public private(set) record_type_definition $layout, public private(set) type_definition $argument,
+		public private(set) ast_type_reference $site, public private(set) int $flags /** uint8 */, public private(set) flavor $flavor)
+	{
+	}
+}
+
 /** Capability admission shared by authored generic functions and value types. */
 final class Generic_Capabilities
 {
-	public const int COPY = 1;
-	public const int EQUALITY = 2;
-	public const int DEFAULT_INIT = 4;
-	public const int MOVE = 8;
-	public const array FLAGS = ['Movable' => self::MOVE, 'Copyable' => self::COPY, 'Equatable' => self::EQUALITY, 'DefaultConstructible' => self::DEFAULT_INIT];
+	public const array FLAGS = type_registry::GENERIC_FLAGS;
+	public const int COPY = self::FLAGS['Copyable'];
+	public const int EQUALITY = self::FLAGS['Equatable'];
+	public const int DEFAULT_INIT = self::FLAGS['DefaultConstructible'];
+	public const int MOVE = self::FLAGS['Movable'];
+	public const int ELEMENT = self::FLAGS['Element'];
+	public const int INTEGER = self::FLAGS['Integer'];
+	private const int IMPLICIT = 128;
+	public const int IMPLICIT_ELEMENT = self::IMPLICIT | self::ELEMENT;
+
+	/** The declaration retains its written mask. Expand the generated transitive guarantees once per binder. */
+	public static function closure(int $flags /** uint8 */): int /** uint8 */
+	{
+		$flags &= ~self::IMPLICIT;
+		foreach (type_registry::GENERIC_IMPLICATIONS as $flag => $extra) {
+			if ($flags & $flag) $flags |= $extra;
+		}
+		return $flags;
+	}
+
+	/** Physical relocation and public move syntax are independent. Require positive lifetime evidence. */
+	public static function supports_element(type_definition $type): bool
+	{
+		if ($type instanceof generic_parameter_type) return $type->promises(self::ELEMENT);
+		$facts = $type->storage_facts();
+		// Optional storage can mask an authored drop. It still cannot relocate a live payload.
+		if (Resolved_Value::storage_mode($type) === value_storage_mode::inline && Resolved_Value::allows_absence($type)) {
+			$facts |= $type->resolved_payload()->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP);
+		}
+		if ($facts & (Value_Storage::IN_PLACE_ONLY | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP)) return false;
+		return $type->supports_storage() && $type->supports_value_copy() && $type->supports_copy_assignment()
+			&& Value_Storage::evidence($facts, 'copy_constructible') === true
+			&& Value_Storage::evidence($facts, 'nothrow_move_constructible') === true
+			&& Value_Storage::evidence($facts, 'nothrow_destructible') === true
+			&& (Value_Storage::evidence($facts, 'nothrow_move_assignable') === true || Value_Storage::can_replace($facts));
+	}
+
+	/** Representation alone does not grant arithmetic to transport types or enums. */
+	private static function supports_integer(type_definition $type): bool
+	{
+		if ($type instanceof generic_parameter_type) return $type->promises(self::INTEGER);
+		return type_registry::is_numeric_scalar($type) && $type->scalar_kind() === value_kind::integer;
+	}
 
 	/** Check the same promises for functions, record substitutions and receiver-bound methods. */
 	public static function require_argument(type_definition $type, ast_node $site, int $flags /** uint8 */, string $subject, flavor $flavor): void
 	{
+		$implicit = $flags === self::IMPLICIT_ELEMENT;
+		if ($flags & (self::INTEGER | self::ELEMENT)) $flags = self::closure($flags);
 		$missing = match (true) {
+			($flags & self::INTEGER) && !self::supports_integer($type) => 'Integer',
+			($flags & self::ELEMENT) && !self::supports_element($type) => $implicit ? 'implicit Element' : 'Element',
 			($flags & self::MOVE) && !$type->supports_value_move() => 'Movable',
 			($flags & self::COPY) && !self::supports_copy($type) => 'Copyable',
 			($flags & self::EQUALITY) && !$type->supports_identity($flavor) => 'Equatable',
