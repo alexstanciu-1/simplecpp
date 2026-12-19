@@ -3,6 +3,17 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Experimental implementation choices are inputs to both project caches. */
+final class Generic_Policy
+{
+	public static function current(): string
+	{
+		if (getenv('SCPP_SHARED_GENERICS') !== '1') return '';
+		$mode = getenv('SCPP_GENERIC_VISIBILITY');
+		return $mode === 'visible' || $mode === 'inline' ? $mode : 'shared';
+	}
+}
+
 /** Filesystem metadata of a complete project invocation; no per-file reuse or dependency watches. */
 final class Project_Changes
 {
@@ -71,7 +82,7 @@ final class Project_Changes
 		ksort($modules, \SORT_STRING);
 		sort($optimize_functions, \SORT_STRING);
 		return new project_input_snapshot(\PHP_VERSION, $session->entry_key(), $session->reflection, $session->type_availability->general_api,
-			$session->group_async_methods, $session->cpp_namespace, $modules, $other_inputs, array_values(array_unique($optimize_functions)));
+			$session->group_async_methods, $session->cpp_namespace, $modules, $other_inputs, array_values(array_unique($optimize_functions)), Generic_Policy::current());
 	}
 
 	/** The read second and the preceding second are ambiguous, as are future file timestamps. */

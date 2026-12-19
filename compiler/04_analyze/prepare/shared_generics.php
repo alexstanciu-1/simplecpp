@@ -36,16 +36,36 @@ final class shared_generic_plan
 	}
 }
 
+/** Immutable after selection. No declaration or body references cross generation boundaries. */
+final class generic_visibility
+{
+	/** @param array<string,shared_generic_plan> $plans @param array<string,string> $sources */
+	public function __construct(public private(set) array $plans, public private(set) array $sources, public private(set) bool $force)
+	{
+	}
+}
+
 /** Build the closed graph of single-return algorithms for one preparation generation. */
 final class Shared_Generics
 {
+	/** PROPERTIES */
 	/** @var array<string,shared_generic_plan> */
 	private array $plans = [];
 	/** @var array<string,ast_function_declaration> */
 	private array $owners = [];
+	/** @var array<string,array<string,bool>> Ordinary call roots. Opaque forwarding edges alone never force inlining. */
+	private array $roots = [];
+	private string $policy;
 
+	/** CONSTRUCTOR */
+	public function __construct()
+	{
+		$this->policy = Generic_Policy::current();
+	}
+
+	/** METHODS */
 	/** Keep the specialized reference for declarations outside the measured address convention. */
-	public function demand(ast_function_declaration $origin, scope $symbols): ?shared_generic_plan
+	public function demand(ast_function_declaration $origin, scope $symbols, string $source): ?shared_generic_plan
 	{
 		$pending = [];
 		$owners = [];
@@ -78,7 +98,39 @@ final class Shared_Generics
 				if ($plan->callee !== null && $plan->propagate($this->plans[$plan->callee])) $changed = true;
 			}
 		} while ($changed);
+		if ($this->policy !== 'shared') $this->roots[$source][$origin->name()] = true;
 		return $this->plans[$origin->name()];
+	}
+
+	/** Select entire small acyclic chains in stable order. Charge each definition once per caller unit.
+	 * @return array<string,generic_visibility>
+	 */
+	public function visibility(): array
+	{
+		$result = [];
+		foreach ($this->roots as $source => $roots) {
+			ksort($roots, SORT_STRING);
+			$selected = $sources = [];
+			$budget = 64;
+			foreach ($roots as $root => $_) {
+				$chain = [];
+				$cost = 0;
+				for ($name = $root; $name !== null; $name = $plan->callee) {
+					$plan = $this->plans[$name];
+					if (isset($chain[$name]) || count($chain) >= 4 || count($plan->copies) > 2) continue 2;
+					$chain[$name] = $plan;
+					if (!isset($selected[$name])) $cost += 1 + count($plan->inputs) + 2 * count($plan->copies);
+				}
+				if ($cost > $budget) continue;
+				$budget -= $cost;
+				$selected += $chain;
+			}
+			if (!$selected) continue;
+			ksort($selected, SORT_STRING);
+			foreach ($selected as $name => $_) $sources[$name] = $this->owners[$name]->dependency_source_key();
+			$result[$source] = new generic_visibility($selected, $sources, $this->policy === 'inline');
+		}
+		return $result;
 	}
 
 	/** @param array<string,ast_function_declaration> $previous
@@ -99,6 +151,7 @@ final class Shared_Generics
 		return $this->owners;
 	}
 
+	/** STATIC METHODS */
 	/** Recognize prepared identity copies, unused borrows and exact positional tail calls. */
 	public static function select(ast_function_declaration $fn): ?shared_generic_plan
 	{

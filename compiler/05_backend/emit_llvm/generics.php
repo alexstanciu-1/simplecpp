@@ -30,14 +30,14 @@ final class Llvm_Generics
 	}
 
 	/** Acquire independent inputs in call order and unwind live copies in reverse order. */
-	public static function algorithm(shared_generic_plan $plan): string
+	public static function algorithm(shared_generic_plan $plan, bool $foreign, bool $force): string
 	{
 		$params = [];
 		foreach ($plan->needs as $i) $params[] = "ptr %d$i";
 		foreach ($plan->inputs as $i => $_) $params[] = "ptr %p$i";
 		$params[] = 'ptr %out';
-		$text = 'define void @scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ')'
-			. ($plan->copies ? ' personality ptr @__gxx_personality_v0' : '') . " {\n";
+		$text = ($foreign ? 'define available_externally' : 'define') . ' void @scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ')'
+			. ($force ? ' alwaysinline' : '') . ($plan->copies ? ' personality ptr @__gxx_personality_v0' : '') . " {\n";
 		$live = [];
 		$handlers = '';
 		foreach ($plan->copies as $j => $i) {

@@ -22,19 +22,25 @@ final class Cpp_Generics
 				. "    [](auto*, void* p) noexcept { static_cast<scpp::string*>(p)->~string(); }, nullptr};\n";
 		}
 		$imports = $unit->shared_imports;
-		foreach ($unit->algorithms as $plan) {
+		$visible = $unit->visibility?->plans ?? [];
+		$bodies = $unit->algorithms + $visible;
+		foreach ($bodies as $plan) {
 			if ($plan->callee !== null) $imports[$plan->callee] = [count($plan->forward), count($plan->arguments)];
 		}
 		foreach ($imports as $name => [$descriptors, $inputs]) {
 			$params = [...array_fill(0, $descriptors, 'const scpp_generic::descriptor*'), ...array_fill(0, $inputs, 'const void*'), 'void*'];
 			$text .= 'extern "C" void scpp_g_' . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ");\n";
 		}
-		foreach ($unit->algorithms as $plan) {
+		foreach ($bodies as $plan) {
 			$params = [];
 			foreach ($plan->needs as $i) $params[] = "const scpp_generic::descriptor* d$i";
 			foreach ($plan->inputs as $i => $_) $params[] = "[[maybe_unused]] const void* p$i";
 			$params[] = 'void* out';
-			$text .= 'extern "C" void scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ") {\n";
+			$foreign = !isset($unit->algorithms[$plan->name]);
+			$force = isset($visible[$plan->name]) && $unit->visibility->force;
+			$prefix = $foreign ? 'extern "C" { extern inline __attribute__((gnu_inline)) ' : 'extern "C" ';
+			if ($force) $prefix .= '__attribute__((always_inline)) ';
+			$text .= $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ") {\n";
 			foreach ($plan->copies as $j => $i) {
 				$text .= "    void* a$j = scpp_generic::aligned(__builtin_alloca(d{$i}->stride + d{$i}->alignment - 1), d{$i}->alignment);\n"
 					. "    d{$i}->copy(d$i, a$j, p{$plan->arguments[$j]});\n    scpp_generic::live guard$j{d$i, a$j};\n";
@@ -46,7 +52,7 @@ final class Cpp_Generics
 			} elseif ($plan->source !== null) {
 				$text .= "    d{$plan->result}->copy(d{$plan->result}, out, p{$plan->source});\n";
 			} else $text .= "    ::new (out) int64_t({$plan->literal});\n";
-			$text .= "}\n";
+			$text .= $foreign ? "} }\n" : "}\n";
 		}
 		return $text;
 	}

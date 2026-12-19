@@ -57,7 +57,7 @@ foreach (['int float string int', 'int int8 int16 int32 byte uint16 uint32', 'in
 				$emitter->unit($unit);
 				$text .= $emitter->finish();
 			}
-			$shared = preg_match_all('/^(?:extern "C" void |define void @)scpp_g_.*\{$/m', $text);
+			$shared = preg_match_all('/^(?:extern "C" (?:__attribute__[(][(]always_inline[)][)] )?void |define void @)scpp_g_.*\{$/m', $text);
 			$typed = preg_match_all('/^.*fn_Q_.*_generic_.*\) (?:personality [^{]+)?\{$/m', $text);
 			if ($shared !== 2*$mode || $typed !== ($mode ? 0 : $bindings)) throw new RuntimeException("Unexpected $backend counts $typed, $shared");
 			echo "$backend row $row mode $mode calls $calls shared $shared typed $typed instances $bindings prepared $prepared descriptors $descriptors bytes ", strlen($text), "\n";

@@ -12,6 +12,9 @@ final class Incremental_Project
 	/** PROPERTIES */
 	/** Native owning; one sequential current generation, including recoverable preparation failures. */
 	private ?compilation_session $session = null;
+	private bool $sharing = false;
+	/** @var array<string,generic_visibility> Only successful emissions advance this comparison. */
+	private array $visibility = [];
 	/** Native owning; last successfully published text, not a second AST or preparation model. */
 	private cpp_program_output|llvm_program_output|null $output = null;
 	private bool $llvm;
@@ -51,8 +54,15 @@ final class Incremental_Project
 	public function run(array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
 	{
 		$started = time();
-		$this->session = $this->compiler->frontend($this->application, $this->session, $this->directory,
+		$sharing = Generic_Policy::current() !== '';
+		$previous = $this->sharing === $sharing ? $this->session : null;
+		$this->session = $this->compiler->frontend($this->application, $previous, $this->directory,
 			$this->provider_sites, $this->previous_read);
+		if ($this->sharing !== $sharing) {
+			$this->output = null;
+			$this->destination_plans = $this->visibility = [];
+			$this->sharing = $sharing;
+		}
 		$this->previous_read = $started;
 		$session = $this->session;
 		try {
@@ -74,6 +84,10 @@ final class Incremental_Project
 		$entry = $session->entry_key();
 		$program = new prepared_program($entry, $files, new prepared_entry($files[$entry], $this->target), $session);
 		$changed = $session->preparation_work->emission_sources();
+		$visibility = $program->dependencies->generic_functions()?->visibility ?? [];
+		foreach ($visibility + $this->visibility as $path => $_) {
+			if (($visibility[$path] ?? null) != ($this->visibility[$path] ?? null)) $changed[$path] = true;
+		}
 		if (($this->output !== null) && ($this->output->entry_path !== $entry)) {
 			$changed[$entry] = true;
 			$changed[$this->output->entry_path] = true;
@@ -97,6 +111,7 @@ final class Incremental_Project
 			$manifest = $this->directory . '/manifest.json';
 		}
 		if ($session->previous === null) $this->provider_sites = $session->entry->expressions?->saved_sites() ?? [];
+		$this->visibility = $visibility;
 		$this->destination_plans = $plans;
 		$this->output = $output;
 		$session->preparation_work->complete_emission();

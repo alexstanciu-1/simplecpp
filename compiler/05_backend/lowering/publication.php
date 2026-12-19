@@ -107,7 +107,8 @@ final class Lowering_Publication
 			foreach ($file->file_calls as $call) {
 				if ($call->once) $this->file_slots[spl_object_id($call->function_def())] ??= count($this->file_slots);
 			}
-			$unit = $this->units[$path] = new structured_unit();
+			$visibility = $prepared instanceof prepared_program ? ($prepared->dependencies->generic_functions()?->visibility[$path] ?? null) : null;
+			$unit = $this->units[$path] = new structured_unit($visibility);
 			foreach ([...$file->declaration_nodes, ...array_values($file->generic_methods())] as $decl) {
 				// Preparation publishes composed members on each consumer with their lexical bindings.
 				if ($decl instanceof ast_trait_declaration || $decl->parent instanceof ast_trait_declaration) continue;

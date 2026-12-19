@@ -179,6 +179,8 @@ final class Generic_Functions
 	private array $caller_sources = [];
 	/** @var array<int,list<generic_call_binding>> */
 	private array $bindings = [];
+	/** @var array<string,generic_visibility> Complete optimizer dependencies by consuming source. */
+	public private(set) array $visibility = [];
 
 	/** METHODS */
 	/** Give the caller a settled signature and defer body work to its owning source. @param type_definition[] $arguments */
@@ -218,7 +220,7 @@ final class Generic_Functions
 		foreach ($this->bindings[$id] ?? [] as $binding) {
 			$family = $binding->generic_family;
 			$origin = $family->declaration();
-			$plan = $graph?->demand($origin, $symbols);
+			$plan = $graph?->demand($origin, $symbols, $this->caller_sources[$id]);
 			$fallback = null;
 			if ($plan === null) {
 				$key = $this->intern($family, $origin, $binding->generic_arguments, $symbols, $dependencies);
@@ -322,7 +324,10 @@ final class Generic_Functions
 			$item->function->root()->publish_generic($item->origin, $item->function);
 			$this->published[$key] = $item->function;
 		}
-		if ($graph !== null) $this->shared = $graph->publish($this->shared, $work);
+		if ($graph !== null) {
+			$this->shared = $graph->publish($this->shared, $work);
+			$this->visibility = $graph->visibility();
+		}
 		return $prepared;
 	}
 

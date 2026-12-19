@@ -150,7 +150,7 @@ final class project_input_snapshot implements bundle_record
 		string $cpp_namespace,
 		array $modules /** array<string,project_module_inputs> */,
 		array $other_inputs /** array<string,file_stat> */,
-		array $optimize_functions /** list<string> */)
+		array $optimize_functions /** list<string> */, public private(set) string $generic_policy = '')
 	{
 		$this->php = $php;
 		$this->entry = $entry;
@@ -166,6 +166,7 @@ final class project_input_snapshot implements bundle_record
 	/** METHODS */
 	public function fields(bundle_field_writer $out): void
 	{
+		if ($this->generic_policy !== '') $out->field('generic_policy', $this->generic_policy);
 		if ($this->optimize_functions !== []) $out->field('optimize_functions', $this->optimize_functions);
 		$out->field('version', 5);
 		$out->field('php', $this->php);
@@ -185,7 +186,7 @@ final class project_input_snapshot implements bundle_record
 		$modules = $this->modules;
 		foreach ($digests as $name => $paths) $modules[$name] = $modules[$name]->with_digests($paths);
 		return new self($this->php, $this->entry, $this->reflection, $this->general_api, $this->group_async_methods,
-			$this->cpp_namespace, $modules, $this->other_inputs, $this->optimize_functions);
+			$this->cpp_namespace, $modules, $this->other_inputs, $this->optimize_functions, $this->generic_policy);
 	}
 
 	/** STATIC METHODS */
@@ -194,7 +195,7 @@ final class project_input_snapshot implements bundle_record
 	{
 		if (!Project_Changes::valid($row) || !is_bool($row['reflection'] ?? null) || !is_bool($row['general_api'] ?? null)
 			|| !is_bool($row['group_async_methods'] ?? null) || !is_string($row['cpp_namespace'] ?? null)
-			|| !is_array($row['optimize_functions'] ?? [])) return null;
+			|| !is_string($row['generic_policy'] ?? '') || !is_array($row['optimize_functions'] ?? [])) return null;
 		$modules = [];
 		foreach ($row['modules'] as $name => $module) {
 			if (!is_array($module['artifacts'] ?? null) || (isset($module['manifest']) && !is_string($module['manifest']))
@@ -210,7 +211,7 @@ final class project_input_snapshot implements bundle_record
 		}
 		$other = array_map(static fn(array $stat /** array{mtime:int,size:int} */): file_stat => new file_stat($stat['mtime'], $stat['size']), $row['other_inputs']);
 		return new self($row['php'], $row['entry'], $row['reflection'], $row['general_api'], $row['group_async_methods'],
-			$row['cpp_namespace'], $modules, $other, $row['optimize_functions'] ?? []);
+			$row['cpp_namespace'], $modules, $other, $row['optimize_functions'] ?? [], $row['generic_policy'] ?? '');
 	}
 }
 

@@ -135,12 +135,14 @@ final class Scalar_Llvm
 			}
 			$this->definitions .= Llvm_Generics::descriptor($kind);
 		}
-		foreach ($unit->algorithms as $plan) {
+		$visible = $unit->visibility?->plans ?? [];
+		$bodies = $unit->algorithms + $visible;
+		foreach ($bodies as $name => $plan) {
 			if ($plan->copies) $this->uses_personality = true;
 			if ($plan->callee !== null) $external[$plan->callee] = [count($plan->forward), count($plan->arguments)];
-			$this->definitions .= Llvm_Generics::algorithm($plan);
+			$this->definitions .= Llvm_Generics::algorithm($plan, !isset($unit->algorithms[$name]), isset($visible[$name]) && $unit->visibility->force);
 		}
-		foreach (array_diff_key($external, $unit->algorithms) as $name => [$descriptors, $inputs]) {
+		foreach (array_diff_key($external, $bodies) as $name => [$descriptors, $inputs]) {
 			$this->definitions .= 'declare void @scpp_g_' . Lowered_Declarations::symbol($name) . '('
 				. str_repeat('ptr, ', $descriptors + $inputs) . "ptr)\n";
 		}

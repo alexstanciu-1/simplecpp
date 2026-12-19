@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Unit-owned contracts are indexed by identity before any function body is lowered. */
 final class structured_unit
 {
+	/** PROPERTIES */
 	/** @var array<string,structured_function_symbol|structured_record_symbol|lowered_global> */
 	public array $symbols = [];
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
@@ -15,6 +16,12 @@ final class structured_unit
 	/** @var array<string,array{int,int}> Descriptor and input arity of direct calls in this unit. */
 	public private(set) array $shared_imports = [];
 
+	/** CONSTRUCTOR */
+	public function __construct(public private(set) ?generic_visibility $visibility = null)
+	{
+	}
+
+	/** METHODS */
 	/** Include nested worker and closure calls in the consuming source. */
 	public function collect_shared(scalar_function $body): void
 	{
