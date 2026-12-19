@@ -9,6 +9,10 @@ final class Llvm_Generics
 	/** Emit a constant and its context-aware lifetime operations once per physical representation. */
 	public static function descriptor(string $kind): string
 	{
+		if ($kind !== 'word' && $kind !== 'string') {
+			[$low, $high] = Lowered_Declarations::integer_bounds($kind);
+			return "@g_$kind = private constant { %g.desc, i64, i64 } { %g.desc { i64 8, i64 8, ptr @g.copy.word, ptr @g.drop.word, ptr null }, i64 $low, i64 $high }\n";
+		}
 		$word = $kind === 'word';
 		$size = $word ? 8 : 24;
 		$copy = $word ? "  %v = load i64, ptr %src, align 1\n  store i64 %v, ptr %dst, align 1\n"
@@ -27,6 +31,57 @@ final class Llvm_Generics
 		$handlers .= "fail$n:\n  %ex$n = landingpad {ptr, i32} cleanup\n" . implode('', array_reverse($live))
 			. "  resume {ptr, i32} %ex$n\n";
 		return "  invoke void $call to label %ok$n unwind label %fail$n\nok$n:\n";
+	}
+
+	/** Shared word operations with cold exceptional exits and explicit same-width restoration. */
+	private static function integer(generic_integer_body $body): string
+	{
+		$text = '';
+		foreach ($body->ranges as $i) {
+			foreach ([1 => 'low', 2 => 'high'] as $index => $key) {
+				$text .= "  %$key$i.ptr = getelementptr { %g.desc, i64, i64 }, ptr %d$i, i32 0, i32 $index\n"
+					. "  %$key$i = load i64, ptr %$key$i.ptr\n";
+			}
+			$text .= "  %mask$i = sub i64 %high$i, %low$i\n";
+		}
+		$words = [];
+		foreach ($body->steps as $n => [$op, $a, $b, $range]) {
+			$words[] = "%v$n";
+			if ($op === 'input') {
+				$text .= "  %v$n = load i64, ptr %p$a, align 1\n";
+				continue;
+			}
+			if ($op === 'literal') {
+				$words[$n] = (string)$a;
+				continue;
+			}
+			$left = $words[$a];
+			$right = $words[$b];
+			if ($op === 'check' || $op === 'divide' || $op === 'remainder') {
+				if ($op === 'check') {
+					$text .= "  %offset$n = sub i64 $left, %low$range\n  %bad$n = icmp ugt i64 %offset$n, %mask$range\n";
+				} else $text .= "  %bad$n = icmp eq i64 $right, 0\n";
+				$error = match ($op) {
+					'check' => 0, 'divide' => 1, 'remainder' => 2,
+				};
+				$text .= "  br i1 %bad$n, label %error$n, label %ok$n\nerror$n:\n"
+					. "  call void @scpp_generic_integer_error(i32 $error)\n  unreachable\nok$n:\n";
+				if ($op === 'check') {
+					$words[$n] = $left;
+					continue;
+				}
+			}
+			$code = match ($op) {
+				'add' => 'add', 'subtract' => 'sub', 'multiply' => 'mul', 'divide' => 'sdiv', 'remainder' => 'srem',
+			};
+			$dst = $range === null ? "%v$n" : "%raw$n";
+			$text .= "  $dst = $code i64 $left, $right\n";
+			if ($range !== null) {
+				$text .= "  %delta$n = sub i64 $dst, %low$range\n  %bits$n = and i64 %delta$n, %mask$range\n"
+					. "  %v$n = add i64 %bits$n, %low$range\n";
+			}
+		}
+		return $text . "  store i64 " . end($words) . ", ptr %out\n";
 	}
 
 	/** Acquire independent inputs in call order and unwind live copies in reverse order. */
@@ -57,6 +112,8 @@ final class Llvm_Generics
 			foreach ($plan->arguments as $j => $i) $args[] = isset($plan->copies[$j]) ? "ptr %a$j" : "ptr %p$i";
 			$call = '@scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', [...$args, 'ptr %out']) . ')';
 			$text .= self::invoke($call, $live, $handlers) . implode('', array_reverse($live));
+		} elseif ($plan->integer !== null) {
+			$text .= self::integer($plan->integer);
 		} elseif ($plan->source !== null) {
 			$text .= "  %cp = getelementptr %g.desc, ptr %d{$plan->result}, i32 0, i32 2\n  %copy = load ptr, ptr %cp\n"
 				. "  call void %copy(ptr %d{$plan->result}, ptr %out, ptr %p{$plan->source})\n";

@@ -20,6 +20,11 @@ $check = function (string $body, ?string $reason = null) use ($root, &$count): v
 	}
 };
 
+$check('function f<T>(T $x):int {return $x + 10;}', 'Unsupported binary');
+$check('function f<T,U>(T $x,U $y):T where T: Integer, U: Integer {return $x + $y;}', 'Unsupported binary');
+$check('function f<T>(T $x):T where T: Integer {return $x += 10;}', 'Expected ;');
+$check('function f<T>(T $x):T where T: Integer {return $x + (T)256;} $n byte = 1; f<byte>($n);', 'outside');
+$check('function f<T>(T $x):T where T: Integer {return $x + (T)256;} $n int = 1; f<int>($n);');
 $types = 'struct S {public int $x;} class C {public int $x;} enum E:int {case X=1;} '
 	. 'struct Drop {public int $x;public function __destruct(){}} struct Outer {public Drop $d;} ';
 $integers = explode(' ', 'int int8 int16 int32 byte uint16 uint32');

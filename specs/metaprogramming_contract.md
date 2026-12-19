@@ -78,9 +78,21 @@ keys additionally need stable hashing and compatible key equality.
 
 `Integer` selects the active arithmetic integer family. It entails `Element`,
 `Movable`, `DefaultConstructible` and `Equatable`. Integer representation alone
-does not qualify an enum or compatibility-only uint64. This stage exposes
-the family and these promises for generic binding and forwarding. Arithmetic
-and casts on a symbolic integer parameter remain deferred.
+does not qualify an enum or compatibility-only uint64.
+
+For an Integer binder T, binary `+ - * / %` on T and int64 in either order
+calculate in int64. Two operands of the same binder calculate in T, restoring
+its width before any enclosing operation. Independent binders have no common
+arithmetic promise. Preserve ordinary [integer semantics](numeric_module.md#integer-arithmetic-and-comparison),
+including evaluation order, native overflow limits and zero-divisor errors.
+
+Conversion from T to int64 is exact. Explicit conversion from int64 to T,
+including a typed destination or return, checks the destination range before
+commit. Where cast syntax is supported, a scoped type parameter can name
+the cast target. A cast of a literal to T changes the subsequent operation's
+operand type. The five corresponding compound statements on writable T
+use the same calculation and checked write-back. They yield no expression
+value. No additional permission follows for Element alone.
 
 `Equatable` can stand alone. It permits strict identity and its complement
 between two values of the same binder, preserving evaluation and failure

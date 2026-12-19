@@ -17,6 +17,9 @@ enum value_kind
 /** Direct source-name registration; no runtime metadata parsing, descriptor lookup or per-use allocation. */
 final class type_registry
 {
+	public const int INTEGER_COMMON_MAX = @integer_common_max@;
+	public const bool INTEGER_COMPOUNDS = @integer_compounds@;
+	public const array INTEGER_ARITHMETIC = [@integer_arithmetic@];
 	public const array GENERIC_FLAGS = @generic_flags@;
 	public const array GENERIC_IMPLICATIONS = @generic_implications@;
 	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;

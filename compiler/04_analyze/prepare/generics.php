@@ -45,8 +45,19 @@ final class generic_parameter_type extends type_definition
 		return $this->promises(Generic_Capabilities::COPY);
 	}
 
+	public function supports_compound(binary_operator $operator): bool
+	{
+		return type_registry::INTEGER_COMPOUNDS && $this->integer_operation($operator);
+	}
+
+	public function integer_operation(binary_operator $operator): bool
+	{
+		return $this->promises(Generic_Capabilities::INTEGER) && in_array($operator, type_registry::INTEGER_ARITHMETIC, true);
+	}
+
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
+		if ($right === $this && $this->integer_operation($operator)) return $this;
 		if ($right !== $this || !$this->promises(Generic_Capabilities::EQUALITY)) return null;
 		return $operator === binary_operator::identical || $operator === binary_operator::not_identical ? type_bool::instance() : null;
 	}
@@ -141,7 +152,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Only changes to the caller's private convention require new delivery code. */
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
-		$changed = $this->shared_plan?->needs !== $plan?->needs || $this->fallback !== $fallback;
+		$changed = $this->shared_plan?->needs !== $plan?->needs || $this->shared_plan?->ranges !== $plan?->ranges || $this->fallback !== $fallback;
 		$this->shared_plan = $plan;
 		$this->fallback = $fallback;
 		return $changed;

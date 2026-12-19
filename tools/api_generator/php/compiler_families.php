@@ -166,6 +166,10 @@ function compilerIntegerOperations(mixed $metadata, object $compiler, array $def
         // Different unsigned widths require uint64, deliberately unavailable in this bootstrap slice.
         if (!$l['signed'] && !$r['signed'] && !isset($integers[$policy->different_unsigned])) continue;
         $execution = integerExecution($l, $r, $policy);
+        if (isset($compiler->strict_identity) && ($left === 'int64' || $right === 'int64')) {
+            requireThat($execution === 'int64',
+                "Integer requires int64 promotion: $left, $right");
+        }
         // All currently active pairs have a lossless common domain. Wider exact comparisons need their own lowering.
         requireThat($execution !== null || $comparisons === [], 'Active integer comparison pair needs exact mixed-domain lowering');
         if ($execution === null) continue;

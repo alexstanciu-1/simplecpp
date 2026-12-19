@@ -1096,6 +1096,15 @@ final class Lowered_Declarations
 		return $type->scalar_kind() === value_kind::string ? 'string' : null;
 	}
 
+	/** @return array{int,int} Bounds of a normalized signed or unsigned integer word. */
+	public static function integer_bounds(string $kind): array
+	{
+		$signed = $kind[0] === 'i';
+		$bits = (int)substr($kind, 1) - (int)$signed;
+		$high = PHP_INT_MAX >> (63 - $bits);
+		return [$signed ? ~$high : 0, $high];
+	}
+
 	/** Exact-width layout for integer storage that keeps its native representation. */
 	public static function integer_layout_kind(type_definition $type): ?string
 	{

@@ -2,6 +2,7 @@
 #define SCPP_PRIVATE_GENERIC_STORAGE_HPP
 #include <cstdint>
 #include <new>
+#include <stdexcept>
 
 // Private projection for algorithms needing copy construction and destruction.
 namespace scpp_generic {
@@ -10,6 +11,15 @@ struct descriptor {
     void (*copy)(const descriptor*, void*, const void*);
     void (*drop)(const descriptor*, void*) noexcept;
     const descriptor* const* arguments;
+};
+
+// Only algorithms observing an integer domain receive this larger constant.
+struct integer_descriptor : descriptor {
+    std::int64_t low, high;
+    std::int64_t restore(std::uint64_t value) const noexcept {
+        const auto base = static_cast<std::uint64_t>(low);
+        return static_cast<std::int64_t>(((value - base) & (high - base)) + base);
+    }
 };
 
 struct live {

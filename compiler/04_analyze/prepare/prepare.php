@@ -2715,7 +2715,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_cast_expression) {
-			$type = Type_Resolution::resolve($syntax->type_reference);
+			$type = Type_Resolution::resolve($syntax->type_reference, watcher: $this->owner);
 			$this->value($syntax->operand, $initializing, destination: $type instanceof boxed_type_definition ? $type : null);
 			if ($type === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported cast target: ' . $syntax->type_reference->spelling());

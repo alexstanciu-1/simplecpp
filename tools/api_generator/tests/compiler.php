@@ -409,7 +409,10 @@ foreach (['duplicate_owner', 'unknown_operator', 'bad_policy', 'bad_binding'] as
 $disabledCompounds = unserialize(serialize($rawMetadata));
 $disabledCompounds->compiler->integer_operators->compounds->types = [];
 $disabledCompounds->compiler->power->compound = false;
-$disabledCode = renderCompiler($disabledCompounds, $facts)['types/uint8.php'];
+$disabledFiles = renderCompiler($disabledCompounds, $facts);
+$disabledCode = $disabledFiles['types/uint8.php'];
+requireThat(str_contains($disabledFiles['types/registry.php'], 'INTEGER_COMPOUNDS = false')
+    && str_contains($files['types/registry.php'], 'INTEGER_COMPOUNDS = true'), 'Generic compounds must follow the common group');
 requireThat(!str_contains(strstr(strstr($disabledCode, 'public function supports_compound'), 'public function binary_result', true), 'binary_operator::add')
     && str_contains($disabledCode, 'binary_operator::add'), 'Compound removal changed binary admission');
 foreach (['policy', 'permission'] as $change) {

@@ -344,7 +344,11 @@ final class scalar_signature
 	public function bind_shared(shared_generic_plan $plan, array $types): void
 	{
 		$this->shared = $plan;
-		foreach ($plan->needs as $i) $this->descriptors[] = Lowered_Declarations::owned_text_storage($types[$i]) ?? 'word';
+		foreach ($plan->needs as $i) {
+			$this->descriptors[] = in_array($i, $plan->ranges, true)
+				? Lowered_Declarations::integer_layout_kind($types[$i])
+				: (Lowered_Declarations::owned_text_storage($types[$i]) ?? 'word');
+		}
 	}
 
 	public function owner_result(): bool

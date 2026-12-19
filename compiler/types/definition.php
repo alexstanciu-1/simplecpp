@@ -1340,6 +1340,15 @@ abstract class type_definition
 	{
 		if (($compound && !$this->supports_compound($operator)) || !$this->binary_syntax_allowed($operator, $flavor)) return null;
 		$left_conversion = $right_conversion = $write_back = value_conversion::identity;
+		if ($this !== $right && ($this instanceof generic_parameter_type || $right instanceof generic_parameter_type)) {
+			$left_binder = $this instanceof generic_parameter_type;
+			$binder = $left_binder ? $this : $right;
+			if (($left_binder ? $right : $this) !== type_registry::integer() || !$binder->integer_operation($operator)) return null;
+			if ($left_binder) $left_conversion = value_conversion::integer_widen;
+			else $right_conversion = value_conversion::integer_widen;
+			if ($compound && $left_binder) $write_back = value_conversion::integer_checked;
+			return $execution = type_registry::integer();
+		}
 		if ($this !== $right || $operator === binary_operator::power) {
 			$execution = type_registry::numeric_promotion($this, $right, $operator, $compound, $left_conversion, $right_conversion, $write_back);
 			if ($execution !== null) return $execution->binary_result($operator, $execution)
@@ -1577,6 +1586,13 @@ abstract class type_definition
 	final public function prepare_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$source = $value->type_def();
+		if (($this instanceof generic_parameter_type || $source instanceof generic_parameter_type)
+			&& in_array($context, [conversion_context::explicit_cast, conversion_context::typed_destination, conversion_context::compound_write_back], true)) {
+			if ($this instanceof generic_parameter_type && $this->promises(Generic_Capabilities::INTEGER)
+				&& $source === type_registry::integer()) return value_conversion::integer_checked;
+			if ($source instanceof generic_parameter_type && $source->promises(Generic_Capabilities::INTEGER)
+				&& $this === type_registry::integer()) return value_conversion::integer_widen;
+		}
 		if ($source->result_protocol() !== null && $context !== conversion_context::explicit_cast
 			&& ($source !== $this || $context === conversion_context::value_argument || $context === conversion_context::assignment)) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Extract the result payload with take or an explicit cast');
@@ -1734,7 +1750,7 @@ abstract class type_definition
 	final public function evaluate_constant(int $conversion /** uint16 */, ast_expression $source): int|float|bool|null|constant_evaluation /** int64|float64|bool|null|constant_evaluation */
 	{
 		if ($conversion === value_conversion::decimal_literal) return (int)constant_dispatch::string_label_bytes($source);
-		if (!$source->constant_known() || $conversion === value_conversion::stringable_text
+		if ($this instanceof generic_parameter_type || !$source->constant_known() || $conversion === value_conversion::stringable_text
 			|| ($this instanceof boxed_type_definition) || ($conversion >= value_conversion::unbox_explicit && $conversion <= value_conversion::unbox_assignment)
 			|| ($this instanceof carrier_type_definition) || (($conversion & value_conversion::EXTRACT) !== 0)) {
 			return constant_evaluation::unavailable;

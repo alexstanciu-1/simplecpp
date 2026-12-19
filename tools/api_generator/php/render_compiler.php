@@ -323,7 +323,29 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         requireThat(hasValue($runtime, $nullIdentity), "Compiler null requires published $nullIdentity");
     }
     $metadata = clone $metadata;
+    $integerMembers = array_keys(array_filter($definitions, static fn(array $d): bool => $d['strategy'] === 'integer'));
     $compiler = compilerFamilyPlan($metadata, $definitions, $types);
+    // Derive only universal promises from normalized rows, including reduced publications.
+    $integerOps = ['add', 'subtract', 'multiply', 'divide', 'remainder'];
+    $integerCompounds = true;
+    $commonMax = PHP_INT_MAX;
+    $wordPairs = [];
+    foreach ($compiler->promotions ?? [] as $row) {
+        if ($row->execution_type === 'int64' && $row->result === 'int64' && array_intersect($row->operators, $integerOps)) {
+            $wordPairs[$row->left][$row->right] = $row;
+        }
+    }
+    foreach ($integerMembers as $member) {
+        $commonMax = min($commonMax, PHP_INT_MAX >> (63 - digits($types[$member])));
+        $same = $compiler->arithmetic->$member ?? null;
+        $integerOps = array_intersect($integerOps, array_keys((array) ($same->operators ?? [])));
+        $integerCompounds = $integerCompounds && ($same->compound ?? false);
+        if ($member === 'int64') continue;
+        $forward = $wordPairs[$member]['int64'] ?? null;
+        $reverse = $wordPairs['int64'][$member] ?? null;
+        $integerOps = array_intersect($integerOps, $forward->operators ?? [], $reverse->operators ?? []);
+        $integerCompounds = $integerCompounds && !array_diff($integerOps, $forward->compound_operators ?? []);
+    }
     $metadata->compiler = $compiler;
     $families = compilerLiteralFamilies($definitions);
     $files = [];
@@ -947,6 +969,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
     }
     $files['types/registry.php'] = strtr(readFile(__DIR__ . '/../templates/core/type_registry.php.tpl'), [
+        '@integer_common_max@' => (string)$commonMax,
+        '@integer_compounds@' => var_export($integerCompounds, true),
+        '@integer_arithmetic@' => implode(', ', array_map(static fn(string $op): string => "binary_operator::$op", $integerOps)),
         '@generic_flags@' => var_export($genericFlags, true),
         '@generic_implications@' => var_export($implications, true),
         '@native_destructors@' => implode("\n", $nativeDestructors),

@@ -6,15 +6,49 @@ namespace scpp\compiler;
 /** Emit shared definitions and direct calls using the private address convention. */
 final class Cpp_Generics
 {
+	/** Emit each operand once. Unsigned intermediate arithmetic also handles a full uint32 product. */
+	private static function integer(generic_integer_body $body): string
+	{
+		$text = '';
+		foreach ($body->ranges as $i) $text .= "    const auto& r$i = *static_cast<const scpp_generic::integer_descriptor*>(d$i);\n";
+		foreach ($body->steps as $n => [$op, $a, $b, $range]) {
+			if ($op === 'check') {
+				$text .= "    if (v$a < r$range.low || v$a > r$range.high) throw std::out_of_range(\"integer_cast_out_of_range\");\n";
+			}
+			if ($op === 'divide' || $op === 'remainder') {
+				$error = $op === 'divide' ? 'division_by_zero' : 'modulo_by_zero';
+				$text .= "    if (!v$b) throw std::domain_error(\"$error\");\n";
+			}
+			$expr = match ($op) {
+				'input' => "*static_cast<const int64_t*>(p$a)",
+				'literal' => "INT64_C($a)",
+				'check' => "v$a",
+				'add' => "uint64_t(v$a) + uint64_t(v$b)",
+				'subtract' => "uint64_t(v$a) - uint64_t(v$b)",
+				'multiply' => "uint64_t(v$a) * uint64_t(v$b)",
+				'divide' => "v$a / v$b",
+				'remainder' => "v$a % v$b",
+			};
+			if ($range !== null && $op !== 'check') $expr = "r$range.restore($expr)";
+			$text .= "    const int64_t v$n = static_cast<int64_t>($expr);\n";
+		}
+		return $text . "    ::new (out) int64_t(v$n);\n";
+	}
+
 	/** Emit source-owned definitions and the declarations for forwarded calls. */
 	public static function algorithms(structured_unit $unit): string
 	{
 		$text = '';
 		$kinds = $unit->descriptors;
-		if (isset($kinds['word'])) {
+		if (array_diff_key($kinds, ['string' => true])) {
 			$text .= "static constexpr scpp_generic::descriptor g_word{8, 8,\n"
 				. "    [](auto*, void* dst, const void* src) { __builtin_memcpy(dst, src, 8); },\n"
 				. "    [](auto*, void*) noexcept {}, nullptr};\n";
+		}
+		foreach (array_diff_key($kinds, ['word' => true, 'string' => true]) as $kind => $_) {
+			[$low, $high] = Lowered_Declarations::integer_bounds($kind);
+			$min = $low === PHP_INT_MIN ? 'INT64_MIN' : (string)$low;
+			$text .= "static constexpr scpp_generic::integer_descriptor g_$kind{g_word, $min, $high};\n";
 		}
 		if (isset($kinds['string'])) {
 			$text .= "static constexpr scpp_generic::descriptor g_string{sizeof(scpp::string), alignof(scpp::string),\n"
@@ -49,6 +83,8 @@ final class Cpp_Generics
 				$args = array_map(static fn(int $i): string => "d$i", $plan->forward);
 				foreach ($plan->arguments as $j => $i) $args[] = isset($plan->copies[$j]) ? "a$j" : "p$i";
 				$text .= '    scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', [...$args, 'out']) . ");\n";
+			} elseif ($plan->integer !== null) {
+				$text .= self::integer($plan->integer);
 			} elseif ($plan->source !== null) {
 				$text .= "    d{$plan->result}->copy(d{$plan->result}, out, p{$plan->source});\n";
 			} else $text .= "    ::new (out) int64_t({$plan->literal});\n";

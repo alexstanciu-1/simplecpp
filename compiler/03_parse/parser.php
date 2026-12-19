@@ -78,6 +78,8 @@ final class Parser
 	/** Native owning; flavor-specific syntax adapter shares the parser cursor. */
 	private Namespace_Syntax $names;
 	/** Retain the active lexical collector while parsing its scope. */
+	/** @var array<string,int> Scoped cast names during body parsing. */
+	private array $cast_parameters = [];
 	private ?Body_Collection $lexical = null;
 	/** Temporary parameter names for JS dotted expressions within a lambda. @var bool[]|null */
 	private ?array $lambda_names /** array<string,bool>|null */ = null;
@@ -1045,6 +1047,8 @@ final class Parser
 	{
 		$source = $this->cursor->tokens->source;
 		$previous_type = $this->enter_declaring_type($declaring_type);
+		$previous_parameters = $this->cast_parameters;
+		$this->cast_parameters = $function->generic_parameters;
 		$base = null;
 		if ($derived_constructor && $source->flavor === flavor::cpp && $this->cursor->is(token_kind::colon)) {
 			$start = $this->cursor->take(token_kind::colon, ':');
@@ -1095,6 +1099,7 @@ final class Parser
 		$end = $this->close_suite($close, $statements);
 		$this->lexical = $previous;
 		$this->declaring_type = $previous_type;
+		$this->cast_parameters = $previous_parameters;
 		return $body_collector->body($body_start, $end, $statements, $signature_shared);
 	}
 
@@ -1664,7 +1669,7 @@ final class Parser
 		if (($type === 'mixed' || $type === 'dynamic') && $kind === token_kind::lbracket) return true;
 		if ($tokens->source->flavor === flavor::python) return false;
 		$historical_cast = $tokens->source->flavor === flavor::php && ($type === 'object' || $type === 'array');
-		if (!$historical_cast && (type_registry::resolve($type) === null) && ($type !== 'void')) {
+		if (!$historical_cast && !isset($this->cast_parameters[$type]) && (type_registry::resolve($type) === null) && ($type !== 'void')) {
 			return false;
 		}
 		$has_operand = in_array($kind, [token_kind::identifier, token_kind::variable, token_kind::keyword,

@@ -128,7 +128,9 @@ final class Scalar_Llvm
 	{
 		$this->definitions .= "%g.desc = type { i64, i64, ptr, ptr, ptr }\n";
 		$external = $unit->shared_imports;
-		foreach ($unit->descriptors as $kind => $_) {
+		$kinds = $unit->descriptors;
+		if (array_diff_key($kinds, ['string' => true])) $kinds['word'] = true;
+		foreach ($kinds as $kind => $_) {
 			if ($kind === 'string') {
 				$this->uses_string_storage = true;
 				$this->declare_native_drop(type_registry::native_destructor('string'));
@@ -137,6 +139,9 @@ final class Scalar_Llvm
 		}
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
+		if (array_any($bodies, static fn(shared_generic_plan $p): bool => $p->integer !== null)) {
+			$this->definitions .= "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
+		}
 		foreach ($bodies as $name => $plan) {
 			if ($plan->copies) $this->uses_personality = true;
 			if ($plan->callee !== null) $external[$plan->callee] = [count($plan->forward), count($plan->arguments)];

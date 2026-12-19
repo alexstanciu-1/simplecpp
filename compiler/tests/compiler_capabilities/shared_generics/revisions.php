@@ -50,6 +50,16 @@ foreach (['cpp', 'llvm'] as $backend) {
 		[$probe, $forward, '', null],
 		[$probe, $forward, $more, null],
 	];
+	$integer = 'function probe<N>(N $x):int where N: Integer { return %s; }';
+	$chain = 'function forward<U>(U $x):int where U: Integer {return probe<U>($x);}';
+	$caller = 'function check(byte $x):int {return forward<byte>($x);}';
+	foreach (['$x + 10', '$x + 11', '$x - 11', '$x + (N)11', '$x + (N)12', '(N)($x + 10)', '$x + 10'] as $expression) {
+		$edits[] = [sprintf($integer, $expression), $chain, $caller, null];
+	}
+	$edits[] = ['', $chain, $caller, 'probe'];
+	$edits[] = [sprintf($integer, '$x + 10'), $chain, $caller, null];
+	$edits[] = [sprintf($integer, '$x + 1.5'), $chain, $caller, 'Unsupported binary'];
+	$edits[] = [sprintf($integer, '$x + (N)10'), $chain, $caller, null];
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";
