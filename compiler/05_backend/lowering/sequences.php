@@ -186,40 +186,45 @@ trait Lowered_Sequences
 		$this->function->instructions[] = new lowered_sequence_op($action, $element, $drop, $container, $item, $index, ($this->function->layouts[$element] ?? null)?->managed_value ?? false);
 	}
 
+	/** Snapshot a shared mutation argument in the receiver layout at its written position. */
+	private function physical_vector_input(type_definition $type, ast_expression $value, int $conversion): scalar_place
+	{
+		if ($type instanceof nullable_record_type_definition) return $this->optional_record_argument($type, $value, $conversion);
+		if ($type instanceof nullable_type_definition) return $this->optional_collection_value($type, $value, $conversion);
+		if ($handle = Lowered_Declarations::sequence_handle($type)) return $this->owner_snapshot($handle, $value, $conversion);
+		if ($type instanceof record_type_definition) return $this->stage_record($this->record_source($value));
+		if ($type instanceof vector_type_definition) {
+			if (!vector_storage_kind::of($type)->native_slot()) return $this->sequence_snapshot($type, $value);
+			$item = $this->opaque_slot($type);
+			$this->write_native_value($item, $type, $value, $conversion);
+			return $item;
+		}
+		$kind = self::sequence_word_kind($type) ?? match ($type->scalar_kind()) {
+			value_kind::boolean => 'u8', value_kind::floating => 'f64',
+			default => Scalar_Lowering::unsupported($value),
+		};
+		$item = $this->function->place($kind);
+		$this->function->store($item, $this->word_operand($type, $value, $conversion));
+		return $item;
+	}
+
 	/** Materialize the element before mutating the destination sequence. */
 	private function write_sequence_item(sequence_action $action, vector_type_definition $type, scalar_place $base,
 		ast_expression $value, int|string $index = 0, int $conversion = value_conversion::identity): void
 	{
-		if ($type->element_type instanceof nullable_record_type_definition) {
+		$element = $type->element_type;
+		$handle = Lowered_Declarations::sequence_handle($element);
+		if ($element instanceof nullable_record_type_definition || self::optional_collection_element($element) !== null
+			|| self::sequence_word_kind($element) !== null || $handle !== null) {
+			if ($handle !== null && $conversion !== value_conversion::identity && !self::owner_slot_conversion($handle, $conversion))
+				Scalar_Lowering::unsupported($value);
 			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion) {
-				$item = $this->optional_record_argument($type->element_type, $value, $conversion);
+				$item = $this->physical_vector_input($type->element_type, $value, $conversion);
 				$this->sequence_op($action, $type, $base, $item, $index);
 			});
 			return;
 		}
-		if (self::optional_collection_element($type->element_type) !== null) {
-			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion) {
-				$item = $this->optional_collection_value($type->element_type, $value, $conversion);
-				$this->sequence_op($action, $type, $base, $item, $index);
-			});
-			return;
-		}
-		if (($word = self::sequence_word_kind($type->element_type)) !== null) {
-			$item = $this->function->place($word);
-			$this->function->store($item, $this->word_operand($type->element_type, $value, $conversion));
-			$this->sequence_op($action, $type, $base, $item, $index);
-			return;
-		}
-		$handle = Lowered_Declarations::sequence_handle($type->element_type);
-		if ($conversion !== value_conversion::identity && !self::owner_slot_conversion($handle, $conversion)) Scalar_Lowering::unsupported($value);
-		if ($handle !== null) {
-			// A checked write or a reallocating append must keep its argument alive independently.
-			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion, $handle) {
-				$item = $this->owner_snapshot($handle, $value, $conversion);
-				$this->sequence_op($action, $type, $base, $item, $index);
-			});
-			return;
-		}
+		if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($value);
 		if (self::owner_hash_kind($type->element_type) === builtin_drop::hash_callable) {
 			$this->scoped(function () use ($action, $type, $base, $value, $index) {
 				$item = $this->function->place(builtin_drop::hash_callable->value);

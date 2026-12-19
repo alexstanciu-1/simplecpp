@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/input"
 cp "$src"/{module.json,main.phs,ops.phs} "$work/input/"
 export SCPP_SHARED_GENERICS=1 SCPP_GENERIC_VISIBILITY=inline
-for fixture in mutate main parameters; do
+for fixture in transfer mutate main parameters; do
     cp "$src/$fixture.phs" "$work/input/main.phs"
     if [[ $fixture == main ]]; then sed -i "/vempty<S>/r $src/presence.inc" "$work/input/main.phs"; fi
     php "$src/counts.php" "$work/input/module.json" "$fixture"
@@ -34,6 +34,7 @@ for fixture in mutate main parameters; do
                 harness=lifetime
                 expected=7
                 if [[ $fixture == mutate ]]; then harness=mutation_lifetime; expected=4; fi
+                if [[ $fixture == transfer ]]; then harness=transfer_lifetime; fi
                 nm -g --defined-only "${objects[@]}" | awk -v expected="$expected" '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != expected) exit 1}'
                 clang++ "${flags[@]}" "$src/$harness.cpp" "${algorithms[@]}" "${libs[@]}" -o "$out/lifetime"
                 "$out/lifetime"

@@ -98,6 +98,8 @@ enum generic_vector_op
 	case reserve;
 	case clear;
 	case resize;
+	case remove;
+	case replace;
 
 	public function uses_element(): bool
 	{
@@ -112,7 +114,7 @@ enum generic_vector_op
 		if (!$vector instanceof vector_type_definition || count($fn->generic_arguments) !== 1
 			|| $vector->element_type !== array_values($fn->generic_arguments)[0]) return null;
 		$second = $parameters[1] ?? null;
-		$index = $literal = null;
+		$index = $literal = $fill = null;
 		$inputs = [1];
 		$result = null;
 		if ($statement instanceof ast_call_statement) {
@@ -134,22 +136,18 @@ enum generic_vector_op
 				$index = $call->arguments[0];
 			}
 			if ($op === self::resize) {
+				if ($call->conversion(2) !== value_conversion::identity) return null;
 				$fill = $call->arguments[1];
-				$parameter = $parameters[$index instanceof ast_integer_expression ? 1 : 2] ?? null;
-				if ($parameter?->type_def() !== $vector->element_type || $parameter->mode !== passing_mode::value
-					|| $call->conversion(2) !== value_conversion::identity || !$fill instanceof ast_name_expression
-					|| $fill->local_binding() !== $parameter) return null;
 			}
-		} elseif ($statement instanceof ast_append_statement) {
+		} elseif ($statement instanceof ast_append_statement || get_class($statement) === ast_index_assignment::class) {
 			if ($parameters[0]->mode !== passing_mode::reference || $statement->conversion() !== value_conversion::identity
-				|| $second?->type_def() !== $vector->element_type || $second->mode !== passing_mode::value
-				|| !$statement->value instanceof ast_name_expression || $statement->value->local_binding() !== $second
 				|| $fn->return_type_def() !== type_void::instance()) return null;
 			$receiver = $statement->receiver;
-			$inputs[] = 0;
-			$op = self::append;
+			$fill = $statement->value;
+			$op = $statement instanceof ast_append_statement ? self::append : self::replace;
+			if ($op === self::replace) $index = $statement->index;
 		} elseif ($statement instanceof ast_return_statement && $statement->value !== null
-			&& $statement->conversion() === value_conversion::identity && $parameters[0]->mode === passing_mode::readonly_reference) {
+			&& $statement->conversion() === value_conversion::identity) {
 			$value = $statement->value;
 			if ($value instanceof ast_index_expression && $value->type_def() === $vector->element_type) {
 				$receiver = $value->receiver;
@@ -162,11 +160,12 @@ enum generic_vector_op
 			} elseif ($value instanceof ast_call_expression && $value->receiver && $value->runtime_binding() !== null) {
 				$receiver = $value->receiver;
 				if ($value->name === 'capacity' && !$value->arguments) $op = self::capacity;
-				elseif ($value->name === 'has' && count($value->arguments) === 1) {
-					$op = self::has;
+				elseif (in_array($value->name, ['has', 'remove'], true) && count($value->arguments) === 1) {
+					$op = $value->name === 'has' ? self::has : self::remove;
 					$index = $value->arguments[0];
 				} else return null;
 			} else return null;
+			if ($parameters[0]->mode !== ($op === self::remove ? passing_mode::reference : passing_mode::readonly_reference)) return null;
 		} else return null;
 		if (!$receiver instanceof ast_name_expression || $receiver->local_binding() !== $parameters[0]) return null;
 		if ($index !== null) {
@@ -175,7 +174,12 @@ enum generic_vector_op
 				&& $second->mode === passing_mode::value && $index->local_binding() === $second) $inputs[] = -1;
 			else return null;
 		}
-		if ($op === self::resize) $inputs[] = 0;
+		if ($fill !== null) {
+			$parameter = $parameters[count($inputs)] ?? null;
+			if ($parameter?->type_def() !== $vector->element_type || $parameter->mode !== passing_mode::value
+				|| !$fill instanceof ast_name_expression || $fill->local_binding() !== $parameter) return null;
+			$inputs[] = 0;
+		}
 		if (count($inputs) !== count($parameters)) return null;
 		return new shared_generic_plan($fn->name(), $inputs, $result, null, $literal, null, [], [], [], false,
 			null, [1 => $vector->name], $op);

@@ -794,7 +794,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step->callee?->shared !== null) {
-				$args = array_map(static fn(string $kind): string => "ptr @g_$kind", $step->callee->descriptors);
+				$args = array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
 				foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
 				$layout = $step->callee->fresh_result ? null : generic_collection_layout::tryFrom($step->callee->output);
 				$out = $step->result;

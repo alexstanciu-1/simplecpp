@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-Audit of `cbee73414`. The original audit and agreed order precede the [implementation results](#g4c3-results). The [vector contract](../../vector_slice.md#L272) owns source behavior. The [G4 plan](generic_collection_composition.md#suggested-goals) separates vector operations from hash operations and cross-composition.
+Audit of `cbee73414`. The original audit and agreed order precede the [implementation results](#g4c3-results). The [vector contract](../../vector_slice.md#L272) owns source behavior. The [G4 plan](generic_collection_composition.md#g4-roadmap) separates vector operations from hash operations and cross-composition.
 
 ## Baselines
 

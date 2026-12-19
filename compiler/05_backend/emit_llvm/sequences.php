@@ -53,7 +53,7 @@ trait Llvm_Sequences
 	private function uses_native_sequence_policy(string $type): bool
 	{
 		$layout = $this->layouts[$type] ?? null;
-		return $layout !== null && ($layout->optional_payload !== null || $layout->stored_value !== null || $layout->owner_element_type() !== null);
+		return $layout !== null && ($layout->optional_payload !== null || $layout->stored_value !== null || $layout->native_sequence_element() !== null);
 	}
 
 	/** Request one adapter per layout and publish the authored cleanup entry it calls. */
@@ -170,6 +170,11 @@ trait Llvm_Sequences
 		if ($s->action === sequence_action::clear) {
 			$this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
 			return "  call void @scpp_seq_clear(ptr $slot)\n";
+		}
+		if ($s->action === sequence_action::resize && ($this->layouts[$type] ?? null)?->owner_element_type() !== null) {
+			$symbol = $this->stored_value_functions($type) . '_resize';
+			$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, i64, ptr)\n";
+			return $flow->call("void @$symbol(ptr $slot, i64 $index, ptr $item)", '', $actions);
 		}
 		if (in_array($s->action, [sequence_action::reserve, sequence_action::resize, sequence_action::compact], true)) {
 			$width = $flow->name('stride');

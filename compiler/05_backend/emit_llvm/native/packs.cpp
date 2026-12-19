@@ -87,7 +87,7 @@ extern "C" void scpp_seq_append_snapshot(scpp::detail::vector_storage* v, const 
 extern "C" void* scpp_seq_fresh_slot(sequence* v, size_t width) { return v->fresh_slot(width); }
 extern "C" void scpp_seq_finish_append(sequence* v) noexcept { v->finish_append(); }
 extern "C" void scpp_seq_clear(scpp::detail::vector_storage* v) noexcept { v->clear(); }
-extern "C" int64_t scpp_seq_remove(sequence* v, int64_t index) noexcept {
+extern "C" int64_t scpp_seq_remove(scpp::detail::vector_storage* v, int64_t index) noexcept {
     return index >= 0 && v->remove(static_cast<uint64_t>(index));
 }
 extern "C" int64_t scpp_seq_size(const sequence* v) noexcept { return v->size(); }

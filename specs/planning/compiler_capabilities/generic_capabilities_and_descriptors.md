@@ -93,7 +93,7 @@ A private descriptor may be unnecessary when the call merely transports an addre
 1. **Element lifetime guarantee.** Start with a proven nonthrowing relocation into aligned inactive storage, ending the source exactly once, plus nonthrowing destruction. A staged copy may throw before replacement commits. Distinguish this from source move syntax and vector shift assignment. Leave unproven cases ineligible until an adapter is justified. Preserve older Copyable-only APIs.
 2. **Collection availability.** Keep formation and publication separate. Retain the existing symbolic borrowed vector path. Report a missing concrete specialization as a publication restriction. Revisit open vector/hash formation in G4. Do not promise arbitrary collections from Element alone during the transition.
 3. **Shared calling convention.** Start with one address-based private convention for generic storage, with optional descriptor facts. Reserve the width/signedness integer word convention for G3. Avoid requiring address-based calls for concrete nongeneric code. Maintain the specialized route as the reference until equivalence and performance are understood.
-4. **Stages.** Review G1 independently before G2. G3 adds the integer cast and arithmetic pilot. G4 proves container requirements and HashKey, G5 covers imported generics. Keep the ORM field example parked.
+4. **Stages.** Review G1 independently before G2. G3 adds the integer cast and arithmetic pilot. G4 proves container requirements, HashKey and shared collection algorithms. The former G5 proposal for imported generics is retired. [Authored collections](generic_collection_composition.md#authored-collections-after-g4) are a separate goal after G4. Keep the ORM field example parked.
 
 ## G1 results
 

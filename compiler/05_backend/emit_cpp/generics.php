@@ -52,11 +52,17 @@ final class Cpp_Generics
 		}
 		if ($op === generic_vector_op::append) {
 			return "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n"
-				. "    if (v.size() == v.capacity()) return v.append_copy(p1);\n"
+				. "    if (!d0 || v.size() == v.capacity()) return v.append_copy(p1);\n"
 				. "    d0->copy(d0, v.fresh_slot(d0->stride), p1);\n    v.finish_append();\n";
 		}
 		$text = "    const auto& v = *static_cast<const $storage*>(p0);\n";
 		$index = $plan->literal === null ? '*static_cast<const int64_t*>(p1)' : "INT64_C($plan->literal)";
+		if ($op === generic_vector_op::remove || $op === generic_vector_op::replace) {
+			$text = "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n";
+			if ($op === generic_vector_op::remove) return $text . "    ::new (out) int64_t(v.remove(static_cast<uint64_t>($index)));\n";
+			$fill = $plan->literal === null ? 'p2' : 'p1';
+			return $text . "    const auto width = v.element_width();\n    __builtin_memmove(v.slot(static_cast<uint64_t>($index), width), $fill, width);\n";
+		}
 		if ($op === generic_vector_op::read)
 			return $text . "    d0->copy(d0, out, v.slot(static_cast<uint64_t>($index), d0->stride));\n";
 		$value = match ($op) {
@@ -80,6 +86,14 @@ final class Cpp_Generics
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true]) as $kind => $_) {
 			if (generic_collection_layout::tryFrom($kind)) continue;
+			if (str_starts_with($kind, 'read_')) {
+				$bits = (int)substr($kind, 6);
+				$type = ($kind[5] === 'u' ? 'u' : '') . "int{$bits}_t";
+				$text .= "static constexpr scpp_generic::descriptor g_$kind{sizeof($type), alignof($type),\n"
+					. "    [](auto*, void* dst, const void* src) { $type value; __builtin_memcpy(&value, src, sizeof(value)); ::new (dst) int64_t(value); },\n"
+					. "    [](auto*, void*) noexcept {}, nullptr};\n";
+				continue;
+			}
 			[$low, $high] = Lowered_Declarations::integer_bounds($kind);
 			$min = $low === PHP_INT_MIN ? 'INT64_MIN' : (string)$low;
 			$text .= "static constexpr scpp_generic::integer_descriptor g_$kind{g_word, $min, $high};\n";
@@ -144,7 +158,7 @@ final class Cpp_Generics
 	 */
 	public static function call(scalar_instruction $step, array $inputs): string
 	{
-		$args = array_map(static fn(string $kind): string => "&g_$kind", $step->callee->descriptors);
+		$args = array_map(static fn(?string $kind): string => $kind === null ? 'nullptr' : "&g_$kind", $step->callee->descriptors);
 		foreach ($inputs as $input) $args[] = "&($input)";
 		$kind = $step->callee->output;
 		$type = $step->callee->string_result() ? 'scpp::string' : generic_collection_layout::tryFrom($kind)?->cpp();

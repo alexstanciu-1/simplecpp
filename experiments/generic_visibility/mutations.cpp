@@ -1,3 +1,4 @@
+#include <initializer_list>
 #include <scpp/vectors.hpp>
 #include <chrono>
 #include <cstdio>
@@ -42,6 +43,13 @@ int main(int argc, char** argv) {
     int64_t n = argc > 1 ? std::atoi(argv[1]) : 1;
     constexpr char data[] = "managed text longer than a short string slot";
     scpp::string s{data};
+#ifdef TRANSFER
+    sample(fn_b0, n, 32, 32, n + 1, 32, 32);
+    sample(fn_b1, n, 32, 32, n, 32, 32);
+    for (auto call : {fn_b2, fn_b3, fn_b4}) sample(call, n, 32, 32, 31, 31, 32);
+    sample(fn_b5, s, 32, 32, sizeof(data) - 1, 32, 32);
+    for (auto call : {fn_b6, fn_b7, fn_b8}) sample(call, s, 32, 32, 31, 31, 32);
+#else
     sample(fn_b0, n, 32, 32, 32, 32, 128);
     sample(fn_b1, n, 32, 64, 32, 32, 64);
     sample(fn_b2, n, 32, 32, 0, 0, 32);
@@ -51,5 +59,6 @@ int main(int argc, char** argv) {
     sample(fn_b6, s, 4, 4, sizeof(data) - 1, 32, 32);
     sample(fn_b7, s, 32, 32, 2, 2, 32);
     sample(fn_b8, s, 32, 32, 32, 32, 64);
+#endif
     std::puts("");
 }

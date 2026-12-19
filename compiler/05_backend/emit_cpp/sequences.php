@@ -40,6 +40,8 @@ trait Cpp_Sequences
 			return $s->action === sequence_action::append ? "    $policy::append($slot, $item);\n"
 				: "    $policy::set($slot, $index, $item);\n";
 		}
+		if ($s->action === sequence_action::resize && ($owner = ($this->layouts[$s->element] ?? null)?->owner_element_type()) !== null)
+			return "    { $owner fill({$s->item->name}); {$s->container->name}.checked_resize({$this->value($s->index)}, &fill); }\n";
 		if ($s->action === sequence_action::resize)
 			return "    {$s->container->name}.checked_resize({$this->value($s->index)}, &{$s->item->name});\n";
 		if ($s->action === sequence_action::compact)

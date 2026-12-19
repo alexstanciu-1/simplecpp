@@ -184,8 +184,14 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
-		// Resize uses the receiver's retained copy policy. Its fill must already be a physical slot.
-		if ($plan->vector === generic_vector_op::resize && !vector_storage_kind::direct_element($this->generic_arguments[0])) return false;
+		if ($plan->vector !== null) {
+			$type = $this->generic_arguments[0];
+			if ($plan->vector === generic_vector_op::read && vector_storage_kind::word_slot($type)) return true;
+			if ($plan->vector === generic_vector_op::replace) return vector_storage_kind::plain_slot($type);
+			if ($plan->vector === generic_vector_op::remove) return vector_storage_kind::removable($type);
+			if ($plan->vector === generic_vector_op::resize || $plan->vector === generic_vector_op::append)
+				return vector_storage_kind::transferable($type);
+		}
 		// An intermediate composed binding may have no independent descriptor at the call boundary.
 		foreach ($plan->needs as $slot) {
 			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
@@ -231,7 +237,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			if ($type === null) return null;
 			if ($vector && $i === 0) {
 				if (vector_storage_kind::of($type) === null && !self::addressable($type)) return null;
-			} elseif (!self::addressable($type)) return null;
+			} elseif (!self::addressable($type) && !($vector && $input === $binders[0] && $p->mode === passing_mode::value
+				&& vector_storage_kind::transferable($type))) return null;
 			if ($p->mode === passing_mode::value && self::collection($type) && !Generic_Capabilities::symbolic($type)
 				&& !($vector && $i > 0 && $input === $binders[0] && $fn->parameters[0]->mode === passing_mode::reference)) return null;
 			$binding->parameters[] = $type;
@@ -240,7 +247,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$fixed = $vector && ($result === type_bool::instance() || $result === type_void::instance());
 		if (!$fixed && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
-		if ($output === null || (!$fixed && !self::addressable($output))) return null;
+		if ($output === null || (!$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
 		if (self::collection($output) && !self::copy_provider($output)) return null;
 		$binding->output = $output;
 		return $binding;

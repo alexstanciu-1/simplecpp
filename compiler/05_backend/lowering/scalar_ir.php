@@ -308,7 +308,7 @@ final class scalar_signature
 	public private(set) ?shared_generic_plan $shared = null;
 	/** Fresh result storage is inactive until this call returns normally. */
 	public private(set) ?scalar_place $fresh_result = null;
-	/** @var list<string> Required descriptor arguments in declaration order. */
+	/** @var list<?string> Null selects the retained append policy for a physical snapshot. */
 	public private(set) array $descriptors = [];
 
 	/** CONSTRUCTOR */
@@ -357,6 +357,10 @@ final class scalar_signature
 		foreach ($plan->needs as $i) {
 			$type = $binding->descriptor_type($plan, $i);
 			$this->descriptors[] = match (true) {
+				$plan->vector === generic_vector_op::read && $type === type_bool::instance() => 'read_u8',
+				$plan->vector === generic_vector_op::read && Scalar_Function_Lowering::sequence_word_kind($type) !== null
+					=> 'read_' . Scalar_Function_Lowering::sequence_word_kind($type),
+				$plan->vector === generic_vector_op::append && !vector_storage_kind::direct_element($type) => null,
 				in_array($i, $plan->ranges, true) => Lowered_Declarations::integer_layout_kind($type),
 				generic_call_binding::collection($type) => generic_collection_layout::of($type)->value,
 				type_registry::is_numeric_scalar($type) => 'word',

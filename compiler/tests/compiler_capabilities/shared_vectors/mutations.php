@@ -33,7 +33,7 @@ foreach ($baseline as $row => $types) foreach ($types as $t) {
 		}
 		$expected = $t === 'weak<S>' ? 'EEELE' : 'EEEEE';
 		if ($mode === 'share') $expected = 'AA' . substr($expected, 2);
-		if ($mode === 'share' && in_array($t, ['int', 'string', 'vector<int>', 'vector<string>'], true)) $expected[2] = 'A';
+		if ($mode === 'share') $expected[2] = 'A';
 		if ($seen !== $expected) throw new RuntimeException("Expected $expected");
 	}
 }

@@ -257,8 +257,9 @@ trait Scalar_Calls
 		if ($site->receiver !== null && !$site->runtime_binding()?->type_qualified && $site->member_separator !== token_kind::scope
 			&& in_array($site->name, ['has', 'remove', 'clear'], true) && count($site->arguments) === ($site->name === 'clear' ? 0 : 1)) {
 			$type = $site->receiver->type_def();
-			if ($site->name === 'remove' && (self::nested_sequence($type)
-				|| ($type instanceof vector_type_definition && Lowered_Declarations::sequence_handle($type->element_type) !== null))) {
+			if ($site->name === 'remove' && vector_storage_kind::of($type) === vector_storage_kind::sequence
+				&& self::sequence_slot_kind($type->element_type) !== null
+				&& vector_storage_kind::removable($type->element_type)) {
 				$out = $this->function->place();
 				$this->scoped(function () use ($site, $out) {
 					$slot = $this->sequence_source($site->receiver);
@@ -662,6 +663,11 @@ trait Scalar_Calls
 			$conversion = $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
+			if ($target instanceof generic_call_binding && $target->shared_plan->vector !== null
+				&& $target->shared_plan->inputs[$slot] === 0 && !vector_storage_kind::direct_element($target->parameter_type($slot))) {
+				$args[$slot] = $this->physical_vector_input($target->parameter_type($slot), $operand, $conversion);
+				continue;
+			}
 			if ($target instanceof generic_call_binding && generic_call_binding::collection($target->parameter_type($slot))) {
 				if ($signature->inputs[$slot] === 'value') {
 					// Acquire an independent by-value snapshot before a possibly aliasing mutation.

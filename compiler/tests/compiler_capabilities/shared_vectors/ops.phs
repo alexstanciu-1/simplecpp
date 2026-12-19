@@ -9,3 +9,7 @@ function vreserve<T>(vector<T> &$a,int $n):void {$a->reserve($n);}
 function vclear<T>(vector<T> &$a):void {$a->clear();}
 function vresize<T>(vector<T> &$a,int $n,T $v):void {$a->resize($n,$v);}
 function vfixed<T>(vector<T> &$a,T $v):void {$a->resize(7,$v);}
+function vset<T>(vector<T> &$a,int $i,T $v):void {$a[$i]=$v;}
+function vhead<T>(vector<T> &$a,T $v):void {$a[0]=$v;}
+function verase<T>(vector<T> &$a,int $i):bool {return $a->remove($i);}
+function vshift<T>(vector<T> &$a):bool {return $a->remove(0);}

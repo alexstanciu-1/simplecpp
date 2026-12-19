@@ -163,6 +163,13 @@ final class lowered_layout
 		return $members ? "scpp_ir::owned_record_element<$this->name, " . implode(', ', $members) . '>' : null;
 	}
 
+	/** Select a native sequence policy only when the complete member layout is known. */
+	public function native_sequence_element(): ?string
+	{
+		if (!in_array('string', $this->fields, true)) return $this->owner_element_type();
+		return array_diff($this->fields, ['string', 'i64', 'u64', 'f64', ...self::NARROW_WORDS]) ? null : $this->name;
+	}
+
 	/** Native value fields whose lifetimes begin in the owned payload. */
 	public function has_native_fields(): bool
 	{

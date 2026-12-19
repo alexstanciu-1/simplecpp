@@ -21,6 +21,14 @@ final class Llvm_Generics
 	/** Emit a constant and its context-aware lifetime operations once per physical representation. */
 	public static function descriptor(string $kind): string
 	{
+		if (str_starts_with($kind, 'read_')) {
+			$bits = (int)substr($kind, 6);
+			$size = intdiv($bits, 8);
+			$extend = $kind[5] === 'u' ? 'zext' : 'sext';
+			return "@g_$kind = private constant %g.desc { i64 $size, i64 $size, ptr @g.copy.$kind, ptr @g.drop.word, ptr null }\n"
+				. "define internal void @g.copy.$kind(ptr %d, ptr %dst, ptr %src) {\n  %v = load i$bits, ptr %src, align 1\n"
+				. "  %word = $extend i$bits %v to i64\n  store i64 %word, ptr %dst\n  ret void\n}\n";
+		}
 		if ($kind !== 'word' && $kind !== 'string') {
 			[$low, $high] = Lowered_Declarations::integer_bounds($kind);
 			return "@g_$kind = private constant { %g.desc, i64, i64 } { %g.desc { i64 8, i64 8, ptr @g.copy.word, ptr @g.drop.word, ptr null }, i64 $low, i64 $high }\n";
@@ -110,6 +118,11 @@ final class Llvm_Generics
 			return $text . ($op === generic_vector_op::reserve ? "  call void @scpp_seq_reserve(ptr %p0, i64 $count, i64 %width)\n"
 				: "  call void @scpp_seq_resize(ptr %p0, i64 $count, ptr $fill, i64 %width)\n");
 		}
+		if ($op === generic_vector_op::remove) {
+			$text = $plan->literal === null ? "  %index = load i64, ptr %p1\n" : '';
+			$index = $plan->literal ?? '%index';
+			return $text . "  %removed = call i64 @scpp_seq_remove(ptr %p0, i64 $index)\n  store i64 %removed, ptr %out\n";
+		}
 		$text = Scalar_Llvm::vector_header('%p0', 'n', false);
 		if ($op === generic_vector_op::count) return $text . "  store i64 %n, ptr %out\n";
 		if ($op === generic_vector_op::empty)
@@ -117,7 +130,7 @@ final class Llvm_Generics
 		if ($op === generic_vector_op::capacity || $op === generic_vector_op::append) {
 			if ($op === generic_vector_op::capacity) return Scalar_Llvm::vector_header('%p0', 'limit', true) . "  store i64 %limit, ptr %out\n";
 			$text .= Scalar_Llvm::vector_header('%p0', 'limit', true);
-			$text .= "  %full = icmp eq i32 %limit.raw, %n.raw\n  br i1 %full, label %grow, label %slot\ngrow:\n"
+			$text .= "  %full = icmp eq i32 %limit.raw, %n.raw\n  %retained = icmp eq ptr %d0, null\n  %slow = or i1 %full, %retained\n  br i1 %slow, label %grow, label %slot\ngrow:\n"
 				. "  call void @scpp_seq_append_snapshot(ptr %p0, ptr %p1)\n  ret void\n";
 			$index = '%n';
 		} else {
@@ -127,8 +140,14 @@ final class Llvm_Generics
 			if ($op === generic_vector_op::has) return $text . "  %flag = zext i1 %ok to i64\n  store i64 %flag, ptr %out\n";
 			$text .= "  br i1 %ok, label %slot, label %fail\nfail:\n  call void @scpp_byte_bounds_failure()\n  unreachable\n";
 		}
-		$text .= "slot:\n  %data_addr = getelementptr i8, ptr %p0, i64 8\n  %data = load ptr, ptr %data_addr\n"
-			. "  %stride = load i64, ptr %d0\n  %offset = mul i64 $index, %stride\n  %item = getelementptr i8, ptr %data, i64 %offset\n"
+		$text .= "slot:\n  %data_addr = getelementptr i8, ptr %p0, i64 8\n  %data = load ptr, ptr %data_addr\n";
+		if ($op === generic_vector_op::replace) {
+			$fill = $plan->literal === null ? '%p2' : '%p1';
+			return $text . Scalar_Llvm::vector_width('%p0', 'stride')
+				. "  %offset = mul i64 $index, %stride\n  %item = getelementptr i8, ptr %data, i64 %offset\n"
+				. "  call void @llvm.memmove.p0.p0.i64(ptr %item, ptr $fill, i64 %stride, i1 false)\n";
+		}
+		$text .= "  %stride = load i64, ptr %d0\n  %offset = mul i64 $index, %stride\n  %item = getelementptr i8, ptr %data, i64 %offset\n"
 			. "  %cp = getelementptr %g.desc, ptr %d0, i32 0, i32 2\n  %copy = load ptr, ptr %cp\n";
 		if ($op === generic_vector_op::read) return $text . "  call void %copy(ptr %d0, ptr %out, ptr %item)\n";
 		return $text . "  call void %copy(ptr %d0, ptr %item, ptr %p1)\n  %next = add i32 %n.raw, 1\n  store i32 %next, ptr %n.ptr\n";

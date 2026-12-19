@@ -42,8 +42,8 @@ $baseline = [
 	'ESSSLSSSSSSSSLLEELEELSS' => ['vector<S>', 'vector<C>', 'vector<bool>', 'vector<?int>'],
 ];
 $expected = [
-	'EEEEEEEEAAAEEEEEEEEEEEE' => ['int', 'string', 'vector<int>', 'vector<string>'],
-	'EEEEEEEEAAEEEEEEEEEEEEE' => ['S', 'C', 'bool', 'float', 'uint32', '?int', 'vector<S>', 'vector<C>', 'vector<bool>', 'vector<?int>'],
+	'EEEEEEEEAAAEEEEEEEEEEEE' => ['int', 'string', 'bool', 'float', 'uint32', 'vector<int>', 'vector<string>'],
+	'EEEEEEEEAAEEEEEEEEEEEEE' => ['S', 'C', '?int', 'vector<S>', 'vector<C>', 'vector<bool>', 'vector<?int>'],
 	'EEEEEEEEAALEEEEEEELLEEE' => ['weak<S>'],
 ];
 putenv('SCPP_SHARED_GENERICS=1');

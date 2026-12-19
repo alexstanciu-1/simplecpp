@@ -82,7 +82,7 @@ trait Lowered_Collections
 	{
 		$element = $type->element_type;
 		if (self::sequence_slot_kind($element) === null || ($element instanceof record_type_definition
-			&& (Lowered_Declarations::managed_record($element) || $element->declaration->method('__destruct') !== null))) Scalar_Lowering::unsupported($value);
+			&& ((Lowered_Declarations::managed_record($element) && !Lowered_Declarations::vector_value_record($element)) || $element->declaration->method('__destruct') !== null))) Scalar_Lowering::unsupported($value);
 		$this->write_sequence_item(sequence_action::resize, $type, $slot, $value, $count, $conversion);
 	}
 

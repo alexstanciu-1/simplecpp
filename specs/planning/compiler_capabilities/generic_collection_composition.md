@@ -63,7 +63,7 @@ For the key column substitute int for the value and X for the key. The enabled s
 4. Prove shared generic consumers of existing collections before expanding publication. Then introduce open internal formation for proven compositions. Do not require a published nullable<V> just for strict lookup. Keep current provider publication requirements for APIs that expose optional lookup. Discuss any source expansion separately.
 5. Separate the question of writing collection methods in Simple C++ from sharing the existing engines. Authored implementations would additionally need checked uninitialized storage, construction and relocation primitives, mutable receivers, and key-policy calls. Avoid exposing raw pointers to source code. Start with ordinary authored callers and descriptor-backed runtime operations.
 
-## Suggested goals
+## G4 roadmap
 
 | Goal | Scope and exit test |
 |---|---|
@@ -74,6 +74,12 @@ For the key column substitute int for the value and X for the key. The enabled s
 | G4E | Cross-compose both engines and retire proven redundant paths. Verify fields, calls, references, nested writes, worker restrictions, ABI adapters, incremental equivalence, implementation counts, compile time, runtime, IR and binary size on both backends. |
 
 Scaling criterion: increasing used V,K combinations should increase descriptor data and necessary ABI adapters. Count canonical algorithm definitions separately from optimizer-created copies, type identities and descriptors. Benchmark opaque and optimizer-visible paths against current native collections before changing defaults.
+
+## Authored collections after G4
+
+Finish G4C, G4D and G4E against the existing engines. Retire the proposed G5 imported-generics engine. A native library can use C++ templates behind a concrete or descriptor-based entry point without the Simple C++ compiler resolving them. Keep future distribution of Simple C++ generics separate.
+
+The next independent goal is to implement vector<T> and hash<V,K> in Simple C++ with a minimal set of memory-safe compiler primitives. Start by inventorying the prior authored vector and hash experiments and the gaps left after G4. Prove complete collection semantics, including nested and managed values, ordered hash traversal, checked access, rollback and final release. Compare actual C++ and LLVM output against the existing engines on matching workloads, including compilation cost, runtime, memory, implementation counts and binary size. Review before changing defaults or retiring native implementations. This work is outside G4 acceptance.
 
 ## G4A results
 

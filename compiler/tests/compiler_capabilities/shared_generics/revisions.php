@@ -113,6 +113,16 @@ foreach (['cpp', 'llvm'] as $backend) {
 		$caller = 'function check(' . str_replace('T', 'int', $params) . '):void {probe<int>(' . $args . ');}';
 		$edits[] = [$leaf, '', $caller, null];
 	}
+	foreach (['$a[]=$v', '$a[0]=$v', '$a[]=$v'] as $op) {
+		$leaf = 'function probe<T>(vector<T> &$a,T $v):void {' . $op . ';}';
+		$caller = 'function check(vector<X> &$a,X $v):void {probe<X>($a,$v);}';
+		foreach (['int', 'vector<int>', '?int', 'string', 'bool'] as $element)
+			$edits[] = [$leaf, '', str_replace('X', $element, $caller), null];
+	}
+	foreach (['0', '1', '0'] as $index) {
+		$leaf = 'function probe<T>(vector<T> &$a):bool {return $a->remove(' . $index . ');}';
+		$edits[] = [$leaf, '', 'function check(vector<int> &$a):bool {return probe<int>($a);}', null];
+	}
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

@@ -10,6 +10,12 @@ Agreed direction — **one canonical internal representation per semantic type f
 
 Separate semantic identity, storage layout and executable operations. Equal size does not establish assignment compatibility or equal cleanup. Distinct types may share algorithms. Preserve existing source contracts, exports and runtime layouts during consolidation. Keep the existing descriptor pointer in native vector storage. Derive physical decisions in lowering from the prepared capabilities. The compiler-side descriptor is the common source for selecting operations and adapters. Each runtime consumer receives only the data it needs.
 
+## Native library boundary
+
+The imported-generics goal is retired. C++ implementations may use templates internally without Simple C++ needing to understand them. Simple C++ consumes explicit callable contracts for concrete adapters or compatible descriptor-based operations. The native implementation owns template selection, instantiation and C++ constraints. Publication must describe the combinations the library can execute, the physical argument convention, ownership, failure and lifetime. Keep per-operation inputs minimal and preserve the existing ABI during G4.
+
+Future distribution of Simple C++ generic declarations between Simple C++ libraries is a separate language and [dependency publication](../dependency_artifacts_debt.md) question. The [authored collection goal](generic_collection_composition.md#authored-collections-after-g4) follows G4. Neither requires general C++ template ingestion.
+
 ## Goal queue
 
 Recorded 2026-12-17. Review each goal against the original baseline and its own starting revision.
@@ -134,7 +140,7 @@ I recomputed all 144 vector medians from 1,296 saved samples, ran the descriptor
 1. **C1 — Inline authored results.** Start with the existing checked result protocol and a scalar success payload. Preserve error lifetime and all native entry/exit shapes. Verify allocation removal in actual emitted C++ and LLVM before extending by capability to managed payloads.
 2. **C2 — Managed nullable storage.** Prove how a pinned view survives replacement across calls and failures. Evaluate a single canonical layout with stable backing on pin. Defer the layout change if identity or pinning cannot be preserved. Keep the same representation for all internal uses of the type.
 3. **C3 — Unique ownership.** Evaluate pointer-only exact structs independently using escaping addresses, authored drops, construction failure, transfer and native interoperability. Review ABI implications first.
-4. **C4 — Shared generic bodies.** Design the import contract separately. Prototype descriptor forwarding with two parameters and a nested managed element. Compare against production stored descriptors. Require a complete cleanup path before considering any header change. Defer a general monomorphization policy, new source features and hash implementation changes.
+4. **C4 — Shared generic bodies.** Keep native templates private to their implementations. Prototype descriptor forwarding with two parameters and a nested managed element. Compare against production stored descriptors. Require a complete cleanup path before considering any header change. Defer a general monomorphization policy, new source features and hash implementation changes.
 
 ## Verification and decisions
 

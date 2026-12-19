@@ -393,6 +393,39 @@ enum vector_storage_kind: string
 		return $this->scalar_wrapper() ? 'scpp/vectors.hpp' : ($this === self::text_rows ? 'scpp/regex/capture_types.hpp' : null);
 	}
 
+	/** Only these scalar results can be delivered into an independent normalized word. */
+	public static function word_slot(type_definition $type): bool
+	{
+		return $type === type_bool::instance() || type_registry::is_numeric_scalar($type);
+	}
+
+	/** The retained shift must own every required drop, including the vacated tail. */
+	public static function removable(type_definition $type): bool
+	{
+		if ($type instanceof nullable_record_type_definition) $type = $type->resolved_payload();
+		return !$type instanceof record_type_definition || $type->declaration->method('__destruct') === null;
+	}
+
+	/** Only retained copies can include native text members. Byte replacement requires all words. */
+	public static function plain_slot(type_definition $type, bool $allow_text = false): bool
+	{
+		if (self::word_slot($type)) return true;
+		if (!$type instanceof record_type_definition || $type->base() !== null || $type->declaration->method('__destruct') !== null) return false;
+		foreach ($type->declaration->fields as $field) {
+			$member = $field->type_def();
+			if (!self::word_slot($member) && !($allow_text && $member === type_string::instance())) return false;
+		}
+		return true;
+	}
+
+	/** Physical snapshots whose address can be used directly by the retained layout. */
+	public static function transferable(type_definition $type): bool
+	{
+		if (self::direct_element($type) || self::plain_slot($type, true) || self::of($type) !== null
+			|| Resolved_Value::record_owner($type) !== null) return true;
+		return $type instanceof nullable_type_definition && $type->supports_collection_copy() && !$type instanceof nullable_record_type_definition;
+	}
+
 	/** The descriptor copy must accept both the physical slot and the call representation. */
 	public static function direct_element(type_definition $type): bool
 	{

@@ -152,7 +152,9 @@ final class Scalar_Llvm
 			if ($plan->vector === generic_vector_op::clear) $this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
 			if ($plan->vector === generic_vector_op::reserve) $this->scalar_helpers['void @scpp_seq_reserve'] = "declare void @scpp_seq_reserve(ptr, i64, i64)\n";
 			if ($plan->vector === generic_vector_op::resize) $this->scalar_helpers['void @scpp_seq_resize'] = "declare void @scpp_seq_resize(ptr, i64, ptr, i64)\n";
-			if ($plan->vector === generic_vector_op::read) $this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
+			if ($plan->vector === generic_vector_op::remove) $this->scalar_helpers['seq_remove'] = "declare i64 @scpp_seq_remove(ptr, i64) nounwind\n";
+			if ($plan->vector === generic_vector_op::replace) $this->scalar_helpers['vector_replace'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+			if ($plan->vector === generic_vector_op::read || $plan->vector === generic_vector_op::replace) $this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
 			if ($plan->vector === generic_vector_op::append) $this->scalar_helpers['seq_append_snapshot'] = "declare void @scpp_seq_append_snapshot(ptr, ptr)\n";
 			if ($plan->copies) $this->uses_personality = true;
 			if ($plan->callee !== null) $external[$plan->callee] = [count($plan->forward), count($plan->arguments)];

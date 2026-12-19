@@ -32,6 +32,7 @@ public:
     vector_storage& operator=(vector_storage&&);
     ~vector_storage();
 
+    size_t element_width() const noexcept { return layout_->width; }
     size_t size() const noexcept { return size_; }
     size_t capacity() const noexcept { return capacity_; }
     const unsigned char* data() const noexcept { return data_; }
