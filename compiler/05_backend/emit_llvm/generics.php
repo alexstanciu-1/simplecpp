@@ -100,14 +100,14 @@ final class Llvm_Generics
 	private static function vector(shared_generic_plan $plan): string
 	{
 		$op = $plan->vector;
-		$text = "  %sizep = getelementptr i8, ptr %p0, i64 16\n  %size = load i32, ptr %sizep\n  %n = zext i32 %size to i64\n";
+		$text = Scalar_Llvm::vector_header('%p0', 'n', false);
 		if ($op === generic_vector_op::count) return $text . "  store i64 %n, ptr %out\n";
 		if ($op === generic_vector_op::empty)
-			return $text . "  %empty = icmp eq i32 %size, 0\n  %flag = zext i1 %empty to i64\n  store i64 %flag, ptr %out\n";
+			return $text . "  %empty = icmp eq i32 %n.raw, 0\n  %flag = zext i1 %empty to i64\n  store i64 %flag, ptr %out\n";
 		if ($op === generic_vector_op::capacity || $op === generic_vector_op::append) {
-			$text .= "  %capp = getelementptr i8, ptr %p0, i64 20\n  %cap = load i32, ptr %capp\n";
-			if ($op === generic_vector_op::capacity) return $text . "  %limit = zext i32 %cap to i64\n  store i64 %limit, ptr %out\n";
-			$text .= "  %full = icmp eq i32 %cap, %size\n  br i1 %full, label %grow, label %slot\ngrow:\n"
+			if ($op === generic_vector_op::capacity) return Scalar_Llvm::vector_header('%p0', 'limit', true) . "  store i64 %limit, ptr %out\n";
+			$text .= Scalar_Llvm::vector_header('%p0', 'limit', true);
+			$text .= "  %full = icmp eq i32 %limit.raw, %n.raw\n  br i1 %full, label %grow, label %slot\ngrow:\n"
 				. "  call void @scpp_seq_append_snapshot(ptr %p0, ptr %p1)\n  ret void\n";
 			$index = '%n';
 		} else {
@@ -121,7 +121,7 @@ final class Llvm_Generics
 			. "  %stride = load i64, ptr %d0\n  %offset = mul i64 $index, %stride\n  %item = getelementptr i8, ptr %data, i64 %offset\n"
 			. "  %cp = getelementptr %g.desc, ptr %d0, i32 0, i32 2\n  %copy = load ptr, ptr %cp\n";
 		if ($op === generic_vector_op::read) return $text . "  call void %copy(ptr %d0, ptr %out, ptr %item)\n";
-		return $text . "  call void %copy(ptr %d0, ptr %item, ptr %p1)\n  %next = add i32 %size, 1\n  store i32 %next, ptr %sizep\n";
+		return $text . "  call void %copy(ptr %d0, ptr %item, ptr %p1)\n  %next = add i32 %n.raw, 1\n  store i32 %next, ptr %n.ptr\n";
 	}
 
 	/** Acquire independent inputs in call order and unwind live copies in reverse order. */

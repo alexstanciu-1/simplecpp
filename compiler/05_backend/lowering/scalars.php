@@ -54,11 +54,20 @@ final class Scalar_Lowering
 				$inputs[] = 'snapshot';
 				continue;
 			}
-			if (!$p->type_reference instanceof ast_variadic_type_reference
-				&& ($borrow = Lowered_Declarations::collection_borrow($p->type_def(), $p->mode)) !== null) {
+			if (!$p->type_reference instanceof ast_variadic_type_reference && $type instanceof vector_type_definition
+				&& ($vector = Scalar_Function_Lowering::vector_parameter($type, $p->mode, $fn->is_async)) !== null) {
+				$parameter_types[$i] = $vector->value;
+				$inputs[] = match ($p->mode) {
+					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view',
+				};
+				if ($vector->native_slot()) array_push($native_headers, ...$type->cpp_headers());
+				continue;
+			}
+			if ($type instanceof hash_type_definition && !$p->type_reference instanceof ast_variadic_type_reference
+				&& ($borrow = Lowered_Declarations::collection_borrow($type, $p->mode)) !== null) {
 				[$parameter_types[$i], $mode] = $borrow;
 				$inputs[] = $mode;
-				if ($p->type_def() instanceof hash_type_definition) array_push($native_headers, ...$p->type_def()->cpp_headers());
+				array_push($native_headers, ...$type->cpp_headers());
 				continue;
 			}
 			if (($optional = Scalar_Function_Lowering::owner_optional($p->type_def())) !== null || Scalar_Function_Lowering::nullable_native_vector($p->type_def()) || Scalar_Function_Lowering::native_nullable_handle_signature($p->type_def()) || Scalar_Function_Lowering::nullable_hash($p->type_def()) || $input_storage === carrier_storage::nullable_text || Scalar_Function_Lowering::string_hash($p->type_def())) {
@@ -82,7 +91,7 @@ final class Scalar_Lowering
 				$native_headers = array_merge($native_headers, $p->type_def()->cpp_headers());
 				continue;
 			}
-			if (Scalar_Function_Lowering::published_text_collection($type = $p->type_def()) || $type instanceof native_snapshot_value
+			if (Scalar_Function_Lowering::published_text_collection($type) || $type instanceof native_snapshot_value
 				|| $input_storage === carrier_storage::native_scalar) {
 				$parameter_types[$i] = Scalar_Function_Lowering::native_value_name($type);
 				$inputs[] = match ($p->mode) {
@@ -93,13 +102,7 @@ final class Scalar_Lowering
 			}
 			$input = $p->type_def();
 			if (!$p->type_reference instanceof ast_variadic_type_reference) {
-				$collection = $input instanceof vector_type_definition && (Scalar_Function_Lowering::sequence_word_kind($input->element_type) !== null || Scalar_Function_Lowering::nested_sequence($input) || Lowered_Declarations::sequence_handle($input->element_type) !== null || Lowered_Declarations::vector_value_record($input->element_type)
-					|| Scalar_Function_Lowering::native_integer_hash($input->element_type) === builtin_drop::hash_string
-					|| Scalar_Function_Lowering::owner_hash_kind($input->element_type) === builtin_drop::hash_callable
-					|| Lowered_Declarations::scalar_value_record($input->element_type, element_drop: !$fn->is_async)
-					|| (!$fn->is_async && $input->element_type instanceof record_type_definition && lowered_stored_value::from($input->element_type) !== null)
-					|| ($p->mode !== passing_mode::value && $input->element_type instanceof record_type_definition && $input->element_type->declaration->kind === record_kind::structure && Lowered_Declarations::word_and_string_fields($input->element_type)))
-				? 'sequence' : (Scalar_Function_Lowering::application_hash_field($input) ?? lowered_record_table::from($input)?->name ?? Scalar_Function_Lowering::record_hash($input)?->value);
+				$collection = Scalar_Function_Lowering::application_hash_field($input) ?? lowered_record_table::from($input)?->name ?? Scalar_Function_Lowering::record_hash($input)?->value;
 				if ($collection !== null) {
 					$inputs[] = match ($p->mode) {
 						passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view'
@@ -135,12 +138,6 @@ final class Scalar_Lowering
 			if ($p->mode === passing_mode::value && Lowered_Declarations::managed_record($p->type_def())) {
 				$inputs[] = 'snapshot';
 				$parameter_types[$i] = 'r_' . Lowered_Declarations::symbol($p->type_def()->name);
-				continue;
-			}
-			if (!$p->type_reference instanceof ast_variadic_type_reference
-				&& ($vector = Lowered_Declarations::native_vector_storage($input)) !== null) {
-				$parameter_types[$i] = $vector;
-				$inputs[] = 'snapshot';
 				continue;
 			}
 			if (!$p->type_reference instanceof ast_variadic_type_reference && !$fn->is_async && !$fn->has_receiver()
@@ -212,7 +209,7 @@ final class Scalar_Lowering
 		$record_table = $record_hash === null ? null : lowered_record_table::from($result);
 		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_integer || $storage === carrier_storage::result_text);
 		$native_value_result = ($storage === carrier_storage::native_scalar
-			|| ($result instanceof type_result_vector_string && !$fn->is_async)
+			|| (!$fn->is_async && ($result instanceof type_result_vector_string || vector_storage_kind::of($result)?->scalar_wrapper()))
 			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
 			|| $result instanceof native_module_value
 			|| (!$fn->is_async && ($result instanceof text_builder_type
@@ -252,7 +249,7 @@ final class Scalar_Lowering
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
 		$record_result = $optional_record || $cursor_result || Lowered_Declarations::managed_record($result);
 		return new scalar_signature($fn->is_implicit_entry ? '@entry' : Lowered_Declarations::symbol($name), $inputs, null, $void, $parameter_types,
-			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? (Lowered_Declarations::sequence_handle($result->element_type)?->value ?? (Scalar_Function_Lowering::sequence_word_kind($result->element_type) ?? Scalar_Function_Lowering::sequence_collection_element($result->element_type) ?? 'r_' . Lowered_Declarations::symbol($result->element_type->name))) : null, $record_table, $task_carrier,
+			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::sequence_slot_kind($result->element_type) : null, $record_table, $task_carrier,
 			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot);
 	}
 

@@ -30,5 +30,9 @@ foreach ([0, 1] as $sharing) {
 	}
 	$seen = [$bindings, $bodies, $algorithms, count($descriptors), $calls];
 	echo "sharing $sharing signatures bodies algorithms projections calls " . json_encode($seen) . "\n";
-	if ($seen !== ($sharing ? [0, 0, 7, 4, 31] : [23, 23, 0, 0, 0])) throw new RuntimeException("Unexpected vector implementation counts");
+	$expected = match ($argv[2] ?? 'main') {
+		'main' => $sharing ? [0, 0, 7, 4, 36] : [28, 28, 0, 0, 0],
+		'parameters' => $sharing ? [1, 1, 4, 0, 38] : [39, 39, 0, 0, 0],
+	};
+	if ($seen !== $expected) throw new RuntimeException("Unexpected vector implementation counts");
 }

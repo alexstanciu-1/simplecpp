@@ -9,18 +9,17 @@ require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
 require_once __DIR__ . '/../../../05_backend/emit_cpp/unit.php';
 require_once __DIR__ . '/../../../05_backend/emit_llvm/unit.php';
 
-// G3 compatibility baseline. P is unavailable publication, L unavailable parameter storage, R unsupported weak read.
+// G4C.2 compatibility baseline. P is unavailable publication, L unavailable parameter storage, R unsupported weak read.
 $rows = [
 	'EEEEEE' => ['int', 'uint32', 'string', 'C', 'shared<S>'],
-	'EEEEPP' => ['int32', 'S', 'vector<int>'],
+	'EEEEPP' => ['int32', 'S', 'vector<int>', 'bool', '?int', 'vector<C>'],
 	'PPEEPP' => ['byte'],
 	'PPPPPP' => ['int8', 'unique<S>'],
 	'PPLLEE' => ['uint64'],
-	'LLEEPP' => ['bool', '?int', 'vector<C>'],
-	'LLPPPP' => ['float'],
+	'EEPPPP' => ['float'],
 	'REEEPP' => ['weak<S>'],
-	'EELLPP' => ['vector<vector<int>>'],
-	'LLLLPP' => ['vector<S>', 'hash<int,int>', 'hash<S,string>'],
+	'EELLPP' => ['vector<vector<int>>', 'vector<S>'],
+	'LLLLPP' => ['hash<int,int>', 'hash<S,string>'],
 ];
 $root = $argv[1];
 file_put_contents("$root/module.json", '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}');

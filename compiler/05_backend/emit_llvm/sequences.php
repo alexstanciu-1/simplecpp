@@ -13,8 +13,9 @@ final class Llvm_Native_Sequence_Element
 	public function adapter(): string
 	{
 		$type = $this->type;
+		$width = vector_storage_kind::tryFrom($type)?->native_slot() ? '24' : 'sizeof(void*)';
 		return <<<CPP
-static_assert(sizeof(scpp::$type) == sizeof(void*) && alignof(scpp::$type) <= alignof(void*));
+static_assert(sizeof(scpp::$type) == $width && alignof(scpp::$type) <= alignof(void*));
 extern "C" const scpp_ir::sequence_layout* scpp_seq_{$type}_layout() noexcept {
     return &scpp::detail::vector_element_layout<scpp::$type>;
 }
@@ -35,6 +36,14 @@ CPP;
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
+	/** Read a checked native header field. Both ordinary and shared operations use this ABI. */
+	public static function vector_header(string $slot, string $word, bool $capacity): string
+	{
+		$offset = $capacity ? 20 : 16;
+		return "  %$word.ptr = getelementptr i8, ptr $slot, i64 $offset\n  %$word.raw = load i32, ptr %$word.ptr\n"
+			. "  %$word = zext i32 %$word.raw to i64\n";
+	}
+
 	private function uses_native_sequence_policy(string $type): bool
 	{
 		$layout = $this->layouts[$type] ?? null;
@@ -167,10 +176,11 @@ trait Llvm_Sequences
 				return $flow->call("void @$symbol($args)", '', $actions);
 			}
 		} elseif ($s->managed_element) throw new \LogicException("LLVM vector element lifetime is unavailable for $type");
-		$native = lowered_layout::NATIVE_POINTER_FIELDS[$type] ?? null;
+		$vector = vector_storage_kind::tryFrom($type);
+		$native = $vector?->slot_header() ?? lowered_layout::NATIVE_POINTER_FIELDS[$type] ?? null;
 		if ($native !== null) $this->runtime_calls['sequence_' . $type] ??= new Llvm_Native_Sequence_Element($type, $native);
 		$kind = $native === null ? self::sequence_runtime_kind($type) : $type;
-		$ir_type = $native !== null || $type === 'nullable_string' ? 'ptr' : self::sequence_ir_type($type);
+		$ir_type = $vector?->native_slot() ? '[3 x i64]' : ($native !== null || $type === 'nullable_string' ? 'ptr' : self::sequence_ir_type($type));
 		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";
 		$drop = $s->drop === null ? 'null' : '@drop_' . $type;
 		$prefix = '';

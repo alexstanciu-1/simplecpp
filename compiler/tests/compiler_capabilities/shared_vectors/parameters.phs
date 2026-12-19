@@ -1,0 +1,132 @@
+struct S {public int $n;}
+class C {public int $n;}
+function observe_flags(const vector<bool> &$a):int {
+    if (!$a->has(0) || $a->has(-1) || $a->has(9223372036854775807)) {return -1;}
+    return count($a);
+}
+function copy_flags(vector<bool> $a):vector<bool> {return $a;}
+function append_flags(vector<bool> &$a):void {$a[]=$a[0];}
+function observe_floats(const vector<float> &$a):int {
+    if (!$a->has(0) || $a->has(-1) || $a->has(9223372036854775807)) {return -1;}
+    return count($a);
+}
+function copy_floats(vector<float> $a):vector<float> {return $a;}
+function append_floats(vector<float> &$a):void {$a[]=$a[0];}
+function observe_maybe(const vector<?int> &$a):int {
+    if (!$a->has(0) || $a->has(-1) || $a->has(9223372036854775807)) {return -1;}
+    return count($a);
+}
+function copy_maybe(vector<?int> $a):vector<?int> {return $a;}
+function append_maybe(vector<?int> &$a):void {$a[]=$a[0];}
+function observe_records(const vector<vector<S>> &$a):int {
+    if (!$a->has(0) || $a->has(-1) || $a->has(9223372036854775807)) {return -1;}
+    return count($a);
+}
+function copy_records(vector<vector<S>> $a):vector<vector<S>> {return $a;}
+function append_records(vector<vector<S>> &$a):void {$a[]=$a[0];}
+function observe_owners(const vector<vector<C>> &$a):int {
+    if (!$a->has(0) || $a->has(-1) || $a->has(9223372036854775807)) {return -1;}
+    return count($a);
+}
+function copy_owners(vector<vector<C>> $a):vector<vector<C>> {return $a;}
+function append_owners(vector<vector<C>> &$a):void {$a[]=$a[0];}
+function observe_rows(const vector<vector<?int>> &$a):int {
+    if (!$a->has(0) || $a->has(-1) || $a->has(9223372036854775807)) {return -1;}
+    return count($a);
+}
+function copy_rows(vector<vector<?int>> $a):vector<vector<?int>> {return $a;}
+function append_rows(vector<vector<?int>> &$a):void {$a[]=$a[0];}
+function observe_bits(const vector<vector<bool>> &$a):int {
+    if (!$a->has(0) || $a->has(-1) || $a->has(9223372036854775807)) {return -1;}
+    return count($a);
+}
+function copy_bits(vector<vector<bool>> $a):vector<vector<bool>> {return $a;}
+function append_bits(vector<vector<bool>> &$a):void {$a[]=$a[0];}
+function observe_reals(const vector<vector<float>> &$a):int {
+    if (!$a->has(0) || $a->has(-1) || $a->has(9223372036854775807)) {return -1;}
+    return count($a);
+}
+function copy_reals(vector<vector<float>> $a):vector<vector<float>> {return $a;}
+function append_reals(vector<vector<float>> &$a):void {$a[]=$a[0];}
+function observe_deep(const vector<vector<vector<S>>> &$a):int {
+    if (!$a->has(0) || $a->has(-1) || $a->has(9223372036854775807)) {return -1;}
+    return count($a);
+}
+function copy_deep(vector<vector<vector<S>>> $a):vector<vector<vector<S>>> {return $a;}
+function append_deep(vector<vector<vector<S>>> &$a):void {$a[]=$a[0];}
+class Holder {public vector<string> $names = [];}
+function rebind(Holder &$h):int {
+    $h = new Holder();
+    return 0;
+}
+function copy_observers(vector<weak<C>> $items):vector<weak<C>> {return $items;}
+function verify():int {
+    $h = new Holder();
+    $h->names[]="old";
+    if (!$h->names->has(rebind($h)) || count($h->names)!==0) {return 31;}
+    $target = new C();
+    $w vector<weak<C>> = [weak($target)];
+    $other vector<weak<C>> = copy_observers($w);
+    if (!vhas<weak<C>>($other,0) || lock($other[0])!==$target) {return 32;}
+    $target=new C();
+    if (vempty<weak<C>>($other) || lock($other[0])!==null) {return 33;}
+    $narrow vector<uint32> = [4294967295,1];
+    if ((int)vat<uint32>($narrow,0)!==4294967295 || (int)vat<uint32>($narrow,1)!==1) {return 34;}
+
+    $s S; $s->n=7;
+    $c = new C(); $c->n=7;
+    $rs vector<S> = [$s];
+    $cs vector<C> = [$c];
+    $bs vector<bool> = [true];
+    $fs vector<float> = [1.5];
+    $ns vector<?int> = [null];
+    $rr vector<vector<S>> = [$rs];
+    $a0 vector<bool> = [true];
+    $z0 vector<bool> = copy_flags($a0);
+    append_flags($a0);
+    if (observe_flags($z0)!==1 || vcount<bool>($a0)!==2 || vempty<bool>($z0) || !vhas<bool>($a0,1) || vcap<bool>($a0)<2) {return 1;}
+    if (!$z0[0]) {return 11;}
+    $a1 vector<float> = [1.5];
+    $z1 vector<float> = copy_floats($a1);
+    append_floats($a1);
+    if (observe_floats($z1)!==1 || vcount<float>($a1)!==2 || vempty<float>($z1) || !vhas<float>($a1,1) || vcap<float>($a1)<2) {return 2;}
+    if ($z1[0]!==1.5) {return 12;}
+    $a2 vector<?int> = [null];
+    $z2 vector<?int> = copy_maybe($a2);
+    append_maybe($a2);
+    if (observe_maybe($z2)!==1 || vcount<?int>($a2)!==2 || vempty<?int>($z2) || !vhas<?int>($a2,1) || vcap<?int>($a2)<2) {return 3;}
+    if ($z2[0]!==null) {return 13;}
+    $a3 vector<vector<S>> = [$rs];
+    $z3 vector<vector<S>> = copy_records($a3);
+    append_records($a3);
+    if (observe_records($z3)!==1 || vcount<vector<S>>($a3)!==2 || vempty<vector<S>>($z3) || !vhas<vector<S>>($a3,1) || vcap<vector<S>>($a3)<2) {return 4;}
+    if ($z3[0][0]->n!==7) {return 14;}
+    $a4 vector<vector<C>> = [$cs];
+    $z4 vector<vector<C>> = copy_owners($a4);
+    append_owners($a4);
+    $c->n=9;
+    if (observe_owners($z4)!==1 || vcount<vector<C>>($a4)!==2 || vempty<vector<C>>($z4) || !vhas<vector<C>>($a4,1) || vcap<vector<C>>($a4)<2) {return 5;}
+    if ($z4[0][0]->n!==9) {return 15;}
+    $a5 vector<vector<?int>> = [$ns];
+    $z5 vector<vector<?int>> = copy_rows($a5);
+    append_rows($a5);
+    if (observe_rows($z5)!==1 || vcount<vector<?int>>($a5)!==2 || vempty<vector<?int>>($z5) || !vhas<vector<?int>>($a5,1) || vcap<vector<?int>>($a5)<2) {return 6;}
+    if ($z5[0][0]!==null) {return 16;}
+    $a6 vector<vector<bool>> = [$bs];
+    $z6 vector<vector<bool>> = copy_bits($a6);
+    append_bits($a6);
+    if (observe_bits($z6)!==1 || vcount<vector<bool>>($a6)!==2 || vempty<vector<bool>>($z6) || !vhas<vector<bool>>($a6,1) || vcap<vector<bool>>($a6)<2) {return 7;}
+    if (!$z6[0][0]) {return 17;}
+    $a7 vector<vector<float>> = [$fs];
+    $z7 vector<vector<float>> = copy_reals($a7);
+    append_reals($a7);
+    if (observe_reals($z7)!==1 || vcount<vector<float>>($a7)!==2 || vempty<vector<float>>($z7) || !vhas<vector<float>>($a7,1) || vcap<vector<float>>($a7)<2) {return 8;}
+    if ($z7[0][0]!==1.5) {return 18;}
+    $a8 vector<vector<vector<S>>> = [$rr];
+    $z8 vector<vector<vector<S>>> = copy_deep($a8);
+    append_deep($a8);
+    if (observe_deep($z8)!==1 || vcount<vector<vector<S>>>($a8)!==2 || vempty<vector<vector<S>>>($z8) || !vhas<vector<vector<S>>>($a8,1) || vcap<vector<vector<S>>>($a8)<2) {return 9;}
+    if ($z8[0][0][0]->n!==7) {return 19;}
+    return 0;
+}
+return verify();

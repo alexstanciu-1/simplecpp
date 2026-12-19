@@ -352,6 +352,55 @@ final class hash_family_index
 	public array $families /** array<string,\WeakReference<type_definition>> */ = [];
 }
 
+/** Physical vector families. A dense header does not promise a transferable element slot. */
+enum vector_storage_kind: string
+{
+	case integers = 'vector';
+	case strings = 'vector_string';
+	case flags = 'vector_bool_t';
+	case floating = 'vector_float64';
+	case sequence = 'sequence';
+	case text_rows = 'vector_vector_string';
+
+	/** Only qualified native wrappers and application sequences expose this header. */
+	public static function of(type_definition $type): ?self
+	{
+		if (!$type instanceof vector_type_definition) return null;
+		if ($type instanceof application_vector_type) return self::sequence;
+		return match (true) {
+			$type instanceof type_vector_int64 => self::integers,
+			$type instanceof type_vector_string => self::strings,
+			$type instanceof type_vector_bool_t => self::flags,
+			$type instanceof type_vector_float64 => self::floating,
+			$type instanceof type_vector_vector_string => self::text_rows,
+			default => null,
+		};
+	}
+
+	public function scalar_wrapper(): bool
+	{
+		return $this === self::flags || $this === self::floating;
+	}
+
+	/** An embedded native wrapper uses its own C++ copy, assignment and destructor. */
+	public function native_slot(): bool
+	{
+		return $this->slot_header() !== null;
+	}
+
+	public function slot_header(): ?string
+	{
+		return $this->scalar_wrapper() ? 'scpp/vectors.hpp' : ($this === self::text_rows ? 'scpp/regex/capture_types.hpp' : null);
+	}
+
+	/** The descriptor copy must accept both the physical slot and the call representation. */
+	public static function direct_element(type_definition $type): bool
+	{
+		return $type === type_registry::integer() || $type === type_string::instance()
+			|| in_array(self::of($type), [self::integers, self::strings], true);
+	}
+}
+
 /** Published native lifetime adapters available for whole-value generic delivery. */
 enum generic_collection_layout: string
 {
@@ -364,11 +413,16 @@ enum generic_collection_layout: string
 	/** Resolve only existing private ABI adapters. The sequence provider stores a native int vector here. */
 	public static function of(type_definition $type): ?self
 	{
-		if (!$type instanceof vector_type_definition && !$type instanceof hash_type_definition) return null;
-		if ($type instanceof vector_type_definition && $type->element_type === type_vector_int64::instance()) return self::sequence;
+		if ($type instanceof vector_type_definition) {
+			return match (vector_storage_kind::of($type)) {
+				vector_storage_kind::integers => self::vector,
+				vector_storage_kind::strings => self::vector_string,
+				vector_storage_kind::sequence => $type->element_type === type_vector_int64::instance() ? self::sequence : null,
+				default => null,
+			};
+		}
+		if (!$type instanceof hash_type_definition) return null;
 		return match ($type) {
-			type_vector_int64::instance() => self::vector,
-			type_vector_string::instance() => self::vector_string,
 			type_hash_int64_int64::instance() => self::hash_int64,
 			type_hash_int64_string::instance() => self::hash_string,
 			default => null,

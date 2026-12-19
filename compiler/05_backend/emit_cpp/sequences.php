@@ -16,7 +16,7 @@ trait Cpp_Sequences
 	private function sequence_instruction(lowered_sequence_op|lowered_sequence_assignment $s): string
 	{
 		$this->uses_sequences = true;
-		$native = lowered_layout::NATIVE_POINTER_FIELDS[$s->element] ?? null;
+		$native = vector_storage_kind::tryFrom($s->element)?->slot_header() ?? lowered_layout::NATIVE_POINTER_FIELDS[$s->element] ?? null;
 		if ($native !== null) $this->module_headers[$native] = "#include <$native>\n";
 		if (in_array($s->element, lowered_layout::APPLICATION_HASH_MEMBERS, true)) $this->uses_application_hashes = true;
 		if ($s instanceof lowered_sequence_assignment) {

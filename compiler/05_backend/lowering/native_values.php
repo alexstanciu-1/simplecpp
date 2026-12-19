@@ -68,7 +68,7 @@ trait Lowered_Native_Values
 
 	public static function native_handle(type_definition $type): bool
 	{
-		return $type instanceof native_snapshot_value || $type instanceof type_vector_float64 || $type instanceof type_vector_bool_t || self::native_collection($type);
+		return $type instanceof native_snapshot_value || vector_storage_kind::of($type)?->scalar_wrapper() || self::native_collection($type);
 	}
 
 	/** Published, owning result types whose by-value call arguments need independent storage. */
@@ -403,7 +403,7 @@ trait Lowered_Native_Values
 			$this->function->define(scalar_opcode::error_assign, [$slot, $staged]);
 			return;
 		}
-		if (($target instanceof type_vector_float64 || $target instanceof type_vector_bool_t) && $source instanceof ast_collection_expression) {
+		if (vector_storage_kind::of($target)?->scalar_wrapper() && $source instanceof ast_collection_expression) {
 			// Publish the replacement only after every element has been evaluated.
 			$temp = $this->opaque_slot($target);
 			foreach ($source->elements as $i => $element) {
@@ -418,7 +418,7 @@ trait Lowered_Native_Values
 			$owned = $source->callable_binding()?->type_def() instanceof owned_callable_type
 				|| ($source->qualifier === call_qualifier::stored_value && $source->receiver->type_def() instanceof owned_callable_type);
 			if (($target instanceof native_module_value && ($direct || $owned))
-				|| ($direct && (self::string_hash($target) || self::native_payload_carrier($target) || $target instanceof text_builder_type))) {
+				|| ($direct && (vector_storage_kind::of($target)?->scalar_wrapper() || self::string_hash($target) || self::native_payload_carrier($target) || $target instanceof text_builder_type))) {
 				$this->call($source, $slot);
 				return;
 			}

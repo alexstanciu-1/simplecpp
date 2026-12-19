@@ -943,11 +943,8 @@ final class Lowered_Declarations
 	/** Published native vector storage shared by direct and named callback parameters. */
 	public static function native_vector_storage(type_definition $type): ?string
 	{
-		return match ($type) {
-			type_vector_int64::instance() => 'vector',
-			type_vector_string::instance() => 'vector_string',
-			default => null,
-		};
+		$kind = vector_storage_kind::of($type);
+		return $kind === vector_storage_kind::integers || $kind === vector_storage_kind::strings ? $kind->value : null;
 	}
 
 	/**

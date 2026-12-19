@@ -6,37 +6,38 @@ build=${1:-build/clang}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/input"
-cp "$src/module.json" "$src"/*.phs "$work/input/"
+cp "$src"/{module.json,main.phs,ops.phs} "$work/input/"
 export SCPP_SHARED_GENERICS=1 SCPP_GENERIC_VISIBILITY=inline
-php "$src/counts.php" "$work/input/module.json"
-for backend in cpp llvm; do
-    cp "$src/main.phs" "$work/input/main.phs"
-    flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -Icompiler/05_backend/native "${OPT:--O0}" -fsanitize=address,undefined -fno-sanitize-recover=all)
-    libs=("$build"/libscpp_{llvm_support,runtime}.a)
-    for mode in spec shared visible inline; do
-        sharing=1
-        if [[ $mode == spec ]]; then sharing=0; fi
-        # Five prepared index-presence calls still lack specialized lowering.
-        if [[ $mode == shared ]]; then sed -i "/vempty<S>/r $src/presence.inc" "$work/input/main.phs"; fi
-        out="$work/$backend$mode"
-        SCPP_SHARED_GENERICS=$sharing SCPP_GENERIC_VISIBILITY=$mode php compiler/tools/lowered_ir.php "$backend" "$work/input/module.json" "$out"
-        objects=()
-        algorithms=()
-        while read -r f; do
-            if [[ $f == *.ll ]]; then sed -i '/^define /s/\( personality\| {\)/ sanitize_address\1/' "$f"; fi
-            clang++ "${flags[@]}" -c "$f" -o "$f.o"
-            objects+=("$f.o")
-            if [[ $f == */ops.* ]]; then algorithms+=("$f.o"); fi
-        done < <(find "$out" -name '*.cpp' -o -name '*.ll')
-        clang++ "${flags[@]}" "${objects[@]}" "${libs[@]}" -o "$out/run"
-        "$out/run"
-        if [[ $sharing == 1 ]]; then
-            nm -g --defined-only "${objects[@]}" | awk '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != 7) exit 1}'
-            clang++ "${flags[@]}" "$src/lifetime.cpp" "${algorithms[@]}" "${libs[@]}" -o "$out/lifetime"
-            "$out/lifetime"
-            # dev002 libc++abi exception messages use a mismatched allocator under ASan.
-            ASAN_OPTIONS=alloc_dealloc_mismatch=0 "$out/lifetime" bounds
-        fi
+for fixture in main parameters; do
+    cp "$src/$fixture.phs" "$work/input/main.phs"
+    if [[ $fixture == main ]]; then sed -i "/vempty<S>/r $src/presence.inc" "$work/input/main.phs"; fi
+    php "$src/counts.php" "$work/input/module.json" "$fixture"
+    for backend in cpp llvm; do
+        flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -Icompiler/05_backend/native "${OPT:--O0}" -fsanitize=address,undefined -fno-sanitize-recover=all)
+        libs=("$build"/libscpp_{llvm_support,runtime}.a)
+        for mode in spec shared visible inline; do
+            sharing=1
+            if [[ $mode == spec ]]; then sharing=0; fi
+            out="$work/$fixture$backend$mode"
+            SCPP_SHARED_GENERICS=$sharing SCPP_GENERIC_VISIBILITY=$mode php compiler/tools/lowered_ir.php "$backend" "$work/input/module.json" "$out"
+            objects=()
+            algorithms=()
+            while read -r f; do
+                if [[ $f == *.ll ]]; then sed -i '/^define /s/\( personality\| {\)/ sanitize_address\1/' "$f"; fi
+                clang++ "${flags[@]}" -c "$f" -o "$f.o"
+                objects+=("$f.o")
+                if [[ $f == */ops.* ]]; then algorithms+=("$f.o"); fi
+            done < <(find "$out" -name '*.cpp' -o -name '*.ll')
+            clang++ "${flags[@]}" "${objects[@]}" "${libs[@]}" -o "$out/run"
+            "$out/run"
+            if [[ $sharing == 1 && $fixture == main ]]; then
+                nm -g --defined-only "${objects[@]}" | awk '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != 7) exit 1}'
+                clang++ "${flags[@]}" "$src/lifetime.cpp" "${algorithms[@]}" "${libs[@]}" -o "$out/lifetime"
+                "$out/lifetime"
+                # dev002 libc++abi exception messages use a mismatched allocator under ASan.
+                ASAN_OPTIONS=alloc_dealloc_mismatch=0 "$out/lifetime" bounds
+            fi
+        done
+        echo "$backend $fixture passed"
     done
-    echo "$backend passed including vector lifetime checks"
 done

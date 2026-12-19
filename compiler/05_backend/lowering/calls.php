@@ -220,7 +220,8 @@ trait Scalar_Calls
 			return 0;
 		}
 		if ($method?->receiver_method && ($vector = $site->receiver?->type_def()) instanceof vector_type_definition
-			&& in_array($site->name, ['resize', 'compact', 'capacity'], true)) return $this->vector_member_call($site, $vector);
+			&& (in_array($site->name, ['resize', 'compact', 'capacity'], true)
+				|| ($site->name === 'has' && vector_storage_kind::of($vector) !== null))) return $this->vector_member_call($site, $vector);
 		if ($method?->receiver_method && ($method->parameters[0] ?? null) instanceof weak_record_type_definition
 			&& $method === $method->parameters[0]->runtime_method('is_empty')) {
 			$receiver = $site->receiver;
@@ -270,7 +271,8 @@ trait Scalar_Calls
 				$this->sequence_op(sequence_action::clear, $type, $this->sequence_source($site->receiver));
 				return 0;
 			}
-			if (self::native_collection($type) || self::native_integer_hash($type) !== null || in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true)) {
+			if (self::native_collection($type) || self::native_integer_hash($type) !== null
+				|| (($kind = vector_storage_kind::of($type)) !== null && $kind !== vector_storage_kind::sequence)) {
 				$out = $site->name === 'clear' ? null : $this->function->place();
 				// Prepared runtime operands include the receiver at index zero.
 				$conversion = $site->arguments && $site->runtime_binding() !== null ? $site->conversion(1) : value_conversion::identity;
@@ -416,7 +418,7 @@ trait Scalar_Calls
 		}
 		$interface_receiver = $callee->has_receiver() && $callee->parent instanceof ast_record_declaration
 			&& $callee->parent->kind === record_kind::interface_type ? count($signature->inputs) - 1 : null;
-		foreach ($signature->parameter_types as $i => $type) if ($i !== $interface_receiver && $signature->inputs[$i] !== 'snapshot' && $type !== 'sequence' && !isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) && !in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) && !isset($this->function->record_tables[$type]) && !(isset($callee->parameters[$i]) && (self::text_result($callee->parameters[$i]->type_def()) || self::boxed_carrier($callee->parameters[$i]->type_def())) && !$callee->has_receiver()) && !in_array($type, ['callback_view', 'cursor_frame'], true) && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'vector', 'vector_string', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i]) && !(isset($callee->parameters[$i]) && (self::published_text_collection($callee->parameters[$i]->type_def()) || self::native_nullable_handle_signature($callee->parameters[$i]->type_def()) || self::nullable_native_vector($callee->parameters[$i]->type_def()) || self::nullable_hash($callee->parameters[$i]->type_def()) || $callee->parameters[$i]->type_def() instanceof native_module_value || self::native_scalar_result($callee->parameters[$i]->type_def())))) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		foreach ($signature->parameter_types as $i => $type) if ($i !== $interface_receiver && $signature->inputs[$i] !== 'snapshot' && vector_storage_kind::tryFrom($type) === null && !isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) && !in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) && !isset($this->function->record_tables[$type]) && !(isset($callee->parameters[$i]) && (self::text_result($callee->parameters[$i]->type_def()) || self::boxed_carrier($callee->parameters[$i]->type_def())) && !$callee->has_receiver()) && !in_array($type, ['callback_view', 'cursor_frame'], true) && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i]) && !(isset($callee->parameters[$i]) && (self::published_text_collection($callee->parameters[$i]->type_def()) || self::native_nullable_handle_signature($callee->parameters[$i]->type_def()) || self::nullable_native_vector($callee->parameters[$i]->type_def()) || self::nullable_hash($callee->parameters[$i]->type_def()) || $callee->parameters[$i]->type_def() instanceof native_module_value || self::native_scalar_result($callee->parameters[$i]->type_def())))) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
 		// The argument already supplies the result storage. Never allocate a value destination.
 		if ($signature->return_origin !== null) {
 			return $callee->has_receiver() ? $this->method_call($site, $signature, null) : $this->bound_call($site, $signature, null);
@@ -484,18 +486,27 @@ trait Scalar_Calls
 	/** Consume the prepared collection operand for count and empty. */
 	private function collection_count(ast_expression $source): int|string
 	{
-		if ($source instanceof ast_call_expression && ($source->runtime_binding() instanceof collection_transform_function
-			|| ($source->type_def() === type_vector_string::instance() && $source->reference_origin() === null))) {
+		$kind = vector_storage_kind::of($source->type_def());
+		if ($kind !== null) {
+			if ($kind === vector_storage_kind::integers && $source instanceof ast_name_expression) {
+				$slot = $this->pack($source);
+				if (is_string($slot)) return $this->function->define(scalar_opcode::pack_size, [$slot]);
+			} elseif ($source instanceof ast_name_expression) $slot = $this->reference($source);
+			else {
+				$out = $this->function->place();
+				$this->scoped(function () use ($source, $kind, $out) {
+					$slot = $this->vector_address($source, $kind);
+					$this->function->store($out, $this->function->define(scalar_opcode::sequence_size, [$slot]));
+				});
+				return $this->function->load($out);
+			}
+			return $this->function->define(scalar_opcode::sequence_size, [$slot]);
+		}
+		if ($source instanceof ast_call_expression && $source->runtime_binding() instanceof collection_transform_function) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($source, $result) {
 				$type = $source->type_def();
-				if ($type === type_vector_int64::instance()) {
-					$slot = $this->function->place('vector');
-					$this->initialize_vector($slot, $source);
-					$count = $this->function->define(scalar_opcode::vector_size, [$slot]);
-				} elseif ($type === type_vector_string::instance()) {
-					$count = $this->function->define(scalar_opcode::vector_size, [$this->string_vector_operand($source, false)]);
-				} elseif (($kind = self::native_integer_hash($type)) !== null) {
+				if (($kind = self::native_integer_hash($type)) !== null) {
 					$slot = $this->function->place($kind->value);
 					$this->initialize_hash($slot, $kind, $source);
 					$count = $this->function->define(scalar_opcode::hash_size, [$slot]);
@@ -512,12 +523,6 @@ trait Scalar_Calls
 			});
 			return $this->function->load($result);
 		}
-		if ($source instanceof ast_index_expression && $source->type_def() === type_vector_int64::instance()) {
-			$receiver = $source->receiver->type_def();
-			if ($receiver instanceof hash_type_definition) return $this->function->define(scalar_opcode::vector_size, [$this->scalar_collection_operand($source)]);
-			if ($receiver instanceof vector_type_definition) return $this->function->define(scalar_opcode::vector_size, [$this->sequence_source($source)]);
-		}
-		if ($source->type_def() === type_vector_string::instance()) return $this->function->define(scalar_opcode::vector_size, [$this->reference($source)]);
 		if ($source->type_def() instanceof segment_type) return $this->function->define(scalar_opcode::segment_size, [$this->reference($source)]);
 		if (self::box_kind($source->type_def()) !== null) return $this->function->define(scalar_opcode::box_size, [$this->reference($source)]);
 		if (self::native_collection($source->type_def())) {
@@ -535,13 +540,7 @@ trait Scalar_Calls
 			$this->scoped(fn() => $this->fixed_source($source));
 			return $type->extent;
 		}
-		if ($type instanceof vector_type_definition && (self::nested_sequence($type) || self::sequence_word_kind($type->element_type) !== null
-			|| $type->element_type instanceof record_type_definition || Lowered_Declarations::sequence_handle($type->element_type) !== null
-			|| self::optional_collection_element($type->element_type) !== null)) {
-			return $this->function->define(scalar_opcode::sequence_size, [$this->sequence_source($source)]);
-		}
-		$slot = $this->pack($source);
-		return $this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_size : scalar_opcode::pack_size, [$slot]);
+		Scalar_Lowering::unsupported($source);
 	}
 
 	/** End a borrowed field's receiver lifetime before the enclosing expression continues. */
@@ -727,7 +726,8 @@ trait Scalar_Calls
 				} else $args[$slot] = $this->collection_place($operand);
 				continue;
 			}
-			if ($parameter !== null && (self::published_text_collection($parameter->type_def()) || $parameter->type_def() instanceof native_snapshot_value
+			if ($parameter !== null && (vector_storage_kind::tryFrom($type)?->native_slot()
+				|| self::published_text_collection($parameter->type_def()) || $parameter->type_def() instanceof native_snapshot_value
 				|| self::native_scalar_result($parameter->type_def()))) {
 				if ($parameter->mode === passing_mode::value) {
 					$args[$slot] = $this->native_snapshot($parameter->type_def(), $operand, $conversion);

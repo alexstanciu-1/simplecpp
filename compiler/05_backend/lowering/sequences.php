@@ -98,9 +98,12 @@ trait Lowered_Sequences
 	/** Derive nested storage from the resolved child collection contract. */
 	public static function sequence_collection_element(type_definition $element): ?string
 	{
-		if ($element === type_vector_int64::instance()) return 'vector';
-		if ($element === type_vector_string::instance()) return 'vector_string';
-		if (self::nested_sequence($element)) return 'sequence';
+		if ($element instanceof vector_type_definition) {
+			$kind = vector_storage_kind::of($element);
+			if ($kind === null) return null;
+			if ($kind !== vector_storage_kind::sequence) return $kind->value;
+			return self::sequence_slot_kind($element->element_type) !== null ? 'sequence' : null;
+		}
 		if (self::native_integer_hash($element) === builtin_drop::hash_string) return 'hash_string';
 		if ($element instanceof hash_type_definition) {
 			if (self::string_hash($element)) return self::native_value_name($element);
@@ -123,19 +126,44 @@ trait Lowered_Sequences
 		return Lowered_Declarations::integer_layout_kind($element);
 	}
 
+	/** Resolve a closed sequence slot without materializing its record layout in the current function. */
+	public static function sequence_slot_kind(type_definition $element): ?string
+	{
+		$kind = self::sequence_word_kind($element) ?? self::optional_collection_element($element)
+			?? Lowered_Declarations::sequence_handle($element)?->value ?? self::sequence_collection_element($element);
+		if ($kind !== null) return $kind;
+		if ($element instanceof record_type_definition && (Lowered_Declarations::scalar_value_record($element)
+			|| Lowered_Declarations::vector_value_record($element) || lowered_stored_value::from($element) !== null))
+			return 'r_' . Lowered_Declarations::symbol($element->name);
+		return null;
+	}
+
+	/** Keep the extra borrowed record forms separate from owned result eligibility. */
+	public static function vector_parameter(vector_type_definition $type, passing_mode $mode, bool $async): ?vector_storage_kind
+	{
+		$kind = vector_storage_kind::of($type);
+		if ($kind !== vector_storage_kind::sequence) return $async && $kind?->scalar_wrapper() ? null : $kind;
+		$element = $type->element_type;
+		if (!$async && self::sequence_slot_kind($element) !== null) return $kind;
+		if ($async && (self::sequence_word_kind($element) !== null || self::nested_sequence($type)
+			|| Lowered_Declarations::sequence_handle($element) !== null || Lowered_Declarations::vector_value_record($element))) return $kind;
+		$extra = self::native_integer_hash($element) === builtin_drop::hash_string || self::owner_hash_kind($element) === builtin_drop::hash_callable
+			|| Lowered_Declarations::scalar_value_record($element, element_drop: !$async)
+			|| ($mode !== passing_mode::value && $element instanceof record_type_definition
+				&& $element->declaration->kind === record_kind::structure && Lowered_Declarations::word_and_string_fields($element));
+		return $extra ? $kind : null;
+	}
+
 	/** Identify the storage contract for the resolved vector element. */
 	private function sequence_type(vector_type_definition $type): string
 	{
 		$element = $type->element_type;
 		if ($element instanceof nullable_record_type_definition) return $this->optional_record_layout($element, $element->payload_type->declaration)->name;
-		if (($word = self::sequence_word_kind($element)) !== null) return $word;
-		if (($optional = self::optional_collection_element($element)) !== null) {
-			if (lowered_layout::carrier_layout_name($optional)) $this->carrier_layout($optional);
-			return $optional;
+		if (!$element instanceof record_type_definition && ($kind = self::sequence_slot_kind($element)) !== null) {
+			if (lowered_layout::carrier_layout_name($kind)) $this->carrier_layout($kind);
+			return $kind;
 		}
-		if (($handle = Lowered_Declarations::sequence_handle($element)) !== null) return $handle->value;
 		if (self::integer_vector_hash($element)) return 'hash_vector';
-		if (($kind = self::sequence_collection_element($element)) !== null) return $kind;
 		if ($element instanceof vector_type_definition) return 'sequence';
 		if (!$element instanceof record_type_definition) throw new \RuntimeException("Unsupported vector element: $element->name");
 		$layout = $this->declarations->layout($element, $this->function, true);
@@ -207,7 +235,8 @@ trait Lowered_Sequences
 			});
 			return;
 		}
-		if ($type->element_type === type_vector_string::instance() || self::string_hash($type->element_type)) {
+		if ($type->element_type === type_vector_string::instance() || self::string_hash($type->element_type)
+			|| vector_storage_kind::of($type->element_type)?->native_slot()) {
 			$this->scoped(function () use ($action, $type, $base, $value, $index) {
 				$element = $type->element_type;
 				if ($element === type_vector_string::instance()) $item = $this->string_vector_operand($value, true);
@@ -254,9 +283,8 @@ trait Lowered_Sequences
 	/** Result storage is a typed sequence initialized by the caller before a direct call. */
 	public static function sequence_result_element(type_definition $element, bool $include_scalar_record): bool
 	{
-		return Lowered_Declarations::sequence_handle($element) !== null || Lowered_Declarations::vector_value_record($element)
-			|| ($include_scalar_record && (self::sequence_word_kind($element) !== null || Lowered_Declarations::scalar_value_record($element) || self::sequence_collection_element($element) !== null
-				|| ($element instanceof record_type_definition && lowered_stored_value::from($element) !== null)));
+		return $include_scalar_record ? self::sequence_slot_kind($element) !== null
+			: Lowered_Declarations::sequence_handle($element) !== null || Lowered_Declarations::vector_value_record($element);
 	}
 
 	/** Select or materialize sequence storage for a prepared expression. */
@@ -417,6 +445,7 @@ trait Lowered_Sequences
 			return $output;
 		}
 		$output = $this->function->place($kind);
+		if (vector_storage_kind::tryFrom($kind)?->native_slot()) return $this->opaque_slot($element);
 		if ($kind === 'sequence') $this->sequence_op(sequence_action::initialize, $element, $output);
 		else $this->function->define(scalar_opcode::vector_init, [$output]);
 		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($kind), $output);

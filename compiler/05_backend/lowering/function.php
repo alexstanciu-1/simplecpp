@@ -694,7 +694,7 @@ final class Scalar_Function_Lowering
 			} elseif ($plain_local && $statement->type_def() === type_vector_int64::instance()) {
 				$this->vector_local($statement);
 			} elseif (($statement instanceof ast_append_statement || $statement::class === ast_index_assignment::class)
-				&& ($statement->receiver->type_def() instanceof type_vector_float64 || $statement->receiver->type_def() instanceof type_vector_bool_t)) {
+				&& vector_storage_kind::of($statement->receiver->type_def())?->scalar_wrapper()) {
 				$this->scoped(function () use ($statement) {
 					$slot = $this->collection_place($statement->receiver);
 					$index = $statement instanceof ast_index_assignment ? $this->value($statement->index) : null;

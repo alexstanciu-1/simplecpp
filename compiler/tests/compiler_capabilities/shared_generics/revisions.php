@@ -99,6 +99,11 @@ foreach (['cpp', 'llvm'] as $backend) {
 	$edits[] = [$leaf, '', $caller, null];
 	$edits[] = [$leaf, '', str_replace('int', 'string', $caller), null];
 	$edits[] = [$leaf, '', $caller, null];
+	$leaf = 'function probe<T>(const vector<T> &$a):int {return count($a);}';
+	foreach (['int', 'bool', 'float', '?int', 'vector<int>', 'vector<bool>', 'vector<?int>', 'vector<vector<int>>', 'int'] as $element) {
+		$caller = 'function check(const vector<X> &$a):int {return probe<X>($a);}';
+		$edits[] = [$leaf, '', str_replace('X', $element, $caller), null];
+	}
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

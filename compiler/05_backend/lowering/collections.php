@@ -19,28 +19,43 @@ final readonly class lowered_vector_binding implements lowered_operation
 /** Select and copy the current element before entering a by-value traversal body. */
 trait Lowered_Collections
 {
+	/** Stabilize the receiver before evaluating the index, then observe the current header. */
+	private function vector_address(ast_expression $source, ?vector_storage_kind $kind): scalar_place
+	{
+		if ($source instanceof ast_field_expression && !self::published_field($source)) return $this->collection_place($source);
+		return match ($kind) {
+			vector_storage_kind::integers => $this->scalar_collection_operand($source),
+			vector_storage_kind::strings => $this->string_vector_operand($source, false),
+			vector_storage_kind::flags, vector_storage_kind::floating, vector_storage_kind::text_rows =>
+				$source instanceof ast_call_expression && $source->reference_origin() === null
+					? $this->native_snapshot($source->type_def(), $source, value_conversion::identity) : $this->collection_place($source),
+			default => $this->sequence_source($source),
+		};
+	}
+
 	/** Apply the prepared vector operation after evaluating the receiver and arguments in order. */
 	private function vector_member_call(ast_call_expression $site, vector_type_definition $type): int|string
 	{
 		$out = $site->type_def() === type_void::instance() ? null : $this->function->place();
 		$this->scoped(function () use ($site, $type, $out) {
-			$native = in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true);
+			$kind = vector_storage_kind::of($type);
 			$writable = $site->runtime_binding()->is_reference(0);
-			$receiver = match (true) {
-				$type === type_vector_int64::instance() => $this->scalar_collection_operand($site->receiver),
-				$type === type_vector_string::instance() => $this->string_vector_operand($site->receiver, false),
-				default => $this->sequence_source($site->receiver),
-			};
+			$receiver = $this->vector_address($site->receiver, $kind);
 			$count = $site->arguments ? $this->word_operand(type_int64::instance(), $site->arguments[0], $site->conversion(1)) : null;
-			if (!$native) {
-				if ($site->name === 'capacity') {
-					$this->function->store($out, $this->function->define(scalar_opcode::sequence_capacity, [$receiver]));
-				} elseif ($site->name === 'compact') {
+			if ($site->name === 'has' || $site->name === 'capacity') {
+				$word = $site->name === 'has' ? $this->function->define(scalar_opcode::sequence_has, [$receiver, $count])
+					: $this->function->define(scalar_opcode::sequence_capacity, [$receiver]);
+				$this->function->store($out, $word);
+				return;
+			}
+			if ($kind?->scalar_wrapper() && $site->name !== 'compact') Scalar_Lowering::unsupported($site);
+			if ($kind === vector_storage_kind::sequence || $kind === null || $kind === vector_storage_kind::text_rows) {
+				if ($site->name === 'compact') {
 					$this->sequence_op(sequence_action::compact, $type, $receiver, index: $count ?? $this->function->define(scalar_opcode::sequence_size, [$receiver]));
 				} else $this->resize_sequence($type, $receiver, $count, $site->arguments[1], $site->conversion(2));
 				return;
 			}
-			$kind = $type === type_vector_int64::instance() ? 'vector_int64' : 'vector_string';
+			$kind = $kind === vector_storage_kind::integers ? 'vector_int64' : $kind->value;
 			$args = [new lowered_runtime_argument($writable ? $kind . '_ref' : $kind, $receiver)];
 			if ($count !== null) $args[] = new lowered_runtime_argument('exact_int', $count);
 			if ($site->name === 'resize') {

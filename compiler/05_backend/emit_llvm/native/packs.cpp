@@ -72,6 +72,8 @@ struct llvm_sequence_layout_check {
 }
 // Every qualified wrapper is pointer-interconvertible with its sole storage member or base.
 static_assert(__is_standard_layout(scpp::vector_int64) && __is_standard_layout(scpp::vector_string));
+static_assert(__is_standard_layout(scpp::vector_bool_t) && __is_standard_layout(scpp::vector_float64));
+static_assert(sizeof(scpp::vector_float64) == 24 && alignof(scpp::vector_float64) == 8);
 static_assert(__is_standard_layout(sequence));
 static_assert(sizeof(sequence) == 24 && alignof(sequence) == 8);
 extern "C" void scpp_seq_init(void* out, const sequence_layout* layout) { new (out) sequence(*layout); }

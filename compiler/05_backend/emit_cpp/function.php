@@ -692,9 +692,13 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if (in_array($step->op, [scalar_opcode::sequence_size, scalar_opcode::sequence_capacity], true)) {
-				$this->uses_sequences = true;
+				if ($step->arguments[0]->type === 'sequence') $this->uses_sequences = true;
 				$method = $step->op === scalar_opcode::sequence_size ? 'size' : 'capacity';
 				$text .= "    [[maybe_unused]] const int64_t $step->result = $args[0].$method();\n";
+				continue;
+			}
+			if ($step->op === scalar_opcode::sequence_has) {
+				$text .= "    [[maybe_unused]] const int64_t $step->result = static_cast<uint64_t>($args[1]) < static_cast<uint64_t>($args[0].size());\n";
 				continue;
 			}
 			if ($step->op === scalar_opcode::sequence_remove) {
@@ -865,7 +869,7 @@ trait Scalar_Cpp_Function
 		if (($native = lowered_optional_word_table::tryFrom($output)?->native_type() ?? lowered_hash_storage::tryFrom($output)?->native_optional_table()) !== null) return $native;
 		if (lowered_weak_hash::tryFrom($output) !== null) return 'scpp_ir::' . $output;
 		return match ($output) {
-			'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'hash_string_int64', 'hash_string_string', 'mixed', 'dynamic', 'nullable_string', 'vector_string', 'vector_bool_t', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_int64', 'nullable_vector_string', 'result_or_bool_vector_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed', 'exception', 'text_builder', 'string_parts_builder' => 'scpp::' . $output,
+			'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'hash_string_int64', 'hash_string_string', 'mixed', 'dynamic', 'nullable_string', 'vector_string', 'vector_bool_t', 'vector_float64', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_int64', 'nullable_vector_string', 'result_or_bool_vector_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed', 'exception', 'text_builder', 'string_parts_builder' => 'scpp::' . $output,
 			'hash_string_vector_string' => 'scpp_ir::string_text_vector_hash', 'hash_vector' => 'scpp_ir::vector_hash', 'hash_nested_string' => 'scpp_ir::string_keyed_hash_table', 'hash_nested_integer' => 'scpp_ir::integer_keyed_hash_table', 'hash_string_integer_table_map' => 'scpp_ir::string_integer_table_map', 'hash_string_text_table' => 'scpp_ir::string_text_table', 'hash_integer_optional_text' => 'scpp_ir::integer_optional_text_hash', 'hash_optional_text' => 'scpp_ir::optional_text_hash', 'hash_optional_text_table' => 'scpp_ir::optional_text_table', 'hash_string_observer_table' => 'scpp_ir::string_observer_table', 'hash_string_integer_owner_table' => 'scpp_ir::string_integer_owner_table', 'hash_integer_observer_table' => 'scpp_ir::integer_observer_table', 'hash_integer_grouped_owner_table' => 'scpp_ir::integer_grouped_owner_table', 'hash_integer_name_owner_table' => 'scpp_ir::integer_name_owner_table', 'hash_integer_flag_table' => 'scpp_ir::integer_flag_table', 'weak_identity_flags' => 'scpp_ir::weak_identity_flags', 'weak_identity_owners' => 'scpp_ir::weak_identity_owners', 'hash_string_owner_table' => 'scpp_ir::string_owner_table', 'hash_string_vector_table' => 'scpp_ir::string_vector_table', 'hash_integer_sequence' => 'scpp_ir::integer_sequence_hash', 'hash_string_sequence' => 'scpp_ir::string_sequence_hash', 'hash_string_vector' => 'scpp_ir::string_vector_hash', 'hash_owner' => 'scpp_ir::owner_hash', 'hash_identity_owner' => 'scpp_ir::identity_owner_hash', 'hash_integer_owner' => 'scpp_ir::integer_owner_hash', 'hash_callable' => 'scpp_ir::callable_hash', 'optional_sequence', 'optional_owner_hash' => 'scpp_ir::' . $output, 'sequence' => 'scpp_ir::sequence', 'hash_record' => 'scpp_ir::record_hash', 'hash_record_string' => 'scpp_ir::string_record_hash',
 			'hash_int64' => 'scpp::hash_int64_int64', 'hash_string' => 'scpp::hash_int64_string', 'hash_byte' => 'scpp::hash_uint8_int64',
 			'vector' => 'scpp::vector_int64',

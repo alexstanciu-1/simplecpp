@@ -191,8 +191,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		foreach ($plan->elements as $slot) {
 			// A normalized word cannot establish a physical element stride.
 			$type = $this->descriptor_type($plan, $slot);
-			if ($type !== type_registry::integer() && $type !== type_string::instance()
-				&& !in_array(generic_collection_layout::of($type), [generic_collection_layout::vector, generic_collection_layout::vector_string], true)) return false;
+			if (!vector_storage_kind::direct_element($type)) return false;
 		}
 		foreach ($plan->needs as $slot) {
 			$type = $this->descriptor_type($plan, $slot);
@@ -219,9 +218,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$binding = new self($family, $arguments);
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
 		$vector = count($binders) === 1 && $receiver instanceof vector_type_definition && $receiver->element_type === $binders[0];
-		foreach ($arguments as $type) {
-			if (!self::addressable($type) && !($vector && Resolved_Value::declared_record($type) !== null)) return null;
-		}
+		// Header observations borrow the receiver. Its element never crosses the call boundary.
+		if (!$vector) foreach ($arguments as $type) if (!self::addressable($type)) return null;
 		foreach ($fn->parameters as $i => $p) {
 			if (($p->mode === passing_mode::reference && !($vector && $i === 0)) || $p->effective_default() !== null) return null;
 			$input = $p->type_def();
@@ -230,7 +228,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$type = $binding->substitute($binders, $input);
 			if ($type === null) return null;
 			if ($vector && $i === 0) {
-				if (!$type instanceof application_vector_type && !self::addressable($type)) return null;
+				if (vector_storage_kind::of($type) === null && !self::addressable($type)) return null;
 			} elseif (!self::addressable($type)) return null;
 			if ($p->mode === passing_mode::value && self::collection($type) && !Generic_Capabilities::symbolic($type)
 				&& !($vector && $i === 1 && $input === $binders[0] && $fn->parameters[0]->mode === passing_mode::reference)) return null;

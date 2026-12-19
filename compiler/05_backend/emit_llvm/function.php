@@ -666,10 +666,15 @@ trait Scalar_Llvm_Function
 				$text .= "  call void @$name(ptr " . self::operand($dst) . ', ptr ' . self::operand($src) . ")\n";
 				continue;
 			}
-			if (in_array($step->op, [scalar_opcode::sequence_size, scalar_opcode::sequence_capacity], true)) {
-				$name = $step->op === scalar_opcode::sequence_size ? 'scpp_seq_size' : 'scpp_seq_capacity';
-				$this->scalar_helpers[$name] = "declare i64 @$name(ptr) nounwind\n";
-				$text .= "  %$step->result = call i64 @$name(ptr " . self::operand($step->arguments[0]) . ")\n";
+			if (in_array($step->op, [scalar_opcode::sequence_size, scalar_opcode::sequence_capacity, scalar_opcode::sequence_has], true)) {
+				$slot = self::operand($step->arguments[0]);
+				$r = $step->result;
+				$count = $step->op === scalar_opcode::sequence_has ? "$r.count" : $r;
+				$text .= self::vector_header($slot, $count, $step->op === scalar_opcode::sequence_capacity);
+				if ($step->op === scalar_opcode::sequence_has) {
+					$index = self::operand($step->arguments[1]);
+					$text .= "  %$r.present = icmp ult i64 $index, %$count\n  %$r = zext i1 %$r.present to i64\n";
+				}
 				continue;
 			}
 			if ($step->op === scalar_opcode::sequence_remove) {
