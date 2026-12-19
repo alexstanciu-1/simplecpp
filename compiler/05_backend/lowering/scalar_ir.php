@@ -354,14 +354,14 @@ final class scalar_signature
 	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
 	{
 		$this->shared = $plan;
-		foreach ($plan->needs as $i) {
+		foreach ($plan->projections() as [$i, $projection]) {
 			$type = $binding->descriptor_type($plan, $i);
 			$this->descriptors[] = match (true) {
-				$plan->vector === generic_vector_op::replace => lowered_replacement::key($type),
-				$plan->vector === generic_vector_op::read && ($word = Scalar_Function_Lowering::vector_word($type)) !== null
+				$projection === generic_projection::replace => lowered_replacement::key($type),
+				$projection === generic_projection::read && ($word = Scalar_Function_Lowering::vector_word($type)) !== null
 					&& $word !== 'f64' => 'read_' . $word,
-				$plan->vector === generic_vector_op::append && $binding->physical_input !== null => null,
-				in_array($i, $plan->ranges, true) => Lowered_Declarations::integer_layout_kind($type),
+				$projection === generic_projection::append && $binding->physical_inputs => null,
+				$projection === generic_projection::range => Lowered_Declarations::integer_layout_kind($type),
 				generic_call_binding::collection($type) => generic_collection_layout::of($type)->value,
 				type_registry::is_numeric_scalar($type) => 'word',
 				default => Lowered_Declarations::owned_text_storage($type) ?? throw new \LogicException('Unqualified shared storage'),
@@ -438,7 +438,7 @@ final class scalar_function
 	public array $closures = [];
 	/** @var list<scalar_place> */
 	public array $places = [];
-	/** @var list<scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
+	/** @var list<lowered_vector_operation|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
 	public array $instructions = [];
 	/** @var array<string,scalar_signature> Direct call dependencies. */
 	public array $signatures = [];

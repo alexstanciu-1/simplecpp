@@ -123,6 +123,14 @@ foreach (['cpp', 'llvm'] as $backend) {
 		$leaf = 'function probe<T>(vector<T> &$a):bool {return $a->remove(' . $index . ');}';
 		$edits[] = [$leaf, '', 'function check(vector<int> &$a):bool {return probe<int>($a);}', null];
 	}
+	$caller = 'function check(vector<string> &$a,string $v):void {probe<string>($a,$v);}';
+	$leaf = 'function probe<T>(vector<T> &$a,T $v):void {%s}';
+	foreach (['$a[]=$v;', '$a[0]=$v;', '$a[0]=$v;$a[1]=$v;', '$a[]=$v;$a[0]=$v;', '$a[0]=$v;$a[]=$v;',
+		'$a[1]=$v;$a[]=$v;', 'if (true) {$a[0]=$v;}', '$a[]=$v;$a[0]=$v;'] as $body) {
+		$edits[] = [sprintf($leaf, $body), '', $caller, null];
+	}
+	$edits[] = ['', '', $caller, 'probe'];
+	$edits[] = [sprintf($leaf, '$a[]=$v;$a[0]=$v;'), '', $caller, null];
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

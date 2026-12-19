@@ -1,0 +1,138 @@
+# G4X — Composable descriptor-based generic lowering
+
+Doc Status: planning
+
+Audit of `97572068e`. [Generic contracts](../../metaprogramming_contract.md) and [evaluation order](../../expression_evaluation.md) govern the design. This proposal changes no source permissions, defaults or public ABI.
+
+## Finding
+
+Sharing is selected for a few complete function shapes. The useful unit of reuse is an operation inside an already prepared function. Keep one implementation and one private calling convention per eligible declaration. Compute the physical requirements of those operations independently of how many statements surround them. Keep concrete qualification at binding time.
+
+## Focused evidence
+
+Local emission only, without linking, running or timing. Scratch copies of the [two-file module](../../../compiler/tests/compiler_capabilities/shared_vectors/module.json) used one probe per module in ops.phs. In main.phs a function called each probe twice with distinct bindings and was called at top level. Run `php compiler/tools/lowered_ir.php cpp module.json out` and the LLVM equivalent with `SCPP_GENERIC_VISIBILITY=shared` and `SCPP_SHARED_GENERICS=0` then `1`. Count definitions of `scpp_g_` and `generic_internal_` in the operations unit, excluding declarations and calls. Both emitters agreed on all 13 positive modules. Off produced two specialized definitions per declaration, four for each two-function example.
+
+| Body change | Shared definitions with sharing enabled | Specialized definitions remaining |
+|---|---:|---:|
+| Return parameter | 1 | 0 |
+| Initialize local T from parameter and return local | 0 | 2 |
+| Return identity call with explicit T | 2 | 0 |
+| Integer return v + 10 | 1 | 0 |
+| Integer initialize local T to 10 and add local | 0 | 2 |
+| Indexed assignment from parameter | 1 | 0 |
+| Same assignment followed by assignment to index 0 | 0 | 2 |
+| Guard assignment with positive index | 0 | 2 |
+| Decrement index and assign in a while loop | 0 | 2 |
+| Assign from index 0 of same vector | 0 | 2 |
+| Append then assign | 0 | 2 |
+| Forward writable vector, index and value to single-store helper | 1 (helper) | 2 (caller) |
+| Integer assign v + 10 into vector | 0 | 2 |
+
+Use int and string for Element. Use int and byte for arithmetic and int and uint32 for arithmetic with a vector. The local publication rejected vector<byte> before body selection. Omitting the Integer promise from the addition failed symbolic preparation in both modes even with only an int caller. These are separate from accepted programs using specialized code.
+
+```php
+function probe<T>(vector<T> &$a,int $i,T $v):void {
+    $a[$i]=$v;
+    $a[0]=$v;
+}
+```
+
+Removing just the second statement restores sharing. The two stores need the same replacement evidence. A failure of the first store must prevent the second. A later failure must preserve earlier completed effects.
+
+## Reuse and gaps
+
+| Stage | Reuse | G4X gap |
+|---|---|---|
+| [Symbolic preparation](../../../compiler/04_analyze/prepare/prepare.php#L157) | Ordinary semantic checks, conversions, bindings and last-use analysis precede summary selection. | [Selection](../../../compiler/04_analyze/prepare/shared_generics.php#L387) recognizes one vector statement or a narrow return pattern. Integer steps already compose expressions. Extract requirements from each validated use while retaining the ordinary body. |
+| [Direct binding](../../../compiler/04_analyze/prepare/generics.php#L187) | Ordered substitution, canonical applications, publication and specialized fallback. | Two gates. Signature binding assumes one binder for writable vectors in first position. Physical qualification then short-circuits on one vector operation. Validate every demand, including all argument positions and compile-time checks. |
+| [Call graph](../../../compiler/04_analyze/prepare/shared_generics.php#L284) | Demand propagation, binder remapping, recursion guard, worker checks and reachability. | One outgoing call and one forwarding map. Track each call site, including repeated calls with different substitutions. Converge over finite recursive components and fall back for growing substitutions. |
+| [Private convention](../../../compiler/05_backend/lowering/scalar_ir.php#L354) | Descriptor-first delivery, ordered arguments, physical inputs and fresh outputs. | One physical input index and one root operation determine delivery. [Imports](../../../compiler/05_backend/lowering/structured.php#L70) have one replacement flag. Preserve the ordered kind of every projection across definitions, imports and incremental edits. |
+| [Lifetime](../../../compiler/05_backend/native/generic_storage.hpp) | Copy into inactive storage, aligned scratch, drop, integer bounds and separate [live assignment](../../../compiler/05_backend/native/generic_replacement.hpp). | Forwarding scratch has a bounded convention. General locals need proven size, alignment, initialized state and cleanup on every exit. The relocation helper alone cannot qualify a provider. |
+| [Publication](../../../compiler/05_backend/lowering/publication.php#L168) and [control](../../../compiler/05_backend/lowering/control.php) | Ordinary statements, labels, scoped cleanup, call evaluation and exceptional exits. | Shared plans currently bypass ordinary function lowering. Ordinary places assume concrete representations. Introduce descriptor-backed places and leaf operations. Prove these integrate with ordinary cleanup before admitting managed locals. |
+| [C++](../../../compiler/05_backend/emit_cpp/generics.php#L124) and [LLVM](../../../compiler/05_backend/emit_llvm/generics.php#L159) | Existing checked operations, native providers, descriptor constants, and cross-unit visibility. | Both emitters interpret complete plans independently. Lower once to common instructions and keep target-specific leaf emission. Generalize the visibility budget from chains to reachable bodies, separately from eligibility. |
+
+## Recommended model
+
+1. Keep explicit source promises, the Element default and existing implications. Preparation records permitted operations and conversions. Physical requirements derived from them cannot infer new source capabilities.
+2. Keep the prepared AST as the sole source body. Summarize demands and call edges for publication. Lower statements through the ordinary control and lifetime machinery with a symbolic storage environment. Avoid a parallel interpreter for generic statements.
+3. Identify each requirement by ordered binder or composed type expression, physical representation and operation. Deduplicate identical requirements, preserve hash value/key positions and order projections deterministically. Keep execution order separate from descriptor order.
+4. For example, a checked read of uint32 can produce a normalized word. Arithmetic may need range bounds. A subsequent live store needs the physical slot representation. Giving all three operations the same word address is unsound. A managed sibling write may instead need a checked source snapshot, its drop and a live assignment. Preserve receiver selection, source checks and destination checks at their specified points. A borrow alone needs no descriptor.
+5. Keep static projections small. Allow several projections for one binder when necessary. Encode trivial replacement and retained append explicitly in the compiler even if their current calls both pass a null pointer. Avoid per-operator callbacks and descriptor layouts for every combination.
+6. If a valid binding lacks any proof, retain its specialized implementation and record why. Other bindings may still share. Semantic errors remain errors. Preserve existing source restrictions, worker confinement and ABI adapters. No automatic borrowing, new collection publication or generic method expansion here.
+
+## Proposed checkpoints
+
+| Slice | Work and exit test |
+|---|---|
+| X1 | Turn the probes into grouped permanent tests. Count signature fallback, body fallback, missing physical evidence and publication failures separately. |
+| X2 | Replace the single operation convention with ordered demands, delivery positions and stable import identity. Migrate existing single operations without losing coverage. |
+| X3 | Prove ordinary statement lowering with two writes and append then write. One algorithm across int and string, one replacement projection for repeated stores, no special two-write recognizer. Test failure order. Review before widening. |
+| X4 | Integrate Integer steps, checked conversion, read and physical write. Verify narrow bounds, aliasing and independent result storage. |
+| X5 | Add scoped descriptor-backed locals and managed snapshots. Test same-slot reads, throwing acquisition, cleanup, early return and fallback beyond scratch bounds. |
+| X6 | Generalize direct call edges and forwarding, including writable receivers, multiple calls, transitive worker checks and recursion limits. |
+| X7 | Exercise branches and loops through ordinary control flow. Verify zero iterations, repeated cleanup, conditional initialization and exceptional edges. |
+| X8 | Migrate remaining eligible body shapes and remove superseded selectors and emitter logic. Preserve the specialized reference. |
+| X9 | Compare both backends on dev002 across specialization, opaque sharing and visible bodies. Check fresh versus incremental edits including same-arity demand changes, implementation counts, sanitizer runs, compile time, memory, execution time, IR, binary size and net handwritten dispatch. |
+
+Run focused equivalence checks at each slice. Keep visibility conservative for new shapes until its graph costs are measured. Review X1–X3 first. The main risk is how much concrete storage the ordinary lowering entry point assumes.
+
+The [MR baseline](generic_vector_projections.md#g4c54-results--managed-replacement) leaves 36 specialized transfer cases. Twenty sibling writes are candidates for composition **when source acquisition and replacement both qualify**. Twelve reads and four owner-bearing record operations need physical evidence independently. G4X should precede further whole-body exceptions. It does not promise to eliminate all 36 cases or implement hash operations.
+
+## X1–X3 results
+
+The experimental switch and default specialization policy are unchanged. No new source permissions, provider publications, runtime layout changes or generated files.
+
+### Architecture
+
+* **X1** adds [route probes](../../../compiler/tests/compiler_capabilities/shared_vectors/composition.php), a [split fixture](../../../compiler/tests/compiler_capabilities/shared_vectors/compose.inc) with [runtime assertions](../../../compiler/tests/compiler_capabilities/shared_vectors/compose.phs) and a [failure harness](../../../compiler/tests/compiler_capabilities/shared_vectors/compose_lifetime.cpp). A 50-store body shares. Guards, loops, sibling reads, forwarding a writable receiver and computed Integer writes still take the body fallback. H with an owner field fails the address convention. Reading a nested vector of vectors can bind but lacks the required physical read. The unpublished byte vector retains its diagnostic.
+* **X2** separates statement order, unique qualification obligations and deterministic physical arguments. [Preparation](../../../compiler/04_analyze/prepare/shared_generics.php) records parameter positions and literal operands. [Binding](../../../compiler/04_analyze/prepare/generics.php) checks every required operation and delivers all physical inputs. Replacement and append can both receive null for a narrow integer. Their different meanings survive in the ordered signature. A repeated store requests one replacement projection. No descriptor is added to a vector or allocated per call.
+* **X3** runs the prepared owner body through the [ordinary statement dispatcher](../../../compiler/05_backend/lowering/function.php). Vector writes, call statements and result delivery can emit descriptor operations. [Publication](../../../compiler/05_backend/lowering/publication.php) lowers a requested owner once per finish and shares its instruction stream with eligible visibility consumers. The [C++](../../../compiler/05_backend/emit_cpp/generics.php) and [LLVM](../../../compiler/05_backend/emit_llvm/generics.php) leaves rejoin the next statement on success. A failing instruction unwinds before later instructions. Earlier completed changes survive. Visibility charges each operation against the existing cost budget.
+
+The current stream covers prepared vector uses with one receiver, one binder, by-value parameters and literal or parameter indices. The existing identity, Integer and forwarding algorithms retain their previous paths. Arbitrary expressions, managed generic locals, multiple call edges and control flow remain X4–X8. The implementation uses one prepared fact per eligible statement. Subsequent expression work should key facts to the operation consuming them, since a statement can contain several expression uses.
+
+### Implementation counts and verification
+
+In the grouped fixture, specialization and the pre-X3 opt-in path each produced seven concrete signatures and bodies. The candidate has zero of each, three shared algorithms, three concrete descriptor constants and seven shared call sites. Two stores share one projection. Append plus store and the six-operation rebuild use two projections each. Rebuild uses two independent value parameters with the index between them, including uint32 snapshots.
+
+On dev002 all five vector groups passed C++ and LLVM with Clang 18 at -O2 under ASan/UBSan in specialized, shared, visible and forced-inline modes. The native harness checks first and second assignment failures and append followed by an invalid index. The established libc++abi exception-message allocator mismatch exception was used for bounds-only harness invocations and the Integer suite. Shared, composed and Integer generic groups passed. The host lacked libc++ headers, so matching Ubuntu LLVM 18 packages were extracted into the private test directory. System packages were unchanged.
+
+The four standard vector matrices and paired projection checks passed on the default publication. Transfer stayed at 130 shared, 36 specialized, eight unpublished and two unsupported weak reads across 176 cases. Existing sibling writes still require X5. The initial regex publication has different vector coverage and failed the default sweep and boundary expectations on vector of string vectors. No publication was widened. [Incremental replay](../../../compiler/tests/compiler_capabilities/shared_generics/revisions.php) adds ten edits to the prior 95 per backend and visibility policy. All three sharing policies matched fresh builds including operation reordering, fallback, deletion, recovery and no-op rebuilds.
+
+Handwritten compiler diff against 97572068e is 276 lines added and 125 removed across 11 files, net +151. Generator and generated deltas are zero. The new requirements, instruction stream and private convention add code. No handwritten recognizer for a pair or sequence length was added.
+
+The separate clean default preset with JSON and numeric enabled built successfully. CTest at -j24 passed 960 of 990. The 30 failed names matched the preceding MR run exactly. This is a comparison of failed test names, not a clean suite. PHP lint and whitespace checks passed. The focused style check retained the previous missing purpose comment in emit_cpp/unit.php.
+
+### Measurements
+
+Use `python3 -B experiments/generic_visibility/vectors.py /tmp/new-directory --compose` with the compiler, public headers and matching archives. The [nine split callers](../../../experiments/generic_visibility/compose.phs) exercise int and string. [Setup and checks](../../../experiments/generic_visibility/mutations.cpp) surround the timed batch. Three shuffled compilation samples and eleven execution samples per configuration, CPU 6 for execution. Medians in milliseconds for wall and lowering plus emission, bytes for memory and sizes, nanoseconds per call for two stores. The timing harness excludes setup and final release. These small build samples are directional.
+
+| Backend | Sharing | Link | Wall | Lower + emit | PHP peak | Emitted | Optimized IR | Stripped | Hot shared calls | Int twice | String twice |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| cpp | shared | plain | 281.663 | 1.672 | 22618256 | 12772 | 38735 | 753336 | 9 | 8.71 | 116.673 |
+| cpp | shared | thin | 313.331 | 1.676 | 22618256 | 12772 | 50963 | 753680 | 2 | 7.591 | 114.978 |
+| cpp | spec | plain | 276.573 | 2.015 | 22436016 | 7348 | 32318 | 752832 | 0 | 4.489 | 115.524 |
+| cpp | spec | thin | 280.971 | 1.993 | 22436016 | 7348 | 31826 | 752992 | 0 | 4.421 | 116.344 |
+| cpp | visible | plain | 286.265 | 1.667 | 22619856 | 15887 | 51502 | 753768 | 2 | 7.75 | 114.682 |
+| cpp | visible | thin | 318.971 | 1.686 | 22619856 | 15887 | 45165 | 753248 | 2 | 7.754 | 113.762 |
+| llvm | shared | plain | 226.193 | 1.743 | 22833584 | 14587 | 19403 | 769400 | 9 | 8.71 | 114.458 |
+| llvm | shared | thin | 255.32 | 1.723 | 22833584 | 14587 | 30777 | 769696 | 2 | 7.986 | 112.802 |
+| llvm | spec | plain | 266.102 | 1.984 | 22626816 | 12650 | 17281 | 769016 | 0 | 5.744 | 117.246 |
+| llvm | spec | thin | 301.555 | 1.921 | 22626816 | 12650 | 19372 | 769352 | 0 | 5.193 | 117.584 |
+| llvm | visible | plain | 240.557 | 1.786 | 22835184 | 21850 | 30747 | 769672 | 2 | 8.238 | 112.777 |
+| llvm | visible | thin | 252.375 | 1.731 | 22835184 | 21850 | 25770 | 769264 | 2 | 8.665 | 113.298 |
+
+On this smaller two-type benchmark the prior opt-in compiler emitted byte-identical C++ and LLVM to the current specialized reference. Six typed definitions become three shared definitions before optimization. Visible plain linking leaves only the two rebuild calls. With visible ThinLTO only one global shared definition survives. Sharing implementations does not guarantee smaller IR or binaries at two bindings.
+
+| Workload, ns per call, plain linking | C++ specialized | C++ visible | LLVM specialized | LLVM visible |
+|---|---:|---:|---:|---:|
+| Twice | 4.489 | 7.75 | 5.744 | 8.238 |
+| Same slot | 4.652 | 7.95 | 5.332 | 8.401 |
+| Append with spare capacity then set | 4.702 | 6.077 | 5.552 | 5.438 |
+| Grow then set | 49.538 | 48.065 | 45.031 | 46.848 |
+| Rebuild | 100.444 | 103.105 | 109.358 | 104.245 |
+| String twice | 115.524 | 114.682 | 117.246 | 112.777 |
+| String spare then set | 88.855 | 82.099 | 90.113 | 83.392 |
+| String grow then set | 591.519 | 611.859 | 590.077 | 592.77 |
+| String rebuild | 1042.38 | 1005.626 | 1045.419 | 1018.861 |
+
+Both visible integer twice callers inline the generic body and still read the receiver layout width for two dynamic-length llvm.memcpy operations. Constant replacement selection alone does not supply a constant stride. This is a plausible contributor to the regression. ThinLTO did not close it. The next design review should consider supplying known physical width through the private projection and measuring whether it folds to fixed-width stores, without specializing the body or weakening overlap and bounds guarantees. Keep descriptor sharing opt-in pending that review.

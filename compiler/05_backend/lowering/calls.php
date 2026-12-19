@@ -92,7 +92,7 @@ trait Scalar_Calls
 		$local = $site->callable_binding();
 		$closure = $local === null ? null : ($this->locals[spl_object_id($local)] ?? null);
 		if (($closure instanceof lowered_closure && $closure->contract->owner_payloads)
-			|| ($signature !== null && ($signature->shared?->vector !== null || $signature->owner_payloads || $signature->indirect_result() || $signature->output === 'string' || in_array('snapshot', $signature->inputs, true) || in_array('string', $signature->parameter_types, true)))
+			|| ($signature !== null && ($signature->shared?->operations || $signature->owner_payloads || $signature->indirect_result() || $signature->output === 'string' || in_array('snapshot', $signature->inputs, true) || in_array('string', $signature->parameter_types, true)))
 			|| self::box_kind($site->type_def()) !== null || Lowered_Declarations::managed_record($site->type_def()) || in_array($site->type_def(), [type_vector_string::instance(), type_vector_int64::instance()], true) || self::error_type($site->type_def()) !== null || ($signature === null && $site->type_def()->scalar_kind() === value_kind::string) || $site->type_def() instanceof record_handle_definition) {
 			$this->scoped(fn() => $this->call($site));
 			return;
@@ -665,7 +665,7 @@ trait Scalar_Calls
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			if ($target instanceof generic_call_binding) {
 				$input = $target->parameter_type($slot);
-				if ($target->physical_input === $slot || generic_call_binding::collection($input)) {
+				if (isset($target->physical_inputs[$slot]) || generic_call_binding::collection($input)) {
 					$args[$slot] = $signature->inputs[$slot] === 'value'
 						? $this->physical_vector_input($input, $operand, $conversion) : $this->collection_place($operand);
 					continue;

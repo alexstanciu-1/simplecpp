@@ -101,22 +101,54 @@ enum generic_vector_op
 	case remove;
 	case replace;
 
-	public function uses_element(): bool
+	/** Identify the physical argument required by this operation. */
+	public function projection(): ?generic_projection
 	{
-		return $this === self::read || $this === self::append || $this === self::replace;
+		return match ($this) {
+			self::append => generic_projection::append,
+			self::read => generic_projection::read,
+			self::replace => generic_projection::replace,
+			default => null,
+		};
 	}
 
-	/** Recognize an exact prepared receiver and an optional index or value input. */
-	public static function select(ast_function_declaration $fn, ast_statement $statement): ?shared_generic_plan
+	/** Qualify each use independently. Keep execution order separate from the private convention. */
+	public static function prepare(ast_function_declaration $fn): ?shared_generic_plan
 	{
 		$parameters = $fn->parameters;
 		$vector = ($parameters[0] ?? null)?->type_def();
 		if (!$vector instanceof vector_type_definition || count($fn->generic_arguments) !== 1
 			|| $vector->element_type !== array_values($fn->generic_arguments)[0]) return null;
-		$second = $parameters[1] ?? null;
-		$index = $literal = $fill = null;
 		$inputs = [1];
-		$result = null;
+		foreach ($parameters as $i => $parameter) {
+			if (!$i) continue;
+			if ($parameter->mode !== passing_mode::value) return null;
+			$type = $parameter->type_def();
+			if ($type !== $vector->element_type && $type !== type_registry::integer()) return null;
+			$inputs[] = $type === $vector->element_type ? 0 : -1;
+		}
+		$steps = $used = [];
+		$statements = $fn->body()->statements;
+		foreach ($statements as $i => $statement) {
+			if ($statement instanceof ast_return_statement && $i !== array_key_last($statements)) return null;
+			$step = self::select($fn, $statement);
+			if (!$step) return null;
+			$steps[] = $step;
+			if ($step->index !== null) $used[$step->index] = true;
+			if ($step->fill !== null) $used[$step->fill] = true;
+		}
+		if (!$steps || count($used) + 1 !== count($inputs)) return null;
+		$result = $fn->return_type_def() === $vector->element_type ? 0 : null;
+		return new shared_generic_plan($fn->name(), $inputs, $result, null, null, null, [], [], [], false,
+			null, [1 => $vector->name], $steps);
+	}
+
+	/** Resolve one prepared leaf to address operands without retaining any syntax. */
+	private static function select(ast_function_declaration $fn, ast_statement $statement): ?generic_vector_use
+	{
+		$parameters = $fn->parameters;
+		$vector = $parameters[0]->type_def();
+		$index = $literal = $fill = $position = $input = null;
 		if ($statement instanceof ast_call_statement) {
 			$call = $statement->value;
 			$receiver = $call->receiver;
@@ -152,7 +184,6 @@ enum generic_vector_op
 			if ($value instanceof ast_index_expression && $value->type_def() === $vector->element_type) {
 				$receiver = $value->receiver;
 				$index = $value->index;
-				$result = 0;
 				$op = self::read;
 			} elseif ($value instanceof ast_call_expression && $value->cardinality !== null) {
 				$receiver = $value->arguments[0];
@@ -170,23 +201,44 @@ enum generic_vector_op
 		if (!$receiver instanceof ast_name_expression || $receiver->local_binding() !== $parameters[0]) return null;
 		if ($index !== null) {
 			if ($index instanceof ast_integer_expression) $literal = $index->integer();
-			elseif ($index instanceof ast_name_expression && $second?->type_def() === type_registry::integer()
-				&& $second->mode === passing_mode::value && $index->local_binding() === $second) $inputs[] = -1;
-			else return null;
+			elseif (!$index instanceof ast_name_expression || $index->type_def() !== type_registry::integer()
+				|| !($position = array_search($index->local_binding(), $parameters, true))) return null;
 		}
-		if ($fill !== null) {
-			$parameter = $parameters[count($inputs)] ?? null;
-			if ($parameter?->type_def() !== $vector->element_type || $parameter->mode !== passing_mode::value
-				|| !$fill instanceof ast_name_expression || $fill->local_binding() !== $parameter) return null;
-			$inputs[] = 0;
-		}
-		if (count($inputs) !== count($parameters)) return null;
-		return new shared_generic_plan($fn->name(), $inputs, $result, null, $literal, null, [], [], [], false,
-			null, [1 => $vector->name], $op);
+		if ($fill !== null && (!$fill instanceof ast_name_expression || $fill->type_def() !== $vector->element_type
+			|| !($input = array_search($fill->local_binding(), $parameters, true)))) return null;
+		return new generic_vector_use($op, $position, $literal, $input);
 	}
 }
 
-/** One validated return or forwarding edge. Binders precede composed positions in first-use order. */
+/** Prepared statement operands refer to declaration positions, never concrete specializations. */
+final class generic_vector_use
+{
+	public function __construct(public private(set) generic_vector_op $op, public private(set) ?int $index,
+		public private(set) ?int $literal, public private(set) ?int $fill)
+	{
+	}
+}
+
+/** Distinct projections of the same binder may coexist in one private signature. */
+enum generic_projection
+{
+	case storage;
+	case range;
+	case read;
+	case append;
+	case replace;
+
+	public function parameter(int $slot): string
+	{
+		return match ($this) {
+			self::replace => "r$slot",
+			self::append => "a$slot",
+			default => "d$slot",
+		};
+	}
+}
+
+/** Binders precede composed positions in first-use order. */
 final class shared_generic_plan
 {
 	/** PROPERTIES */
@@ -198,18 +250,32 @@ final class shared_generic_plan
 	public private(set) array $ranges = [];
 	/** @var list<int> Physical element bindings, including forwarded requests. */
 	public private(set) array $elements = [];
+	/** @var array<string,generic_vector_op> Unique obligations for concrete qualification. */
+	public private(set) array $uses = [];
+	/** @var array<string,array{int,generic_projection}> Physical operations in stable declaration order. */
+	private array $vector_projections = [];
 
 	/** CONSTRUCTOR */
-	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes */
+	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes @param list<generic_vector_use> $operations */
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) ?int $source, public private(set) ?int $literal,
 		public private(set) ?string $callee, public private(set) array $arguments, public private(set) array $bindings,
 		public private(set) array $copies, public private(set) bool $worker_values,
 		public private(set) ?generic_integer_body $integer, public private(set) array $shapes,
-		public private(set) ?generic_vector_op $vector = null)
+		public private(set) array $operations = [])
 	{
 		$this->ranges = $integer?->ranges ?? [];
-		if ($vector?->uses_element()) $this->elements = [0];
+		foreach ($operations as $step) {
+			$this->uses[$step->op->name] = $step->op;
+		}
+		if ($operations) {
+			foreach (generic_vector_op::cases() as $op) {
+				if (isset($this->uses[$op->name]) && ($projection = $op->projection())) {
+					$this->vector_projections[$projection->parameter(0)] = [0, $projection];
+				}
+			}
+			if ($this->vector_projections) $this->elements = [0];
+		}
 		$needs = [...$copies, ...$this->ranges, ...$this->elements];
 		if ($source !== null) $needs[] = $result;
 		$this->needs = array_values(array_unique($needs));
@@ -217,10 +283,22 @@ final class shared_generic_plan
 	}
 
 	/** METHODS */
+	/** @return array<string,array{int,generic_projection}> Stable descriptor names in binder order. */
+	public function projections(): array
+	{
+		if ($this->operations) return $this->vector_projections;
+		$ordered = [];
+		foreach ($this->needs as $i) {
+			$kind = in_array($i, $this->ranges, true) ? generic_projection::range : generic_projection::storage;
+			$ordered[$kind->parameter($i)] = [$i, $kind];
+		}
+		return $ordered;
+	}
+
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->ranges, $this->elements, $this->vector, $this->literal];
+		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->ranges, $this->elements, $this->projections(), $this->literal];
 	}
 
 	/** A demanded composed input is supplied by the corresponding actual argument. */
@@ -261,7 +339,7 @@ final class generic_visibility
 	}
 }
 
-/** Build the closed graph of single-return algorithms for one preparation generation. */
+/** Build the closed graph of shared algorithms for one preparation generation. */
 final class Shared_Generics
 {
 	/** PROPERTIES */
@@ -337,7 +415,7 @@ final class Shared_Generics
 					$plan = $this->plans[$name];
 					if (isset($chain[$name]) || count($chain) >= 4 || count($plan->copies) > 2) continue 2;
 					$chain[$name] = $plan;
-					if (!isset($selected[$name])) $cost += 1 + count($plan->inputs) + 2 * count($plan->copies) + count($plan->integer?->steps ?? []);
+					if (!isset($selected[$name])) $cost += max(1, count($plan->operations)) + count($plan->inputs) + 2 * count($plan->copies) + count($plan->integer?->steps ?? []);
 				}
 				if ($cost > $budget) continue;
 				$budget -= $cost;
@@ -388,9 +466,10 @@ final class Shared_Generics
 	{
 		$next = null;
 		$body = $fn->optional_body();
-		if (!$body?->is_prepared() || !in_array(count($body->statements), [1, 2], true)) return null;
+		if (!$body?->is_prepared()) return null;
+		if ($vector = generic_vector_op::prepare($fn)) return $vector;
+		if (!in_array(count($body->statements), [1, 2], true)) return null;
 		$return = $body->statements[array_key_last($body->statements)];
-		if (count($body->statements) === 1 && ($vector = generic_vector_op::select($fn, $return))) return $vector;
 		if (!$return instanceof ast_return_statement) return null;
 		$value = $return->value;
 		$write = count($body->statements) === 2 ? $body->statements[0] : null;

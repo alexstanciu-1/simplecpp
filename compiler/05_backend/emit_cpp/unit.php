@@ -109,9 +109,13 @@ final class Scalar_Cpp
 			require_once __DIR__ . '/generics.php';
 			// A replacement-only caller needs neither the copy/drop descriptor nor relocation support.
 			$bodies = $unit->algorithms + ($unit->visibility?->plans ?? []);
-			foreach ($unit->shared_imports as [, , $replace]) $this->generic_header($replace);
-			foreach ($bodies as $plan) $this->generic_header($plan->vector === generic_vector_op::replace);
-			if (array_any($bodies, static fn(shared_generic_plan $p): bool => $p->vector !== null))
+			foreach ($unit->shared_imports as [$projections]) {
+				foreach ($projections as [, $kind]) $this->generic_header($kind === generic_projection::replace);
+			}
+			foreach ($bodies as $plan) {
+				foreach ($plan->projections() as [, $kind]) $this->generic_header($kind === generic_projection::replace);
+			}
+			if ($unit->operations)
 				$this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
 			foreach ($unit->descriptors as $name => $projection) {
 				if (!$projection instanceof lowered_replacement) continue;

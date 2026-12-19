@@ -28,6 +28,15 @@ final class lowered_replacement
 	}
 }
 
+/** One ordered operation on a borrowed vector. Address operands name private parameters. */
+final class lowered_vector_operation
+{
+	public function __construct(public private(set) generic_vector_op $op, public private(set) ?string $index,
+		public private(set) ?int $literal, public private(set) ?string $fill, public private(set) ?string $descriptor)
+	{
+	}
+}
+
 /** Unit-owned contracts are indexed by identity before any function body is lowered. */
 final class structured_unit
 {
@@ -36,9 +45,11 @@ final class structured_unit
 	public array $symbols = [];
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
 	public array $algorithms = [];
+	/** @var array<string,list<lowered_vector_operation>> Owned or optimizer-visible statement streams. */
+	public array $operations = [];
 	/** @var array<string,generic_collection_layout|lowered_word_read|lowered_replacement|true> Interned physical projections used by this source. */
 	public array $descriptors = [];
-	/** @var array<string,array{int,int,bool}> Descriptor and input arity and live replacement convention of direct calls in this unit. */
+	/** @var array<string,array{array,int}> Ordered projections and input arity of direct calls. */
 	public private(set) array $shared_imports = [];
 
 	/** CONSTRUCTOR */
@@ -67,7 +78,7 @@ final class structured_unit
 	{
 		foreach ($body->shared_calls as $call) {
 			foreach ($call->descriptors as $kind) if ($kind !== null) $this->descriptor($kind);
-			$this->shared_imports[$call->shared->name] = [count($call->descriptors), count($call->inputs), $call->shared->vector === generic_vector_op::replace];
+			$this->shared_imports[$call->shared->name] = [$call->shared->projections(), count($call->inputs)];
 		}
 		foreach ($body->closures as $closure) $this->collect_shared($closure);
 	}

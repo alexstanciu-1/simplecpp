@@ -349,10 +349,31 @@ final class Scalar_Function_Lowering
 		$this->statements($statements ?? $block->statements);
 	}
 
-	/** Lower the sequence in the current lexical environment. @param ast_statement[]|null $statements */
-	private function statements(array $statements): void
+	/** Lower the owner's prepared body once with private address parameters. @return list<lowered_vector_operation> */
+	public function shared_statements(ast_function_declaration $fn, shared_generic_plan $plan): array
 	{
-		foreach ($statements as $statement) {
+		$fn->body()->require_prepared();
+		$this->function = new scalar_function(new scalar_signature($plan->name,
+			array_fill(0, count($plan->inputs), 'view'), null, $fn->return_type_def() === type_void::instance()));
+		$this->statements($fn->body()->statements, $plan->operations);
+		return $this->function->instructions;
+	}
+
+	/** Address inputs are already evaluated and owned by the caller for the duration of this call. */
+	private function descriptor_operation(generic_vector_use $use): void
+	{
+		$this->function->instructions[] = new lowered_vector_operation($use->op,
+			$use->index === null ? null : "p$use->index", $use->literal,
+			$use->fill === null ? null : "p$use->fill", $use->op->projection()?->parameter(0));
+	}
+
+	/** Lower the sequence in the current lexical environment.
+	 * @param ast_statement[] $statements
+	 * @param list<generic_vector_use> $operations
+	 */
+	private function statements(array $statements, array $operations = []): void
+	{
+		foreach ($statements as $position => $statement) {
 			if (isset($this->function->return_kind)) Scalar_Lowering::unsupported($statement);
 			$plain_local = $statement::class === ast_local_declaration::class || $statement instanceof ast_assignment_snapshot;
 			if ($statement === $this->byte_view_length) {
@@ -699,7 +720,8 @@ final class Scalar_Function_Lowering
 				$this->sequence_local($statement);
 			} elseif (($statement instanceof ast_append_statement || $statement::class === ast_index_assignment::class)
 				&& ($type = $statement->receiver->type_def()) instanceof vector_type_definition) {
-				$this->scoped(fn() => $this->vector_write($statement, $type));
+				if (isset($operations[$position])) $this->descriptor_operation($operations[$position]);
+				else $this->scoped(fn() => $this->vector_write($statement, $type));
 			} elseif ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() === type_string::instance()
 				&& $statement->operator === null && $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)
 				&& $statement->value->type_def() instanceof carrier_type_definition && $statement->value->type_def()->payload_type === type_string::instance()) {
@@ -812,9 +834,13 @@ final class Scalar_Function_Lowering
 				$operand = $this->awaited_operand($statement->value);
 				$this->scoped(fn() => $this->call($operand));
 			} elseif ($statement instanceof ast_call_statement) {
-				$this->scoped_call_statement($statement->value);
+				if (isset($operations[$position])) $this->descriptor_operation($operations[$position]);
+				else $this->scoped_call_statement($statement->value);
 			} elseif ($statement instanceof ast_return_statement && $statement->value !== null) {
-				$this->return_value($statement);
+				if (isset($operations[$position])) {
+					$this->descriptor_operation($operations[$position]);
+					$this->function->return_kind = scalar_return::absent;
+				} else $this->return_value($statement);
 			} else Scalar_Lowering::unsupported($statement);
 		}
 	}

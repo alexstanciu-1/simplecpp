@@ -7,15 +7,16 @@ import os
 import time
 import sys
 
+compose = '--compose' in sys.argv
 transfer = '--transfer' in sys.argv
-mutations = transfer or '--mutations' in sys.argv
+mutations = compose or transfer or '--mutations' in sys.argv
 app = root / 'split'
 app.mkdir(exist_ok=True)
 fixtures = Path('compiler/tests/compiler_capabilities/shared_vectors')
 manifest = json.loads((fixtures / 'module.json').read_text())
 (app / 'module.json').write_text(json.dumps(manifest))
-(app / 'ops.phs').write_bytes((fixtures / 'ops.phs').read_bytes())
-(app / 'main.phs').write_text((src / ('transfer.phs' if transfer else 'mutations.phs')).read_text() if mutations else """
+(app / 'ops.phs').write_bytes((fixtures / ('compose.inc' if compose else 'ops.phs')).read_bytes())
+(app / 'main.phs').write_text((src / ('compose.phs' if compose else 'transfer.phs' if transfer else 'mutations.phs')).read_text() if mutations else """
 function b0(const vector<int> &$a):int {return vcount<int>($a);}
 function b1(const vector<int> &$a):int {return vat<int>($a,3);}
 function b2(const vector<int> &$a):int {
@@ -45,7 +46,7 @@ return 0;
 """)
 keys = []
 for b in ('cpp', 'llvm'):
-    run(cc + (['-DTRANSFER'] if transfer else []) + (['-DCPP'] if b == 'cpp' else []) + ['-c', src / ('mutations.cpp' if mutations else 'vectors.cpp'), '-o', root / (b + '.o')])
+    run(cc + (['-DCOMPOSE'] if compose else ['-DTRANSFER'] if transfer else []) + (['-DCPP'] if b == 'cpp' else []) + ['-c', src / ('mutations.cpp' if mutations else 'vectors.cpp'), '-o', root / (b + '.o')])
     for m in ['spec', 'shared', 'visible']:
         keys.extend(f'split-{b}-{m}-{l}' for l in ('plain', 'thin'))
 
@@ -73,7 +74,8 @@ metrics = measure(keys, compile_one, 3)
 times = measure(keys, execute, 11)
 with (root / 'results.csv').open('w', newline='') as stream:
     writer = csv.writer(stream, lineterminator='\n')
-    workloads = ('set self first middle last string_set string_first string_middle string_last' if transfer else
+    workloads = ('twice self append_spare append_grow rebuild string_twice string_spare string_grow string_rebuild' if compose else
+                 'set self first middle last string_set string_first string_middle string_last' if transfer else
                  'reserve keep clear grow spare string_clear string_grow string_shrink string_reserve' if mutations else
                  'count read scan reserve grow string_read has string_count string_append')
     writer.writerow(('backend mode lto php_ms lowering_emit_ms php_peak_bytes frontend_ms backend_ms optimizer_ms link_ms native_ms total_ms '

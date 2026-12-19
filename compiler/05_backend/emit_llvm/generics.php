@@ -105,61 +105,63 @@ final class Llvm_Generics
 	}
 
 	/** Use the native 24-byte header. Form an element address only on a successful bounds or capacity edge. */
-	private static function vector(shared_generic_plan $plan): string
+	private static function vector(lowered_vector_operation $step, string $id): string
 	{
-		$op = $plan->vector;
+		$op = $step->op;
+		$d = $step->descriptor;
+		$fill = $step->fill;
 		if ($op === generic_vector_op::clear) return "  call void @scpp_seq_clear(ptr %p0)\n";
 		if ($op === generic_vector_op::reserve || $op === generic_vector_op::resize) {
-			$text = $plan->literal === null ? "  %count = load i64, ptr %p1\n" : '';
-			$count = $plan->literal ?? '%count';
-			$fill = $plan->literal === null ? '%p2' : '%p1';
+			$text = $step->literal === null ? "  %{$id}count = load i64, ptr %$step->index\n" : '';
+			$count = $step->literal ?? "%{$id}count";
 			// Retain the width argument for compatibility with existing support archives.
-			$text .= Scalar_Llvm::vector_width('%p0', 'width');
-			return $text . ($op === generic_vector_op::reserve ? "  call void @scpp_seq_reserve(ptr %p0, i64 $count, i64 %width)\n"
-				: "  call void @scpp_seq_resize(ptr %p0, i64 $count, ptr $fill, i64 %width)\n");
+			$text .= Scalar_Llvm::vector_width('%p0', "{$id}width");
+			return $text . ($op === generic_vector_op::reserve ? "  call void @scpp_seq_reserve(ptr %p0, i64 $count, i64 %{$id}width)\n"
+				: "  call void @scpp_seq_resize(ptr %p0, i64 $count, ptr %$fill, i64 %{$id}width)\n");
 		}
 		if ($op === generic_vector_op::remove) {
-			$text = $plan->literal === null ? "  %index = load i64, ptr %p1\n" : '';
-			$index = $plan->literal ?? '%index';
-			return $text . "  %removed = call i64 @scpp_seq_remove(ptr %p0, i64 $index)\n  store i64 %removed, ptr %out\n";
+			$text = $step->literal === null ? "  %{$id}index = load i64, ptr %$step->index\n" : '';
+			$index = $step->literal ?? "%{$id}index";
+			return $text . "  %{$id}removed = call i64 @scpp_seq_remove(ptr %p0, i64 $index)\n  store i64 %{$id}removed, ptr %out\n";
 		}
-		$text = Scalar_Llvm::vector_header('%p0', 'n', false);
-		if ($op === generic_vector_op::count) return $text . "  store i64 %n, ptr %out\n";
+		$text = Scalar_Llvm::vector_header('%p0', "{$id}n", false);
+		if ($op === generic_vector_op::count) return $text . "  store i64 %{$id}n, ptr %out\n";
 		if ($op === generic_vector_op::empty)
-			return $text . "  %empty = icmp eq i32 %n.raw, 0\n  %flag = zext i1 %empty to i64\n  store i64 %flag, ptr %out\n";
+			return $text . "  %{$id}empty = icmp eq i32 %{$id}n.raw, 0\n  %{$id}flag = zext i1 %{$id}empty to i64\n  store i64 %{$id}flag, ptr %out\n";
 		if ($op === generic_vector_op::capacity || $op === generic_vector_op::append) {
-			if ($op === generic_vector_op::capacity) return Scalar_Llvm::vector_header('%p0', 'limit', true) . "  store i64 %limit, ptr %out\n";
-			$text .= Scalar_Llvm::vector_header('%p0', 'limit', true);
-			$text .= "  %full = icmp eq i32 %limit.raw, %n.raw\n  %retained = icmp eq ptr %d0, null\n  %slow = or i1 %full, %retained\n  br i1 %slow, label %grow, label %slot\ngrow:\n"
-				. "  call void @scpp_seq_append_snapshot(ptr %p0, ptr %p1)\n  ret void\n";
-			$index = '%n';
+			if ($op === generic_vector_op::capacity) return Scalar_Llvm::vector_header('%p0', "{$id}limit", true) . "  store i64 %{$id}limit, ptr %out\n";
+			$text .= Scalar_Llvm::vector_header('%p0', "{$id}limit", true);
+			$text .= "  %{$id}full = icmp eq i32 %{$id}limit.raw, %{$id}n.raw\n  %{$id}retained = icmp eq ptr %$d, null\n  %{$id}slow = or i1 %{$id}full, %{$id}retained\n  br i1 %{$id}slow, label %{$id}grow, label %{$id}slot\n{$id}grow:\n"
+				. "  call void @scpp_seq_append_snapshot(ptr %p0, ptr %$fill)\n  br label %{$id}done\n";
+			$index = "%{$id}n";
 		} else {
-			$index = $plan->literal ?? '%index';
-			if ($plan->literal === null) $text .= "  %index = load i64, ptr %p1\n";
-			$text .= "  %ok = icmp ult i64 $index, %n\n";
-			if ($op === generic_vector_op::has) return $text . "  %flag = zext i1 %ok to i64\n  store i64 %flag, ptr %out\n";
-			$text .= "  br i1 %ok, label %slot, label %fail\nfail:\n  call void @scpp_byte_bounds_failure()\n  unreachable\n";
+			$index = $step->literal ?? "%{$id}index";
+			if ($step->literal === null) $text .= "  %{$id}index = load i64, ptr %$step->index\n";
+			$text .= "  %{$id}ok = icmp ult i64 $index, %{$id}n\n";
+			if ($op === generic_vector_op::has) return $text . "  %{$id}flag = zext i1 %{$id}ok to i64\n  store i64 %{$id}flag, ptr %out\n";
+			$text .= "  br i1 %{$id}ok, label %{$id}slot, label %{$id}fail\n{$id}fail:\n  call void @scpp_byte_bounds_failure()\n  unreachable\n";
 		}
-		$text .= "slot:\n  %data_addr = getelementptr i8, ptr %p0, i64 8\n  %data = load ptr, ptr %data_addr\n";
+		$text .= "{$id}slot:\n  %{$id}data_addr = getelementptr i8, ptr %p0, i64 8\n  %{$id}data = load ptr, ptr %{$id}data_addr\n";
 		if ($op === generic_vector_op::replace) {
-			$fill = $plan->literal === null ? '%p2' : '%p1';
-			return $text . Scalar_Llvm::vector_width('%p0', 'stride')
-				. "  %offset = mul i64 $index, %stride\n  %item = getelementptr i8, ptr %data, i64 %offset\n"
-				. "  %plain = icmp eq ptr %d0, null\n  br i1 %plain, label %bytes, label %managed\nmanaged:\n"
-				. "  %assign = load ptr, ptr %d0\n  call void %assign(ptr %item, ptr $fill)\n  ret void\nbytes:\n"
-				. "  call void @llvm.memmove.p0.p0.i64(ptr %item, ptr $fill, i64 %stride, i1 false)\n";
+			return $text . Scalar_Llvm::vector_width('%p0', "{$id}stride")
+				. "  %{$id}offset = mul i64 $index, %{$id}stride\n  %{$id}item = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n"
+				. "  %{$id}plain = icmp eq ptr %$d, null\n  br i1 %{$id}plain, label %{$id}bytes, label %{$id}managed\n{$id}managed:\n"
+				. "  %{$id}assign = load ptr, ptr %$d\n  call void %{$id}assign(ptr %{$id}item, ptr %$fill)\n  br label %{$id}done\n{$id}bytes:\n"
+				. "  call void @llvm.memmove.p0.p0.i64(ptr %{$id}item, ptr %$fill, i64 %{$id}stride, i1 false)\n  br label %{$id}done\n{$id}done:\n";
 		}
-		$text .= "  %stride = load i64, ptr %d0\n  %offset = mul i64 $index, %stride\n  %item = getelementptr i8, ptr %data, i64 %offset\n"
-			. "  %cp = getelementptr %g.desc, ptr %d0, i32 0, i32 2\n  %copy = load ptr, ptr %cp\n";
-		if ($op === generic_vector_op::read) return $text . "  call void %copy(ptr %d0, ptr %out, ptr %item)\n";
-		return $text . "  call void %copy(ptr %d0, ptr %item, ptr %p1)\n  %next = add i32 %n.raw, 1\n  store i32 %next, ptr %n.ptr\n";
+		$text .= "  %{$id}stride = load i64, ptr %$d\n  %{$id}offset = mul i64 $index, %{$id}stride\n  %{$id}item = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n"
+			. "  %{$id}cp = getelementptr %g.desc, ptr %$d, i32 0, i32 2\n  %{$id}copy = load ptr, ptr %{$id}cp\n";
+		if ($op === generic_vector_op::read) return $text . "  call void %{$id}copy(ptr %$d, ptr %out, ptr %{$id}item)\n";
+		return $text . "  call void %{$id}copy(ptr %$d, ptr %{$id}item, ptr %$fill)\n  %{$id}next = add i32 %{$id}n.raw, 1\n  store i32 %{$id}next, ptr %{$id}n.ptr\n  br label %{$id}done\n{$id}done:\n";
 	}
 
-	/** Acquire independent inputs in call order and unwind live copies in reverse order. */
-	public static function algorithm(shared_generic_plan $plan, bool $foreign, bool $force): string
+	/** Acquire independent inputs in call order and unwind live copies in reverse order.
+	 * @param list<lowered_vector_operation> $operations
+	 */
+	public static function algorithm(shared_generic_plan $plan, array $operations, bool $foreign, bool $force): string
 	{
 		$params = [];
-		foreach ($plan->needs as $i) $params[] = "ptr %d$i";
+		foreach ($plan->projections() as $name => $_) $params[] = "ptr %$name";
 		foreach ($plan->inputs as $i => $_) $params[] = "ptr %p$i";
 		$params[] = 'ptr %out';
 		$text = ($foreign ? 'define available_externally' : 'define') . ' void @scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ')'
@@ -183,8 +185,8 @@ final class Llvm_Generics
 			foreach ($plan->arguments as $j => $i) $args[] = isset($plan->copies[$j]) ? "ptr %a$j" : "ptr %p$i";
 			$call = '@scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', [...$args, 'ptr %out']) . ')';
 			$text .= self::invoke($call, $live, $handlers) . implode('', array_reverse($live));
-		} elseif ($plan->vector !== null) {
-			$text .= self::vector($plan);
+		} elseif ($operations) {
+			foreach ($operations as $i => $step) $text .= self::vector($step, $i ? "s$i." : '');
 		} elseif ($plan->integer !== null) {
 			$text .= self::integer($plan->integer);
 		} elseif ($plan->source !== null) {

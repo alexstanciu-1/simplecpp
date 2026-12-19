@@ -81,6 +81,8 @@ final class Lowering_Publication
 	public array $units = [];
 	/** @var array<string,array<string,ast_function_declaration>> */
 	private array $pending = [];
+	/** @var array<string,ast_function_declaration> Owner declarations for shared statement lowering. */
+	private array $shared = [];
 	/** @var array<int,int> Prepared file body identity to invocation-local marker. */
 	private array $file_slots = [];
 	/** @var array<int,scalar_signature> */
@@ -165,7 +167,10 @@ final class Lowering_Publication
 						if (!$decl->parent instanceof ast_record_declaration
 							|| ($decl->has_virtual_dispatch() && !$result instanceof type_never && !Lowered_Declarations::dispatch_result($result))) Scalar_Lowering::unsupported($decl);
 					}
-					if ($decl->shared_plan !== null) $unit->algorithms[$decl->name()] = $decl->shared_plan;
+					if ($decl->shared_plan !== null) {
+						$unit->algorithms[$decl->name()] = $decl->shared_plan;
+						if ($decl->shared_plan->operations) $this->shared[$decl->name()] = $decl;
+					}
 					$implementations = match (true) {
 						$decl->is_generic_template() => $file->generic_implementations($decl),
 						$decl->is_static => $file->static_implementations($decl),
@@ -281,7 +286,14 @@ final class Lowering_Publication
 			}
 		}
 		$units = $selected === null ? $this->units : array_intersect_key($this->units, $selected);
+		// Lower each requested owner once, then share only its immutable instructions with visible callers.
+		$streams = [];
 		foreach ($units as $unit) {
+			foreach ($unit->algorithms + ($unit->visibility?->plans ?? []) as $name => $plan) {
+				if (!$plan->operations) continue;
+				$unit->operations[$name] = $streams[$name] ??= (new Scalar_Function_Lowering($this->signatures, $this->layouts))
+					->shared_statements($this->shared[$name], $plan);
+			}
 			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {
 				$next_expression = 0;
 				$constructors = [];

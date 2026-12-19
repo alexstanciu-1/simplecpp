@@ -36,12 +36,13 @@ final class Cpp_Generics
 	}
 
 	/** The qualified native wrapper's first member or application sequence base is vector_storage. */
-	private static function vector(shared_generic_plan $plan): string
+	private static function vector(lowered_vector_operation $step): string
 	{
-		$op = $plan->vector;
+		$op = $step->op;
+		$d = $step->descriptor;
 		$storage = 'scpp::detail::vector_storage';
-		$index = $plan->literal === null ? '*static_cast<const int64_t*>(p1)' : "INT64_C($plan->literal)";
-		$fill = $plan->literal === null ? 'p2' : 'p1';
+		$index = $step->literal === null ? "*static_cast<const int64_t*>($step->index)" : "INT64_C($step->literal)";
+		$fill = $step->fill;
 		if (in_array($op, [generic_vector_op::clear, generic_vector_op::reserve, generic_vector_op::resize], true)) {
 			$call = match ($op) {
 				generic_vector_op::clear => 'clear()',
@@ -52,17 +53,17 @@ final class Cpp_Generics
 		}
 		if ($op === generic_vector_op::append) {
 			return "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n"
-				. "    if (!d0 || v.size() == v.capacity()) return v.append_copy(p1);\n"
-				. "    d0->copy(d0, v.fresh_slot(d0->stride), p1);\n    v.finish_append();\n";
+				. "    if (!$d || v.size() == v.capacity()) v.append_copy($fill);\n"
+				. "    else { {$d}->copy($d, v.fresh_slot({$d}->stride), $fill); v.finish_append(); }\n";
 		}
 		$text = "    const auto& v = *static_cast<const $storage*>(p0);\n";
 		if ($op === generic_vector_op::remove || $op === generic_vector_op::replace) {
 			$text = "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n";
 			if ($op === generic_vector_op::remove) return $text . "    ::new (out) int64_t(v.remove(static_cast<uint64_t>($index)));\n";
-			return $text . "    const auto width = v.element_width();\n    auto* slot = v.slot(static_cast<uint64_t>($index), width);\n    if (d0) return d0->assign(slot, $fill);\n    __builtin_memmove(slot, $fill, width);\n";
+			return $text . "    const auto width = v.element_width();\n    auto* slot = v.slot(static_cast<uint64_t>($index), width);\n    if ($d) {$d}->assign(slot, $fill);\n    else __builtin_memmove(slot, $fill, width);\n";
 		}
 		if ($op === generic_vector_op::read)
-			return $text . "    d0->copy(d0, out, v.slot(static_cast<uint64_t>($index), d0->stride));\n";
+			return $text . "    {$d}->copy($d, out, v.slot(static_cast<uint64_t>($index), {$d}->stride));\n";
 		$value = match ($op) {
 			generic_vector_op::count => 'v.size()',
 			generic_vector_op::empty => 'v.size() == 0',
@@ -70,6 +71,11 @@ final class Cpp_Generics
 			generic_vector_op::has => "static_cast<uint64_t>($index) < v.size()",
 		};
 		return $text . "    ::new (out) int64_t($value);\n";
+	}
+
+	private static function parameter(generic_projection $projection): string
+	{
+		return $projection === generic_projection::replace ? 'const scpp_generic::replacement*' : 'const scpp_generic::descriptor*';
 	}
 
 	/** Emit source-owned definitions and the declarations for forwarded calls. */
@@ -113,16 +119,15 @@ final class Cpp_Generics
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
 		foreach ($bodies as $plan) {
-			if ($plan->callee !== null) $imports[$plan->callee] = [count($plan->forward), count($plan->arguments), false];
+			if ($plan->callee !== null) $imports[$plan->callee] = [array_fill(0, count($plan->forward), [0, generic_projection::storage]), count($plan->arguments)];
 		}
-		foreach ($imports as $name => [$descriptors, $inputs, $replace]) {
-			$params = [...array_fill(0, $descriptors, $replace ? 'const scpp_generic::replacement*' : 'const scpp_generic::descriptor*'), ...array_fill(0, $inputs, 'const void*'), 'void*'];
+		foreach ($imports as $name => [$descriptors, $inputs]) {
+			$params = [...array_map(static fn(array $d): string => self::parameter($d[1]), array_values($descriptors)), ...array_fill(0, $inputs, 'const void*'), 'void*'];
 			$text .= 'extern "C" void scpp_g_' . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ");\n";
 		}
 		foreach ($bodies as $plan) {
 			$params = [];
-			$descriptor = $plan->vector === generic_vector_op::replace ? 'replacement' : 'descriptor';
-			foreach ($plan->needs as $i) $params[] = "const scpp_generic::$descriptor* d$i";
+			foreach ($plan->projections() as $name => [, $projection]) $params[] = self::parameter($projection) . " $name";
 			foreach ($plan->inputs as $i => $_) $params[] = "[[maybe_unused]] const void* p$i";
 			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);
@@ -138,8 +143,8 @@ final class Cpp_Generics
 				$args = array_map(static fn(int $i): string => "d$i", $plan->forward);
 				foreach ($plan->arguments as $j => $i) $args[] = isset($plan->copies[$j]) ? "a$j" : "p$i";
 				$text .= '    scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', [...$args, 'out']) . ");\n";
-			} elseif ($plan->vector !== null) {
-				$text .= self::vector($plan);
+			} elseif (isset($unit->operations[$plan->name])) {
+				foreach ($unit->operations[$plan->name] as $step) $text .= "    {\n" . self::vector($step) . "    }\n";
 			} elseif ($plan->integer !== null) {
 				$text .= self::integer($plan->integer);
 			} elseif ($plan->source !== null) {

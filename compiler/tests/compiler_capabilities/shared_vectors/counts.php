@@ -23,7 +23,13 @@ foreach ([0, 1] as $sharing) {
 	foreach ($units as $unit) {
 		foreach ($unit->algorithms as $plan) {
 			++$algorithms;
-			$expected = in_array($plan->name, ['vat', 'vfirst', 'vpush', 'vset', 'vhead'], true) ? [0] : [];
+			if (($argv[2] ?? '') === 'compose') {
+				$required = $plan->name === 'twice' ? ['r0'] : ['a0', 'r0'];
+				$steps = $plan->name === 'rebuild' ? 6 : 2;
+				if (array_keys($plan->projections()) !== $required || count($unit->operations[$plan->name]) !== $steps)
+					throw new RuntimeException("Unexpected operation stream in $plan->name");
+			}
+			$expected = in_array($plan->name, ['vat', 'vfirst', 'vpush', 'vset', 'vhead', 'twice', 'append_set', 'rebuild'], true) ? [0] : [];
 			if ($plan->needs !== $expected) throw new RuntimeException("Unexpected descriptors in $plan->name");
 		}
 		$descriptors += $unit->descriptors;
@@ -37,6 +43,7 @@ foreach ([0, 1] as $sharing) {
 	$seen = [$bindings, $bodies, $algorithms, count($descriptors), $calls];
 	echo "sharing $sharing signatures bodies algorithms projections calls " . json_encode($seen) . "\n";
 	$expected = match ($argv[2] ?? 'main') {
+		'compose' => $sharing ? [0, 0, 3, 3, 7] : [7, 7, 0, 0, 0],
 		'main' => $sharing ? [0, 0, 7, 4, 36] : [28, 28, 0, 0, 0],
 		'parameters' => $sharing ? [0, 0, 5, 2, 40] : [39, 39, 0, 0, 0],
 		'mutate' => $sharing ? [0, 0, 4, 0, 48] : [46, 46, 0, 0, 0],

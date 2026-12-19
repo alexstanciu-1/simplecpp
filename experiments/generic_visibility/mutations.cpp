@@ -43,7 +43,17 @@ int main(int argc, char** argv) {
     int64_t n = argc > 1 ? std::atoi(argv[1]) : 1;
     constexpr char data[] = "managed text longer than a short string slot";
     scpp::string s{data};
-#ifdef TRANSFER
+#ifdef COMPOSE
+    sample(fn_b0, n, 32, 32, n + 1, 32, 32);
+    sample(fn_b1, n, 32, 32, n, 32, 32);
+    sample(fn_b2, n, 32, 64, 33, 33, 64);
+    sample(fn_b3, n, 32, 32, 33, 33, 32);
+    sample(fn_b4, n, 32, 64, 23, 34, 64);
+    sample(fn_b5, s, 32, 32, sizeof(data) - 1, 32, 32);
+    sample(fn_b6, s, 32, 64, 33, 33, 64);
+    sample(fn_b7, s, 32, 32, 33, 33, 32);
+    sample(fn_b8, s, 32, 64, 3, 34, 64);
+#elif defined(TRANSFER)
     sample(fn_b0, n, 32, 32, n + 1, 32, 32);
     sample(fn_b1, n, 32, 32, n, 32, 32);
     for (auto call : {fn_b2, fn_b3, fn_b4}) sample(call, n, 32, 32, 31, 31, 32);
