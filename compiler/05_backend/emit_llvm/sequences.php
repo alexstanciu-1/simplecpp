@@ -36,6 +36,28 @@ CPP;
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
+	/** Project existing native assignment functions onto live element addresses. */
+	private function replacement_symbol(string $type): string
+	{
+		if ($type === 'string') {
+			$this->uses_string_storage = true;
+			return 'scpp_string_replace';
+		}
+		if ($type === 'shared' || $type === 'weak') {
+			$retain = $this->owner('retain_' . $type);
+			$replace = $this->owner('replace_' . $type);
+			$this->definitions .= "define internal void @g.assign.$type(ptr %slot, ptr %src) nounwind {\n"
+				. "  %value = load ptr, ptr %src\n  %held = call ptr @$retain(ptr %value)\n"
+				. "  call void @$replace(ptr %slot, ptr %held)\n  ret void\n}\n";
+			return "g.assign.$type";
+		}
+		if (str_starts_with($type, 'r_')) {
+			$name = $this->stored_value_functions($type) . '_assign';
+		} else $name = 'scpp_' . ($type === 'sequence' ? 'seq' : $type) . '_assign';
+		$this->scalar_helpers[$name] = "declare void @$name(ptr, ptr)\n";
+		return $name;
+	}
+
 	/** Read a checked native header field. Both ordinary and shared operations use this ABI. */
 	public static function vector_header(string $slot, string $word, bool $capacity): string
 	{

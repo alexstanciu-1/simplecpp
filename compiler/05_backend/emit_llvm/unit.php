@@ -107,10 +107,6 @@ final class Scalar_Llvm
 	/** Feed a lowered source unit into the LLVM emitter. */
 	public function unit(structured_unit $unit): void
 	{
-		if ($unit->algorithms || $unit->shared_imports) {
-			require_once __DIR__ . '/generics.php';
-			$this->generic_algorithms($unit);
-		}
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof structured_function_symbol) {
 				if ($symbol->abstract) continue;
@@ -121,6 +117,11 @@ final class Scalar_Llvm
 			elseif ($symbol instanceof lowered_global) $this->storage($symbol);
 			elseif (!($symbol instanceof structured_record_symbol || $symbol instanceof lowered_constant || $symbol instanceof lowered_constant_table)) $this->function($symbol);
 		}
+		// Record replacement providers need the layouts collected from caller bodies.
+		if ($unit->algorithms || $unit->shared_imports) {
+			require_once __DIR__ . '/generics.php';
+			$this->generic_algorithms($unit);
+		}
 	}
 
 	/** Publish the local descriptor constants, shared definitions and external dependencies. */
@@ -129,6 +130,11 @@ final class Scalar_Llvm
 		$this->definitions .= "%g.desc = type { i64, i64, ptr, ptr, ptr }\n";
 		$external = $unit->shared_imports;
 		foreach ($unit->descriptors as $kind => $projection) {
+			if ($projection instanceof lowered_replacement) {
+				$assign = $this->replacement_symbol($projection->storage);
+				$this->definitions .= "@g_$kind = private constant ptr @$assign\n";
+				continue;
+			}
 			if ($kind === 'string') {
 				$this->uses_string_storage = true;
 				$this->declare_native_drop(type_registry::native_destructor('string'));

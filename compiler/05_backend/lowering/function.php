@@ -693,40 +693,13 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($statement)] = $this->string_vector_operand($statement->initializer, true);
 			} elseif ($plain_local && $statement->type_def() === type_vector_int64::instance()) {
 				$this->vector_local($statement);
-			} elseif (($statement instanceof ast_append_statement || $statement::class === ast_index_assignment::class)
-				&& vector_storage_kind::of($statement->receiver->type_def())?->scalar_wrapper()) {
-				$this->scoped(function () use ($statement) {
-					$slot = $this->collection_place($statement->receiver);
-					$index = $statement instanceof ast_index_assignment ? $this->value($statement->index) : null;
-					$this->write_native_scalar_vector($slot, $statement->value, $statement->conversion(), $index);
-				});
-			} elseif ($statement instanceof ast_append_statement && $statement->receiver->type_def() === type_vector_int64::instance()) {
-				$this->scoped(function () use ($statement) {
-					$slot = $this->pack($statement->receiver);
-					if (!$slot instanceof scalar_place) Scalar_Lowering::unsupported($statement);
-					$this->function->define(scalar_opcode::vector_append, [$slot, $this->word_operand(type_int64::instance(), $statement->value, $statement->conversion())]);
-				});
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()) {
 				$this->locals[spl_object_id($statement)] = $this->string_vector_operand($statement->initializer, true);
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof vector_type_definition) {
 				$this->sequence_local($statement);
 			} elseif (($statement instanceof ast_append_statement || $statement::class === ast_index_assignment::class)
-				&& $statement->receiver->type_def() === type_vector_string::instance()) {
-				if (!in_array($statement->conversion(), [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true)) Scalar_Lowering::unsupported($statement);
-				$this->scoped(function () use ($statement) {
-					$args = [$this->collection_place($statement->receiver)];
-					if ($statement instanceof ast_index_assignment) $args[] = $this->value($statement->index);
-					$args[] = $this->string_operand($statement->value, $statement->conversion());
-					$this->function->define($statement instanceof ast_index_assignment ? scalar_opcode::vector_set : scalar_opcode::vector_append, $args);
-				});
-			} elseif (($statement instanceof ast_append_statement || $statement::class === ast_index_assignment::class)
-				&& ($type = $statement->receiver->type_def()) instanceof vector_type_definition && $type !== type_vector_int64::instance()) {
-				$this->scoped(function () use ($statement, $type) {
-					$base = $this->sequence_source($statement->receiver);
-					$index = $statement instanceof ast_index_assignment ? $this->value($statement->index) : 0;
-					$this->write_sequence_item($statement instanceof ast_index_assignment ? sequence_action::set : sequence_action::append,
-						$type, $base, $statement->value, $index, $statement->conversion());
-				});
+				&& ($type = $statement->receiver->type_def()) instanceof vector_type_definition) {
+				$this->scoped(fn() => $this->vector_write($statement, $type));
 			} elseif ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() === type_string::instance()
 				&& $statement->operator === null && $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)
 				&& $statement->value->type_def() instanceof carrier_type_definition && $statement->value->type_def()->payload_type === type_string::instance()) {
@@ -830,11 +803,6 @@ final class Scalar_Function_Lowering
 				$this->function->define(scalar_opcode::segment_write, [$this->reference($statement->receiver), $this->value($statement->index), $this->value($statement->value)]);
 			} elseif ($statement::class === ast_index_assignment::class && $statement->byte_access !== null) {
 				$this->write_string_byte($statement);
-			} elseif ($statement::class === ast_index_assignment::class && $statement->receiver->type_def() === type_vector_int64::instance()) {
-				$this->scoped(function () use ($statement) {
-					$slot = $this->pack($statement->receiver);
-					$this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_set : scalar_opcode::pack_set, [$slot, $this->value($statement->index), $this->word_operand(type_int64::instance(), $statement->value, $statement->conversion())]);
-				});
 			} elseif ($statement instanceof ast_return_statement && $statement->value === null && $this->function->signature->void) {
 				$this->function->return_kind = scalar_return::absent;
 			} elseif ($statement instanceof ast_discard_statement && $statement->value instanceof ast_nullsafe_member

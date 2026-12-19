@@ -2,9 +2,9 @@
 
 Doc Status: planning
 
-Audit of `2f5c553c5`. See [G4C.5.1–3 results](#g4c513-results) for the first implementation. Slices 4–7 remain proposals. The [vector](../../vector_slice.md), [evaluation](../../expression_evaluation.md) and [shared delivery](../../metaprogramming_contract.md#shared-vector-operations-and-delivery) contracts govern the work. [G4C.4](generic_vector_transfer.md#g4c4-results) has the measured baseline.
+Audit of `2f5c553c5`. See [G4C.5.1–3 results](#g4c513-results) for the first implementation. See [managed replacement](#g4c54-results--managed-replacement) for slice 4. Slices 5–7 remain proposals. The [vector](../../vector_slice.md), [evaluation](../../expression_evaluation.md) and [shared delivery](../../metaprogramming_contract.md#shared-vector-operations-and-delivery) contracts govern the work. [G4C.4](generic_vector_transfer.md#g4c4-results) has the measured baseline.
 
-## What remains
+## Baseline before managed replacement
 
 The [transfer matrix](../../../compiler/tests/compiler_capabilities/shared_vectors/transfer.php) counts independently compiled cases. It does not count distinct functions in one executable. Of 176 default cases, 116 share, 50 emit through a specialized body, eight lack publication and two require unsupported weak reads. The regex publication has a separate eight-case nullable string parameter gap.
 
@@ -36,7 +36,7 @@ The generated string caller copies its by-value argument to a local. The special
 3. [Ordinary writes](../../../compiler/05_backend/lowering/function.php) select native scalar wrappers, strings, integer vectors and application sequences. [Sequence lowering](../../../compiler/05_backend/lowering/sequences.php) shares part of input staging with generic calls, then splits again for native wrappers, rows and special providers. Both emitters ask for the [owner wrapper](../../../compiler/05_backend/lowering/declarations.php) during resize. The LLVM stored-value adapter emits a resize function even for plain string-member records whose resize uses the common helper.
 4. The retained [element layout](../../../runtime/src/sequence/shared_vector_storage.hpp) supports copy to inactive storage, move construction, range destruction and adjacent shift. It has no arbitrary live assignment operation. [Owner assignment](../../../compiler/05_backend/native/sequence.hpp) retains, installs and then releases. [Stored optionals](../../../compiler/05_backend/native/stored_optional.hpp) distinguish present and absent states. [Generic relocation](../../../compiler/05_backend/native/generic_storage.hpp) drops before installing and consumes its source. None of relocation, shift or fresh copy is a universal implementation of live assignment.
 
-## Recommended sequence for discussion
+## Original sequence for discussion
 
 | Slice | Work and acceptance |
 |---|---|
@@ -54,7 +54,7 @@ Caller expansion is a bounded optimization for a recognized primitive. It can du
 
 ## G4C.5.1–3 results
 
-Baseline `2f5c553c5`. No source, runtime, native ABI or generic visibility changes. Stop here for review before changing managed replacement.
+Baseline `2f5c553c5`. No source, runtime, native ABI or generic visibility changes. The measurements in this section precede managed replacement.
 
 ### What changed
 
@@ -122,3 +122,87 @@ For the paired probe, all five optimized outputs matched after removing module a
 ### Handwritten reduction
 
 Aligned replacements count as changed lines. Across eight compiler files, 46 added, 46 changed and 62 removed give a net reduction of 16 lines (Git +92/-108). Lowering alone shrank by 17 lines. Conditional lines naming concrete vector types fell from 11 to 8, all if/elseif lines from 629 to 622. These are textual counts across the same files on both sides. Generator and generated code are unchanged. Tests added 57 lines and changed two. The three CSVs add 39 lines.
+
+## G4C.5.4 results — managed replacement
+
+Baseline `34bcb20b9`. MR1–MR10 use an explicit private replacement descriptor from the outset. The proposed caller expansion in the original audit was skipped. No changes to the source language, public native ABI, retained element layout, 24-byte vector, or default specialization policy.
+
+### MR1–MR4 — Live stores
+
+The [paired probe](../../../compiler/tests/compiler_capabilities/shared_vectors/projections.php) previously found six typed managed puts with bodies identical to their ordinary counterparts. It now finds one, the owner-bearing record H. The five other managed calls pass replacement descriptors. Integer put passes the trivial storage marker.
+
+Five branches in statement lowering for native scalars, integer append, string writes, sequences and integer indexed assignment now call [one ordered write routine](../../../compiler/05_backend/lowering/sequences.php). Select the receiver, evaluate the index once, acquire the input and dispatch the physical store. Scalar wrappers consume the prepared vector type directly. Packs retain their dedicated indexed instruction. The input snapshot for a generic call remains independent of the destination. Shared vector statement arguments now have a cleanup scope even for nested values without a scalar signature type.
+
+The [owner helper](../../../compiler/05_backend/native/sequence.hpp) serves ordinary and descriptor writes. Retain the incoming reference, install it, then release the old reference. The equivalent LLVM projection calls the existing retain and replace helpers. A fresh copy operation cannot substitute for assignment. A relocation that drops the old value first also has different observable release order.
+
+### MR5–MR8 — Physical descriptor
+
+The [private projection](../../../compiler/05_backend/native/generic_replacement.hpp) contains just the demanded operation.
+
+```cpp
+struct replacement {
+    void (*assign)(void*, const void*);
+};
+```
+
+Preparation requires a qualified snapshot and live replacement. The closed binding supplies the physical slot projection. The vector supplies its existing stride and checked address. Trivial words, plain records and supported split scalar optionals use the overlap-safe byte path. A non-null descriptor supplies assignment for a live slot. The C++ body contains the following decision.
+
+```cpp
+auto* slot = v.slot(static_cast<uint64_t>(index), width);
+if (d0) return d0->assign(slot, input);
+__builtin_memmove(slot, input, width);
+```
+
+String, nested vector and nullable text assignment reuse native value semantics. String-member records use staged construction and assignment. LLVM reuses existing assignment symbols and adds the live-slot entry to the native record adapter. Owner-bearing records still need a wrapper that retains member references when projecting a raw argument. The replacement descriptor is a separate demand, so unrelated descriptors keep their old sizes. C++ emits the replacement header only where needed.
+
+The private convention includes the descriptor demand and vector operation for incremental invalidation. Existing value-returning generic forwarders cannot express a writable receiver and void result. Those wrappers retain the specialized fallback. No new forwarding syntax or permission was added. The two emitters keep distinct physical implementations. No algorithm was expanded at its call sites by the compiler.
+
+### MR9 — Verification on dev002
+
+| Matrix | Before shared | After shared | Remaining specialized | Other |
+|---|---:|---:|---:|---|
+| Default transfer, 176 | 116 | 130 | 36 | 8 unpublished byte, 2 weak reads |
+| Regex transfer, 176 | 111 | 124 | 34 | Also 8 unavailable nullable string parameter slots |
+| Operation sweep, 192 | 127 | 135 | 45 | 12 lowering gaps |
+
+Default parameter replacement shares 20 of 21 emitted cases. Fourteen previously specialized cases migrated. The remaining 36 specialized cases are 20 sibling writes, 12 reads, one parameter replacement, one append and two resizes. All four of the latter cases involve H. These counts describe independently compiled cases. They are distinct from binary implementation counts.
+
+The [grouped program](../../../compiler/tests/compiler_capabilities/shared_vectors/transfer.phs) exercises same-slot input, receiver rebinding, replacement of the collection during RHS evaluation, final release, nullable state changes, shared and weak ownership and nested copy independence. The default publication adds [nullable text](../../../compiler/tests/compiler_capabilities/shared_vectors/replacement.inc) after the common implementation-count probe. The [native harness](../../../compiler/tests/compiler_capabilities/shared_vectors/transfer_lifetime.cpp) checks both invalid bounds and a throwing assignment callback, including preserved content and live count. The common transfer fixture has 46 specialized signatures and bodies with sharing off. With sharing on it has two specialized bodies, seven algorithms, twelve projections and sixty calls.
+
+Both emitters passed the four grouped vector fixtures at -O2 under ASan/UBSan in specialized, shared, visible and inline modes. Replayed transfer after adding the RHS replacement assertion. Capture rows passed under regex. Transfer, sweep, mutation and boundary checks passed on the default publication. Shared, composed, Integer and capability groups passed. The Integer and capability reruns and the bounds-only native invocation used the existing libc++abi allocator mismatch exception. [Incremental replay](../../../compiler/tests/compiler_capabilities/shared_generics/revisions.php) matched fresh builds for 95 edits per backend in three visibility modes, including changes between append and replacement for nested text and boolean vectors.
+
+Default CTest with 24 jobs passed 960/990 with JSON and numeric enabled. All 30 failing names also failed in a separate baseline replay of 955 top-level tests. That replay had 36 failures and excluded subdirectory tests, so it cannot establish a full-suite improvement. PHP lint and whitespace checks passed. The style checker retained its baseline findings after normalizing line numbers. Explicit named arguments to these generic calls were rejected in both modes.
+
+### MR10 — Compiler cost and execution
+
+[Baseline](g4c54_baseline.csv) and [candidate](g4c54_transfer.csv) use the [transfer driver](../../../experiments/generic_visibility/vectors.py) with --transfer on dev002. Clang 18, libc++, -O2 -g0, serial split compilation, LLD with one thread, one ThinLTO task where enabled, reused runtime, JSON and LLVM support archives, no PCH or compile cache. Twelve builds per revision cover both backends, three modes and two link settings. Three shuffled compilation samples and eleven checked executions per build. The [second execution comparison](g4c54_paired.csv) alternated the same binaries over 16 pairs on CPU 6 without ThinLTO.
+
+| Visible, no ThinLTO | C++ before → after | LLVM before → after |
+|---|---:|---:|
+| PHP ms | 109.099 → 109.761 | 109.518 → 110.364 |
+| Lower and emit ms | 1.570 → 1.486 | 1.609 → 1.450 |
+| PHP peak bytes | 22,694,576 → 22,691,960 | 22,825,904 → 22,892,968 |
+| Clang frontend ms | 49.155 → 40.148 | 0 → 0 |
+| LLVM backend ms | 16.504 → 17.596 | 14.096 → 14.962 |
+| Optimizer ms, within backend | 7.966 → 8.824 | 6.010 → 6.593 |
+| Link ms | 33.763 → 34.726 | 33.536 → 33.892 |
+| Native wall ms | 137.230 → 131.628 | 82.365 → 84.123 |
+| Total wall ms | 246.696 → 242.573 | 192.691 → 195.613 |
+| Emitted bytes | 10,983 → 11,829 | 8,511 → 8,711 |
+| Optimized IR bytes | 21,017 → 21,001 | 9,585 → 10,674 |
+| Stripped bytes | 642,552 → 642,504 | 660,112 → 660,144 |
+| Paired integer set ns | 5.684 → 4.905 | 6.155 → 5.681 |
+| Paired string set ns | 85.025 → 84.855 | 86.418 → 84.732 |
+
+Treat small timing differences as noise. No broad speedup is established. The shared transfer executable drops from one specialized body to zero with four shared algorithms. Visible callers retain zero hot shared calls and no indirect assignment in the string workload. With opaque bodies and plain linking, nine hot shared calls replace eight plus a typed call. The indirect operation remains inside the opaque shared algorithm. ThinLTO removes the hot shared calls in both modes.
+
+An additional eight-source probe used four functions per source, each calling the same string put. All 32 calls ran with a checked final value on both backends, plain -O2 linking. Splitting the private header reduced candidate opaque C++ output from 39,616 to 21,850 bytes. One shared definition replaced one typed definition.
+
+| 32 callers | Emitted bytes before → after | Executable .text bytes before → after |
+|---|---:|---:|
+| C++ opaque | 18,481 → 21,850 | 427,081 → 428,121 |
+| C++ visible | 18,481 → 26,522 | 427,081 → 428,585 |
+| LLVM opaque | 48,752 → 48,315 | 437,081 → 438,153 |
+| LLVM visible | 48,752 → 55,899 | 437,081 → 437,129 |
+
+Handwritten compiler lines added / changed / removed were 135 / 20 / 38, net +97 including native headers. Tests were 61 / 32 / 0. No generator or generated-source edits. Across the same touched compiler PHP files, concrete vector type mentions fell from 63 to 57 and conditional lines naming concrete vector types from 37 to 35. All if/elseif lines rose from 1,328 to 1,339. The ordinary write refactor removed repeated dispatch, but the descriptor infrastructure increased total handwritten code. Review this cost and the remaining owner-record projection before widening the implementation.

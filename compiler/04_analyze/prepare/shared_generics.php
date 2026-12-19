@@ -103,7 +103,7 @@ enum generic_vector_op
 
 	public function uses_element(): bool
 	{
-		return $this === self::read || $this === self::append;
+		return $this === self::read || $this === self::append || $this === self::replace;
 	}
 
 	/** Recognize an exact prepared receiver and an optional index or value input. */

@@ -116,7 +116,7 @@ foreach (['cpp', 'llvm'] as $backend) {
 	foreach (['$a[]=$v', '$a[0]=$v', '$a[]=$v'] as $op) {
 		$leaf = 'function probe<T>(vector<T> &$a,T $v):void {' . $op . ';}';
 		$caller = 'function check(vector<X> &$a,X $v):void {probe<X>($a,$v);}';
-		foreach (['int', 'vector<int>', '?int', 'string', 'bool'] as $element)
+		foreach (['int', 'vector<int>', '?int', 'string', 'vector<string>', 'vector<bool>', 'bool'] as $element)
 			$edits[] = [$leaf, '', str_replace('X', $element, $caller), null];
 	}
 	foreach (['0', '1', '0'] as $index) {

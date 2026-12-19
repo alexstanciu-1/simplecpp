@@ -32,10 +32,12 @@ foreach (['cpp' => 'cpp', 'llvm' => 'll'] as $backend => $ext) {
 	$ordinary = file_get_contents("$units/main.$ext");
 	preg_match_all('/^' . $prefix . 'fn_direct[0-5](\([^\n]*\{\n.*?)^\}/ms', $ordinary, $direct);
 	preg_match_all('/^' . $prefix . 'fn_\w+_3_put_\w+(\([^\n]*\{\n.*?)^\}/ms', $ops, $puts);
-	sort($direct[1]);
-	sort($puts[1]);
-	if (count($direct[1]) !== 6 || $direct[1] !== $puts[1]) throw new RuntimeException("Managed set drift in $backend");
-	foreach (['put' => 6, 'sib' => 7, 'get' => 4] as $op => $expected) {
+	if (count($direct[1]) !== 6 || count($puts[1]) !== 1 || !in_array($puts[1][0], $direct[1], true))
+		throw new RuntimeException("Managed fallback drift in $backend");
+	foreach (['string','shared','r_M','vector','sequence'] as $kind) {
+		if (!str_contains($ordinary, "g_replace_$kind")) throw new RuntimeException("Missing $kind assignment in $backend");
+	}
+	foreach (['put' => 1, 'sib' => 7, 'get' => 4] as $op => $expected) {
 		$count = preg_match_all('/^[^\n]*generic_internal_3_' . $op . '_[^\n]*\{$/m', $ops);
 		if ($count !== $expected) throw new RuntimeException("$backend $op produced $count bodies");
 	}

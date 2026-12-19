@@ -114,8 +114,9 @@ template<class T> inline T& sequence_slot(sequence& values, scpp::int64 index) {
 inline sequence_owner& owner_slot(sequence& values, scpp::int64 index) {
     return *reinterpret_cast<sequence_owner*>(values.slot(index, sizeof(sequence_owner)));
 }
-template<bool Weak = false> inline void set_owner(sequence& values, scpp::int64 index, sequence_owner value) {
-    auto& slot = owner_slot(values, index);
+template<bool Weak = false> inline void replace_owner(void* destination, const void* source) {
+    auto& slot = *static_cast<sequence_owner*>(destination);
+    auto value = *static_cast<const sequence_owner*>(source);
     if (value) {
         if constexpr (Weak) value->retain_weak();
         else value->retain_strong();
@@ -126,6 +127,10 @@ template<bool Weak = false> inline void set_owner(sequence& values, scpp::int64 
         if constexpr (Weak) old->release_weak();
         else old->release_strong();
     }
+}
+
+template<bool Weak = false> inline void set_owner(sequence& values, scpp::int64 index, sequence_owner value) {
+    replace_owner<Weak>(&owner_slot(values, index), &value);
 }
 
 // Only lowered records with byte-copyable fields use these operations. The

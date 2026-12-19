@@ -12,6 +12,10 @@ for fixture in transfer mutate main parameters; do
     cp "$src/$fixture.phs" "$work/input/main.phs"
     if [[ $fixture == main ]]; then sed -i "/vempty<S>/r $src/presence.inc" "$work/input/main.phs"; fi
     php "$src/counts.php" "$work/input/module.json" "$fixture"
+    # Default publication uses application storage. Regex publishes a distinct native type without parameter storage.
+    if [[ $fixture == transfer ]] && ! grep -q 'class type_vector_nullable_string ' compiler/generated/types/vectors.php; then
+        sed -i "/return 25;/r $src/replacement.inc" "$work/input/main.phs"
+    fi
     for backend in cpp llvm; do
         flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -Icompiler/05_backend/native "${OPT:--O0}" -fsanitize=address,undefined -fno-sanitize-recover=all)
         libs=("$build"/libscpp_{llvm_support,runtime}.a)

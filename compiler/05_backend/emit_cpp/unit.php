@@ -95,14 +95,35 @@ final class Scalar_Cpp
 	}
 
 	/** METHODS */
+	/** Include each private descriptor definition once in a consuming unit. */
+	private function generic_header(bool $replace): void
+	{
+		$header = $replace ? 'generic_replacement' : 'generic_storage';
+		$this->module_headers[$header] ??= file_get_contents(__DIR__ . "/../native/$header.hpp");
+	}
+
 	/** Emit the lowered definitions belonging to this source. */
 	public function unit(structured_unit $unit): void
 	{
 		if ($unit->algorithms || $unit->shared_imports) {
 			require_once __DIR__ . '/generics.php';
-			$this->module_headers['generic_storage'] = file_get_contents(__DIR__ . '/../native/generic_storage.hpp');
-			if (array_any($unit->algorithms + ($unit->visibility?->plans ?? []), static fn(shared_generic_plan $p): bool => $p->vector !== null))
+			// A replacement-only caller needs neither the copy/drop descriptor nor relocation support.
+			$bodies = $unit->algorithms + ($unit->visibility?->plans ?? []);
+			foreach ($unit->shared_imports as [, , $replace]) $this->generic_header($replace);
+			foreach ($bodies as $plan) $this->generic_header($plan->vector === generic_vector_op::replace);
+			if (array_any($bodies, static fn(shared_generic_plan $p): bool => $p->vector !== null))
 				$this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
+			foreach ($unit->descriptors as $name => $projection) {
+				if (!$projection instanceof lowered_replacement) continue;
+				$type = $projection->storage;
+				if ($header = vector_storage_kind::tryFrom($type)?->slot_header()) $this->module_headers[$header] = "#include <$header>\n";
+				if ($type === 'shared' || $type === 'weak' || $type === 'sequence') $this->uses_sequences = true;
+				$assign = match ($type) {
+					'shared' => 'scpp_ir::replace_owner<false>', 'weak' => 'scpp_ir::replace_owner<true>',
+					default => 'scpp_generic::assign<' . self::result_type($type) . '>',
+				};
+				$this->definitions .= "static constexpr scpp_generic::replacement g_{$name}{ $assign };\n";
+			}
 			$this->definitions .= Cpp_Generics::algorithms($unit);
 		}
 		foreach ($unit->symbols as $symbol) {

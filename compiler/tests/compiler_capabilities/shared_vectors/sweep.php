@@ -18,16 +18,16 @@ $baseline = [
 ];
 $shared = [
 	'int' => 'AAAAAAAAAAAEAEEA',
-	'string' => 'AAAAAAEAAAAEAELA',
+	'string' => 'AAAAAAAAAAAEAELA',
 	'S' => 'AAEEAAAAAAAEAEEE',
-	'vector<S>' => 'AAEEAAEAAAAEAELE',
-	'vector<C>' => 'AAEEAAEAAAAEAELE',
+	'vector<S>' => 'AAEEAAAAAAAEAELE',
+	'vector<C>' => 'AAEEAAAAAAAEAELE',
 	'bool' => 'AAAAAAAAAAAEALLE',
-	'?int' => 'AAEEAAEAAAAEAELE',
-	'weak<S>' => 'AALLAAEAAAAEAEEE',
-	'C' => 'AAEEAAEAAAAEAEEE',
-	'vector<int>' => 'AAAAAAEAAAAEAELA',
-	'vector<string>' => 'AAAAAAEAAAAEAELE',
+	'?int' => 'AAEEAAAAAAAEAELE',
+	'weak<S>' => 'AALLAAAAAAAEAEEE',
+	'C' => 'AAEEAAAAAAAEAEEE',
+	'vector<int>' => 'AAAAAAAAAAAEAELA',
+	'vector<string>' => 'AAAAAAAAAAAEAELE',
 	'uint32' => 'AAAAAAAAAAAEALLE',
 ];
 $operations = [

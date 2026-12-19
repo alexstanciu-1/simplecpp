@@ -220,6 +220,34 @@ trait Lowered_Sequences
 		return $item;
 	}
 
+	/** Select the receiver once and evaluate the index before acquiring the input. */
+	private function vector_write(ast_append_statement|ast_index_assignment $statement, vector_type_definition $type): void
+	{
+		$kind = vector_storage_kind::of($type);
+		$base = match ($kind) {
+			vector_storage_kind::integers => $this->pack($statement->receiver),
+			vector_storage_kind::strings, vector_storage_kind::flags, vector_storage_kind::floating => $this->collection_place($statement->receiver),
+			default => $this->sequence_source($statement->receiver),
+		};
+		$index = $statement instanceof ast_index_assignment ? $this->value($statement->index) : null;
+		$value = $statement->value;
+		$conversion = $statement->conversion();
+		if ($kind?->scalar_wrapper()) {
+			$this->write_native_scalar_vector($type, $base, $value, $conversion, $index);
+			return;
+		}
+		if ($kind !== vector_storage_kind::integers && $kind !== vector_storage_kind::strings) {
+			$this->write_sequence_item($index === null ? sequence_action::append : sequence_action::set, $type, $base, $value, $index ?? 0, $conversion);
+			return;
+		}
+		if ($index === null && !$base instanceof scalar_place) Scalar_Lowering::unsupported($statement);
+		if ($kind === vector_storage_kind::strings && !in_array($conversion, [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true))
+			Scalar_Lowering::unsupported($statement);
+		$input = $kind === vector_storage_kind::strings ? $this->string_operand($value, $conversion) : $this->word_operand($type->element_type, $value, $conversion);
+		if ($index === null) $this->function->define(scalar_opcode::vector_append, [$base, $input]);
+		else $this->function->define($base instanceof scalar_place ? scalar_opcode::vector_set : scalar_opcode::pack_set, [$base, $index, $input]);
+	}
+
 	/** Materialize the element before mutating the destination sequence. */
 	private function write_sequence_item(sequence_action $action, vector_type_definition $type, scalar_place $base,
 		ast_expression $value, int|string $index = 0, int $conversion = value_conversion::identity): void

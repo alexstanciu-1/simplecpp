@@ -189,7 +189,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($plan->vector !== null) {
 			$type = $this->generic_arguments[0];
 			if ($plan->vector === generic_vector_op::read && vector_storage_kind::word_slot($type)) return true;
-			if ($plan->vector === generic_vector_op::replace) return vector_storage_kind::plain_slot($type);
+			if ($plan->vector === generic_vector_op::replace) return vector_storage_kind::replaceable($type);
 			if ($plan->vector === generic_vector_op::remove) return vector_storage_kind::removable($type);
 			if ($plan->vector === generic_vector_op::resize || $plan->vector === generic_vector_op::append)
 				return vector_storage_kind::transferable($type);

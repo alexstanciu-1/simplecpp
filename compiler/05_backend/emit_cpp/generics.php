@@ -59,7 +59,7 @@ final class Cpp_Generics
 		if ($op === generic_vector_op::remove || $op === generic_vector_op::replace) {
 			$text = "    auto& v = *static_cast<$storage*>(const_cast<void*>(p0));\n";
 			if ($op === generic_vector_op::remove) return $text . "    ::new (out) int64_t(v.remove(static_cast<uint64_t>($index)));\n";
-			return $text . "    const auto width = v.element_width();\n    __builtin_memmove(v.slot(static_cast<uint64_t>($index), width), $fill, width);\n";
+			return $text . "    const auto width = v.element_width();\n    auto* slot = v.slot(static_cast<uint64_t>($index), width);\n    if (d0) return d0->assign(slot, $fill);\n    __builtin_memmove(slot, $fill, width);\n";
 		}
 		if ($op === generic_vector_op::read)
 			return $text . "    d0->copy(d0, out, v.slot(static_cast<uint64_t>($index), d0->stride));\n";
@@ -83,7 +83,7 @@ final class Cpp_Generics
 				. "    [](auto*, void*) noexcept {}, nullptr};\n";
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true]) as $kind => $projection) {
-			if ($projection instanceof generic_collection_layout) continue;
+			if ($projection instanceof generic_collection_layout || $projection instanceof lowered_replacement) continue;
 			if ($projection instanceof lowered_word_read) {
 				$type = ($projection->signed ? '' : 'u') . "int{$projection->bits}_t";
 				$text .= "static constexpr scpp_generic::descriptor g_$kind{sizeof($type), alignof($type),\n"
@@ -113,15 +113,16 @@ final class Cpp_Generics
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
 		foreach ($bodies as $plan) {
-			if ($plan->callee !== null) $imports[$plan->callee] = [count($plan->forward), count($plan->arguments)];
+			if ($plan->callee !== null) $imports[$plan->callee] = [count($plan->forward), count($plan->arguments), false];
 		}
-		foreach ($imports as $name => [$descriptors, $inputs]) {
-			$params = [...array_fill(0, $descriptors, 'const scpp_generic::descriptor*'), ...array_fill(0, $inputs, 'const void*'), 'void*'];
+		foreach ($imports as $name => [$descriptors, $inputs, $replace]) {
+			$params = [...array_fill(0, $descriptors, $replace ? 'const scpp_generic::replacement*' : 'const scpp_generic::descriptor*'), ...array_fill(0, $inputs, 'const void*'), 'void*'];
 			$text .= 'extern "C" void scpp_g_' . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ");\n";
 		}
 		foreach ($bodies as $plan) {
 			$params = [];
-			foreach ($plan->needs as $i) $params[] = "const scpp_generic::descriptor* d$i";
+			$descriptor = $plan->vector === generic_vector_op::replace ? 'replacement' : 'descriptor';
+			foreach ($plan->needs as $i) $params[] = "const scpp_generic::$descriptor* d$i";
 			foreach ($plan->inputs as $i => $_) $params[] = "[[maybe_unused]] const void* p$i";
 			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);

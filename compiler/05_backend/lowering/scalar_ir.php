@@ -357,6 +357,7 @@ final class scalar_signature
 		foreach ($plan->needs as $i) {
 			$type = $binding->descriptor_type($plan, $i);
 			$this->descriptors[] = match (true) {
+				$plan->vector === generic_vector_op::replace => lowered_replacement::key($type),
 				$plan->vector === generic_vector_op::read && ($word = Scalar_Function_Lowering::vector_word($type)) !== null
 					&& $word !== 'f64' => 'read_' . $word,
 				$plan->vector === generic_vector_op::append && $binding->physical_input !== null => null,

@@ -851,10 +851,8 @@ trait Lowered_Collections
 	}
 
 	/** Convert the value once, then apply the published append or checked store. */
-	private function write_native_scalar_vector(scalar_place $slot, ast_expression $value, int $conversion, int|string|null $index = null): void
+	private function write_native_scalar_vector(vector_type_definition $type, scalar_place $slot, ast_expression $value, int $conversion, int|string|null $index = null): void
 	{
-		$floating = $slot->type === 'vector_float64';
-		$type = $floating ? type_vector_float64::instance() : type_vector_bool_t::instance();
 		$parameters = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)];
 		$arguments = [new lowered_runtime_argument($slot->type . '_ref', $slot)];
 		if ($index !== null) {

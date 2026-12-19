@@ -4,6 +4,7 @@ struct M {public string $text;}
 struct H {public C $object;}
 class Holder {public vector<int> $items = [];}
 function rebind(Holder &$h):int {$h=new Holder();return 88;}
+function replaceTexts(vector<string> &$a):string {$a=["replaced","kept"];return "new";}
 function verify():int {
     $a vector<int> = [];
     if (vshift<int>($a)) {return 1;}
@@ -50,6 +51,38 @@ function verify():int {
     $target=new C(); $ref=weak($target); $keep vector<C> = []; vpush<C>($keep,$target);
     $target=new C();
     if (lock($ref)===null || !vshift<C>($keep) || lock($ref)!==null) {return 22;}
+    $other=new C(); $other->n=71;
+    vpush<C>($keep,$target); $gone=weak($target); $target=$other;
+    vset<C>($keep,0,$other);
+    if (lock($gone)!==null || $keep[0]->n!==71) {return 23;}
+    vset<C>($keep,0,$keep[0]);
+    $observer weak<C> = weak($other);
+    vpush<weak<C>>($weak,$w); vhead<weak<C>>($weak,$observer);
+    vhead<?int>($q,null);
+    if ($q[0]!==null) {return 24;}
+    vset<?int>($q,0,9);
+    if ($q[0]!==9) {return 25;}
+    $numbers vector<int> = [4,5];
+    $nested vector<vector<int>> = [$numbers];
+    $numbers[0]=6;
+    vset<vector<int>>($nested,0,$numbers);
+    $numbers[0]=7;
+    if ($nested[0][0]!==6) {return 28;}
+    $texts vector<vector<string>> = [$t];
+    vset<vector<string>>($texts,0,$t);
+    $t[0]="unrelated";
+    if ($texts[0][0]!=="two") {return 29;}
+    vset<string>($t,0,replaceTexts($t));
+    if ($t[0]!=="new" || $t[1]!=="kept") {return 32;}
+    $b[]=false;
+    $flags vector<vector<bool>> = [$b];
+    vhead<vector<bool>>($flags,$b);
+    if ($flags[0][0]) {return 30;}
+    $r[]=$s; $rows[]=$r;
+    vhead<vector<S>>($rows,$r);
+    $r[]=$s;
+    $row vector<S> = $rows[0];
+    if (count($row)!==1) {return 31;}
     return 0;
 }
 return verify();

@@ -11,6 +11,23 @@ final class lowered_word_read
 	}
 }
 
+/** Demand-only live-slot projection. Null uses the retained width and an overlap-safe byte store. */
+final class lowered_replacement
+{
+	public function __construct(public private(set) string $storage)
+	{
+	}
+
+	public static function key(type_definition $type): ?string
+	{
+		if (vector_storage_kind::plain_slot($type)) return null;
+		$kind = $type === type_string::instance() ? 'string' : Scalar_Function_Lowering::sequence_slot_kind($type);
+		if ($kind === null) throw new \LogicException('Unqualified replacement slot');
+		if (lowered_layout::carrier_layout_name($kind)) return null;
+		return 'replace_' . $kind;
+	}
+}
+
 /** Unit-owned contracts are indexed by identity before any function body is lowered. */
 final class structured_unit
 {
@@ -19,9 +36,9 @@ final class structured_unit
 	public array $symbols = [];
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
 	public array $algorithms = [];
-	/** @var array<string,generic_collection_layout|lowered_word_read|true> Interned physical projections used by this source. */
+	/** @var array<string,generic_collection_layout|lowered_word_read|lowered_replacement|true> Interned physical projections used by this source. */
 	public array $descriptors = [];
-	/** @var array<string,array{int,int}> Descriptor and input arity of direct calls in this unit. */
+	/** @var array<string,array{int,int,bool}> Descriptor and input arity and live replacement convention of direct calls in this unit. */
 	public private(set) array $shared_imports = [];
 
 	/** CONSTRUCTOR */
@@ -34,6 +51,10 @@ final class structured_unit
 	private function descriptor(string $kind): void
 	{
 		if (isset($this->descriptors[$kind])) return;
+		if (str_starts_with($kind, 'replace_')) {
+			$this->descriptors[$kind] = new lowered_replacement(substr($kind, 8));
+			return;
+		}
 		$layout = generic_collection_layout::tryFrom($kind);
 		if (!$layout && $kind !== 'string' && $kind !== 'word') $this->descriptor('word');
 		foreach ($layout?->children() ?? [] as $child) $this->descriptor($child);
@@ -46,7 +67,7 @@ final class structured_unit
 	{
 		foreach ($body->shared_calls as $call) {
 			foreach ($call->descriptors as $kind) if ($kind !== null) $this->descriptor($kind);
-			$this->shared_imports[$call->shared->name] = [count($call->descriptors), count($call->inputs)];
+			$this->shared_imports[$call->shared->name] = [count($call->descriptors), count($call->inputs), $call->shared->vector === generic_vector_op::replace];
 		}
 		foreach ($body->closures as $closure) $this->collect_shared($closure);
 	}

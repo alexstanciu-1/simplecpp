@@ -145,6 +145,8 @@ final class Llvm_Generics
 			$fill = $plan->literal === null ? '%p2' : '%p1';
 			return $text . Scalar_Llvm::vector_width('%p0', 'stride')
 				. "  %offset = mul i64 $index, %stride\n  %item = getelementptr i8, ptr %data, i64 %offset\n"
+				. "  %plain = icmp eq ptr %d0, null\n  br i1 %plain, label %bytes, label %managed\nmanaged:\n"
+				. "  %assign = load ptr, ptr %d0\n  call void %assign(ptr %item, ptr $fill)\n  ret void\nbytes:\n"
 				. "  call void @llvm.memmove.p0.p0.i64(ptr %item, ptr $fill, i64 %stride, i1 false)\n";
 		}
 		$text .= "  %stride = load i64, ptr %d0\n  %offset = mul i64 $index, %stride\n  %item = getelementptr i8, ptr %data, i64 %offset\n"

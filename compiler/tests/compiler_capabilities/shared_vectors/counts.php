@@ -23,7 +23,7 @@ foreach ([0, 1] as $sharing) {
 	foreach ($units as $unit) {
 		foreach ($unit->algorithms as $plan) {
 			++$algorithms;
-			$expected = in_array($plan->name, ['vat', 'vfirst', 'vpush'], true) ? [0] : [];
+			$expected = in_array($plan->name, ['vat', 'vfirst', 'vpush', 'vset', 'vhead'], true) ? [0] : [];
 			if ($plan->needs !== $expected) throw new RuntimeException("Unexpected descriptors in $plan->name");
 		}
 		$descriptors += $unit->descriptors;
@@ -40,10 +40,10 @@ foreach ([0, 1] as $sharing) {
 		'main' => $sharing ? [0, 0, 7, 4, 36] : [28, 28, 0, 0, 0],
 		'parameters' => $sharing ? [0, 0, 5, 2, 40] : [39, 39, 0, 0, 0],
 		'mutate' => $sharing ? [0, 0, 4, 0, 48] : [46, 46, 0, 0, 0],
-		'transfer' => $sharing ? [4, 4, 7, 4, 45] : [38, 38, 0, 0, 0],
+		'transfer' => $sharing ? [2, 2, 7, 12, 60] : [46, 46, 0, 0, 0],
 	};
 	if ($sharing && ($argv[2] ?? '') === 'transfer') {
-		if ([$direct, $retained] !== [4, 13]) throw new RuntimeException("Unexpected append projection counts");
+		if ([$direct, $retained] !== [4, 15]) throw new RuntimeException("Unexpected append projection counts");
 		foreach (['read_u8' => [8, false], 'read_u32' => [32, false], 'read_i32' => [32, true]] as $name => $layout) {
 			$read = $descriptors[$name] ?? null;
 			if (!$read instanceof lowered_word_read || [$read->bits, $read->signed] !== $layout)

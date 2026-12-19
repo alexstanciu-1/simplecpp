@@ -418,6 +418,15 @@ enum vector_storage_kind: string
 		return true;
 	}
 
+	/** Live stores accept physical snapshots only when their assignment policy is known. */
+	public static function replaceable(type_definition $type): bool
+	{
+		if ($type instanceof nullable_type_definition) {
+			return $type->supports_collection_copy() && (self::word_slot($type->payload_type) || $type->payload_type === type_string::instance());
+		}
+		return self::transferable($type);
+	}
+
 	/** Physical snapshots whose address can be used directly by the retained layout. */
 	public static function transferable(type_definition $type): bool
 	{
