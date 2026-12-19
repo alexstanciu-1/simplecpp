@@ -157,7 +157,7 @@ final class Preparation
 		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
 			$target);
 		if ($syntax->parent->generic_parameters && $syntax->parent->is_generic_template()
-			&& !$syntax->parent->parent instanceof ast_method_owner && getenv('SCPP_SHARED_GENERICS') === '1') {
+			&& !$syntax->parent->parent instanceof ast_method_owner && Generic_Policy::current() !== '') {
 			require_once __DIR__ . '/shared_generics.php';
 			$syntax->parent->summarize_generic(Shared_Generics::select($syntax->parent));
 		}

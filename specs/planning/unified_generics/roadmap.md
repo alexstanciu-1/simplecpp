@@ -4,12 +4,12 @@ Doc Status: planning
 
 | Goal | Status | Completion test |
 |---|---|---|
-| 1. Unified function compilation | Awaiting discussion | Ordinary lowering handles the programs below across scalar and managed bindings, with one body per eligible declaration. |
+| 1. Unified function compilation | Verified, pending review | Ordinary lowering handles the programs below across scalar and managed bindings, with one body per eligible declaration. |
 | 2. Type-family composition | Pending | Qualified records, enums, carriers, imported values, generic records and methods, multiple binders and nested applications use common physical providers. Every remaining fallback has a reason. |
 | 3. Collection algorithms | Pending | Realistic vector and hash programs combine traversal, mutation, multiple calls, failure, workers and cross-module use through ordinary lowering. |
 | 4. Consolidation and default policy | Pending | Remove remaining redundant machinery, verify scaling and incremental behavior, and decide the default from measured evidence. |
 
-## Goal 1 proposal
+## Goal 1 scope
 
 Start with synchronous authored free functions, one type parameter and ordinary fixed parameters. Use the existing language. Exercise all three layers together in split source files.
 

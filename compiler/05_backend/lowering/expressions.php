@@ -117,6 +117,11 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($this->integer_element && $value->type_def() instanceof generic_parameter_type) return $this->element_word($value);
+		if ($this->integer_element && $value instanceof ast_binary_expression && ($value->left->type_def() instanceof generic_parameter_type
+			|| $value->right->type_def() instanceof generic_parameter_type)) {
+			return $this->function->define(self::integer_word_opcode($value->operator), [$this->value($value->left), $this->value($value->right)]);
+		}
 		if (($moved = self::moved_source($value)) !== null)
 			return $this->value($moved);
 		if (!$value->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($value)) !== null) {

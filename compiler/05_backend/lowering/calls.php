@@ -565,7 +565,7 @@ trait Scalar_Calls
 				$this->function->define(scalar_opcode::call, $ordered, $signature);
 				return '';
 			}
-			$out = $destination ?? $this->function->place();
+			$out = $destination ?? $this->function->place($signature->result_slot);
 			$this->function->define(scalar_opcode::call, $ordered, $signature, $out);
 			return $destination === null ? $this->function->load($out) : $out->name;
 		}
@@ -668,7 +668,7 @@ trait Scalar_Calls
 			if ($target instanceof generic_call_binding) {
 				$input = $target->parameter_type($slot);
 				if (isset($target->physical_inputs[$slot]) || generic_call_binding::collection($input)) {
-					$args[$slot] = $signature->inputs[$slot] === 'value'
+					$args[$slot] = $signature->inputs[$slot] === 'value' || $signature->shared?->ordinary
 						? $this->physical_input($input, $operand, $conversion) : $this->collection_place($operand);
 					continue;
 				}

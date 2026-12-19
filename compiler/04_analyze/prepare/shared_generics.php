@@ -439,6 +439,7 @@ final class generic_vector_use
 /** Distinct projections of the same binder may coexist in one private signature. */
 enum generic_projection
 {
+	case element;
 	case storage;
 	case layout;
 	case range;
@@ -482,13 +483,14 @@ final class shared_generic_plan
 	public private(set) array $operations;
 
 	/** CONSTRUCTOR */
-	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes @param list<int> $statement_ends Exclusive instruction ends per vector statement. */
+	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes @param list<int> $statement_ends Exclusive instruction ends per vector statement. @param array<string,int> $edges */
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) ?int $source, public private(set) ?int $literal,
 		public private(set) ?string $callee, public private(set) array $arguments, public private(set) array $bindings,
 		public private(set) array $copies, public private(set) bool $worker_values,
 		?generic_operation_builder $stream, public private(set) array $shapes,
-		public private(set) array $statement_ends = [])
+		public private(set) array $statement_ends = [], public private(set) bool $ordinary = false,
+		public private(set) array $edges = [], public private(set) int $cost = 0)
 	{
 		$this->vector = $statement_ends && $shapes !== [];
 		$this->ranges = $stream?->ranges ?? [];
@@ -518,6 +520,7 @@ final class shared_generic_plan
 	/** @return array<string,array{int,generic_projection}> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
+		if ($this->ordinary) return ['d0' => [0, generic_projection::element]];
 		$ordered = [];
 		foreach ($this->vector ? $this->ranges : $this->needs as $i) {
 			$kind = in_array($i, $this->ranges, true) ? generic_projection::range : generic_projection::storage;
@@ -555,12 +558,19 @@ final class shared_generic_plan
 		return $this->inputs[$this->arguments[$input]];
 	}
 
+	/** Inherit confinement through calls until the graph stabilizes. */
+	public function inherit_worker(self $callee): bool
+	{
+		if (!$this->worker_values || $callee->worker_values) return false;
+		$this->worker_values = false;
+		return true;
+	}
+
 	/** Propagate only physical demands through already admitted calls. */
 	public function propagate(self $callee): bool
 	{
 		$this->forward = array_map(fn(int $i): int => $this->forwarded_slot($callee, $i), $callee->needs);
-		$lost_worker = $this->worker_values && !$callee->worker_values;
-		if ($lost_worker) $this->worker_values = false;
+		$lost_worker = $this->inherit_worker($callee);
 		$count = count($this->needs) + count($this->ranges);
 		foreach ($callee->ranges as $i) {
 			if (!in_array($this->bindings[$i], $this->ranges, true)) $this->ranges[] = $this->bindings[$i];
@@ -585,7 +595,16 @@ final class generic_visibility
 	public function __construct(public private(set) array $plans, public private(set) array $sources, public private(set) bool $force)
 	{
 	}
+
+	/** Small forwarding bodies pay for inner calls before seeing a constant descriptor.
+	 * Apply only to the acyclic, budgeted set selected in the consumer unit. */
+	public function inline(shared_generic_plan $plan): bool
+	{
+		return isset($this->plans[$plan->name]) && ($this->force || ($plan->ordinary && $plan->edges && $plan->cost <= 8));
+	}
 }
+
+require_once __DIR__ . '/element_contract.php';
 
 /** Build the closed graph of shared algorithms for one preparation generation. */
 final class Shared_Generics
@@ -597,18 +616,59 @@ final class Shared_Generics
 	private array $owners = [];
 	/** @var array<string,array<string,bool>> Ordinary call roots. Opaque forwarding edges alone never force inlining. */
 	private array $roots = [];
+	/** @var array<string,?shared_generic_plan> Existing conventions required by collection callers. */
+	private array $compatibility = [];
 	private string $policy;
 
 	/** CONSTRUCTOR */
 	public function __construct()
 	{
-		$this->policy = Generic_Policy::current();
+		$this->policy = str_replace('unified-', '', Generic_Policy::current());
 	}
 
 	/** METHODS */
+	/** Select a single convention per declaration before resolving mixed callers in source order. */
+	public function preserve_collection_calls(generic_call_binding $binding, scope $symbols): void
+	{
+		$fn = $binding->generic_family->declaration();
+		if ($fn->generic_summary?->ordinary && !generic_call_binding::collection($binding->generic_arguments[0])) return;
+		while ($fn instanceof ast_function_declaration && !array_key_exists($fn->name(), $this->compatibility)) {
+			$plan = $fn->generic_summary;
+			if ($plan?->ordinary) $plan = self::select($fn, false);
+			$this->compatibility[$fn->name()] = $plan;
+			if (!$plan?->callee) break;
+			$fn = $symbols->resolve('func:' . $plan->callee);
+		}
+	}
+
 	/** Keep the specialized reference for declarations outside the measured address convention. */
 	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding $binding): ?shared_generic_plan
 	{
+		if ($origin->generic_summary?->ordinary && !array_key_exists($origin->name(), $this->compatibility)) {
+			$type = $binding->generic_arguments[0];
+			if ($type !== type_bool::instance() && $type !== type_string::instance() && !type_registry::is_numeric_scalar($type)) return null;
+			$pending = [$origin->name() => $origin];
+			$owners = [];
+			while ($pending) {
+				$name = array_key_first($pending);
+				$fn = $pending[$name];
+				unset($pending[$name]);
+				if (isset($owners[$name])) continue;
+				if (array_key_exists($name, $this->compatibility) || !$fn instanceof ast_function_declaration || !$fn->generic_summary?->ordinary) return null;
+				$owners[$name] = $fn;
+				foreach ($fn->generic_summary->edges as $target => $_) $pending[$target] = $symbols->resolve('func:' . $target);
+			}
+			foreach ($owners as $name => $owner) $this->plans[$name] ??= clone $owner->generic_summary;
+			do {
+				$changed = false;
+				foreach ($owners as $name => $_) foreach ($this->plans[$name]->edges as $target => $_) {
+					if ($this->plans[$name]->inherit_worker($this->plans[$target])) $changed = true;
+				}
+			} while ($changed);
+			$this->owners += $owners;
+			if ($this->policy !== 'shared') $this->roots[$source][$origin->name()] = true;
+			return $this->plans[$origin->name()];
+		}
 		$pending = [];
 		$owners = [];
 		$positions = array_keys(array_values($origin->generic_arguments));
@@ -620,8 +680,8 @@ final class Shared_Generics
 				if ($positions !== $path[$name]) return null;
 				break;
 			}
-			$summary = $fn->generic_summary;
-			if (!$summary || !shared_generic_plan::fits($summary->locals)) return null;
+			$summary = $this->compatibility[$name] ?? $fn->generic_summary;
+			if (!$summary || $summary->ordinary || !shared_generic_plan::fits($summary->locals)) return null;
 			// A forward carries ordinary storage and range projections only.
 			if ($fn !== $origin && $summary->statement_ends && ($summary->vector ? $summary->projections() : $summary->uses)) return null;
 			if (isset($this->plans[$name])) break;
@@ -664,11 +724,17 @@ final class Shared_Generics
 			foreach ($roots as $root => $_) {
 				$chain = [];
 				$cost = 0;
-				for ($name = $root; $name !== null; $name = $plan->callee) {
+				$todo = [$root];
+				while ($todo) {
+					$name = array_pop($todo);
+					if (isset($chain[$name])) continue 2;
+
 					$plan = $this->plans[$name];
-					if (isset($chain[$name]) || count($chain) >= 4 || count($plan->copies) > 2) continue 2;
+					if (count($chain) >= 4 || count($plan->copies) > 2) continue 2;
 					$chain[$name] = $plan;
-					if (!isset($selected[$name])) $cost += max(1, count($plan->operations)) + count($plan->inputs) + 2 * count($plan->copies);
+					if ($plan->callee !== null) $todo[] = $plan->callee;
+					foreach ($plan->edges as $target => $_) $todo[] = $target;
+					if (!isset($selected[$name])) $cost += max(1, $plan->cost, count($plan->operations)) + count($plan->inputs) + 2 * count($plan->copies);
 				}
 				if ($cost > $budget) continue;
 				$budget -= $cost;
@@ -715,11 +781,13 @@ final class Shared_Generics
 	}
 
 	/** Recognize prepared identity copies, unused borrows and exact positional tail calls. */
-	public static function select(ast_function_declaration $fn): ?shared_generic_plan
+	public static function select(ast_function_declaration $fn, bool $ordinary = true): ?shared_generic_plan
 	{
 		$next = null;
 		$body = $fn->optional_body();
 		if (!$body?->is_prepared()) return null;
+		if ($ordinary && getenv('SCPP_SHARED_GENERICS') === 'unified' && count($fn->generic_arguments) === 1
+			&& ($plan = Element_Contract::summary($fn))) return $plan;
 		if ($vector = generic_vector_op::prepare($fn)) return $vector;
 		if (($body->statements[0] ?? null) instanceof ast_local_declaration) return generic_operation_builder::locals($fn);
 		if (!in_array(count($body->statements), [1, 2], true)) return null;

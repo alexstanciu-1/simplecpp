@@ -144,7 +144,7 @@ final class Cpp_Generics
 	}
 
 	/** Emit source-owned definitions and the declarations for forwarded calls. */
-	public static function algorithms(structured_unit $unit): string
+	public static function algorithms(structured_unit $unit, \Closure $definition): string
 	{
 		$text = '';
 		$kinds = $unit->descriptors;
@@ -154,7 +154,7 @@ final class Cpp_Generics
 				. "    [](auto*, void*) noexcept {}, nullptr};\n";
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true]) as $kind => $projection) {
-			if ($projection instanceof generic_collection_layout || $projection instanceof lowered_replacement) continue;
+			if ($projection instanceof lowered_element_layout || $projection instanceof generic_collection_layout || $projection instanceof lowered_replacement) continue;
 			if ($projection instanceof lowered_word_read) {
 				$type = ($projection->signed ? '' : 'u') . "int{$projection->bits}_t";
 				$text .= "static constexpr scpp_generic::descriptor g_$kind{sizeof($type), alignof($type),\n"
@@ -189,10 +189,17 @@ final class Cpp_Generics
 				. "static constexpr scpp_generic::descriptor g_$kind{sizeof($type), alignof($type),\n"
 				. "    scpp_generic::copy<$type>, scpp_generic::drop<$type>, g_args_$kind};\n";
 		}
+		foreach ($kinds as $kind => $layout) {
+			if (!$layout instanceof lowered_element_layout) continue;
+			$min = $layout->low === PHP_INT_MIN ? 'INT64_MIN' : (string)$layout->low;
+			$move = $layout->word === 'string' ? 'scpp_generic::relocate<scpp::string>' : 'scpp_generic::relocate_bytes';
+			$text .= "static constexpr scpp_generic::element_descriptor g_$kind{g_{$layout->copy}, $min, $layout->high, $move, g_{$layout->read}.copy};\n";
+		}
 		$imports = $unit->shared_imports;
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
 		foreach ($bodies as $plan) {
+			foreach ($plan->edges as $target => $arity) $imports[$target] = [[[0, generic_projection::element]], $arity];
 			if ($plan->callee !== null) $imports[$plan->callee] = [array_fill(0, count($plan->forward), [0, generic_projection::storage]), count($plan->arguments)];
 		}
 		foreach ($imports as $name => [$descriptors, $inputs]) {
@@ -202,13 +209,21 @@ final class Cpp_Generics
 		foreach ($bodies as $plan) {
 			$params = [];
 			foreach ($plan->projections() as $name => [, $projection]) $params[] = self::parameter($projection) . " $name";
-			foreach ($plan->inputs as $i => $_) $params[] = "[[maybe_unused]] const void* p$i";
+			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($plan->ordinary && $slot === 1 ? "raw$i" : "p$i");
 			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);
-			$force = isset($visible[$plan->name]) && $unit->visibility->force;
+			$force = $unit->visibility?->inline($plan);
 			$prefix = $foreign ? 'extern "C" { extern inline __attribute__((gnu_inline)) ' : 'extern "C" ';
 			if ($force) $prefix .= '__attribute__((always_inline)) ';
-			$text .= $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ") {\n";
+			$header = $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ") {\n";
+			if ($plan->ordinary) {
+				foreach ($plan->inputs as $i => $slot) {
+					if ($slot === 1) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
+				}
+				$text .= $definition($unit->operations[$plan->name], $header) . ($foreign ? "}\n" : '');
+				continue;
+			}
+			$text .= $header;
 			foreach ($plan->copies as $j => $i) {
 				$text .= "    void* a$j = scpp_generic::aligned(__builtin_alloca(d{$i}->stride + d{$i}->alignment - 1), d{$i}->alignment);\n"
 					. self::acquire("d$i", "a$j", "p{$plan->arguments[$j]}");
@@ -232,6 +247,10 @@ final class Cpp_Generics
 	 */
 	public static function call(scalar_instruction $step, array $inputs): string
 	{
+		if ($step->callee->output === 'element') {
+			$args = implode(', ', ['d0', ...$inputs, $step->result]);
+			return '    scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . "($args);\n";
+		}
 		$args = array_map(static fn(?string $kind): string => $kind === null ? 'nullptr' : "&g_$kind", $step->callee->descriptors);
 		foreach ($inputs as $input) $args[] = "&($input)";
 		$kind = $step->callee->output;

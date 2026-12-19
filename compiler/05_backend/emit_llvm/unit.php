@@ -131,6 +131,21 @@ final class Scalar_Llvm
 		$external = [];
 		foreach ($unit->shared_imports as $name => [$projections, $arity]) $external[$name] = [count($projections), $arity];
 		foreach ($unit->descriptors as $kind => $projection) {
+			if ($projection instanceof lowered_element_layout) {
+				$size = $projection->size;
+				$copy = $projection->copy;
+				$align = min(8, $size);
+				$move = "g.copy.$copy";
+				if ($copy === 'string') {
+					$move = 'g.relocate.string';
+					$this->scalar_helpers['string_move_construct'] = "declare void @scpp_string_move_construct(ptr, ptr) nounwind\n";
+					$this->definitions .= "define internal void @$move(ptr %d, ptr %dst, ptr %src) nounwind {\n"
+						. "  call void @scpp_string_move_construct(ptr %dst, ptr %src)\n  call void @scpp_string_drop(ptr %src)\n  ret void\n}\n";
+				}
+				$this->definitions .= "@g_$kind = private constant { %g.desc, i64, i64, ptr, ptr } { %g.desc { i64 $size, i64 $align,"
+					. " ptr @g.copy.$copy, ptr @g.drop.$copy, ptr null }, i64 $projection->low, i64 $projection->high, ptr @$move, ptr @g.copy.$projection->read }\n";
+				continue;
+			}
 			if ($projection instanceof lowered_replacement) {
 				$assign = $this->replacement_symbol($projection->storage);
 				$this->definitions .= "@g_$kind = private constant ptr @$assign\n";
@@ -152,7 +167,7 @@ final class Scalar_Llvm
 		}
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
-		if (array_any($bodies, static fn(shared_generic_plan $p): bool => array_any($p->operations,
+		if (array_any($bodies, static fn(shared_generic_plan $p): bool => $p->ordinary || array_any($p->operations,
 			static fn($step): bool => is_array($step) && in_array($step[0], ['check', 'divide', 'remainder'], true)))) {
 			$this->definitions .= "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
 		}
@@ -168,6 +183,21 @@ final class Scalar_Llvm
 			}
 			if ($plan->copies || $plan->locals) $this->uses_personality = true;
 			if ($plan->callee !== null) $external[$plan->callee] = [count($plan->forward), count($plan->arguments)];
+			if ($plan->ordinary) {
+				foreach ($plan->edges as $target => $arity) $external[$target] = [1, $arity];
+				$prefix = isset($unit->algorithms[$name]) ? '' : 'available_externally ';
+				$force = $unit->visibility?->inline($plan) ? ' alwaysinline' : '';
+				$params = ['ptr %d0'];
+				$entry = '';
+				foreach ($plan->inputs as $i => $slot) {
+					$params[] = $slot ? "ptr %raw$i" : "ptr %p$i";
+					if ($slot) $entry .= "  %p$i = alloca i64\n  %fixed$i = load i64, ptr %raw$i\n  store i64 %fixed$i, ptr %p$i\n";
+				}
+				$params[] = 'ptr %out';
+				$header = "define {$prefix}void @scpp_g_" . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ')' . $force;
+				$this->definitions .= $this->definition($unit->operations[$name], $header, $entry);
+				continue;
+			}
 			$this->definitions .= Llvm_Generics::algorithm($plan, $unit->operations[$name] ?? [], !isset($unit->algorithms[$name]), isset($visible[$name]) && $unit->visibility->force);
 		}
 		foreach (array_diff_key($external, $bodies) as $name => [$descriptors, $inputs]) {

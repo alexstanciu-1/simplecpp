@@ -310,6 +310,7 @@ final class scalar_signature
 	public private(set) ?scalar_place $fresh_result = null;
 	/** @var list<?string> Null selects the retained append policy for a physical snapshot. */
 	public private(set) array $descriptors = [];
+	public private(set) string $result_slot = 'i64';
 
 	/** CONSTRUCTOR */
 	/**
@@ -350,6 +351,11 @@ final class scalar_signature
 		$this->fresh_result = $place;
 	}
 
+	public function forward_element(shared_generic_plan $plan): void
+	{
+		$this->shared = $plan;
+	}
+
 	/** Bind the private calling convention after semantic substitution. */
 	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
 	{
@@ -357,6 +363,8 @@ final class scalar_signature
 		foreach ($plan->projections() as [$i, $projection]) {
 			$type = $binding->descriptor_type($plan, $i);
 			$this->descriptors[] = match ($projection) {
+				generic_projection::element => 'element_' . ($type === type_string::instance() ? 'string'
+					: ($this->result_slot = Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type))),
 				generic_projection::replace => lowered_replacement::key($type),
 				generic_projection::layout, generic_projection::read, generic_projection::append => lowered_slot_layout::key($type, $projection),
 				generic_projection::range => Lowered_Declarations::integer_layout_kind($type),

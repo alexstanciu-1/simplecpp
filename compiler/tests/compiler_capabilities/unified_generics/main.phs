@@ -1,0 +1,23 @@
+$x int32 = -12;
+if (identity<int32>($x) !== $x || twice<int32>($x) !== (int32)8) {return 1;}
+$a string = "hello";
+$b string = "bye";
+if (select_value<string>(false,$a,$b) !== $b) {return 2;}
+if (rotate<string>(1,$a,$b) !== $b) {return 3;}
+if (rotate<string>(0,$a,$b) !== $a || rotate<string>(2,$a,$b) !== $a || rotate<string>(4,$a,$b) !== $b) {return 4;}
+if (select_value<string>(true,$a,$b) !== $a || copy_only<string>($b) !== $b) {return 5;}
+if (identity<string>($a) !== $a || $a !== "hello" || $b !== "bye") {return 6;}
+$flag bool = true;
+if (!identity<bool>($flag)) {return 7;}
+$number float = 12.5;
+if (identity<float>($number) !== $number) {return 8;}
+$negative int8 = -117;
+$signed int16 = -31234;
+$small byte = 211;
+$wide uint16 = 60000;
+$large uint32 = 4000000000;
+if ((int)twice<int8>($negative) !== -97 || (int)twice<int16>($signed) !== -31214) {return 9;}
+if ((int)twice<byte>($small) !== 231 || (int)twice<uint16>($wide) !== 60020) {return 10;}
+if ((int)twice<uint32>($large) !== 4000000020 || (int)pass_integer<uint32>($large) !== 4000000000) {return 11;}
+if (twice<int>(4) !== 24 || (int)copy_only<int16>($signed) !== -31234) {return 12;}
+return 0;

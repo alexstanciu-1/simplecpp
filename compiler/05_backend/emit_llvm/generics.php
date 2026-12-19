@@ -74,6 +74,23 @@ final class Llvm_Generic_Lifetime
 /** Private address convention. Only completed arguments are live at each invoke. */
 final class Llvm_Generics
 {
+	/** @param lowered_cleanup_local[] $actions */
+	public static function checked(Llvm_Control $flow, array $actions, string $to, string $from): string
+	{
+		$id = $flow->name('checked');
+		$error = $flow->call('void @scpp_generic_integer_error(i32 0)', '', $actions);
+		return "  %$id.v = load i64, ptr %$from\n"
+			. "  %$id.lp = getelementptr { %g.desc, i64, i64 }, ptr %d0, i32 0, i32 1\n  %$id.lo = load i64, ptr %$id.lp\n"
+			. "  %$id.hp = getelementptr { %g.desc, i64, i64 }, ptr %d0, i32 0, i32 2\n  %$id.hi = load i64, ptr %$id.hp\n"
+			. "  %$id.a = icmp slt i64 %$id.v, %$id.lo\n  %$id.b = icmp sgt i64 %$id.v, %$id.hi\n"
+			. "  %$id.bad = or i1 %$id.a, %$id.b\n  br i1 %$id.bad, label %$id.fail, label %$id.ok\n"
+			. "$id.fail:\n{$error}  unreachable\n$id.ok:\n"
+			. "  %$id.width = load i64, ptr %d0\n  store i64 1, ptr %$from\n  %$id.first = load i8, ptr %$from\n"
+			. "  %$id.big = icmp eq i8 %$id.first, 0\n  %$id.skip = sub i64 8, %$id.width\n"
+			. "  %$id.start = select i1 %$id.big, i64 %$id.skip, i64 0\n  store i64 %$id.v, ptr %$from\n"
+			. "  %$id.data = getelementptr i8, ptr %$from, i64 %$id.start\n  call void %copy(ptr %d0, ptr %$to, ptr %$id.data) nounwind\n";
+	}
+
 	/** Adapt existing native lifetime entry points to context-aware callbacks. */
 	public static function collection(generic_collection_layout $layout): string
 	{

@@ -216,7 +216,7 @@ trait Lowered_Sequences
 			$this->write_native_value($item, $type, $value, $conversion);
 			return $item;
 		}
-		$item = $this->function->place(self::vector_word($type) ?? Scalar_Lowering::unsupported($value));
+		$item = $this->function->place(self::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type) ?? Scalar_Lowering::unsupported($value));
 		$this->function->store($item, $this->word_operand($type, $value, $conversion));
 		return $item;
 	}

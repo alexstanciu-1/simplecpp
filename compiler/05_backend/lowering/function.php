@@ -33,6 +33,7 @@ require_once __DIR__ . '/owners.php';
 require_once __DIR__ . '/object_access.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/storage.php';
+require_once __DIR__ . '/elements.php';
 require_once __DIR__ . '/position_index.php';
 require_once __DIR__ . '/dump.php';
 
@@ -45,7 +46,7 @@ final class Scalar_Function_Lowering
 	use Lowered_Control, Lowered_Cursors, Lowered_Collections, Lowered_Hashes, Lowered_Sequences, Lowered_Fixed_Arrays;
 	use Lowered_Returns, Lowered_Records, Lowered_Carriers, Lowered_Errors, Lowered_Handlers, Lowered_Boxes;
 	use Lowered_Optional_Records;
-	use Lowered_Storage, Lowered_Dumps;
+	use Lowered_Elements, Lowered_Storage, Lowered_Dumps;
 
 	/** PROPERTIES */
 	private scalar_function $function;
@@ -143,6 +144,10 @@ final class Scalar_Function_Lowering
 			} else $this->receiver = new scalar_place('p' . $index, $layout->name);
 		}
 		foreach ($fn->parameters as $i => $p) {
+			if ($p->type_def() instanceof generic_parameter_type) {
+				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'element');
+				continue;
+			}
 			if ($p->type_def() instanceof generator_type_definition) {
 				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'cursor_frame');
 				continue;
@@ -177,6 +182,7 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement::class !== ast_assignment_statement::class) continue;
 			$type = $statement->local_def()->type_def();
+			if ($type instanceof generic_parameter_type) continue;
 			if (carrier_storage::of($type) !== null || self::native_value($type) || $type instanceof vector_type_definition
 				|| $type instanceof hash_type_definition
 				|| self::box_kind($type) !== null || Lowered_Declarations::owned_text_storage($type) !== null
@@ -214,7 +220,7 @@ final class Scalar_Function_Lowering
 		$pack_index = $fn->variadic_slot();
 		$mutable_pack = $pack_index !== null && $this->function->signature->inputs[$pack_index] === 'pack' && !$fn->parameters[$pack_index]->is_readonly_pack();
 		// Invoking a callback with value storage can create guards even in a scalar-only body.
-		$owned_root = $mutable_pack || in_array('snapshot', $this->function->signature->inputs, true) || $parameter_drops
+		$owned_root = $this->function->signature->output === 'element' || $mutable_pack || in_array('snapshot', $this->function->signature->inputs, true) || $parameter_drops
 			|| $this->function->signature->indirect_result() || $this->function->signature->owner_result();
 		if (!$owned_root) {
 			foreach ($this->function->signature->callbacks as $contract) {
@@ -389,6 +395,17 @@ final class Scalar_Function_Lowering
 			if ($plan) {
 				while ($cursor < $plan->statement_ends[$position]) $this->descriptor_operation($plan->operations[$cursor++]);
 				if ($statement instanceof ast_return_statement) $this->function->return_kind = scalar_return::absent;
+				continue;
+			}
+			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof generic_parameter_type) {
+				$this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer);
+				continue;
+			}
+			if ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() instanceof generic_parameter_type) {
+				$target = $this->locals[spl_object_id($statement->local_def())];
+				$temp = $this->function->place('element');
+				$this->element_construct($temp, $statement->value);
+				$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp);
 				continue;
 			}
 			$plain_local = $statement::class === ast_local_declaration::class || $statement instanceof ast_assignment_snapshot;

@@ -13,17 +13,24 @@ trait Scalar_Llvm_Function
 	use Llvm_Parallel, Llvm_Boxes;
 
 	/** Emit the prepared operations and terminator for one function. */
-	private function definition(scalar_function $fn): string
+	private function definition(scalar_function $fn, ?string $header = null, string $entry = ''): string
 	{
 		$signature = $fn->signature->name === '@entry' ? 'i32 @scpp_scalar_entry'
 			: ($this->cross_unit ? '' : 'internal ') . self::result_type($fn->signature) . ' @fn_' . $fn->signature->name;
-		$header = "define $signature(" . self::parameters($fn->signature) . ")" . ($fn->signature->noreturn ? " noreturn" : "");
+		$header ??= "define $signature(" . self::parameters($fn->signature) . ")" . ($fn->signature->noreturn ? " noreturn" : "");
 
 		$task = $fn->signature->async;
 		if ($task) $this->uses_tasks = $this->uses_personality = true;
 		$scratch = '';
-		$text = '';
-		foreach ($fn->places as $place) $text .= "  %$place->name = alloca " . self::storage_type($place) . "\n";
+		$text = $entry;
+		if ($fn->signature->output === 'element') {
+			foreach ([2 => 'copy', 3 => 'drop', 7 => 'relocate', 8 => 'widen'] as $i => $name) {
+				$text .= "  %$name.addr = getelementptr { i64, i64, ptr, ptr, ptr, i64, i64, ptr, ptr }, ptr %d0, i32 0, i32 $i\n"
+					. "  %$name = load ptr, ptr %$name.addr\n";
+			}
+		}
+		foreach ($fn->places as $place) $text .= $place->type === 'element'
+			? "  %$place->name = alloca i8, i64 " . shared_generic_plan::SLOT_BYTES . ", align 8\n" : "  %$place->name = alloca " . self::storage_type($place) . "\n";
 		// CoroSplit needs fixed allocas in the entry block, before the first suspend.
 		if ($task) $text .= self::task_start();
 		$flow = new Llvm_Control($this);
@@ -44,6 +51,24 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if (!$flow->open) continue;
+			if ($step instanceof lowered_element) {
+				$to = $step->to->name;
+				$from = $step->from->name;
+				$args = "(ptr %d0, ptr %$to, ptr %$from)";
+				if ($step->action === element_action::bytes) {
+					$this->scalar_helpers['vector_replace'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+					$size = $flow->name('width');
+					$text .= "  %$size = load i64, ptr %d0\n  call void @llvm.memmove.p0.p0.i64(ptr %$to, ptr %$from, i64 %$size, i1 false)\n";
+					continue;
+				}
+				$text .= match ($step->action) {
+					element_action::copy => $flow->call("void %copy$args", '', $actions),
+					element_action::commit => "  call void %drop(ptr %d0, ptr %$to) nounwind\n  call void %relocate$args nounwind\n",
+					element_action::widen => "  call void %widen$args nounwind\n",
+					element_action::checked => Llvm_Generics::checked($flow, $actions, $to, $from),
+				};
+				continue;
+			}
 			if ($step instanceof scalar_instruction && in_array($step->op, [scalar_opcode::file_enter, scalar_opcode::file_try, scalar_opcode::file_finish], true)) {
 				$helper = 'scpp_' . $step->op->name;
 				$try = $step->op === scalar_opcode::file_try;
@@ -794,6 +819,14 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step->callee?->shared !== null) {
+				if ($step->callee->output === 'element') {
+					$args = ['ptr %d0'];
+					foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
+					$args[] = "ptr %$step->result";
+					$text .= $flow->call('void @scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name)
+						. '(' . implode(', ', $args) . ')', '', $actions);
+					continue;
+				}
 				$args = array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
 				foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
 				$layout = $step->callee->fresh_result ? null : generic_collection_layout::tryFrom($step->callee->output);

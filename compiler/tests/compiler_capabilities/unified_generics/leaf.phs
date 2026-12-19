@@ -1,0 +1,21 @@
+function identity<T>(T $value): T { return $value; }
+function add_ten<T>(T $value): T where T: Integer { return $value + 10; }
+function select_value<T>(bool $condition, const T &$a, const T &$b): T {
+    if ($condition) { return $a; }
+    return $b;
+}
+function rotate<T>(int $n, const T &$a, const T &$b): T {
+    $value T = $a;
+    while ($n > 0) {
+        $other T = $value;
+        $value = $b;
+        if ($n === 2) { return $other; }
+        $n -= 1;
+    }
+    return $value;
+}
+function unused<T>(bool $flag, const T &$x): T {
+    $y T = $x;
+    if ($flag) { return $y; }
+    return $x;
+}

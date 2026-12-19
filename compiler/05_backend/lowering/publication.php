@@ -169,7 +169,7 @@ final class Lowering_Publication
 					}
 					if ($decl->shared_plan !== null) {
 						$unit->algorithms[$decl->name()] = $decl->shared_plan;
-						if ($decl->shared_plan->operations) $this->shared[$decl->name()] = $decl;
+						if ($decl->shared_plan->ordinary || $decl->shared_plan->operations) $this->shared[$decl->name()] = $decl;
 					}
 					$implementations = match (true) {
 						$decl->is_generic_template() => $file->generic_implementations($decl),
@@ -290,6 +290,11 @@ final class Lowering_Publication
 		$streams = [];
 		foreach ($units as $unit) {
 			foreach ($unit->algorithms + ($unit->visibility?->plans ?? []) as $name => $plan) {
+				if ($plan->ordinary) {
+					$unit->operations[$name] = $streams[$name] ??= (new Scalar_Function_Lowering($this->signatures, $this->layouts))
+						->element_body($this->shared[$name]);
+					continue;
+				}
 				if (!$plan->operations) continue;
 				$unit->operations[$name] = $streams[$name] ??= (new Scalar_Function_Lowering($this->signatures, $this->layouts))
 					->shared_statements($this->shared[$name], $plan);

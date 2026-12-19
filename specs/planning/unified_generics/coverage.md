@@ -19,6 +19,22 @@ Every unified result is pending. The rows below define tests, not implemented be
 
 For each case record semantic admission or expected diagnostic stage, concrete publication, physical qualification, route per declaration and call site, C++ and LLVM emission, execution and cleanup evidence. Distinguish shared ordinary lowering, legacy sharing, specialized fallback, unavailable publication, intentional rejection and unexpected failure. Check generated definitions before optimization as well as optimized callers.
 
+## Goal 1 observations
+
+The [grouped fixture](../../../compiler/tests/compiler_capabilities/unified_generics/) has three source units. Counts exclude optimizer copies and the unused declaration.
+
+| Policy | Specialized implementations | Previous shared bodies | Ordinary shared bodies |
+|---|---:|---:|---:|
+| Specialized reference | 24 | 0 | 0 |
+| Previous sharing | 10 | 4 | 0 |
+| Unified | 0 | 0 | 7 |
+
+Preparation checks the uncalled function and rejects undeclared arithmetic even with no caller. The test independently lowers the valid unused body. For every published owner it requires a normal scalar function and one descriptor projection. The concrete program exercises all seven Integer widths, bool, float, owned string, borrowing, copying, replacement, early exits and nested calls. The native harness fails each of four acquisitions, balances ownership and checks adjacent bytes on success and overflow in the second call.
+
+The opt-in route currently covers synchronous single-binder free functions returning T. It supports fixed bool and int value inputs, initialized T locals, replacement, branches, while loops and positional calls forwarding T. Integer uses ordinary word instructions for addition, subtraction and multiplication with int and checks delivery into T. The wider arithmetic suite preserves same-type calculations, division and remainder failures through existing routes. No claim of full Integer migration. Scratch is bounded to 2 KiB with 24-byte slots, aligned to eight bytes.
+
+Collection callers still need the previous convention. Preparation selects it before publication when direct collection bindings or composed forwards need it. Mixed int and vector callers were checked in both orders. The 132-case local and vector matrix kept 88 shared, 36 specialized and eight unavailable parameter layouts. The specialized control had 124 specializations and the same eight unavailable layouts. No new collection providers, public ABI or source permissions.
+
 ## Subsequent family matrix
 
 | Family | Goal 2 physical evidence | Goal 3 use |

@@ -25,6 +25,11 @@ trait Lowered_Returns
 	/** Select the return slot and transfer the result through active cleanup scopes. */
 	private function return_value(ast_return_statement $statement): void
 	{
+		if ($this->function->signature->output === 'element') {
+			$this->element_construct(new scalar_place('out', 'element'), $statement->value);
+			$this->function->return_kind = scalar_return::absent;
+			return;
+		}
 		if ($this->function->signature->output === 'cursor_frame') {
 			$move = $statement->value;
 			if (!$move instanceof ast_ownership_expression || $move->operation !== 'move') Scalar_Lowering::unsupported($statement);

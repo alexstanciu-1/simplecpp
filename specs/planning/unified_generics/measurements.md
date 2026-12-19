@@ -2,7 +2,33 @@
 
 Doc Status: planning
 
-No unified implementation has been measured. Keep the historical numbers below as context and rerun matched controls for each decision.
+## Goal 1 results
+
+The [final medians](goal1.csv) compare the frozen reference and opt-in unified mode on dev002, Ryzen 9 5950X, Clang 18.1.3, libc++, C++23, -O2, lld and no ThinLTO. Three split source units, three shuffled builds per configuration, eleven executions of 250,000 iterations per workload, ten configurations. Each time column is an independent median. The PHP peak is in bytes. Native time includes linking. Both runs showed the same direction for nested calls and the managed loop. Compilation varied between runs.
+
+| Median | C++ previous → unified | LLVM previous → unified |
+|---|---:|---:|
+| Visible total build, ms | 361.73 → 366.18 | 299.39 → 298.49 |
+| Visible lowering and emission, ms | 2.25 → 2.06 | 2.33 → 2.16 |
+| Visible optimized IR, bytes | 28,332 → 30,997 | 15,239 → 16,380 |
+| Visible stripped binary, bytes | 748,264 → 748,584 | 753,768 → 754,312 |
+| Visible nested int, ns | 2.625 → 1.743 | 2.845 → 1.743 |
+| Visible nested int32, ns | 3.730 → 2.855 | 4.821 → 3.949 |
+| Visible string loop, ns | 41.369 → 44.611 | 46.365 → 50.812 |
+| Opaque nested int, ns | 5.028 → 10.927 | 5.023 → 10.927 |
+| Opaque string loop, ns | 43.387 → 52.391 | 45.778 → 52.150 |
+
+The old route specializes the nested wrapper and managed loop. Comparing the same source measures the change in compiler policy, including those fallbacks. Opaque hot generic calls rose from four to eight. With visibility the C++ sample has zero remaining hot generic calls and LLVM has one in the managed workload. Integer scratch skips managed cleanup and the existing visibility budget permits forced inlining of small acyclic forwarding bodies. Opaque execution still works independently. Median absolute deviations for visible unified nested int were 0.000 and 0.012 ns and for the string loop 0.025 and 0.097 ns respectively. Keep the policy experimental.
+
+Handwritten compiler PHP grew by 502 additions and 38 deletions, net +464. Private native support added 16 lines, total net +480. No generator, generated source or public runtime changes. The implementation count fell from 14 to seven under sharing on the [coverage fixture](coverage.md#goal-1-observations). No legacy algorithm family could be deleted globally. The physical eligibility walk and compatibility selection are remaining complexity. Revisit them when composed providers can use the same convention.
+
+### Reproduction
+
+From the repository root with the default runtime archives, set `t=compiler/tests/compiler_capabilities`. Run `bash "$t/unified_generics/run.sh"` and `python3 -B "$t/unified_generics/measure.py" "$(mktemp -d)" /path/to/c64269757` with the same generated registry available to both compilers. The measurement script retains raw samples in its output directory. CSV modes spec, old and oldvisible use the reference. Shared and visible use `SCPP_SHARED_GENERICS=unified` with the corresponding `SCPP_GENERIC_VISIBILITY`.
+
+All six C++ and LLVM combinations of shared, visible and inline passed. ASan and UBSan were enabled. The dev002 libc++ installation reproduces an allocation/deallocation mismatch with a standalone throw and catch of std::out_of_range. Throwing tests used `ASAN_OPTIONS=alloc_dealloc_mismatch=0`. The check remains enabled by default in the script.
+
+For each visibility run `php "$t/shared_generics/revisions.php" "$(mktemp -d)"` with the selected environment. All 158 edits × two backends × three policies matched fresh output or preserved prior output on rejection, for both unified and previous sharing. The shared vector sweeps and grouped reference suites passed. Composed calls and Integer execution also passed when replayed with unified sharing. The default preset on dev002 finished with 960/990 passing. The 30 failed names matched the previous X5 baseline. Four additional failures in the first run exposed an early expression type query, now limited to symbolic Integer functions.
 
 ## Comparisons
 

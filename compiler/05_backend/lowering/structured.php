@@ -96,6 +96,16 @@ final class structured_unit
 	private function descriptor(string $kind): void
 	{
 		if (isset($this->descriptors[$kind])) return;
+		if (str_starts_with($kind, 'element_')) {
+			$word = substr($kind, 8);
+			$size = $word === 'string' ? 24 : intdiv((int)substr($word, 1), 8);
+			$copy = $word === 'string' ? 'string' : ($size === 8 ? 'word' : "copy_$size");
+			$read = $size < 8 ? "read_$word" : $copy;
+			$this->descriptor($copy);
+			$this->descriptor($read);
+			$this->descriptors[$kind] = new lowered_element_layout($word, $copy, $read, $size);
+			return;
+		}
 		if (str_starts_with($kind, 'layout_') || str_starts_with($kind, 'copy_')) {
 			$parts = explode('_', $kind);
 			$this->descriptors[$kind] = new lowered_slot_layout((int)$parts[1], (int)($parts[2] ?? $parts[1]), $parts[0] === 'copy');

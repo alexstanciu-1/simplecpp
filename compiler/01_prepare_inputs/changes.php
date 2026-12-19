@@ -8,9 +8,10 @@ final class Generic_Policy
 {
 	public static function current(): string
 	{
-		if (getenv('SCPP_SHARED_GENERICS') !== '1') return '';
+		$route = getenv('SCPP_SHARED_GENERICS');
+		if ($route !== '1' && $route !== 'unified') return '';
 		$mode = getenv('SCPP_GENERIC_VISIBILITY');
-		return $mode === 'visible' || $mode === 'inline' ? $mode : 'shared';
+		return ($route === 'unified' ? 'unified-' : '') . ($mode === 'visible' || $mode === 'inline' ? $mode : 'shared');
 	}
 }
 

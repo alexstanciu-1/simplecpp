@@ -40,12 +40,12 @@ trait Scalar_Cpp_Function
 	}
 
 	/** Emit the prepared operations and terminator for one function. */
-	private function definition(scalar_function $fn): string
+	private function definition(scalar_function $fn, ?string $header = null): string
 	{
-		$signature = self::signature($fn->signature, definition: true);
+		$signature = $header === null ? self::signature($fn->signature, definition: true) : null;
 
 		$this->task_output = $fn->signature->async ? $fn->signature : null;
-		$text = "$signature {\n";
+		$text = $header ?? "$signature {\n";
 		foreach ($fn->shared_calls as $call) {
 			if (!$call->fresh_result) continue;
 			$name = $call->fresh_result->name;
@@ -53,6 +53,10 @@ trait Scalar_Cpp_Function
 			$text .= "    alignas($type) unsigned char storage_$name" . "[sizeof($type)];\n";
 		}
 		foreach ($fn->places as $place) {
+			if ($place->type === 'element') {
+				$text .= "    alignas(8) unsigned char $place->name" . "[" . shared_generic_plan::SLOT_BYTES . "];\n";
+				continue;
+			}
 			if (isset($fn->record_tables[$place->type]) || ($fn->layouts[$place->type] ?? null)?->managed_value) continue;
 			if (str_starts_with($place->type, 'callback_frame_')) continue;
 			if (lowered_weak_hash::tryFrom($place->type) !== null) continue;
@@ -83,6 +87,19 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_cleanup_edge) {
 				foreach ($step->transferred() as $guard) $text .= "    guard_$guard->name.receiver = nullptr;\n";
 				$step = $step->step;
+			}
+			if ($step instanceof lowered_element) {
+				$to = $step->to->name;
+				$from = $step->from->name;
+				$d = 'static_cast<const scpp_generic::element_descriptor*>(d0)';
+				$text .= match ($step->action) {
+					element_action::bytes => "    __builtin_memcpy($to, $from, d0->stride);\n",
+					element_action::copy => "    d0->copy(d0, $to, $from);\n",
+					element_action::commit => "    d0->drop(d0, $to);\n    {$d}->relocate(d0, $to, $from);\n",
+					element_action::widen => "    {$d}->widen(d0, &$to, $from);\n",
+					element_action::checked => "    {$d}->checked($to, $from);\n",
+				};
+				continue;
 			}
 			if ($step instanceof lowered_protection) {
 				$this->uses_errors = true;
@@ -403,6 +420,10 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {
+				if ($step->destructor instanceof lowered_descriptor_drop) {
+					$text .= "    scpp_generic::live guard_$step->name{d0, $step->name};\n";
+					continue;
+				}
 				if ($step->activate_result) {
 					$kind = $step->receiver->type;
 					$type = generic_collection_layout::from($kind)->cpp();

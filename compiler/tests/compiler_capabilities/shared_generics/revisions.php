@@ -152,6 +152,21 @@ foreach (['cpp', 'llvm'] as $backend) {
 		foreach (['$x T=$a;return $x;', '$x T=$a;$x=$a;return $x;', '$x T=$a;return $x;'] as $body)
 			$edits[] = ['function probe<T>(T $a):T {' . $body . '}', '', $use, null];
 	}
+	// A body edit within Element preserves its contract. A changed promise, a lost
+	// call and restoration must update both visible copies and opaque imports.
+	$use = 'function check(int $x):int {return chain<int>($x);}';
+	$chain = 'function chain<T>(T $x):T {return probe<T>(probe<T>($x));}';
+	$pick = 'function probe<T>(T $x):T {return $x;}';
+	$edits[] = [$pick, $chain, $use, null];
+	$edits[] = [str_replace('return $x;', '$y T=$x; return $y;', $pick), $chain, $use, null];
+	$edits[] = ['', $chain, $use, 'probe'];
+	$edits[] = [$pick, $chain, $use, null];
+	$edits[] = [str_replace(':T {', ':T where T: Copyable {', $pick), $chain, $use, null];
+	$edits[] = [$pick, $chain, '', null];
+	$edits[] = [$pick, $chain, $use, null];
+	$scalar = 'function scalar(int $x):int {return probe<int>($x);}';
+	$vector = 'function rows(vector<int> $x):vector<int> {return probe<vector<int>>($x);}';
+	foreach ([$scalar, $scalar . $vector, $vector . $scalar, $scalar] as $entry) $edits[] = [$pick, '', $entry, null];
 	foreach ($edits as $i => [$probe, $payload, $caller, $reason]) {
 		foreach (['main' => $caller . ' return 0;', 'constraints' => $probe, 'payload' => $payload] as $file => $text) {
 			$path = "$root/$file.phs";

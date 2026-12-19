@@ -130,7 +130,7 @@ final class Scalar_Cpp
 				};
 				$this->definitions .= "static constexpr scpp_generic::replacement g_{$name}{ $assign };\n";
 			}
-			$this->definitions .= Cpp_Generics::algorithms($unit);
+			$this->definitions .= Cpp_Generics::algorithms($unit, $this->definition(...));
 		}
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof structured_function_symbol) {

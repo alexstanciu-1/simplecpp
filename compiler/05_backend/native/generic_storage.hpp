@@ -58,6 +58,22 @@ template<class T> inline void relocate(const descriptor*, void* dst, void* src) 
     static_cast<T*>(src)->~T();
 }
 
+// Stable private prefix shared by Element and Integer. The caller owns all slots.
+struct element_descriptor : descriptor {
+    std::int64_t low, high;
+    void (*relocate)(const descriptor*, void*, void*) noexcept;
+    void (*widen)(const descriptor*, void*, const void*);
+
+    void checked(void* output, const std::int64_t& word) const {
+        if (word < low || word > high) throw std::out_of_range("integer_cast_out_of_range");
+        copy(this, output, slot_bytes(word, stride));
+    }
+};
+
+inline void relocate_bytes(const descriptor* d, void* dst, void* src) noexcept {
+    __builtin_memcpy(dst, src, d->stride);
+}
+
 inline void* aligned(void* base, std::uint64_t alignment) noexcept {
     auto mask = alignment - 1;
     return reinterpret_cast<void*>((reinterpret_cast<std::uintptr_t>(base) + mask) & ~mask);

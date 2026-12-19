@@ -201,6 +201,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			return true;
 		}
+		if (!$plan->ordinary && in_array(type_bool::instance(), $this->generic_arguments, true)) return false;
 		// An intermediate composed binding may have no independent descriptor at the call boundary.
 		foreach ($plan->needs as $slot) {
 			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
@@ -214,6 +215,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
 		$physical = [];
+		if ($plan?->ordinary) foreach ($plan->inputs as $i => $slot) {
+			if ($slot === 0 && !self::collection($this->parameters[$i]) && $this->parameters[$i] !== type_string::instance()) $physical[$i] = true;
+		}
 		if ($plan?->vector) foreach ($plan->inputs as $i => $slot) {
 			if ($slot === 0 && !vector_storage_kind::direct_element($this->parameters[$i])) $physical[$i] = true;
 		}
@@ -231,13 +235,22 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return null;
 		$binders = array_values($fn->generic_arguments);
 		$binding = new self($family, $arguments);
+		$ordinary = getenv('SCPP_SHARED_GENERICS') === 'unified' && count($binders) === 1
+			&& ($arguments[0] === type_bool::instance() || self::storage_provider($arguments[0]) === 'word'
+				|| $arguments[0] === type_string::instance() || $arguments[0] instanceof generic_parameter_type)
+			&& $fn->return_type_def() === $binders[0];
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
 		$vector = count($binders) === 1 && $receiver instanceof vector_type_definition && $receiver->element_type === $binders[0];
 		// Header observations borrow the receiver. Its element never crosses the call boundary.
-		if (!$vector) foreach ($arguments as $type) if (!self::addressable($type)) return null;
+		if (!$vector && !$ordinary) foreach ($arguments as $type) if (!self::addressable($type)) return null;
 		foreach ($fn->parameters as $i => $p) {
 			if (($p->mode === passing_mode::reference && !($vector && $i === 0)) || $p->effective_default() !== null) return null;
 			$input = $p->type_def();
+			if ($ordinary && ($input === $binders[0] || ($p->mode === passing_mode::value
+				&& ($input === type_registry::integer() || $input === type_bool::instance())))) {
+				$binding->parameters[] = $input === $binders[0] ? $arguments[0] : $input;
+				continue;
+			}
 			if (!$input instanceof generic_parameter_type && !Generic_Capabilities::symbolic($input)
 				&& !($vector && $input === type_registry::integer())) return null;
 			$type = $binding->substitute($binders, $input);
@@ -254,7 +267,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$fixed = $vector && ($result === type_bool::instance() || $result === type_void::instance());
 		if (!$fixed && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
-		if ($output === null || (!$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
+		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
 		if (self::collection($output) && !self::copy_provider($output)) return null;
 		$binding->output = $output;
 		return $binding;
@@ -313,7 +326,7 @@ final class Generic_Functions
 	public function request(ast_function_body $caller, symbol_entry $family, ast_function_declaration $origin,
 		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies): symbol_entry|generic_call_binding
 	{
-		$binding = getenv('SCPP_SHARED_GENERICS') === '1' ? generic_call_binding::bind($family, $origin, $arguments) : null;
+		$binding = Generic_Policy::current() !== '' ? generic_call_binding::bind($family, $origin, $arguments) : null;
 		if ($binding !== null) {
 			if (!$caller->parent->is_symbolic_generic()) {
 				$id = spl_object_id($caller);
@@ -385,7 +398,7 @@ final class Generic_Functions
 	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work = null): int /** uint32 */
 	{
 		$graph = null;
-		if (getenv('SCPP_SHARED_GENERICS') === '1') {
+		if (Generic_Policy::current() !== '') {
 			require_once __DIR__ . '/shared_generics.php';
 			$graph = new Shared_Generics();
 		}
@@ -396,6 +409,12 @@ final class Generic_Functions
 		}
 		foreach ($this->published as $previous) {
 			if ($previous->optional_body() !== null) $private_bodies[spl_object_id($previous->body())] = true;
+		}
+		if ($graph && getenv('SCPP_SHARED_GENERICS') === 'unified') {
+			foreach ($this->bindings as $caller => $sites) {
+				if (isset($private_bodies[$caller])) continue;
+				foreach ($sites as $site) $graph->preserve_collection_calls($site, $symbols);
+			}
 		}
 		$pending = [];
 		foreach ($this->demands + $this->bindings as $caller => $_) {
