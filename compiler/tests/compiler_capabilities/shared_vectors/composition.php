@@ -57,8 +57,8 @@ foreach ($cases as [$expected, $type, $body]) {
 }
 
 // Keep existing Integer and identity sharing separate from the pending local-storage work.
-foreach (['return $v;' => 'A', '$x T=$v; return $x;' => 'E', 'return $v+10;' => 'A',
-	'$x T=10; return $v+$x;' => 'E', 'return leaf<T>($v);' => 'A'] as $body => $expected) {
+foreach (['return $v;' => 'A', '$x T=$v; return $x;' => 'A', 'return $v+10;' => 'A',
+	'$x T=10; return $v+$x;' => 'A', 'return leaf<T>($v);' => 'A'] as $body => $expected) {
 	$where = str_contains($body, '10') ? ' where T: Integer' : '';
 	$code = 'function leaf<T>(T $x):T {return $x;} function probe<T>(T $v):T' . $where . ' {' . $body . '} '
 		. 'function call_probe(int $v):int {return probe<int>($v);}';

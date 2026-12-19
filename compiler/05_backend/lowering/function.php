@@ -349,7 +349,7 @@ final class Scalar_Function_Lowering
 		$this->statements($statements ?? $block->statements);
 	}
 
-	/** Lower the owner's prepared body once with private address parameters. @return list<lowered_vector_operation|array{string,int,int,?int}> */
+	/** Lower the owner's prepared body once with private address parameters. @return list<generic_place_use|lowered_vector_operation|array{string,int,int,?int}> */
 	public function shared_statements(ast_function_declaration $fn, shared_generic_plan $plan): array
 	{
 		$fn->body()->require_prepared();
@@ -361,17 +361,27 @@ final class Scalar_Function_Lowering
 	}
 
 	/** Address inputs are already evaluated and owned by the caller for the duration of this call.
-	 * @param generic_vector_use|array{string,int,int,?int} $use
+	 * @param generic_vector_use|generic_place_use|array{string,int,int,?int} $use
 	 */
-	private function descriptor_operation(generic_vector_use|array $use, shared_generic_plan $plan): void
+	private function descriptor_operation(generic_vector_use|generic_place_use|array $use, shared_generic_plan $plan): void
 	{
-		if (is_array($use)) {
+		if (!$use instanceof generic_vector_use) {
+			// A just-acquired local returned immediately can be constructed directly in fresh output.
+			// Delivery still uses the result provider, including physical-to-word widening.
+			if ($use instanceof generic_place_use && $use->op === generic_place_op::deliver) {
+				$previous = end($this->function->instructions);
+				if ($previous instanceof generic_place_use && $previous->op === generic_place_op::acquire
+					&& $previous->target === $use->source) {
+					array_pop($this->function->instructions);
+					$use = new generic_place_use(generic_place_op::deliver, $previous->source, $use->target);
+				}
+			}
 			$this->function->instructions[] = $use;
 			return;
 		}
 		$this->function->instructions[] = new lowered_vector_operation($use->op,
 			$use->index === null ? null : "p$use->index", $use->literal,
-			$use->fill === null ? null : "p$use->fill", $use->op->projection()?->parameter(0),
+			$use->address, $use->op->projection()?->parameter(0),
 			$use->op === generic_vector_op::replace || $use->word_fill !== null ? $plan->slot_layout() : null,
 			$use->word_index, $use->word_fill);
 	}

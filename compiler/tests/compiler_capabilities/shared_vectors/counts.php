@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use scpp\compiler\{entry_target, lowered_word_read, Module_Loader, Program_Frontend, Lowering_Publication};
+use scpp\compiler\{entry_target, generic_place_op, generic_place_use, lowered_word_read, Module_Loader, Program_Frontend, Lowering_Publication};
 
 require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
@@ -29,9 +29,17 @@ foreach ([0, 1] as $sharing) {
 				if (array_keys($plan->projections()) !== $required || count($unit->operations[$plan->name]) !== $steps)
 					throw new RuntimeException("Unexpected operation stream in $plan->name");
 			}
+			if (($argv[2] ?? '') === 'locals') {
+				$copies = array_filter($unit->operations[$plan->name], static fn($step): bool =>
+					$step instanceof generic_place_use && $step->op === generic_place_op::acquire);
+				$wanted = match ($plan->name) {
+					'pair' => 2, 'changed', 'exchange', 'guarded', 'keep' => 1, default => 0,
+				};
+				if (count($copies) !== $wanted) throw new RuntimeException("Unexpected snapshots in $plan->name");
+			}
 			if ($plan->name === 'inc_at' && array_keys($plan->projections()) !== ['d0', 'q0', 'r0'])
 				throw new RuntimeException('Read must supply layout alongside range and replacement');
-			$expected = ($argv[2] ?? '') === 'integer' || in_array($plan->name, ['vat', 'vfirst', 'vpush', 'vset', 'vhead', 'twice', 'append_set', 'rebuild'], true) ? [0] : [];
+			$expected = ($argv[2] ?? '') === 'locals' || ($argv[2] ?? '') === 'integer' || in_array($plan->name, ['vat', 'vfirst', 'vpush', 'vset', 'vhead', 'twice', 'append_set', 'rebuild'], true) ? [0] : [];
 			if ($plan->needs !== $expected) throw new RuntimeException("Unexpected descriptors in $plan->name");
 		}
 		$descriptors += $unit->descriptors;
@@ -45,6 +53,7 @@ foreach ([0, 1] as $sharing) {
 	$seen = [$bindings, $bodies, $algorithms, count($descriptors), $calls];
 	echo "sharing $sharing signatures bodies algorithms projections calls " . json_encode($seen) . "\n";
 	$expected = match ($argv[2] ?? 'main') {
+		'locals' => $sharing ? [0, 0, 10, 12, 29] : [26, 26, 0, 0, 0],
 		'integer' => $sharing ? [0, 0, 12, 12, 28] : [24, 24, 0, 0, 0],
 		'compose' => $sharing ? [0, 0, 3, 6, 7] : [7, 7, 0, 0, 0],
 		'main' => $sharing ? [0, 0, 7, 4, 36] : [28, 28, 0, 0, 0],

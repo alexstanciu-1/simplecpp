@@ -32,7 +32,7 @@ for backend in cpp llvm; do
             }
         done
         if [[ $sharing == 1 ]]; then
-            nm -g --defined-only "${objects[@]}" | awk '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != 34) exit 1}'
+            nm -g --defined-only "${objects[@]}" | awk '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != 35) exit 1}'
         fi
         echo "$backend $mode passed"
     done

@@ -122,6 +122,8 @@ trait Scalar_Calls
 			$result = $target->return_type_def();
 			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? 'i64';
 			$signature = new scalar_signature($plan->name, $inputs, null, $result === type_void::instance(), $types, $output);
+			if ($plan->vector && isset($plan->uses['replace']) && $target->generic_arguments[0] instanceof record_type_definition)
+				$this->sequence_type($target->parameter_type(0));
 			$signature->bind_shared($plan, $target);
 			return $signature;
 		}

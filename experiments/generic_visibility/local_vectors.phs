@@ -1,0 +1,10 @@
+function b0(vector<int> &$a):int {return picked<int>($a,3);}
+function b1(vector<int> &$a):int {exchange<int>($a,3,17);return $a[3];}
+function b2(vector<int> &$a):int {sibling<int>($a,3,17);return $a[3];}
+function b3(vector<int> &$a):int {duplicate<int>($a,3);return count($a);}
+function b4(vector<int> &$a):int {keep<int>($a,3);return $a[0];}
+function b5(vector<string> &$a):int {return strlen(picked<string>($a,3));}
+function b6(vector<string> &$a):int {exchange<string>($a,3,17);return strlen($a[3]);}
+function b7(vector<string> &$a):int {sibling<string>($a,3,17);return strlen($a[3]);}
+function b8(vector<string> &$a):int {keep<string>($a,3);return strlen($a[0]);}
+return 0;

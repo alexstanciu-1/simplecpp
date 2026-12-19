@@ -1,0 +1,38 @@
+struct LocalRecord {public string $text;}
+function verify():int {
+    $text="a managed string with a payload longer than short storage";
+    $other="another long managed string for independent replacement";
+    if (saved<string>($text)!==$text || changed<string>($text,$other)!==$other || pair<string>($text,$other)!==$text) {return 1;}
+    $a vector<string> = [$text,$other];
+    exchange<string>($a,0,1);
+    if ($a[0]!==$other || picked<string>($a,1)!==$text) {return 2;}
+    sibling<string>($a,0,0); exchange<string>($a,1,1);
+    duplicate<string>($a,0); sibling<string>($a,0,1);
+    if ($a[2]!==$other || $a[0]!==$text) {return 3;}
+    guarded<string>($a,0);
+    if (count($a)!==3) {return 4;}
+    keep<string>($a,2); guarded<string>($a,0);
+    if (count($a)!==2 || $a[0]!==$other || $a[1]!==$other) {return 5;}
+    $b vector<uint16> = [65535,1,37];
+    exchange<uint16>($b,0,1); duplicate<uint16>($b,1); sibling<uint16>($b,2,0);
+    if ((int)picked<uint16>($b,1)!==65535 || (int)$b[0]!==1 || (int)$b[2]!==1 || (int)$b[3]!==65535) {return 6;}
+    $n uint16=65525;
+    if ((int)saved<uint16>($n)!==65525 || (int)computed<uint16>($n)!==0) {return 7;}
+    $c vector<int> = [11,22];
+    $d vector<int> = [33,44];
+    $rows vector<vector<int>> = [$c,$d];
+    exchange<vector<int>>($rows,0,1); duplicate<vector<int>>($rows,0);
+    $x=picked<vector<int>>($rows,0); $x[0]=99;
+    if ($rows[0][0]!==33 || $rows[1][1]!==22 || $rows[2][0]!==33) {return 8;}
+    $y=saved<vector<int>>($d); $d[0]=88;
+    if ($y[0]!==33) {return 9;}
+    keep<vector<int>>($rows,1);
+    if (count($rows)!==1 || $rows[0][1]!==22) {return 10;}
+    exchange<int>($c,0,1); duplicate<int>($c,0);
+    if (picked<int>($c,0)!==22 || changed<int>(1,2)!==2 || computed<int>(3)!==14) {return 11;}
+    $first LocalRecord; $first->text=$text; $second LocalRecord; $second->text=$other;
+    $records vector<LocalRecord> = [$first,$second]; sibling<LocalRecord>($records,1,0);
+    if ($records[1]->text!==$text) {return 12;}
+    return 0;
+}
+return verify();

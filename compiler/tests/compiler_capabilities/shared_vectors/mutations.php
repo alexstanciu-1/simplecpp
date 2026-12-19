@@ -32,8 +32,7 @@ foreach ($baseline as $row => $types) foreach ($types as $t) {
 			if ($old === 'E' && !str_contains('EA', $seen[$i])) throw new RuntimeException("Lost $t mutation $i");
 		}
 		$expected = $t === 'weak<S>' ? 'EEELE' : 'EEEEE';
-		if ($mode === 'share') $expected = 'AA' . substr($expected, 2);
-		if ($mode === 'share') $expected[2] = 'A';
+		if ($mode === 'share') $expected = $t === 'weak<S>' ? 'AAALE' : 'AAAAE';
 		if ($seen !== $expected) throw new RuntimeException("Expected $expected");
 	}
 }

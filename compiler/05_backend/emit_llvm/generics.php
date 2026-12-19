@@ -3,6 +3,74 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Share ordinary lexical cleanup edges across generic locals and forwarding copies. */
+final class Llvm_Generic_Lifetime
+{
+	private ?lowered_live_guard $live = null;
+	private int $next = 0;
+	private int $depth = 0;
+	private ?lowered_live_guard $unwind = null;
+	private int $last = 0;
+
+	/** The preceding copy succeeded. Its exceptional edge still saw only older guards. */
+	public function activate(string $name, string $descriptor): void
+	{
+		$cleanup = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), new scalar_place($name));
+		$this->live = new lowered_live_guard($cleanup, $this->live);
+		++$this->depth;
+	}
+
+	/** Reuse one landing pad for all throwing calls with the same live prefix. */
+	public function call(string $call): string
+	{
+		if (!$this->live) return "  call void $call\n";
+		$n = $this->next++;
+		$this->last = $this->depth;
+		$this->unwind = $this->live;
+		return "  invoke void $call to label %resume.$n unwind label %fail$this->depth\nresume.$n:\n";
+	}
+
+	/** The same reverse order applies on normal, early and exceptional exits. */
+	public function release(): string
+	{
+		if (!$this->live) return '';
+		$text = '';
+		$edge = new lowered_cleanup_edge($this, $this->live, null, null, null);
+		foreach ($edge->actions() as $local) {
+			$d = $local->destructor->descriptor;
+			$text .= "  call void %drop.$local->name(ptr %$d, ptr %$local->name) nounwind\n";
+		}
+		return $text;
+	}
+
+	/** Each successive acquire invokes with the previous prefix live. Share its unwind suffix. */
+	public function finish(): string
+	{
+		$text = $this->release() . "  ret void\n";
+		for ($guard = $this->unwind, $i = $this->last; $guard; $guard = $guard->previous, --$i) {
+			$local = $guard->local;
+			$d = $local->destructor->descriptor;
+			$next = $i + 1;
+			$previous = $i - 1;
+			$text .= "fail$i:\n  %ex$i = landingpad {ptr, i32} cleanup\n  br label %release$i\nrelease$i:\n"
+				. "  %error.$i = phi {ptr, i32} [ %ex$i, %fail$i ]" . ($i === $this->last ? '' : ", [ %error.$next, %release$next ]")
+				. "\n  call void %drop.$local->name(ptr %$d, ptr %$local->name) nounwind\n"
+				. ($previous ? "  br label %release$previous\n" : "  resume {ptr, i32} %error.$i\n");
+		}
+		return $text . "}\n";
+	}
+
+	/** Capture the drop function only on the successful acquisition edge. */
+	public function acquire(string $d, string $name, string $from): string
+	{
+		$text = "  %cp.$name = getelementptr %g.desc, ptr %$d, i32 0, i32 2\n  %copy.$name = load ptr, ptr %cp.$name\n"
+			. $this->call("%copy.$name(ptr %$d, ptr %$name, ptr %$from)")
+			. "  %dp.$name = getelementptr %g.desc, ptr %$d, i32 0, i32 3\n  %drop.$name = load ptr, ptr %dp.$name\n";
+		$this->activate($name, $d);
+		return $text;
+	}
+}
+
 /** Private address convention. Only completed arguments are live at each invoke. */
 final class Llvm_Generics
 {
@@ -52,24 +120,17 @@ final class Llvm_Generics
 			. "define internal void @g.drop.$kind(ptr %d, ptr %value) nounwind {\n{$drop}  ret void\n}\n";
 	}
 
-	/** @param list<string> $live */
-	private static function invoke(string $call, array $live, string &$handlers): string
-	{
-		if (!$live) return "  call void $call\n";
-		$n = count($live);
-		$handlers .= "fail$n:\n  %ex$n = landingpad {ptr, i32} cleanup\n" . implode('', array_reverse($live))
-			. "  resume {ptr, i32} %ex$n\n";
-		return "  invoke void $call to label %ok$n unwind label %fail$n\nok$n:\n";
-	}
-
 	/** Shared word operations with cold exceptional exits and explicit same-width restoration.
-	 * @param list<lowered_vector_operation|array{string,int,int,?int}> $operations
-	 * @param list<int> $ranges
+	 * @param list<generic_place_use|lowered_vector_operation|array{string,int,int,?int}> $operations
 	 */
-	private static function stream(array $operations, array $ranges): string
+	private static function stream(array $operations, shared_generic_plan $plan, Llvm_Generic_Lifetime $life): string
 	{
 		$text = '';
-		foreach ($ranges as $i) {
+		foreach ($operations as $step) {
+			if ($step instanceof generic_place_use && $step->op === generic_place_op::acquire)
+				$text .= "  %$step->target = alloca [" . shared_generic_plan::SLOT_BYTES . " x i8], align 8\n";
+		}
+		foreach ($plan->ranges as $i) {
 			foreach ([1 => 'low', 2 => 'high'] as $index => $key) {
 				$text .= "  %$key$i.ptr = getelementptr { %g.desc, i64, i64 }, ptr %d$i, i32 0, i32 $index\n"
 					. "  %$key$i = load i64, ptr %$key$i.ptr\n";
@@ -78,15 +139,19 @@ final class Llvm_Generics
 		}
 		// One fixed entry-block scratch slot. Each read becomes SSA before another use.
 		if (array_any($operations, static fn($s): bool => $s instanceof lowered_vector_operation
-			? $s->word_index !== null || $s->word_fill !== null : $s[0] === 'unpack')) $text .= "  %scratch = alloca i64, align 8\n";
+			? $s->word_index !== null || $s->word_fill !== null : is_array($s) && $s[0] === 'unpack')) $text .= "  %scratch = alloca i64, align 8\n";
 		$words = [];
 		foreach ($operations as $n => $step) {
 			$words[$n] = "%v$n";
+			if ($step instanceof generic_place_use) {
+				$text .= self::place($step, $plan, $n, $life);
+				continue;
+			}
 			if ($step instanceof lowered_vector_operation) {
 				$id = $n ? "s$n." : '';
 				$index = $step->word_index === null ? null : $words[$step->word_index];
 				$fill = $step->word_fill === null ? null : $words[$step->word_fill];
-				$text .= self::vector($step, $id, $index, $fill, "%v$n");
+				$text .= self::vector($step, $id, $index, $fill, "%v$n", $life);
 				continue;
 			}
 			[$op, $a, $b, $range] = $step;
@@ -133,8 +198,53 @@ final class Llvm_Generics
 		return $text;
 	}
 
+	/** Checked source addresses are consumed before another mutation can invalidate them. */
+	private static function place(generic_place_use $step, shared_generic_plan $plan, int $n, Llvm_Generic_Lifetime $life): string
+	{
+		$to = $step->target;
+		$from = $step->source;
+		$d = $plan->vector ? 'a0' : 'd0';
+		$id = "l$n.";
+		if ($step->op === generic_place_op::acquire) return $life->acquire($d, $to, $from);
+		if ($step->op === generic_place_op::deliver) {
+			if ($plan->vector) $d = 'q0';
+			return "  %deliver = getelementptr %g.desc, ptr %$d, i32 0, i32 2\n  %send = load ptr, ptr %deliver\n"
+				. $life->call("%send(ptr %$d, ptr %out, ptr %$from)");
+		}
+		if ($step->op === generic_place_op::replace)
+			return "  %{$id}stride = load i64, ptr %$d\n" . self::replace($id, $to, $from, 'r0', $life);
+		$text = Scalar_Llvm::vector_header('%p0', "{$id}n", false);
+		if ($step->op === generic_place_op::leave) {
+			$predicate = Scalar_Function_Lowering::predicate($step->condition);
+			return $text . "  %exit$n = icmp $predicate i64 %{$id}n, $step->literal\n  br i1 %exit$n, label %early$n, label %next$n\nearly$n:\n"
+				. $life->release() . "  ret void\nnext$n:\n";
+		}
+		$index = $step->literal ?? "%{$id}index";
+		if ($step->literal === null) $text .= "  %{$id}index = load i64, ptr %$from\n";
+		return $text . "  %{$id}ok = icmp ult i64 $index, %{$id}n\n  br i1 %{$id}ok, label %{$id}slot, label %{$id}fail\n{$id}fail:\n"
+			. $life->call('@scpp_byte_bounds_failure()') . "  unreachable\n{$id}slot:\n"
+			. "  %{$id}addr = getelementptr i8, ptr %p0, i64 8\n  %{$id}data = load ptr, ptr %{$id}addr\n"
+			. self::stride($id, $plan->slot_layout())
+			. "  %{$id}offset = mul i64 $index, %{$id}stride\n  %$to = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n";
+	}
+
+	private static function stride(string $id, string $layout): string
+	{
+		return "  %{$id}known = icmp ne ptr %$layout, null\n  %{$id}retained_layout = load ptr, ptr %p0\n"
+			. "  %{$id}layout = select i1 %{$id}known, ptr %$layout, ptr %{$id}retained_layout\n  %{$id}stride = load i64, ptr %{$id}layout\n";
+	}
+
+	/** Live assignment can throw before commit. Plain writes tolerate overlap. */
+	private static function replace(string $id, string $to, string $from, string $d, Llvm_Generic_Lifetime $life): string
+	{
+		return "  %{$id}plain = icmp eq ptr %$d, null\n  br i1 %{$id}plain, label %{$id}bytes, label %{$id}managed\n{$id}managed:\n"
+			. "  %{$id}assign = load ptr, ptr %$d\n" . $life->call("%{$id}assign(ptr %$to, ptr %$from)")
+			. "  br label %{$id}done\n{$id}bytes:\n  call void @llvm.memmove.p0.p0.i64(ptr %$to, ptr %$from, i64 %{$id}stride, i1 false)\n"
+			. "  br label %{$id}done\n{$id}done:\n";
+	}
+
 	/** Use the native 24-byte header. Form an element address only on a successful bounds or capacity edge. */
-	private static function vector(lowered_vector_operation $step, string $id, ?string $word_index, ?string $word_fill, string $result): string
+	private static function vector(lowered_vector_operation $step, string $id, ?string $word_index, ?string $word_fill, string $result, Llvm_Generic_Lifetime $life): string
 	{
 		$op = $step->op;
 		$d = $step->descriptor;
@@ -145,8 +255,8 @@ final class Llvm_Generics
 			$count = $step->literal ?? "%{$id}count";
 			// Retain the width argument for compatibility with existing support archives.
 			$text .= Scalar_Llvm::vector_width('%p0', "{$id}width");
-			return $text . ($op === generic_vector_op::reserve ? "  call void @scpp_seq_reserve(ptr %p0, i64 $count, i64 %{$id}width)\n"
-				: "  call void @scpp_seq_resize(ptr %p0, i64 $count, ptr %$fill, i64 %{$id}width)\n");
+			return $text . ($op === generic_vector_op::reserve ? $life->call("@scpp_seq_reserve(ptr %p0, i64 $count, i64 %{$id}width)")
+				: $life->call("@scpp_seq_resize(ptr %p0, i64 $count, ptr %$fill, i64 %{$id}width)"));
 		}
 		if ($op === generic_vector_op::remove) {
 			$text = $step->literal === null ? "  %{$id}index = load i64, ptr %$step->index\n" : '';
@@ -169,34 +279,31 @@ final class Llvm_Generics
 			if ($op === generic_vector_op::capacity) return Scalar_Llvm::vector_header('%p0', "{$id}limit", true) . "  store i64 %{$id}limit, ptr %out\n";
 			$text .= Scalar_Llvm::vector_header('%p0', "{$id}limit", true);
 			$text .= "  %{$id}full = icmp eq i32 %{$id}limit.raw, %{$id}n.raw\n  %{$id}retained = icmp eq ptr %$d, null\n  %{$id}slow = or i1 %{$id}full, %{$id}retained\n  br i1 %{$id}slow, label %{$id}grow, label %{$id}slot\n{$id}grow:\n"
-				. "  call void @scpp_seq_append_snapshot(ptr %p0, ptr %$fill)\n  br label %{$id}done\n";
+				. $life->call("@scpp_seq_append_snapshot(ptr %p0, ptr %$fill)") . "  br label %{$id}done\n";
 			$index = "%{$id}n";
 		} else {
 			$index = $word_index ?? $step->literal ?? "%{$id}index";
 			if ($step->literal === null && $word_index === null) $text .= "  %{$id}index = load i64, ptr %$step->index\n";
 			$text .= "  %{$id}ok = icmp ult i64 $index, %{$id}n\n";
 			if ($op === generic_vector_op::has) return $text . "  %{$id}flag = zext i1 %{$id}ok to i64\n  store i64 %{$id}flag, ptr %out\n";
-			$text .= "  br i1 %{$id}ok, label %{$id}slot, label %{$id}fail\n{$id}fail:\n  call void @scpp_byte_bounds_failure()\n  unreachable\n";
+			$text .= "  br i1 %{$id}ok, label %{$id}slot, label %{$id}fail\n{$id}fail:\n" . $life->call('@scpp_byte_bounds_failure()') . "  unreachable\n";
 		}
 		$text .= "{$id}slot:\n  %{$id}data_addr = getelementptr i8, ptr %p0, i64 8\n  %{$id}data = load ptr, ptr %{$id}data_addr\n";
 		if ($op === generic_vector_op::replace) {
-			return $text . "  %{$id}known = icmp ne ptr %$step->layout, null\n  %{$id}retained_layout = load ptr, ptr %p0\n"
-				. "  %{$id}layout = select i1 %{$id}known, ptr %$step->layout, ptr %{$id}retained_layout\n  %{$id}stride = load i64, ptr %{$id}layout\n"
+			return $text . self::stride($id, $step->layout)
 				. "  %{$id}offset = mul i64 $index, %{$id}stride\n  %{$id}item = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n"
-				. "  %{$id}plain = icmp eq ptr %$d, null\n  br i1 %{$id}plain, label %{$id}bytes, label %{$id}managed\n{$id}managed:\n"
-				. "  %{$id}assign = load ptr, ptr %$d\n  call void %{$id}assign(ptr %{$id}item, ptr %$fill)\n  br label %{$id}done\n{$id}bytes:\n"
-				. "  call void @llvm.memmove.p0.p0.i64(ptr %{$id}item, ptr %$fill, i64 %{$id}stride, i1 false)\n  br label %{$id}done\n{$id}done:\n";
+				. self::replace($id, "{$id}item", $fill, $d, $life);
 		}
 		$text .= "  %{$id}stride = load i64, ptr %$d\n  %{$id}offset = mul i64 $index, %{$id}stride\n  %{$id}item = getelementptr i8, ptr %{$id}data, i64 %{$id}offset\n"
 			. "  %{$id}cp = getelementptr %g.desc, ptr %$d, i32 0, i32 2\n  %{$id}copy = load ptr, ptr %{$id}cp\n";
 		if ($op === generic_vector_op::read && $word_index !== null)
 			return $text . "  call void %{$id}copy(ptr %$d, ptr %scratch, ptr %{$id}item)\n  $result = load i64, ptr %scratch\n";
-		if ($op === generic_vector_op::read) return $text . "  call void %{$id}copy(ptr %$d, ptr %out, ptr %{$id}item)\n";
-		return $text . "  call void %{$id}copy(ptr %$d, ptr %{$id}item, ptr %$fill)\n  %{$id}next = add i32 %{$id}n.raw, 1\n  store i32 %{$id}next, ptr %{$id}n.ptr\n  br label %{$id}done\n{$id}done:\n";
+		if ($op === generic_vector_op::read) return $text . $life->call("%{$id}copy(ptr %$d, ptr %out, ptr %{$id}item)");
+		return $text . $life->call("%{$id}copy(ptr %$d, ptr %{$id}item, ptr %$fill)") . "  %{$id}next = add i32 %{$id}n.raw, 1\n  store i32 %{$id}next, ptr %{$id}n.ptr\n  br label %{$id}done\n{$id}done:\n";
 	}
 
 	/** Acquire independent inputs in call order and unwind live copies in reverse order.
-	 * @param list<lowered_vector_operation|array{string,int,int,?int}> $operations
+	 * @param list<generic_place_use|lowered_vector_operation|array{string,int,int,?int}> $operations
 	 */
 	public static function algorithm(shared_generic_plan $plan, array $operations, bool $foreign, bool $force): string
 	{
@@ -205,9 +312,8 @@ final class Llvm_Generics
 		foreach ($plan->inputs as $i => $_) $params[] = "ptr %p$i";
 		$params[] = 'ptr %out';
 		$text = ($foreign ? 'define available_externally' : 'define') . ' void @scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ')'
-			. ($force ? ' alwaysinline' : '') . ($plan->copies ? ' personality ptr @__gxx_personality_v0' : '') . " {\n";
-		$live = [];
-		$handlers = '';
+			. ($force ? ' alwaysinline' : '') . (($plan->copies || $plan->locals) ? ' personality ptr @__gxx_personality_v0' : '') . " {\n";
+		$life = new Llvm_Generic_Lifetime();
 		foreach ($plan->copies as $j => $i) {
 			$text .= "  %size$j = load i64, ptr %d$i\n"
 				. "  %alignp$j = getelementptr %g.desc, ptr %d$i, i32 0, i32 1\n  %align$j = load i64, ptr %alignp$j\n"
@@ -215,22 +321,19 @@ final class Llvm_Generics
 				. "  %raw$j = alloca i8, i64 %len$j\n  %base$j = ptrtoint ptr %raw$j to i64\n"
 				. "  %high$j = add i64 %base$j, %mask$j\n  %neg$j = sub i64 0, %align$j\n"
 				. "  %addr$j = and i64 %high$j, %neg$j\n  %a$j = inttoptr i64 %addr$j to ptr\n"
-				. "  %cp$j = getelementptr %g.desc, ptr %d$i, i32 0, i32 2\n  %copy$j = load ptr, ptr %cp$j\n"
-				. self::invoke("%copy$j(ptr %d$i, ptr %a$j, ptr %p{$plan->arguments[$j]})", $live, $handlers)
-				. "  %dp$j = getelementptr %g.desc, ptr %d$i, i32 0, i32 3\n  %drop$j = load ptr, ptr %dp$j\n";
-			$live[] = "  call void %drop$j(ptr %d$i, ptr %a$j) nounwind\n";
+				. $life->acquire("d$i", "a$j", "p{$plan->arguments[$j]}");
 		}
 		if ($plan->callee !== null) {
 			$args = array_map(static fn(int $i): string => "ptr %d$i", $plan->forward);
 			foreach ($plan->arguments as $j => $i) $args[] = isset($plan->copies[$j]) ? "ptr %a$j" : "ptr %p$i";
 			$call = '@scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', [...$args, 'ptr %out']) . ')';
-			$text .= self::invoke($call, $live, $handlers) . implode('', array_reverse($live));
+			$text .= $life->call($call);
 		} elseif ($operations) {
-			$text .= self::stream($operations, $plan->ranges);
+			$text .= self::stream($operations, $plan, $life);
 		} elseif ($plan->source !== null) {
 			$text .= "  %cp = getelementptr %g.desc, ptr %d{$plan->result}, i32 0, i32 2\n  %copy = load ptr, ptr %cp\n"
 				. "  call void %copy(ptr %d{$plan->result}, ptr %out, ptr %p{$plan->source})\n";
 		} else $text .= "  store i64 {$plan->literal}, ptr %out\n";
-		return $text . "  ret void\n$handlers}\n";
+		return $text . $life->finish();
 	}
 }

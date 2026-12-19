@@ -437,7 +437,7 @@ final class scalar_function
 	public array $closures = [];
 	/** @var list<scalar_place> */
 	public array $places = [];
-	/** @var list<lowered_vector_operation|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
+	/** @var list<generic_place_use|lowered_vector_operation|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
 	public array $instructions = [];
 	/** @var array<string,scalar_signature> Direct call dependencies. */
 	public array $signatures = [];

@@ -80,7 +80,7 @@ final class structured_unit
 	public array $symbols = [];
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
 	public array $algorithms = [];
-	/** @var array<string,list<lowered_vector_operation|array{string,int,int,?int}>> Owned or optimizer-visible statement streams. */
+	/** @var array<string,list<generic_place_use|lowered_vector_operation|array{string,int,int,?int}>> Owned or optimizer-visible statement streams. */
 	public array $operations = [];
 	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_replacement|true> Interned physical projections used by this source. */
 	public array $descriptors = [];

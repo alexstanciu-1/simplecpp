@@ -57,6 +57,12 @@ int main(int argc, char** argv) {
     sample(fn_b6, n, 32, 32, n + 10, 33, 32);
     sample(fn_b7, n, 32, 32, n + 10, 32, 32);
     sample(fn_b8, n, 32, 32, (n + 2) * 3 / 2 % 11, 32, 32);
+#elif defined(LOCALS)
+    for (auto call : {fn_b0, fn_b1, fn_b2}) sample(call, n, 32, 32, n, 32, 32);
+    sample(fn_b3, n, 32, 32, 33, 33, 32);
+    sample(fn_b4, n, 32, 32, n, 1, 32);
+    for (auto call : {fn_b5, fn_b6, fn_b7}) sample(call, s, 32, 32, sizeof(data) - 1, 32, 32);
+    sample(fn_b8, s, 32, 32, sizeof(data) - 1, 1, 32);
 #elif defined(COMPOSE)
     sample(fn_b0, n, 32, 32, n + 1, 32, 32);
     sample(fn_b1, n, 32, 32, n, 32, 32);

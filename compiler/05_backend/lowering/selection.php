@@ -7,7 +7,7 @@ namespace scpp\compiler;
 trait Lowered_Selection
 {
 	/** Floating inequality includes unordered operands. Other floating predicates are ordered. */
-	private static function predicate(binary_operator $op, ?type_definition $execution = null): ?string
+	public static function predicate(binary_operator $op, ?type_definition $execution = null): ?string
 	{
 		$float = $execution?->scalar_kind() === value_kind::floating;
 		return match ($op) {

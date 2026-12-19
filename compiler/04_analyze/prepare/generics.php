@@ -186,8 +186,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
-		if ($plan->statement_ends) {
+		if ($plan->vector) {
 			$type = $this->generic_arguments[0];
+			if ($plan->addresses && Resolved_Value::storage_mode($type) === value_storage_mode::weak) return false;
+			if ($plan->locals && !vector_storage_kind::word_slot($type) && !vector_storage_kind::direct_element($type)) return false;
 			foreach ($plan->uses as $op) {
 				$qualified = match ($op) {
 					generic_vector_op::read => vector_storage_kind::word_slot($type) || (vector_storage_kind::direct_element($type)
@@ -201,6 +203,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			return true;
 		}
+		if ($plan->locals && $plan->uses && self::collection($this->generic_arguments[0])) return false;
 		// An intermediate composed binding may have no independent descriptor at the call boundary.
 		foreach ($plan->needs as $slot) {
 			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
@@ -221,7 +224,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
 		$physical = [];
-		if ($plan?->statement_ends) foreach ($plan->inputs as $i => $slot) {
+		if ($plan?->vector) foreach ($plan->inputs as $i => $slot) {
 			if ($slot === 0 && !vector_storage_kind::direct_element($this->parameters[$i])) $physical[$i] = true;
 		}
 		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback || $physical !== $this->physical_inputs;

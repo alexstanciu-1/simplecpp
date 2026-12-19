@@ -114,7 +114,7 @@ final class Scalar_Cpp
 			}
 			foreach ($bodies as $plan) {
 				foreach ($plan->projections() as [, $kind]) $this->generic_header($kind === generic_projection::replace || $kind === generic_projection::layout);
-				if (!$plan->statement_ends) continue;
+				if (!$plan->vector) continue;
 				$this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
 				if (array_any($unit->operations[$plan->name], static fn($step): bool => $step instanceof lowered_vector_operation
 					&& $step->word_fill !== null)) $this->generic_header(false);
@@ -573,6 +573,7 @@ final class Scalar_Cpp
 	}
 
 	/** STATIC METHODS */
+	/** Map synthetic fields to the native member names used by generated record layouts. */
 	private static function field_name(string $field): string
 	{
 		if (str_starts_with($field, '@method_') || str_starts_with($field, lowered_layout::COMPLETE)) return substr($field, 1);

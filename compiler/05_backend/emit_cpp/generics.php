@@ -7,14 +7,17 @@ namespace scpp\compiler;
 final class Cpp_Generics
 {
 	/** Emit each operand once. Unsigned intermediate arithmetic also handles a full uint32 product.
-	 * @param list<lowered_vector_operation|array{string,int,int,?int}> $operations
-	 * @param list<int> $ranges
+	 * @param list<generic_place_use|lowered_vector_operation|array{string,int,int,?int}> $operations
 	 */
-	private static function stream(array $operations, array $ranges): string
+	private static function stream(array $operations, shared_generic_plan $plan): string
 	{
 		$text = '';
-		foreach ($ranges as $i) $text .= "    const auto& bounds$i = *static_cast<const scpp_generic::integer_descriptor*>(d$i);\n";
+		foreach ($plan->ranges as $i) $text .= "    const auto& bounds$i = *static_cast<const scpp_generic::integer_descriptor*>(d$i);\n";
 		foreach ($operations as $n => $step) {
+			if ($step instanceof generic_place_use) {
+				$text .= self::place($step, $plan);
+				continue;
+			}
 			if ($step instanceof lowered_vector_operation) {
 				$out = 'out';
 				if ($step->word_index !== null && $step->op === generic_vector_op::read) {
@@ -51,6 +54,40 @@ final class Cpp_Generics
 			$text .= "    const int64_t v$n = static_cast<int64_t>($expr);\n";
 		}
 		return $text;
+	}
+
+	/** A guard becomes live only after acquisition. A slot address cannot survive a mutation. */
+	private static function place(generic_place_use $step, shared_generic_plan $plan): string
+	{
+		$to = $step->target;
+		$from = $step->source;
+		$d = $plan->vector ? 'a0' : 'd0';
+		$vector = 'static_cast<const scpp::detail::vector_storage*>(p0)';
+		if ($step->op === generic_place_op::leave) {
+			$op = match ($step->condition) {
+				binary_operator::greater => '>', binary_operator::greater_equal => '>=',
+				binary_operator::less => '<', binary_operator::less_equal => '<=',
+			};
+			return "    if (int64_t({$vector}->size()) $op INT64_C($step->literal)) return;\n";
+		}
+		if ($step->op === generic_place_op::slot) {
+			$layout = $plan->slot_layout();
+			$index = $step->literal ?? "*static_cast<const int64_t*>($from)";
+			return "    const void* $to = {$vector}->slot(static_cast<uint64_t>($index), $layout ? {$layout}->stride : {$vector}->element_width());\n";
+		}
+		if ($step->op === generic_place_op::replace)
+			return "    if (r0) r0->assign($to, $from); else __builtin_memmove($to, $from, {$d}->stride);\n";
+		if ($step->op === generic_place_op::deliver) {
+			if ($plan->vector) $d = 'q0';
+			return "    {$d}->copy($d, out, $from);\n";
+		}
+		$bytes = shared_generic_plan::SLOT_BYTES;
+		return "    alignas(8) unsigned char {$to}[$bytes];\n" . self::acquire($d, $to, $from);
+	}
+
+	private static function acquire(string $d, string $to, string $from): string
+	{
+		return "    {$d}->copy($d, $to, $from);\n    scpp_generic::live guard_$to{ $d, $to };\n";
 	}
 
 	/** The qualified native wrapper's first member or application sequence base is vector_storage. */
@@ -172,14 +209,14 @@ final class Cpp_Generics
 			$text .= $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ") {\n";
 			foreach ($plan->copies as $j => $i) {
 				$text .= "    void* a$j = scpp_generic::aligned(__builtin_alloca(d{$i}->stride + d{$i}->alignment - 1), d{$i}->alignment);\n"
-					. "    d{$i}->copy(d$i, a$j, p{$plan->arguments[$j]});\n    scpp_generic::live guard$j{d$i, a$j};\n";
+					. self::acquire("d$i", "a$j", "p{$plan->arguments[$j]}");
 			}
 			if ($plan->callee !== null) {
 				$args = array_map(static fn(int $i): string => "d$i", $plan->forward);
 				foreach ($plan->arguments as $j => $i) $args[] = isset($plan->copies[$j]) ? "a$j" : "p$i";
 				$text .= '    scpp_g_' . Lowered_Declarations::symbol($plan->callee) . '(' . implode(', ', [...$args, 'out']) . ");\n";
 			} elseif (isset($unit->operations[$plan->name])) {
-				$text .= self::stream($unit->operations[$plan->name], $plan->ranges);
+				$text .= self::stream($unit->operations[$plan->name], $plan);
 			} elseif ($plan->source !== null) {
 				$text .= "    d{$plan->result}->copy(d{$plan->result}, out, p{$plan->source});\n";
 			} else $text .= "    ::new (out) int64_t({$plan->literal});\n";

@@ -246,12 +246,20 @@ enum inline_member_reset: string
 	}
 }
 
+/** Private descriptor argument providing the nonthrowing drop for an acquired place. */
+final class lowered_descriptor_drop
+{
+	public function __construct(public private(set) string $descriptor)
+	{
+	}
+}
+
 /** Activate a destructor after default construction at this position in the lexical body. */
 final class lowered_cleanup_local
 {
 	/** PROPERTIES */
 	public private(set) string $name;
-	public private(set) lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset $destructor;
+	public private(set) lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset|lowered_descriptor_drop $destructor;
 	public private(set) scalar_place $receiver;
 	public private(set) bool $finish_members;
 	public private(set) ?scalar_place $present;
@@ -259,7 +267,7 @@ final class lowered_cleanup_local
 
 	/** CONSTRUCTOR */
 	/** Only the final guarded action retires the shared presence flag. */
-	public function __construct(lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset $destructor,
+	public function __construct(lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset|lowered_descriptor_drop $destructor,
 		scalar_place $receiver, bool $finish_members = false, ?scalar_place $present = null, bool $clear_presence = true,
 		public private(set) bool $activate_result = false)
 	{

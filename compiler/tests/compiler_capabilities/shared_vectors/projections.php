@@ -37,7 +37,7 @@ foreach (['cpp' => 'cpp', 'llvm' => 'll'] as $backend => $ext) {
 	foreach (['string','shared','r_M','vector','sequence'] as $kind) {
 		if (!str_contains($ordinary, "g_replace_$kind")) throw new RuntimeException("Missing $kind assignment in $backend");
 	}
-	foreach (['put' => 1, 'sib' => 7, 'get' => 4] as $op => $expected) {
+	foreach (['put' => 1, 'sib' => 1, 'get' => 4] as $op => $expected) {
 		$count = preg_match_all('/^[^\n]*generic_internal_3_' . $op . '_[^\n]*\{$/m', $ops);
 		if ($count !== $expected) throw new RuntimeException("$backend $op produced $count bodies");
 	}

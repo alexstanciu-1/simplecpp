@@ -9,9 +9,10 @@ mkdir "$work/input"
 cp "$src"/{module.json,main.phs,ops.phs} "$work/input/"
 export SCPP_SHARED_GENERICS=1 SCPP_GENERIC_VISIBILITY=inline
 php "$src/composition.php" "$work"
-for fixture in transfer mutate main parameters compose integer; do
+php "$src/locals.php" "$work"
+for fixture in transfer mutate main parameters compose integer locals; do
     cp "$src/$fixture.phs" "$work/input/main.phs"
-    if [[ $fixture == compose || $fixture == integer ]]; then cp "$src/$fixture.inc" "$work/input/ops.phs"; fi
+    if [[ $fixture == compose || $fixture == locals || $fixture == integer ]]; then cp "$src/$fixture.inc" "$work/input/ops.phs"; fi
     if [[ $fixture == main ]]; then sed -i "/vempty<S>/r $src/presence.inc" "$work/input/main.phs"; fi
     php "$src/counts.php" "$work/input/module.json" "$fixture"
     # Default publication uses application storage. Regex publishes a distinct native type without parameter storage.
@@ -58,6 +59,7 @@ for fixture in transfer mutate main parameters compose integer; do
                 if [[ $fixture == mutate ]]; then harness=mutation_lifetime; expected=4; fi
                 if [[ $fixture == transfer ]]; then harness=transfer_lifetime; fi
                 if [[ $fixture == compose ]]; then harness=compose_lifetime; expected=3; fi
+                if [[ $fixture == locals ]]; then harness=locals_lifetime; expected=10; fi
                 nm -g --defined-only "${objects[@]}" | awk -v expected="$expected" '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != expected) exit 1}'
                 clang++ "${flags[@]}" "$src/$harness.cpp" "${algorithms[@]}" "${libs[@]}" -o "$out/lifetime"
                 "$out/lifetime"
