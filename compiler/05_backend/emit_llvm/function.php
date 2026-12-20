@@ -152,6 +152,19 @@ trait Scalar_Llvm_Function
 					. "  call void %$id(ptr @g_$step->provider, ptr %{$step->target->name}, ptr %{$step->source->name}) nounwind\n";
 				continue;
 			}
+			if ($step instanceof lowered_callback_invoke) {
+				$id = $flow->name('callback');
+				$frame = $step->callback->name;
+				$text .= "  %$id.target = load ptr, ptr %$frame\n  %$id.slot = getelementptr ptr, ptr %$frame, i64 1\n"
+					. "  %$id.invoke = load ptr, ptr %$id.slot\n"
+					. $flow->call("void %$id.invoke(ptr %$id.target, ptr %{$step->input->name}, ptr %{$step->output->name})", '', $actions);
+				continue;
+			}
+			if ($step instanceof lowered_vector_construct) {
+				$source = $step->source ? '%' . $step->source->name : 'null';
+				$text .= "  call void %init(ptr %{$step->to->name}, ptr $source) nounwind\n";
+				continue;
+			}
 			if ($step instanceof lowered_element) {
 				switch ($step->action) {
 					case element_action::copy: $used[$step->descriptor][2] = 'copy'; break;
@@ -943,7 +956,26 @@ trait Scalar_Llvm_Function
 			if ($step->callee?->shared !== null) {
 				$args = $step->callee->forwarded ? array_map(static fn(string $id): string => "ptr %$id", $step->callee->descriptors)
 					: array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
-				foreach ($step->arguments as $operand) $args[] = 'ptr ' . self::operand($operand);
+				if ($step->callee->shared->vector_output) {
+					$layout = generic_collection_layout::from($step->callee->output);
+					$init = $layout->symbol() . '_init';
+					$move = 'scpp_' . $layout->value . '_move_replace';
+					$this->scalar_helpers[$init] = "declare void @scpp_$init(ptr) nounwind\n";
+					$this->scalar_helpers[$move] = "declare void @$move(ptr, ptr) nounwind\n";
+					$this->scalar_helpers['init_' . $layout->value] = Llvm_Generics::construct($layout);
+				}
+				foreach ($step->arguments as $i => $operand) {
+					$input = self::operand($operand);
+					if ($adapter = $step->callee->adapters[$i] ?? null) {
+						$this->scalar_helpers["callback_$adapter"] = Llvm_Generics::adapter($adapter);
+						$id = $flow->name('binding');
+						$scratch .= "  %$id = alloca { ptr, ptr }, align 8\n";
+						$text .= "  store ptr $input, ptr %$id\n  %$id.slot = getelementptr ptr, ptr %$id, i64 1\n"
+							. "  store ptr @g_callback_$adapter, ptr %$id.slot\n";
+						$input = "%$id";
+					}
+					$args[] = "ptr $input";
+				}
 				$layout = $step->callee->fresh_result ? null : generic_collection_layout::tryFrom($step->callee->output);
 				$out = $step->result;
 				$native = $step->callee->output;

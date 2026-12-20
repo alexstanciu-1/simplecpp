@@ -11,7 +11,8 @@ Doc Status: planning
 | 5. Physical providers and generic composition | Committed in `2effc14dc`, experimental | [Reuse ordinary operations through direct and forwarded calls](#goal-5--physical-providers-and-generic-composition). |
 | 6. One compiler and shared lowering by default | Committed in `00c60df34` | [Default qualification](measurements.md#goal-6-results) and [12 remaining concrete bodies](coverage.md#concrete-bodies-for-review). |
 | 7. Record projection and method forwarding | Committed in `72fe1c5e3` | [Audit, reuse and qualification](record_forwarding_audit.md) |
-| 8. Whole-value preparation and result delivery | Verified on dev002 | [Operation requirements, visibility trials and measurements](measurements.md#goal-8-results) |
+| 8. Whole-value preparation and result delivery | Committed in `62f4692de` | [Operation requirements, visibility trials and measurements](measurements.md#goal-8-results) |
+| 9. Callback composition and independent vector results | Verified on dev002 | [Implementation counts, adapter scaling and performance](measurements.md#goal-9-results) |
 
 ## Goal 1 scope
 

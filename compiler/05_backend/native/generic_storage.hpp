@@ -4,9 +4,37 @@
 #include <cstdint>
 #include <new>
 #include <stdexcept>
+#include <type_traits>
 
 // Private projection for algorithms needing copy construction and destruction.
 namespace scpp_generic {
+// Only the synchronous call borrows the typed function pointer object.
+struct callback {
+    const void* target;
+    void (*invoke)(const void*, const void*, void*);
+};
+template<class Input, class Output, class Arg>
+inline callback bind(std::int64_t (*& target)(Arg)) {
+    return {&target, [](const void* context, const void* input, void* output) {
+        using function = std::int64_t (*)(Arg);
+        auto fn = *static_cast<const function*>(context);
+        if constexpr (std::is_void_v<Input>) {
+            // Mutable ABI references point only at independent argument snapshots.
+            using value = std::remove_reference_t<Arg>;
+            ::new (output) Output(fn(*static_cast<value*>(const_cast<void*>(input))));
+        } else {
+            Input word;
+            __builtin_memcpy(&word, input, sizeof(word));
+            ::new (output) Output(fn(word));
+        }
+    }};
+}
+using init_fn = void (*)(void*, void*) noexcept;
+template<class T> inline void construct(void* out, void* source) noexcept {
+    static_assert(__is_nothrow_constructible(T) && __is_nothrow_constructible(T, T&&));
+    if (source) ::new (out) T(static_cast<T&&>(*static_cast<T*>(source)));
+    else ::new (out) T();
+}
 using equal_fn = std::int64_t (*)(const void*, const void*);
 using table_fn = void* (*)(std::int64_t, const void*, std::int64_t, const void*, const void*, void*);
 struct descriptor {

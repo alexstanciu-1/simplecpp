@@ -42,7 +42,7 @@ foreach (['authored_generic_records', 'authored_generics', 'shared_generics', 'u
 	if ($other || count($ordinary) !== count(array_unique($ordinary))) throw new RuntimeException("Unexpected body in $name");
 	if (Generic_Policy::route() && ($argv[2] ?? '') === '--verify') {
 		$expected = match ($name) {
-			'authored_generic_records' => [12, ['apply_value'=>1, 'apply_vector'=>1, 'map_values'=>1], []],
+			'authored_generic_records' => [15, [], []],
 			'authored_generics' => [3, [], []],
 			'shared_generics' => [8, [], []],
 			'unified_generics' => [17, [], []],

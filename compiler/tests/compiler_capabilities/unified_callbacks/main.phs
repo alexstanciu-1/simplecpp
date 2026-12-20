@@ -1,0 +1,53 @@
+class Item {
+    public int $id;
+    public function __construct(int $id) { $this->id = $id; }
+}
+function project(Item $item):int {
+    echo $item->id;
+    if ($item->id === 2) { throw new Exception("stop"); }
+    return $item->id;
+}
+function identity(int $x):int { return $x; }
+function bump(int $x):int { return $x + 1; }
+function yes(int $x):bool { return $x > 0; }
+function flag(bool $x):bool { return $x; }
+function size_of(const vector<int> &$xs):int { return count($xs); }
+function forward(int $x, callback<int,int> $op):int { return apply_value<int,int>($x,$op); }
+$xs vector<int> = [0,2,3];
+$empty vector<int> = [];
+$zero = map_values<int,int>($empty,bump(...));
+$a = map_values<int,int>($xs,bump(...));
+$b = map_values<int,bool>($xs,yes(...));
+echo count($zero), $a[2], $b[0], $b[2], "|";
+echo apply_value<int,int>(7,identity(...)), apply_value<int,int>(2,fn($n) => $n + 1), forward(5,bump(...));
+echo apply_value<bool,bool>(false,flag(...)), apply_vector<int,int>($xs,size_of(...)), "|";
+$items vector<Item> = [new Item(1),new Item(2),new Item(3)];
+try {
+    $a = map_values<Item,int>($items,project(...));
+} catch (Exception $e) {
+    echo "|", $a[2], count($items);
+}
+
+function read_with<A,B>(const A &$x, callback<B,const A&> $cb):B where A: Copyable, B: Copyable {
+    $result = $cb($x);
+    return $result;
+}
+function read_int(const int &$x):int { return $x; }
+$n = 11;
+echo "|",read_with<int,int>($n,read_int(...));
+function edit_with<A,B>(A &$x, callback<B,A&> $cb):B where A: Copyable, B: Copyable {
+    return $cb($x);
+}
+function advance(int &$x):int { $x += 1; return $x; }
+echo "|",edit_with<int,int>($n,advance(...)),":",$n;
+
+// The output provider also works when no callback participates.
+function repeat_for<A,B>(const vector<A> &$items, B $seed):vector<B> {
+    $out vector<B> = [];
+    foreach ($items as $item) {
+        $out[] = $seed;
+    }
+    return $out;
+}
+$copies = repeat_for<int,bool>($xs,true);
+echo "|",count($copies),$copies[2];

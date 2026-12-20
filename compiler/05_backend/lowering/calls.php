@@ -747,6 +747,10 @@ trait Scalar_Calls
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			if ($target instanceof generic_call_binding) {
 				$input = $target->parameter_type($slot);
+				if ($input instanceof callback_type_definition) {
+					$args[$slot] = $this->callback_operand($operand);
+					continue;
+				}
 				if ($signature->forwarded && $this->function->signature->shared->whole) {
 					$args[$slot] = $signature->inputs[$slot] === 'view' ? $this->reference($operand) : $this->element_acquire($operand);
 					continue;

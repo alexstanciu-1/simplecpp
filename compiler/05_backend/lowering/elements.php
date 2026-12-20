@@ -41,6 +41,33 @@ final class lowered_element_layout extends lowered_slot_layout
 	}
 }
 
+/** A synchronous invocation borrows its target and constructs a result on success. */
+final class lowered_callback_invoke implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $callback, public private(set) scalar_place $input,
+		public private(set) scalar_place $output)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Construct empty storage or transfer an independent vector into an inactive destination. */
+final class lowered_vector_construct implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $to, public private(set) ?scalar_place $source = null)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** Physical operations available at a symbolic place. */
 enum element_action
 {
@@ -139,7 +166,12 @@ trait Lowered_Elements
 	{
 		$slot = $this->function->place('element');
 		$plan = $this->function->signature->shared;
-		if ($plan->whole) $descriptor = $this->descriptor_for($value->type_def());
+		// The admitted callback ABI constructs a trivial scalar. Argument snapshots own their own guards.
+		if ($plan->callbacks && $value instanceof ast_call_expression && $value->callable_binding()) {
+			$this->element_construct($slot, $value);
+			return $slot;
+		}
+		if ($plan->whole || $plan->callbacks || $plan->vector_output) $descriptor = $this->descriptor_for($value->type_def());
 		if ($plan->whole || ($plan->storage_only && $plan->edges)) $this->function->forwarded_storage[$slot->name] = $descriptor;
 		if ($plan->record) {
 			$descriptor = $this->descriptor_for($value->type_def());
@@ -155,14 +187,22 @@ trait Lowered_Elements
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value): void
 	{
-		if ($this->function->signature->shared?->record) {
+		if ($value instanceof ast_call_expression && ($callback = $value->callable_binding())) {
+			$this->scoped(function () use ($callback, $value, $to) {
+				$arg = $value->arguments[0];
+				$input = $callback->type_def()->input_mode(0) === passing_mode::value ? $this->element_acquire($arg) : $this->reference($arg);
+				$this->function->instructions[] = new lowered_callback_invoke($this->locals[spl_object_id($callback)], $input, $to);
+			});
+		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {
+			$this->function->instructions[] = new lowered_vector_construct($to, $this->reference($value));
+		} elseif ($this->function->signature->shared?->record) {
 			$this->construct_leaf($to, $value);
 		} elseif ($value instanceof ast_index_expression && $this->function->signature->shared?->collection) {
 			$this->collection_access($value, $to);
 		} elseif ($value instanceof ast_call_expression) {
 			$signature = $this->published_direct_signature($value);
 			$this->scoped(fn() => $this->bound_call($value, $signature, $to));
-		} elseif ($value instanceof ast_name_expression && $this->function->signature->shared?->whole) {
+		} elseif ($value instanceof ast_name_expression && ($this->function->signature->shared?->whole || $this->function->signature->shared?->callbacks)) {
 			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $this->reference($value),
 				$this->descriptor_for($value->type_def()));
 		} elseif ($value instanceof ast_name_expression && $value->type_def() instanceof generic_parameter_type) {

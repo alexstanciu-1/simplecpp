@@ -292,3 +292,59 @@ The graph projects each child requirement onto the current edge.
 ```php
 foreach ($callee->needs as $slot) $this->needs[] = $callee->forwarded_slot($edge, $slot);
 ```
+
+## Goal 9 results
+
+### Callback composition and scope
+
+The eight-project census moved from 101 shared implementations and three concrete ones to **104 shared and zero concrete**. The three newly shared declarations are `apply_value`, `apply_vector` and `map_values`. The count is per declaration across those projects. It excludes consumer copies for optimization, callback targets and physical adapters.
+
+Preparation substitutes callback components recursively and uses ordinary argument binding and diagnostics. A plan records which parameters borrow and which storage operations are needed. A concrete caller supplies a typed function target and an invocation adapter for the duration of a synchronous call. The adapter is independent of the Element descriptor. The C++ context points at a typed function-pointer object. LLVM uses a function pointer directly. These are private backend conventions. The native runtime ABI and public language permissions are unchanged.
+
+```php
+$input = $callback->type_def()->input_mode(0) === passing_mode::value ? $this->element_acquire($arg) : $this->reference($arg);
+$this->function->instructions[] = new lowered_callback_invoke($this->locals[spl_object_id($callback)], $input, $to);
+```
+
+The ordinary loop snapshots the source before invoking a by-value target. A borrowed vector needs no element copy descriptor for a direct call. A separate vector provider constructs an empty local, moves it into inactive result storage on success and uses ordinary descriptor cleanup on exceptional edges. The grouped test also exercises this provider without a callback in `repeat_for`.
+
+```php
+$providers['dv'] = [$this->result, generic_projection::storage];
+$providers['init'] = [$this->result, generic_projection::initialize];
+```
+
+Current shared callback providers cover one input and an int or bool result. Inputs can be int, bool or shared records by value, or int or a qualified vector by readonly reference. Qualification also checks binder positions, identity conversions and addressable operands. Vector construction here covers int and bool outputs. Inline record inputs to this vector output path, other result lifetimes, wider callback arities, writable references, reference results and generic-to-generic forwarding of these plans retain the existing specialization or diagnostic. Capturing closures, owned callable storage and suspension are outside this private convention.
+
+### Verification on dev002
+
+Run `bash compiler/tests/compiler_capabilities/unified_callbacks/run.sh` from the root with runtime archives available. The split fixture passed on both backends under specialization, opaque sharing, budgeted visibility and forced visibility. It checks named functions, an inferred lambda, typed target forwarding, scalar and vector borrows, physical bool storage, empty and nonempty output, and a throw on the second shared item. Only the first two effects occur, the original destination survives and the source remains live. ASan and UBSan were enabled with the existing libc++ allocation mismatch check disabled. Direct LLVM uses address instrumentation and the native support receives both sanitizers.
+
+* The grouped fixture has five shared bodies and one deliberate writable-reference specialization. Clang at O0 exposes six C++ callback entry thunks. LLVM emits four adapters because the three address forms share a pointer signature. Separate vector lifetime providers cover two layouts.
+* With 1, 16 and 64 different named targets of the same signature, each backend produced one algorithm and one callback adapter. All outputs were checked. These counts do not imply that different signatures cost nothing.
+* Eight incremental revisions under shared, visible and inline policies on each backend matched fresh compilation, including diagnostics, recovery, changed result layout, repeated appends, retirement and recreation. Unchanged successful runs emitted no sources.
+* Seven existing capability drivers and the authored generics and records native and incremental checks passed. Clean CMake default preset builds and `ctest --preset default -j24` passed 957 of 982 at both `62f4692de` and Goal 9. The 25 failing test names matched. This comparison does not establish identical failure diagnostics.
+* PHP lint passed. The compiler-wide style check retained 376 findings, including two pre-existing missing purpose comments in generics.php.
+
+### Measurements
+
+Run `python3 compiler/tests/compiler_capabilities/unified_generics/measure.py OUTPUT REFERENCE --callbacks` with a fresh output directory and a Goal 8 reference checkout. The [medians](goal9_callbacks.csv) compare specialization, the previous unified compiler with and without visibility and both new policies. Three interleaved builds and eleven interleaved executions per configuration use Clang 18, C++23 with libc++, -O2 -g0, no LTO, one job, single-threaded LLD, no PCH or compilation cache, reused runtime archives and a prebuilt timing driver. Each check sums 250,000 calls per workload on CPU 6. The CSV separates PHP, Clang frontend, backend, optimizer and link timings. Optimizer time is nested within backend time. Medians need not sum to the median total.
+
+The benchmark had six specialized bodies before and three shared algorithms after. With opaque sharing, both linked executables retained four callback adapters and two vector construction providers. With budgeted visibility, neither executable retained any of those six helper symbols. The nine optimized driver bodies contained zero indirect calls and zero calls to shared algorithms. Opaque builds still called shared algorithms at all nine sites. An indirect call inside a separately emitted algorithm is outside the driver count.
+
+| Metric | C++ Goal 8 | C++ Goal 9 | LLVM Goal 8 | LLVM Goal 9 |
+|---|---:|---:|---:|---:|
+| Total build, ms | 563.65 | 367.15 | 288.65 | 300.42 |
+| Native build, ms | 435.86 | 246.39 | 156.84 | 183.54 |
+| Clang frontend, ms | 315.79 | 113.69 | 23.12 | 22.79 |
+| Backend including optimizer, ms | 23.82 | 43.69 | 26.16 | 42.28 |
+| Optimizer, ms | 9.32 | 28.38 | 10.16 | 23.86 |
+| Link, ms | 45.48 | 41.04 | 42.79 | 50.40 |
+| Emitted bytes | 16,458 | 25,156 | 16,951 | 25,163 |
+| Optimized textual IR bytes | 41,522 | 38,037 | 26,015 | 30,990 |
+| Stripped executable bytes | 755,848 | 755,928 | 766,368 | 766,656 |
+| Identity callback, ns | 1.789 | 1.329 | 1.550 | 1.329 |
+| Borrow vector and read first, ns | 22.260 | 22.056 | 23.794 | 22.483 |
+| Map eight ints, ns | 123.479 | 118.501 | 140.895 | 127.244 |
+| Map eight flags, ns | 151.735 | 132.646 | 175.851 | 146.627 |
+
+Both visible builds improved the nine execution medians in this fixture. Opaque integer mapping took 175.85 ns in C++ and 185.05 ns in LLVM. Keep visibility enabled for small bodies. The split C++ build benefited from lower frontend cost. LLVM optimizer time increased and its total build rose 4.1%. Three interleaved builds provide limited precision. These measurements cover the tested caller layout and small vectors only.

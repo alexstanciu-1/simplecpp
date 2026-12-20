@@ -33,6 +33,7 @@ final class Element_Contract
 	private array $edges = [];
 	/** @var list<int> Storage operations needing a descriptor. */
 	private array $required = [];
+	private ?vector_type_definition $vector_output = null;
 	private bool $whole = false;
 	private int $slots = 0;
 	private int $cost = 0;
@@ -124,6 +125,21 @@ final class Element_Contract
 	public function observe(ast_statement $s): bool
 	{
 		++$this->cost;
+		if ($this->vector_output) {
+			if ($s::class === ast_local_declaration::class && $s->type_def() === $this->vector_output) {
+				++$this->slots;
+				return $s->initializer instanceof ast_collection_expression && !$s->initializer->elements;
+			}
+			if ($s instanceof ast_append_statement && $s->receiver->type_def() === $this->vector_output) {
+				++$this->slots;
+				return $s->receiver instanceof ast_name_expression && $s->receiver->local_binding() instanceof ast_local_declaration
+					&& $s->value->type_def() === $this->vector_output->element_type
+					&& (($s->value instanceof ast_name_expression && $s->value->local_binding() instanceof ast_parameter_declaration
+						&& $s->value->local_binding()->mode === passing_mode::value) || $this->expression($s->value));
+			}
+			if ($s instanceof ast_return_statement) return $s->value instanceof ast_name_expression
+				&& $s->value->type_def() === $this->vector_output && $s->value->local_binding() instanceof ast_local_declaration;
+		}
 		if ($this->whole) {
 			if ($s instanceof ast_return_statement) return $s->value && $s->conversion() === value_conversion::identity && $this->storage($s->value);
 			if ($s::class !== ast_local_declaration::class || !$s->initializer || $s->initialization() !== value_conversion::identity) return false;
@@ -157,6 +173,7 @@ final class Element_Contract
 						&& $s->value->type_def() === type_registry::integer())) && $this->delivery($s->value);
 			}
 			if ($s instanceof ast_foreach_statement) {
+				if ($this->collection instanceof vector_type_definition) $this->required[] = 0;
 				++$this->slots;
 				if ($s->value instanceof ast_writable_element) $this->replacement = true;
 				return $this->receiver_name($s->source_value) && !$s->keys_only && $s->value === $s->destination && $s->conversion === value_conversion::identity;
@@ -221,6 +238,19 @@ final class Element_Contract
 	private function expression(ast_expression $value): bool
 	{
 		++$this->cost;
+		if ($value instanceof ast_call_expression && ($callback = $value->callable_binding()) instanceof ast_parameter_declaration) {
+			$type = $callback->type_def();
+			if (!$type instanceof callback_type_definition || count($value->arguments) !== 1 || $this->record) return false;
+			$arg = $value->arguments[0];
+			if ($type->input_mode(0) === passing_mode::value) {
+				$slot = array_search($arg->type_def(), $this->binders, true);
+				if ($slot === false) return false;
+				$this->required[] = $slot;
+				++$this->slots;
+			}
+			return $arg instanceof ast_name_expression && $arg->local_binding() instanceof ast_local_binding
+				&& $arg->type_def() === $type->inputs[0] && $value->conversion(0) === value_conversion::identity;
+		}
 		if ($this->record) {
 			if ($value instanceof ast_field_expression || $value instanceof ast_name_expression || $value instanceof ast_this_expression) {
 				$base = $value instanceof ast_field_expression ? $value->receiver : $value;
@@ -266,6 +296,10 @@ final class Element_Contract
 			return $this->receiver_name($value->receiver) && $this->index($value->index);
 		}
 		if ($this->collection && $value instanceof ast_call_expression && $this->operation($value)) return true;
+		if ($value instanceof ast_name_expression && $value->type_def() instanceof generic_parameter_type) {
+			$slot = array_search($value->type_def(), $this->binders, true);
+			if ($slot !== false) $this->required[] = $slot;
+		}
 		if ($value instanceof ast_name_expression) return $value->local_binding() instanceof ast_local_binding
 			&& (!$value->type_def() instanceof generic_parameter_type || $value->type_def() === $this->element);
 		if ($value instanceof ast_integer_expression) return true;
@@ -354,9 +388,20 @@ final class Element_Contract
 		$result = array_search($type, $binders, true);
 		if ($result === false && $this->collection instanceof hash_type_definition && $type === $this->collection->value_type) $result = count($binders) + 1;
 		if ($result === false || !$type->supports_value_copy()) return null;
-		$inputs = [];
+		$inputs = $callbacks = [];
 		$worker = true;
-		foreach ($fn->parameters as $p) {
+		foreach ($fn->parameters as $index => $p) {
+			$callback = $p->type_def();
+			if ($callback instanceof callback_type_definition) {
+				if ($p->mode !== passing_mode::value || count($callback->inputs) !== 1 || $callback->reference_origin !== null
+					|| $callback->variadic_slot !== null || !$callback->result instanceof generic_parameter_type) return null;
+				$borrow = $callback->input_mode(0) === passing_mode::readonly_reference;
+				if ($callback->input_mode(0) === passing_mode::reference) return null;
+				if ($callback->inputs[0] !== ($borrow && $this->collection ? $this->collection : $binders[0])) return null;
+				$callbacks[$index] = $borrow;
+				$inputs[] = count($binders) + 1 + $index;
+				continue;
+			}
 			if ($this->collection && $p->type_def() === $this->collection && $p->mode !== passing_mode::value) {
 				$inputs[] = count($binders);
 				$worker = false;
@@ -368,6 +413,17 @@ final class Element_Contract
 			if ($slot === false && ($p->mode !== passing_mode::value ||
 				!in_array($p->type_def(), [type_registry::integer(), type_bool::instance()], true))) return null;
 			$inputs[] = $slot === false ? -1 : $slot;
+		}
+		if ($callbacks || $this->vector_output) {
+			$output = $this->vector_output?->element_type ?? $fn->return_type_def();
+			$slot = array_search($output, $binders, true);
+			if ($slot === false || $this->edges || $this->replacement || $this->equality || $this->slot_access || $this->removal
+				|| $output->promises(Generic_Capabilities::INTEGER)
+				|| !shared_generic_plan::fits($this->slots) || $this->collection instanceof hash_type_definition) return null;
+			foreach ($callbacks as $i => $_) if ($fn->parameters[$i]->type_def()->result !== $output) return null;
+			$kind = $this->collection ? ($this->slots === 0 ? 'header' : 'vector') : null;
+			return new shared_generic_plan($fn->name(), $inputs, $this->vector_output ? count($binders) : $slot,
+				false, [], required: $this->required, cost: $this->cost, collection: $kind, callbacks: $callbacks, vector_output: $this->vector_output !== null);
 		}
 		// Header operations never materialize an element. Isolated stores can still use a retained slot provider.
 		$observation = !$this->slot_access && !$this->slots && !in_array($result, $inputs, true) && $fn->return_type_def() !== $type;
@@ -402,6 +458,11 @@ final class Element_Contract
 				|| ($fn->return_type_def() === type_registry::integer() && $binders[0]->promises(Generic_Capabilities::INTEGER)))) ? $binders[0] : $fn->return_type_def());
 		$result = $fn->return_type_def();
 		$contract = new self($element, $binders, $collection);
+		if ($collection instanceof vector_type_definition && $result instanceof vector_type_definition
+			&& in_array($result->element_type, $binders, true) && ($result !== $collection || self::has_callback($fn))) {
+			$contract->vector_output = $result;
+			return $contract;
+		}
 		$contract->whole = generic_call_binding::collection($result)
 			|| (!$collection && $result === type_registry::integer() && !$element instanceof generic_parameter_type)
 			|| (!$collection && $result instanceof generic_parameter_type && !$result->promises(Generic_Capabilities::INTEGER)
@@ -417,6 +478,11 @@ final class Element_Contract
 		return $collection || $element instanceof generic_parameter_type ? $contract : null;
 	}
 
+	private static function has_callback(ast_function_declaration $fn): bool
+	{
+		return array_any($fn->parameters, static fn($p) => $p->type_def() instanceof callback_type_definition);
+	}
+
 	/** Qualify a receiver by its declared binders, independently of the concrete application. */
 	public static function receiver(ast_function_declaration $fn): ?type_definition
 	{
@@ -424,7 +490,8 @@ final class Element_Contract
 		if (!$first || $first->mode === passing_mode::value) return null;
 		$type = $first->type_def();
 		$args = array_values($fn->generic_arguments);
-		if ($type instanceof vector_type_definition && $args === [$type->element_type]) return $type;
+		if ($type instanceof vector_type_definition && $type->element_type === ($args[0] ?? null)
+			&& (count($args) === 1 || self::has_callback($fn) || $fn->return_type_def() instanceof vector_type_definition)) return $type;
 		if ($type instanceof vector_type_definition && $type->element_type instanceof vector_type_definition
 			&& $args === [$type->element_type->element_type]) return $type;
 		if ($type instanceof hash_type_definition && in_array($type->key_type, $args, true)

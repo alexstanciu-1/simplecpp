@@ -107,6 +107,7 @@ final class Scalar_Llvm
 	/** Feed a lowered source unit into the LLVM emitter. */
 	public function unit(structured_unit $unit): void
 	{
+		if ($unit->algorithms || $unit->shared_imports) require_once __DIR__ . '/generics.php';
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof structured_function_symbol) {
 				if ($symbol->abstract) continue;
@@ -119,7 +120,6 @@ final class Scalar_Llvm
 		}
 		// Record replacement providers need the layouts collected from caller bodies.
 		if ($unit->algorithms || $unit->shared_imports) {
-			require_once __DIR__ . '/generics.php';
 			$this->generic_algorithms($unit);
 		}
 	}

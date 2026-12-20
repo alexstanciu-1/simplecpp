@@ -154,7 +154,7 @@ final class Scalar_Function_Lowering
 		}
 		foreach ($fn->parameters as $i => $p) {
 			if ($projection) continue;
-			if ($p->type_def() instanceof generic_parameter_type || ($this->function->signature->shared && Generic_Capabilities::symbolic($p->type_def()))) {
+			if ($p->type_def() instanceof generic_parameter_type || ($this->function->signature->shared && ($p->type_def() instanceof callback_type_definition || Generic_Capabilities::symbolic($p->type_def())))) {
 				$input = new scalar_place("p$i", $p->type_def() instanceof hash_type_definition ? 'table' : 'element');
 				if ($this->integer_element && $p->type_def() instanceof generic_parameter_type && $p->mode === passing_mode::value
 					&& isset($this->function->signature->shared->uses['replace'])) {
@@ -379,6 +379,14 @@ final class Scalar_Function_Lowering
 	{
 		foreach ($statements as $statement) {
 			if (isset($this->function->return_kind)) Scalar_Lowering::unsupported($statement);
+			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->vector_output
+				&& $statement->type_def() instanceof vector_type_definition) {
+				$slot = $this->locals[spl_object_id($statement)] = $this->function->place('element');
+				$this->function->instructions[] = new lowered_vector_construct($slot);
+				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop('dv'), $slot);
+				++$this->next_guard;
+				continue;
+			}
 			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->record
 				&& $statement->type_def() instanceof record_type_definition) {
 				$this->field_places[spl_object_id($statement)] = $this->acquire_fields($statement->initializer);

@@ -124,6 +124,16 @@ trait Scalar_Cpp_Function
 				$text .= "    g_{$step->provider}.commit(&g_{$step->provider}, &{$step->target->name}, {$step->source->name});\n";
 				continue;
 			}
+			if ($step instanceof lowered_callback_invoke) {
+				$text .= "    { auto& cb = *static_cast<const scpp_generic::callback*>({$step->callback->name});"
+					. " cb.invoke(cb.target, {$step->input->name}, {$step->output->name}); }\n";
+				continue;
+			}
+			if ($step instanceof lowered_vector_construct) {
+				$source = $step->source?->name ?? 'nullptr';
+				$text .= "    init({$step->to->name}, $source);\n";
+				continue;
+			}
 			if ($step instanceof lowered_element) {
 				$to = $step->to->name;
 				$from = $step->from->name;

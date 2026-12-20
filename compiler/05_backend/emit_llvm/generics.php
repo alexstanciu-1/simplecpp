@@ -18,6 +18,29 @@ final class Llvm_Generic_Lifetime
 /** Private address convention. Only completed arguments are live at each invoke. */
 final class Llvm_Generics
 {
+	/** Adapt a concrete callback ABI once per physical signature in the consumer. */
+	public static function adapter(string $kind): string
+	{
+		$argument = match (explode('_', $kind)[0]) {
+			'address' => '',
+			'u8' => "  %byte = load i8, ptr %input\n  %word = zext i8 %byte to i64\n",
+			'i64' => "  %word = load i64, ptr %input\n",
+		};
+		$operand = $argument === '' ? 'ptr %input' : 'i64 %word';
+		$store = str_ends_with($kind, '_flag') ? "  %flag = trunc i64 %result to i8\n  store i8 %flag, ptr %out" : '  store i64 %result, ptr %out';
+		return "define internal void @g_callback_$kind(ptr %target, ptr %input, ptr %out) {\n"
+			. "{$argument}  %result = call i64 %target($operand)\n$store\n  ret void\n}\n";
+	}
+
+	/** Native move replacement requires a live empty vector. */
+	public static function construct(generic_collection_layout $layout): string
+	{
+		return "define internal void @g_init_{$layout->value}(ptr %out, ptr %source) nounwind {\n"
+			. "  call void @scpp_{$layout->symbol()}_init(ptr %out)\n  %empty = icmp eq ptr %source, null\n"
+			. "  br i1 %empty, label %done, label %move\nmove:\n"
+			. "  call void @scpp_{$layout->value}_move_replace(ptr %out, ptr %source)\n  br label %done\ndone:\n  ret void\n}\n";
+	}
+
 	/** @param lowered_cleanup_local[] $actions */
 	public static function checked(Llvm_Control $flow, array $actions, string $to, string $from): string
 	{

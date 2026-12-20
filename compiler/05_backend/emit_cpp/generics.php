@@ -49,6 +49,7 @@ final class Cpp_Generics
 	private static function parameter(generic_projection $projection): string
 	{
 		return match ($projection) {
+			generic_projection::initialize => 'scpp_generic::init_fn',
 			generic_projection::equality => 'scpp_generic::equal_fn',
 			generic_projection::table => 'scpp_generic::table_fn',
 			default => 'const scpp_generic::descriptor*',
@@ -160,14 +161,29 @@ final class Cpp_Generics
 	{
 		$kind = $step->callee->output;
 		$forward = $step->callee->forwarded;
-		$args = $forward ? $step->callee->descriptors : array_map(static fn(?string $kind): string => $kind === null ? 'nullptr' : "&g_$kind", $step->callee->descriptors);
-		foreach ($inputs as $input) $args[] = $forward ? $input : "&($input)";
+		$args = $forward ? $step->callee->descriptors : array_map(static function (?string $provider): string {
+			if ($provider === null) return 'nullptr';
+			if (str_starts_with($provider, 'init_')) return '&scpp_generic::construct<' . generic_collection_layout::from(substr($provider, 5))->cpp() . '>';
+			return "&g_$provider";
+		}, $step->callee->descriptors);
+		$setup = '';
+		foreach ($inputs as $i => $input) {
+			if ($adapter = $step->callee->adapters[$i] ?? null) {
+				$source = match (explode('_', $adapter)[0]) {
+					'address' => 'void', 'u8' => 'uint8_t', 'i64' => 'int64_t',
+				};
+				$result = str_ends_with($adapter, '_flag') ? 'uint8_t' : 'int64_t';
+				$setup .= "    auto target$i = $input; auto cb$i = scpp_generic::bind<$source, $result>(target$i);\n";
+				$args[] = "&cb$i";
+			} else $args[] = $forward ? $input : "&($input)";
+		}
 		$type = $step->callee->string_result() ? 'scpp::string' : generic_collection_layout::tryFrom($kind)?->cpp();
 		if (isset(type_registry::NATIVE_STORAGE[$kind])) $type = "scpp::$kind";
 		if ($kind === 'element') $args[] = $step->result;
 		elseif ($step->callee->void) $args[] = 'nullptr';
 		else $args[] = $step->callee->fresh_result ? "storage_$step->result" : ($type ? 'out' : "&$step->result");
 		$call = 'scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ');';
+		if ($setup !== '') $call = "{\n$setup    $call }";
 		if (!$type || $step->callee->fresh_result) return "    $call\n";
 		return "    { alignas($type) unsigned char out[sizeof($type)];\n    $call\n"
 			. "    scpp_generic::live guard{&g_$kind, out};\n    $step->result = static_cast<$type&&>(*reinterpret_cast<$type*>(out)); }\n";

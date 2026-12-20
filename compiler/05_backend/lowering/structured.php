@@ -78,7 +78,7 @@ final class structured_unit
 	public function collect_shared(scalar_function $body): void
 	{
 		foreach ($body->shared_calls as $call) {
-			if (!$call->forwarded) foreach ($call->descriptors as $kind) if ($kind !== null) $this->descriptor($kind);
+			if (!$call->forwarded) foreach ($call->descriptors as $kind) if ($kind !== null && !str_starts_with($kind, 'init_')) $this->descriptor($kind);
 			$this->shared_imports[$call->shared->name] = [$call->shared->projections(), count($call->inputs)];
 		}
 		foreach ($body->closures as $closure) $this->collect_shared($closure);

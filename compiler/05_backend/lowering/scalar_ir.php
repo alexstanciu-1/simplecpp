@@ -316,6 +316,8 @@ final class scalar_signature
 	public private(set) ?scalar_place $fresh_result = null;
 	/** @var list<?string> Null selects the retained append policy for a physical snapshot. */
 	public private(set) array $descriptors = [];
+	/** @var array<int,string> Physical callback adapters by input position. */
+	public private(set) array $adapters = [];
 	/** A symbolic caller passes its own private parameters in the callee's projection order. */
 	public private(set) bool $forwarded = false;
 	public private(set) string $result_slot = 'i64';
@@ -400,11 +402,19 @@ final class scalar_signature
 			$type = $binding->descriptor_type($plan, $i);
 			$this->descriptors[] = match ($projection) {
 				generic_projection::equality => 'equal_' . generic_call_binding::equality_provider($type),
+				generic_projection::initialize => 'init_' . generic_collection_layout::of($type)->value,
 				generic_projection::table => 'policy_' . generic_call_binding::table_policy($binding->parameter_type(0)),
 				generic_projection::element => 'element_' . $this->element_storage($type),
 				generic_projection::storage => Lowered_Declarations::shared_slot($type) ? 'element_shared' : generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
 			};
 		}
+		foreach ($plan->callbacks as $index => $borrow) {
+			$input = $binding->parameter_type($index)->inputs[0];
+			$transport = $borrow || Lowered_Declarations::shared_slot($input) ? 'address'
+				: (Scalar_Function_Lowering::vector_word($input) ?? 'i64');
+			$this->adapters[$index] = $transport . ($binding->parameter_type($index)->result === type_bool::instance() ? '_flag' : '');
+		}
+		if ($plan->callbacks || $plan->vector_output) $this->result_slot = $binding->return_type_def() === type_bool::instance() ? 'u8' : 'i64';
 		if ($plan->fixed_result) $this->result_slot = 'i64';
 	}
 

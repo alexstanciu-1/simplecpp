@@ -162,6 +162,19 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$index = array_search($type, $binders, true);
 			return $index === false ? null : $this->generic_arguments[$index];
 		}
+		if ($type instanceof callback_type_definition) {
+			$result = $this->substitute($binders, $type->result);
+			if (!Type_Resolution::callback_component($result)) return null;
+			$inputs = $modes = [];
+			foreach ($type->inputs as $i => $input) {
+				$value = $this->substitute($binders, $input);
+				$mode = $type->input_mode($i);
+				if (!Type_Resolution::callback_component($value, $mode) || $value->result_protocol()) return null;
+				$inputs[] = $value;
+				if ($mode !== passing_mode::value) $modes[$i] = $mode;
+			}
+			return new callback_type_definition($result, $inputs, $modes, $type->reference_origin, $type->variadic_slot);
+		}
 		if ($type instanceof vector_type_definition) {
 			$value = $this->substitute($binders, $type->element_type);
 			return $value === null ? null : Type_Resolution::collection('vector', $value, null);
@@ -177,6 +190,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Translate a symbolic demand back to the exact canonical type supplied by this call. */
 	public function descriptor_type(shared_generic_plan $plan, int $slot): type_definition
 	{
+		if ($plan->vector_output && $slot === count($this->generic_arguments)) return $this->output;
 		if ($plan->collection === 'hash') return $slot === 0 ? $this->parameters[0]->value_type : $this->parameters[0]->key_type;
 		if (isset($this->generic_arguments[$slot])) return $this->generic_arguments[$slot];
 		$input = array_search($slot, $plan->inputs, true);
@@ -187,6 +201,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
+		// Record member projections cannot stand in for the independent vector result.
+		if ($plan->vector_output && $this->generic_arguments[0] instanceof record_type_definition) return false;
+		if ($plan->vector_output && !in_array(generic_collection_layout::of($this->output),
+			[generic_collection_layout::vector, generic_collection_layout::vector_bool], true)) return false;
 		if ($plan->equality && self::equality_provider($this->generic_arguments[$plan->result]) === null) return false;
 		if (!$plan->whole) {
 			if ($plan->collection === 'hash' && !self::table_policy($this->parameters[0])) return false;
@@ -217,7 +235,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		$physical = [];
 		if ($plan && !$plan->whole) foreach ($plan->inputs as $i => $slot) {
-			if ($slot >= 0 && !self::collection($this->parameters[$i]) && $this->parameters[$i] !== type_string::instance()) $physical[$i] = true;
+			if ($slot >= 0 && !$this->parameters[$i] instanceof callback_type_definition && !self::collection($this->parameters[$i]) && $this->parameters[$i] !== type_string::instance()) $physical[$i] = true;
 		}
 		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback || $physical !== $this->physical_inputs;
 		$this->physical_inputs = $physical;
@@ -245,6 +263,12 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		foreach ($fn->parameters as $i => $p) {
 			if (($p->mode === passing_mode::reference && !($vector && $i === 0) && !($collection && $p->type_def() === $collection)) || $p->effective_default() !== null) return null;
 			$input = $p->type_def();
+			if ($ordinary && $input instanceof callback_type_definition) {
+				$concrete = $binding->substitute($binders, $input);
+				if (!$concrete || !self::callback_provider($concrete)) return null;
+				$binding->parameters[] = $concrete;
+				continue;
+			}
 			if ($collection && $input === $collection) {
 				$concrete = $binding->substitute($binders, $input);
 				if (!$concrete || ($concrete instanceof vector_type_definition && !vector_storage_kind::of($concrete))) return null;
@@ -277,6 +301,21 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (self::collection($output) && !self::copy_provider($output)) return null;
 		$binding->output = $output;
 		return $binding;
+	}
+
+	/** One synchronous input, with an addressable borrow or a private value snapshot. */
+	private static function callback_provider(callback_type_definition $type): bool
+	{
+		if ($type->reference_origin !== null || $type->variadic_slot !== null || count($type->inputs) !== 1
+			|| !in_array($type->result, [type_registry::integer(), type_bool::instance()], true)) return false;
+		$input = $type->inputs[0];
+		return match ($type->input_mode(0)) {
+			passing_mode::readonly_reference => $input === type_registry::integer()
+				|| ($input instanceof vector_type_definition && vector_storage_kind::of($input) !== null),
+			passing_mode::value => in_array($input, [type_registry::integer(), type_bool::instance()], true)
+				|| $input instanceof shared_record_type_definition,
+			default => false,
+		};
 	}
 
 	/** Only representations with established exact equality use this projection. */
