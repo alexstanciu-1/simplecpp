@@ -12,7 +12,8 @@ Doc Status: planning
 | 6. One compiler and shared lowering by default | Committed in `00c60df34` | [Default qualification](measurements.md#goal-6-results) and [12 remaining concrete bodies](coverage.md#concrete-bodies-for-review). |
 | 7. Record projection and method forwarding | Committed in `72fe1c5e3` | [Audit, reuse and qualification](record_forwarding_audit.md) |
 | 8. Whole-value preparation and result delivery | Committed in `62f4692de` | [Operation requirements, visibility trials and measurements](measurements.md#goal-8-results) |
-| 9. Callback composition and independent vector results | Verified on dev002 | [Implementation counts, adapter scaling and performance](measurements.md#goal-9-results) |
+| 9. Callback composition and independent vector results | Committed in `debc12911` | [Implementation counts, adapter scaling and performance](measurements.md#goal-9-results) |
+| 10. Capability composition | Verified on dev002 within current declaration limits | [Matrix, performance and remaining method specializations](goal10.md) |
 
 ## Goal 1 scope
 

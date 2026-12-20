@@ -323,6 +323,8 @@ final class scalar_signature
 	public private(set) string $result_slot = 'i64';
 	/** A transparent managed record borrows its sole member's physical provider. */
 	public private(set) ?string $element_member = null;
+	/** @var array<int,string> Field projection for each managed input, independent of the result. */
+	public private(set) array $input_members = [];
 
 	/** CONSTRUCTOR */
 	/**
@@ -404,9 +406,14 @@ final class scalar_signature
 				generic_projection::equality => 'equal_' . generic_call_binding::equality_provider($type),
 				generic_projection::initialize => 'init_' . generic_collection_layout::of($type)->value,
 				generic_projection::table => 'policy_' . generic_call_binding::table_policy($binding->parameter_type(0)),
-				generic_projection::element => 'element_' . $this->element_storage($type),
+				generic_projection::element => 'element_' . $this->element_storage($type, $i === $plan->result),
 				generic_projection::storage => Lowered_Declarations::shared_slot($type) ? 'element_shared' : generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
 			};
+		}
+		foreach ($plan->inputs as $index => $slot) {
+			$input = $binding->parameter_type($index);
+			if ($input instanceof record_type_definition && Lowered_Declarations::managed_record($input))
+				$this->input_members[$index] = current($input->declaration->fields)->short_name;
 		}
 		foreach ($plan->callbacks as $index => $borrow) {
 			$input = $binding->parameter_type($index)->inputs[0];
@@ -419,20 +426,26 @@ final class scalar_signature
 	}
 
 	/** Aggregate slots retain their physical type through the result reload. */
-	private function element_storage(type_definition $type): string
+	private function element_storage(type_definition $type, bool $result = true): string
 	{
 		if ($type instanceof native_module_value) return $type->name;
 		if ($type === type_string::instance()) return 'string';
 		if ($layout = generic_collection_layout::of($type)) return $layout->value;
 		if ($owner = Lowered_Declarations::sequence_handle($type)) return $owner->value;
 		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
-			$this->element_member = current($type->declaration->fields)->short_name;
-			if (!$this->shared->fixed_result) $this->output = 'string';
+			if ($result) {
+				$this->element_member = current($type->declaration->fields)->short_name;
+				if (!$this->shared->fixed_result) $this->output = 'string';
+			}
 			return 'string';
 		}
-		if ($type instanceof record_type_definition) return $this->result_slot = 'r_' . Lowered_Declarations::symbol($type->name);
-		if ($type instanceof nullable_type_definition) return $this->result_slot = carrier_storage::direct_name($type);
-		return $this->result_slot = Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type);
+		$kind = match (true) {
+			$type instanceof record_type_definition => 'r_' . Lowered_Declarations::symbol($type->name),
+			$type instanceof nullable_type_definition => carrier_storage::direct_name($type),
+			default => Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type),
+		};
+		if ($result) $this->result_slot = $kind;
+		return $kind;
 	}
 
 	public function owner_result(): bool

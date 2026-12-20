@@ -140,9 +140,16 @@ final class Element_Contract
 			if ($s instanceof ast_return_statement) return $s->value instanceof ast_name_expression
 				&& $s->value->type_def() === $this->vector_output && $s->value->local_binding() instanceof ast_local_declaration;
 		}
-		if ($this->whole) {
+		if ($this->whole && $s::class === ast_assignment_statement::class && $s->local_def()->type_def() instanceof generic_parameter_type) {
+			if ($s->operator || $s->local_def() instanceof ast_parameter_declaration || $s->conversion() !== value_conversion::identity
+				|| !$s->local_def()->type_def()->promises(Generic_Capabilities::ELEMENT)) return false;
+			$this->replacement = true;
+			if (!$s->value instanceof ast_name_expression) ++$this->slots;
+			return $this->storage($s->value);
+		}
+		if ($this->whole && ($s instanceof ast_return_statement || $s::class === ast_local_declaration::class)) {
 			if ($s instanceof ast_return_statement) return $s->value && $s->conversion() === value_conversion::identity && $this->storage($s->value);
-			if ($s::class !== ast_local_declaration::class || !$s->initializer || $s->initialization() !== value_conversion::identity) return false;
+			if (!$s->initializer || $s->initialization() !== value_conversion::identity) return false;
 			if ($s->type_def() === type_registry::integer()) return $this->storage($s->initializer);
 			$slot = array_search($s->type_def(), $this->binders, true);
 			if ($slot === false) return false;
@@ -367,10 +374,15 @@ final class Element_Contract
 				equality: isset($this->record->providers['eq']), fixed_result: $fn->return_type_def() === type_bool::instance(), record: $this->record);
 		}
 		if ($this->whole) {
-			if ($fn->is_async || $fn->returns_reference || !shared_generic_plan::fits($this->slots, 7)) return null;
+			if ($fn->is_async || $fn->returns_reference || $this->equality || !shared_generic_plan::fits($this->slots, 7)) return null;
 			$inputs = $shapes = [];
 			foreach ($fn->parameters as $parameter) {
 				$i = array_search($parameter->type_def(), $this->binders, true);
+				if ($i === false && $parameter->mode === passing_mode::value
+					&& in_array($parameter->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
+					$inputs[] = -1;
+					continue;
+				}
 				if ($i === false || $parameter->mode === passing_mode::reference) return null;
 				$inputs[] = $i;
 				if ($i >= count($fn->generic_arguments)) $shapes[$i] = $parameter->type_def()->name;
@@ -381,7 +393,7 @@ final class Element_Contract
 			$single = !$shapes && !$this->edges && $result !== false && array_all($this->required, static fn($i) => $i === $result);
 			return new shared_generic_plan($fn->name(), $inputs, $result === false ? null : $result,
 				array_all($fn->parameters, static fn($p) => $p->mode === passing_mode::value), $shapes,
-				$this->required, $this->slots, $this->edges, $this->cost, storage_only: true, fixed_result: $result === false, whole: !$single);
+				$this->required, $this->slots, $this->edges, $this->cost, storage_only: !$this->replacement, fixed_result: $result === false, replacement: $this->replacement, whole: !$single);
 		}
 		$type = $this->element;
 		$binders = array_values($fn->generic_arguments);
@@ -466,8 +478,9 @@ final class Element_Contract
 		$contract->whole = generic_call_binding::collection($result)
 			|| (!$collection && $result === type_registry::integer() && !$element instanceof generic_parameter_type)
 			|| (!$collection && $result instanceof generic_parameter_type && !$result->promises(Generic_Capabilities::INTEGER)
-				&& array_all($fn->parameters, static fn($p) => $p->type_def() instanceof generic_parameter_type)
-				&& array_any($fn->parameters, static fn($p) => $p->mode === passing_mode::value && $p->type_def() !== $result));
+				&& array_all($fn->parameters, static fn($p) => $p->type_def() instanceof generic_parameter_type
+					|| in_array($p->type_def(), [type_registry::integer(), type_bool::instance()], true))
+				&& array_any($fn->parameters, static fn($p) => $p->mode === passing_mode::value && $p->type_def() instanceof generic_parameter_type && $p->type_def() !== $result));
 		if ($contract->whole) {
 			foreach ($fn->parameters as $p) {
 				$type = $p->type_def();

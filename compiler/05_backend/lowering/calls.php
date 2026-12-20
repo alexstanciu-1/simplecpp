@@ -482,8 +482,8 @@ trait Scalar_Calls
 			};
 		}
 		if ($callee?->has_receiver()) return $this->method_call($site, $signature, $destination);
-		if (!$signature->void && $signature->output === 'i64' && ($this->staged_record_boundary($site, $signature, $callee) !== null || $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
-			$result = $this->function->place();
+		if ($destination === null && !$signature->void && $signature->output === 'i64' && ($this->staged_record_boundary($site, $signature, $callee) !== null || $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
+			$result = $this->function->place($signature->result_slot);
 			$this->scoped(function () use ($result, $site, $signature) {
 				$this->function->store($result, $this->bound_call($site, $signature, null));
 			});
@@ -615,8 +615,8 @@ trait Scalar_Calls
 		if ($signature->shared !== null) {
 			foreach ($ordered as $i => $value) {
 				if ($value instanceof scalar_place) {
-					if ($signature->element_member !== null && $signature->shared->inputs[$i] === $signature->shared->result) {
-						$ordered[$i] = $this->function->field($value, $signature->element_member);
+					if (isset($signature->input_members[$i])) {
+						$ordered[$i] = $this->function->field($value, $signature->input_members[$i]);
 					}
 					// Only adapt a normalized narrow borrow after all written arguments have run.
 					if ($signature->inputs[$i] === 'view'

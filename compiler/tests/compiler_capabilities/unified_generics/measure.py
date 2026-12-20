@@ -13,6 +13,9 @@ from run import build, cc, execute, measure, root, run, src
 records = '--records' in sys.argv
 here = Path(__file__).parent
 callbacks = '--callbacks' in sys.argv
+composition = '--composition' in sys.argv
+if composition:
+    here = here.parent / 'unified_composition'
 if callbacks:
     here = here.parent / 'unified_callbacks'
 if records:
@@ -36,7 +39,7 @@ def compile_one(key, iteration):
     policy = 'visible' if mode.endswith('visible') else 'shared'
     env = dict(os.environ, SCPP_SHARED_GENERICS=str(int(mode != 'spec')) if old else 'unified',
                SCPP_GENERIC_VISIBILITY=policy)
-    if callbacks and mode.startswith('old'):
+    if (callbacks or composition) and mode.startswith('old'):
         env['SCPP_SHARED_GENERICS'] = 'unified'
     dest = root / ('split' + backend + mode)
     start = time.perf_counter()
@@ -62,6 +65,8 @@ with (root / 'results.csv').open('w') as stream:
                  'constant,identity,constant_add,add,twice,twice_i32,branch,control,string_loop')
     if callbacks:
         workloads = 'predicate,identity,constant_lambda,borrow,map1,map8,flags8,lambda,flag'
+    if composition:
+        workloads = 'flag,true_arm,replace_constant,pair,replace,false_arm,bool_input,string_input,string_output'
     writer.writerow(('backend,mode,php_ms,lower_emit_ms,php_peak,native_ms,total_ms,frontend_ms,backend_ms,optimizer_ms,link_ms,emitted,ir,text,stripped,hot_calls,' + workloads).split(','))
     for key in sorted(keys):
         writer.writerow([*key.split('-')[1:3], *compile_times[key], *sizes[key][:4],

@@ -79,7 +79,7 @@ trait Lowered_Record_Values
 	{
 		if ($layout->has_heap_only_subobjects()) throw new \RuntimeException("Inline record storage is unavailable for {$layout->name}'s owned subobjects");
 		$slot = $this->function->place($layout->name);
-		$this->function->instructions[] = new lowered_record_begin($slot);
+		if ($layout->managed_value) $this->function->instructions[] = new lowered_record_begin($slot);
 		$this->begin_record_members($slot, $layout);
 		return $slot;
 	}

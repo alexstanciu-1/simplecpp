@@ -78,7 +78,7 @@ final class shared_generic_plan
 		if (!$this->whole) return ['d0' => [$this->result, generic_projection::element]]
 			+ ($this->equality ? ['eq' => [$this->result, generic_projection::equality]] : []);
 		$ordered = [];
-		foreach ($this->needs as $i) $ordered["d$i"] = [$i, generic_projection::storage];
+		foreach ($this->needs as $i) $ordered["d$i"] = [$i, $this->shapes ? generic_projection::storage : generic_projection::element];
 		return $ordered;
 	}
 
@@ -140,7 +140,8 @@ final class generic_visibility
 	 * Apply only to the acyclic, budgeted set selected in the consumer unit. */
 	public function inline(shared_generic_plan $plan): bool
 	{
-		return isset($this->plans[$plan->name]) && ($this->force || ($plan->record && $plan->cost <= 12) || ($plan->edges && $plan->cost <= 8));
+		return isset($this->plans[$plan->name]) && ($this->force || ($plan->record && $plan->cost <= 12)
+			|| ($plan->whole && !$plan->shapes && $plan->cost <= 8) || ($plan->edges && $plan->cost <= 8));
 	}
 }
 

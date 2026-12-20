@@ -46,7 +46,8 @@ foreach (['int float string int', 'int int8 int16 int32 byte uint16 uint32', 'in
 			$descriptors += count($unit->descriptors);
 			foreach ($unit->symbols as $symbol) $calls += count($symbol->body->shared_calls ?? []);
 		}
-		$kinds = [5, 11, 11, 2, 2][$row];
+		// Pairs carry two physical Element descriptors and their two copy providers.
+		$kinds = [5, 11, 11, 2, 4][$row];
 		if ($calls !== $mode * count($types) || $algorithms !== 2 * $mode || $descriptors !== $mode * $kinds) {
 			throw new RuntimeException("Unexpected calls $calls, algorithms $algorithms, descriptors $descriptors");
 		}

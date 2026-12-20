@@ -156,7 +156,7 @@ final class Scalar_Function_Lowering
 			if ($projection) continue;
 			if ($p->type_def() instanceof generic_parameter_type || ($this->function->signature->shared && ($p->type_def() instanceof callback_type_definition || Generic_Capabilities::symbolic($p->type_def())))) {
 				$input = new scalar_place("p$i", $p->type_def() instanceof hash_type_definition ? 'table' : 'element');
-				if ($this->integer_element && $p->type_def() instanceof generic_parameter_type && $p->mode === passing_mode::value
+				if ($this->integer_element && $p->type_def() === $this->binders[$this->function->signature->shared->result] && $p->mode === passing_mode::value
 					&& isset($this->function->signature->shared->uses['replace'])) {
 					$copy = $this->function->place('element');
 					$this->function->instructions[] = new lowered_element(element_action::bytes, $copy, $input);
@@ -419,13 +419,14 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() instanceof generic_parameter_type) {
 				$target = $this->locals[spl_object_id($statement->local_def())];
+				$provider = $this->function->signature->shared->whole ? $this->descriptor_for($statement->local_def()->type_def()) : 'd0';
 				if ($statement->value instanceof ast_name_expression && $statement->value->type_def() instanceof generic_parameter_type) {
-					$this->function->instructions[] = new lowered_element(element_action::replace, $target, $this->reference($statement->value));
+					$this->function->instructions[] = new lowered_element(element_action::replace, $target, $this->reference($statement->value), $provider);
 					continue;
 				}
 				$temp = $this->function->place('element');
 				$this->element_construct($temp, $statement->value);
-				$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp);
+				$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp, $provider);
 				continue;
 			}
 			$plain_local = $statement::class === ast_local_declaration::class || $statement instanceof ast_assignment_snapshot;

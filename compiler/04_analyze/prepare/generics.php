@@ -206,7 +206,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($plan->vector_output && !in_array(generic_collection_layout::of($this->output),
 			[generic_collection_layout::vector, generic_collection_layout::vector_bool], true)) return false;
 		if ($plan->equality && self::equality_provider($this->generic_arguments[$plan->result]) === null) return false;
-		if (!$plan->whole) {
+		if (!$plan->whole || !$plan->shapes) {
 			if ($plan->collection === 'hash' && !self::table_policy($this->parameters[0])) return false;
 			if ($plan->collection === 'rows') return self::element_provider($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
@@ -234,7 +234,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
 		$physical = [];
-		if ($plan && !$plan->whole) foreach ($plan->inputs as $i => $slot) {
+		if ($plan && (!$plan->whole || !$plan->shapes)) foreach ($plan->inputs as $i => $slot) {
 			if ($slot >= 0 && !$this->parameters[$i] instanceof callback_type_definition && !self::collection($this->parameters[$i]) && $this->parameters[$i] !== type_string::instance()) $physical[$i] = true;
 		}
 		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback || $physical !== $this->physical_inputs;
