@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/record_projection.php';
+
 /** Store ordered substitutions independently of the declarations owned by this generation. */
 final class generic_call_edge
 {
@@ -11,13 +13,13 @@ final class generic_call_edge
 	public private(set) string $target;
 
 	/** @param list<type_definition> $binders */
-	public function __construct(generic_call_binding $call, array $binders, public private(set) bool $collection)
+	public function __construct(generic_call_binding|ast_function_declaration $call, array $binders, public private(set) bool $collection)
 	{
-		$this->target = $call->name();
+		$this->target = $call instanceof generic_call_binding ? $call->name()
+			: ($call->generic_method_origin ?? $call->generic_origin)->name();
 		$arguments = [];
-		foreach ($call->generic_arguments as $type) {
-			$index = array_search($type, $binders, true);
-			$arguments[] = $index === false ? $type->name : $index;
+		foreach ($call instanceof generic_call_binding ? $call->generic_arguments : record_projection::binders($call) as $type) {
+			$arguments[] = record_projection::position($type, $binders) ?? $type->name;
 		}
 		$this->arguments = $arguments;
 	}
@@ -39,7 +41,7 @@ final class Element_Contract
 
 	/** CONSTRUCTOR */
 	/** @param list<type_definition> $binders */
-	private function __construct(private type_definition $element, private array $binders, private ?type_definition $collection)
+	private function __construct(private type_definition $element, private array $binders, private ?type_definition $collection, private ?record_projection $record = null)
 	{
 	}
 
@@ -125,10 +127,28 @@ final class Element_Contract
 		} elseif ($s instanceof ast_while_statement) {
 			if (!$this->expression($s->condition)) return false;
 		} elseif ($s::class === ast_local_declaration::class) {
+			if ($this->record && $s->type_def() instanceof record_type_definition) {
+				if (!$s->type_def()->declaration->is_data || $s->type_def()->declaration->method('__destruct')) return false;
+				foreach ($s->type_def()->declaration->fields as $field) {
+					if (!$this->record->require_type($field->type_def(), $this->binders)) return false;
+					++$this->slots;
+				}
+				return $s->initializer && $this->expression($s->initializer);
+			}
+			if ($this->record && $s->type_def() instanceof generic_parameter_type) {
+				++$this->slots;
+				return $s->initializer && $this->record->require_type($s->type_def(), $this->binders) && $this->expression($s->initializer);
+			}
 			if ($s->type_def() !== $this->element || !$s->initializer || !$this->delivery($s->initializer)) return false;
 			++$this->slots;
 		} elseif ($s::class === ast_assignment_statement::class) {
 			$type = $s->local_def()->type_def();
+			if ($this->record) {
+				if ($s->operator || $s->local_def() instanceof ast_parameter_declaration || $s->conversion() !== value_conversion::identity) return false;
+				if (!$type instanceof record_type_definition && !$type instanceof generic_parameter_type) return false;
+				$this->slots += $type instanceof record_type_definition ? count($type->declaration->fields) : 1;
+				return $this->expression($s->value);
+			}
 			if ($type === $this->element) {
 				$this->replacement = true;
 				if ($s->operator) return $this->element->promises(Generic_Capabilities::INTEGER)
@@ -154,6 +174,46 @@ final class Element_Contract
 	private function expression(ast_expression $value): bool
 	{
 		++$this->cost;
+		if ($this->record) {
+			if ($value instanceof ast_field_expression || $value instanceof ast_name_expression || $value instanceof ast_this_expression) {
+				$base = $value instanceof ast_field_expression ? $value->receiver : $value;
+				if (!$base instanceof ast_this_expression && !($base instanceof ast_name_expression && $base->local_binding() instanceof ast_local_binding)) return false;
+				$this->record->read($base, $value instanceof ast_field_expression ? $value->field : null);
+				return true;
+			}
+			if ($value instanceof ast_string_expression || $value instanceof ast_integer_expression) return true;
+			if ($value instanceof ast_index_expression) {
+				$base = $value->receiver;
+				if ($base->type_def() instanceof hash_type_definition) {
+					if (!$base instanceof ast_field_expression || !$base->receiver instanceof ast_this_expression
+						|| $base->type_def()->value_type !== $this->binders[0] || !$value->index instanceof ast_name_expression) return false;
+					$this->record->table($base->field);
+				} elseif (!$base->type_def() instanceof vector_type_definition || $base->type_def()->element_type !== $this->binders[0]) return false;
+				return $this->expression($base) && $this->expression($value->index);
+			}
+			if ($value instanceof ast_binary_expression) {
+				$type = $value->left->type_def();
+				return $type instanceof generic_parameter_type && $type === $value->right->type_def()
+					&& in_array($value->operator, [binary_operator::identical, binary_operator::not_identical, binary_operator::equal, binary_operator::not_equal], true)
+					&& $this->record->require_type($type, $this->binders, true)
+					&& $this->expression($value->left) && $this->expression($value->right);
+			}
+			$call = $value->record_call ?? null;
+			if ($call) {
+				if (count($call->arguments) !== count($value->type_def()->declaration->fields)) return false;
+			} elseif ($value instanceof ast_call_expression && $value->has_direct_signature()) {
+				$call = $value;
+				$target = $call->implementation();
+				if (!$target instanceof generic_call_binding && !($target instanceof ast_function_declaration && ($target->generic_method_origin || $target->generic_origin))) return false;
+				if ($call->receiver && !$this->expression($call->receiver)) return false;
+				$this->edges[] = new generic_call_edge($target, $this->binders, false);
+			} else return false;
+			foreach ($call->arguments as $i => $arg) {
+				if ($call->conversion($i) !== value_conversion::identity || !$this->expression($arg)) return false;
+				++$this->slots;
+			}
+			return true;
+		}
 		if ($this->collection && $value instanceof ast_index_expression) {
 			$this->slot_access = true;
 			return $this->receiver_name($value->receiver) && $this->index($value->index);
@@ -212,6 +272,13 @@ final class Element_Contract
 	/** Prove the address convention before any concrete use. */
 	public function summary(ast_function_declaration $fn): ?shared_generic_plan
 	{
+		if ($this->record) {
+			if ($fn->is_async || $fn->returns_reference || !shared_generic_plan::fits($this->slots)
+				|| !$this->record->finish($fn, $this->binders)) return null;
+			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
+				0, null, null, null, [], [], [], false, [], edges: $this->edges, cost: $this->cost,
+				equality: isset($this->record->providers['eq']), fixed_result: $fn->return_type_def() === type_bool::instance(), record: $this->record);
+		}
 		$type = $this->element;
 		$binders = array_values($fn->generic_arguments);
 		$result = array_search($type, $binders, true);
@@ -252,55 +319,13 @@ final class Element_Contract
 	}
 
 	/** STATIC METHODS */
-	/** Qualify field projection on a transparent data result with no escaping local.
-	 * The ordinary constructor has already settled field order and conversions. */
-	public static function product(ast_function_declaration $fn, string $name): ?shared_generic_plan
-	{
-		$type = $fn->return_type_def();
-		if (!$type instanceof record_type_definition || !$type->declaration->generic_origin
-			|| !$type->declaration->is_data || $fn->is_async || $fn->returns_reference) return null;
-		$body = $fn->body()->statements;
-		if (count($body) !== 2 || $body[0]::class !== ast_local_declaration::class || !$body[1] instanceof ast_return_statement
-			|| !$body[1]->value instanceof ast_name_expression || !$body[1]->value->refers_to($body[0]) || $body[0]->type_def() !== $type) return null;
-		$source = $body[0]->initializer;
-		$fields = count($type->declaration->fields);
-		if (!$fields) return null;
-		if (!$source instanceof ast_this_expression) {
-			$call = $source->record_call ?? null;
-			if (!$call || count($call->arguments) !== $fields) return null;
-			foreach ($call->arguments as $i => $argument) {
-				if ($call->conversion($i) !== value_conversion::identity) return null;
-				if ($argument instanceof ast_name_expression && $argument->local_binding() instanceof ast_parameter_declaration) continue;
-				if (!$argument instanceof ast_field_expression || !$argument->receiver instanceof ast_this_expression) return null;
-			}
-		}
-		foreach ($fn->parameters as $p) {
-			if ($p->mode !== passing_mode::value || $p->effective_default() !== null) return null;
-		}
-		$count = count($fn->parameters) + ($fn->has_receiver() ? count($fn->parent->fields) : 0) + $fields;
-		return new shared_generic_plan($name, array_fill(0, $count, 0), null, null, null, null, [], [], [],
-			false, [], fields: $fields);
-	}
-
-	/** Concrete record identities stay in the signature. Only independent field storage crosses the call. */
-	public static function bind_product(ast_function_declaration $header, ast_function_declaration $abstract, string $name): bool
-	{
-		if (!$abstract->optional_body()?->is_prepared()) return false;
-		$plan = self::product($abstract, $name);
-		if (!$plan || !$header->return_type_def() instanceof record_type_definition) return false;
-		$record = $header->return_type_def()->declaration;
-		if ($record->method('__destruct') || $record->base_reference || $record->is_restricted_union) return false;
-		foreach ($record->fields as $field) {
-			$type = $field->type_def();
-			if ($type !== type_registry::integer() && $type !== type_float64::instance() && $type !== type_string::instance() && !($type instanceof enum_type_definition && $type->backing()->integer_fits_int64())) return false;
-		}
-		$abstract->summarize_generic($plan);
-		$header->bind_shared_body($abstract);
-		return true;
-	}
 	/** Keep binder identity while the ordinary body is being prepared. */
 	public static function begin(ast_function_declaration $fn): ?self
 	{
+		if (record_projection::applies($fn)) {
+			$binders = record_projection::binders($fn);
+			return new self($fn->return_type_def(), $binders, null, new record_projection());
+		}
 		$collection = self::receiver($fn);
 		$binders = array_values($fn->generic_arguments);
 		$element = $collection instanceof hash_type_definition ? $collection->value_type

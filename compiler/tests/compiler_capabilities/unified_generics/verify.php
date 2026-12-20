@@ -29,7 +29,7 @@ foreach ((new Lowering_Publication($program))->finish() as $unit) {
 	}
 }
 sort($actual);
-if (!$unrequested || $actual !== ['add_ten', 'borrowed', 'change_to', 'choose_second', 'copy_only', 'diamond', 'identity', 'pass_integer', 'relay', 'reversed', 'rotate', 'select_value', 'snapshot', 'step_left', 'step_right', 'twice'])
+if (!$unrequested || $actual !== ['Slot::duplicate', 'add_ten', 'borrowed', 'change_to', 'choose_second', 'copy_only', 'diamond', 'identity', 'pass_integer', 'relay', 'reversed', 'rotate', 'select_value', 'snapshot', 'step_left', 'step_right', 'twice'])
 	throw new RuntimeException('Incomplete coverage ' . implode(',', $actual));
 
 $root = $argv[1];

@@ -1,0 +1,16 @@
+function receiver(): Slot<int> {
+    echo "r";
+    $a Slot<int> = {value: 21};
+    return $a;
+}
+function argument(): int { echo "a"; return 18; }
+$a Slot<int> = {value: 4};
+$b Slot<string> = {value: "bee"};
+echo receiver()->relay<int>(argument()), "|";
+echo $a->read(), $b->read(), "|", $a->relay<string>("x"), $b->relay<int>(2), "|";
+$p = through<int,string>(7, "hello");
+$q = branch_copy<string,int>($p, false);
+$r = branch_copy<string,int>($q, true);
+echo $p->read(), $q->right, $r->left, "|";
+$s = through<string,int>("world", 8);
+echo $s->read(), $s->right;

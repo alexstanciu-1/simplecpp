@@ -9,7 +9,8 @@ Doc Status: planning
 | 3. Collection algorithms | Committed in `1978ee44b`, experimental | See the [collection coverage](coverage.md#goal-3-observations) and [dev002 results](measurements.md#goal-3-results). |
 | 4. Consolidation and default policy | Committed in `df4d3473c`, experimental | See [coverage](coverage.md#goal-4-observations) and [dev002 results](measurements.md#goal-4-results). Specialization remains the default. |
 | 5. Physical providers and generic composition | Committed in `2effc14dc`, experimental | [Reuse ordinary operations through direct and forwarded calls](#goal-5--physical-providers-and-generic-composition). |
-| 6. One compiler and shared lowering by default | Implemented, under review | [Default qualification](measurements.md#goal-6-results) and [12 remaining concrete bodies](coverage.md#concrete-bodies-for-review). |
+| 6. One compiler and shared lowering by default | Committed in `00c60df34` | [Default qualification](measurements.md#goal-6-results) and [12 remaining concrete bodies](coverage.md#concrete-bodies-for-review). |
+| 7. Record projection and method forwarding | Verified on dev002 | [Audit, reuse and qualification](record_forwarding_audit.md) |
 
 ## Goal 1 scope
 

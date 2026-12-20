@@ -405,7 +405,7 @@ final class lowered_cleanup_edge
 	/** STATIC METHODS */
 	private static function transfers(lowered_cleanup_local $local, scalar_place $target): bool
 	{
-		return ($local->destructor instanceof lowered_destructor || $local->destructor instanceof inline_member_reset)
+		return ($local->destructor instanceof lowered_destructor || $local->destructor instanceof inline_member_reset || $local->destructor instanceof lowered_descriptor_drop)
 			&& ($local->receiver === $target || $local->receiver->aggregate === $target);
 	}
 

@@ -1,0 +1,24 @@
+function pass_through<T>(T $x): T {
+    return $x;
+}
+
+function pair_of<T,U>(T $first, U $second): Pair<T,U> {
+    $record Pair<T,U> = {right: $second, left: $first};
+    $extra = $record;
+    return $extra;
+}
+
+function branch_copy<T,U>(Pair<T,U> $pair, bool $first): Pair<T,U> {
+    $local = $pair;
+    if ($first) {
+        return $local;
+    }
+    $local = $pair;
+    return $local;
+}
+
+function through<T,U>(T $a, U $b): Pair<U,T> {
+    $local = pair_of<T,U>($a, $b);
+    $survives = pass_through<T>($a);
+    return $local->reversed();
+}

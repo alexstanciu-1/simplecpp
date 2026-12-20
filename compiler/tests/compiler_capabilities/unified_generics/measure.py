@@ -10,10 +10,13 @@ import time
 sys.path.insert(0, 'experiments/generic_visibility')
 from run import build, cc, execute, measure, root, run, src
 
+records = '--records' in sys.argv
 here = Path(__file__).parent
+if records:
+    here = here.parent / 'unified_records'
 app = root / 'input'
 app.mkdir()
-for name in ['module.json', 'leaf.phs', 'use.phs']:
+for name in json.loads((here / 'module.json').read_text())['sources'] + ['module.json']:
     shutil.copy(here / name, app / name)
 shutil.copy(here / 'workload.inc', app / 'main.phs')
 keys = []
@@ -50,7 +53,9 @@ times = measure(keys, timed, 11)
 (root / 'samples.json').write_text(json.dumps(samples))
 with (root / 'results.csv').open('w') as stream:
     writer = csv.writer(stream, lineterminator='\n')
-    writer.writerow('backend,mode,php_ms,lower_emit_ms,php_peak,native_ms,total_ms,emitted,ir,text,stripped,hot_calls,constant,identity,constant_add,add,twice,twice_i32,branch,control,string_loop'.split(','))
+    workloads = ('constant,read,constant_relay,relay,construct,through,branch,mixed,string_read' if records else
+                 'constant,identity,constant_add,add,twice,twice_i32,branch,control,string_loop')
+    writer.writerow(('backend,mode,php_ms,lower_emit_ms,php_peak,native_ms,total_ms,emitted,ir,text,stripped,hot_calls,' + workloads).split(','))
     for key in sorted(keys):
         writer.writerow([*key.split('-')[1:3], *compile_times[key], *sizes[key][:4],
                          sum(v[0] for v in sizes[key][4].values()), *times[key]])

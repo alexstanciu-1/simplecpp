@@ -24,6 +24,8 @@ trait Scalar_Expressions
 	/** A named scalar first borrowed here acquires one stable slot for all later uses. */
 	private function reference(ast_expression $argument): scalar_place
 	{
+		if ($argument instanceof ast_field_expression && $this->function->signature->shared?->record)
+			return $this->field_source($argument->receiver)[$argument->field];
 		if (($moved = self::moved_source($argument)) !== null)
 			return $this->reference($moved);
 		if ($this->guarded_receivers && ($selected = $this->guarded_receivers[spl_object_id($argument)] ?? null) !== null) return $selected;
@@ -117,6 +119,12 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($this->function->signature->shared?->record && ($value instanceof ast_name_expression || $value instanceof ast_field_expression)
+			&& in_array($value->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
+			$word = $this->function->place();
+			$this->function->instructions[] = new lowered_element($value->type_def() === type_bool::instance() ? element_action::flag : element_action::word, $word, $this->reference($value));
+			return $this->function->load($word);
+		}
 		if ($value instanceof ast_binary_expression && $this->function->signature->shared?->equality && $value->left->type_def() instanceof generic_parameter_type)
 			return $this->element_comparison($value);
 		if ($this->integer_element && $value instanceof ast_cast_expression) {

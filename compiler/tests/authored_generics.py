@@ -100,8 +100,11 @@ def verify_retained(work, app, php):
 def verify_record_retained(work, app, php, quick):
     unified = os.getenv('SCPP_SHARED_GENERICS', 'unified') in ('', '1', 'unified')
 
-    def check_route_change(report, owner, *consumers):
+    def check_route_change(report, owner, *consumers, visible=()):
+        # A visible implementation adds dependencies even when its calling convention stays stable.
         expected = [owner, *consumers] if unified else [owner]
+        if unified and os.getenv('SCPP_GENERIC_VISIBILITY', 'visible') in ('visible', 'inline'):
+            expected.extend(visible)
         assert sorted(Path(unit).name for unit in report['emitted_sources']) == sorted(expected), report
 
     layout = app / 'located.phs'
@@ -237,20 +240,20 @@ make_binding<unique<GenericOwner>, int>(1, 2);
             if label == 'no-op':
                 assert actual['preparation']['prepared'] == 0 and not actual['emitted_sources'], actual
             if label == 'method body edit':
-                check_route_change(actual, 'located.phs', 'main.phs', 'selection.phs')
+                check_route_change(actual, 'located.phs', 'main.phs', 'selection.phs', visible=('inferred_caller.phs',))
                 assert generated != before, label
             if label == 'switch explicit method call to inference':
                 assert not any(path.endswith('/located.phs') for path in actual['emitted_sources']), actual
             if label == 'switch explicit call to inference':
                 assert not any(path.endswith('/selection.phs') for path in actual['emitted_sources']), actual
             if label == 'explicit function body edit':
-                check_route_change(actual, 'selection.phs', 'main.phs')
+                check_route_change(actual, 'selection.phs', 'main.phs', 'inferred_caller.phs')
                 assert generated != before, label
             if label == 'two-parameter method body edit':
-                check_route_change(actual, 'binding.phs', 'main.phs', 'selection.phs')
+                check_route_change(actual, 'binding.phs', visible=('main.phs',))
                 assert generated != before, label
             if label == 'two-binder body edit':
-                check_route_change(actual, 'generic_calls.phs', 'main.phs')
+                check_route_change(actual, 'generic_calls.phs', visible=('main.phs',))
                 assert generated != before, label
             if label == 'one type pair loses its last caller':
                 definitions = re.compile(rb'^\w+ (fn_\w*make_binding\w*)\(', re.MULTILINE)

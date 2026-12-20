@@ -64,7 +64,7 @@ trait Scalar_Llvm_Function
 			default => $name,
 		};
 		$this->scalar_helpers[$helper] = "declare $name(ptr$decl)\n";
-		$text = str_contains($args, '.width') ? "  %$id.width = load i64, ptr %d0\n" : '';
+		$text = str_contains($args, '.width') ? "  %$id.width = load i64, ptr %$s->stride\n" : '';
 		$text .= $flow->call("$name(ptr $base$args)", $type === 'void' ? '' : ($s->slot?->name ?? $id), $actions);
 		return $type === 'i64' ? $text . "  store i64 %$id, ptr $out\n" : $text;
 	}
@@ -155,13 +155,20 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof collection_leaf) {
-				$text .= $this->collection_leaf($step, $flow, $actions, $fn->signature->shared->collection === 'hash');
+				$text .= $this->collection_leaf($step, $flow, $actions, $step->receiver->type === 'table');
+				continue;
+			}
+			if ($step instanceof lowered_field_commit) {
+				$id = $flow->name('commit');
+				$text .= "  %$id = load ptr, ptr getelementptr ({ i64, i64, ptr, ptr, ptr, i64, i64, ptr, ptr }, ptr @g_$step->provider, i32 0, i32 7)\n"
+					. "  call void %$id(ptr @g_$step->provider, ptr %{$step->target->name}, ptr %{$step->source->name}) nounwind\n";
 				continue;
 			}
 			if ($step instanceof lowered_element) {
 				$to = $step->to->name;
 				$from = $step->from->name;
 				$args = "(ptr %$step->descriptor, ptr %$to, ptr %$from)";
+				$commit = $step->descriptor === 'd0' ? 'commit' : "$step->descriptor.commit";
 				$assign = $step->descriptor === 'd0' ? 'assign' : "$step->descriptor.assign";
 				$copy = $step->descriptor === 'd0' ? 'copy' : "$step->descriptor.copy";
 				if ($step->action === element_action::truncate) {
@@ -178,7 +185,9 @@ trait Scalar_Llvm_Function
 				$text .= match ($step->action) {
 					element_action::copy => $flow->call("void %$copy$args", '', $actions),
 					element_action::replace => $flow->call("void %$assign$args", '', $actions),
-					element_action::commit => "  call void %commit$args nounwind\n",
+					element_action::commit => "  call void %$commit$args nounwind\n",
+					element_action::flag => "  %$to.byte = load i8, ptr %$from\n  %$to.flag = zext i8 %$to.byte to i64\n  store i64 %$to.flag, ptr %$to\n",
+					element_action::word => "  %$to.word = load i64, ptr %$from, align 1\n  store i64 %$to.word, ptr %$to\n",
 					element_action::widen => Llvm_Generics::integer_access($flow, $to, $from, false),
 					element_action::checked => Llvm_Generics::checked($flow, $actions, $to, $from),
 				};

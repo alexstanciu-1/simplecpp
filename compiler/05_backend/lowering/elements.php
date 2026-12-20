@@ -48,6 +48,8 @@ enum element_action
 	case bytes;
 	case replace;
 	case commit;
+	case flag;
+	case word;
 	case widen;
 	case checked;
 	case truncate;
@@ -57,13 +59,27 @@ enum element_action
 final class lowered_element implements lowered_operation
 {
 	public function __construct(public private(set) element_action $action, public private(set) scalar_place $to,
-		public private(set) scalar_place $from, public private(set) string $descriptor = 'd0', public private(set) bool $destination_parameter = false)
+		public private(set) scalar_place $from, public private(set) string $descriptor = 'd0', public private(set) bool $destination_parameter = false, public private(set) bool $address_of_source = false)
 	{
 	}
 
 	public function may_throw(): bool
 	{
 		return $this->action === element_action::copy || $this->action === element_action::replace || $this->action === element_action::checked;
+	}
+}
+
+/** Publish a fully acquired independent slot through the concrete descriptor. */
+final class lowered_field_commit implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $target, public private(set) scalar_place $source,
+		public private(set) string $provider)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
 	}
 }
 
@@ -96,17 +112,21 @@ final class element_comparison implements lowered_operation
 }
 
 /** Construct and observe abstract values inside ordinary functions. */
+require_once __DIR__ . '/field_places.php';
+
 trait Lowered_Elements
 {
+	use Lowered_Field_Places;
 	private bool $integer_element = false;
 
 	/** Address parameters refer to independent caller snapshots or borrowed input storage. */
-	public function element_body(ast_function_declaration $fn): scalar_function
+	public function element_body(ast_function_declaration $fn, array $owners = []): scalar_function
 	{
+		$this->shared_owners = $owners;
 		$plan = $fn->shared_plan ?? $fn->generic_summary;
 		$element = array_values($fn->generic_arguments)[$plan->result] ?? null;
-		$this->integer_element = !$plan->whole && ($element?->promises(Generic_Capabilities::INTEGER) ?? false);
-		$signature = new scalar_signature($fn->name(), array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
+		$this->integer_element = !$plan->record && !$plan->whole && ($element?->promises(Generic_Capabilities::INTEGER) ?? false);
+		$signature = new scalar_signature($plan->name, array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
 		$signature->forward_element($plan);
 		return $this->body($fn, signature: $signature);
 	}
@@ -117,7 +137,10 @@ trait Lowered_Elements
 		$slot = $this->function->place('element');
 		$plan = $this->function->signature->shared;
 		if ($plan->whole || ($plan->storage_only && $plan->edges)) $this->function->forwarded_storage[$slot->name] = $descriptor;
-		if ($descriptor === 'd0') $this->element_construct($slot, $value);
+		if ($plan->record) {
+			$descriptor = $this->descriptor_for($value->type_def());
+			$this->element_construct($slot, $value);
+		} elseif ($descriptor === 'd0') $this->element_construct($slot, $value);
 		else $this->function->instructions[] = new lowered_element(element_action::copy, $slot, $this->reference($value), $descriptor);
 		if ($this->integer_element && $descriptor === 'd0') return $slot;
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $slot);
@@ -128,7 +151,9 @@ trait Lowered_Elements
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value): void
 	{
-		if ($value instanceof ast_index_expression && $this->function->signature->shared?->collection) {
+		if ($this->function->signature->shared?->record) {
+			$this->construct_leaf($to, $value);
+		} elseif ($value instanceof ast_index_expression && $this->function->signature->shared?->collection) {
 			$this->collection_access($value, $to);
 		} elseif ($value instanceof ast_call_expression) {
 			$signature = $this->published_direct_signature($value);

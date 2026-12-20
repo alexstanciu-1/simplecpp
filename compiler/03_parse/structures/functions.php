@@ -884,7 +884,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** Private callable slot for a concrete generic signature. */
 	private ?symbol_entry $signature_symbol = null;
 	/** Original method syntax supplies tokens and imports for a receiver-bound implementation. */
-	private ?ast_function_declaration $generic_method_origin = null;
+	public private(set) ?ast_function_declaration $generic_origin = null;
+	public private(set) ?ast_function_declaration $generic_method_origin = null;
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning called-type identity of a private implementation. */
@@ -1166,6 +1167,11 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 			$dependencies->changed($this->root()->scope->parent->entry($this->symbol_key()));
 		}
 		$this->signature_dependencies = null;
+	}
+
+	public function bind_generic_origin(self $origin): void
+	{
+		$this->generic_origin = $origin;
 	}
 
 	public function bind_generic_method_origin(ast_function_declaration $origin): void

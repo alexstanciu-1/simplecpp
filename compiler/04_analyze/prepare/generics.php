@@ -357,7 +357,7 @@ final class Generic_Functions
 	/** @var array<string,ast_function_declaration> Implementations published by the preceding successful preparation. */
 	private array $published /** array<string,ast_function_declaration> */ = [];
 	/** @var array<string,ast_function_declaration> Live algorithm owners in experimental mode. */
-	private array $shared = [];
+	public private(set) array $shared = [];
 	/** @var array<int,string> Source owning each live direct call edge. */
 	private array $caller_sources = [];
 	/** @var array<int,list<generic_call_binding>> */
@@ -374,7 +374,7 @@ final class Generic_Functions
 			foreach ($keys as $key => $_) {
 				$function = $this->instances[$key]->function ?? null;
 				if ($plan = $function?->shared_body?->generic_summary)
-					$routes[$this->caller_sources[$id]][$function->symbol_key()] = $plan->name . '/' . count($plan->inputs);
+					$routes[$this->caller_sources[$id]][$function->symbol_key()] = serialize([$plan->name, $plan->convention()]);
 			}
 		}
 	}
@@ -455,13 +455,8 @@ final class Generic_Functions
 	}
 
 	/** Reconcile the current demands with published implementations before lowering any unit. */
-	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work = null): int /** uint32 */
+	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work = null, ?Shared_Generics $graph = null): int
 	{
-		$graph = null;
-		if (Generic_Policy::current() !== '') {
-			require_once __DIR__ . '/shared_generics.php';
-			$graph = new Shared_Generics();
-		}
 		$private_bodies = [];
 		foreach ($this->instances as $item) {
 			$body = $item->function?->optional_body();
@@ -493,7 +488,14 @@ final class Generic_Functions
 				$this->signature($item, $origin, $symbols, $dependencies);
 			}
 			$function = $item->function;
-			if ($graph && Element_Contract::bind_product($function, $origin, $origin->name())) continue;
+			if ($graph && $origin->generic_summary?->record && $graph->demand($origin, $symbols, $function->dependency_source_key(), $function)) {
+				if (!$function->shared_body && ($prior = $function->optional_body())) {
+					$dependencies->forget($prior);
+					$prior->reset_preparation();
+				}
+				$function->bind_shared_body($origin);
+				continue;
+			}
 			$function->bind_shared_body(null);
 			if ($function->optional_body() === null) Parser::generic_body($function);
 			$body = $function->body();
@@ -526,11 +528,20 @@ final class Generic_Functions
 			$item->function->root()->publish_generic($item->origin, $item->function);
 			$this->published[$key] = $item->function;
 		}
-		if ($graph !== null) {
-			$this->shared = $graph->publish($this->shared, $work);
-			$this->visibility = $graph->visibility();
-		}
 		return $prepared;
+	}
+
+	public function publish_graph(Shared_Generics $graph, ?preparation_work $work): void
+	{
+		$this->shared = $graph->publish($this->shared, $work);
+		foreach ($this->demands as $id => $keys) {
+			if (!isset($this->caller_sources[$id])) continue;
+			foreach ($keys as $key => $_) {
+				if ($plan = ($this->instances[$key] ?? null)?->function?->shared_body?->generic_summary)
+					$graph->expose($this->caller_sources[$id], $plan);
+			}
+		}
+		$this->visibility = $graph->visibility();
 	}
 
 	/** Detach the prior implementation and emit its defining unit again if needed. */
@@ -740,6 +751,17 @@ final class Generic_Record_Methods
 	private array $templates /** array<string,bool> */ = [];
 
 	/** METHODS */
+	public function expose(Shared_Generics $graph): void
+	{
+		foreach ($this->demands as $id => $keys) {
+			if (!isset($this->caller_sources[$id])) continue;
+			foreach ($keys as $key => $_) {
+				if ($plan = ($this->methods[$key] ?? null)?->target->declaration()?->shared_body?->generic_summary)
+					$graph->expose($this->caller_sources[$id], $plan);
+			}
+		}
+	}
+
 	/** Track route changes even when the callable's source signature stays stable. @param array<string,array<string,string>> $routes */
 	public function collect_routes(array &$routes): void
 	{
@@ -749,7 +771,7 @@ final class Generic_Record_Methods
 				if (!isset($this->methods[$key])) continue;
 				$function = $this->methods[$key]->target->declaration();
 				if ($plan = $function?->shared_body?->generic_summary)
-					$routes[$this->caller_sources[$id]][$function->symbol_key()] = $plan->name . '/' . count($plan->inputs);
+					$routes[$this->caller_sources[$id]][$function->symbol_key()] = serialize([$plan->name, $plan->convention()]);
 			}
 		}
 	}
@@ -793,20 +815,46 @@ final class Generic_Record_Methods
 		$item->settle($origin, $method);
 	}
 
+	/** @return array<string,ast_function_declaration> Qualified abstract owners in the current generation. */
+	public function templates(): array
+	{
+		$result = [];
+		foreach ($this->templates as $key => $_) {
+			$method = $this->methods[$key]->target->declaration();
+			$result[$method->generic_method_origin->name()] = $method;
+		}
+		return $result;
+	}
+
+	/** Settle symbolic members before resolving any edge, independent of source order. */
+	public function prepare_templates(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work): int
+	{
+		$prepared = 0;
+		foreach ($this->templates() as $method) {
+			if ($method->optional_body() === null) Parser::generic_body($method);
+			if (!$method->body()->is_prepared()) {
+				(new Preparation())->function_body($method->body(), $symbols, null, $dependencies);
+				$work?->change_source($method->dependency_source_key());
+				++$prepared;
+			}
+			$method->generic_method_origin->bind_shared_body($method);
+		}
+		return $prepared;
+	}
+
 	/** Refresh existing method bodies and publish completed concrete methods. */
-	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work): int /** uint32 */
+	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work, ?Shared_Generics $graph = null): int /** uint32 */
 	{
 		$private_bodies = [];
 		foreach ($this->methods as $item) {
 			$body = $item->target->declaration()->optional_body();
 			if ($body !== null) $private_bodies[spl_object_id($body)] = true;
 		}
-		$abstract = [];
-		$pending = array_fill_keys(array_keys($this->templates), []);
+		$pending = [];
 		foreach ($this->demands as $caller => $keys) {
 			if (!isset($private_bodies[$caller])) $pending += array_fill_keys(array_keys($keys), []);
 		}
-		$seen = [];
+		$seen = $this->templates;
 		$prepared = 0;
 		while ($pending !== []) {
 			$key = array_key_first($pending);
@@ -820,16 +868,16 @@ final class Generic_Record_Methods
 			$origin = $family->method($item->name);
 			$this->settle_signature($item, $origin, $symbols, $dependencies);
 			$method = $item->target->declaration();
-			$id = spl_object_id($origin);
-			if (isset($this->templates[$key])) $abstract[$id] = $method;
-			elseif (isset($abstract[$id]) && Generic_Policy::route() === 'unified') {
-				require_once __DIR__ . '/shared_generics.php';
-				$previous = $method->shared_body;
-				if (Element_Contract::bind_product($method, $abstract[$id], $family->name() . '::' . $origin->short_name)) {
-					if (!$previous) $work?->change_source($method->dependency_source_key());
-					$origin->root()->publish_generic_method($method);
-					continue;
+			$abstract = $origin->shared_body;
+			if ($graph && $abstract?->generic_summary?->record && $graph->demand($abstract, $symbols, $method->dependency_source_key(), $method)) {
+				if (!$method->shared_body) $work?->change_source($method->dependency_source_key());
+				if (!$method->shared_body && ($prior = $method->optional_body())) {
+					$dependencies->forget($prior);
+					$prior->reset_preparation();
 				}
+				$method->bind_shared_body($abstract);
+				$origin->root()->publish_generic_method($method);
+				continue;
 			}
 			$method->bind_shared_body(null);
 			if ($method->optional_body() === null) Parser::generic_body($method);

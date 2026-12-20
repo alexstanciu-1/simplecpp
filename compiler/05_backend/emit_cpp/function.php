@@ -89,7 +89,10 @@ trait Scalar_Cpp_Function
 			if ($enclosing_braces && ($position === 0 || $position === array_key_last($steps))) continue;
 			// Native lexical lifetimes implement the lowered exit actions.
 			if ($step instanceof lowered_cleanup_edge) {
-				foreach ($step->transferred() as $guard) $text .= "    guard_$guard->name.receiver = nullptr;\n";
+				foreach ($step->transferred() as $guard) {
+					$member = $guard->destructor instanceof lowered_descriptor_drop ? 'value' : 'receiver';
+					$text .= "    guard_$guard->name.$member = nullptr;\n";
+				}
 				$step = $step->step;
 			}
 			if ($step instanceof integer_quotient) {
@@ -117,16 +120,23 @@ trait Scalar_Cpp_Function
 				$text .= Cpp_Generics::leaf($step, $this->value($step->index), $step->receiver->type === 'table');
 				continue;
 			}
+			if ($step instanceof lowered_field_commit) {
+				$text .= "    g_{$step->provider}.commit(&g_{$step->provider}, &{$step->target->name}, {$step->source->name});\n";
+				continue;
+			}
 			if ($step instanceof lowered_element) {
 				$to = $step->to->name;
 				$from = $step->from->name;
+				if ($step->address_of_source) $from = "&$from";
 				$d = "static_cast<const scpp_generic::element_descriptor*>($step->descriptor)";
-				if ($step->destination_parameter) $to = "const_cast<void*>($to)";
+				if ($step->destination_parameter) $to = "const_cast<void*>(static_cast<const void*>($to))";
 				$text .= match ($step->action) {
 					element_action::bytes => "    __builtin_memcpy($to, $from, d0->stride);\n",
 					element_action::copy => "    {$step->descriptor}->copy($step->descriptor, $to, $from);\n",
 					element_action::replace => "    {$d}->assign($step->descriptor, $to, $from);\n",
-					element_action::commit => "    {$d}->commit(d0, $to, $from);\n",
+					element_action::commit => "    {$d}->commit($step->descriptor, $to, $from);\n",
+					element_action::flag => "    $to = *static_cast<const unsigned char*>(static_cast<const void*>($from));\n",
+					element_action::word => "    __builtin_memcpy(&$to, $from, sizeof($to));\n",
 					element_action::widen => "    $to = {$d}->widen($from);\n",
 					element_action::truncate => "    __builtin_memcpy($to, scpp_generic::slot_bytes($from, d0->stride), d0->stride);\n",
 					element_action::checked => "    {$d}->checked($to, $from);\n",
@@ -453,7 +463,8 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_cleanup_local) {
 				if ($step->destructor instanceof lowered_descriptor_drop) {
-					$text .= "    scpp_generic::live guard_$step->name{{$step->destructor->descriptor}, $step->name};\n";
+					$address = $step->receiver->aggregate ? "const_cast<void*>(static_cast<const void*>($step->name))" : $step->name;
+					$text .= "    scpp_generic::live guard_$step->name{{$step->destructor->descriptor}, $address};\n";
 					continue;
 				}
 				if ($step->activate_result) {

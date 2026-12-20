@@ -581,17 +581,30 @@ trait Scalar_Calls
 		}
 		$ordered = $this->arguments($site, $signature, $receiver !== null);
 		if ($physical = $signature->projected) {
-			foreach ($ordered as $i => $value) {
-				if ($value instanceof scalar_place) continue;
-				$ordered[$i] = $this->function->place();
-				$this->function->store($ordered[$i], $value);
-			}
-			if ($receiver) foreach ($site->implementation()->parent->fields as $field)
-				$ordered[] = $this->function->field($receiver, $field->short_name);
 			$out = $destination ?? $this->function->place($signature->output);
-			foreach ($site->type_def()->declaration->fields as $field)
-				$ordered[] = $this->function->field($out, $field->short_name);
-			$this->function->define(scalar_opcode::call, $ordered, $physical);
+			$inputs = $commits = [];
+			$providers = array_combine(array_keys($physical->shared->projections()), $physical->descriptors);
+			foreach ($physical->shared->record->places as [$source, $field]) {
+				if ($source === 'out') {
+					$type = $site->implementation()->shared_body->return_type_def()->declaration->fields[$field]->type_def();
+					$index = record_projection::position($type, record_projection::binders($site->implementation()->shared_body));
+					$inputs[] = $fresh = $this->function->place('element');
+					$commits[] = new lowered_field_commit($this->function->field($out, $field), $fresh, $providers["d$index"]);
+					continue;
+				}
+				$value = match ($source) {
+					'this' => $receiver,
+					default => $ordered[$source],
+				};
+				if (!$value instanceof scalar_place) {
+					$address = $this->function->place();
+					$this->function->store($address, $value);
+					$value = $address;
+				}
+				$inputs[] = $field === null ? $value : $this->function->field($value, $field);
+			}
+			$this->function->define(scalar_opcode::call, $inputs, $physical, $physical->void ? null : $out);
+			array_push($this->function->instructions, ...$commits);
 			return $destination === null ? $this->function->load($out) : $out->name;
 		}
 		if ($signature->shared !== null) {
@@ -833,6 +846,11 @@ trait Scalar_Calls
 			}
 			if ($parameter !== null && ($kind = self::box_kind($parameter->type_def())) !== null) {
 				$args[$slot] = $parameter->mode === passing_mode::value ? $this->boxed_input($kind, $operand, $conversion) : $this->reference($operand);
+				continue;
+			}
+			if ($signature->projected && str_starts_with($type, 'r_') && $signature->inputs[$slot] === 'value') {
+				$args[$slot] = $this->function->place($type);
+				$this->initialize_record_value($args[$slot], $operand, fresh: true);
 				continue;
 			}
 			if (str_starts_with($type, 'r_') && ($signature->inputs[$slot] ?? null) === 'snapshot') {

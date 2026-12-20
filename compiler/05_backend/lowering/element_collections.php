@@ -32,7 +32,7 @@ final class collection_leaf implements lowered_operation
 	public function __construct(public private(set) string $op, public private(set) scalar_place $receiver,
 		public private(set) int|string $index = 0, public private(set) ?scalar_place $key = null,
 		public private(set) ?scalar_place $input = null, public private(set) ?scalar_place $output = null,
-		public private(set) ?scalar_place $slot = null)
+		public private(set) ?scalar_place $slot = null, public private(set) string $stride = 'd0')
 	{
 	}
 
@@ -58,7 +58,8 @@ trait Element_Collections
 			return;
 		}
 		$slot = $this->function->temporary_place('element');
-		$this->function->instructions[] = new collection_leaf('slot', $base, $this->value($e->index), slot: $slot);
+		$this->function->instructions[] = new collection_leaf('slot', $base, $this->value($e->index), slot: $slot,
+			stride: $this->function->signature->shared?->record ? 'stride' : 'd0');
 		$this->function->instructions[] = new lowered_element(element_action::copy, $out, $slot);
 	}
 

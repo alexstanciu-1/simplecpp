@@ -42,14 +42,13 @@ foreach (['authored_generic_records', 'authored_generics', 'shared_generics', 'u
 	if ($other || count($ordinary) !== count(array_unique($ordinary))) throw new RuntimeException("Unexpected body in $name");
 	if (Generic_Policy::route() && ($argv[2] ?? '') === '--verify') {
 		$expected = match ($name) {
-			'authored_generic_records' => [7, ['swap_binding'=>1, 'key_matches'=>1, 'apply_value'=>1, 'apply_vector'=>1,
-				'map_values'=>1, 'locate_element'=>2, 'forward_payload'=>1, 'binding_for'=>2], []],
+			'authored_generic_records' => [12, ['apply_value'=>1, 'apply_vector'=>1, 'map_values'=>1], []],
 			'authored_generics' => [3, [], []],
 			'shared_generics' => [8, [], []],
-			'unified_generics' => [16, [], ['duplicate']],
+			'unified_generics' => [17, [], []],
 			'composed_generics' => [10, [], []],
 			'shared_vectors' => [7, [], []],
-			'generic_collections' => [12, [], ['find']],
+			'generic_collections' => [13, [], []],
 			'unified_collections' => [31, [], []],
 		};
 		if ([count($ordinary), $concrete, $methods] != $expected) throw new RuntimeException("Review implementation counts for $name");

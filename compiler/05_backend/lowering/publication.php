@@ -111,6 +111,11 @@ final class Lowering_Publication
 			}
 			$visibility = $prepared instanceof prepared_program ? ($prepared->dependencies->generic_functions()?->visibility[$path] ?? null) : null;
 			$unit = $this->units[$path] = new structured_unit($visibility);
+			if ($prepared instanceof prepared_program) foreach ($prepared->dependencies->generic_functions()?->shared ?? [] as $name => $owner) {
+				if (!$owner->generic_method_origin || $owner->generic_method_source() !== $file) continue;
+				$unit->algorithms[$name] = $owner->shared_plan;
+				$this->shared[$name] = $owner;
+			}
 			foreach ([...$file->declaration_nodes, ...array_values($file->generic_methods())] as $decl) {
 				// Preparation publishes composed members on each consumer with their lexical bindings.
 				if ($decl instanceof ast_trait_declaration || $decl->parent instanceof ast_trait_declaration) continue;
@@ -180,7 +185,7 @@ final class Lowering_Publication
 						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn, $this->layouts);
 						if ($abstract = $fn->shared_body) {
 							$plan = $abstract->generic_summary;
-							$signature->project_fields($plan, $fn->return_type_def());
+							$signature->project_fields($plan, $fn);
 							$unit->algorithms[$plan->name] = $plan;
 							$this->shared[$plan->name] = $abstract;
 							continue;
@@ -298,7 +303,7 @@ final class Lowering_Publication
 		foreach ($units as $unit) {
 			foreach ($unit->algorithms + ($unit->visibility?->plans ?? []) as $name => $plan) {
 				$unit->operations[$name] = $lowered_bodies[$name] ??= (new Scalar_Function_Lowering($this->signatures, $this->layouts))
-					->element_body($this->shared[$name]);
+					->element_body($this->shared[$name], $this->shared);
 				$unit->collect_shared($unit->operations[$name]);
 			}
 			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {

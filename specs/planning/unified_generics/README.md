@@ -2,12 +2,13 @@
 
 Doc Status: planning
 
-**Goal 6 uses ordinary shared lowering by default with budgeted caller visibility.** See the [rollout audit](rollout_audit.md), [implementation counts and concrete exceptions](coverage.md#goal-6-observations) and [dev002 comparison with both Goal 5 controls](measurements.md#goal-6-results).
+**Goal 6 is committed in `00c60df34` with ordinary shared lowering and budgeted caller visibility by default.** See the [rollout audit](rollout_audit.md), [implementation counts and concrete exceptions](coverage.md#goal-6-observations) and [dev002 comparison with both Goal 5 controls](measurements.md#goal-6-results).
 
 Compile generic functions through ordinary semantic preparation, lowering and emission. Explicit capabilities establish what the body may do. Stable descriptors let one executable body operate on different concrete types. Specialization remains available as an optimization and as a migration reference.
 
 | Document | What to look up |
 |---|---|
+| [Record projection and method forwarding](record_forwarding_audit.md) | Goal 7 audit, verification and measurements |
 | [Architecture](architecture.md) | What is stable, what the caller supplies and what can be optimized |
 | [Roadmap](roadmap.md) | Scope, verification and the [Goal 6 stages](rollout_audit.md#proposed-goal-6) |
 | [Coverage](coverage.md) | Which combinations must work and how to classify a fallback |

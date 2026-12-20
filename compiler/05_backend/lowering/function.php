@@ -133,11 +133,10 @@ final class Scalar_Function_Lowering
 		$result = $fn->return_type_def();
 		if (!$fn->is_implicit_entry && !$fn->returns_reference && (Lowered_Declarations::integer_word_storage($result) !== null
 			|| self::word_scalar($result) || Lowered_Declarations::integer($result) || $result === type_null::instance())) $this->word_result = $result;
-		$product = $this->function->signature->shared?->fields;
-		if (!$product) $this->signature_layouts($fn);
-		if ($product) {
-			foreach ($fn->parameters as $i => $p) $this->locals[spl_object_id($p)] = new scalar_place("p$i", 'element');
-		} elseif ($fn->has_receiver() && $fn->parent instanceof ast_enum_declaration) $this->receiver = new scalar_place('p' . count($fn->parameters));
+		$projection = $this->function->signature->shared?->record;
+		if (!$projection) $this->signature_layouts($fn);
+		if ($projection) $this->bind_places($fn, $projection);
+		elseif ($fn->has_receiver() && $fn->parent instanceof ast_enum_declaration) $this->receiver = new scalar_place('p' . count($fn->parameters));
 		elseif ($fn->has_receiver()) {
 			$layout = $this->declarations->layout($fn->parent->definition, $this->function, true);
 			$index = count($fn->parameters);
@@ -148,7 +147,7 @@ final class Scalar_Function_Lowering
 			} else $this->receiver = new scalar_place('p' . $index, $layout->name);
 		}
 		foreach ($fn->parameters as $i => $p) {
-			if ($product) continue;
+			if ($projection) continue;
 			if ($p->type_def() instanceof generic_parameter_type || ($this->function->signature->shared && Generic_Capabilities::symbolic($p->type_def()))) {
 				$input = new scalar_place("p$i", $p->type_def() instanceof hash_type_definition ? 'table' : 'element');
 				if ($this->integer_element && $p->type_def() instanceof generic_parameter_type && $p->mode === passing_mode::value
@@ -374,8 +373,9 @@ final class Scalar_Function_Lowering
 	{
 		foreach ($statements as $statement) {
 			if (isset($this->function->return_kind)) Scalar_Lowering::unsupported($statement);
-			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->fields) {
-				$this->project_record($statement);
+			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->record
+				&& $statement->type_def() instanceof record_type_definition) {
+				$this->field_places[spl_object_id($statement)] = $this->acquire_fields($statement->initializer);
 				continue;
 			}
 			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof generic_parameter_type) {
@@ -385,6 +385,20 @@ final class Scalar_Function_Lowering
 			if ($this->integer_element && ($statement instanceof ast_index_compound || ($statement::class === ast_assignment_statement::class
 				&& $statement->operator && $statement->local_def()->type_def() instanceof generic_parameter_type))) {
 				$this->element_compound($statement);
+				continue;
+			}
+			if ($statement::class === ast_assignment_statement::class && $this->function->signature->shared?->record) {
+				$id = spl_object_id($statement->local_def());
+				if ($statement->local_def()->type_def() instanceof record_type_definition) {
+					$this->replace_fields($this->field_places[$id], $statement->value);
+				} else {
+					$this->scoped(function () use ($id, $statement) {
+						$slot = $this->function->place('element');
+						$this->construct_leaf($slot, $statement->value);
+						$this->function->instructions[] = new lowered_element(element_action::commit, $this->locals[$id], $slot,
+							$this->descriptor_for($statement->value->type_def()));
+					});
+				}
 				continue;
 			}
 			if ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() instanceof generic_parameter_type) {

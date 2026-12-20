@@ -151,16 +151,25 @@ final class Program_Preparation
 		Dependency_Watches $dependencies, ?preparation_work $work = null): int /** uint32 */
 	{
 		Generic_Record_Methods::check_families($method_families, $symbols, $dependencies);
-		$total = 0;
+		$total = $dependencies->generic_record_methods()?->prepare_templates($symbols, $dependencies, $work) ?? 0;
 		do {
-			$functions = $dependencies->generic_functions();
 			$methods = $dependencies->generic_record_methods();
+			$functions = $dependencies->generic_functions($methods !== null);
+			$graph = null;
+			if ($functions && Generic_Policy::current() !== '') {
+				require_once __DIR__ . '/shared_generics.php';
+				$graph = new Shared_Generics($methods?->templates() ?? []);
+			}
 			$previous_count = ($functions?->count() ?? 0) + ($methods?->count() ?? 0);
-			$prepared = ($functions?->prepare($symbols, $dependencies, $work) ?? 0)
-				+ ($dependencies->generic_record_methods()?->prepare($symbols, $dependencies, $work) ?? 0);
+			$prepared = ($functions?->prepare($symbols, $dependencies, $work, $graph) ?? 0)
+				+ ($dependencies->generic_record_methods()?->prepare($symbols, $dependencies, $work, $graph) ?? 0);
 			$total += $prepared;
 			$current_count = ($dependencies->generic_functions()?->count() ?? 0) + ($dependencies->generic_record_methods()?->count() ?? 0);
 		} while ($dependencies->generic_record_methods() !== null && ($prepared !== 0 || $previous_count !== $current_count));
+		if ($graph) {
+			$methods?->expose($graph);
+			$functions->publish_graph($graph, $work);
+		}
 		return $total;
 	}
 

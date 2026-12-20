@@ -28,6 +28,13 @@ final class shared_generic_plan
 	public private(set) array $forward = [];
 	/** @var array<string,true> Physical obligations for concrete qualification. */
 	public private(set) array $uses = [];
+	/** @var array<string,array> Immediate callee conventions invalidate same-arity member edits. */
+	public private(set) array $callees = [];
+
+	public function observe_call(self $child): void
+	{
+		$this->callees[$child->name] = $child->convention();
+	}
 
 	/** CONSTRUCTOR */
 	/** @param list<int> $inputs @param list<int> $arguments @param list<int> $bindings @param array<int,int> $copies @param array<int,string> $shapes @param list<generic_call_edge> $edges */
@@ -41,7 +48,7 @@ final class shared_generic_plan
 		public private(set) bool $fixed_result = false, bool $removal = false, bool $replacement = false, public private(set) bool $key_snapshot = false,
 		public private(set) bool $table_only = false, public private(set) bool $whole = false,
 		public private(set) bool $equality = false, public private(set) bool $optional = false,
-		public private(set) int $fields = 0)
+		public private(set) ?record_projection $record = null)
 	{
 		if ($replacement) $this->uses['replace'] = true;
 		if ($removal) $this->uses['remove'] = true;
@@ -55,11 +62,7 @@ final class shared_generic_plan
 	/** @return array<string,array{int,generic_projection}> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
-		if ($this->fields) {
-			$fields = [];
-			for ($i = 0; $i < $this->fields; ++$i) $fields["d$i"] = [$i, generic_projection::element];
-			return $fields;
-		}
+		if ($this->record) return $this->record->providers;
 		if ($this->collection === 'header') return [];
 		if ($this->collection === 'hash') {
 			$projections = $this->table_only ? [] : ['d0' => [0, generic_projection::element]];
@@ -76,7 +79,7 @@ final class shared_generic_plan
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->literal, $this->collection, $this->fixed_result];
+		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->literal, $this->collection, $this->fixed_result, $this->record?->places];
 	}
 
 	/** A demanded composed input is supplied by the corresponding actual argument. */
@@ -133,7 +136,7 @@ final class generic_visibility
 	 * Apply only to the acyclic, budgeted set selected in the consumer unit. */
 	public function inline(shared_generic_plan $plan): bool
 	{
-		return isset($this->plans[$plan->name]) && ($this->force || ($plan->edges && $plan->cost <= 8));
+		return isset($this->plans[$plan->name]) && ($this->force || ($plan->record && $plan->cost <= 12) || ($plan->edges && $plan->cost <= 8));
 	}
 }
 
@@ -152,21 +155,22 @@ final class Shared_Generics
 	private string $policy;
 
 	/** CONSTRUCTOR */
-	public function __construct()
+	public function __construct(private array $methods = [])
 	{
 		$this->policy = str_replace('unified-', '', Generic_Policy::current());
 	}
 
 	/** METHODS */
 	/** Keep the specialized reference for declarations outside the measured address convention. */
-	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding $binding): ?shared_generic_plan
+	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding|ast_function_declaration $binding): ?shared_generic_plan
 	{
 		$pending = $owners = $active = [];
-		$queue = [[$origin, array_keys(array_values($origin->generic_arguments)), null]];
+		$root_name = $origin->generic_summary?->name ?? $origin->name();
+		$queue = [[$origin, array_keys(record_projection::binders($origin)), null]];
 		while ($queue) {
 			[$fn, $mapping, $parent] = array_pop($queue);
 			if (!$fn instanceof ast_function_declaration || !($summary = $fn->generic_summary)) return null;
-			$name = $fn->name();
+			$name = $summary->name;
 			// A second independent use may substitute different arguments. Only a back edge must close.
 			if ($mapping === null) {
 				unset($active[$name]);
@@ -183,9 +187,10 @@ final class Shared_Generics
 				$queue[] = [$symbols->resolve('func:' . $summary->callee), $next, $summary];
 			}
 			foreach ($summary->edges as $edge) {
-				$target = $symbols->resolve('func:' . $edge->target);
+				$target = $this->methods[$edge->target] ?? $symbols->resolve('func:' . $edge->target);
 				$child = $target?->generic_summary;
 				if (!$child || $child->equality || $child->optional || $edge->collection !== ($child->collection !== null)) return null;
+				if ($summary->record && !$summary->record->forwards($child, $edge)) return null;
 				$next = [];
 				foreach ($edge->arguments as $argument) $next[] = is_int($argument) ? $mapping[$argument] : $argument;
 				$queue[] = [$target, $next, $summary];
@@ -196,6 +201,7 @@ final class Shared_Generics
 			foreach (array_reverse($pending) as $plan) {
 				foreach ($plan->edges as $edge) {
 					$child = $pending[$edge->target] ?? $this->plans[$edge->target];
+					if ($plan->record) $plan->observe_call($child);
 					if ($edge->collection && $child->collection !== 'header') {
 						if ($child->collection === 'vector' && $edge->arguments !== [$plan->result]) return null;
 						if ($plan->collection !== $child->collection && !($plan->collection === 'header' && $child->collection === 'vector')) return null;
@@ -209,12 +215,20 @@ final class Shared_Generics
 				if ($plan->propagate($target)) $changed = true;
 			}
 		} while ($changed);
-		$root = $pending[$origin->name()] ?? $this->plans[$origin->name()];
-		if (!$binding->supplies($root)) return null;
+		$root = $pending[$root_name] ?? $this->plans[$root_name];
+		if ($binding instanceof ast_function_declaration) {
+			if (!$root->record?->supplies($binding)) return null;
+		} elseif ($root->record || !$binding->supplies($root)) return null;
 		$this->plans += $pending;
 		$this->owners += $owners;
-		if ($this->policy !== 'shared') $this->roots[$source][$origin->name()] = true;
-		return $this->plans[$origin->name()];
+		if ($this->policy !== 'shared' && $binding instanceof generic_call_binding) $this->roots[$source][$root_name] = true;
+		return $root;
+	}
+
+	/** Record call sites use the same per-consumer visibility budget as direct binder calls. */
+	public function expose(string $source, shared_generic_plan $plan): void
+	{
+		if ($this->policy !== 'shared' && isset($this->plans[$plan->name])) $this->roots[$source][$plan->name] = true;
 	}
 
 	/** Select entire small acyclic chains in stable order. Charge each definition once per caller unit.
@@ -228,6 +242,8 @@ final class Shared_Generics
 			ksort($roots);
 			$selected = $sources = [];
 			$budget = 64;
+			// A projected record may supply several addresses for one source parameter.
+			$field_budget = 32;
 			foreach ($roots as $root => $_) {
 				$chain = [];
 				$cost = 0;
@@ -251,7 +267,12 @@ final class Shared_Generics
 					foreach ($plan->edges as $edge) $todo[] = [$edge->target, false];
 					if (!isset($selected[$name])) $cost += max(1, $plan->cost) + count($plan->inputs) + 2 * count($plan->copies);
 				}
-				if ($cost > $budget) continue;
+				if ($this->plans[$root]->record) {
+					if ($cost > $budget + $field_budget) continue;
+					$extra = min($field_budget, $cost);
+					$field_budget -= $extra;
+					$cost -= $extra;
+				} elseif ($cost > $budget) continue;
 				$budget -= $cost;
 				$selected += $chain;
 			}
@@ -299,6 +320,7 @@ final class Shared_Generics
 	/** Recognize prepared identity copies, unused borrows and exact positional tail calls. */
 	public static function select(ast_function_declaration $fn): ?shared_generic_plan
 	{
+		if (record_projection::applies($fn)) return null;
 		$next = null;
 		$body = $fn->optional_body();
 		if (!$body?->is_prepared()) return null;

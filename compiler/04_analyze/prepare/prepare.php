@@ -140,8 +140,7 @@ final class Preparation
 		if ($errors !== []) {
 			throw new diagnostic_group($errors);
 		}
-		$generic = $syntax->parent->generic_parameters && $syntax->parent->is_generic_template()
-			&& !$syntax->parent->parent instanceof ast_method_owner && Generic_Policy::current() !== '';
+		$generic = $syntax->parent->is_symbolic_generic() && Generic_Policy::current() !== '';
 		if ($generic) {
 			require_once __DIR__ . '/shared_generics.php';
 			$this->element_contract = Element_Contract::begin($syntax->parent);

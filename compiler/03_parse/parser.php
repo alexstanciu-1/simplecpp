@@ -3075,6 +3075,7 @@ final class Parser
 		$function->attach($file);
 		$function->bind_source_key($origin->dependency_source_key());
 		$function->bind_generic_arguments($arguments);
+		$function->bind_generic_origin($origin);
 		return $function;
 	}
 

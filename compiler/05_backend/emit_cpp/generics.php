@@ -30,7 +30,7 @@ final class Cpp_Generics
 		}
 		$expr = match ($s->op) {
 			'row' => "auto* $slot = {$v}->slot(uint64_t($index), sizeof(scpp::detail::vector_storage))",
-			'slot' => "auto* $slot = {$v}->slot(uint64_t($index), d0->stride)",
+			'slot' => "auto* $slot = {$v}->slot(uint64_t($index), {$s->stride}->stride)",
 			'count' => "$out = {$v}->size()",
 			'empty' => "$out = {$v}->size() == 0",
 			'capacity' => "$out = {$v}->capacity()",

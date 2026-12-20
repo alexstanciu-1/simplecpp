@@ -42,7 +42,7 @@ inline const unsigned char* slot_bytes(const std::int64_t& word, std::uint64_t s
 struct live {
     const descriptor* type;
     void* value;
-    ~live() noexcept { type->drop(type, value); }
+    ~live() noexcept { if (value) type->drop(type, value); }
 };
 
 // Relocation consumes its source. Use this projection only when relocation is needed.

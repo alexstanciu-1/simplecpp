@@ -362,17 +362,29 @@ final class scalar_signature
 	}
 
 	/** The caller already owns and guards every managed member of the destination. */
-	public function project_fields(shared_generic_plan $plan, record_type_definition $result): void
+	public function project_fields(shared_generic_plan $plan, ast_function_declaration $fn): void
 	{
-		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null, true);
+		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null, $fn->return_type_def() instanceof record_type_definition, output: $this->output);
 		$physical->shared = $plan;
-		foreach ($result->declaration->fields as $field) {
-			$type = $field->type_def();
-			$kind = $type instanceof enum_type_definition ? Lowered_Declarations::integer_layout_kind($type->storage())
-				: $physical->element_storage($type);
-			$physical->descriptors[] = 'element_' . $kind;
+		foreach ($plan->projections() as [$i, $kind]) {
+			$type = record_projection::provider_type($fn, $i, $kind);
+			$physical->descriptors[] = match ($kind) {
+				generic_projection::table => 'policy_' . generic_call_binding::table_policy($type),
+				generic_projection::storage => 'element_' . ($type instanceof enum_type_definition ? 'i64' : $physical->element_storage($type)),
+				generic_projection::equality => 'equal_' . generic_call_binding::equality_provider($type),
+				default => 'element_' . ($type instanceof enum_type_definition ? Lowered_Declarations::integer_layout_kind($type->storage())
+					: $physical->element_storage($type)),
+			};
 		}
 		$this->projected = $physical;
+	}
+
+	/** Ordered arguments may use different positions in the outer declaration. */
+	public function forward_providers(shared_generic_plan $plan, array $providers): void
+	{
+		$this->shared = $plan;
+		$this->forwarded = true;
+		$this->descriptors = $providers;
 	}
 
 	public function forward_element(shared_generic_plan $plan, ?shared_generic_plan $caller = null): void
