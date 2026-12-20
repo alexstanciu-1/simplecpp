@@ -4,11 +4,12 @@ set -euo pipefail
 shopt -s nullglob
 root=$(realpath "$1")
 compiler=${2:-compiler}
+mkdir "$root-build"
 libs=(build/clang/libscpp_{llvm_support,json,runtime}.a)
-flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -I"$compiler/05_backend/native" -O2 -fsanitize=address,undefined -fno-sanitize-recover=all)
+flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -I"$compiler/05_backend/native" "${OPT:--O2}" -fsanitize=address,undefined -fno-sanitize-recover=all)
 failed=0
 export SCPP_SHARED_GENERICS=${SCPP_SHARED_GENERICS:-unified}
-[[ -f "$root/results.csv" && -e "$root/copy/module.json" ]]
+[[ -n "$(find "$root" -mindepth 2 -name module.json -print -quit)" ]]
 for src in "$root"/*/module.json; do
     group=$(basename "$(dirname "$src")")
     for backend in cpp llvm; do
@@ -23,11 +24,15 @@ for src in "$root"/*/module.json; do
         fi
         status=0
         "$out/run" >"$out.stdout" 2>"$out.stderr" || status=$?
-        if [[ $group == overflow && $status == 1 && $(<"$out.stdout") == 127 && $(<"$out.stderr") == integer_cast_out_of_range ]]; then
-            echo "$group $backend checked failure passed"
-            continue
+        expected=$(dirname "$src")/failure
+        if [[ -f $expected ]]; then
+            read -r before error <"$expected"
+            if [[ $status == 1 && $(<"$out.stdout") == "$before" && $(<"$out.stderr") == "$error" ]]; then
+                echo "$group $backend checked failure passed"
+                continue
+            fi
         fi
-        if [[ $group == overflow || $status != 0 || -s "$out.stdout" || -s "$out.stderr" ]]; then
+        if [[ -f $expected || $status != 0 || -s "$out.stdout" || -s "$out.stderr" ]]; then
             cat "$out.stdout" "$out.stderr" >>"$out.log"
             echo "$group $backend execution failed"; failed=1; continue
         fi

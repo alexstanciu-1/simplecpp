@@ -13,7 +13,9 @@ Doc Status: planning
 | 7. Record projection and method forwarding | Committed in `72fe1c5e3` | [Audit, reuse and qualification](record_forwarding_audit.md) |
 | 8. Whole-value preparation and result delivery | Committed in `62f4692de` | [Operation requirements, visibility trials and measurements](measurements.md#goal-8-results) |
 | 9. Callback composition and independent vector results | Committed in `debc12911` | [Implementation counts, adapter scaling and performance](measurements.md#goal-9-results) |
-| 10. Capability composition | Verified on dev002 within current declaration limits | [Matrix, performance and remaining method specializations](goal10.md) |
+| 10. Capability composition | Committed in `e2d066fff` | [Matrix, performance and remaining method specializations](goal10.md) |
+| 11. Forward physical capabilities through record methods | Verified on dev002 within the existing declaration limits | [Consolidation, differential tests, measurements and open reference issues](goal11.md) |
+| 12. Scalar slots, field delivery and suspended operations | Verified on dev002 with mixed-width borrows open | [Results, width conflict and specialization controls](goal12.md) |
 
 ## Goal 1 scope
 

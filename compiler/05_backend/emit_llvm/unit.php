@@ -131,14 +131,18 @@ final class Scalar_Llvm
 		$external = [];
 		foreach ($unit->shared_imports as $name => [$projections, $arity]) $external[$name] = [count($projections), $arity];
 		foreach ($unit->descriptors as $kind => $projection) {
-			if ($kind === 'equal_text' || $kind === 'equal_word') {
+			if ($kind === 'element_required') {
+				$this->definitions .= "define internal void @g.copy.required(ptr %d, ptr %dst, ptr %src) {\n"
+					. "  call ptr @{$this->owner('require')}(ptr %src)\n  call void @g.copy.shared(ptr %d, ptr %dst, ptr %src)\n  ret void\n}\n"
+					. "@g_element_required = private constant %g.desc { i64 8, i64 8, ptr @g.copy.required, ptr @g.drop.shared, ptr null }\n";
+				continue;
+			}
+			if (str_starts_with($kind, 'equal_')) {
 				$this->definitions .= "define internal i64 @g_$kind(ptr %a, ptr %b) nounwind {\n";
 				if ($kind === 'equal_text') {
 					$this->uses_string_storage = true;
 					$this->definitions .= "  %cmp = call i64 @scpp_string_compare(ptr %a, ptr %b)\n  %same = icmp eq i64 %cmp, 0\n";
-				} else {
-					$this->definitions .= "  %x = load i64, ptr %a, align 1\n  %y = load i64, ptr %b, align 1\n  %same = icmp eq i64 %x, %y\n";
-				}
+				} else $this->definitions .= Llvm_Generics::equality($projection);
 				$this->definitions .= "  %word = zext i1 %same to i64\n  ret i64 %word\n}\n";
 				continue;
 			}
@@ -219,7 +223,7 @@ final class Scalar_Llvm
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
 		if ($bodies) {
-			$this->definitions .= "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
+			$this->scalar_helpers['integer_error'] = "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
 		}
 		foreach ($bodies as $name => $plan) {
 			$prefix = isset($unit->algorithms[$name]) ? '' : 'available_externally ';

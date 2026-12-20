@@ -12,8 +12,18 @@ trait Scalar_Llvm_Function
 {
 	use Llvm_Parallel, Llvm_Boxes;
 
+	/** Use the caller's unwind edge for a zero divisor. Keep the signed minimum case defined in IR. */
+	private static function checked_quotient(string $id, string $op, string $a, string $b, string $error): string
+	{
+		return "  %$id.zero = icmp eq i64 $b, 0\n  br i1 %$id.zero, label %$id.fail, label %$id.ok\n"
+			. "$id.fail:\n{$error}  unreachable\n$id.ok:\n"
+			. "  %$id.min = icmp eq i64 $a, -9223372036854775808\n  %$id.neg = icmp eq i64 $b, -1\n"
+			. "  %$id.wrap = and i1 %$id.min, %$id.neg\n  %$id.divisor = select i1 %$id.wrap, i64 1, i64 $b\n"
+			. "  %$id = $op i64 $a, %$id.divisor\n";
+	}
+
 	/** Use the checked dense-storage primitives and native table policy. @param lowered_cleanup_local[] $actions */
-	private function collection_leaf(collection_leaf $s, Llvm_Control $flow, array $actions, bool $hash): string
+	private function collection_leaf(collection_leaf $s, Llvm_Control $flow, array $actions): string
 	{
 		$base = self::operand($s->receiver);
 		$input = $s->input ? self::operand($s->input) : 'null';
@@ -21,13 +31,13 @@ trait Scalar_Llvm_Function
 		$out = $s->output ? self::operand($s->output) : 'null';
 		$key = $s->key ? self::operand($s->key) : 'null';
 		$id = $flow->name('collection');
-		if ($hash) {
+		if ($s->policy !== null) {
 			$op = array_search($s->op, table_provider::OPS, true);
 			if ($s->op === 'snapshot') {
 				$slot = self::operand($s->slot);
-				return $flow->call("ptr %table(i64 $op, ptr $base, i64 $index, ptr $key, ptr $out, ptr $slot)", $id, $actions);
+				return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $out, ptr $slot)", $id, $actions);
 			}
-			return $flow->call("ptr %table(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
+			return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
 		}
 		if (in_array($s->op, ['count', 'empty', 'has', 'capacity', 'next'], true)) {
 			$text = self::vector_header($base, $id, $s->op === 'capacity');
@@ -37,7 +47,7 @@ trait Scalar_Llvm_Function
 					. "  %$id.bound = icmp ult i64 %$id.pos, $index\n  %$id.ok = and i1 %$id.live, %$id.bound\n"
 					. "  %$id.ready = zext i1 %$id.ok to i64\n  store i64 %$id.ready, ptr $out\n"
 					. "  %$id.addr = getelementptr i8, ptr $base, i64 8\n  %$id.data = load ptr, ptr %$id.addr\n"
-					. "  %$id.width = load i64, ptr %d0\n  %$id.offset = mul i64 %$id.pos, %$id.width\n"
+					. "  %$id.width = load i64, ptr %$s->stride\n  %$id.offset = mul i64 %$id.pos, %$id.width\n"
 					. "  %$slot = getelementptr i8, ptr %$id.data, i64 %$id.offset\n"
 					. "  %$id.new = add i64 %$id.pos, %$id.ready\n  store i64 %$id.new, ptr $key\n";
 			}
@@ -120,16 +130,12 @@ trait Scalar_Llvm_Function
 				$op = $step->remainder ? 'srem' : 'sdiv';
 				$code = $step->remainder ? 2 : 1;
 				$error = $flow->call("void @scpp_generic_integer_error(i32 $code)", '', $actions);
-				$text .= "  %$id.zero = icmp eq i64 $b, 0\n  br i1 %$id.zero, label %$id.fail, label %$id.ok\n"
-					. "$id.fail:\n{$error}  unreachable\n$id.ok:\n"
-					. "  %$id.min = icmp eq i64 $a, -9223372036854775808\n  %$id.neg = icmp eq i64 $b, -1\n"
-					. "  %$id.wrap = and i1 %$id.min, %$id.neg\n  %$id.divisor = select i1 %$id.wrap, i64 1, i64 $b\n"
-					. "  %$id = $op i64 $a, %$id.divisor\n  store i64 %$id, ptr %{$step->out->name}\n";
+				$text .= self::checked_quotient($id, $op, $a, $b, $error) . "  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
 			if ($step instanceof element_comparison) {
 				$id = $flow->name('same');
-				$text .= "  %$id = call i64 %eq(ptr %{$step->left->name}, ptr %{$step->right->name})\n  store i64 %$id, ptr %{$step->out->name}\n";
+				$text .= "  %$id = call i64 %{$step->provider}(ptr %{$step->left->name}, ptr %{$step->right->name})\n  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
 			if ($step instanceof collection_word_result && $step->present !== null) {
@@ -143,7 +149,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof collection_leaf) {
-				$text .= $this->collection_leaf($step, $flow, $actions, $step->receiver->type === 'table');
+				$text .= $this->collection_leaf($step, $flow, $actions);
 				continue;
 			}
 			if ($step instanceof lowered_field_commit) {
@@ -179,13 +185,13 @@ trait Scalar_Llvm_Function
 				$copy = $step->descriptor === 'd0' ? 'copy' : "$step->descriptor.copy";
 				if ($step->action === element_action::truncate) {
 					$id = $flow->name('truncate');
-					$text .= "  %$id = load i64, ptr %$from\n" . Llvm_Generics::integer_access($flow, $to, $from, true, "%$id");
+					$text .= "  %$id = load i64, ptr %$from\n" . Llvm_Generics::integer_access($flow, $to, $from, $step->descriptor, true, "%$id");
 					continue;
 				}
 				if ($step->action === element_action::bytes) {
 					$this->scalar_helpers['vector_replace'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 					$size = $flow->name('width');
-					$text .= "  %$size = load i64, ptr %d0\n  call void @llvm.memmove.p0.p0.i64(ptr %$to, ptr %$from, i64 %$size, i1 false)\n";
+					$text .= "  %$size = load i64, ptr %$step->descriptor\n  call void @llvm.memmove.p0.p0.i64(ptr %$to, ptr %$from, i64 %$size, i1 false)\n";
 					continue;
 				}
 				$text .= match ($step->action) {
@@ -194,8 +200,8 @@ trait Scalar_Llvm_Function
 					element_action::commit => "  call void %$commit$args nounwind\n",
 					element_action::flag => "  %$to.byte = load i8, ptr %$from\n  %$to.flag = zext i8 %$to.byte to i64\n  store i64 %$to.flag, ptr %$to\n",
 					element_action::word => "  %$to.word = load i64, ptr %$from, align 1\n  store i64 %$to.word, ptr %$to\n",
-					element_action::widen => Llvm_Generics::integer_access($flow, $to, $from, false),
-					element_action::checked => Llvm_Generics::checked($flow, $actions, $to, $from),
+					element_action::widen => Llvm_Generics::integer_access($flow, $to, $from, $step->descriptor, false),
+					element_action::checked => Llvm_Generics::checked($flow, $actions, $to, $from, $step->descriptor),
 				};
 				continue;
 			}
@@ -276,9 +282,15 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_vector_binding) {
 				$source = self::operand($step->source);
-				if ($step->slot->type === 'string') {
+				if ($step->slot->type === 'string' || ($step->source instanceof scalar_place && vector_storage_kind::tryFrom($step->source->type)?->scalar_wrapper())) {
 					$this->scalar_helpers['ptr @scpp_seq_at'] = "declare ptr @scpp_seq_at(ptr, i64, i64)\n";
-					$call = "ptr @scpp_seq_at(ptr $source, i64 %$step->index, i64 " . lowered_slot_layout::TEXT_STRIDE . ")";
+					$bytes = lowered_slot_layout::TEXT_STRIDE;
+					if ($step->slot->type !== 'string') {
+						$width = $flow->name('stride');
+						$text .= self::vector_width($source, $width);
+						$bytes = "%$width";
+					}
+					$call = "ptr @scpp_seq_at(ptr $source, i64 %$step->index, i64 $bytes)";
 				} elseif ($step->source instanceof scalar_place) {
 					$this->scalar_helpers['vec_slot'] = "declare ptr @scpp_vec_slot(ptr, i64)\n";
 					$call = "ptr @scpp_vec_slot(ptr $source, i64 %$step->index)";
@@ -333,7 +345,11 @@ trait Scalar_Llvm_Function
 						$slot = "%param_{$frame}_$i";
 						$offset = $step->contract->capture_offsets[$i];
 						$text .= "  $slot = getelementptr i64, ptr %words_$frame, i64 $offset\n";
-						if (in_array($step->contract->capture_types[$i], ['i64', 'f64'], true)) $text .= "  store i64 " . self::operand($argument) . ", ptr $slot\n";
+						$kind = $step->contract->capture_types[$i];
+						if (in_array($kind, lowered_layout::NARROW_WORDS, true)) {
+							$word = 'i' . substr($kind, 1);
+							$text .= "  $slot.bits = trunc i64 " . self::operand($argument) . " to $word\n  store $word $slot.bits, ptr $slot\n";
+						} elseif (in_array($kind, ['i64', 'f64'], true)) $text .= "  store i64 " . self::operand($argument) . ", ptr $slot\n";
 						elseif ($step->contract->capture_types[$i] === 'string') {
 							$this->scalar_helpers['string_move_construct'] = "declare void @scpp_string_move_construct(ptr, ptr) nounwind\n";
 							$text .= "  call void @scpp_string_move_construct(ptr $slot, ptr %$argument->name)\n";

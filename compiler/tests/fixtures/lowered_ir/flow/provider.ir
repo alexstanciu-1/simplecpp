@@ -153,19 +153,19 @@ choose(i64 p0, ref.i64 p1)
   scope.leave
   scope.enter
   v3 = load.i64 s0
-  branch.eq v3, 1 -> match8, check9
+  branch.eq v3, 1 -> match7, check9
 check9:
-  branch.eq v3, 2 -> match8, check10
+  branch.eq v3, 2 -> match7, check10
 check10:
-  jump match_default7
+  jump match_default8
   scope.leave
-match8:
+match7:
   scope.enter
   v4 = call.i64 step(&p1)
   store.i64 s2, v4
   scope.leave
   jump selected6
-match_default7:
+match_default8:
   scope.enter
   store.i64 s2, 4
   scope.leave
@@ -175,21 +175,21 @@ selected6:
   store.i64 s3, v5
   scope.enter
   v6 = load.i64 s0
-  branch.slt v6, 4 -> yes12, no13
+  branch.slt v6, 4 -> yes11, no12
   scope.leave
-yes12:
+yes11:
   scope.enter
   v7 = load.i64 s1
   v8 = load.i64 s3
   v9 = add.i64(v7, v8)
   store.i64 s4, v9
   scope.leave
-  jump selected11
-no13:
+  jump selected13
+no12:
   scope.enter
   v10 = load.i64 s1
   store.i64 s4, v10
   scope.leave
-selected11:
+selected13:
   v11 = load.i64 s4
   return.i64 v11

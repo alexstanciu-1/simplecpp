@@ -368,17 +368,18 @@ final class scalar_signature
 	/** The caller already owns and guards every managed member of the destination. */
 	public function project_fields(shared_generic_plan $plan, ast_function_declaration $fn): void
 	{
-		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null, $fn->return_type_def() instanceof record_type_definition, output: $this->output);
+		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null,
+			$this->void || $fn->shared_body->return_type_def() instanceof record_type_definition, output: $this->output);
 		$physical->shared = $plan;
 		foreach ($plan->projections() as [$i, $kind]) {
 			$type = record_projection::provider_type($fn, $i, $kind);
-			$physical->descriptors[] = match ($kind) {
-				generic_projection::table => 'policy_' . generic_call_binding::table_policy($type),
-				generic_projection::storage => 'element_' . ($type instanceof enum_type_definition ? 'i64' : $physical->element_storage($type)),
-				generic_projection::equality => 'equal_' . generic_call_binding::equality_provider($type),
-				default => 'element_' . ($type instanceof enum_type_definition ? Lowered_Declarations::integer_layout_kind($type->storage())
-					: $physical->element_storage($type)),
-			};
+			$physical->bind_projection($kind, $type, $i === $plan->result);
+		}
+		foreach ($fn->shared_body->parameters as $i => $parameter) {
+			if (!$parameter->type_def() instanceof generic_parameter_type) continue;
+			$type = $fn->parameters[$i]->type_def();
+			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type))
+				$physical->input_members[$i] = current($type->declaration->fields)->short_name;
 		}
 		$this->projected = $physical;
 	}
@@ -401,14 +402,8 @@ final class scalar_signature
 	{
 		$this->shared = $plan;
 		foreach ($plan->projections() as [$i, $projection]) {
-			$type = $binding->descriptor_type($plan, $i);
-			$this->descriptors[] = match ($projection) {
-				generic_projection::equality => 'equal_' . generic_call_binding::equality_provider($type),
-				generic_projection::initialize => 'init_' . generic_collection_layout::of($type)->value,
-				generic_projection::table => 'policy_' . generic_call_binding::table_policy($binding->parameter_type(0)),
-				generic_projection::element => 'element_' . $this->element_storage($type, $i === $plan->result),
-				generic_projection::storage => Lowered_Declarations::shared_slot($type) ? 'element_shared' : generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
-			};
+			$type = $projection === generic_projection::table ? $binding->parameter_type(0) : $binding->descriptor_type($plan, $i);
+			$this->bind_projection($projection, $type, $i === $plan->result);
 		}
 		foreach ($plan->inputs as $index => $slot) {
 			$input = $binding->parameter_type($index);
@@ -425,8 +420,25 @@ final class scalar_signature
 		if ($plan->fixed_result) $this->result_slot = 'i64';
 	}
 
+	/** Free calls and record projections share one physical provider selection. */
+	private function bind_projection(generic_projection $projection, type_definition $type, bool $result): void
+	{
+		$this->descriptors[] = match ($projection) {
+			generic_projection::equality => 'equal_' . ($type instanceof nullable_type_definition
+				? carrier_storage::direct_name($type) : generic_call_binding::equality_provider($type)),
+			generic_projection::initialize => 'init_' . generic_collection_layout::of($type)->value,
+			generic_projection::table => 'policy_' . generic_call_binding::table_policy($type),
+			generic_projection::stride => 'element_' . $this->element_storage($type, false),
+			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
+				&& record_type_definition::struct_field_type($type) !== $type ? 'element_required'
+					: 'element_' . $this->element_storage($type instanceof enum_type_definition ? $type->storage() : $type, $result),
+			generic_projection::storage => Lowered_Declarations::shared_slot($type) ? 'element_shared'
+				: generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
+		};
+	}
+
 	/** Aggregate slots retain their physical type through the result reload. */
-	private function element_storage(type_definition $type, bool $result = true): string
+	private function element_storage(type_definition $type, bool $result): string
 	{
 		if ($type instanceof native_module_value) return $type->name;
 		if ($type === type_string::instance()) return 'string';
@@ -930,6 +942,10 @@ final class scalar_function
 			}
 			if ($step instanceof lowered_projection) {
 				$text .= "  {$step->result->name} = field {$step->base->name}.{$step->field}\n";
+				continue;
+			}
+			if ($step instanceof lowered_field_commit) {
+				$text .= "  field.commit.$step->provider {$step->target->name}, {$step->source->name}\n";
 				continue;
 			}
 			if ($step instanceof scalar_store) {

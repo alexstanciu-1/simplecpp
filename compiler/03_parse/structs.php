@@ -108,7 +108,7 @@ final class Record_Syntax
 		$adaptations_by_trait = [];
 		$previous = $parser->enter_declaring_type($name);
 		try {
-			$fields = self::members($parser, $grammar, $name, $kind, $base !== null || $trait, $trait, $members, $uses, $adaptations_by_trait, readonly_class: $readonly_class);
+			$fields = self::members($parser, $grammar, $name, $kind, $base !== null || $trait, $trait, $members, $uses, $adaptations_by_trait, readonly_class: $readonly_class, receiver_parameters: $generic);
 		} finally {
 			$parser->enter_declaring_type($previous);
 		}
@@ -220,10 +220,12 @@ final class Record_Syntax
 	 * @param ast_record_member[] $members
 	 * @param array<string,list<trait_method_adaptation>> $adaptations_by_trait Trait method adaptations in source order.
 	 * @param ast_type_reference[] $uses
+	 * @param array<string,int> $receiver_parameters
 	 * @return ast_instance_field[]
 	 */
 	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
-		bool $derived, bool $trait, array &$members /** list<ast_record_member> */, array &$uses /** array<string,ast_type_reference> */, array &$adaptations_by_trait /** array<string,list<trait_method_adaptation>> */, ?string $origin_name = null, bool $readonly_class = false): array /** array<string,ast_instance_field> */
+		bool $derived, bool $trait, array &$members /** list<ast_record_member> */, array &$uses /** array<string,ast_type_reference> */, array &$adaptations_by_trait /** array<string,list<trait_method_adaptation>> */, ?string $origin_name = null, bool $readonly_class = false,
+		array $receiver_parameters = [] /** array<string,int> */): array /** array<string,ast_instance_field> */
 	{
 		$c = $parser->cursor;
 		$flavor = $c->tokens->source->flavor;
@@ -416,7 +418,7 @@ final class Record_Syntax
 				if ($method->is_abstract) {
 					$method->complete_abstract($c->take(token_kind::semicolon, '; after abstract method') + 1);
 					$members[] = $method;
-				} else $members[] = $parser->callable_body($grammar, $method, $name, $constructor && $derived);
+				} else $members[] = $parser->callable_body($grammar, $method, $name, $constructor && $derived, $receiver_parameters);
 				continue;
 			}
 			if ($kind === record_kind::interface_type) throw new diagnostic($c->tokens->source, $c->offset(), 'Interface fields are forbidden');

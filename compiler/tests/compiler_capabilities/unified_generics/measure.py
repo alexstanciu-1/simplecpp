@@ -13,7 +13,8 @@ from run import build, cc, execute, measure, root, run, src
 records = '--records' in sys.argv
 here = Path(__file__).parent
 callbacks = '--callbacks' in sys.argv
-composition = '--composition' in sys.argv
+methods = '--methods' in sys.argv
+composition = methods or '--composition' in sys.argv
 if composition:
     here = here.parent / 'unified_composition'
 if callbacks:
@@ -24,7 +25,10 @@ app = root / 'input'
 app.mkdir()
 for name in json.loads((here / 'module.json').read_text())['sources'] + ['module.json']:
     shutil.copy(here / name, app / name)
-shutil.copy(here / 'workload.inc', app / 'main.phs')
+if methods:
+    (app / 'module.json').write_text(json.dumps(dict(json.loads((app / 'module.json').read_text()), dependencies={'runtime': {'modules': ['numeric']}})))
+    shutil.copy(here / 'methods.inc', app / 'ops.phs')
+shutil.copy(here / ('method_workload.inc' if methods else 'workload.inc'), app / 'main.phs')
 keys = []
 for backend in ['cpp', 'llvm']:
     run(cc + (['-DCPP'] if backend == 'cpp' else []) + ['-c', src / 'driver.cpp', '-o', root / (backend + '.o')])
@@ -67,6 +71,8 @@ with (root / 'results.csv').open('w') as stream:
         workloads = 'predicate,identity,constant_lambda,borrow,map1,map8,flags8,lambda,flag'
     if composition:
         workloads = 'flag,true_arm,replace_constant,pair,replace,false_arm,bool_input,string_input,string_output'
+    if methods:
+        workloads = 'constant,read,i8_constant,i64,u32,int_lookup,branch,string_lookup,string_output'
     writer.writerow(('backend,mode,php_ms,lower_emit_ms,php_peak,native_ms,total_ms,frontend_ms,backend_ms,optimizer_ms,link_ms,emitted,ir,text,stripped,hot_calls,' + workloads).split(','))
     for key in sorted(keys):
         writer.writerow([*key.split('-')[1:3], *compile_times[key], *sizes[key][:4],

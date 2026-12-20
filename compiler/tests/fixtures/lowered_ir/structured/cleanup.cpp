@@ -5,26 +5,26 @@
 #include <scpp/output.hpp>
 SCPP_REQUIRE_ENTRY_TARGET(31);
 namespace  {
-struct r_Outer {
-    ~r_Outer() noexcept { drop(); }
+struct cleanup_r_Outer {
+    ~cleanup_r_Outer() noexcept { drop(); }
     static void drop() noexcept {
         scpp::echo_bytes("O", 1);
     }
 };
-struct r_Inner {
-    ~r_Inner() noexcept { drop(); }
+struct cleanup_r_Inner {
+    ~cleanup_r_Inner() noexcept { drop(); }
     static void drop() noexcept {
         scpp::echo_bytes("I", 1);
     }
 };
-struct r_Last {
-    ~r_Last() noexcept { drop(); }
+struct cleanup_r_Last {
+    ~cleanup_r_Last() noexcept { drop(); }
     static void drop() noexcept {
         scpp::echo_bytes("L", 1);
     }
 };
-struct r_Callee {
-    ~r_Callee() noexcept { drop(); }
+struct cleanup_r_Callee {
+    ~cleanup_r_Callee() noexcept { drop(); }
     static void drop() noexcept {
         scpp::echo_bytes("C", 1);
     }
@@ -40,7 +40,7 @@ int entry() {
 }
 void fn_fail_inside() {
     {
-    r_Callee guard0{};
+    cleanup_r_Callee guard_guard0{};
     scpp::throw_exception(scpp::make_exception(scpp::string{"callee failure", 14}, 9, "compiler/tests/fixtures/lowered_ir/structured/cleanup.phs"));
     }
     return;
@@ -57,13 +57,13 @@ int64_t fn_exercise([[maybe_unused]] int64_t p0) {
     s0 = p0;
     for (s1 = INT64_C(0); s1 < INT64_C(2); ++s1) {
         {
-            r_Outer guard0{};
+            cleanup_r_Outer guard_guard0{};
             for (s2 = INT64_C(0); s2 < INT64_C(2); ++s2) {
-                r_Inner guard1{};
+                cleanup_r_Inner guard_guard1{};
                 if (s0 == INT64_C(2)) {
                     scpp::throw_exception(scpp::make_exception(scpp::string{"before last", 11}, 18, "compiler/tests/fixtures/lowered_ir/structured/cleanup.phs"));
                 }
-                r_Last guard2{};
+                cleanup_r_Last guard_guard2{};
                 if (s0 == INT64_C(3)) {
                     fn_fail_inside();
                 }

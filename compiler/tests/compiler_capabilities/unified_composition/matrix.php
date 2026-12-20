@@ -5,6 +5,46 @@ declare(strict_types=1);
 use scpp\compiler\{diagnostic, diagnostic_group, entry_target, Lowering_Publication, Module_Loader, Program_Frontend, Scalar_Cpp, Scalar_Llvm};
 
 require_once __DIR__.'/cases.php';
+require_once __DIR__.'/methods.php';
+$suites = [
+	'basic' => [cases(), 372],
+	'methods' => [method_cases(), 301],
+	'receivers' => [receiver_cases(), 128],
+	'tables' => [table_cases(), 40],
+	'widths' => [width_cases(), 49],
+	'sequences' => [sequence_cases(), 117],
+	'boundaries' => [boundary_cases(), 24],
+	'relays' => [relay_cases(), 50],
+	'loops' => [loop_cases(), 59],
+	'comparisons' => [comparison_cases(), 35],
+	'identity' => [identity_cases(), 39],
+	'fixed' => [fixed_cases(), 24],
+	'chains' => [chain_cases(), 36],
+	'enums' => [enum_cases(), 54],
+	'mutations' => [mutation_cases(), 48],
+	'layouts' => [layout_cases(), 20],
+	'paired' => [paired_cases(), 16],
+	'predicates' => [predicate_cases(), 43],
+	'presence' => [presence_cases(), 56],
+	'fill' => [fill_cases(), 20],
+	'reordered' => [reordered_cases(), 40],
+	'inputs' => [record_input_cases(), 64],
+	'enum_mutations' => [enum_mutation_cases(), 42],
+	'enum_wide' => [enum_mutation_cases(true), 24],
+	'replacement' => [replacement_cases(), 60],
+	'control' => [control_cases(), 44],
+	'effects' => [effect_cases(), 36],
+	'fields' => [field_cases(), 36],
+	'policies' => [policy_cases(), 48],
+	'bridges' => [bridge_cases(), 64],
+	'optional' => [optional_cases(), 40],
+	'indirect' => [indirect_cases(), 36],
+	'combined' => [combined_cases(), 112],
+];
+if (($argv[1] ?? '') === '--list') {
+	echo implode(' ',array_keys($suites)),"\n";
+	exit(0);
+}
 $compiler = $argv[2] ?? dirname(__DIR__,3);
 require_once "$compiler/boot.php";
 require_once "$compiler/05_backend/lowering/scalars.php";
@@ -16,17 +56,19 @@ if (!is_dir($root)) mkdir($root,0777,true);
 $manifest = '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["numeric","json"]}}}';
 file_put_contents("$root/module.json",$manifest);
 $verify = ($argv[3] ?? '') === '--verify';
-$counts = $rows = $groups = $unexpected = [];
-$recordFallbacks = ['?int','Item','value<Box>','Slot<string>','vector<int>','vector<vector<int>>','hash<string,int>'];
-foreach (cases() as $id=>$row) {
+$counts = $rows = $groups = $unexpected = $providers = [];
+$key = ltrim($argv[4] ?? 'basic','-');
+[$suite, $total] = $suites[$key] ?? throw new InvalidArgumentException("Unknown suite $key");
+foreach ($suite as $id=>$row) {
 	if (!$verify && isset($argv[3]) && !preg_match($argv[3],$id)) continue;
 	[$fn,$setup,$test] = $row;
 	// A receiver with two parameters plus a method parameter is legal today.
 	// Keep direct three-parameter proposals visible separately from executable coverage.
 	$limit = preg_match('/^(?:triple|repeated|reorder|loop|integer3.*|insert|record|vector|callback)\//',$id);
 	$expected = $limit ? 'arity' : ($test === null ? 'rejected' : 'shared');
-	if (str_starts_with($id,'method/') && in_array(substr($id,7),$recordFallbacks,true)) $expected='specialized';
-	if (str_starts_with($id,'numeric/') || str_starts_with($id,'key/')) $expected='specialized';
+	// A wider retained vector slot cannot use the compact scalar replacement descriptor.
+	if ($key === 'enum_wide') $expected = 'specialized';
+	if (in_array($id, ['numberVector/int8', 'numberVector/int16', 'numberVector/byte', 'chainVector/byte'], true)) $expected = 'unpublished';
 	$body = $test === null ? '' : 'function check():bool {'.$setup.'return '.$test.';} if(!check()){return 1;}';
 	file_put_contents("$root/main.phs",PREAMBLE."\n$fn\n$body\nreturn 0;");
 	$stage = 'prepare';
@@ -37,6 +79,13 @@ foreach (cases() as $id=>$row) {
 		$units = (new Lowering_Publication($program))->finish();
 		$shared = [];
 		foreach ($units as $unit) $shared += $unit->algorithms;
+		$concrete = 0;
+		foreach ($program->files as $file) {
+			foreach ($file->generic_methods() as $method) if (!$method->shared_body) ++$concrete;
+			foreach ($file->functions() as $family) if ($family->is_generic_template()) {
+				foreach ($file->generic_implementations($family) as $implementation) if (!$implementation->shared_body) ++$concrete;
+			}
+		}
 		foreach (['cpp'=>Scalar_Cpp::class,'llvm'=>Scalar_Llvm::class] as $stage=>$backend) {
 			foreach ($units as $unit) {
 				$emitter = new $backend(true);
@@ -44,15 +93,35 @@ foreach (cases() as $id=>$row) {
 				$emitter->finish();
 			}
 		}
-		$status = $test === null ? 'invalid-accepted' : (isset($shared[str_contains($fn,'function probe<C>') ? 'Duo::probe' : 'probe']) ? 'shared' : 'specialized');
-		if (str_contains($fn,'function inner<') && !isset($shared['inner'])) $status='specialized';
+		$status = $test === null ? 'invalid-accepted' : ((isset($shared['probe']) || isset($shared['Duo::probe'])) ? 'shared' : 'specialized');
+		if ($test !== null && ($concrete || (str_contains($fn,'function inner<') && !isset($shared['inner']) && !isset($shared['Duo::inner'])))) $status='specialized';
 		if ($test !== null) {
+			$plan = $shared['Duo::probe'] ?? $shared['probe'] ?? null;
+			$family = explode('/',$id)[0];
+			$names = $plan ? array_keys($plan->projections()) : [];
+			sort($names);
+			$providers[] = [$id,count($shared),$concrete,implode(' ',$names)];
+			$required = match ($family) {
+				'readCompare','readBranch','compareTransfer' => ['d0','d1','d2','eq1','stride1','table0'],
+				'keyAndWidth' => ['d0','d1','d2','read1','stride1','table0'],
+				'getLength','forwardCount','twoCounts' => [],
+				'bothReads','twoReads' => ['d0','d2','stride0','stride2'],
+				'secondRead' => ['d2','stride2'],
+				'compareThree','compareAnd','compareOr','compareForward','compareMixed' => ['d0','d1','d2','eq0','eq1','eq2'],
+				default => null,
+			};
+			if ($key === 'policies' || $key === 'paired') {
+				$tables = array_filter($names,static fn($name) => str_starts_with($name,'table'));
+				if (count($tables) !== ($key === 'paired'?1:2)) $unexpected[] = "$id table policy count";
+			}
+			if ($required !== null && $names !== $required) $unexpected[] = "$id projections ".implode(' ',$names);
 			$n = count($rows);
-			$groups[explode('/',$id)[0]][] = [preg_replace('/\b(probe|inner|check|Duo|Triple|last|fail_arg)\b/', '$1_'.$n, "$fn\nfunction check():bool {".$setup.'return '.$test.';}'),$n,$id];
+			$groups[$family][] = [preg_replace('/\b(probe|inner|check|Duo|Triple|last|fail_arg)\b/', '$1_'.$n, "$fn\nfunction check():bool {".$setup.'return '.$test.';}'),$n,$id,$row[3] ?? null];
 		}
 	} catch (Throwable $e) {
 		$message = preg_replace('/\s+/',' ',$e->getMessage());
 		$status = $stage;
+		if ($stage === 'prepare' && $e instanceof diagnostic && str_contains($message,'Unavailable runtime specialization: vector<')) $status='unpublished';
 		if ($limit && $stage === 'prepare' && ($e instanceof diagnostic || $e instanceof diagnostic_group)
 			&& str_ends_with($message,str_starts_with($id,'record/') ? 'at most two type parameters' : 'Expected >')) $status='arity';
 		if ($test === null && $stage === 'prepare' && ($e instanceof diagnostic || $e instanceof diagnostic_group)
@@ -62,9 +131,11 @@ foreach (cases() as $id=>$row) {
 	$counts[$status]=($counts[$status]??0)+1;
 	$rows[]=[$id,$status,$message];
 }
-$fp=fopen("$root/results.csv",'w');
-foreach ($rows as $record) fputcsv($fp,$record,escape:'');
-fclose($fp);
+foreach (['results'=>$rows,'providers'=>$providers] as $report=>$lines) {
+	$fp=fopen("$root/$report.csv",'w');
+	foreach ($lines as $record) fputcsv($fp,$record,escape:'');
+	fclose($fp);
+}
 foreach ($groups as $key=>$group) {
 	$dir="$root/".strtr($key,['*'=>'mul','%'=>'mod','+'=>'plus','-'=>'minus']);
 	if (!is_dir($dir)) mkdir($dir);
@@ -73,6 +144,10 @@ foreach ($groups as $key=>$group) {
 	foreach ($group as [,$n,$id]) $source.='if(!check_'.$n.'()){echo "'.$id.'";return 1;}'."\n";
 	file_put_contents("$dir/main.phs",$source."return 0;");
 	file_put_contents("$dir/module.json",$manifest);
+	if (is_array($group[0][3])) {
+		if (count($group) !== 1) throw new RuntimeException("A failing program requires its own executable");
+		file_put_contents("$dir/failure", implode(" ",$group[0][3])."\n");
+	}
 }
 echo json_encode($counts),"\n";
-if ($verify && ($unexpected || count($rows)!==372)) throw new RuntimeException(implode("\n",$unexpected) ?: "Unexpected matrix size");
+if ($verify && ($unexpected || count($rows)!==$total)) throw new RuntimeException(implode("\n",$unexpected) ?: "Unexpected matrix size");

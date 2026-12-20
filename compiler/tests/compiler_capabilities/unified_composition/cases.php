@@ -101,7 +101,7 @@ function cases(): Generator
 	yield 'failure/argument' => ['function fail_arg():int {throw new Exception("stop");} function probe<A,B>(A $a,B $b):B {$p A=$a;return $b;}',
 		'$x string="a managed string with some extra bytes";try {$r=probe<string,int>($x,fail_arg());return false;}catch(Exception $e){}','$x==="a managed string with some extra bytes"'];
 	yield 'overflow/conversion' => ['function probe<A,T>(A $a,T $x):T where T:Integer { $x+=2; return $x; }',
-		'$x int8=127;try {probe<string,int8>("first",$x);}finally{echo (int)$x;}','false'];
+		'$x int8=127;try {probe<string,int8>("first",$x);}finally{echo (int)$x;}','false',[127,'integer_cast_out_of_range']];
 	yield 'different/arms' => ['function probe<A,B>(A $a,B $x,B $y,bool $flag):B {if($flag){$p A=$a;return $x;}return $y;}',
 		'$x=probe<int,string>(3,"true arm","false arm",true);$y=probe<int,string>(3,"true arm","false arm",false);','$x==="true arm" && $y==="false arm"'];
 	yield 'nested/read'  => ['function probe<T>(const vector<vector<T>> &$v):T {return $v[0][0];}', '$row vector<int> = [4];$rows vector<vector<int>> = [$row];$r=probe<int>($rows);','$r===4'];
@@ -117,4 +117,20 @@ function cases(): Generator
 		'copy only collection'=>['<T>(vector<T> &$v):int where T:Copyable {return count($v);}','Element'],
 		'independent return'=>['<A,B>(A $a,B $b):B {return $a;}','conversion from A to B'],
 	] as $id=>[$fn,$error]) yield "reject/$id"=>['function probe'.$fn,'',null,$error];
+}
+
+/** Each unequal pair exercises the complete width or identity of its provider. @return array<string,array{string,string}> */
+function equality_samples(): array
+{
+	return ['int'=>['1','4294967297'],'uint32'=>['3','65539'],'int16'=>['-53','203'],
+		'byte'=>['11','12'],'bool'=>['false','true'],'string'=>['"managed text same prefix\0a"','"managed text same prefix\0b"'],
+		'Shade'=>['Shade::Blue','Shade::Yellow'],'Box'=>['new Box()','new Box()']];
+}
+
+/** Equal values, absent alternatives and values that differ only above the low byte. @return array<string,array{string,string}> */
+function optional_samples(): array
+{
+	return ['?int'=>['1','4294967297'],'?uint32'=>['3','65539'],'?int16'=>['null','203'],
+		'?byte'=>['254','255'],'?bool'=>['false','null'],'?float64'=>['-0.0','1.75'],'float64'=>['-0.0','-0.125'],
+		'?int8'=>['-100','null'],'?uint16'=>['1','257'],'?int32'=>['null','-49000']];
 }

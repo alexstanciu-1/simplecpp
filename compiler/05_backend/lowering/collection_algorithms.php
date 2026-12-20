@@ -61,7 +61,7 @@ trait Lowered_Collection_Algorithms
 				$this->function->instructions[] = $check;
 				$this->scoped(fn() => $this->function->instructions[] = new lowered_branch('slt', $index, $this->function->define(scalar_opcode::sequence_size, [$table]), $select, $done));
 				$this->function->instructions[] = $select;
-				$this->publish_record_element($input_type, $table, $index, $item);
+				$this->publish_sequence_element($input_type, $table, $index, $item);
 				$this->function->store($key, $index);
 				$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
 				$this->jump($body);

@@ -6,27 +6,43 @@ namespace scpp\compiler;
 /** Emit shared definitions and direct calls using the private address convention. */
 final class Cpp_Generics
 {
+	/** Compare only present payloads. Floating equality preserves signed zero and NaN semantics. */
+	public static function equality(string $name, lowered_equality $layout): string
+	{
+		$text = "static int64_t g_$name(const void* a, const void* b) {\n";
+		if ($type = $layout->carrier) {
+			$text .= "    auto& x = *static_cast<const $type*>(a); auto& y = *static_cast<const $type*>(b);\n"
+				. "    if (!x.f_present || !y.f_present) return x.f_present == y.f_present;\n";
+			$equal = $layout->floating ? "__builtin_bit_cast(double, x.f_payload) == __builtin_bit_cast(double, y.f_payload)"
+				: "x.f_payload == y.f_payload";
+		} elseif ($layout->floating) {
+			$text .= "    double x, y; __builtin_memcpy(&x, a, 8); __builtin_memcpy(&y, b, 8);\n";
+			$equal = "x == y";
+		} else $equal = "__builtin_memcmp(a, b, " . intdiv($layout->bits, 8) . ") == 0";
+		return $text . "    return $equal;\n}\n";
+	}
+
 	/** Render only the selected storage operation. Branches and cleanup belong to the function. */
-	public static function leaf(collection_leaf $s, string $index, bool $hash): string
+	public static function leaf(collection_leaf $s, string $index): string
 	{
 		$base = $s->receiver->name;
 		$input = $s->input?->name ?? 'nullptr';
 		$out = $s->output?->name;
 		$slot = $s->slot?->name;
-		if ($hash) {
+		if ($s->policy !== null) {
 			$op = array_search($s->op, table_provider::OPS, true);
 			$key = $s->key?->name ?? 'nullptr';
-			if ($s->op === 'snapshot') return "    table($op, $base, $index, &$key, &$out, $slot);\n";
+			if ($s->op === 'snapshot') return "    {$s->policy}($op, $base, $index, &$key, &$out, $slot);\n";
 			if ($s->op === 'next') $key = "&$key";
 			$result = $out === null ? 'nullptr' : ($s->op === 'read' ? $out : "&$out");
 			$prefix = $slot ? "auto* $slot = " : '';
-			return "    {$prefix}table($op, $base, $index, $key, $input, $result);\n";
+			return "    {$prefix}{$s->policy}($op, $base, $index, $key, $input, $result);\n";
 		}
 		$v = "static_cast<scpp::detail::vector_storage*>(const_cast<void*>(static_cast<const void*>($base)))";
 		if ($s->op === 'next') {
 			$pos = $s->key->name;
 			return "    $out = $pos < $index && uint64_t($pos) < {$v}->size();\n"
-				. "    auto* $slot = $out ? {$v}->slot($pos++, d0->stride) : nullptr;\n";
+				. "    auto* $slot = $out ? {$v}->slot($pos++, {$s->stride}->stride) : nullptr;\n";
 		}
 		$expr = match ($s->op) {
 			'row' => "auto* $slot = {$v}->slot(uint64_t($index), sizeof(scpp::detail::vector_storage))",
@@ -66,7 +82,8 @@ final class Cpp_Generics
 				. "    [](auto*, void* dst, const void* src) { __builtin_memcpy(dst, src, 8); },\n"
 				. "    [](auto*, void*) noexcept {}, nullptr};\n";
 		}
-		foreach (array_diff_key($kinds, ['word' => true, 'string' => true, 'equal_text' => true, 'equal_word' => true]) as $kind => $projection) {
+		foreach (array_diff_key($kinds, ['word' => true, 'string' => true, 'element_required' => true]) as $kind => $projection) {
+			if (str_starts_with($kind, 'equal_')) continue;
 			if ($projection instanceof table_provider) {
 				$arguments = match ($projection->kind) {
 					'hash_vector' => 'scpp_ir::vector_hash, int64_t, scpp::vector_int64, true',
@@ -129,6 +146,11 @@ final class Cpp_Generics
 			$assign = $layout->native ? "replace<$layout->native>" : 'replace_bytes';
 			$text .= "static constexpr scpp_generic::element_descriptor g_$kind{g_{$layout->copy}, $min, $layout->high, scpp_generic::$move, scpp_generic::$assign};\n";
 		}
+		if (isset($kinds['element_required'])) {
+			$text .= "static constexpr scpp_generic::descriptor g_element_required{sizeof(scpp_ir::control*), alignof(scpp_ir::control*),\n"
+				. "    [](auto* d, void* dst, const void* src) { scpp_ir::require(*static_cast<scpp_ir::control* const*>(src)); g_element_shared.copy(d, dst, src); },\n"
+				. "    g_element_shared.drop, nullptr};\n";
+		}
 		$imports = $unit->shared_imports;
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
@@ -175,7 +197,7 @@ final class Cpp_Generics
 				$result = str_ends_with($adapter, '_flag') ? 'uint8_t' : 'int64_t';
 				$setup .= "    auto target$i = $input; auto cb$i = scpp_generic::bind<$source, $result>(target$i);\n";
 				$args[] = "&cb$i";
-			} else $args[] = $forward ? $input : "&($input)";
+			} else $args[] = $forward && $step->arguments[$i]->type !== 'i64' ? $input : "&($input)";
 		}
 		$type = $step->callee->string_result() ? 'scpp::string' : generic_collection_layout::tryFrom($kind)?->cpp();
 		if (isset(type_registry::NATIVE_STORAGE[$kind])) $type = "scpp::$kind";

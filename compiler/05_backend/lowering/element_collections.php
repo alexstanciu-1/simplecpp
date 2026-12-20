@@ -32,7 +32,8 @@ final class collection_leaf implements lowered_operation
 	public function __construct(public private(set) string $op, public private(set) scalar_place $receiver,
 		public private(set) int|string $index = 0, public private(set) ?scalar_place $key = null,
 		public private(set) ?scalar_place $input = null, public private(set) ?scalar_place $output = null,
-		public private(set) ?scalar_place $slot = null, public private(set) string $stride = 'd0')
+		public private(set) ?scalar_place $slot = null, public private(set) string $stride = 'd0',
+		public private(set) ?string $policy = null)
 	{
 	}
 
@@ -45,6 +46,23 @@ final class collection_leaf implements lowered_operation
 /** Keep all algorithm control flow and temporary lifetimes in the ordinary function. */
 trait Element_Collections
 {
+	/** Select the policy for the prepared table place, independent of the order of its type parameters. */
+	private function table_policy(ast_expression $base): ?string
+	{
+		if (!$base->type_def() instanceof hash_type_definition) return null;
+		$projection = $this->function->signature->shared->record;
+		if (!$projection) return 'table';
+		return $projection->tables[$base instanceof ast_field_expression ? $base->field : $base->local_binding()->id];
+	}
+
+	/** Vector slots can be wider than their standalone values, in particular integer enums. */
+	private function slot_stride(type_definition $element): string
+	{
+		$plan = $this->function->signature->shared;
+		if ($plan->record) return 'stride' . record_projection::position($element, $this->binders);
+		return isset($plan->uses['stride']) && $plan->collection === 'vector' ? 'stride0' : 'd0';
+	}
+
 	/** Select each checked address before reading the final element. */
 	private function collection_access(ast_index_expression $e, scalar_place $out): void
 	{
@@ -54,13 +72,14 @@ trait Element_Collections
 			$this->function->instructions[] = new collection_leaf('row', $this->reference($row->receiver), $this->value($row->index), slot: $base);
 		} else $base = $this->reference($e->receiver);
 		if ($e->receiver->type_def() instanceof hash_type_definition) {
-			$this->function->instructions[] = new collection_leaf('read', $base, key: $this->reference($e->index), output: $out);
+			$this->function->instructions[] = new collection_leaf('read', $base, key: $this->reference($e->index), output: $out, policy: $this->table_policy($e->receiver));
 			return;
 		}
 		$slot = $this->function->temporary_place('element');
 		$this->function->instructions[] = new collection_leaf('slot', $base, $this->value($e->index), slot: $slot,
-			stride: $this->function->signature->shared?->record ? 'stride' : 'd0');
-		$this->function->instructions[] = new lowered_element(element_action::copy, $out, $slot);
+			stride: $this->slot_stride($e->type_def()));
+		$this->function->instructions[] = new lowered_element(element_action::copy, $out, $slot,
+			$this->element_descriptor($e->type_def()));
 	}
 
 	/** Capture a key or index before evaluating the input. Acquire any aliased source before growth. */
@@ -70,14 +89,16 @@ trait Element_Collections
 		$hash = $s->receiver->type_def() instanceof hash_type_definition;
 		$key = $hash ? $this->reference($s->index) : null;
 		$index = !$hash && $s instanceof ast_index_assignment ? $this->value($s->index) : 0;
-		$input = $s->value instanceof ast_name_expression && $s->value->type_def() instanceof generic_parameter_type ? $this->reference($s->value) : $this->element_acquire($s->value);
+		$element = $hash ? $s->receiver->type_def()->value_type : $s->receiver->type_def()->element_type;
+		$input = $s->value instanceof ast_name_expression && $s->value->type_def() === $element
+			? $this->reference($s->value) : $this->element_acquire($s->value, target: $element);
 		if ($hash || $s instanceof ast_append_statement) {
-			$this->function->instructions[] = new collection_leaf($hash ? 'put' : 'append', $base, $index, $key, $input);
+			$this->function->instructions[] = new collection_leaf($hash ? 'put' : 'append', $base, $index, $key, $input, policy: $this->table_policy($s->receiver));
 			return;
 		}
 		$slot = $this->function->temporary_place('element');
-		$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot);
-		$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input);
+		$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, stride: $this->slot_stride($element));
+		$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input, $this->element_descriptor($element));
 	}
 
 	/** Count and presence do not acquire a copy of the value. */
@@ -90,7 +111,8 @@ trait Element_Collections
 		$index = $args && !$key ? $this->value($args[0]) : 0;
 		$input = isset($args[1]) ? $this->element_acquire($args[1]) : null;
 		$out = $call->type_def() === type_void::instance() ? null : $this->function->place();
-		$this->function->instructions[] = new collection_leaf($call->name, $receiver, $index, $key, $input, $out);
+		$this->function->instructions[] = new collection_leaf($call->name, $receiver, $index, $key, $input, $out,
+			stride: $input ? $this->slot_stride($args[1]->type_def()) : 'd0', policy: $this->table_policy($base));
 		return $out ? $this->function->load($out) : 0;
 	}
 
@@ -103,7 +125,7 @@ trait Element_Collections
 		$position = $this->function->place();
 		$limit = $this->function->place();
 		$this->function->store($position, 0);
-		$this->function->instructions[] = new collection_leaf($hash ? 'limit' : 'count', $base, output: $limit);
+		$this->function->instructions[] = new collection_leaf($hash ? 'limit' : 'count', $base, output: $limit, policy: $this->table_policy($s->source_value));
 		$id = spl_object_id($s);
 		$test = $this->continues[$id] = $this->label('advance');
 		$body = $this->label('item');
@@ -116,21 +138,22 @@ trait Element_Collections
 		$key = $hash && $s->key && $this->function->signature->shared->key_snapshot ? $this->function->place('element') : null;
 		$snapshot = $hash && !$key && !$s->value instanceof ast_writable_element ? $this->function->place('element') : null;
 		$this->function->instructions[] = new collection_leaf($snapshot ? 'snapshot' : 'next', $base, $bound, $position, $key,
-			output: $ready, slot: $snapshot ?? $slot);
+			output: $ready, slot: $snapshot ?? $slot, stride: $hash ? 'd0' : $this->slot_stride($s->value->type_def()), policy: $this->table_policy($s->source_value));
 		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($ready), 0, $body, $end);
 		$this->function->instructions[] = $body;
 		$this->scoped(function () use ($s, $slot, $index, $hash, $snapshot, $key) {
 			if ($key) {
 				$this->locals[spl_object_id($s->key)] = $key;
-				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop('d1'), $key);
+				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($this->function->signature->shared->record ? $this->descriptor_for($s->key->type_def()) : 'd1'), $key);
 				++$this->next_guard;
 			}
 			if (!$hash && $s->key !== null) $this->initialize($s->key, $index);
 			$item = $slot;
 			if (!$s->value instanceof ast_writable_element) {
 				$item = $snapshot ?? $this->function->place('element');
-				if (!$snapshot) $this->function->instructions[] = new lowered_element(element_action::copy, $item, $slot);
-				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop('d0'), $item);
+				$provider = $this->element_descriptor($s->value->type_def());
+				if (!$snapshot) $this->function->instructions[] = new lowered_element(element_action::copy, $item, $slot, $provider);
+				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($provider), $item);
 				++$this->next_guard;
 			}
 			$this->locals[spl_object_id($s->value)] = $item;

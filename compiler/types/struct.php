@@ -432,13 +432,11 @@ final class record_type_definition extends inheritable_type_definition implement
 				if ($type instanceof unique_record_type_definition) {
 					throw new diagnostic($field->source(), $field->type_reference->byte_start(), 'Instance fields with unique owners require move-only aggregate support');
 				}
-				if ($type instanceof shared_record_type_definition && $type->required) {
-					if ($this->declaration->kind === record_kind::structure) {
-						// Struct storage retains the bootstrap exception.
-						$type = $type->payload->shared;
-					} elseif (!$data_input && $field->initializer === null && !isset($this->declaration->methods['__construct'])) {
-						throw new diagnostic($field->source(), $field->byte_start(), 'Required property needs a constructor: ' . $field->short_name);
-					}
+				if ($type !== null && $this->declaration->kind === record_kind::structure) {
+					$type = self::struct_field_type($type);
+				} elseif ($type instanceof shared_record_type_definition && $type->required
+					&& !$data_input && $field->initializer === null && !isset($this->declaration->methods['__construct'])) {
+					throw new diagnostic($field->source(), $field->byte_start(), 'Required property needs a constructor: ' . $field->short_name);
 				}
 				if ($type instanceof self) {
 					$type->require_complete_value($field->type_reference);
@@ -1069,6 +1067,12 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** STATIC METHODS */
+	/** Struct fields permit an empty class handle even when a value of the declared type requires presence. */
+	public static function struct_field_type(type_definition $declared): type_definition
+	{
+		return $declared instanceof shared_record_type_definition && $declared->required ? $declared->payload->shared : $declared;
+	}
+
 	/** Prepare each nested layout dependency in storage order, with the caller's active cycle path.
 	 * @param bool[] $active @param array<string,compiler_diagnostic> $failed */
 	private static function prepare_collection_records(application_collection_type $type, scope $symbols,

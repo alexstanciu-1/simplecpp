@@ -4,8 +4,8 @@
 #include <cstring>
 #include <stdexcept>
 
-extern "C" void scpp_g_twice(const scpp_generic::descriptor*, const void*, const void*, const void*, void*);
-extern "C" void scpp_g_append_set(const scpp_generic::descriptor*, const void*, const void*, const void*, void*);
+extern "C" void scpp_g_twice(const scpp_generic::descriptor*, const scpp_generic::descriptor*, const void*, const void*, const void*, void*);
+extern "C" void scpp_g_append_set(const scpp_generic::descriptor*, const scpp_generic::descriptor*, const void*, const void*, const void*, void*);
 
 static int calls, fail_at;
 int main(int argc, char**) {
@@ -27,17 +27,17 @@ int main(int argc, char**) {
     };
     if (argc > 1) {
         index = -1;
-        try { scpp_g_twice(&checked, &v, &index, &value, nullptr); assert(false); }
+        try { scpp_g_twice(&checked, &checked, &v, &index, &value, nullptr); assert(false); }
         catch (const std::out_of_range&) {}
         assert(!calls && at(0) == old && at(1) == old);
-        try { scpp_g_append_set(&checked, &v, &index, &value, nullptr); assert(false); }
+        try { scpp_g_append_set(&checked, &checked, &v, &index, &value, nullptr); assert(false); }
         catch (const std::out_of_range&) {}
         assert(!calls && v.size() == 3 && at(2) == value);
         return 0;
     }
     for (fail_at = 1; fail_at <= 2; ++fail_at) {
         calls = 0;
-        try { scpp_g_twice(&checked, &v, &index, &value, nullptr); assert(false); }
+        try { scpp_g_twice(&checked, &checked, &v, &index, &value, nullptr); assert(false); }
         catch (int e) { assert(e == 19); }
         assert(calls == fail_at && at(0) == old && at(1) == (fail_at == 1 ? old : value));
     }

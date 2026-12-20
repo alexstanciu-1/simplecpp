@@ -10,10 +10,29 @@ require_once __DIR__ . '/../../../boot.php';
 putenv("SCPP_GENERIC_VISIBILITY=$policy");
 $app = "$root/app";
 mkdir($app, 0777, true);
-copy(__DIR__ . '/module.json', "$app/module.json");
-$ops = file_get_contents(__DIR__ . '/ops.phs');
+$methods = ($argv[4] ?? '') === '--methods';
+$manifest = json_decode(file_get_contents(__DIR__ . '/module.json'),true);
+if ($methods) {
+	$manifest['dependencies'] = ['runtime'=>['modules'=>['numeric']]];
+	$manifest['sources'][] = 'helper.phs';
+	$helper = 'function same<T>(const T &$x,const T &$y,bool $flag):bool where T:Element,Equatable {return $flag;}';
+	$helper .= 'function peek<T>(const vector<T> &$v,T $fallback):T {return $fallback;}';
+	file_put_contents("$app/helper.phs",$helper);
+}
+file_put_contents("$app/module.json", json_encode($manifest));
+$ops = file_get_contents(__DIR__ . ($methods ? '/methods.inc' : '/ops.phs'));
+if ($methods) $ops .= 'data struct Compare<A,B> {public A $a;public B $b;
+	public function compare<C>(const C &$x,const C &$y,bool $flag):bool where C:Element,Equatable {return same<C>($x,$y,$flag);}
+}';
+if ($methods) $ops .= 'data struct Window<A,B> {
+	public vector<A> $items; public B $flag;
+	public function inner<C>(A $fallback,C $tag):A {return peek<A>($this->items,$fallback);}
+	public function read<C>(A $fallback,C $tag):A {return $this->inner<C>($fallback,$tag);}
+}';
 file_put_contents("$app/ops.phs", $ops);
-$main = file_get_contents(__DIR__ . '/main.phs');
+$main = file_get_contents(__DIR__ . ($methods ? '/method_workload.inc' : '/main.phs'));
+if ($methods) $main = '$p Compare<int,bool> = {a:1,b:false};$s="alpha";$t="beta";echo $p->compare<string>($s,$t,false);'.$main;
+if ($methods) $main = '$items vector<string> = ["first","second"];$w Window<string,int> = {items:$items,flag:1};echo $w->read<bool>("empty",false);'.$main;
 $make = fn(string $name) => new Incremental_Project($app, "$root/$name", new entry_target(31), llvm: $backend === 'llvm');
 $read = static function (string $dir) use ($backend): array {
 	$files = [];
@@ -27,8 +46,80 @@ $read = static function (string $dir) use ($backend): array {
 	ksort($files);
 	return $files;
 };
+if (($argv[4] ?? '') === '--slots') {
+	// PHP, C++ and JS can supply references. The Python declaration uses an ordinary value.
+	$steps=0;
+	foreach ([
+		'phs'=>'function exchange(TYPE &$x,TYPE $next):TYPE {$x=$next;return $x;}',
+		'cpp'=>'TYPE exchange(TYPE &x,TYPE next){x=next;return x;}',
+		'js'=>'function exchange(&x:TYPE,next:TYPE):TYPE {x=next;return x;}',
+		'py'=>"def exchange(x: TYPE, next: TYPE) -> TYPE:\n    return next\n",
+	] as $ext=>$source) {
+		$api="change.$ext";
+		file_put_contents("$app/module.json",json_encode(['entry'=>'main.phs','sources'=>['main.phs',$api],'general_api'=>true,'dependencies'=>['runtime'=>['modules'=>['numeric']]]]));
+		$project=$make("resident-$ext");
+		$before=[];
+		$last='';
+		foreach (['byte','int','int8','float','bool','Wide','Small','Wide','missing','Wide','byte'] as $i=>$type) {
+			$enum=in_array($type,['Wide','Small','missing'],true);
+			$t=$enum?'Scale':$type;
+			[$start,$next]=match ($t) {
+				'Scale'=>['Scale::Low','Scale::High'], 'float'=>['1.5','2.25'], 'bool'=>['false','true'], default=>['1','7'],
+			};
+			$decl=$enum?'enum Scale:int {case Low=1;case High='.($type==='Small'?17:1099511627776).';}':'';
+			$main=$decl.'class Holder {public '.$t.' $x='.$start.';} $p=new Holder();$next '.$t.'='.$next.';$r=exchange($p->x,$next);if($r!==$next){return 1;}return 0;';
+			$apiText=$type==='missing'?'':str_replace('TYPE',$t,$source);
+			foreach (['main.phs'=>$main,$api=>$apiText] as $name=>$content) {
+				if ($name===$api && $last===$content) continue;
+				file_put_contents("$app/$name",$content);
+				touch("$app/$name",time()+$steps+1);
+			}
+			$last=$apiText;
+			$errors=[];
+			foreach ([$project,$make("fresh-$ext-$i")] as $compiler) {
+				try {
+					$compiler->run();
+				} catch (diagnostic|diagnostic_group $e) {
+					$errors[]=$e->getMessage();
+				}
+			}
+			$files=$read("$root/resident-$ext");
+			$expected=$type==='missing'?'exchange':($type==='Small' && $ext!=='py'?'Unavailable reference storage conversion':null);
+			if ($expected!==null) {
+				if (count($errors)!==2 || $errors[0]!==$errors[1] || !str_contains($errors[0],$expected) || $before!==$files)
+					throw new RuntimeException("Unexpected $ext $type $backend diagnostic or publication ".implode(' ',$errors));
+			} elseif ($errors || !$files || $files!==$read("$root/fresh-$ext-$i") || $project->run()['emitted_sources']) {
+				throw new RuntimeException("Stale $ext $type $backend edit $i ".implode(' ',$errors));
+			}
+			$before=$files;
+			++$steps;
+		}
+	}
+	echo "$steps $backend slot edits passed\n";
+	exit(0);
+}
 $project = $make('resident');
-foreach ([
+$needle = $methods ? 'scpp_g_Q_6_Choice_member_' : 'scpp_g_choose_arg';
+$changes = $methods ? [
+	['main', $main],
+	['main', '$p Choice<bool,string> = {first:true,last:"ok"}; $b uint16=65525;echo $p->increment($b);'],
+	['main', '$p Choice<bool,string> = {first:true,last:"ok"}; echo $p->increment<string>("bad");'],
+	['main', $main],
+	['ops', str_replace('$q C=$x;', '$z B=$this->last;$q C=$x;', $ops)],
+	['main', 'return 0;'],
+	['main', $main],
+	['ops', str_replace('$q C=$x;', '$z A=$this->first;$q C=$x;', $ops)],
+	['ops', str_replace('$x+=10;', '$x-=10;', $ops)],
+	['ops', $ops],
+	['helper', str_replace('return $flag;', 'return $x===$y;', $helper)],
+	['helper', str_replace('return $flag;', 'return $x!==$y;', $helper)],
+	['helper', $helper],
+	['helper', str_replace('return $fallback;', 'return $v[0];', $helper)],
+	['helper', str_replace('return $fallback;', 'return $v[1];', $helper)],
+	['helper', $helper],
+	['ops', str_replace('return peek<A>($this->items,$fallback);','return $this->items[0];', $ops)],
+	['ops', $ops],
+] : [
 	['main', $main],
 	['main', 'echo choose_arg<string,int>("arg",41,false);'],
 	['main', 'echo choose_arg<string,int>("arg","bad",false);'],
@@ -37,7 +128,66 @@ foreach ([
 	['main', 'return 0;'],
 	['main', $main],
 	['ops', $ops],
-] as $i => [$path, $text]) {
+];
+if ($methods) {
+	// A member read can become the only checked delivery in a transitive caller. Reusing the
+	// same signatures with an exact borrow must diagnose and leave the last good units intact.
+	$fields = $ops . 'class EditBox {public int $id=27;}
+		data struct Carrier<A> {
+			public A $item;
+			public function leaf<C>(C $unused,A $fallback):A {return $fallback;}
+			public function relay<C>(C $tag,A $fallback):A {return $this->leaf<C>($tag,$fallback);}
+		}
+		function read_slot<T>(const T &$value):T {return $value;}';
+	$use = '$e EditBox=new EditBox();$c Carrier<EditBox> = {item:$e};$r=$c->relay<bool>(false,$e);' . $main;
+	$changes[] = ['ops',$fields];
+	$changes[] = ['main',$use];
+	$changes[] = ['ops',str_replace('return $fallback;', 'return $this->item;', $fields)];
+	$changes[] = ['ops',str_replace('return $fallback;', 'return read_slot<A>($this->item);', $fields)];
+	$changes[] = ['main',str_replace(['$e EditBox=', 'Carrier<EditBox>'], ['$e ?EditBox=', 'Carrier<?EditBox>'], $use)];
+	$changes[] = ['ops',$fields];
+	$changes[] = ['main',$main];
+	$changes[] = ['ops',$ops];
+
+	// Keep the declaration and its users in different units. First change only the embedded
+	// default value, then its signedness, physical width and the generator frame using it.
+	$definition = $helper.'enum Shifted : int {case Low=1;case High=19;}';
+	$forward = $ops.'function project_width<T>(const T &$v):T {return $v;}
+		function write_width(Shifted &$v,Shifted $next=Shifted::High):void {$v=$next;}
+		function resume_width(Shifted $v):Iterator<Shifted> {
+			$x Shifted=$v;yield $x;write_width($x);yield project_width<Shifted>($x);
+		}';
+	$invoke = '$default=function(Shifted $v=Shifted::High):Shifted {return $v;};
+		$x Shifted=Shifted::Low;write_width($x);
+		foreach(resume_width($x) as $value){echo $value===$default();}'.$main;
+	$changes[] = ['helper',$definition];
+	$changes[] = ['ops',$forward];
+	$changes[] = ['main',$invoke];
+	foreach ([38,-127,-300,90000,1099511627776,19] as $high) {
+		$changes[] = ['helper',str_replace('High=19','High='.$high,$definition)];
+	}
+	$changes[] = ['main',$main];
+	$changes[] = ['ops',$ops];
+	$changes[] = ['helper',$helper];
+
+	// Only the enum declaration changes. Its last tag crosses the byte boundary in
+	// both directions while the calling unit and generic method keep their source.
+	$tags = static function (int $count) use ($helper): string {
+		$text = $helper.'enum Evolving : string {';
+		for ($n=1; $n<$count; ++$n) $text .= "case Entry$n=\"value$n\";";
+		return $text.'case Last="end";}';
+	};
+	$changes[] = ['helper',$tags(256)];
+	$changes[] = ['ops',$ops.'data struct TagPair<A,B> {public A $first;public B $other;
+		public function read<C>(C $unused):A {return $this->first;}}'];
+	$changes[] = ['main','$pair TagPair<Evolving,byte> = {first:Evolving::Last,other:99};
+		echo enum_value($pair->read<bool>(false));'.$main];
+	foreach ([257,513,255,256] as $count) $changes[] = ['helper',$tags($count)];
+	$changes[] = ['main',$main];
+	$changes[] = ['ops',$ops];
+	$changes[] = ['helper',$helper];
+}
+foreach ($changes as $i => [$path, $text]) {
 	file_put_contents("$app/$path.phs", $text);
 	touch("$app/$path.phs", time() + $i + 1);
 	$before = $i ? $read("$root/resident") : [];
@@ -50,12 +200,22 @@ foreach ([
 		}
 	}
 	$files = $read("$root/resident");
-	if ($i === 2) {
-		if (count($errors) !== 2 || $errors[0] !== $errors[1] || !str_contains($errors[0], 'string')
+	if ($methods && $i >= 12) {
+		// Header-only use, indexed helper, header-only again, then direct field indexing.
+		if (!preg_match('/scpp_g_Q_6_Window_member_4_read\(([^)]*d0[^)]*)\)/',implode("\n",$files),$signature)
+			|| str_contains($signature[1],'stride0') !== in_array($i,[13,14,16],true))
+			throw new RuntimeException("Unexpected transitive stride $backend $policy $i");
+	}
+	if ($methods && $i >= 19 && $i <= 23 && str_contains(implode('', $files),'g_element_required') !== in_array($i,[20,21],true)) {
+		throw new RuntimeException("Unexpected required delivery $backend $policy $i");
+	}
+	if ($i === 2 || $i === 21) {
+		$expected = $i === 2 ? 'string' : 'Reference argument requires exact storage type EditBox';
+		if (count($errors) !== 2 || $errors[0] !== $errors[1] || !str_contains($errors[0], $expected)
 			|| $files !== $before) throw new RuntimeException("Unexpected diagnostic or publication $backend $policy");
 	} elseif ($errors || !$files || $files !== $read("$root/fresh$i") || $project->run()['emitted_sources']
-		|| str_contains(implode('', $files), 'scpp_g_choose_arg') !== ($i !== 5)) {
+		|| str_contains(implode('', $files), $needle) !== ($i !== 5)) {
 		throw new RuntimeException("Composition mismatch $backend $policy $i " . implode(' ', $errors));
 	}
 }
-echo "$backend $policy composition edits passed\n";
+echo count($changes), " $backend $policy composition edits passed\n";

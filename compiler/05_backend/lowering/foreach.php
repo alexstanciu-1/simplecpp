@@ -50,7 +50,7 @@ trait Lowered_Foreach
 				? $this->scalar_collection_operand($source) : $this->pack($source);
 			$this->scalar_vector_loop($s, $table);
 		} elseif ($type === type_vector_string::instance()) $this->string_vector_loop($s);
-		elseif ($type instanceof type_vector_float64) $this->float_vector_loop($s, $type);
+		elseif ($type instanceof type_vector_float64 && !$s->value instanceof ast_writable_element) $this->float_vector_loop($s, $type);
 		elseif ($type instanceof vector_type_definition) $this->sequence_loop($s);
 		elseif ($type instanceof weak_key_map_type) $this->weak_identity_loop($s, $type);
 		elseif ($type instanceof hash_type_definition) $this->hash_loop($s);

@@ -3,11 +3,13 @@
 #include <cstdint>
 
 using namespace scpp_generic;
-extern "C" void scpp_g_pair_of(const descriptor*, const descriptor*, const void*, const void*, void*, void*, void*);
-extern "C" void scpp_g_Q_4_Slot_member_4_read(const descriptor*, const void*, void*);
+extern "C" void scpp_g_pair_of(const descriptor*, const descriptor*, const void*, const void*, const void*, const void*, void*);
+extern "C" void scpp_g_Q_4_Slot_member_4_read(const descriptor*, const descriptor*, const void*, void*);
 static int attempts, failure, live_count;
+static const descriptor* acquired_with;
 static void* stack[8];
-static void acquire(const descriptor*, void* dst, const void* src) {
+static void acquire(const descriptor* provider, void* dst, const void* src) {
+    acquired_with = provider;
     if (++attempts == failure) throw failure;
     ::new (dst) int64_t(*static_cast<const int64_t*>(src));
     stack[live_count++] = dst;
@@ -22,7 +24,10 @@ int main() {
     int64_t value = 42;
     alignas(8) unsigned char out[8];
     failure = 2;
-    scpp_g_Q_4_Slot_member_4_read(&type, &value, out);
+    // Keep distinct descriptor addresses so a raw field copy cannot pass as checked delivery.
+    const element_descriptor read = type;
+    scpp_g_Q_4_Slot_member_4_read(&type, &read, &value, out);
+    assert(acquired_with == &read);
     assert(attempts == 1 && live_count == 1 && *reinterpret_cast<int64_t*>(out) == 42);
     type.drop(&type, out);
     assert(!live_count);

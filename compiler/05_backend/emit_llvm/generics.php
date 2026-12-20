@@ -18,6 +18,26 @@ final class Llvm_Generic_Lifetime
 /** Private address convention. Only completed arguments are live at each invoke. */
 final class Llvm_Generics
 {
+	/** Read the payload only on the edge where both operands are present. */
+	public static function equality(lowered_equality $layout): string
+	{
+		$text = '';
+		$a = '%a';
+		$b = '%b';
+		if ($carrier = $layout->carrier) {
+			$flag = "i$layout->presence_bits";
+			$text = "  %pa = load $flag, ptr %a, align 1\n  %pb = load $flag, ptr %b, align 1\n"
+				. "  %both = and $flag %pa, %pb\n  %live = icmp ne $flag %both, 0\n  br i1 %live, label %payload, label %absence\n"
+				. "absence:\n  %equal = icmp eq $flag %pa, %pb\n  %state = zext i1 %equal to i64\n  ret i64 %state\n"
+				. "payload:\n  %left = getelementptr %$carrier, ptr %a, i32 0, i32 1\n  %right = getelementptr %$carrier, ptr %b, i32 0, i32 1\n";
+			$a = '%left';
+			$b = '%right';
+		}
+		$type = $layout->floating ? 'double' : "i$layout->bits";
+		$op = $layout->floating ? 'fcmp oeq' : 'icmp eq';
+		return $text . "  %x = load $type, ptr $a, align 1\n  %y = load $type, ptr $b, align 1\n  %same = $op $type %x, %y\n";
+	}
+
 	/** Adapt a concrete callback ABI once per physical signature in the consumer. */
 	public static function adapter(string $kind): string
 	{
@@ -42,25 +62,25 @@ final class Llvm_Generics
 	}
 
 	/** @param lowered_cleanup_local[] $actions */
-	public static function checked(Llvm_Control $flow, array $actions, string $to, string $from): string
+	public static function checked(Llvm_Control $flow, array $actions, string $to, string $from, string $descriptor): string
 	{
 		$id = $flow->name('checked');
 		$error = $flow->call('void @scpp_generic_integer_error(i32 0)', '', $actions);
 		return "  %$id.v = load i64, ptr %$from\n"
-			. "  %$id.lp = getelementptr { %g.desc, i64, i64 }, ptr %d0, i32 0, i32 1\n  %$id.lo = load i64, ptr %$id.lp\n"
-			. "  %$id.hp = getelementptr { %g.desc, i64, i64 }, ptr %d0, i32 0, i32 2\n  %$id.hi = load i64, ptr %$id.hp\n"
+			. "  %$id.lp = getelementptr { %g.desc, i64, i64 }, ptr %$descriptor, i32 0, i32 1\n  %$id.lo = load i64, ptr %$id.lp\n"
+			. "  %$id.hp = getelementptr { %g.desc, i64, i64 }, ptr %$descriptor, i32 0, i32 2\n  %$id.hi = load i64, ptr %$id.hp\n"
 			. "  %$id.a = icmp slt i64 %$id.v, %$id.lo\n  %$id.b = icmp sgt i64 %$id.v, %$id.hi\n"
 			. "  %$id.bad = or i1 %$id.a, %$id.b\n  br i1 %$id.bad, label %$id.fail, label %$id.ok\n"
 			. "$id.fail:\n{$error}  unreachable\n$id.ok:\n"
-			. self::integer_access($flow, $to, $from, true, "%$id.v");
+			. self::integer_access($flow, $to, $from, $descriptor, true, "%$id.v");
 	}
 
 	/** One physical-width switch for signed reads and checked deliveries. */
-	public static function integer_access(Llvm_Control $flow, string $to, string $from, bool $write, string $word = ''): string
+	public static function integer_access(Llvm_Control $flow, string $to, string $from, string $descriptor, bool $write, string $word = ''): string
 	{
 		$id = $flow->name('physical');
-		$text = "  %$id.width = load i64, ptr %d0\n";
-		if (!$write) $text .= "  %$id.ptr = getelementptr { %g.desc, i64 }, ptr %d0, i32 0, i32 1\n"
+		$text = "  %$id.width = load i64, ptr %$descriptor\n";
+		if (!$write) $text .= "  %$id.ptr = getelementptr { %g.desc, i64 }, ptr %$descriptor, i32 0, i32 1\n"
 			. "  %$id.low = load i64, ptr %$id.ptr\n  %$id.signed = icmp slt i64 %$id.low, 0\n";
 		$text .= "  switch i64 %$id.width, label %$id.64 [i64 4, label %$id.32 i64 2, label %$id.16 i64 1, label %$id.8]\n";
 		foreach ([64, 32, 16, 8] as $bits) {

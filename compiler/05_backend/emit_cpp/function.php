@@ -105,7 +105,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof element_comparison) {
-				$text .= "    {$step->out->name} = eq({$step->left->name}, {$step->right->name});\n";
+				$text .= "    {$step->out->name} = {$step->provider}({$step->left->name}, {$step->right->name});\n";
 				continue;
 			}
 			if ($step instanceof collection_word_result && $step->present !== null) {
@@ -117,7 +117,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof collection_leaf) {
-				$text .= Cpp_Generics::leaf($step, $this->value($step->index), $step->receiver->type === 'table');
+				$text .= Cpp_Generics::leaf($step, $this->value($step->index));
 				continue;
 			}
 			if ($step instanceof lowered_field_commit) {
@@ -141,14 +141,14 @@ trait Scalar_Cpp_Function
 				$d = "static_cast<const scpp_generic::element_descriptor*>($step->descriptor)";
 				if ($step->destination_parameter) $to = "const_cast<void*>(static_cast<const void*>($to))";
 				$text .= match ($step->action) {
-					element_action::bytes => "    __builtin_memcpy($to, $from, d0->stride);\n",
+					element_action::bytes => "    __builtin_memcpy($to, $from, {$step->descriptor}->stride);\n",
 					element_action::copy => "    {$step->descriptor}->copy($step->descriptor, $to, $from);\n",
 					element_action::replace => "    {$d}->assign($step->descriptor, $to, $from);\n",
 					element_action::commit => "    {$d}->commit($step->descriptor, $to, $from);\n",
 					element_action::flag => "    $to = *static_cast<const unsigned char*>(static_cast<const void*>($from));\n",
 					element_action::word => "    __builtin_memcpy(&$to, $from, sizeof($to));\n",
 					element_action::widen => "    $to = {$d}->widen($from);\n",
-					element_action::truncate => "    __builtin_memcpy($to, scpp_generic::slot_bytes($from, d0->stride), d0->stride);\n",
+					element_action::truncate => "    __builtin_memcpy($to, scpp_generic::slot_bytes($from, {$step->descriptor}->stride), {$step->descriptor}->stride);\n",
 					element_action::checked => "    {$d}->checked($to, $from);\n",
 				};
 				continue;
@@ -234,7 +234,7 @@ trait Scalar_Cpp_Function
 						$offset = $step->contract->capture_offsets[$i];
 						$slot = "$parameters + $offset * sizeof(int64_t)";
 						$construction = match ($step->contract->capture_types[$i]) {
-							'i64' => 'int64_t(' . $this->value($argument) . ')',
+							'i64', 'i8', 'u8', 'i16', 'u16', 'i32', 'u32' => self::result_type($step->contract->capture_types[$i]) . '(' . $this->value($argument) . ')',
 							'f64' => 'double(__builtin_bit_cast(double, static_cast<int64_t>(' . $this->value($argument) . ')))',
 							'string' => "scpp::string(static_cast<scpp::string&&>($argument->name))",
 							default => "scpp_ir::control*(scpp_ir::take($argument->name))",

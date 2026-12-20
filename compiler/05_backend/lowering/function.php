@@ -91,8 +91,12 @@ final class Scalar_Function_Lowering
 		$this->begin_flow();
 		$this->scoped(function () use ($source, $signature, $conversion, $text_result, $destination, $condition) {
 			if ($source instanceof ast_statement) {
-				if ($source::class === ast_local_declaration::class)
-					$this->write_native_value($this->locals[spl_object_id($source)], $source->type_def(), $source->initializer, $conversion);
+				if ($source::class === ast_local_declaration::class) {
+					$slot = $this->locals[spl_object_id($source)];
+					$type = $source->type_def();
+					if (Lowered_Declarations::word_value($type)) $this->function->store($slot, $this->word_operand($type, $source->initializer, $conversion));
+					else $this->write_native_value($slot, $type, $source->initializer, $conversion);
+				}
 				elseif ($source instanceof ast_try_statement) $this->block_statements($source->finalizer);
 				elseif ($source instanceof ast_throw_statement) $this->statements([$source]);
 				elseif ($source instanceof ast_call_statement) $this->scoped_call_statement($source->value);
@@ -155,14 +159,7 @@ final class Scalar_Function_Lowering
 		foreach ($fn->parameters as $i => $p) {
 			if ($projection) continue;
 			if ($p->type_def() instanceof generic_parameter_type || ($this->function->signature->shared && ($p->type_def() instanceof callback_type_definition || Generic_Capabilities::symbolic($p->type_def())))) {
-				$input = new scalar_place("p$i", $p->type_def() instanceof hash_type_definition ? 'table' : 'element');
-				if ($this->integer_element && $p->type_def() === $this->binders[$this->function->signature->shared->result] && $p->mode === passing_mode::value
-					&& isset($this->function->signature->shared->uses['replace'])) {
-					$copy = $this->function->place('element');
-					$this->function->instructions[] = new lowered_element(element_action::bytes, $copy, $input);
-					$input = $copy;
-				}
-				$this->locals[spl_object_id($p)] = $input;
+				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'element');
 				continue;
 			}
 			if ($p->type_def() instanceof generator_type_definition) {
@@ -192,7 +189,7 @@ final class Scalar_Function_Lowering
 		foreach ($body->statements as $statement) {
 			if ($statement instanceof ast_reset_statement) {
 				$binding = $statement->local_def();
-				if (($storage = Lowered_Declarations::scalar_storage($binding->type_def())) !== null) {
+				if (($storage = Lowered_Declarations::addressable_word($binding->type_def()) ?? Lowered_Declarations::scalar_storage($binding->type_def())) !== null) {
 					$this->locals[spl_object_id($binding)] ??= $this->function->place($storage);
 				}
 				continue;
@@ -208,7 +205,7 @@ final class Scalar_Function_Lowering
 			if ($type instanceof record_type_definition
 				&& $statement->value->type_def() instanceof aggregate_result_type_definition
 				&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) continue;
-			if (($storage = Lowered_Declarations::scalar_storage($type)) !== null) {
+			if (($storage = Lowered_Declarations::addressable_word($type) ?? Lowered_Declarations::scalar_storage($type)) !== null) {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place($storage);
 				continue;
 			}
@@ -298,6 +295,7 @@ final class Scalar_Function_Lowering
 					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::file_invocation, $prior);
 					++$this->next_guard;
 				}
+				if ($this->function->signature->shared?->writes) $this->private_inputs($fn, $this->function->signature->shared);
 				if ($mutable_pack) $this->copy_mutable_pack($fn->parameters[$pack_index], $pack_index);
 				foreach ($parameter_drops as $guard) {
 					$this->function->instructions[] = $guard;
@@ -364,7 +362,7 @@ final class Scalar_Function_Lowering
 			elseif ($binding->type_def() === type_float64::instance()) $slot = $this->function->place('f64');
 			else {
 				if (!$binding->type_def()->integer_fits_int64() && !$binding->type_def() instanceof enum_type_definition && $binding->type_def() !== type_bool::instance()) Scalar_Lowering::unsupported($binding);
-				$slot = $this->function->place();
+				$slot = $this->function->place(Lowered_Declarations::addressable_word($binding->type_def()) ?? 'i64');
 				$this->function->store($slot, 0);
 			}
 			$this->locals[spl_object_id($binding)] = $slot;
@@ -394,8 +392,8 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement::class === ast_local_declaration::class && ($statement->type_def() instanceof generic_parameter_type || ($this->function->signature->shared?->whole && generic_call_binding::collection($statement->type_def())))) {
 				if ($statement === $this->result_local) {
-					$this->element_construct(new scalar_place('out', 'element'), $statement->initializer);
-				} else $this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer);
+					$this->element_construct(new scalar_place('out', 'element'), $statement->initializer, $statement->type_def());
+				} else $this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer, target: $statement->type_def());
 				continue;
 			}
 			if ($this->integer_element && ($statement instanceof ast_index_compound || ($statement::class === ast_assignment_statement::class
@@ -403,30 +401,13 @@ final class Scalar_Function_Lowering
 				$this->element_compound($statement);
 				continue;
 			}
-			if ($statement::class === ast_assignment_statement::class && $this->function->signature->shared?->record) {
-				$id = spl_object_id($statement->local_def());
-				if ($statement->local_def()->type_def() instanceof record_type_definition) {
-					$this->replace_fields($this->field_places[$id], $statement->value);
-				} else {
-					$this->scoped(function () use ($id, $statement) {
-						$slot = $this->function->place('element');
-						$this->construct_leaf($slot, $statement->value);
-						$this->function->instructions[] = new lowered_element(element_action::commit, $this->locals[$id], $slot,
-							$this->descriptor_for($statement->value->type_def()));
-					});
-				}
+			if ($statement::class === ast_assignment_statement::class && $this->function->signature->shared?->record
+				&& $statement->local_def()->type_def() instanceof record_type_definition) {
+				$this->replace_fields($this->field_places[spl_object_id($statement->local_def())], $statement->value);
 				continue;
 			}
 			if ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() instanceof generic_parameter_type) {
-				$target = $this->locals[spl_object_id($statement->local_def())];
-				$provider = $this->function->signature->shared->whole ? $this->descriptor_for($statement->local_def()->type_def()) : 'd0';
-				if ($statement->value instanceof ast_name_expression && $statement->value->type_def() instanceof generic_parameter_type) {
-					$this->function->instructions[] = new lowered_element(element_action::replace, $target, $this->reference($statement->value), $provider);
-					continue;
-				}
-				$temp = $this->function->place('element');
-				$this->element_construct($temp, $statement->value);
-				$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp, $provider);
+				$this->replace_element($statement);
 				continue;
 			}
 			$plain_local = $statement::class === ast_local_declaration::class || $statement instanceof ast_assignment_snapshot;
@@ -899,12 +880,12 @@ final class Scalar_Function_Lowering
 	{
 		$id = spl_object_id($binding);
 		$target = $this->locals[$id] ?? null;
-		if ($this->has_flow && $target === null) $target = $this->locals[$id] = $this->function->place();
+		if ($this->has_flow && $target === null) $target = $this->locals[$id] = $this->function->place(Lowered_Declarations::addressable_word($binding->type_def()) ?? 'i64');
 		if ($target instanceof scalar_place) $this->function->store($target, $value);
 		else {
 			$this->locals[$id] = $value;
 			$type = $binding->type_def();
-			if (Lowered_Declarations::signed_word_integer($type) || Lowered_Declarations::integer($type) || $type === type_bool::instance()) $this->unplaced[$id] = true;
+			if (Lowered_Declarations::signed_word_integer($type) || Lowered_Declarations::integer($type) || $type === type_bool::instance()) $this->unplaced[$id] = Lowered_Declarations::addressable_word($type) ?? 'i64';
 		}
 	}
 

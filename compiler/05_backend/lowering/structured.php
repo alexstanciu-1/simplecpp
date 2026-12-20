@@ -24,6 +24,29 @@ class lowered_slot_layout
 	}
 }
 
+/** Compare the active scalar in its physical layout, ignoring padding and inactive bytes. */
+final class lowered_equality
+{
+	public private(set) ?string $carrier;
+	public private(set) bool $floating;
+	public private(set) int $presence_bits;
+	public private(set) int $bits;
+
+	/** The carrier layout owns both field widths, including normalized boolean payloads. */
+	public function __construct(string $name)
+	{
+		$kind = substr($name, strlen('equal_'));
+		$this->carrier = lowered_layout::carrier_layout_name($kind) ? $kind : null;
+		$fields = $this->carrier ? lowered_layout::scalar_carrier($kind)->fields : [];
+		$this->presence_bits = $fields ? (int)substr($fields['present'], 1) : 0;
+		$this->floating = $kind === 'f64' || $kind === 'ir_nullable_float64';
+		$this->bits = $fields ? (int)substr($fields['payload'], 1) : match ($kind) {
+			'word', 'f64' => 64,
+			'8', '16', '32' => (int)$kind,
+		};
+	}
+}
+
 /** Unit-owned contracts are indexed by identity before any function body is lowered. */
 final class structured_unit
 {
@@ -34,7 +57,7 @@ final class structured_unit
 	public array $algorithms = [];
 	/** @var array<string,scalar_function> Source-owned or optimizer-visible bodies. */
 	public array $operations = [];
-	/** @var array<string,generic_collection_layout|lowered_slot_layout|true> Interned physical projections used by this source. */
+	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|true> Interned physical projections used by this source. */
 	public array $descriptors = [];
 	/** @var array<string,array{array,int}> Ordered projections and input arity of direct calls. */
 	public private(set) array $shared_imports = [];
@@ -50,11 +73,16 @@ final class structured_unit
 	{
 		if (isset($this->descriptors[$kind])) return;
 		if (str_starts_with($kind, 'equal_')) {
-			$this->descriptors[$kind] = true;
+			$this->descriptors[$kind] = $kind === 'equal_text' ? true : new lowered_equality($kind);
 			return;
 		}
 		if (str_starts_with($kind, 'policy_')) {
 			$this->descriptors[$kind] = new table_provider(substr($kind, 7));
+			return;
+		}
+		if ($kind === 'element_required') {
+			$this->descriptor('element_shared');
+			$this->descriptors[$kind] = true;
 			return;
 		}
 		if (str_starts_with($kind, 'element_')) {

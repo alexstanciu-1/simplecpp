@@ -240,14 +240,15 @@ make_binding<unique<GenericOwner>, int>(1, 2);
             if label == 'no-op':
                 assert actual['preparation']['prepared'] == 0 and not actual['emitted_sources'], actual
             if label == 'method body edit':
-                check_route_change(actual, 'located.phs', 'main.phs', 'selection.phs', visible=('inferred_caller.phs',))
+                # The calculation keeps its shared route. Only main embeds the edited methods.
+                check_route_change(actual, 'located.phs', visible=('main.phs',))
                 assert generated != before, label
             if label == 'switch explicit method call to inference':
                 assert not any(path.endswith('/located.phs') for path in actual['emitted_sources']), actual
             if label == 'switch explicit call to inference':
                 assert not any(path.endswith('/selection.phs') for path in actual['emitted_sources']), actual
             if label == 'explicit function body edit':
-                check_route_change(actual, 'selection.phs', 'main.phs', 'inferred_caller.phs')
+                check_route_change(actual, 'selection.phs', visible=('main.phs', 'inferred_caller.phs'))
                 assert generated != before, label
             if label == 'two-parameter method body edit':
                 check_route_change(actual, 'binding.phs', visible=('main.phs',))

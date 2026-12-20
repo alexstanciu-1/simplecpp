@@ -6,7 +6,7 @@
 
 using scpp_generic::descriptor;
 extern "C" void scpp_g_vpush(const descriptor*, const void*, const void*, void*);
-extern "C" void scpp_g_vat(const descriptor*, const void*, const void*, void*);
+extern "C" void scpp_g_vat(const descriptor*, const descriptor*, const void*, const void*, void*);
 
 static int live, attempts;
 static bool fail;
@@ -35,7 +35,7 @@ int main(int argc, char**) {
         alignas(int64_t) unsigned char out[8];
         if (argc > 1) {
             for (int64_t bad : {-1L, 0L, INT64_MAX}) {
-                try { scpp_g_vat(&element, &a, &bad, out); assert(false); }
+                try { scpp_g_vat(&element, &element, &a, &bad, out); assert(false); }
                 catch (const std::out_of_range& e) { assert(!std::strcmp(e.what(), "sequence_index_out_of_range")); }
             }
             assert(!attempts);
@@ -54,12 +54,12 @@ int main(int argc, char**) {
         fail = true;
         try { scpp_g_vpush(&element, &a, before, nullptr); assert(false); }
         catch (int) { assert(a.data() == before && a.size() == 8 && live == 8); }
-        try { scpp_g_vat(&element, &a, &index, out); assert(false); }
+        try { scpp_g_vat(&element, &element, &a, &index, out); assert(false); }
         catch (int) { assert(live == 8); }
         fail = false;
         scpp_g_vpush(&element, &a, before, nullptr);
         assert(a.size() == 9 && live == 9);
-        scpp_g_vat(&element, &a, &index, out);
+        scpp_g_vat(&element, &element, &a, &index, out);
         assert(*reinterpret_cast<int64_t*>(out) == value && live == 10);
         element.drop(&element, out);
     }

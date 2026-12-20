@@ -7,9 +7,11 @@ namespace scpp\compiler;
 enum generic_projection
 {
 	case element;
+	case delivery;
 	case equality;
 	case table;
 	case storage;
+	case stride;
 	case initialize;
 
 }
@@ -31,7 +33,7 @@ final class shared_generic_plan
 	public private(set) array $callees = [];
 
 	/** CONSTRUCTOR */
-	/** @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks */
+	/** @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks @param array<int,true> $writes */
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) bool $worker_values,
 		public private(set) array $shapes, array $required = [], public private(set) int $snapshots = 0,
@@ -41,8 +43,11 @@ final class shared_generic_plan
 		public private(set) bool $table_only = false, public private(set) bool $whole = false,
 		public private(set) bool $equality = false, public private(set) bool $optional = false,
 		public private(set) ?record_projection $record = null,
-		public private(set) array $callbacks = [], public private(set) bool $vector_output = false)
+		public private(set) array $callbacks = [], public private(set) bool $vector_output = false, bool $insert = false,
+		public private(set) array $writes = [], bool $stride = false)
 	{
+		if ($stride) $this->uses['stride'] = true;
+		if ($insert) $this->uses['insert'] = true;
 		if ($replacement) $this->uses['replace'] = true;
 		if ($removal) $this->uses['remove'] = true;
 		$needs = !$vector_output && !$callbacks && !$whole && $collection !== 'header' ? [$result] : $required;
@@ -56,7 +61,13 @@ final class shared_generic_plan
 		$this->callees[$child->name] = $child->convention();
 	}
 
-	/** @return array<string,array{int,generic_projection}> Stable descriptor names in binder order. */
+	/** Transitive providers belong to this publication, never the reusable prepared summary. */
+	public function __clone()
+	{
+		if ($this->record) $this->record = clone $this->record;
+	}
+
+	/** @return array<string,array{int|string,generic_projection}> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
 		if ($this->record) return $this->record->providers;
@@ -76,6 +87,7 @@ final class shared_generic_plan
 			return $projections + ['table' => [1, generic_projection::table]];
 		}
 		if (!$this->whole) return ['d0' => [$this->result, generic_projection::element]]
+			+ ($this->collection === 'vector' && isset($this->uses['stride']) ? ['stride0' => [$this->result, generic_projection::stride]] : [])
 			+ ($this->equality ? ['eq' => [$this->result, generic_projection::equality]] : []);
 		$ordered = [];
 		foreach ($this->needs as $i) $ordered["d$i"] = [$i, $this->shapes ? generic_projection::storage : generic_projection::element];
@@ -100,7 +112,7 @@ final class shared_generic_plan
 	public function inherit_contract(self $callee): bool
 	{
 		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection];
-		if ($callee->collection) {
+		if ($callee->collection || $callee->record) {
 			if ($this->collection === 'header' && $callee->collection === 'vector') $this->collection = 'vector';
 			$this->key_snapshot = $this->key_snapshot || $callee->key_snapshot;
 			$this->uses += $callee->uses;
@@ -191,8 +203,8 @@ final class Shared_Generics
 			foreach ($summary->edges as $edge) {
 				$target = $this->methods[$edge->target] ?? $symbols->resolve('func:' . $edge->target);
 				$child = $target?->generic_summary;
-				if (!$child || $child->callbacks || $child->vector_output || $child->equality || $child->optional || $edge->collection !== ($child->collection !== null)) return null;
-				if ($summary->record && !$summary->record->forwards($child, $edge)) return null;
+				if (!$child || $child->callbacks || $child->vector_output || ($child->equality && !$summary->record) || $child->optional) return null;
+				if (!$edge->same_receiver && $edge->collection !== ($child->collection !== null)) return null;
 				$next = [];
 				foreach ($edge->arguments as $argument) $next[] = is_int($argument) ? ($mapping[$argument] ?? $name . '#' . $argument) : $argument;
 				$queue[] = [$target, $next];
@@ -203,6 +215,11 @@ final class Shared_Generics
 			foreach (array_reverse($pending) as $plan) {
 				foreach ($plan->edges as $edge) {
 					$child = $pending[$edge->target] ?? $this->plans[$edge->target];
+					if ($plan->record) {
+						$before = $plan->record->demand_count();
+						if (!$plan->record->forwards($child, $edge)) return null;
+						if ($plan->record->demand_count() !== $before) $changed = true;
+					}
 					if ($plan->whole) {
 						if (!$child->storage_only || $child->collection || $child->record) return null;
 						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) === null) return null;
@@ -212,7 +229,7 @@ final class Shared_Generics
 						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) !== $plan->result) return null;
 					}
 					if ($plan->record || $plan->whole || $child->whole) $plan->observe_call($child);
-					if ($edge->collection && $child->collection !== 'header') {
+					if ($edge->collection && !$plan->record && $child->collection !== 'header') {
 						if ($child->collection === 'vector' && $edge->arguments !== [$plan->result]) return null;
 						if ($plan->collection !== $child->collection && !($plan->collection === 'header' && $child->collection === 'vector')) return null;
 					}
@@ -222,7 +239,7 @@ final class Shared_Generics
 		} while ($changed);
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
 		if ($binding instanceof ast_function_declaration) {
-			if (!$root->record?->supplies($binding)) return null;
+			if (!$root->record?->supplies($binding, $root->uses)) return null;
 		} elseif ($root->record || !$binding->supplies($root)) return null;
 		$this->plans += $pending;
 		$this->owners += $owners;

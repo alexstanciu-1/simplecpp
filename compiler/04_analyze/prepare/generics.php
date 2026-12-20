@@ -211,11 +211,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			if ($plan->collection === 'rows') return self::element_provider($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
 			if (in_array($plan->collection, ['vector', 'header'], true)) {
-				if (isset($plan->uses['remove']) && !vector_storage_kind::removable($this->generic_arguments[0])) return false;
-				if ($plan->collection === 'header') return vector_storage_kind::of($this->parameters[0]) !== null;
-				$type = $this->generic_arguments[0];
-				if (!vector_storage_kind::of($this->parameters[0]) || !vector_storage_kind::transferable($type)
-					|| (isset($plan->uses['replace']) && !vector_storage_kind::replaceable($type))) return false;
+				if (!vector_storage_kind::of($this->parameters[0])
+					|| !self::vector_operations($this->generic_arguments[0], $plan->uses, $plan->collection === 'vector')) return false;
+				if ($plan->collection === 'header') return true;
 			}
 			return array_all($this->generic_arguments, self::element_provider(...));
 		}
@@ -318,12 +316,29 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		};
 	}
 
+	/** A read may copy a compact enum from a wider slot. Insertion still requires the retained slot representation.
+	 * @param array<string,true> $uses */
+	public static function vector_operations(type_definition $element, array $uses, bool $slots): bool
+	{
+		if (isset($uses['remove']) && !vector_storage_kind::removable($element)) return false;
+		if (!$slots && !isset($uses['insert'])) return true;
+		if (isset($uses['replace'])) return vector_storage_kind::replaceable($element);
+		return vector_storage_kind::transferable($element) || (!isset($uses['insert']) && $element instanceof enum_type_definition);
+	}
+
 	/** Only representations with established exact equality use this projection. */
 	public static function equality_provider(type_definition $type): ?string
 	{
 		if ($type === type_string::instance()) return 'text';
-		if ($type === type_registry::integer() || $type instanceof enum_type_definition
-			|| Resolved_Value::storage_mode($type) === value_storage_mode::shared) return 'word';
+		if (Resolved_Value::storage_mode($type) === value_storage_mode::shared) return 'word';
+		if ($type === type_bool::instance()) return '8';
+		if ($type === type_float64::instance()) return 'f64';
+		if ($type instanceof nullable_type_definition && vector_storage_kind::word_slot($type->operand_payload())) return 'optional';
+		if ($type instanceof enum_type_definition) $type = $type->storage();
+		if ($type->integer_fits_int64()) {
+			$bits = $type->integer_value_bits() + (int)$type->integer_is_signed();
+			return $bits === 64 ? 'word' : (string)$bits;
+		}
 		return null;
 	}
 
@@ -345,7 +360,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			return $profile && $profile['inert_default'] && !$profile['fallible_copy'] && $type->supports_value_copy()
 				&& $profile['size'] <= shared_generic_plan::SLOT_BYTES && $profile['alignment'] <= 8;
 		}
-		if ($type instanceof enum_type_definition) return $type->backing()->integer_fits_int64();
+		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
 		if ($type instanceof nullable_type_definition) {
 			$payload = $type->operand_payload();
 			return $payload === type_bool::instance() || type_registry::is_numeric_scalar($payload);
@@ -412,7 +427,7 @@ final class Generic_Functions
 			if (!isset($this->caller_sources[$id])) continue;
 			foreach ($keys as $key => $_) {
 				$function = $this->instances[$key]->function ?? null;
-				if ($plan = $function?->shared_body?->generic_summary)
+				if ($plan = $function?->shared_body?->shared_plan)
 					$routes[$this->caller_sources[$id]][$function->symbol_key()] = serialize([$plan->name, $plan->convention()]);
 			}
 		}
@@ -576,7 +591,7 @@ final class Generic_Functions
 		foreach ($this->demands as $id => $keys) {
 			if (!isset($this->caller_sources[$id])) continue;
 			foreach ($keys as $key => $_) {
-				if ($plan = ($this->instances[$key] ?? null)?->function?->shared_body?->generic_summary)
+				if ($plan = ($this->instances[$key] ?? null)?->function?->shared_body?->shared_plan)
 					$graph->expose($this->caller_sources[$id], $plan);
 			}
 		}
@@ -809,7 +824,7 @@ final class Generic_Record_Methods
 			foreach ($keys as $key => $_) {
 				if (!isset($this->methods[$key])) continue;
 				$function = $this->methods[$key]->target->declaration();
-				if ($plan = $function?->shared_body?->generic_summary)
+				if ($plan = $function?->shared_body?->shared_plan)
 					$routes[$this->caller_sources[$id]][$function->symbol_key()] = serialize([$plan->name, $plan->convention()]);
 			}
 		}

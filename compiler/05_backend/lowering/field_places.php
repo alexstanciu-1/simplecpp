@@ -16,10 +16,9 @@ trait Lowered_Field_Places
 	/** Attach the private signature to ordinary local and field bindings. */
 	private function bind_places(ast_function_declaration $fn, record_projection $projection): void
 	{
-		$this->binders = record_projection::binders($fn);
 		foreach ($projection->places as $i => [$source, $field]) {
 			$id = is_int($source) ? spl_object_id($fn->parameters[$source]) : $source;
-			$place = new scalar_place("p$i", $source === 'this' && ($fn->parent->fields[$field]->type_def() instanceof hash_type_definition) ? 'table' : 'element');
+			$place = new scalar_place("p$i", 'element');
 			if ($field === null) $this->locals[$id] = $place;
 			else $this->field_places[$id][$field] = $place;
 		}
@@ -30,6 +29,11 @@ trait Lowered_Field_Places
 		return 'd' . (record_projection::position($type, $this->binders) ?? throw new \LogicException("Unbound descriptor $type->name"));
 	}
 
+	private function equality_for(type_definition $type): string
+	{
+		return 'eq' . record_projection::position($type, $this->binders);
+	}
+
 	/** @return array<string,scalar_place> */
 	private function field_source(ast_expression $base): array
 	{
@@ -38,8 +42,14 @@ trait Lowered_Field_Places
 	}
 
 	/** Construct an inactive destination once from the prepared source operation. */
-	private function construct_leaf(scalar_place $to, ast_expression $value): void
+	private function construct_leaf(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
+		$target ??= $value->type_def();
+		if ($target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER)
+			&& ($value->type_def() !== $target || $value instanceof ast_binary_expression || $value instanceof ast_cast_expression)) {
+			$this->checked_element($to, $value, $this->descriptor_for($target));
+			return;
+		}
 		if ($value instanceof ast_index_expression) {
 			$this->collection_access($value, $to);
 			return;
@@ -48,12 +58,22 @@ trait Lowered_Field_Places
 			$this->scoped(fn() => $this->forward_places($value, [], $to));
 			return;
 		}
+		$address = true;
 		if ($value instanceof ast_string_expression) $from = $this->snapshot_payload_string($value, value_conversion::identity);
-		elseif ($value instanceof ast_integer_expression) {
+		elseif (!$value instanceof ast_field_expression && !$value instanceof ast_name_expression
+			&& in_array($value->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
 			$from = $this->function->place();
 			$this->function->store($from, $this->value($value));
-		} else $from = $this->reference($value);
-		$this->function->instructions[] = new lowered_element(element_action::copy, $to, $from, $this->descriptor_for($value->type_def()), address_of_source: $value instanceof ast_key_literal);
+		} else {
+			$from = $this->reference($value);
+			$address = $from->type === 'i64';
+		}
+		$descriptor = $this->descriptor_for($value->type_def());
+		if ($value instanceof ast_field_expression && $value->type_def() instanceof generic_parameter_type) {
+			$delivery = 'read' . record_projection::position($value->type_def(), $this->binders);
+			if (isset($this->function->signature->shared->record->providers[$delivery])) $descriptor = $delivery;
+		}
+		$this->function->instructions[] = new lowered_element(element_action::copy, $to, $from, $descriptor, address_of_source: $address);
 	}
 
 	/** Start the copied field lifetime and register its cleanup after success. */
@@ -81,7 +101,11 @@ trait Lowered_Field_Places
 			}
 		} elseif ($call = $source->record_call ?? null) {
 			$names = array_keys($fields);
-			foreach ($call->arguments as $i => $arg) $result[$names[$call->named->slots[$i] ?? $i]] = $this->element_acquire($arg);
+			foreach ($call->arguments as $i => $arg) {
+				// A member copied into another struct field keeps the field's own absence policy.
+				$result[$names[$call->named->slots[$i] ?? $i]] = $arg instanceof ast_field_expression
+					? $this->copy_leaf($this->reference($arg), $arg->type_def()) : $this->element_acquire($arg);
+			}
 		} else {
 			foreach ($this->field_source($source) as $name => $place) $result[$name] = $this->copy_leaf($place, $fields[$name]->type_def());
 		}
@@ -131,11 +155,29 @@ trait Lowered_Field_Places
 		$plan = $owner->shared_plan;
 		$types = $fn instanceof generic_call_binding ? $fn->generic_arguments : record_projection::binders($fn);
 		$providers = [];
-		foreach ($plan->projections() as [$slot, $kind]) $providers[] = is_int($slot) ? $this->descriptor_for($types[$slot]) : "d$slot";
+		foreach ($plan->projections() as [$slot, $kind]) {
+			if ($kind === generic_projection::table) {
+				if (!$plan->record) $providers[] = $this->table_policy($site->arguments[0]);
+				elseif (is_int($slot)) $providers[] = $this->table_policy($site->arguments[$slot]);
+				else $providers[] = $this->function->signature->shared->record->tables[$slot];
+			} elseif ($kind === generic_projection::delivery && is_int($slot)) {
+				$index = record_projection::position($types[$slot], $this->binders);
+				$providers[] = (is_int($index) ? 'read' : 'd') . $index;
+			} elseif ($kind === generic_projection::equality) $providers[] = $this->equality_for($types[$slot]);
+			elseif ($kind === generic_projection::stride) $providers[] = $this->slot_stride($types[$slot]);
+			elseif ($fn instanceof generic_call_binding) $providers[] = $this->descriptor_for($fn->descriptor_type($plan, $slot));
+			else $providers[] = is_int($slot) ? $this->descriptor_for($types[$slot]) : "d$slot";
+		}
 		$ordered = [];
 		if ($site->receiver) $ordered['this'] = $this->field_source($site->receiver);
 		foreach ($site->arguments as $i => $argument) {
 			$slot = $site->named->slots[$i] ?? $i;
+			if (in_array($owner->parameters[$slot]->type_def(), [type_bool::instance(), type_registry::integer()], true)) {
+				// Fixed scalar arguments cross this boundary as normalized words.
+				$ordered[$slot] = $this->function->place();
+				$this->function->store($ordered[$slot], $this->value($argument));
+				continue;
+			}
 			$borrow = $owner->parameters[$slot]->mode !== passing_mode::value;
 			if ($argument->type_def() instanceof record_type_definition) $ordered[$slot] = $borrow ? $this->field_source($argument) : $this->acquire_fields($argument);
 			else $ordered[$slot] = $borrow ? $this->reference($argument) : $this->element_acquire($argument);
@@ -148,7 +190,7 @@ trait Lowered_Field_Places
 			ksort($ordered);
 			$inputs = array_values($ordered);
 		}
-		$signature = new scalar_signature($plan->name, array_fill(0, count($inputs), 'view'), null, $to === null, output: $to ? 'element' : 'i64');
+		$signature = new scalar_signature($plan->name, array_fill(0, count($inputs), 'view'), null, $to === null, output: $to?->type ?? 'i64');
 		$signature->forward_providers($plan, $providers);
 		$this->function->define(scalar_opcode::call, $inputs, $signature, $to);
 	}

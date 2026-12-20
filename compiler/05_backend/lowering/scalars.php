@@ -21,6 +21,25 @@ final class Scalar_Lowering
 		throw new diagnostic($node->source(), $node->byte_start(), 'Unsupported scalar lowering: ' . $node::class);
 	}
 
+	/** Store prepared defaults in call-word form, including the dependency for an embedded enum case.
+	 * @param array<int,int|string|null> $defaults @param array<int,string> $symbols */
+	public static function constant_default(ast_parameter_declaration $p, int $i /** uint32 */, array &$defaults, array &$symbols): void
+	{
+		$source = $p->effective_default();
+		$conversion = $p->default_conversion();
+		if ($source instanceof ast_name_expression && ($case = $source->declaration()) instanceof ast_enum_case
+			&& ($conversion & ~value_conversion::WRAP) === value_conversion::identity) {
+			$defaults[$i] = lowered_constant::enum_case($case)->value;
+			$symbols[$i] = 'case:' . $case->parent->name() . '::' . $case->short_name;
+			return;
+		}
+		$type = $p->type_def();
+		if ($conversion & value_conversion::WRAP) $type = $type->payload_type;
+		$value = $type->evaluate_constant($conversion & ~value_conversion::WRAP, $source);
+		if ($value instanceof constant_evaluation) return;
+		$defaults[$i] = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (is_string($value) ? $value : (int)$value);
+	}
+
 	/** Translate a prepared free-function signature, including the returned borrow origin. */
 	public static function signature(ast_function_declaration $fn, Lowered_Declarations $layouts = new Lowered_Declarations()): scalar_signature
 	{
@@ -119,17 +138,9 @@ final class Scalar_Lowering
 				$defaults[$i] = null;
 			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_carrier && $input_storage === carrier_storage::split) {
 				$defaults[$i] = null;
-			} elseif ($default !== null && $input_storage === carrier_storage::split && ($p->default_conversion() & value_conversion::WRAP)) {
-				$value = $p->type_def()->payload_type->evaluate_constant($p->default_conversion() & ~value_conversion::WRAP, $default);
-				if (!$value instanceof constant_evaluation) $defaults[$i] = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (int)$value;
-			} elseif ($default !== null && (Scalar_Function_Lowering::word_scalar($p->type_def()) || $integer_input === 'i64' || $p->type_def() === type_null::instance())) {
-				$value = $p->type_def()->evaluate_constant($p->default_conversion(), $default);
-				if (!$value instanceof constant_evaluation) $defaults[$i] = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (int)$value;
-			}
-			if ($p->default_value instanceof ast_name_expression && ($case = $p->default_value->declaration()) instanceof ast_enum_case
-				&& ($p->default_conversion() & ~value_conversion::WRAP) === value_conversion::identity) {
-				$defaults[$i] = lowered_constant::enum_case($case)->value;
-				$default_symbols[$i] = 'case:' . $case->parent->name() . '::' . $case->short_name;
+			} elseif ($default !== null && (($input_storage === carrier_storage::split && ($p->default_conversion() & value_conversion::WRAP))
+				|| Lowered_Declarations::word_value($p->type_def()) || $p->type_def() === type_null::instance())) {
+				self::constant_default($p, $i, $defaults, $default_symbols);
 			}
 			if ($p->type_reference instanceof ast_variadic_type_reference && $p->type_def() === type_vector_int64::instance()) {
 				$inputs[] = 'pack';
@@ -151,6 +162,7 @@ final class Scalar_Lowering
 			if ($p->type_def() instanceof segment_type && Scalar_Function_Lowering::supports_segment($p->type_def())) $parameter_types[$i] = 'segment';
 			elseif ($p->type_def() instanceof fixed_array_type && $p->mode !== passing_mode::value) $parameter_types[$i] = 'bytes_' . $p->type_def()->bytes;
 			elseif ($integer_input === 'u64') $parameter_types[$i] = $integer_input;
+			elseif ($p->mode !== passing_mode::value && ($word = Lowered_Declarations::reference_word($p->type_def())) !== null) $parameter_types[$i] = $word;
 			elseif ($p->type_def() === type_segment_range::instance()) $parameter_types[$i] = 'ir_segment_range';
 			elseif (($error_type = $input_storage?->error_slot()) !== null) $parameter_types[$i] = $error_type;
 			elseif ($p->type_def() instanceof callback_type_definition) {
@@ -166,7 +178,6 @@ final class Scalar_Lowering
 			}
 			elseif ($parameter_text !== null) $parameter_types[$i] = $parameter_text;
 			elseif ($input_storage === carrier_storage::split) $parameter_types[$i] = $input_plan->direct;
-			elseif ($p->type_def() === type_float64::instance() && $p->mode !== passing_mode::value) $parameter_types[$i] = 'f64';
 			elseif ($integer_input === null && !Scalar_Function_Lowering::word_scalar($p->type_def()) && $p->type_def() !== type_null::instance() && !Lowered_Declarations::integer($p->type_def())) self::unsupported($p);
 			$inputs[] = match ($p->mode) {
 				passing_mode::value => 'value',

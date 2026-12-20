@@ -8,7 +8,7 @@
 
 extern "C" void scpp_g_vreserve(const void*, const void*, void*);
 extern "C" void scpp_g_vclear(const void*, void*);
-extern "C" void scpp_g_vresize(const scpp_generic::descriptor*, const void*, const void*, const void*, void*);
+extern "C" void scpp_g_vresize(const scpp_generic::descriptor*, const scpp_generic::descriptor*, const void*, const void*, const void*, void*);
 
 static int live, until_failure;
 static constexpr scpp::detail::element_layout layout{8, 8,
@@ -27,7 +27,7 @@ int main(int argc, char**) {
     int64_t value = 42;
     auto reserve = [&](int64_t n) { scpp_g_vreserve(&a, &n, nullptr); };
     static constexpr scpp_generic::descriptor word{8, 8, scpp_generic::copy<int64_t>, scpp_generic::drop<int64_t>, nullptr};
-    auto resize = [&](int64_t n, const void* fill) { scpp_g_vresize(&word, &a, &n, fill, nullptr); };
+    auto resize = [&](int64_t n, const void* fill) { scpp_g_vresize(&word, &word, &a, &n, fill, nullptr); };
     if (argc > 1) {
         for (bool fill : {false, true}) {
             auto apply = [&](int64_t n) { if (fill) resize(n, &value); else reserve(n); };

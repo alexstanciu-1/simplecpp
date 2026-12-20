@@ -62,7 +62,7 @@ trait Scalar_Expressions
 		$id = spl_object_id($binding);
 		$current = $this->aliases[$argument->name] ?? $this->locals[$id] ?? Scalar_Lowering::unsupported($argument);
 		if ($current instanceof scalar_place) return $current;
-		$place = $this->function->place();
+		$place = $this->function->place(Lowered_Declarations::addressable_word($binding->type_def()) ?? 'i64');
 		$this->function->store($place, $current);
 		return $this->locals[$id] = $place;
 	}
@@ -119,25 +119,25 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
-		if ($this->function->signature->shared?->record && ($value instanceof ast_name_expression || $value instanceof ast_field_expression)
+		if ($this->function->signature->shared?->record && ($value instanceof ast_field_expression
+			|| ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration))
 			&& in_array($value->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
 			$word = $this->function->place();
 			$this->function->instructions[] = new lowered_element($value->type_def() === type_bool::instance() ? element_action::flag : element_action::word, $word, $this->reference($value));
 			return $this->function->load($word);
 		}
-		if ($value instanceof ast_binary_expression && $this->function->signature->shared?->equality && $value->left->type_def() instanceof generic_parameter_type)
-			return $this->element_comparison($value);
+		if ($this->compares_elements($value)) return $this->truth_word($value);
 		if ($this->integer_element && $value instanceof ast_cast_expression) {
 			$input = $this->value($value->operand);
 			if (!$value->type_def() instanceof generic_parameter_type || $value->conversion() !== value_conversion::integer_checked) return $input;
 			$word = $this->function->place();
 			$this->function->store($word, $input);
-			$this->function->instructions[] = new lowered_element(element_action::checked, $this->function->place('element'), $word);
+			$this->function->instructions[] = new lowered_element(element_action::checked, $this->function->place('element'), $word, $this->element_descriptor($value->type_def()));
 			return $input;
 		}
 		if ($this->integer_element && $value instanceof ast_binary_expression && in_array($value->operator, type_registry::INTEGER_ARITHMETIC, true)) {
 			$left = $this->value($value->left);
-			return $this->element_calculation($value->operator, $left, $this->value($value->right), $value->execution_type() instanceof generic_parameter_type);
+			return $this->element_calculation($value->operator, $left, $this->value($value->right), $value->execution_type());
 		}
 		if ($this->integer_element && $value->type_def() instanceof generic_parameter_type) return $this->element_word($value);
 		if (($moved = self::moved_source($value)) !== null)
@@ -270,15 +270,10 @@ trait Scalar_Expressions
 			return $this->function->load($result);
 		}
 		if ($value instanceof ast_index_expression && $value->byte_access !== null) return $this->string_byte($value);
-		if ($value instanceof ast_name_expression && self::narrow_integer($value->type_def()) && ($binding = $value->local_binding()) !== null) {
-			$local = $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($value);
-			return $local instanceof scalar_place ? $this->function->load($local) : $local;
-		}
 		if ($value instanceof ast_call_expression) {
 			$enum = $value->arguments[0] ?? null;
 			if ($value->runtime_binding()?->name() === 'enum_value' && $enum !== null && $enum->type_def() instanceof enum_type_definition
 				&& $value->function_def() === $enum->type_def()->helper_function(dependency_use::enum_value)) return $this->value($enum);
-			if (self::narrow_integer($value->type_def()) && $value->has_direct_signature()) return $this->call($value);
 		}
 		if ($value instanceof ast_cast_expression) {
 			if (Lowered_Declarations::scalar_storage($value->type_def()) !== null
@@ -308,7 +303,7 @@ trait Scalar_Expressions
 		if ($value instanceof ast_match_expression || $value instanceof ast_ternary_expression || $value instanceof ast_not_expression
 			|| ($value instanceof ast_binary_expression && ($value->operator->lazy() || self::predicate($value->operator) !== null))) {
 			$type = $value->type_def();
-			if (!Lowered_Declarations::integer($type) && !self::narrow_integer($type) && $type !== type_bool::instance() && !$type instanceof record_type_definition) Scalar_Lowering::unsupported($value);
+			if (!Lowered_Declarations::word_value($type) && !$type instanceof record_type_definition) Scalar_Lowering::unsupported($value);
 			return $this->selection($value);
 		}
 		if ($value->type_def() === type_segment_range::instance()) return $this->function->load($this->range_place($value));
@@ -319,10 +314,7 @@ trait Scalar_Expressions
 			$this->initialize_record($place, $value);
 			return $this->function->load($place);
 		}
-		if ($value instanceof ast_call_expression && $value->type_def() instanceof record_type_definition) {
-			$result = $this->call($value);
-			return $result instanceof scalar_place ? $this->function->load($result) : $result;
-		}
+		if ($value instanceof ast_call_expression && $value->type_def() instanceof record_type_definition) return $this->read_call($value);
 		if ($value instanceof ast_field_expression && self::published_field($value) && in_array($value->type_def(), [type_int64::instance(), type_bool::instance()], true)) {
 			$place = $this->function->place();
 			$this->function->instructions[] = $this->native_field($value, $place);
@@ -332,8 +324,8 @@ trait Scalar_Expressions
 		if ($value->type_def() instanceof record_type_definition || $value instanceof ast_field_expression) {
 			return $this->function->load($this->reference($value));
 		}
-		if (!($value instanceof ast_name_expression && self::narrow_integer($value->type_def()) && $value->declaration() instanceof ast_literal_declaration)
-			&& !$value->type_def() instanceof type_uint64 && !Lowered_Declarations::integer($value->type_def()) && !in_array($value->type_def(), [type_null::instance(), type_bool::instance(), type_uint8::instance()], true)) Scalar_Lowering::unsupported($value);
+		if (!Lowered_Declarations::word_value($value->type_def()) && !$value->type_def() instanceof type_uint64
+			&& $value->type_def() !== type_null::instance()) Scalar_Lowering::unsupported($value);
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof segment_type) {
 			if ($value->type_def() === type_bool::instance()) return $this->function->load($this->reference($value));
 			return $this->function->define(scalar_opcode::segment_read, [$this->reference($value->receiver), $this->value($value->index)]);
@@ -366,11 +358,15 @@ trait Scalar_Expressions
 			}
 			if ($decl instanceof runtime_integer_constant) return $this->function->constants[$decl->symbol_key()] = $decl->value;
 		}
-		if ($value instanceof ast_call_expression) {
-			$result = $this->call($value);
-			return $result instanceof scalar_place ? $this->function->load($result) : $result;
-		}
+		if ($value instanceof ast_call_expression) return $this->read_call($value);
 		Scalar_Lowering::unsupported($value);
+	}
+
+	/** Value context observes the selected reference once, immediately after the call. */
+	private function read_call(ast_call_expression $value): int|string
+	{
+		$result = $this->call($value);
+		return $result instanceof scalar_place ? $this->function->load($result) : $result;
 	}
 
 }

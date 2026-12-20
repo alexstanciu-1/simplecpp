@@ -24,7 +24,8 @@ final class Lowered_Callables
 			&& $type->result->declaration->method('__destruct') === null;
 		$owner_output = Lowered_Declarations::signature_owner($type->result);
 		$native_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::stored_native_handle($type->result);
-		if (!($closure && $type->reference_origin === null && $type->result === type_uint8::instance()) && !$void && !$record_output && !$boxed_output && !$string_output && $owner_output === null && !$native_output && !in_array($type->result, [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($site);
+		if (!$void && !$record_output && !$boxed_output && !$string_output && $owner_output === null && !$native_output
+			&& !Lowered_Declarations::word_value($type->result)) Scalar_Lowering::unsupported($site);
 		$inputs = [];
 		$types = [];
 		$owners = [];
@@ -66,8 +67,8 @@ final class Lowered_Callables
 				$row = $closure ? ltrim($input->cpp_type(), ':') : '';
 				if ($closure && $input === type_string::instance()) $types[$i] = 'string';
 				elseif ($mode === passing_mode::value && str_starts_with($row, 'scpp::') && self::capture_row(substr($row, 6))) $types[$i] = substr($row, 6);
-				elseif ($input !== type_int64::instance() && !(in_array($input, [type_uint8::instance(), type_bool::instance()], true)
-					&& $mode === passing_mode::value)) Scalar_Lowering::unsupported($site);
+				elseif (!Lowered_Declarations::word_value($input)) Scalar_Lowering::unsupported($site);
+				elseif ($mode !== passing_mode::value && ($kind = Lowered_Declarations::reference_word($input)) !== null) $types[$i] = $kind;
 			}
 			$inputs[] = match ($mode) {
 				passing_mode::value => 'value',
@@ -76,6 +77,7 @@ final class Lowered_Callables
 			};
 		}
 		$output = match (true) {
+			$type->reference_origin !== null => $types[$type->reference_origin] ?? 'i64',
 			$record_output => 'r_' . Lowered_Declarations::symbol($type->result->declaration->name()),
 			$boxed_output => $type->result->name,
 			$string_output => 'string',
@@ -83,7 +85,7 @@ final class Lowered_Callables
 			$native_output => Scalar_Function_Lowering::native_value_name($type->result),
 			default => 'i64',
 		};
-		$defaults = [];
+		$defaults = $symbols = [];
 		if ($site instanceof ast_lambda_expression) {
 			foreach ($site->parameters as $i => $parameter) {
 				if ($parameter->default_value === null || $parameter->default_value instanceof ast_new_expression) continue;
@@ -91,13 +93,12 @@ final class Lowered_Callables
 					$defaults[$i] = null;
 					continue;
 				}
-				$value = $parameter->type_def()->evaluate_constant($parameter->default_conversion(), $parameter->default_value);
-				if (is_int($value) || is_string($value)) $defaults[$i] = $value;
+				Scalar_Lowering::constant_default($parameter, $i, $defaults, $symbols);
 			}
 		}
 		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot,
 			owner_payloads: $owners, owner_result_payload: $owner_output !== null ? $type->result->payload->name : null,
-			native_headers: array_unique($native_headers));
+			native_headers: array_unique($native_headers), default_symbols: $symbols);
 	}
 }
 
@@ -181,9 +182,17 @@ trait Lowered_Closures
 				$captures[] = $place;
 				continue;
 			}
-			if ($capture->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($capture);
-			$inputs[] = $capture->by_reference ? 'place' : 'value';
-			$captures[] = $capture->by_reference ? $this->reference($capture->initializer) : $this->value($capture->initializer);
+			if (!Lowered_Declarations::word_value($type)) Scalar_Lowering::unsupported($capture);
+			// A lexical capture has a single known source. Preserve the selected physical slot through recapture.
+			if ($capture->by_reference) {
+				$place = $this->reference($capture->initializer);
+				if ($place->type !== 'i64') $types[count($inputs)] = $place->type;
+				$inputs[] = 'place';
+				$captures[] = $place;
+			} else {
+				$inputs[] = 'value';
+				$captures[] = $this->value($capture->initializer);
+			}
 		}
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$entry = new scalar_signature($name, $inputs, $contract->return_origin, $contract->void, $types, $contract->output,
@@ -224,7 +233,7 @@ trait Lowered_Closures
 				$args[] = new scalar_place("p$i", $type);
 				continue;
 			}
-			if ($type !== 'i64') {
+			if (!in_array($type, ['i64', 'f64', ...lowered_layout::NARROW_WORDS], true)) {
 				if ($mode === 'value' || !isset($this->declarations->required_layouts[$type])) Scalar_Lowering::unsupported($reference);
 				$adapter->layouts += $this->declarations->required_layouts[$type];
 				$this->function->layouts += $this->declarations->required_layouts[$type];
@@ -399,6 +408,7 @@ trait Lowered_Closures
 	{
 		$this->function = new scalar_function($entry);
 		$result_type = $e->type_def()->signature->result;
+		if ($entry->return_origin === null && Lowered_Declarations::word_value($result_type)) $this->word_result = $result_type;
 		if ($entry->indirect_result() && self::stored_native_handle($result_type)) $this->native_return_storage = $result_type;
 		if ($result_type instanceof record_type_definition) {
 			$layout = $this->declarations->layout($result_type, $this->function);
@@ -464,8 +474,9 @@ trait Lowered_Closures
 			});
 			$this->function->return_kind = scalar_return::unreachable;
 		} else {
-			if ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);
-			$this->function->return_value = $entry->return_origin !== null ? $this->reference($e->body) : $this->value($e->body);
+			if ($this->word_result !== null) $this->function->return_value = $this->word_operand($this->word_result, $e->body, $e->conversion);
+			elseif ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);
+			else $this->function->return_value = $entry->return_origin !== null ? $this->reference($e->body) : $this->value($e->body);
 			$this->function->return_kind = $entry->return_origin !== null ? scalar_return::reference : scalar_return::integer;
 		}
 	}

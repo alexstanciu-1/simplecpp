@@ -151,8 +151,13 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
-		if ($e instanceof ast_binary_expression && $this->function->signature->shared?->equality && $e->left->type_def() instanceof generic_parameter_type) {
-			$this->function->instructions[] = new lowered_branch('ne', $this->element_comparison($e), 0, $yes, $no);
+		if ($this->compares_elements($e)) {
+			$this->scoped(function () use ($e, $yes, $no) {
+				if ($e->left->type_def()->promises(Generic_Capabilities::INTEGER)) {
+					$left = $this->value($e->left);
+					$this->function->instructions[] = new lowered_branch(self::predicate($e->operator), $left, $this->value($e->right), $yes, $no);
+				} else $this->function->instructions[] = new lowered_branch('ne', $this->element_comparison($e), 0, $yes, $no);
+			});
 		} elseif ($e->has_projected_sentinel()) {
 			$this->scoped(fn() => $this->active_result($e, fn() => $this->payload_condition($e, $yes, $no),
 				fn($word) => $this->function->instructions[] = new lowered_branch('ne', $word, 0, $yes, $no), branches: true));

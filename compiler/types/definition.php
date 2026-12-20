@@ -431,6 +431,8 @@ enum vector_storage_kind: string
 	/** Physical snapshots whose address can be used directly by the retained layout. */
 	public static function transferable(type_definition $type): bool
 	{
+		// Enum vectors use their backing width. A compact scalar may have a narrower representation.
+		if ($type instanceof enum_type_definition) return $type->storage() === $type->backing();
 		if (self::direct_element($type) || self::plain_slot($type, true) || self::of($type) !== null
 			|| Resolved_Value::record_owner($type) !== null) return true;
 		return $type instanceof nullable_type_definition && $type->supports_collection_copy() && !$type instanceof nullable_record_type_definition;

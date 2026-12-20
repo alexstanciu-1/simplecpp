@@ -124,9 +124,9 @@ final class Lowering_Publication
 					if (generator_type_definition::produces($decl)) {
 						$type = $decl->return_type_def();
 						$value_type = match (true) {
-							$type->iteration_value_type() === type_int64::instance() => 'i64',
 							$type->iteration_value_type() === type_string::instance() => 'string',
 							$type->iteration_value_type() === type_uint8::instance() => 'u8',
+							Lowered_Declarations::word_value($type->iteration_value_type()) => 'i64',
 							$type->iteration_value_type() instanceof shared_record_type_definition => 'shared',
 							$type->iteration_value_type() instanceof weak_record_type_definition => 'weak',
 							default => Scalar_Lowering::unsupported($decl),
@@ -140,8 +140,7 @@ final class Lowering_Publication
 						foreach ($decl->parameters as $p) {
 							$input = $p->type_def();
 							$owner = Lowered_Declarations::signature_owner($input);
-							$scalar = type_registry::is_numeric_scalar($input) || $input->scalar_kind() === value_kind::boolean
-								? Lowered_Declarations::scalar_storage($input) : null;
+							$scalar = Lowered_Declarations::word_value($input) ? (Lowered_Declarations::reference_word($input) ?? 'i64') : null;
 							if ($p->mode !== passing_mode::value || (count($decl->parameters) > 1
 								&& $scalar === null && $input !== type_string::instance() && $owner === null)) Scalar_Lowering::unsupported($p);
 							$captures[] = match (true) {
@@ -184,7 +183,7 @@ final class Lowering_Publication
 					foreach ($implementations as $fn) {
 						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn, $this->layouts);
 						if ($abstract = $fn->shared_body) {
-							$plan = $abstract->generic_summary;
+							$plan = $abstract->shared_plan;
 							$signature->project_fields($plan, $fn);
 							$unit->algorithms[$plan->name] = $plan;
 							$this->shared[$plan->name] = $abstract;
@@ -301,6 +300,8 @@ final class Lowering_Publication
 		// Lower each requested owner once, then share only its immutable instructions with visible callers.
 		$lowered_bodies = [];
 		foreach ($units as $unit) {
+			// A resident preparation can discover the same methods in a different edit order.
+			if (count($unit->algorithms) > 1) ksort($unit->algorithms, SORT_STRING);
 			foreach ($unit->algorithms + ($unit->visibility?->plans ?? []) as $name => $plan) {
 				$unit->operations[$name] = $lowered_bodies[$name] ??= (new Scalar_Function_Lowering($this->signatures, $this->layouts))
 					->element_body($this->shared[$name], $this->shared);

@@ -955,6 +955,19 @@ trait Lowered_Collections
 		}
 	}
 
+	/** By-value iteration has its own addressable slot. Writable iteration always keeps the original address. */
+	private function iteration_binding(ast_foreach_statement $s, scalar_place $out): scalar_place
+	{
+		if ($s->value instanceof ast_writable_element) return $out;
+		$type = $s->value->type_def();
+		if (!Lowered_Declarations::word_value($type)) return $out;
+		$kind = Lowered_Declarations::reference_word($type) ?? 'i64';
+		if ($out->type === $kind) return $out;
+		$local = $this->function->place($kind);
+		$this->function->store($local, $this->function->load($out));
+		return $local;
+	}
+
 	/** Update the outer binding only after the iterator produced and copied an element. */
 	private function publish_iteration_value(ast_foreach_statement $s, scalar_place $out): void
 	{
@@ -971,7 +984,9 @@ trait Lowered_Collections
 			else $this->function->store($dest, $this->function->load($out));
 			return;
 		}
-		if (!$dest instanceof scalar_place || $dest->type !== 'i64' || $out->type !== 'i64' || $s->value instanceof ast_writable_element) Scalar_Lowering::unsupported($s);
+		if (!$dest instanceof scalar_place || $s->value instanceof ast_writable_element
+			|| !in_array($dest->type, ['i64', 'f64', ...lowered_layout::NARROW_WORDS], true)
+			|| !in_array($out->type, ['i64', 'f64', ...lowered_layout::NARROW_WORDS], true) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$this->function->store($dest, $this->function->load($out));
 	}
 

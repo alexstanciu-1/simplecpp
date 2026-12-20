@@ -26,14 +26,18 @@ trait Lowered_Returns
 	private function return_value(ast_return_statement $statement): void
 	{
 		if ($this->function->signature->output === 'element') {
-			if ($this->function->signature->shared?->record && $statement->value->type_def() instanceof record_type_definition) {
+			if ($this->function->signature->shared?->record && $statement->value?->type_def() instanceof record_type_definition) {
 				$this->deliver_fields($statement->value, $this->field_places['out']);
 			} elseif ($statement->value && $this->function->signature->shared?->optional) {
 				$present = !$statement->value->type_def() instanceof type_null;
 				$this->function->instructions[] = new collection_word_result($present ? $this->value($statement->value) : 0, $present);
 			} elseif ($statement->value && $this->function->signature->shared?->fixed_result) {
 				$this->function->instructions[] = new collection_word_result($this->value($statement->value));
-			} elseif ($statement->value && (!$this->result_local || !$statement->value instanceof ast_name_expression || !$statement->value->refers_to($this->result_local))) $this->element_construct(new scalar_place('out', 'element'), $statement->value);
+			} elseif ($statement->value && (!$this->result_local || !$statement->value instanceof ast_name_expression
+				|| !$statement->value->refers_to($this->result_local))) {
+				$target = $this->binders[$this->function->signature->shared->result] ?? null;
+				$this->element_construct(new scalar_place('out', 'element'), $statement->value, $target);
+			}
 			$this->function->return_kind = scalar_return::absent;
 			return;
 		}

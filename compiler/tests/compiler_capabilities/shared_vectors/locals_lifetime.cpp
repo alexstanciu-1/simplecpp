@@ -7,8 +7,8 @@
 
 using namespace scpp_generic;
 extern "C" void scpp_g_pair(const descriptor*, const void*, const void*, void*);
-extern "C" void scpp_g_exchange(const descriptor*, const void*, const void*, const void*, void*);
-extern "C" void scpp_g_guarded(const descriptor*, const void*, const void*, void*);
+extern "C" void scpp_g_exchange(const descriptor*, const descriptor*, const void*, const void*, const void*, void*);
+extern "C" void scpp_g_guarded(const descriptor*, const descriptor*, const void*, const void*, void*);
 extern "C" void scpp_g_changed(const descriptor*, const void*, const void*, void*);
 
 static int count, fail, drops, active_items;
@@ -42,7 +42,7 @@ int main(int argc, char**) {
     v.append_copy(&y);
     int64_t i=0, j=1, invalid=2;
     if (argc > 1) {
-        try { scpp_g_exchange(&d, &v, &i, &invalid, nullptr); assert(false); }
+        try { scpp_g_exchange(&d, &d, &v, &i, &invalid, nullptr); assert(false); }
         catch (const std::out_of_range&) { assert(!active_items && drops == 1); }
         return 0;
     }
@@ -60,9 +60,9 @@ int main(int argc, char**) {
     try { scpp_g_changed(&d, &x, &y, out); assert(false); }
     catch (int e) { assert(e == 19 && drops == 1); }
     reset(0);
-    try { scpp_g_exchange(&d, &v, &i, &j, nullptr); assert(false); }
+    try { scpp_g_exchange(&d, &d, &v, &i, &j, nullptr); assert(false); }
     catch (int e) { assert(e == 19 && drops == 21 && !std::memcmp(v.data(), &x, sizeof(x))); }
     reset(0);
-    scpp_g_guarded(&d, &v, &i, nullptr);
+    scpp_g_guarded(&d, &d, &v, &i, nullptr);
     assert(drops == 1 && active_items == 0 && v.size() == 2);
 }

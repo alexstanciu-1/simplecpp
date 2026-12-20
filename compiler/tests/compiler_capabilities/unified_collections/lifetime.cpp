@@ -4,8 +4,8 @@
 #include <cstdint>
 
 using namespace scpp_generic;
-extern "C" void scpp_g_exchange(const descriptor*, const void*, const void*, const void*, void*);
-extern "C" void scpp_g_read_item(const descriptor*, const void*, const void*, void*);
+extern "C" void scpp_g_exchange(const descriptor*, const descriptor*, const void*, const void*, const void*, void*);
+extern "C" void scpp_g_read_item(const descriptor*, const descriptor*, const void*, const void*, void*);
 static int attempts, fail_at, live_count;
 static void acquire(const descriptor*, void* dst, const void* src) {
     if (++attempts == fail_at) throw 1;
@@ -29,14 +29,14 @@ int main() {
         attempts = 0;
         int64_t output = 99;
         try {
-            scpp_g_read_item(&type, &a, &first, &output);
+            scpp_g_read_item(&type, &type, &a, &first, &output);
             assert(false);
         } catch (int) {
             assert(attempts == fail_at && live_count == 0 && output == 99);
         }
         attempts = 0;
         try {
-            scpp_g_exchange(&type, &a, &first, &second, nullptr);
+            scpp_g_exchange(&type, &type, &a, &first, &second, nullptr);
             assert(false);
         } catch (int) {
             assert(attempts == fail_at && live_count == 0);
@@ -44,7 +44,7 @@ int main() {
     }
     attempts = fail_at = 0;
     try {
-        scpp_g_exchange(&type, &a, &first, &missing, nullptr);
+        scpp_g_exchange(&type, &type, &a, &first, &missing, nullptr);
         assert(false);
     } catch (...) {
         assert(attempts == 1 && live_count == 0);

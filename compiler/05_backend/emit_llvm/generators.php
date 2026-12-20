@@ -31,17 +31,19 @@ trait Llvm_Generators
 	private function cursor_word(int|generator_word $value, string &$text, int &$serial): string
 	{
 		if (is_int($value)) return (string)$value;
-		if ($value instanceof generator_integer_division) throw new \LogicException('LLVM generator checked division is unsupported');
 		$result = '%word' . ++$serial;
-		if ($value instanceof generator_operation) {
-			$this->cursor_operation($value, $text, $serial, $result);
+		if ($value instanceof generator_integer_division) {
+			$id = 'word' . $serial;
+			$left = $this->cursor_word($value->left, $text, $serial);
+			$right = $this->cursor_word($value->right, $text, $serial);
+			$this->scalar_helpers['integer_error'] = "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
+			$code = $value->remainder ? 2 : 1;
+			$error = "  invoke void @scpp_generic_integer_error(i32 $code) to label %$id.unreachable unwind label %failure\n$id.unreachable:\n";
+			$text .= self::checked_quotient($id, $value->remainder ? 'srem' : 'sdiv', $left, $right, $error);
 			return $result;
 		}
-		if ($value instanceof generator_checked_byte) {
-			$operand = $this->cursor_word($value->operand, $text, $serial);
-			$this->scalar_helpers['i64 @scpp_checked_byte'] = "declare i64 @scpp_checked_byte(i64)\n";
-			$ok = 'byte' . ++$serial;
-			$text .= "  $result = invoke i64 @scpp_checked_byte(i64 $operand) to label %$ok unwind label %failure\n$ok:\n";
+		if ($value instanceof generator_operation) {
+			$this->cursor_operation($value, $text, $serial, $result);
 			return $result;
 		}
 		if ($value instanceof generator_vector_read) {

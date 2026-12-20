@@ -390,7 +390,7 @@ with tempfile.TemporaryDirectory(prefix='scpp-lowered-ir-') as tmp:
     remainder.write_text('return cli_argc() % 3;')
     compare(work, remainder, [(1, b'', b''), (2, b'', b''), (0, b'', b'')])
     # An unsupported yield output must fail before publishing an artifact.
-    rejected.write_text('function temperatures(): Iterator<float> { yield 1.5; } return 0;')
+    rejected.write_text('function optional(?int $v): Iterator<?int> { yield $v; } return 0;')
     for mode in ('cpp', 'llvm', 'dump'):
         output = work / 'rejected'
         failure = subprocess.run([args.php, driver, mode, rejected, output], capture_output=True, env=env)

@@ -111,9 +111,7 @@ final class Scalar_Cpp
 				if ($name === 'equal_text') {
 					$this->uses_string_library = true;
 					$this->definitions .= "static int64_t g_equal_text(const void* a, const void* b) { return scpp::str::compare_bytes(*static_cast<const scpp::string*>(a), *static_cast<const scpp::string*>(b), false) == 0; }\n";
-				}
-				if ($name === 'equal_word')
-					$this->definitions .= "static int64_t g_equal_word(const void* a, const void* b) { return __builtin_memcmp(a, b, 8) == 0; }\n";
+				} elseif ($projection instanceof lowered_equality) $this->definitions .= Cpp_Generics::equality($name, $projection);
 				if ($projection instanceof table_provider) {
 					$this->module_headers['hashes'] = "#include <scpp/hashes.hpp>\n";
 					if ($projection->kind === 'hash_owner') $this->uses_application_hashes = true;

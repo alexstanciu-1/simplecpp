@@ -215,8 +215,13 @@ trait Lowered_Records
 			$field = $fields[$slot];
 			$field_type = $field->type_def();
 			$storage = $this->function->layouts['r_' . Lowered_Declarations::symbol($field->parent->name())]->fields[$field->short_name] ?? null;
-			if ($field_type instanceof hash_type_definition) Scalar_Lowering::unsupported($argument);
-			if (($kind = self::box_kind($field->type_def())) !== null) {
+			if ($field_type instanceof hash_type_definition) {
+				if ($construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
+				if ($kind = self::word_hash_storage($field_type) ?? self::record_hash($field_type))
+					$values[$field->short_name] = $this->hash_snapshot($field_type, $kind, $argument);
+				elseif (self::string_hash($field_type)) $values[$field->short_name] = $this->physical_input($field_type, $argument, $construction->conversion($i));
+				else Scalar_Lowering::unsupported($argument);
+			} elseif (($kind = self::box_kind($field->type_def())) !== null) {
 				$values[$field->short_name] = $this->boxed_input($kind, $argument, $construction->conversion($i));
 			} elseif ($storage === 'vector') {
 				$value = $this->function->place('vector');
@@ -233,7 +238,7 @@ trait Lowered_Records
 			} elseif ($storage === 'vector_bool_t' || isset(lowered_layout::NATIVE_FIELDS[$storage])) {
 				$values[$field->short_name] = $this->native_snapshot($field_type, $argument, $construction->conversion($i));
 			} elseif ($field_type instanceof vector_type_definition) {
-				if ($storage !== 'sequence' || !$field_type->element_type instanceof record_type_definition || $construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
+				if ($storage !== 'sequence' || $construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
 				$values[$field->short_name] = $this->sequence_snapshot($field_type, $argument);
 			} elseif ($field_type instanceof nullable_record_type_definition) {
 				$values[$field->short_name] = $this->optional_record_argument($field_type, $argument, $construction->conversion($i));
@@ -357,6 +362,10 @@ trait Lowered_Records
 				} elseif (field_lifetime::guarded($place->type)) {
 					$this->function->instructions[] = new lowered_field_lifetime($place, field_lifetime::start);
 				}
+				continue;
+			}
+			if ($field->type_def() instanceof hash_type_definition && isset($values[$field->short_name])) {
+				$this->function->define(scalar_opcode::collection_move_replace, [$place, $values[$field->short_name]]);
 				continue;
 			}
 			if ($field->initializer instanceof ast_keyed_collection_expression && ($hash = self::word_hash_storage($field->type_def())) !== null) {

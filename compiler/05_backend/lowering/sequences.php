@@ -386,7 +386,7 @@ trait Lowered_Sequences
 		$optional = self::optional_collection_element($element);
 		$optional_record = $element instanceof nullable_record_type_definition;
 		$borrow = $s->value instanceof ast_writable_element;
-		$addressable = $element instanceof record_type_definition || $handle !== null || $nested_vector
+		$addressable = self::vector_word($element) !== null || $element instanceof record_type_definition || $handle !== null || $nested_vector
 			|| ($optional !== null && lowered_layout::carrier_layout_name($optional));
 		if ((!$addressable && ($borrow || (!$nested_vector && $optional === null && !$optional_record)))
 			|| $s->keys_only || ($borrow && $s->destination !== $s->value)
@@ -409,6 +409,7 @@ trait Lowered_Sequences
 			$done = $this->breaks[$id] = $this->label('done');
 			$body = $this->label('item');
 			$output = match (true) {
+				vector_storage_kind::of($type)?->scalar_wrapper() => $this->function->place(),
 				$optional_record => $this->optional_iteration_slot($s, $element)->storage,
 				$nested_vector => $this->nested_vector_iteration_output($s, $type, $element),
 				$optional === 'nullable_string' => $this->native_value_slot('nullable_string'),
@@ -445,7 +446,7 @@ trait Lowered_Sequences
 				if ($s->key !== null) $this->initialize($s->key, $index);
 				$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
 				if (!$nested_vector && !$optional_record) $this->publish_iteration_value($s, $output);
-				$this->locals[spl_object_id($s->value)] = $output;
+				$this->locals[spl_object_id($s->value)] = $this->iteration_binding($s, $output);
 				$this->block_statements($s->body);
 			});
 			$this->jump($next);
@@ -489,8 +490,15 @@ trait Lowered_Sequences
 		$this->function->instructions[] = $body;
 		$this->scoped(function () use ($s, $type, $table, $position, $index) {
 			if ($s->key !== null) $this->initialize($s->key, $index);
-			$slot = $this->function->temporary_place($this->sequence_type($type));
-			$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
+			if (vector_storage_kind::of($type)?->scalar_wrapper()) {
+				// A live native flag is a bool reference even though its copied word occupies one byte.
+				$kind = $type->element_type->scalar_kind() === value_kind::boolean ? 'bool' : self::vector_word($type->element_type);
+				$slot = $this->function->temporary_place($kind);
+				$this->function->instructions[] = new lowered_vector_binding($table, $index, $slot);
+			} else {
+				$slot = $this->function->temporary_place($this->sequence_type($type));
+				$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
+			}
 			$this->locals[spl_object_id($s->value)] = $slot;
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
 			$this->block_statements($s->body);
@@ -504,6 +512,12 @@ trait Lowered_Sequences
 	private function publish_sequence_element(vector_type_definition $type, scalar_place $table, int|string $index,
 		scalar_place $output): void
 	{
+		if (vector_storage_kind::of($type)?->scalar_wrapper()) {
+			$this->function->instructions[] = new lowered_runtime_call('at', $type->cpp_headers()[0], [
+				new lowered_runtime_argument($table->type, $table), new lowered_runtime_argument('exact_int', $index),
+			], $output, native_access::method, float_result_bits: $type->element_type === type_float64::instance());
+			return;
+		}
 		$slot = $this->function->temporary_place($output->type);
 		$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
 		if ($type->element_type instanceof nullable_record_type_definition) {
@@ -663,7 +677,7 @@ trait Lowered_Sequences
 		$this->function->instructions[] = $start;
 		$this->scoped(function () use ($type, $source, $signature, $captures, $limit, $result) {
 			$item = $this->function->place($this->sequence_type($type));
-			$this->publish_record_element($type, $source, 0, $item);
+			$this->publish_sequence_element($type, $source, 0, $item);
 			if (($drop = $this->function->destructors[$item->type] ?? null) !== null) {
 				$this->function->instructions[] = new lowered_cleanup_local($drop, $item);
 				++$this->next_guard;
@@ -692,7 +706,7 @@ trait Lowered_Sequences
 				$this->function->instructions[] = new lowered_branch('slt', $index, $size, $read, $done);
 			});
 			$this->function->instructions[] = $read;
-			$this->scoped(fn() => $this->publish_record_element($type, $source, $index, $item));
+			$this->scoped(fn() => $this->publish_sequence_element($type, $source, $index, $item));
 			$this->jump($visit);
 			$this->function->instructions[] = $done;
 		});

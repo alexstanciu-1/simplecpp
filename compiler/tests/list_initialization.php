@@ -99,7 +99,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	}
 	foreach ([$decl('vector<int>', 'values', '["bad"]'), $decl('vector<int>', 'values', '[1e100]'),
 		$decl('vector<int>', 'values', '[[1]]'), $decl('hash<int,int>', 'values', '[1]'),
-		$decl('vector<int>', 'values', '[1 => 2]'), 'echo [1];'] as $source) rejects(fn() => $prepare($source . 'return 8;'));
+		$decl('vector<int>', 'values', '[1 => 2]')] as $source) rejects(fn() => $prepare($source . 'return 8;'));
+	if ($flavor === flavor::php) $prepare('echo [1];return 8;');
+	else rejects(fn() => $prepare('echo [1];return 8;'));
 
 	$directory = sys_get_temp_dir() . '/scpp-list-incremental-' . bin2hex(random_bytes(8));
 	mkdir($directory);

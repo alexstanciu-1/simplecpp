@@ -13,7 +13,7 @@ trait Lowered_Control
 	private bool $has_flow = false;
 	private int $next_block = 0;
 	private int $depth = 0;
-	/** @var array<int,bool> Immutable scalar bindings that may first be borrowed on one successor. */
+	/** @var array<int,string> Physical slots of immutable scalar bindings that may first be borrowed on one successor. */
 	private array $unplaced = [];
 	/** @var array<int,lowered_label> Prepared statement identity to exit destination. */
 	private array $breaks = [];
@@ -25,10 +25,10 @@ trait Lowered_Control
 	{
 		if ($this->has_flow) return;
 		$this->has_flow = true;
-		foreach ($this->unplaced as $id => $_) {
+		foreach ($this->unplaced as $id => $kind) {
 			$value = $this->locals[$id];
 			if ($value instanceof scalar_place) continue;
-			$place = $this->function->place();
+			$place = $this->function->place($kind);
 			$this->function->store($place, $value);
 			$this->locals[$id] = $place;
 		}
@@ -55,7 +55,7 @@ trait Lowered_Control
 			$value = $this->value($binding->initializer);
 			// A temporary defined inside a retained initializer region cannot name the local outside it.
 			if (is_string($value) && ($this->next_guard !== $guards || $this->function->region->allocates_pack)) {
-				$this->locals[spl_object_id($binding)] ??= $this->function->place();
+				$this->locals[spl_object_id($binding)] ??= $this->function->place(Lowered_Declarations::addressable_word($binding->type_def()) ?? 'i64');
 			}
 			$this->initialize($binding, $value);
 		});

@@ -720,9 +720,8 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = 'sequence';
 				continue;
 			}
-			if ($t instanceof enum_type_definition) {
-				$kind = self::integer_layout_kind($t->storage());
-				if ($kind === null || $kind === 'u64') Scalar_Lowering::unsupported($field);
+			if (($kind = $t instanceof enum_type_definition ? self::integer_layout_kind($t->storage()) : self::addressable_word($t)) !== null) {
+				if ($kind === 'u64') Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $kind;
 				continue;
 			}
@@ -752,10 +751,6 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = $nested->name;
 				$has_optional_fields = $has_optional_fields || $nested->has_optional_fields;
 				self::append_subobject_drops($drops, $field->short_name, $t, $nested);
-				continue;
-			}
-			if ($record->kind === record_kind::structure && $t === type_uint8::instance()) {
-				$fields[$field->short_name] = 'u8';
 				continue;
 			}
 			$fields[$field->short_name] = self::shared_slot($t) ? 'shared'
@@ -1081,6 +1076,27 @@ final class Lowered_Declarations
 	{
 		if ($type->integer_fits_int64()) return 'i64';
 		return $type->integer_value_bits() === null ? null : 'u64';
+	}
+
+	/** One normalized private call word, independent of the width of a borrowed slot. */
+	public static function word_value(type_definition $type): bool
+	{
+		return $type->integer_fits_int64() || self::integer($type)
+			|| in_array($type->scalar_kind(), [value_kind::boolean, value_kind::floating], true);
+	}
+
+	/** Select the scalar reference spelling only when it differs from the ordinary i64 word. */
+	public static function reference_word(type_definition $type): ?string
+	{
+		$kind = $type->scalar_kind() === value_kind::floating ? 'f64' : self::addressable_word($type);
+		return $kind === 'i64' ? null : $kind;
+	}
+
+	/** Use the canonical local slot for ordinary references. Fields and retained collections can be narrower. */
+	public static function addressable_word(type_definition $type): ?string
+	{
+		if ($type instanceof enum_type_definition) return 'i64';
+		return $type === type_uint8::instance() ? self::integer_layout_kind($type) : null;
 	}
 
 	/** Normalized scalar storage, including the null placeholder. Field layout may use narrower slots. */

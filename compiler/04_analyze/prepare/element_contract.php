@@ -12,8 +12,8 @@ final class generic_call_edge
 	public private(set) array $arguments;
 	public private(set) string $target;
 
-	/** @param list<type_definition> $binders @param list<int> $inputs */
-	public function __construct(generic_call_binding|ast_function_declaration $call, array $binders, public private(set) bool $collection, public private(set) array $inputs = [])
+	/** @param list<type_definition> $binders @param list<int|string|null> $inputs */
+	public function __construct(generic_call_binding|ast_function_declaration $call, array $binders, public private(set) bool $collection, public private(set) array $inputs = [], public private(set) bool $same_receiver = false)
 	{
 		$this->target = $call instanceof generic_call_binding ? $call->name()
 			: ($call->generic_method_origin ?? $call->generic_origin)->name();
@@ -38,9 +38,15 @@ final class Element_Contract
 	private int $slots = 0;
 	private int $cost = 0;
 	private bool $replacement = false;
+	/** @var array<int,true> Written value parameters, indexed in declaration order. */
+	private array $writes = [];
+	private bool $insertion = false;
 	private bool $slot_access = false;
+	private bool $traversal = false;
 	private bool $removal = false;
 	private bool $key_snapshot = false;
+	/** @var array<int,type_definition> Hash iteration keys in this preparation. */
+	private array $iteration_keys = [];
 	private bool $equality = false;
 
 	/** CONSTRUCTOR */
@@ -84,17 +90,36 @@ final class Element_Contract
 		return true;
 	}
 
+	/** A projected collection borrows the same physical storage as a direct parameter. */
+	private function projected_collection(ast_expression $e): bool
+	{
+		if (!$this->record || !$e instanceof ast_field_expression || !$e->receiver instanceof ast_this_expression) return false;
+		$type = $e->type_def();
+		if (!$this->record->collection($e->field, $type, $this->binders)) return false;
+		if (!$this->collection) {
+			$this->collection = $type;
+			$this->element = $type instanceof hash_type_definition ? $type->value_type : $type->element_type;
+		}
+		$this->record->read($e->receiver, $e->field);
+		return true;
+	}
+
 	/** Only direct receiver parameters and exact typed slots use the erased convention. */
 	private function receiver_name(ast_expression $e): bool
 	{
-		return $e instanceof ast_name_expression && $e->type_def() === $this->collection && $e->local_binding() instanceof ast_parameter_declaration;
+		if (!$e instanceof ast_name_expression || !$e->local_binding() instanceof ast_parameter_declaration) return $this->projected_collection($e);
+		return $e->type_def() === $this->collection
+			|| ($this->record && ($e->type_def() instanceof hash_type_definition || $e->type_def() instanceof vector_type_definition));
 	}
 
 	/** Retain the current iteration key only if the body actually indexes with it. */
-	private function index(ast_expression $e): bool
+	private function index(ast_expression $e, ?type_definition $receiver = null): bool
 	{
-		if (!$this->collection instanceof hash_type_definition) return $e->type_def() === type_registry::integer() && $this->expression($e);
-		if (!$e instanceof ast_name_expression || $e->type_def() !== $this->collection->key_type) return false;
+		$receiver ??= $this->collection;
+		if (!$receiver instanceof hash_type_definition) return $e->type_def() === type_registry::integer() && $this->expression($e);
+		if ($e->type_def() !== $receiver->key_type) return false;
+		if ($this->record && $e instanceof ast_field_expression) return $this->expression($e);
+		if (!$e instanceof ast_name_expression) return false;
 		if ($e->local_binding() instanceof ast_parameter_declaration) return true;
 		if (!$e->local_binding() instanceof ast_produced_binding) return false;
 		$this->key_snapshot = true;
@@ -106,17 +131,25 @@ final class Element_Contract
 	{
 		if (!$this->collection || isset($call->named)) return false;
 		if (!$call->runtime_binding() && !$call->cardinality) return false;
-		if (!$call->receiver) return $call->cardinality !== null && count($call->arguments) === 1 && $this->receiver_name($call->arguments[0]);
+		if (!$call->receiver) {
+			if (!$call->cardinality || count($call->arguments) !== 1) return false;
+			return $this->receiver_name($call->arguments[0]);
+		}
 		if (!$this->receiver_name($call->receiver)) return false;
+		$receiver = $call->receiver->type_def();
 		$args = $call->arguments;
 		if ($call->name === 'remove') $this->removal = true;
-		if ($call->name === 'resize') $this->slot_access = true;
-		if (in_array($call->name, ['has', 'remove'], true)) return count($args) === 1 && $this->index($args[0]);
-		if (!$this->collection instanceof vector_type_definition) return false;
+		if (in_array($call->name, ['has', 'remove'], true)) return count($args) === 1 && $this->index($args[0], $receiver);
+		if (!$receiver instanceof vector_type_definition) return false;
+		if ($call->name === 'resize') {
+			$this->insertion = true;
+			if ($this->record && !$this->record->require_slot($receiver->element_type, $this->binders)) return false;
+			$this->slot_access = true;
+		}
 		return match ($call->name) {
 			'capacity', 'clear', 'compact' => !$args,
-			'reserve' => count($args) === 1 && $this->index($args[0]),
-			'resize' => count($args) === 2 && $this->index($args[0]) && $args[1]->type_def() === $this->element && $this->expression($args[1]),
+			'reserve' => count($args) === 1 && $this->index($args[0], $receiver),
+			'resize' => count($args) === 2 && $this->index($args[0], $receiver) && $args[1]->type_def() === $receiver->element_type && $this->delivery($args[1]),
 			default => false,
 		};
 	}
@@ -140,8 +173,15 @@ final class Element_Contract
 			if ($s instanceof ast_return_statement) return $s->value instanceof ast_name_expression
 				&& $s->value->type_def() === $this->vector_output && $s->value->local_binding() instanceof ast_local_declaration;
 		}
+		if ($s::class === ast_assignment_statement::class && ($parameter = $s->local_def()) instanceof ast_parameter_declaration
+			&& $parameter->type_def() instanceof generic_parameter_type) {
+			if ($parameter->mode !== passing_mode::value || !$parameter->type_def()->promises(Generic_Capabilities::ELEMENT)) return false;
+			if (!isset($this->writes[$parameter->id])) ++$this->slots;
+			$this->writes[$parameter->id] = true;
+			if ($this->whole) $this->required[] = array_search($parameter->type_def(), $this->binders, true);
+		}
 		if ($this->whole && $s::class === ast_assignment_statement::class && $s->local_def()->type_def() instanceof generic_parameter_type) {
-			if ($s->operator || $s->local_def() instanceof ast_parameter_declaration || $s->conversion() !== value_conversion::identity
+			if ($s->operator || $s->conversion() !== value_conversion::identity
 				|| !$s->local_def()->type_def()->promises(Generic_Capabilities::ELEMENT)) return false;
 			$this->replacement = true;
 			if (!$s->value instanceof ast_name_expression) ++$this->slots;
@@ -157,6 +197,19 @@ final class Element_Contract
 			++$this->slots;
 			return $this->storage($s->initializer);
 		}
+		if ($this->record && $s instanceof ast_call_statement && $s->value instanceof ast_call_expression
+			&& $s->value->has_direct_signature() && $s->value->type_def() === type_void::instance()) return $this->expression($s->value);
+		if ($this->record && $s instanceof ast_return_statement && !$s->value) return true;
+		if ($this->record && !$this->collection) {
+			$base = match (true) {
+				$s instanceof ast_foreach_statement => $s->source_value,
+				$s instanceof ast_index_assignment, $s instanceof ast_append_statement => $s->receiver,
+				$s instanceof ast_index_compound => $s->target->receiver,
+				$s instanceof ast_call_statement => $s->value->receiver ?? null,
+				default => null,
+			};
+			if ($base) $this->projected_collection($base);
+		}
 		if ($this->collection) {
 			if ($this->collection instanceof vector_type_definition && $this->collection->element_type !== $this->element
 				&& !($s instanceof ast_return_statement && $s->value instanceof ast_call_expression)) {
@@ -165,29 +218,59 @@ final class Element_Contract
 					&& ($inner = $s->value->receiver) instanceof ast_index_expression && $this->receiver_name($inner->receiver)
 					&& $this->index($inner->index) && $this->index($s->value->index);
 			}
-			if ($s instanceof ast_call_statement) return $s->value instanceof ast_call_expression && $this->operation($s->value);
+			if ($s instanceof ast_call_statement) return $s->value instanceof ast_call_expression
+				&& $this->operation($s->value);
 			if ($s instanceof ast_index_compound) {
 				$this->replacement = $this->slot_access = true;
-				return $this->collection instanceof vector_type_definition && $this->element->promises(Generic_Capabilities::INTEGER)
+				return $s->target->receiver->type_def() instanceof vector_type_definition && $s->target->type_def()->promises(Generic_Capabilities::INTEGER)
 					&& in_array($s->operator, type_registry::INTEGER_ARITHMETIC, true)
 					&& $this->expression($s->target) && $this->delivery($s->value);
 			}
 			if ($s instanceof ast_index_assignment || $s instanceof ast_append_statement) {
 				++$this->slots;
-				if ($s instanceof ast_index_assignment) $this->replacement = true;
-				return $this->receiver_name($s->receiver) && ($s instanceof ast_index_assignment ? $this->index($s->index)
-					: $this->collection instanceof vector_type_definition) && ($s->value->type_def() === $this->element || ($this->element->promises(Generic_Capabilities::INTEGER)
+				$receiver = $s->receiver->type_def();
+				if (!$this->receiver_name($s->receiver)) return false;
+				$element = $receiver instanceof hash_type_definition ? $receiver->value_type : $receiver->element_type;
+				if ($s instanceof ast_index_assignment) {
+					if (!$this->index($s->index, $receiver)) return false;
+					if ($receiver instanceof vector_type_definition) $this->slot_access = true;
+					if ($this->record && $receiver instanceof vector_type_definition && !$this->record->require_slot($element, $this->binders)) return false;
+					$this->replacement = true;
+				} else {
+					if (!$receiver instanceof vector_type_definition) return false;
+					if ($this->record && !$this->record->require_type($element, $this->binders)) return false;
+					$this->insertion = true;
+				}
+				return ($s->value->type_def() === $element || ($element instanceof generic_parameter_type && $element->promises(Generic_Capabilities::INTEGER)
 						&& $s->value->type_def() === type_registry::integer())) && $this->delivery($s->value);
 			}
 			if ($s instanceof ast_foreach_statement) {
-				if ($this->collection instanceof vector_type_definition) $this->required[] = 0;
+				if (!$this->receiver_name($s->source_value)) return false;
+				$source = $s->source_value->type_def();
+				if ($source instanceof vector_type_definition) {
+					if ($this->record && !$this->record->require_slot($source->element_type, $this->binders)) return false;
+					$this->traversal = true;
+					$this->required[] = 0;
+				} elseif ($this->record && $source instanceof hash_type_definition) {
+					if (!$this->record->require_type($source->value_type, $this->binders)) return false;
+					if ($s->key) $this->iteration_keys[spl_object_id($s->key)] = $source->key_type;
+				}
 				++$this->slots;
 				if ($s->value instanceof ast_writable_element) $this->replacement = true;
-				return $this->receiver_name($s->source_value) && !$s->keys_only && $s->value === $s->destination && $s->conversion === value_conversion::identity;
+				return !$s->keys_only && $s->value === $s->destination && $s->conversion === value_conversion::identity;
 			}
 			if ($s::class === ast_local_declaration::class && $s->type_def() === type_registry::integer())
 				return $s->initializer && $this->expression($s->initializer);
 			if ($s instanceof ast_return_statement && !$s->value) return true;
+		}
+		// Prepared loop transfers and fixed scalar locals use the ordinary control-flow and storage paths.
+		if ($s instanceof ast_loop_transfer) return true;
+		if ($this->record && ($s::class === ast_local_declaration::class || $s::class === ast_assignment_statement::class)) {
+			$local = $s instanceof ast_local_declaration ? $s : $s->local_def();
+			if ($local instanceof ast_local_declaration && in_array($local->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
+				$value = $s instanceof ast_local_declaration ? $s->initializer : $s->value;
+				return $value && $this->expression($value);
+			}
 		}
 		if ($s instanceof ast_for_statement) {
 			foreach ($s->conditions as $test) if (!$this->expression($test)) return false;
@@ -208,23 +291,23 @@ final class Element_Contract
 			}
 			if ($this->record && $s->type_def() instanceof generic_parameter_type) {
 				++$this->slots;
-				return $s->initializer && $this->record->require_type($s->type_def(), $this->binders) && $this->expression($s->initializer);
+				return $s->initializer && $this->record->require_type($s->type_def(), $this->binders) && $this->delivery($s->initializer);
 			}
 			if ($s->type_def() !== $this->element || !$s->initializer || !$this->delivery($s->initializer)) return false;
 			++$this->slots;
 		} elseif ($s::class === ast_assignment_statement::class) {
 			$type = $s->local_def()->type_def();
-			if ($this->record) {
-				if ($s->operator || $s->local_def() instanceof ast_parameter_declaration || $s->conversion() !== value_conversion::identity) return false;
+			if ($this->record && !$s->operator) {
+				if ($s->conversion() !== value_conversion::identity || ($s->local_def() instanceof ast_parameter_declaration && !$type instanceof generic_parameter_type)) return false;
 				if (!$type instanceof record_type_definition && !$type instanceof generic_parameter_type) return false;
 				$this->slots += $type instanceof record_type_definition ? count($type->declaration->fields) : 1;
-				return $this->expression($s->value);
+				return $this->delivery($s->value);
 			}
-			if ($type === $this->element) {
+			if ($type === $this->element || ($this->record && $type instanceof generic_parameter_type && $s->operator)) {
 				$this->replacement = true;
-				if ($s->operator) return $this->element->promises(Generic_Capabilities::INTEGER)
+				if ($s->operator) return $type instanceof generic_parameter_type && $type->promises(Generic_Capabilities::INTEGER)
 					&& in_array($s->operator, type_registry::INTEGER_ARITHMETIC, true) && $this->delivery($s->value);
-				if ($s->local_def() instanceof ast_parameter_declaration || !$this->element->promises(Generic_Capabilities::ELEMENT) || !$this->delivery($s->value)) return false;
+				if (!$this->element->promises(Generic_Capabilities::ELEMENT) || !$this->delivery($s->value)) return false;
 				++$this->slots;
 			} elseif ($type !== type_registry::integer() || !$this->expression($s->value)) return false;
 		} elseif ($s instanceof ast_return_statement) {
@@ -236,6 +319,7 @@ final class Element_Contract
 
 	private function delivery(ast_expression $value): bool
 	{
+		$this->record?->field_use($value, $this->binders);
 		// Substitution must still diagnose a literal outside a particular binding's range.
 		if ($value->constant_known() && ($value->constant() < 0 || $value->constant() > type_registry::INTEGER_COMMON_MAX)) return false;
 		return $this->expression($value);
@@ -258,6 +342,46 @@ final class Element_Contract
 			return $arg instanceof ast_name_expression && $arg->local_binding() instanceof ast_local_binding
 				&& $arg->type_def() === $type->inputs[0] && $value->conversion(0) === value_conversion::identity;
 		}
+		if ($this->record && $value instanceof ast_keyword_expression && $value->type_def() === type_bool::instance()) return true;
+		if ($value instanceof ast_not_expression && $value->operand->type_def() === type_bool::instance())
+			return $this->expression($value->operand);
+		if ($value instanceof ast_binary_expression && $value->numeric_execution === numeric_execution::predicate
+			&& $value->left->type_def() === type_registry::integer() && $value->right->type_def() === type_registry::integer())
+			return $this->expression($value->left) && $this->expression($value->right);
+		if ($value instanceof ast_binary_expression && in_array($value->operator, [binary_operator::logical_and, binary_operator::logical_or], true))
+			return $value->left->type_def() === type_bool::instance() && $value->right->type_def() === type_bool::instance()
+				&& $this->expression($value->left) && $this->expression($value->right);
+		if ($value instanceof ast_binary_expression && in_array($value->operator, type_registry::INTEGER_ARITHMETIC, true)) {
+			$execution = $value->execution_type();
+			return ($execution === type_registry::integer() || ($execution instanceof generic_parameter_type && $execution->promises(Generic_Capabilities::INTEGER)))
+				&& $this->expression($value->left) && $this->expression($value->right);
+		}
+		if ($value instanceof ast_binary_expression && ($type = $value->left->type_def()) instanceof generic_parameter_type
+			&& $type === $value->right->type_def()
+			&& in_array($value->operator, [binary_operator::identical, binary_operator::not_identical, binary_operator::equal, binary_operator::not_equal], true)) {
+			// Integer already supplies a width-aware read. Other values need a comparison provider.
+			$compare = !$type->promises(Generic_Capabilities::INTEGER);
+			if ($this->record) {
+				if (!$this->record->require_type($type, $this->binders, $compare)) return false;
+			} elseif ($this->collection instanceof hash_type_definition || $type !== $this->element) return false;
+			$this->equality = $this->equality || $compare;
+			return $this->expression($value->left) && $this->expression($value->right);
+		}
+		if ($value instanceof ast_cast_expression) {
+			$target = $value->type_def();
+			$source = $value->operand->type_def();
+			$binder = $target instanceof generic_parameter_type ? $target : $source;
+			if (!$binder instanceof generic_parameter_type || !$binder->promises(Generic_Capabilities::INTEGER)
+				|| (!$this->record && $binder !== $this->element)
+				|| !in_array($target, [$binder, type_registry::integer()], true)
+				|| !in_array($source, [$binder, type_registry::integer()], true)) return false;
+			return $target === $binder ? $this->delivery($value->operand) : $this->expression($value->operand);
+		}
+		if ($value instanceof ast_call_expression) {
+			$base = $value->receiver ?? $value->arguments[0] ?? null;
+			if ($base && !$this->collection && $this->record) $this->projected_collection($base);
+			if ($this->collection && $this->operation($value)) return true;
+		}
 		if ($this->record) {
 			if ($value instanceof ast_field_expression || $value instanceof ast_name_expression || $value instanceof ast_this_expression) {
 				$base = $value instanceof ast_field_expression ? $value->receiver : $value;
@@ -269,18 +393,14 @@ final class Element_Contract
 			if ($value instanceof ast_index_expression) {
 				$base = $value->receiver;
 				if ($base->type_def() instanceof hash_type_definition) {
-					if (!$base instanceof ast_field_expression || !$base->receiver instanceof ast_this_expression
-						|| $base->type_def()->value_type !== $this->binders[0] || !$value->index instanceof ast_name_expression) return false;
-					$this->record->table($base->field);
-				} elseif (!$base->type_def() instanceof vector_type_definition || $base->type_def()->element_type !== $this->binders[0]) return false;
+					if ((!$value->index instanceof ast_name_expression && !$value->index instanceof ast_field_expression)
+						|| !$this->record->require_type($base->type_def()->value_type, $this->binders)) return false;
+					if ($base instanceof ast_field_expression && $base->receiver instanceof ast_this_expression) {
+						if (!$this->projected_collection($base)) return false;
+					} elseif (!$base instanceof ast_name_expression || !$base->local_binding() instanceof ast_parameter_declaration) return false;
+				} elseif (!$base->type_def() instanceof vector_type_definition || (!$base instanceof ast_name_expression && !$this->projected_collection($base))
+					|| !$this->record->require_slot($base->type_def()->element_type, $this->binders)) return false;
 				return $this->expression($base) && $this->expression($value->index);
-			}
-			if ($value instanceof ast_binary_expression) {
-				$type = $value->left->type_def();
-				return $type instanceof generic_parameter_type && $type === $value->right->type_def()
-					&& in_array($value->operator, [binary_operator::identical, binary_operator::not_identical, binary_operator::equal, binary_operator::not_equal], true)
-					&& $this->record->require_type($type, $this->binders, true)
-					&& $this->expression($value->left) && $this->expression($value->right);
 			}
 			$call = $value->record_call ?? null;
 			if ($call) {
@@ -290,9 +410,25 @@ final class Element_Contract
 				$target = $call->implementation();
 				if (!$target instanceof generic_call_binding && !($target instanceof ast_function_declaration && ($target->generic_method_origin || $target->generic_origin))) return false;
 				if ($call->receiver && !$this->expression($call->receiver)) return false;
-				$this->edges[] = new generic_call_edge($target, $this->binders, false);
+				$forward = false;
+				if ($this->collection) {
+					foreach ($call->arguments as $i => $argument) {
+						$param = $target instanceof generic_call_binding ? $target->parameter_type($i) : $target->parameters[$i]->type_def();
+						if ($param !== $argument->type_def() || !$this->receiver_name($argument)) continue;
+						$forward = true;
+						$container = $param;
+					}
+				}
+				$roles = [];
+				if ($forward && $container instanceof hash_type_definition) {
+					// Table providers use physical value/key order independently of declaration order.
+					$roles = [record_projection::position($container->value_type, $this->binders),
+						record_projection::position($container->key_type, $this->binders)];
+				}
+				$this->edges[] = new generic_call_edge($target, $this->binders, $forward, $roles, $call->receiver instanceof ast_this_expression);
 			} else return false;
 			foreach ($call->arguments as $i => $arg) {
+				if ($value instanceof ast_call_expression) $this->record->field_use($arg, $this->binders);
 				if ($call->conversion($i) !== value_conversion::identity || !$this->expression($arg)) return false;
 				++$this->slots;
 			}
@@ -302,7 +438,6 @@ final class Element_Contract
 			$this->slot_access = true;
 			return $this->receiver_name($value->receiver) && $this->index($value->index);
 		}
-		if ($this->collection && $value instanceof ast_call_expression && $this->operation($value)) return true;
 		if ($value instanceof ast_name_expression && $value->type_def() instanceof generic_parameter_type) {
 			$slot = array_search($value->type_def(), $this->binders, true);
 			if ($slot !== false) $this->required[] = $slot;
@@ -310,21 +445,10 @@ final class Element_Contract
 		if ($value instanceof ast_name_expression) return $value->local_binding() instanceof ast_local_binding
 			&& (!$value->type_def() instanceof generic_parameter_type || $value->type_def() === $this->element);
 		if ($value instanceof ast_integer_expression) return true;
-		if ($value instanceof ast_cast_expression && $this->element->promises(Generic_Capabilities::INTEGER)
-			&& in_array($value->type_def(), [$this->element, type_registry::integer()], true)
-			&& in_array($value->operand->type_def(), [$this->element, type_registry::integer()], true))
-			return $value->type_def() === $this->element ? $this->delivery($value->operand) : $this->expression($value->operand);
 		if ($value instanceof ast_binary_expression) {
 			if ($value->type_def() === type_bool::instance()) {
-				if ($value->left->type_def() === $this->element && $value->right->type_def() === $this->element
-					&& in_array($value->operator, [binary_operator::identical, binary_operator::not_identical, binary_operator::equal, binary_operator::not_equal], true)) {
-					if ($this->collection instanceof hash_type_definition) return false;
-					$this->equality = true;
-					return $this->expression($value->left) && $this->expression($value->right);
-				}
 				if ($value->left->type_def() !== type_registry::integer() || $value->right->type_def() !== type_registry::integer()) return false;
-			} elseif (!in_array($value->operator, type_registry::INTEGER_ARITHMETIC, true)
-				|| ($value->execution_type() === $this->element && !$this->element->promises(Generic_Capabilities::INTEGER))) return false;
+			} else return false;
 			return $this->expression($value->left) && $this->expression($value->right);
 		}
 		if (!$value instanceof ast_call_expression || !$value->has_direct_signature()) return false;
@@ -367,11 +491,23 @@ final class Element_Contract
 	public function summary(ast_function_declaration $fn): ?shared_generic_plan
 	{
 		if ($this->record) {
+			foreach ($this->iteration_keys as $id => $_) {
+				if ($this->record->reads_binding($id)) $this->key_snapshot = true;
+			}
+			if ($this->key_snapshot) foreach ($this->iteration_keys as $type) {
+				if (!$this->record->require_type($type, $this->binders)) return null;
+			}
 			if ($fn->is_async || $fn->returns_reference || !shared_generic_plan::fits($this->slots)
 				|| !$this->record->finish($fn, $this->binders)) return null;
+			$index = array_search($fn->return_type_def(), $this->binders, true);
 			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
-				0, false, [], edges: $this->edges, cost: $this->cost,
-				equality: isset($this->record->providers['eq']), fixed_result: $fn->return_type_def() === type_bool::instance(), record: $this->record);
+				$index === false ? null : $index, false, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $this->writes,
+				collection: match (true) {
+					$this->collection instanceof hash_type_definition => 'hash',
+					$this->collection instanceof vector_type_definition => 'vector',
+					default => null,
+				}, removal: $this->removal, insert: $this->insertion, key_snapshot: $this->key_snapshot,
+				equality: $this->equality, fixed_result: in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true), record: $this->record);
 		}
 		if ($this->whole) {
 			if ($fn->is_async || $fn->returns_reference || $this->equality || !shared_generic_plan::fits($this->slots, 7)) return null;
@@ -389,11 +525,12 @@ final class Element_Contract
 			}
 			$result = array_search($fn->return_type_def(), $this->binders, true);
 			if ($result === false && $fn->return_type_def() !== type_registry::integer()) return null;
+			if ($shapes && $this->writes) return null;
 			// A single binder used only for copies can retain the ordinary Element convention.
 			$single = !$shapes && !$this->edges && $result !== false && array_all($this->required, static fn($i) => $i === $result);
 			return new shared_generic_plan($fn->name(), $inputs, $result === false ? null : $result,
 				array_all($fn->parameters, static fn($p) => $p->mode === passing_mode::value), $shapes,
-				$this->required, $this->slots, $this->edges, $this->cost, storage_only: !$this->replacement, fixed_result: $result === false, replacement: $this->replacement, whole: !$single);
+				$this->required, $this->slots, $this->edges, $this->cost, storage_only: !$this->replacement, fixed_result: $result === false, replacement: $this->replacement, writes: $this->writes, whole: !$single);
 		}
 		$type = $this->element;
 		$binders = array_values($fn->generic_arguments);
@@ -444,9 +581,10 @@ final class Element_Contract
 		if ($this->collection && !$optional && !in_array($fn->return_type_def(), [$type, type_registry::integer(), type_bool::instance(), type_void::instance()], true)) return null;
 		if (!shared_generic_plan::fits($this->slots)) return null;
 		return new shared_generic_plan($fn->name(), $inputs, $result, $worker, [], edges: $this->edges, cost: $this->cost,
+			stride: $this->slot_access || $this->traversal,
 			equality: $this->equality, optional: $optional, table_only: $this->collection instanceof hash_type_definition && $observation && !$this->edges,
 			storage_only: !$this->collection && !$this->replacement && !$type->promises(Generic_Capabilities::INTEGER),
-			fixed_result: $fn->return_type_def() !== $type, removal: $this->removal, replacement: $this->replacement, key_snapshot: $this->key_snapshot,
+			fixed_result: $fn->return_type_def() !== $type, removal: $this->removal, insert: $this->insertion, replacement: $this->replacement, writes: $this->writes, key_snapshot: $this->key_snapshot,
 			collection: match (true) {
 				$header => 'header',
 				$this->collection instanceof hash_type_definition => 'hash',
@@ -461,6 +599,13 @@ final class Element_Contract
 	{
 		if (record_projection::applies($fn)) {
 			$binders = record_projection::binders($fn);
+			foreach ($fn->parameters as $parameter) {
+				$type = $parameter->type_def();
+				if ($parameter->mode === passing_mode::value) continue;
+				if ($type instanceof hash_type_definition) return new self($type->value_type, $binders, $type, new record_projection());
+				if ($type instanceof vector_type_definition && $type->element_type instanceof generic_parameter_type)
+					return new self($type->element_type, $binders, $type, new record_projection());
+			}
 			return new self($fn->return_type_def(), $binders, null, new record_projection());
 		}
 		$collection = self::receiver($fn);

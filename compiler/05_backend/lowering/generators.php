@@ -40,10 +40,10 @@ final class lowered_cursor_contract
 	}
 
 	/** METHODS */
-	/** Use addressable parameter storage for multiple captures or a binary64 slot. */
+	/** Use addressable parameter storage for multiple captures or a typed slot. */
 	public function packed_captures(): bool
 	{
-		return count($this->capture_types) > 1 || $this->capture_type === 'f64';
+		return count($this->capture_types) > 1 || in_array($this->capture_type, ['f64', ...lowered_layout::NARROW_WORDS], true);
 	}
 
 	/** Owner captures move their staged slot into the cursor, which releases it on close. */
@@ -356,14 +356,16 @@ final class lowered_generator
 	private array $parameter_text = [];
 	/** @var array<int,generator_handle_slot> */
 	private array $handle_slots = [];
-	/** @var array<int,true> Numeric parameters that use ordinary prepared operations. */
-	private array $numeric_parameters = [];
+	/** @var array<int,true> Bindings that need the ordinary conversion and storage operations. */
+	private array $typed_words = [];
 	/** @var array<int,generator_owner_slot> */
 	private array $owner_slots = [];
 	/** @var array<int,generator_owner_slot> Captured owner bindings already live at cursor open. */
 	private array $parameter_owners = [];
 	/** Publishes a synchronous helper while lowering the cursor body. */
 	private \Closure $lower_operation;
+	/** Keep the declared conversion target even when the cursor transports a normalized word. */
+	private type_definition $yield_type;
 	/** Bound only while resolving a suspended keyed iterator body. */
 	private bool $temporary_box = false;
 	private ?ast_local_binding $boxed_element = null;
@@ -386,7 +388,7 @@ final class lowered_generator
 		foreach ($fn->parameters as $i => $parameter) {
 			$id = spl_object_id($parameter);
 			$type = $parameter->type_def();
-			if (Lowered_Declarations::subword_integer($type) || $type->scalar_kind() === value_kind::floating) $this->numeric_parameters[$id] = true;
+			if (Lowered_Declarations::word_value($type) && !in_array($type, [type_int64::instance(), type_bool::instance()], true)) $this->typed_words[$id] = true;
 			if (!$this->contract->packed_captures()) continue;
 			$kind = $this->contract->owner_capture($i);
 			$offset = $this->contract->capture_offsets[$i];
@@ -395,11 +397,12 @@ final class lowered_generator
 			elseif ($storage === 'string') $this->parameter_text[$id] = new generator_text_slot($offset, parameter: true);
 			else $this->parameter_words[$id] = new generator_word_slot($offset, parameter: true, storage: $storage);
 		}
+		$this->yield_type = $fn->return_type_def()->iteration_value_type();
 		$this->lower_operation = $lower_operation;
 		try {
 			$this->steps($fn->body()->statements, $fn->parameters[0] ?? null, null, $declarations, $state, 0);
 		} finally {
-			unset($this->lower_operation);
+			unset($this->lower_operation, $this->yield_type);
 		}
 		$this->states[] = $state;
 	}
@@ -482,13 +485,11 @@ final class lowered_generator
 	/** Bind native handles and non-word numeric parameters through ordinary prepared operations. */
 	private function uses_frame_operation(ast_expression|ast_statement $source): bool
 	{
-		// The scalar cursor call instruction cannot supply descriptor or output addresses.
-		$call = $source instanceof ast_call_statement ? $source->value : $source;
-		if ($call instanceof ast_call_expression && $call->has_direct_signature() && $call->implementation() instanceof generic_call_binding) return true;
-		if (!$this->numeric_parameters && !$this->handle_slots) return false;
+		if (($source instanceof ast_call_expression || $source instanceof ast_call_statement) && $this->scalar_operation($source)) return true;
+		if (!$this->typed_words && !$this->handle_slots) return false;
 		foreach ($this->frame_bindings($source) as $binding) {
 			$id = spl_object_id($binding);
-			if (isset($this->numeric_parameters[$id]) || isset($this->handle_slots[$id])) return true;
+			if (isset($this->typed_words[$id]) || isset($this->handle_slots[$id])) return true;
 		}
 		return false;
 	}
@@ -510,7 +511,7 @@ final class lowered_generator
 				$slot instanceof generator_text_slot => 'string',
 				default => $this->contract->capture_type,
 			};
-			if (!$slot instanceof generator_handle_slot && !in_array($type, ['shared', 'weak', 'unique', 'i64', 'f64', 'string'], true)) Scalar_Lowering::unsupported($source);
+			if (!$slot instanceof generator_handle_slot && !in_array($type, ['shared', 'weak', 'unique', 'i64', 'f64', 'string', ...lowered_layout::NARROW_WORDS], true)) Scalar_Lowering::unsupported($source);
 			$slots[$id] = $slot;
 			$types[$id] = $type;
 		}
@@ -793,7 +794,8 @@ final class lowered_generator
 				unset($this->loop_targets[spl_object_id($s)]);
 				$state = $field === null ? [] : [new generator_field_end($field)];
 			} elseif ($s instanceof ast_yield_statement) {
-				$numeric_value = in_array($this->contract->value_type, ['i64', 'u8'], true) && $this->uses_frame_operation($s->value);
+				$numeric_value = in_array($this->contract->value_type, ['i64', 'u8'], true)
+					&& (!in_array($this->yield_type, [type_int64::instance(), type_uint8::instance()], true) || $this->uses_frame_operation($s->value));
 				$numeric_key = $s->key !== null && $this->contract->key_type === 'i64' && $this->uses_frame_operation($s->key);
 				if (!$numeric_value && $s->conversion !== value_conversion::identity
 					&& !($this->contract->value_type === 'weak' && $s->conversion === value_conversion::owner_view)
@@ -825,8 +827,7 @@ final class lowered_generator
 					$state[] = $this->temporary_hash_key !== null && $value instanceof ast_name_expression && $value->local_binding() === $this->temporary_hash_key
 						? generator_vector_step::temporary_hash_key : $this->text_value($value, $capture);
 				} elseif ($numeric_value) {
-					$destination = $this->contract->value_type === 'u8' ? type_uint8::instance() : type_int64::instance();
-					$state[] = $this->computed_operation($value, $s->conversion, $capture, destination: $destination);
+					$state[] = $this->computed_operation($value, $s->conversion, $capture, destination: $this->yield_type);
 				} elseif ($value instanceof ast_integer_expression) $state[] = $value->integer();
 				elseif (count($this->contract->capture_types) === 1 && $this->contract->capture_type === 'i64' && $value instanceof ast_name_expression && $value->local_binding() === $capture) $state[] = generator_scalar_step::capture;
 				elseif ($value instanceof ast_field_expression && $value->type_def() === type_int64::instance()
@@ -1146,6 +1147,7 @@ trait Lowered_Cursors
 		$this->function->instructions[] = $body;
 		if (in_array($s->conversion, [value_conversion::require_owner_view, value_conversion::require_owner], true)) $this->function->instructions[] = new lowered_owner_require($out);
 		$this->publish_iteration_value($s, $out);
+		$this->locals[spl_object_id($s->value)] = $this->iteration_binding($s, $out);
 		$this->scoped(fn() => $this->block_statements($s->body));
 		$this->jump($test);
 		$this->function->instructions[] = $end;

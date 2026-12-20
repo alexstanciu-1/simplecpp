@@ -183,7 +183,7 @@ trait Lowered_Numeric
 			$this->function->instructions[] = $this->runtime_call($fn, $source, $out);
 			return $this->function->load($out);
 		}
-		if ($source instanceof ast_call_expression && $source->type_def() === type_float64::instance() && $source->has_direct_signature()) return $this->call($source);
+		if ($source instanceof ast_call_expression && $source->type_def() === type_float64::instance()) return $this->read_call($source);
 		if ($source instanceof ast_index_expression && $source->receiver->member_borrow !== null) return $this->value($source);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof type_vector_float64) return $this->native_scalar_vector_read($source);
 		if ($source instanceof ast_field_expression && $source->type_def() === type_float64::instance()) return $this->read_record_field($source);
@@ -202,8 +202,8 @@ trait Lowered_Numeric
 				|| $source->conversion() === value_conversion::unbox_explicit)) {
 			return $this->word_operand($source->type_def(), $source->operand, $source->conversion());
 		}
-		if ($source instanceof ast_name_expression && ($binding = $source->local_binding()) !== null && isset($this->locals[spl_object_id($binding)])) {
-			$local = $this->locals[spl_object_id($binding)];
+		if ($source instanceof ast_name_expression && ($binding = $source->local_binding()) !== null) {
+			$local = $this->aliases[$source->name] ?? $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($source);
 			return $local instanceof scalar_place ? $this->function->load($local) : $local;
 		}
 		Scalar_Lowering::unsupported($source);

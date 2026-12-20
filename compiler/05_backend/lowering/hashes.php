@@ -1163,7 +1163,7 @@ trait Lowered_Hashes
 				$this->copy_optional_hash_fields($out, $transport);
 				if (!$optional_record) $this->publish_iteration_value($s, $out);
 				$id = spl_object_id($s->value);
-				$this->locals[$id] = $out;
+				$this->locals[$id] = $this->iteration_binding($s, $out);
 				if ($borrow) $this->function->instructions[] = new lowered_hash_binding($table, $position, $out);
 				elseif ($s->value instanceof ast_writable_element) {
 					$slot = $this->function->temporary_place($out->type);
