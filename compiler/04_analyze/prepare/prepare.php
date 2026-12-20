@@ -164,7 +164,7 @@ final class Preparation
 		Last_Use_Transfer::prepare($syntax);
 		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
 			$target);
-		if ($generic) $syntax->parent->summarize_generic($contract?->summary($syntax->parent) ?? Shared_Generics::select($syntax->parent));
+		if ($generic) $syntax->parent->summarize_generic($contract?->summary($syntax->parent));
 	}
 
 	/**

@@ -34,8 +34,8 @@ def compile_one(key, iteration):
     start = time.perf_counter()
     m = json.loads(run(['php', compiler, backend, app / 'module.json', dest], env=env))
     wall = (time.perf_counter() - start) * 1000
-    native = build(key)[-1]
-    result = [wall, m['total_ns'] / 1e6, m['process_peak_bytes'], native, wall + native]
+    frontend, backend_ms, optimizer, link, native = build(key)
+    result = [wall, m['total_ns'] / 1e6, m['process_peak_bytes'], native, wall + native, frontend, backend_ms, optimizer, link]
     samples.append([key, iteration, *result])
     return result
 
@@ -50,7 +50,7 @@ times = measure(keys, timed, 11)
 (root / 'samples.json').write_text(json.dumps(samples))
 with (root / 'results.csv').open('w') as stream:
     writer = csv.writer(stream, lineterminator='\n')
-    writer.writerow('backend,mode,php_ms,lower_emit_ms,php_peak,native_ms,total_ms,emitted,ir,text,stripped,hot_calls,int_loop,forward,transfer,string_loop,string_grow,int_table,int_lookup,text_table,text_lookup'.split(','))
+    writer.writerow('backend,mode,php_ms,lower_emit_ms,php_peak,native_ms,total_ms,frontend_ms,backend_ms,optimizer_ms,link_ms,emitted,ir,text,stripped,hot_calls,int_loop,forward,transfer,string_loop,string_grow,int_table,int_lookup,text_table,text_lookup'.split(','))
     for key in sorted(keys):
         writer.writerow([*key.split('-')[1:3], *compile_times[key], *sizes[key][:4],
                          sum(v[0] for v in sizes[key][4].values()), *times[key]])

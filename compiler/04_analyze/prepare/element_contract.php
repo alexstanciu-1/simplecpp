@@ -12,8 +12,8 @@ final class generic_call_edge
 	public private(set) array $arguments;
 	public private(set) string $target;
 
-	/** @param list<type_definition> $binders */
-	public function __construct(generic_call_binding|ast_function_declaration $call, array $binders, public private(set) bool $collection)
+	/** @param list<type_definition> $binders @param list<int> $inputs */
+	public function __construct(generic_call_binding|ast_function_declaration $call, array $binders, public private(set) bool $collection, public private(set) array $inputs = [])
 	{
 		$this->target = $call instanceof generic_call_binding ? $call->name()
 			: ($call->generic_method_origin ?? $call->generic_origin)->name();
@@ -31,6 +31,9 @@ final class Element_Contract
 	/** PROPERTIES */
 	/** @var list<generic_call_edge> Ordered substitutions at each prepared call. */
 	private array $edges = [];
+	/** @var list<int> Storage operations needing a descriptor. */
+	private array $required = [];
+	private bool $whole = false;
 	private int $slots = 0;
 	private int $cost = 0;
 	private bool $replacement = false;
@@ -46,6 +49,40 @@ final class Element_Contract
 	}
 
 	/** METHODS */
+	/** Track storage obligations on canonical binders and composed parameter types. */
+	private function storage(ast_expression $value): bool
+	{
+		$type = $value->type_def();
+		if ($value instanceof ast_integer_expression) return $type === type_registry::integer();
+		if ($value instanceof ast_name_expression) {
+			if ($type === type_registry::integer()) return $value->local_binding() instanceof ast_local_declaration;
+			$slot = array_search($type, $this->binders, true);
+			if ($slot === false || !$value->local_binding() instanceof ast_local_binding) return false;
+			$this->required[] = $slot;
+			return true;
+		}
+		if (!$value instanceof ast_call_expression || !$value->has_direct_signature()
+			|| !($call = $value->implementation()) instanceof generic_call_binding) return false;
+		$parameters = $call->generic_family->declaration()->parameters;
+		if (count($value->arguments) !== count($parameters)) return false;
+		$inputs = [];
+		foreach ($value->arguments as $i => $argument) {
+			$j = $value->named->slots[$i] ?? $i;
+			$slot = array_search($argument->type_def(), $this->binders, true);
+			if ($slot === false || $argument->type_def() !== $call->parameter_type($j)
+				|| $value->conversion($i) !== value_conversion::identity || !$argument instanceof ast_name_expression
+				|| !$argument->local_binding() instanceof ast_local_binding || $parameters[$j]->mode === passing_mode::reference) return false;
+			$inputs[$j] = $slot;
+			if ($parameters[$j]->mode === passing_mode::value) {
+				$this->required[] = $slot;
+				++$this->slots;
+			}
+		}
+		ksort($inputs);
+		$this->edges[] = new generic_call_edge($call, $this->binders, false, $inputs);
+		return true;
+	}
+
 	/** Only direct receiver parameters and exact typed slots use the erased convention. */
 	private function receiver_name(ast_expression $e): bool
 	{
@@ -87,6 +124,16 @@ final class Element_Contract
 	public function observe(ast_statement $s): bool
 	{
 		++$this->cost;
+		if ($this->whole) {
+			if ($s instanceof ast_return_statement) return $s->value && $s->conversion() === value_conversion::identity && $this->storage($s->value);
+			if ($s::class !== ast_local_declaration::class || !$s->initializer || $s->initialization() !== value_conversion::identity) return false;
+			if ($s->type_def() === type_registry::integer()) return $this->storage($s->initializer);
+			$slot = array_search($s->type_def(), $this->binders, true);
+			if ($slot === false) return false;
+			$this->required[] = $slot;
+			++$this->slots;
+			return $this->storage($s->initializer);
+		}
 		if ($this->collection) {
 			if ($this->collection instanceof vector_type_definition && $this->collection->element_type !== $this->element
 				&& !($s instanceof ast_return_statement && $s->value instanceof ast_call_expression)) {
@@ -244,7 +291,13 @@ final class Element_Contract
 		if (!$target instanceof generic_call_binding) return false;
 		$fn = $target->generic_family->declaration();
 		$forward = $this->collection && $value->arguments && $target->parameter_type(0) === $this->collection;
-		if ($forward && $fn->parameters[0]->type_def() instanceof generic_parameter_type) return false;
+		// An untouched container can also be forwarded as a single value.
+		if ($forward && $fn->parameters[0]->type_def() instanceof generic_parameter_type) {
+			if ($this->slots || $this->edges || $this->slot_access || $this->removal || $this->replacement || $this->equality) return false;
+			$this->whole = true;
+			$this->binders[] = $this->collection;
+			return $this->storage($value);
+		}
 		if (!$forward && $target->return_type_def() !== $this->element) return false;
 		if ($forward && $target->return_type_def() !== $this->element && $target->return_type_def() !== type_registry::integer()) return false;
 		if (count($value->arguments) !== count($fn->parameters)) return false;
@@ -276,8 +329,25 @@ final class Element_Contract
 			if ($fn->is_async || $fn->returns_reference || !shared_generic_plan::fits($this->slots)
 				|| !$this->record->finish($fn, $this->binders)) return null;
 			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
-				0, null, null, null, [], [], [], false, [], edges: $this->edges, cost: $this->cost,
+				0, false, [], edges: $this->edges, cost: $this->cost,
 				equality: isset($this->record->providers['eq']), fixed_result: $fn->return_type_def() === type_bool::instance(), record: $this->record);
+		}
+		if ($this->whole) {
+			if ($fn->is_async || $fn->returns_reference || !shared_generic_plan::fits($this->slots, 7)) return null;
+			$inputs = $shapes = [];
+			foreach ($fn->parameters as $parameter) {
+				$i = array_search($parameter->type_def(), $this->binders, true);
+				if ($i === false || $parameter->mode === passing_mode::reference) return null;
+				$inputs[] = $i;
+				if ($i >= count($fn->generic_arguments)) $shapes[$i] = $parameter->type_def()->name;
+			}
+			$result = array_search($fn->return_type_def(), $this->binders, true);
+			if ($result === false && $fn->return_type_def() !== type_registry::integer()) return null;
+			// A single binder used only for copies can retain the ordinary Element convention.
+			$single = !$shapes && !$this->edges && $result !== false && array_all($this->required, static fn($i) => $i === $result);
+			return new shared_generic_plan($fn->name(), $inputs, $result === false ? null : $result,
+				array_all($fn->parameters, static fn($p) => $p->mode === passing_mode::value), $shapes,
+				$this->required, $this->slots, $this->edges, $this->cost, storage_only: true, fixed_result: $result === false, whole: !$single);
 		}
 		$type = $this->element;
 		$binders = array_values($fn->generic_arguments);
@@ -305,8 +375,7 @@ final class Element_Contract
 		$optional = $fn->return_type_def() instanceof type_nullable_int64;
 		if ($this->collection && !$optional && !in_array($fn->return_type_def(), [$type, type_registry::integer(), type_bool::instance(), type_void::instance()], true)) return null;
 		if (!shared_generic_plan::fits($this->slots)) return null;
-		return new shared_generic_plan($fn->name(), $inputs, $result, null, null, null, [], [], [],
-			$worker, [], edges: $this->edges, cost: $this->cost,
+		return new shared_generic_plan($fn->name(), $inputs, $result, $worker, [], edges: $this->edges, cost: $this->cost,
 			equality: $this->equality, optional: $optional, table_only: $this->collection instanceof hash_type_definition && $observation && !$this->edges,
 			storage_only: !$this->collection && !$this->replacement && !$type->promises(Generic_Capabilities::INTEGER),
 			fixed_result: $fn->return_type_def() !== $type, removal: $this->removal, replacement: $this->replacement, key_snapshot: $this->key_snapshot,
@@ -331,7 +400,21 @@ final class Element_Contract
 		$element = $collection instanceof hash_type_definition ? $collection->value_type
 			: ($collection || (count($binders) === 1 && ($fn->return_type_def() === type_bool::instance()
 				|| ($fn->return_type_def() === type_registry::integer() && $binders[0]->promises(Generic_Capabilities::INTEGER)))) ? $binders[0] : $fn->return_type_def());
-		return $collection || $element instanceof generic_parameter_type ? new self($element, $binders, $collection) : null;
+		$result = $fn->return_type_def();
+		$contract = new self($element, $binders, $collection);
+		$contract->whole = generic_call_binding::collection($result)
+			|| (!$collection && $result === type_registry::integer() && !$element instanceof generic_parameter_type)
+			|| (!$collection && $result instanceof generic_parameter_type && !$result->promises(Generic_Capabilities::INTEGER)
+				&& array_all($fn->parameters, static fn($p) => $p->type_def() instanceof generic_parameter_type)
+				&& array_any($fn->parameters, static fn($p) => $p->mode === passing_mode::value && $p->type_def() !== $result));
+		if ($contract->whole) {
+			foreach ($fn->parameters as $p) {
+				$type = $p->type_def();
+				if (generic_call_binding::collection($type) && !in_array($type, $contract->binders, true)) $contract->binders[] = $type;
+			}
+			return $contract;
+		}
+		return $collection || $element instanceof generic_parameter_type ? $contract : null;
 	}
 
 	/** Qualify a receiver by its declared binders, independently of the concrete application. */

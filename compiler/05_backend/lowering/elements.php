@@ -114,17 +114,20 @@ final class element_comparison implements lowered_operation
 /** Construct and observe abstract values inside ordinary functions. */
 require_once __DIR__ . '/field_places.php';
 
+/** Deliver open values through the ordinary statement and cleanup paths. */
 trait Lowered_Elements
 {
 	use Lowered_Field_Places;
 	private bool $integer_element = false;
 
-	/** Address parameters refer to independent caller snapshots or borrowed input storage. */
+	/** Address parameters refer to independent caller snapshots or borrowed input storage. @param array<string,ast_function_declaration> $owners */
 	public function element_body(ast_function_declaration $fn, array $owners = []): scalar_function
 	{
 		$this->shared_owners = $owners;
 		$plan = $fn->shared_plan ?? $fn->generic_summary;
-		$element = array_values($fn->generic_arguments)[$plan->result] ?? null;
+		$this->binders = array_values($fn->generic_arguments);
+		foreach ($plan->shapes as $slot => $_) $this->binders[$slot] = $fn->parameters[array_search($slot, $plan->inputs, true)]->type_def();
+		$element = $this->binders[$plan->result] ?? null;
 		$this->integer_element = !$plan->record && !$plan->whole && ($element?->promises(Generic_Capabilities::INTEGER) ?? false);
 		$signature = new scalar_signature($plan->name, array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
 		$signature->forward_element($plan);
@@ -136,11 +139,12 @@ trait Lowered_Elements
 	{
 		$slot = $this->function->place('element');
 		$plan = $this->function->signature->shared;
+		if ($plan->whole) $descriptor = $this->descriptor_for($value->type_def());
 		if ($plan->whole || ($plan->storage_only && $plan->edges)) $this->function->forwarded_storage[$slot->name] = $descriptor;
 		if ($plan->record) {
 			$descriptor = $this->descriptor_for($value->type_def());
 			$this->element_construct($slot, $value);
-		} elseif ($descriptor === 'd0') $this->element_construct($slot, $value);
+		} elseif ($plan->whole || $descriptor === 'd0') $this->element_construct($slot, $value);
 		else $this->function->instructions[] = new lowered_element(element_action::copy, $slot, $this->reference($value), $descriptor);
 		if ($this->integer_element && $descriptor === 'd0') return $slot;
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $slot);
@@ -160,7 +164,7 @@ trait Lowered_Elements
 			$this->scoped(fn() => $this->bound_call($value, $signature, $to));
 		} elseif ($value instanceof ast_name_expression && $this->function->signature->shared?->whole) {
 			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $this->reference($value),
-				'd' . $this->function->signature->shared->result);
+				$this->descriptor_for($value->type_def()));
 		} elseif ($value instanceof ast_name_expression && $value->type_def() instanceof generic_parameter_type) {
 			$this->function->instructions[] = new lowered_element($this->integer_element ? element_action::bytes : element_action::copy, $to,
 				$this->locals[spl_object_id($value->local_binding())]);

@@ -80,19 +80,7 @@ trait Scalar_Llvm_Function
 		if ($task) $this->uses_tasks = $this->uses_personality = true;
 		$scratch = '';
 		$text = $entry;
-		if ($fn->signature->output === 'element') {
-			foreach ($fn->signature->shared->projections() as $id => [, $projection]) {
-				if ($projection === generic_projection::table || $projection === generic_projection::equality) continue;
-				$fields = [2 => 'copy', 3 => 'drop'];
-				if ($projection === generic_projection::element && !$fn->signature->shared->storage_only)
-					$fields += [7 => 'commit', 8 => 'assign'];
-				foreach ($fields as $i => $name) {
-					if ($id !== 'd0') $name = "$id.$name";
-					$text .= "  %$name.addr = getelementptr { i64, i64, ptr, ptr, ptr, i64, i64, ptr, ptr }, ptr %$id, i32 0, i32 $i\n"
-						. "  %$name = load ptr, ptr %$name.addr\n";
-				}
-			}
-		}
+		$used = [];
 		foreach ($fn->places as $place) {
 			$id = $place->name;
 			if ($d = $fn->forwarded_storage[$id] ?? null) {
@@ -165,6 +153,11 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_element) {
+				switch ($step->action) {
+					case element_action::copy: $used[$step->descriptor][2] = 'copy'; break;
+					case element_action::commit: $used[$step->descriptor][7] = 'commit'; break;
+					case element_action::replace: $used[$step->descriptor][8] = 'assign'; break;
+				}
 				$to = $step->to->name;
 				$from = $step->from->name;
 				$args = "(ptr %$step->descriptor, ptr %$to, ptr %$from)";
@@ -235,6 +228,8 @@ trait Scalar_Llvm_Function
 				$helper = "scpp_member_reset_{$cleanup->destructor->value}";
 				$this->scalar_helpers[$helper] = "declare void @$helper(ptr) nounwind\n";
 			}
+			if ($step instanceof lowered_cleanup_local && $step->destructor instanceof lowered_descriptor_drop)
+				$used[$step->destructor->descriptor][3] = 'drop';
 			if ($step instanceof lowered_cleanup_local || $step instanceof lowered_string_result) continue;
 			if ($step instanceof lowered_segment_value_slot) {
 				$helper = $step->readonly ? 'scpp_segment_const_value_slot' : 'scpp_segment_value_slot';
@@ -987,6 +982,16 @@ trait Scalar_Llvm_Function
 		}
 		$this->uses_stack_scopes = $this->uses_stack_scopes || $flow->uses_stack;
 		$this->uses_personality = $this->uses_personality || $flow->has_landing_pad;
+		// Hoist only the descriptor operations used by this body, including exceptional cleanup.
+		if ($used) {
+			foreach ($used as $id => $fields) {
+				foreach ($fields as $i => $name) {
+					if ($id !== 'd0') $name = "$id.$name";
+					$scratch .= "  %$name.addr = getelementptr { i64, i64, ptr, ptr, ptr, i64, i64, ptr, ptr }, ptr %$id, i32 0, i32 $i\n"
+						. "  %$name = load ptr, ptr %$name.addr\n";
+				}
+			}
+		}
 		return $header . ($task ? ' presplitcoroutine' : '') . ($flow->has_landing_pad || $task ? ' personality ptr @__gxx_personality_v0' : '') . " {\n" . ($task ? "entry:\n" : '') . $scratch . $text . ($flow->open ? self::exit_code($fn, $fn->return_kind, $fn->return_value ?? 0, 'exit') : '') . ($task ? self::task_end() : '') . "}\n";
 	}
 

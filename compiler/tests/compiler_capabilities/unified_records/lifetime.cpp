@@ -4,6 +4,7 @@
 
 using namespace scpp_generic;
 extern "C" void scpp_g_pair_of(const descriptor*, const descriptor*, const void*, const void*, void*, void*, void*);
+extern "C" void scpp_g_Q_4_Slot_member_4_read(const descriptor*, const void*, void*);
 static int attempts, failure, live_count;
 static void* stack[8];
 static void acquire(const descriptor*, void* dst, const void* src) {
@@ -17,6 +18,14 @@ static void release(const descriptor*, void* p) noexcept {
 
 int main() {
     const element_descriptor type{{8, 8, acquire, release, nullptr}, INT64_MIN, INT64_MAX, relocate_bytes, replace_bytes};
+    // A private final-use local can initialize the result without a second acquisition.
+    int64_t value = 42;
+    alignas(8) unsigned char out[8];
+    failure = 2;
+    scpp_g_Q_4_Slot_member_4_read(&type, &value, out);
+    assert(attempts == 1 && live_count == 1 && *reinterpret_cast<int64_t*>(out) == 42);
+    type.drop(&type, out);
+    assert(!live_count);
     for (failure = 1; failure <= 6; ++failure) {
         int64_t a = 1, b = 2, left = 10, right = 20;
         alignas(8) unsigned char first[8], second[8];

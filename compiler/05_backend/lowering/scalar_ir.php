@@ -379,7 +379,7 @@ final class scalar_signature
 		$this->projected = $physical;
 	}
 
-	/** Ordered arguments may use different positions in the outer declaration. */
+	/** Ordered arguments may use different positions in the outer declaration. @param list<string> $providers */
 	public function forward_providers(shared_generic_plan $plan, array $providers): void
 	{
 		$this->shared = $plan;
@@ -387,12 +387,9 @@ final class scalar_signature
 		$this->descriptors = $providers;
 	}
 
-	public function forward_element(shared_generic_plan $plan, ?shared_generic_plan $caller = null): void
+	public function forward_element(shared_generic_plan $plan): void
 	{
-		$this->shared = $plan;
-		$this->forwarded = true;
-		$this->descriptors = $caller?->whole ? array_map(static fn(int $i): string => "d$i", $caller->forward)
-			: array_keys($plan->projections());
+		$this->forward_providers($plan, array_keys($plan->projections()));
 	}
 
 	/** Bind the private calling convention after semantic substitution. */

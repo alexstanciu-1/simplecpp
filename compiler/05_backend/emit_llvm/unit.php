@@ -222,7 +222,6 @@ final class Scalar_Llvm
 			$this->definitions .= "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
 		}
 		foreach ($bodies as $name => $plan) {
-			if ($plan->callee !== null) $external[$plan->callee] = [count($plan->forward), count($plan->arguments)];
 			$prefix = isset($unit->algorithms[$name]) ? '' : 'available_externally ';
 			$force = $unit->visibility?->inline($plan) ? ' alwaysinline' : '';
 			$params = array_map(static fn(string $id): string => "ptr %$id", array_keys($plan->projections()));

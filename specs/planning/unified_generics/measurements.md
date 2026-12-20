@@ -222,3 +222,73 @@ For Goal 1 include identity, checked addition, nested calls, branch selection an
 | Remaining hot generic calls | 0 | 0 |
 
 The separate 37-binding fixture produced twelve shared bodies and no specializations. The previous default run passed 960 of 990 with the same thirty failed names as X5. Recheck the baseline before attributing failures. See also [Integer measurements](../compiler_capabilities/generic_integer_dev002.csv) and [body scaling](../compiler_capabilities/generic_body_scaling_dev002.csv).
+
+## Goal 8 results
+
+The reference is Goal 7 at `72fe1c5e3`. The [record](goal8_records.csv), [collection](goal8_collections.csv) and [ordinary generic](goal8_values.csv) measurements compare oldvisible with visible. Each file also contains the specialized reference and both opaque controls.
+
+### Preparation and implementation counts
+
+[Element_Contract](../../../compiler/04_analyze/prepare/element_contract.php) collects physical needs during ordinary preparation. Shared_Generics::select and the second scan of the function body are gone. The former one-callee fields and synthesized emitter imports have been removed. Each direct call contributes its own binder substitution and input positions. [The graph](../../../compiler/04_analyze/prepare/shared_generics.php) closes the required descriptor set over those edges. A caller can use the same generic function at different binder positions in one body.
+
+The eight-program census still reports 101 ordinary shared owners and three specialized callback implementations (apply_value, apply_vector and map_values). Thirteen shared bodies use the whole-value storage convention. All thirteen used the previous selector. The grouped tests now exercise additional locals, two calls to the same declaration with distinct substitutions, multiple calls returning whole containers and incremental edits between direct and indirect delivery. The independent receiver and method scaling fixture retains five shared owners versus 39 specialized bodies at 3 × 3.
+
+Sharing still requires qualified providers, supported operations and bounded scratch space. Whole-value forwarding currently accepts exact, addressable arguments and direct calls. Mixed storage and collection operations, complex argument expressions, writable references and missing providers can require concrete lowering. Existing collection-specific checks such as the two-level vector read remain. Counts describe the census, not the entire source language.
+
+### Delivery and visibility
+
+The [private return proof](../../../compiler/04_analyze/prepare/transfer.php) is shared with ordinary string lowering. For a qualified Element local initialized immediately before an identity return, the shared function can construct directly into the caller's inactive result. Eligibility for sharing is independent of this optimization. Borrowed sources still need acquisition, and live destinations still use staged replacement. This does not infer general last use across branches, defer effects or introduce automatic borrowing.
+
+The Slot getter in the [lifetime test](../../../compiler/tests/compiler_capabilities/unified_records/lifetime.cpp) fails on a second acquisition. Both backends now succeed with one, and optimized code confirms two string copy calls fell to one. The six failure injection points on multi-field delivery remain covered.
+
+[LLVM emission](../../../compiler/05_backend/emit_llvm/function.php) accumulates required descriptor fields while emitting the actual instructions, including cleanup registrations. Only those loads are hoisted to entry. Across the record units this reduced emitted copy, drop, commit and assign address calculations from 92 to 44. Default optimized callers contain zero shared calls in all three measured programs.
+
+Two temporary visibility trials compared reduced budgets (oldvisible) with the normal policy (visible) after the delivery and descriptor changes. [64 with no record allowance](goal8_budget64.csv) retained the same emitted volume. [40 with no allowance](goal8_budget40.csv) saved 4,390 LLVM bytes but left two calls in the hot callers. Forwarding took 38.19 ns in C++ and 39.20 ns in LLVM, versus 1.98 and 1.99 ns. Retain the existing 64 plus up to 32 record units. No new inlining policy was justified.
+
+### Performance on dev002
+
+Ubuntu Clang 18.1.3, libc++, -O2 -g0, separate compilation units, no LTO, no PCH or compilation cache, one compilation job and one LLD thread. The drivers and runtime archives were reused. The [generic runner](../../../compiler/tests/compiler_capabilities/unified_generics/measure.py) accepts a fresh output directory and reference checkout, plus --records for the record program. The [collection runner](../../../compiler/tests/compiler_capabilities/unified_collections/measure.py) uses the same two directories. Each configuration used three interleaved builds and eleven seeded executions pinned to CPU 6 with nine checked workloads. Records and ordinary values use 250,000 calls per workload, collections 50,000. Timings are independent medians. Optimizer trace time is included in backend time. An LLVM unit with no Clang source frontend reports zero for that phase. Native wall time includes driver work beyond the trace events.
+
+| Record build | C++ before → after | LLVM before → after |
+|---|---:|---:|
+| PHP wall ms | 125.69 → 127.23 | 129.72 → 127.36 |
+| Lowering and emission ms | 3.05 → 2.81 | 2.92 → 2.84 |
+| Clang frontend ms | 102.35 → 104.44 | 0 → 0 |
+| Backend including optimizer ms | 38.14 → 38.32 | 34.69 → 30.70 |
+| Optimizer ms | 21.67 → 21.54 | 15.50 → 13.44 |
+| Link ms | 43.90 → 44.40 | 50.14 → 49.87 |
+| Native wall ms | 257.29 → 261.61 | 147.19 → 134.12 |
+| Total wall ms | 383.69 → 389.69 | 297.80 → 264.01 |
+| PHP peak bytes | 25,600,304 → 25,598,024 | 25,840,936 → 25,825,392 |
+| Emitted bytes | 38,512 → 38,304 | 50,764 → 42,990 |
+| Optimized IR bytes | 49,536 → 47,504 | 31,725 → 30,227 |
+| Stripped bytes | 756,568 → 756,392 | 762,648 → 762,344 |
+
+| Workload, ns per call | C++ before → after | LLVM before → after |
+|---|---:|---:|
+| String getter | 31.52 → 28.27 | 33.53 → 26.70 |
+| Mixed record | 48.80 → 50.51 | 58.92 → 53.91 |
+| Forward and reverse | 1.976 → 1.961 | 1.743 → 1.975 |
+| Field read | 1.307 → 1.307 | 1.089 → 1.321 |
+| Generic string loop | 44.24 → 44.24 | 45.40 → 45.37 |
+| Collection string growth | 436.31 → 437.52 | 459.23 → 460.63 |
+
+The two very short LLVM record functions still compile to the same mov and ret instructions. Their addresses changed. The timings alone do not identify the cause of the difference. Mixed C++ record execution regressed 3.5%. The paired build totals for collections were 386.61 → 374.80 ms and 284.31 → 258.64 ms. Ordinary values took 375.23 → 385.60 ms and 320.28 → 324.94 ms. Three builds give limited precision. The data support reduced LLVM input volume and a faster getter, with no uniform build speedup.
+
+### Verification and source changes
+
+Clean default builds on dev002 used the root default CMake presets and ctest --preset default -j24. Both revisions passed 957/982 with identical lists of 25 failing tests by name. These include compiler style, collection fixtures, providers, generated contract parity and native qualification. This comparison checks the failure set, not every diagnostic. Focused shared and composed generic, Integer, capability, unified value, collection and record drivers passed. Authored generic and record tests passed for C++, LLVM and incremental compilation, including rejected edits, recovery and retirement. The sanitizer runs used ASAN_OPTIONS=alloc_dealloc_mismatch=0 for the existing libc++ mismatch. That particular check remains outside the evidence.
+
+All changed PHP files passed syntax checks. The local whole-compiler writing check still reports historical findings. The only findings among changed files were six existing reports in unchanged sections of prepare.php. No generated sources, source contracts or native ABI were changed.
+
+The preparation owner now publishes the operation summary directly.
+
+```php
+if ($generic) $syntax->parent->summarize_generic($contract?->summary($syntax->parent));
+```
+
+The graph projects each child requirement onto the current edge.
+
+```php
+foreach ($callee->needs as $slot) $this->needs[] = $callee->forwarded_slot($edge, $slot);
+```

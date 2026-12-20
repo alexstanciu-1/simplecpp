@@ -73,6 +73,12 @@ foreach (['cpp', 'llvm'] as $backend) {
 	$leaf = 'function probe<T>(const T &$a):T {return $a;}';
 	$middle = 'function forward<T>(const vector<T> &$a):vector<T> {return probe<vector<T>>($a);}';
 	$caller = 'function check(const vector<int> &$a):vector<int> {return forward<int>($a);}';
+	// Adding independent locals and repeated edges must preserve the composed convention.
+	$via = str_replace('return probe<vector<T>>($a);', '$x = probe<vector<T>>($a); $y = $x; return probe<vector<T>>($y);', $middle);
+	$edits[] = [$leaf, $middle, $caller, null];
+	$edits[] = [$leaf, $via, $caller, null];
+	$edits[] = [str_replace('return $a;', '$v = $a; return $v;', $leaf), $via, $caller, null];
+	$edits[] = [$leaf, $via, $caller, null];
 	$edits[] = [$leaf, $middle, $caller, null];
 	$edits[] = [$leaf, $middle, str_replace('<int>', '<string>', $caller), null];
 	$edits[] = [$leaf, $middle, str_replace('<int>', '<vector<int>>', $caller), null];

@@ -131,9 +131,6 @@ final class Cpp_Generics
 		$imports = $unit->shared_imports;
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
-		foreach ($bodies as $plan) {
-			if ($plan->callee !== null) $imports[$plan->callee] = [array_fill(0, count($plan->forward), [0, generic_projection::storage]), count($plan->arguments)];
-		}
 		foreach ($imports as $name => [$descriptors, $inputs]) {
 			$params = [...array_map(static fn(array $d): string => self::parameter($d[1]), array_values($descriptors)), ...array_fill(0, $inputs, 'const void*'), 'void*'];
 			$text .= 'extern "C" void scpp_g_' . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ");\n";

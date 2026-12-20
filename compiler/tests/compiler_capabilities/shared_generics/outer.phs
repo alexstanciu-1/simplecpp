@@ -1,4 +1,8 @@
 function outer<T>(T $x):T where T: Copyable { return relay<T>($x); }
-function reverse_pair<T,U>(T $a,U $b):T { return second<U,T>($b,$a); }
+function reverse_pair<T,U>(T $a,U $b):T {
+    $left = relay<T>($a);
+    $right = relay<U>($b);
+    return second<U,T>($right,$left);
+}
 function twice<T>(const T &$x):T { return second<T,T>($x,$x); }
 function forward_borrow<T>(const T &$x):int { return ignored<T>($x); }

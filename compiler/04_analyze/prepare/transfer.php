@@ -6,17 +6,25 @@ namespace scpp\compiler;
 /** Prove transfers from private owned storage into a distinct destination. */
 final class Last_Use_Transfer
 {
-	/** No intervening statement can borrow or observe this newly initialized binding. */
+	/** A private source can transfer if its type supports the ordinary move contract. */
 	public static function private_return(ast_return_statement $statement): bool
 	{
-		$body = $statement->parent;
-		if (!$body instanceof ast_function_body || !$statement->value instanceof ast_name_expression
-			|| $statement->conversion() !== value_conversion::identity) return false;
+		return $statement->parent instanceof ast_function_body
+			&& ($statement->parent->statements[array_key_last($statement->parent->statements)] ?? null) === $statement
+			&& self::fresh_result($statement->parent)?->type_def() instanceof private_value_transfer_type;
+	}
+
+	/** The local is unobserved between initialization and its sole use as the result.
+	 * This proof only permits destination reuse after ordinary preparation has succeeded. */
+	public static function fresh_result(ast_function_body $body): ?ast_local_declaration
+	{
 		$last = count($body->statements) - 1;
+		$return = $body->statements[$last] ?? null;
 		$source = $body->statements[$last - 1] ?? null;
-		return $source !== null && $source::class === ast_local_declaration::class
-			&& $body->statements[$last] === $statement && $statement->value->refers_to($source)
-			&& $source->type_def() instanceof private_value_transfer_type;
+		if (!$return instanceof ast_return_statement || !$return->value instanceof ast_name_expression
+			|| $return->conversion() !== value_conversion::identity || !$source || $source::class !== ast_local_declaration::class
+			|| !$return->value->refers_to($source)) return null;
+		return $source;
 	}
 
 	/** Only eligible assignments require use checks; no additional expression facts survive preparation. */

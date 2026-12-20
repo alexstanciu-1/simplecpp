@@ -59,6 +59,7 @@ final class Scalar_Function_Lowering
 	private ?scalar_place $exception_receiver = null;
 	private ?ast_local_declaration $byte_view_length = null;
 	private ?string $byte_view = null;
+	private ?ast_local_declaration $result_local = null;
 	private ?ast_return_statement $transfer_return = null;
 	private int $next_guard /** uint32 */ = 0;
 	/** @var array<int,scalar_place|int|string> Prepared binding identity to storage or immutable operand. */
@@ -131,6 +132,11 @@ final class Scalar_Function_Lowering
 		$this->function = new scalar_function($signature ?? $this->signatures[spl_object_id($fn)]);
 		$this->native_return_storage = $this->function->signature->native_result_storage;
 		$result = $fn->return_type_def();
+		if ($signature?->shared && !$signature->shared->fixed_result && !$signature->shared->optional
+			&& $result instanceof generic_parameter_type && $result->promises(Generic_Capabilities::ELEMENT)
+			&& !$this->integer_element && $body instanceof ast_function_body) {
+			$this->result_local = Last_Use_Transfer::fresh_result($body);
+		}
 		if (!$fn->is_implicit_entry && !$fn->returns_reference && (Lowered_Declarations::integer_word_storage($result) !== null
 			|| self::word_scalar($result) || Lowered_Declarations::integer($result) || $result === type_null::instance())) $this->word_result = $result;
 		$projection = $this->function->signature->shared?->record;
@@ -378,8 +384,10 @@ final class Scalar_Function_Lowering
 				$this->field_places[spl_object_id($statement)] = $this->acquire_fields($statement->initializer);
 				continue;
 			}
-			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof generic_parameter_type) {
-				$this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer);
+			if ($statement::class === ast_local_declaration::class && ($statement->type_def() instanceof generic_parameter_type || ($this->function->signature->shared?->whole && generic_call_binding::collection($statement->type_def())))) {
+				if ($statement === $this->result_local) {
+					$this->element_construct(new scalar_place('out', 'element'), $statement->initializer);
+				} else $this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer);
 				continue;
 			}
 			if ($this->integer_element && ($statement instanceof ast_index_compound || ($statement::class === ast_assignment_statement::class

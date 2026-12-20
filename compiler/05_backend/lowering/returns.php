@@ -33,7 +33,7 @@ trait Lowered_Returns
 				$this->function->instructions[] = new collection_word_result($present ? $this->value($statement->value) : 0, $present);
 			} elseif ($statement->value && $this->function->signature->shared?->fixed_result) {
 				$this->function->instructions[] = new collection_word_result($this->value($statement->value));
-			} elseif ($statement->value) $this->element_construct(new scalar_place('out', 'element'), $statement->value);
+			} elseif ($statement->value && (!$this->result_local || !$statement->value instanceof ast_name_expression || !$statement->value->refers_to($this->result_local))) $this->element_construct(new scalar_place('out', 'element'), $statement->value);
 			$this->function->return_kind = scalar_return::absent;
 			return;
 		}

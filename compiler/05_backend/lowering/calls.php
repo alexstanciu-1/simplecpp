@@ -127,7 +127,12 @@ trait Scalar_Calls
 			$result = $target->return_type_def();
 			if ($this->function->signature->shared) {
 				$signature = new scalar_signature($plan->name, $inputs, null, false, output: $plan->fixed_result ? 'i64' : 'element');
-				$signature->forward_element($plan, $this->function->signature->shared);
+				if ($this->function->signature->shared->whole || $plan->whole) {
+					$providers = [];
+					foreach ($plan->needs as $i) $providers[] = $this->function->signature->shared->whole
+						? $this->descriptor_for($target->descriptor_type($plan, $i)) : 'd0';
+					$signature->forward_providers($plan, $providers);
+				} else $signature->forward_element($plan);
 				return $signature;
 			}
 			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? 'i64';
@@ -743,8 +748,7 @@ trait Scalar_Calls
 			if ($target instanceof generic_call_binding) {
 				$input = $target->parameter_type($slot);
 				if ($signature->forwarded && $this->function->signature->shared->whole) {
-					$source = $this->function->signature->shared->copies[$slot] ?? null;
-					$args[$slot] = $source === null ? $this->reference($operand) : $this->element_acquire($operand, "d$source");
+					$args[$slot] = $signature->inputs[$slot] === 'view' ? $this->reference($operand) : $this->element_acquire($operand);
 					continue;
 				}
 				if ($signature->forwarded && generic_call_binding::collection($input)) {
