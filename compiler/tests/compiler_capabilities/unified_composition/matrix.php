@@ -31,15 +31,30 @@ $suites = [
 	'inputs' => [record_input_cases(), 64],
 	'enum_mutations' => [enum_mutation_cases(), 42],
 	'enum_wide' => [enum_mutation_cases(true), 24],
+	'slot_delivery' => [slot_delivery_cases(), 112],
+	'destinations' => [destination_cases(), 174],
+	'live' => [live_destination_cases(), 65],
+	'integer_destinations' => [integer_destination_cases(), 84],
+	'member_destinations' => [method_destination_cases(), 314],
+	'paired_destinations' => [paired_destination_cases(), 360],
+	'collection_destinations' => [collection_destination_cases(), 108],
+	'iteration_destinations' => [iteration_destination_cases(), 84],
+	'nested_walks' => [iteration_destination_cases(true), 26],
+	'fixed_keys' => [fixed_key_cases(), 36],
+	'table_words' => [table_word_cases(), 324],
+	'table_integers' => [table_integer_cases(), 166],
 	'replacement' => [replacement_cases(), 60],
 	'control' => [control_cases(), 44],
 	'effects' => [effect_cases(), 36],
 	'fields' => [field_cases(), 36],
-	'policies' => [policy_cases(), 48],
+	'policies' => [policy_cases(), 64],
 	'bridges' => [bridge_cases(), 64],
+	'word_bridges' => [bridge_cases(true), 160],
 	'optional' => [optional_cases(), 40],
 	'indirect' => [indirect_cases(), 36],
 	'combined' => [combined_cases(), 112],
+	'positions' => [position_cases(), 88],
+	'mixed_delivery' => [mixed_delivery_cases(), 224],
 ];
 if (($argv[1] ?? '') === '--list') {
 	echo implode(' ',array_keys($suites)),"\n";
@@ -66,8 +81,7 @@ foreach ($suite as $id=>$row) {
 	// Keep direct three-parameter proposals visible separately from executable coverage.
 	$limit = preg_match('/^(?:triple|repeated|reorder|loop|integer3.*|insert|record|vector|callback)\//',$id);
 	$expected = $limit ? 'arity' : ($test === null ? 'rejected' : 'shared');
-	// A wider retained vector slot cannot use the compact scalar replacement descriptor.
-	if ($key === 'enum_wide') $expected = 'specialized';
+	if ($key==='table_words' && preg_match('~/int(8|16),~',$id)) $expected='unpublished';
 	if (in_array($id, ['numberVector/int8', 'numberVector/int16', 'numberVector/byte', 'chainVector/byte'], true)) $expected = 'unpublished';
 	$body = $test === null ? '' : 'function check():bool {'.$setup.'return '.$test.';} if(!check()){return 1;}';
 	file_put_contents("$root/main.phs",PREAMBLE."\n$fn\n$body\nreturn 0;");
@@ -102,7 +116,8 @@ foreach ($suite as $id=>$row) {
 			sort($names);
 			$providers[] = [$id,count($shared),$concrete,implode(' ',$names)];
 			$required = match ($family) {
-				'readCompare','readBranch','compareTransfer' => ['d0','d1','d2','eq1','stride1','table0'],
+				'compareTransfer' => ['d0','d1','d2','entry_table0','eq1','stride1','table0'],
+				'readCompare','readBranch' => ['d0','d1','d2','eq1','stride1','table0'],
 				'keyAndWidth' => ['d0','d1','d2','read1','stride1','table0'],
 				'getLength','forwardCount','twoCounts' => [],
 				'bothReads','twoReads' => ['d0','d2','stride0','stride2'],
@@ -110,18 +125,69 @@ foreach ($suite as $id=>$row) {
 				'compareThree','compareAnd','compareOr','compareForward','compareMixed' => ['d0','d1','d2','eq0','eq1','eq2'],
 				default => null,
 			};
+			if ($key === 'table_words' || $key === 'fixed_keys') {
+				$member=str_starts_with($family,'memberEntries_');
+				$operation=explode('_',$family)[1];
+				$table=$member?'table0':'table';
+				$required=[$table];
+				if (!in_array($operation,['count','has','remove'],true)) $required[]=$member?'d2':'d0';
+				if ($member && !in_array($operation,['alias','walk','snapshot'],true)) $required[]='d0';
+				if (!$member && in_array($operation,['forward','revisit'],true)) $required[]='d1';
+				if (in_array($operation,['insert','replace','walk','alias','revisit'],true)) $required[]='entry_'.$table;
+				sort($required);
+			}
+			if ($key === 'slot_delivery') $required=match ($family) {
+				'deliver_member'=>['d2','stride2'],
+				'deliver_field','deliver_forward'=>['d0','d2','read0','stride0'],
+				'deliver_append'=>['d0','d2','stride0'],
+				default=>['d0','stride0'],
+			};
+			if ($key === 'enum_wide' || $key === 'enum_mutations') $required=['d2','stride2'];
+			if (in_array($key,['destinations','live','integer_destinations','member_destinations','paired_destinations'],true)) {
+				$member=str_starts_with($family,'member_');
+				$operation=$member?substr($family,7):$family;
+				$first=$member?2:0;
+				$required=['d'.$first];
+				$slots=match ($operation) {
+					'destPrivate','destLocal'=>[],
+					'destAlias','destForward','destSnapshot','liveAlias','liveOld'=>[1=>$first],
+					'destReverse','destExchange','liveSwap'=>[0=>$first,1=>$first],
+					default=>[0=>$first],
+				};
+				if ($key==='paired_destinations') {
+					$slots=[0,$member?2:1];
+					$required=['d0','d'.$slots[1]];
+				}
+				if ($member && $operation==='destConditional') $required[]='dbool';
+				foreach ($slots as $index=>$binder) $required[]='slot'.$index;
+				if ($plan && ($plan->destinations??[])!==$slots) $unexpected[]="$id reordered destination binding";
+			}
+			if ($key === 'mixed_delivery') {
+				$member=str_starts_with($family,'project_');
+				$required=['d0',$member?'d2':'d1','slot0','table0'];
+				if ($plan && $plan->destinations!==[0=>$member?2:0]) $unexpected[]="$id field storage role";
+			}
+			if ($key === 'policies') {
+				$entries = array_values(array_filter($names,static fn($name) => str_starts_with($name,'entry_')));
+				$wanted = match ($family) {
+					'policyCopy','policyVisit','policyRelay' => ['entry_table0'],
+					'policyReverse' => ['entry_table1'],
+					default => [],
+				};
+				if ($entries !== $wanted) $unexpected[]="$id entry projections ".implode(' ',$entries);
+			}
 			if ($key === 'policies' || $key === 'paired') {
 				$tables = array_filter($names,static fn($name) => str_starts_with($name,'table'));
 				if (count($tables) !== ($key === 'paired'?1:2)) $unexpected[] = "$id table policy count";
 			}
 			if ($required !== null && $names !== $required) $unexpected[] = "$id projections ".implode(' ',$names);
 			$n = count($rows);
-			$groups[$family][] = [preg_replace('/\b(probe|inner|check|Duo|Triple|last|fail_arg)\b/', '$1_'.$n, "$fn\nfunction check():bool {".$setup.'return '.$test.';}'),$n,$id,$row[3] ?? null];
+			$groups[$family][] = [preg_replace('/\b(probe|inner|check|Duo|Triple|last|fail_arg|SignedTag|LargeTag|Destination|SignedDelivery)\b/', '$1_'.$n, "$fn\nfunction check():bool {".$setup.'return '.$test.';}'),$n,$id,$row[3] ?? null];
 		}
 	} catch (Throwable $e) {
 		$message = preg_replace('/\s+/',' ',$e->getMessage());
 		$status = $stage;
-		if ($stage === 'prepare' && $e instanceof diagnostic && str_contains($message,'Unavailable runtime specialization: vector<')) $status='unpublished';
+		if ($stage === 'prepare' && $e instanceof diagnostic && preg_match('/Unavailable runtime specialization: (vector|hash)</',$message)) $status='unpublished';
 		if ($limit && $stage === 'prepare' && ($e instanceof diagnostic || $e instanceof diagnostic_group)
 			&& str_ends_with($message,str_starts_with($id,'record/') ? 'at most two type parameters' : 'Expected >')) $status='arity';
 		if ($test === null && $stage === 'prepare' && ($e instanceof diagnostic || $e instanceof diagnostic_group)

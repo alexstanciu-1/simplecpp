@@ -14,7 +14,9 @@ records = '--records' in sys.argv
 here = Path(__file__).parent
 callbacks = '--callbacks' in sys.argv
 methods = '--methods' in sys.argv
-composition = methods or '--composition' in sys.argv
+destinations = '--destinations' in sys.argv
+tables = '--tables' in sys.argv
+composition = methods or destinations or tables or '--composition' in sys.argv
 if composition:
     here = here.parent / 'unified_composition'
 if callbacks:
@@ -25,10 +27,21 @@ app = root / 'input'
 app.mkdir()
 for name in json.loads((here / 'module.json').read_text())['sources'] + ['module.json']:
     shutil.copy(here / name, app / name)
-if methods:
-    (app / 'module.json').write_text(json.dumps(dict(json.loads((app / 'module.json').read_text()), dependencies={'runtime': {'modules': ['numeric']}})))
-    shutil.copy(here / 'methods.inc', app / 'ops.phs')
-shutil.copy(here / ('method_workload.inc' if methods else 'workload.inc'), app / 'main.phs')
+workload = 'workload.inc'
+for enabled, operations, main in [
+    (methods, 'methods.inc', 'method_workload.inc'),
+    (destinations, 'destination_ops.inc', 'destination_workload.inc'),
+    (tables, 'table_ops.inc', 'table_workload.inc'),
+]:
+    if enabled:
+        manifest = app / 'module.json'
+        data = json.loads(manifest.read_text())
+        data['dependencies'] = {'runtime': {'modules': ['numeric']}}
+        manifest.write_text(json.dumps(data))
+        shutil.copy(here / operations, app / 'ops.phs')
+        workload = main
+        break
+shutil.copy(here / workload, app / 'main.phs')
 keys = []
 for backend in ['cpp', 'llvm']:
     run(cc + (['-DCPP'] if backend == 'cpp' else []) + ['-c', src / 'driver.cpp', '-o', root / (backend + '.o')])
@@ -73,6 +86,10 @@ with (root / 'results.csv').open('w') as stream:
         workloads = 'flag,true_arm,replace_constant,pair,replace,false_arm,bool_input,string_input,string_output'
     if methods:
         workloads = 'constant,read,i8_constant,i64,u32,int_lookup,branch,string_lookup,string_output'
+    if destinations:
+        workloads = 'constant,store,i8_constant,u32,relay,pair,append_tag,replace_tag,string_store'
+    if tables:
+        workloads = 'bool_read,int_read,u16_read,u32_insert_last,int_fixed,i32_relay,enum_replace,u32_method,string_replace'
     writer.writerow(('backend,mode,php_ms,lower_emit_ms,php_peak,native_ms,total_ms,frontend_ms,backend_ms,optimizer_ms,link_ms,emitted,ir,text,stripped,hot_calls,' + workloads).split(','))
     for key in sorted(keys):
         writer.writerow([*key.split('-')[1:3], *compile_times[key], *sizes[key][:4],

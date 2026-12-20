@@ -428,11 +428,10 @@ enum vector_storage_kind: string
 		return self::transferable($type);
 	}
 
-	/** Physical snapshots whose address can be used directly by the retained layout. */
+	/** A retained slot accepts the physical snapshot directly or an integral tag widened on delivery. */
 	public static function transferable(type_definition $type): bool
 	{
-		// Enum vectors use their backing width. A compact scalar may have a narrower representation.
-		if ($type instanceof enum_type_definition) return $type->storage() === $type->backing();
+		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
 		if (self::direct_element($type) || self::plain_slot($type, true) || self::of($type) !== null
 			|| Resolved_Value::record_owner($type) !== null) return true;
 		return $type instanceof nullable_type_definition && $type->supports_collection_copy() && !$type instanceof nullable_record_type_definition;

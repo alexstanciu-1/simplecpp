@@ -5,7 +5,7 @@
 #include <initializer_list>
 
 using scpp_generic::descriptor;
-extern "C" void scpp_g_vpush(const descriptor*, const void*, const void*, void*);
+extern "C" void scpp_g_vpush(const descriptor*, const descriptor*, const void*, const void*, void*);
 extern "C" void scpp_g_vat(const descriptor*, const descriptor*, const void*, const void*, void*);
 
 static int live, attempts;
@@ -45,19 +45,19 @@ int main(int argc, char**) {
             if (spare) a.reserve(8);
             auto cap = a.capacity();
             fail = true;
-            try { scpp_g_vpush(&element, &a, &value, nullptr); assert(false); }
+            try { scpp_g_vpush(&element, &element, &a, &value, nullptr); assert(false); }
             catch (int e) { assert(e == 17 && !live && !a.size() && a.capacity() == cap); }
         }
         fail = false;
-        while (a.size() < a.capacity()) scpp_g_vpush(&element, &a, &value, nullptr);
+        while (a.size() < a.capacity()) scpp_g_vpush(&element, &element, &a, &value, nullptr);
         auto before = a.data();
         fail = true;
-        try { scpp_g_vpush(&element, &a, before, nullptr); assert(false); }
+        try { scpp_g_vpush(&element, &element, &a, before, nullptr); assert(false); }
         catch (int) { assert(a.data() == before && a.size() == 8 && live == 8); }
         try { scpp_g_vat(&element, &element, &a, &index, out); assert(false); }
         catch (int) { assert(live == 8); }
         fail = false;
-        scpp_g_vpush(&element, &a, before, nullptr);
+        scpp_g_vpush(&element, &element, &a, before, nullptr);
         assert(a.size() == 9 && live == 9);
         scpp_g_vat(&element, &element, &a, &index, out);
         assert(*reinterpret_cast<int64_t*>(out) == value && live == 10);

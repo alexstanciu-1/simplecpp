@@ -3,14 +3,33 @@
 #include <cassert>
 #include <cstring>
 #include <initializer_list>
+#include <limits>
 #include <stdexcept>
 
-extern "C" void scpp_g_vpush(const scpp_generic::descriptor*, const void*, const void*, void*);
+extern "C" void scpp_g_vpush(const scpp_generic::descriptor*, const scpp_generic::descriptor*, const void*, const void*, void*);
 extern "C" void scpp_g_vset(const scpp_generic::descriptor*, const scpp_generic::descriptor*, const void*, const void*, const void*, void*);
 extern "C" void scpp_g_verase(const void*, const void*, void*);
 
 static int live, shifted;
 static bool fail;
+
+// Read the full retained slot. Comparing only the compact tag would miss stale high bytes.
+template<class T> static void check_slot(T input, int64_t expected) {
+    using namespace scpp::detail;
+    using namespace scpp_generic;
+    static constexpr element_layout words{8, 8, nullptr, nullptr, nullptr, nullptr};
+    static constexpr element_descriptor tag{{sizeof(T), alignof(T), nullptr, nullptr, nullptr},
+        std::numeric_limits<T>::min(), std::numeric_limits<T>::max(), nullptr, nullptr};
+    static constexpr element_descriptor slot{{8, 8, nullptr, nullptr, nullptr}, INT64_MIN, INT64_MAX, nullptr, replace_bytes};
+    vector_storage v(words);
+    int64_t guard = 0x1122334455667788LL, index = 1;
+    for (int i = 0; i < 3; ++i) v.append_copy(&guard);
+    scpp_g_vset(&tag, &slot, &v, &index, &input, nullptr);
+    scpp_g_vpush(&tag, &slot, &v, &input, nullptr);
+    const int64_t target[] = {guard, expected, guard, expected};
+    assert(v.size() == 4 && !std::memcmp(v.data(), target, sizeof target));
+}
+
 int main(int argc, char**) {
     using namespace scpp::detail;
     static constexpr element_layout trivial{8, 8, nullptr, nullptr, nullptr, nullptr};
@@ -34,6 +53,12 @@ int main(int argc, char**) {
         }
         return 0;
     }
+    check_slot<int8_t>(-100, -100);
+    check_slot<uint8_t>(255, 255);
+    check_slot<int16_t>(-32000, -32000);
+    check_slot<uint16_t>(65000, 65000);
+    check_slot<int32_t>(-2000000000, -2000000000);
+    check_slot<uint32_t>(4100000000U, 4100000000LL);
     // Exercise aliasing at both replacement providers with a nonzero index and untouched neighbors.
     for (auto* proof : {&plain, &checked}) {
         vector_storage v(trivial);
@@ -68,11 +93,11 @@ int main(int argc, char**) {
         for (bool spare : {false, true}) {
             if (spare) v.reserve(8);
             fail = true;
-            try { scpp_g_vpush(&checked, &v, &value, nullptr); assert(false); }
+            try { scpp_g_vpush(&checked, &checked, &v, &value, nullptr); assert(false); }
             catch (int e) { assert(e == 17 && !v.size() && !live); }
         }
         fail = false;
-        for (int i = 0; i < 4; ++i) scpp_g_vpush(&checked, &v, &value, nullptr);
+        for (int i = 0; i < 4; ++i) scpp_g_vpush(&checked, &checked, &v, &value, nullptr);
         int64_t index = 1;
         fail = true;
         int64_t incoming = 77;

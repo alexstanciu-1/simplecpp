@@ -33,8 +33,15 @@ final class Cpp_Generics
 			$op = array_search($s->op, table_provider::OPS, true);
 			$key = $s->key?->name ?? 'nullptr';
 			if ($s->op === 'snapshot') return "    {$s->policy}($op, $base, $index, &$key, &$out, $slot);\n";
-			if ($s->op === 'next') $key = "&$key";
-			$result = $out === null ? 'nullptr' : ($s->op === 'read' ? $out : "&$out");
+			if ($s->op === 'next' || $s->key?->type === 'i64') $key = "&$key";
+			if ($s->word) {
+				// A word table may deliver eight bytes to an exact-width result. Managed reads stay direct.
+				$word = $s->word->name;
+				return "    { bool compact = {$s->stride}->stride < sizeof($word);\n"
+					. "      {$s->policy}($op, $base, $index, $key, nullptr, compact ? static_cast<void*>(&$word) : $out);\n"
+					. "      if (compact) __builtin_memcpy($out, &$word, {$s->stride}->stride); }\n";
+			}
+			$result = $out === null ? 'nullptr' : "&$out";
 			$prefix = $slot ? "auto* $slot = " : '';
 			return "    {$prefix}{$s->policy}($op, $base, $index, $key, $input, $result);\n";
 		}

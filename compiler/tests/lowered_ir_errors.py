@@ -194,7 +194,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
         'string_match_throw': [([], (0, b'Vitem;GVitem;Vitem;echo:Fmissing;GFmissing:item;Fmissing', b'')),
                                (['miss'], (1, b'F', b'missing\n'))],
         'record_result_fields': [
-            ([], (0, b'RRRVRIDxDxRRok', b'')),
+            ([], (0, b'RRRVRIDxDxRRRRRok', b'')),
             (['field'], (1, b'R', b'carrier_no_value\n')),
             (['plain', 'extraction'], (1, b'R', b'carrier_no_value\n')),
             (['failed', 'value', 'argument'], (1, b'R', b'carrier_no_value\n')),

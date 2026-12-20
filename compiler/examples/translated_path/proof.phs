@@ -6,13 +6,13 @@ function assert_translation(bool $condition, string $message): void {
 
 function read_source(string $path): string {
 	$result = fs_get($path);
-	assert_translation(isset($result), "Cannot read " . $path);
-	return $result;
+	assert_translation(is_success($result), "Cannot read " . $path);
+	return (string)$result;
 }
 
 function save_generated(string $path, string $text): void {
 	$written = fs_put($path, $text);
-	assert_translation(isset($written), "Cannot write " . $path);
+	assert_translation(is_success($written), "Cannot write " . $path);
 }
 
 function check_failed_edit(Translation $compiler, string $definition, string $entry): void {

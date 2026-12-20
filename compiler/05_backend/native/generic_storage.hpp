@@ -108,9 +108,12 @@ struct element_descriptor : descriptor {
         }
     }
     void checked(void* output, const std::int64_t& word) const {
+        checked(output, word, *this);
+    }
+    void checked(void* output, const std::int64_t& word, const descriptor& storage) const {
         if (word < low || word > high) throw std::out_of_range("integer_cast_out_of_range");
-        const auto* src = slot_bytes(word, stride);
-        switch (stride) {
+        const auto* src = slot_bytes(word, storage.stride);
+        switch (storage.stride) {
         case 8: __builtin_memcpy(output, src, 8); break;
         case 4: __builtin_memcpy(output, src, 4); break;
         case 2: __builtin_memcpy(output, src, 2); break;

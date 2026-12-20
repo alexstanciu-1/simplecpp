@@ -348,7 +348,7 @@ def check(mode, work):
         + b'A\0B' * 64
         + b'|A<br>\nB|A\nB|keep||A\0B|A\0B|abin|ac|A.txt:z.txt|z.txt|b\0c:d|second,field|a/b\0c:d|a+b+c|X:Y'
         b'|415c3042:410042|aBCAbcTwo WordsyX|abcd|a%20b%2B:a b+:a+b%2B:a b+|AA:Z:cba:nop'
-        b'|A=B:A=3DB|a..:abZf:cd|XbYd:one/two|1,234.00:a&lt;b:ZBZ|111|000000|11223|2220|00:xyxy:!b:ff'
+        b'|A=B:A=3DB|a..:abZf:cd|XbYd:one/two|1,234.00:a&lt;b:ZBZ|truetruetrue|000000|11223|2220|00:xyxy:!b:ff'
         b'|trimset:abcd|chunk:41420d0a:a<br />\nb|html:&lt;:&amp;:&amp;amp;|csv:y:y;z:y;z|replace:XBX:2:xBx'
         b'|pad:a  :.a..|span:2121|offset:3311:a:abcA|sub:bc:aXbc:00|count:10|words:One-Two:one two:one\ntwo:abc/def|xyxa:axyx'
     )
@@ -364,6 +364,9 @@ def check(mode, work):
     assert (out / 'new.csv').read_bytes() == b'', mode
     for name in ('original.bin', 'duplicate.bin', 'other.bin'):
         assert not (out / name).exists(), (mode, name)
+
+    extraction = subprocess.run([exe, *(['missing'] * 9)], cwd=out, capture_output=True, timeout=5)
+    assert (extraction.returncode, extraction.stdout, extraction.stderr) == (1, b'1:3', b'carrier_no_value\n'), (mode, extraction)
 
     failed = subprocess.run([exe, 'bad-index'], cwd=out, capture_output=True, timeout=5)
     assert failed.returncode != 0 and failed.stdout == run.stdout + b'|a', (mode, failed)

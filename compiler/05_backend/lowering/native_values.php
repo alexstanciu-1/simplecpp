@@ -156,7 +156,7 @@ trait Lowered_Native_Values
 			return $slot;
 		}
 		if (($source instanceof ast_ternary_expression || $source instanceof ast_match_expression)
-			&& $type instanceof carrier_type_definition && $type->family === 'result' && self::native_payload_carrier($type)) {
+			&& $type instanceof carrier_type_definition && self::native_value($type)) {
 			if (self::string_result_carrier($type)) return $this->error_value($source, 'result_string');
 			$slot = $this->opaque_slot($type);
 			$this->write_native_value($slot, $type, $source, value_conversion::identity);
@@ -164,7 +164,7 @@ trait Lowered_Native_Values
 		}
 		if (!$source instanceof ast_call_expression) return $this->reference($source);
 		if (self::string_result_carrier($type) && $source->implementation() instanceof ast_function_declaration) return $this->error_value($source, 'result_string');
-		if (self::native_payload_carrier($type) && $source->implementation() instanceof ast_function_declaration) {
+		if (self::native_value($type) && $source->implementation() instanceof ast_function_declaration) {
 			$slot = $this->opaque_slot($type);
 			$this->call($source, $slot);
 			return $slot;
@@ -298,6 +298,16 @@ trait Lowered_Native_Values
 			return;
 		}
 		$source = $this->awaited_operand($source);
+		// An explicit checked extraction and a typed initializer use the same native payload copy.
+		if ($conversion === value_conversion::identity && $source instanceof ast_cast_expression
+			&& ($source->conversion() & value_conversion::EXTRACT)) {
+			$conversion = $source->conversion();
+			$source = $source->operand;
+		}
+		if (self::native_extract($target, $source, $conversion)) {
+			$this->function->define(scalar_opcode::result_copy_payload, [$slot, $this->runtime_carrier_operand($source)]);
+			return;
+		}
 		if ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) {
 			if ($conversion !== value_conversion::identity || $source->type_def() !== $target) Scalar_Lowering::unsupported($source);
 			if ($source instanceof ast_ternary_expression && $source->when_true === null) $this->write_result_elvis($slot, $source);
@@ -424,39 +434,33 @@ trait Lowered_Native_Values
 				return;
 			}
 		}
-		$extract = self::native_extract($target, $source, $conversion);
-		if (!$extract && ($conversion !== value_conversion::identity || $type !== $target)) Scalar_Lowering::unsupported($source);
-		if (!$extract && $source instanceof ast_index_expression && self::native_optional_hash_read($source)) {
+		if ($conversion !== value_conversion::identity || $type !== $target) Scalar_Lowering::unsupported($source);
+		if ($source instanceof ast_index_expression && self::native_optional_hash_read($source)) {
 			$this->hash_read_into($source, $slot);
 			return;
 		}
-		if (!$extract && $source instanceof ast_index_expression && $source->receiver->type_def() instanceof application_vector_type
+		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof application_vector_type
 			&& self::nullable_native_vector($target) && self::optional_collection_element($target) !== null) {
 			$this->function->define(scalar_opcode::error_assign, [$slot, $this->sequence_source($source)]);
 			return;
 		}
-		if ($extract && $type instanceof type_result_vector_string) {
-			$this->function->define(scalar_opcode::result_copy_payload, [$slot, $this->runtime_carrier_operand($source)]);
-			return;
-		}
-		if (!$extract && $source instanceof ast_index_expression && self::nested_sequence($source->receiver->type_def()) && !self::native_collection($source->receiver->type_def())) {
+		if ($source instanceof ast_index_expression && self::nested_sequence($source->receiver->type_def()) && !self::native_collection($source->receiver->type_def())) {
 			$this->function->define(scalar_opcode::error_assign, [$slot, $this->sequence_source($source)]);
 			return;
 		}
-		if (!$extract && $source instanceof ast_index_expression && self::application_hash_field($source->receiver->type_def()) === lowered_hash_storage::string_text_tables->value) {
+		if ($source instanceof ast_index_expression && self::application_hash_field($source->receiver->type_def()) === lowered_hash_storage::string_text_tables->value) {
 			$this->hash_read_into($source, $slot);
 			return;
 		}
-		if (!$extract && $source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
+		if ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
 			$this->function->instructions[] = $this->native_collection_call($source->receiver, 'at', $source->index, $slot);
 			return;
 		}
 		if (($source instanceof ast_call_expression || $source instanceof ast_new_expression) && ($fn = $this->runtime_binding($source, $type)) !== null) {
-			$from = $extract ? $this->opaque_slot($type) : $slot;
-			$this->function->instructions[] = $this->runtime_call($fn, $source, $from);
-			if (!$extract) return;
-		} else $from = $this->reference($source);
-		$this->function->define($extract ? scalar_opcode::result_copy_payload : scalar_opcode::error_assign, [$slot, $from]);
+			$this->function->instructions[] = $this->runtime_call($fn, $source, $slot);
+			return;
+		}
+		$this->function->define(scalar_opcode::error_assign, [$slot, $this->reference($source)]);
 	}
 
 	/** Use the published inactive representation for both unset and null assignment. */

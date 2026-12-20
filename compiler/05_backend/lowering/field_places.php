@@ -155,17 +155,18 @@ trait Lowered_Field_Places
 		$plan = $owner->shared_plan;
 		$types = $fn instanceof generic_call_binding ? $fn->generic_arguments : record_projection::binders($fn);
 		$providers = [];
-		foreach ($plan->projections() as [$slot, $kind]) {
-			if ($kind === generic_projection::table) {
-				if (!$plan->record) $providers[] = $this->table_policy($site->arguments[0]);
-				elseif (is_int($slot)) $providers[] = $this->table_policy($site->arguments[$slot]);
-				else $providers[] = $this->function->signature->shared->record->tables[$slot];
+		foreach ($plan->value_projections() as [$slot, $kind]) {
+			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
+				if (!$plan->record) $policy = $this->table_policy($site->arguments[0]);
+				elseif (is_int($slot)) $policy = $this->table_policy($site->arguments[$slot]);
+				else $policy = $this->function->signature->shared->record->tables[$slot];
+				$providers[] = $kind === generic_projection::table ? $policy : "entry_$policy";
 			} elseif ($kind === generic_projection::delivery && is_int($slot)) {
 				$index = record_projection::position($types[$slot], $this->binders);
 				$providers[] = (is_int($index) ? 'read' : 'd') . $index;
 			} elseif ($kind === generic_projection::equality) $providers[] = $this->equality_for($types[$slot]);
 			elseif ($kind === generic_projection::stride) $providers[] = $this->slot_stride($types[$slot]);
-			elseif ($fn instanceof generic_call_binding) $providers[] = $this->descriptor_for($fn->descriptor_type($plan, $slot));
+			elseif (!$plan->record && $fn instanceof generic_call_binding) $providers[] = $this->descriptor_for($fn->descriptor_type($plan, $slot));
 			else $providers[] = is_int($slot) ? $this->descriptor_for($types[$slot]) : "d$slot";
 		}
 		$ordered = [];
@@ -191,6 +192,7 @@ trait Lowered_Field_Places
 			$inputs = array_values($ordered);
 		}
 		$signature = new scalar_signature($plan->name, array_fill(0, count($inputs), 'view'), null, $to === null, output: $to?->type ?? 'i64');
+		if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
 		$signature->forward_providers($plan, $providers);
 		$this->function->define(scalar_opcode::call, $inputs, $signature, $to);
 	}

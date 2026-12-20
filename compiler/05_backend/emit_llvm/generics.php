@@ -62,7 +62,7 @@ final class Llvm_Generics
 	}
 
 	/** @param lowered_cleanup_local[] $actions */
-	public static function checked(Llvm_Control $flow, array $actions, string $to, string $from, string $descriptor): string
+	public static function checked(Llvm_Control $flow, array $actions, string $to, string $from, string $descriptor, ?string $storage): string
 	{
 		$id = $flow->name('checked');
 		$error = $flow->call('void @scpp_generic_integer_error(i32 0)', '', $actions);
@@ -72,7 +72,7 @@ final class Llvm_Generics
 			. "  %$id.a = icmp slt i64 %$id.v, %$id.lo\n  %$id.b = icmp sgt i64 %$id.v, %$id.hi\n"
 			. "  %$id.bad = or i1 %$id.a, %$id.b\n  br i1 %$id.bad, label %$id.fail, label %$id.ok\n"
 			. "$id.fail:\n{$error}  unreachable\n$id.ok:\n"
-			. self::integer_access($flow, $to, $from, $descriptor, true, "%$id.v");
+			. self::integer_access($flow, $to, $from, $storage ?? $descriptor, true, "%$id.v");
 	}
 
 	/** One physical-width switch for signed reads and checked deliveries. */

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical positions for transparent data records. No AST objects survive in the convention. */
+/** Physical positions for transparent data records and independent collection arguments. No AST objects survive in the convention. */
 final class record_projection
 {
 	/** PROPERTIES */
@@ -84,12 +84,13 @@ final class record_projection
 		return $this->require_type($element, $binders);
 	}
 
-	/** @param list<type_definition> $binders */
-	public function finish(ast_function_declaration $fn, array $binders): bool
+	/** @param list<type_definition> $binders @param array<int,true> $entries */
+	public function finish(ast_function_declaration $fn, array $binders, array $entries): bool
 	{
 		foreach ($fn->parameters as $i => $p) {
 			$type = $p->type_def();
-			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$type instanceof hash_type_definition && !$type instanceof vector_type_definition)) return false;
+			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$type instanceof generic_parameter_type
+				&& !$type instanceof hash_type_definition && !$type instanceof vector_type_definition)) return false;
 			if ($type instanceof record_type_definition) {
 				if (!$this->fields($type, $i, spl_object_id($p), $binders)) return false;
 			} else {
@@ -114,6 +115,9 @@ final class record_projection
 		}
 		$this->reads = [];
 		ksort($this->providers);
+		foreach ($policies as $id => $name) {
+			if (isset($entries[$id])) $this->providers["entry_$name"] = [$this->providers[$name][0], generic_projection::entry];
+		}
 		return true;
 	}
 
@@ -143,10 +147,13 @@ final class record_projection
 			if (is_int($parent)) $this->exact[$parent] = true;
 		}
 		foreach ($child->projections() as [$slot, $kind]) {
-			if ($kind === generic_projection::table) {
-				if ($child->record && is_string($slot)) {
-					if (!$edge->same_receiver || !isset($this->tables[$slot])) return false;
-				} elseif (!$edge->collection || !$this->tables) return false;
+			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
+				// Only the single-receiver convention fixes the table at position zero.
+				$source = $child->record && is_string($slot) ? ($edge->same_receiver ? $slot : null)
+					: ($edge->tables[$child->record ? $slot : 0] ?? null);
+				if ($source === null || !isset($this->tables[$source])) return false;
+				$name = $this->tables[$source];
+				if ($kind === generic_projection::entry) $this->providers["entry_$name"] ??= [$source, $kind];
 				continue;
 			}
 			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::equality], true)) return false;
@@ -175,7 +182,7 @@ final class record_projection
 		}
 		foreach ($this->providers as [$slot, $kind]) {
 			$type = self::provider_type($header, $slot, $kind);
-			if ($kind === generic_projection::table) {
+			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
 				if (!generic_call_binding::table_policy($type)) return false;
 			} elseif ($kind === generic_projection::equality) {
 				if (!generic_call_binding::equality_provider($type)) return false;
@@ -190,10 +197,20 @@ final class record_projection
 	}
 
 	/** STATIC METHODS */
+	/** Select independently projected places when a single collection receiver cannot describe the inputs. */
 	public static function applies(ast_function_declaration $fn): bool
 	{
-		return $fn->generic_method_origin || $fn->return_type_def() instanceof record_type_definition
-			|| array_any($fn->parameters, static fn($p) => $p->type_def() instanceof record_type_definition);
+		if ($fn->generic_method_origin || $fn->return_type_def() instanceof record_type_definition) return true;
+		// The single-receiver convention binds the first argument. Other collection places
+		// use the same declaration-ordered projections as parameters of a record method.
+		$first = ($fn->parameters[0] ?? null)?->type_def();
+		foreach ($fn->parameters as $parameter) {
+			$type = $parameter->type_def();
+			if ($type instanceof record_type_definition) return true;
+			if ($type !== $first && $parameter->mode !== passing_mode::value
+				&& ($type instanceof hash_type_definition || $type instanceof vector_type_definition)) return true;
+		}
+		return false;
 	}
 
 	/** Receiver and method parameters have independent identities, even for coincident substitutions. @return list<type_definition> */
@@ -217,7 +234,7 @@ final class record_projection
 	/** Recover the concrete provider type at the application boundary. */
 	public static function provider_type(ast_function_declaration $header, int|string $slot, generic_projection $kind): type_definition
 	{
-		if ($kind === generic_projection::table) return is_int($slot) ? $header->parameters[$slot]->type_def() : $header->parent->fields[$slot]->type_def();
+		if ($kind === generic_projection::table || $kind === generic_projection::entry) return is_int($slot) ? $header->parameters[$slot]->type_def() : $header->parent->fields[$slot]->type_def();
 		return match ($slot) {
 			'word' => type_registry::integer(),
 			'text' => type_string::instance(),

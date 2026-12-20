@@ -186,6 +186,60 @@ if ($methods) {
 	$changes[] = ['main',$main];
 	$changes[] = ['ops',$ops];
 	$changes[] = ['helper',$helper];
+
+	// Change only the physical needs of a leaf. Neither its public signature nor the
+	// intermediate caller changes when the chosen address moves between parameters.
+	$definition = $helper.'enum EvolvingWidth : int {case Low=1;case High=19;}
+		function write_leaf<T>(T &$a,T &$b,T $v):void {return;}
+		function push_leaf<T>(vector<T> &$v,T $next):void {$v->clear();}';
+	$forward = $ops.'class MutableBox {public EvolvingWidth $x=EvolvingWidth::Low;public byte $guard=99;}
+		function write_outer<T>(T &$a,T &$b,T $v):void {write_leaf<T>($b,$a,$v);}';
+	$invoke = '$h=new MutableBox();$i EvolvingWidth=EvolvingWidth::Low;$j EvolvingWidth=EvolvingWidth::High;
+		$v vector<EvolvingWidth> = [$i];write_outer<EvolvingWidth>($i,$h->x,$j);
+		push_leaf<EvolvingWidth>($v,$j);echo enum_value($i);echo enum_value($h->x);'.$main;
+	$changes[] = ['helper',$definition];
+	$changes[] = ['ops',$forward];
+	$changes[] = ['main',$invoke];
+	foreach (['$a=$v;','$b=$v;','$a=$v;$b=$v;'] as $body) {
+		$mutate = str_replace(['{return;}','$v->clear();'],['{'.$body.'}','$v[]=$next;'],$definition);
+		$changes[] = ['helper',$mutate];
+	}
+	foreach ([-129,70000,1099511627776,19] as $high)
+		$changes[] = ['helper',str_replace('High=19','High='.$high,$mutate)];
+	$changes[] = ['helper',$definition];
+	$changes[] = ['main',$main];
+	$changes[] = ['ops',$ops];
+	$changes[] = ['helper',$helper];
+
+	// A table lookup needs only the canonical value. Writing also needs the retained slot.
+	$definition = $helper.'function edit_table<V,K>(hash<V,K> &$h,K $k,V $next):V where K:HashKey {return $h[$k];}';
+	$forward = $ops.'data struct Editable<A,B> where A:HashKey {
+		public A $key; public B $flag;
+		public function relay<C>(hash<C,A> &$h,C $next):C {return edit_table<C,A>($h,$this->key,$next);}
+	}';
+	$invoke = '$obj Editable<string,bool> = {key:"x",flag:true};$x uint32=4100000000;$y uint32=19;
+		$tbl hash<uint32,string> = ["x"=>$x];echo $obj->relay<uint32>($tbl,$y);'.$main;
+	$table_start = count($changes);
+	$changes[] = ['helper',$definition];
+	$changes[] = ['ops',$forward];
+	$changes[] = ['main',$invoke];
+	$changes[] = ['helper',str_replace('return $h[$k];','$h[$k]=$next;return $h[$k];',$definition)];
+	$changes[] = ['helper',$definition];
+	$changes[] = ['main',$main];
+	$changes[] = ['ops',$ops];
+	$changes[] = ['helper',$helper];
+
+	// Move the same borrowed table between declaration positions and retarget the caller.
+	$definition = 'function late_entry<T,K>(K $key,T $next,hash<T,K> &$h):T where K:HashKey {return $h[$key];}';
+	$invoke = '$h hash<int32,int> = [];$x int32=-10;$h[4]=$x;echo (int)late_entry<int32,int>(4,$x,$h);'.$main;
+	$changes[] = ['ops',$ops.$definition];
+	$changes[] = ['main',$invoke];
+	$changes[] = ['ops',$ops.str_replace('return $h[$key];','$h[$key]=$next;return $h[$key];',$definition)];
+	$changes[] = ['main',$main];
+	$changes[] = ['ops',$ops.str_replace('K $key,T $next,hash<T,K> &$h','hash<T,K> &$h,K $key,T $next',$definition)];
+	$changes[] = ['main',str_replace('(4,$x,$h)','($h,4,$x)',$invoke)];
+	$changes[] = ['main',$main];
+	$changes[] = ['ops',$ops];
 }
 foreach ($changes as $i => [$path, $text]) {
 	file_put_contents("$app/$path.phs", $text);
@@ -200,6 +254,11 @@ foreach ($changes as $i => [$path, $text]) {
 		}
 	}
 	$files = $read("$root/resident");
+	if ($methods && $i >= $table_start+2 && $i <= $table_start+4) {
+		if (!preg_match('/scpp_g_Q_8_Editable_member_5_relay\(([^)]*d0[^)]*)\)/',implode("\n",$files),$signature)
+			|| str_contains($signature[1],'entry_table0') !== ($i===$table_start+3))
+			throw new RuntimeException("Unexpected transitive table slot $backend $policy $i");
+	}
 	if ($methods && $i >= 12) {
 		// Header-only use, indexed helper, header-only again, then direct field indexing.
 		if (!preg_match('/scpp_g_Q_6_Window_member_4_read\(([^)]*d0[^)]*)\)/',implode("\n",$files),$signature)

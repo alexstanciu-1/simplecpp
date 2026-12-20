@@ -63,6 +63,8 @@ def verify(work, mode):
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', native / 'owners.cpp'])
         if args.case == 'hash_nullable_coalesce_store':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp'])
+        if args.case == 'writable_records':
+            helpers.append(out / 'runtime_bindings.cpp')
         if args.case == 'hash_callback_capture':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
         if args.case == 'private_readers':

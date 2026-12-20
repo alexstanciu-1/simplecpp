@@ -100,13 +100,7 @@ final class Scalar_Cpp
 	{
 		if ($unit->algorithms || $unit->shared_imports) {
 			require_once __DIR__ . '/generics.php';
-			$bodies = $unit->algorithms + ($unit->visibility?->plans ?? []);
 			$this->module_headers['generic_storage'] ??= file_get_contents(__DIR__ . '/../native/generic_storage.hpp');
-			foreach ($bodies as $plan) {
-				if (!in_array($plan->collection, ['vector', 'rows', 'header'], true)) continue;
-				$this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
-
-			}
 			foreach ($unit->descriptors as $name => $projection) {
 				if ($name === 'equal_text') {
 					$this->uses_string_library = true;

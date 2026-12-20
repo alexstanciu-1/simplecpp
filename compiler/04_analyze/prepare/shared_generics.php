@@ -10,6 +10,7 @@ enum generic_projection
 	case delivery;
 	case equality;
 	case table;
+	case entry;
 	case storage;
 	case stride;
 	case initialize;
@@ -33,7 +34,7 @@ final class shared_generic_plan
 	public private(set) array $callees = [];
 
 	/** CONSTRUCTOR */
-	/** @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks @param array<int,true> $writes */
+	/** @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks @param array<int,true> $writes @param array<int,int> $destinations */
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) bool $worker_values,
 		public private(set) array $shapes, array $required = [], public private(set) int $snapshots = 0,
@@ -44,9 +45,10 @@ final class shared_generic_plan
 		public private(set) bool $equality = false, public private(set) bool $optional = false,
 		public private(set) ?record_projection $record = null,
 		public private(set) array $callbacks = [], public private(set) bool $vector_output = false, bool $insert = false,
-		public private(set) array $writes = [], bool $stride = false)
+		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false)
 	{
 		if ($stride) $this->uses['stride'] = true;
+		if ($entry) $this->uses['entry'] = true;
 		if ($insert) $this->uses['insert'] = true;
 		if ($replacement) $this->uses['replace'] = true;
 		if ($removal) $this->uses['remove'] = true;
@@ -70,6 +72,14 @@ final class shared_generic_plan
 	/** @return array<string,array{int|string,generic_projection}> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
+		$providers = $this->value_projections();
+		foreach ($this->destinations as $index => $slot) $providers["slot$index"] = [$slot, generic_projection::element];
+		return $providers;
+	}
+
+	/** @return array<string,array{int|string,generic_projection}> */
+	public function value_projections(): array
+	{
 		if ($this->record) return $this->record->providers;
 		if ($this->callbacks || $this->vector_output) {
 			$providers = [];
@@ -84,11 +94,16 @@ final class shared_generic_plan
 		if ($this->collection === 'hash') {
 			$projections = $this->table_only ? [] : ['d0' => [0, generic_projection::element]];
 			if ($this->key_snapshot) $projections['d1'] = [1, generic_projection::storage];
-			return $projections + ['table' => [1, generic_projection::table]];
+			$projections['table'] = [1, generic_projection::table];
+			if (isset($this->uses['entry'])) $projections['entry_table'] = [1, generic_projection::entry];
+			return $projections;
 		}
-		if (!$this->whole) return ['d0' => [$this->result, generic_projection::element]]
-			+ ($this->collection === 'vector' && isset($this->uses['stride']) ? ['stride0' => [$this->result, generic_projection::stride]] : [])
-			+ ($this->equality ? ['eq' => [$this->result, generic_projection::equality]] : []);
+		if (!$this->whole) {
+			$ordered = ['d0' => [$this->result, generic_projection::element]];
+			if ($this->collection === 'vector' && isset($this->uses['stride'])) $ordered['stride0'] = [$this->result, generic_projection::stride];
+			if ($this->equality) $ordered['eq'] = [$this->result, generic_projection::equality];
+			return $ordered;
+		}
 		$ordered = [];
 		foreach ($this->needs as $i) $ordered["d$i"] = [$i, $this->shapes ? generic_projection::storage : generic_projection::element];
 		return $ordered;
@@ -203,7 +218,8 @@ final class Shared_Generics
 			foreach ($summary->edges as $edge) {
 				$target = $this->methods[$edge->target] ?? $symbols->resolve('func:' . $edge->target);
 				$child = $target?->generic_summary;
-				if (!$child || $child->callbacks || $child->vector_output || ($child->equality && !$summary->record) || $child->optional) return null;
+				if (!$child || ($child->destinations && $summary->shapes)
+					|| $child->callbacks || $child->vector_output || ($child->equality && !$summary->record) || $child->optional) return null;
 				if (!$edge->same_receiver && $edge->collection !== ($child->collection !== null)) return null;
 				$next = [];
 				foreach ($edge->arguments as $argument) $next[] = is_int($argument) ? ($mapping[$argument] ?? $name . '#' . $argument) : $argument;
@@ -221,14 +237,14 @@ final class Shared_Generics
 						if ($plan->record->demand_count() !== $before) $changed = true;
 					}
 					if ($plan->whole) {
-						if (!$child->storage_only || $child->collection || $child->record) return null;
+						if ((!$child->storage_only && !$child->destinations) || $child->collection || $child->record) return null;
 						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) === null) return null;
 						if ($plan->propagate($child, $edge)) $changed = true;
 					}
 					if ($child->whole && !$plan->whole && !$plan->record) {
 						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) !== $plan->result) return null;
 					}
-					if ($plan->record || $plan->whole || $child->whole) $plan->observe_call($child);
+					if ($plan->record || $plan->whole || $child->whole || $child->destinations) $plan->observe_call($child);
 					if ($edge->collection && !$plan->record && $child->collection !== 'header') {
 						if ($child->collection === 'vector' && $edge->arguments !== [$plan->result]) return null;
 						if ($plan->collection !== $child->collection && !($plan->collection === 'header' && $child->collection === 'vector')) return null;

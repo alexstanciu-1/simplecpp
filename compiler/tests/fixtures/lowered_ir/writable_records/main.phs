@@ -35,4 +35,20 @@ foreach ($rooms as &$rate) {
     $changed = $rooms[5];
     echo "/", $changed[1];
 }
+// The native cursor still writes its key when the loop requests only a live value.
+$labels hash<string,int> = [4=>"first",8=>"second"];
+foreach ($labels as &$label) {
+    $label .= "-changed";
+}
+if ($labels[4] !== "first-changed" || $labels[8] !== "second-changed") { return 11; }
+$names hash<string,string> = ["one"=>"first","two\0key"=>"second"];
+foreach ($names as &$name) {
+    $name = "replacement longer than an inline string";
+    break;
+}
+if ($names["one"] !== "replacement longer than an inline string" || $names["two\0key"] !== "second") { return 12; }
+foreach ($names as $k => &$text) {
+    $text = $k;
+}
+if ($names["one"] !== "one" || $names["two\0key"] !== "two\0key") { return 13; }
 return 0;

@@ -14,8 +14,9 @@ Doc Status: planning
 | 8. Whole-value preparation and result delivery | Committed in `62f4692de` | [Operation requirements, visibility trials and measurements](measurements.md#goal-8-results) |
 | 9. Callback composition and independent vector results | Committed in `debc12911` | [Implementation counts, adapter scaling and performance](measurements.md#goal-9-results) |
 | 10. Capability composition | Committed in `e2d066fff` | [Matrix, performance and remaining method specializations](goal10.md) |
-| 11. Forward physical capabilities through record methods | Verified on dev002 within the existing declaration limits | [Consolidation, differential tests, measurements and open reference issues](goal11.md) |
-| 12. Scalar slots, field delivery and suspended operations | Verified on dev002 with mixed-width borrows open | [Results, width conflict and specialization controls](goal12.md) |
+| 11. Forward physical capabilities through record methods | Committed in `76360f0d8` | [Consolidation, differential tests, measurements and open reference issues](goal11.md) |
+| 12. Scalar slots, field delivery and suspended operations | Committed in `76360f0d8` | [Results, width conflict and specialization controls](goal12.md) |
+| 13. Physical destinations through shared calls | Verified on dev002, 4,278 shared applications in 4,518 cases. Concrete mixed-width borrows remain open | [Transfer, live aliases and width measurements](goal13.md) |
 
 ## Goal 1 scope
 

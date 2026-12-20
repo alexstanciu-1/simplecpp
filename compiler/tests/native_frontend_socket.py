@@ -29,13 +29,21 @@ def build_service(work, cxx, linker):
     manifest = fresh(tool, bundle)
     host, = [unit for source, unit in manifest['sources'].items() if source.endswith('/host.phs')]
     flags = [cxx, '-std=c++23', '-stdlib=libc++', '-I', ROOT/'runtime/generated/public']
-    def compile_adapter(name):
-        obj = work/f'{name}.o'
-        subprocess.run([*flags, '-Wall', '-Wextra', '-Werror', '-include', (bundle/host).with_suffix('.hpp'),
-                        '-c', transport/f'{name}.cpp', '-o', obj], check=True)
-        return obj
-
-    host_object = compile_adapter('host')
+    # Match the generated private call boundary, including the borrowed string input.
+    adapter = work/'adapter.cpp'
+    adapter.write_text("""
+#include "host.cpp"
+namespace scpp_scalar {
+void fn_host_directory() { App::host_directory_(); }
+void fn_host_listen() { App::host_listen_(); }
+scpp::string fn_host_request() { return App::host_request_(); }
+void fn_host_reply(scpp::string& value) { App::host_reply_(value); }
+void fn_host_close() { App::host_close_(); }
+}
+""")
+    host_object = work/'host.o'
+    subprocess.run([*flags, '-Wall', '-Wextra', '-Werror', '-I', transport,
+                    '-c', adapter, '-o', host_object], check=True)
     executable = work/'service'
     units = [bundle/unit for unit in manifest['translation_units'] if unit != host]
     subprocess.run([*flags, f'--ld-path={linker}', *units, host_object, *manifest['link_inputs'], '-o', executable],

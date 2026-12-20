@@ -37,6 +37,15 @@ trait Scalar_Llvm_Function
 				$slot = self::operand($s->slot);
 				return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $out, ptr $slot)", $id, $actions);
 			}
+			if ($s->word) {
+				$word = self::operand($s->word);
+				$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+				return "  %$id.width = load i64, ptr %$s->stride\n  %$id.small = icmp ult i64 %$id.width, 8\n"
+					. "  %$id.sink = select i1 %$id.small, ptr $word, ptr $out\n"
+					. $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr null, ptr %$id.sink)", $id, $actions)
+					. "  %$id.bytes = select i1 %$id.small, i64 %$id.width, i64 0\n"
+					. "  call void @llvm.memmove.p0.p0.i64(ptr $out, ptr $word, i64 %$id.bytes, i1 false)\n";
+			}
 			return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
 		}
 		if (in_array($s->op, ['count', 'empty', 'has', 'capacity', 'next'], true)) {
@@ -148,6 +157,20 @@ trait Scalar_Llvm_Function
 				$text .= "  store i64 " . self::operand($step->word) . ", ptr %out\n";
 				continue;
 			}
+			if ($step instanceof lowered_slot_input) {
+				// One width switch per unit. Keep the equal-width path visible to each caller.
+				$this->scalar_helpers['generic.slot.widen'] ??= "define internal void @generic.slot.widen(ptr %word, ptr %source, ptr %value) alwaysinline nounwind {\n"
+					. Llvm_Generics::integer_access(new Llvm_Control($this), 'word', 'source', 'value', false)
+					. "  ret void\n}\n";
+				$id = $flow->name('slot');
+				$source = $step->source->name;
+				$word = $step->word->name;
+				$text .= "  %$id.to = load i64, ptr %$step->slot\n  %$id.from = load i64, ptr %$step->value\n"
+					. "  %$id.same = icmp eq i64 %$id.to, %$id.from\n  br i1 %$id.same, label %$id.ready, label %$id.convert\n"
+					. "$id.convert:\n  call void @generic.slot.widen(ptr %$word, ptr %$source, ptr %$step->value)\n"
+					. "  br label %$id.ready\n$id.ready:\n  %{$step->address->name} = select i1 %$id.same, ptr %$source, ptr %$word\n";
+				continue;
+			}
 			if ($step instanceof collection_leaf) {
 				$text .= $this->collection_leaf($step, $flow, $actions);
 				continue;
@@ -189,7 +212,7 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				if ($step->action === element_action::bytes) {
-					$this->scalar_helpers['vector_replace'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+					$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 					$size = $flow->name('width');
 					$text .= "  %$size = load i64, ptr %$step->descriptor\n  call void @llvm.memmove.p0.p0.i64(ptr %$to, ptr %$from, i64 %$size, i1 false)\n";
 					continue;
@@ -201,7 +224,7 @@ trait Scalar_Llvm_Function
 					element_action::flag => "  %$to.byte = load i8, ptr %$from\n  %$to.flag = zext i8 %$to.byte to i64\n  store i64 %$to.flag, ptr %$to\n",
 					element_action::word => "  %$to.word = load i64, ptr %$from, align 1\n  store i64 %$to.word, ptr %$to\n",
 					element_action::widen => Llvm_Generics::integer_access($flow, $to, $from, $step->descriptor, false),
-					element_action::checked => Llvm_Generics::checked($flow, $actions, $to, $from, $step->descriptor),
+					element_action::checked => Llvm_Generics::checked($flow, $actions, $to, $from, $step->descriptor, $step->storage),
 				};
 				continue;
 			}

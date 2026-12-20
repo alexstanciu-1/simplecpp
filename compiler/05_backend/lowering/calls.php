@@ -126,13 +126,14 @@ trait Scalar_Calls
 			}
 			$result = $target->return_type_def();
 			if ($this->function->signature->shared) {
-				$signature = new scalar_signature($plan->name, $inputs, null, false, output: $plan->fixed_result ? 'i64' : 'element');
+				$signature = new scalar_signature($plan->name, $inputs, null, $result === type_void::instance(), output: $plan->fixed_result ? 'i64' : 'element');
 				if ($this->function->signature->shared->whole || $plan->whole) {
 					$providers = [];
 					foreach ($plan->needs as $i) $providers[] = $this->function->signature->shared->whole
 						? $this->descriptor_for($target->descriptor_type($plan, $i)) : 'd0';
-					$signature->forward_providers($plan, $providers);
-				} else $signature->forward_element($plan);
+				} else $providers = array_keys($plan->value_projections());
+				if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
+				$signature->forward_providers($plan, $providers);
 				return $signature;
 			}
 			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? 'i64';
@@ -607,6 +608,7 @@ trait Scalar_Calls
 		}
 		$ordered = $this->arguments($site, $signature, $receiver !== null);
 		if ($physical = $signature->projected) {
+			if ($physical->shared->destinations) $physical = $physical->for_destinations($ordered);
 			$out = $physical->void && !$signature->void ? ($destination ?? $this->function->place($signature->output)) : null;
 			$inputs = $commits = [];
 			$providers = array_combine(array_keys($physical->shared->projections()), $physical->descriptors);
@@ -639,11 +641,14 @@ trait Scalar_Calls
 			return $this->deliver_element($physical, $inputs, $destination);
 		}
 		if ($signature->shared !== null) {
+			if ($signature->shared->destinations && !$signature->forwarded) $signature = $signature->for_destinations($ordered);
 			foreach ($ordered as $i => $value) {
 				if ($value instanceof scalar_place) {
 					if (isset($signature->input_members[$i])) {
 						$ordered[$i] = $this->function->field($value, $signature->input_members[$i]);
 					}
+					// A live writable alias must remain observable through every borrow of the same slot.
+					if ($signature->shared->destinations) continue;
 					// Only adapt a normalized narrow borrow after all written arguments have run.
 					if ($signature->inputs[$i] === 'view'
 						&& $signature->shared->inputs[$i] === $signature->shared->result && $value->type === 'i64'
@@ -784,7 +789,7 @@ trait Scalar_Calls
 				}
 				if ($input instanceof generic_parameter_type) {
 					// A callee that writes an Integer parameter takes its own private copy.
-					$args[$slot] = $operand instanceof ast_name_expression && ($signature->inputs[$slot] === 'view' || $this->integer_element)
+					$args[$slot] = $operand instanceof ast_name_expression && ($signature->inputs[$slot] === 'view' || ($this->integer_element && !$signature->shared->destinations))
 						? $this->reference($operand) : $this->element_acquire($operand);
 					continue;
 				}

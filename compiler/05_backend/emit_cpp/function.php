@@ -116,7 +116,17 @@ trait Scalar_Cpp_Function
 				$text .= "    ::new (out) int64_t(" . $this->value($step->word) . ");\n";
 				continue;
 			}
+			if ($step instanceof lowered_slot_input) {
+				$source = $step->source->name;
+				$word = $step->word->name;
+				$d = "static_cast<const scpp_generic::element_descriptor*>($step->value)";
+				$text .= "    auto* {$step->address->name} = {$step->slot}->stride == {$step->value}->stride ? $source"
+					. " : ($word = {$d}->widen($source), static_cast<void*>(&$word));\n";
+				continue;
+			}
 			if ($step instanceof collection_leaf) {
+				// A single body can use both table and vector operations, in either parameter order.
+				if ($step->policy === null) $this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
 				$text .= Cpp_Generics::leaf($step, $this->value($step->index));
 				continue;
 			}
@@ -149,7 +159,7 @@ trait Scalar_Cpp_Function
 					element_action::word => "    __builtin_memcpy(&$to, $from, sizeof($to));\n",
 					element_action::widen => "    $to = {$d}->widen($from);\n",
 					element_action::truncate => "    __builtin_memcpy($to, scpp_generic::slot_bytes($from, {$step->descriptor}->stride), {$step->descriptor}->stride);\n",
-					element_action::checked => "    {$d}->checked($to, $from);\n",
+					element_action::checked => "    {$d}->checked($to, $from, *" . ($step->storage ?? $step->descriptor) . ");\n",
 				};
 				continue;
 			}

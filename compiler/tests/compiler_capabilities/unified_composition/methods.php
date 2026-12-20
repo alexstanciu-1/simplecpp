@@ -658,6 +658,12 @@ function policy_cases(): Generator
 		$source = '$p Duo<'.$a.','.$b.'> = {a:'.$key.',b:'.$new.'};$first hash<'.$b.','.$a.'> = ['.$key.'=>'.$old.'];'.
 			'$second hash<'.$b.','.$c.'> = ['.$third.'=>'.$new.'];$key '.$c.' = '.$third.';';
 		$call = '$r=$p->probe<'.$c.'>($first,$second,$key);';
+		$put='function inner<V,K>(hash<V,K> &$h,K $k,V $v):void where K:HashKey {$h[$k]=$v;}';
+		$writable='(hash<B,A> &$first,hash<B,C> &$second,C $key):void where C:HashKey';
+		yield "policyRelay/$a,$b,$c" => [$put.duo($writable,'inner<B,A>($first,$this->a,$second[$key]);',' where A:HashKey'),
+			$source.substr($call,3),'$first['.$key.']==='.$new.' && $second[$key]==='.$new];
+		yield "policyReverse/$a,$b,$c" => [$put.duo($writable,'inner<B,C>($second,$key,$first[$this->a]);',' where A:HashKey'),
+			$source.substr($call,3),'$second[$key]==='.$old.' && $first['.$key.']==='.$old];
 		$head = '(hash<B,A> &$first,const hash<B,C> &$second,C $key):';
 		$lookup = 'function inner<V,K>(const hash<V,K> &$h,K $k):V where K:HashKey {return $h[$k];}';
 		foreach ([
@@ -675,11 +681,20 @@ function policy_cases(): Generator
 }
 
 /** Interleave traversal, storage and forwarding. Parameter order cannot change either policy. */
-function bridge_cases(): Generator
+function bridge_cases(bool $words = false): Generator
 {
+	$values = $words ? [
+		'int32'=>['-1999999999','1111111111'],'uint32'=>['4100000000','1'],'uint16'=>['65535','1'],
+		'Shade'=>['Shade::Blue','Shade::Yellow'],'bool'=>['true','false'],
+	] : ['int'=>['11','22'],'string'=>['"managed value before"','"managed value after"']];
 	foreach (['int'=>['1','2'],'string'=>['"long one key"','"long two key"']] as $k=>[$a,$b]) {
-		foreach (['int'=>['11','22'],'string'=>['"managed value before"','"managed value after"']] as $v=>[$x,$y]) {
-			$start = '$p Duo<'.$k.',bool> = {a:'.$a.',b:false};$h hash<'.$v.','.$k.'> = ['.$a.'=>'.$x.','.$b.'=>'.$y.'];';
+		foreach ($values as $v=>[$x,$y]) {
+			$locals = '';
+			if ($words) {
+				$locals = '$x '.$v.'='.$x.';$y '.$v.'='.$y.';';
+				[$x,$y] = ['$x','$y'];
+			}
+			$start = $locals.'$p Duo<'.$k.',bool> = {a:'.$a.',b:false};$h hash<'.$v.','.$k.'> = ['.$a.'=>'.$x.','.$b.'=>'.$y.'];';
 			foreach ([true,false] as $first) {
 				$name = $first?'table':'vector';
 				foreach ([

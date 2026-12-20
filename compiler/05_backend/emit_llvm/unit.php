@@ -49,6 +49,8 @@ final class Scalar_Llvm
 	private array $implementations = [];
 	/** @var array<string,lowered_layout> */
 	private array $owned_layouts = [];
+	/** @var array<string,true> Layouts whose allocation explicitly takes the initializer address. */
+	private array $owner_initializers = [];
 	/** @var array<string,scalar_place> */
 	private array $imports = [];
 	/** @var array<string,lowered_global> */
@@ -127,7 +129,7 @@ final class Scalar_Llvm
 	/** Publish the local descriptor constants, shared definitions and external dependencies. */
 	private function generic_algorithms(structured_unit $unit): void
 	{
-		$this->definitions .= "%g.desc = type { i64, i64, ptr, ptr, ptr }\n";
+		$this->scalar_helpers['generic.descriptor'] = "%g.desc = type { i64, i64, ptr, ptr, ptr }\n";
 		$external = [];
 		foreach ($unit->shared_imports as $name => [$projections, $arity]) $external[$name] = [count($projections), $arity];
 		foreach ($unit->descriptors as $kind => $projection) {
@@ -344,7 +346,7 @@ final class Scalar_Llvm
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
 		}
 		foreach ($this->owned_layouts as $layout) {
-			if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
+			if (isset($this->owner_initializers[$layout->name]) || $layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
 				$attributes = $this->fallible_fields($layout) ? 'personality ptr @__gxx_personality_v0' : 'nounwind';
 				if ($attributes !== 'nounwind') $this->uses_personality = true;
 				$text .= "define internal void @init_$layout->name(ptr %raw, ptr %unused) $attributes {\n  store %$layout->name zeroinitializer, ptr %raw\n";

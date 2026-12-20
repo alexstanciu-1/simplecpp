@@ -65,7 +65,7 @@ $input file_stream = io_open("/dev/stdin", "rb");
 $output file_stream = io_open("/dev/stdout", "ab");
 while (true) {
 	$request = io_read_line($input);
-	if (!isset($request)) {
+	if (!is_success($request)) {
 		if (!io_eof($input)) throw Exception::make("Cannot read frontend request");
 		break;
 	}

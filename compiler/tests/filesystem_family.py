@@ -47,22 +47,22 @@ use function file_get_contents as read_bytes;
 if (!mkdir("dir") || mkdir("dir") || !is_dir("dir")) { return 1; }
 if (file_put_contents("dir/z", "b\0b") !== 3 || file_put_contents("dir/a", "") !== 0) { return 2; }
 if (read_bytes("dir/z") !== "b\0b" || file_get_contents("dir/a") !== "") { return 3; }
-if (isset(file_get_contents("absent")) || isset(file_put_contents("absent/f", ""))) { return 4; }
-if (!file_exists("dir/z") || !is_file("dir/z") || filesize("dir/a") !== 0 || isset(filesize("absent"))) { return 5; }
+if (is_success(file_get_contents("absent")) || is_success(file_put_contents("absent/f", ""))) { return 4; }
+if (!file_exists("dir/z") || !is_file("dir/z") || filesize("dir/a") !== 0 || is_success(filesize("absent"))) { return 5; }
 if (!touch("dir/z") || filesize("dir/z") !== 3 || !touch("new") || !unlink("new")) { return 6; }
-if (filemtime("stamp") !== 1000000000 || isset(filemtime("absent"))) { return 7; }
+if (filemtime("stamp") !== 1000000000 || is_success(filemtime("absent"))) { return 7; }
 if (!copy("dir/z", "dir/a") || !rename("dir/a", "dir/b") || read_bytes("dir/b") !== "b\0b") { return 8; }
-if (dirname("dir/b") !== "dir" || basename("dir/b") !== "b" || isset(realpath("absent"))) { return 9; }
-if (!isset(realpath("dir")) || !is_link("dangling") || file_exists("dangling") || !unlink("dangling")) { return 10; }
+if (dirname("dir/b") !== "dir" || basename("dir/b") !== "b" || is_success(realpath("absent"))) { return 9; }
+if (!is_success(realpath("dir")) || !is_link("dangling") || file_exists("dangling") || !unlink("dangling")) { return 10; }
 if (rmdir("dir/z") || unlink("dir") || rmdir("dir") || !is_file("dir/z")) { return 11; }
 $listing result_or_false<vector<string>> = scandir("dir");
-if (!isset($listing) || isset(scandir("absent"))) { return 12; }
+if (!is_success($listing) || is_success(scandir("absent"))) { return 12; }
 $names vector<string> = $listing;
 if (count($names) !== 2 || $names[0] !== "b" || $names[1] !== "z") { return 13; }
 if (!unlink("dir/b") || !unlink("dir/z") || unlink("dir") || !is_dir("dir")) { return 14; }
 $empty vector<string> = scandir("dir");
 if (count($empty) !== 0 || !rmdir("dir")) { return 15; }
-if (is_file("stamp\0suffix") || file_exists("stamp\0suffix") || isset(realpath("stamp\0suffix"))) { return 16; }
+if (is_file("stamp\0suffix") || file_exists("stamp\0suffix") || is_success(realpath("stamp\0suffix"))) { return 16; }
 if (dirname("leaf") !== "" || basename("dir/") !== "" || basename("dir/x\0b") !== "x\0b") { return 17; }
 if (copy("absent", "stamp") || copy("stamp", "dir-link") || rmdir("dir-link")) { return 18; }
 return snapshot_check();
@@ -71,14 +71,14 @@ return snapshot_check();
 int snapshot_check() {
     if (fs_is_windows() || !fs_mkdir("empty-dir") || !fs_remove("empty-dir") || fs_exists("empty-dir")) { return 19; }
     result<string> read = fs_read_snapshot("stamp", 1000000000, 0);
-    if (!isset(read) || read !== "" || isset(fs_read_snapshot("stamp", 0, 0))
-        || isset(fs_read_snapshot("stamp", 1000000000, 1))
-        || isset(fs_read_snapshot("stamp-link", 1000000000, 0))) { return 20; }
+    if (!is_success(read) || read !== "" || is_success(fs_read_snapshot("stamp", 0, 0))
+        || is_success(fs_read_snapshot("stamp", 1000000000, 1))
+        || is_success(fs_read_snapshot("stamp-link", 1000000000, 0))) { return 20; }
     return 0;
 }
 ''' if sys.platform.startswith('linux') else '''
 int snapshot_check() {
-    return isset(fs_read_snapshot("stamp", 1000000000, 0)) ? 20 : 0;
+    return is_success(fs_read_snapshot("stamp", 1000000000, 0)) ? 20 : 0;
 }
 ''')
     (work / 'dangling').symlink_to('missing')

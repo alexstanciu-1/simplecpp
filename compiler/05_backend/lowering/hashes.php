@@ -1114,7 +1114,9 @@ trait Lowered_Hashes
 		}
 		$id = spl_object_id($s);
 		$transport = $this->optional_hash_transport($out);
-		$advance = function ($hit, $miss) use ($borrow, $application, $s, $table, $position, $limit, $transport, $key, $source) {
+		// Native string tables select by writing a key even when the loop binds only the value.
+		$select_key = $s->key !== null || self::string_hash($type);
+		$advance = function ($hit, $miss) use ($borrow, $application, $s, $table, $position, $limit, $transport, $key, $source, $select_key) {
 			if ($source !== null) {
 				$check = $this->label('live_source');
 				$this->function->instructions[] = new lowered_branch('slt', $this->function->load($position), $limit, $check, $miss);
@@ -1123,7 +1125,7 @@ trait Lowered_Hashes
 			}
 			if ($borrow) {
 				$args = [$table, $position, $limit];
-				if ($s->key !== null) $args[] = $key;
+				if ($select_key) $args[] = $key;
 				$ready = $this->function->define(scalar_opcode::hash_select, $args);
 			} elseif ($application && $s->key === null) {
 				$ready = $this->function->define(scalar_opcode::hash_next_value, [$table, $position, $limit, $transport]);

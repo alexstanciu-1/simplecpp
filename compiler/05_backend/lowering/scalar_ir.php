@@ -402,8 +402,8 @@ final class scalar_signature
 	{
 		$this->shared = $plan;
 		foreach ($plan->projections() as [$i, $projection]) {
-			$type = $projection === generic_projection::table ? $binding->parameter_type(0) : $binding->descriptor_type($plan, $i);
-			$this->bind_projection($projection, $type, $i === $plan->result);
+			$type = $projection === generic_projection::table || $projection === generic_projection::entry ? $binding->parameter_type(0) : $binding->descriptor_type($plan, $i);
+			$this->bind_projection($projection, $type, $i === ($plan->collection === 'hash' ? 0 : $plan->result));
 		}
 		foreach ($plan->inputs as $index => $slot) {
 			$input = $binding->parameter_type($index);
@@ -420,6 +420,24 @@ final class scalar_signature
 		if ($plan->fixed_result) $this->result_slot = 'i64';
 	}
 
+	/** A normalized local and a compact field can both be bound to the same writable parameter.
+	 * Keep the published signature immutable across independent calls. @param list<scalar_place|string> $arguments */
+	public function for_destinations(array $arguments): self
+	{
+		$bound = $this;
+		$position = count($this->descriptors) - count($this->shared->destinations);
+		foreach ($this->shared->destinations as $index => $_) {
+			$place = $arguments[$index];
+			if ($place instanceof scalar_place && $place->type === 'i64'
+				&& in_array(substr($this->descriptors[$position], strlen('element_')), lowered_layout::NARROW_WORDS, true)) {
+				if ($bound === $this) $bound = clone $this;
+				$bound->descriptors[$position] = 'element_i64';
+			}
+			++$position;
+		}
+		return $bound;
+	}
+
 	/** Free calls and record projections share one physical provider selection. */
 	private function bind_projection(generic_projection $projection, type_definition $type, bool $result): void
 	{
@@ -428,6 +446,7 @@ final class scalar_signature
 				? carrier_storage::direct_name($type) : generic_call_binding::equality_provider($type)),
 			generic_projection::initialize => 'init_' . generic_collection_layout::of($type)->value,
 			generic_projection::table => 'policy_' . generic_call_binding::table_policy($type),
+			generic_projection::entry => 'element_' . ($type->normalized_word_table() ? 'i64' : $this->element_storage($type->value_type, false)),
 			generic_projection::stride => 'element_' . $this->element_storage($type, false),
 			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
 				&& record_type_definition::struct_field_type($type) !== $type ? 'element_required'
@@ -531,7 +550,7 @@ final class scalar_function
 	public array $places = [];
 	/** @var array<string,string> Forwarding storage with size and alignment supplied by the caller. */
 	public array $forwarded_storage = [];
-	/** @var list<lowered_element|collection_leaf|integer_quotient|element_comparison|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
+	/** @var list<lowered_element|lowered_slot_input|collection_leaf|integer_quotient|element_comparison|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
 	public array $instructions = [];
 	/** @var array<string,scalar_signature> Direct call dependencies. */
 	public array $signatures = [];

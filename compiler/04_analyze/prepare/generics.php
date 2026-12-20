@@ -252,14 +252,16 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$unified = Generic_Policy::route() === 'unified';
 		if ($unified) require_once __DIR__ . '/shared_generics.php';
 		$collection = $unified ? Element_Contract::receiver($fn) : null;
-		$ordinary = $unified && ($collection || in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true) || in_array($fn->return_type_def(), $binders, true))
+		$reference = $unified && Element_Contract::has_destination($fn);
+		$ordinary = $unified && ($collection || ($reference && $fn->return_type_def() === type_void::instance()) || in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true) || in_array($fn->return_type_def(), $binders, true))
 			&& array_all($arguments, self::element_provider(...));
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
 		$vector = count($binders) === 1 && $receiver instanceof vector_type_definition && $receiver->element_type === $binders[0];
 		// Header observations borrow the receiver. Its element never crosses the call boundary.
 		if (!$vector && !$ordinary) foreach ($arguments as $type) if (!self::addressable($type)) return null;
 		foreach ($fn->parameters as $i => $p) {
-			if (($p->mode === passing_mode::reference && !($vector && $i === 0) && !($collection && $p->type_def() === $collection)) || $p->effective_default() !== null) return null;
+			if (($p->mode === passing_mode::reference && !($ordinary && $reference && $p->type_def() instanceof generic_parameter_type)
+				&& !($vector && $i === 0) && !($collection && $p->type_def() === $collection)) || $p->effective_default() !== null) return null;
 			$input = $p->type_def();
 			if ($ordinary && $input instanceof callback_type_definition) {
 				$concrete = $binding->substitute($binders, $input);
@@ -273,8 +275,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				$binding->parameters[] = $concrete;
 				continue;
 			}
+			$key = $collection instanceof hash_type_definition && $input === $collection->key_type;
 			if ($ordinary && ($input instanceof generic_parameter_type || ($p->mode === passing_mode::value
-				&& ($input === type_registry::integer() || $input === type_bool::instance())))) {
+				&& ($key || $input === type_registry::integer() || $input === type_bool::instance())))) {
 				$binding->parameters[] = $binding->substitute($binders, $input);
 				continue;
 			}
@@ -291,7 +294,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$binding->parameters[] = $type;
 		}
 		$result = $fn->return_type_def();
-		$fixed = ($vector || $collection) && ($result === type_bool::instance() || $result === type_void::instance())
+		$fixed = ($vector || $collection || $reference) && ($result === type_bool::instance() || $result === type_void::instance())
 			|| ($ordinary && ($result === type_bool::instance() || $result instanceof type_nullable_int64));
 		if (!$fixed && !($collection instanceof hash_type_definition && $result === $collection->value_type) && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
@@ -316,14 +319,14 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		};
 	}
 
-	/** A read may copy a compact enum from a wider slot. Insertion still requires the retained slot representation.
+	/** A vector can widen a compact tag on delivery. Other elements need a compatible physical transfer.
 	 * @param array<string,true> $uses */
 	public static function vector_operations(type_definition $element, array $uses, bool $slots): bool
 	{
 		if (isset($uses['remove']) && !vector_storage_kind::removable($element)) return false;
 		if (!$slots && !isset($uses['insert'])) return true;
 		if (isset($uses['replace'])) return vector_storage_kind::replaceable($element);
-		return vector_storage_kind::transferable($element) || (!isset($uses['insert']) && $element instanceof enum_type_definition);
+		return vector_storage_kind::transferable($element);
 	}
 
 	/** Only representations with established exact equality use this projection. */
@@ -347,7 +350,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		if (!$type instanceof hash_type_definition) return null;
 		if ($type->value_type === type_registry::integer() && Resolved_Value::storage_mode($type->key_type) === value_storage_mode::shared) return 'hash_owner';
-		if (!($layout = generic_collection_layout::of($type))) return null;
+		if (!($layout = generic_collection_layout::of($type) ?? $type->normalized_word_table())) return null;
 		return $layout === generic_collection_layout::hash_vector ? $layout->value : substr($layout->cpp(), strlen('scpp::'));
 	}
 

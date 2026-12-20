@@ -86,7 +86,8 @@ enum element_action
 final class lowered_element implements lowered_operation
 {
 	public function __construct(public private(set) element_action $action, public private(set) scalar_place $to,
-		public private(set) scalar_place $from, public private(set) string $descriptor = 'd0', public private(set) bool $destination_parameter = false, public private(set) bool $address_of_source = false)
+		public private(set) scalar_place $from, public private(set) string $descriptor = 'd0', public private(set) bool $destination_parameter = false,
+		public private(set) bool $address_of_source = false, public private(set) ?string $storage = null)
 	{
 	}
 
@@ -188,26 +189,60 @@ trait Lowered_Elements
 		}
 	}
 
+	/** Locals and private copies have canonical storage. A reference keeps the caller's slot. */
+	private static function destination_provider(ast_local_binding $local): ?string
+	{
+		return $local instanceof ast_parameter_declaration && $local->mode === passing_mode::reference ? "slot$local->id" : null;
+	}
+
+	/** Forward a live caller slot through an arbitrary parameter permutation.
+	 * @param list<string> $providers @return list<string> */
+	private function forward_destinations(ast_call_expression $site, shared_generic_plan $plan, array $providers): array
+	{
+		foreach ($plan->destinations as $index => $_) {
+			$argument = $site->arguments[isset($site->named) ? array_search($index, $site->named->slots, true) : $index];
+			$local = $argument instanceof ast_name_expression ? $argument->local_binding() : null;
+			$source = $local ? self::destination_provider($local) : null;
+			$providers[] = $source ?? $this->iteration_destination($local) ?? $this->element_descriptor($argument->type_def());
+		}
+		return $providers;
+	}
+
+	/** A writable iteration binding retains its collection's physical width when forwarded. */
+	private function iteration_destination(?ast_local_binding $local): ?string
+	{
+		if (!$local instanceof ast_writable_element) return null;
+		$source = $local->parent->source_value;
+		return $source->type_def() instanceof hash_type_definition
+			? 'entry_' . $this->table_policy($source) : $this->slot_stride($local->type_def());
+	}
+
 	/** Named values have a live source. Acquire other expressions before committing the replacement. */
 	private function replace_element(ast_assignment_statement $statement): void
 	{
-		$type = $statement->local_def()->type_def();
-		$target = $this->locals[spl_object_id($statement->local_def())];
-		$provider = $this->element_descriptor($type);
+		$local = $statement->local_def();
+		$type = $local->type_def();
+		$target = $this->locals[spl_object_id($local)];
+		$destination = self::destination_provider($local);
+		$storage = $destination ?? $this->iteration_destination($local);
+		$provider = $storage ?? $this->element_descriptor($type);
 		$value = $statement->value;
 		if ($value instanceof ast_name_expression && $value->type_def() === $type) {
-			$this->function->instructions[] = new lowered_element(element_action::replace, $target, $this->reference($value), $provider);
+			$source = $this->reference($value);
+			if ($storage) $source = $this->slot_input($source, $type, $storage);
+			$this->function->instructions[] = new lowered_element(element_action::replace, $target, $source, $provider, $destination !== null);
 			return;
 		}
-		$this->scoped(function () use ($value, $type, $target, $provider) {
+		$this->scoped(function () use ($value, $type, $target, $provider, $storage, $destination) {
 			$temp = $this->function->place('element');
 			$this->element_construct($temp, $value, $type);
-			$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp, $provider);
+			if ($storage) $temp = $this->slot_input($temp, $type, $storage);
+			$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp, $provider, $destination !== null);
 		});
 	}
 
 	/** Arm managed cleanup only after acquisition succeeds. */
-	private function element_acquire(ast_expression $value, string $descriptor = 'd0', ?type_definition $target = null): scalar_place
+	private function element_acquire(ast_expression $value, string $descriptor = 'd0', ?type_definition $target = null, bool $vector_slot = false): scalar_place
 	{
 		$slot = $this->function->place('element');
 		$plan = $this->function->signature->shared;
@@ -218,16 +253,25 @@ trait Lowered_Elements
 		}
 		if ($plan->whole || $plan->callbacks || $plan->vector_output) $descriptor = $this->descriptor_for($value->type_def());
 		if ($plan->whole || ($plan->storage_only && $plan->edges)) $this->function->forwarded_storage[$slot->name] = $descriptor;
-		if ($plan->record) {
+		// A vector-to-vector snapshot can stay in its retained representation until delivery.
+		$retained = $vector_slot && $value instanceof ast_index_expression && $value->type_def() === $target
+			&& $value->receiver->type_def() instanceof vector_type_definition;
+		if ($retained) {
+			$descriptor = $this->slot_stride($target);
+			$this->collection_access($value, $slot, $descriptor);
+		} elseif ($plan->record) {
 			$target ??= $value->type_def();
 			$descriptor = $this->descriptor_for($target);
 			$this->element_construct($slot, $value, $target);
 		} elseif ($plan->whole || $descriptor === 'd0') $this->element_construct($slot, $value);
-		else $this->function->instructions[] = new lowered_element(element_action::copy, $slot, $this->reference($value), $descriptor);
+		else {
+			$from = $this->reference($value);
+			$this->function->instructions[] = new lowered_element(element_action::copy, $slot, $from, $descriptor, address_of_source: $from->type === 'i64');
+		}
 		if ($this->integer_element && ($plan->record ? $target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER) : $descriptor === 'd0')) return $slot;
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $slot);
 		++$this->next_guard;
-		return $slot;
+		return $vector_slot && !$retained ? $this->slot_input($slot, $target) : $slot;
 	}
 
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
@@ -319,17 +363,26 @@ trait Lowered_Elements
 	/** Check a selected place before evaluating the RHS and commit only on success. */
 	private function element_compound(ast_assignment_statement $site): void
 	{
+		$destination = $storage = null;
 		if ($site instanceof ast_index_compound) {
+			$type = $site->target->type_def();
 			$base = $this->reference($site->target->receiver);
 			$slot = $this->function->temporary_place('element');
-			$this->function->instructions[] = new collection_leaf('slot', $base, $this->value($site->target->index), slot: $slot, stride: $this->slot_stride($site->target->type_def()));
-		} else $slot = $this->locals[spl_object_id($site->local_def())];
-		$descriptor = $this->element_descriptor($site instanceof ast_index_compound ? $site->target->type_def() : $site->local_def()->type_def());
+			$this->function->instructions[] = new collection_leaf('slot', $base, $this->value($site->target->index), slot: $slot, stride: $this->slot_stride($type));
+		} else {
+			$local = $site->local_def();
+			$type = $local->type_def();
+			$slot = $this->locals[spl_object_id($local)];
+			$destination = self::destination_provider($local);
+			$storage = $destination ?? $this->iteration_destination($local);
+		}
+		$descriptor = $this->element_descriptor($type);
 		$left = $this->element_load($slot, $descriptor);
 		$value = $this->element_calculation($site->operator, $left, $this->value($site->value), $site->execution_type());
 		$word = $this->function->place();
 		$this->function->store($word, $value);
-		$this->function->instructions[] = new lowered_element(element_action::checked, $slot, $word, $descriptor);
+		// Check the declared width before committing to a possibly wider caller slot.
+		$this->function->instructions[] = new lowered_element(element_action::checked, $slot, $word, $descriptor, $destination !== null, storage: $storage);
 	}
 
 	private function element_word(ast_expression $value): string

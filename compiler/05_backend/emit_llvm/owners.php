@@ -36,6 +36,7 @@ trait Llvm_Owners
 			};
 			if (($layout = $op->default_layout) !== null) {
 				$fn = 'construct_record';
+				$this->owner_initializers[$layout->name] = true;
 				$arg = "null, i64 ptrtoint (ptr getelementptr (%$layout->name, ptr null, i32 1) to i64), ptr @init_$layout->name, ptr @destroy_fields_$layout->name";
 			} elseif (($initial = $op->initial_value) !== null) {
 				$fn = 'value';

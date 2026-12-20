@@ -172,6 +172,8 @@ function selection_checks(): Generator
 class Probe {public TYPE $x=LOW;}
 function rebind(Probe &$p,TYPE $next):TYPE {$p=new Probe();$p->x=$next;return $next;}
 function update(Probe &$p,TYPE $next):TYPE {$p->x=$next;return $next;}
+function replace_owner(Probe &$p,TYPE $next):TYPE {$p=new Probe();return $next;}
+function fail_arg(Probe &$p):TYPE {$p=new Probe();throw new Exception("interrupted");}
 PHS;
 		$setup = '';
 		if ($mode==='method') {
@@ -182,6 +184,10 @@ PHS;
 			$declarations .= ($mode==='method'?'public ':'').'function pick_'.$name.($ordinary?'':'<T>').
 				'('.$param.','.$t.' $dummy):'.$t.' {return $v;}';
 		}
+		$prefix=($mode==='method'?'public ':'').'function ';
+		$suffix=$ordinary?'':'<T>';
+		$declarations.=$prefix.'store_view'.$suffix.'('.$t.' &$out,'.$t.' $next):'.$t.' {$out=$next;return $out;}';
+		$declarations.=$prefix.'store_old'.$suffix.'('.$t.' &$out,'.$t.' $next):'.$t.' {$old '.$t.'=$out;$out=$next;return $old;}';
 		if ($mode==='method') $declarations .= '}';
 		$checks = [];
 		foreach (['read'=>'$p->x,$b','rebind'=>'$p->x,rebind($p,$b)','borrow'=>'$x,$b',
@@ -189,6 +195,13 @@ PHS;
 			$fn=$call.($case==='swap'?'pick_snapshot':'pick_view').$bind;
 			$checks[$case]=$setup.'$x TYPE=$a;$r='.$fn.'('.$args.');if($r!=='.($case==='observe'?'$b':'$a').'){return 1;}';
 		}
+		$write=$call.'store_view'.$bind;
+		$read=$call.'store_old'.$bind;
+		$checks['store_rebind']=$setup.'$keep=$p;$r='.$write.'($p->x,replace_owner($p,$b));if($p->x!==$a||$r!==$b||$keep->x!==$b){return 1;}';
+		$checks['store_last']=$setup.'$r='.$write.'($p->x,replace_owner($p,$b));if($p->x!==$a||$r!==$b){return 1;}';
+		$checks['store_prior']=$setup.'$r='.$read.'($p->x,update($p,$b));if($r!==$b||$p->x!==$b){return 1;}';
+		$checks['store_throw']=$setup.'$keep=$p;try{'.$write.'($p->x,fail_arg($p));return 1;}catch(Exception $e){if($p->x!==$a||$keep->x!==$a){return 2;}}';
+		$checks['store_alias']=$setup.'$keep=$p;$r='.$read.'($p->x,$b);if($r!==$a||$keep->x!==$b){return 1;}';
 		yield $mode=>[$declarations,$checks];
 	}
 }
@@ -265,5 +278,5 @@ if (!$diagnostic) foreach (selection_checks() as $mode=>[$definitions,$checks]) 
 		$total+=reference_group($root,"selection_{$mode}_$type",$type,$sample,$definitions,$checks);
 	}
 }
-if ($total !== ($diagnostic?79:1082)) throw new RuntimeException('Unexpected reference matrix size');
+if ($total !== ($diagnostic?79:1127)) throw new RuntimeException('Unexpected reference matrix size');
 echo "$total reference cases\n";

@@ -13,9 +13,9 @@ for route in unified 0; do
     blocked=0
     required=0
     while read -r group backend result; do
-        # A compact field already has a descriptor for these read-only operations.
+        # A compact field already has a descriptor for these reads and writes.
         # A new lowering diagnostic here is a regression even if the totals still balance.
-        if [[ $route == unified && $group =~ ^slots_[^_]+_(view|forward|equal)_field$ ]]; then
+        if [[ $route == unified && $group =~ ^slots_[^_]+_(view|forward|equal|write)_field$ ]]; then
             if [[ $result != passed ]]; then
                 echo "Lost a working compact borrow for $group $backend" >&2
                 exit 1
@@ -32,6 +32,6 @@ for route in unified 0; do
         fi
     done <"$out.log"
     echo "$route  $run native passes  $blocked unavailable reference layouts"
-    [[ $route != unified || $required == 48 ]]
+    [[ $route != unified || $required == 64 ]]
     [[ $((run+blocked)) == 158 && $status == $((blocked>0)) ]]
 done

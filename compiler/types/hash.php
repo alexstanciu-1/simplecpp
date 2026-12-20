@@ -25,6 +25,20 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	}
 
 	/** METHODS */
+	/** The existing integer tables normalize small values, except for the separately published byte table. */
+	public function normalized_word_table(): ?generic_collection_layout
+	{
+		$value = $this->value_type;
+		if ($value === type_uint8::instance() && $this->key_type === type_int64::instance()) return null;
+		if ($value !== type_bool::instance() && !$value->integer_fits_int64()
+			&& !($value instanceof enum_type_definition && $value->storage()->integer_fits_int64())) return null;
+		return match ($this->key_type) {
+			type_int64::instance() => generic_collection_layout::hash_int64,
+			type_string::instance() => generic_collection_layout::hash_string,
+			default => null,
+		};
+	}
+
 	public function supports_value_copy(): bool
 	{
 		return $this->key_type->supports_value_copy() && $this->value_type->supports_value_copy();

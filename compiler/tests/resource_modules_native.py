@@ -107,7 +107,7 @@ if sys.argv[2] == 'io':
     ])
 
 if sys.argv[2] == 'process' and not sys.platform.startswith('linux'):
-    prove('process', '$a vector<string> = []; if(isset(process_start("/bin/true",$a,"",0))){return 1;} return 0;',
+    prove('process', '$a vector<string> = []; if(is_success(process_start("/bin/true",$a,"",0))){return 1;} return 0;',
           'process_start("/bin/true",[],"",0)')
 
 if sys.argv[2] == 'process' and sys.platform.startswith('linux'):
@@ -130,32 +130,32 @@ if($binary!=="a\0b" || $empty!==""){return 11;}
 try {shell_exec("printf x\0ignored");return 12;} catch(Exception $error){}
 $args vector<string> =[];
 $h process_handle=process_start("/bin/cat",$args,"a\0b",0); $alias=$h;
-$done bool=process_poll($h); while(!$done){$done=process_poll($alias);}
+$done bool=process_poll($h); while(!$done){$done=(bool)process_poll($alias);}
 $o process_output=process_result($alias); $ok bool=process_close($h);
-if(!$ok || isset(process_poll($alias)) || $o->stdout_text!=="a\0b" || $o->exit_code!==0){return 1;}
-$ok=process_close($alias); if(!$ok || isset(process_start("/missing/scpp-program",$args,"",0))){return 2;}
+if(!$ok || is_success(process_poll($alias)) || $o->stdout_text!=="a\0b" || $o->exit_code!==0){return 1;}
+$ok=(bool)process_close($alias); if(!$ok || is_success(process_start("/missing/scpp-program",$args,"",0))){return 2;}
 $args=["-c","echo problem >&2; exit 127"];
-$h=process_start("/bin/sh",$args,"",0,"/tmp");
-$done=process_poll($h); while(!$done){$done=process_poll($h);}
-$o=process_result($h); if($o->exit_code!==127 || $o->stderr_text!=="problem\n"){return 3;}
-$args=["10"]; $h=process_start("/bin/sleep",$args,"",1);
-$done=process_poll($h); while(!$done){$done=process_poll($h);}
-$o=process_result($h); if(!$o->timed_out || $o->stopped){return 4;}
-$h=process_start("/bin/sleep",$args,"",0); $done=process_poll($h);
-if($done || isset(process_result($h))){return 5;}
-$ok=process_stop($h); $done=process_poll($h); while(!$done){$done=process_poll($h);}
-$o=process_result($h); if(!$ok || !$o->stopped || $o->timed_out || $o->signal===0){return 6;}
+$h=(process_handle)process_start("/bin/sh",$args,"",0,"/tmp");
+$done=(bool)process_poll($h); while(!$done){$done=(bool)process_poll($h);}
+$o=(process_output)process_result($h); if($o->exit_code!==127 || $o->stderr_text!=="problem\n"){return 3;}
+$args=["10"]; $h=(process_handle)process_start("/bin/sleep",$args,"",1);
+$done=(bool)process_poll($h); while(!$done){$done=(bool)process_poll($h);}
+$o=(process_output)process_result($h); if(!$o->timed_out || $o->stopped){return 4;}
+$h=(process_handle)process_start("/bin/sleep",$args,"",0); $done=(bool)process_poll($h);
+if($done || is_success(process_result($h))){return 5;}
+$ok=(bool)process_stop($h); $done=(bool)process_poll($h); while(!$done){$done=(bool)process_poll($h);}
+$o=(process_output)process_result($h); if(!$ok || !$o->stopped || $o->timed_out || $o->signal===0){return 6;}
 $input string=str_repeat("I\0",1048576);
 $args=["-c",CHILD_SCRIPT];
-$h=process_start(PYTHON_EXE,$args,$input,0);
-$done=process_poll($h); while(!$done){$done=process_poll($h);}
-$o=process_result($h);
+$h=(process_handle)process_start(PYTHON_EXE,$args,$input,0);
+$done=(bool)process_poll($h); while(!$done){$done=(bool)process_poll($h);}
+$o=(process_output)process_result($h);
 if($o->exit_code!==0 || $o->stdout_text!==(str_repeat("O\0",524288).$input)){return 7;}
 if($o->stderr_text!==str_repeat("E\0",524288)){return 8;}
 $args=["-c","import os, sys; print(os.getcwd(), *sys.argv[1:], sep=chr(10))","",'a b;$x'];
-$h=process_start(PYTHON_EXE,$args,"",0,"/tmp");
-$done=process_poll($h); while(!$done){$done=process_poll($h);}
-$o=process_result($h);
+$h=(process_handle)process_start(PYTHON_EXE,$args,"",0,"/tmp");
+$done=(bool)process_poll($h); while(!$done){$done=(bool)process_poll($h);}
+$o=(process_output)process_result($h);
 if($o->exit_code!==0 || $o->stdout_text!==("/tmp\n\n".'a b;$x'."\n")){return 9;}
 return 0;
 '''.replace('CHILD_SCRIPT', json.dumps(child)).replace('PYTHON_EXE', json.dumps(sys.executable)),
@@ -259,7 +259,7 @@ $stream file_stream=fopen("FILE","wb"); $written int=fwrite($stream,"x\0y");
 if(!fclose($stream) || $written!==3){return 1;}
 $curl curl_handle=curl_init("URL"); $payload string=curl_exec($curl);
 $args vector<string> = []; $child process_handle=process_start("/bin/cat",$args,$payload,0);
-$done bool=process_poll($child); while(!$done){$done=process_poll($child);}
+$done bool=process_poll($child); while(!$done){$done=(bool)process_poll($child);}
 $capture process_output=process_result($child);
 if(!matches($capture->stdout_text)){return 2;} return 0;
 '''.replace('FILE', str(path)).replace('URL', path.as_uri()), 'fopen("a","r")',

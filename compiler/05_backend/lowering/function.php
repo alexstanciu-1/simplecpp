@@ -158,7 +158,7 @@ final class Scalar_Function_Lowering
 		}
 		foreach ($fn->parameters as $i => $p) {
 			if ($projection) continue;
-			if ($p->type_def() instanceof generic_parameter_type || ($this->function->signature->shared && ($p->type_def() instanceof callback_type_definition || Generic_Capabilities::symbolic($p->type_def())))) {
+			if (($this->function->signature->shared->inputs[$i] ?? -1) >= 0 || $p->type_def() instanceof generic_parameter_type) {
 				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'element');
 				continue;
 			}
