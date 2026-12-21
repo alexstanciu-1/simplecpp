@@ -48,6 +48,9 @@ trait Scalar_Llvm_Function
 			}
 			return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
 		}
+		if ($s->op === 'append' && $s->word) {
+			return $this->append_staged_word($base, $input, self::operand($s->word), $id, $flow, $actions);
+		}
 		if (in_array($s->op, ['count', 'empty', 'has', 'capacity', 'next'], true)) {
 			$text = self::vector_header($base, $id, $s->op === 'capacity');
 			if ($s->op === 'next') {

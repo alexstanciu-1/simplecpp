@@ -1,0 +1,29 @@
+# Runtime composition with compiler-managed buffers
+
+Doc Status: planning
+
+Baseline [Goal 13](goal13.md) at `d7ac64133`. This is the next project after [unified generic compilation](roadmap.md). [Goal A audit](goal_a_audit.md).
+
+## Direction
+
+Ship the standard library without requiring imported generic implementations. A type like `vector<hash<vector<MyStruct>,string>>` should be available when its constituents satisfy their contracts. Keep canonical identities for the bindings. Share physical algorithms across compatible bindings. Measure descriptors, private adapters and generated implementations separately.
+
+The compiler owns safe physical storage primitives and their lifetime rules. Ordinary Simple C++ code owns growth policy, text operations, vector algorithms, probing and insertion order. Native libraries may use templates privately. A concrete ABI boundary must describe ownership, bounds and failure without requiring the compiler to interpret a C++ template. Preserve everyday source syntax and behavior. Review changes to published layouts, native interfaces or source permissions before adopting them.
+
+| Goal | Work | Evidence required to finish |
+|---|---|---|
+| A | Recover the parked experiment as reference, map runtime dependencies, qualify and implement safe fresh-slot append. | Reproducible reference, inventory and disposition for every provider family, alias and failure tests, both backends and repeated-growth measurements. Complete append before string work. |
+| B | Introduce the minimum safe buffer intrinsic using ordinary preparation, lowering and physical descriptors. | Empty, live and inactive storage, capacity checks, over-alignment, nontrivial copy, relocation, rollback and final release. Demonstrate recursive cleanup after escape. |
+| C | Migrate string storage and algorithms first. | Preserve 24 bytes, 22 inline payload bytes, terminator, embedded zeros, borrowing, pinning and native calls. Compare allocations, compile and execution costs. |
+| D | Implement vector with ordinary authored generics and Element. | Nested vectors of records, strings and handles, indexed writes, traversal, growth, aliases, exceptions, stable implementation counts and performance parity. |
+| E | Implement insertion-ordered hash with Element values and HashKey keys. | Nested vectors and hashes in both directions, key equality, missing entries, erase and reinsert, grouped probing, order and lifetime. Compare equivalent workloads. |
+| F | Complete runtime migration and retire superseded publication paths. | Rebuild every module, validate consuming APIs and old diagnostics, inventory remaining concrete adapters and demonstrate no delivered generic depends on imported specialization lists. |
+
+## Guardrails
+
+- Use the existing compiler pipeline for ordinary and generic functions. Preserve single evaluation and observable failure order. Keep explicit physical parameters out of source syntax.
+- Track module consumers from A onward. Migrate each caller with its provider where possible. Retain the old route as a comparison until its replacement is qualified.
+- Decide inline storage, maximum size and counter width independently. Compare zero inline capacity by default with an optional inline policy against string-owned inline bytes and a compact external buffer. Defer a public wide-count family until justified.
+- Check every stage on C++ and LLVM, including incremental recovery, sanitizer runs, compile time, peak memory, optimized IR, executable size, runtime and allocation counts. Keep sustained work under the dev002 account's home directory and source control in WSL.
+- In a by-value append such as `$v[] = $v[0];`, preserve the element’s copy semantics. The compiler may choose where to construct the copy when it proves the same evaluation order, lifetime, alias behavior and failure outcome. A shared handle retains its referent. A string value remains independent after replacement. Never borrow an address across invalidating growth.
+- This roadmap changes no contracts. [Goal A results](goal_a_results.md) are ready for review. B–F are pending.

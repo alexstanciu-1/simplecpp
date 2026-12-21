@@ -1,0 +1,95 @@
+// The physical entry index is the logical slot. One bit per slot grants access.
+data struct CheckedSlots<T> where T: Copyable {
+    public private(set) buffer<int> $bitmap;
+    public private(set) T $vacant;
+    private vector<T> $values = [];
+    private int $length = 0;
+
+    public function limit(): int { return $this->length; }
+
+    public function reserve(int $slots, int $live): void {
+        $this->values->reserve($slots);
+        $this->bitmap->grow_to(($slots + 63) >> 6);
+    }
+
+    public function allocated_bytes(int $value_width): int {
+        return 8 * $this->bitmap->capacity() + $value_width * $this->values->capacity();
+    }
+
+    public function append_live(T $value): int {
+        $index = $this->length;
+        $word = $index >> 6;
+        if ($word === $this->bitmap->initialized_count()) {
+            if ($word === $this->bitmap->capacity()) {
+                $this->bitmap->grow_to($word === 0 ? 1 : $word * 2);
+            }
+            $this->bitmap->construct_next(0);
+        }
+        $this->values[] = $value;
+        $bits = $this->bitmap->read_initialized($word);
+        $this->bitmap->replace_initialized($word, $bits | (1 << ($index & 63)));
+        $this->length++;
+        return $index;
+    }
+
+    public function has(int $index): bool {
+        if ($index < 0 || $index >= $this->length) {
+            throw new Exception("slot_index_out_of_range");
+        }
+        $bits = $this->bitmap->read_initialized($index >> 6);
+        return ($bits & (1 << ($index & 63))) !== 0;
+    }
+
+    public function read(int $index): T {
+        if (!$this->has($index)) { throw new Exception("slot_empty"); }
+        return $this->values[$index];
+    }
+
+    public function read_or(int $index, T $missing): T {
+        if (!$this->has($index)) { return $missing; }
+        return $this->values[$index];
+    }
+
+    public function replace(int $index, T $value): void {
+        if (!$this->has($index)) { throw new Exception("slot_empty"); }
+        $this->values[$index] = $value;
+    }
+
+    public function erase(int $index): bool {
+        if (!$this->has($index)) { return false; }
+        // Replace the old typed value before publishing a vacancy.
+        $this->values[$index] = $this->vacant;
+        $word = $index >> 6;
+        $bits = $this->bitmap->read_initialized($word);
+        $this->bitmap->replace_initialized($word, $bits & ~(1 << ($index & 63)));
+        return true;
+    }
+}
+
+function make_checked_slots<T>(T $vacant): CheckedSlots<T> where T: Copyable {
+    $slots CheckedSlots<T> = {bitmap: [], vacant: $vacant};
+    return $slots;
+}
+
+function check_sparse_helpers(): bool {
+    $slots = make_checked_slots<string>("");
+    $slots->reserve(160, 160);
+    for ($i = 0; $i < 145; $i++) {
+        if ($slots->append_live("an owned payload large enough to allocate") !== $i) { return false; }
+    }
+    try { $slots->has(-1); return false; } catch (Exception $error) {}
+    try { $slots->has(145); return false; } catch (Exception $error) {}
+    $copy = $slots;
+    if (!$slots->erase(63) || !$slots->erase(64) || !$slots->erase(127) || !$slots->erase(128)) { return false; }
+    if ($slots->has(63) || $slots->erase(64) || $slots->has(127) || $slots->has(128)) { return false; }
+    try { $slots->read(63); return false; } catch (Exception $error) {}
+    try { $slots->read_or(145, "missing"); return false; } catch (Exception $error) {}
+    try { $slots->replace(64, "invalid"); return false; } catch (Exception $error) {}
+    $slots->replace(126, "replacement");
+    return $copy->has(63) && $copy->has(64) && $copy->has(127) && $copy->has(128)
+        && $copy->read(126) === "an owned payload large enough to allocate"
+        && $slots->read(62) === "an owned payload large enough to allocate"
+        && $slots->read_or(63, "missing") === "missing" && $copy->read_or(63, "missing") === "an owned payload large enough to allocate"
+        && $slots->read(126) === "replacement" && $slots->limit() === 145
+        && $slots->append_live("after holes") === 145 && $slots->read(145) === "after holes";
+}

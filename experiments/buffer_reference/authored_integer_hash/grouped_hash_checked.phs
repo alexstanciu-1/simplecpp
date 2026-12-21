@@ -1,0 +1,219 @@
+data struct CheckedHashEntry<V,K> where V: Copyable, K: Copyable {
+    public K $key;
+    public V $value;
+    public int $hash;
+}
+
+function checked_set_tag(buffer<int> &$controls, int $bucket, int $tag): void {
+    $word = $bucket >> 3;
+    $shift = ($bucket & 7) * 8;
+    $control = $controls->read_initialized($word);
+    $controls->replace_initialized($word, ($control & ~(255 << $shift)) | ($tag << $shift));
+}
+
+function checked_hash_tag(int $hash): int {
+    return (word_logical_shift_right($hash, 57) & 127) | 128;
+}
+
+// Slots retain insertion order. The index stores stable logical slot numbers.
+data struct CheckedHash<V,K> where V: Copyable, K: Copyable, Equatable {
+    public private(set) buffer<int> $index;
+    public private(set) CheckedSlots<CheckedHashEntry<V,K>> $entries;
+    private int $capacity = 0;
+    private int $live = 0;
+    private int $used = 0;
+
+    public function size(): int { return $this->live; }
+    public function entry_limit(): int { return $this->entries->limit(); }
+    public function entry_present(int $slot): bool { return $this->entries->has($slot); }
+    public function entry_at(int $slot): CheckedHashEntry<V,K> { return $this->entries->read($slot); }
+    public function entry_at_or(int $slot, CheckedHashEntry<V,K> $missing): CheckedHashEntry<V,K> {
+        return $this->entries->read_or($slot, $missing);
+    }
+
+    public function allocated_bytes(int $entry_width): int {
+        return 8 * $this->index->capacity()
+            + $this->entries->allocated_bytes($entry_width);
+    }
+
+    public function probe(K $key, int $hash, bool $inserting): int {
+        $groups = $this->capacity >> 4;
+        if ($groups === 0) { return -1; }
+        $mask = $groups - 1;
+        $group = word_logical_shift_right($hash, 4) & $mask;
+        // The three pattern bytes are the fingerprint tag, empty, and deleted.
+        $patterns = checked_hash_tag($hash) | (1 << 16);
+        $vacancy = -1;
+        for ($step = 1; $step <= $groups; $step++) {
+            $offset = $group * 16;
+            $masks = $this->index->match_initialized_byte_patterns16($offset, $patterns);
+            $matches = $masks & 65535;
+            while ($matches !== 0) {
+                $bucket = $offset + count_trailing_zeros($matches);
+                $entry = $this->entries->read($this->index->read_initialized(($this->capacity >> 3) + $bucket));
+                if ($entry->key === $key) { return $bucket; }
+                $matches &= $matches - 1;
+            }
+            if ($inserting && $vacancy < 0 && $this->used !== $this->live) {
+                $deleted = $masks >> 32;
+                if ($deleted !== 0) { $vacancy = $offset + count_trailing_zeros($deleted); }
+            }
+            $empty = ($masks >> 16) & 65535;
+            if ($empty !== 0) {
+                if (!$inserting) { return -1; }
+                return $vacancy >= 0 ? ~$vacancy : ~($offset + count_trailing_zeros($empty));
+            }
+            $group = ($group + $step) & $mask;
+        }
+        throw new Exception("authored hash probe exhausted");
+    }
+
+    public function reserve(int $expected): void {
+        if ($expected < 0 || $expected > 1610612736) { throw new Exception("authored hash capacity out of range"); }
+        if ($expected === 0) { return; }
+        $this->entries->reserve($this->entry_limit() + ($expected > $this->live ? $expected - $this->live : 0), $expected);
+        $capacity = $this->capacity;
+        $next = $capacity === 0 ? 16 : $capacity;
+        while ($expected > ($next >> 2) * 3) { $next *= 2; }
+        if ($next === $capacity && $this->used < ($next >> 2) * 3) { return; }
+        $index buffer<int> = [];
+        $words = $next >> 3;
+        $index->grow_to($words + $next);
+        for ($word = 0; $word < $words + $next; $word++) { $index->construct_next(0); }
+        $limit = $this->entry_limit();
+        $mask = ($next >> 4) - 1;
+        for ($slot = 0; $slot < $limit; $slot++) {
+            if (!$this->entries->has($slot)) { continue; }
+            $entry = $this->entries->read($slot);
+            $group = word_logical_shift_right($entry->hash, 4) & $mask;
+            $step = 1;
+            $empty = $index->match_initialized_byte_window16($group * 16, 0);
+            while ($empty === 0) {
+                $group = ($group + $step) & $mask;
+                $step++;
+                $empty = $index->match_initialized_byte_window16($group * 16, 0);
+            }
+            $bucket = $group * 16 + count_trailing_zeros($empty);
+            $index->replace_initialized($words + $bucket, $slot);
+            checked_set_tag($index, $bucket, checked_hash_tag($entry->hash));
+        }
+        $this->index = $index;
+        $this->capacity = $next;
+        $this->used = $this->live;
+    }
+
+    public function put(K $key, V $value, int $hash): void {
+        $bucket = $this->probe($key, $hash, true);
+        $entry CheckedHashEntry<V,K> = {key: $key, value: $value, hash: $hash};
+        if ($bucket >= 0) {
+            $slot = $this->index->read_initialized(($this->capacity >> 3) + $bucket);
+            $previous = $this->entries->read($slot);
+            $entry->key = $previous->key;
+            $entry->hash = $previous->hash;
+            $this->entries->replace($slot, $entry);
+            return;
+        }
+        $capacity = $this->capacity;
+        if ($capacity === 0 || $this->used === ($capacity >> 2) * 3) {
+            $this->reserve($this->live + 1);
+            $bucket = $this->probe($key, $hash, true);
+        }
+        $bucket = ~$bucket;
+        $word = $this->index->read_initialized($bucket >> 3);
+        $tag = word_logical_shift_right($word, ($bucket & 7) * 8) & 255;
+        $slot = $this->entries->append_live($entry);
+        $this->index->replace_initialized(($this->capacity >> 3) + $bucket, $slot);
+        checked_set_tag($this->index, $bucket, checked_hash_tag($hash));
+        $this->live++;
+        if ($tag === 0) { $this->used++; }
+    }
+
+    public function find_or(K $key, V $missing, int $hash): V {
+        $bucket = $this->probe($key, $hash, false);
+        if ($bucket < 0) { return $missing; }
+        $entry = $this->entries->read($this->index->read_initialized(($this->capacity >> 3) + $bucket));
+        return $entry->value;
+    }
+
+    public function erase(K $key, int $hash): bool {
+        $bucket = $this->probe($key, $hash, false);
+        if ($bucket < 0) { return false; }
+        $this->entries->erase($this->index->read_initialized(($this->capacity >> 3) + $bucket));
+        checked_set_tag($this->index, $bucket, 1);
+        $this->live--;
+        return true;
+    }
+}
+
+data struct AuthoredIntHash {
+    public CheckedHash<int,int> $table;
+
+    public function size(): int { return $this->table->size(); }
+    public function allocated_bytes(): int { return $this->table->allocated_bytes(24); }
+    public function reserve(int $expected): void { $this->table->reserve($expected); }
+    public function put(int $key, int $value): void {
+        $this->table->put($key, $value, integer_key_hash($key));
+    }
+    public function find_or(int $key, int $missing): int {
+        return $this->table->find_or($key, $missing, integer_key_hash($key));
+    }
+    public function erase(int $key): bool { return $this->table->erase($key, integer_key_hash($key)); }
+    public function entry_limit(): int { return $this->table->entry_limit(); }
+    public function entry_present(int $slot): bool { return $this->table->entry_present($slot); }
+    public function key_at(int $slot): int {
+        $entry = $this->table->entry_at($slot);
+        return $entry->key;
+    }
+    public function entry_checksum_at(int $slot): int {
+        $missing CheckedHashEntry<int,int> = {key: 0, value: 0, hash: 0};
+        $entry = $this->table->entry_at_or($slot, $missing);
+        return ($entry->key & 255) + $entry->value;
+    }
+    public function value_at(int $slot): int {
+        $entry = $this->table->entry_at($slot);
+        return $entry->value;
+    }
+}
+
+function authored_hash_create(): AuthoredIntHash {
+    $vacant CheckedHashEntry<int,int> = {key: 0, value: 0, hash: 0};
+    $entries = make_checked_slots<CheckedHashEntry<int,int>>($vacant);
+    $table CheckedHash<int,int> = {index: [], entries: $entries};
+    $map AuthoredIntHash;
+    $map->table = $table;
+    return $map;
+}
+
+function check_authored_index(): int {
+    $map = authored_hash_create();
+    $map->put(10, 1);
+    $map->put(20, 2);
+    $map->put(30, 3);
+    $map->put(20, 22);
+    if (!$map->erase(10) || $map->erase(10)) { return 1; }
+    $map->put(10, 11);
+    $map->reserve(500);
+    if ($map->entry_limit() !== 4 || $map->entry_present(0)
+        || $map->entry_checksum_at(0) !== 0 || $map->entry_checksum_at(1) !== 42
+        || $map->key_at(1) !== 20 || $map->value_at(1) !== 22
+        || $map->key_at(2) !== 30 || $map->key_at(3) !== 10 || $map->value_at(3) !== 11) { return 2; }
+
+    // Force one fingerprint and starting group to verify lookup past tombstones.
+    $vacant CheckedHashEntry<bool,int> = {key: 0, value: false, hash: 0};
+    $entries = make_checked_slots<CheckedHashEntry<bool,int>>($vacant);
+    $table CheckedHash<bool,int> = {index: [], entries: $entries};
+    for ($i = 0; $i < 25; $i++) { $table->put($i, true, 0); }
+    if (!$table->erase(0, 0) || !$table->find_or(24, false, 0)) { return 3; }
+    $table->put(24, false, 0);
+    $table->put(25, true, 0);
+    if ($table->size() !== 25 || $table->find_or(24, true, 0)
+        || !$table->find_or(25, false, 0)) { return 4; }
+    $vacant_key CheckedHashEntry<int,bool> = {key: false, value: 0, hash: 0};
+    $key_slots = make_checked_slots<CheckedHashEntry<int,bool>>($vacant_key);
+    $key_table CheckedHash<int,bool> = {index: [], entries: $key_slots};
+    $key_table->put(false, 10, 0);
+    $key_table->put(true, 20, 0);
+    if ($key_table->find_or(true, -1, 0) !== 20 || !$key_table->erase(false, 0)
+        || $key_table->find_or(false, -1, 0) !== -1) { return 5; }
+    return 0;
+}

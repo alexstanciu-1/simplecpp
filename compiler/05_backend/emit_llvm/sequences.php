@@ -129,31 +129,58 @@ trait Llvm_Sequences
 		return $layout;
 	}
 
+	/** Check the live count once before the capacity-dependent acquisition. */
+	private function append_capacity(string $container, string $slot): string
+	{
+		$this->scalar_helpers['seq_append_snapshot'] = "declare void @scpp_seq_append_snapshot(ptr, ptr)\n";
+		$this->scalar_helpers['seq_header'] = "%scpp.sequence.header = type { ptr, ptr, i32, i32 }\n";
+		return "  %$slot.count.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 2\n"
+			. "  %$slot.capacity.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 3\n"
+			. "  %$slot.count = load i32, ptr %$slot.count.addr\n  %$slot.capacity = load i32, ptr %$slot.capacity.addr\n"
+			. "  %$slot.spare = icmp ult i32 %$slot.count, %$slot.capacity\n"
+			. "  br i1 %$slot.spare, label %$slot.write, label %$slot.grow\n$slot.grow:\n";
+	}
+
+	/** Read the data pointer after any growth. Only the successful write advances the live count. */
+	private static function append_write(string $container, string $slot, string $type, string $store): string
+	{
+		return "  %$slot.data.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 1\n"
+			. "  %$slot.data = load ptr, ptr %$slot.data.addr\n  %$slot.index = zext i32 %$slot.count to i64\n"
+			. "  %$slot = getelementptr $type, ptr %$slot.data, i64 %$slot.index\n"
+			. $store
+			. "  %$slot.next = add nuw i32 %$slot.count, 1\n  store i32 %$slot.next, ptr %$slot.count.addr\n"
+			. "  br label %$slot.done\n$slot.done:\n";
+	}
+
 	/** Write already-evaluated scalar fields into spare capacity or a growth snapshot.
 	 * @param lowered_cleanup_local[] $actions
 	 */
 	private function destination_append(lowered_destination_append $append, Llvm_Control $flow, array $actions, string &$scratch): string
 	{
-		$this->scalar_helpers['seq_append_snapshot'] = "declare void @scpp_seq_append_snapshot(ptr, ptr)\n";
-		$this->scalar_helpers['seq_header'] = "%scpp.sequence.header = type { ptr, ptr, i32, i32 }\n";
 		$container = '%' . $append->container->name;
 		$type = '%' . $append->element;
 		$slot = $flow->name('append.slot');
 		$scratch .= "  %$slot.snapshot = alloca $type\n";
-		return "  %$slot.count.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 2\n"
-			. "  %$slot.capacity.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 3\n"
-			. "  %$slot.count = load i32, ptr %$slot.count.addr\n  %$slot.capacity = load i32, ptr %$slot.capacity.addr\n"
-			. "  %$slot.spare = icmp ult i32 %$slot.count, %$slot.capacity\n"
-			. "  br i1 %$slot.spare, label %$slot.write, label %$slot.grow\n$slot.grow:\n"
+		return $this->append_capacity($container, $slot)
 			. $this->append_fields($append, "$slot.snapshot", $flow)
 			. $flow->call("void @scpp_seq_append_snapshot(ptr $container, ptr %$slot.snapshot)", '', $actions)
 			. "  br label %$slot.done\n$slot.write:\n"
-			. "  %$slot.data.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 1\n"
-			. "  %$slot.data = load ptr, ptr %$slot.data.addr\n  %$slot.index = zext i32 %$slot.count to i64\n"
-			. "  %$slot = getelementptr $type, ptr %$slot.data, i64 %$slot.index\n"
-			. $this->append_fields($append, $slot, $flow)
-			. "  %$slot.next = add nuw i32 %$slot.count, 1\n  store i32 %$slot.next, ptr %$slot.count.addr\n"
-			. "  br label %$slot.done\n$slot.done:\n";
+			. self::append_write($container, $slot, $type, $this->append_fields($append, $slot, $flow));
+	}
+
+	/** Only a selected private word may be stored directly. @param lowered_cleanup_local[] $actions */
+	private function append_staged_word(string $base, string $input, string $word, string $id, Llvm_Control $flow, array $actions): string
+	{
+		$this->scalar_helpers['seq_fresh_slot'] = "declare ptr @scpp_seq_fresh_slot(ptr, i64)\n";
+		$store = "  %$id.payload = load i64, ptr $word\n  store i64 %$id.payload, ptr %$id\n";
+		return "  %$id.staged = icmp eq ptr $input, $word\n"
+			. "  br i1 %$id.staged, label %$id.check, label %$id.copy\n$id.check:\n"
+			. $this->append_capacity($base, $id)
+			. $flow->call("ptr @scpp_seq_fresh_slot(ptr $base, i64 8)", '', $actions)
+			. "  br label %$id.write\n$id.copy:\n"
+			. $flow->call("void @scpp_seq_append_snapshot(ptr $base, ptr $input)", '', $actions)
+			. "  br label %$id.done\n$id.write:\n"
+			. self::append_write($base, $id, 'i64', $store);
 	}
 
 	/** Store the evaluated fields into either the growth snapshot or the reserved element slot. */

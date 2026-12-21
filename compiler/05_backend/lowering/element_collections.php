@@ -78,13 +78,14 @@ trait Element_Collections
 	}
 
 	/** The only differing slot representation admitted by preparation is an integral word. */
-	private function slot_input(scalar_place $source, type_definition $element, ?string $destination = null): scalar_place
+	private function slot_input(scalar_place $source, type_definition $element, ?string $destination = null, ?scalar_place &$staged_word = null): scalar_place
 	{
 		$value = $this->element_descriptor($element);
 		$slot = $destination ?? $this->slot_stride($element);
 		if ($slot === $value || (!$destination && $element->promises(Generic_Capabilities::INTEGER))) return $source;
 		$address = $this->function->temporary_place('element');
-		$this->function->instructions[] = new lowered_slot_input($source, $this->function->place(), $address, $value, $slot);
+		$staged_word = $this->function->place();
+		$this->function->instructions[] = new lowered_slot_input($source, $staged_word, $address, $value, $slot);
 		return $address;
 	}
 
@@ -118,11 +119,14 @@ trait Element_Collections
 		$element = $hash ? $s->receiver->type_def()->value_type : $s->receiver->type_def()->element_type;
 		$input = $s->value instanceof ast_name_expression && $s->value->type_def() === $element
 			? $this->reference($s->value) : null;
-		if ($input && !$hash) $input = $this->slot_input($input, $element);
-		$input ??= $this->element_acquire($s->value, target: $element, vector_slot: !$hash);
+		// Only the private widened word survives growth unconditionally. The other arm can borrow the vector.
+		$staged_word = null;
+		if ($input && !$hash) $input = $this->slot_input($input, $element, staged_word: $staged_word);
+		$input ??= $this->element_acquire($s->value, target: $element, vector_slot: !$hash, staged_word: $staged_word);
 		if ($hash) $input = $this->slot_input($input, $element, 'entry_' . $this->table_policy($s->receiver));
 		if ($hash || $s instanceof ast_append_statement) {
-			$this->function->instructions[] = new collection_leaf($hash ? 'put' : 'append', $base, $index, $key, $input, policy: $this->table_policy($s->receiver));
+			$this->function->instructions[] = new collection_leaf($hash ? 'put' : 'append', $base, $index, $key, $input,
+				policy: $this->table_policy($s->receiver), word: $staged_word);
 			return;
 		}
 		$slot = $this->function->temporary_place('element');

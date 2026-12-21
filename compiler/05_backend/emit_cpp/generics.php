@@ -51,6 +51,13 @@ final class Cpp_Generics
 			return "    $out = $pos < $index && uint64_t($pos) < {$v}->size();\n"
 				. "    auto* $slot = $out ? {$v}->slot($pos++, {$s->stride}->stride) : nullptr;\n";
 		}
+		if ($s->op === 'append' && $s->word) {
+			$word = $s->word->name;
+			return "    if ($input == &$word) {\n"
+				. "        __builtin_memcpy({$v}->fresh_slot(sizeof($word)), &$word, sizeof($word));\n"
+				. "        {$v}->finish_append();\n"
+				. "    } else {$v}->append_copy($input);\n";
+		}
 		$expr = match ($s->op) {
 			'row' => "auto* $slot = {$v}->slot(uint64_t($index), sizeof(scpp::detail::vector_storage))",
 			'slot' => "auto* $slot = {$v}->slot(uint64_t($index), {$s->stride}->stride)",

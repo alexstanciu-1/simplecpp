@@ -1,0 +1,36 @@
+data struct AuthoredVector<T> where T: Copyable {
+    public buffer<T> $storage;
+
+    public function reserve(int $capacity): void {
+        if ($capacity > $this->storage->capacity()) {
+            $this->storage->grow_to($capacity);
+        }
+    }
+
+    public function append(T $value): void {
+        $size = $this->storage->initialized_count();
+        $capacity = $this->storage->capacity();
+        if ($size !== $capacity) {
+            $this->storage->construct_next($value);
+            return;
+        }
+        $this->storage->grow_to($capacity === 0 ? 4 : $capacity * 2);
+        $this->storage->construct_next($value);
+    }
+
+    public function at(int $index): T {
+        if ($index < 0 || $index >= $this->storage->initialized_count()) {
+            throw new Exception("vector index out of bounds");
+        }
+        return $this->storage->read_initialized($index);
+    }
+
+    public function size(): int { return $this->storage->initialized_count(); }
+    public function capacity(): int { return $this->storage->capacity(); }
+    public function clear(): void { $this->storage->clear(); }
+}
+
+function authored_vector_create<T>(): AuthoredVector<T> where T: Copyable {
+    $values AuthoredVector<T> = {storage: []};
+    return $values;
+}

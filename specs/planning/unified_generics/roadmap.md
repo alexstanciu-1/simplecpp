@@ -16,7 +16,9 @@ Doc Status: planning
 | 10. Capability composition | Committed in `e2d066fff` | [Matrix, performance and remaining method specializations](goal10.md) |
 | 11. Forward physical capabilities through record methods | Committed in `76360f0d8` | [Consolidation, differential tests, measurements and open reference issues](goal11.md) |
 | 12. Scalar slots, field delivery and suspended operations | Committed in `76360f0d8` | [Results, width conflict and specialization controls](goal12.md) |
-| 13. Physical destinations through shared calls | Verified on dev002, 4,278 shared applications in 4,518 cases. Concrete mixed-width borrows remain open | [Transfer, live aliases and width measurements](goal13.md) |
+| 13. Physical destinations through shared calls | Committed in `d7ac64133`, 4,278 shared applications in 4,518 cases. Concrete mixed-width borrows remain open | [Transfer, live aliases and width measurements](goal13.md) |
+
+See the [runtime composition roadmap](runtime_roadmap.md) for the next project, Goals A–F.
 
 ## Goal 1 scope
 

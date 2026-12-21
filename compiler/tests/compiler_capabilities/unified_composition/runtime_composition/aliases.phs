@@ -1,0 +1,40 @@
+class SharedItem { public int $n; }
+enum Tag:int {case Low=-123;case High=7;}
+
+function repeat_head<T>(vector<T> &$v):void { $v[]=$v[0]; }
+function append_from<T>(vector<T> &$v,const vector<T> &$other):void { $v[]=$other[0]; }
+function relay_head<T>(vector<T> &$v):void { repeat_head<T>($v); }
+function push_tag<T>(vector<T> &$v,T $tag):void { $v[]=$tag; }
+function counted(int &$calls):int { $calls+=1;return 0; }
+
+function check():int {
+    $text="a managed string with more than twenty-two bytes";
+    $v vector<string> = [$text];
+    $calls=0;
+    $v[]=$v[counted($calls)];
+    if ($calls!==1 || $v[1]!==$text) {return 1;}
+    while (count($v)<$v->capacity()) { $v[]=$v[0]; }
+    relay_head<string>($v);
+    append_from<string>($v,$v);
+    $last=count($v)-1;
+    $v[0]="changed";
+    if ($v[1]!==$text || $v[$last]!==$text || $v[$last-1]!==$text) {return 2;}
+    $o=new SharedItem();
+    $o->n=9;
+    $items vector<SharedItem> = [$o];
+    $items[]=$items[0];
+    repeat_head<SharedItem>($items);
+    $o->n=17;
+    if ($items[1]->n!==17 || $items[2]->n!==17) {return 3;}
+    $tags vector<Tag> = [];
+    for ($i=0;$i<65;$i++) {
+        $tag=$i%2===0 ? Tag::Low : Tag::High;
+        push_tag<Tag>($tags,$tag);
+    }
+    for ($j=0;$j<65;$j++) {
+        $expected=$j%2===0 ? Tag::Low : Tag::High;
+        if ($tags[$j]!==$expected) {return 4;}
+    }
+    return 0;
+}
+return check();

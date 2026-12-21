@@ -1,0 +1,30 @@
+data struct OrderedEntry {
+    public int $key;
+    public int $value;
+}
+
+function ordered_scan(const vector<OrderedEntry> &$entries, read_segment<bool> $live): int {
+    $limit = count($entries);
+    if ($limit !== count($live)) { return -1; }
+    $sum = 0;
+    for ($slot = 0; $slot < $limit; $slot++) {
+        if ($live[$slot]) {
+            $entry = $entries[$slot];
+            $sum += ($entry->key & 255) + $entry->value;
+        }
+    }
+    return $sum;
+}
+
+function ordered_digest(const vector<OrderedEntry> &$entries, read_segment<bool> $live): int {
+    $limit = count($entries);
+    if ($limit !== count($live)) { return -1; }
+    $digest = 0;
+    for ($slot = 0; $slot < $limit; $slot++) {
+        if ($live[$slot]) {
+            $entry = $entries[$slot];
+            $digest = ($digest * 257 + $entry->value) & 2147483647;
+        }
+    }
+    return $digest;
+}
