@@ -50,11 +50,13 @@ struct ByteText {
         $old=$this->length();
         if ($count>4294967294-$old) {throw new Exception("text capacity");}
         $this->reserve($old+$count);
-        $this->bytes->truncate($old);
-        for ($i=0; $i<$count; ++$i) {
-            $this->bytes->construct_next($other->bytes->read_initialized($start+$i));
+        // A suffix reaching the source end also copies its live zero.
+        if ($count===$source-$start) {
+            $this->bytes->copy_from($old,$other->bytes,$start,$count+1);
+        } else {
+            $this->bytes->copy_from($old,$other->bytes,$start,$count);
+            $this->bytes->construct_next((byte)0);
         }
-        $this->bytes->construct_next((byte)0);
     }
     public function truncate(int $length):void {
         if ($length<0 || $length>$this->length()) {throw new Exception("text length");}

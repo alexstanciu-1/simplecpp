@@ -141,6 +141,9 @@ final class record_projection
 			// A borrowed receiver passes its collection header directly, including to a sibling method.
 			$collection = $source === 'this' && (isset($this->tables[$name]) || isset($this->vectors[$name])
 				|| (isset($this->reads["$id/"]) && $this->collection($name, $member, $binders)));
+			if (is_int($source) && $member instanceof buffer_type_definition) {
+				$collection = $this->collection("$source/$name", $member, $binders);
+			}
 			if (!$collection && !($source !== 'out' && $member instanceof enum_type_definition)
 				&& !$this->require_type($member, $binders)) return false;
 			$this->places[] = [$source, $name];
@@ -202,7 +205,10 @@ final class record_projection
 			} elseif (!generic_call_binding::element_provider($type)) return false;
 		}
 		foreach ($this->vectors as $i => $slot) {
-			$type = is_int($i) ? $header->parameters[$i]->type_def() : $header->parent->fields[$i]->type_def();
+			if (is_string($i) && str_contains($i, '/')) {
+				[$parameter, $field] = explode('/', $i, 2);
+				$type = $header->parameters[(int)$parameter]->type_def()->declaration->fields[$field]->type_def();
+			} else $type = is_int($i) ? $header->parameters[$i]->type_def() : $header->parent->fields[$i]->type_def();
 			if (!vector_storage_kind::of($type)) return false;
 			if (!generic_call_binding::vector_operations($type->element_type, $uses, isset($this->providers["stride$slot"]))) return false;
 		}

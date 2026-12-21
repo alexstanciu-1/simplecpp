@@ -46,9 +46,10 @@ $read = static function (string $dir) use ($backend): array {
 	ksort($files);
 	return $files;
 };
-if (in_array($argv[4] ?? '', ['--permutations', '--byte-text'], true)) {
+if (in_array($argv[4] ?? '', ['--permutations', '--byte-text', '--ranges'], true)) {
 	$text_probe = $argv[4] === '--byte-text';
-	$dir = __DIR__.'/runtime_composition/'.($text_probe ? 'byte_text' : 'permutations');
+	$range_probe = $argv[4] === '--ranges';
+	$dir = __DIR__.'/runtime_composition/'.($text_probe ? 'byte_text' : ($range_probe ? 'buffer_range' : 'permutations'));
 	copy("$dir/module.json", "$app/module.json");
 	copy("$dir/main.phs", "$app/main.phs");
 	$ops = file_get_contents("$dir/ops.phs");
@@ -70,6 +71,14 @@ if (in_array($argv[4] ?? '', ['--permutations', '--byte-text'], true)) {
 		[str_replace('function reserve_all<A,B,C>', 'function reserve_all<A,B,B>', $ops), 'Duplicate generic type parameter'],
 		[$ops, null],
 		[str_replace('function reserve_all', 'function removed_leaf', $ops), 'reserve_all'],
+		[$ops, null],
+	];
+	if ($range_probe) $changes = [
+		[$ops, null],
+		[str_replace('$this->items->copy_from(0,$other->items,0,1);', '$this->items->clear();', $ops), null],
+		[str_replace('->copy_from(', '->unknown_range(', $ops), 'unknown_range'],
+		[$ops, null],
+		[str_replace('transfer<B>($b,$b,1,0,1)', 'transfer<B>($b,$b,0,0,0)', $ops), null],
 		[$ops, null],
 	];
 	foreach ($changes as $i => [$text, $error]) {

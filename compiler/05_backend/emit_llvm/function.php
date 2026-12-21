@@ -228,6 +228,10 @@ trait Scalar_Llvm_Function
 					. "  br label %$id.ready\n$id.ready:\n  %{$step->address->name} = select i1 %$id.same, ptr %$source, ptr %$word\n";
 				continue;
 			}
+			if ($step instanceof lowered_buffer_range) {
+				$text .= $this->buffer_range($step, $flow, $actions);
+				continue;
+			}
 			if ($step instanceof collection_leaf) {
 				$text .= $this->collection_leaf($step, $flow, $actions);
 				continue;

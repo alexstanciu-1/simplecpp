@@ -3189,7 +3189,8 @@ final class Preparation
 				$receiver = $argument->receiver;
 				if (($receiver instanceof ast_this_expression && $receiver->type_def() instanceof record_type_definition)
 					|| ($receiver instanceof ast_name_expression && $receiver->local_binding() !== null
-						&& $receiver->type_def() instanceof shared_record_type_definition)) {
+						&& ($receiver->type_def() instanceof shared_record_type_definition
+							|| ($readonly && $scoped && $type instanceof buffer_type_definition && $receiver->type_def() instanceof record_type_definition)))) {
 					$field = Readonly_Access::field($argument);
 					if ($field->type_def() !== $type || $field->storage_type() !== $type) {
 						throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference argument requires exact storage type ' . $type->name);
@@ -3434,6 +3435,10 @@ final class Preparation
 			elseif ($runtime->is_reference($slot)) {
 				$this->bind_reference($argument, $type, $writes, label: $label,
 					scoped: $slot === 0 && $runtime->receiver_method && !$runtime->retains_receiver && $type instanceof text_builder_type);
+			}
+			elseif ($runtime->is_const_reference($slot) && $type instanceof buffer_type_definition) {
+				// A range borrows the owner, never an address into its possibly changing allocation.
+				$this->bind_reference($argument, $type, $writes, readonly: true, scoped: true);
 			}
 			elseif ($runtime->is_const_reference($slot) && $type instanceof runtime_handle_type && $argument->type_def() === $type) {
 				// An exact provider borrow does not create an independent handle.

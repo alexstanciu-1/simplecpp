@@ -1,6 +1,7 @@
 // Exercise the same external-layout operations used by both emitters.
 #include "sequence.hpp"
 #include "compact_buffer.hpp"
+#include "buffer_range.hpp"
 #include <cassert>
 #include <new>
 #include <utility>
@@ -46,6 +47,22 @@ static void test() {
         try { b = a; assert(false); } catch (int error) { assert(error == 42); }
         assert(b.data == old && b.live == 1 && Item::live == 5 && a.live == 4);
     }
+    buffer_grow(l, b, 5);
+    for (int i = 0; i != 4; ++i) {
+        for (auto at : {0, 1}) {
+            Item::countdown = i;
+            try { buffer_copy_from(l, b, at, a, 0, 4); assert(false); } catch (int error) { assert(error == 42); }
+            assert(b.live == 1 && Item::live == 5 && reinterpret_cast<Item*>(b.data)->value == 0);
+        }
+        Item::countdown = i;
+        try { buffer_copy_from(l, a, 1, a, 0, 4); assert(false); } catch (int error) { assert(error == 42); }
+        assert(Item::live == 5 && a.live == 4 && reinterpret_cast<Item*>(a.data)[2].value == 2);
+    }
+    Item::countdown = -1;
+    buffer_copy_from(l, b, 0, a, 0, 4);
+    buffer_copy_from(l, b, 1, b, 0, 4);
+    assert(b.live == 5 && Item::live == 9 && reinterpret_cast<Item*>(b.data)[4].value == 3);
+    buffer_truncate(l, b, 1);
     Item::countdown = 0;
     try { buffer_append(l, a, a.data); assert(false); } catch (int error) { assert(error == 42); }
     assert(a.live == 4 && Item::live == 5);

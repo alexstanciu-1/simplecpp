@@ -150,3 +150,33 @@ ordinary allocations, deletes and requested bytes across the stated pass count.
 See [B3 results](../../../../../specs/planning/unified_generics/goal_b3_results.md)
 for workload differences. Do not compare published reservation, which has
 no equivalent public operation.
+
+## Goal B4 — range transfer
+
+Use the B3 profile and a fresh output directory. For the scalar baseline use
+the runtime_composition fixture directory from 1526eee1e with the same compiler,
+libraries and flags. The working tree version now measures bulk transfer.
+
+```bash
+unset SCPP_COMPACT_BUFFER
+bash "$qa/range_check.sh" "$out/ranges"
+bash "$qa/buffer_check.sh" "$out/retained"
+bash "$qa/compact_check.sh" "$out/compact"
+bash "$qa/permutation_check.sh" "$out/permutations"
+bash "$qa/byte_text_check.sh" "$out/text"
+export SCPP_COMPACT_BUFFER=1
+php "$qa/compact_matrix.php" "$out/matrix"
+cp -r "$out/matrix" "$out/matrix-forced"
+bash "$qa/../native.sh" "$out/matrix" >"$out/matrix.log"
+SCPP_SHARED_GENERICS=0 bash "$qa/../native.sh" "$out/matrix-forced" >"$out/matrix-forced.log"
+bash "$qa/compact_review.sh" "$out/matrix"
+for round in 1 2 3; do
+    python3 -B "$qa/byte_text_bench.py" "$out/bench$round"
+done
+bash "$qa/range_distance.sh" "$out/bench3"
+```
+
+The distance probe uses a separate link to trace memmove, then another link
+to perturb the allocation spacing for diagnosis. Its timed line 57 corresponds
+to 4,096-byte append in byte_text_driver.cpp. Keep the two in sync. The
+diagnostic allocator is never linked into the main benchmark or production.

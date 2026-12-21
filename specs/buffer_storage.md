@@ -14,6 +14,7 @@ Copies own independent storage for the live prefix and use each element's ordina
 | `construct_next(T value)` | Require spare capacity and construct one slot before advancing the count. Never grow implicitly. |
 | `read_initialized(int i)` | Produce a T by value from a live slot. |
 | `replace_initialized(int i, T value)` | Replace one live element. Acquire a potentially throwing copy before committing replacement. |
+| `copy_from(int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Copy an initialized range, overwriting live slots or extending into spare capacity. |
 | `truncate(int n)` | Require n between zero and the live count inclusive. Destroy the removed suffix and retain capacity. |
 | `clear()` | Equivalent to truncating to zero. |
 
@@ -38,3 +39,11 @@ including multiple arguments naming the same buffer. Reobserve storage after
 argument evaluation that can replace or grow it. Do not retain a slot address
 across a possible invalidation. Suspended or escaping owners must still carry
 valid storage and lifetime evidence.
+
+## Checked range transfer
+
+`copy_from` requires a writable destination and a synchronous readonly borrow of the exact same buffer type. Named owners and stable inline field projections are supported, including fields of a peer record parameter. No element address escapes. Select the destination and evaluate arguments once in source order. Observe both headers after argument effects. Offsets and count are in elements. No implicit reserve, hole creation, shifting or shrinking occurs.
+
+Validate destination index in [0, destination live count], source index in [0, source live count], then nonnegative count at most the remaining source length. Report invalid positions or length as `buffer_index_out_of_range`. Insufficient remaining destination capacity reports `buffer_full`. Validate even empty ranges, before narrowing or forming addresses. Zero count then does nothing.
+
+The copied values are those at operation entry, including for overlapping self-copy. On success the new live count is the greater of the old count and destination index plus count. Preserve all unaffected elements. Acquisition failure destroys any newly acquired prefix and leaves the destination unchanged. Earlier argument effects and successful explicit growth remain observable. An optimization combining growth and transfer must preserve those observations, including failure order, capacity and source lifetime.

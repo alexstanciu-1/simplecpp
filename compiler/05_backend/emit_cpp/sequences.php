@@ -6,6 +6,21 @@ namespace scpp\compiler;
 /** Select the native vector storage descriptor once per concrete element type. */
 trait Cpp_Sequences
 {
+	/** Shared arguments arrive erased. Only the prepared writable receiver permits mutation. */
+	private static function buffer_range(lowered_buffer_range $step, string $at, string $start, string $count): string
+	{
+		$layout = $step->layout;
+		$type = $layout === null ? 'scpp::detail::vector_storage' : 'scpp_ir::buffer_header';
+		$dst = $step->destination;
+		$src = $step->source;
+		$to = $dst->type === 'sequence' ? $dst->name : "*static_cast<$type*>(const_cast<void*>($dst->name))";
+		$from = $src->type === 'sequence' ? $src->name : "*static_cast<const $type*>($src->name)";
+		$args = "$to, $at, $from, $start, $count";
+		if ($layout === null) return "    scpp::detail::buffer_range_access::copy_from($args);\n";
+		$l = str_starts_with($layout, 'buffer_') ? self::buffer_layout(substr($layout, 7)) : "*$layout";
+		return "    scpp_ir::buffer_copy_from($l, $args);\n";
+	}
+
 	/** A raw handle needs retain/release even when the pointer itself is trivially copyable. */
 	public static function buffer_type(string $slot): string
 	{

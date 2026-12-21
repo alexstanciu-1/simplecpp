@@ -87,6 +87,7 @@ public:
 
 private:
     friend struct llvm_sequence_layout_check;
+    friend struct buffer_range_access;
     uint64_t checked_count(int64_t count, const char* error) const {
         if (count < 0) collection_value_error(error);
         const auto n = static_cast<uint64_t>(count);

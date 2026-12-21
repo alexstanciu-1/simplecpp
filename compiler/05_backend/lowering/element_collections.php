@@ -26,6 +26,21 @@ final class table_provider
 	}
 }
 
+/** Owner places remain valid across argument evaluation. Load their headers only at execution. */
+final class lowered_buffer_range implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $destination, public private(set) int|string $at,
+		public private(set) scalar_place $source, public private(set) int|string $start,
+		public private(set) int|string $count, public private(set) ?string $layout)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Prepared physical leaf. A selected address never survives a structural mutation. */
 final class collection_leaf implements lowered_operation
 {
@@ -161,6 +176,13 @@ trait Element_Collections
 		$layout = $this->buffer_layout($element);
 		$append = $call->name === 'construct_next';
 		$index = $call->arguments && !$append ? $this->word_operand(type_int64::instance(), $call->arguments[0], $call->conversion(1)) : 0;
+		if ($call->name === 'copy_from') {
+			$source = $shared ? $this->reference($call->arguments[1]) : $this->sequence_source($call->arguments[1]);
+			$start = $this->word_operand(type_int64::instance(), $call->arguments[2], $call->conversion(3));
+			$count = $this->word_operand(type_int64::instance(), $call->arguments[3], $call->conversion(4));
+			$this->function->instructions[] = new lowered_buffer_range($base, $index, $source, $start, $count, $layout);
+			return 0;
+		}
 		if ($append || $call->name === 'replace_initialized') {
 			$i = $append ? 0 : 1;
 			$rhs = $call->arguments[$i];

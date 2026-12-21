@@ -18,3 +18,14 @@ void scpp_buffer_copy(const sequence_layout* l, void* dst, const buffer_header* 
 void scpp_buffer_assign(const sequence_layout* l, buffer_header* dst, const buffer_header* src) { buffer_assign(*l, *dst, *src); }
 void scpp_buffer_replace(const sequence_layout* l, buffer_header* dst, buffer_header* src) noexcept { buffer_replace(*l, *dst, *src); }
 }
+
+#include "../../native/buffer_range.hpp"
+
+extern "C" void scpp_buffer_copy_from(const sequence_layout* l, buffer_header* dst, uint64_t at,
+                                       const buffer_header* src, uint64_t start, uint64_t count) {
+    scpp_ir::buffer_copy_from(*l, *dst, at, *src, start, count);
+}
+extern "C" void scpp_sequence_copy_from(scpp::detail::vector_storage* dst, uint64_t at,
+                                         const scpp::detail::vector_storage* src, uint64_t start, uint64_t count) {
+    scpp::detail::buffer_range_access::copy_from(*dst, at, *src, start, count);
+}

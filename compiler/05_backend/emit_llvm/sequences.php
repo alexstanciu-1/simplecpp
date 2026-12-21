@@ -63,6 +63,46 @@ enum sequence_header: int
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
+	/** @param lowered_cleanup_local[] $actions */
+	private function buffer_range(lowered_buffer_range $s, Llvm_Control $flow, array $actions): string
+	{
+		$dst = self::operand($s->destination);
+		$src = self::operand($s->source);
+		$at = self::operand($s->at);
+		$start = self::operand($s->start);
+		$n = self::operand($s->count);
+		$args = "ptr $dst, i64 $at, ptr $src, i64 $start, i64 $n";
+		$layout = $s->layout;
+		$kind = $layout !== null && str_starts_with($layout, 'buffer_') ? substr($layout, 7) : null;
+		if ($kind === null || !compact_buffer::trivial($kind)) {
+			$name = $layout === null ? 'scpp_sequence_copy_from' : 'scpp_buffer_copy_from';
+			$prefix = $layout === null ? '' : 'ptr, ';
+			$this->scalar_helpers[$name] = "declare void @$name({$prefix}ptr, i64, ptr, i64, i64)\n";
+			if ($layout !== null) $args = ($kind === null ? "ptr %$layout, " : "ptr @g_$layout, ") . $args;
+			return $flow->call("void @$name($args)", '', $actions);
+		}
+		$id = $flow->name('transfer');
+		$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+		$ir = self::sequence_ir_type($kind);
+		$offset = sequence_header::compact->data();
+		return self::vector_header($dst, "$id.live", false, true) . self::vector_header($src, "$id.src", false, true)
+			. self::vector_header($dst, "$id.cap", true, true)
+			. $this->buffer_guard($flow, $actions, "$id.pos", "ule i64 $at, %$id.live", 1)
+			. $this->buffer_guard($flow, $actions, "$id.start", "ule i64 $start, %$id.src", 1)
+			. "  %$id.left = sub nuw i64 %$id.src, $start\n  %$id.room = sub nuw i64 %$id.cap, $at\n"
+			. $this->buffer_guard($flow, $actions, "$id.length", "ule i64 $n, %$id.left", 1)
+			. $this->buffer_guard($flow, $actions, "$id.space", "ule i64 $n, %$id.room", 0)
+			. "  %$id.empty = icmp eq i64 $n, 0\n  br i1 %$id.empty, label %$id.done, label %$id.copy\n$id.copy:\n"
+			. "  %$id.dp = getelementptr i8, ptr $dst, i64 $offset\n  %$id.sp = getelementptr i8, ptr $src, i64 $offset\n"
+			. "  %$id.d = load ptr, ptr %$id.dp\n  %$id.s = load ptr, ptr %$id.sp\n"
+			. "  %$id.to = getelementptr $ir, ptr %$id.d, i64 $at\n  %$id.from = getelementptr $ir, ptr %$id.s, i64 $start\n"
+			. "  %$id.bytes = mul nuw i64 $n, ptrtoint (ptr getelementptr ($ir, ptr null, i32 1) to i64)\n"
+			. "  call void @llvm.memmove.p0.p0.i64(ptr %$id.to, ptr %$id.from, i64 %$id.bytes, i1 false)\n"
+			. "  %$id.end = add nuw i64 $at, $n\n  %$id.more = icmp ugt i64 %$id.end, %$id.live\n"
+			. "  %$id.next = select i1 %$id.more, i64 %$id.end, i64 %$id.live\n  %$id.raw = trunc i64 %$id.next to i32\n"
+			. "  store i32 %$id.raw, ptr %$id.live.ptr\n  br label %$id.done\n$id.done:\n";
+	}
+
 	/** Only expose the call scratch to native code. Growth leaves the owner unchanged on failure.
 	 * The scratch has no independent cleanup. Its successful state replaces the owner's bytes. */
 	public function private_buffer_binding(string $op): string

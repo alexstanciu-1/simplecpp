@@ -102,9 +102,13 @@ final class Element_Contract
 	/** A projected collection borrows the same physical storage as a direct parameter. */
 	private function projected_collection(ast_expression $e): bool
 	{
-		if (!$this->record || !$e instanceof ast_field_expression || !$e->receiver instanceof ast_this_expression) return false;
+		if (!$this->record || !$e instanceof ast_field_expression) return false;
 		$type = $e->type_def();
-		if (!$this->record->collection($e->field, $type, $this->binders)) return false;
+		if ($e->receiver instanceof ast_this_expression) {
+			if (!$this->record->collection($e->field, $type, $this->binders)) return false;
+		} elseif (!$type instanceof buffer_type_definition || !$e->receiver instanceof ast_name_expression
+			|| !$e->receiver->local_binding() instanceof ast_parameter_declaration
+			|| !$e->receiver->type_def() instanceof record_type_definition) return false;
 		if (!$this->collection) {
 			$this->collection = $type;
 			$this->element = $type instanceof hash_type_definition ? $type->value_type : $type->element_type;
@@ -157,6 +161,10 @@ final class Element_Contract
 				} else $this->buffer_layout = true;
 			}
 			if ($call->name === 'clear') return !$args;
+			if ($call->name === 'copy_from') {
+				return $this->index($args[0], $receiver) && $this->receiver_name($args[1])
+					&& $this->index($args[2], $receiver) && $this->index($args[3], $receiver);
+			}
 			$append = $call->name === 'construct_next';
 			if (!$append && !$this->index($args[0], $receiver)) return false;
 			if (in_array($call->name, ['grow_to', 'truncate'], true)) return true;

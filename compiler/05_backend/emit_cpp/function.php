@@ -125,6 +125,11 @@ trait Scalar_Cpp_Function
 					. " : ($word = {$d}->widen($source), static_cast<void*>(&$word));\n";
 				continue;
 			}
+			if ($step instanceof lowered_buffer_range) {
+				$this->uses_sequences = $this->uses_buffer_range = true;
+				$text .= self::buffer_range($step, $this->value($step->at), $this->value($step->start), $this->value($step->count));
+				continue;
+			}
 			if ($step instanceof collection_leaf) {
 				require_once __DIR__ . '/generics.php';
 				if ($step->buffer !== null || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;

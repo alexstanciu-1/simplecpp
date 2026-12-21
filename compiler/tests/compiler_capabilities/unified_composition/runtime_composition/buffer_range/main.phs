@@ -1,0 +1,50 @@
+function check_ranges():int {
+    $a buffer<byte>;
+    $b buffer<int>;
+    $c buffer<string>;
+    $a->copy_from(0,$a,0,0);
+    $a->grow_to(8);
+    $a->construct_next((byte)1);
+    $b->grow_to(2);
+    $b->construct_next(12345678901);
+    $c->grow_to(6);
+    $c->construct_next("first text longer than the inline limit");
+    rotate<byte,int,string>($a,$b,$c);
+    if ((int)$a->read_initialized(1)!==1 || $b->read_initialized(1)!==12345678901
+        || $c->read_initialized(1)!=="first text longer than the inline limit") {return 1;}
+    $a->replace_initialized(1,(byte)2);
+    $a->construct_next((byte)3);
+    $a->copy_from(1,$a,0,3);
+    if ($a->initialized_count()!==4 || (int)$a->read_initialized(2)!==2 || (int)$a->read_initialized(3)!==3) {return 2;}
+    $a->copy_from(0,$a,1,3);
+    if ($a->initialized_count()!==4 || (int)$a->read_initialized(1)!==2 || (int)$a->read_initialized(3)!==3) {return 3;}
+    $a->copy_from(4,$a,4,0);
+    $c->replace_initialized(1,"second text longer than the inline limit");
+    $c->copy_from(1,$c,0,2);
+    $c->copy_from(0,$c,1,2);
+    if ($c->initialized_count()!==3 || $c->read_initialized(1)!=="second text longer than the inline limit") {return 4;}
+    $x Pack<string>;
+    $y Pack<string>;
+    $x->items->grow_to(2);
+    $y->items->grow_to(2);
+    $y->items->construct_next("another independent managed string");
+    $x->acquire($y);
+    $y->items->clear();
+    $x->acquire($x);
+    if ($x->items->read_initialized(0)!=="another independent managed string") {return 5;}
+    try { $a->copy_from(-1,$a,0,0); return 6; } catch(Exception $e) {}
+    try { $a->copy_from(5,$a,0,0); return 7; } catch(Exception $e) {}
+    try { $a->copy_from(0,$a,5,0); return 8; } catch(Exception $e) {}
+    try { $a->copy_from(0,$a,-1,1); return 9; } catch(Exception $e) {}
+    try { $a->copy_from(0,$a,0,-1); return 10; } catch(Exception $e) {}
+    try { $a->copy_from(0,$a,1,9223372036854775807); return 11; } catch(Exception $e) {}
+    $dst buffer<byte>;
+    try { $dst->copy_from(0,$a,0,1); return 12; } catch(Exception $e) {}
+    if ($dst->initialized_count()!==0 || $a->initialized_count()!==4) {return 13;}
+    $dst->grow_to(1);
+    $order=0;
+    $dst->copy_from(mark($order,1,0),$a,mark($order,2,0),replace_source($a,$order));
+    if ($order!==123 || (int)$dst->read_initialized(0)!==99) {return 14;}
+    return 0;
+}
+return check_ranges();

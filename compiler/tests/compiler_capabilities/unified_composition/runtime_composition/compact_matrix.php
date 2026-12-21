@@ -30,7 +30,7 @@ $ops = <<<'PHS'
 function identity<T>(T $x):T { return $x; }
 function replace<T>(T &$x, T $y):void { $x = $y; }
 function relay_two<A,B>(buffer<B> &$b, int $n):void { grow<B>($b, $n); }
-function grow<T>(buffer<T> &$b, int $n):void { $b->grow_to($n); }
+function grow<T>(buffer<T> &$b, int $n):void { $b->grow_to($n); $b->copy_from(0,$b,0,$b->initialized_count()); }
 function relay<T>(buffer<T> &$b, int $n):void { grow<T>($b, $n); }
 function put<T>(buffer<T> &$b,T $v):void { $b->construct_next($v); }
 function change<T>(buffer<T> &$b,T $v):void { $b->replace_initialized(0,$v); }
@@ -58,6 +58,11 @@ function verify():int {
 	change<TYPE>($x,$b);
 	relay_two<string,TYPE>($x,4);
 	if ($x->capacity() < 4) {return 3;}
+	$x->copy_from(1,$x,0,1);
+	$x->copy_from(1,$x,0,2);
+	$c->copy_from(0,$x,2,1);
+	$v=$c->read_initialized(0);
+	if (WRONG || $x->initialized_count()!==3) {return 4;}
 	$v=get<TYPE>($x);
 	$x->truncate(0);
 	if (WRONG) {return 2;}

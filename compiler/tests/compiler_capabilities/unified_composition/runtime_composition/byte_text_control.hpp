@@ -1,7 +1,8 @@
 #pragma once
-// Same count, growth, terminator and checked scalar transfer as the authored record.
+// Same count, growth, terminator and checked bulk transfer as the authored record.
 #include "sequence.hpp"
 #include "compact_buffer.hpp"
+#include "buffer_range.hpp"
 #include <scpp/string.hpp>
 #include <cassert>
 #include <algorithm>
@@ -44,14 +45,7 @@ struct Text {
         auto n = src.length(), old = length();
         if (!n) return;
         reserve(n+old);
-        buffer_truncate(layout, b, old);
-        for (int64_t i=0; i<n; ++i) {
-            if (i >= src.b.live) buffer_failure(1);
-            uint8_t v = src.b.data[i];
-            buffer_append(layout, b, &v);
-        }
-        uint8_t zero = 0;
-        buffer_append(layout, b, &zero);
+        buffer_copy_from(layout, b, old, src.b, 0, n+1);
     }
 };
 static_assert(sizeof(Text) == 16);

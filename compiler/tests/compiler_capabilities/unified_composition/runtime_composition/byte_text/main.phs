@@ -13,6 +13,9 @@ function verify(int $n):int {
     $s->reserve(2*$n+1);
     $cap=$s->capacity();
     if ($n>0) {
+        $s->append($s,0,$n-1);
+        if (!$s->valid() || $s->length()!==2*$n-1 || ($n>1 && $s->at(2*$n-2)!==$original->at($n-2))) {return 30;}
+        $s->truncate($n);
         $s->append($s,1,$n-1);
         for ($i=1; $i<$n; ++$i) {
             if ($s->at($n+$i-1)!==$original->at($i)) {return 5;}
