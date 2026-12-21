@@ -1,0 +1,1 @@
+{"name":"text","kind":"library","sources":["ops.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}

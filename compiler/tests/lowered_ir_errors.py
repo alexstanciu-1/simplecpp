@@ -75,7 +75,10 @@ def verify(mode, fixture, work, cases):
         if fixture == 'typed_predicate_scans':
             units += [native / 'packs.cpp', out / 'runtime_bindings.cpp']
         if fixture in ('scope_inventory_order', 'sorted_key_vectors'):
-            units += [native / 'packs.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
+            units += [native / 'packs.cpp', native / 'owners.cpp']
+            # Direct integer ordering can eliminate the last generated adapter.
+            if (out / 'runtime_bindings.cpp').is_file():
+                units.append(out / 'runtime_bindings.cpp')
         if fixture == 'sorted_key_vectors':
             units.append(native / 'hashes.cpp')
         if fixture == 'string_flags':

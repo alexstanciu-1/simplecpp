@@ -872,7 +872,7 @@ trait Scalar_Cpp_Function
 				scalar_opcode::string_compare => "scpp::str::compare_bytes($args[0], $args[1], false)",
 				scalar_opcode::integer_to_float => "__builtin_bit_cast(int64_t, static_cast<double>($args[0]))",
 				scalar_opcode::is_zero => "($args[0] == 0)",
-				scalar_opcode::sign => "(($args[0] > 0) - ($args[0] < 0))",
+				scalar_opcode::sign => "(($args[0] > $args[1]) - ($args[0] < $args[1]))",
 				scalar_opcode::wrapping_add => "static_cast<int64_t>(uint64_t($args[0]) + uint64_t($args[1]))",
 				scalar_opcode::add => implode(' + ', $args),
 				scalar_opcode::wrapping_subtract => "static_cast<int64_t>(uint64_t($args[0]) - uint64_t($args[1]))",

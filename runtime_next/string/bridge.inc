@@ -1,3 +1,5 @@
+#include <type_traits>
+#include <utility>
 
 // Construct directly in caller-owned, aligned storage. Only the SDK sees these functions.
 extern "C" void sdk_text_empty(void* dst) noexcept { ::new (dst) Record{}; }
@@ -18,13 +20,16 @@ extern "C" const char* sdk_text_data(const void* src) noexcept {
 }
 extern "C" void sdk_text_bytes(void* dst, const char* bytes, size_t count) {
     if (count >= UINT32_MAX || (count && !bytes)) scpp_ir::buffer_failure(3);
-    Record value{};
-    auto& b = storage(value);
+    // Acquisition is the last operation that may fail. Publish only a complete header.
+    using Buffer = std::remove_reference_t<decltype(storage(std::declval<Record&>()))>;
+    static_assert(std::is_nothrow_default_constructible_v<Record>);
+    const auto slots = count ? static_cast<uint32_t>(count + 1) : 0u;
+    auto* data = scpp_ir::buffer_allocate(Buffer::layout, slots);
     if (count) {
-        scpp_ir::buffer_grow(b.layout, b, count + 1);
-        std::memcpy(b.data, bytes, count);
-        b.data[count] = 0;
-        b.live = static_cast<uint32_t>(count + 1);
+        std::memcpy(data, bytes, count);
+        data[count] = 0;
     }
-    ::new (dst) Record(static_cast<Record&&>(value));
+    auto& b = storage(*::new (dst) Record{});
+    b.data = data;
+    b.live = b.limit = slots;
 }

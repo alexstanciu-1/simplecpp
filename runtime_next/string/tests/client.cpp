@@ -4,6 +4,8 @@
 #include <utility>
 #include <string>
 extern "C" int64_t fn_Q_export_636f6e73756d6572_6578657263697365(int64_t);
+extern "C" int64_t fn_Q_export_74657874_74657374(int64_t);
+extern "C" int64_t fn_Q_export_74657874_6f72646572(int64_t,int64_t);
 using sdk::string;
 void verify(const string& s,std::string_view bytes) {
     const auto v = s.view();
@@ -16,6 +18,10 @@ template<class F> void rejected(F call) {
     }
 }
 int main() {
+    auto order = fn_Q_export_74657874_6f72646572;
+    assert(order(INT64_MIN,INT64_MAX)==-1 && order(INT64_MAX,INT64_MIN)==1 && order(-5,-5)==0);
+    assert(fn_Q_export_74657874_74657374(0)==97);
+    rejected([]{fn_Q_export_74657874_74657374(5);});
     static_assert(sizeof(string)==16 && alignof(string)==8);
     // Never hold a borrowed address across a callback that can replace the source.
     string subject("abc");

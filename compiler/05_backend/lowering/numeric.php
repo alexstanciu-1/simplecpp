@@ -333,6 +333,9 @@ trait Lowered_Numeric
 		$execution = $site->execution_type();
 		[$left_type, $left] = $this->numeric_input($execution, $site->left, $site->left_conversion);
 		[$right_type, $right] = $this->numeric_input($execution, $site->right, $site->right_conversion);
+		if ($site->numeric_execution === numeric_execution::integer_order) {
+			return $this->function->define(scalar_opcode::sign, [$left, $right]);
+		}
 		$body = $execution->lower_prepared_binary($site, 'left', 'right');
 		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),

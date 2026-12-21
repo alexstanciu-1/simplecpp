@@ -21,7 +21,7 @@ foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
 }
 // Exact source argument contracts. The instance receiver follows explicit arguments in lowered calls.
 $roles = ['size'=>'r', 'read'=>'ri', 'compare'=>'rr', 'write'=>'ibw', 'push'=>'bw',
-    'append'=>'riiw', 'reserve'=>'iw', 'truncate'=>'iw', 'clear'=>'w'];
+    'append_all'=>'rw', 'append'=>'riiw', 'reserve'=>'iw', 'truncate'=>'iw', 'clear'=>'w'];
 check(count($abi['roles']) === count($roles), 'role count');
 $cpp = $mode === 'cpp';
 $native = $cpp ? $body . "\nusing Record = scpp_scalar::$layout->name;\n"

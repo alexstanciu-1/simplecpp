@@ -11,6 +11,7 @@
         "compare": "compare_bytes",
         "write": "StringStorage::put",
         "push": "StringStorage::push",
+        "append_all": "StringStorage::append_all",
         "append": "StringStorage::append",
         "reserve": "StringStorage::reserve",
         "truncate": "StringStorage::truncate",

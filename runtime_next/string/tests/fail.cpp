@@ -37,8 +37,10 @@ int main() {
         assert(message.view()=="text index");
         rollback([&]{translate(x);});
         assert(failed_attempts==1);
+        rollback([&]{sdk::string literal("bytes");});
         rollback([&]{x=y;});
         rollback([&]{x.append(x,0,3);});
+        rollback([&]{x.append(x);});
         rollback([&]{x.push('a');});
         rollback([&]{sdk::string copy(y);});
         assert(x.view()=="old" && y.view()=="replacement");

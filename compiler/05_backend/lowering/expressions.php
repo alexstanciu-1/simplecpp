@@ -175,7 +175,7 @@ trait Scalar_Expressions
 			$out = $this->function->place();
 			$this->scoped(function () use ($out, $value): void {
 				$comparison = $this->compare_strings($value);
-				$this->function->store($out, $this->function->define(scalar_opcode::sign, [$comparison]));
+				$this->function->store($out, $this->function->define(scalar_opcode::sign, [$comparison, 0]));
 			});
 			return $this->function->load($out);
 		}

@@ -1428,6 +1428,9 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
             $strategy = match (true) {
                 $definitions[$operation['result']]['strategy'] === 'floating' => 'native_floating',
                 in_array($op, COMPARISONS, true) => 'predicate',
+                // All values of this family fit the normalized signed word, including uint32.
+                $family === 'integer' && $op === 'compare'
+                    && ($types[$identity]['bits'] < 64 || $types[$identity]['signed']) => 'integer_order',
                 $family === 'integer' && $types[$identity]['signed'] && $types[$identity]['bits'] === 64
                     && in_array($op, ['add', 'subtract', 'multiply', 'bit_and', 'bit_or', 'bit_xor'], true) => 'integer_word',
                 default => 'native_word',

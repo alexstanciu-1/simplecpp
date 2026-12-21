@@ -6,21 +6,30 @@ mkdir -p "$out"
 flags=(-std=c++23 -stdlib=libc++ -O2)
 if [[ ${SANITIZE:-0} == 1 ]]; then flags+=(-fsanitize=address,undefined -fno-sanitize-recover=all); fi
 for m in cpp llvm; do
+    php compiler/tools/lowered_ir.php "$m" "$sdk/tests/transfers/module.json" "$out/check-$m"
     php compiler/tools/lowered_ir.php "$m" "$sdk/tests/consumer/module.json" "$out/use-$m"
+done
+# Only the explicit copy in exercise and the pre-mutation snapshot in test are needed.
+for ir in "$out/use-llvm/consumer/use.ll" "$out/check-llvm/text/ops.ll"; do
+    [[ $(grep -Ec '(call|invoke) void @scpp_string_copy\(' "$ir") == 1 ]]
 done
 for provider in cpp llvm; do
     bash "$sdk/build.sh" "$provider" "$out/$provider"
     dir=$(php "$sdk/package.php" check "$out/$provider")
     for mode in cpp llvm; do
         if [[ $mode == cpp ]]; then
+            clang++ "${flags[@]}" -I"$dir" -Iruntime/generated/public -c "$out/check-cpp/text/ops.cpp" -o "$out/check.o"
             clang++ "${flags[@]}" -I"$dir" -Iruntime/generated/public -c "$out/use-cpp/consumer/use.cpp" -o "$out/use.o"
         else
-            file="$out/use-llvm/consumer/use.ll"
-            if [[ ${SANITIZE:-0} == 1 ]]; then sed '/^define /s/\( personality\| {\)/ sanitize_address\1/' "$file" >"$out/use.ll"; file="$out/use.ll"; fi
-            clang++ "${flags[@]}" -Wno-unused-command-line-argument -Wno-override-module -c "$file" -o "$out/use.o"
+            for name in check use; do
+                file="$out/use-llvm/consumer/use.ll"
+                if [[ $name == check ]]; then file="$out/check-llvm/text/ops.ll"; fi
+                if [[ ${SANITIZE:-0} == 1 ]]; then sed '/^define /s/\( personality\| {\)/ sanitize_address\1/' "$file" >"$out/use.ll"; file="$out/use.ll"; fi
+                clang++ "${flags[@]}" -Wno-unused-command-line-argument -Wno-override-module -c "$file" -o "$out/$name.o"
+            done
         fi
         exe="$out/$provider-$mode"
-        clang++ "${flags[@]}" -I"$dir" "$sdk/tests/client.cpp" "$out/use.o" "$dir/provider.a" -o "$exe"
+        clang++ "${flags[@]}" -I"$dir" "$sdk/tests/client.cpp" "$out/use.o" "$out/check.o" "$dir/provider.a" -o "$exe"
         "$exe"
         echo "$provider -> $mode passed"
     done

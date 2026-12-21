@@ -28,6 +28,7 @@ public:
     void write(int64_t i, uint8_t c) { sdk_text_write(i,c,slot); }
     void push(uint8_t c) { sdk_text_push(c,slot); }
     void reserve(int64_t n) { sdk_text_reserve(n,slot); }
+    void append(const string& s) { sdk_text_append_all(s.slot,slot); }
     void append(const string& s,int64_t start,int64_t count) { sdk_text_append(s.slot,start,count,slot); }
     void truncate(int64_t n) { sdk_text_truncate(n,slot); }
     void clear() { sdk_text_clear(slot); }

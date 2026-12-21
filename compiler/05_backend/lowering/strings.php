@@ -426,13 +426,9 @@ trait Lowered_String_Output
 	/** Stabilize both string payloads in evaluation order before comparing their bytes. */
 	private function compare_strings(ast_binary_expression $expr): string
 	{
-		$left = $this->function->place('string');
-		$this->initialize_string($left, $expr->left, $expr->left_conversion);
-		if ($expr->right_conversion === value_conversion::identity) $right = $this->string_operand($expr->right);
-		else {
-			$right = $this->function->place('string');
-			$this->initialize_string($right, $expr->right, $expr->right_conversion);
-		}
+		$left = $expr->byte_comparison === byte_comparison::borrow_left
+			? $this->reference($expr->left) : $this->materialize_string($expr->left, $expr->left_conversion);
+		$right = $this->string_operand($expr->right, $expr->right_conversion);
 		return $this->function->define(scalar_opcode::string_compare, [$left, $right]);
 	}
 
