@@ -1428,7 +1428,7 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
                 $definitions[$operation['result']]['strategy'] === 'floating' => 'native_floating',
                 in_array($op, COMPARISONS, true) => 'predicate',
                 $family === 'integer' && $types[$identity]['signed'] && $types[$identity]['bits'] === 64
-                    && in_array($op, ['add', 'subtract', 'multiply', 'bit_or', 'bit_xor'], true) => 'integer_word',
+                    && in_array($op, ['add', 'subtract', 'multiply', 'bit_and', 'bit_or', 'bit_xor'], true) => 'integer_word',
                 default => 'native_word',
             };
             $numericOperators[$strategy][] = "binary_operator::$op";

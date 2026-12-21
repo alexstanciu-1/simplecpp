@@ -1,0 +1,81 @@
+function one<T>(buffer<T> &$a,T $x):void {
+    $a->grow_to(2);
+    $a->construct_next($x);
+    $a->grow_to(5);
+}
+function two<A,B>(buffer<A> &$a,buffer<B> &$b,A $x,B $y):void {
+    one<B>($b,$y);
+    one<A>($a,$x);
+}
+function three<A,B,C>(buffer<A> &$a,buffer<B> &$b,buffer<C> &$c,A $x,B $y,C $z):void {
+    two<C,A>($c,$a,$z,$x);
+    one<B>($b,$y);
+}
+function single(int $n):int {
+    $a buffer<byte>;
+    $a->grow_to($n);
+    $a->construct_next((byte)77);
+    return (int)$a->read_initialized(0);
+}
+function repeated(int $n):int {
+    $a buffer<byte>;
+    $a->grow_to($n);
+    $a->construct_next((byte)77);
+    $a->grow_to($n+2);
+    $a->grow_to($n+4);
+    $a->grow_to($n+6);
+    return (int)$a->read_initialized(0);
+}
+function pair(int $n):int {
+    $a buffer<byte>;
+    $b buffer<int>;
+    $a->grow_to($n);
+    $b->grow_to($n+1);
+    two<int,byte>($b,$a,1000,(byte)77);
+    return (int)$a->read_initialized(0)+$b->read_initialized(0);
+}
+function triple(int $n):int {
+    $a buffer<byte>;
+    $b buffer<int>;
+    $c buffer<int16>;
+    $a->grow_to($n);
+    $b->grow_to($n+1);
+    $c->grow_to($n+2);
+    three<int16,byte,int>($c,$a,$b,(int16)(-31),(byte)77,1000);
+    return (int)$a->read_initialized(0)+$b->read_initialized(0)+(int)$c->read_initialized(0);
+}
+function unwind(int $n):int {
+    $a buffer<byte>;
+    $b buffer<int>;
+    $c buffer<int16>;
+    $a->grow_to(1);
+    $a->construct_next((byte)77);
+    $b->grow_to(1);
+    $b->construct_next(1000);
+    $c->grow_to(1);
+    $c->construct_next((int16)(-31));
+    try {
+        $a->grow_to($n);
+        $b->grow_to($n+1);
+        $c->grow_to(-1);
+        return 0;
+    } catch (Exception $ex) {
+        $c->grow_to($n+2);
+        return (int)$a->read_initialized(0)+$b->read_initialized(0)+(int)$c->read_initialized(0);
+    }
+}
+function narrow(int $value,int &$calls):int {
+    ++$calls;
+    return $value;
+}
+function ranges(int $v):int {
+    $calls=0;
+    $a=(int8)narrow(($v & 255)-128,$calls);
+    $b=(byte)narrow($v & 255,$calls);
+    $c=(int16)narrow(($v & 65535)-32768,$calls);
+    $d=(uint16)narrow($v & 65535,$calls);
+    $e=(int32)narrow(($v & 4294967295)-2147483648,$calls);
+    $f=(uint32)narrow($v & 4294967295,$calls);
+    if ($calls!==6) {return 1;}
+    return (int)$a+(int)$b+(int)$c+(int)$d+(int)$e+(int)$f;
+}

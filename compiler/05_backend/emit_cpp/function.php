@@ -839,7 +839,7 @@ trait Scalar_Cpp_Function
 				scalar_opcode::view_at => "$args[0].read($args[1])",
 				scalar_opcode::string_at => "$args[0].byte_at($args[1])",
 				scalar_opcode::string_set => "$args[0].set_byte($args[1], $args[2])",
-				scalar_opcode::checked_byte => "scpp::checked_int64_to_uint8($args[0])",
+				scalar_opcode::checked_integer => $this->checked_word($args[0], $step->arguments[1], (bool)$step->arguments[2]),
 				scalar_opcode::echo_int => "scpp::echo_int($args[0])",
 				scalar_opcode::echo_php_bool => "scpp::echo_php_bool($args[0])",
 				scalar_opcode::owner_same => "($args[0] == $args[1])",
@@ -854,6 +854,7 @@ trait Scalar_Cpp_Function
 				scalar_opcode::wrapping_subtract => "static_cast<int64_t>(uint64_t($args[0]) - uint64_t($args[1]))",
 				scalar_opcode::subtract => implode(' - ', $args),
 				scalar_opcode::bit_xor => '(' . implode(' ^ ', $args) . ')',
+				scalar_opcode::bit_and => '(' . implode(' & ', $args) . ')',
 				scalar_opcode::bit_or => '(' . implode(' | ', $args) . ')',
 				scalar_opcode::wrapping_multiply => "static_cast<int64_t>(uint64_t($args[0]) * uint64_t($args[1]))",
 				scalar_opcode::multiply => implode(' * ', $args),
@@ -875,7 +876,6 @@ trait Scalar_Cpp_Function
 					$this->declarations['wait:' . $step->callee->name] = self::signature($step->callee, blocking: true) . ";\n";
 				} else $this->uses_tasks = true;
 			}
-			if ($step->op === scalar_opcode::checked_byte) $this->uses_byte_conversion = true;
 			if ($step->op === scalar_opcode::argument_count) $this->uses_arguments = true;
 			if ($step->callee?->task_slot) {
 				$text .= "    $rhs;\n";
@@ -1067,6 +1067,16 @@ trait Scalar_Cpp_Function
 			'view' => "const $type& ",
 			'place' => "$type& ",
 		};
+	}
+
+	/** Evaluate once and retain the published conversion on the failing edge. */
+	private function checked_word(string $value, int $bits, bool $signed): string
+	{
+		$this->uses_integer_conversion = true;
+		[$low, $high] = Lowered_Declarations::integer_bounds(($signed ? 'i' : 'u') . $bits);
+		$target = ($signed ? 'int' : 'uint') . $bits;
+		return "[](int64_t word) -> int64_t { return word < $low || word > $high"
+			. " ? scpp::checked_int64_to_$target(word) : word; }($value)";
 	}
 
 	private static function operand(int|string|scalar_place $value): string

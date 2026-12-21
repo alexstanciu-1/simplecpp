@@ -15,6 +15,9 @@ final class Llvm_Control
 	public private(set) bool $track_fields = false;
 	public bool $uses_stack = false;
 	private int $next = 0;
+	/** @var array<int,true> Function-owned headers eligible for synchronous materialization. */
+	private array $private_headers = [];
+	public private(set) bool $uses_header_scratch = false;
 	/** @var list<string|null> Saved stack positions in active lexical order. */
 	private array $stack = [];
 	/** @var array<int,string> Native stack marks by lowered region identity. */
@@ -34,6 +37,31 @@ final class Llvm_Control
 	}
 
 	/** METHODS */
+	public function own_header(scalar_place $place): void
+	{
+		$this->private_headers[spl_object_id($place)] = true;
+	}
+
+	/** Growth and drop finish using the temporary before normal or exceptional continuation.
+	 * Each activation owns its scratch. Aliased calls still take the actual owner address. */
+	public function buffer_call(scalar_place $place, string $op, string $args): string
+	{
+		if (!isset($this->private_headers[spl_object_id($place)])) return "void @scpp_buffer_$op($args)";
+		$this->uses_header_scratch = true;
+		$binding = $this->unit->private_buffer_binding($op);
+		return "void @$binding(ptr %buffer.scratch, $args)";
+	}
+
+	/** Preserve the word and unwind only on an out-of-range conversion. @param lowered_cleanup_local[] $actions */
+	public function checked_integer(string $value, string $low, string $high, array $actions): string
+	{
+		$id = $this->name('range');
+		$error = $this->call('void @scpp_generic_integer_error(i32 0)', '', $actions);
+		return "  %$id.a = icmp slt i64 $value, $low\n  %$id.b = icmp sgt i64 $value, $high\n"
+			. "  %$id.bad = or i1 %$id.a, %$id.b\n  br i1 %$id.bad, label %$id.fail, label %$id.ok\n"
+			. "$id.fail:\n{$error}  unreachable\n$id.ok:\n";
+	}
+
 	/** Only bodies containing guarded layouts need a look ahead for back edges.
 	 * @return iterable<object>
 	 */

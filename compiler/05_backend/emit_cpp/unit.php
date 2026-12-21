@@ -67,7 +67,7 @@ final class Scalar_Cpp
 	private bool $uses_tasks = false;
 	private bool $uses_owners = false;
 	private bool $uses_callable_check = false;
-	private bool $uses_byte_conversion = false;
+	private bool $uses_integer_conversion = false;
 	private bool $uses_repeat = false;
 	private bool $uses_string_library = false;
 	private bool $uses_output = false;
@@ -543,7 +543,7 @@ final class Scalar_Cpp
 			foreach (type_string::instance()->cpp_headers() as $header) $string_headers .= "#include <$header>\n";
 		}
 		return $stored_header . ($this->native_models !== null ? "#include \"native_models.hpp\"\n" : '') . ($this->uses_parallel ? file_get_contents(__DIR__ . '/../native/parallel.hpp') : '') . implode('', $this->module_headers) . ($this->uses_errors ? file_get_contents(__DIR__ . '/../native/errors.hpp') : '') . ($this->uses_carriers ? "#include <scpp/carriers.hpp>\n" : '') . implode('', array_map(static fn($type) => "#include <scpp/$type.hpp>\n", array_keys($this->box_types))) . ($this->uses_box_cursor ? file_get_contents(__DIR__ . '/../native/generator_box.hpp') : '') . ($this->uses_hash_cursor ? file_get_contents(__DIR__ . '/../native/generator_hash.hpp') : '') . ($this->uses_vector_cursor ? file_get_contents(__DIR__ . '/../native/generator_vector.hpp') : '') . ($this->uses_application_hashes ? file_get_contents(__DIR__ . '/../native/application_hash.hpp') : '') . ($this->uses_weak_hashes ? file_get_contents(__DIR__ . '/../native/weak_hash.hpp') : '') . ($this->uses_callback_tables ? file_get_contents(__DIR__ . '/../native/callback_table.hpp') : '') . ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : "") . ($this->uses_sequences ? file_get_contents(__DIR__ . '/../native/sequence.hpp') . (Generic_Policy::compact_buffers() ? file_get_contents(__DIR__ . '/../native/compact_buffer.hpp') : '') : '') . ($this->uses_destination_append ? file_get_contents(__DIR__ . '/destination_append.hpp') : '') . ($this->uses_tasks ? file_get_contents(__DIR__ . '/../native/task_i64.hpp') : '') . ($this->uses_owners ? file_get_contents(__DIR__ . '/../native/owner_support.hpp') : '') . ($this->uses_callable_check ? file_get_contents(__DIR__ . '/../native/callable_support.hpp') : '') . "#include <scpp/entry.hpp>\n" . ($this->uses_fixed ? "#include <scpp/fixed_array.hpp>\n" : '') . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
-			. ($this->uses_byte_conversion ? "#include <scpp/conversions.hpp>\n" : '')
+			. ($this->uses_integer_conversion ? "#include <scpp/conversions.hpp>\n" : '')
 			. $string_headers . ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
 			. "SCPP_REQUIRE_ENTRY_TARGET({$this->entry_digits});\nnamespace $scope {\n" . ($this->uses_callback_views ? "struct callback_view { const void* context; void (*invoke)(const void*); };\n" : '') . ($this->uses_cursors ? self::cursor_frame() : '') . $this->declarations()
 			. ($this->record_tasks ? "}\n" . implode('', $this->record_tasks) . "namespace $scope {\n" : '')

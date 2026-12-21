@@ -1164,7 +1164,7 @@ final class Lowered_Declarations
 		return $bits !== null && $bits < 63;
 	}
 
-	/** Narrow integers use the general conversion path, with a dedicated opcode for byte. */
+	/** Byte has dedicated storage. Other narrow integers use normalized word storage. */
 	public static function narrow_integer(type_definition $type): bool
 	{
 		return $type !== type_uint8::instance() && self::subword_integer($type);

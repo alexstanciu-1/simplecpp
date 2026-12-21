@@ -1,0 +1,4 @@
+if (single(3)!==77 || repeated(3)!==77 || pair(3)!==1077) {return 1;}
+if (triple(3)!==1046 || unwind(3)!==1046) {return 2;}
+if (ranges(0)!==-2147516544 || ranges(-1)!==6442549626) {return 3;}
+return 0;

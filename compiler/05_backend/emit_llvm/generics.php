@@ -65,13 +65,10 @@ final class Llvm_Generics
 	public static function checked(Llvm_Control $flow, array $actions, string $to, string $from, string $descriptor, ?string $storage): string
 	{
 		$id = $flow->name('checked');
-		$error = $flow->call('void @scpp_generic_integer_error(i32 0)', '', $actions);
 		return "  %$id.v = load i64, ptr %$from\n"
 			. "  %$id.lp = getelementptr { %g.desc, i64, i64 }, ptr %$descriptor, i32 0, i32 1\n  %$id.lo = load i64, ptr %$id.lp\n"
 			. "  %$id.hp = getelementptr { %g.desc, i64, i64 }, ptr %$descriptor, i32 0, i32 2\n  %$id.hi = load i64, ptr %$id.hp\n"
-			. "  %$id.a = icmp slt i64 %$id.v, %$id.lo\n  %$id.b = icmp sgt i64 %$id.v, %$id.hi\n"
-			. "  %$id.bad = or i1 %$id.a, %$id.b\n  br i1 %$id.bad, label %$id.fail, label %$id.ok\n"
-			. "$id.fail:\n{$error}  unreachable\n$id.ok:\n"
+			. $flow->checked_integer("%$id.v", "%$id.lo", "%$id.hi", $actions)
 			. self::integer_access($flow, $to, $from, $storage ?? $descriptor, true, "%$id.v");
 	}
 

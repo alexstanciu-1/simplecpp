@@ -72,7 +72,7 @@ python3 -B "$qa/compact_bench.py" "$out/timing" "$REF" --baseline-compact
 
 The review checks successful executions, counts shared and concrete definitions in each defining unit and verifies forwarding of the second layout in LLVM. Keep the two generated source trees outside Git. Run timings alone.
 
-For the LLVM placement control, run `python3 -B "$qa/compact_alignment.py" "$out/timing" "$REF"` after the benchmark. This relinks separate copies with the first function aligned to 64 bytes. Check that the four reported offsets match across the two aligned executables before interpreting the comparison.
+For the LLVM placement control, run `python3 -B "$qa/compact_alignment.py" "$out/timing" "$REF"` after the benchmark. This relinks separate copies with all four functions aligned to 64 bytes. Check that the four reported offsets match across the two aligned executables before interpreting the comparison.
 
 ### Independent buffer forwarding
 
@@ -83,3 +83,44 @@ bash "$qa/permutation_check.sh" "$out/permutations"
 ```
 
 For the retained regression replay use REF at `1599876d1` with the same publication, compiler, runtime and generator tools. The basic suite now executes the free-function three-binder cases that the reference parser rejected. Only the three declarations of three-parameter records retain the old arity diagnostic.
+
+## Goal B2.6
+
+Repeat the B2.5 checks above with REF at `6f72215d2` and the matching archives.
+Use a fresh output directory for each run. The additional checks cover private
+owners, aliasing, unwinding, partial truncation and the two adjacent failures
+for each supported narrowing width. The reuse benchmark runs eight fills and
+scans of the same allocation, clearing words and checked bytes and truncating
+preconverted bytes. The managed control is unchanged.
+
+```bash
+bash "$qa/private_check.sh" "$out/private"
+python3 -B "$qa/compact_bench.py" "$out/repeats" "$REF" --baseline-compact --reuse
+python3 -B "$qa/compact_alignment.py" "$out/timing" "$REF"
+for arm in "$out/timing"/*-*; do
+    objdump -d --no-show-raw-insn -C "$arm/run" > "$arm/disassembly"
+done
+```
+
+Compare each arm's `opt.ll`, `stack.su` and linked disassembly. Check the fill
+loop separately from allocation, cleanup and out-of-line failure blocks.
+
+## Goal B2.7
+
+Use the B2.6 tree in REF with matching generated publication and archives.
+Repeat the B2.6 checks and measurements. The storage probe additionally compares
+independent local owners with one-, two- and three-parameter reference forwarding.
+Use separate clean output directories. Both compiler trees use the same runtime.
+
+```bash
+bash "$qa/storage_check.sh" "$out/previous" "$REF/compiler"
+bash "$qa/storage_check.sh" "$out/current"
+python3 -B "$qa/storage_bench.py" "$out/ranges" "$out/previous" "$out/current"
+```
+
+The check saves Clang's static frame estimates (`ops.su`), optimized IR and
+object disassembly before running the sanitizer builds. The numeric timer
+reports ns per call, including six checked conversions and a checksum.
+The shared-buffer definitions borrow real headers. Count scratch only in
+functions materializing private owners. Compare assembly before attributing
+frame size changes to IR allocation counts.

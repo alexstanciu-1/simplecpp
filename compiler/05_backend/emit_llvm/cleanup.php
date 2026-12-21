@@ -25,8 +25,10 @@ trait Llvm_Cleanup
 	/** Destroy live storage that has no presence condition. */
 	private function drop_local(lowered_cleanup_local $local): string
 	{
-		if ($local->destructor === builtin_drop::sequence && $local->receiver->buffer !== null)
-			return "  call void @scpp_buffer_drop(ptr @g_buffer_{$local->receiver->buffer}, ptr %$local->name)\n";
+		if ($local->destructor === builtin_drop::sequence && $local->receiver->buffer !== null) {
+			$args = "ptr @g_buffer_{$local->receiver->buffer}, ptr %$local->name";
+			return '  call ' . $this->buffer_call($local->receiver, 'drop', $args) . "\n";
+		}
 		if ($local->destructor instanceof lowered_descriptor_drop) return Llvm_Generic_Lifetime::drop($local);
 		if ($local->destructor instanceof native_destructor) {
 			if ($local->receiver->aggregate !== null && field_lifetime::guarded($local->receiver->type)) {

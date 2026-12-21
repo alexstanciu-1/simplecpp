@@ -20,3 +20,21 @@ Copies own independent storage for the live prefix and use each element's ordina
 Mutators require writable storage and return void. Only indices from zero through live count minus one are readable or replaceable. Invalid bounds, full construction or unsupported capacity raise a catchable `Exception` before invalid access. The initial storage limit is the smaller of UINT32_MAX and PTRDIFF_MAX divided by the slot stride. Check signed inputs before narrowing or multiplying. Allocation failure follows the native runtime contract. Failed acquisition preserves the live prefix and cleans up partially constructed copies. Successful reserve is observable even if a subsequent operation fails.
 
 Follow [ordinary evaluation](expression_evaluation.md). Evaluate the receiver and arguments once. A by-value copy may land directly in its final slot when the source stays valid and observable effects and failure order are preserved. Consuming relocation constructs into inactive storage and ends the source lifetime exactly once. Replacement targets live storage. No raw address, unchecked construction, live-count setter, escaping slot reference, subscript syntax or traversal is supplied by this contract. Growth policy, sparse placement and text termination belong to callers.
+
+## Private headers and operation boundaries
+
+A buffer has one owner and one authoritative header. A compiler may materialize
+the header temporarily for an operation that neither retains its address nor
+exposes intermediate state. This transfers no element ownership and registers
+no additional cleanup. On successful growth publish the resulting allocation,
+count and capacity before the next observation. On failure retain the original
+header only when the operation guarantees it is unchanged. Final release uses
+the latest live prefix exactly once.
+
+An ordinary writable call can mutate storage and then throw. All aliases,
+handlers, pending finalizers and subsequent cleanup must observe the changes
+made before the throw. Preserve the identity of storage passed by reference,
+including multiple arguments naming the same buffer. Reobserve storage after
+argument evaluation that can replace or grow it. Do not retain a slot address
+across a possible invalidation. Suspended or escaping owners must still carry
+valid storage and lifetime evidence.

@@ -123,8 +123,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$source = $fn('number', '', 'int', 'echo "N"; return ' . $input . ';')
 			. $decl('byte', 'number()') . 'echo (int)' . $x . '; return 8;';
 		$cpp = Lowered_Cpp_Program::standalone($prepare($source));
-		verify(preg_match('/(v\d+) = fn_number\(\);\s*const int64_t v\d+ = scpp::checked_int64_to_uint8\(\1\);/', $cpp) === 1,
-			'Direct int return must feed the checked helper unchanged');
+		verify(preg_match('/(v\d+) = fn_number\(\);\s*const int64_t v\d+ = [^\n]*checked_int64_to_uint8\(word\)[^\n]*\}\(\1\);/', $cpp) === 1,
+			'Direct int return must feed the visible check once');
 		$outside = $input < 0 || $input > 255;
 		$fixtures[$flavor->name . '_checked_call_' . $input] = ['cpp' => $cpp,
 			'stdout_hex' => bin2hex($outside ? 'N' : 'N' . $input), 'catch_out_of_range' => $outside];

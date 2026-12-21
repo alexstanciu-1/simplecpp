@@ -1,0 +1,52 @@
+function mutate_then_throw(buffer<byte> &$items):void {
+    $items->grow_to(90);
+    $items->construct_next((byte)42);
+    throw new Exception("changed");
+}
+function replace_owner(buffer<byte> &$items, int &$calls):byte {
+    ++$calls;
+    $next buffer<byte>;
+    $next->grow_to(1);
+    $next->construct_next((byte)77);
+    $items = $next;
+    return (byte)99;
+}
+function aliased(buffer<byte> &$first, const buffer<byte> &$second):void {
+    $first->grow_to(100);
+    $first->construct_next($second->read_initialized(1));
+}
+function make_data(int $count):buffer<byte> {
+    $items buffer<byte>;
+    $items->grow_to($count);
+    for ($i=0; $i<$count; ++$i) {
+        $items->construct_next((byte)($i & 255));
+    }
+    return $items;
+}
+function scan(int $n):int {
+    $b buffer<byte>;
+    $b->grow_to($n);
+    for ($i=0; $i<$n; ++$i) { $b->construct_next((byte)($i & 255)); }
+    $sum=0;
+    for ($i=0; $i<$n; ++$i) { $sum+=(int)$b->read_initialized($i); }
+    return $sum;
+}
+function endpoints(int $min, int $max):bool {
+    $a=(int8)($min / 16777216);
+    $b=(byte)($max & 255);
+    $c=(int16)($min / 65536);
+    $d=(uint16)($max & 65535);
+    $e=(int32)$min;
+    $f=(uint32)$max;
+    return (int)$a===-128 && (int)$b===255 && (int)$c===-32768 && (int)$d===65535
+        && (int)$e===-2147483648 && (int)$f===4294967295;
+}
+function bitwise(int $x, int $mask):int {
+    $x &= $mask;
+    $x |= 256;
+    $x ^= 42;
+    return $x;
+}
+function checked_write(buffer<byte> &$b,int $value):void {
+    $b->construct_next((byte)$value);
+}

@@ -85,8 +85,10 @@ trait Lowered_Numeric
 	{
 		if (in_array($conversion, [value_conversion::identity, value_conversion::integer_widen, value_conversion::integer_proven,
 			value_conversion::boolean_integer, value_conversion::numeric_floating], true)) return $this->promote_word($value, $conversion, $input);
-		if ($conversion === value_conversion::integer_checked && Lowered_Declarations::integer_layout_kind($target) === 'u8') {
-			return $this->function->define(scalar_opcode::checked_byte, [$value]);
+		if ($conversion === value_conversion::integer_checked && Lowered_Declarations::subword_integer($target)
+			&& $input->integer_fits_int64()) {
+			$signed = (int)$target->integer_is_signed();
+			return $this->function->define(scalar_opcode::checked_integer, [$value, $target->integer_value_bits() + $signed, $signed]);
 		}
 		if ($input->scalar_kind() === value_kind::floating) $value = new lowered_runtime_argument('float64_bits', $value);
 		$body = $target->lower_scalar_conversion($conversion, 'input', source_type: $input);
@@ -349,6 +351,7 @@ trait Lowered_Numeric
 			binary_operator::add => scalar_opcode::add,
 			binary_operator::subtract => scalar_opcode::subtract,
 			binary_operator::multiply => scalar_opcode::multiply,
+			binary_operator::bit_and => scalar_opcode::bit_and,
 			binary_operator::bit_or => scalar_opcode::bit_or,
 			binary_operator::bit_xor => scalar_opcode::bit_xor,
 		};

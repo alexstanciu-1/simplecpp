@@ -63,6 +63,26 @@ enum sequence_header: int
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
+	/** Only expose the call scratch to native code. Growth leaves the owner unchanged on failure.
+	 * The scratch has no independent cleanup. Its successful state replaces the owner's bytes. */
+	public function private_buffer_binding(string $op): string
+	{
+		$name = "buffer.local.$op";
+		if (isset($this->scalar_helpers[$name])) return $name;
+		$arg = match ($op) {
+			'grow' => ', i64 %count',
+			'drop' => '',
+		};
+		$type = sequence_header::compact->storage();
+		$publish = $op === 'drop' ? sequence_header::compact->initialize('%owner')
+			: "  %next = load $type, ptr %scratch, align 8\n  store $type %next, ptr %owner, align 8\n";
+		$this->scalar_helpers[$name] = "define internal void @$name(ptr %scratch, ptr %layout, ptr %owner$arg) alwaysinline {\n"
+			. "  %old = load $type, ptr %owner, align 8\n"
+			. "  store $type %old, ptr %scratch, align 8\n  call void @scpp_buffer_$op(ptr %layout, ptr %scratch$arg)\n"
+			. $publish . "  ret void\n}\n";
+		return $name;
+	}
+
 	/** A checked slot has either a static stride or the forwarded range layout. */
 	private static function slot_address(string $layout, string $base, string $address, string $index, string $id, ?string $kind): string
 	{

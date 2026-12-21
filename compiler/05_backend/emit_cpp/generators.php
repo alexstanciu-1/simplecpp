@@ -502,8 +502,7 @@ CPP;
 						default => $step,
 					};
 					if ($generator->contract->value_type === 'u8') {
-						$this->uses_byte_conversion = true;
-						$value = "scpp::checked_int64_to_uint8($value)";
+						$value = $this->checked_word((string)$value, 8, false);
 					}
 					$text .= "            value = $value; frame.resume = " . ($i + 1) . "; return 1;\n";
 				}

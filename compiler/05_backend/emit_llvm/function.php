@@ -22,6 +22,14 @@ trait Scalar_Llvm_Function
 			. "  %$id = $op i64 $a, %$id.divisor\n";
 	}
 
+	/** @param lowered_cleanup_local[] $actions */
+	private function buffer_guard(Llvm_Control $flow, array $actions, string $id, string $test, int $code): string
+	{
+		$this->scalar_helpers['buffer_failure'] = "declare void @scpp_buffer_failure(i32) noreturn\n";
+		return "  %$id.valid = icmp $test\n  br i1 %$id.valid, label %$id.ready, label %$id.failure\n$id.failure:\n"
+			. $flow->call("void @scpp_buffer_failure(i32 $code)", '', $actions) . "  unreachable\n$id.ready:\n";
+	}
+
 	/** Use the checked dense-storage primitives and native table policy. @param lowered_cleanup_local[] $actions */
 	private function collection_leaf(collection_leaf $s, Llvm_Control $flow, array $actions): string
 	{
@@ -53,7 +61,17 @@ trait Scalar_Llvm_Function
 			$kind = str_starts_with($s->buffer, 'buffer_') ? substr($s->buffer, 7) : null;
 			$l = $kind !== null ? "@g_$s->buffer" : "%$s->buffer";
 			if ($s->op === 'slot') return self::slot_address("ptr $l", $base, "%{$s->slot->name}", $index, $id, $kind);
-			if ($kind !== null && compact_buffer::trivial($kind) && in_array($s->op, ['append', 'replace'], true)) {
+			$direct = $kind !== null && compact_buffer::trivial($kind);
+			if ($direct && $s->op === 'clear') {
+				$offset = sequence_header::compact->counter(false);
+				return "  %$id.ptr = getelementptr i8, ptr $base, i64 $offset\n  store i32 0, ptr %$id.ptr\n";
+			}
+			if ($direct && $s->op === 'truncate') {
+				return self::vector_header($base, $id, false, true)
+					. $this->buffer_guard($flow, $actions, $id, "ule i64 $index, %$id", 2)
+					. "  %$id.next = trunc i64 $index to i32\n  store i32 %$id.next, ptr %$id.ptr\n";
+			}
+			if ($direct && in_array($s->op, ['append', 'replace'], true)) {
 				$append = $s->op === 'append';
 				$ir = self::sequence_ir_type($kind);
 				$text = $append ? self::vector_header($base, $id, false, true) : '';
@@ -68,18 +86,18 @@ trait Scalar_Llvm_Function
 			$arg = match ($s->op) {
 				'clear' => 'i64 0', 'append' => "ptr $input", default => "i64 $index",
 			};
-			return $flow->call("void @scpp_buffer_$op(ptr $l, ptr $base, $arg)", '', $actions);
+			$args = "ptr $l, ptr $base, $arg";
+			$call = $op === 'grow' ? $flow->buffer_call($s->receiver, $op, $args) : "void @scpp_buffer_$op($args)";
+			return $flow->call($call, '', $actions);
 		}
 		if (str_starts_with($s->op, 'buffer_')) {
-			$this->scalar_helpers['buffer_failure'] = "declare void @scpp_buffer_failure(i32) noreturn\n";
 			[$prelude, $test, $code] = match ($s->op) {
 				'buffer_capacity' => ['', "ule i64 $index, 4294967295", 3],
 				'buffer_index' => [self::vector_header($base, $id, false, $compact), "ult i64 $index, %$id", 1],
 				'buffer_spare' => [self::vector_header($base, $id, false, $compact) . self::vector_header($base, "$id.cap", true, $compact),
 					"ult i64 %$id, %$id.cap", 0],
 			};
-			return $prelude . "  %$id.valid = icmp $test\n  br i1 %$id.valid, label %$id.ready, label %$id.failure\n$id.failure:\n"
-				. $flow->call("void @scpp_buffer_failure(i32 $code)", '', $actions) . "  unreachable\n$id.ready:\n";
+			return $prelude . $this->buffer_guard($flow, $actions, $id, $test, $code);
 		}
 		if ($s->op === 'append' && $s->word) {
 			return $this->append_staged_word($base, $input, self::operand($s->word), $id, $flow, $actions);
@@ -138,7 +156,10 @@ trait Scalar_Llvm_Function
 		$scratch = '';
 		$text = $entry;
 		$used = [];
+		$flow = new Llvm_Control($this);
+		$flow->in_task = $task;
 		foreach ($fn->places as $place) {
+			if (!$task && $place->buffer !== null && compact_buffer::trivial($place->buffer)) $flow->own_header($place);
 			$id = $place->name;
 			if ($d = $fn->forwarded_storage[$id] ?? null) {
 				$text .= "  %$id.bytes = load i64, ptr %$d\n  %$id.ap = getelementptr %g.desc, ptr %$d, i32 0, i32 1\n"
@@ -152,8 +173,6 @@ trait Scalar_Llvm_Function
 		}
 		// CoroSplit needs fixed allocas in the entry block, before the first suspend.
 		if ($task) $text .= self::task_start();
-		$flow = new Llvm_Control($this);
-		$flow->in_task = $task;
 		foreach ($flow->steps($fn) as $step) {
 			$edge = $step instanceof lowered_cleanup_edge ? $step : null;
 			$step = $edge?->step ?? $step;
@@ -990,17 +1009,24 @@ trait Scalar_Llvm_Function
 					. "  %$read.value = load i8, ptr %$read.address\n  %$step->result = zext i8 %$read.value to i64\n";
 				continue;
 			}
-			if (in_array($step->op, [scalar_opcode::string_at, scalar_opcode::string_set, scalar_opcode::checked_byte], true)) {
+			if ($step->op === scalar_opcode::checked_integer) {
+				[$word, $bits, $signed] = $step->arguments;
+				[$lo, $hi] = Lowered_Declarations::integer_bounds(($signed ? 'i' : 'u') . $bits);
+				$this->scalar_helpers['integer_error'] = "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
+				$value = self::operand($word);
+				$text .= $flow->checked_integer($value, (string)$lo, (string)$hi, $actions)
+					. "  %$step->result = add i64 $value, 0\n";
+				continue;
+			}
+			if (in_array($step->op, [scalar_opcode::string_at, scalar_opcode::string_set], true)) {
 				$args = implode(', ', array_map(static fn($v) => ($v instanceof scalar_place ? 'ptr ' : 'i64 ') . self::operand($v), $step->arguments));
 				$callee = match ($step->op) {
 					scalar_opcode::string_at => 'i64 @scpp_string_at',
 					scalar_opcode::string_set => 'void @scpp_string_set',
-					scalar_opcode::checked_byte => 'i64 @scpp_checked_byte',
 				};
 				$types = match ($step->op) {
 					scalar_opcode::string_at => 'ptr, i64',
 					scalar_opcode::string_set => 'ptr, i64, i64',
-					scalar_opcode::checked_byte => 'i64',
 				};
 				$this->scalar_helpers[$callee] = "declare $callee($types)\n";
 				$text .= $flow->call("$callee($args)", $step->result, $actions);
@@ -1098,6 +1124,7 @@ trait Scalar_Llvm_Function
 				scalar_opcode::wrapping_subtract => 'sub i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 				scalar_opcode::subtract => 'sub nsw i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 				scalar_opcode::bit_xor => 'xor i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
+				scalar_opcode::bit_and => 'and i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 				scalar_opcode::bit_or => 'or i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 				scalar_opcode::wrapping_multiply => 'mul i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
 				scalar_opcode::multiply => 'mul nsw i64 ' . implode(', ', array_map(self::operand(...), $step->arguments)),
@@ -1116,6 +1143,7 @@ trait Scalar_Llvm_Function
 				}
 			}
 		}
+		if ($flow->uses_header_scratch) $scratch .= '  %buffer.scratch = alloca ' . sequence_header::compact->storage() . ", align 8\n";
 		return $header . ($task ? ' presplitcoroutine' : '') . ($flow->has_landing_pad || $task ? ' personality ptr @__gxx_personality_v0' : '') . " {\n" . ($task ? "entry:\n" : '') . $scratch . $text . ($flow->open ? self::exit_code($fn, $fn->return_kind, $fn->return_value ?? 0, 'exit') : '') . ($task ? self::task_end() : '') . "}\n";
 	}
 

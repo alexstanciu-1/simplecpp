@@ -53,6 +53,15 @@ function texts(int $n):int {
     return $s;
 }
 ''')
+reuse = '--reuse' in sys.argv
+if reuse:
+    source = app/'ops.phs'
+    scalar, texts = source.read_text().split('function texts')
+    scalar = scalar.replace('$b->grow_to($n);', '$b->grow_to($n); $total=0; for ($pass=0; $pass<8; ++$pass) {', 3)
+    assert scalar.count('return $s;') == 3
+    for reset in ['clear()', 'clear()', 'truncate(0)']:
+        scalar = scalar.replace('return $s;', '$total+=$s; $b->'+reset+'; } return $total;', 1)
+    source.write_text(scalar+'function texts'+texts)
 driver = root/'driver.cpp'
 driver.write_text(r'''
 #include <chrono>
@@ -73,22 +82,25 @@ int64_t fn_texts(int64_t);
 using namespace scpp_scalar;
 #endif
 constexpr int n=4096;
-void test(int64_t (*fn)(int64_t), int rounds, int64_t expected) {
+void test(int64_t (*fn)(int64_t), int rounds, int64_t expected, int passes=1) {
+    rounds/=passes;
+    expected*=passes;
     for (int i=0;i<5;++i) assert(fn(n)==expected);
     int64_t sum=0;
     auto start=std::chrono::steady_clock::now();
     for (int i=0;i<rounds;++i) sum+=fn(n);
     auto elapsed=std::chrono::steady_clock::now()-start;
     assert(sum==expected*rounds);
-    printf("%.6f ",std::chrono::duration<double,std::nano>(elapsed).count()/(n*rounds));
+    printf("%.6f ",std::chrono::duration<double,std::nano>(elapsed).count()/(n*rounds*passes));
 }
 int main() {
-    test(fn_words,1024,n*(n-1)/2);
-    test(fn_bytes,1024,n*255/2);
-    test(fn_ready,1024,n*199);
+    constexpr int passes=PASSES;
+    test(fn_words,1024,n*(n-1)/2,passes);
+    test(fn_bytes,1024,n*255/2,passes);
+    test(fn_ready,1024,n*199,passes);
     test(fn_texts,32,n*(sizeof("payload outside the inline string")-1));
 }
-''')
+'''.replace('PASSES', '8' if reuse else '1'))
 keys = []
 for backend in ['cpp','llvm']:
     run(cc + (['-DCPP'] if backend=='cpp' else []) + ['-c',driver,'-o',root/(backend+'.o')])
