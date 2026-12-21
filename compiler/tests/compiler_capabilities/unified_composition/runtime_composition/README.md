@@ -37,3 +37,16 @@ python3 -B "$qa/buffer_bench.py" "$out/dense" "$REF"
 ```
 
 The check builds a two-unit lifetime test, compares resident and fresh compilations in four flavors, checks rejected inputs, then runs the two-unit authored program under sanitizers. Count definitions in the defining ops unit only. Exclude declarations and caller-visible optimization copies. The benchmark links the emitted operations unit to a separately compiled driver. Compare the direct native sequence with the intrinsic for storage cost. The old vector is a different API with implicit growth.
+
+## Goal B2
+
+Use Goal B at `f5eda0a65` in REF, including tools and runtime with matching publication. Start with SCPP_COMPACT_BUFFER unset. The compact test enables it internally and the benchmark selects it per build. Use fresh output directories. Run the benchmark alone after the other jobs finish.
+
+```bash
+bash "$qa/compact_check.sh" "$out/compact"
+bash "$qa/buffer_check.sh" "$out/retained"
+bash "$qa/replay.sh" "$out/replay" "$REF"
+python3 -B "$qa/compact_bench.py" "$out/bench" "$REF"
+```
+
+Compare `results.csv`, the per-arm `stack.su` reports and `opt.ll`. The two byte loops distinguish computing a checked byte on every iteration from appending a previously converted byte. All four timings include reserve, fill, scan and release. The managed case also takes a whole copy and clears the original.

@@ -126,7 +126,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof collection_leaf) {
 				require_once __DIR__ . '/generics.php';
-				if (str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
+				if ($step->buffer !== null || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
 				// A single body can use both table and vector operations, in either parameter order.
 				if ($step->policy === null) $this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
 				$text .= Cpp_Generics::leaf($step, $this->value($step->index));
@@ -1014,9 +1014,14 @@ trait Scalar_Cpp_Function
 	{
 		$name = $signature->name === '@entry' ? 'int entry'
 			: ($signature->async ? ($signature->owned_task_result() ? 'scpp_ir::task_' . $signature->output : 'scpp_ir::task_i64') : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
+		if (isset($signature->buffers['result'])) $name = 'scpp_ir::buffer_owner<' . compact_buffer::cpp($signature->buffers['result']) . '> fn_' . $signature->name;
 		if ($blocking) $name = 'int64_t wait_' . $signature->name;
 		$params = $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ',
 			static fn(string $kind, string $type): string => self::record_parameter($kind, $type, $signature->async), self::callback_parameter(...));
+		foreach ($signature->buffers as $i => $slot) {
+			if ($i === 'result') continue;
+			$params[$i] = ($signature->inputs[$i] === 'view' ? 'const ' : '') . 'scpp_ir::buffer_owner<' . compact_buffer::cpp($slot) . ">& p$i";
+		}
 		if ($signature->record_result || $signature->task_slot) array_unshift($params, self::result_type($signature->output) . '& result');
 		if ($definition) foreach ($params as $i => $parameter) $params[$i] = '[[maybe_unused]] ' . $parameter;
 		return ($signature->noreturn ? '[[noreturn]] ' : '') . $name . '(' . implode(', ', $params) . ')';

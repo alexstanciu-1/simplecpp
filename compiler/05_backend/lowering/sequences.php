@@ -3,6 +3,28 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Physical layouts qualified for the compact owner experiment. */
+final class compact_buffer
+{
+	/** Match only slots with both native and direct IR support. */
+	public static function slot(type_definition $type): string
+	{
+		return match ($type) {
+			type_registry::integer() => 'i64',
+			type_uint8::instance() => 'u8',
+			type_string::instance() => 'string',
+			default => throw new \RuntimeException("Unavailable experimental buffer layout: $type->name"),
+		};
+	}
+
+	public static function cpp(string $slot): string
+	{
+		return match ($slot) {
+			'i64' => 'int64_t', 'u8' => 'uint8_t', 'string' => 'scpp::string',
+		};
+	}
+}
+
 /** Inline record and nested-vector storage operations. An indexed selection checks bounds and optionally designates the slot. */
 enum sequence_action: string
 {
@@ -190,6 +212,7 @@ trait Lowered_Sequences
 	private function sequence_op(sequence_action $action, dense_storage_type $type, scalar_place $container,
 		?scalar_place $item = null, int|string $index = 0): void
 	{
+		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $container->bind_buffer(compact_buffer::slot($type->element_type));
 		$element = $this->sequence_type($type);
 		$drop = $type->element_type instanceof record_type_definition ? ($this->declarations->destructors[$type->element_type->declaration->name()] ?? null) : null;
 		if ($drop !== null) $this->function->destructors[$element] = $drop;

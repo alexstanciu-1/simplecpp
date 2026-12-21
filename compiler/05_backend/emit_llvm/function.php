@@ -48,12 +48,27 @@ trait Scalar_Llvm_Function
 			}
 			return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
 		}
+		$compact = $s->buffer !== null;
+		if ($compact && in_array($s->op, ['reserve', 'clear', 'truncate', 'append', 'slot'], true)) {
+			$l = str_starts_with($s->buffer, 'buffer_') ? "@g_$s->buffer" : "%$s->buffer";
+			if ($s->op === 'slot') {
+				return "  %$id.width = load i64, ptr $l\n  %$id.offset = mul i64 %$id.width, $index\n"
+					. "  %$id.data = load ptr, ptr $base\n  %{$s->slot->name} = getelementptr i8, ptr %$id.data, i64 %$id.offset\n";
+			}
+			$op = match ($s->op) {
+				'reserve' => 'grow', 'append' => 'append', default => 'truncate',
+			};
+			$arg = match ($s->op) {
+				'clear' => 'i64 0', 'append' => "ptr $input", default => "i64 $index",
+			};
+			return $flow->call("void @scpp_buffer_$op(ptr $l, ptr $base, $arg)", '', $actions);
+		}
 		if (str_starts_with($s->op, 'buffer_')) {
 			$this->scalar_helpers['buffer_failure'] = "declare void @scpp_buffer_failure(i32) noreturn\n";
 			[$prelude, $test, $code] = match ($s->op) {
 				'buffer_capacity' => ['', "ule i64 $index, 4294967295", 3],
-				'buffer_index' => [self::vector_header($base, $id, false), "ult i64 $index, %$id", 1],
-				'buffer_spare' => [self::vector_header($base, $id, false) . self::vector_header($base, "$id.cap", true),
+				'buffer_index' => [self::vector_header($base, $id, false, $compact), "ult i64 $index, %$id", 1],
+				'buffer_spare' => [self::vector_header($base, $id, false, $compact) . self::vector_header($base, "$id.cap", true, $compact),
 					"ult i64 %$id, %$id.cap", 0],
 			};
 			return $prelude . "  %$id.valid = icmp $test\n  br i1 %$id.valid, label %$id.ready, label %$id.failure\n$id.failure:\n"
@@ -63,7 +78,7 @@ trait Scalar_Llvm_Function
 			return $this->append_staged_word($base, $input, self::operand($s->word), $id, $flow, $actions);
 		}
 		if (in_array($s->op, ['count', 'empty', 'has', 'capacity', 'next'], true)) {
-			$text = self::vector_header($base, $id, $s->op === 'capacity');
+			$text = self::vector_header($base, $id, $s->op === 'capacity', $compact);
 			if ($s->op === 'next') {
 				$slot = $s->slot->name;
 				return $text . "  %$id.pos = load i64, ptr $key\n  %$id.live = icmp ult i64 %$id.pos, %$id\n"
@@ -627,6 +642,14 @@ trait Scalar_Llvm_Function
 					$flow->open = false;
 					continue;
 				}
+				if (isset($fn->signature->buffers['result']) && in_array($step->kind, [scalar_return::sequence_transfer, scalar_return::result], true)) {
+					$args = "ptr @g_buffer_{$fn->signature->buffers['result']}, ptr %result, ptr %{$step->value->name}";
+					$text .= $step->kind === scalar_return::sequence_transfer ? "  call void @scpp_buffer_replace($args)\n"
+						: $flow->call("void @scpp_buffer_assign($args)", '', $on_failure);
+					$text .= $flow->drops($actions) . "  ret void\n";
+					$flow->open = false;
+					continue;
+				}
 				if ($step->kind === scalar_return::sequence_transfer) {
 					$this->scalar_helpers['seq_replace'] = "declare void @scpp_seq_replace(ptr, ptr) nounwind\n";
 					$text .= "  call void @scpp_seq_replace(ptr %result, ptr %{$step->value->name})\n"
@@ -696,6 +719,10 @@ trait Scalar_Llvm_Function
 				if (isset(type_registry::NATIVE_STORAGE[$kind])) {
 					$init = $this->native_field_initializer($kind);
 					$text .= $flow->call("void @$init(ptr " . self::operand($step->slot) . ')', '', $actions);
+					continue;
+				}
+				if ($step->slot->buffer !== null) {
+					$text .= "  store [2 x i64] zeroinitializer, ptr %{$step->slot->name}, align 8\n";
 					continue;
 				}
 				if ($step->element !== null) {
@@ -1147,6 +1174,7 @@ trait Scalar_Llvm_Function
 		if (str_starts_with($place->type, 'hash_')) return 'ptr';
 		if (isset(type_registry::NATIVE_STORAGE[$place->type])) return self::native_storage_type($place->type);
 		if (in_array($place->type, ['vector_bool_t', 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string'], true)) return '[3 x i64], align 8';
+		if ($place->buffer !== null) return '[2 x i64], align 8';
 		if ($place->type === 'optional_sequence') return '[4 x i64], align 8';
 		if ($place->type === 'optional_owner_hash') return '[2 x i64], align 8';
 		if ($place->type === 'exception') return '[2 x ptr]';

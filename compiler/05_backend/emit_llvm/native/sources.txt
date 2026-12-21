@@ -6,5 +6,6 @@ boxed.cpp
 hashes.cpp
 generic_tables.cpp
 packs.cpp
+compact_buffer.cpp
 parallel.cpp
 tasks.cpp

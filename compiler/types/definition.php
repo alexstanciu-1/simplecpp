@@ -462,6 +462,7 @@ enum generic_collection_layout: string
 	/** Resolve only existing private ABI adapters. The sequence provider stores a native int vector here. */
 	public static function of(type_definition $type): ?self
 	{
+		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()) return null;
 		if ($type instanceof dense_storage_type) {
 			return match (vector_storage_kind::of($type)) {
 				vector_storage_kind::integers => self::vector,

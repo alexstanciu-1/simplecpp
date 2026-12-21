@@ -45,6 +45,22 @@ final class Cpp_Generics
 			$prefix = $slot ? "auto* $slot = " : '';
 			return "    {$prefix}{$s->policy}($op, $base, $index, $key, $input, $result);\n";
 		}
+		if ($s->buffer !== null) {
+			$b = $s->receiver->type === 'sequence' ? "(&$base)" : "static_cast<scpp_ir::buffer_header*>(const_cast<void*>(static_cast<const void*>($base)))";
+			$l = str_starts_with($s->buffer, 'buffer_') ? 'scpp::detail::vector_element_layout<' . compact_buffer::cpp(substr($s->buffer, 7)) . '>' : "*$s->buffer";
+			$op = match ($s->op) {
+				'count' => "$out = {$b}->live", 'capacity' => "$out = {$b}->limit",
+				'buffer_spare' => "if ({$b}->live >= {$b}->limit) scpp_ir::buffer_failure(0)",
+				'buffer_index' => "if (uint64_t($index) >= {$b}->live) scpp_ir::buffer_failure(1)",
+				'buffer_capacity' => "if (uint64_t($index) > UINT32_MAX) scpp_ir::buffer_failure(3)",
+				'reserve' => "scpp_ir::buffer_grow($l, *$b, $index)",
+				'clear' => "scpp_ir::buffer_shrink($l, *$b, 0)",
+				'truncate' => "scpp_ir::buffer_truncate($l, *$b, $index)",
+				'append' => "scpp_ir::buffer_append($l, *$b, $input)",
+				'slot' => "auto* $slot = {$b}->data + uint64_t($index) * ($l).width",
+			};
+			return "    $op;\n";
+		}
 		$v = $s->receiver->type === 'sequence' ? "(&$base)" : "static_cast<scpp::detail::vector_storage*>(const_cast<void*>(static_cast<const void*>($base)))";
 		if ($s->op === 'next') {
 			$pos = $s->key->name;
@@ -83,6 +99,7 @@ final class Cpp_Generics
 	private static function parameter(generic_projection $projection): string
 	{
 		return match ($projection) {
+			generic_projection::buffer => 'const scpp::detail::element_layout*',
 			generic_projection::initialize => 'scpp_generic::init_fn',
 			generic_projection::equality => 'scpp_generic::equal_fn',
 			generic_projection::table => 'scpp_generic::table_fn',
@@ -203,6 +220,7 @@ final class Cpp_Generics
 		$forward = $step->callee->forwarded;
 		$args = $forward ? $step->callee->descriptors : array_map(static function (?string $provider): string {
 			if ($provider === null) return 'nullptr';
+			if (str_starts_with($provider, 'buffer_')) return '&scpp::detail::vector_element_layout<' . compact_buffer::cpp(substr($provider, 7)) . '>';
 			if (str_starts_with($provider, 'init_')) return '&scpp_generic::construct<' . generic_collection_layout::from(substr($provider, 5))->cpp() . '>';
 			return "&g_$provider";
 		}, $step->callee->descriptors);

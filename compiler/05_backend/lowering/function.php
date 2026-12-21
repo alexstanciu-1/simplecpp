@@ -158,6 +158,12 @@ final class Scalar_Function_Lowering
 		}
 		foreach ($fn->parameters as $i => $p) {
 			if ($projection) continue;
+			if (isset($this->function->signature->buffers[$i]) && !$this->function->signature->shared) {
+				$place = new scalar_place("p$i", 'sequence');
+				$place->bind_buffer($this->function->signature->buffers[$i]);
+				$this->locals[spl_object_id($p)] = $place;
+				continue;
+			}
 			if (($this->function->signature->shared->inputs[$i] ?? -1) >= 0 || $p->type_def() instanceof generic_parameter_type) {
 				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'element');
 				continue;

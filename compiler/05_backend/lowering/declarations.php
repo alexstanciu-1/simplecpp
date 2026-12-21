@@ -117,7 +117,7 @@ final class lowered_layout
 	/** CONSTRUCTOR */
 	/**
 	 * @param array<string,string> $fields @param array<string,scalar_signature> $slots
-	 * @param array<string,string> $sequence_elements @param list<lowered_subobject_drop> $subobject_drops
+	 * @param array<string,string> $buffers @param array<string,string> $sequence_elements @param list<lowered_subobject_drop> $subobject_drops
 	 * @param array<string,array<string,string>> $completed_members
 	 * @param array<string,lowered_record_table> $record_tables Storage contracts keyed by lowered table type.
 	 * @param array<string,string> $owned_subobjects Tracked heap subobjects and their completion slots.
@@ -127,7 +127,7 @@ final class lowered_layout
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
 		bool $owned_member = false, ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [],
-		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false)
+		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false, public private(set) array $buffers = [])
 	{
 		$this->name = $name;
 		$this->fields = $fields;
@@ -684,6 +684,7 @@ final class Lowered_Declarations
 			if ($t instanceof dense_storage_type && ($word = $t instanceof buffer_type_definition && !$t->element_type instanceof record_type_definition
 				? Scalar_Function_Lowering::dense_slot($t) : Scalar_Function_Lowering::sequence_word_kind($t->element_type)) !== null) {
 				if ($field->initializer !== null && !$field->initializer instanceof ast_collection_expression) Scalar_Lowering::unsupported($field);
+				if ($t instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers[$field->short_name] = compact_buffer::slot($t->element_type);
 				$elements[$field->short_name] = $word;
 				$fields[$field->short_name] = 'sequence';
 				continue;
@@ -770,7 +771,7 @@ final class Lowered_Declarations
 		}
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed ?? [], $owned_base, $owned_member,
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,
-			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup);
+			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup, buffers: $buffers ?? []);
 	}
 
 	/** STATIC METHODS */

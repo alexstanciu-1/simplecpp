@@ -1,0 +1,51 @@
+function push<T>(buffer<T> &$b, T $v):void { $b->construct_next($v); }
+function get_at<T>(const buffer<T> &$b, int $i):T { return $b->read_initialized($i); }
+function change<T>(buffer<T> &$b, int $i, T $x):void { $b->replace_initialized($i, $x); }
+function len<T>(const buffer<T> &$b):int { return $b->initialized_count(); }
+function grow<T>(buffer<T> &$b, int $n):void { $b->grow_to($n); }
+
+data struct Box<T> {
+    public buffer<T> $data;
+    public function put(T $x):void {
+        $this->data->grow_to(1);
+        $this->data->construct_next($x);
+    }
+    public function get():T { return $this->data->read_initialized(0); }
+}
+
+
+function copy_first<T>(buffer<T> &$dst, const buffer<T> &$src):void {
+    $dst->construct_next($src->read_initialized(0));
+}
+function reset_prefix<T>(buffer<T> &$b):void {
+    $b->truncate(1);
+    $b->clear();
+}
+function make_bytes():buffer<byte> {
+    $b buffer<byte>;
+    $b->grow_to(3);
+    $b->construct_next((byte)255);
+    return $b;
+}
+function take_copy(buffer<string> $b):int {
+    $b->clear();
+    return $b->initialized_count();
+}
+function pass_grow<T>(buffer<T> &$b,int $n):void { grow<T>($b,$n); }
+function first<T>(const buffer<T> &$b):T {return $b->read_initialized(0);}
+function forwarded<T>(const buffer<T> &$b):T { return first<T>($b); }
+function copy_string(const buffer<string> &$b):buffer<string> { return $b; }
+function make_text():buffer<string> {
+    $b buffer<string>;
+    $b->grow_to(1);
+    $b->construct_next("This is an allocation-backed string.");
+    return $b;
+}
+function byte_echo(const buffer<byte> &$value):buffer<byte> { return $value; }
+function refill(buffer<string> &$b):void { $b = make_text(); }
+function fail_after_copy(const buffer<string> &$source):void {
+    $b = $source;
+    $b->grow_to(8);
+    $b->construct_next($b->read_initialized(0));
+    $b->truncate(9);
+}

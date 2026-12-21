@@ -208,14 +208,22 @@ final class lowered_union_selection
 }
 
 /** Local or borrowed i64 storage. Only loads produce values that can be used as arithmetic operands. */
-final readonly class scalar_place
+final class scalar_place
 {
-	public string $name;
+	public private(set) string $name;
+	public private(set) ?string $buffer = null;
 
-	public function __construct(string $name, public string $type = 'i64', public bool $global = false, public ?self $aggregate = null,
-		public ?lowered_union_selection $union_selection = null)
+	public function __construct(string $name, public private(set) string $type = 'i64', public private(set) bool $global = false, public private(set) ?self $aggregate = null,
+		public private(set) ?lowered_union_selection $union_selection = null)
 	{
 		$this->name = $name;
+	}
+
+	/** The layout belongs to this typed place, never to its object bytes. */
+	public function bind_buffer(string $slot): void
+	{
+		if ($this->buffer !== null && $slot !== $this->buffer) throw new \LogicException('Conflicting buffer layout');
+		$this->buffer = $slot;
 	}
 }
 
@@ -329,9 +337,9 @@ final class scalar_signature
 	/** CONSTRUCTOR */
 	/**
 	 * @param list<string> $inputs @param array<int,string> $parameter_types @param array<int,int|string|null> $defaults @param array<int,string> $owner_payloads @param array<int,scalar_signature> $callbacks @param string[] $native_headers
-	 * @param array<int,string> $default_symbols
+	 * @param array<int,string> $default_symbols @param array<int|string,string> $buffers
 	 */
-	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], ?string $owner_result_payload = null, bool $async = false, array $callbacks = [], array $native_headers = [], bool $record_result = false, array $default_symbols = [], ?string $sequence_element = null, ?lowered_record_table $record_table = null, bool $native_task_carrier = false, bool $noreturn = false, bool $static_method = false, ?type_definition $native_result_storage = null, bool $task_slot = false)
+	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], ?string $owner_result_payload = null, bool $async = false, array $callbacks = [], array $native_headers = [], bool $record_result = false, array $default_symbols = [], ?string $sequence_element = null, ?lowered_record_table $record_table = null, bool $native_task_carrier = false, bool $noreturn = false, bool $static_method = false, ?type_definition $native_result_storage = null, bool $task_slot = false, public private(set) array $buffers = [])
 	{
 		$this->name = $name;
 		$this->inputs = $inputs;
@@ -447,6 +455,7 @@ final class scalar_signature
 			generic_projection::initialize => 'init_' . generic_collection_layout::of($type)->value,
 			generic_projection::table => 'policy_' . generic_call_binding::table_policy($type),
 			generic_projection::entry => 'element_' . ($type->normalized_word_table() ? 'i64' : $this->element_storage($type->value_type, false)),
+			generic_projection::buffer => 'buffer_' . compact_buffer::slot($type),
 			generic_projection::stride => 'element_' . $this->element_storage($type, false),
 			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
 				&& record_type_definition::struct_field_type($type) !== $type ? 'element_required'
@@ -643,6 +652,7 @@ final class scalar_function
 		}
 		$result = new scalar_place('v' . $this->next_value++, $layout->fields[$field], aggregate: $base->aggregate ?? $base,
 			union_selection: $selection);
+		if (isset($layout->buffers[$field])) $result->bind_buffer($layout->buffers[$field]);
 		$this->instructions[] = new lowered_projection($base, $layout, $index, $field, $result, $activate);
 		return $result;
 	}

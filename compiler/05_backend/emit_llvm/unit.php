@@ -109,6 +109,16 @@ final class Scalar_Llvm
 	/** Feed a lowered source unit into the LLVM emitter. */
 	public function unit(structured_unit $unit): void
 	{
+		if (Generic_Policy::compact_buffers()) {
+			foreach (['i64', 'u8', 'string'] as $kind)
+				$this->scalar_helpers["buffer_$kind"] = "@g_buffer_$kind = external constant [6 x i64]\n";
+			foreach (['copy', 'assign', 'replace', 'append', 'grow', 'truncate', 'drop'] as $op) {
+				$arg = match ($op) {
+					'drop' => '', 'grow', 'truncate' => ', i64', default => ', ptr',
+				};
+				$this->scalar_helpers["buffer_op_$op"] = "declare void @scpp_buffer_$op(ptr, ptr$arg)\n";
+			}
+		}
 		if ($unit->algorithms || $unit->shared_imports) require_once __DIR__ . '/generics.php';
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof structured_function_symbol) {
@@ -316,7 +326,9 @@ final class Scalar_Llvm
 			elseif ($layout->native_field($previous)) $drop = $this->field_drop($layout, $type);
 			else continue;
 			$j = $layout->indices[$previous];
-			$drops = "  call void @$drop(ptr %f$j)\n" . $drops;
+			$drops = (isset($layout->buffers[$previous])
+				? "  call void @scpp_buffer_drop(ptr @g_buffer_{$layout->buffers[$previous]}, ptr %f$j)\n"
+				: "  call void @$drop(ptr %f$j)\n") . $drops;
 		}
 		if ($drops === '') return $text . "  call void $call\n";
 		$this->uses_personality = true;
@@ -343,6 +355,7 @@ final class Scalar_Llvm
 		foreach ($this->layouts as $layout) {
 			$members = $layout->union_words !== 0 ? ['i64', "[$layout->union_words x i64]"]
 				: array_map(static fn(string $type): string => self::layout_member_type($layout, $type), $layout->fields);
+			foreach ($layout->buffers as $field => $_) $members[$field] = '[2 x i64]';
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
 		}
 		foreach ($this->owned_layouts as $layout) {
@@ -381,6 +394,10 @@ final class Scalar_Llvm
 						$i = $layout->indices[$field];
 						$element = $layout->sequence_elements[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
+						if (isset($layout->buffers[$field])) {
+							$text .= "  store [2 x i64] zeroinitializer, ptr %f$i, align 8\n";
+							continue;
+						}
 						if ($this->uses_native_sequence_policy($element)) {
 							$text .= $this->initialize_stored_sequence($element, "%f$i");
 							continue;
@@ -464,6 +481,11 @@ final class Scalar_Llvm
 							. "  br label %fields$i\nfields$i:\n";
 					}
 					$text .= "  call void @destroy_fields_$type(ptr %f$i)\n";
+					continue;
+				}
+				if (isset($layout->buffers[$field])) {
+					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n"
+						. "  call void @scpp_buffer_drop(ptr @g_buffer_{$layout->buffers[$field]}, ptr %f$i)\n";
 					continue;
 				}
 				$drop = $this->field_drop($layout, $type);

@@ -75,6 +75,15 @@ final class record_projection
 		return true;
 	}
 
+	/** Growth and destruction need the layout even without a T operand. @param list<type_definition> $binders */
+	public function require_buffer(type_definition $element, array $binders): bool
+	{
+		$index = self::position($element, $binders);
+		if ($index === null) return false;
+		$this->providers["layout$index"] = [$index, generic_projection::buffer];
+		return true;
+	}
+
 	/** Demand stride independently from copying, only when an operation addresses a slot. @param list<type_definition> $binders */
 	public function require_slot(type_definition $element, array $binders): bool
 	{
@@ -156,11 +165,15 @@ final class record_projection
 				if ($kind === generic_projection::entry) $this->providers["entry_$name"] ??= [$source, $kind];
 				continue;
 			}
-			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::equality], true)) return false;
+			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::equality], true)) return false;
 			if ($child->collection === 'hash' && !$child->record) $slot = $edge->inputs[$slot] ?? null;
 			elseif (is_int($slot)) $slot = $edge->arguments[$slot] ?? null;
 			if ($slot === null) return false;
 			if ($kind === generic_projection::delivery && is_int($slot)) $this->providers["read$slot"] = [$slot, $kind];
+			if ($kind === generic_projection::buffer) {
+				$this->providers["layout$slot"] = [$slot, $kind];
+				continue;
+			}
 			if ($kind === generic_projection::stride) {
 				if (!in_array($slot, $this->vectors, true)) return false;
 				$this->providers["stride$slot"] = [$slot, $kind];

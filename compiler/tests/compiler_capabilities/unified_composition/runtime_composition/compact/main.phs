@@ -1,0 +1,114 @@
+class Hold {public buffer<string> $items;}
+class Interrupted {
+    public buffer<string> $items;
+    public function __construct() {
+        $this->items = make_text();
+        throw new Exception("rollback");
+    }
+}
+function empty_before_commit(buffer<int> &$b, int &$calls):int {
+    ++$calls;
+    $b->clear();
+    return 17;
+}
+function failures():int {
+    $b buffer<int>;
+    $calls = 0;
+    $caught = 0;
+    try { $b->construct_next(1); } catch (Exception $e) { ++$caught; }
+    try { $b->grow_to(-1); } catch (Exception $e) { ++$caught; }
+    try { $b->grow_to(4294967296); } catch (Exception $e) { ++$caught; }
+    $b->grow_to(2);
+    $b->construct_next(99);
+    try { $x = $b->read_initialized(-1); } catch (Exception $e) { ++$caught; }
+    try { $x = $b->read_initialized(1); } catch (Exception $e) { ++$caught; }
+    try { $b->truncate(2); } catch (Exception $e) { ++$caught; }
+    try { $b->replace_initialized(1, 5); } catch (Exception $e) { ++$caught; }
+    if ($b->read_initialized(0) !== 99) { return 1; }
+    try { $b->replace_initialized(0, empty_before_commit($b, $calls)); } catch (Exception $e) { ++$caught; }
+    if ($caught !== 8 || $calls !== 1 || $b->initialized_count() !== 0) { return 2; }
+    return 0;
+}
+function test():int {
+    $bytes = make_bytes();
+    if ((int)$bytes->read_initialized(0) !== 255) {return 1;}
+    $b buffer<int>;
+    pass_grow<int>($b, 3);
+    push<int>($b, 17);
+    change<int>($b, 0, 23);
+    copy_first<int>($b,$b);
+    if (forwarded<int>($b) !== 23 || len<int>($b) !== 2) {return 2;}
+    reset_prefix<int>($b);
+    $s buffer<string>;
+    grow<string>($s, 2);
+    push<string>($s,"A long enough string to validate independent ownership.");
+    copy_first<string>($s,$s);
+    $copy=copy_string($s);
+    $s->clear();
+    $h=new Hold();
+    $h->items=$copy;
+    $copy->clear();
+    if (take_copy($h->items) !== 0 || $h->items->initialized_count() !== 2) {return 3;}
+    if ($h->items->read_initialized(1) !== "A long enough string to validate independent ownership.") {return 4;}
+    $box Box<int>;
+    $box->put(44);
+    if ($box->get() !== 44) {return 5;}
+    return 0;
+}
+
+struct Packet {
+    public int $before = 22;
+    public buffer<byte> $bytes;
+    public int $after = 33;
+}
+class Frame {
+    public buffer<string> $payload;
+    public int $code = 9;
+}
+function suspend(Frame $owner):Iterator<int> {
+    yield $owner->code;
+    yield $owner->code;
+}
+function lifetime():int {
+    $p Packet;
+    $p->bytes = make_bytes();
+    $p->bytes->grow_to(8);
+    $p->bytes->construct_next((byte)0);
+    $p->bytes->replace_initialized(0, (byte)199);
+    $bytes = $p->bytes;
+    $copy = byte_echo($bytes);
+    $p->bytes->clear();
+    if ($p->before !== 22 || $p->after !== 33 || $copy->initialized_count() !== 2) {return 6;}
+    if ((int)$copy->read_initialized(0) !== 199 || (int)$copy->read_initialized(1) !== 0) {return 7;}
+
+    $t=make_text();
+    $t->grow_to(3);
+    $t->construct_next($t->read_initialized(0));
+    $t->replace_initialized(0, "replacement");
+    $t->replace_initialized(1, $t->read_initialized(1));
+    change<string>($t,0,"old");
+    if (get_at<string>($t,0) !== "old" || len<string>($t) !== 2) {return 8;}
+    if ($t->read_initialized(1) !== "This is an allocation-backed string.") {return 9;}
+    $cap=$t->capacity();
+    $t->truncate(1);
+    if ($t->capacity() !== $cap) {return 10;}
+    refill($t);
+    $t=$t;
+    try {fail_after_copy($t);return 11;} catch(Exception $e) {}
+    if (forwarded<string>($t) !== "This is an allocation-backed string.") {return 12;}
+
+    $f=new Frame();
+    $f->payload=$t;
+    reset_prefix<string>($t);
+    $total=0;
+    foreach (suspend($f) as $n) { $f=new Frame(); $total+=$n; }
+    if ($total !== 18) {return 13;}
+    $f->payload=make_text();
+    foreach (suspend($f) as $n) { $f=new Frame(); break; }
+    $box Box<string>;
+    $box->put("Another allocation-backed string.");
+    if ($box->get() !== "Another allocation-backed string.") {return 14;}
+    try { $broken = new Interrupted(); } catch (Exception $e) { return 0; }
+    return 15;
+}
+return failures()+test()+lifetime();

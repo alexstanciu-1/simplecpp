@@ -19,6 +19,28 @@ trait Cpp_Sequences
 		$native = vector_storage_kind::tryFrom($s->element)?->slot_header() ?? lowered_layout::NATIVE_POINTER_FIELDS[$s->element] ?? null;
 		if ($native !== null) $this->module_headers[$native] = "#include <$native>\n";
 		if (in_array($s->element, lowered_layout::APPLICATION_HASH_MEMBERS, true)) $this->uses_application_hashes = true;
+		if ($s instanceof lowered_sequence_assignment && $s->destination->buffer !== null) {
+			$src = $s->source->name;
+			if ($s->mode === sequence_assignment::move) $src = "static_cast<decltype($src)&&>($src)";
+			return "    {$s->destination->name} = $src;\n";
+		}
+		if ($s instanceof lowered_sequence_op && $s->container->buffer !== null) {
+			$slot = $s->container->name;
+			$type = compact_buffer::cpp($s->container->buffer);
+			$item = $s->item?->name;
+			$index = $this->value($s->index);
+			$layout = "scpp::detail::vector_element_layout<$type>";
+			$at = "reinterpret_cast<$type*>($slot.data)[$index]";
+			$op = match ($s->action) {
+				sequence_action::initialize => "scpp_ir::buffer_owner<$type> $slot",
+				sequence_action::copy => "scpp_ir::buffer_owner<$type> $slot($item)",
+				sequence_action::select => "auto& $item = $at",
+				sequence_action::append => "scpp_ir::buffer_append($layout, $slot, &$item)",
+				sequence_action::set => "$at = $item",
+				sequence_action::clear => "scpp_ir::buffer_shrink($layout, $slot, 0)",
+			};
+			return "    $op;\n";
+		}
 		if ($s instanceof lowered_sequence_assignment) {
 			$source = $s->source->name;
 			$value = match ($s->mode) {

@@ -61,9 +61,12 @@ if (($argv[4] ?? '') === '--slots' || ($argv[4] ?? '') === '--buffers') {
 		$project=$make("resident-$ext");
 		$before=[];
 		$last='';
+		$compact = $buffers && getenv("SCPP_COMPACT_BUFFER") === "1";
 		$types = $buffers ? ['byte','int','buffer<int>','string','missing','buffer<string>','int','int']
 			: ['byte','int','int8','float','bool','Wide','Small','Wide','missing','Wide','byte'];
+		if ($compact) $types = ["byte","int","string","missing","string","byte","byte","byte","byte"];
 		foreach ($types as $i=>$type) {
+			if ($compact) putenv("SCPP_COMPACT_BUFFER=" . ($i === 6 ? "0" : "1"));
 			$enum=in_array($type,['Wide','Small','missing'],true);
 			$t=$enum?'Scale':$type;
 			[$start,$next]=match ($t) {

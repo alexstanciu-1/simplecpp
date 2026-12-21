@@ -56,7 +56,7 @@ final class Incremental_Project
 	public function run(array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
 	{
 		$started = time();
-		$sharing = Generic_Policy::route();
+		$sharing = Generic_Policy::cache_key(Generic_Policy::route());
 		$previous = $this->sharing === $sharing ? $this->session : null;
 		$this->session = $this->compiler->frontend($this->application, $previous, $this->directory,
 			$this->provider_sites, $this->previous_read);

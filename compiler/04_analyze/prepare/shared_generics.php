@@ -13,6 +13,7 @@ enum generic_projection
 	case entry;
 	case storage;
 	case stride;
+	case buffer;
 	case initialize;
 
 }
@@ -45,8 +46,9 @@ final class shared_generic_plan
 		public private(set) bool $equality = false, public private(set) bool $optional = false,
 		public private(set) ?record_projection $record = null,
 		public private(set) array $callbacks = [], public private(set) bool $vector_output = false, bool $insert = false,
-		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false)
+		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false)
 	{
+		if ($buffer) $this->uses['buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
 		if ($insert) $this->uses['insert'] = true;
@@ -79,6 +81,13 @@ final class shared_generic_plan
 
 	/** @return array<string,array{int|string,generic_projection}> */
 	public function value_projections(): array
+	{
+		$layouts = isset($this->uses['buffer']) ? ['layout0' => [$this->result, generic_projection::buffer]] : [];
+		return $layouts + $this->value_arguments();
+	}
+
+	/** @return array<string,array{int|string,generic_projection}> */
+	private function value_arguments(): array
 	{
 		if ($this->record) return $this->record->providers;
 		if ($this->callbacks || $this->vector_output) {

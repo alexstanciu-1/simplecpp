@@ -33,7 +33,8 @@ final class collection_leaf implements lowered_operation
 		public private(set) int|string $index = 0, public private(set) ?scalar_place $key = null,
 		public private(set) ?scalar_place $input = null, public private(set) ?scalar_place $output = null,
 		public private(set) ?scalar_place $slot = null, public private(set) string $stride = 'd0',
-		public private(set) ?string $policy = null, public private(set) ?scalar_place $word = null)
+		public private(set) ?string $policy = null, public private(set) ?scalar_place $word = null,
+		public private(set) ?string $buffer = null)
 	{
 	}
 
@@ -67,6 +68,15 @@ trait Element_Collections
 		$projection = $this->function->signature->shared->record;
 		if (!$projection) return 'table';
 		return $projection->tables[$base instanceof ast_field_expression ? $base->field : $base->local_binding()->id];
+	}
+
+	/** Concrete layouts live in static storage. Symbolic layouts travel with the call. */
+	private function buffer_layout(type_definition $element): ?string
+	{
+		if (!Generic_Policy::compact_buffers()) return null;
+		$plan = $this->function->signature->shared;
+		if (!$plan) return 'buffer_' . compact_buffer::slot($element);
+		return $plan->record ? 'layout' . record_projection::position($element, $this->binders) : 'layout0';
 	}
 
 	/** Vector slots can be wider than their standalone values, in particular integer enums. */
@@ -141,6 +151,7 @@ trait Element_Collections
 		$base = $shared ? $this->reference($call->receiver) : $this->sequence_source($call->receiver);
 		$type = $call->receiver->type_def();
 		$element = $type->element_type;
+		$layout = $this->buffer_layout($element);
 		$append = $call->name === 'construct_next';
 		$index = $call->arguments && !$append ? $this->word_operand(type_int64::instance(), $call->arguments[0], $call->conversion(1)) : 0;
 		if ($append || $call->name === 'replace_initialized') {
@@ -149,28 +160,28 @@ trait Element_Collections
 			$input = !$shared ? $this->physical_input($element, $rhs, $call->conversion($i + 1))
 				: ($rhs instanceof ast_name_expression ? $this->slot_input($this->reference($rhs), $element)
 					: $this->element_acquire($rhs, target: $element, vector_slot: true));
-			$this->function->instructions[] = new collection_leaf($append ? 'buffer_spare' : 'buffer_index', $base, $index);
+			$this->function->instructions[] = new collection_leaf($append ? 'buffer_spare' : 'buffer_index', $base, $index, buffer: $layout);
 			if (!$shared) $this->sequence_op($append ? sequence_action::append : sequence_action::set, $type, $base, $input, $index);
-			elseif ($append) $this->function->instructions[] = new collection_leaf('append', $base, input: $input);
+			elseif ($append) $this->function->instructions[] = new collection_leaf('append', $base, input: $input, buffer: $layout);
 			else {
 				$slot = $this->function->temporary_place('element');
-				$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, stride: $this->slot_stride($element));
+				$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, stride: $this->slot_stride($element), buffer: $layout);
 				$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input, $this->slot_stride($element));
 			}
 			return 0;
 		}
 		if ($call->name === 'read_initialized') {
-			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index);
+			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $layout);
 			$out = $destination ?? $this->function->place($this->sequence_type($type));
 			$this->publish_sequence_element($type, $base, $index, $out);
 			return $destination ?? $this->function->load($out);
 		}
-		if ($call->name === 'grow_to') $this->function->instructions[] = new collection_leaf('buffer_capacity', $base, $index);
+		if ($call->name === 'grow_to') $this->function->instructions[] = new collection_leaf('buffer_capacity', $base, $index, buffer: $layout);
 		$op = match ($call->name) {
 			'initialized_count' => 'count', 'grow_to' => 'reserve', default => $call->name,
 		};
 		$out = $call->type_def() === type_void::instance() ? null : $this->function->place();
-		$this->function->instructions[] = new collection_leaf($op, $base, $index, output: $out);
+		$this->function->instructions[] = new collection_leaf($op, $base, $index, output: $out, buffer: $layout);
 		return $out ? $this->function->load($out) : 0;
 	}
 

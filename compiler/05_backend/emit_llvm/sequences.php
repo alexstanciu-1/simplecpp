@@ -59,9 +59,9 @@ trait Llvm_Sequences
 	}
 
 	/** Read a checked native header field. Both ordinary and shared operations use this ABI. */
-	public static function vector_header(string $slot, string $word, bool $capacity): string
+	public static function vector_header(string $slot, string $word, bool $capacity, bool $compact = false): string
 	{
-		$offset = $capacity ? 20 : 16;
+		$offset = ($capacity ? 20 : 16) - ($compact ? 8 : 0);
 		return "  %$word.ptr = getelementptr i8, ptr $slot, i64 $offset\n  %$word.raw = load i32, ptr %$word.ptr\n"
 			. "  %$word = zext i32 %$word.raw to i64\n";
 	}
@@ -204,6 +204,10 @@ trait Llvm_Sequences
 	{
 		if ($s instanceof lowered_sequence_assignment) {
 			$args = "ptr %{$s->destination->name}, ptr %{$s->source->name}";
+			if ($kind = $s->destination->buffer) {
+				if ($s->mode === sequence_assignment::move) return "  call void @scpp_buffer_replace(ptr @g_buffer_$kind, $args)\n";
+				return $flow->call("void @scpp_buffer_assign(ptr @g_buffer_$kind, $args)", '', $actions);
+			}
 			switch ($s->mode) {
 				case sequence_assignment::copy:
 					$this->scalar_helpers['scpp_seq_assign'] = "declare void @scpp_seq_assign(ptr, ptr)\n";
@@ -217,16 +221,32 @@ trait Llvm_Sequences
 		$slot = '%' . $s->container->name;
 		$item = '%' . ($s->item?->name ?? '');
 		$index = self::operand($s->index);
+		$compact = $s->container->buffer !== null;
+		if ($compact) {
+			$layout = "ptr @g_buffer_$type, ptr $slot";
+			if ($s->action === sequence_action::initialize) return "  store [2 x i64] zeroinitializer, ptr $slot, align 8\n";
+			if ($s->action === sequence_action::copy) return $flow->call("void @scpp_buffer_copy($layout, ptr $item)", '', $actions);
+			if ($type === 'string') {
+				if ($s->action === sequence_action::append) return $flow->call("void @scpp_buffer_append($layout, ptr $item)", '', $actions);
+				$id = $flow->name('buffer.text');
+				$at = $s->action === sequence_action::select ? $item : "%$id.slot";
+				$text = "  %$id.data = load ptr, ptr $slot\n  $at = getelementptr [3 x i64], ptr %$id.data, i64 $index\n";
+				if ($s->action === sequence_action::select) return $text;
+				$this->scalar_helpers['buffer_string_set'] = "declare void @scpp_buffer_set_string(ptr, ptr)\n";
+				return $text . $flow->call("void @scpp_buffer_set_string(ptr $at, ptr $item)", '', $actions);
+			}
+		}
 		// The preceding guard dominates this access. No user operation runs between them.
 		if ($s->checked_slot && in_array($type, ['i64', 'f64', ...lowered_layout::NARROW_WORDS], true)
 			&& in_array($s->action, [sequence_action::select, sequence_action::set, sequence_action::append], true)) {
 			$id = $flow->name('checked.slot');
 			$ir = self::sequence_ir_type($type);
 			$append = $s->action === sequence_action::append;
-			$text = $append ? self::vector_header($slot, $id, false) : '';
+			$data_offset = $compact ? 0 : 8;
+			$text = $append ? self::vector_header($slot, $id, false, $compact) : '';
 			$at = $append ? "%$id" : $index;
 			$address = $s->action === sequence_action::select ? $item : "%$id.slot";
-			$text .= "  %$id.base = getelementptr i8, ptr $slot, i64 8\n  %$id.data = load ptr, ptr %$id.base\n"
+			$text .= "  %$id.base = getelementptr i8, ptr $slot, i64 $data_offset\n  %$id.data = load ptr, ptr %$id.base\n"
 				. "  $address = getelementptr $ir, ptr %$id.data, i64 $at\n";
 			if ($s->action === sequence_action::select) return $text;
 			$text .= "  %$id.value = load $ir, ptr $item\n  store $ir %$id.value, ptr $address\n";

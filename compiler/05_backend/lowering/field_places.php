@@ -165,6 +165,7 @@ trait Lowered_Field_Places
 				$index = record_projection::position($types[$slot], $this->binders);
 				$providers[] = (is_int($index) ? 'read' : 'd') . $index;
 			} elseif ($kind === generic_projection::equality) $providers[] = $this->equality_for($types[$slot]);
+			elseif ($kind === generic_projection::buffer) $providers[] = $this->buffer_layout($types[$slot]);
 			elseif ($kind === generic_projection::stride) $providers[] = $this->slot_stride($types[$slot]);
 			elseif (!$plan->record && $fn instanceof generic_call_binding) $providers[] = $this->descriptor_for($fn->descriptor_type($plan, $slot));
 			else $providers[] = is_int($slot) ? $this->descriptor_for($types[$slot]) : "d$slot";

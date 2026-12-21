@@ -174,7 +174,7 @@ trait Lowered_Returns
 			$owned = $local instanceof ast_local_declaration && ($this->locals[spl_object_id($local)] ?? null) === $slot
 				&& in_array($slot, $this->function->places, true);
 			$this->function->return_kind = $statement->parent instanceof ast_function_body && $owned
-				&& ($this->function->layouts[$element] ?? null)?->stored_value !== null
+				&& ($slot->buffer !== null || ($this->function->layouts[$element] ?? null)?->stored_value !== null)
 				? scalar_return::sequence_transfer : scalar_return::result;
 			return;
 		}

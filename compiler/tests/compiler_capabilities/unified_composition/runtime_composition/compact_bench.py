@@ -1,0 +1,121 @@
+"""Measure identical Goal B and compact programs from the project root on dev002."""
+import csv
+import json
+import os
+from pathlib import Path
+import sys
+import time
+sys.path.insert(0, 'experiments/generic_visibility')
+from run import cc, libs, measure, root, run
+
+cc += ['-Icompiler/05_backend/native']
+app = root/'app'
+app.mkdir()
+(app/'module.json').write_text((Path(__file__).parent/'compact/module.json').read_text())
+(app/'main.phs').write_text('return 0;')
+(app/'ops.phs').write_text('''
+function words(int $n):int {
+    $b buffer<int>;
+    $b->grow_to($n);
+    for ($i=0; $i<$n; ++$i) { $b->construct_next($i); }
+    $s=0;
+    for ($i=0; $i<$n; ++$i) { $s+=$b->read_initialized($i); }
+    return $s;
+}
+function bytes(int $n):int {
+    $b buffer<byte>;
+    $b->grow_to($n);
+    for ($i=0; $i<$n; ++$i) { $b->construct_next((byte)($i & 255)); }
+    $s=0;
+    for ($i=0; $i<$n; ++$i) { $s+=(int)$b->read_initialized($i); }
+    return $s;
+}
+function ready(int $n):int {
+    $b buffer<byte>;
+    $b->grow_to($n);
+    $x = (byte)199;
+    for ($i=0; $i<$n; ++$i) { $b->construct_next($x); }
+    $s=0;
+    for ($i=0; $i<$n; ++$i) { $s+=(int)$b->read_initialized($i); }
+    return $s;
+}
+function texts(int $n):int {
+    $b buffer<string>;
+    $b->grow_to($n);
+    $x="payload outside the inline string";
+    for ($i=0; $i<$n; ++$i) { $b->construct_next($x); }
+    $c=$b;
+    $b->clear();
+    $s=0;
+    for ($i=0; $i<$n; ++$i) { $s+=strlen($c->read_initialized($i)); }
+    return $s;
+}
+''')
+driver = root/'driver.cpp'
+driver.write_text(r'''
+#include <chrono>
+#include <cstdio>
+#include <cstdint>
+#include <cassert>
+#ifdef CPP
+namespace scpp_scalar {
+#else
+extern "C" {
+#endif
+int64_t fn_words(int64_t);
+int64_t fn_bytes(int64_t);
+int64_t fn_ready(int64_t);
+int64_t fn_texts(int64_t);
+}
+#ifdef CPP
+using namespace scpp_scalar;
+#endif
+constexpr int n=4096;
+void test(int64_t (*fn)(int64_t), int rounds, int64_t expected) {
+    for (int i=0;i<5;++i) assert(fn(n)==expected);
+    int64_t sum=0;
+    auto start=std::chrono::steady_clock::now();
+    for (int i=0;i<rounds;++i) sum+=fn(n);
+    auto elapsed=std::chrono::steady_clock::now()-start;
+    assert(sum==expected*rounds);
+    printf("%.6f ",std::chrono::duration<double,std::nano>(elapsed).count()/(n*rounds));
+}
+int main() {
+    test(fn_words,1024,n*(n-1)/2);
+    test(fn_bytes,1024,n*255/2);
+    test(fn_ready,1024,n*199);
+    test(fn_texts,32,n*(sizeof("payload outside the inline string")-1));
+}
+''')
+keys = []
+for backend in ['cpp','llvm']:
+    run(cc + (['-DCPP'] if backend=='cpp' else []) + ['-c',driver,'-o',root/(backend+'.o')])
+    for name in ['retained','compact']:
+        keys.append(name+'-'+backend)
+
+def compile_one(key, iteration):
+    name,backend = key.split('-')
+    dest = root/key
+    dest.mkdir(exist_ok=True)
+    compiler = Path(sys.argv[2] if name=='retained' else '.')/'compiler/tools/lowered_ir.php'
+    env = dict(os.environ,SCPP_COMPACT_BUFFER=str(int(name=='compact')))
+    start = time.perf_counter()
+    info = json.loads(run(['php',compiler,backend,app/'module.json',dest/'out'],env=env))
+    file = next((dest/'out').glob('*/ops.'+('cpp' if backend=='cpp' else 'll')))
+    emitted = time.perf_counter()
+    run(cc+['-fuse-ld=lld','-Wl,--threads=1',root/(backend+'.o'),file,*list((dest/'out').glob('*.cpp')),*libs,'-o',dest/'run'])
+    end = time.perf_counter()
+    if iteration == 0:
+        run(cc+['-S','-emit-llvm',file,'-o',dest/'opt.ll'])
+        run(cc+['-fstack-usage','-c',file,'-o',dest/'stack.o'])
+        run(['strip','-o',dest/'stripped',dest/'run'])
+    return [(emitted-start)*1000,info['total_ns']/1e6,(end-emitted)*1000,info['process_peak_bytes'],
+            file.stat().st_size,(dest/'opt.ll').stat().st_size,(dest/'stripped').stat().st_size]
+
+build = measure(keys,compile_one,5)
+times = measure(keys,lambda key,i:list(map(float,run(['taskset','-c','6',root/key/'run']).split())),21)
+with (root/'results.csv').open('w') as stream:
+    writer = csv.writer(stream,lineterminator='\n')
+    writer.writerow('case php_wall_ms lower_emit_ms native_link_ms php_peak emitted optimized_ir stripped words_ns bytes_ns ready_ns texts_ns'.split())
+    for key in sorted(keys):
+        writer.writerow([key,*build[key],*times[key]])

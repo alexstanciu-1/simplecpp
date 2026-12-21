@@ -6,6 +6,17 @@ namespace scpp\compiler;
 /** Normalize the implementation route separately from caller visibility. */
 final class Generic_Policy
 {
+	/** One physical convention per build, including forced concrete calls. */
+	public static function compact_buffers(): bool
+	{
+		return getenv('SCPP_COMPACT_BUFFER') === '1';
+	}
+
+	public static function cache_key(string $policy): string
+	{
+		return self::compact_buffers() ? "compact-v1-$policy" : $policy;
+	}
+
 	public static function route(): string
 	{
 		return match (getenv('SCPP_SHARED_GENERICS')) {
@@ -92,7 +103,7 @@ final class Project_Changes
 		ksort($modules, \SORT_STRING);
 		sort($optimize_functions, \SORT_STRING);
 		return new project_input_snapshot(\PHP_VERSION, $session->entry_key(), $session->reflection, $session->type_availability->general_api,
-			$session->group_async_methods, $session->cpp_namespace, $modules, $other_inputs, array_values(array_unique($optimize_functions)), Generic_Policy::current());
+			$session->group_async_methods, $session->cpp_namespace, $modules, $other_inputs, array_values(array_unique($optimize_functions)), Generic_Policy::cache_key(Generic_Policy::current()));
 	}
 
 	/** The read second and the preceding second are ambiguous, as are future file timestamps. */

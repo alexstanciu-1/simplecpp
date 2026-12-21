@@ -46,6 +46,7 @@ final class Element_Contract
 	private array $writes = [];
 	private bool $insertion = false;
 	private bool $slot_access = false;
+	private bool $buffer_layout = false;
 	private bool $traversal = false;
 	private bool $removal = false;
 	private bool $key_snapshot = false;
@@ -149,7 +150,13 @@ final class Element_Contract
 		if ($call->name === 'remove') $this->removal = true;
 		if (in_array($call->name, ['has', 'remove'], true)) return count($args) === 1 && $this->index($args[0], $receiver);
 		if ($receiver instanceof buffer_type_definition) {
-			if (in_array($call->name, ['capacity', 'initialized_count', 'clear'], true)) return !$args;
+			if (in_array($call->name, ['capacity', 'initialized_count'], true)) return !$args;
+			if (Generic_Policy::compact_buffers()) {
+				if ($this->record) {
+					if (!$this->record->require_buffer($receiver->element_type, $this->binders)) return false;
+				} else $this->buffer_layout = true;
+			}
+			if ($call->name === 'clear') return !$args;
 			$append = $call->name === 'construct_next';
 			if (!$append && !$this->index($args[0], $receiver)) return false;
 			if (in_array($call->name, ['grow_to', 'truncate'], true)) return true;
@@ -645,7 +652,7 @@ final class Element_Contract
 		if ($this->collection && !$optional && !in_array($fn->return_type_def(), [$type, type_registry::integer(), type_bool::instance(), type_void::instance()], true)) return null;
 		if (!shared_generic_plan::fits($this->slots)) return null;
 		return new shared_generic_plan($fn->name(), $inputs, $result, $worker, [], edges: $this->edges, cost: $this->cost,
-			stride: $this->slot_access || $this->traversal, entry: (bool)$this->entries,
+			buffer: $this->buffer_layout, stride: $this->slot_access || $this->traversal, entry: (bool)$this->entries,
 			equality: $this->equality, optional: $optional, table_only: $this->collection instanceof hash_type_definition && $observation && !$this->edges,
 			storage_only: !$this->collection && !$this->replacement && !$type->promises(Generic_Capabilities::INTEGER),
 			fixed_result: $fn->return_type_def() !== $type, removal: $this->removal, insert: $this->insertion, replacement: $this->replacement, writes: $writes, destinations: $destinations, key_snapshot: $this->key_snapshot,

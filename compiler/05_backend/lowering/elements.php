@@ -289,9 +289,9 @@ trait Lowered_Elements
 			$base = $this->reference($value->receiver);
 			$slot = $this->function->temporary_place('element');
 			$index = $this->value($value->arguments[0]);
-			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index);
+			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $this->buffer_layout($value->type_def()));
 			$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot,
-				stride: $this->slot_stride($value->type_def()));
+				stride: $this->slot_stride($value->type_def()), buffer: $this->buffer_layout($value->type_def()));
 			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $slot, $this->element_descriptor($value->type_def()));
 		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {
 			$this->function->instructions[] = new lowered_vector_construct($to, $this->reference($value));
