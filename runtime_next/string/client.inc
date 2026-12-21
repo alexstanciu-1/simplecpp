@@ -2,6 +2,8 @@
 extern "C" {
 void sdk_text_empty(void*) noexcept;
 void sdk_text_bytes(void*,const char*,size_t);
+void sdk_text_join(void*,const char*,size_t,const char*,size_t);
+void sdk_text_append_literal(void*,const char*,size_t);
 void sdk_text_copy(void*,const void*);
 void sdk_text_move(void*,void*) noexcept;
 void sdk_text_drop(void*) noexcept;
@@ -15,6 +17,8 @@ class string {
 public:
     string() noexcept { sdk_text_empty(slot); }
     explicit string(std::string_view s) { sdk_text_bytes(slot,s.data(),s.size()); }
+    string(std::string_view a,std::string_view b) { sdk_text_join(slot,a.data(),a.size(),b.data(),b.size()); }
+    void append_literal(const char* p,size_t n) { sdk_text_append_literal(slot,p,n); }
     string(const string& s) { sdk_text_copy(slot,s.slot); }
     string(string&& s) noexcept { sdk_text_move(slot,s.slot); }
     ~string() { sdk_text_drop(slot); }

@@ -212,6 +212,13 @@ enum byte_comparison
 	case literal_pair;
 }
 
+/** Fresh text may join two stable spans or build the left value before reading the suffix. */
+enum string_construction
+{
+	case sequential;
+	case join;
+}
+
 /** Shared execution strategies for prepared numeric binary operations. */
 enum numeric_execution
 {
@@ -247,8 +254,8 @@ class ast_binary_expression extends ast_expression
 	public private(set) ?numeric_execution $numeric_execution = null;
 	/** Prepared fact: compare the byte sequences of the approved operand payloads. */
 	public private(set) ?byte_comparison $byte_comparison = null;
-	/** Prepared fact: build binary text by appending the converted right operand. */
-	public private(set) bool $string_append = false;
+	/** Prepared fact: selected text construction, absent for other binary expressions. */
+	public private(set) ?string_construction $string_append = null;
 	/** Prepared fact: fixed comparison outcome that still requires both operands to be evaluated. */
 	public private(set) ?bool $fixed_comparison = null;
 	/** Prepared fact: presence or owner identity comparison strategy; null for other comparisons. */
@@ -321,7 +328,21 @@ class ast_binary_expression extends ast_expression
 				default => byte_comparison::snapshot_left,
 			};
 		}
-		$this->string_append = $this->execution_type->uses_string_append($this->operator);
+		$this->string_append = $this->execution_type->uses_string_append($this->operator)
+			? ($this->static_join() ? string_construction::join : string_construction::sequential) : null;
+	}
+
+	/** Only a literal and a side-effect-free local or another literal can share one acquisition. */
+	private function static_join(): bool
+	{
+		if ($this->left_conversion !== value_conversion::identity
+			|| $this->right_conversion !== value_conversion::identity) return false;
+		$literal = false;
+		foreach ([$this->left, $this->right] as $input) {
+			if ($input instanceof ast_string_expression && $input->static_bytes(value_conversion::identity) !== null) $literal = true;
+			elseif (!$input instanceof ast_name_expression || !$input->declaration() instanceof ast_local_binding) return false;
+		}
+		return $literal;
 	}
 
 	/** Same-domain scalar equality uses a direct predicate. Distinct strict identities can have a fixed outcome. */
@@ -359,7 +380,7 @@ class ast_binary_expression extends ast_expression
 		$this->execution_type = null;
 		$this->numeric_execution = null;
 		$this->byte_comparison = null;
-		$this->string_append = false;
+		$this->string_append = null;
 		$this->fixed_comparison = null;
 		$this->owner_comparison = null;
 		$this->peer_equality = null;

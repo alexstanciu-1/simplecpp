@@ -9,9 +9,15 @@ for m in cpp llvm; do
     php compiler/tools/lowered_ir.php "$m" "$sdk/tests/transfers/module.json" "$out/check-$m"
     php compiler/tools/lowered_ir.php "$m" "$sdk/tests/consumer/module.json" "$out/use-$m"
 done
-# Only the explicit copy in exercise and the pre-mutation snapshot in test are needed.
-for ir in "$out/use-llvm/consumer/use.ll" "$out/check-llvm/text/ops.ll"; do
-    [[ $(grep -Ec '(call|invoke) void @scpp_string_copy\(' "$ir") == 1 ]]
+# One explicit copy in exercise. Both mutating RHS calls in transfers need snapshots.
+ir="$out/check-llvm/text/ops.ll"
+[[ $(grep -Ec '(call|invoke) void @scpp_string_copy\(' "$out/use-llvm/consumer/use.ll") == 1 ]]
+[[ $(grep -Ec '(call|invoke) void @scpp_string_copy\(' "$ir") == 2 ]]
+for pair in join_bytes:6 append_literal:7; do
+    operation=${pair%:*}
+    expected=${pair#*:}
+    [[ $(grep -Ec "(call|invoke) void @scpp_string_$operation\\(" "$ir") == "$expected" ]]
+    [[ $(grep -c "scpp::detail::$operation(" "$out/check-cpp/text/ops.cpp") == "$expected" ]]
 done
 [[ $(grep -Ec '(call|invoke) void @scpp_string_bytes\(' "$out/use-llvm/consumer/use.ll") == 1 ]]
 grep -q 'call i32 @memcmp(' "$out/use-llvm/consumer/use.ll"

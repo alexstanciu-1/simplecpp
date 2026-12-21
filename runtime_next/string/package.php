@@ -14,7 +14,7 @@ if ($publish) {
     $contract = json_decode(file_get_contents(__DIR__ . '/provider.json'), true, flags: JSON_THROW_ON_ERROR);
 }
 $files = [];
-foreach (['provider.a','string.hpp','boot.hpp','scpp/string.hpp'] as $name) {
+foreach (['provider.a','string.hpp','boot.hpp','scpp/string.hpp','scpp/string/type.hpp'] as $name) {
     if (!is_file("$dir/$name")) throw new RuntimeException("Missing SDK file $name");
     $files[$name] = hash_file('sha256', "$dir/$name");
 }

@@ -97,6 +97,12 @@ extern "C" void scpp_string_replace(scpp::string* target, const scpp::string* va
     *target = *value;
 }
 
+extern "C" void scpp_string_append_literal(scpp::string* dst, const char* bytes, int64_t n) {
+    scpp::detail::append_literal(*dst, bytes, n);
+}
+extern "C" void scpp_string_join_bytes(void* slot, const char* a, int64_t n, const char* b, int64_t m) {
+    ::new (slot) scpp::string(scpp::detail::join_bytes(a,n,b,m));
+}
 extern "C" void scpp_string_append(scpp::string* target, const scpp::string* value) {
     target->append(*value);
 }

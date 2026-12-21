@@ -47,7 +47,37 @@ function check_literal_views():int {
     return 0;
 }
 
+function check_literal_writes():int {
+    $s string="a\0b";
+    $s .= "";
+    $s .= "\0c";
+    if ($s!=="a\0b\0c") {return 19;}
+    $s=$s . "de";
+    $s="!" . $s;
+    if ($s!=="!a\0b\0cde") {return 20;}
+    $both="x\0" . "\0y";
+    if ($both!=="x\0\0y" || ("" . "")!=="") {return 21;}
+    $chain=$s . "x" . "\0";
+    if ($chain!=="!a\0b\0cdex\0") {return 22;}
+    $tail="abc$s!";
+    if ($tail!=="abc!a\0b\0cde!") {return 23;}
+    $s="012345678901234567890";
+    $s .= "1";
+    if ($s!=="0123456789012345678901") {return 24;}
+    $s .= "2";
+    $s .= "3456789";
+    if ($s!=="012345678901234567890123456789") {return 25;}
+    $long="012345678901234567890" . "12";
+    if ($long!=="01234567890123456789012") {return 26;}
+    $s="old";
+    $s .= change($s) . "!";
+    if ($s!=="oldbefore!") {return 27;}
+    return 0;
+}
+
 export function test(int $i):int {
+    $writes=check_literal_writes();
+    if ($writes!==0) {return $writes;}
     if ($i <= 0 && "Abcdefghijklmnopqrstuvwxyz\0end" !== checked_text($i)) {return 18;}
     $views=check_literal_views();
     if ($views!==0) {return $views;}

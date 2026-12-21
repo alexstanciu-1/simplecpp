@@ -122,6 +122,10 @@ A decoded literal keeps its canonical string identity and ordinary overload and 
 
 A compiler-internal read-only byte view consists of data and length. Static data remains live with its module. An owner-backed view is valid only during the proven stable use, ending before mutation, move, destruction, unknown invalidating effects or suspension. It cannot escape. Preserve required snapshots and temporary owners until the last read on every path. No access to data is needed for an empty prefix. An ordinary operation requiring ownership still obtains a string. This grants no public view type, raw pointer conversion or implicit borrowing in arbitrary calls.
 
+An identity literal may also supply counted static bytes to append, including interpolation tails, and to concatenation. Static bytes cannot alias a growing destination. Preserve destination selection, presence and bounds checks, and required write-back even for empty suffixes. Check the combined logical length before growth. A failed append leaves the value unchanged. Keep ordinary alias-aware append for owner sources.
+
+A fresh concatenation with a literal may construct its final owned value directly from two stable inputs. Preserve left-to-right effects, conversions, checked reads and required snapshots. Finish construction before replacing an existing target. Skipped intermediates require neither allocation nor cleanup. Failures of actual acquisitions propagate and only completed values become live. This permission does not reassociate arbitrary chains.
+
 The generated implementation is grouped in src/runtime.cpp with scalar definitions;
 integer/value headers forward-declare string for explicit text constructors.
 No public header includes private runtime helpers or standard template declarations.

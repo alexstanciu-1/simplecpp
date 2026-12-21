@@ -1,5 +1,6 @@
 struct @n@::storage { std::string bytes; };
 namespace detail { struct string_access {
+    static void append(@n@& dst, const char* bytes, @count@ count) { dst.append_span(bytes, count); }
     static std::string_view read(const @n@& value) noexcept {
         if (value.is_inline()) return {value.rep_.small.bytes, value.rep_.small.tag};
         return value.rep_.large.ptr->bytes;

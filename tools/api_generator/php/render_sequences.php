@@ -217,7 +217,7 @@ function renderString(array $plan, array &$groups): array {
     $h .= template('strings/string_methods_declaration', $vars);
     $classic = array_column($plan['string_functions'] ?? [], 'implementation');
     $usesClassicStorage = array_intersect($classic, ['html_escape', 'urlencode', 'rawurlencode', 'urldecode', 'rawurldecode', 'reverse_bytes', 'ascii_rot13', 'ascii_words', 'newline_breaks', 'add_slashes', 'strip_slashes', 'quoted_printable_encode', 'quoted_printable_decode', 'chunk_bytes', 'wrap_words', 'format_number', 'hex_encode', 'hex_decode', 'repeat', 'ascii_lower', 'ascii_upper', 'increment_alnum', 'decrement_alnum', 'replace_bytes', 'ascii_replace_bytes', 'translate_bytes', 'pad_bytes', 'join_bytes']);
-    $vars['classic_storage'] = ($usesClassicStorage || isset($plan['json'])) ? template('strings/string_own', ['n' => $n]) : '';
+    $vars['classic_storage'] = template('strings/string_own', ['n' => $n]);
     if ($usesClassicStorage) $vars['classic_storage'] .= template('strings/string_classic_storage', ['n' => $n]);
     $d = template('strings/string_storage', $vars) . template('strings/string_methods_definition', $vars);
     if (isset($plan['json'])) {

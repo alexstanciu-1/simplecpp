@@ -39,6 +39,11 @@ int main() {
     static_assert(sizeof(string)==16 && alignof(string)==8);
     // Never hold a borrowed address across a callback that can replace the source.
     string subject("abc");
+    rejected([&]{subject.append_literal("x",UINT32_MAX-2);});
+    verify(subject,"abc");
+    alignas(string) unsigned char raw[sizeof(string)];
+    try { sdk_text_join(raw,"x",UINT32_MAX-1,"y",1); assert(false); }
+    catch (const scpp_boot::failure& e) { assert(e.code==scpp_boot::reason::capacity); }
     auto visit = [&](auto callback) {
         const string snapshot(subject);
         for (auto byte : snapshot.view()) callback(byte);
@@ -66,6 +71,17 @@ int main() {
         }
         string s(bytes);
         verify(s,bytes);
+        const std::string tail("\0\xff!",3);
+        string joined(s.view(),tail);
+        verify(joined,bytes+tail);
+        string appended(bytes);
+        appended.append_literal("\0\xff!",3);
+        verify(appended,bytes+tail);
+        appended.reserve(n+8);
+        const auto* reserved=appended.data();
+        appended.append_literal("\0\xff!",3);
+        assert(appended.data()==reserved);
+        verify(appended,bytes+tail+tail);
         auto copy=s;
         s.append(s,0,n);
         verify(s,bytes+bytes);

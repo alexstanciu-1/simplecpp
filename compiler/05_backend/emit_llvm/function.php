@@ -626,6 +626,22 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("void @scpp_string_format_{$step->formatter}(ptr %{$step->place->name}, i64 " . self::operand($step->value) . ')', '', $actions);
 				continue;
 			}
+			if ($step instanceof lowered_string_bytes) {
+				$this->uses_string_storage = true;
+				$id = $flow->name('bytes');
+				$args = 'ptr ' . self::operand($step->destination);
+				$join = $step->left !== null;
+				$name = $join ? 'join_bytes' : 'append_literal';
+				$types = $join ? 'ptr, ptr, i64, ptr, i64' : 'ptr, ptr, i64';
+				$this->scalar_helpers[$name] = "declare void @scpp_string_$name($types)\n";
+				foreach ([$step->left, $step->right] as $i => $input) {
+					if ($input === null) continue;
+					[$data, $length] = $this->byte_span($input, "$id.$i", $text);
+					$args .= ", ptr $data, i64 $length";
+				}
+				$text .= $flow->call("void @scpp_string_$name($args)", '', $actions);
+				continue;
+			}
 			if ($step instanceof lowered_string_transfer) {
 				$this->uses_string_storage = true;
 				$destination = self::operand($step->destination);

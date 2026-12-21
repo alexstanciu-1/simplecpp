@@ -37,3 +37,23 @@ The on-demand tests additionally compile the archives and consumers, check
 failure paths and rebuild edited and invalid packages. Each SDK publication
 currently recompiles one source unit. Immutable generation reuse only
 deduplicates installed artifacts.
+
+The private SDK publishes both `scpp/string.hpp` and `scpp/string/type.hpp`.
+Rebuild existing packages before linking a client that uses literal append or
+two-span construction. The static suffix must be disjoint from the destination.
+The compiler only passes module literals across growth. Fresh joins read
+stable inputs until construction completes. No pointer is retained.
+
+After the default build, use a fresh scratch directory on the test host.
+
+```bash
+tests=runtime_next/string/tests
+bash "$tests/run.sh" "$work/current"
+SANITIZE=1 bash "$tests/run.sh" "$work/sanitized"
+bash "$tests/literals/production.sh" "$work/production"
+bash "$tests/literals/build.sh" "$work/current"
+python3 "$tests/literals/compare.py" "$work/current"
+```
+
+The last command also accepts earlier benchmark directories before the current
+one. Each directory must contain binaries built by its own compiler and SDK.

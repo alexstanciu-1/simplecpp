@@ -484,6 +484,17 @@ trait Scalar_Cpp_Function
 				$text .= "    scpp::string {$step->place->name};\n";
 				continue;
 			}
+			if ($step instanceof lowered_string_bytes) {
+				$this->uses_repeat = true;
+				$dest = $step->destination->name;
+				[$data, $length] = $this->byte_span($step->right);
+				if ($step->left === null) $text .= "    scpp::detail::append_literal($dest, $data, $length);\n";
+				else {
+					[$prefix, $size] = $this->byte_span($step->left);
+					$text .= "    scpp::string $dest = scpp::detail::join_bytes($prefix, $size, $data, $length);\n";
+				}
+				continue;
+			}
 			if ($step instanceof lowered_string_transfer) {
 				$dest = $step->destination->name;
 				$src = $step->source->name;

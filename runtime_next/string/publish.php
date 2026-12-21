@@ -75,6 +75,7 @@ file_put_contents("$dir/string.hpp", "#pragma once\n#include <cstdint>\n" . $api
 if (!$cpp && $emitter->runtime_calls) file_put_contents("$dir/adapters.cpp", Scalar_Llvm::runtime_adapters($emitter->runtime_calls));
 $slot = type_registry::STRING_PROVIDER;
 check($slot['size'] > $abi['size'] && $slot['alignment'] === $abi['alignment'], 'client slot');
-mkdir("$dir/scpp");
+mkdir("$dir/scpp/string", 0777, true);
+file_put_contents("$dir/scpp/string/type.hpp", "#pragma once\n#include \"../string.hpp\"\n");
 file_put_contents("$dir/scpp/string.hpp", strtr(file_get_contents(__DIR__ . '/facade.inc'),
     ['@size@'=>$slot['size'], '@alignment@'=>$slot['alignment']]));

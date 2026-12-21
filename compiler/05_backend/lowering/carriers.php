@@ -406,9 +406,7 @@ trait Lowered_Carriers
 	{
 		$value = $this->string_literal_slot('');
 		$this->function->define(scalar_opcode::result_copy_payload, [$value, $target]);
-		$rhs = $this->function->place('string');
-		$this->initialize_string($rhs, $statement->value, $statement->conversion());
-		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $value, $rhs);
+		$this->append_operand($value, $statement->value, $statement->conversion());
 		$this->function->instructions[] = new lowered_nullable_string_write($target, $value);
 	}
 

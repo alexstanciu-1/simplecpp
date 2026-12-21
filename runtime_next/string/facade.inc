@@ -12,6 +12,8 @@ class alignas(@alignment@) string {
 public:
     string() noexcept = default;
     string(const char* p, int64_t n) : value(checked(p,n)) {}
+    string(const char* a,int64_t n,const char* b,int64_t m) : value(checked(a,n),checked(b,m)) {}
+    void append_literal(const char* p,int64_t n) { value.append_literal(p,checked(p,n).size()); }
     const char* data() const & noexcept { return value.data(); }
     const char* data() const && = delete;
     int64_t size() const { return value.size(); }
@@ -29,6 +31,10 @@ private:
     }
 };
 static_assert(sizeof(string)==@size@ && alignof(string)==@alignment@);
+namespace detail {
+inline void append_literal(string& dst,const char* p,int64_t n) { dst.append_literal(p,n); }
+inline string join_bytes(const char* a,int64_t n,const char* b,int64_t m) { return string(a,n,b,m); }
+}
 namespace str {
 inline int64_t compare_bytes(const string& a,const string& b,bool insensitive) {
     if (insensitive) throw std::logic_error("case folding outside isolated SDK");

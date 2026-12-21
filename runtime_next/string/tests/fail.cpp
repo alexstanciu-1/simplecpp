@@ -32,6 +32,21 @@ static sdk::string translate(const sdk::string& value) {
     catch (const scpp_boot::failure& f) { return sdk::string({f.message,f.length}); }
     std::abort();
 }
+static void acquisitions(int64_t op,int64_t result,int count) {
+    const auto baseline=live;
+    for (int n=0; n<=count; ++n) {
+        permitted=n;
+        inject=true;
+        try {
+            assert(fn_Q_export_636f6e73756d6572_6578657263697365(op)==result);
+            assert(n==count && permitted==0);
+        } catch (const std::bad_alloc&) {
+            assert(n<count && permitted==-1);
+        }
+        inject=false;
+        assert(live==baseline);
+    }
+}
 int main() {
     const auto baseline=live;
     {
@@ -49,23 +64,23 @@ int main() {
         rollback([&]{x=y;});
         rollback([&]{x.append(x,0,3);});
         rollback([&]{x.append(x);});
+        rollback([&]{x.append_literal("tail",4);});
+        rollback([&]{sdk::string joined(x.view(),"tail");});
+        assert(x.view()=="old" && x.data()[3]==0);
         rollback([&]{x.push('a');});
         rollback([&]{sdk::string copy(y);});
         assert(x.view()=="old" && y.view()=="replacement");
         x=y;
         assert(x.view()==y.view());
     }
-    // The consumer must unwind each real acquisition and never attempt a fourth.
-    for (int n=0; n<=3; ++n) {
-        permitted=n;
-        inject=true;
-        try {
-            assert(fn_Q_export_636f6e73756d6572_6578657263697365(0)==73);
-            assert(n==3 && permitted==0);
-        } catch (const std::bad_alloc&) {
-            assert(n<3 && permitted==-1);
-        }
-        inject=false;
-        assert(live==baseline);
-    }
+    assert(live==baseline);
+#ifdef LITERAL_WORKLOAD
+    acquisitions(0,114,2);
+    acquisitions(1,110,2);
+    acquisitions(2,110,2);
+    acquisitions(3,107,2);
+    acquisitions(4,110,1);
+#else
+    acquisitions(0,73,3);
+#endif
 }

@@ -363,7 +363,7 @@ trait Lowered_Collections
 			$this->numeric_recipe($recipe, $args, $item);
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
 			++$this->next_guard;
-			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $item, $this->string_operand($site->value));
+			$this->append_operand($item, $site->value, $site->conversion());
 			$kind = 'string';
 		} else {
 			$slot = $this->function->place();
@@ -507,7 +507,7 @@ trait Lowered_Collections
 		} else $this->function->define(scalar_opcode::vector_read_string, [$select(), $key, $item]);
 		$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
 		++$this->next_guard;
-		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $item, $this->string_operand($site->value));
+		$this->append_operand($item, $site->value, $site->conversion());
 		if ($hash) {
 			$destination = $this->function->temporary_place('string');
 			$this->function->instructions[] = new lowered_hash_slot($select(), $key, $destination);
@@ -653,7 +653,7 @@ trait Lowered_Collections
 			$this->function->define(scalar_opcode::vector_read_string, [$table, $key, $item]);
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
 			++$this->next_guard;
-			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $item, $this->string_operand($site->value));
+			$this->append_operand($item, $site->value, $site->conversion());
 		} else {
 			$read = $hash !== null ? scalar_opcode::hash_at : scalar_opcode::vector_at;
 			$old = $this->function->define($read, [$table, $key]);
@@ -721,7 +721,7 @@ trait Lowered_Collections
 			return $item;
 		};
 		$item = $read();
-		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $item, $this->string_operand($site->value));
+		$this->append_operand($item, $site->value, $site->conversion());
 		$this->scoped($read);
 		$this->function->instructions[] = new lowered_runtime_call('set', $header, [
 			new lowered_runtime_argument($table->type . '_ref', $table), $key_arg, new lowered_runtime_argument('string', $item),
