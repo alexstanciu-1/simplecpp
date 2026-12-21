@@ -46,7 +46,8 @@ $read = static function (string $dir) use ($backend): array {
 	ksort($files);
 	return $files;
 };
-if (($argv[4] ?? '') === '--slots') {
+if (($argv[4] ?? '') === '--slots' || ($argv[4] ?? '') === '--buffers') {
+	$buffers = $argv[4] === '--buffers';
 	// PHP, C++ and JS can supply references. The Python declaration uses an ordinary value.
 	$steps=0;
 	foreach ([
@@ -60,7 +61,9 @@ if (($argv[4] ?? '') === '--slots') {
 		$project=$make("resident-$ext");
 		$before=[];
 		$last='';
-		foreach (['byte','int','int8','float','bool','Wide','Small','Wide','missing','Wide','byte'] as $i=>$type) {
+		$types = $buffers ? ['byte','int','buffer<int>','string','missing','buffer<string>','int','int']
+			: ['byte','int','int8','float','bool','Wide','Small','Wide','missing','Wide','byte'];
+		foreach ($types as $i=>$type) {
 			$enum=in_array($type,['Wide','Small','missing'],true);
 			$t=$enum?'Scale':$type;
 			[$start,$next]=match ($t) {
@@ -68,6 +71,10 @@ if (($argv[4] ?? '') === '--slots') {
 			};
 			$decl=$enum?'enum Scale:int {case Low=1;case High='.($type==='Small'?17:1099511627776).';}':'';
 			$main=$decl.'class Holder {public '.$t.' $x='.$start.';} $p=new Holder();$next '.$t.'='.$next.';$r=exchange($p->x,$next);if($r!==$next){return 1;}return 0;';
+			if ($buffers) {
+				$t = $type === 'missing' ? 'buffer<int>' : "buffer<$type>";
+				$main = '$a '.$t.'; $b '.$t.'; $result=exchange($a,$b); return $result->initialized_count();';
+			}
 			$apiText=$type==='missing'?'':str_replace('TYPE',$t,$source);
 			foreach (['main.phs'=>$main,$api=>$apiText] as $name=>$content) {
 				if ($name===$api && $last===$content) continue;
@@ -95,7 +102,7 @@ if (($argv[4] ?? '') === '--slots') {
 			++$steps;
 		}
 	}
-	echo "$steps $backend slot edits passed\n";
+	echo "$steps $backend $argv[4] edits passed\n";
 	exit(0);
 }
 $project = $make('resident');

@@ -14,7 +14,7 @@ final class Scalar_Lowering
 	{
 		if ($node instanceof ast_parameter_declaration) {
 			$type = $node->type_def();
-			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
+			if ($type instanceof dense_storage_type || $type instanceof hash_type_definition) {
 				throw new diagnostic($node->source(), $node->byte_start(), 'Unavailable collection parameter storage: ' . $type->diagnostic_name());
 			}
 		}
@@ -55,7 +55,7 @@ final class Scalar_Lowering
 			}
 			$default = $p->effective_default();
 			if ($default instanceof ast_collection_expression && (!$default->elements || $p->type_def() === type_vector_int64::instance())
-				&& ($p->type_def() instanceof vector_type_definition || $p->type_def() instanceof hash_type_definition)) $defaults[$i] = null;
+				&& ($p->type_def() instanceof dense_storage_type || $p->type_def() instanceof hash_type_definition)) $defaults[$i] = null;
 			if ($p->type_def() instanceof callback_view_type) {
 				$parameter_types[$i] = 'callback_view';
 				$inputs[] = 'view';
@@ -73,7 +73,7 @@ final class Scalar_Lowering
 				$inputs[] = 'snapshot';
 				continue;
 			}
-			if (!$p->type_reference instanceof ast_variadic_type_reference && $type instanceof vector_type_definition
+			if (!$p->type_reference instanceof ast_variadic_type_reference && $type instanceof dense_storage_type
 				&& ($vector = Scalar_Function_Lowering::vector_parameter($type, $p->mode, $fn->is_async)) !== null) {
 				$parameter_types[$i] = $vector->value;
 				$inputs[] = match ($p->mode) {
@@ -228,9 +228,9 @@ final class Scalar_Lowering
 				|| Scalar_Function_Lowering::nullable_native_vector($result) || Scalar_Function_Lowering::nullable_hash($result))));
 		$native_result = $native_value_result || $task_carrier || $storage === carrier_storage::result_text;
 		$vector_result = Lowered_Declarations::native_vector_storage($result);
-		$sequence_result = $result instanceof vector_type_definition
+		$sequence_result = $result instanceof dense_storage_type
 			&& !Scalar_Function_Lowering::published_text_collection($result)
-			&& Scalar_Function_Lowering::sequence_result_element($result->element_type, !$fn->is_async);
+			&& Scalar_Function_Lowering::sequence_result_element($result, !$fn->is_async);
 		$scalar_result = Scalar_Function_Lowering::word_scalar($result) || $result === type_null::instance();
 		$cursor_result = $result instanceof generator_type_definition;
 		// Preparation publishes eligible task results. Use the same physical storage as a synchronous return.
@@ -260,7 +260,7 @@ final class Scalar_Lowering
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
 		$record_result = $optional_record || $cursor_result || Lowered_Declarations::managed_record($result);
 		return new scalar_signature($fn->is_implicit_entry ? '@entry' : Lowered_Declarations::symbol($name), $inputs, null, $void, $parameter_types,
-			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::sequence_slot_kind($result->element_type) : null, $record_table, $task_carrier,
+			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
 			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot);
 	}
 

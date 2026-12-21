@@ -58,7 +58,7 @@ final class record_projection
 			$this->tables[$source] = '';
 			return true;
 		}
-		if (!$type instanceof vector_type_definition) return false;
+		if (!$type instanceof dense_storage_type) return false;
 		$slot = self::position($type->element_type, $binders);
 		if ($slot === null) return false;
 		$this->vectors[$source] = $slot;
@@ -90,11 +90,11 @@ final class record_projection
 		foreach ($fn->parameters as $i => $p) {
 			$type = $p->type_def();
 			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$type instanceof generic_parameter_type
-				&& !$type instanceof hash_type_definition && !$type instanceof vector_type_definition)) return false;
+				&& !$type instanceof hash_type_definition && !$type instanceof dense_storage_type)) return false;
 			if ($type instanceof record_type_definition) {
 				if (!$this->fields($type, $i, spl_object_id($p), $binders)) return false;
 			} else {
-				if ($type instanceof hash_type_definition || $type instanceof vector_type_definition) {
+				if ($type instanceof hash_type_definition || $type instanceof dense_storage_type) {
 					if ($p->mode === passing_mode::value || !$this->collection($i, $type, $binders)) return false;
 				} elseif (!$this->require_type($type, $binders)) return false;
 				$this->places[] = [$i, null];
@@ -208,7 +208,7 @@ final class record_projection
 			$type = $parameter->type_def();
 			if ($type instanceof record_type_definition) return true;
 			if ($type !== $first && $parameter->mode !== passing_mode::value
-				&& ($type instanceof hash_type_definition || $type instanceof vector_type_definition)) return true;
+				&& ($type instanceof hash_type_definition || $type instanceof dense_storage_type)) return true;
 		}
 		return false;
 	}

@@ -2082,6 +2082,10 @@ final class Preparation
 			if ($syntax instanceof ast_tuple_expression && !($type instanceof boxed_type_definition)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Tuple requires a mixed or dynamic destination');
 			}
+			if ($type instanceof buffer_type_definition && !$syntax->elements) {
+				$syntax->settle_collection($type);
+				return;
+			}
 			if (!($type instanceof indexed_collection_type)) {
 				if ($type instanceof callback_type_definition && $flavor === flavor::php) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'A collection literal cannot supply a typed callback');
 				$message = $type === null ? 'Collection requires an explicitly typed local initializer' : 'Destination has no published collection initialization capability';

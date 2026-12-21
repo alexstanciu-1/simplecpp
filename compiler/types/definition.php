@@ -366,6 +366,7 @@ enum vector_storage_kind: string
 	/** Only qualified native wrappers and application sequences expose this header. */
 	public static function of(type_definition $type): ?self
 	{
+		if ($type instanceof buffer_type_definition) return self::sequence;
 		if (!$type instanceof vector_type_definition) return null;
 		if ($type instanceof application_vector_type) return self::sequence;
 		return match (true) {
@@ -461,7 +462,7 @@ enum generic_collection_layout: string
 	/** Resolve only existing private ABI adapters. The sequence provider stores a native int vector here. */
 	public static function of(type_definition $type): ?self
 	{
-		if ($type instanceof vector_type_definition) {
+		if ($type instanceof dense_storage_type) {
 			return match (vector_storage_kind::of($type)) {
 				vector_storage_kind::integers => self::vector,
 				vector_storage_kind::strings => self::vector_string,
@@ -1210,7 +1211,7 @@ enum default_construction
 				default => self::record,
 			},
 			$type instanceof fixed_array_type => self::elements,
-			$type instanceof vector_type_definition, $type instanceof hash_type_definition => self::collection,
+			$type instanceof dense_storage_type, $type instanceof hash_type_definition => self::collection,
 			$type instanceof generic_parameter_type && $type->promises_default() => self::promised,
 			in_array($type->scalar_kind(), [value_kind::boolean, value_kind::string, value_kind::null], true),
 			type_registry::is_numeric_scalar($type) => self::scalar,
@@ -1228,6 +1229,7 @@ enum default_construction
 abstract class type_definition
 {
 	/** PROPERTIES */
+	private ?buffer_type_definition $buffer = null;
 	public private(set) string $name;
 
 	/** CONSTRUCTOR */
@@ -1237,6 +1239,12 @@ abstract class type_definition
 	}
 
 	/** METHODS */
+	/** The child generation owns its canonical buffer application. */
+	public function buffer_type(): buffer_type_definition
+	{
+		return $this->buffer ??= new buffer_type_definition($this);
+	}
+
 	/** One layer for operator selection after the use has been admitted. */
 	public function operand_payload(): type_definition
 	{

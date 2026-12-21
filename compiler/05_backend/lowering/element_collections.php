@@ -134,6 +134,46 @@ trait Element_Collections
 		$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input, $this->slot_stride($element));
 	}
 
+	/** Evaluate once in source order. The physical receiver can be an ordinary place or a projected address. */
+	private function buffer_operation(ast_call_expression $call, ?scalar_place $destination): int|string|scalar_place
+	{
+		$shared = $this->function->signature->shared?->collection !== null;
+		$base = $shared ? $this->reference($call->receiver) : $this->sequence_source($call->receiver);
+		$type = $call->receiver->type_def();
+		$element = $type->element_type;
+		$append = $call->name === 'construct_next';
+		$index = $call->arguments && !$append ? $this->word_operand(type_int64::instance(), $call->arguments[0], $call->conversion(1)) : 0;
+		if ($append || $call->name === 'replace_initialized') {
+			$i = $append ? 0 : 1;
+			$rhs = $call->arguments[$i];
+			$input = !$shared ? $this->physical_input($element, $rhs, $call->conversion($i + 1))
+				: ($rhs instanceof ast_name_expression ? $this->slot_input($this->reference($rhs), $element)
+					: $this->element_acquire($rhs, target: $element, vector_slot: true));
+			$this->function->instructions[] = new collection_leaf($append ? 'buffer_spare' : 'buffer_index', $base, $index);
+			if (!$shared) $this->sequence_op($append ? sequence_action::append : sequence_action::set, $type, $base, $input, $index);
+			elseif ($append) $this->function->instructions[] = new collection_leaf('append', $base, input: $input);
+			else {
+				$slot = $this->function->temporary_place('element');
+				$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, stride: $this->slot_stride($element));
+				$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input, $this->slot_stride($element));
+			}
+			return 0;
+		}
+		if ($call->name === 'read_initialized') {
+			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index);
+			$out = $destination ?? $this->function->place($this->sequence_type($type));
+			$this->publish_sequence_element($type, $base, $index, $out);
+			return $destination ?? $this->function->load($out);
+		}
+		if ($call->name === 'grow_to') $this->function->instructions[] = new collection_leaf('buffer_capacity', $base, $index);
+		$op = match ($call->name) {
+			'initialized_count' => 'count', 'grow_to' => 'reserve', default => $call->name,
+		};
+		$out = $call->type_def() === type_void::instance() ? null : $this->function->place();
+		$this->function->instructions[] = new collection_leaf($op, $base, $index, output: $out);
+		return $out ? $this->function->load($out) : 0;
+	}
+
 	/** Count and presence do not acquire a copy of the value. */
 	private function collection_operation(ast_call_expression $call): int|string
 	{

@@ -105,6 +105,7 @@ trait Llvm_Sequences
 	private static function sequence_ir_type(string $type): string
 	{
 		if ($type === 'i64') return 'i64';
+		if ($type === 'f64') return 'double';
 		return in_array($type, lowered_layout::NARROW_WORDS, true) ? 'i' . substr($type, 1) : "%$type";
 	}
 
@@ -112,7 +113,7 @@ trait Llvm_Sequences
 	private static function sequence_runtime_kind(string $type): string
 	{
 		return match ($type) {
-			'nullable_string' => $type,
+			'string', 'nullable_string' => $type,
 			'vector_string', 'hash_string_string', 'hash_string_int64', 'hash_string', 'hash_vector', 'hash_callable', 'hash_nested_string', 'hash_nested_integer' => $type, 'shared' => 'owner', 'weak' => 'weak', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
 		};
 	}
@@ -216,6 +217,21 @@ trait Llvm_Sequences
 		$slot = '%' . $s->container->name;
 		$item = '%' . ($s->item?->name ?? '');
 		$index = self::operand($s->index);
+		// The preceding guard dominates this access. No user operation runs between them.
+		if ($s->checked_slot && in_array($type, ['i64', 'f64', ...lowered_layout::NARROW_WORDS], true)
+			&& in_array($s->action, [sequence_action::select, sequence_action::set, sequence_action::append], true)) {
+			$id = $flow->name('checked.slot');
+			$ir = self::sequence_ir_type($type);
+			$append = $s->action === sequence_action::append;
+			$text = $append ? self::vector_header($slot, $id, false) : '';
+			$at = $append ? "%$id" : $index;
+			$address = $s->action === sequence_action::select ? $item : "%$id.slot";
+			$text .= "  %$id.base = getelementptr i8, ptr $slot, i64 8\n  %$id.data = load ptr, ptr %$id.base\n"
+				. "  $address = getelementptr $ir, ptr %$id.data, i64 $at\n";
+			if ($s->action === sequence_action::select) return $text;
+			$text .= "  %$id.value = load $ir, ptr $item\n  store $ir %$id.value, ptr $address\n";
+			return $text . ($append ? "  %$id.next = add nuw i32 %$id.raw, 1\n  store i32 %$id.next, ptr %$id.ptr\n" : '');
+		}
 		if ($s->action === sequence_action::clear) {
 			$this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
 			return "  call void @scpp_seq_clear(ptr $slot)\n";

@@ -176,6 +176,7 @@ trait Scalar_Calls
 	/** Lower a call whose operands are now eligible for evaluation. */
 	private function call_value(ast_call_expression $site, ?scalar_place $destination): int|string|scalar_place
 	{
+		if ($site->runtime_binding()?->receiver_method && $site->receiver?->type_def() instanceof buffer_type_definition) return $this->buffer_operation($site, $destination);
 		if ($this->function->signature->shared?->collection && $site->receiver && $site->runtime_binding()) return $this->collection_operation($site);
 		if ($this->function->signature->shared?->record && $site->has_direct_signature()
 			&& in_array($site->type_def(), [type_void::instance(), type_bool::instance(), type_registry::integer()], true)) {

@@ -197,7 +197,7 @@ final class Scalar_Function_Lowering
 			if ($statement::class !== ast_assignment_statement::class) continue;
 			$type = $statement->local_def()->type_def();
 			if ($type instanceof generic_parameter_type) continue;
-			if (carrier_storage::of($type) !== null || self::native_value($type) || $type instanceof vector_type_definition
+			if (carrier_storage::of($type) !== null || self::native_value($type) || $type instanceof dense_storage_type
 				|| $type instanceof hash_type_definition
 				|| self::box_kind($type) !== null || Lowered_Declarations::owned_text_storage($type) !== null
 				|| Lowered_Declarations::handle($type) || $type instanceof fixed_array_type
@@ -259,7 +259,7 @@ final class Scalar_Function_Lowering
 			if (($storage !== null && $storage !== carrier_storage::split) || self::owner_optional($type) !== null
 				|| Lowered_Declarations::managed_record($type) || self::native_value($type)
 				|| self::box_kind($type) !== null || $type instanceof hash_type_definition || $type instanceof generator_type_definition
-				|| $type instanceof vector_type_definition || Lowered_Declarations::owned_text_storage($type) !== null || Lowered_Declarations::handle($type)
+				|| $type instanceof dense_storage_type || Lowered_Declarations::owned_text_storage($type) !== null || Lowered_Declarations::handle($type)
 				|| ($type instanceof record_type_definition && isset($this->declarations->destructors[$type->declaration->name()]))) {
 				$owned_root = true;
 				break;
@@ -751,7 +751,7 @@ final class Scalar_Function_Lowering
 				$this->vector_local($statement);
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()) {
 				$this->locals[spl_object_id($statement)] = $this->string_vector_operand($statement->initializer, true);
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof vector_type_definition) {
+			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof dense_storage_type) {
 				$this->sequence_local($statement);
 			} elseif (($statement instanceof ast_append_statement || $statement::class === ast_index_assignment::class)
 				&& ($type = $statement->receiver->type_def()) instanceof vector_type_definition) {

@@ -24,3 +24,16 @@ The inventory checks generated publication evidence independently of the active 
 The nesting runner keeps expected blockers separate from executable cases. Replay compares the same case IDs and implementation counts against the current columns of the Goal 13 matrix. The append harness wraps the ELF ordinary allocation function in the test executable only, requires exactly one allocation per growth, and checks propagation of a failed allocation. The independent aligned-element case injects throwing copies and counts successful lifetime transitions. The ASan allocation mismatch suppression is for the host libc++abi exception allocator. Bounds, use-after-free and leaks remain checked. The LLVM harness adds address instrumentation to generated definitions. C++ frontend UBSan checks do not automatically apply to direct LLVM instructions.
 
 The paired append benchmark prints JSON per backend and length. Compile fields are PHP wall ms, lowering and emission ms, PHP peak bytes, Clang frontend ms, backend ms, optimizer ms, link ms, native wall ms and total wall ms. Sizes are source, optimized IR, text and stripped bytes. Workload index 6 measures one whole create, append, verify and destroy sequence.
+
+## Goal B
+
+Use the same profile and environment with REF pointing to Goal A at `1621e2b06`. Use a fresh output directory. Run timings after the other jobs have finished.
+
+```bash
+bash "$qa/buffer_check.sh" "$out/buffer"
+bash "$qa/replay.sh" "$out/regression" "$REF"
+python3 -B "$src/../unified_collections/measure.py" "$out/controls" "$REF"
+python3 -B "$qa/buffer_bench.py" "$out/dense" "$REF"
+```
+
+The check builds a two-unit lifetime test, compares resident and fresh compilations in four flavors, checks rejected inputs, then runs the two-unit authored program under sanitizers. Count definitions in the defining ops unit only. Exclude declarations and caller-visible optimization copies. The benchmark links the emitted operations unit to a separately compiled driver. Compare the direct native sequence with the intrinsic for storage cost. The old vector is a different API with implicit growth.

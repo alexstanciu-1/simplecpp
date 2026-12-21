@@ -133,6 +133,7 @@ final class type_registry
 	public static function generic_arity(string $name): ?int /** uint8|null */
 	{
 		return match (self::STORAGE_FAMILIES[$name] ?? $name) {
+			'buffer' => 1,
 			'weak_hash', 'weak_key_map' => 2,
 @generic_arity@
 			default => null,

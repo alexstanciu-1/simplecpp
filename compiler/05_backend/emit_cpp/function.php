@@ -125,6 +125,8 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof collection_leaf) {
+				require_once __DIR__ . '/generics.php';
+				if (str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
 				// A single body can use both table and vector operations, in either parameter order.
 				if ($step->policy === null) $this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
 				$text .= Cpp_Generics::leaf($step, $this->value($step->index));

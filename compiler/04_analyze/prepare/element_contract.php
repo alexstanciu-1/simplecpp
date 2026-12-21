@@ -148,6 +148,19 @@ final class Element_Contract
 		$args = $call->arguments;
 		if ($call->name === 'remove') $this->removal = true;
 		if (in_array($call->name, ['has', 'remove'], true)) return count($args) === 1 && $this->index($args[0], $receiver);
+		if ($receiver instanceof buffer_type_definition) {
+			if (in_array($call->name, ['capacity', 'initialized_count', 'clear'], true)) return !$args;
+			$append = $call->name === 'construct_next';
+			if (!$append && !$this->index($args[0], $receiver)) return false;
+			if (in_array($call->name, ['grow_to', 'truncate'], true)) return true;
+			$this->slot_access = true;
+			if ($this->record && !$this->record->require_slot($receiver->element_type, $this->binders)) return false;
+			if ($call->name === 'read_initialized') return true;
+			if ($append) $this->insertion = true;
+			else $this->replacement = true;
+			$input = $args[$append ? 0 : 1];
+			return $input->type_def() === $receiver->element_type && $this->delivery($input);
+		}
 		if (!$receiver instanceof vector_type_definition) return false;
 		if ($call->name === 'resize') {
 			$this->insertion = true;
@@ -551,7 +564,7 @@ final class Element_Contract
 				$index === false ? null : $index, false, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
 				collection: match (true) {
 					$this->collection instanceof hash_type_definition => 'hash',
-					$this->collection instanceof vector_type_definition => 'vector',
+					$this->collection instanceof dense_storage_type => 'vector',
 					default => null,
 				}, removal: $this->removal, insert: $this->insertion, key_snapshot: $this->key_snapshot,
 				equality: $this->equality, fixed_result: in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true), record: $this->record);
@@ -627,7 +640,7 @@ final class Element_Contract
 		}
 		// Header operations never materialize an element. Isolated stores can still use a retained slot provider.
 		$observation = !$this->slot_access && !$this->slots && !in_array($result, $inputs, true) && $fn->return_type_def() !== $type;
-		$header = $this->collection instanceof vector_type_definition && $observation;
+		$header = $this->collection instanceof dense_storage_type && $observation;
 		$optional = $fn->return_type_def() instanceof type_nullable_int64;
 		if ($this->collection && !$optional && !in_array($fn->return_type_def(), [$type, type_registry::integer(), type_bool::instance(), type_void::instance()], true)) return null;
 		if (!shared_generic_plan::fits($this->slots)) return null;
@@ -639,7 +652,7 @@ final class Element_Contract
 			collection: match (true) {
 				$header => 'header',
 				$this->collection instanceof hash_type_definition => 'hash',
-				$this->collection instanceof vector_type_definition => $this->collection->element_type === $type ? 'vector' : 'rows',
+				$this->collection instanceof dense_storage_type => $this->collection->element_type === $type ? 'vector' : 'rows',
 				default => null,
 			});
 	}
@@ -705,7 +718,7 @@ final class Element_Contract
 		if (!$first || $first->mode === passing_mode::value) return null;
 		$type = $first->type_def();
 		$args = array_values($fn->generic_arguments);
-		if ($type instanceof vector_type_definition && $type->element_type === ($args[0] ?? null)
+		if ($type instanceof dense_storage_type && $type->element_type === ($args[0] ?? null)
 			&& (count($args) === 1 || self::has_callback($fn) || $fn->return_type_def() instanceof vector_type_definition)) return $type;
 		if ($type instanceof vector_type_definition && $type->element_type instanceof vector_type_definition
 			&& $args === [$type->element_type->element_type]) return $type;

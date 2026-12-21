@@ -681,7 +681,8 @@ final class Lowered_Declarations
 				}
 				continue;
 			}
-			if ($t instanceof vector_type_definition && ($word = Scalar_Function_Lowering::sequence_word_kind($t->element_type)) !== null) {
+			if ($t instanceof dense_storage_type && ($word = $t instanceof buffer_type_definition && !$t->element_type instanceof record_type_definition
+				? Scalar_Function_Lowering::dense_slot($t) : Scalar_Function_Lowering::sequence_word_kind($t->element_type)) !== null) {
 				if ($field->initializer !== null && !$field->initializer instanceof ast_collection_expression) Scalar_Lowering::unsupported($field);
 				$elements[$field->short_name] = $word;
 				$fields[$field->short_name] = 'sequence';
@@ -694,7 +695,7 @@ final class Lowered_Declarations
 			}
 			if ($t === type_string::instance()
 				|| $t === type_vector_int64::instance() || $t === type_vector_string::instance()) {
-				if ($t instanceof vector_type_definition && $field->initializer !== null && !$field->initializer instanceof ast_collection_expression) {
+				if ($t instanceof dense_storage_type && $field->initializer !== null && !$field->initializer instanceof ast_collection_expression) {
 					Scalar_Lowering::unsupported($field);
 				}
 				$fields[$field->short_name] = match (true) {
@@ -704,7 +705,7 @@ final class Lowered_Declarations
 				};
 				continue;
 			}
-			if ($t instanceof vector_type_definition && (Scalar_Function_Lowering::nested_sequence($t) || $t->element_type instanceof record_type_definition || self::sequence_handle($t->element_type) !== null || Scalar_Function_Lowering::native_integer_hash($t->element_type) === builtin_drop::hash_string)) {
+			if ($t instanceof dense_storage_type && (Scalar_Function_Lowering::nested_sequence($t) || $t->element_type instanceof record_type_definition || self::sequence_handle($t->element_type) !== null || Scalar_Function_Lowering::native_integer_hash($t->element_type) === builtin_drop::hash_string)) {
 				if (($record->kind !== record_kind::class_type && !$managed) || ($field->initializer !== null && !($field->initializer instanceof ast_collection_expression && !$field->initializer->elements))) Scalar_Lowering::unsupported($field);
 				$element = $t->element_type;
 				if ($element instanceof record_type_definition) {
@@ -1031,7 +1032,7 @@ final class Lowered_Declarations
 		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(),
 			type_vector_int64::instance(), type_vector_string::instance()], true)
 			|| Scalar_Function_Lowering::stored_native_handle($type)
-			|| ($type instanceof vector_type_definition && !Scalar_Function_Lowering::published_text_collection($type) && Scalar_Function_Lowering::sequence_result_element($type->element_type, true))
+			|| ($type instanceof dense_storage_type && !Scalar_Function_Lowering::published_text_collection($type) && Scalar_Function_Lowering::sequence_result_element($type, true))
 			|| Scalar_Function_Lowering::string_hash($type) || Scalar_Function_Lowering::application_hash_result($type) !== null
 			|| self::scalar_value_record($type) || Scalar_Function_Lowering::word_scalar($type) || carrier_storage::direct_name($type) !== null
 			|| ($type instanceof enum_type_definition && self::integer_enum($type))

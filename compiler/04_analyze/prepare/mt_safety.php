@@ -57,7 +57,7 @@ enum thread_access
 		elseif ($type instanceof record_handle_definition) $parts[] = $type->payload;
 		elseif ($type instanceof class_union_type_definition) $parts = $type->arms();
 		elseif ($type instanceof intersection_type_definition) $parts[] = $type->base;
-		elseif ($type instanceof vector_type_definition) $parts[] = $type->element_type;
+		elseif ($type instanceof dense_storage_type) $parts[] = $type->element_type;
 		elseif ($type instanceof hash_type_definition) $parts = [$type->key_type, $type->value_type];
 		foreach ($parts as $part) {
 			$access = self::resolve($part, $seen);

@@ -425,6 +425,13 @@ final class Type_Resolution
 			? callable_signature_index::element(self::callback_signature($child, $symbols, $namespace, $watcher, $dependencies))
 			: self::argument($child, $symbols, $namespace, $watcher, $dependencies);
 		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
+		if ($family === 'buffer') {
+			$element = $element->default_type();
+			if ($watcher instanceof record_type_definition && $element instanceof record_type_definition && !$element->layout_ready()) {
+				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor));
+			} else Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
+			return $element->buffer_type();
+		}
 		if ($record_family !== null) {
 			$arguments = $key === null ? [$element] : [$element, $key];
 			foreach (array_values($record_family->generic_parameters) as $position => $flags) {

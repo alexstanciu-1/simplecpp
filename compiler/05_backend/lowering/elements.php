@@ -284,6 +284,15 @@ trait Lowered_Elements
 				$input = $callback->type_def()->input_mode(0) === passing_mode::value ? $this->element_acquire($arg) : $this->reference($arg);
 				$this->function->instructions[] = new lowered_callback_invoke($this->locals[spl_object_id($callback)], $input, $to);
 			});
+		} elseif ($value instanceof ast_call_expression && $value->runtime_binding()?->receiver_method && $value->receiver?->type_def() instanceof buffer_type_definition
+			&& $value->name === 'read_initialized') {
+			$base = $this->reference($value->receiver);
+			$slot = $this->function->temporary_place('element');
+			$index = $this->value($value->arguments[0]);
+			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index);
+			$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot,
+				stride: $this->slot_stride($value->type_def()));
+			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $slot, $this->element_descriptor($value->type_def()));
 		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {
 			$this->function->instructions[] = new lowered_vector_construct($to, $this->reference($value));
 		} elseif ($this->function->signature->shared?->record) {

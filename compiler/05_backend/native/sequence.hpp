@@ -5,6 +5,7 @@
 #include <scpp/owner_access.hpp>
 
 #include <optional>
+#include <scpp/exception.hpp>
 
 namespace scpp_ir {
 // Only equal prepared vector specializations can reach this move assignment.
@@ -18,6 +19,13 @@ struct sequence final : scpp::detail::vector_storage {
         return *this;
     }
 };
+// Only the failure edge crosses the source exception boundary.
+[[noreturn]] inline void buffer_failure(int code) {
+    const char* message = code == 0 ? "buffer_full" : code == 1 ? "buffer_index_out_of_range"
+        : code == 2 ? "buffer_truncate_out_of_range" : "buffer_capacity_out_of_range";
+    scpp::throw_exception(scpp::make_exception(scpp::string{message}));
+}
+
 using optional_sequence = std::optional<sequence>;
 using sequence_layout = scpp::detail::element_layout;
 using sequence_drop = void (*)(const void*) noexcept;

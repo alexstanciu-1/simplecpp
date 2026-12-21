@@ -48,6 +48,17 @@ trait Scalar_Llvm_Function
 			}
 			return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
 		}
+		if (str_starts_with($s->op, 'buffer_')) {
+			$this->scalar_helpers['buffer_failure'] = "declare void @scpp_buffer_failure(i32) noreturn\n";
+			[$prelude, $test, $code] = match ($s->op) {
+				'buffer_capacity' => ['', "ule i64 $index, 4294967295", 3],
+				'buffer_index' => [self::vector_header($base, $id, false), "ult i64 $index, %$id", 1],
+				'buffer_spare' => [self::vector_header($base, $id, false) . self::vector_header($base, "$id.cap", true),
+					"ult i64 %$id, %$id.cap", 0],
+			};
+			return $prelude . "  %$id.valid = icmp $test\n  br i1 %$id.valid, label %$id.ready, label %$id.failure\n$id.failure:\n"
+				. $flow->call("void @scpp_buffer_failure(i32 $code)", '', $actions) . "  unreachable\n$id.ready:\n";
+		}
 		if ($s->op === 'append' && $s->word) {
 			return $this->append_staged_word($base, $input, self::operand($s->word), $id, $flow, $actions);
 		}
@@ -73,6 +84,7 @@ trait Scalar_Llvm_Function
 		[$symbol, $type, $args, $decl] = match ($s->op) {
 			'row' => ['at', 'ptr', ", i64 $index, i64 " . generic_collection_layout::vector->stride(), ', i64, i64'],
 			'slot' => ['at', 'ptr', ", i64 $index, i64 %$id.width", ', i64, i64'],
+			'truncate' => ['truncate', 'void', ", i64 $index", ', i64'],
 			'append' => ['append_snapshot', 'void', ", ptr $input", ', ptr'],
 			'clear' => ['clear', 'void', '', ''],
 			'reserve' => ['reserve', 'void', ", i64 $index, i64 0", ', i64, i64'],
@@ -82,7 +94,7 @@ trait Scalar_Llvm_Function
 		};
 		$name = "$type @scpp_seq_$symbol";
 		$helper = match ($symbol) {
-			'remove', 'clear', 'append_snapshot' => "seq_$symbol",
+			'remove', 'clear', 'truncate', 'append_snapshot' => "seq_$symbol",
 			default => $name,
 		};
 		$this->scalar_helpers[$helper] = "declare $name(ptr$decl)\n";

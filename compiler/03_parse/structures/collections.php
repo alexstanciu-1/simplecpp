@@ -39,7 +39,7 @@ class ast_collection_expression extends ast_collection_literal
 
 	/** METHODS */
 	/** @param int[] $conversions */
-	public function settle_collection(type_definition&indexed_collection_type $type, array $conversions /** list<uint16> */ = []): void
+	public function settle_collection((type_definition&indexed_collection_type)|buffer_type_definition $type, array $conversions /** list<uint16> */ = []): void
 	{
 		$this->conversions = $conversions;
 		$this->settle_value($type, null);

@@ -45,7 +45,7 @@ final class Cpp_Generics
 			$prefix = $slot ? "auto* $slot = " : '';
 			return "    {$prefix}{$s->policy}($op, $base, $index, $key, $input, $result);\n";
 		}
-		$v = "static_cast<scpp::detail::vector_storage*>(const_cast<void*>(static_cast<const void*>($base)))";
+		$v = $s->receiver->type === 'sequence' ? "(&$base)" : "static_cast<scpp::detail::vector_storage*>(const_cast<void*>(static_cast<const void*>($base)))";
 		if ($s->op === 'next') {
 			$pos = $s->key->name;
 			return "    $out = $pos < $index && uint64_t($pos) < {$v}->size();\n"
@@ -66,6 +66,10 @@ final class Cpp_Generics
 			'capacity' => "$out = {$v}->capacity()",
 			'has' => "$out = uint64_t($index) < {$v}->size()",
 			'remove' => "$out = {$v}->remove(uint64_t($index))",
+			'buffer_spare' => "if ({$v}->size() >= {$v}->capacity()) scpp_ir::buffer_failure(0)",
+			'buffer_index' => "if (uint64_t($index) >= {$v}->size()) scpp_ir::buffer_failure(1)",
+			'buffer_capacity' => "if (uint64_t($index) > UINT32_MAX) scpp_ir::buffer_failure(3)",
+			'truncate' => "if (uint64_t($index) > {$v}->size()) scpp_ir::buffer_failure(2);\n    {$v}->resize(uint64_t($index), nullptr)",
 			'append' => "{$v}->append_copy($input)",
 			'compact' => "{$v}->compact({$v}->size())",
 			'clear' => "{$v}->clear()",

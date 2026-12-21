@@ -1,0 +1,22 @@
+# Intrinsic buffer storage
+
+Doc Status: normative
+
+The lowercase type constructor `buffer<T>` takes one [Element](metaprogramming_contract.md#L150). A buffer owns a dense live prefix of contiguous, correctly aligned slots. Empty construction allocates no slots and does not construct T. The compiler provides the storage operations independently of imported generic publications. The name `Buffer` remains available to authored declarations. No default constructor, comparison or key operation on T is implied. Confinement propagates through the owner.
+
+Copies own independent storage for the live prefix and use each element's ordinary copy semantics. Capacity after copy is unspecified. A moved-from buffer is empty. Dropping the owner destroys exactly its live elements and releases the allocation. A buffer with a complete physical provider is itself eligible as an Element. Child lifetime evidence must remain valid after return, transfer and suspension.
+
+| Method | Result and effects |
+|---|---|
+| `capacity()` | Integer number of allocated slots |
+| `initialized_count()` | Integer number of live slots |
+| `grow_to(int n)` | Reserve at least n slots, preserving live values. Do nothing for an already sufficient capacity. |
+| `construct_next(T value)` | Require spare capacity and construct one slot before advancing the count. Never grow implicitly. |
+| `read_initialized(int i)` | Produce a T by value from a live slot. |
+| `replace_initialized(int i, T value)` | Replace one live element. Acquire a potentially throwing copy before committing replacement. |
+| `truncate(int n)` | Require n between zero and the live count inclusive. Destroy the removed suffix and retain capacity. |
+| `clear()` | Equivalent to truncating to zero. |
+
+Mutators require writable storage and return void. Only indices from zero through live count minus one are readable or replaceable. Invalid bounds, full construction or unsupported capacity raise a catchable `Exception` before invalid access. The initial storage limit is the smaller of UINT32_MAX and PTRDIFF_MAX divided by the slot stride. Check signed inputs before narrowing or multiplying. Allocation failure follows the native runtime contract. Failed acquisition preserves the live prefix and cleans up partially constructed copies. Successful reserve is observable even if a subsequent operation fails.
+
+Follow [ordinary evaluation](expression_evaluation.md). Evaluate the receiver and arguments once. A by-value copy may land directly in its final slot when the source stays valid and observable effects and failure order are preserved. Consuming relocation constructs into inactive storage and ends the source lifetime exactly once. Replacement targets live storage. No raw address, unchecked construction, live-count setter, escaping slot reference, subscript syntax or traversal is supplied by this contract. Growth policy, sparse placement and text termination belong to callers.

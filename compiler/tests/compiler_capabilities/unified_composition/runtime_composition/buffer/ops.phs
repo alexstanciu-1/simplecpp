@@ -1,0 +1,37 @@
+function push<T>(buffer<T> &$b, T $v):void { $b->construct_next($v); }
+function get_at<T>(const buffer<T> &$b, int $i):T { return $b->read_initialized($i); }
+function change<T>(buffer<T> &$b, int $i, T $x):void { $b->replace_initialized($i, $x); }
+function len<T>(const buffer<T> &$b):int { return $b->initialized_count(); }
+function grow<T>(buffer<T> &$b, int $n):void { $b->grow_to($n); }
+
+data struct Box<T> {
+    public buffer<T> $data;
+    public function put(T $x):void {
+        $this->data->grow_to(1);
+        $this->data->construct_next($x);
+    }
+    public function get():T { return $this->data->read_initialized(0); }
+}
+
+struct Payload {
+    public string $text = "This is an allocation-backed string.";
+    public int $id = 51;
+}
+function make_rows():buffer<buffer<Payload>> {
+    $i Payload;
+    $a buffer<Payload>;
+    $a->grow_to(1);
+    $a->construct_next($i);
+    $b buffer<buffer<Payload>>;
+    $b->grow_to(1);
+    $b->construct_next($a);
+    return $b;
+}
+
+function copy_first<T>(buffer<T> &$dst, const buffer<T> &$src):void {
+    $dst->construct_next($src->read_initialized(0));
+}
+function reset_prefix<T>(buffer<T> &$b):void {
+    $b->truncate(1);
+    $b->clear();
+}

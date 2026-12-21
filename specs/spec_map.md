@@ -2,7 +2,7 @@
 
 Doc Status: normative
 
-Language contracts under this directory own source meaning. The [frontend contract](compiler_frontends.md) describes source flavors. The [registered expression provider contract](expression_providers.md) describes module-selected braced expressions. Read the contract for the operation being changed, including the [evaluation rules](expression_evaluation.md), [type-use modifiers](type_use_modifiers.md), [async calls](async_await.md) and [collection traversal](collection_traversal.md).
+Language contracts under this directory own source meaning. The [frontend contract](compiler_frontends.md) describes source flavors. The [registered expression provider contract](expression_providers.md) describes module-selected braced expressions. Read the contract for the operation being changed, including the [evaluation rules](expression_evaluation.md), [type-use modifiers](type_use_modifiers.md), [async calls](async_await.md) [collection traversal](collection_traversal.md) and [intrinsic buffer storage](buffer_storage.md).
 
 [Carrier capability responsibilities](type_use_modifiers.md#carrier-capability-responsibilities) define owned, delegated, derived and restricted decisions. [Carrier composition](type_use_modifiers.md#carrier-composition) defines permitted wrapper shapes. [Source result use](carrier_slice.md#source-result-use) defines local use, state observation and implicit checked payload access.
 

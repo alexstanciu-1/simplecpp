@@ -3,28 +3,92 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/**
- * Resolved vector<T> identity supplied by runtime publication, with checked element access and mutation.
- * Copies and by-value calls use the common conversion path; instance fields default to empty.
- */
-abstract class vector_type_definition extends type_definition implements readonly_index_lookup_type, appendable_collection_type, indexed_mutation_type, native_sequence_type, iterable_type, membership_type
+/** Common dense storage identity. Only vectors publish collection syntax. */
+abstract class dense_storage_type extends type_definition
 {
-	use indexed_entry_read;
-	use checked_indexed_mutation;
-	use collection_specializations;
-
-	/** PROPERTIES */
 	/** Retains the canonical element of this collection generation. */
 	public private(set) type_definition $element_type;
 
-	/** CONSTRUCTOR */
 	protected function __construct(string $name, type_definition $element)
 	{
 		parent::__construct($name);
 		$this->element_type = $element;
 	}
+}
+
+/** Intrinsic operations use ordinary member binding and one canonical child. */
+final class buffer_type_definition extends dense_storage_type implements private_value_transfer_type
+{
+	/** PROPERTIES */
+	/** @var array<string,runtime_function> */
+	private array $methods = [];
+
+	/** CONSTRUCTOR */
+	public function __construct(type_definition $element)
+	{
+		parent::__construct('buffer<' . $element->name . '>', $element);
+	}
 
 	/** METHODS */
+	public function supports_value_copy(): bool
+	{
+		return true;
+	}
+
+	public function storage_facts(): int /** uint32 */
+	{
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED;
+	}
+
+	public function supports_instance_field(): bool
+	{
+		return true;
+	}
+
+	public function supports_inferred_local(): bool
+	{
+		return true;
+	}
+
+	public function cpp_type(): string
+	{
+		return 'scpp_ir::sequence';
+	}
+
+	/** Bind the intrinsic through the ordinary call and reference contracts. */
+	public function runtime_method(string $name): ?published_runtime_call
+	{
+		if (isset($this->methods[$name])) return $this->methods[$name];
+		$int = type_int64::instance();
+		$void = type_void::instance();
+		$element = $this->element_type;
+		$signature = match ($name) {
+			'capacity', 'initialized_count' => [[$this], $int],
+			'grow_to', 'truncate' => [[$this, $int], $void],
+			'construct_next' => [[$this, $element], $void],
+			'read_initialized' => [[$this, $int], $element],
+			'replace_initialized' => [[$this, $int, $element], $void],
+			'clear' => [[$this], $void],
+			default => null,
+		};
+		if (!$signature) return null;
+		[$inputs, $result] = $signature;
+		return $this->methods[$name] = new runtime_function($name, $inputs, $result, $name, 'sequence.hpp',
+			reference_mask: $result === $void ? 1 : 0, const_reference_mask: $result === $void ? 0 : 1,
+			receiver_method: true, retains_receiver: false);
+	}
+}
+
+/**
+ * Resolved vector<T> identity supplied by runtime publication, with checked element access and mutation.
+ * Copies and by-value calls use the common conversion path; instance fields default to empty.
+ */
+abstract class vector_type_definition extends dense_storage_type implements readonly_index_lookup_type, appendable_collection_type, indexed_mutation_type, native_sequence_type, iterable_type, membership_type
+{
+	use indexed_entry_read;
+	use checked_indexed_mutation;
+	use collection_specializations;
+
 	public function supports_value_copy(): bool
 	{
 		return $this->element_type->supports_value_copy();

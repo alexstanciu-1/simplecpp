@@ -179,7 +179,7 @@ trait Lowered_Owners
 			&& !(in_array($statement->conversion, [value_conversion::owner_view, value_conversion::require_owner, value_conversion::require_owner_view], true)
 			&& $target->type_def() instanceof shared_record_type_definition && $statement->value->type_def() instanceof shared_record_type_definition
 			&& in_array($target->type_def()->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true))) Scalar_Lowering::unsupported($statement);
-		if ($type instanceof vector_type_definition && (self::nested_sequence($type) || Lowered_Declarations::sequence_handle($type->element_type) !== null
+		if ($type instanceof dense_storage_type && ($type instanceof buffer_type_definition || self::nested_sequence($type) || Lowered_Declarations::sequence_handle($type->element_type) !== null
 			|| $type->element_type instanceof record_type_definition || self::native_integer_hash($type->element_type) === builtin_drop::hash_string)) {
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
 				$value = $statement->transfer ? $this->reference($statement->value) : $this->sequence_snapshot($type, $statement->value);
@@ -392,6 +392,11 @@ trait Lowered_Owners
 	/** Determine the source, retain policy and the concrete payload's destructor. */
 	private function write_owner(scalar_place $slot, ast_expression $e, bool $initialize): void
 	{
+		if ($e instanceof ast_call_expression && $e->runtime_binding()?->receiver_method && $e->receiver?->type_def() instanceof buffer_type_definition && $e->name === 'read_initialized') {
+			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			$this->buffer_operation($e, $slot);
+			return;
+		}
 		if ($e instanceof ast_condition_assignment && $slot->type === 'shared') {
 			$target = $this->reference($e->target);
 			$this->assign_owner($target, $e->value, $e->conversion);

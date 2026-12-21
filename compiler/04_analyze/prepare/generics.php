@@ -175,6 +175,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			return new callback_type_definition($result, $inputs, $modes, $type->reference_origin, $type->variadic_slot);
 		}
+		if ($type instanceof buffer_type_definition) return $this->substitute($binders, $type->element_type)?->buffer_type();
 		if ($type instanceof vector_type_definition) {
 			$value = $this->substitute($binders, $type->element_type);
 			return $value === null ? null : Type_Resolution::collection('vector', $value, null);
@@ -380,7 +381,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 
 	public static function collection(type_definition $type): bool
 	{
-		return $type instanceof vector_type_definition || ($type instanceof hash_type_definition && !$type instanceof weak_hash_type);
+		return $type instanceof dense_storage_type || ($type instanceof hash_type_definition && !$type instanceof weak_hash_type);
 	}
 
 	/** Borrowed collection addresses are opaque. Preserve specialization outside the qualified providers. */
@@ -697,7 +698,7 @@ final class Generic_Capabilities
 	/** A symbolic collection contains a binder at any depth. Concrete collection identities remain provider-owned. */
 	public static function symbolic(type_definition $type): bool
 	{
-		if ($type instanceof vector_type_definition) return self::symbolic($type->element_type);
+		if ($type instanceof dense_storage_type) return self::symbolic($type->element_type);
 		if ($type instanceof hash_type_definition) return self::symbolic($type->value_type) || self::symbolic($type->key_type);
 		return $type instanceof generic_parameter_type;
 	}

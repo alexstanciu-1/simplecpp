@@ -83,6 +83,11 @@ extern "C" void scpp_seq_replace(sequence* dst, sequence* src) noexcept { *dst =
 extern "C" void scpp_seq_copy(void* out, const sequence* src) { new (out) sequence(*src); }
 extern "C" void scpp_seq_drop(sequence* v) noexcept { v->~sequence(); }
 // Keep the width argument for existing callers. The retained layout owns the physical stride.
+extern "C" [[noreturn]] void scpp_buffer_failure(int code) { scpp_ir::buffer_failure(code); }
+extern "C" void scpp_seq_truncate(sequence* v, int64_t n) {
+    if (static_cast<uint64_t>(n) > v->size()) scpp_ir::buffer_failure(2);
+    v->resize(static_cast<uint64_t>(n), nullptr);
+}
 extern "C" void scpp_seq_reserve(scpp::detail::vector_storage* v, int64_t count, size_t) { v->checked_reserve(count); }
 extern "C" void scpp_seq_append_snapshot(scpp::detail::vector_storage* v, const void* snapshot) { v->append_copy(snapshot); }
 extern "C" void* scpp_seq_fresh_slot(sequence* v, size_t width) { return v->fresh_slot(width); }
@@ -112,6 +117,10 @@ extern "C" void scpp_seq_append_weak(sequence* v, const scpp_ir::sequence_owner*
 extern "C" void scpp_seq_set_weak(sequence* v, int64_t i, const scpp_ir::sequence_owner* src) { scpp_ir::set_owner<true>(*v, i, *src); }
 extern "C" scpp_ir::sequence_owner* scpp_seq_at_weak(sequence* v, int64_t i) { return &scpp_ir::owner_slot(*v, i); }
 extern "C" const sequence_layout* scpp_seq_vector_string_layout() noexcept { return &scpp::detail::vector_element_layout<scpp::vector_string>; }
+extern "C" const sequence_layout* scpp_seq_string_layout() noexcept { return &scpp::detail::vector_element_layout<scpp::string>; }
+extern "C" void scpp_seq_append_string(sequence* v, const scpp::string* value) { v->append_copy(value); }
+extern "C" void scpp_seq_set_string(sequence* v, int64_t i, const scpp::string* value) { scpp_ir::set_sequence(*v, i, *value); }
+extern "C" void* scpp_seq_at_string(sequence* v, int64_t i) { return v->slot(i, sizeof(scpp::string)); }
 extern "C" const sequence_layout* scpp_seq_nullable_string_layout() noexcept { return &scpp::detail::vector_element_layout<scpp::nullable_string>; }
 extern "C" void scpp_seq_append_nullable_string(sequence* v, const scpp::nullable_string* value) { scpp_ir::append_sequence(*v, *value); }
 extern "C" void scpp_seq_set_nullable_string(sequence* v, int64_t i, const scpp::nullable_string* value) { scpp_ir::set_sequence(*v, i, *value); }
