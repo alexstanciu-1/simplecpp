@@ -46,15 +46,23 @@ $read = static function (string $dir) use ($backend): array {
 	ksort($files);
 	return $files;
 };
-if (($argv[4] ?? '') === '--permutations') {
-	// Change the leaf demand without editing the forwarding body or the caller.
-	$dir = __DIR__.'/runtime_composition/permutations';
+if (in_array($argv[4] ?? '', ['--permutations', '--byte-text'], true)) {
+	$text_probe = $argv[4] === '--byte-text';
+	$dir = __DIR__.'/runtime_composition/'.($text_probe ? 'byte_text' : 'permutations');
 	copy("$dir/module.json", "$app/module.json");
 	copy("$dir/main.phs", "$app/main.phs");
 	$ops = file_get_contents("$dir/ops.phs");
 	$project = $make('resident');
 	$before = [];
-	$changes = [
+	$changes = $text_probe ? [
+		[$ops, null],
+		[str_replace('$next=16;', '$next=32;', $ops), null],
+		[str_replace('function capacity()', 'function missing_capacity()', $ops), 'capacity'],
+		[$ops, null],
+		[str_replace('private buffer<byte>', 'public buffer<byte>', $ops), null],
+		[str_replace('->grow_to(', '->unknown_reserve(', $ops), 'unknown_reserve'],
+		[$ops, null],
+	] : [
 		[$ops, null],
 		[str_replace('$b->grow_to(13);', '', $ops), null],
 		[str_replace('$c->grow_to(17);', '', $ops), null],
@@ -78,14 +86,14 @@ if (($argv[4] ?? '') === '--permutations') {
 		$files = $read("$root/resident");
 		if ($error !== null) {
 			if (count($errors) !== 2 || $errors[0] !== $errors[1] || !str_contains($errors[0], $error) || $before !== $files)
-				throw new RuntimeException("Unexpected permutation failure $backend $i ".implode(' ', $errors));
+				throw new RuntimeException("Unexpected composition failure $backend $i ".implode(' ', $errors));
 		} elseif ($errors || !$files || $files !== $read("$root/fresh$i") || $project->run()['emitted_sources']
-			|| !str_contains(implode('', $files), 'scpp_g_reorder')) {
-			throw new RuntimeException("Stale permutation $backend $i ".implode(' ', $errors));
+			|| !str_contains(implode('', $files), $text_probe ? 'fn_exercise' : 'scpp_g_reorder')) {
+			throw new RuntimeException("Stale composition $backend $i ".implode(' ', $errors));
 		}
 		$before = $files;
 	}
-	echo count($changes), " $backend permutation edits passed\n";
+	echo count($changes), " $backend $argv[4] edits passed\n";
 	exit(0);
 }
 if (($argv[4] ?? '') === '--slots' || ($argv[4] ?? '') === '--buffers') {

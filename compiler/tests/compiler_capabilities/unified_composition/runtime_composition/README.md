@@ -124,3 +124,29 @@ reports ns per call, including six checked conversions and a checksum.
 The shared-buffer definitions borrow real headers. Count scratch only in
 functions materializing private owners. Compare assembly before attributing
 frame size changes to IR allocation counts.
+
+## Goal B3 — isolated ByteText pilot
+
+Use the runtime profile and environment above. No second checkout is needed.
+The scripts enable compact buffers and copy the authored fixture to a fresh
+directory before emission. Run each command from the project root on dev002.
+
+```bash
+bash "$qa/byte_text_check.sh" "$out/verify"
+for round in 1 2 3; do
+    python3 -B "$qa/byte_text_bench.py" "$out/bench$round"
+done
+```
+
+The check compares incremental artifacts with fresh builds, runs both emitters
+at O0/O2/O3/Os and injects allocation failures at O2. The benchmark uses
+separate binaries for timing and allocation counts. The driver models the
+private one-field record with the same header layout as both emitted units.
+Recheck the driver and fault test if the generated native record or symbol
+convention changes. Each arm keeps the source alive outside repeated timings.
+`build.csv` includes the generated source or native control, optimized IR and
+stripped executable sizes. `results.csv` reports median ns per pass and total
+ordinary allocations, deletes and requested bytes across the stated pass count.
+See [B3 results](../../../../../specs/planning/unified_generics/goal_b3_results.md)
+for workload differences. Do not compare published reservation, which has
+no equivalent public operation.
