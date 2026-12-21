@@ -3,6 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/**
+ * A static span and a scoped owner. Project the owner only at the read.
+ * Equality consumers need only zero/nonzero. Ordered consumers use the sign.
+ */
+final class lowered_literal_comparison implements lowered_operation
+{
+	public function __construct(public private(set) string $result, public private(set) scalar_place $owner,
+		public private(set) string $bytes, public private(set) bool $literal_left, public private(set) bool $ordered)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** Output one prepared byte string with its explicit length. */
 final readonly class lowered_output implements lowered_operation
 {
@@ -424,8 +441,19 @@ trait Lowered_String_Output
 	}
 
 	/** Stabilize both string payloads in evaluation order before comparing their bytes. */
-	private function compare_strings(ast_binary_expression $expr): string
+	private function compare_strings(ast_binary_expression $expr): int|string
 	{
+		$plan = $expr->byte_comparison;
+		if ($plan === byte_comparison::literal_pair) return strcmp($expr->left->bytes(), $expr->right->bytes()) <=> 0;
+		if ($plan === byte_comparison::literal_left || $plan === byte_comparison::literal_right) {
+			$first = $plan === byte_comparison::literal_left;
+			$owner = $first ? $this->string_operand($expr->right, $expr->right_conversion)
+				: $this->string_operand($expr->left, $expr->left_conversion);
+			$bytes = ($first ? $expr->left : $expr->right)->bytes();
+			$result = $this->function->fresh_word();
+			$this->function->instructions[] = new lowered_literal_comparison($result, $owner, $bytes, $first, $expr->operator->ordering());
+			return $result;
+		}
 		$left = $expr->byte_comparison === byte_comparison::borrow_left
 			? $this->reference($expr->left) : $this->materialize_string($expr->left, $expr->left_conversion);
 		$right = $this->string_operand($expr->right, $expr->right_conversion);

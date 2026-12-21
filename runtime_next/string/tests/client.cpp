@@ -34,6 +34,7 @@ int main() {
     auto order = fn_Q_export_74657874_6f72646572;
     assert(order(INT64_MIN,INT64_MAX)==-1 && order(INT64_MAX,INT64_MIN)==1 && order(-5,-5)==0);
     assert(fn_Q_export_74657874_74657374(0)==97);
+    rejected([]{fn_Q_export_74657874_74657374(-1);});
     rejected([]{fn_Q_export_74657874_74657374(5);});
     static_assert(sizeof(string)==16 && alignof(string)==8);
     // Never hold a borrowed address across a callback that can replace the source.

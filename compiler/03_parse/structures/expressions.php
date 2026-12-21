@@ -207,6 +207,9 @@ enum byte_comparison
 {
 	case borrow_left;
 	case snapshot_left;
+	case literal_left;
+	case literal_right;
+	case literal_pair;
 }
 
 /** Shared execution strategies for prepared numeric binary operations. */
@@ -307,9 +310,16 @@ class ast_binary_expression extends ast_expression
 			// converted or guarded reads keep the snapshot even if they return a reference.
 			$stable = $conversions === value_conversion::identity
 				&& $this->left instanceof ast_name_expression && $this->left->declaration() instanceof ast_local_binding
-				&& ($this->right instanceof ast_string_expression || ($this->right instanceof ast_name_expression
-					&& $this->right->declaration() instanceof ast_local_binding));
-			$this->byte_comparison = $stable ? byte_comparison::borrow_left : byte_comparison::snapshot_left;
+				&& $this->right instanceof ast_name_expression && $this->right->declaration() instanceof ast_local_binding;
+			$l = $this->left instanceof ast_string_expression && $this->left->static_bytes($this->left_conversion) !== null;
+			$r = $this->right instanceof ast_string_expression && $this->right->static_bytes($this->right_conversion) !== null;
+			$this->byte_comparison = match (true) {
+				$l && $r => byte_comparison::literal_pair,
+				$l => byte_comparison::literal_left,
+				$r => byte_comparison::literal_right,
+				$stable => byte_comparison::borrow_left,
+				default => byte_comparison::snapshot_left,
+			};
 		}
 		$this->string_append = $this->execution_type->uses_string_append($this->operator);
 	}

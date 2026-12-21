@@ -5,6 +5,45 @@ namespace scpp\compiler;
 /** Direct calls use the qualified ABI, including exact-width results and borrowed projections. */
 trait Llvm_Native_Abi
 {
+	/** Project the owner at the read, never across later argument effects. @return array{string,string} */
+	private function byte_span(string|scalar_place $input, string $id, string &$text): array
+	{
+		if (is_string($input)) return [$this->literal($input), (string)strlen($input)];
+		$this->uses_string_storage = true;
+		$this->scalar_helpers['string_data'] = "declare ptr @scpp_string_data(ptr) nounwind\n";
+		$owner = self::operand($input);
+		$text .= "  %$id = call ptr @scpp_string_data(ptr $owner)\n"
+			. "  %$id.length = call i64 @scpp_string_size(ptr $owner)\n";
+		return ["%$id", "%$id.length"];
+	}
+
+	/** Compare only the common bytes. An equality test can reject differing lengths immediately. */
+	private function literal_comparison(lowered_literal_comparison $step, Llvm_Control $flow): string
+	{
+		$id = $flow->name('literal');
+		$this->uses_string_storage = true;
+		$owner = self::operand($step->owner);
+		$text = "  %$id.size = call i64 @scpp_string_size(ptr $owner)\n";
+		[$literal, $n] = $this->byte_span($step->bytes, $id, $text);
+		$delta = $step->literal_left ? "$n, %$id.size" : "%$id.size, $n";
+		if ($step->bytes === '') return $text . "  %$step->result = sub i64 $delta\n";
+		$this->scalar_helpers['string_data'] = "declare ptr @scpp_string_data(ptr) nounwind\n";
+		$this->scalar_helpers['memcmp'] = "declare i32 @memcmp(ptr, ptr, i64) nounwind\n";
+		$args = $step->literal_left ? "ptr $literal, ptr %$id.data" : "ptr %$id.data, ptr $literal";
+		$count = $n;
+		if ($step->ordered) {
+			$count = "%$id.count";
+			$text .= "  %$id.short = icmp ult i64 %$id.size, $n\n"
+				. "  $count = select i1 %$id.short, i64 %$id.size, i64 $n\n  %$id.read = icmp ne i64 $count, 0\n";
+		} else $text .= "  %$id.read = icmp eq i64 %$id.size, $n\n";
+		return $text . "  %$id.delta = sub i64 $delta\n"
+			. "  br i1 %$id.read, label %$id.compare, label %$id.skip\n$id.skip:\n  br label %$id.done\n$id.compare:\n"
+			. "  %$id.data = call ptr @scpp_string_data(ptr $owner)\n  %$id.raw = call i32 @memcmp($args, i64 $count)\n"
+			. "  %$id.order = sext i32 %$id.raw to i64\n  %$id.tie = icmp eq i32 %$id.raw, 0\n"
+			. "  %$id.value = select i1 %$id.tie, i64 %$id.delta, i64 %$id.order\n  br label %$id.done\n$id.done:\n"
+			. "  %$step->result = phi i64 [ %$id.delta, %$id.skip ], [ %$id.value, %$id.compare ]\n";
+	}
+
 	/** @param lowered_cleanup_local[] $actions */
 	private function native_abi(lowered_runtime_call $step, Llvm_Control $flow, array $actions, string &$scratch): string
 	{
@@ -13,22 +52,9 @@ trait Llvm_Native_Abi
 		$text = '';
 		$values = ['null' => 'null', 'record' => "%$id.record"];
 		foreach ($step->arguments as $i => $argument) {
-			if ($argument->kind === 'static_bytes') {
-				$values["data:$i"] = $this->literal($argument->value);
-				$values["length:$i"] = strlen($argument->value);
-				continue;
-			}
-			$value = self::operand($argument->value);
-			if ($argument->kind !== 'string') {
-				$values[$i] = $value;
-				continue;
-			}
-			$this->uses_string_storage = true;
-			$this->scalar_helpers['string_data'] = "declare ptr @scpp_string_data(ptr) nounwind\n";
-			$values["data:$i"] = "%$id.data.$i";
-			$values["length:$i"] = "%$id.length.$i";
-			$text .= "  %$id.data.$i = call ptr @scpp_string_data(ptr $value)\n"
-				. "  %$id.length.$i = call i64 @scpp_string_size(ptr $value)\n";
+			if ($argument->kind === 'static_bytes' || $argument->kind === 'string') {
+				[$values["data:$i"], $values["length:$i"]] = $this->byte_span($argument->value, "$id.$i", $text);
+			} else $values[$i] = self::operand($argument->value);
 		}
 		if ($record = $plan['record']) {
 			$size = $record['size'];

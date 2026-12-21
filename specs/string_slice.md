@@ -118,6 +118,10 @@ read-only byte view, valid only until mutation, move or destruction of its owner
 callers must not retain it across those operations. No mutable native storage or
 standard-library references are exposed.
 
+A decoded literal keeps its canonical string identity and ordinary overload and conversion rules. An identity-converted literal used only by binary byte comparison or canonical byte length may supply static bytes directly. Such use need not construct an owner, allocate, throw for a skipped allocation or register cleanup. Required size checks, effects, conversions and failures of actual acquisitions remain observable. Length counts all decoded bytes including embedded zeros, excluding any extra terminator. Comparison uses unsigned lexicographic order, breaking equal prefixes by length. Three-way comparison returns exactly -1, 0 or 1.
+
+A compiler-internal read-only byte view consists of data and length. Static data remains live with its module. An owner-backed view is valid only during the proven stable use, ending before mutation, move, destruction, unknown invalidating effects or suspension. It cannot escape. Preserve required snapshots and temporary owners until the last read on every path. No access to data is needed for an empty prefix. An ordinary operation requiring ownership still obtains a string. This grants no public view type, raw pointer conversion or implicit borrowing in arbitrary calls.
+
 The generated implementation is grouped in src/runtime.cpp with scalar definitions;
 integer/value headers forward-declare string for explicit text constructors.
 No public header includes private runtime helpers or standard template declarations.

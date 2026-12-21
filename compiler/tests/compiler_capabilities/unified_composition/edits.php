@@ -46,7 +46,7 @@ $read = static function (string $dir) use ($backend): array {
 	ksort($files);
 	return $files;
 };
-if (in_array($argv[4] ?? '', ['--permutations', '--byte-text', '--ranges'], true)) {
+if (in_array($argv[4] ?? '', ['--permutations', '--byte-text', '--ranges', '--literal-views'], true)) {
 	$text_probe = $argv[4] === '--byte-text';
 	$range_probe = $argv[4] === '--ranges';
 	$dir = __DIR__.'/runtime_composition/'.($text_probe ? 'byte_text' : ($range_probe ? 'buffer_range' : 'permutations'));
@@ -84,6 +84,19 @@ if (in_array($argv[4] ?? '', ['--permutations', '--byte-text', '--ranges'], true
 		[str_replace('transfer<B>($b,$b,1,0,1)', 'transfer<B>($b,$b,0,0,0)', $ops), null],
 		[$ops, null],
 	];
+	if ($argv[4] === '--literal-views') {
+		file_put_contents("$app/main.phs", 'return probe("a\0b","z");');
+		$source = 'function probe(string $s,string $t):int {return $s <=> "a\0b";}';
+		$changes = [
+			[$source, null],
+			[str_replace('"a\0b"', '$t', $source), null],
+			[str_replace('$s <=> "a\0b"', '"a\0" <=> $s', $source), null],
+			[str_replace('$s <=> "a\0b"', 'strlen("a\0b")', $source), null],
+			[str_replace('$s <=> "a\0b"', 'missing($s)', $source), 'missing'],
+			[str_replace('$s <=> "a\0b"', '"x" <=> "y"', $source), null],
+			[$source, null],
+		];
+	}
 	foreach ($changes as $i => [$text, $error]) {
 		file_put_contents("$app/ops.phs", $text);
 		touch("$app/ops.phs", time()+$i+1);
@@ -100,7 +113,7 @@ if (in_array($argv[4] ?? '', ['--permutations', '--byte-text', '--ranges'], true
 			if (count($errors) !== 2 || $errors[0] !== $errors[1] || !str_contains($errors[0], $error) || $before !== $files)
 				throw new RuntimeException("Unexpected composition failure $backend $i ".implode(' ', $errors));
 		} elseif ($errors || !$files || $files !== $read("$root/fresh$i") || $project->run()['emitted_sources']
-			|| !str_contains(implode('', $files), $text_probe ? 'fn_exercise' : 'scpp_g_reorder')) {
+			|| !str_contains(implode('', $files), $argv[4] === '--literal-views' ? 'fn_probe' : ($text_probe ? 'fn_exercise' : 'scpp_g_reorder'))) {
 			throw new RuntimeException("Stale composition $backend $i ".implode(' ', $errors));
 		}
 		$before = $files;

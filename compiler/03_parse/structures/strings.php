@@ -26,6 +26,12 @@ class ast_string_expression extends ast_key_literal
 		$this->decoded_bytes = $bytes;
 	}
 
+	/** A counted literal must also fit the compact provider with its trailing zero. */
+	public function static_bytes(int $conversion /** uint16 */): ?string
+	{
+		return $conversion === value_conversion::identity && strlen($this->bytes()) < 0xffffffff ? $this->bytes() : null;
+	}
+
 	public function bytes(): string
 	{
 		return $this->decoded_bytes ?? throw new \LogicException('String is not decoded');

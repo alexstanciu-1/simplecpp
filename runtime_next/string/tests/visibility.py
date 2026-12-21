@@ -75,7 +75,7 @@ def experiment(provider,mode,pkg,bc):
         run(*flags,'-I'+str(pkg),sdk/'tests/client.cpp',root/('check-'+mode+'.o'),*link)
         run(exe)
         run(*flags,'-DAUTHORED','-DCOUNT',sdk/'tests/consumer_bench.cpp',*link)
-        assert float(run(exe))==4
+        assert float(run(exe))==3
         run(*flags,'-DAUTHORED',sdk/'tests/consumer_bench.cpp',*link)
         bins[key] = exe
         asm = run('objdump','-dr',obj)

@@ -13,6 +13,9 @@ done
 for ir in "$out/use-llvm/consumer/use.ll" "$out/check-llvm/text/ops.ll"; do
     [[ $(grep -Ec '(call|invoke) void @scpp_string_copy\(' "$ir") == 1 ]]
 done
+[[ $(grep -Ec '(call|invoke) void @scpp_string_bytes\(' "$out/use-llvm/consumer/use.ll") == 1 ]]
+grep -q 'call i32 @memcmp(' "$out/use-llvm/consumer/use.ll"
+grep -q 'std::memcmp(' "$out/use-cpp/consumer/use.cpp"
 for provider in cpp llvm; do
     bash "$sdk/build.sh" "$provider" "$out/$provider"
     dir=$(php "$sdk/package.php" check "$out/$provider")
@@ -32,13 +35,10 @@ for provider in cpp llvm; do
         clang++ "${flags[@]}" -I"$dir" "$sdk/tests/client.cpp" "$out/use.o" "$out/check.o" "$dir/provider.a" -o "$exe"
         "$exe"
         echo "$provider -> $mode passed"
+        if [[ ${SANITIZE:-0} == 0 ]]; then
+            clang++ "${flags[@]}" -I"$dir" "$sdk/tests/fail.cpp" "$out/use.o" "$dir/provider.a" -o "$out/fail"
+            "$out/fail"
+            echo "$provider -> $mode allocation rollback passed"
+        fi
     done
 done
-if [[ ${SANITIZE:-0} == 0 ]]; then
-    for m in cpp llvm; do
-        dir=$(php "$sdk/package.php" check "$out/$m")
-        clang++ "${flags[@]}" -I"$dir" "$sdk/tests/fail.cpp" "$dir/provider.a" -o "$out/fail"
-        "$out/fail"
-        echo "$m allocation rollback passed"
-    done
-fi

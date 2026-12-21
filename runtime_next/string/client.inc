@@ -21,7 +21,9 @@ public:
     string& operator=(const string& s) { sdk_text_assign(slot,s.slot); return *this; }
     string& operator=(string&& s) noexcept { sdk_text_replace(slot,s.slot); return *this; }
     int64_t size() const { return sdk_text_size(slot); }
-    std::string_view view() const & { return {sdk_text_data(slot),static_cast<size_t>(size())}; }
+    const char* data() const & noexcept { return sdk_text_data(slot); }
+    const char* data() const && = delete;
+    std::string_view view() const & { return {data(),static_cast<size_t>(size())}; }
     std::string_view view() const && = delete;
     int64_t read(int64_t index) const { return sdk_text_read(slot,index); }
     int64_t compare(const string& s) const { return sdk_text_compare(slot,s.slot); }

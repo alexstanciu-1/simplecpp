@@ -3,10 +3,12 @@
 #include <new>
 #include <cstdlib>
 #include <cassert>
+extern "C" int64_t fn_Q_export_636f6e73756d6572_6578657263697365(int64_t);
+static int permitted;
 static bool inject;
 static int live, failed_attempts;
 void* operator new(size_t size) {
-    if (inject) { ++failed_attempts; throw std::bad_alloc{}; }
+    if (inject && permitted-- <= 0) { ++failed_attempts; throw std::bad_alloc{}; }
     auto* p=std::malloc(size ? size : 1);
     if (!p) throw std::bad_alloc{};
     ++live;
@@ -16,6 +18,7 @@ void operator delete(void* p) noexcept { if (p) --live; std::free(p); }
 void operator delete(void* p,size_t) noexcept { ::operator delete(p); }
 template<class F> void rollback(F operation) {
     const auto baseline=live;
+    permitted=0;
     inject=true;
     try { operation(); assert(false); }
     catch (const std::bad_alloc&) {}
@@ -33,6 +36,7 @@ int main() {
     const auto baseline=live;
     {
         sdk::string x("old"), y("replacement");
+        permitted=0;
         inject=true;
         assert(x.compare(y)==-1 && y.compare(x)==1 && y.compare(y)==0);
         inject=false;
@@ -51,5 +55,17 @@ int main() {
         x=y;
         assert(x.view()==y.view());
     }
-    assert(live==baseline);
+    // The consumer must unwind each real acquisition and never attempt a fourth.
+    for (int n=0; n<=3; ++n) {
+        permitted=n;
+        inject=true;
+        try {
+            assert(fn_Q_export_636f6e73756d6572_6578657263697365(0)==73);
+            assert(n==3 && permitted==0);
+        } catch (const std::bad_alloc&) {
+            assert(n<3 && permitted==-1);
+        }
+        inject=false;
+        assert(live==baseline);
+    }
 }

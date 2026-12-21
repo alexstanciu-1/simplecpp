@@ -610,6 +610,10 @@ trait Scalar_Llvm_Function
 			if ($step instanceof lowered_dump || $step instanceof lowered_source_path || $step instanceof lowered_position_index || $step instanceof lowered_position_lookup) {
 				throw new \LogicException('LLVM emission is unavailable for ' . $step::class);
 			}
+			if ($step instanceof lowered_literal_comparison) {
+				$text .= $this->literal_comparison($step, $flow);
+				continue;
+			}
 			if ($step instanceof lowered_string_init) {
 				$this->uses_string_storage = true;
 				$args = "ptr %{$step->place->name}, ptr " . $this->literal($step->bytes) . ', i64 ' . strlen($step->bytes);
@@ -993,11 +997,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step->op === scalar_opcode::byte_view) {
-				$this->uses_string_storage = true;
-				$this->scalar_helpers['string_data'] = "declare ptr @scpp_string_data(ptr) nounwind\n";
-				$owner = self::operand($step->arguments[0]);
-				$text .= "  %$step->result = call ptr @scpp_string_data(ptr $owner)\n"
-					. "  %$step->result.length = call i64 @scpp_string_size(ptr $owner)\n";
+				$this->byte_span($step->arguments[0], $step->result, $text);
 				continue;
 			}
 			if ($step->op === scalar_opcode::view_size) {

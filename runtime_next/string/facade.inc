@@ -12,6 +12,8 @@ class alignas(@alignment@) string {
 public:
     string() noexcept = default;
     string(const char* p, int64_t n) : value(checked(p,n)) {}
+    const char* data() const & noexcept { return value.data(); }
+    const char* data() const && = delete;
     int64_t size() const { return value.size(); }
     int64_t byte_at(int64_t i) const { return value.read(i); }
     void set_byte(int64_t i, int64_t v) {

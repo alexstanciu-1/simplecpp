@@ -454,6 +454,10 @@ trait Scalar_Cpp_Function
 				} else $text .= '    ' . ($step->result === null ? '' : $declaration . $step->result->name . ' = ') . "$call;\n";
 				continue;
 			}
+			if ($step instanceof lowered_literal_comparison) {
+				$text .= $this->literal_comparison($step);
+				continue;
+			}
 			if ($step instanceof lowered_string_init) {
 				$this->uses_repeat = true;
 				$rhs = 'scpp::string{' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . '}';

@@ -382,8 +382,12 @@ trait Scalar_Calls
 			$this->scoped(fn() => $this->function->store($out, $this->function->define(scalar_opcode::error_line, [$this->error_value($site->receiver, 'exception')])));
 			return $this->function->load($out);
 		}
-		if ($callee instanceof runtime_function && $callee->name() === 'strlen' && count($site->arguments) === 1
-			&& $site->arguments[0]->type_def() === type_string::instance()) {
+		if ($callee instanceof runtime_function && count($site->arguments) === 1 && !$site->receiver
+			&& ($text = $site->arguments[0]->type_def()) instanceof scoped_byte_read_type && $text->is_byte_length($callee)) {
+			$input = $site->arguments[0];
+			if ($input instanceof ast_string_expression && ($bytes = $input->static_bytes($site->conversion(0))) !== null) {
+				return strlen($bytes);
+			}
 			if ($this->byte_view !== null && $site === $this->byte_view_length->initializer) {
 				return $this->function->define(scalar_opcode::view_size, [$this->byte_view]);
 			}

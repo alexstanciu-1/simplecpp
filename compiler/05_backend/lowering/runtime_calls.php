@@ -347,8 +347,9 @@ trait Lowered_Runtime_Calls
 				}
 				continue;
 			}
-			if ($fn instanceof native_abi_function && $argument instanceof ast_string_expression && $site->conversion($i) === value_conversion::identity) {
-				$args[$slot] = new lowered_runtime_argument('static_bytes', $argument->bytes());
+			if ($fn instanceof native_abi_function && $argument instanceof ast_string_expression
+				&& ($bytes = $argument->static_bytes($site->conversion($i))) !== null) {
+				$args[$slot] = new lowered_runtime_argument('static_bytes', $bytes);
 				continue;
 			}
 			// Complete the checked conversion, or snapshot an earlier borrow, before later operands run.

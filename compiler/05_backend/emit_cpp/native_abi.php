@@ -5,6 +5,31 @@ namespace scpp\compiler;
 /** Emit a qualified call using the original C declarations. Source operands are already captured. */
 trait Cpp_Native_Abi
 {
+	/** A view is consumed in the statement that projects it. @return array{string,string} */
+	private function byte_span(string|scalar_place $input): array
+	{
+		if (is_string($input)) return [self::literal($input), 'INT64_C(' . strlen($input) . ')'];
+		$value = $this->value($input);
+		return ["($value).data()", "($value).size()"];
+	}
+
+	/** Compare only the common bytes. An equality test can reject differing lengths immediately. */
+	private function literal_comparison(lowered_literal_comparison $step): string
+	{
+		$this->uses_string_library = true;
+		$this->module_headers['cstring'] = "#include <cstring>\n";
+		[$data, $length] = $this->byte_span($step->owner);
+		[$literal, $n] = $this->byte_span($step->bytes);
+		$args = $step->literal_left ? "$literal, $data" : "$data, $literal";
+		$delta = $step->literal_left ? "$n - size" : "size - $n";
+		$text = "    [[maybe_unused]] const int64_t $step->result = [&]() -> int64_t {\n        const int64_t size = $length;\n";
+		if ($step->bytes === '') return $text . "        return $delta;\n    }();\n";
+		if (!$step->ordered) return $text . "        return size != $n || std::memcmp($args, $n) != 0;\n    }();\n";
+		return $text . "        const auto count = size < $n ? size : $n;\n"
+			. "        const int order = count ? std::memcmp($args, count) : 0;\n"
+			. "        return order ? order : $delta;\n    }();\n";
+	}
+
 	/** Materialize each native projection from one completed source operand. */
 	private function native_abi(lowered_runtime_call $step): string
 	{
@@ -13,16 +38,10 @@ trait Cpp_Native_Abi
 		$text = "    {\n";
 		$values = [];
 		foreach ($step->arguments as $i => $argument) {
-			if ($argument->kind === 'static_bytes') {
-				$values["data:$i"] = self::literal($argument->value);
-				$values["length:$i"] = strlen($argument->value);
-				continue;
-			}
-			$value = $this->value($argument->value);
-			if ($argument->kind === 'string') {
-				$values["data:$i"] = "$value.data()";
-				$values["length:$i"] = "static_cast<size_t>($value.size())";
-			} else $values[$i] = $value;
+			if ($argument->kind === 'static_bytes' || $argument->kind === 'string') {
+				[$values["data:$i"], $length] = $this->byte_span($argument->value);
+				$values["length:$i"] = "static_cast<size_t>($length)";
+			} else $values[$i] = $this->value($argument->value);
 		}
 		if ($record = $plan['record']) {
 			$text .= "        ::{$record['name']} native_record{};\n";
