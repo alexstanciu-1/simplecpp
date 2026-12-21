@@ -7,7 +7,7 @@ namespace scpp\compiler;
 trait Cpp_Sequences
 {
 	/** Shared arguments arrive erased. Only the prepared writable receiver permits mutation. */
-	private static function buffer_range(lowered_buffer_range $step, string $at, string $start, string $count): string
+	private function buffer_range(lowered_buffer_range $step): string
 	{
 		$layout = $step->layout;
 		$type = $layout === null ? 'scpp::detail::vector_storage' : 'scpp_ir::buffer_header';
@@ -15,7 +15,8 @@ trait Cpp_Sequences
 		$src = $step->source;
 		$to = $dst->type === 'sequence' ? $dst->name : "*static_cast<$type*>(const_cast<void*>($dst->name))";
 		$from = $src->type === 'sequence' ? $src->name : "*static_cast<const $type*>($src->name)";
-		$args = "$to, $at, $from, $start, $count";
+		$args = "$to, " . $this->value($step->at) . ", $from, " . $this->value($step->start) . ', ' . $this->value($step->count);
+		if ($step->minimum !== null) $args .= ', ' . $this->value($step->minimum) . ', true';
 		if ($layout === null) return "    scpp::detail::buffer_range_access::copy_from($args);\n";
 		$l = str_starts_with($layout, 'buffer_') ? self::buffer_layout(substr($layout, 7)) : "*$layout";
 		return "    scpp_ir::buffer_copy_from($l, $args);\n";

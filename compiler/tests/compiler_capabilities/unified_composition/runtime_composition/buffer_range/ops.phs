@@ -1,4 +1,5 @@
 function transfer<T>(buffer<T> &$dst, const buffer<T> &$src, int $at, int $start, int $count):void {
+    $dst->grow_and_copy_from(10,$at,$src,$start,$count);
     $dst->copy_from($at,$src,$start,$count);
 }
 function reorder<A,B>(buffer<A> &$a, buffer<B> &$b):void {
@@ -12,6 +13,7 @@ function rotate<A,B,C>(buffer<A> &$a, buffer<B> &$b, buffer<C> &$c):void {
 data struct Pack<T> {
     public buffer<T> $items;
     public function acquire(const Pack<T> &$other):void {
+        $this->items->grow_and_copy_from(4,0,$other->items,0,1);
         $this->items->copy_from(0,$other->items,0,1);
     }
 }

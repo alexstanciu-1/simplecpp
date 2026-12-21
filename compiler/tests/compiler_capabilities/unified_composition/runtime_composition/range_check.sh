@@ -20,6 +20,9 @@ for compact in 0 1; do
         reject 'function bad(const buffer<byte> &$x):void { $x->copy_from(0,$x,0,0); }' 'Cannot write through read-only'
         reject 'function bad():void { $x buffer<int>; $y buffer<float>; $x->copy_from(0,$y,0,0); }' 'exact storage type'
         reject 'function make():buffer<byte> { $a buffer<byte>; return $a; } function bad():void { $x buffer<byte>; $x->copy_from(0,make(),0,0); }' 'stable variable storage'
+        reject 'function bad(const buffer<byte> &$x):void { $x->grow_and_copy_from(1,0,$x,0,0); }' 'Cannot write through read-only'
+        reject 'function bad():void { $x buffer<int>; $y buffer<float>; $x->grow_and_copy_from(1,0,$y,0,0); }' 'exact storage type'
+        reject 'function make():buffer<byte> { $a buffer<byte>; return $a; } function bad():void { $x buffer<byte>; $x->grow_and_copy_from(1,0,make(),0,0); }' 'stable variable storage'
     done
     for opt in O0 O2 O3 Os; do
         dir="$out/$compact-$opt"

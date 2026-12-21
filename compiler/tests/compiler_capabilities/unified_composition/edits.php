@@ -75,8 +75,8 @@ if (in_array($argv[4] ?? '', ['--permutations', '--byte-text', '--ranges'], true
 	];
 	if ($range_probe) $changes = [
 		[$ops, null],
-		[str_replace('$this->items->copy_from(0,$other->items,0,1);', '$this->items->clear();', $ops), null],
-		[str_replace('->copy_from(', '->unknown_range(', $ops), 'unknown_range'],
+		[str_replace('$this->items->grow_and_copy_from(4,0,$other->items,0,1);', '$this->items->clear();', $ops), null],
+		[str_replace('->grow_and_copy_from(', '->unknown_range(', $ops), 'unknown_range'],
 		[$ops, null],
 		[str_replace('transfer<B>($b,$b,1,0,1)', 'transfer<B>($b,$b,0,0,0)', $ops), null],
 		[$ops, null],

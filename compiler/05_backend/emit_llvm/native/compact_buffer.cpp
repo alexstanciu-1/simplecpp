@@ -29,3 +29,16 @@ extern "C" void scpp_sequence_copy_from(scpp::detail::vector_storage* dst, uint6
                                          const scpp::detail::vector_storage* src, uint64_t start, uint64_t count) {
     scpp::detail::buffer_range_access::copy_from(*dst, at, *src, start, count);
 }
+
+extern "C" void scpp_buffer_grow_and_copy_from(const sequence_layout* l, buffer_header* dst, uint64_t at,
+                                               const buffer_header* src, uint64_t start, uint64_t count, uint64_t minimum) {
+    scpp_ir::buffer_copy_from(*l, *dst, at, *src, start, count, minimum, true);
+}
+extern "C" void scpp_sequence_grow_and_copy_from(scpp::detail::vector_storage* dst, uint64_t at,
+                                                 const scpp::detail::vector_storage* src,
+                                                 uint64_t start, uint64_t count, uint64_t minimum) {
+    scpp::detail::buffer_range_access::copy_from(*dst, at, *src, start, count, minimum, true);
+}
+extern "C" void scpp_buffer_bytes(unsigned char* dst, const unsigned char* src, size_t bytes) noexcept {
+    scpp_ir::buffer_bytes(dst, src, bytes);
+}

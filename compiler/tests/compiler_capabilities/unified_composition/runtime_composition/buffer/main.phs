@@ -57,7 +57,7 @@ function nested():int {
     $copy = $rows;
     $rows->clear();
     $copy->grow_to(20);
-    $copy->copy_from(1,$copy,0,1);
+    $copy->grow_and_copy_from(32,1,$copy,0,1);
     $copy->copy_from(0,$copy,1,1);
     $copy->truncate(1);
     $row = $copy->read_initialized(0);
@@ -90,7 +90,7 @@ function managed():int {
     $handles->grow_to(1);
     $handles->construct_next($h);
     $handles->grow_to(2);
-    $handles->copy_from(1,$handles,0,1);
+    $handles->grow_and_copy_from(8,1,$handles,0,1);
     $handles->copy_from(0,$handles,1,1);
     $handles->truncate(1);
     $other = $handles->read_initialized(0);

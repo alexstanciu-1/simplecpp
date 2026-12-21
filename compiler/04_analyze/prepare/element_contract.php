@@ -161,9 +161,11 @@ final class Element_Contract
 				} else $this->buffer_layout = true;
 			}
 			if ($call->name === 'clear') return !$args;
-			if ($call->name === 'copy_from') {
-				return $this->index($args[0], $receiver) && $this->receiver_name($args[1])
-					&& $this->index($args[2], $receiver) && $this->index($args[3], $receiver);
+			if ($call->name === 'copy_from' || $call->name === 'grow_and_copy_from') {
+				$i = $call->name === 'copy_from' ? 0 : 1;
+				return (!$i || $this->index($args[0], $receiver)) && $this->index($args[$i], $receiver)
+					&& $this->receiver_name($args[$i + 1]) && $this->index($args[$i + 2], $receiver)
+					&& $this->index($args[$i + 3], $receiver);
 			}
 			$append = $call->name === 'construct_next';
 			if (!$append && !$this->index($args[0], $receiver)) return false;

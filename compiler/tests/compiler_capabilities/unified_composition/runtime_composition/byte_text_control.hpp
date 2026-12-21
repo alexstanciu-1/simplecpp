@@ -22,11 +22,15 @@ struct Text {
     buffer_owner<uint8_t> b;
     static constexpr auto& layout = buffer_owner<uint8_t>::layout;
     int64_t length() const { return b.live ? b.live - 1 : 0; }
-    void reserve(int64_t n) {
+    int64_t slots_for(int64_t n) const {
         if (n < 0 || n >= UINT32_MAX) buffer_failure(3);
-        if (!n || n < b.limit) return;
+        if (!n || n < b.limit) return b.limit;
         auto next = std::max<int64_t>(16, int64_t(b.limit) * 2);
-        buffer_grow(layout, b, std::max(n+1, std::min<int64_t>(UINT32_MAX, next)));
+        return std::max(n+1, std::min<int64_t>(UINT32_MAX, next));
+    }
+    void reserve(int64_t n) {
+        if (n >= 0 && n < b.limit) return;
+        buffer_grow(layout, b, slots_for(n));
     }
     void clear() { buffer_truncate(layout, b, 0); }
     void push(uint8_t v) {
@@ -44,8 +48,7 @@ struct Text {
     void append(const Text& src) {
         auto n = src.length(), old = length();
         if (!n) return;
-        reserve(n+old);
-        buffer_copy_from(layout, b, old, src.b, 0, n+1);
+        buffer_copy_from(layout, b, old, src.b, 0, n+1, slots_for(n+old), true);
     }
 };
 static_assert(sizeof(Text) == 16);

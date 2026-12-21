@@ -31,7 +31,7 @@ final class lowered_buffer_range implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $destination, public private(set) int|string $at,
 		public private(set) scalar_place $source, public private(set) int|string $start,
-		public private(set) int|string $count, public private(set) ?string $layout)
+		public private(set) int|string $count, public private(set) ?string $layout, public private(set) int|string|null $minimum)
 	{
 	}
 
@@ -176,11 +176,19 @@ trait Element_Collections
 		$layout = $this->buffer_layout($element);
 		$append = $call->name === 'construct_next';
 		$index = $call->arguments && !$append ? $this->word_operand(type_int64::instance(), $call->arguments[0], $call->conversion(1)) : 0;
-		if ($call->name === 'copy_from') {
-			$source = $shared ? $this->reference($call->arguments[1]) : $this->sequence_source($call->arguments[1]);
-			$start = $this->word_operand(type_int64::instance(), $call->arguments[2], $call->conversion(3));
-			$count = $this->word_operand(type_int64::instance(), $call->arguments[3], $call->conversion(4));
-			$this->function->instructions[] = new lowered_buffer_range($base, $index, $source, $start, $count, $layout);
+		if ($call->name === 'copy_from' || $call->name === 'grow_and_copy_from') {
+			$i = 1;
+			$minimum = null;
+			if ($call->name === 'grow_and_copy_from') {
+				$minimum = $index;
+				$index = $this->word_operand(type_int64::instance(), $call->arguments[$i], $call->conversion($i + 1));
+				++$i;
+			}
+			$peer = $call->arguments[$i];
+			$source = $shared ? $this->reference($peer) : $this->sequence_source($peer);
+			$start = $this->word_operand(type_int64::instance(), $call->arguments[$i + 1], $call->conversion($i + 2));
+			$count = $this->word_operand(type_int64::instance(), $call->arguments[$i + 2], $call->conversion($i + 3));
+			$this->function->instructions[] = new lowered_buffer_range($base, $index, $source, $start, $count, $layout, $minimum);
 			return 0;
 		}
 		if ($append || $call->name === 'replace_initialized') {

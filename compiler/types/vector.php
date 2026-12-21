@@ -67,6 +67,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 			'grow_to', 'truncate' => [[$this, $int], $void],
 			'construct_next' => [[$this, $element], $void],
 			'copy_from' => [[$this, $int, $this, $int, $int], $void],
+			'grow_and_copy_from' => [[$this, $int, $int, $this, $int, $int], $void],
 			'read_initialized' => [[$this, $int], $element],
 			'replace_initialized' => [[$this, $int, $element], $void],
 			'clear' => [[$this], $void],
@@ -75,7 +76,9 @@ final class buffer_type_definition extends dense_storage_type implements private
 		if (!$signature) return null;
 		[$inputs, $result] = $signature;
 		return $this->methods[$name] = new runtime_function($name, $inputs, $result, $name, 'sequence.hpp',
-			reference_mask: $result === $void ? 1 : 0, const_reference_mask: $name === 'copy_from' ? 4 : ($result === $void ? 0 : 1),
+			reference_mask: $result === $void ? 1 : 0, const_reference_mask: match ($name) {
+				'copy_from' => 1 << 2, 'grow_and_copy_from' => 1 << 3, default => $result === $void ? 0 : 1,
+			},
 			receiver_method: true, retains_receiver: false);
 	}
 }

@@ -127,7 +127,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_buffer_range) {
 				$this->uses_sequences = $this->uses_buffer_range = true;
-				$text .= self::buffer_range($step, $this->value($step->at), $this->value($step->start), $this->value($step->count));
+				$text .= $this->buffer_range($step);
 				continue;
 			}
 			if ($step instanceof collection_leaf) {

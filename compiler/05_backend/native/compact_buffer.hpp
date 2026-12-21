@@ -38,13 +38,39 @@ inline void buffer_drop(const sequence_layout& l, buffer_header& b) noexcept {
     buffer_free(l, b.data);
     b = {};
 }
+#if defined(__x86_64__) && defined(__linux__)
+// Preserve the block loop. After inlining into a fresh allocation Clang
+// recognizes a disjoint copy and folds it back to a single large memcpy.
+[[gnu::noinline]] inline void buffer_blocks(unsigned char* dst, const unsigned char* src, size_t bytes) noexcept {
+    while (bytes >= 64) {
+        std::memcpy(dst, src, 64);
+        dst += 64;
+        src += 64;
+        bytes -= 64;
+    }
+    std::memcpy(dst, src, bytes);
+}
+#endif
+// Only for disjoint storage. Same-owner ranges retain memmove.
+inline void buffer_bytes(unsigned char* dst, const unsigned char* src, size_t bytes) noexcept {
+#if defined(__x86_64__) && defined(__linux__)
+    // Small positive page offsets can serialize large forward copies on x86.
+    const auto distance = reinterpret_cast<uintptr_t>(dst) - reinterpret_cast<uintptr_t>(src);
+    if (bytes > 2048 && bytes <= 65536 && (distance - 1) % 4096 < 31)
+        return buffer_blocks(dst, src, bytes);
+#endif
+    std::memcpy(dst, src, bytes);
+}
+inline void buffer_relocate(const sequence_layout& l, unsigned char* dst, unsigned char* src, size_t n) noexcept {
+    if (l.move) l.move(dst, src, n);
+    else buffer_bytes(dst, src, n * l.width);
+}
 inline void buffer_grow(const sequence_layout& l, buffer_header& b, uint64_t n) {
     if (n <= b.limit) return;
     auto* p = buffer_allocate(l, n);
     // The range provider leaves moved-from elements live. Consume them here, exactly once.
     if (b.live) {
-        if (l.move) l.move(p, b.data, b.live);
-        else std::memcpy(p, b.data, l.width * b.live);
+        buffer_relocate(l, p, b.data, b.live);
         if (l.destroy) l.destroy(b.data, b.live);
     }
     buffer_free(l, b.data);
@@ -58,6 +84,31 @@ inline void buffer_append(const sequence_layout& l, buffer_header& b, const void
     else std::memcpy(p, input, l.width);
     ++b.live;
 }
+// Only the overwritten prefix needs scratch. The tail is inactive and
+// cannot overlap any live input. Each throwing copy unwinds its own prefix.
+inline void buffer_stage_range(const sequence_layout& l, unsigned char* out, const unsigned char* in,
+                               size_t count, size_t replaced) {
+    alignas(std::max_align_t) unsigned char local[64];
+    auto* tmp = replaced <= sizeof(local) / l.width && l.alignment <= alignof(std::max_align_t)
+        ? local : buffer_allocate(l, replaced);
+    bool staged = false;
+    try {
+        l.copy(tmp, in, replaced);
+        staged = true;
+        if (count > replaced) {
+            auto bytes = replaced * l.width;
+            l.copy(out + bytes, in + bytes, count - replaced);
+        }
+    } catch (...) {
+        if (staged && l.destroy) l.destroy(tmp, replaced);
+        if (tmp != local) buffer_free(l, tmp);
+        throw;
+    }
+    if (l.destroy) l.destroy(out, replaced);
+    buffer_relocate(l, out, tmp, replaced);
+    if (l.move && l.destroy) l.destroy(tmp, replaced);
+    if (tmp != local) buffer_free(l, tmp);
+}
 // Acquire before destroying the live destination. The source may alias it.
 // Range moves leave an object to destroy, unlike consuming descriptor relocation.
 inline void buffer_write(const sequence_layout& l, buffer_header& b, uint64_t index, const void* input) {
@@ -68,27 +119,14 @@ inline void buffer_write(const sequence_layout& l, buffer_header& b, uint64_t in
         std::memmove(dst, input, l.width);
         return;
     }
-    alignas(std::max_align_t) unsigned char local[64];
-    auto* tmp = l.width <= sizeof(local) && l.alignment <= alignof(std::max_align_t) ? local : buffer_allocate(l, 1);
-    try {
-        l.copy(tmp, static_cast<const unsigned char*>(input), 1);
-    } catch (...) {
-        if (tmp != local) buffer_free(l, tmp);
-        throw;
-    }
-    if (l.destroy) l.destroy(dst, 1);
-    if (l.move) {
-        l.move(dst, tmp, 1);
-        if (l.destroy) l.destroy(tmp, 1);
-    } else std::memcpy(dst, tmp, l.width);
-    if (tmp != local) buffer_free(l, tmp);
+    buffer_stage_range(l, dst, static_cast<const unsigned char*>(input), 1, 1);
 }
 inline buffer_header buffer_copy(const sequence_layout& l, const buffer_header& src) {
     if (!src.live) return {};
     auto* p = buffer_allocate(l, src.live);
     try {
         if (l.copy) l.copy(p, src.data, src.live);
-        else std::memcpy(p, src.data, l.width * src.live);
+        else buffer_bytes(p, src.data, l.width * src.live);
     } catch (...) {
         buffer_free(l, p);
         throw;

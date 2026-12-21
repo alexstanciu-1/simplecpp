@@ -15,6 +15,7 @@ Copies own independent storage for the live prefix and use each element's ordina
 | `read_initialized(int i)` | Produce a T by value from a live slot. |
 | `replace_initialized(int i, T value)` | Replace one live element. Acquire a potentially throwing copy before committing replacement. |
 | `copy_from(int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Copy an initialized range, overwriting live slots or extending into spare capacity. |
+| `grow_and_copy_from(int minimumCapacity, int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Ensure capacity and transfer a range with one commit. |
 | `truncate(int n)` | Require n between zero and the live count inclusive. Destroy the removed suffix and retain capacity. |
 | `clear()` | Equivalent to truncating to zero. |
 
@@ -47,3 +48,9 @@ valid storage and lifetime evidence.
 Validate destination index in [0, destination live count], source index in [0, source live count], then nonnegative count at most the remaining source length. Report invalid positions or length as `buffer_index_out_of_range`. Insufficient remaining destination capacity reports `buffer_full`. Validate even empty ranges, before narrowing or forming addresses. Zero count then does nothing.
 
 The copied values are those at operation entry, including for overlapping self-copy. On success the new live count is the greater of the old count and destination index plus count. Preserve all unaffected elements. Acquisition failure destroys any newly acquired prefix and leaves the destination unchanged. Earlier argument effects and successful explicit growth remain observable. An optimization combining growth and transfer must preserve those observations, including failure order, capacity and source lifetime.
+
+## Atomic growth and range transfer
+
+`grow_and_copy_from(int minimumCapacity, int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` is a writable void operation. It uses the same exact borrow, evaluation order, overlap semantics and live-count rule as `copy_from`. Observe both owners after evaluating all arguments. Validate destination position, source position and length as for range transfer. Then require a nonnegative minimum and a representable required capacity, reporting `buffer_capacity_out_of_range` otherwise. Required capacity is the greater of the minimum and destination index plus count. Even an empty transfer validates both positions and honors the minimum.
+
+Retain sufficient capacity. Otherwise acquire the incoming values while the original source is live, preserve unaffected values and commit the new allocation only after acquisition succeeds. Validation, allocation or acquisition failure leaves destination capacity, live count and values unchanged from operation entry after argument effects. Atomicity describes failure within this operation and supplies no cross-thread synchronization. Separate growth and transfer retain their distinct failure behavior.

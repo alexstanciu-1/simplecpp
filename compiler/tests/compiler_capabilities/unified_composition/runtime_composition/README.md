@@ -180,3 +180,32 @@ The distance probe uses a separate link to trace memmove, then another link
 to perturb the allocation spacing for diagnosis. Its timed line 57 corresponds
 to 4,096-byte append in byte_text_driver.cpp. Keep the two in sync. The
 diagnostic allocator is never linked into the main benchmark or production.
+
+## Goal B5 — atomic growth and range transfer
+
+Follow the B4 checks in the B5 tree. The range fixture checks both operations
+in the same generic function and peer method. The compact lifetime test
+includes a small exhaustive managed overlap and rollback sweep. Use a second
+build of B4 at `fea571ec8` with the same profile, in `$before`. From the B5
+root with `$qa` relative to the project root and absolute output paths:
+
+```bash
+clang++ -O2 -std=c++23 -stdlib=libc++ "$qa/transfer_distance.cpp" -o "$out/dist"
+taskset -c 6 "$out/dist" >"$out/dist.csv"
+bash "$qa/managed_range.sh" "$before" "$out/managed"
+for round in 1 2 3; do
+    (cd "$before" && python3 -B "$qa/byte_text_bench.py" "$out/ref$round")
+    python3 -B "$qa/byte_text_bench.py" "$out/bench$round"
+done
+```
+
+Compare medians by arm and workload, keeping counts separate from timings.
+The distance sweep holds allocation size fixed and varies the two addresses.
+The managed test counts operations on an instrumented eight-byte provider
+and times separate batches with libc++ strings. Counts exclude preparation
+and final scope cleanup. The ByteText runs use actual emitted code.
+
+For paired timings run `python3 -B "$qa/paired_text.py" "$out/ref3" "$out/bench3"`.
+It shuffles both versions of all four arms on CPU 6, discards a warmup
+and reports 21-sample medians. Keep the length and mode list synchronized
+with byte_text_driver.cpp. Preserve both build directories until this step.

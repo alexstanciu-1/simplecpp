@@ -16,16 +16,20 @@ struct ByteText {
         if ($count===0) {return true;}
         return $count>1 && (int)$this->bytes->read_initialized($count-1)===0;
     }
-    public function reserve(int $length):void {
+    private function slots_for(int $length):int {
         if ($length<0 || $length>4294967294) {throw new Exception("text capacity");}
-        if ($length===0) {return;}
+        if ($length===0) {return 0;}
         $slots=$this->bytes->capacity();
-        if ($length<$slots) {return;}
+        if ($length<$slots) {return $slots;}
         $next=$slots*2;
         if ($next<16) {$next=16;}
         if ($next>4294967295) {$next=4294967295;}
         if ($next<=$length) {$next=$length+1;}
-        $this->bytes->grow_to($next);
+        return $next;
+    }
+    public function reserve(int $length):void {
+        if ($length>=0 && $length<$this->bytes->capacity()) {return;}
+        $this->bytes->grow_to($this->slots_for($length));
     }
     public function at(int $index):byte {
         if ($index<0 || $index>=$this->length()) {throw new Exception("text index");}
@@ -49,12 +53,12 @@ struct ByteText {
         if ($count===0) {return;}
         $old=$this->length();
         if ($count>4294967294-$old) {throw new Exception("text capacity");}
-        $this->reserve($old+$count);
+        $minimum=$this->slots_for($old+$count);
         // A suffix reaching the source end also copies its live zero.
         if ($count===$source-$start) {
-            $this->bytes->copy_from($old,$other->bytes,$start,$count+1);
+            $this->bytes->grow_and_copy_from($minimum,$old,$other->bytes,$start,$count+1);
         } else {
-            $this->bytes->copy_from($old,$other->bytes,$start,$count);
+            $this->bytes->grow_and_copy_from($minimum,$old,$other->bytes,$start,$count);
             $this->bytes->construct_next((byte)0);
         }
     }

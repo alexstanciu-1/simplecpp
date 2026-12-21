@@ -43,6 +43,7 @@ final class Cpp_Scalar_Uses
 			elseif ($step instanceof lowered_destination_append) {
 				foreach ($step->fields as $field) $this->count($field);
 			} elseif ($step instanceof lowered_buffer_range) {
+				if ($step->minimum !== null) $this->count($step->minimum);
 				$this->count($step->at);
 				$this->count($step->start);
 				$this->count($step->count);

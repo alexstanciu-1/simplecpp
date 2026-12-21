@@ -74,14 +74,24 @@ trait Llvm_Sequences
 		$args = "ptr $dst, i64 $at, ptr $src, i64 $start, i64 $n";
 		$layout = $s->layout;
 		$kind = $layout !== null && str_starts_with($layout, 'buffer_') ? substr($layout, 7) : null;
-		if ($kind === null || !compact_buffer::trivial($kind)) {
-			$name = $layout === null ? 'scpp_sequence_copy_from' : 'scpp_buffer_copy_from';
-			$prefix = $layout === null ? '' : 'ptr, ';
-			$this->scalar_helpers[$name] = "declare void @$name({$prefix}ptr, i64, ptr, i64, i64)\n";
-			if ($layout !== null) $args = ($kind === null ? "ptr %$layout, " : "ptr @g_$layout, ") . $args;
-			return $flow->call("void @$name($args)", '', $actions);
-		}
+		$direct = $kind !== null && compact_buffer::trivial($kind);
+		$minimum = $s->minimum === null ? null : self::operand($s->minimum);
 		$id = $flow->name('transfer');
+		if (!$direct || $minimum !== null) {
+			$name = ($layout === null ? 'scpp_sequence_' : 'scpp_buffer_') . ($minimum === null ? 'copy_from' : 'grow_and_copy_from');
+			$prefix = $layout === null ? '' : 'ptr, ';
+			$extra = $minimum === null ? '' : ', i64';
+			$this->scalar_helpers[$name] = "declare void @$name({$prefix}ptr, i64, ptr, i64, i64$extra)\n";
+			if ($layout !== null) $args = ($kind === null ? "ptr %$layout, " : "ptr @g_$layout, ") . $args;
+			if ($minimum !== null) $args .= ", i64 $minimum";
+			$native = $flow->call("void @$name($args)", '', $actions);
+			if (!$direct) return $native;
+		}
+		$space = $minimum === null ? $this->buffer_guard($flow, $actions, "$id.space", "ule i64 $n, %$id.room", 0)
+			: "  %$id.short = icmp ugt i64 $n, %$id.room\n  %$id.reserve = icmp ugt i64 $minimum, %$id.cap\n"
+				. "  %$id.grow = or i1 %$id.short, %$id.reserve\n  br i1 %$id.grow, label %$id.slow, label %$id.fits\n"
+				. "$id.slow:\n$native  br label %$id.done\n$id.fits:\n";
+		$this->scalar_helpers['scpp_buffer_bytes'] = "declare void @scpp_buffer_bytes(ptr, ptr, i64) nounwind\n";
 		$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 		$ir = self::sequence_ir_type($kind);
 		$offset = sequence_header::compact->data();
@@ -91,13 +101,17 @@ trait Llvm_Sequences
 			. $this->buffer_guard($flow, $actions, "$id.start", "ule i64 $start, %$id.src", 1)
 			. "  %$id.left = sub nuw i64 %$id.src, $start\n  %$id.room = sub nuw i64 %$id.cap, $at\n"
 			. $this->buffer_guard($flow, $actions, "$id.length", "ule i64 $n, %$id.left", 1)
-			. $this->buffer_guard($flow, $actions, "$id.space", "ule i64 $n, %$id.room", 0)
+			. $space
 			. "  %$id.empty = icmp eq i64 $n, 0\n  br i1 %$id.empty, label %$id.done, label %$id.copy\n$id.copy:\n"
 			. "  %$id.dp = getelementptr i8, ptr $dst, i64 $offset\n  %$id.sp = getelementptr i8, ptr $src, i64 $offset\n"
 			. "  %$id.d = load ptr, ptr %$id.dp\n  %$id.s = load ptr, ptr %$id.sp\n"
 			. "  %$id.to = getelementptr $ir, ptr %$id.d, i64 $at\n  %$id.from = getelementptr $ir, ptr %$id.s, i64 $start\n"
 			. "  %$id.bytes = mul nuw i64 $n, ptrtoint (ptr getelementptr ($ir, ptr null, i32 1) to i64)\n"
-			. "  call void @llvm.memmove.p0.p0.i64(ptr %$id.to, ptr %$id.from, i64 %$id.bytes, i1 false)\n"
+			. "  %$id.large = icmp ugt i64 %$id.bytes, 2048\n  %$id.distinct = icmp ne ptr %$id.d, %$id.s\n"
+			. "  %$id.bulk = and i1 %$id.large, %$id.distinct\n  br i1 %$id.bulk, label %$id.blocks, label %$id.move\n"
+			. "$id.blocks:\n  call void @scpp_buffer_bytes(ptr %$id.to, ptr %$id.from, i64 %$id.bytes)\n  br label %$id.publish\n"
+			. "$id.move:\n  call void @llvm.memmove.p0.p0.i64(ptr %$id.to, ptr %$id.from, i64 %$id.bytes, i1 false)\n"
+			. "  br label %$id.publish\n$id.publish:\n"
 			. "  %$id.end = add nuw i64 $at, $n\n  %$id.more = icmp ugt i64 %$id.end, %$id.live\n"
 			. "  %$id.next = select i1 %$id.more, i64 %$id.end, i64 %$id.live\n  %$id.raw = trunc i64 %$id.next to i32\n"
 			. "  store i32 %$id.raw, ptr %$id.live.ptr\n  br label %$id.done\n$id.done:\n";

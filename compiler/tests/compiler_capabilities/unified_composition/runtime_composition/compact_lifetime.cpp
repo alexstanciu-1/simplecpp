@@ -47,6 +47,16 @@ static void test() {
         try { b = a; assert(false); } catch (int error) { assert(error == 42); }
         assert(b.data == old && b.live == 1 && Item::live == 5 && a.live == 4);
     }
+    for (int i = 0; i != 4; ++i) {
+        Item::countdown = i;
+        try { buffer_copy_from(l, b, 0, a, 0, 4, 8, true); assert(false); } catch (int error) { assert(error == 42); }
+        assert(b.data == old && b.limit == 1 && b.live == 1 && Item::live == 5);
+        Item::countdown = i;
+        auto original = a.data;
+        try { buffer_copy_from(l, a, 1, a, 0, 4, 8, true); assert(false); } catch (int error) { assert(error == 42); }
+        assert(a.data == original && a.limit == 7 && a.live == 4 && Item::live == 5);
+        assert(reinterpret_cast<Item*>(a.data)[2].value == 2);
+    }
     buffer_grow(l, b, 5);
     for (int i = 0; i != 4; ++i) {
         for (auto at : {0, 1}) {
@@ -59,6 +69,15 @@ static void test() {
         assert(Item::live == 5 && a.live == 4 && reinterpret_cast<Item*>(a.data)[2].value == 2);
     }
     Item::countdown = -1;
+    {
+        auto check = a;
+        auto original_moves = Item::moves;
+        buffer_copy_from(l, check, 1, check, 0, 2, 12, true);
+        auto* values = reinterpret_cast<Item*>(check.data);
+        assert(Item::moves == original_moves + 2 && Item::live == 9);
+        assert(check.live == 4 && check.limit == 12 && uintptr_t(check.data) % 64 == 0);
+        assert(values[0].value == 0 && values[1].value == 0 && values[2].value == 1 && values[3].value == 3);
+    }
     buffer_copy_from(l, b, 0, a, 0, 4);
     buffer_copy_from(l, b, 1, b, 0, 4);
     assert(b.live == 5 && Item::live == 9 && reinterpret_cast<Item*>(b.data)[4].value == 3);
@@ -90,9 +109,54 @@ static void test() {
     try { buffer_grow(words.layout, words, 4097); assert(false); } catch (const std::bad_alloc&) {}
     assert(!fail && words.data == old && words.live == 4096 && words.limit == 4096);
     assert(reinterpret_cast<int64_t*>(words.data)[4095] == 4095);
+    fail = true;
+    try { buffer_copy_from(words.layout, words, 1, words, 0, 4096, 0, true); assert(false); }
+    catch (const std::bad_alloc&) {}
+    assert(!fail && words.data == old && words.live == 4096 && words.limit == 4096);
+    buffer_copy_from(words.layout, words, 1, words, 0, 4096, 0, true);
+    assert(words.live == 4097 && reinterpret_cast<int64_t*>(words.data)[4096] == 4095);
 }
+// Every valid subrange of a five-element owner, with and without growth.
+// Check the snapshot after each possible copy failure, including split copies.
+static void ranges() {
+    auto& l = vector_element_layout<Item>;
+    for (bool self : {false,true}) for (bool grow : {false,true})
+    for (int at=0; at<=5; ++at) for (int start=0; start<=5; ++start)
+    for (int count=0; count<=5-start; ++count) {
+        buffer_owner<Item> dst, other;
+        buffer_grow(l, dst, grow ? 5 : 10);
+        buffer_grow(l, other, 5);
+        for (int i=0; i<5; ++i) {
+            Item a(i), b(10+i);
+            buffer_append(l, dst, &a);
+            buffer_append(l, other, &b);
+        }
+        auto* original = dst.data;
+        auto& source = self ? dst : other;
+        for (int fail_at=0; fail_at<=count; ++fail_at) {
+            Item::countdown = fail_at;
+            try {
+                buffer_copy_from(l, dst, at, source, start, count, 10, true);
+                assert(fail_at == count);
+            } catch (int error) {
+                assert(error == 42 && fail_at < count && dst.data == original && dst.limit == (grow ? 5 : 10));
+            }
+            Item::countdown = -1;
+            const bool success = fail_at == count;
+            assert(dst.live == (success && at+count > 5 ? at+count : 5));
+            assert(Item::live == int(dst.live)+5);
+            for (int i=0; i<int(dst.live); ++i) {
+                auto expected = success && i>=at && i<at+count ? (self ? 0 : 10)+start+i-at : i;
+                assert(reinterpret_cast<Item*>(dst.data)[i].value == expected);
+            }
+        }
+    }
+}
+
 int main() {
     static_assert(sizeof(buffer_owner<Item>) == 16 && sizeof(buffer_owner<int64_t>) == 16);
     test();
+    assert(!Item::live);
+    ranges();
     assert(!Item::live);
 }
