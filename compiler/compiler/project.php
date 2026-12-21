@@ -91,6 +91,7 @@ final class Project_Compiler
 	public function project_report(compilation_session $session, string $facts, string $directory, bool $force,
 		array $optimize_functions /** list<string> */): project_build_report
 	{
+		if ($session->type_availability->library !== null) throw new \RuntimeException("Use build to publish a library");
 		$stamps = Project_Changes::capture($session, $facts, $directory, $optimize_functions);
 		$decision = Cpp_Bundle::with_reader($directory,
 			function (bool $present) use ($directory, $force, $stamps): project_reuse_decision {
@@ -193,10 +194,11 @@ final class Project_Compiler
 	 * @param string[] $functions
 	 */
 	public static function llvm_report(string $path, string $facts, string $directory, bool $force,
-		array $functions /** list<string> */): project_build_report
+		array $functions /** list<string> */, ?compilation_session $session = null): project_build_report
 	{
 		require_once __DIR__ . '/../05_backend/emit_llvm/program.php';
-		$session = (new Module_Loader())->load($path, $directory);
+		$session ??= (new Module_Loader())->load($path, $directory);
+		if ($session->type_availability->library !== null) throw new \RuntimeException('Use build to publish a library');
 		$bundle = new Llvm_Bundle($directory);
 		$key = self::llvm_inputs($session, $facts, $directory, $functions);
 		$target = Native_Target::load($facts);

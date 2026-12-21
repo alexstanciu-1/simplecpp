@@ -4147,7 +4147,8 @@ final class Preparation
 				if ($this->qualified_call($call, $qualified, $initializing, false)) return;
 			}
 			if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
-			$runtime = $file->type_availability->runtime_function($file->runtime_function_key($call->name, $key), $file->source()->flavor);
+			$runtime = $file->type_availability->imported($key)
+				?? $file->type_availability->runtime_function($file->runtime_function_key($call->name, $key), $file->source()->flavor);
 			if ($runtime !== null && $class !== null && $file->type_availability->allows($runtime instanceof inferred_runtime_factory ? null : $runtime->required_module)) {
 				$this->ambiguous_construction($call);
 			}

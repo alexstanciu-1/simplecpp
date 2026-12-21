@@ -4,6 +4,8 @@ Doc Status: planning
 
 Baseline [Goal 13](goal13.md) at `d7ac64133`. This is the next project after [unified generic compilation](roadmap.md). [Goal A audit](goal_a_audit.md).
 
+The library work supporting Goal C proceeds through [private native declarations](r1_results.md), [authored source and compiled libraries](r2_audit.md) and [generic publication](r1_r3_audit.md). R2 uses individual source exports and a generated interface.
+
 ## Direction
 
 Ship the standard library without requiring imported generic implementations. A type like `vector<hash<vector<MyStruct>,string>>` should be available when its constituents satisfy their contracts. Keep canonical identities for the bindings. Share physical algorithms across compatible bindings. Measure descriptors, private adapters and generated implementations separately.

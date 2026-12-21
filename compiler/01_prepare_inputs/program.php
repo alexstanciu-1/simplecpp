@@ -93,7 +93,7 @@ final class Program_Loader
 	 */
 	public static function modules(array $definitions /** array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> */,
 		string $entry, bool $disk = true,
-		array $selected /** list<string> */ = [], string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, bool $reflection = false): compilation_session
+		array $selected /** list<string> */ = [], string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, bool $reflection = false, bool $library = false): compilation_session
 	{
 		$definition = static function (string $name) use ($definitions): ?module_definition {
 			$input = $definitions[$name] ?? null;
@@ -112,7 +112,7 @@ final class Program_Loader
 		if ($main->type !== 'default') {
 			throw new \RuntimeException('Executable entry must be a default module');
 		}
-		if ($main->entry === null) {
+		if (!$library && $main->entry === null) {
 			throw new \RuntimeException('Entry module requires an entry source: ' . $entry);
 		}
 		return new compilation_session($modules, $main, $cpp_namespace, $group_async_methods, $general_api, $reflection);

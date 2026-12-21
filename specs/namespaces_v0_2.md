@@ -27,11 +27,9 @@ Dotted JS syntax can also denote member access: a visible local value must not b
 silently bypassed to interpret that value's name as a namespace. General member
 calls remain outside the first executable slice.
 
-Namespace declarations are all externally visible for this initial slice.
-TypeScript-style `export`/API visibility is deferred; unsupported `export` syntax
-must be diagnosed rather than accepted and ignored. The existing private implicit
-entry function remains private and is not a namespace export. This visibility
-boundary does not define future export defaults or access-control semantics.
+Declarations remain visible throughout their module. Crossing an authored module
+boundary requires individual source `export` under the [library contract](authored_libraries.md).
+The implicit entry remains private. Unsupported export forms are errors.
 
 The active PHP bootstrap initially admits one optional leading namespace body per
 file (or the implicit global body). PHP also admits `namespace { ... }` for an

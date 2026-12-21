@@ -105,7 +105,7 @@ trait Lowered_Runtime_Calls
 			$receiver = $site->receiver;
 			$fn = $site->runtime_binding();
 		}
-		if (!$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
+		if ($fn instanceof library_function || !$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
 		if ($fn instanceof result_error_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn->type_qualified) $receiver = null;
 		$boxed_method = $fn->receiver_method && $receiver?->type_def() instanceof boxed_type_definition

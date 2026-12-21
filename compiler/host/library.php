@@ -1,0 +1,146 @@
+<?php
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One build's dependency traversal. Each library has an isolated ordinary preparation session. */
+final class Library_Build
+{
+	/** PROPERTIES */
+	/** @var array<string,true> */
+	private array $active = [];
+	/** @var array<string,library_package> */
+	private array $built = [];
+
+	/** CONSTRUCTOR */
+	public function __construct(private native_toolchain_configuration $config, private string $facts,
+		private string $cache, private bool $llvm)
+	{
+	}
+
+	/** METHODS */
+	public function session(string $path, string $output): compilation_session
+	{
+		return (new Module_Loader(source_library: $this->dependency(...)))->load($path, $output);
+	}
+
+	/** Resolve each source package once and retain the same interface as an installed consumer. */
+	private function dependency(string $path, string $name): library_package
+	{
+		if (isset($this->active[$path])) throw new \RuntimeException("Circular library dependency: $name");
+		if (isset($this->built[$path])) return $this->built[$path];
+		$this->active[$path] = true;
+		$base = $this->cache . '/' . hash('sha256', $path);
+		$session = $this->session($path, $base);
+		unset($this->active[$path]);
+		$this->publish($session, "$base/work", "$base/package");
+		return $this->built[$path];
+	}
+
+	/** @return array<string,mixed> */
+	public function publish(compilation_session $session, string $work, string $output): array
+	{
+		require_once __DIR__ . '/../05_backend/lowering/scalars.php';
+		if ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
+		else require_once __DIR__ . '/../05_backend/emit_cpp/unit.php';
+		library_package::check_target($this->facts);
+		$root = self::directory($output);
+		$dir = self::directory($work . '/library-' . ($this->llvm ? 'llvm' : 'cpp'));
+		if ($root === $session->entry->root || is_file("$root/module.json") &&
+			(json_decode(file_get_contents("$root/module.json"), true)['kind'] ?? '') !== 'archive') {
+			throw new \RuntimeException('Expected a dedicated library output directory');
+		}
+		$lock = fopen("$dir/build.lock", 'c');
+		if (!$lock || !flock($lock, LOCK_EX)) throw new \RuntimeException('Cannot lock library build');
+		try {
+			$program = (new Program_Frontend())->prepare($session, Native_Target::load($this->facts));
+			$exports = self::declarations($program);
+			$units = (new Lowering_Publication($program))->finish();
+			$objects = [];
+			$bytes_emitted = 0;
+			foreach ($units as $path => $unit) {
+				$emitter = $this->llvm ? new Scalar_Llvm(true) : new Scalar_Cpp(true);
+				$emitter->unit($unit);
+				$base = hash('sha256', $path);
+				$source = $base . ($this->llvm ? '.ll' : '.cpp');
+				$contents = $emitter->finish();
+				$bytes_emitted += strlen($contents);
+				self::write("$dir/$source", $contents);
+				if ($this->llvm && $emitter->runtime_calls) throw new \RuntimeException('Unsupported LLVM library adapter');
+				$objects["$base.o"] = $source;
+			}
+			$rebuilt = $this->archive($dir, $objects);
+			$files = ["$dir/provider.a", ...($session->native_abi?->libraries ?? [])];
+			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
+			$archives = [];
+			foreach ($files as $file) {
+				if (!is_file($file) || !str_ends_with($file, '.a')) throw new \RuntimeException('Only static library dependencies supported');
+				$archives[hash_file('sha256', $file)] = $file;
+			}
+			$name = $session->entry->name;
+			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target(),
+				'functions'=>$exports, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+			$digest = hash('sha256', $bytes);
+			$generation = self::directory("$root/$digest");
+			foreach ($archives as $hash => $file) self::write("$generation/$hash.a", file_get_contents($file));
+			self::write("$generation/interface.json", $bytes);
+			$package = library_package::load($root, $name, $digest);
+			self::write("$root/module.json", json_encode(['name'=>$name,'kind'=>'archive','publication'=>$digest], JSON_THROW_ON_ERROR));
+			$this->built[$session->entry->manifest] = $package;
+			return ['module'=>$name,'exports'=>count($exports),'units'=>count($units),'emitted_bytes'=>$bytes_emitted,'rebuilt'=>$rebuilt,
+				'interface'=>"$generation/interface.json",'archive'=>$package->artifacts[0]];
+		} finally {
+			fclose($lock);
+		}
+	}
+
+	/** @param array<string,string> $objects */
+	private function archive(string $dir, array $objects): bool
+	{
+		$config = $this->config;
+		$cxx = Native_Build::executable($config->cxx);
+		$compile = Native_Build::shell([$cxx, ...$config->flags]);
+		$lines = ['rule compile', '  command = ' . $compile . ($this->llvm ? '' : ' -MD -MF $out.d') . ' -c $in -o $out'];
+		if (!$this->llvm) array_push($lines, '  depfile = $out.d', '  deps = gcc');
+		foreach ($objects as $object => $source) $lines[] = "build $object: compile $source | " . Native_Build::ninja_path($cxx);
+		$lines[] = 'rule archive';
+		$lines[] = '  command = rm -f provider.tmp && ar rcs provider.tmp $in && mv provider.tmp $out';
+		$lines[] = 'build provider.a: archive ' . implode(' ', array_keys($objects));
+		self::write("$dir/build.ninja", implode("\n", $lines) . "\n");
+		$result = Native_Build::execute([$config->ninja, '-j', (string)$config->jobs, 'provider.a'], $dir);
+		if ($result->exit_code) throw new \RuntimeException($result->stdout . $result->stderr);
+		return !str_contains($result->stdout, 'no work to do');
+	}
+
+	/** STATIC METHODS */
+	private static function directory(string $path): string
+	{
+		if (!is_dir($path) && !mkdir($path, 0777, true) && !is_dir($path)) throw new \RuntimeException("Cannot create $path");
+		return realpath($path);
+	}
+
+	private static function write(string $path, string $bytes): void
+	{
+		if (is_file($path) && file_get_contents($path) === $bytes) return;
+		$tmp = $path . '.' . bin2hex(random_bytes(6));
+		if (file_put_contents($tmp, $bytes) !== strlen($bytes) || !rename($tmp, $path)) throw new \RuntimeException("Cannot publish $path");
+	}
+
+	/** @return array<string,mixed> */
+	private static function declarations(prepared_program $program): array
+	{
+		$exports = [];
+		foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
+			if (!$fn instanceof ast_function_declaration || !$fn->exported) continue;
+			$name = $fn->name();
+			$parameters = [];
+			foreach ($fn->parameters as $p) {
+				$parameters[] = ['name'=>$p->name(), 'mode'=>'value', 'type'=>'int64'];
+			}
+			$exports[$name] = ['parameters'=>$parameters, 'result'=>'int64',
+				'symbol'=>'fn_' . library_function::identity($file->type_availability->library, $name)];
+		}
+		if (!$exports) throw new \RuntimeException('Library requires at least one export');
+		ksort($exports);
+		return $exports;
+	}
+}

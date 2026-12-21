@@ -29,8 +29,8 @@ has no value binding, the dotted path selects a namespace function. Preparation
 watches candidate published values so adding or removing one invalidates an
 unchanged caller. Root qualification always selects a namespace path.
 
-Namespace declarations are visible without export. `export` is reserved/rejected
-in JS; export/API visibility is deferred and not silently ignored. JS syntax design
+Declarations are visible throughout the owning module. Only individual
+[`export` declarations](../../specs/authored_libraries.md) cross library boundaries. JS syntax design
 uses ES6 first, then TypeScript for constructs such as namespaces that ES6 lacks.
 Its leading root backslash is a documented Simple C++ extension.
 
@@ -117,7 +117,7 @@ between namespace identity, source occurrence and path interpretation. Did not c
 its synchronized registry, retained-body reconciliation or candidate collections.
 
 Deferred: multiple/reopened bodies within one file, nested namespace forms,
-type imports, export visibility/API rules, additional declaration
+type imports, type exports, additional declaration
 kinds, namespace-aware builtin catalogs and general JS member resolution. Namespace
 support does not change project module loading or add dependencies automatically.
 

@@ -51,12 +51,14 @@ final class Module_Loader
 	private array $definitions /** array<string,module_definition> */ = [];
 	private string $runtime;
 	private string $entry_manifest;
+	/** @var array<string,library_package> */
+	private array $packages = [];
 	/** @var bool[] */
 	private array $dependency_roots /** array<string,bool> */ = [];
 	private ?string $output_directory = null;
 
 	/** CONSTRUCTOR */
-	public function __construct(?string $runtime = null)
+	public function __construct(?string $runtime = null, private ?\Closure $source_library = null)
 	{
 		$this->runtime = $runtime ?? dirname(__DIR__, 2) . '/runtime';
 	}
@@ -67,6 +69,7 @@ final class Module_Loader
 	{
 		$resolved = $output_directory === null ? false : realpath($output_directory);
 		$this->output_directory = $resolved === false ? null : $resolved;
+		$this->packages = [];
 		$this->documents = [];
 		$this->paths = [];
 		$this->definitions = [];
@@ -75,12 +78,14 @@ final class Module_Loader
 		$this->dependency_roots = [];
 		$app = $this->document($manifest);
 		$entry = $this->register($manifest, $app);
-		$runtime = $this->manifest_path($this->runtime);
-		if ($this->read($runtime) !== 'runtime') {
+		$library = ($app['kind'] ?? '') === 'library';
+		if ($library && (isset($app['entry']) || isset($app['generator']))) throw new \RuntimeException('A library has no executable entry or source generator');
+		$runtime = $library ? null : $this->manifest_path($this->runtime);
+		if (!$library && $this->read($runtime) !== 'runtime') {
 			throw new \RuntimeException('Built-in runtime manifest must be named runtime');
 		}
 		$this->activate($manifest, $runtime);
-		$this->definitions[$entry]->dependencies[] = 'runtime';
+		if (!$library) $this->definitions[$entry]->dependencies[] = 'runtime';
 		foreach ($this->definitions as $name => $input) {
 			if ($name !== $entry) {
 				$this->dependency_roots[$input->root] = true;
@@ -101,7 +106,10 @@ final class Module_Loader
 			if ($flavor !== null) $definition->sources[$file] ??= $flavor;
 		}
 		ksort($definition->sources, \SORT_STRING);
-		if (!isset($definition->entry))
+		if ($library) {
+			if (!$definition->sources) throw new \RuntimeException('Empty library source inventory');
+		}
+		elseif (!isset($definition->entry))
 		{
 			$matches = array_filter(array_keys($definition->sources),
 				static fn(string $source): bool => (dirname($source) === '.') &&
@@ -119,7 +127,26 @@ final class Module_Loader
 		$reflection = array_key_exists('reflection', $app) ? $app['reflection'] : false;
 		if (!is_bool($reflection)) throw new \RuntimeException('reflection must be a boolean');
 		$session = Program_Loader::modules($this->definitions, $entry, true, array_keys($this->definitions),
-			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection);
+			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection, $library);
+		if ($library || $this->packages) {
+			$imports = [];
+			foreach ($session->entry->dependencies as $name => $dependency) {
+				foreach ($this->packages[$name]->exports ?? [] as $key => $function) {
+					if (isset($imports[$key]) || $session->type_availability->runtime_function($key, flavor::php)) throw new \RuntimeException("Conflicting library export: $key");
+					$imports[$key] = $function;
+				}
+			}
+			// Flattening archives must never let link order select between incompatible providers.
+			$providers = [];
+			foreach ($this->packages as $package) foreach ($package->providers as $owner => $generation) {
+				if ($owner === $entry || (isset($providers[$owner]) && $providers[$owner] !== $generation)) {
+					throw new \RuntimeException("Conflicting library generation: $owner");
+				}
+				$providers[$owner] = $generation;
+			}
+			ksort($providers);
+			$session->configure_library($library ? $entry : null, $imports, $providers);
+		}
 		if (isset($app['generator'])) {
 			$session->generated_directory = $definition->root . '/' . $app['generator']->output_dir;
 			$session->generated_target = $published_target;
@@ -127,7 +154,7 @@ final class Module_Loader
 		if (array_key_exists('expression_providers', $app)) {
 			$session->entry->expressions = new Expression_Providers($app['expression_providers'], $session->entry);
 		}
-		$this->write_inventory($session);
+		if (!$library) $this->write_inventory($session);
 		return $session;
 	}
 
@@ -217,7 +244,7 @@ final class Module_Loader
 			throw new \RuntimeException('Invalid module JSON: ' . $path . ': ' . $error->getMessage());
 		}
 		return $this->fields($document,
-			['name', 'type', 'entry', 'sources', 'dependencies', 'modules', 'defaults', 'artifacts', 'cpp_namespace', 'async_task_methods', 'general_api', 'reflection', 'expression_providers', 'generator'], $path);
+			['name', 'kind', 'publication', 'type', 'entry', 'sources', 'dependencies', 'modules', 'defaults', 'artifacts', 'cpp_namespace', 'async_task_methods', 'general_api', 'reflection', 'expression_providers', 'generator'], $path);
 	}
 
 	private function register(string $path, array $document /** array<string,mixed> */): string
@@ -254,6 +281,20 @@ final class Module_Loader
 		}
 		$artifacts = array_map(fn(string $artifact): string => $this->relative($root, $artifact),
 			$this->strings($document['artifacts'] ?? [], 'artifacts'));
+		$kind = $document['kind'] ?? null;
+		if ($kind !== null && !in_array($kind, ['library','archive'], true)) throw new \RuntimeException('Unknown module product');
+		if ($kind === 'archive' && $path === $this->entry_manifest) throw new \RuntimeException('An installed archive is a dependency only');
+		if ($kind && $path !== $this->entry_manifest) {
+			if ($artifacts || $document['defaults'] || get_object_vars($document['modules'])) throw new \RuntimeException('Authored dependencies require a single published interface');
+			$package = $kind === 'archive' ? library_package::load($root, $name, $document['publication'] ?? '')
+				: ($this->source_library ?? throw new \RuntimeException('Use build for source library dependencies'))($path, $name);
+			$this->packages[$name] = $package;
+			$artifacts = $package->artifacts;
+			// The package carries its complete link closure. Imports stay private to its provider.
+			$document['dependencies'] = new \stdClass();
+			$document['defaults'] = [];
+			$document['modules'] = new \stdClass();
+		}
 		$definition = new module_definition($root, [], type: $type, manifest: $path, artifacts: $artifacts);
 		if (($path === $this->entry_manifest) && array_key_exists('entry', $document)) {
 			if (!is_string($document['entry'])) {
@@ -269,9 +310,10 @@ final class Module_Loader
 	}
 
 	/** Expand activation independently of dependency edges; the common graph loader checks actual cycles. */
-	private function activate(string $entry, string $runtime): void
+	private function activate(string $entry, ?string $runtime): void
 	{
-		$queue = [new module_activation_request($entry, []), new module_activation_request($runtime, [])];
+		$queue = [new module_activation_request($entry, [])];
+		if ($runtime !== null) $queue[] = new module_activation_request($runtime, []);
 		$activated = [];
 		for ($index = 0; $index < count($queue); ++$index)
 		{

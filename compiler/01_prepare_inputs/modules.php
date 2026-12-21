@@ -28,6 +28,8 @@ final class compilation_session
 	/** Native shared-owning immutable type export selection for this application. */
 	public private(set) type_availability $type_availability;
 	public private(set) ?native_abi_package $native_abi;
+	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
+	public private(set) array $library_providers = [];
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
 	 * Native shared-owning; retains prior syntax generations.
@@ -68,6 +70,19 @@ final class compilation_session
 	}
 
 	/** METHODS */
+	/** @param array<string,library_function> $imports @param array<string,string> $providers */
+	public function configure_library(?string $owner, array $imports, array $providers = []): void
+	{
+		$this->library_providers = $providers;
+		$this->type_availability = $this->type_availability->with_library($owner, $imports);
+	}
+
+	public function binding_digest(): ?string
+	{
+		$api = $this->type_availability->interface_digest;
+		return $api === null ? $this->native_abi?->fingerprint : $api . $this->native_abi?->fingerprint;
+	}
+
 	public function availability_for(source_unit $unit): type_availability
 	{
 		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $this->type_availability->with_native($this->native_abi);
@@ -82,6 +97,7 @@ final class compilation_session
 
 	public function entry_key(): string
 	{
+		if ($this->type_availability->library !== null) return $this->entry->sources[array_key_first($this->entry->sources)]->key;
 		return $this->source_key($this->entry->entry ?? throw new \LogicException('Session requires an entry source'));
 	}
 

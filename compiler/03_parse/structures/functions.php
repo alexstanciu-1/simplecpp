@@ -845,6 +845,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** PROPERTIES */
 	use trait_member_origin;
+	public private(set) bool $exported = false;
+
 	public private(set) bool $is_private;
 	public private(set) bool $is_protected;
 	/** Written free-function modifier; the return type names the eventual value. */
@@ -933,6 +935,11 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** METHODS */
+	public function mark_exported(): void
+	{
+		$this->exported = true;
+	}
+
 	public function summarize_generic(?shared_generic_plan $summary): void
 	{
 		$this->generic_summary = $summary;

@@ -12,3 +12,5 @@ The [runtime API summary](runtime_api_summary.md) and its family specifications,
 [Native selector writers](selector_writers.md) defines selector catalogs for JSON output and ORM row binding.
 
 Normative documents define contracts in their stated scope. Supporting documents explain their use and implementation. Derived documents report generated information. Planning and historical documents record proposals and prior evidence. Active decisions supersede dated checkpoints where they explicitly revise the same behavior.
+
+[Authored libraries](authored_libraries.md) defines module exports and compiled interfaces.

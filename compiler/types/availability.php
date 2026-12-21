@@ -8,6 +8,11 @@ final class type_availability
 {
 	/** PROPERTIES */
 	private ?native_abi_package $native = null;
+	public private(set) ?string $library = null;
+	/** @var array<string,library_function> */
+	private array $imports = [];
+	public private(set) ?string $interface_digest = null;
+
 	/** @var bool[] Native owning membership index; no module or session references. */
 	private array $modules /** array<string,bool> */;
 
@@ -21,6 +26,16 @@ final class type_availability
 	}
 
 	/** METHODS */
+	/** @param array<string,library_function> $imports */
+	public function with_library(?string $library, array $imports): self
+	{
+		$copy = clone $this;
+		$copy->library = $library;
+		$copy->imports = $imports;
+		$copy->interface_digest = hash('sha256', json_encode([$library, array_map(static fn($fn) => [$fn->symbol, $fn->labels], $imports)], JSON_THROW_ON_ERROR));
+		return $copy;
+	}
+
 	/** Only reviewed SDK units receive the package's private declarations. */
 	public function with_native(native_abi_package $package): self
 	{
@@ -33,6 +48,12 @@ final class type_availability
 	public function allows(?string $module): bool
 	{
 		return $module === null || isset($this->modules[$module]);
+	}
+
+	/** Resolve authored names before unqualified builtins. */
+	public function imported(string $key): ?library_function
+	{
+		return $this->imports[$key] ?? null;
 	}
 
 	/** Select a published free name under this project's source-surface policy. */
@@ -58,6 +79,6 @@ final class type_availability
 	/** Compare immutable selections before sharing a retained syntax generation. */
 	public function same_as(self $other): bool
 	{
-		return $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
+		return $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
 	}
 }

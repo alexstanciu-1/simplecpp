@@ -13,10 +13,47 @@ parsing, JSON formatting and exit codes. The explicit-file `program` command use
 the same compilation/publication worker; it always compiles its input inventory.
 The panel's stage-specific frontend path remains unchanged.
 
-The command emits C++ and a link manifest, not an executable. **Only the selected
-application's sources are compiled.** Dependency modules of either type contribute
-metadata and manually built artifacts. Runtime/module version checks, artifact
-validation, and Simple C++ declaration export/import are [deferred debt](../../specs/planning/dependency_artifacts_debt.md).
+The project command emits a bundle and a link manifest. Use `build` for executable
+or static library production and for recursively building authored source dependencies.
+
+## Authored libraries
+
+A library has its own manifest and no entry. For example, put the following in
+`math/module.json` and the declaration in `math/ops.phs`.
+
+```json
+{"name":"math","kind":"library","sources":["ops.phs"]}
+```
+
+```php
+namespace Math;
+function increment(int $value): int { return $value + 1; }
+export function plusone(int $value): int { return increment($value); }
+```
+
+From an application, request `"dependencies":{"math":{"path":"../math"}}`.
+Then `use function Math\plusone;` and `return plusone(41);` resolve in the ordinary
+frontend. The helper is private. Direct source dependencies build into the
+generated directory's dependencies cache. The application sees only the
+generated interface. To distribute the package separately, run
+
+```sh
+php compiler/main.php build math build/clang/native-layout/facts.json \
+  out/math-work out/math-package toolchain.json --ir-llvm
+```
+
+Use the ordinary build toolchain configuration and absolute include paths.
+Select `--ir-cpp` for C++ output. Use a separate work and package directory
+per product. The package contains module.json selecting an immutable generation
+with interface.json and content-addressed static archives. Copy the manifest
+and its selected directory together. Point the consumer dependency path at the
+installed package. Earlier generations can be omitted from distribution.
+
+The [authored library contract](../../specs/authored_libraries.md) specifies
+the initial host ABI. The compiler checks digests for consistency. Only link
+packages from trusted sources. The archive is native code. The required build
+tools include Ninja and ar. The [grouped library test](../tests/compiler_capabilities/libraries/run.sh)
+also requires the scpp_abi_core, scpp_runtime and scpp_llvm_support targets.
 
 ## Manifest
 
@@ -36,6 +73,7 @@ root-level `main.cpp`, `main.phs`, `main.js` or `main.py`, and include the runti
 | Optional field | Meaning/default |
 | --- | --- |
 | `name` | Folder name when omitted; unique within the selected graph. |
+| `kind` | Omit for existing application and artifact manifests. Use `library` for authored sources. The compiler writes `archive` and `publication` for installed packages. |
 | `type` | `default` or native `c++`; defaults to `default`. The executable app must be `default`. |
 | `cpp_namespace` | Selected app’s native namespace. Omit for `App`, use a qualified path such as `acme::ledger`, or JSON `null` for global emission. |
 | `async_task_methods` | Selected app’s C++ task method placement. Omit or use `"inline"` for header definitions. Use `"grouped"` to compile the demanded out-of-class methods in one application unit. An app with no task demand emits no methods unit. |
@@ -51,7 +89,7 @@ module names. Paths are relative to the declaring manifest, or absolute. Only th
 compiler-known `runtime` can omit its path. `config` and other unknown fields reject.
 Names use letters, digits, `_`, `-`, `.` and start with a letter or underscore.
 
-Dependency manifests' `sources` and `entry` are not consumed in an application
+For legacy dependencies without `kind`, `sources` and `entry` are not consumed in an application
 build. These modules have no loaded source units/ASTs. Their source or header files
 need not be present. Missing or invalid manually declared artifacts do not prevent
 bundle generation; the caller's linker may subsequently reject them.

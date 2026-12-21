@@ -199,10 +199,12 @@ final class Scalar_Lowering
 		$name = $fn->name();
 		$called = $fn->instance?->called->declaration();
 		if ($called !== null && $called !== $fn->parent) $name = $called->name() . '::' . $name;
+		$library = $fn->root()->type_availability->library;
+		$link_name = $library === null ? Lowered_Declarations::symbol($name) : library_function::identity($library, $name, $fn->exported);
 		// A reference result reuses its prepared parameter slot, including its native headers.
 		$origin = $fn->reference_return_origin;
 		if ($origin !== null) {
-			return new scalar_signature(Lowered_Declarations::symbol($name), $inputs, $origin, false, $parameter_types,
+			return new scalar_signature($link_name, $inputs, $origin, false, $parameter_types,
 				$parameter_types[$origin] ?? 'i64', $defaults, $fn->variadic_slot(), $owner_payloads, $owner_payloads[$origin] ?? null,
 				callbacks: $callbacks, native_headers: array_unique($native_headers), default_symbols: $default_symbols, static_method: $fn->is_static);
 		}
@@ -261,9 +263,9 @@ final class Scalar_Lowering
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
 		$record_result = $optional_record || $cursor_result || Lowered_Declarations::managed_record($result);
 		if ($result instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers['result'] = compact_buffer::slot($result->element_type);
-		return new scalar_signature($fn->is_implicit_entry ? '@entry' : Lowered_Declarations::symbol($name), $inputs, null, $void, $parameter_types,
+		return new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
-			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? []);
+			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported);
 	}
 
 }

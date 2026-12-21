@@ -46,7 +46,7 @@ final class native_abi_package
 		$sdk = $root . '/runtime_next';
 		if ($entry->manifest === null || dirname($entry->root) !== $sdk . '/src') return null;
 		$profile = basename($entry->root);
-		if ($entry->manifest !== $entry->root . '/module.json' || $entry->name !== 'sdk-' . $profile) return null;
+		if (!in_array($entry->manifest, [$entry->root . '/module.json', $entry->root . '/library.json'], true) || $entry->name !== 'sdk-' . $profile) return null;
 		$metadata = "$sdk/metadata/$profile.json";
 		$path = "$root/build/clang/runtime_next/$profile/abi.json";
 		if (!is_file($path)) throw new \RuntimeException("Build scpp_abi_$profile before compiling the SDK module");

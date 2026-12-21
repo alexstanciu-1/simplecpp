@@ -47,6 +47,7 @@ final class Project_Changes
 	 */
 	public static function capture(compilation_session $session, string $facts, string $output, array $optimize_functions /** list<string> */ = []): project_input_snapshot
 	{
+		if ($session->type_availability->interface_digest !== null) library_package::check_target($facts);
 		clearstatcache();
 		$files = [];
 		$modules = [];
@@ -87,7 +88,7 @@ final class Project_Changes
 			$modules[$name] = new project_module_inputs($module->root, $module->type, $module->manifest, $module->artifacts,
 				$dependencies, $sources, $module === $session->entry ? $session->generated_target : null,
 				$module === $session->entry ? $module->expressions?->fingerprint : null,
-				$module === $session->entry ? $session->native_abi?->fingerprint : null);
+				$module === $session->entry ? $session->binding_digest() : null);
 			if (($module === $session->entry) && ($module->manifest !== null)) {
 				self::file($module->manifest, $files);
 			}

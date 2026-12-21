@@ -1031,6 +1031,7 @@ trait Scalar_Cpp_Function
 		$name = $signature->name === '@entry' ? 'int entry'
 			: ($signature->async ? ($signature->owned_task_result() ? 'scpp_ir::task_' . $signature->output : 'scpp_ir::task_i64') : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
 		if (isset($signature->buffers['result'])) $name = self::owner_type($signature->buffers['result']) . ' fn_' . $signature->name;
+		if ($signature->c_linkage) $name = 'extern "C" ' . $name;
 		if ($blocking) $name = 'int64_t wait_' . $signature->name;
 		$params = $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ',
 			static fn(string $kind, string $type): string => self::record_parameter($kind, $type, $signature->async), self::callback_parameter(...));

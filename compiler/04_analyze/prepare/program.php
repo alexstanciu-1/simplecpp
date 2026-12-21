@@ -50,7 +50,17 @@ final class Program_Preparation
 		}
 		foreach ($files as $path => $file) {
 			$path = (string) $path;
-			self::admit($file, $path === $entry_path);
+			self::admit($file, $path === $entry_path && $file->type_availability->library === null);
+			if ($file->type_availability->interface_digest !== null) {
+				foreach ($file->declaration_nodes as $decl) {
+					if ($file->type_availability->library !== null && ($decl instanceof ast_global_declaration || $decl instanceof ast_file_body)) {
+						throw new diagnostic($file->source(), $decl->byte_start(), 'Unsupported library initialization');
+					}
+					if ($decl instanceof ast_function_declaration && $file->type_availability->imported($decl->symbol_key()) !== null) {
+						throw new diagnostic($file->source(), $decl->byte_start(), 'Conflicting imported function');
+					}
+				}
+			}
 		}
 		$dependencies = new Dependency_Watches();
 		foreach ($files as $key => $file) {
@@ -63,6 +73,7 @@ final class Program_Preparation
 		Source_Frontend::prepare_core_interfaces($symbols, $files);
 		Literal_Declaration_Preparation::declarations($symbols, $dependencies);
 		$method_families = self::declaration_contracts($files, $symbols, $dependencies, reflection: $session?->reflection ?? false);
+		if ($session?->type_availability->library !== null) Library_Exports::validate($files);
 		Import_Preparation::files($files, $symbols);
 		foreach ($files as $file) {
 			$main = $file->main();
@@ -272,5 +283,25 @@ final class Receiver_Ownership
 		if ($implementation === $contract || $implementation->is_static) return;
 		$edges[spl_object_id($implementation)][] = $contract;
 		$edges[spl_object_id($contract)][] = $implementation;
+	}
+}
+
+/** Check the public ABI only after canonical declaration signatures have settled. */
+final class Library_Exports
+{
+	/** @param array<string,ast_file_node> $files */
+	public static function validate(array $files): void
+	{
+		foreach ($files as $file) foreach ($file->declaration_nodes as $fn) {
+			if (!$fn instanceof ast_function_declaration || !$fn->exported) continue;
+			$name = $fn->name();
+			if ($fn->generic_parameters || $fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
+				|| $fn->return_type_def() !== type_registry::integer()) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
+			foreach ($fn->parameters as $p) {
+				if ($p->mode !== passing_mode::value || $p->effective_default() !== null || $p->type_def() !== type_registry::integer()) {
+					throw new diagnostic($file->source(), $p->byte_start(), "Unsupported export parameter: $name");
+				}
+			}
+		}
 	}
 }

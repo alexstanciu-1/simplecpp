@@ -356,6 +356,10 @@ trait Scalar_Calls
 			return $site->cardinality === collection_cardinality::count ? $count : $this->function->define(scalar_opcode::is_zero, [$count]);
 		}
 		$callee = $site->implementation();
+		if ($callee instanceof library_function) {
+			$signature = new scalar_signature($callee->symbol, array_fill(0, count($callee->parameters), 'value'), null, false, c_linkage: true);
+			return $this->direct_delivery($site, $signature, $destination, null);
+		}
 		if ($callee instanceof generic_call_binding) {
 			if (!$destination && ($owner = Lowered_Declarations::sequence_handle($site->type_def()))) return $this->owner_snapshot($owner, $site);
 			return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, null);

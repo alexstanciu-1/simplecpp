@@ -260,8 +260,15 @@ final class Parser
 				}
 				continue;
 			}
+			$export = $word === 'export' && !$this->cursor->next_is(token_kind::lparen);
+			if ($export) {
+				if ($root->type_availability->library === null) throw new diagnostic($source, $this->cursor->offset(), 'Expected a library module for export');
+				$this->cursor->take($this->cursor->tokens->tokens[$this->cursor->position()]->kind, 'export');
+				if (!$grammar->function_start($this)) throw new diagnostic($source, $this->cursor->offset(), 'Expected individual function export');
+			}
 			if ($this->cursor->keyword('async') || $grammar->function_start($this)) {
 				$function = $this->function_declaration($grammar);
+				if ($export) $function->mark_exported();
 				$declarations->import($function);
 				$nodes[] = $function;
 				continue;
