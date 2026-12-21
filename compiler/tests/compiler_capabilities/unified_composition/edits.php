@@ -46,6 +46,48 @@ $read = static function (string $dir) use ($backend): array {
 	ksort($files);
 	return $files;
 };
+if (($argv[4] ?? '') === '--permutations') {
+	// Change the leaf demand without editing the forwarding body or the caller.
+	$dir = __DIR__.'/runtime_composition/permutations';
+	copy("$dir/module.json", "$app/module.json");
+	copy("$dir/main.phs", "$app/main.phs");
+	$ops = file_get_contents("$dir/ops.phs");
+	$project = $make('resident');
+	$before = [];
+	$changes = [
+		[$ops, null],
+		[str_replace('$b->grow_to(13);', '', $ops), null],
+		[str_replace('$c->grow_to(17);', '', $ops), null],
+		[str_replace('reserve_all<C,A,B>($c,$a,$b)', 'reserve_all<B,C,A>($b,$c,$a)', $ops), null],
+		[str_replace('function reserve_all<A,B,C>', 'function reserve_all<A,B,B>', $ops), 'Duplicate generic type parameter'],
+		[$ops, null],
+		[str_replace('function reserve_all', 'function removed_leaf', $ops), 'reserve_all'],
+		[$ops, null],
+	];
+	foreach ($changes as $i => [$text, $error]) {
+		file_put_contents("$app/ops.phs", $text);
+		touch("$app/ops.phs", time()+$i+1);
+		$errors = [];
+		foreach ([$project, $make("fresh$i")] as $compiler) {
+			try {
+				$compiler->run();
+			} catch (diagnostic|diagnostic_group $e) {
+				$errors[] = $e->getMessage();
+			}
+		}
+		$files = $read("$root/resident");
+		if ($error !== null) {
+			if (count($errors) !== 2 || $errors[0] !== $errors[1] || !str_contains($errors[0], $error) || $before !== $files)
+				throw new RuntimeException("Unexpected permutation failure $backend $i ".implode(' ', $errors));
+		} elseif ($errors || !$files || $files !== $read("$root/fresh$i") || $project->run()['emitted_sources']
+			|| !str_contains(implode('', $files), 'scpp_g_reorder')) {
+			throw new RuntimeException("Stale permutation $backend $i ".implode(' ', $errors));
+		}
+		$before = $files;
+	}
+	echo count($changes), " $backend permutation edits passed\n";
+	exit(0);
+}
 if (($argv[4] ?? '') === '--slots' || ($argv[4] ?? '') === '--buffers') {
 	$buffers = $argv[4] === '--buffers';
 	// PHP, C++ and JS can supply references. The Python declaration uses an ordinary value.

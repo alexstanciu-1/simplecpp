@@ -118,7 +118,7 @@ final class Element_Contract
 	{
 		if (!$e instanceof ast_name_expression || !$e->local_binding() instanceof ast_parameter_declaration) return $this->projected_collection($e);
 		return $e->type_def() === $this->collection
-			|| ($this->record && ($e->type_def() instanceof hash_type_definition || $e->type_def() instanceof vector_type_definition));
+			|| ($this->record && ($e->type_def() instanceof hash_type_definition || $e->type_def() instanceof dense_storage_type));
 	}
 
 	/** Retain the current iteration key only if the body actually indexes with it. */
@@ -683,7 +683,7 @@ final class Element_Contract
 				$type = $parameter->type_def();
 				if ($parameter->mode === passing_mode::value) continue;
 				if ($type instanceof hash_type_definition) return new self($type->value_type, $binders, $type, new record_projection());
-				if ($type instanceof vector_type_definition && $type->element_type instanceof generic_parameter_type)
+				if ($type instanceof dense_storage_type && $type->element_type instanceof generic_parameter_type)
 					return new self($type->element_type, $binders, $type, new record_projection());
 			}
 			return new self($fn->return_type_def(), $binders, null, new record_projection());

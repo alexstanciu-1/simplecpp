@@ -55,7 +55,7 @@ foreach ($suites as $suite) {
 		$prior = $before[$id][0];
 		$forced_status = $control[$id][0];
 		$valid = match ($status) {
-			'shared' => in_array($prior,['shared','specialized','lower'],true)
+			'shared' => (in_array($prior,['shared','specialized','lower'],true) || ($suite === 'basic' && $prior === 'arity'))
 				&& in_array($forced_status,['specialized','lower'],true)
 				&& (int)($providers[$id][0] ?? 0) > 0 && ($providers[$id][1] ?? null) === '0',
 			'rejected','arity','unpublished' => $prior === $status && $forced_status === $status,

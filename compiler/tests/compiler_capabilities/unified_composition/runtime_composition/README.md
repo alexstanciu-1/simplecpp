@@ -73,3 +73,13 @@ python3 -B "$qa/compact_bench.py" "$out/timing" "$REF" --baseline-compact
 The review checks successful executions, counts shared and concrete definitions in each defining unit and verifies forwarding of the second layout in LLVM. Keep the two generated source trees outside Git. Run timings alone.
 
 For the LLVM placement control, run `python3 -B "$qa/compact_alignment.py" "$out/timing" "$REF"` after the benchmark. This relinks separate copies with the first function aligned to 64 bytes. Check that the four reported offsets match across the two aligned executables before interpreting the comparison.
+
+### Independent buffer forwarding
+
+With the same dev002 profile, use a fresh output directory and the unified compiler. The test runs both backends and the forced control. It checks definitions in the declaring unit and the exact layout set for layout-only calls.
+
+```bash
+bash "$qa/permutation_check.sh" "$out/permutations"
+```
+
+For the retained regression replay use REF at `1599876d1` with the same publication, compiler, runtime and generator tools. The basic suite now executes the free-function three-binder cases that the reference parser rejected. Only the three declarations of three-parameter records retain the old arity diagnostic.

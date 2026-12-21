@@ -77,9 +77,8 @@ $key = ltrim($argv[4] ?? 'basic','-');
 foreach ($suite as $id=>$row) {
 	if (!$verify && isset($argv[3]) && !preg_match($argv[3],$id)) continue;
 	[$fn,$setup,$test] = $row;
-	// A receiver with two parameters plus a method parameter is legal today.
-	// Keep direct three-parameter proposals visible separately from executable coverage.
-	$limit = preg_match('/^(?:triple|repeated|reorder|loop|integer3.*|insert|record|vector|callback)\//',$id);
+	// Only record declarations retain the two-parameter boundary.
+	$limit = str_starts_with($id, 'record/');
 	$expected = $limit ? 'arity' : ($test === null ? 'rejected' : 'shared');
 	if ($key==='table_words' && preg_match('~/int(8|16),~',$id)) $expected='unpublished';
 	if (in_array($id, ['numberVector/int8', 'numberVector/int16', 'numberVector/byte', 'chainVector/byte'], true)) $expected = 'unpublished';
@@ -188,7 +187,9 @@ foreach ($suite as $id=>$row) {
 		$message = preg_replace('/\s+/',' ',$e->getMessage());
 		$status = $stage;
 		if ($stage === 'prepare' && $e instanceof diagnostic && preg_match('/Unavailable runtime specialization: (vector|hash)</',$message)) $status='unpublished';
-		if ($limit && $stage === 'prepare' && ($e instanceof diagnostic || $e instanceof diagnostic_group)
+		// Preserve the diagnostic category when replaying the previous two-parameter reference compiler.
+		if ($key === 'basic' && preg_match('/^(?:triple|repeated|reorder|loop|integer3.*|insert|record|vector|callback)\//',$id)
+			&& $stage === 'prepare' && ($e instanceof diagnostic || $e instanceof diagnostic_group)
 			&& str_ends_with($message,str_starts_with($id,'record/') ? 'at most two type parameters' : 'Expected >')) $status='arity';
 		if ($test === null && $stage === 'prepare' && ($e instanceof diagnostic || $e instanceof diagnostic_group)
 			&& stripos($message,$row[3])!==false) $status='rejected';

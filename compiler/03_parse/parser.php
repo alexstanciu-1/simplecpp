@@ -1124,14 +1124,14 @@ final class Parser
 		if ($c->tokens->source->flavor === flavor::php && $c->is(token_kind::less)) {
 			$c->take(token_kind::less, '<');
 			$generic[] = $c->name(token_kind::identifier);
-			if (!$method && $c->is(token_kind::comma)) {
+			while (!$method && $c->is(token_kind::comma)) {
 				$c->take(token_kind::comma, ',');
 				$at = $c->offset();
-				$second = $c->name(token_kind::identifier);
-				if ($second === $generic[0]) {
-					throw new diagnostic($c->tokens->source, $at, 'Duplicate generic type parameter: ' . $second);
+				$parameter = $c->name(token_kind::identifier);
+				if (in_array($parameter, $generic, true)) {
+					throw new diagnostic($c->tokens->source, $at, 'Duplicate generic type parameter: ' . $parameter);
 				}
-				$generic[] = $second;
+				$generic[] = $parameter;
 			}
 			$c->close_type();
 		}

@@ -82,6 +82,9 @@ final class shared_generic_plan
 	/** @return array<string,array{int|string,generic_projection}> */
 	public function value_projections(): array
 	{
+		// Projected calls already rebound every child layout through its own call edge.
+		// A transitive use says nothing about the caller's result binder.
+		if ($this->record) return $this->record->providers;
 		$layouts = isset($this->uses['buffer']) ? ['layout' . $this->result => [$this->result, generic_projection::buffer]] : [];
 		return $layouts + $this->value_arguments();
 	}
@@ -89,7 +92,6 @@ final class shared_generic_plan
 	/** @return array<string,array{int|string,generic_projection}> */
 	private function value_arguments(): array
 	{
-		if ($this->record) return $this->record->providers;
 		if ($this->callbacks || $this->vector_output) {
 			$providers = [];
 			foreach ($this->needs as $i) $providers["d$i"] = [$i, generic_projection::element];

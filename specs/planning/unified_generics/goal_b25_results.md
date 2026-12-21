@@ -74,3 +74,24 @@ The integer fill loop kept its instructions but moved from address 0x36640 to 0x
 | B2.5 matched | 0.707 | 3.087 | 1.164 | 153.030 |
 
 This strongly implicates code placement in this executable. Aligning all four functions separately in an earlier diagnostic made the checked byte loop slower on both revisions. No global alignment policy was added. The LLVM byte gap relative to C++ predates B2.5 and survives matched placement.
+
+## Extension — independently forwarded buffer layouts
+
+The results above describe `1599876d1`. The [permutation group](../../../compiler/tests/compiler_capabilities/unified_composition/runtime_composition/permutations/ops.phs) extends it in two source units. PHS free functions now parse a list of distinct binders. Calls with multiple binders still require the complete explicit argument list. A data record still declares at most two parameters and a method adds at most one.
+
+Preparation now recognizes dense storage consistently when discovering the initial collection and each independently projected receiver. The existing call graph maps every child binder through each call edge. A projected function takes its provider list directly from that mapping. A transitive layout use previously also requested a layout from the enclosing result position, which is invalid for a void function that dispatches three calls to a single-buffer cleanup helper. Existing common lowering and both emitters already consume the mapped evidence. No new backend path or arity-specific descriptor convention was needed.
+
+The [caller](../../../compiler/tests/compiler_capabilities/unified_composition/runtime_composition/permutations/main.phs) checks byte, integer, heap string and managed record values. It includes coincident string substitutions with independent storage, nonempty growth, append, reads, replacement, truncation and cleanup. The chain passes through sibling record methods, permutes record and method binders, then swaps and rotates them again. Layout-only forwarding checks that unused value and stride descriptors stay absent.
+
+| Defining unit per backend | Shared definitions | Concrete fallbacks | Forced implementations |
+|---|---:|---:|---:|
+| Pair swap, rotation and successive permutations | 5 | 0 | 12 |
+| Record methods | 2 | 0 | 2 |
+| Layout-only growth and cleanup | 4 | 0 | 6 |
+| Total | 11 | 0 | 20 |
+
+The [permanent check](../../../compiler/tests/compiler_capabilities/unified_composition/runtime_composition/permutation_check.sh) passed 32 sanitizer executions on dev002 across both backends, four optimization levels and four policies. The 24 shared runs each had zero concrete fallbacks. The eight forced runs are separate controls. Another two retained-header executions passed at O2 with 11 shared definitions per backend. Sixteen incremental comparisons covered changing the subset of required layouts, reordering, a duplicate binder, a missing callee and recovery. The prior 112-case execution matrix matched the published eligibility CSV exactly and all 32 earlier compact runs passed again.
+
+The retained regression replay against `1599876d1` promoted 129 previously blocked free-function applications to shared implementations. Of 4,518 applications across 48 suites, 4,407 shared, 32 rejected as expected, 76 required unpublished combinations and three exceeded record arity. No unexpected concrete or lowering failures occurred in shared mode. The execution comparison covers 4,568 runs including 472 intended failures. The 57 physical groups remain separate regression controls.
+
+The existing generic scratch and provider restrictions described above still apply. The managed record exercised here contains one string. Ordinary writable reference admission also remains unchanged. The method forwards its own fields directly, while free-function calls in the outer program use addressable locals.

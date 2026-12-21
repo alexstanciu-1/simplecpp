@@ -174,10 +174,10 @@ apply to borrowed collections as well. A two-parameter example is
 `function lookup<V,K>(const hash<V,K> &$h,K $k):V where K: HashKey {return $h[$k];}`.
 Call it with both arguments, for example `lookup<int,string>($table,"name")`.
 
-A PHS free function can declare one or two type parameters. A call can write the
+A PHS free function can declare one or more distinct type parameters. A call can write the
 arguments directly after the function name, as in
 `locate<string>($text, $start, $end)` or `make_binding<string, int>($name, $id)`.
-A two-parameter function requires both arguments explicitly. Each type
+A function with multiple type parameters requires all type arguments explicitly. Each type
 argument satisfies the capability constraints of its corresponding parameter.
 Preparation substitutes the types before checking call values against the
 specialized signature.
