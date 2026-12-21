@@ -18,7 +18,7 @@ final class lowered_element_layout extends lowered_slot_layout
 	/** Reuse the canonical slot and copy representation for every descriptor view. */
 	public function __construct(string $word)
 	{
-		$this->aggregate = str_starts_with($word, 'r_') || str_starts_with($word, 'ir_nullable_');
+		$this->aggregate = str_starts_with($word, 'r_') || str_starts_with($word, 'ir_nullable_') || str_starts_with($word, Lowered_Declarations::OPTIONAL_RECORD_PREFIX);
 		$this->owner = self::owner_slot($word);
 		if ($this->aggregate || $this->owner) {
 			parent::__construct($this->owner ? 8 : shared_generic_plan::SLOT_BYTES, 8);
@@ -27,7 +27,7 @@ final class lowered_element_layout extends lowered_slot_layout
 			$this->low = $this->high = 0;
 			return;
 		}
-		if ($profile = type_registry::NATIVE_STORAGE[$word] ?? null) {
+		if ($profile = self::native_profile($word)) {
 			parent::__construct($profile['size'], $profile['alignment']);
 			$this->copy = $word;
 			$this->native = "scpp::$word";
@@ -50,6 +50,18 @@ final class lowered_element_layout extends lowered_slot_layout
 	}
 
 	/** STATIC METHODS */
+	/** Physical facts for native values reused by both emitters. @return array<string,int|bool>|null */
+	public static function native_profile(string $kind): ?array
+	{
+		if ($kind !== 'hash_vector_string_string' && str_starts_with($kind, 'hash_') && !generic_collection_layout::tryFrom($kind)) return ['size'=>8, 'alignment'=>8];
+		return type_registry::NATIVE_STORAGE[$kind] ?? match ($kind) {
+			'nullable_string', 'nullable_vector_int64', 'nullable_vector_string', 'nullable_hash_string_string', 'nullable_hash_int64_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'hash_vector_string_string' => ['size'=>8, 'alignment'=>8],
+			'vector_float64' => ['size'=>24, 'alignment'=>8],
+			default => null,
+		};
+	}
+
+
 	public static function owner_slot(string $word): bool
 	{
 		return $word === 'shared' || $word === 'weak';
@@ -268,7 +280,7 @@ trait Lowered_Elements
 			return $slot;
 		}
 		if ($plan->whole || $plan->callbacks || $plan->vector_output) $descriptor = $this->descriptor_for($value->type_def());
-		if ($plan->whole || ($plan->storage_only && $plan->edges)) $this->function->forwarded_storage[$slot->name] = $descriptor;
+		if ($plan->whole || ($plan->storage_only && !$plan->collection && !$plan->record && !$plan->callbacks)) $this->function->forwarded_storage[$slot->name] = $descriptor;
 		// A vector-to-vector snapshot can stay in its retained representation until delivery.
 		$retained = $vector_slot && $value instanceof ast_index_expression && $value->type_def() === $target
 			&& $value->receiver->type_def() instanceof vector_type_definition;

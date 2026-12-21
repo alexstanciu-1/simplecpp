@@ -9,7 +9,7 @@ final class type_availability
 	/** PROPERTIES */
 	private ?native_abi_package $native = null;
 	public private(set) ?string $library = null;
-	/** @var array<string,library_function> */
+	/** @var array<string,library_function|library_generic> */
 	private array $imports = [];
 	public private(set) ?string $interface_digest = null;
 
@@ -26,13 +26,14 @@ final class type_availability
 	}
 
 	/** METHODS */
-	/** @param array<string,library_function> $imports */
+	/** @param array<string,library_function|library_generic> $imports */
 	public function with_library(?string $library, array $imports): self
 	{
 		$copy = clone $this;
 		$copy->library = $library;
 		$copy->imports = $imports;
-		$copy->interface_digest = hash('sha256', json_encode([$library, array_map(static fn($fn) => [$fn->symbol, $fn->labels], $imports)], JSON_THROW_ON_ERROR));
+		$copy->interface_digest = hash('sha256', json_encode([$library, array_map(static fn($fn) => $fn instanceof library_generic
+			? [$fn->semantic_digest, $fn->physical_digest] : [$fn->symbol, $fn->labels], $imports)], JSON_THROW_ON_ERROR));
 		return $copy;
 	}
 
@@ -51,7 +52,7 @@ final class type_availability
 	}
 
 	/** Resolve authored names before unqualified builtins. */
-	public function imported(string $key): ?library_function
+	public function imported(string $key): library_function|library_generic|null
 	{
 		return $this->imports[$key] ?? null;
 	}

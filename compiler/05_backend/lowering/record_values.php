@@ -70,6 +70,34 @@ final readonly class lowered_member_init implements lowered_operation
 /** Member-wise lifetime and copy operations for inline records with collection storage. */
 trait Lowered_Record_Values
 {
+	/** Reuse ordinary field construction, rollback and final release for erased record values.
+	 * @param array<string,lowered_layout> $layouts */
+	public function record_provider(array $layouts, string $kind, bool $copy): scalar_function
+	{
+		$fn = $this->function = new scalar_function(new scalar_signature('provider_' . $kind, [], null, true));
+		$fn->layouts = $layouts;
+		$to = new scalar_place('dst', $kind);
+		$this->begin_flow();
+		$fn->instructions[] = new lowered_region();
+		$this->begin_record_members($to, $layouts[$kind], $copy);
+		if ($copy) {
+			$from = new scalar_place('src', $kind);
+			if ($layouts[$kind]->optional_payload !== null) {
+				$target = $this->optional_record_parts($to);
+				$this->function->store($target->present, 0);
+				$this->copy_optional_record($target, $this->optional_record_parts($from), fresh: true);
+			} else $this->copy_record($to, $from, fresh: true);
+			// Publish all live fields together. Only failure edges run their rollback actions.
+			$fn->instructions = (new Cleanup_Planner())->body($fn->instructions);
+			$fn->instructions[] = lowered_scope::leave;
+		} else {
+			$fn->instructions[] = lowered_scope::leave;
+			$fn->instructions = (new Cleanup_Planner())->body($fn->instructions);
+		}
+		$fn->return_kind = scalar_return::absent;
+		return $fn;
+	}
+
 	private function record_slot(record_type_definition $type): scalar_place
 	{
 		return $this->record_layout_slot($this->declarations->layout($type, $this->function, true));
@@ -85,18 +113,18 @@ trait Lowered_Record_Values
 	}
 
 	/** Initialize managed member storage and register cleanup in construction order. */
-	private function begin_record_members(scalar_place $slot, lowered_layout $layout): void
+	private function begin_record_members(scalar_place $slot, lowered_layout $layout, bool $initialize = true): void
 	{
 		foreach ($layout->fields as $field => $kind) {
 			if (($nested = $this->function->layouts[$kind] ?? null)?->managed_value) {
 				$member = $this->function->field($slot, $field);
-				$this->begin_record_members($member, $nested);
-				if ($nested->optional_payload !== null) $this->arm_optional_record($this->optional_record_parts($member));
+				$this->begin_record_members($member, $nested, $initialize);
+				if ($initialize && $nested->optional_payload !== null) $this->arm_optional_record($this->optional_record_parts($member));
 				continue;
 			}
 			if ($kind === 'sequence') {
 				$member = $this->function->field($slot, $field);
-				$this->function->instructions[] = new lowered_member_init($member, $layout->sequence_element($field));
+				if ($initialize) $this->function->instructions[] = new lowered_member_init($member, $layout->sequence_element($field));
 				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $member);
 				++$this->next_guard;
 				continue;
@@ -104,7 +132,7 @@ trait Lowered_Record_Values
 			$record_table = $layout->record_tables[$kind] ?? null;
 			if ($record_table === null && !isset(type_registry::NATIVE_STORAGE[$kind]) && !in_array($kind, ['shared', 'weak', 'unique', 'string', 'nullable_string', 'exception', ...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
 			$member = $this->function->field($slot, $field);
-			$this->function->instructions[] = match (true) {
+			if ($initialize) $this->function->instructions[] = match (true) {
 				field_lifetime::guarded($kind) => new lowered_field_lifetime($member, field_lifetime::reserve),
 				in_array($kind, ['shared', 'weak', 'unique'], true) => new lowered_empty_field($member),
 				default => new lowered_member_init($member),

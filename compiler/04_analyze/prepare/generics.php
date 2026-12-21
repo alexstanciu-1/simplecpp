@@ -221,7 +221,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 						? $this->parameters[0]->element_type : $this->generic_arguments[0], $plan->uses, $plan->collection === 'vector')) return false;
 				if ($plan->collection === 'header') return true;
 			}
-			return array_all($this->generic_arguments, self::element_provider(...));
+			return array_all($this->generic_arguments, static fn($type) => self::element_provider($type)
+				|| ($plan->storage_only && self::extended_provider($type)));
 		}
 		// A borrowed container can copy its retained storage without exposing any element.
 		if (!self::collection($this->output) && array_any($this->generic_arguments, static fn($type): bool => !self::addressable($type))) return false;
@@ -260,7 +261,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$collection = $unified ? Element_Contract::receiver($fn) : null;
 		$reference = $unified && Element_Contract::has_destination($fn);
 		$ordinary = $unified && ($collection || ($reference && $fn->return_type_def() === type_void::instance()) || in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true) || in_array($fn->return_type_def(), $binders, true))
-			&& (array_all($arguments, self::element_provider(...))
+			&& (array_all($arguments, static fn($type) => self::element_provider($type) || self::extended_provider($type))
 				|| ($collection instanceof buffer_type_definition && Generic_Policy::compact_buffers()
 					&& array_all($arguments, self::buffer_provider(...))));
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
@@ -307,7 +308,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (!$fixed && !($collection instanceof hash_type_definition && $result === $collection->value_type) && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
 		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
-		if (self::collection($output) && !self::copy_provider($output)) return null;
+		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && self::extended_provider($output))) return null;
 		$binding->output = $output;
 		return $binding;
 	}
@@ -360,6 +361,17 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($type->value_type === type_registry::integer() && Resolved_Value::storage_mode($type->key_type) === value_storage_mode::shared) return 'hash_owner';
 		if (!($layout = generic_collection_layout::of($type) ?? $type->normalized_word_table())) return null;
 		return $layout === generic_collection_layout::hash_vector ? $layout->value : substr($layout->cpp(), strlen('scpp::'));
+	}
+
+	/** Descriptor-sized scratch and member-wise copy are available for immutable record transport. */
+	private static function extended_provider(type_definition $type): bool
+	{
+		return Generic_Capabilities::supports_element($type) && ($type instanceof record_type_definition
+			|| $type instanceof hash_type_definition || $type instanceof vector_type_definition
+			|| ($type instanceof nullable_type_definition && ($type->payload_type instanceof vector_type_definition || $type->payload_type instanceof hash_type_definition))
+			|| $type instanceof nullable_record_type_definition || $type instanceof native_field_value
+			|| $type instanceof owned_callable_type || $type->integer_value_bits() === 64
+			|| ($type instanceof nullable_type_definition && $type->operand_payload()->scalar_kind() === value_kind::string));
 	}
 
 	/** Qualify independent, addressable storage bounded by the current scratch convention. */
@@ -475,6 +487,13 @@ final class Generic_Functions
 		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies): symbol_entry|generic_call_binding
 	{
 		$binding = Generic_Policy::current() !== '' ? generic_call_binding::bind($family, $origin, $arguments) : null;
+		if ($origin instanceof library_generic) {
+			if (!$binding || (!$caller->parent->is_symbolic_generic() && !$binding->supplies($origin->shared_plan))) {
+				throw new diagnostic($caller->source(), $caller->byte_start(), 'Unavailable descriptor for imported generic ' . $origin->name());
+			}
+			$binding->publish($origin->shared_plan, null);
+			return $binding;
+		}
 		if ($binding !== null) {
 			if (!$caller->parent->is_symbolic_generic()) {
 				$id = spl_object_id($caller);

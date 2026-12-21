@@ -51,8 +51,9 @@ trait Scalar_Cpp_Function
 		foreach ($fn->shared_calls as $call) {
 			if (!$call->fresh_result) continue;
 			$name = $call->fresh_result->name;
-			$type = $call->fresh_result->buffer ? self::owner_type($call->fresh_result->buffer)
-				: generic_collection_layout::from($call->output)->cpp();
+			$type = $call->managed_output ? $call->output : (lowered_element_layout::native_profile($call->output)
+				? self::result_type($call->output) : ($call->fresh_result->buffer ? self::owner_type($call->fresh_result->buffer)
+				: generic_collection_layout::from($call->output)->cpp()));
 			$text .= "    alignas($type) unsigned char storage_$name" . "[sizeof($type)];\n";
 		}
 		foreach ($fn->places as $place) {
@@ -496,6 +497,12 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {
+				if ($step->destructor instanceof lowered_descriptor_drop && $step->activate_result) {
+					$type = $step->receiver->type;
+					$text .= "    auto& $step->name = *reinterpret_cast<$type*>(storage_$step->name);\n"
+						. "    scpp_generic::live guard_$step->name{&g_element_$type, storage_$step->name};\n";
+					continue;
+				}
 				if ($step->destructor instanceof lowered_descriptor_drop) {
 					$address = $step->receiver->aggregate ? "const_cast<void*>(static_cast<const void*>($step->name))" : $step->name;
 					$text .= "    scpp_generic::live guard_$step->name{{$step->destructor->descriptor}, $address};\n";
@@ -503,7 +510,7 @@ trait Scalar_Cpp_Function
 				}
 				if ($step->activate_result) {
 					$kind = $step->receiver->type;
-					$type = generic_collection_layout::from($kind)->cpp();
+					$type = lowered_element_layout::native_profile($kind) ? self::result_type($kind) : generic_collection_layout::from($kind)->cpp();
 					if ($slot = $step->receiver->buffer) {
 						$kind = 'compact_' . $slot;
 						$type = self::owner_type($slot);
@@ -967,7 +974,7 @@ trait Scalar_Cpp_Function
 	}
 
 	/** Spell the lowered result identically at its definition and each call. */
-	private static function result_type(string $output): string
+	public static function result_type(string $output): string
 	{
 		if (str_starts_with($output, 'ref_')) return self::result_type(substr($output, 4)) . '*';
 		if (isset(type_registry::MODULE_VALUE_HEADERS[$output]) || isset(lowered_layout::NATIVE_POINTER_FIELDS[$output]) || in_array($output, ['process_channel', 'result_vector_string'], true)) return 'scpp::' . $output;

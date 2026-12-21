@@ -178,6 +178,13 @@ final class Scalar_Llvm
 				if ($projection->aggregate) {
 					$size = "ptrtoint (ptr getelementptr (%$copy, ptr null, i32 1) to i64)";
 					$alignment = "ptrtoint (ptr getelementptr ({ i8, %$copy }, ptr null, i32 0, i32 1) to i64)";
+					if (isset($unit->record_providers[$copy])) {
+						[$acquire, $release] = $unit->record_providers[$copy];
+						$this->definitions .= $this->definition($acquire, "define internal void @g.copy.$copy(ptr %d, ptr %dst, ptr %src)")
+							. $this->definition($release, "define internal void @g.drop.$copy(ptr %d, ptr %dst) nounwind")
+							. "@g_$kind = private constant %g.desc { i64 $size, i64 $alignment, ptr @g.copy.$copy, ptr @g.drop.$copy, ptr null }\n";
+						continue;
+					}
 					$this->definitions .= "define internal void @$assign(ptr %d, ptr %dst, ptr %src) nounwind {\n"
 						. "  %v = load %$copy, ptr %src\n  store %$copy %v, ptr %dst\n  ret void\n}\n"
 						. "define internal void @g.drop.$copy(ptr %d, ptr %slot) nounwind {\n  ret void\n}\n";
@@ -200,6 +207,21 @@ final class Scalar_Llvm
 				if ($projection->native) {
 					$assign = "g.replace.$copy";
 					$move = "g.commit.$copy";
+					if (lowered_element_layout::native_profile($copy) && (!isset(type_registry::NATIVE_STORAGE[$copy]) || $copy === 'exception')) {
+						if ($copy !== 'hash_vector_string_string' && str_starts_with($copy, 'hash_')) {
+							$this->bind_native_optional_hash($copy);
+							$acquire = "scpp_{$copy}_copy";
+						} elseif (in_array($copy, ['nullable_string', 'exception'], true)) $acquire = "scpp_{$copy}_acquire";
+						else $acquire = $this->field_binding($copy, 'acquire');
+						$this->scalar_helpers[$acquire] = "declare void @$acquire(ptr, ptr)\n";
+						$this->scalar_helpers[$copy] = "declare void @scpp_{$copy}_drop(ptr) nounwind\n";
+						$this->scalar_helpers["scpp_{$copy}_move_replace"] = "declare void @scpp_{$copy}_move_replace(ptr, ptr) nounwind\n";
+						$this->definitions .= "define internal void @g.copy.$copy(ptr %d, ptr %dst, ptr %src) {\n"
+							. "  call void @$acquire(ptr %dst, ptr %src)\n  ret void\n}\n"
+							. "define internal void @g.drop.$copy(ptr %d, ptr %slot) nounwind {\n  call void @scpp_{$copy}_drop(ptr %slot)\n  ret void\n}\n"
+							. "@g_$kind = private constant %g.desc { i64 $size, i64 $alignment, ptr @g.copy.$copy, ptr @g.drop.$copy, ptr null }\n";
+						continue;
+					}
 					if (isset(type_registry::NATIVE_STORAGE[$copy])) {
 						$acquire = $this->field_binding($copy, 'acquire');
 						$replace = $this->field_binding($copy, 'stage');
@@ -254,10 +276,11 @@ final class Scalar_Llvm
 				if ($slot < 0) $entry .= "  %p$i = alloca i64\n  %fixed$i = load i64, ptr %raw$i\n  store i64 %fixed$i, ptr %p$i\n";
 			}
 			$params[] = 'ptr %out';
-			$header = "define {$prefix}void @scpp_g_" . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ')' . $force;
+			$header = "define {$prefix}void @scpp_g_" . Lowered_Declarations::symbol($plan->link_name) . '(' . implode(', ', $params) . ')' . $force;
+			unset($external[$plan->link_name]);
 			$this->definitions .= $this->definition($unit->operations[$name], $header, $entry);
 		}
-		foreach (array_diff_key($external, $bodies) as $name => [$descriptors, $inputs]) {
+		foreach ($external as $name => [$descriptors, $inputs]) {
 			$this->definitions .= 'declare void @scpp_g_' . Lowered_Declarations::symbol($name) . '('
 				. str_repeat('ptr, ', $descriptors + $inputs) . "ptr)\n";
 		}
@@ -654,11 +677,18 @@ final class Scalar_Llvm
 		$native_values = [];
 		foreach ($calls as $symbol => $binding) {
 			if ($binding instanceof Llvm_Field_Adapter) {
-				$header = lowered_layout::NATIVE_FIELDS[$binding->type];
+				$header = lowered_layout::NATIVE_FIELDS[$binding->type] ?? match ($binding->type) {
+					'vector_float64' => 'scpp/vectors.hpp',
+					'hash_vector_string_string' => 'scpp/hashes.hpp',
+				};
 				$headers[$header] = "#include <$header>\n";
 				$headers['new'] = "#include <new>\n";
 				$native_values[$binding->type] = true;
 				$bodies .= $binding->body($symbol);
+				$type = $binding->type;
+				if ($binding->operation === 'acquire' && !isset(type_registry::NATIVE_STORAGE[$type])) {
+					$bodies .= "extern \"C\" void scpp_{$type}_move_replace(scpp::$type* dst, scpp::$type* src) noexcept { *dst = static_cast<scpp::$type&&>(*src); }\n";
+				}
 				continue;
 			}
 			if ($binding instanceof Llvm_Result_Dump) {

@@ -812,7 +812,7 @@ trait Lowered_Collections
 			&& ($argument->implementation() instanceof ast_function_declaration || $argument->implementation() instanceof generic_call_binding)) {
 			if ($argument->implementation() instanceof generic_call_binding) {
 				$slot = $this->function->place('vector_string');
-				$this->construct_vector_result($argument, $slot, builtin_drop::vector_string);
+				$this->construct_shared_result($argument, $slot, builtin_drop::vector_string);
 				return $slot;
 			}
 			$slot = $this->string_vector_slot();
@@ -871,7 +871,7 @@ trait Lowered_Collections
 	}
 
 	/** Only newly allocated, disjoint slots enter here. Keep argument cleanup inside the acquisition scope. */
-	private function construct_vector_result(ast_expression $source, scalar_place $slot, builtin_drop $drop): bool
+	private function construct_shared_result(ast_expression $source, scalar_place $slot, builtin_drop|native_destructor $drop): bool
 	{
 		if (!$source instanceof ast_call_expression || !$source->has_direct_signature()
 			|| !$source->implementation() instanceof generic_call_binding) return false;
@@ -926,7 +926,7 @@ trait Lowered_Collections
 			$this->copy_nullable_vector_payload($place, $source);
 			return;
 		}
-		if ($this->construct_vector_result($source, $place, builtin_drop::vector)) return;
+		if ($this->construct_shared_result($source, $place, builtin_drop::vector)) return;
 		$direct = $source instanceof ast_call_expression && $source->reference_origin() === null
 			&& $source->has_direct_signature() && ($source->implementation() instanceof ast_function_declaration || $source->implementation() instanceof generic_call_binding);
 		$hash_read = $source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition;

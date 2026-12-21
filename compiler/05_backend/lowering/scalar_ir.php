@@ -332,6 +332,7 @@ final class scalar_signature
 	public private(set) bool $forwarded = false;
 	public private(set) string $result_slot = 'i64';
 	/** A transparent managed record borrows its sole member's physical provider. */
+	public private(set) bool $managed_output = false;
 	public private(set) ?string $element_member = null;
 	/** @var array<int,string> Field projection for each managed input, independent of the result. */
 	public private(set) array $input_members = [];
@@ -418,7 +419,7 @@ final class scalar_signature
 		}
 		foreach ($plan->inputs as $index => $slot) {
 			$input = $binding->parameter_type($index);
-			if ($input instanceof record_type_definition && Lowered_Declarations::managed_record($input))
+			if (!$plan->storage_only && $input instanceof record_type_definition && Lowered_Declarations::managed_record($input))
 				$this->input_members[$index] = current($input->declaration->fields)->short_name;
 		}
 		foreach ($plan->callbacks as $index => $borrow) {
@@ -477,11 +478,25 @@ final class scalar_signature
 	/** Aggregate slots retain their physical type through the result reload. */
 	private function element_storage(type_definition $type, bool $result): string
 	{
-		if ($type instanceof native_module_value) return $type->name;
+		if ($type instanceof native_field_value) return Scalar_Function_Lowering::native_value_name($type);
+		if ($type instanceof nullable_record_type_definition) {
+			if ($result) $this->managed_output = true;
+			return Lowered_Declarations::optional_record_name($type);
+		}
+		if ($type->integer_value_bits() === 64) return 'i64';
 		if ($type === type_string::instance()) return 'string';
 		if ($layout = generic_collection_layout::of($type)) return $layout->value;
+		if ($kind = Scalar_Function_Lowering::collection_slot($type)) return $kind;
 		if ($owner = Lowered_Declarations::sequence_handle($type)) return $owner->value;
 		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
+			if ($this->shared->storage_only) {
+				$kind = 'r_' . Lowered_Declarations::symbol($type->declaration->name());
+				if ($result) {
+					$this->managed_output = true;
+					$this->output = $kind;
+				}
+				return $kind;
+			}
 			if ($result) {
 				$this->element_member = current($type->declaration->fields)->short_name;
 				if (!$this->shared->fixed_result) $this->output = 'string';

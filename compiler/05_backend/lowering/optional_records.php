@@ -206,7 +206,8 @@ trait Lowered_Optional_Records
 			$this->decode_json_record($source, $binding, $result);
 			return;
 		}
-		if (!$source->has_direct_signature() || !$source->implementation() instanceof ast_function_declaration) {
+		if (!$source->has_direct_signature() || !($source->implementation() instanceof ast_function_declaration
+			|| $source->implementation() instanceof generic_call_binding)) {
 			Scalar_Lowering::unsupported($source);
 		}
 		$this->call($source, $result);

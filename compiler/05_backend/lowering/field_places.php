@@ -151,7 +151,7 @@ trait Lowered_Field_Places
 	{
 		$fn = $site->implementation();
 		$name = $fn instanceof generic_call_binding ? $fn->name() : ($fn->generic_method_origin ?? $fn->generic_origin)->name();
-		$owner = $this->shared_owners[$name];
+		$owner = $this->shared_owners[$name] ?? $fn->generic_family->declaration();
 		$plan = $owner->shared_plan;
 		$types = $fn instanceof generic_call_binding ? $fn->generic_arguments : record_projection::binders($fn);
 		$providers = [];

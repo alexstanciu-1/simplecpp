@@ -67,6 +67,10 @@ final class Library_Build
 				self::write("$dir/$source", $contents);
 				if ($this->llvm && $emitter->runtime_calls) throw new \RuntimeException('Unsupported LLVM library adapter');
 				$objects["$base.o"] = $source;
+				if ($this->llvm && str_contains($contents, 'void @scpp_generic_integer_error(i32 ')) {
+					self::write("$dir/integer_error.cpp", file_get_contents(__DIR__ . '/../05_backend/emit_llvm/native/integer_error.hpp'));
+					$objects['integer_error.o'] = 'integer_error.cpp';
+				}
 			}
 			$rebuilt = $this->archive($dir, $objects);
 			$files = ["$dir/provider.a", ...($session->native_abi?->libraries ?? [])];
@@ -132,6 +136,11 @@ final class Library_Build
 		foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
 			if (!$fn instanceof ast_function_declaration || !$fn->exported) continue;
 			$name = $fn->name();
+			if ($fn->generic_parameters) {
+				require_once __DIR__ . '/../types/library_generic.php';
+				$exports[$name] = library_generic::header($fn);
+				continue;
+			}
 			$parameters = [];
 			foreach ($fn->parameters as $p) {
 				$parameters[] = ['name'=>$p->name(), 'mode'=>'value', 'type'=>'int64'];

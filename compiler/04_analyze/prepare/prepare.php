@@ -4122,7 +4122,7 @@ final class Preparation
 			return;
 		}
 		$key = $file->function_key($call->name);
-		$symbol = $this->symbols->entry($key);
+		$symbol = $file->type_availability->imported($key)?->entry ?? $this->symbols->entry($key);
 		$function = $symbol->declaration();
 		$uses = $call instanceof ast_named_call ? Dependency_Watches::PARAMETER_NAMES : 0;
 		if ($function instanceof ast_function_declaration && $function->is_generic_template()) {
@@ -4378,7 +4378,7 @@ final class Preparation
 			$arguments = [$prepared->type_def()];
 		}
 		foreach (array_values($template->generic_parameters) as $position => $flags) {
-			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $flags, $template->source()->flavor);
+			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $flags, $template instanceof library_generic ? $call->source()->flavor : $template->source()->flavor);
 		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $arguments, $this->symbols, $this->dependencies);
 		$binding = $target instanceof generic_call_binding ? $target : null;

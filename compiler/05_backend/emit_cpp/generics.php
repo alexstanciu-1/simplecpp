@@ -161,12 +161,28 @@ final class Cpp_Generics
 		foreach ($kinds as $kind => $layout) {
 			if (!$layout instanceof lowered_element_layout) continue;
 			$copy = $layout->copy;
-			if (isset(type_registry::NATIVE_STORAGE[$copy])) {
-				$text .= "static_assert(sizeof(scpp::$copy) == $layout->stride && alignof(scpp::$copy) == $layout->alignment);\n"
-					. "static constexpr scpp_generic::descriptor g_$copy{sizeof(scpp::$copy), alignof(scpp::$copy), scpp_generic::copy<scpp::$copy>, scpp_generic::drop<scpp::$copy>, nullptr};\n";
+			if (lowered_element_layout::native_profile($copy)) {
+				$native = Scalar_Cpp::result_type($copy);
+				$text .= "static_assert(sizeof($native) == $layout->stride && alignof($native) == $layout->alignment);\n"
+					. "static constexpr scpp_generic::descriptor g_$copy{sizeof($native), alignof($native), scpp_generic::copy<$native>, scpp_generic::drop<$native>, nullptr};\n";
 			}
 			if ($layout->aggregate) {
-				$text .= "static_assert(sizeof($copy) <= " . shared_generic_plan::SLOT_BYTES . " && alignof($copy) <= 8 && __is_trivially_copyable($copy));\n"
+				if (isset($unit->record_providers[$copy])) {
+					[$acquire, $release] = $unit->record_providers[$copy];
+					// The native object owns its members. One catch releases the complete initialized shell.
+					$assign = clone $acquire;
+					$assign->instructions = array_values(array_filter($assign->instructions, static fn($step) => !$step instanceof lowered_cleanup_local));
+					$text .= $definition($release, "static void release_$copy($copy& dst) noexcept {\n")
+						. $definition($assign, "static void acquire_$copy($copy& dst, const $copy& src) {\n")
+						. "static void drop_$copy(const scpp_generic::descriptor*, void* p) noexcept {\n"
+						. "    auto& dst = *static_cast<$copy*>(p); release_$copy(dst); dst.~$copy();\n}\n"
+						. "static void copy_$copy(const scpp_generic::descriptor* d, void* p, const void* src) {\n"
+						. "    auto& dst = *::new (p) $copy{};\n    try { acquire_$copy(dst, *static_cast<const $copy*>(src)); }\n"
+						. "    catch (...) { drop_$copy(d, p); throw; }\n}\n"
+						. "static constexpr scpp_generic::descriptor g_$kind{sizeof($copy), alignof($copy), copy_$copy, drop_$copy, nullptr};\n";
+					continue;
+				}
+				$text .= "static_assert(__is_trivially_copyable($copy));\n"
 					. "static constexpr scpp_generic::descriptor g_$copy{sizeof($copy), alignof($copy), scpp_generic::copy<$copy>, scpp_generic::drop<$copy>, nullptr};\n";
 			}
 			if ($layout->owner) {
@@ -179,7 +195,7 @@ final class Cpp_Generics
 				continue;
 			}
 			$min = $layout->low === PHP_INT_MIN ? 'INT64_MIN' : (string)$layout->low;
-			$native = str_starts_with($copy, 'compact_') ? Scalar_Cpp::owner_type(substr($copy, 8)) : $layout->native;
+			$native = str_starts_with($copy, 'compact_') ? Scalar_Cpp::owner_type(substr($copy, 8)) : (lowered_element_layout::native_profile($copy) ? Scalar_Cpp::result_type($copy) : $layout->native);
 			$move = $native ? "commit<$native>" : 'relocate_bytes';
 			$assign = $native ? "replace<$native>" : 'replace_bytes';
 			$text .= "static constexpr scpp_generic::element_descriptor g_$kind{g_{$layout->copy}, $min, $layout->high, scpp_generic::$move, scpp_generic::$assign};\n";
@@ -205,7 +221,7 @@ final class Cpp_Generics
 			$force = $unit->visibility?->inline($plan);
 			$prefix = $foreign ? 'extern "C" { extern inline __attribute__((gnu_inline)) ' : 'extern "C" ';
 			if ($force) $prefix .= '__attribute__((always_inline)) ';
-			$header = $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->name) . '(' . implode(', ', $params) . ") {\n";
+			$header = $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->link_name) . '(' . implode(', ', $params) . ") {\n";
 			foreach ($plan->inputs as $i => $slot) {
 				if ($slot < 0) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
 			}
@@ -244,11 +260,11 @@ final class Cpp_Generics
 			$type = Scalar_Cpp::owner_type($owner);
 			$kind = 'compact_' . $owner;
 		}
-		if (isset(type_registry::NATIVE_STORAGE[$kind])) $type = "scpp::$kind";
+		if (lowered_element_layout::native_profile($kind)) $type = Scalar_Cpp::result_type($kind);
 		if ($kind === 'element') $args[] = $step->result;
 		elseif ($step->callee->void) $args[] = 'nullptr';
 		else $args[] = $step->callee->fresh_result ? "storage_$step->result" : ($type ? 'out' : "&$step->result");
-		$call = 'scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ');';
+		$call = 'scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->link_name) . '(' . implode(', ', $args) . ');';
 		if ($setup !== '') $call = "{\n$setup    $call }";
 		if (!$type || $step->callee->fresh_result) return "    $call\n";
 		return "    { alignas($type) unsigned char out[sizeof($type)];\n    $call\n"

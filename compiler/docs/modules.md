@@ -55,6 +55,13 @@ packages from trusted sources. The archive is native code. The required build
 tools include Ninja and ar. The [grouped library test](../tests/compiler_capabilities/libraries/run.sh)
 also requires the scpp_abi_core, scpp_runtime and scpp_llvm_support targets.
 
+Generic free functions use the same package and build commands. For example,
+`export function identity<T>(T $x): T { return $x; }` publishes one shared
+implementation. An installed consumer can call `identity<int>(42)`. The compiler
+generates the public declaration and descriptor requirements in interface.json.
+Ship the whole selected generation. The [generic archive tests](../tests/compiler_capabilities/libraries/generics.sh)
+exercise independent consumers and require the JSON module and sanitizer support.
+
 ## Manifest
 
 A directory means its `module.json`; an explicit manifest path is also accepted.

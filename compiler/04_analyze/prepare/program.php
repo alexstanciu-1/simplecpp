@@ -73,7 +73,7 @@ final class Program_Preparation
 		Source_Frontend::prepare_core_interfaces($symbols, $files);
 		Literal_Declaration_Preparation::declarations($symbols, $dependencies);
 		$method_families = self::declaration_contracts($files, $symbols, $dependencies, reflection: $session?->reflection ?? false);
-		if ($session?->type_availability->library !== null) Library_Exports::validate($files);
+		$exports = $session?->type_availability->library !== null ? Library_Exports::validate($files) : [];
 		Import_Preparation::files($files, $symbols);
 		foreach ($files as $file) {
 			$main = $file->main();
@@ -97,7 +97,7 @@ final class Program_Preparation
 			diagnostic_group::collect($errors, $error);
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
-		self::generic_implementations($method_families, $symbols, $dependencies);
+		self::generic_implementations($method_families, $symbols, $dependencies, exports: $exports);
 		$instances = $dependencies->called_methods();
 		if ($instances !== null) $instances->prepare($symbols, $dependencies);
 		$dependencies->validate_reference_calls();
@@ -157,19 +157,25 @@ final class Program_Preparation
 		return $method_families;
 	}
 
-	/** Complete requested bodies. @param list<ast_generic_record_declaration> $method_families */
+	/** Complete requested bodies. @param list<ast_generic_record_declaration> $method_families
+	 * @param list<ast_function_declaration> $exports */
 	public static function generic_implementations(array $method_families /** list<ast_generic_record_declaration> */, scope $symbols,
-		Dependency_Watches $dependencies, ?preparation_work $work = null): int /** uint32 */
+		Dependency_Watches $dependencies, ?preparation_work $work = null, array $exports = []): int /** uint32 */
 	{
 		Generic_Record_Methods::check_families($method_families, $symbols, $dependencies);
 		$total = $dependencies->generic_record_methods()?->prepare_templates($symbols, $dependencies, $work) ?? 0;
 		do {
 			$methods = $dependencies->generic_record_methods();
-			$functions = $dependencies->generic_functions($methods !== null);
+			$functions = $dependencies->generic_functions($methods !== null || $exports !== []);
 			$graph = null;
 			if ($functions && Generic_Policy::current() !== '') {
 				require_once __DIR__ . '/shared_generics.php';
 				$graph = new Shared_Generics($methods?->templates() ?? []);
+			}
+			foreach ($exports as $export) {
+				if (!$graph?->demand($export, $symbols, $export->dependency_source_key(), null)) {
+					throw new diagnostic($export->source(), $export->byte_start(), 'Unsupported generic export: ' . $export->name());
+				}
 			}
 			$previous_count = ($functions?->count() ?? 0) + ($methods?->count() ?? 0);
 			$prepared = ($functions?->prepare($symbols, $dependencies, $work, $graph) ?? 0)
@@ -289,13 +295,28 @@ final class Receiver_Ownership
 /** Check the public ABI only after canonical declaration signatures have settled. */
 final class Library_Exports
 {
-	/** @param array<string,ast_file_node> $files */
-	public static function validate(array $files): void
+	/** @param array<string,ast_file_node> $files @return list<ast_function_declaration> */
+	public static function validate(array $files): array
 	{
+		$roots = [];
 		foreach ($files as $file) foreach ($file->declaration_nodes as $fn) {
 			if (!$fn instanceof ast_function_declaration || !$fn->exported) continue;
 			$name = $fn->name();
-			if ($fn->generic_parameters || $fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
+			if ($fn->generic_parameters) {
+				if ($fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
+					|| !$fn->return_type_def() instanceof generic_parameter_type) {
+					throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported generic export: $name");
+				}
+				foreach ($fn->parameters as $p) {
+					if (!$p->type_def() instanceof generic_parameter_type || $p->effective_default() !== null
+						|| !in_array($p->mode, [passing_mode::value, passing_mode::readonly_reference], true)) {
+						throw new diagnostic($file->source(), $p->byte_start(), "Unsupported export parameter: $name");
+					}
+				}
+				$roots[] = $fn;
+				continue;
+			}
+			if ($fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
 				|| $fn->return_type_def() !== type_registry::integer()) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
 			foreach ($fn->parameters as $p) {
 				if ($p->mode !== passing_mode::value || $p->effective_default() !== null || $p->type_def() !== type_registry::integer()) {
@@ -303,5 +324,6 @@ final class Library_Exports
 				}
 			}
 		}
+		return $roots;
 	}
 }

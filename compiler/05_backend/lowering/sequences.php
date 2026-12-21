@@ -367,7 +367,7 @@ trait Lowered_Sequences
 		if ($e instanceof ast_call_expression && $e->reference_origin() === null
 			&& $e->type_def() instanceof dense_storage_type && self::sequence_result_element($e->type_def(), !$awaited && $e->runtime_binding() === null)) {
 			$slot = $this->function->place('sequence');
-			if ($this->construct_vector_result($e, $slot, builtin_drop::sequence)) return $slot;
+			if ($this->construct_shared_result($e, $slot, builtin_drop::sequence)) return $slot;
 			$this->sequence_op(sequence_action::initialize, $e->type_def(), $slot);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
 			++$this->next_guard;

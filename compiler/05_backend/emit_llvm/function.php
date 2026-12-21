@@ -333,7 +333,7 @@ trait Scalar_Llvm_Function
 				$helper = "scpp_member_reset_{$cleanup->destructor->value}";
 				$this->scalar_helpers[$helper] = "declare void @$helper(ptr) nounwind\n";
 			}
-			if ($step instanceof lowered_cleanup_local && $step->destructor instanceof lowered_descriptor_drop)
+			if ($step instanceof lowered_cleanup_local && !$step->activate_result && $step->destructor instanceof lowered_descriptor_drop)
 				$used[$step->destructor->descriptor][3] = 'drop';
 			if ($step instanceof lowered_cleanup_local || $step instanceof lowered_string_result) continue;
 			if ($step instanceof lowered_segment_value_slot) {
@@ -1105,13 +1105,14 @@ trait Scalar_Llvm_Function
 				$out = $step->result;
 				$native = $step->callee->output;
 				$slot = $step->callee->fresh_result ? null : ($step->callee->buffers['result'] ?? null);
-				$size = $slot ? sequence_header::compact->value : ($layout?->stride() ?? (type_registry::NATIVE_STORAGE[$native]['size'] ?? null));
+				$size = $step->callee->fresh_result ? null : ($slot ? sequence_header::compact->value
+					: ($layout?->stride() ?? (lowered_element_layout::native_profile($native)['size'] ?? null)));
 				if ($size) {
 					$out = 'generic.out.' . $this->next_access++;
 					$scratch .= "  %$out = alloca i8, i64 $size, align 8\n";
 				}
 				$args[] = $step->callee->void ? 'ptr null' : "ptr %$out";
-				$call = 'void @scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->name) . '(' . implode(', ', $args) . ')';
+				$call = 'void @scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->link_name) . '(' . implode(', ', $args) . ')';
 				$text .= $flow->call($call, '', $actions);
 				if ($slot) {
 					$text .= "  call void @scpp_buffer_replace(ptr @g_buffer_$slot, ptr %$step->result, ptr %$out)\n";

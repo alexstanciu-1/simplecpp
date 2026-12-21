@@ -2,6 +2,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Injective symbol encoding shared by interface validation and emission. */
+final class Link_Identity
+{
+	/** Distinguish qualified names, separators and user names beginning with Q_. */
+	public static function symbol(string $name): string
+	{
+		if (!str_contains($name, '\\') && !str_contains($name, ':') && !str_starts_with($name, 'Q_')) return $name;
+		$parts = preg_split('/(\\\\|::|:)/', $name, flags: PREG_SPLIT_DELIM_CAPTURE);
+		return 'Q_' . implode('_', array_map(static fn($part) => match ($part) {
+			'\\' => 'ns',
+			'::' => 'member',
+			':' => 'internal',
+			default => strlen($part) . '_' . $part,
+		}, $parts));
+	}
+}
+
 /** Imported declarations use ordinary published parameter binding and direct call delivery. */
 final class library_function extends runtime_function
 {
@@ -22,7 +39,7 @@ final class library_function extends runtime_function
 /** A checked immutable generation. Only the direct owner contributes source names. */
 final class library_package
 {
-	/** @param array<string,library_function> $exports @param list<string> $artifacts @param array<string,string> $providers */
+	/** @param array<string,library_function|library_generic> $exports @param list<string> $artifacts @param array<string,string> $providers */
 	private function __construct(public private(set) array $exports, public private(set) array $artifacts,
 		public private(set) array $providers)
 	{
@@ -56,7 +73,13 @@ final class library_package
 		$exports = $artifacts = [];
 		foreach ($meta['functions'] as $key => $row) {
 			if (!is_string($key) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*(?:\\\\[a-zA-Z_][a-zA-Z_0-9]*)*$/D', $key)
-				|| str_starts_with($key, 'scpp\\native\\') || ($row['result'] ?? null) !== 'int64'
+				|| str_starts_with($key, 'scpp\\native\\') || !is_array($row)) throw new \RuntimeException("Invalid exported signature in $name");
+			if (isset($row['generic'])) {
+				require_once __DIR__ . '/library_generic.php';
+				$exports["func:$key"] = new library_generic($name, $key, $row);
+				continue;
+			}
+			if (($row['result'] ?? null) !== 'int64'
 				|| !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) {
 				throw new \RuntimeException("Invalid exported signature in $name");
 			}

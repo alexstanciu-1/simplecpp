@@ -7,11 +7,7 @@
 #include <scpp/output.hpp>
 #include <scpp/string.hpp>
 
-// Only the failure edge crosses the native exception boundary.
-extern "C" [[noreturn]] void scpp_generic_integer_error(int code) {
-    if (code == 0) throw std::out_of_range("integer_cast_out_of_range");
-    throw std::domain_error(code == 1 ? "division_by_zero" : "modulo_by_zero");
-}
+#include "integer_error.hpp"
 
 // A throwing finalizer has already popped itself. Resume at its parent,
 // retaining only the most recent failure until the frame is released.

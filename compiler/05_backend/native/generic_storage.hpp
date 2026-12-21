@@ -1,6 +1,7 @@
 #ifndef SCPP_PRIVATE_GENERIC_STORAGE_HPP
 #define SCPP_PRIVATE_GENERIC_STORAGE_HPP
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <new>
 #include <stdexcept>
@@ -60,6 +61,12 @@ struct integer_descriptor : descriptor {
         return static_cast<std::int64_t>(((value - base) & (high - base)) + base);
     }
 };
+
+// The installed descriptor ABI and LLVM's %g.desc use this LP64 prefix.
+static_assert(sizeof(descriptor) == 40 && alignof(descriptor) == 8);
+static_assert(offsetof(descriptor, stride) == 0 && offsetof(descriptor, alignment) == 8);
+static_assert(offsetof(descriptor, copy) == 16 && offsetof(descriptor, drop) == 24);
+static_assert(offsetof(descriptor, arguments) == 32 && sizeof(integer_descriptor) == 56);
 
 // Checked integer words expose only the native bytes of the destination slot.
 inline const unsigned char* slot_bytes(const std::int64_t& word, std::uint64_t stride) noexcept {

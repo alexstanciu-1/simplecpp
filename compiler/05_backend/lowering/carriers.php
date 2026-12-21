@@ -481,7 +481,8 @@ trait Lowered_Carriers
 				$this->buffer_operation($source, $destination);
 				return;
 			}
-			if ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration) {
+			if ($source instanceof ast_call_expression && $source->has_direct_signature()
+				&& ($source->implementation() instanceof ast_function_declaration || $source->implementation() instanceof generic_call_binding)) {
 				$this->call($source, $destination);
 				return;
 			}

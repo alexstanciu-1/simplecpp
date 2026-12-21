@@ -59,6 +59,10 @@ final class structured_unit
 	public array $operations = [];
 	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|true> Interned physical projections used by this source. */
 	public array $descriptors = [];
+	/** @var array<string,array{scalar_function,scalar_function}> Consumer-owned copy and release operations. */
+	public array $record_providers = [];
+	/** @var array<string,lowered_layout> */
+	public array $provider_layouts = [];
 	/** @var array<string,array{array,int}> Ordered projections and input arity of direct calls. */
 	public private(set) array $shared_imports = [];
 
@@ -87,7 +91,7 @@ final class structured_unit
 		}
 		if (str_starts_with($kind, 'element_')) {
 			$layout = new lowered_element_layout(substr($kind, 8));
-			if (!$layout->aggregate && !$layout->owner && !isset(type_registry::NATIVE_STORAGE[$layout->copy])) $this->descriptor($layout->copy);
+			if (!$layout->aggregate && !$layout->owner && !lowered_element_layout::native_profile($layout->copy)) $this->descriptor($layout->copy);
 			$this->descriptors[$kind] = $layout;
 			return;
 		}
@@ -106,8 +110,9 @@ final class structured_unit
 	public function collect_shared(scalar_function $body): void
 	{
 		foreach ($body->shared_calls as $call) {
+			if (!$call->forwarded) $this->provider_layouts += $body->layouts;
 			if (!$call->forwarded) foreach ($call->descriptors as $kind) if ($kind !== null && !str_starts_with($kind, 'init_') && !str_starts_with($kind, 'buffer_')) $this->descriptor($kind);
-			$this->shared_imports[$call->shared->name] = [$call->shared->projections(), count($call->inputs)];
+			$this->shared_imports[$call->shared->link_name] = [$call->shared->projections(), count($call->inputs)];
 		}
 		foreach ($body->closures as $closure) $this->collect_shared($closure);
 	}

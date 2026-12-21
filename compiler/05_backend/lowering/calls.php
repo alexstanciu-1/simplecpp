@@ -142,8 +142,10 @@ trait Scalar_Calls
 				$signature->forward_providers($plan, $providers);
 				return $signature;
 			}
-			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? 'i64';
-			if ($result instanceof native_module_value) $output = self::native_value_name($result);
+			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? self::collection_slot($result) ?? 'i64';
+			if ($result instanceof native_field_value) $output = self::native_value_name($result);
+			if ($result instanceof nullable_record_type_definition) $output = $this->optional_record_layout($result, $site)->name;
+			if (carrier_storage::of($result) === carrier_storage::nullable_text) $output = 'nullable_string';
 			$buffers = [];
 			if ($output === generic_collection_layout::compact->value) {
 				$output = 'sequence';
@@ -489,7 +491,7 @@ trait Scalar_Calls
 	private function direct_delivery(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
 		?ast_function_declaration $callee): string|scalar_place
 	{
-		if ($signature->element_member !== null && !$signature->shared->fixed_result && $destination === null) return $this->record_source($site);
+		if (($signature->managed_output || $signature->element_member !== null) && !$signature->shared->fixed_result && $destination === null) return $this->record_source($site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
 		if ($destination === null && $signature->shared && isset(type_registry::NATIVE_STORAGE[$signature->output]))
 			return $this->native_snapshot($site->type_def(), $site, value_conversion::identity);
@@ -596,6 +598,17 @@ trait Scalar_Calls
 	/** Publish one whole value from either a projected method or a free function. @param list<scalar_place> $ordered */
 	private function deliver_element(scalar_signature $signature, array $ordered, ?scalar_place $destination): string
 	{
+		if ($signature->managed_output) {
+			$fresh = $this->function->place($signature->output);
+			$signature->construct_into($fresh);
+			$this->function->define(scalar_opcode::call, $ordered, $signature, $fresh);
+			$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop('element_' . $fresh->type), $fresh, activate_result: true);
+			++$this->next_guard;
+			if ($this->function->layouts[$fresh->type]->optional_payload !== null) {
+				$this->copy_optional_record($this->optional_record_parts($destination), $this->optional_record_parts($fresh), consume: true, fresh: true);
+			} else $this->copy_record($destination, $fresh, move_strings: true, transfer_members: true, fresh: true);
+			return $destination->name;
+		}
 		if ($signature->element_member !== null && !$signature->shared->fixed_result && $destination !== null) {
 			$member = $this->function->field($destination, $signature->element_member);
 			$fresh = $this->function->place('string');
@@ -813,7 +826,16 @@ trait Scalar_Calls
 					$args[$slot] = $this->reference($operand);
 					continue;
 				}
-				if (isset($target->physical_inputs[$slot]) && $input instanceof native_module_value) {
+				if (isset($target->physical_inputs[$slot]) && self::error_type($input) === 'exception') {
+					$args[$slot] = $this->native_value_slot('exception');
+					$this->function->define(scalar_opcode::error_assign, [$args[$slot], $this->error_value($operand, 'exception', $conversion)]);
+					continue;
+				}
+				if ($signature->inputs[$slot] === 'value' && $input instanceof hash_type_definition && ($table = self::table_drop($input))) {
+					$args[$slot] = $this->hash_snapshot($input, $table, $operand);
+					continue;
+				}
+				if ((isset($target->physical_inputs[$slot]) && $input instanceof native_snapshot_value) || ($signature->inputs[$slot] === 'value' && self::collection_slot($input) !== null)) {
 					$args[$slot] = $this->native_snapshot($input, $operand, $conversion);
 					continue;
 				}

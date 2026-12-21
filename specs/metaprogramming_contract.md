@@ -353,3 +353,5 @@ from a borrowed lifetime. Preserve restrictions on other storage contexts.
 Resolve concrete operations statically. Missing field evidence must be
 diagnosed before emission. Never infer trivial copying from size or an
 infallible constructor from pointer-shaped storage.
+
+For [authored library exports](authored_libraries.md#descriptor-based-free-functions), the declaration itself roots the shared algorithm and its private callees. The local concrete fallback is unavailable across the public binary boundary. A caller supplies the published physical requirements after checking the semantic constraints.

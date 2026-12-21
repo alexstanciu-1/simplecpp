@@ -70,7 +70,7 @@ final class compilation_session
 	}
 
 	/** METHODS */
-	/** @param array<string,library_function> $imports @param array<string,string> $providers */
+	/** @param array<string,library_function|library_generic> $imports @param array<string,string> $providers */
 	public function configure_library(?string $owner, array $imports, array $providers = []): void
 	{
 		$this->library_providers = $providers;

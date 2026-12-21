@@ -1006,14 +1006,7 @@ final class Lowered_Declarations
 	/** Keep simple identifiers readable and encode all qualified names without collisions. */
 	public static function symbol(string $name): string
 	{
-		if (!str_contains($name, '\\') && !str_contains($name, ':') && !str_starts_with($name, 'Q_')) return $name;
-		$parts = preg_split('/(\\\\|::|:)/', $name, flags: PREG_SPLIT_DELIM_CAPTURE);
-		return 'Q_' . implode('_', array_map(static fn($part) => match ($part) {
-			'\\' => 'ns',
-			'::' => 'member',
-			':' => 'internal',
-			default => strlen($part) . '_' . $part,
-		}, $parts));
+		return Link_Identity::symbol($name);
 	}
 
 	/** Direct handle storage. Inline records and narrowed views have no direct owner slot. */

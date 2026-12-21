@@ -27,6 +27,8 @@ final class shared_generic_plan
 	public const int FRAME_BYTES = 2048;
 
 	/** PROPERTIES */
+	public private(set) string $link_name;
+
 	/** @var list<int> Required descriptor positions, sorted in declaration order. */
 	public private(set) array $needs = [];
 	/** @var array<string,true> Physical obligations for concrete qualification. */
@@ -48,6 +50,7 @@ final class shared_generic_plan
 		public private(set) array $callbacks = [], public private(set) bool $vector_output = false, bool $insert = false,
 		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false)
 	{
+		$this->link_name = $name;
 		if ($buffer) $this->uses['buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
@@ -60,6 +63,12 @@ final class shared_generic_plan
 	}
 
 	/** METHODS */
+	public function qualify(string $module, bool $public): void
+	{
+		$this->link_name = library_function::identity($module, $this->name, $public);
+	}
+
+
 	public function observe_call(self $child): void
 	{
 		$this->callees[$child->name] = $child->convention();
@@ -206,7 +215,7 @@ final class Shared_Generics
 
 	/** METHODS */
 	/** Keep the specialized reference for declarations outside the measured address convention. */
-	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding|ast_function_declaration $binding): ?shared_generic_plan
+	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding|ast_function_declaration|null $binding): ?shared_generic_plan
 	{
 		$pending = $owners = $active = [];
 		$root_name = $origin->generic_summary?->name ?? $origin->name();
@@ -222,12 +231,18 @@ final class Shared_Generics
 			}
 			if (isset($active[$name]) && $mapping !== $active[$name]) return null;
 			if (isset($pending[$name]) || isset($this->plans[$name])) continue;
+			if ($fn instanceof library_generic) {
+				$this->plans[$name] = $summary;
+				continue;
+			}
 			$active[$name] = $mapping;
 			$queue[] = [$fn, null];
 			$pending[$name] = clone $summary;
+			$module = $fn->root()->type_availability->library;
+			if ($module !== null) $pending[$name]->qualify($module, $fn->exported);
 			$owners[$name] = $fn;
 			foreach ($summary->edges as $edge) {
-				$target = $this->methods[$edge->target] ?? $symbols->resolve('func:' . $edge->target);
+				$target = $this->methods[$edge->target] ?? $fn->root()->type_availability->imported('func:' . $edge->target) ?? $symbols->resolve('func:' . $edge->target);
 				$child = $target?->generic_summary;
 				if (!$child || ($child->destinations && $summary->shapes)
 					|| $child->callbacks || $child->vector_output || ($child->equality && !$summary->record) || $child->optional) return null;
@@ -267,7 +282,7 @@ final class Shared_Generics
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
 		if ($binding instanceof ast_function_declaration) {
 			if (!$root->record?->supplies($binding, $root->uses)) return null;
-		} elseif ($root->record || !$binding->supplies($root)) return null;
+		} elseif ($root->record || ($binding && !$binding->supplies($root))) return null;
 		$this->plans += $pending;
 		$this->owners += $owners;
 		if ($this->policy !== 'shared' && $binding instanceof generic_call_binding) $this->roots[$source][$root_name] = true;
@@ -310,7 +325,7 @@ final class Shared_Generics
 					$todo[] = [$name, true];
 
 					$plan = $this->plans[$name];
-					if (count($chain) >= 4 || $plan->snapshots > 2) continue 2;
+					if (!isset($this->owners[$name]) || count($chain) >= 4 || $plan->snapshots > 2) continue 2;
 					$chain[$name] = $plan;
 					foreach ($plan->edges as $edge) $todo[] = [$edge->target, false];
 					if (!isset($selected[$name])) $cost += max(1, $plan->cost) + count($plan->inputs) + 2 * $plan->snapshots;

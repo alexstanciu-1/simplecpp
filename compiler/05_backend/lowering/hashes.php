@@ -422,6 +422,20 @@ trait Lowered_Hashes
 		return null;
 	}
 
+	/** Reuse the ordinary table slot for a by-value descriptor. */
+	public static function table_drop(type_definition $type): ?builtin_drop
+	{
+		return self::word_hash_storage($type) ?? self::record_hash($type) ?? self::application_hash_result($type) ?? self::owner_hash_kind($type);
+	}
+
+	public static function collection_slot(type_definition $type): ?string
+	{
+		if (self::published_text_collection($type) && $type instanceof hash_type_definition) return self::native_value_name($type);
+		if ($type instanceof hash_type_definition) return lowered_record_table::from($type)?->name ?? self::table_drop($type)?->value;
+		if (self::nullable_native_vector($type) || self::nullable_hash($type) || $type instanceof type_vector_float64) return self::native_value_name($type);
+		return null;
+	}
+
 	/** Select the builtin storage kind for an admitted record hash. */
 	public static function record_hash(type_definition $type): ?builtin_drop
 	{
@@ -636,6 +650,7 @@ trait Lowered_Hashes
 	/** Populate the destination using the resolved key and value operations. */
 	private function initialize_hash(scalar_place $slot, builtin_drop $kind, ast_expression $src): void
 	{
+		if ($this->construct_shared_result($src, $slot, $kind)) return;
 		if (($moved = self::moved_source($src)) !== null)
 			$src = $moved;
 		$src = $this->awaited_operand($src);

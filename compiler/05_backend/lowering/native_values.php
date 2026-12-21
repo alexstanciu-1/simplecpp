@@ -190,7 +190,12 @@ trait Lowered_Native_Values
 		if ($source instanceof ast_name_expression || ($source instanceof ast_field_expression && $source->receiver instanceof ast_name_expression)) {
 			return $this->opaque_slot($type, $this->reference($source));
 		}
-		if (!field_lifetime::guarded($name = self::native_value_name($type))) return null;
+		$name = self::native_value_name($type);
+		if ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof generic_call_binding) {
+			$slot = $this->function->place($name);
+			if ($this->construct_shared_result($source, $slot, type_registry::native_destructor($name))) return $slot;
+		}
+		if (!field_lifetime::guarded($name)) return null;
 		if ($source instanceof ast_match_expression || ($source instanceof ast_ternary_expression && $source->when_true !== null)) {
 			$slot = $this->guarded_native_slot($name);
 			$this->write_conditional($source, function (ast_expression $arm, int $convert) use ($slot, $type) {
@@ -454,6 +459,10 @@ trait Lowered_Native_Values
 		}
 		if ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
 			$this->function->instructions[] = $this->native_collection_call($source->receiver, 'at', $source->index, $slot);
+			return;
+		}
+		if ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof generic_call_binding) {
+			$this->call($source, $slot);
 			return;
 		}
 		if (($source instanceof ast_call_expression || $source instanceof ast_new_expression) && ($fn = $this->runtime_binding($source, $type)) !== null) {

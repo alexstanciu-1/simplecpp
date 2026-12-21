@@ -10,6 +10,10 @@ final class Llvm_Generic_Lifetime
 	public static function drop(lowered_cleanup_local $local): string
 	{
 		$d = $local->destructor->descriptor;
+		if ($local->activate_result) {
+			$kind = $local->receiver->type;
+			return "  call void @g.drop.$kind(ptr @g_$d, ptr %$local->name) nounwind\n";
+		}
 		$fn = ($d === 'd0' ? 'drop' : "$d.drop");
 		return "  call void %$fn(ptr %$d, ptr %$local->name) nounwind\n";
 	}

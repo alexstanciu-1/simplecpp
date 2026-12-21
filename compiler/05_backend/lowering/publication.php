@@ -335,6 +335,15 @@ final class Lowering_Publication
 		foreach ($units as $path => $_unit) {
 			$functions = $this->pending[$path] ?? [];
 			foreach ($functions as $key => $_) $_unit->collect_shared($this->lower($path, $key));
+			foreach ($_unit->descriptors as $descriptor) {
+				if (!$descriptor instanceof lowered_element_layout || !$descriptor->aggregate) continue;
+				$name = $descriptor->copy;
+				if (!($_unit->provider_layouts[$name] ?? null)?->managed_value) continue;
+				foreach ([true, false] as $copy) {
+					$_unit->record_providers[$name][] = (new Scalar_Function_Lowering([], $this->layouts))
+						->record_provider($_unit->provider_layouts, $name, $copy);
+				}
+			}
 		}
 		return $units;
 	}
