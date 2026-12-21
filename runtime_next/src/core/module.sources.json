@@ -1,0 +1,10 @@
+{
+    "generated": true,
+    "modules": {
+        "sdk-core": {
+            "calls.phs": "php",
+            "leaf.phs": "php",
+            "main.phs": "php"
+        }
+    }
+}

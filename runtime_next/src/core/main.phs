@@ -1,0 +1,2 @@
+if (native_leaf(8) !== 3) { return 9; }
+return check_core();

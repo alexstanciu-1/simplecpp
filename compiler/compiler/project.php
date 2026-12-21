@@ -38,6 +38,7 @@ final class Project_Compiler
 		$candidate = (new Module_Loader($this->runtime))->load($path, $output_directory);
 		$candidate->entry->expressions?->restore_sites($provider_sites);
 		$selection_changed = $previous !== null && (!$candidate->type_availability->same_as($previous->type_availability)
+			|| $candidate->native_abi?->fingerprint !== $previous->native_abi?->fingerprint
 			|| $candidate->generated_target !== $previous->generated_target);
 		// Providers may depend on any prepared model in their module.
 		$selection_changed = $selection_changed || ($previous !== null && $candidate->entry->expressions?->fingerprint !== $previous->entry->expressions?->fingerprint);

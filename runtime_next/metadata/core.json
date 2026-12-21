@@ -1,0 +1,30 @@
+{
+  "units": ["calls.phs", "leaf.phs"],
+  "namespace": "scpp\\native\\libc",
+  "headers": ["stdlib.h", "unistd.h", "strings.h", "string.h", "time.h"],
+  "records": {
+    "timespec": {"fields":{"tv_nsec":"long"}, "initialization":"zero"}
+  },
+  "roles": {
+    "memory.allocate": {"symbol":"malloc", "parameters":["size_t"], "result":"void*"},
+    "memory.release": {"symbol":"free", "parameters":["void*"], "result":"void"}
+  },
+  "functions": {
+    "first_bit": {
+      "symbol":"ffsll", "inputs":["int"], "arguments":[["long long",0]], "result":"int"
+    },
+    "write_stdout": {
+      "symbol":"write", "inputs":["string"], "arguments":[["int",{"constant":1}],["const void*","data:0"],["size_t","length:0"]], "result":"ssize_t"
+    },
+    "prefix_length": {
+      "symbol":"strnlen", "inputs":["string"], "arguments":[["const char*","data:0"],["size_t","length:0"]], "result":"size_t"
+    },
+    "monotonic_part": {
+      "symbol":"clock_gettime", "inputs":[], "arguments":[["clockid_t",{"constant":"CLOCK_MONOTONIC"}],["timespec*","record"]],
+      "record":"timespec", "read_on_success":"tv_nsec", "result":"int"
+    },
+    "allocation_probe": {
+      "service":"memory.allocate", "release":"memory.release", "inputs":[], "arguments":[["size_t",{"constant":64}]]
+    }
+  }
+}

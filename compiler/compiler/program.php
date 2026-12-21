@@ -44,7 +44,7 @@ final class Program_Frontend
 		try
 		{
 			foreach ($units as $unit) {
-				$unit->ast = $frontend->collect($load($unit, $snapshots), $publication, $session->type_availability);
+				$unit->ast = $frontend->collect($load($unit, $snapshots), $publication, $session->availability_for($unit));
 			}
 			$files = $session->files();
 			$replaced = Source_Frontend::file_body_replacements($files, $session);

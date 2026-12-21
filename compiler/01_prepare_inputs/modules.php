@@ -27,6 +27,7 @@ final class compilation_session
 	public private(set) bool $group_async_methods;
 	/** Native shared-owning immutable type export selection for this application. */
 	public private(set) type_availability $type_availability;
+	public private(set) ?native_abi_package $native_abi;
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
 	 * Native shared-owning; retains prior syntax generations.
@@ -60,12 +61,19 @@ final class compilation_session
 		$this->preparation_work = new preparation_work();
 		$this->modules = $modules;
 		$this->type_availability = new type_availability(array_values(array_map(static fn(module $module): string => $module->name, $modules)), $general_api);
+		$this->native_abi = native_abi_package::load($entry);
 		$this->entry = $entry;
 		$this->cpp_namespace = $cpp_namespace;
 		$this->group_async_methods = $group_async_methods;
 	}
 
 	/** METHODS */
+	public function availability_for(source_unit $unit): type_availability
+	{
+		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $this->type_availability->with_native($this->native_abi);
+		return $this->type_availability;
+	}
+
 	/** Source keys retain the existing single-module bundle spelling. */
 	public function source_key(source_unit $source): string
 	{

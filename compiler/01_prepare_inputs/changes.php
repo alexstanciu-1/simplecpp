@@ -86,7 +86,8 @@ final class Project_Changes
 			ksort($sources, \SORT_STRING);
 			$modules[$name] = new project_module_inputs($module->root, $module->type, $module->manifest, $module->artifacts,
 				$dependencies, $sources, $module === $session->entry ? $session->generated_target : null,
-				$module === $session->entry ? $module->expressions?->fingerprint : null);
+				$module === $session->entry ? $module->expressions?->fingerprint : null,
+				$module === $session->entry ? $session->native_abi?->fingerprint : null);
 			if (($module === $session->entry) && ($module->manifest !== null)) {
 				self::file($module->manifest, $files);
 			}
@@ -96,6 +97,7 @@ final class Project_Changes
 				if (self::digest($path) !== $digest) throw new \RuntimeException('Expression provider changed during compilation; retry');
 			}
 		}
+		foreach ($session->native_abi?->inputs ?? [] as $input) self::file($input, $files);
 		self::file($facts, $files);
 		self::scan(dirname(__DIR__), $files, null, $visited, true, $dependency_roots);
 		$other_inputs = array_diff_key($files, $source_paths);

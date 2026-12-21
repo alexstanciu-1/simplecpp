@@ -17,7 +17,7 @@ abstract class Cpp_Bundle_Assembly
 				$native[] = $unit->module->root . '/' . $unit->path;
 			}
 		}
-		$links = [];
+		$links = $program->session?->native_abi?->libraries ?? [];
 		foreach (array_reverse($program->session?->modules ?? [], true) as $module) {
 			if ($module !== $program->session->entry) {
 				$links = array_merge($links, $module->artifacts);

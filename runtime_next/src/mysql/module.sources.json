@@ -1,0 +1,9 @@
+{
+    "generated": true,
+    "modules": {
+        "sdk-mysql": {
+            "calls.phs": "php",
+            "main.phs": "php"
+        }
+    }
+}

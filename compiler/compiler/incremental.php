@@ -80,7 +80,7 @@ final class Incremental_Frontend
 				$prior = $old[$path] ?? null;
 				unset($old[$path]);
 				$unit->status = $prior === null ? change_status::added : change_status::changed;
-				if (($prior !== null) && ($prior->ast !== null) && ($prior->mtime === $unit->mtime)
+				if (($prior !== null) && ($prior->ast !== null) && $prior->ast->type_availability->same_as($candidate->availability_for($unit)) && ($prior->mtime === $unit->mtime)
 					&& ($prior->size === $unit->size) && ($prior->flavor === $unit->flavor)
 					&& ($prior->module->name === $unit->module->name) && ($prior->module->type === $unit->module->type)
 					&& ($previous_read === null || !Project_Changes::needs_confirmation($unit->mtime, $previous_read)
@@ -89,7 +89,7 @@ final class Incremental_Frontend
 					$unit->ast = $prior->ast;
 				}
 				else {
-					$unit->ast = $frontend->collect(Program_Loader::load($unit), availability: $candidate->type_availability);
+					$unit->ast = $frontend->collect(Program_Loader::load($unit), availability: $candidate->availability_for($unit));
 					$changed[$candidate->source_key($unit)] = $unit->ast;
 					if ($prior?->ast !== null) {
 						$retired[] = $prior->ast;

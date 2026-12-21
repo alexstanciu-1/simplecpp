@@ -7,6 +7,7 @@ namespace scpp\compiler;
 final class type_availability
 {
 	/** PROPERTIES */
+	private ?native_abi_package $native = null;
 	/** @var bool[] Native owning membership index; no module or session references. */
 	private array $modules /** array<string,bool> */;
 
@@ -20,6 +21,14 @@ final class type_availability
 	}
 
 	/** METHODS */
+	/** Only reviewed SDK units receive the package's private declarations. */
+	public function with_native(native_abi_package $package): self
+	{
+		$copy = clone $this;
+		$copy->native = $package;
+		return $copy;
+	}
+
 	/** Null denotes an always-available export. */
 	public function allows(?string $module): bool
 	{
@@ -29,6 +38,7 @@ final class type_availability
 	/** Select a published free name under this project's source-surface policy. */
 	public function runtime_function(string $key, flavor $flavor): published_runtime_call|inferred_runtime_factory|null
 	{
+		if (str_starts_with($key, 'func:scpp\\native\\')) return $this->native?->resolve($key);
 		if ($flavor === flavor::php && isset($this->modules['compiler-private-frontend']) && str_starts_with($key, 'func:host_')) {
 			require_once __DIR__ . '/../examples/retained_frontend/socket/bindings.php';
 			$binding = private_frontend_binding($key);
@@ -48,6 +58,6 @@ final class type_availability
 	/** Compare immutable selections before sharing a retained syntax generation. */
 	public function same_as(self $other): bool
 	{
-		return $this->general_api === $other->general_api && $this->modules === $other->modules;
+		return $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
 	}
 }

@@ -19,6 +19,9 @@ final class Import_Preparation
 		foreach ($files as $file) $traits += $file->trait_context->origins ?? [];
 		foreach ($files as $file)
 		{
+			if (str_starts_with(($file->scope->namespace ?? '') . '\\', 'scpp\\native\\')) {
+				$errors[] = new diagnostic($file->source(), 0, 'Reserved native namespace');
+			}
 			foreach ($file->imports as $import)
 			{
 				$message = self::error($file, $import, $symbols, $traits);

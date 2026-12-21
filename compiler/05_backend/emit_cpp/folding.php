@@ -56,7 +56,7 @@ final class Cpp_Scalar_Uses
 				$this->count($step->right);
 			} elseif ($step instanceof lowered_runtime_call) {
 				foreach ($step->arguments as $arg) {
-					$this->count($arg->value);
+					if ($arg->kind !== 'static_bytes') $this->count($arg->value);
 					foreach ($arg->captures as $capture) $this->count($capture);
 				}
 			} elseif ($step instanceof scalar_instruction) {

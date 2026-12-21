@@ -814,7 +814,7 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_runtime_call) {
-				$text .= '  ' . ($step->result === null ? '' : $step->result->name . ' = ') . 'call.runtime.' . ($step->result?->type ?? 'void') . " $step->operation " . implode(', ', array_map(fn($arg) => $arg->kind . ' ' . ($arg->value instanceof scalar_place ? $arg->value->name : $arg->value), $step->arguments)) . "\n";
+				$text .= '  ' . ($step->result === null ? '' : $step->result->name . ' = ') . 'call.runtime.' . ($step->result?->type ?? 'void') . " $step->operation " . implode(', ', array_map(fn($arg) => $arg->kind . ' ' . ($arg->kind === 'static_bytes' ? bin2hex($arg->value) : ($arg->value instanceof scalar_place ? $arg->value->name : $arg->value)), $step->arguments)) . "\n";
 				continue;
 			}
 			if ($step instanceof lowered_string_init) {

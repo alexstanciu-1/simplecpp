@@ -81,7 +81,7 @@ final class project_module_inputs implements bundle_record
 		array $dependencies /** list<string> */,
 		array $sources /** array<string,project_source_stamp> */,
 		?string $generated_target,
-		?string $expression_version)
+		?string $expression_version, public private(set) ?string $native_abi_version = null)
 	{
 		$this->root = $root;
 		$this->type = $type;
@@ -103,6 +103,7 @@ final class project_module_inputs implements bundle_record
 		$out->field('dependencies', $this->dependencies);
 		$out->field('sources', array_map(bundle_field_writer::record(...), $this->sources));
 		if ($this->generated_target !== null) $out->field('generated_target', $this->generated_target);
+		if ($this->native_abi_version !== null) $out->field('native_abi_version', $this->native_abi_version);
 		if ($this->expression_version !== null) $out->field('expression_version', $this->expression_version);
 	}
 
@@ -115,7 +116,7 @@ final class project_module_inputs implements bundle_record
 			$sources[$path] = new project_source_stamp($stamp->flavor, $stamp->stat, $digest);
 		}
 		return new self($this->root, $this->type, $this->manifest, $this->artifacts, $this->dependencies,
-			$sources, $this->generated_target, $this->expression_version);
+			$sources, $this->generated_target, $this->expression_version, $this->native_abi_version);
 	}
 }
 
@@ -200,6 +201,7 @@ final class project_input_snapshot implements bundle_record
 		foreach ($row['modules'] as $name => $module) {
 			if (!is_array($module['artifacts'] ?? null) || (isset($module['manifest']) && !is_string($module['manifest']))
 				|| (isset($module['generated_target']) && !is_string($module['generated_target']))
+				|| (isset($module['native_abi_version']) && !is_string($module['native_abi_version']))
 				|| (isset($module['expression_version']) && !is_string($module['expression_version']))) return null;
 			$sources = [];
 			foreach ($module['sources'] as $path => $source) {
@@ -207,7 +209,7 @@ final class project_input_snapshot implements bundle_record
 					new file_stat($source['mtime'], $source['size']), $source['sha256'] ?? null);
 			}
 			$modules[$name] = new project_module_inputs($module['root'], $module['type'], $module['manifest'] ?? null,
-				$module['artifacts'], $module['dependencies'], $sources, $module['generated_target'] ?? null, $module['expression_version'] ?? null);
+				$module['artifacts'], $module['dependencies'], $sources, $module['generated_target'] ?? null, $module['expression_version'] ?? null, $module['native_abi_version'] ?? null);
 		}
 		$other = array_map(static fn(array $stat /** array{mtime:int,size:int} */): file_stat => new file_stat($stat['mtime'], $stat['size']), $row['other_inputs']);
 		return new self($row['php'], $row['entry'], $row['reflection'], $row['general_api'], $row['group_async_methods'],

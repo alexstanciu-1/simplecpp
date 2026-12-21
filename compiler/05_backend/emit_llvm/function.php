@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/native_abi.php';
 require_once __DIR__ . '/boxed.php';
 require_once __DIR__ . '/parallel.php';
 require_once __DIR__ . '/structured.php';
@@ -10,6 +11,7 @@ require_once __DIR__ . '/structured.php';
 /** Render individual function definitions and their operands. */
 trait Scalar_Llvm_Function
 {
+	use Llvm_Native_Abi;
 	use Llvm_Parallel, Llvm_Boxes;
 
 	/** Use the caller's unwind edge for a zero divisor. Keep the signed minimum case defined in IR. */
@@ -558,6 +560,10 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_runtime_call) {
+				if ($step->abi !== null) {
+					$text .= $this->native_abi($step, $flow, $actions, $scratch);
+					continue;
+				}
 				$this->uses_string_storage = true;
 				$symbol = 'scpp_runtime_' . $step->access->name . '_' . ($step->result?->type ?? 'void') . '_' . implode('_', array_column($step->arguments, 'kind')) . '_' . bin2hex($step->operation);
 				if ($step->policy_argument !== null) $symbol .= '_' . hash('sha256', $step->policy_argument);

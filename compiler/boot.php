@@ -76,6 +76,7 @@ require_once __DIR__ . '/types/definition.php';
 require_once __DIR__ . '/types/async.php';
 require_once __DIR__ . '/types/callback.php';
 require_once __DIR__ . '/types/runtime.php';
+require_once __DIR__ . '/types/native_abi.php';
 require_once __DIR__ . '/types/generator.php';
 require_once __DIR__ . '/types/struct.php';
 require_once __DIR__ . '/types/exception.php';

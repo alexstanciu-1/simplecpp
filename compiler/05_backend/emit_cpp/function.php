@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/native_abi.php';
 require_once __DIR__ . '/../native/runtime_expression.php';
 
 require_once __DIR__ . '/boxed.php';
@@ -14,6 +15,7 @@ require_once __DIR__ . '/conditions.php';
 /** Render individual function definitions and their operands. */
 trait Scalar_Cpp_Function
 {
+	use Cpp_Native_Abi;
 	use Cpp_Parallel, Cpp_Conditions, Cpp_Boxes, Cpp_Errors;
 
 	private Cpp_Scalar_Uses $uses;
@@ -391,6 +393,10 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_runtime_call) {
+				if ($step->abi !== null) {
+					$text .= $this->native_abi($step);
+					continue;
+				}
 				foreach ($step->adapter?->headers ?? [] as $header) $this->module_headers[$header] = "#include <$header>\n";
 				$this->module_headers[$step->header] = "#include <$step->header>\n";
 				$declaration = $step->access === native_access::construct || $step->result?->type === 'string' ? 'scpp::' . $step->result->type . ' ' : '';

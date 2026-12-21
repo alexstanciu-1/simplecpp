@@ -67,10 +67,18 @@ final class lowered_native_adapter
 }
 
 /** Native binding with its arguments in parameter order and an explicit destination. */
-final readonly class lowered_runtime_call implements lowered_operation
+final class lowered_runtime_call implements lowered_operation
 {
-	/** @param lowered_runtime_argument[] $arguments */
-	public function __construct(public string $operation, public string $header, public array $arguments, public ?scalar_place $result, public native_access $access = native_access::function_call, public ?lowered_native_adapter $adapter = null, public bool $float_result_bits = false, public ?string $policy_argument = null)
+	/** @param lowered_runtime_argument[] $arguments @param array<string,mixed>|null $abi */
+	public function __construct(public private(set) string $operation,
+		public private(set) string $header,
+		public private(set) array $arguments,
+		public private(set) ?scalar_place $result,
+		public private(set) native_access $access = native_access::function_call,
+		public private(set) ?lowered_native_adapter $adapter = null,
+		public private(set) bool $float_result_bits = false,
+		public private(set) ?string $policy_argument = null,
+		public private(set) ?array $abi = null)
 	{
 	}
 
@@ -339,6 +347,10 @@ trait Lowered_Runtime_Calls
 				}
 				continue;
 			}
+			if ($fn instanceof native_abi_function && $argument instanceof ast_string_expression && $site->conversion($i) === value_conversion::identity) {
+				$args[$slot] = new lowered_runtime_argument('static_bytes', $argument->bytes());
+				continue;
+			}
 			// Complete the checked conversion, or snapshot an earlier borrow, before later operands run.
 			if ($site->conversion($i) !== value_conversion::identity
 				|| ($i !== array_key_last($operands) && $slot !== $fn->borrowed_local && $this->borrowed_string($argument))) {
@@ -348,6 +360,10 @@ trait Lowered_Runtime_Calls
 			$args[$slot] = new lowered_runtime_argument('string', $place);
 		}
 		ksort($args);
+		if ($fn instanceof native_abi_function) {
+			return new lowered_runtime_call($fn->symbol, $fn->header, $args, $destination,
+				abi: $fn->plan + ['headers' => $fn->headers]);
+		}
 		if ($fn instanceof collection_transform_function) return $this->collection_transform_call($fn, $args, $destination);
 		if ($fn instanceof collection_membership_function) return $this->collection_membership_call($fn, $args, $destination);
 		if ($fn instanceof regex_callback_function) {
