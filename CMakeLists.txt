@@ -435,6 +435,8 @@ if(BUILD_TESTING)
   add_executable(checked_conversions_test tests/checked_conversions.cpp)
   target_link_libraries(checked_conversions_test PRIVATE checked_conversion_runtime)
   add_test(NAME checked_conversions COMMAND checked_conversions_test)
+  add_test(NAME isolated_string_publication COMMAND bash
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/string/tests/publication.sh ${PHP_EXECUTABLE} ${native_facts})
   add_test(NAME canonical_string_provider COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/string_provider.php)
   add_test(NAME checked_conversion_generation COMMAND ${PHP_EXECUTABLE}

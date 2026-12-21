@@ -340,3 +340,17 @@ produces an empty result. Valid NUL and other control bytes survive. Unsupported
 flags (including other document types and `ENT_DISALLOWED`), an explicit encoding
 outside UTF-8 (including empty), and false double encoding raise a value error
 before processing any bytes.
+
+## Isolated implementation qualification
+
+The compact candidate owns one buffer of bytes. Nonempty values include one
+live trailing zero beyond the logical length. An empty value may have no live
+slots and exposes a stable zero for synchronous native reads. Embedded zero
+bytes are data. Check length plus terminator before growth. Copies are
+independent, moves empty the source and failed acquisition preserves a live
+destination. Borrowed bytes cannot survive invalidation, including callback
+mutation. Never expose a mutable raw pointer to application code.
+
+The candidate's 32-bit slot count, zero inline capacity and capacity retention
+on clear are isolated experiments. The published string ABI and source
+contracts remain in force until a separate migration decision.

@@ -579,6 +579,11 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_throw) {
+				if ($this->literal_failure !== null) {
+					$text .= "    {$this->literal_failure}(" . self::literal($step->message) . ', ' . strlen($step->message)
+						. ", {$this->exception_line($step->line)}, " . self::literal($step->file) . ");\n";
+					continue;
+				}
 				$this->throws = true;
 				$text .= '    scpp::throw_exception(scpp::make_exception(scpp::string{' . self::literal($step->message) . ', ' . strlen($step->message)
 					. "}, {$this->exception_line($step->line)}, " . self::literal($step->file) . "));\n";

@@ -1,0 +1,8 @@
+export function exercise(int $index):int {
+    $s string = "ab\0c";
+    $other string = $s;
+    $s .= $s;
+    $s[0] = (byte)65;
+    if ($other !== "ab\0c" || $s === $other) {return 1;}
+    return strlen($s) + (int)$s[$index];
+}

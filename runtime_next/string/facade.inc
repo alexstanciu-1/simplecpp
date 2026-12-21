@@ -1,0 +1,34 @@
+#pragma once
+#include "../string.hpp"
+#include <new>
+#include <stdexcept>
+namespace scpp {
+// Isolated SDK only. Match the currently emitted slot reservation without aliasing legacy objects.
+class alignas(@alignment@) string {
+    sdk::string value;
+    unsigned char reserved[@size@ - sizeof(value)]{};
+public:
+    string() noexcept = default;
+    string(const char* p, int64_t n) : value(checked(p,n)) {}
+    int64_t size() const { return value.size(); }
+    int64_t byte_at(int64_t i) const { return value.read(i); }
+    void set_byte(int64_t i, int64_t v) {
+        if (uint64_t(v)>UINT8_MAX) throw std::out_of_range("byte");
+        value.write(i,static_cast<uint8_t>(v));
+    }
+    void append(const string& s) { value.append(s.value,0,s.size()); }
+    int64_t compare(const string& s) const { return value.compare(s.value); }
+private:
+    static std::string_view checked(const char* p,int64_t n) {
+        if (uint64_t(n)>=UINT32_MAX || (n && !p)) throw std::length_error("bytes");
+        return {p ? p : "",static_cast<size_t>(n)};
+    }
+};
+static_assert(sizeof(string)==@size@ && alignof(string)==@alignment@);
+namespace str {
+inline int64_t compare_bytes(const string& a,const string& b,bool insensitive) {
+    if (insensitive) throw std::logic_error("case folding outside isolated SDK");
+    return a.compare(b);
+}
+}
+}

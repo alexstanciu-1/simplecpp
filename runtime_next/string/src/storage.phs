@@ -1,0 +1,97 @@
+struct StringStorage {
+    private buffer<byte> $bytes;
+
+    public function length():int {
+        return StringStorage::logical($this->bytes->initialized_count());
+    }
+    public function capacity():int {
+        $slots=$this->bytes->capacity();
+        if ($slots===0) {return 0;}
+        return $slots-1;
+    }
+    public function valid():bool {
+        $count=$this->bytes->initialized_count();
+        if ($count===0) {return true;}
+        return $count>1 && (int)$this->bytes->read_initialized($count-1)===0;
+    }
+    private function slots_for(int $length):int {
+        if ($length<0 || $length>4294967294) {throw new Exception("text capacity");}
+        if ($length===0) {return 0;}
+        $slots=$this->bytes->capacity();
+        if ($length<$slots) {return $slots;}
+        $next=$slots*2;
+        if ($next<16) {$next=16;}
+        if ($next>4294967295) {$next=4294967295;}
+        if ($next<=$length) {$next=$length+1;}
+        return $next;
+    }
+    public function reserve(int $length):void {
+        if ($length>=0 && $length<$this->bytes->capacity()) {return;}
+        $this->bytes->grow_to($this->slots_for($length));
+    }
+    public function put(int $index,byte $value):void {
+        if ($index<0 || $index>=$this->length()) {throw new Exception("text index");}
+        $this->bytes->replace_initialized($index,$value);
+    }
+    public function push(byte $value):void {
+        $old=$this->length();
+        $this->reserve($old+1);
+        $this->bytes->truncate($old);
+        $this->bytes->construct_next($value);
+        $this->bytes->construct_next((byte)0);
+    }
+    public function append(const StringStorage &$other,int $start,int $count):void {
+        $source=$other->bytes->initialized_count();
+        if ($source>0) {--$source;}
+        if ($start<0 || $start>$source || $count<0 || $count>$source-$start) {throw new Exception("text range");}
+        if ($count===0) {return;}
+        $old=$this->length();
+        if ($count>4294967294-$old) {throw new Exception("text capacity");}
+        $minimum=$this->slots_for($old+$count);
+        // A suffix reaching the source end also copies its live zero.
+        if ($count===$source-$start) {
+            $this->bytes->grow_and_copy_from($minimum,$old,$other->bytes,$start,$count+1);
+        } else {
+            $this->bytes->grow_and_copy_from($minimum,$old,$other->bytes,$start,$count);
+            $this->bytes->construct_next((byte)0);
+        }
+    }
+    public function truncate(int $length):void {
+        if ($length<0 || $length>$this->length()) {throw new Exception("text length");}
+        $this->bytes->truncate($length);
+        if ($length>0) {$this->bytes->construct_next((byte)0);}
+    }
+    public function clear():void {
+        $this->bytes->clear();
+    }
+
+    public static function size_of(const StringStorage &$s):int {
+        return StringStorage::logical($s->bytes->initialized_count());
+    }
+    private static function logical(int $n):int {
+        if ($n===0) {return 0;}
+        return $n-1;
+    }
+    public static function read_at(const StringStorage &$s,int $index):int {
+        if ($index<0 || $index>=StringStorage::size_of($s)) {throw new Exception("text index");}
+        return (int)$s->bytes->read_initialized($index);
+    }
+    public static function compare_bytes(const StringStorage &$a,const StringStorage &$b):int {
+        $n=StringStorage::size_of($a);
+        $m=StringStorage::size_of($b);
+        for ($i=0; $i<$n && $i<$m; ++$i) {
+            $order=(int)$a->bytes->read_initialized($i) <=> (int)$b->bytes->read_initialized($i);
+            if ($order!==0) {return $order;}
+        }
+        return $n <=> $m;
+    }
+}
+function size_of(const StringStorage &$s):int {
+    return StringStorage::size_of($s);
+}
+function read_at(const StringStorage &$s,int $index):int {
+    return StringStorage::read_at($s,$index);
+}
+function compare_bytes(const StringStorage &$a,const StringStorage &$b):int {
+    return StringStorage::compare_bytes($a,$b);
+}

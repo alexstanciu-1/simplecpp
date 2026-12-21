@@ -39,3 +39,19 @@ linking. Include the physical contract in incremental compatibility checks.
 A change confined to implementation bytes with the same contract needs relinking,
 without a new source identity. The current binding grants no public record exports
 or additional native privileges.
+
+## Isolated SDK string provider qualification
+
+An SDK may qualify a private implementation of canonical string in an isolated
+link closure. Its record and operation entries are internal to that SDK. They
+grant no user export, new source type or access to native memory. Bind each
+role to a prepared declaration with an exact signature. Callers must agree on
+the target, storage, operation contract and required native support. Never link
+incompatible implementations under the same canonical identity.
+
+The bootstrap closure for byte storage must link without the canonical string
+implementation. It may use native allocation, unwinding and static diagnostics
+with bounded source information. An allocation failure unwinds without trying
+to create a language string. Keep recoverable errors distinct from allocation
+failure. Translate at a language boundary only when safe, without recursive
+translation. Ordinary application exception behavior is unchanged.

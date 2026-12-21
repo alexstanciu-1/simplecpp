@@ -1,0 +1,69 @@
+#include "boot.hpp"
+#include "string.hpp"
+#include <cassert>
+#include <utility>
+#include <string>
+extern "C" int64_t fn_Q_export_636f6e73756d6572_6578657263697365(int64_t);
+using sdk::string;
+void verify(const string& s,std::string_view bytes) {
+    const auto v = s.view();
+    assert(v == bytes && v.data()[v.size()] == 0);
+}
+template<class F> void rejected(F call) {
+    try { call(); assert(false); }
+    catch (const scpp_boot::failure& e) {
+        assert(e.code == scpp_boot::reason::literal && e.line > 0 && e.file && e.length);
+    }
+}
+int main() {
+    static_assert(sizeof(string)==16 && alignof(string)==8);
+    // Never hold a borrowed address across a callback that can replace the source.
+    string subject("abc");
+    auto visit = [&](auto callback) {
+        const string snapshot(subject);
+        for (auto byte : snapshot.view()) callback(byte);
+    };
+    std::string seen;
+    visit([&](char c) { subject=string("replacement"); seen+=c; });
+    assert(seen=="abc");
+    auto exercise = fn_Q_export_636f6e73756d6572_6578657263697365;
+    assert(exercise(0)==73 && exercise(2)==8 && exercise(4)==105);
+    rejected([&]{exercise(8);});
+    for (size_t n: {0,1,15,16,21,22,23,31,255,4096}) {
+        std::string bytes(n,'x');
+        if (n>1) bytes[n/2]=0;
+        string s(bytes);
+        verify(s,bytes);
+        auto copy=s;
+        s.append(s,0,n);
+        verify(s,bytes+bytes);
+        verify(copy,bytes);
+        if (n>1) {
+            s.append(s,1,n-1);
+            verify(s,bytes+bytes+bytes.substr(1));
+            copy.write(0,255);
+            assert(copy.read(0)==255 && s.read(0)=='x' && copy.compare(s)>0);
+        }
+        auto moved=std::move(s);
+        verify(s,"");
+        s=moved;
+        assert(s.compare(moved)==0);
+        s=s;
+        s=std::move(s);
+        s.truncate(n);
+        verify(s,bytes);
+        rejected([&]{s.read(n);});
+        rejected([&]{s.write(-1,42);});
+        rejected([&]{s.append(s,0,n+1);});
+        rejected([&]{s.reserve(UINT32_MAX);});
+        verify(s,bytes);
+        s.reserve(8192);
+        s.push(0);
+        s.append(s,0,n+1);
+        verify(s,(bytes+'\0')+(bytes+'\0'));
+        s.clear();
+        verify(s,"");
+        s=std::move(moved);
+        verify(moved,"");
+    }
+}

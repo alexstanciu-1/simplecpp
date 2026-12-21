@@ -156,6 +156,6 @@ struct buffer_owner final : buffer_header {
     buffer_owner& operator=(buffer_owner&& b) noexcept { buffer_replace(layout, *this, b); return *this; }
     ~buffer_owner() noexcept { buffer_drop(layout, *this); }
 };
-static_assert(sizeof(buffer_owner<scpp::string>) == sizeof(buffer_header));
+static_assert(sizeof(buffer_owner<uint8_t>) == sizeof(buffer_header));
 }
 #endif

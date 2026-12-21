@@ -1,0 +1,19 @@
+{
+    "identity": "string",
+    "profile": "compact_terminated_bytes_v1",
+    "record": "StringStorage",
+    "field": "bytes",
+    "size": 16,
+    "alignment": 8,
+    "roles": {
+        "size": "size_of",
+        "read": "read_at",
+        "compare": "compare_bytes",
+        "write": "StringStorage::put",
+        "push": "StringStorage::push",
+        "append": "StringStorage::append",
+        "reserve": "StringStorage::reserve",
+        "truncate": "StringStorage::truncate",
+        "clear": "StringStorage::clear"
+    }
+}
