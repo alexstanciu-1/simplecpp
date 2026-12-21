@@ -25,4 +25,4 @@ for i in range(10):
             prefix, ns = row.split()
             samples.setdefault((k,prefix),[]).append(float(ns))
 for key, values in samples.items():
-    print(*key,statistics.median(values[1:]))
+    print(*key, *(round(x,3) for x in statistics.quantiles(values[1:], n=4)))

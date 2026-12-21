@@ -13,9 +13,14 @@ trait Cpp_Sequences
 		$type = $layout === null ? 'scpp::detail::vector_storage' : 'scpp_ir::buffer_header';
 		$dst = $step->destination;
 		$src = $step->source;
-		$to = $dst->type === 'sequence' ? $dst->name : "*static_cast<$type*>(const_cast<void*>($dst->name))";
+		$access = $step->comparison === null ? "*static_cast<$type*>(const_cast<void*>($dst->name))"
+			: "*static_cast<const $type*>($dst->name)";
+		$to = $dst->type === 'sequence' ? $dst->name : $access;
 		$from = $src->type === 'sequence' ? $src->name : "*static_cast<const $type*>($src->name)";
 		$args = "$to, " . $this->value($step->at) . ", $from, " . $this->value($step->start) . ', ' . $this->value($step->count);
+		if ($step->comparison !== null) {
+			return "    [[maybe_unused]] const int64_t $step->comparison = scpp_ir::buffer_compare_range($args);\n";
+		}
 		if ($step->minimum !== null) $args .= ', ' . $this->value($step->minimum) . ', true';
 		if ($layout === null) return "    scpp::detail::buffer_range_access::copy_from($args);\n";
 		$l = str_starts_with($layout, 'buffer_') ? self::buffer_layout(substr($layout, 7)) : "*$layout";

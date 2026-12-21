@@ -33,6 +33,10 @@ int main() {
     const auto baseline=live;
     {
         sdk::string x("old"), y("replacement");
+        inject=true;
+        assert(x.compare(y)==-1 && y.compare(x)==1 && y.compare(y)==0);
+        inject=false;
+        assert(failed_attempts==0);
         auto message=translate(x);
         assert(message.view()=="text index");
         rollback([&]{translate(x);});

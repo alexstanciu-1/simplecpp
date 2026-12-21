@@ -31,7 +31,8 @@ final class lowered_buffer_range implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $destination, public private(set) int|string $at,
 		public private(set) scalar_place $source, public private(set) int|string $start,
-		public private(set) int|string $count, public private(set) ?string $layout, public private(set) int|string|null $minimum)
+		public private(set) int|string $count, public private(set) ?string $layout, public private(set) int|string|null $minimum,
+		public private(set) ?string $comparison = null)
 	{
 	}
 
@@ -173,10 +174,16 @@ trait Element_Collections
 		$base = $shared ? $this->reference($call->receiver) : $this->sequence_source($call->receiver);
 		$type = $call->receiver->type_def();
 		$element = $type->element_type;
-		$layout = $this->buffer_layout($element);
+		$compare = $call->name === 'compare_range';
+		if ($compare) {
+			// A byte range has a fixed stride even inside a shared generic caller.
+			$slot = compact_buffer::slot($element);
+			if ($slot !== 'u8') throw new \LogicException('Invalid byte range layout');
+			$layout = Generic_Policy::compact_buffers() ? 'buffer_' . $slot : null;
+		} else $layout = $this->buffer_layout($element);
 		$append = $call->name === 'construct_next';
 		$index = $call->arguments && !$append ? $this->word_operand(type_int64::instance(), $call->arguments[0], $call->conversion(1)) : 0;
-		if ($call->name === 'copy_from' || $call->name === 'grow_and_copy_from') {
+		if ($compare || $call->name === 'copy_from' || $call->name === 'grow_and_copy_from') {
 			$i = 1;
 			$minimum = null;
 			if ($call->name === 'grow_and_copy_from') {
@@ -188,8 +195,9 @@ trait Element_Collections
 			$source = $shared ? $this->reference($peer) : $this->sequence_source($peer);
 			$start = $this->word_operand(type_int64::instance(), $call->arguments[$i + 1], $call->conversion($i + 2));
 			$count = $this->word_operand(type_int64::instance(), $call->arguments[$i + 2], $call->conversion($i + 3));
-			$this->function->instructions[] = new lowered_buffer_range($base, $index, $source, $start, $count, $layout, $minimum);
-			return 0;
+			$result = $compare ? $this->function->fresh_word() : null;
+			$this->function->instructions[] = new lowered_buffer_range($base, $index, $source, $start, $count, $layout, $minimum, $result);
+			return $result === null ? 0 : $this->function->define(scalar_opcode::sign, [$result, 0]);
 		}
 		if ($append || $call->name === 'replace_initialized') {
 			$i = $append ? 0 : 1;

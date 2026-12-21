@@ -14,6 +14,7 @@ Copies own independent storage for the live prefix and use each element's ordina
 | `construct_next(T value)` | Require spare capacity and construct one slot before advancing the count. Never grow implicitly. |
 | `read_initialized(int i)` | Produce a T by value from a live slot. |
 | `replace_initialized(int i, T value)` | Replace one live element. Acquire a potentially throwing copy before committing replacement. |
+| `compare_range(int at, const buffer<T>& other, int start, int count)` | Compare equal-length live intervals, returning an integer sign. |
 | `copy_from(int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Copy an initialized range, overwriting live slots or extending into spare capacity. |
 | `grow_and_copy_from(int minimumCapacity, int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Ensure capacity and transfer a range with one commit. |
 | `truncate(int n)` | Require n between zero and the live count inclusive. Destroy the removed suffix and retain capacity. |
@@ -40,6 +41,14 @@ including multiple arguments naming the same buffer. Reobserve storage after
 argument evaluation that can replace or grow it. Do not retain a slot address
 across a possible invalidation. Suspended or escaping owners must still carry
 valid storage and lifetime evidence.
+
+## Checked range comparison
+
+`compare_range` requires an unsigned eight-bit integer element with ordinary unsigned order and dense, one-byte unsigned storage. Element, Integer, nominal backing and trivial relocation alone do not establish this contract. The compiler rejects unsupported element contracts during preparation. Both buffers have the same exact type and are borrowed synchronously for reading. Named owners and stable inline field projections may alias, including overlapping ranges in a single buffer.
+
+Select the receiver and evaluate arguments once in source order. Observe both headers after argument effects. Require at and start in the inclusive interval from zero to the corresponding live count. Then require a nonnegative common count no greater than either remaining live length. Invalid inputs raise `buffer_index_out_of_range` even for identical ranges and zero count. Validate before narrowing, forming addresses or accessing elements. A valid zero count returns zero without accessing data.
+
+Return -1, 0 or 1 according to the first unequal unsigned elements or equality of the entire requested range. All byte values including zero participate. No owner mutation, allocation, element copy or address escape occurs on a successful comparison. Logical lengths, terminators and length tie-breaking belong to callers.
 
 ## Checked range transfer
 

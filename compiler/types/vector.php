@@ -66,6 +66,9 @@ final class buffer_type_definition extends dense_storage_type implements private
 			'capacity', 'initialized_count' => [[$this], $int],
 			'grow_to', 'truncate' => [[$this, $int], $void],
 			'construct_next' => [[$this, $element], $void],
+			'compare_range' => $element->scalar_kind() === value_kind::integer
+				&& $element->integer_value_bits() === 8 && !$element->integer_is_signed()
+				&& type_registry::is_numeric_scalar($element) ? [[$this, $int, $this, $int, $int], $int] : null,
 			'copy_from' => [[$this, $int, $this, $int, $int], $void],
 			'grow_and_copy_from' => [[$this, $int, $int, $this, $int, $int], $void],
 			'read_initialized' => [[$this, $int], $element],
@@ -77,7 +80,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 		[$inputs, $result] = $signature;
 		return $this->methods[$name] = new runtime_function($name, $inputs, $result, $name, 'sequence.hpp',
 			reference_mask: $result === $void ? 1 : 0, const_reference_mask: match ($name) {
-				'copy_from' => 1 << 2, 'grow_and_copy_from' => 1 << 3, default => $result === $void ? 0 : 1,
+				'compare_range' => 1 | (1 << 2), 'copy_from' => 1 << 2, 'grow_and_copy_from' => 1 << 3, default => $result === $void ? 0 : 1,
 			},
 			receiver_method: true, retains_receiver: false);
 	}

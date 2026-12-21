@@ -82,10 +82,10 @@ struct StringStorage {
     public static function compare_bytes(const StringStorage &$a,const StringStorage &$b):int {
         $n=StringStorage::size_of($a);
         $m=StringStorage::size_of($b);
-        for ($i=0; $i<$n && $i<$m; ++$i) {
-            $order=(int)$a->bytes->read_initialized($i) <=> (int)$b->bytes->read_initialized($i);
-            if ($order!==0) {return $order;}
-        }
+        $count=$n;
+        if ($m<$n) {$count=$m;}
+        $order=$a->bytes->compare_range(0,$b->bytes,0,$count);
+        if ($order!==0) {return $order;}
         return $n <=> $m;
     }
 }

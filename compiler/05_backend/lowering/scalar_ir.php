@@ -702,9 +702,14 @@ final class scalar_function
 		return $this->places[] = new scalar_place('s' . count($this->places), $type);
 	}
 
+	public function fresh_word(): string
+	{
+		return 'v' . $this->next_value++;
+	}
+
 	public function load(scalar_place $place): string
 	{
-		$result = 'v' . $this->next_value++;
+		$result = $this->fresh_word();
 		$this->instructions[] = new scalar_load($result, $place);
 		return $result;
 	}

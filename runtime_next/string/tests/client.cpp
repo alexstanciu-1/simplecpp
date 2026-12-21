@@ -17,6 +17,19 @@ template<class F> void rejected(F call) {
         assert(e.code == scpp_boot::reason::literal && e.line > 0 && e.file && e.length);
     }
 }
+// Scalar reference independent of libc's comparison result and of the SDK.
+static void compare_pair(std::string_view a, std::string_view b) {
+    size_t i = 0;
+    while (i < a.size() && i < b.size() && a[i] == b[i]) ++i;
+    int expected = (a.size() > b.size()) - (a.size() < b.size());
+    if (i < a.size() && i < b.size())
+        expected = static_cast<unsigned char>(a[i]) < static_cast<unsigned char>(b[i]) ? -1 : 1;
+    const string left(a), right(b);
+    assert(left.compare(right) == expected && right.compare(left) == -expected);
+    assert(left.compare(left) == 0);
+    verify(left,a);
+    verify(right,b);
+}
 int main() {
     auto order = fn_Q_export_74657874_6f72646572;
     assert(order(INT64_MIN,INT64_MAX)==-1 && order(INT64_MAX,INT64_MIN)==1 && order(-5,-5)==0);
@@ -38,6 +51,18 @@ int main() {
     for (size_t n: {0,1,15,16,21,22,23,31,255,4096}) {
         std::string bytes(n,'x');
         if (n>1) bytes[n/2]=0;
+        compare_pair(bytes,bytes);
+        compare_pair(bytes,bytes + '\0');
+        for (auto i : {size_t(0),n/2,n ? n-1 : 0}) {
+            if (i == n) continue;
+            auto left = bytes, right = bytes;
+            left[i] = 127;
+            right[i] = char(128);
+            compare_pair(left,right);
+            left[i] = 0;
+            right[i] = char(255);
+            compare_pair(left,right);
+        }
         string s(bytes);
         verify(s,bytes);
         auto copy=s;

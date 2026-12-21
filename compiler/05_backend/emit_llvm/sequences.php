@@ -74,7 +74,8 @@ trait Llvm_Sequences
 		$args = "ptr $dst, i64 $at, ptr $src, i64 $start, i64 $n";
 		$layout = $s->layout;
 		$kind = $layout !== null && str_starts_with($layout, 'buffer_') ? substr($layout, 7) : null;
-		$direct = $kind !== null && compact_buffer::trivial($kind);
+		$compare = $s->comparison !== null;
+		$direct = $compare || ($kind !== null && compact_buffer::trivial($kind));
 		$minimum = $s->minimum === null ? null : self::operand($s->minimum);
 		$id = $flow->name('transfer');
 		if (!$direct || $minimum !== null) {
@@ -87,25 +88,38 @@ trait Llvm_Sequences
 			$native = $flow->call("void @$name($args)", '', $actions);
 			if (!$direct) return $native;
 		}
+		$header = $layout === null ? sequence_header::retained : sequence_header::compact;
+		$compact = $header === sequence_header::compact;
+		$offset = $header->data();
+		$limit = $compare ? 'live' : 'cap';
+		$checks = self::vector_header($dst, "$id.live", false, $compact) . self::vector_header($src, "$id.src", false, $compact)
+			. ($compare ? '' : self::vector_header($dst, "$id.cap", true, $compact))
+			. $this->buffer_guard($flow, $actions, "$id.pos", "ule i64 $at, %$id.live", 1)
+			. $this->buffer_guard($flow, $actions, "$id.start", "ule i64 $start, %$id.src", 1)
+			. "  %$id.left = sub nuw i64 %$id.src, $start\n  %$id.room = sub nuw i64 %$id.$limit, $at\n"
+			. $this->buffer_guard($flow, $actions, "$id.length", "ule i64 $n, %$id.left", 1);
+		$ir = $compare ? 'i8' : self::sequence_ir_type($kind);
+		$addresses = "  %$id.dp = getelementptr i8, ptr $dst, i64 $offset\n  %$id.sp = getelementptr i8, ptr $src, i64 $offset\n"
+			. "  %$id.d = load ptr, ptr %$id.dp\n  %$id.s = load ptr, ptr %$id.sp\n"
+			. "  %$id.to = getelementptr $ir, ptr %$id.d, i64 $at\n  %$id.from = getelementptr $ir, ptr %$id.s, i64 $start\n";
+		if ($compare) {
+			$this->scalar_helpers['memcmp'] = "declare i32 @memcmp(ptr, ptr, i64) nounwind\n";
+			return $checks . $this->buffer_guard($flow, $actions, "$id.range", "ule i64 $n, %$id.room", 1)
+				. "  %$id.empty = icmp eq i64 $n, 0\n  br i1 %$id.empty, label %$id.done, label %$id.read\n$id.read:\n"
+				. $addresses . "  %$id.cmp = call i32 @memcmp(ptr %$id.to, ptr %$id.from, i64 $n)\n"
+				. "  br label %$id.done\n$id.done:\n  %$id.order = phi i32 [ 0, %$id.range.ready ], [ %$id.cmp, %$id.read ]\n"
+				. "  %$s->comparison = sext i32 %$id.order to i64\n";
+		}
 		$space = $minimum === null ? $this->buffer_guard($flow, $actions, "$id.space", "ule i64 $n, %$id.room", 0)
 			: "  %$id.short = icmp ugt i64 $n, %$id.room\n  %$id.reserve = icmp ugt i64 $minimum, %$id.cap\n"
 				. "  %$id.grow = or i1 %$id.short, %$id.reserve\n  br i1 %$id.grow, label %$id.slow, label %$id.fits\n"
 				. "$id.slow:\n$native  br label %$id.done\n$id.fits:\n";
 		$this->scalar_helpers['scpp_buffer_bytes'] = "declare void @scpp_buffer_bytes(ptr, ptr, i64) nounwind\n";
 		$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
-		$ir = self::sequence_ir_type($kind);
-		$offset = sequence_header::compact->data();
-		return self::vector_header($dst, "$id.live", false, true) . self::vector_header($src, "$id.src", false, true)
-			. self::vector_header($dst, "$id.cap", true, true)
-			. $this->buffer_guard($flow, $actions, "$id.pos", "ule i64 $at, %$id.live", 1)
-			. $this->buffer_guard($flow, $actions, "$id.start", "ule i64 $start, %$id.src", 1)
-			. "  %$id.left = sub nuw i64 %$id.src, $start\n  %$id.room = sub nuw i64 %$id.cap, $at\n"
-			. $this->buffer_guard($flow, $actions, "$id.length", "ule i64 $n, %$id.left", 1)
+		return $checks
 			. $space
 			. "  %$id.empty = icmp eq i64 $n, 0\n  br i1 %$id.empty, label %$id.done, label %$id.copy\n$id.copy:\n"
-			. "  %$id.dp = getelementptr i8, ptr $dst, i64 $offset\n  %$id.sp = getelementptr i8, ptr $src, i64 $offset\n"
-			. "  %$id.d = load ptr, ptr %$id.dp\n  %$id.s = load ptr, ptr %$id.sp\n"
-			. "  %$id.to = getelementptr $ir, ptr %$id.d, i64 $at\n  %$id.from = getelementptr $ir, ptr %$id.s, i64 $start\n"
+			. $addresses
 			. "  %$id.bytes = mul nuw i64 $n, ptrtoint (ptr getelementptr ($ir, ptr null, i32 1) to i64)\n"
 			. "  %$id.large = icmp ugt i64 %$id.bytes, 2048\n  %$id.distinct = icmp ne ptr %$id.d, %$id.s\n"
 			. "  %$id.bulk = and i1 %$id.large, %$id.distinct\n  br i1 %$id.bulk, label %$id.blocks, label %$id.move\n"

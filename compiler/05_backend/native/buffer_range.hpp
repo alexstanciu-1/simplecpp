@@ -1,6 +1,20 @@
 #ifndef SCPP_BUFFER_RANGE_HPP
 #define SCPP_BUFFER_RANGE_HPP
+#include <cstring>
 namespace scpp_ir {
+// Both readonly representations expose the same live bytes. Empty storage may be null.
+struct buffer_read_range {
+    const unsigned char* data;
+    uint64_t live;
+    buffer_read_range(const buffer_header& h) noexcept : data(h.data), live(h.live) {}
+    buffer_read_range(const scpp::detail::vector_storage& h) noexcept : data(h.data()), live(h.size()) {}
+};
+
+inline int buffer_compare_range(buffer_read_range a, uint64_t at, buffer_read_range b, uint64_t start, uint64_t count) {
+    if (at > a.live || start > b.live || count > a.live - at || count > b.live - start) buffer_failure(1);
+    return count ? std::memcmp(a.data + at, b.data + start, count) : 0;
+}
+
 // All input indices have been checked. Acquire before relocating any
 // survivor, including when src is the old destination allocation.
 inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, uint32_t& live, uint32_t& capacity,
